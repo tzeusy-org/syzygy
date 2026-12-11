@@ -1,0 +1,1404 @@
+{
+  "schema": "syzygy-bpyt-3-6-gpq0-evidence/1",
+  "issue_id": "syzygy-bpyt.3.6",
+  "finding": "GT-6",
+  "origin": "syzygy-bpyt.3.5 (gen-1 reconciliation)",
+  "base_commit": "8ca997723fc4e3b23b8b0b82049286d34c9d2923",
+  "bound_commit": "57a2e6cd0328d383238cf299bc83c2a6479e11fc",
+  "changed_files_in_bound_commit": [
+    "scripts/README.md",
+    "scripts/build_act_ledger.py",
+    "scripts/check_act_ledger.py",
+    "scripts/syzygy_gov/act_descriptors/phrase-acts.json",
+    "scripts/syzygy_gov/manifest.py",
+    "scripts/syzygy_gov/recorder.py",
+    "scripts/test_syzygy_gov.py"
+  ],
+  "frozen_and_governed_edits": {
+    "syzygy_dir_edits": 0,
+    "openspec_dir_edits": 0,
+    "frozen_record_script_edits": 0,
+    "act_ledger_json_edits": 0,
+    "project_status_md_edits": 0
+  },
+  "subject_digests": {
+    "scripts/syzygy_gov/manifest.py": "9fa65cd1f18637af759543f80ad14d2ca57f4b98405d864cd39178a6ef08ec4f",
+    "scripts/syzygy_gov/recorder.py": "de81cc97f9949a803e934368f5c896ea0a88d4cc60a0cc95027fc9d8233da443",
+    "scripts/syzygy_gov/act_descriptors/phrase-acts.json": "6e80093bc685909c8bc1d969eee529f949e537f1df7acaaee391a90ca53004ed",
+    "scripts/syzygy_gov/act_descriptors/versioned-signoffs.json": "3a4b71ff22c70ceec0d4dc581c03e7c83d1621cbdecfc52c2bba5a7664ee0413",
+    "scripts/syzygy_gov/act_ledger.json": "aef9995ced7c4132f3d61a8e552557c51d89063478b544b0547c3d3c1130fd24",
+    "scripts/build_act_ledger.py": "c1704c1bea47d51fbc480bf7e6c3b654085ff8aba68525a293d2bd08b309a4bd",
+    "scripts/check_act_ledger.py": "18a91bc9cc2176a708d0021cd4daf1a171b0b477377bc9be19add23b4eac163f",
+    "scripts/test_syzygy_gov.py": "08441078970c37443602ad3f7de9a065dcf2b06c86669c338065685ce613199a",
+    "scripts/README.md": "0166c33eb2c5f04354ae3c01187dc686a4c4e805f2f6053ac8b669ba00fbb533"
+  },
+  "cc_rev_1_classification": {
+    "post_d13_cc_rev_1_classes": [
+      "Class 1 \u2014 authority boundaries (governance act-recording ledger-row emission and subject-disposition classification under scripts/syzygy_gov/recorder.py and scripts/syzygy_gov/manifest.py; zero governance/doctrine or secret-screening edits)"
+    ]
+  },
+  "python_compatibility_verified": [
+    "Python 3.10.22: scripts/test_syzygy_gov.py -> Ran 23 tests in 2.256s (OK)",
+    "Python 3.10.22: scripts/tests -> Ran 494 tests in 11.673s (OK)",
+    "Python 3.14.4: scripts/test_syzygy_gov.py -> Ran 23 tests in 2.427s (OK)",
+    "Python 3.14.4: scripts/tests -> Ran 494 tests in 10.629s (OK)"
+  ],
+  "ledger_row_parity_34_of_34": {
+    "total_entries": 34,
+    "versioned_signoffs": 27,
+    "phrase_acts": 7,
+    "exact_matches": 34,
+    "non_circular_peer_only_matches": 34,
+    "check_act_ledger_substituted_entries": 34,
+    "check_act_ledger_findings": [],
+    "fields_verified": [
+      "id",
+      "order",
+      "record",
+      "aggregate_block",
+      "manifest",
+      "review_raws",
+      "subjects",
+      "superseded_by"
+    ],
+    "rows": [
+      {
+        "family": "versioned_signoff",
+        "key": "cap1-trusted-bootstrap-consent@1.0",
+        "ledger_id": "cap1-trusted-bootstrap-consent-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/CAP1-TRUSTED-BOOTSTRAP-CONSENT-SIGNOFF-v1.0.md",
+        "order": 61,
+        "manifest_path": "docs/evidence/cap1-trusted-bootstrap-consent-2026-10-15/review-4-subject.json",
+        "subject_count": 15,
+        "dispositions": [
+          "current"
+        ],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "polaris-dossier-launch-consent@1.0",
+        "ledger_id": "polaris-dossier-launch-consent-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/POLARIS-DOSSIER-LAUNCH-CONSENT-SIGNOFF-v1.0.md",
+        "order": 71,
+        "manifest_path": null,
+        "subject_count": 0,
+        "dispositions": [],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "polaris-dossier-launch-consent@1.1",
+        "ledger_id": "polaris-dossier-launch-consent-signoff-v1-1",
+        "record_path": ".syzygy/governance/decisions/POLARIS-DOSSIER-LAUNCH-CONSENT-SIGNOFF-v1.1.md",
+        "order": 72,
+        "manifest_path": null,
+        "subject_count": 0,
+        "dispositions": [],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "polaris-dossier-launch-consent@1.2",
+        "ledger_id": "polaris-dossier-launch-consent-signoff-v1-2",
+        "record_path": ".syzygy/governance/decisions/POLARIS-DOSSIER-LAUNCH-CONSENT-SIGNOFF-v1.2.md",
+        "order": 76,
+        "manifest_path": null,
+        "subject_count": 0,
+        "dispositions": [],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "polaris-dossier-local-agent-mode@1.0",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.0.md",
+        "order": 41,
+        "manifest_path": null,
+        "subject_count": 0,
+        "dispositions": [],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "polaris-dossier-local-agent-mode@1.1",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-1",
+        "record_path": ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.1.md",
+        "order": 42,
+        "manifest_path": null,
+        "subject_count": 0,
+        "dispositions": [],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "polaris-dossier-local-agent-mode@1.2",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-2",
+        "record_path": ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.2.md",
+        "order": 53,
+        "manifest_path": null,
+        "subject_count": 0,
+        "dispositions": [],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "polaris-dossier-local-agent-mode@1.3",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-3",
+        "record_path": ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.3.md",
+        "order": 66,
+        "manifest_path": null,
+        "subject_count": 0,
+        "dispositions": [],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "polaris-dossier-local-agent-mode@1.4",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-4",
+        "record_path": ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.4.md",
+        "order": 68,
+        "manifest_path": null,
+        "subject_count": 0,
+        "dispositions": [],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "polaris-dossier-local-agent-mode@1.5",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-5",
+        "record_path": ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.5.md",
+        "order": 70,
+        "manifest_path": null,
+        "subject_count": 0,
+        "dispositions": [],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "polaris-dossier-local-agent-mode@1.6",
+        "ledger_id": "polaris-dossier-local-agent-mode-signoff-v1-6",
+        "record_path": ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.6.md",
+        "order": 74,
+        "manifest_path": null,
+        "subject_count": 0,
+        "dispositions": [],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "public-git-source-acquisition-local-agent@1.0",
+        "ledger_id": "public-git-source-acquisition-local-agent-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/PUBLIC-GIT-SOURCE-ACQUISITION-LOCAL-AGENT-SIGNOFF-v1.0.md",
+        "order": 47,
+        "manifest_path": null,
+        "subject_count": 1,
+        "dispositions": [
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "public-git-source-acquisition-local-agent@1.1",
+        "ledger_id": "public-git-source-acquisition-local-agent-signoff-v1-1",
+        "record_path": ".syzygy/governance/decisions/PUBLIC-GIT-SOURCE-ACQUISITION-LOCAL-AGENT-SIGNOFF-v1.1.md",
+        "order": 77,
+        "manifest_path": null,
+        "subject_count": 1,
+        "dispositions": [
+          "current"
+        ],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "pwb-accessible-name-amendment@1.0",
+        "ledger_id": "pwb-accessible-name-amendment-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/PWB-ACCESSIBLE-NAME-AMENDMENT-SIGNOFF-v1.0.md",
+        "order": 58,
+        "manifest_path": ".syzygy/governance/contracts/candidates/pwb-accessible-name-amendment/PWB-ACCESSIBLE-NAME-AMENDMENT-MANIFEST.txt",
+        "subject_count": 11,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "pwb-anchor-resolution-amendment@1.0",
+        "ledger_id": "pwb-anchor-resolution-amendment-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/PWB-ANCHOR-RESOLUTION-AMENDMENT-SIGNOFF-v1.0.md",
+        "order": 54,
+        "manifest_path": ".syzygy/governance/contracts/candidates/pwb-anchor-resolution-amendment/PWB-ANCHOR-RESOLUTION-AMENDMENT-MANIFEST.txt",
+        "subject_count": 11,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "pwb-class-granular-extraction-amendment@1.0",
+        "ledger_id": "pwb-class-granular-extraction-amendment-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/PWB-CLASS-GRANULAR-EXTRACTION-AMENDMENT-SIGNOFF-v1.0.md",
+        "order": 56,
+        "manifest_path": ".syzygy/governance/contracts/candidates/pwb-class-granular-extraction-amendment/PWB-CLASS-GRANULAR-EXTRACTION-AMENDMENT-MANIFEST.txt",
+        "subject_count": 11,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "pwb-container-shape-profile-amendment@1.0",
+        "ledger_id": "pwb-container-shape-profile-amendment-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/PWB-CONTAINER-SHAPE-PROFILE-AMENDMENT-SIGNOFF-v1.0.md",
+        "order": 34,
+        "manifest_path": ".syzygy/governance/contracts/candidates/pwb-container-shape-profile-amendment/PWB-CONTAINER-SHAPE-PROFILE-MANIFEST.txt",
+        "subject_count": 11,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "pwb-dismissal-expiry-amendment@1.0",
+        "ledger_id": "pwb-dismissal-expiry-amendment-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/PWB-DISMISSAL-EXPIRY-AMENDMENT-SIGNOFF-v1.0.md",
+        "order": 33,
+        "manifest_path": ".syzygy/governance/contracts/candidates/pwb-dismissal-expiry-amendment/PWB-DISMISSAL-EXPIRY-MANIFEST.txt",
+        "subject_count": 11,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "pwb-item-depth-amendment@1.0",
+        "ledger_id": "pwb-item-depth-amendment-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/PWB-ITEM-DEPTH-AMENDMENT-SIGNOFF-v1.0.md",
+        "order": 35,
+        "manifest_path": ".syzygy/governance/contracts/candidates/pwb-item-depth-amendment/PWB-ITEM-DEPTH-AMENDMENT-MANIFEST.txt",
+        "subject_count": 11,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "pwb-missing-currency-disclosure-scenario@1.0",
+        "ledger_id": "pwb-missing-currency-disclosure-scenario-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/PWB-MISSING-CURRENCY-DISCLOSURE-SCENARIO-SIGNOFF-v1.0.md",
+        "order": 32,
+        "manifest_path": ".syzygy/governance/contracts/candidates/pwb-missing-currency-disclosure-scenario/PWB-MISSING-CURRENCY-DISCLOSURE-MANIFEST.txt",
+        "subject_count": 11,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "pwb-opening-index-amendment@1.0",
+        "ledger_id": "pwb-opening-index-amendment-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/PWB-OPENING-INDEX-AMENDMENT-SIGNOFF-v1.0.md",
+        "order": 59,
+        "manifest_path": ".syzygy/governance/contracts/candidates/pwb-opening-index-amendment/PWB-OPENING-INDEX-AMENDMENT-MANIFEST.txt",
+        "subject_count": 11,
+        "dispositions": [
+          "current"
+        ],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "pwb-readability-successor@1.0",
+        "ledger_id": "pwb-readability-successor-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/PWB-READABILITY-SUCCESSOR-SIGNOFF-v1.0.md",
+        "order": 36,
+        "manifest_path": ".syzygy/governance/contracts/candidates/pwb-readability-successor/PWB-READABILITY-SUCCESSOR-MANIFEST.txt",
+        "subject_count": 11,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "pwb-tree-framing-amendment@1.0",
+        "ledger_id": "pwb-tree-framing-amendment-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/PWB-TREE-FRAMING-AMENDMENT-SIGNOFF-v1.0.md",
+        "order": 40,
+        "manifest_path": ".syzygy/governance/contracts/candidates/pwb-tree-framing-amendment/PWB-TREE-FRAMING-AMENDMENT-MANIFEST.txt",
+        "subject_count": 11,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "three-surface-poc-block-provenance-amendment@1.0",
+        "ledger_id": "three-surface-poc-block-provenance-amendment-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/THREE-SURFACE-POC-BLOCK-PROVENANCE-AMENDMENT-SIGNOFF-v1.0.md",
+        "order": 55,
+        "manifest_path": ".syzygy/governance/contracts/candidates/three-surface-poc-block-provenance-amendment/THREE-SURFACE-POC-BLOCK-PROVENANCE-AMENDMENT-MANIFEST.txt",
+        "subject_count": 6,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "three-surface-poc-governedby-reference-amendment@1.0",
+        "ledger_id": "three-surface-poc-governedby-reference-amendment-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/THREE-SURFACE-POC-GOVERNEDBY-REFERENCE-AMENDMENT-SIGNOFF-v1.0.md",
+        "order": 64,
+        "manifest_path": ".syzygy/governance/contracts/candidates/three-surface-poc-governedby-reference-amendment/THREE-SURFACE-POC-GOVERNEDBY-REFERENCE-AMENDMENT-MANIFEST.txt",
+        "subject_count": 6,
+        "dispositions": [
+          "current",
+          "d10-adopted"
+        ],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "three-surface-poc-governing-intent-amendment@1.0",
+        "ledger_id": "three-surface-poc-governing-intent-amendment-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/THREE-SURFACE-POC-GOVERNING-INTENT-AMENDMENT-SIGNOFF-v1.0.md",
+        "order": 57,
+        "manifest_path": null,
+        "subject_count": 6,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "versioned_signoff",
+        "key": "three-surface-poc-vocabulary-epistemic-amendment@1.0",
+        "ledger_id": "three-surface-poc-vocabulary-epistemic-amendment-signoff-v1-0",
+        "record_path": ".syzygy/governance/decisions/THREE-SURFACE-POC-VOCABULARY-EPISTEMIC-AMENDMENT-SIGNOFF-v1.0.md",
+        "order": 60,
+        "manifest_path": ".syzygy/governance/contracts/candidates/three-surface-poc-vocabulary-epistemic-amendment/THREE-SURFACE-POC-VOCABULARY-EPISTEMIC-AMENDMENT-MANIFEST.txt",
+        "subject_count": 6,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "phrase_act",
+        "key": "contract-readability-restyle",
+        "ledger_id": "contract-readability-restyle-adoption-act",
+        "record_path": ".syzygy/governance/decisions/CONTRACT-READABILITY-RESTYLE-ADOPTION-ACT.md",
+        "order": 22,
+        "manifest_path": ".syzygy/governance/contracts/candidates/contract-readability-restyle/CONTRACT-AMENDMENT-MANIFEST.txt",
+        "subject_count": 58,
+        "dispositions": [
+          "current",
+          "d10-adopted",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "phrase_act",
+        "key": "general-trusted-bootstrap-authorization",
+        "ledger_id": "general-trusted-bootstrap-authorization-act",
+        "record_path": ".syzygy/governance/decisions/GENERAL-TRUSTED-BOOTSTRAP-AUTHORIZATION-ACT.md",
+        "order": 10,
+        "manifest_path": ".syzygy/governance/contracts/candidates/general-trusted-bootstrap-authorization/TRANSACTION-MANIFEST.txt",
+        "subject_count": 7,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 2,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "phrase_act",
+        "key": "governance-simplification-d10",
+        "ledger_id": "governance-simplification-d10-act",
+        "record_path": ".syzygy/governance/decisions/GOVERNANCE-SIMPLIFICATION-D10-ACT.md",
+        "order": 78,
+        "manifest_path": ".syzygy/governance/contracts/candidates/governance-simplification-d10/MANIFEST.txt",
+        "subject_count": 33,
+        "dispositions": [
+          "current"
+        ],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "phrase_act",
+        "key": "public-source-screening-scope-v4",
+        "ledger_id": "pwb-secret-classification-policy-public-source-scope-v4-act",
+        "record_path": ".syzygy/governance/decisions/PWB-SECRET-CLASSIFICATION-POLICY-PUBLIC-SOURCE-SCOPE-V4-ACT.md",
+        "order": 62,
+        "manifest_path": ".syzygy/governance/contracts/candidates/public-source-screening-scope-v4/PUBLIC-SOURCE-SCREENING-SCOPE-V4-MANIFEST.txt",
+        "subject_count": 1,
+        "dispositions": [
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "phrase_act",
+        "key": "pwb-exact-source-render-mode-amendment",
+        "ledger_id": "pwb-exact-source-render-mode-amendment-act",
+        "record_path": ".syzygy/governance/decisions/PWB-EXACT-SOURCE-RENDER-MODE-AMENDMENT-ACT.md",
+        "order": 30,
+        "manifest_path": ".syzygy/governance/contracts/candidates/pwb-exact-source-render-mode-scenario/PWB-BEHAVIOR-AMENDMENT-MANIFEST.txt",
+        "subject_count": 11,
+        "dispositions": [
+          "current",
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "phrase_act",
+        "key": "pwb-observer-registry-behavior-contract-repin",
+        "ledger_id": "pwb-observer-registry-behavior-contract-repin-act",
+        "record_path": ".syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-BEHAVIOR-CONTRACT-REPIN-ACT.md",
+        "order": 38,
+        "manifest_path": ".syzygy/governance/contracts/candidates/pwb-behavior-contract-repin/PWB-EFFECT-REPIN-MANIFEST.txt",
+        "subject_count": 1,
+        "dispositions": [
+          "superseded"
+        ],
+        "superseded_by_count": 1,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      },
+      {
+        "family": "phrase_act",
+        "key": "pwb-observer-registry-machine-ceiling",
+        "ledger_id": "pwb-observer-registry-machine-ceiling-act",
+        "record_path": ".syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-MACHINE-CEILING-ACT.md",
+        "order": 63,
+        "manifest_path": null,
+        "subject_count": 1,
+        "dispositions": [
+          "current"
+        ],
+        "superseded_by_count": 0,
+        "field_parity": {
+          "id": true,
+          "order": true,
+          "record": true,
+          "aggregate_block": true,
+          "manifest": true,
+          "review_raws": true,
+          "subjects": true,
+          "superseded_by": true
+        },
+        "all_dispositions_valid": true,
+        "non_circular_peer_only_match": true,
+        "exact_match": true
+      }
+    ]
+  },
+  "gpq0_old_vs_new_differential": {
+    "old_source": "7170718ab50eb032379a053d1ddac9f6e5cfbd96:scripts/record_versioned_signoff.py",
+    "new_source": "57a2e6cd0328d383238cf299bc83c2a6479e11fc:scripts/syzygy_gov/recorder.py",
+    "versioned_signoff_cases": 13,
+    "versioned_signoff_agreements": 13,
+    "phrase_act_cases": 5,
+    "phrase_act_passed": 5,
+    "versioned_signoff_results": [
+      {
+        "case": "valid CONFIRM sign-off",
+        "expected_rc": 0,
+        "old_rc": 0,
+        "new_rc": 0,
+        "old_stdout": "recorded stub-package v1.0 sign-off regenerates exactly; applied tree verified",
+        "new_stdout": "recorded stub-package v1.0 sign-off regenerates exactly; applied tree verified",
+        "agreed": true
+      },
+      {
+        "case": "valid CONFIRM WITH EXCEPTIONS + disposition",
+        "expected_rc": 0,
+        "old_rc": 0,
+        "new_rc": 0,
+        "old_stdout": "recorded stub-package v1.0 sign-off regenerates exactly; applied tree verified",
+        "new_stdout": "recorded stub-package v1.0 sign-off regenerates exactly; applied tree verified",
+        "agreed": true
+      },
+      {
+        "case": "valid registry-entry sign-off with UTC instant + Scope A extension",
+        "expected_rc": 0,
+        "old_rc": 0,
+        "new_rc": 0,
+        "old_stdout": "recorded stub-package v1.0 sign-off regenerates exactly; applied tree verified",
+        "new_stdout": "recorded stub-package v1.0 sign-off regenerates exactly; applied tree verified",
+        "agreed": true
+      },
+      {
+        "case": "altered prose: edited body sentence in What this records",
+        "expected_rc": 1,
+        "old_rc": 1,
+        "new_rc": 1,
+        "old_stdout": "FAILED: dedicated record differs from its regeneration",
+        "new_stdout": "FAILED: dedicated record differs from its regeneration",
+        "agreed": true
+      },
+      {
+        "case": "altered prose: edited What this does not do clause",
+        "expected_rc": 1,
+        "old_rc": 1,
+        "new_rc": 1,
+        "old_stdout": "FAILED: dedicated record differs from its regeneration",
+        "new_stdout": "FAILED: dedicated record differs from its regeneration",
+        "agreed": true
+      },
+      {
+        "case": "altered prose: edited H1 record title",
+        "expected_rc": 1,
+        "old_rc": 1,
+        "new_rc": 1,
+        "old_stdout": "FAILED: dedicated record differs from its regeneration",
+        "new_stdout": "FAILED: dedicated record differs from its regeneration",
+        "agreed": true
+      },
+      {
+        "case": "altered prose: edited Scope A direction note",
+        "expected_rc": 1,
+        "old_rc": 1,
+        "new_rc": 1,
+        "old_stdout": "FAILED: dedicated record differs from its regeneration",
+        "new_stdout": "FAILED: dedicated record differs from its regeneration",
+        "agreed": true
+      },
+      {
+        "case": "mutated quote: 64-hex digest injected into Owner selection",
+        "expected_rc": 1,
+        "old_rc": 1,
+        "new_rc": 1,
+        "old_stdout": "FAILED: owner selection quote must not carry a digest; a version-tagged sign-off names the version, not bytes",
+        "new_stdout": "FAILED: owner selection quote must not carry a digest; a version-tagged sign-off names the version, not bytes",
+        "agreed": true
+      },
+      {
+        "case": "mutated review raw: Verdict changed to REVISE",
+        "expected_rc": 1,
+        "old_rc": 1,
+        "new_rc": 1,
+        "old_stdout": "FAILED: review verdict 'REVISE' is not CONFIRM or CONFIRM WITH EXCEPTIONS",
+        "new_stdout": "FAILED: review verdict 'REVISE' is not CONFIRM or CONFIRM WITH EXCEPTIONS",
+        "agreed": true
+      },
+      {
+        "case": "tampered aggregate block: altered prose in ACCEPTANCE-ACT-RECORD.md",
+        "expected_rc": 1,
+        "old_rc": 1,
+        "new_rc": 1,
+        "old_stdout": "FAILED: aggregate block differs from its regeneration",
+        "new_stdout": "FAILED: aggregate block differs from its regeneration",
+        "agreed": true
+      },
+      {
+        "case": "partial record: dedicated record deleted while aggregate remains",
+        "expected_rc": 1,
+        "old_rc": 1,
+        "new_rc": 1,
+        "old_stdout": "FAILED: partial record: record exists=False, aggregate copies=1",
+        "new_stdout": "FAILED: partial record: record exists=False, aggregate copies=1",
+        "agreed": true
+      },
+      {
+        "case": "unapplied latest version: applied artifact removed",
+        "expected_rc": 1,
+        "old_rc": 1,
+        "new_rc": 1,
+        "old_stdout": "FAILED: the latest signed version is not applied to the tree",
+        "new_stdout": "FAILED: the latest signed version is not applied to the tree",
+        "agreed": true
+      },
+      {
+        "case": "registry entry: Installed entry SHA-256 tampered on disk",
+        "expected_rc": 1,
+        "old_rc": 1,
+        "new_rc": 1,
+        "old_stdout": "FAILED: dedicated record differs from its regeneration",
+        "new_stdout": "FAILED: dedicated record differs from its regeneration",
+        "agreed": true
+      }
+    ],
+    "phrase_act_results": [
+      {
+        "key": "contract-readability-restyle",
+        "case": "valid committed flat_mirror act",
+        "expected_rc": 0,
+        "actual_rc": 0,
+        "stdout": "recorded contract-readability-restyle phrase act regenerates exactly",
+        "passed": true
+      },
+      {
+        "key": "contract-readability-restyle",
+        "case": "altered prose in dedicated record body",
+        "expected_rc": 1,
+        "actual_rc": 1,
+        "stdout": "FAILED: dedicated phrase-act record differs from its regeneration",
+        "passed": true
+      },
+      {
+        "key": "contract-readability-restyle",
+        "case": "tampered aggregate block prose",
+        "expected_rc": 1,
+        "actual_rc": 1,
+        "stdout": "FAILED: aggregate block for 'contract-readability-restyle' differs from its regeneration (exact matches=0)",
+        "passed": true
+      },
+      {
+        "key": "pwb-observer-registry-machine-ceiling",
+        "case": "valid committed sectioned_ceremony act",
+        "expected_rc": 0,
+        "actual_rc": 0,
+        "stdout": "recorded pwb-observer-registry-machine-ceiling phrase act regenerates exactly",
+        "passed": true
+      },
+      {
+        "key": "pwb-observer-registry-machine-ceiling",
+        "case": "altered prose in Effect section",
+        "expected_rc": 1,
+        "actual_rc": 1,
+        "stdout": "FAILED: dedicated phrase-act record differs from its regeneration",
+        "passed": true
+      }
+    ]
+  },
+  "gpq0_rule6_ledger_row_mutants": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest scripts/test_syzygy_gov.py",
+    "pycache_purged_before_every_mutant": true,
+    "total_mutants": 19,
+    "killed": 19,
+    "survivors": 0,
+    "mutants": [
+      {
+        "id": "M01_missing_disposition_current",
+        "function": "classify_ledger_subject",
+        "file": "scripts/syzygy_gov/manifest.py",
+        "line": 705,
+        "old": "        return {\"path\": path, \"sha256\": sha, \"disposition\": \"current\"}, None",
+        "new": "        return {\"path\": path, \"sha256\": sha}, None  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_engine_selftest_passes (scripts.test_syzygy_gov.ActRecorderTest.test_engine_selftest_passes)",
+          "AssertionError: Lists differ: ['phrase_act ledger row carries exact reco[45 chars]ion'] != []",
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: Lists differ: [{'pa[142 chars]0303'}, {'path': 'openspec/changes/cap1-truste[2180 chars]93'}] != [{'pa[142 chars]0303', 'disposition': 'current'}, {'path': 'op[2570 chars]nt'}]"
+        ]
+      },
+      {
+        "id": "M02_missing_disposition_superseded",
+        "function": "classify_ledger_subject",
+        "file": "scripts/syzygy_gov/manifest.py",
+        "line": 709,
+        "old": "        return {\"path\": path, \"sha256\": sha, \"disposition\": \"superseded\"}, next_id",
+        "new": "        return {\"path\": path, \"sha256\": sha}, next_id  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: Lists differ: [{'pa[166 chars]32ad48d04308a1b62c68217e48d254b'}] != [{'pa[166 chars]32ad48d04308a1b62c68217e48d254b', 'disposition': 'superseded'}]"
+        ]
+      },
+      {
+        "id": "M03_missing_disposition_d10",
+        "function": "classify_ledger_subject",
+        "file": "scripts/syzygy_gov/manifest.py",
+        "line": 712,
+        "old": "        return {\"path\": path, \"sha256\": sha, \"disposition\": \"d10-adopted\"}, None",
+        "new": "        return {\"path\": path, \"sha256\": sha}, None  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: Lists differ: [{'pa[324 chars]deed'}, {'path': 'openspec/changes/three-surfa[647 chars]37'}] != [{'pa[324 chars]deed', 'disposition': 'd10-adopted'}, {'path':[737 chars]ed'}]"
+        ]
+      },
+      {
+        "id": "M04_invalid_disposition_value",
+        "function": "classify_ledger_subject",
+        "file": "scripts/syzygy_gov/manifest.py",
+        "line": 705,
+        "old": "        return {\"path\": path, \"sha256\": sha, \"disposition\": \"current\"}, None",
+        "new": "        return {\"path\": path, \"sha256\": sha, \"disposition\": \"bogus\"}, None  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_engine_selftest_passes (scripts.test_syzygy_gov.ActRecorderTest.test_engine_selftest_passes)",
+          "AssertionError: Lists differ: ['phrase_act ledger row carries exact reco[45 chars]ion'] != []",
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: Lists differ: [{'pa[160 chars]n': 'bogus'}, {'path': 'openspec/changes/cap1-[2522 chars]us'}] != [{'pa[160 chars]n': 'current'}, {'path': 'openspec/changes/cap[2552 chars]nt'}]"
+        ]
+      },
+      {
+        "id": "M05_unclassified_drift_swallowed",
+        "function": "classify_ledger_subject",
+        "file": "scripts/syzygy_gov/manifest.py",
+        "line": 731,
+        "old": "    raise ValueError(\n        f\"unclassified subject drift for entry {entry_id!r}: {path} \"\n        f\"(expected {sha[:12]}, disk={disk_state})\"\n    )",
+        "new": "    return {\"path\": path, \"sha256\": sha, \"disposition\": \"current\"}, None  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_engine_selftest_passes (scripts.test_syzygy_gov.ActRecorderTest.test_engine_selftest_passes)",
+          "AssertionError: Lists differ: ['phrase_act ledger row fails closed on unclassified subject drift'] != []"
+        ]
+      },
+      {
+        "id": "M06_bad_subject_path_unprefixed_rfcs",
+        "function": "expand_manifest_subject_rows",
+        "file": "scripts/syzygy_gov/manifest.py",
+        "line": 644,
+        "old": "        if raw_path.startswith(\"rfcs/\"):",
+        "new": "        if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "ERROR: test_cli_and_record_versioned_signoff_facade_parity (scripts.test_syzygy_gov.ActRecorderTest.test_cli_and_record_versioned_signoff_facade_parity)",
+          "ValueError: unclassified subject drift for entry 'contract-readability-restyle-adoption-act': rfcs/RFC-0001-project-graph-identity-state-planes.md (expected 7ba9f6b4b36c, disk=absent)",
+          "ERROR: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "ValueError: unclassified subject drift for entry 'contract-readability-restyle-adoption-act': rfcs/RFC-0001-project-graph-identity-state-planes.md (expected 7ba9f6b4b36c, disk=absent)"
+        ]
+      },
+      {
+        "id": "M07_rfcs_candidate_mirror_omitted",
+        "function": "expand_manifest_subject_rows",
+        "file": "scripts/syzygy_gov/manifest.py",
+        "line": 646,
+        "old": "            subjects[f\"{cand_prefix}/{raw_path}\"] = sha",
+        "new": "            pass  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: Lists differ: [{'pa[30 chars]acts/rfcs/RFC-0001-project-graph-identity-stat[5359 chars]ed'}] != [{'pa[30 chars]acts/candidates/rfcs/RFC-0001-project-graph-id[11124 chars]ed'}]"
+        ]
+      },
+      {
+        "id": "M08_empty_subjects_cap1_consent",
+        "function": "render_versioned_ledger_row",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1208,
+        "old": "    if manifest_path is not None and manifest_path.name.endswith(\"-subject.json\"):",
+        "new": "    if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: Lists differ: [] != [{'path': 'openspec/changes/cap1-trusted-b[2721 chars]nt'}]"
+        ]
+      },
+      {
+        "id": "M09_vs_installed_subject_omitted",
+        "function": "render_versioned_ledger_row",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1214,
+        "old": "    elif pkg.installed is not None:",
+        "new": "    elif False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: Lists differ: [] != [{'path': '.syzygy/governance/declarations[187 chars]ed'}]"
+        ]
+      },
+      {
+        "id": "M10_vs_txt_manifest_subjects_omitted",
+        "function": "render_versioned_ledger_row",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1218,
+        "old": "    elif manifest_path is not None and manifest_path.suffix == \".txt\":",
+        "new": "    elif False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: Lists differ: [] != [{'path': 'openspec/changes/polaris-projec[2134 chars]ed'}]"
+        ]
+      },
+      {
+        "id": "M11_vs_applied_subjects_omitted",
+        "function": "render_versioned_ledger_row",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1222,
+        "old": "    elif pkg.applied_subjects:",
+        "new": "    elif False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: Lists differ: [] != [{'path': 'openspec/changes/three-surface-[1073 chars]ed'}]"
+        ]
+      },
+      {
+        "id": "M12_vs_manifest_sitting_included",
+        "function": "render_versioned_ledger_row",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1198,
+        "old": "        if (\"MANIFEST\" in sname or sname.endswith(\"-subject.json\")) and (\n            \"SITTING-MANIFEST\" not in sname\n        ) and (root / pkg.subject).is_file():",
+        "new": "        if (\"MANIFEST\" in sname or sname.endswith(\"-subject.json\")) and (\n            True  # mutant\n        ) and (root / pkg.subject).is_file():",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: {'path': '.syzygy/governance/contracts/ca[149 chars]b56'} != None : manifest mismatch: PUBLIC-GIT-SOURCE-ACQUISITION-LOCAL-AGENT-SIGNOFF-v1.0.md"
+        ]
+      },
+      {
+        "id": "M13_vs_manifest_forced_null",
+        "function": "render_versioned_ledger_row",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1202,
+        "old": "    manifest_info = (\n        {\"path\": manifest_path.as_posix(), \"sha256\": sha256_file(root / manifest_path)}\n        if manifest_path is not None\n        else None\n    )",
+        "new": "    manifest_info = None  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "ERROR: test_engine_selftest_passes (scripts.test_syzygy_gov.ActRecorderTest.test_engine_selftest_passes)",
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: None != {'path': 'docs/evidence/cap1-trusted-boot[121 chars]82a'} : manifest mismatch: CAP1-TRUSTED-BOOTSTRAP-CONSENT-SIGNOFF-v1.0.md"
+        ]
+      },
+      {
+        "id": "M14_pa_manifest_mismatch_machine_ceiling",
+        "function": "render_phrase_ledger_row",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1962,
+        "old": "        if desc.ledger_manifest\n        else None",
+        "new": "        if True  # mutant\n        else None",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: {'path': '.syzygy/governance/contracts/ca[174 chars]ac1'} != None : manifest mismatch: pwb-observer-registry-machine-ceiling"
+        ]
+      },
+      {
+        "id": "M15_pa_manifest_forced_null",
+        "function": "render_phrase_ledger_row",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1962,
+        "old": "        if desc.ledger_manifest\n        else None",
+        "new": "        if False  # mutant\n        else None",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "ERROR: test_engine_selftest_passes (scripts.test_syzygy_gov.ActRecorderTest.test_engine_selftest_passes)",
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: None != {'path': '.syzygy/governance/contracts/ca[144 chars]134'} : manifest mismatch: contract-readability-restyle"
+        ]
+      },
+      {
+        "id": "M16_pa_d10_base_section_leaked",
+        "function": "render_phrase_ledger_row",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1970,
+        "old": "        if (\n            desc.manifest_path.as_posix() == D10_MANIFEST\n            or {\"[package]\", \"[base]\"} <= set(man_text.splitlines())\n        ):",
+        "new": "        if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "ERROR: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "ValueError: unclassified subject drift for entry 'governance-simplification-d10-act': .github/workflows/governance-docs.yml (expected 053646ade63b, disk=present)"
+        ]
+      },
+      {
+        "id": "M17_pa_manifest_row_target_omitted",
+        "function": "render_phrase_ledger_row",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1966,
+        "old": "    if desc.digest_source == \"manifest_row\" and desc.digest_target:",
+        "new": "    if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_engine_selftest_passes (scripts.test_syzygy_gov.ActRecorderTest.test_engine_selftest_passes)",
+          "AssertionError: Lists differ: ['phrase_act ledger row carries exact reco[113 chars]ift'] != []",
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: Lists differ: [] != [{'path': '.syzygy/governance/policies/POL[161 chars]ed'}]"
+        ]
+      },
+      {
+        "id": "M18_unsorted_subjects",
+        "function": "_resolve_ledger_subjects",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1158,
+        "old": "    for p, sha in sorted(raw_subjects.items()):",
+        "new": "    for p, sha in raw_subjects.items():  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "FAIL: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "AssertionError: Lists differ: [{'pa[30 chars]acts/rfcs/RFC-0001-project-graph-identity-stat[11124 chars]ed'}] != [{'pa[30 chars]acts/candidates/rfcs/RFC-0001-project-graph-id[11124 chars]ed'}]"
+        ]
+      },
+      {
+        "id": "M19_skip_later_supersession",
+        "function": "_resolve_ledger_subjects",
+        "file": "scripts/syzygy_gov/recorder.py",
+        "line": 1141,
+        "old": "    if resolved_order > 0:",
+        "new": "    if False:  # mutant",
+        "returncode": 1,
+        "killed": true,
+        "failure_summary": [
+          "ERROR: test_golden_byte_identity_all_committed_shapes (scripts.test_syzygy_gov.ActRecorderTest.test_golden_byte_identity_all_committed_shapes)",
+          "ValueError: unclassified subject drift for entry 'public-git-source-acquisition-local-agent-signoff-v1-0': .syzygy/governance/declarations/adapter-registry/POLARIS-PUBLIC-GIT-SOURCE-ACQUISITION-LOCAL-AGENT-CANDIDATE.json (expected 917aecc766f0, disk=present)"
+        ]
+      }
+    ]
+  },
+  "pre_existing_build_act_ledger_typo_note": "[Observed] scripts/build_act_ledger.py:160 maps PWB-OBSERVER-REGISTRY-MACHINE-CEILING-ACT.md to PWB-REGISTRY-MACHINE-CEILING-MANIFEST.txt, whereas the committed manifest file on disk is PWB-REGISTRY-MACHINE-CEILING-AMENDMENT-MANIFEST.txt, causing act_ledger.json to store manifest=null on pwb-observer-registry-machine-ceiling-act. Left untouched in syzygy-bpyt.3.6 so scripts/syzygy_gov/act_ledger.json and PROJECT-STATUS.md stay byte-identical; phrase-acts.json declares explicit ledger_manifest=false to match act_ledger.json, and the build_act_ledger.py:160 typo is reported as a follow-up.",
+  "gpq0_non_blocking_owner_notice_for_syzygy_bpyt_10": "Non-blocking owner notice (GP-Q0, syzygy-bpyt.3.6 / GT-6, bound code commit 57a2e6cd0328d383238cf299bc83c2a6479e11fc, for cycle report syzygy-bpyt.10): Aligned scripts/syzygy_gov/recorder.py render_versioned_ledger_row() and render_phrase_ledger_row() with scripts/build_act_ledger.py and scripts/check_act_ledger.py via shared pure helpers in scripts/syzygy_gov/manifest.py (VALID_LEDGER_DISPOSITIONS, expand_manifest_subject_rows, classify_ledger_subject), fixing all 24/34 divergences found by gen-1 reconciliation syzygy-bpyt.3.5 (subject dispositions, CAP1-TRUSTED-BOOTSTRAP-CONSENT-SIGNOFF-v1.0.md 15 subjects, contract-readability-restyle 58 repo-relative rfcs/ mirrors, governance-simplification-d10 33 [package]-only subjects, general-trusted-bootstrap-authorization sorted subject order, and pwb-observer-registry-machine-ceiling null ledger manifest matching act_ledger.json). All 34/34 rendered rows (27 versioned sign-offs + 7 phrase acts) match scripts/syzygy_gov/act_ledger.json field-for-field (including order, manifest, review_raws, subjects with valid dispositions, and superseded_by) and pass check_act_ledger.verify_ledger() with 0 findings when substituted into the full ledger. Existing ActRecorderTest.test_golden_byte_identity_all_committed_shapes was widened in place (Tests: +0 ~1 -0). Zero edits under .syzygy/**, openspec/**, scripts/syzygy_gov/act_ledger.json, PROJECT-STATUS.md, or frozen scripts/record_*.py. GP-Q0 elevated checks passed: 13/13 old-vs-new versioned-signoff differential cases + 5/5 phrase-act altered-prose cases agreed 100%, and 19/19 fresh-bytecode Rule-6 ledger-row mutants were killed (0 survivors); verified on Python 3.10.22 and Python 3.14.4. No owner action is required; to revert after landing on main, run `git revert -m 1` on the syzygy-bpyt.3.6 merge commit."
+}
