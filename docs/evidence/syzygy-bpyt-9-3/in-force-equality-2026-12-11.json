@@ -1,15 +1,15 @@
 {
   "title": "syzygy-bpyt.9.3 AC #1 in-force set equality proof (pre-change PROJECT-STATUS.md vs generated PROJECT-STATUS.md)",
   "bead": "syzygy-bpyt.9.3",
-  "base_commit": "d47ec469917845e339bc460a0d9f217c2d2d7d1b",
-  "commit": "d7edf2141828745dad4bd1025a9e11b40436977b",
+  "base_commit": "84c915221d510d3e85e747dffe42cbae7bcd3f58",
+  "commit": "c64de24f18dfd41ffb4534697d1cf93a1b9fd269",
   "subject": [
     "PROJECT-STATUS.md",
     "scripts/build_project_status.py"
   ],
   "subjectSha256": {
     "origin/main:PROJECT-STATUS.md": "093d9a17a7047d6a8ac3469dadb73e8d590627ea3c82e603514afae78cc29c2e",
-    "PROJECT-STATUS.md": "6594cd979f25c07f60034ee6a0e1c4f565645ae433afda265afafe4fda97a422",
+    "PROJECT-STATUS.md": "069508e4a73f1333296c926879e2ba08b1c2f8ed94fbd803644605d0b29a65c9",
     "scripts/build_project_status.py": "c239b93ff0ee4544b136c34906537da0f87f9497f951c9e52ce8de3633353e1d"
   },
   "metrics": {
@@ -49,8 +49,8 @@
   "generated_stamp": {
     "owner_acts_as_of": "2026-12-07",
     "ledger_sha256": "aef9995ced7c",
-    "inputs_sha256": "d01e52ff155b",
-    "git_blobs_sha256": "e9418f95232f",
+    "inputs_sha256": "f3f2d4fd7adb",
+    "git_blobs_sha256": "fd5972b19a62",
     "total_rows": 33,
     "performed_act_rows": 15,
     "standing_rows": 18

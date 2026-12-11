@@ -1,14 +1,14 @@
 {
   "title": "syzygy-bpyt.9.3 rule-6 mutants (post-review): PROJECT-STATUS.md generator and --check predicates",
   "bead": "syzygy-bpyt.9.3",
-  "commit": "d7edf2141828745dad4bd1025a9e11b40436977b",
+  "commit": "c64de24f18dfd41ffb4534697d1cf93a1b9fd269",
   "subject": [
     "scripts/build_project_status.py",
     "PROJECT-STATUS.md"
   ],
   "subjectSha256": {
     "scripts/build_project_status.py": "c239b93ff0ee4544b136c34906537da0f87f9497f951c9e52ce8de3633353e1d",
-    "PROJECT-STATUS.md": "6594cd979f25c07f60034ee6a0e1c4f565645ae433afda265afafe4fda97a422"
+    "PROJECT-STATUS.md": "069508e4a73f1333296c926879e2ba08b1c2f8ed94fbd803644605d0b29a65c9"
   },
   "unmutatedRunsGreen": true,
   "unmutatedRunsIdentical": true,
@@ -16,14 +16,14 @@
     {
       "attempt": 1,
       "check_exit": 0,
-      "check_output": "OK    PROJECT-STATUS.md matches regeneration (33 in-force entries, owner acts as-of 2026-12-07, inputs sha256:d01e52ff155b, 80/150 lines)",
+      "check_output": "OK    PROJECT-STATUS.md matches regeneration (33 in-force entries, owner acts as-of 2026-12-07, inputs sha256:f3f2d4fd7adb, 80/150 lines)",
       "selftest_exit": 0,
       "selftest_summary": "selftest: 23/23 passed"
     },
     {
       "attempt": 2,
       "check_exit": 0,
-      "check_output": "OK    PROJECT-STATUS.md matches regeneration (33 in-force entries, owner acts as-of 2026-12-07, inputs sha256:d01e52ff155b, 80/150 lines)",
+      "check_output": "OK    PROJECT-STATUS.md matches regeneration (33 in-force entries, owner acts as-of 2026-12-07, inputs sha256:f3f2d4fd7adb, 80/150 lines)",
       "selftest_exit": 0,
       "selftest_summary": "selftest: 23/23 passed"
     }
@@ -49,7 +49,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P2 exact 150-line page fails (<150 ceiling)"
+        "P2 exact 150-line page fails (<150 ceiling): expected 'exceeding the <150-line ceiling', got []"
       ]
     },
     {
@@ -64,7 +64,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P2 exact 149-line page passes (<150 ceiling)"
+        "P2 exact 149-line page passes (<150 ceiling): ['PROJECT-STATUS.md has 149 lines, exceeding the <150-line ceiling (max 149)']"
       ]
     },
     {
@@ -79,7 +79,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P1 duplicate marker pair fails"
+        "P1 duplicate marker pair fails: expected 'markers invalid', got []"
       ]
     },
     {
@@ -94,7 +94,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P1 inverted BEGIN/END markers fail"
+        "P1 inverted BEGIN/END markers fail: expected 'inverted markers', got ['PROJECT-STATUS.md acts-in-force table differs from regeneration (run `python3 scripts/build_project_status.py`)']"
       ]
     },
     {
@@ -109,11 +109,11 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "single-commit atomic governed edit + regenerated status passes --check cleanly",
-        "P5 stale Owner-acts As-of stamp fails",
-        "P6 altered generated table row fails",
-        "P4 added doctrine amendment trips drift check",
-        "P5 uncommitted source byte edit trips content digests"
+        "single-commit atomic governed edit + regenerated status passes --check cleanly: dirty_findings=0, post_commit_findings=0",
+        "P5 stale Owner-acts As-of stamp fails: expected 'status stamp differs from regeneration', got []",
+        "P6 altered generated table row fails: expected 'acts-in-force table differs from regeneration', got []",
+        "P4 added doctrine amendment trips drift check: expected 'differs from regeneration', got []",
+        "P5 uncommitted source byte edit trips content digests: expected 'status stamp differs from regeneration', got []"
       ]
     },
     {
@@ -128,7 +128,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P6b broken link in generated block detected"
+        "P6b broken link in generated block detected: expected 'links absent path: nonexistent/missing.md', got ['PROJECT-STATUS.md acts-in-force table differs from regeneration (run `python3 scripts/build_project_status.py`)']"
       ]
     },
     {
@@ -143,7 +143,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P7 unqualified backticked status in generated table fails"
+        "P7 unqualified backticked status in generated table fails: expected 'unqualified backticked `status`', got []"
       ]
     },
     {
@@ -158,7 +158,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P4 title exceeding TITLE_MAX fails closed"
+        "P4 title exceeding TITLE_MAX fails closed: expected 'exceeds TITLE_MAX', got ['PROJECT-STATUS.md status stamp differs from regeneration (run `python3 scripts/build_project_status.py`)', 'PROJECT-STATUS.md acts-in-force table differs from regeneration (run `python3 scripts/build_project_status.py`)']"
       ]
     },
     {
@@ -173,7 +173,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P3 bad act ledger schema fails closed"
+        "P3 bad act ledger schema fails closed: expected 'act ledger schema mismatch', got ['PROJECT-STATUS.md status stamp differs from regeneration (run `python3 scripts/build_project_status.py`)']"
       ]
     },
     {
@@ -188,7 +188,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes"
+        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes: findings=0, rows=20, d10_paths=4"
       ]
     },
     {
@@ -203,7 +203,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes"
+        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes: findings=0, rows=21, d10_paths=3"
       ]
     },
     {
@@ -218,7 +218,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes"
+        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes: findings=0, rows=21, d10_paths=3"
       ]
     },
     {
@@ -233,8 +233,8 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes",
-        "P3 missing A-442 fails closed on archived Polaris v1 act"
+        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes: findings=0, rows=21, d10_paths=3",
+        "P3 missing A-442 fails closed on archived Polaris v1 act: expected 'A-442 is absent', got []"
       ]
     },
     {
@@ -249,7 +249,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P3 missing A-442 fails closed on archived Polaris v1 act"
+        "P3 missing A-442 fails closed on archived Polaris v1 act: expected 'A-442 is absent', got []"
       ]
     },
     {
@@ -264,7 +264,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P3 missing D10 manifest fails closed"
+        "P3 missing D10 manifest fails closed: expected 'D10 manifest absent', got ['derivation error: stamp source absent: .syzygy/governance/contracts/candidates/governance-simplification-d10/MANIFEST.txt']"
       ]
     },
     {
@@ -279,7 +279,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P4 empty doctrine amendment log fails closed"
+        "P4 empty doctrine amendment log fails closed: expected 'zero doctrine amendment rows', got ['derivation error: max() iterable argument is empty']"
       ]
     },
     {
@@ -294,7 +294,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P4 missing craft D2 approval marker fails closed"
+        "P4 missing craft D2 approval marker fails closed: expected 'owner approval D2 marker absent', got ['PROJECT-STATUS.md status stamp differs from regeneration (run `python3 scripts/build_project_status.py`)']"
       ]
     },
     {
@@ -309,7 +309,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P4 unparseable SDR definitions fail closed"
+        "P4 unparseable SDR definitions fail closed: unexpected IndexError: list index out of range"
       ]
     },
     {
@@ -324,7 +324,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P4 missing MIT license marker fails closed"
+        "P4 missing MIT license marker fails closed: expected 'MIT license choice absent', got ['PROJECT-STATUS.md status stamp differs from regeneration (run `python3 scripts/build_project_status.py`)']"
       ]
     },
     {
@@ -339,7 +339,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "P4 missing pre-launch sitting heading fails closed"
+        "P4 missing pre-launch sitting heading fails closed: expected 'sitting heading(s) missing', got ['PROJECT-STATUS.md status stamp differs from regeneration (run `python3 scripts/build_project_status.py`)']"
       ]
     },
     {
@@ -354,7 +354,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes"
+        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes: findings=0, rows=20, d10_paths=3"
       ]
     },
     {
@@ -369,7 +369,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes"
+        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes: findings=0, rows=20, d10_paths=3"
       ]
     },
     {
@@ -384,7 +384,7 @@
       "exitCode": 1,
       "killed": true,
       "failedCases": [
-        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes"
+        "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes: findings=0, rows=20, d10_paths=3"
       ]
     },
     {
@@ -392,7 +392,7 @@
       "family": "live-check",
       "predicate": "P5",
       "file": "PROJECT-STATUS.md",
-      "subjectSha256": "6594cd979f25c07f60034ee6a0e1c4f565645ae433afda265afafe4fda97a422",
+      "subjectSha256": "069508e4a73f1333296c926879e2ba08b1c2f8ed94fbd803644605d0b29a65c9",
       "old": "Owner acts as-of: `2026-12-07`",
       "new": "Owner acts as-of: `2026-09-15`",
       "command": "python3 scripts/build_project_status.py --check",
@@ -407,7 +407,7 @@
       "family": "live-check",
       "predicate": "P6",
       "file": "PROJECT-STATUS.md",
-      "subjectSha256": "6594cd979f25c07f60034ee6a0e1c4f565645ae433afda265afafe4fda97a422",
+      "subjectSha256": "069508e4a73f1333296c926879e2ba08b1c2f8ed94fbd803644605d0b29a65c9",
       "old": "| Launch-gate v2.5 / schema 2.1 | `2026-09-15` | owner approval | Capability 1 launch-gate v2.5 / schema 2.1; 2 paths | [`LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md`](.syzygy/governance/decisions/LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md) |\n",
       "new": "",
       "command": "python3 scripts/build_project_status.py --check",
@@ -422,7 +422,7 @@
       "family": "live-check",
       "predicate": "P2",
       "file": "PROJECT-STATUS.md",
-      "subjectSha256": "6594cd979f25c07f60034ee6a0e1c4f565645ae433afda265afafe4fda97a422",
+      "subjectSha256": "069508e4a73f1333296c926879e2ba08b1c2f8ed94fbd803644605d0b29a65c9",
       "old": "- **No result figures are quoted on this page.** Run the command.",
       "new": "- **No result figures are quoted on this page.** Run the command.\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->\n<!-- pad -->",
       "command": "python3 scripts/build_project_status.py --check",
@@ -437,7 +437,7 @@
       "family": "live-check",
       "predicate": "P1",
       "file": "PROJECT-STATUS.md",
-      "subjectSha256": "6594cd979f25c07f60034ee6a0e1c4f565645ae433afda265afafe4fda97a422",
+      "subjectSha256": "069508e4a73f1333296c926879e2ba08b1c2f8ed94fbd803644605d0b29a65c9",
       "old": "<!-- GENERATED:ACTS-IN-FORCE:END -->",
       "new": "",
       "command": "python3 scripts/build_project_status.py --check",
