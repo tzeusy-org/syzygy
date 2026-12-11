@@ -660,9 +660,13 @@ def selftest():
 
     def _seeded():
         head = "## Open, and only the owner can dispose\n"
-        sep = "|---|---|---|---|\n"
+        sep = "|---|---|---|---|---|\n"
         j = base_queue.index(sep, base_queue.index(head)) + len(sep)
-        return base_queue[:j] + f"| {SYN} | synthetic open row | test | test |\n" + base_queue[j:]
+        return (
+            base_queue[:j]
+            + f"| {SYN} | Pending | synthetic open row | test | test |\n"
+            + base_queue[j:]
+        )
 
     seeded = _seeded()
     assert SYN in open_decisions(seeded), "the synthetic row is not read as open"
