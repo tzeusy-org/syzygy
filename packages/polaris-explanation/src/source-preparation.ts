@@ -82,9 +82,19 @@ const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T
 function validRedacted(value: unknown): RedactedSource | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
   const { bytes, detectors, withheldLines } = value as { bytes?: unknown; detectors?: unknown; withheldLines?: unknown };
-  if (typeof bytes !== 'object' || bytes === null || Array.isArray(bytes) || typeof (bytes as { byteLength?: unknown }).byteLength !== 'number') return undefined;
-  const raw = bytes as Uint8Array;
-  if (raw.includes(0) || decodeUtf8(raw) === undefined) return undefined;
+  if (typeof bytes !== 'object' || bytes === null || Array.isArray(bytes)) return undefined;
+  const view = bytes as { BYTES_PER_ELEMENT?: unknown; byteLength?: unknown; byteOffset?: unknown; length?: unknown };
+  if (
+    view.BYTES_PER_ELEMENT !== 1
+    || typeof view.byteLength !== 'number'
+    || typeof view.byteOffset !== 'number'
+    || typeof view.length !== 'number'
+    || view.byteLength !== view.length
+  ) {
+    return undefined;
+  }
+  const copy = Uint8Array.from(bytes as Uint8Array);
+  if (copy.byteLength !== view.byteLength || copy.includes(0) || decodeUtf8(copy) === undefined) return undefined;
   if (!Array.isArray(detectors) || detectors.length === 0 || detectors.some((id) => typeof id !== 'string' || id.length === 0)) return undefined;
   if (!Array.isArray(withheldLines) || withheldLines.length === 0) return undefined;
   let previous = 0;
@@ -94,7 +104,7 @@ function validRedacted(value: unknown): RedactedSource | undefined {
     previous = line;
   }
   return {
-    bytes: Uint8Array.from(raw),
+    bytes: copy,
     detectors: [...(detectors as readonly string[])],
     withheldLines: [...(withheldLines as readonly number[])],
   };
@@ -109,16 +119,20 @@ function decisionOf(screen: SourceScreen, file: SourceFile): SourceDecision {
   } catch {
     return { admit: false, class: 'unclassifiable-excluded' };
   }
-  if (typeof decision !== 'object' || decision === null) return { admit: false, class: 'unclassifiable-excluded' };
-  const { admit, class: withheldAs, redacted } = decision as { admit?: unknown; class?: unknown; redacted?: unknown };
-  if (admit === true && (withheldAs === undefined || oneOf(CONTENT_CLASSES, withheldAs))) {
-    if (redacted === undefined) return withheldAs === undefined ? { admit: true } : { admit: true, class: withheldAs };
-    const checked = validRedacted(redacted);
-    if (checked === undefined) return { admit: false, class: 'unclassifiable-excluded' };
-    return withheldAs === undefined ? { admit: true, redacted: checked } : { admit: true, class: withheldAs, redacted: checked };
+  try {
+    if (typeof decision !== 'object' || decision === null) return { admit: false, class: 'unclassifiable-excluded' };
+    const { admit, class: withheldAs, redacted } = decision as { admit?: unknown; class?: unknown; redacted?: unknown };
+    if (admit === true && (withheldAs === undefined || oneOf(CONTENT_CLASSES, withheldAs))) {
+      if (redacted === undefined) return withheldAs === undefined ? { admit: true } : { admit: true, class: withheldAs };
+      const checked = validRedacted(redacted);
+      if (checked === undefined) return { admit: false, class: 'unclassifiable-excluded' };
+      return withheldAs === undefined ? { admit: true, redacted: checked } : { admit: true, class: withheldAs, redacted: checked };
+    }
+    if (admit === false && oneOf(WITHHOLDING, withheldAs)) return { admit: false, class: withheldAs };
+    return { admit: false, class: 'unclassifiable-excluded' };
+  } catch {
+    return { admit: false, class: 'unclassifiable-excluded' };
   }
-  if (admit === false && oneOf(WITHHOLDING, withheldAs)) return { admit: false, class: withheldAs };
-  return { admit: false, class: 'unclassifiable-excluded' };
 }
 
 /** An excluded file's path as the record holds it: redacted where the policy matches it, and withheld whole when the screen fails. */

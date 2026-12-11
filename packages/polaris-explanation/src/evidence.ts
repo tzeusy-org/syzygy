@@ -11,7 +11,6 @@
 import { decodeUtf8 } from '@syzygy/support';
 import type { ReferenceFailure } from './vocabulary.js';
 import { at as charAt } from './keyed.js';
-import { WITHHELD_LINE_MARKER } from './screening.js';
 
 /** The source a run admitted at its pin: each admitted path's bytes (line-preserving redacted text for `redacted-span` files),
  * every path it excluded whole, the withheld 1-based line numbers of any `redacted-span` file, and an optional detector
@@ -80,6 +79,40 @@ export function quotationMatches(quotation: string, cited: string): boolean {
   return source.endsWith(last) && lastAt >= at && between(source, lastAt);
 }
 
+/** Maps 1-based CR/CRLF/LF withheld line numbers (as `screening.ts` records) onto the 1-based LF line numbers that
+ * `resolveReference` indexes against `text`. When `text` contains no `\r`, the two numberings are identical. */
+function withheldLfLines(text: string, withheld: ReadonlySet<number>): ReadonlySet<number> {
+  if (!text.includes('\r')) return withheld;
+  const mapped = new Set<number>();
+  let policyLine = 1;
+  let lfLine = 1;
+  let index = 0;
+  while (index < text.length) {
+    if (withheld.has(policyLine)) mapped.add(lfLine);
+    while (index < text.length) {
+      const ch = charAt(text, index);
+      if (ch === '\r') {
+        if (charAt(text, index + 1) === '\n') {
+          index += 2;
+          lfLine += 1;
+        } else {
+          index += 1;
+        }
+        policyLine += 1;
+        break;
+      }
+      if (ch === '\n') {
+        index += 1;
+        lfLine += 1;
+        policyLine += 1;
+        break;
+      }
+      index += 1;
+    }
+  }
+  return mapped;
+}
+
 /** Resolves one reference, with the quotation it claims or null. */
 export function resolveReference(reference: string, quotation: string | null, source: AdmittedSource): ReferenceOutcome {
   const parsed = parseReference(reference);
@@ -101,16 +134,14 @@ export function resolveReference(reference: string, quotation: string | null, so
   }
   const withheld = source.withheldLines?.get(parsed.path);
   if (withheld !== undefined && withheld.size > 0) {
+    const withheldLf = withheldLfLines(text, withheld);
     for (let line = parsed.start; line <= parsed.end; line += 1) {
-      if (withheld.has(line)) {
+      if (withheldLf.has(line)) {
         return { result: 'fails', reason: 'excluded-content', detail: `${parsed.path} lines ${parsed.start}-${parsed.end} include a line withheld by secret screening` };
       }
     }
   }
   const cited = lines.slice(parsed.start - 1, parsed.end).map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line)).join('\n');
-  if (withheld !== undefined && withheld.size > 0 && cited.includes(WITHHELD_LINE_MARKER)) {
-    return { result: 'fails', reason: 'excluded-content', detail: `${parsed.path} lines ${parsed.start}-${parsed.end} include a line withheld by secret screening` };
-  }
   if (source.screenText !== undefined) {
     let clean = false;
     try {

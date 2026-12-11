@@ -87,7 +87,34 @@ describe('citations into a redacted-span source file (PEX-REQ-020, 0.2.13)', () 
     });
   });
 
-  it('fails closed with excluded-content when bare-CR line splitting places a redaction marker inside the cited slice', () => {
+  it('maps bare-CR policy withheld lines onto LF line numbers so withheld lines fail and clean trailing lines resolve (Probe 1A)', () => {
+    // Policy CR/CRLF/LF lines: 1="line1a\r", 2="line1b\n", 3=guard before (withheld), 4=matched (withheld), 5=guard after (withheld), 6="clean_final_line\n".
+    // LF lines:                1="line1a\rline1b",         2=withheld,                3=withheld,           4=withheld,               5="clean_final_line".
+    const mixedText = [
+      'line1a\rline1b',
+      WITHHELD_LINE_MARKER,
+      WITHHELD_LINE_MARKER,
+      WITHHELD_LINE_MARKER,
+      'clean_final_line',
+    ].join('\n') + '\n';
+    const mixedSource = {
+      admitted: new Map([['src/mixed.py', new TextEncoder().encode(mixedText)]]),
+      excluded: new Set<string>(),
+      withheldLines: new Map<string, ReadonlySet<number>>([['src/mixed.py', new Set([3, 4, 5])]]),
+    };
+    expect(resolveReference('src/mixed.py#L1', null, mixedSource)).toEqual({
+      result: 'resolves', path: 'src/mixed.py', start: 1, end: 1, cited: 'line1a\rline1b', redactedLines: 3,
+    });
+    for (const [ref, range] of [['src/mixed.py#L2', '2-2'], ['src/mixed.py#L3', '3-3'], ['src/mixed.py#L4', '4-4'], ['src/mixed.py#L1-L2', '1-2'], ['src/mixed.py#L4-L5', '4-5']] as const) {
+      expect(resolveReference(ref, null, mixedSource), ref).toEqual({
+        result: 'fails', reason: 'excluded-content', detail: `src/mixed.py lines ${range} include a line withheld by secret screening`,
+      });
+    }
+    expect(resolveReference('src/mixed.py#L5', 'clean_final_line', mixedSource)).toEqual({
+      result: 'resolves', path: 'src/mixed.py', start: 5, end: 5, cited: 'clean_final_line', redactedLines: 3,
+    });
+
+    // All-CR file: policy line 2 is withheld and lies inside LF line 1 -> #L1 fails excluded-content.
     const bareCrSource = {
       admitted: new Map([['src/cr.py', new TextEncoder().encode(`line 1\r${WITHHELD_LINE_MARKER}\rline 3`)]]),
       excluded: new Set<string>(),
@@ -96,6 +123,47 @@ describe('citations into a redacted-span source file (PEX-REQ-020, 0.2.13)', () 
     expect(resolveReference('src/cr.py#L1', null, bareCrSource)).toEqual({
       result: 'fails', reason: 'excluded-content', detail: 'src/cr.py lines 1-1 include a line withheld by secret screening',
     });
+
+    // CRLF file preserves 1-to-1 line alignment between policy lines and LF lines.
+    const crlfText = `line 1\r\n${WITHHELD_LINE_MARKER}\r\n${WITHHELD_LINE_MARKER}\r\n${WITHHELD_LINE_MARKER}\r\nclean 5\r\n`;
+    const crlfSource = {
+      admitted: new Map([['src/crlf.py', new TextEncoder().encode(crlfText)]]),
+      excluded: new Set<string>(),
+      withheldLines: new Map<string, ReadonlySet<number>>([['src/crlf.py', new Set([2, 3, 4])]]),
+    };
+    expect(resolveReference('src/crlf.py#L1', 'line 1', crlfSource)).toEqual({
+      result: 'resolves', path: 'src/crlf.py', start: 1, end: 1, cited: 'line 1', redactedLines: 3,
+    });
+    expect(resolveReference('src/crlf.py#L2', null, crlfSource)).toEqual({
+      result: 'fails', reason: 'excluded-content', detail: 'src/crlf.py lines 2-2 include a line withheld by secret screening',
+    });
+    expect(resolveReference('src/crlf.py#L5', 'clean 5', crlfSource)).toEqual({
+      result: 'resolves', path: 'src/crlf.py', start: 5, end: 5, cited: 'clean 5', redactedLines: 3,
+    });
+  });
+
+  it('resolves a clean line literally containing WITHHELD_LINE_MARKER while failing actual withheld lines (Probe 1C)', () => {
+    const body = [
+      `note = "${WITHHELD_LINE_MARKER}"`,
+      'clean line 2',
+      WITHHELD_LINE_MARKER,
+      WITHHELD_LINE_MARKER,
+      WITHHELD_LINE_MARKER,
+      'clean line 6',
+    ].join('\n') + '\n';
+    const source = {
+      admitted: new Map([['src/literal.py', new TextEncoder().encode(body)]]),
+      excluded: new Set<string>(),
+      withheldLines: new Map<string, ReadonlySet<number>>([['src/literal.py', new Set([3, 4, 5])]]),
+    };
+    expect(resolveReference('src/literal.py#L1', `note = "${WITHHELD_LINE_MARKER}"`, source)).toEqual({
+      result: 'resolves', path: 'src/literal.py', start: 1, end: 1, cited: `note = "${WITHHELD_LINE_MARKER}"`, redactedLines: 3,
+    });
+    for (const [ref, range] of [['src/literal.py#L3', '3-3'], ['src/literal.py#L4', '4-4'], ['src/literal.py#L5', '5-5']] as const) {
+      expect(resolveReference(ref, null, source), ref).toEqual({
+        result: 'fails', reason: 'excluded-content', detail: `src/literal.py lines ${range} include a line withheld by secret screening`,
+      });
+    }
   });
 
   it('re-screens the cited text via screenText and fails closed with excluded-content on a match or fault', () => {
