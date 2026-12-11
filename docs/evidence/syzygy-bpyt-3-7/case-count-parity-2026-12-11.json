@@ -1,0 +1,510 @@
+{
+  "schema": "syzygy-gt8-convergence-parity/1",
+  "package": "package:m1b-gt8-convergence",
+  "beads": [
+    "syzygy-bpyt.3.7",
+    "syzygy-bpyt.3.8"
+  ],
+  "date": "2026-12-11",
+  "baseline_commit": "bbeb60056385af2ef432bc75acd3e0d138b01086",
+  "subject_commit": "a73ca083ef313b8dc9c765a8c530dfadaf22c5c1",
+  "battery": {
+    "manifest": "scripts/battery.json",
+    "manifest_sha256": "e9107397148fd205dce8b02b6067c8f26aa8518e73fc7325e71ccb91fee01c4f",
+    "commands_before": 33,
+    "commands_after": 32,
+    "single_unittest_command": "python3 -m unittest discover -s scripts/tests",
+    "clean_clone_summary": "battery: 32 ok, 0 failed, 32 commands (31 checks, 1 orientation) across 7 stages (39.39s)"
+  },
+  "case_count_parity": {
+    "baseline_breakdown": {
+      "existing_scripts_tests_15_modules": 494,
+      "scripts_test_syzygy_gov": 23,
+      "loose_test_adoption_collisions": 15,
+      "loose_test_polaris_reading_plan": 5,
+      "loose_test_spent_round_routing": 9,
+      "embedded_record_versioned_signoff": 181,
+      "embedded_syzygy_gov_package_engine_and_order": 34,
+      "embedded_syzygy_gov_recorder_engine": 25,
+      "embedded_repin_tree_framing": 56,
+      "embedded_dossier_v1_7": 19,
+      "embedded_loaded_profile_pure_python_plus_hermetic_witness": 103,
+      "expected_total": 964
+    },
+    "py314": {
+      "python_version": "3.14.4",
+      "total_tests": 964,
+      "unique_ids": 964,
+      "duplicate_ids": 0,
+      "tests_run": 964,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "was_successful": true,
+      "by_module": {
+        "support": 417,
+        "test_adoption_collisions": 15,
+        "test_build_capability_1_spec_dependencies": 13,
+        "test_build_directive_register": 30,
+        "test_build_evidence_index": 36,
+        "test_build_polaris_explanation_spec_dependencies": 5,
+        "test_build_polaris_project_wide_spec_dependencies": 3,
+        "test_build_project_status": 23,
+        "test_build_pwb_registry_loaded_profile_amendment": 1,
+        "test_build_three_surface_poc_spec_dependencies": 7,
+        "test_check_act_ledger": 20,
+        "test_check_docs_review_campaign_partition": 36,
+        "test_check_governance": 225,
+        "test_check_merge_conflict_markers": 12,
+        "test_check_polaris_explanation_spec": 11,
+        "test_check_polaris_response_ceiling_reading": 41,
+        "test_check_quotations": 20,
+        "test_polaris_reading_plan": 5,
+        "test_run_battery": 12,
+        "test_spent_round_routing_behavior": 9,
+        "test_syzygy_gov": 23
+      },
+      "by_class": {
+        "support.BuildPolarisDossierLocalAgentModeV17Test": 19,
+        "support.BuildPwbBehaviorContractRepinTreeFramingTest": 56,
+        "support.BuildPwbRegistryLoadedProfileAmendmentTest": 102,
+        "support.RecordVersionedSignoffFixtureTest": 181,
+        "support.SyzygyGovPackageEngineTest": 34,
+        "support.SyzygyGovRecorderEngineTest": 25,
+        "test_adoption_collisions.GitComparisonTest": 15,
+        "test_build_capability_1_spec_dependencies.BuildCapability1SpecDependenciesTest": 13,
+        "test_build_directive_register.BuildDirectiveRegisterTest": 30,
+        "test_build_evidence_index.BuildEvidenceIndexTest": 36,
+        "test_build_polaris_explanation_spec_dependencies.BuildPolarisExplanationSpecDependenciesTest": 5,
+        "test_build_polaris_project_wide_spec_dependencies.BuildPolarisProjectWideSpecDependenciesTest": 3,
+        "test_build_project_status.BuildProjectStatusTest": 23,
+        "test_build_pwb_registry_loaded_profile_amendment.LoadedProfileBehaviourWitnessTest": 1,
+        "test_build_three_surface_poc_spec_dependencies.BuildThreeSurfacePocSpecDependenciesTest": 7,
+        "test_check_act_ledger.CheckActLedgerTest": 20,
+        "test_check_docs_review_campaign_partition.CheckDocsReviewCampaignPartitionTest": 36,
+        "test_check_governance.CheckGovernanceFixtureTest": 225,
+        "test_check_merge_conflict_markers.MergeConflictMarkersTest": 12,
+        "test_check_polaris_explanation_spec.CheckPolarisExplanationSpecTest": 11,
+        "test_check_polaris_response_ceiling_reading.CheckPolarisResponseCeilingReadingTest": 41,
+        "test_check_quotations.CheckQuotationsTest": 20,
+        "test_polaris_reading_plan.ReadingPlanTests": 5,
+        "test_run_battery.RunBatteryTest": 12,
+        "test_spent_round_routing_behavior.RoutingTests": 9,
+        "test_syzygy_gov.ActRecorderTest": 5,
+        "test_syzygy_gov.BatteryManifestTest": 1,
+        "test_syzygy_gov.DigestTest": 1,
+        "test_syzygy_gov.GitioAndPatchTest": 1,
+        "test_syzygy_gov.ManifestTest": 5,
+        "test_syzygy_gov.PatchPackageTest": 4,
+        "test_syzygy_gov.ReportAndSelftestHelpersTest": 3,
+        "test_syzygy_gov.StdlibBoundaryTest": 3
+      }
+    },
+    "py310": {
+      "python_version": "3.10.22",
+      "total_tests": 964,
+      "unique_ids": 964,
+      "duplicate_ids": 0,
+      "tests_run": 964,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "was_successful": true,
+      "by_module": {
+        "support": 417,
+        "test_adoption_collisions": 15,
+        "test_build_capability_1_spec_dependencies": 13,
+        "test_build_directive_register": 30,
+        "test_build_evidence_index": 36,
+        "test_build_polaris_explanation_spec_dependencies": 5,
+        "test_build_polaris_project_wide_spec_dependencies": 3,
+        "test_build_project_status": 23,
+        "test_build_pwb_registry_loaded_profile_amendment": 1,
+        "test_build_three_surface_poc_spec_dependencies": 7,
+        "test_check_act_ledger": 20,
+        "test_check_docs_review_campaign_partition": 36,
+        "test_check_governance": 225,
+        "test_check_merge_conflict_markers": 12,
+        "test_check_polaris_explanation_spec": 11,
+        "test_check_polaris_response_ceiling_reading": 41,
+        "test_check_quotations": 20,
+        "test_polaris_reading_plan": 5,
+        "test_run_battery": 12,
+        "test_spent_round_routing_behavior": 9,
+        "test_syzygy_gov": 23
+      },
+      "by_class": {
+        "support.BuildPolarisDossierLocalAgentModeV17Test": 19,
+        "support.BuildPwbBehaviorContractRepinTreeFramingTest": 56,
+        "support.BuildPwbRegistryLoadedProfileAmendmentTest": 102,
+        "support.RecordVersionedSignoffFixtureTest": 181,
+        "support.SyzygyGovPackageEngineTest": 34,
+        "support.SyzygyGovRecorderEngineTest": 25,
+        "test_adoption_collisions.GitComparisonTest": 15,
+        "test_build_capability_1_spec_dependencies.BuildCapability1SpecDependenciesTest": 13,
+        "test_build_directive_register.BuildDirectiveRegisterTest": 30,
+        "test_build_evidence_index.BuildEvidenceIndexTest": 36,
+        "test_build_polaris_explanation_spec_dependencies.BuildPolarisExplanationSpecDependenciesTest": 5,
+        "test_build_polaris_project_wide_spec_dependencies.BuildPolarisProjectWideSpecDependenciesTest": 3,
+        "test_build_project_status.BuildProjectStatusTest": 23,
+        "test_build_pwb_registry_loaded_profile_amendment.LoadedProfileBehaviourWitnessTest": 1,
+        "test_build_three_surface_poc_spec_dependencies.BuildThreeSurfacePocSpecDependenciesTest": 7,
+        "test_check_act_ledger.CheckActLedgerTest": 20,
+        "test_check_docs_review_campaign_partition.CheckDocsReviewCampaignPartitionTest": 36,
+        "test_check_governance.CheckGovernanceFixtureTest": 225,
+        "test_check_merge_conflict_markers.MergeConflictMarkersTest": 12,
+        "test_check_polaris_explanation_spec.CheckPolarisExplanationSpecTest": 11,
+        "test_check_polaris_response_ceiling_reading.CheckPolarisResponseCeilingReadingTest": 41,
+        "test_check_quotations.CheckQuotationsTest": 20,
+        "test_polaris_reading_plan.ReadingPlanTests": 5,
+        "test_run_battery.RunBatteryTest": 12,
+        "test_spent_round_routing_behavior.RoutingTests": 9,
+        "test_syzygy_gov.ActRecorderTest": 5,
+        "test_syzygy_gov.BatteryManifestTest": 1,
+        "test_syzygy_gov.DigestTest": 1,
+        "test_syzygy_gov.GitioAndPatchTest": 1,
+        "test_syzygy_gov.ManifestTest": 5,
+        "test_syzygy_gov.PatchPackageTest": 4,
+        "test_syzygy_gov.ReportAndSelftestHelpersTest": 3,
+        "test_syzygy_gov.StdlibBoundaryTest": 3
+      }
+    },
+    "parity_exact": true,
+    "zero_duplicates_both": true,
+    "zero_skipped_both": true
+  },
+  "live_tooling_loc": {
+    "files": [
+      {
+        "file": "scripts/record_versioned_signoff.py",
+        "lines_before": 2110,
+        "lines_after": 995,
+        "delta": -1115,
+        "target_ceiling": 1100,
+        "within_ceiling": true
+      },
+      {
+        "file": "scripts/syzygy_gov/package.py",
+        "lines_before": 2049,
+        "lines_after": 1662,
+        "delta": -387,
+        "target_ceiling": 1700,
+        "within_ceiling": true
+      },
+      {
+        "file": "scripts/syzygy_gov/recorder.py",
+        "lines_before": 2710,
+        "lines_after": 2338,
+        "delta": -372,
+        "target_ceiling": 2350,
+        "within_ceiling": true
+      },
+      {
+        "file": "scripts/build_pwb_registry_loaded_profile_amendment.py",
+        "lines_before": 1768,
+        "lines_after": 1449,
+        "delta": -319,
+        "target_ceiling": null,
+        "within_ceiling": true
+      },
+      {
+        "file": "scripts/build_pwb_behavior_contract_repin_tree_framing.py",
+        "lines_before": 506,
+        "lines_after": 232,
+        "delta": -274,
+        "target_ceiling": null,
+        "within_ceiling": true
+      },
+      {
+        "file": "scripts/build_polaris_dossier_local_agent_mode_v1_7.py",
+        "lines_before": 466,
+        "lines_after": 219,
+        "delta": -247,
+        "target_ceiling": null,
+        "within_ceiling": true
+      }
+    ],
+    "total_before": 9609,
+    "total_after": 6895,
+    "total_delta": -2714
+  },
+  "scripts_readme_sync": {
+    "tracked_files_under_scripts": 186,
+    "total_lines_python_newline_count": 131688,
+    "total_lines_wc_l": 131688,
+    "missing": 0,
+    "extra": 0,
+    "mismatched_line_counts": 0
+  },
+  "stdlib_boundary_guard": {
+    "test_method": "scripts/tests/test_syzygy_gov.py::StdlibBoundaryTest.test_package_uses_python_310_stdlib_only",
+    "roots_scanned": {
+      "scripts/syzygy_gov/*.py": 10,
+      "scripts/governance_checks/*.py": 13,
+      "scripts/check_governance.py": 1,
+      "scripts/tests/*.py": 27
+    },
+    "total_files_guarded": 51
+  },
+  "cli_parity": {
+    "cli_outputs": [
+      {
+        "name": "recorder_list",
+        "command": "python3 -B -m syzygy_gov.recorder --list",
+        "returncode": 0,
+        "baseline_stdout_sha256": "0c1baa7bc2208baa6cdd61661c2b465bf4d923ad7e26720063e0c5e630c6832c",
+        "after_stdout_sha256": "0c1baa7bc2208baa6cdd61661c2b465bf4d923ad7e26720063e0c5e630c6832c",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "recorder_check_all",
+        "command": "python3 -B -m syzygy_gov.recorder --check-all",
+        "returncode": 0,
+        "baseline_stdout_sha256": "def8c30a2d440602a3b908228d356fcd2592d71f5cb8a00d83fed082d8cf65a2",
+        "after_stdout_sha256": "def8c30a2d440602a3b908228d356fcd2592d71f5cb8a00d83fed082d8cf65a2",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "recorder_render_crr",
+        "command": "python3 -B -m syzygy_gov.recorder --render contract-readability-restyle",
+        "returncode": 0,
+        "baseline_stdout_sha256": "d8346dfbaffd25541a06e76d0635f1447e5dfc7b25f89d9a34579d04910c1509",
+        "after_stdout_sha256": "d8346dfbaffd25541a06e76d0635f1447e5dfc7b25f89d9a34579d04910c1509",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "recorder_render_vs",
+        "command": "python3 -B -m syzygy_gov.recorder --render pwb-tree-framing-amendment --version 1.0",
+        "returncode": 0,
+        "baseline_stdout_sha256": "c85e4684a6e14a588ad78f8221cd4a1808a3c0f83e0be344ccab6c11f6f6428c",
+        "after_stdout_sha256": "c85e4684a6e14a588ad78f8221cd4a1808a3c0f83e0be344ccab6c11f6f6428c",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "rvs_check_vs",
+        "command": "python3 -B scripts/record_versioned_signoff.py --check pwb-tree-framing-amendment --version 1.0",
+        "returncode": 0,
+        "baseline_stdout_sha256": "1ed30bf57237cdc825ee5e9b5b76f0b4229ac3638d38cdd3fbed13d15b94cfb9",
+        "after_stdout_sha256": "1ed30bf57237cdc825ee5e9b5b76f0b4229ac3638d38cdd3fbed13d15b94cfb9",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "package_list",
+        "command": "python3 -B -m syzygy_gov.package --list",
+        "returncode": 0,
+        "baseline_stdout_sha256": "1ff7ae89fef00d07f0a42589157c9401a6af813ff411c45ed3c550b818114ba9",
+        "after_stdout_sha256": "1ff7ae89fef00d07f0a42589157c9401a6af813ff411c45ed3c550b818114ba9",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "package_state_v17",
+        "command": "python3 -B -m syzygy_gov.package polaris-dossier-local-agent-mode-v1-7 --state",
+        "returncode": 0,
+        "baseline_stdout_sha256": "e0214f6cb60de64f7db5dbede7ced76101164748d94dfb14a279022b0050b0e5",
+        "after_stdout_sha256": "e0214f6cb60de64f7db5dbede7ced76101164748d94dfb14a279022b0050b0e5",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "package_check_v17",
+        "command": "python3 -B -m syzygy_gov.package polaris-dossier-local-agent-mode-v1-7 --check",
+        "returncode": 1,
+        "baseline_stdout_sha256": "bf50ed8d4b2ae638dc1f0e9cc9f5bb217a9c7c518384a41afc28d674261e2cad",
+        "after_stdout_sha256": "bf50ed8d4b2ae638dc1f0e9cc9f5bb217a9c7c518384a41afc28d674261e2cad",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "package_state_tf",
+        "command": "python3 -B -m syzygy_gov.package pwb-behavior-contract-repin-tree-framing --state",
+        "returncode": 0,
+        "baseline_stdout_sha256": "e0214f6cb60de64f7db5dbede7ced76101164748d94dfb14a279022b0050b0e5",
+        "after_stdout_sha256": "e0214f6cb60de64f7db5dbede7ced76101164748d94dfb14a279022b0050b0e5",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "package_diff_tf",
+        "command": "python3 -B -m syzygy_gov.package pwb-behavior-contract-repin-tree-framing --diff",
+        "returncode": 0,
+        "baseline_stdout_sha256": "b58bbb6d337672c4ef97b9a44044333428267d0de6c126c023f9a0ec4c738f4c",
+        "after_stdout_sha256": "b58bbb6d337672c4ef97b9a44044333428267d0de6c126c023f9a0ec4c738f4c",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "package_md_tf",
+        "command": "python3 -B -m syzygy_gov.package pwb-behavior-contract-repin-tree-framing --manifest-digest",
+        "returncode": 0,
+        "baseline_stdout_sha256": "a4062fea74b048de100599fe30291e5b0ca66c1d7a85367381915f5e94784f77",
+        "after_stdout_sha256": "a4062fea74b048de100599fe30291e5b0ca66c1d7a85367381915f5e94784f77",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "package_diff_lp",
+        "command": "python3 -B -m syzygy_gov.package pwb-registry-loaded-profile-amendment --diff",
+        "returncode": 0,
+        "baseline_stdout_sha256": "d741165aa884a0b352606add9c283c31278ecbe6c0f0297e7e21f1200fdccc59",
+        "after_stdout_sha256": "d741165aa884a0b352606add9c283c31278ecbe6c0f0297e7e21f1200fdccc59",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "tf_check",
+        "command": "python3 -B scripts/build_pwb_behavior_contract_repin_tree_framing.py --check",
+        "returncode": 1,
+        "baseline_stdout_sha256": "6d69c4def390a7120dca0857dbd9d33a93785aa2278b677f453ef040593f84a8",
+        "after_stdout_sha256": "6d69c4def390a7120dca0857dbd9d33a93785aa2278b677f453ef040593f84a8",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "tf_diff",
+        "command": "python3 -B scripts/build_pwb_behavior_contract_repin_tree_framing.py --diff",
+        "returncode": 0,
+        "baseline_stdout_sha256": "b58bbb6d337672c4ef97b9a44044333428267d0de6c126c023f9a0ec4c738f4c",
+        "after_stdout_sha256": "b58bbb6d337672c4ef97b9a44044333428267d0de6c126c023f9a0ec4c738f4c",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "tf_md",
+        "command": "python3 -B scripts/build_pwb_behavior_contract_repin_tree_framing.py --manifest-digest",
+        "returncode": 0,
+        "baseline_stdout_sha256": "a4062fea74b048de100599fe30291e5b0ca66c1d7a85367381915f5e94784f77",
+        "after_stdout_sha256": "a4062fea74b048de100599fe30291e5b0ca66c1d7a85367381915f5e94784f77",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "lp_diff",
+        "command": "python3 -B scripts/build_pwb_registry_loaded_profile_amendment.py --diff",
+        "returncode": 0,
+        "baseline_stdout_sha256": "d741165aa884a0b352606add9c283c31278ecbe6c0f0297e7e21f1200fdccc59",
+        "after_stdout_sha256": "d741165aa884a0b352606add9c283c31278ecbe6c0f0297e7e21f1200fdccc59",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "lp_check",
+        "command": "python3 -B scripts/build_pwb_registry_loaded_profile_amendment.py --check",
+        "returncode": 1,
+        "baseline_stdout_sha256": "94cb75453a54cebe6a032d693a165fbbe6a7a08b9581a34784b67df79fa8714b",
+        "after_stdout_sha256": "94cb75453a54cebe6a032d693a165fbbe6a7a08b9581a34784b67df79fa8714b",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "v17_check",
+        "command": "python3 -B scripts/build_polaris_dossier_local_agent_mode_v1_7.py --check",
+        "returncode": 1,
+        "baseline_stdout_sha256": "dab2f98041390176cc1d91949915e6fa37c725e640e5b9534037cf6599e56366",
+        "after_stdout_sha256": "dab2f98041390176cc1d91949915e6fa37c725e640e5b9534037cf6599e56366",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      },
+      {
+        "name": "v17_print_ids",
+        "command": "python3 -B scripts/build_polaris_dossier_local_agent_mode_v1_7.py --print-affected-ids",
+        "returncode": 2,
+        "baseline_stdout_sha256": "5cc8228a1ca805cba81ad29ae2823bc1d460d3bc5266524817c48ca6991fb15b",
+        "after_stdout_sha256": "5cc8228a1ca805cba81ad29ae2823bc1d460d3bc5266524817c48ca6991fb15b",
+        "baseline_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byte_identical": true
+      }
+    ],
+    "fail_closed_selftest_clis": [
+      {
+        "cli": "syzygy_gov.package",
+        "command": "python3 -B -m syzygy_gov.package --selftest",
+        "returncode": 2,
+        "stderr_excerpt": "python3 -m syzygy_gov.package: error: unrecognized arguments: --selftest"
+      },
+      {
+        "cli": "syzygy_gov.recorder",
+        "command": "python3 -B -m syzygy_gov.recorder --selftest",
+        "returncode": 2,
+        "stderr_excerpt": "python3 -m syzygy_gov.recorder: error: one of the arguments --list --check --check-all --record --render is required"
+      },
+      {
+        "cli": "record_versioned_signoff",
+        "command": "python3 -B scripts/record_versioned_signoff.py --selftest",
+        "returncode": 2,
+        "stderr_excerpt": "record_versioned_signoff.py: error: one of the arguments --record --check is required"
+      },
+      {
+        "cli": "build_pwb_registry_loaded_profile_amendment",
+        "command": "python3 -B scripts/build_pwb_registry_loaded_profile_amendment.py --selftest",
+        "returncode": 2,
+        "stderr_excerpt": "build_pwb_registry_loaded_profile_amendment.py: error: unrecognized arguments: --selftest"
+      },
+      {
+        "cli": "build_pwb_behavior_contract_repin_tree_framing",
+        "command": "python3 -B scripts/build_pwb_behavior_contract_repin_tree_framing.py --selftest",
+        "returncode": 2,
+        "stderr_excerpt": "build_pwb_behavior_contract_repin_tree_framing.py: error: unrecognized arguments: --selftest"
+      },
+      {
+        "cli": "build_polaris_dossier_local_agent_mode_v1_7",
+        "command": "python3 -B scripts/build_polaris_dossier_local_agent_mode_v1_7.py --selftest",
+        "returncode": 2,
+        "stderr_excerpt": "build_polaris_dossier_local_agent_mode_v1_7.py: error: one of the arguments --check --write-subjects --print-affected-ids is required"
+      }
+    ]
+  },
+  "subject_digests": {
+    "CONTRIBUTING.md": "f166d93dd36b7708bd9bc34caa41e0ce813167aa7a43de1f63d23080e5613e7f",
+    "scripts/README.md": "b38be4e2445edb0aae631275168ec3b31243457abd27e1395c130352003cd92a",
+    "scripts/battery.json": "e9107397148fd205dce8b02b6067c8f26aa8518e73fc7325e71ccb91fee01c4f",
+    "scripts/build_polaris_dossier_local_agent_mode_v1_7.py": "c37738454945daef28fb9c1e5082ab77cbadfbfcfe93775755d9d9edbbc70be9",
+    "scripts/build_pwb_behavior_contract_repin_tree_framing.py": "2732b8c576ee9f2271bc2a8c13641df7b61578b5eb94ad8977ab237228a36161",
+    "scripts/build_pwb_registry_loaded_profile_amendment.py": "4c88dc23cf4b861515f6ec28091c5f09b6b4927531b8dcc2b23215311119d483",
+    "scripts/pwb_requirement_amendment.py": "d613caa50d5301eb3bcc72fee33faa80686a2b1b5a770cfc6807f07407ad1082",
+    "scripts/record_versioned_signoff.py": "3b8c7a51fb5f7911ff5cb7239e4e6ae00c5f439fc27bfff65061f39806b566ce",
+    "scripts/syzygy_gov/descriptors/polaris-dossier-local-agent-mode-v1-7.json": "bf0a7eb1c42df04deaccad96f5b11bafcdfb596d5040dd7bac603d1e7ef05486",
+    "scripts/syzygy_gov/descriptors/pwb-behavior-contract-repin-tree-framing.json": "aa58e1188dbbd7220b0c881d405e8b28ac410c21cea8c314e1e5c2fc769d23cf",
+    "scripts/syzygy_gov/descriptors/pwb-registry-loaded-profile-amendment.json": "ea706fb4e568a7563a260edbfb43d966c29e2753a797b28f29225d290915ba0c",
+    "scripts/syzygy_gov/package.py": "c7ca2786474ad45e12a5aa97598fbbe422d40d8e85da5c6a1eca60398ab50d8c",
+    "scripts/syzygy_gov/recorder.py": "93989d15fa92c16452a310fbdf8faaa52137c4eb5d833e74958d2134e7f81213",
+    "scripts/test_spent_round_routing.py": "8bd236229b38f562af2b060aef56b557732a9bc5264b9496a64654f762a8d4bc",
+    "scripts/tests/support.py": "39fbc0b97e095bf394b633428bcc7044eff97c66367d007013f9991a9ab66fd5",
+    "scripts/tests/test_adoption_collisions.py": "cd5afd7d14887b61cbd214cd8af877cbd8989a003fc50c428c4f899d11beb29f",
+    "scripts/tests/test_build_capability_1_spec_dependencies.py": "c48decd2676d407da54ffcd17e6a20260399daa3e041400fec0dd6ddc5b548df",
+    "scripts/tests/test_build_polaris_dossier_local_agent_mode_v1_7.py": "17cdf79a9e46d6111d19f0546ecd9c33ae594187e57dfa25f6d10420c7b42009",
+    "scripts/tests/test_build_pwb_behavior_contract_repin_tree_framing.py": "4e21a343c1d67bdac6ce3a135ab595dfaeea870030fc3bfec1e0dd1d56900c93",
+    "scripts/tests/test_build_pwb_registry_loaded_profile_amendment.py": "7072ec17852067361094aa8d8656489b2c4e51aad77a79c1078d467e161f59b9",
+    "scripts/tests/test_build_three_surface_poc_spec_dependencies.py": "2caa5038db89e5f462db313bc7df6ace9a322e165f21e8c8a5b2a47864679812",
+    "scripts/tests/test_polaris_reading_plan.py": "08aa98c8bb097cab7bbcfa926f6d12dd453c60aa0bb76ee25068cab26c84e568",
+    "scripts/tests/test_record_versioned_signoff.py": "447271e0086bcb153629d44b829c7251201d589ca3fb112c157e2847f150eedd",
+    "scripts/tests/test_spent_round_routing_behavior.py": "3b26785bc3539c88968af2a713344d94eada12318e9f2e6fafed868bfeeadc81",
+    "scripts/tests/test_syzygy_gov.py": "8fc1895bec0ba9124bbe1ba010628c138a8960607f03a1dfe07d1c0f1ba0f2eb",
+    "scripts/tests/test_syzygy_gov_package.py": "1ff65facf5d28bdfd28701bd06e917b4145bc29250b5320efe9e34cca25529a0",
+    "scripts/tests/test_syzygy_gov_recorder.py": "ec6e63a50851f0ad7d9d8424129693b9c646ffe0b34a1df1d230af4fef4344f6"
+  }
+}
