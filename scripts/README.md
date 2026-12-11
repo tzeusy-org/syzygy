@@ -114,7 +114,6 @@ Current kept inventory: **186 files** (131,721 lines), plus **7 removed** (4,054
 | `measure_vitest_hook_durations.py` | kept | 245 | Active Vitest hook-duration measurement tool (syzygy-bpyt.4.41) | docs/evidence/syzygy-bpyt-4-31/ |
 | `measure_vitest_test_durations.py` | kept | 116 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | package-reader-timeouts-round-4-dispositions-2026-10-25.md |
 | `poc_browser_lifetime.py` | kept | 182 | Active battery / workflow / runtime / test script | apps/three-surface-poc/src/cdp-browser.ts + cdp-browser.browser.test.ts |
-| `polaris_reading_plan.py` | kept | 95 | Active lean Polaris skill routing helper; tested by tests/test_polaris_reading_plan.py | scripts/tests/test_polaris_reading_plan.py |
 | `read_ts_exported_string_array.mjs` | kept | 53 | Helper spawned by CG-1b-kept build_public_source_screening_scope.py | scripts/build_public_source_screening_scope.py |
 | `record_public_source_screening_scope_v2_act.py` | kept | 940 | Transitive Python import dependency of `record_public_source_screening_scope_v4_act.py` (`owner-act-record.test.ts`) | scripts/record_public_source_screening_scope_v3_act.py |
 | `record_public_source_screening_scope_v3_act.py` | kept | 806 | Transitive Python import dependency of `record_public_source_screening_scope_v4_act.py` (`owner-act-record.test.ts`) | scripts/record_public_source_screening_scope_v4_act.py |
@@ -155,7 +154,6 @@ Current kept inventory: **186 files** (131,721 lines), plus **7 removed** (4,054
 | `tests/test_check_merge_conflict_markers.py` | kept | 133 | Unittest fixtures for `scripts/check_merge_conflict_markers.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_merge_conflict_markers.py |
 | `tests/test_check_polaris_explanation_spec.py` | kept | 127 | Unittest fixtures for `scripts/check_polaris_explanation_spec.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_polaris_explanation_spec.py |
 | `tests/test_check_polaris_response_ceiling_reading.py` | kept | 406 | Unittest fixtures for `scripts/check_polaris_response_ceiling_reading.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_polaris_response_ceiling_reading.py |
-| `tests/test_polaris_reading_plan.py` | kept | 76 | Unittest suite for `scripts/polaris_reading_plan.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/polaris_reading_plan.py |
 | `tests/test_run_battery.py` | kept | 166 | Unittest fixtures for `scripts/run_battery.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/run_battery.py |
 | `tests/test_syzygy_gov.py` | kept | 1420 | Shared library, engine, and widened Python 3.10 stdlib/PEP-701 boundary unittest suite (GT-8, syzygy-bpyt.3.7, syzygy-bpyt.3.8) | scripts/battery.json, scripts/README.md |
 | `tests/test_syzygy_gov_package.py` | kept | 431 | Unittest fixtures for `scripts/syzygy_gov/package.py` engine and order invariants (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/syzygy_gov/package.py |
