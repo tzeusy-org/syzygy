@@ -2,13 +2,13 @@
   "schema": "syzygy-rule-6-mutants/1",
   "bead": "syzygy-bpyt.9.4",
   "subject": "scripts/check_pending_owner_register_split.py",
-  "subjectSha256": "336e145825da8f8aeaf33e8c476542572e5b687daee7b5ba87f3529ed3e75444",
-  "commit": "32b75f877bccfbf26538e079c39d679adc5a2903",
+  "subjectSha256": "f893522c369a06fc5f745bbc64ff33f69baa19a45c4412a08f22b7906d8429c8",
+  "commit": "afdca9ac42d7c65345b00543a5420c92f116d1a2",
   "command": "PYTHONPATH=scripts python3 <mutated copy> --repo <worktree> --selftest",
   "unmutatedExitCode": 0,
   "summary": {
-    "total": 26,
-    "killed": 26,
+    "total": 31,
+    "killed": 31,
     "survived": 0
   },
   "mutants": [
@@ -295,6 +295,62 @@
       "killed": true,
       "failedCases": [],
       "exception": "SplitError: repeated/partial application refused: DECISION-HISTORY.md already contains a moved register notes section while PENDING-OWNER-DECISIONS.md still has unmoved content"
+    },
+    {
+      "mutant": "binding-disagreement-check",
+      "old": "        if primary_counts[rel] != ind_count:",
+      "new": "        if False:",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "binding conclusion fails closed when independent git grep reports a hit",
+        "binding conclusion fails closed when primary hit disagrees with independent count"
+      ],
+      "exception": null
+    },
+    {
+      "mutant": "binding-primary-current-digest-check",
+      "old": "        or bool(current_digest_hits)\n        or bool(disagreements)",
+      "new": "        or False\n        or bool(disagreements)",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "binding conclusion fails closed when both primary and independent agree on a hit"
+      ],
+      "exception": null
+    },
+    {
+      "mutant": "binding-act-record-check",
+      "old": "        bool(act_record_hits)\n        or bool(current_digest_hits)",
+      "new": "        False\n        or bool(current_digest_hits)",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "binding conclusion fails closed on act-record hit"
+      ],
+      "exception": null
+    },
+    {
+      "mutant": "cc-sec-3-overlap-branch",
+      "old": "    if pending_matches_manifest:",
+      "new": "    if False:",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "CC-SEC-3 disposition branches dynamically on manifest match and commit distance"
+      ],
+      "exception": null
+    },
+    {
+      "mutant": "legacy-p104-empty-branch",
+      "old": "    if n_rows == 0 and not present_legacy_readers:",
+      "new": "    if True:",
+      "exitCode": 1,
+      "killed": true,
+      "failedCases": [
+        "legacy P-104 state note branches dynamically on row count and tracked readers"
+      ],
+      "exception": null
     }
   ]
 }

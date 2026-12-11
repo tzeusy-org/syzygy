@@ -71,15 +71,18 @@
   "sweepResults": {
     "pathHitsCount": {
       ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md": 143,
-      ".syzygy/governance/decisions/DECISION-HISTORY.md": 35
+      ".syzygy/governance/decisions/DECISION-HISTORY.md": 35,
+      ".syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py": 5
     },
     "basenameHitsCount": {
       ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md": 322,
-      ".syzygy/governance/decisions/DECISION-HISTORY.md": 92
+      ".syzygy/governance/decisions/DECISION-HISTORY.md": 92,
+      ".syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py": 38
     },
     "preservationLanguageBasenameCitersCount": {
       ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md": 274,
-      ".syzygy/governance/decisions/DECISION-HISTORY.md": 67
+      ".syzygy/governance/decisions/DECISION-HISTORY.md": 67,
+      ".syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py": 33
     },
     "actRecordAndLedgerHits": [],
     "currentDigestHits": [],
@@ -88,7 +91,7 @@
       ".syzygy/governance/decisions/DECISION-HISTORY.md": 0,
       ".syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py": 0
     },
-    "historicalDigestHitsCount": 98,
+    "historicalDigestHitsCount": 100,
     "historicalDigestHitsIndependentSetMatch": true,
     "historicalDigestHits": [
       {
@@ -341,6 +344,14 @@
       },
       {
         "file": "docs/evidence/polaris-generator-approval-offer-2026-09-12.json",
+        "line": 1666,
+        "target": ".syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py",
+        "sha256": "8f08f104d81bb51648c37cbddd1b83855f33380d4a2e6db6e1b3660edc8d101e",
+        "latestCommitForDigest": "5ab37916ee555ec0c70775c4e41c474f23705748",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/polaris-generator-approval-offer-2026-09-12.json",
         "line": 1878,
         "target": ".syzygy/governance/decisions/DECISION-HISTORY.md",
         "sha256": "905cec7b4b383d82f2e27711bdcefffb80de770dc95df3f0d0dddc4c2938c7c4",
@@ -545,6 +556,14 @@
         "target": ".syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md",
         "sha256": "3845d85c3ceec6f9f2a0c7877e06498169e256d93c897e02dc5cad9f67309333",
         "latestCommitForDigest": "3e764d8840c98f1251a88e01c295f8ffc014df93",
+        "isCurrentAtSourceCommit": false
+      },
+      {
+        "file": "docs/evidence/syzygy-bpyt-1-7/evidence-manifest.json",
+        "line": 3393,
+        "target": ".syzygy/governance/contracts/candidates/scripts/build_capability_1_views.py",
+        "sha256": "8f08f104d81bb51648c37cbddd1b83855f33380d4a2e6db6e1b3660edc8d101e",
+        "latestCommitForDigest": "5ab37916ee555ec0c70775c4e41c474f23705748",
         "isCurrentAtSourceCommit": false
       },
       {
@@ -886,6 +905,7 @@
     "campaignPath": "docs/review-campaigns/cc-sec-3-attended-session.md",
     "campaignSha256": "20616d853552902981849bbe47b1f6c22432c142b1706ac181f01ecc4ac9ec2f",
     "historicalReviewCommit": "1c9acf2e54d4fd385f3098750f3e260c983c7f71",
+    "pendingCommitsPastHistoricalReview": 12,
     "manifestRows": [
       {
         "path": ".syzygy/governance/contracts/candidates/cc-sec-3-attended-session-amendment/IMPACT-LEDGER.md",
@@ -929,16 +949,20 @@
         "matchesHistoricalReviewCommitBlob": true
       }
     ],
-    "disposition": "Historical candidate review only; no current-head subject conflict at d47ec4699. Live PENDING-OWNER-DECISIONS.md already moved 12 commits past 1c9acf2e5, P-117 was folded into CC-SEC-3 by agent adoption A-12 (0457ccad7, 2026-11-21) and triaged out of the register into DECISION-HISTORY.md:63 by A-13 (ec1604963, 2026-11-21). All 8 CC-SEC-3 candidate files, R-CC-SEC-3-ATTENDED-SESSION-1-RAW.md, docs/review-campaigns/cc-sec-3-attended-session.md, and the historical git blob at 1c9acf2e5 remain preserved byte-for-byte unchanged. Any future current-head CC-SEC-3 offering requires a freshly frozen and reviewed successor."
+    "disposition": "Historical candidate review only; no current-head subject conflict at d47ec4699. Live PENDING-OWNER-DECISIONS.md has moved 12 commit(s) past 1c9acf2e5 (SHA-256 023d057af3c5... != historical manifest 33b4fa61676b...). Agent adoption A-12 folded P-117 into CC-SEC-3 and A-13 triaged P-117 out of the register into DECISION-HISTORY.md. All 8 CC-SEC-3 candidate files, R-CC-SEC-3-ATTENDED-SESSION-1-RAW.md, docs/review-campaigns/cc-sec-3-attended-session.md, and the historical git blob at 1c9acf2e5 remain preserved byte-for-byte unchanged. Any future current-head CC-SEC-3 offering requires a freshly frozen and reviewed successor."
   },
   "currentRegisterStateAtSourceCommit": {
     "openRowCount": 0,
     "rowIds": [],
     "movedQuoteSpansCount": 43,
     "datedQuoteStartsCount": 59,
-    "legacyP104AndDossierNote": "At this commit, PENDING-OWNER-DECISIONS.md has 0 P-rows: P-53, P-104, P-105..P-107, and P-117 already left the register under D10 F-10 (ec1604963, 2026-11-21) and are recorded in DECISION-HISTORY.md:63,65-69. install_redis_local_agent_sitting.py and packages/polaris-dossier/src/gate-acts.test.ts are absent from the working tree (decoupled in ec1604963; Polaris v1 archived 2026-12-07 at tag polaris-v1-final, A-442). No synthetic P-104 row is invented in the live file; compatibility-row conservation is nevertheless enforced and fixture-verified in --selftest."
+    "presentLegacyP104Readers": [],
+    "legacyP104AndDossierNote": "At d47ec4699, PENDING-OWNER-DECISIONS.md holds 0 P-rows (P-53, P-104..P-107, and P-117 already left the register prior to this commit) and 0/2 legacy P-104 readers (scripts/install_redis_local_agent_sitting.py, packages/polaris-dossier/src/gate-acts.test.ts) exist in the tracked tree. No synthetic P-104 row is invented in the live file; compatibility-row conservation is enforced and fixture-verified in --selftest."
   },
   "bindingConclusion": {
+    "primaryVsIndependentCurrentDigestAgree": true,
+    "currentDigestMethodDisagreements": {},
+    "independentCurrentDigestHitsTotal": 0,
     "boundByPerformedOrPreparedOwnerAct": false,
     "safeToProceedUnderGpQ0Part3": true
   }
