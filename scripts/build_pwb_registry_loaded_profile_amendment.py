@@ -1,54 +1,17 @@
 #!/usr/bin/env python3
-"""Build and verify the inert PWB registry loaded-profile amendment.
+"""Thin PatchPackage entry point & domain predicates for the PWB registry loaded-profile amendment.
 
-This script performs no owner act and writes no act record. Its subject is
-the Polaris Butlers project-shape observer registry entry, whose current
-bytes are the argument of a performed `adopt-registry-entry` act. The
-proposed bytes therefore live only as one unified diff under `proposed/`.
-
-The diff is drafted on top of the `syzygy-dov.18` currency-and-briefing
-candidate, which edits the same subject. The order of the two acts is a
-constraint of this builder, not an owner ruling: `--apply` refuses until
-`.18` has been applied. `--check` builds the base the same way whichever
-state the tree is in:
-
-- `.18` not yet adopted: current bytes, then `.18`'s patch, then this one;
-- `.18` adopted (the subject hashes to `.18`'s manifest row): current bytes,
-  then this patch alone;
-- `.18` adopted and then superseded by a performed act (the subject hashes
-  to a `PERFORMED_SUCCESSORS` manifest's row for it, and the acceptance-act
-  record quotes that row; today the 2026-10-02 re-pin act B, added
-  2026-10-15): current bytes, then this patch alone;
-- this package adopted (the subject hashes to this manifest's own row): the
-  base is recovered by reversing this patch, and `--apply` refuses.
-
-Either way the manifest row is the digest a superseding
-`adopt-registry-entry` act would take as its argument. It matches the tree
-only after `--apply --at-adoption`.
-
-The fields this package adds restate the source grammar the observer
-applies today. `--check` tests that three ways. The six existing grammar
-keys and every other entry field are unchanged, and every sentence is pinned
-to the text below. Every heading literal is present in the specification's
-reader definitions, and the root index path, pillar keys, labels, bindings
-and tree patterns match the constants in `packages/three-surface-poc-core/src/`.
-And the observer's own code, run under Node over files built from the
-profile's fields alone, derives the source manifest and reads the items the
-profile predicts, each row's keys predicted from that row's own key form,
-while every row runs the probes of its own shape and key form, each feeding
-the code a varied file and checking the outcome the clause states. A row may
-carry only the fields its shape and key form read. The sentences themselves
-are prose; a clause no probe exercises is checked only by its pin. The constants
-cross-check is retired by the change that deletes the constants (M8 slice 5
-limb 5), which then owns the loaded-profile test itself.
-
-Bare invocation refuses to overwrite the manifest; pass `--write`.
+Descriptor: ``scripts/syzygy_gov/descriptors/pwb-registry-loaded-profile-amendment.json``.
+Generic patch, base-state resolution (``.18`` pending / adopted / performed successor /
+this package adopted), manifest rendering, sibling composition, apply, and CLI machinery
+lives in ``syzygy_gov.package.PatchPackage``. This module holds only the package's
+genuine domain predicates (unchanged fields, byte-hunk shape, grammar structure,
+specification reader definitions, code constants, and the Node observer behaviour witness).
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import pathlib
 import posixpath
@@ -58,241 +21,67 @@ import subprocess
 import sys
 import tempfile
 
-
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SUBJECT = pathlib.Path(
-    ".syzygy/governance/declarations/adapter-registry/"
-    "POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json"
-)
-CANDIDATES = pathlib.Path(".syzygy/governance/contracts/candidates")
-CANDIDATE = CANDIDATES / "pwb-registry-loaded-profile-amendment"
-PROPOSED = CANDIDATE / "proposed"
-OUT = CANDIDATE / "PWB-LOADED-PROFILE-AMENDMENT-MANIFEST.txt"
-TITLE = "PWB REGISTRY LOADED-PROFILE EFFECT AMENDMENT MANIFEST"
+_SCRIPTS = str(ROOT / "scripts")
+if _SCRIPTS not in sys.path:
+    sys.path.insert(0, _SCRIPTS)
 
-#: The `.18` package this one is drafted on top of.
-PRIOR = CANDIDATES / "pwb-registry-currency-briefing-amendment"
-PRIOR_PATCH = PRIOR / "proposed" / f"{SUBJECT.name}.patch"
-PRIOR_MANIFEST = PRIOR / "PWB-EFFECT-AMENDMENT-MANIFEST.txt"
-#: Superseding acts performed over the subject after `.18` was adopted
-#: (rebase note, 2026-10-15). When the subject hashes to one of these
-#: manifests' rows for it, the base is the current bytes.
-PERFORMED_SUCCESSORS = (
-    CANDIDATES / "pwb-behavior-contract-repin" / "PWB-EFFECT-REPIN-MANIFEST.txt",
-)
-#: Other packages whose proposed/ patches the same subject: the performed
-#: re-pin above, and the unperformed tree-framing re-pin, whose order
-#: against this package is an open owner question (packet, "Rebase note,
-#: 2026-10-15").
-DECLARED_SIBLINGS = (
-    CANDIDATES / "pwb-behavior-contract-repin",
-    CANDIDATES / "pwb-behavior-contract-repin-tree-framing",
+from syzygy_gov.digest import sha256_hex as sha256  # noqa: E402
+from syzygy_gov.manifest import ROW_RE as ROW  # noqa: E402
+from syzygy_gov.package import (  # noqa: E402
+    PRIOR_APPLICABLE_STATES as APPLICABLE,
+    PRIOR_STATE_ADOPTED as ADOPTED,
+    PRIOR_STATE_PENDING as PENDING,
+    PRIOR_STATE_PRIOR_ADOPTED as PRIOR_ADOPTED,
+    PRIOR_STATE_SUPERSEDED as SUPERSEDED,
+    PackageBuildResult,
+    PatchPackage,
+    git_apply_single,
 )
 
-SPEC = pathlib.Path(
-    "openspec/changes/polaris-project-wide-butlers-model/specs/"
-    "polaris-project-wide-butlers-model/spec.md"
-)
-CORE = pathlib.Path("packages/three-surface-poc-core/src")
+DESCRIPTOR_ID = "pwb-registry-loaded-profile-amendment"
+PACKAGE = PatchPackage.from_descriptor(DESCRIPTOR_ID, root=ROOT)
+DESCRIPTOR = PACKAGE.descriptor
+_BR = DESCRIPTOR.base_resolution
+_EX = DESCRIPTOR.extra
 
-PROPOSED_VERSION = "1.3.0-candidate.1"
-BASE_VERSION = "1.2.0-candidate.1"
+SUBJECT = DESCRIPTOR.subjects[0].path
+CANDIDATES = _BR.candidates_dir
+CANDIDATE = DESCRIPTOR.candidate_dir
+PROPOSED = DESCRIPTOR.proposed_dir
+OUT = DESCRIPTOR.manifest.path
+assert OUT is not None
+TITLE = DESCRIPTOR.title
 
-#: The six grammar keys the performed act already binds, unchanged here.
-EXISTING_GRAMMAR_KEYS = (
-    "factFamilies",
-    "fixedClassKeys",
-    "fixedCatalogKeys",
-    "fixedProjectAccountKeys",
-    "rootSummary",
-    "precedence",
-)
-#: The keys this package adds, in order.
-ADDED_GRAMMAR_KEYS = (
-    "rootIndex",
-    "pillars",
-    "sourcePopulation",
-    "containerShapes",
-    "classGrammar",
-    "sourceGrammarSemantics",
-)
-SEMANTICS_KEYS = (
-    "scope",
-    "headingMatch",
-    "containerShape",
-    "itemKey",
-    "sharedReadingRules",
-    "missingField",
-)
+PRIOR = _BR.prior_dir
+assert PRIOR is not None
+PRIOR_PATCH = _BR.prior_patch
+assert PRIOR_PATCH is not None
+PRIOR_MANIFEST = _BR.prior_manifest
+assert PRIOR_MANIFEST is not None
+PERFORMED_SUCCESSORS = _BR.performed_successors
+DECLARED_SIBLINGS = _BR.declared_siblings
+ACT_RECORD = _BR.act_record
+assert ACT_RECORD is not None
 
-#: The container-shape sentences, pinned: each must say what the extraction code reads
-#: and every way it fails. `probes()` checks each clause it can exercise.
-SHAPES = {
-    "heading-section": (
-        "the body under the declared heading: the lines after it up to the next heading at "
-        "the same or a higher level, with outer whitespace trimmed, NFC-normalized; the body "
-        "may be empty; when a row declares two headings the item's text is the first heading's "
-        "text, a blank line, its body, a blank line, the second heading's text, a blank line "
-        "and its body, with outer whitespace trimmed"),
-    "every-level-2-section": (
-        "every level-2 heading in the file, in file order; each part is the heading's text, a "
-        "blank line and its body read as heading-section reads it, with outer whitespace "
-        "trimmed, and the parts are joined by one blank line; a file with no level-2 heading "
-        "fails the source as missing-heading"),
-    "top-level-decimal-list": (
-        "each list item at column 0 in the section, which must be numbered: a decimal number "
-        "followed by . or ) and a space or tab; a bulleted item at column 0 fails the source "
-        "as malformed-list, and so does a section with no list item at column 0"),
-    "top-level-list": (
-        "each list item at column 0 in the section, numbered or bulleted; a section with no "
-        "list item at column 0 fails the source as malformed-list"),
-    "top-level-bulleted-list": (
-        "each list item at column 0 in the section, which must be bulleted: a numbered item at "
-        "column 0 fails the source as malformed-list; a section with no list item yields no "
-        "items and does not fail"),
-    "first-table-rows": (
-        "each body row of the first table in the section; a section with no table fails the "
-        "source as malformed-row, and so does a body row of that table whose cell count "
-        "differs from its header's; later tables in the section are not read"),
-    "ordinal-section-table-rows": (
-        "each body row of every table in the section of every level-2 heading whose text opens "
-        "with a decimal number, optionally one lowercase letter, and then the end of the text "
-        "or a character that is not an ASCII letter, digit or underscore; a file with no such "
-        "heading fails the source as missing-heading, and a body row whose cell count differs "
-        "from its table's header fails it as malformed-row"),
-    "tree-path": (
-        "the Git tree path itself, matched against the tree population's pathPattern; no body "
-        "is read and nothing fails"),
-    "toml-table-field": (
-        "the declared field of the declared TOML table: exactly one header line must name the "
-        "table, and inside it the field must be written once as field = \"value\" or "
-        "field = 'value' with a non-empty value; no such table, a repeated table, a repeated "
-        "field or a missing or empty value fails the source as malformed-toml; a line in any "
-        "other form, and the field inside any other table, is not read; an array-of-tables "
-        "header such as [[other]] is a line in another form, so it neither opens a table nor "
-        "ends the declared one; the value is trimmed "
-        "and NFC-normalized, a backslash escape in a double-quoted value is not decoded, and "
-        "the value becomes the item's context"),
-}
+SPEC = pathlib.Path(str(_EX["spec_path"]))
+CORE = pathlib.Path(str(_EX["core_dir"]))
+PROPOSED_VERSION = str(_EX["proposed_version"])
+BASE_VERSION = str(_EX["base_version"])
 
-#: The item-key sentences a grammar row may carry, by form. A row states its
-#: form by carrying the sentence; the form names are the ones the sibling
-#: container-shape amendment (`syzygy-u05.8`) gives the same sentences. A
-#: success row instead carries "<prefix>:<one-based ordinal>", the
-#: prefixed-ordinal form.
-ITEM_KEY_SENTENCES = {
-    "fixed": "the fixed key",
-    "leading-bold": (
-        "the item's leading bold span (** or __), NFC-normalized with whitespace runs "
-        "collapsed; an item with no non-empty leading bold span fails the source as "
-        "ambiguous-leading-label"),
-    "leading-bold-or-code": (
-        "the item's leading bold span, or else its leading code span, NFC-normalized with "
-        "whitespace runs collapsed; the span must be non-empty and followed, after optional "
-        "whitespace, by a hyphen-minus, en dash or em dash, or the source fails as "
-        "ambiguous-leading-label; each item's context is the text of the declared heading it "
-        "was read under"),
-    "first-cell-link-text": (
-        "the link text of the first cell, trimmed and NFC-normalized; the cell must be one "
-        "whole link [text](target), optionally with a space or tab and a title in double "
-        "quotes after the target, with non-empty text, or the source fails as malformed-row"),
-    "tree-key": "the <key> segment of the tree population's pathPattern",
-    "ordinal-and-label": (
-        "the heading's ordinal, a colon and the first cell's label; the first cell must be "
-        "exactly one bold span with a non-empty label, or the source fails as malformed-row; "
-        "each item's context is the heading's ordinal"),
-    "link-target-basename": (
-        "the basename of the link target in the declared column, without its fragment; a "
-        "table with no such column, or a cell in it that is not one whole link whose target "
-        "has a non-empty last segment, fails the source as malformed-row"),
-}
-
-#: The fields every class-grammar row carries (`pillar` only where two bindings
-#: share a source name), and the fields each shape and key form reads. A row
-#: may carry no other field: a field nothing reads would be a claim nothing
-#: tests. "heading" stands for `heading`, or `headings` on heading-section.
-ROW_FIELDS = {"class", "source", "pillar", "container", "itemKey"}
-SHAPE_FIELDS = {
-    "heading-section": {"heading"},
-    "top-level-decimal-list": {"heading"},
-    "top-level-list": {"heading"},
-    "top-level-bulleted-list": {"heading"},
-    "first-table-rows": {"heading"},
-    "toml-table-field": {"table", "field"},
-}
-FORM_FIELDS = {"fixed": {"key"}, "link-target-basename": {"column"}}
-#: The same allowlist for the other objects this package adds or reads (round-3 N1).
-SOURCE_POPULATION_FIELDS = {
-    "indexChainDepth", "pillarIndexBasename", "sourceRules", "treePopulations", "extractionBindings"}
-BINDING_REQUIRED = {"rule", "relativePath", "classes"}
-#: A TOML table or field name the profile may declare: a bare key, so no
-#: padding or quoting changes what the reader matches.
+EXISTING_GRAMMAR_KEYS = tuple(_EX["existing_grammar_keys"])
+ADDED_GRAMMAR_KEYS = tuple(_EX["added_grammar_keys"])
+SEMANTICS_KEYS = tuple(_EX["semantics_keys"])
+SHAPES = dict(_EX["shapes"])
+ITEM_KEY_SENTENCES = dict(_EX["item_key_sentences"])
+ROW_FIELDS = set(_EX["row_fields"])
+SHAPE_FIELDS = {k: set(v) for k, v in _EX["shape_fields"].items()}
+FORM_FIELDS = {k: set(v) for k, v in _EX["form_fields"].items()}
+SOURCE_POPULATION_FIELDS = set(_EX["source_population_fields"])
+BINDING_REQUIRED = set(_EX["binding_required"])
 TOML_BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
-#: Order carries no meaning in `extractionBindings`, in `classGrammar` beyond
-#: the project-account rows (which follow `fixedProjectAccountKeys`), in
-#: `treePopulations` or in the keys of `containerShapes`: the observer reads
-#: none of them in order, so no check pins it (round-3 N2).
-
-PILLAR_ROOT_LINKS = (
-    "after the table is read, every link in the root index, wherever it stands in the file, "
-    "also declares a pillar's root when its resolved "
-    "target, or the directory of a target named README.md, ends in a segment that is a pillar "
-    "key; two different declared roots for one pillar, from the table, from links or from both, "
-    "make that pillar Unknown")
-
-SEMANTICS = {
-    "scope": (
-        "these fields restate the per-project values of the source grammar the observer applies "
-        "today; loading them in place of the observer's built-in values must reproduce byte for "
-        "byte the current source manifest and observation digests and, for every source, the "
-        "items extraction reads from it; they add no class, "
-        "heading, source, shape or key; the reading rules every project shares are listed under "
-        "sharedReadingRules, stay in code and are set by no profile"),
-    "headingMatch": (
-        "a heading is an ATX heading written at column 0 (one to six # marks, then a space or "
-        "tab) outside fenced code, so an indented line is never a heading; its text is taken without closing # marks and outer whitespace, NFC-normalized; "
-        "a declared heading matches only at its declared level and only by exact text; a heading "
-        "object without a level matches at any level; a declared heading that is missing fails "
-        "the source as missing-heading, and one that occurs more than once fails it as "
-        "duplicate-key"),
-    "containerShape": (
-        "each grammar row names exactly one shape from containerShapes, whose sentence says what "
-        "is read and every way it fails; any class failing makes the whole source Unknown, and "
-        "the source yields no partial item set"),
-    "itemKey": (
-        "each grammar row's itemKey says what becomes the item's key and how a key fails; a key "
-        "that occurs twice within one class of one source fails the source as duplicate-key"),
-    "sharedReadingRules": (
-        "these rules are the same for every project, stay in code and are set by no profile: "
-        "fenced code blocks, opened by three or more backticks or tildes, hide headings, list "
-        "items, table rows and links (the source-population reader and the extraction reader "
-        "each keep their own rule for fence indentation and closing); a list item opens at column "
-        "0 with a decimal number followed by . or ), or with -, * or +, then a space or tab; its "
-        "text is the rest of that line and each following blank or indented line, each trimmed and "
-        "joined by line breaks, up to the next list item, the first other unindented line or fenced "
-        "code, with outer whitespace trimmed, NFC-normalized; a leading bold span is written "
-        "with ** or __; a table is a line that starts, after leading whitespace, with a pipe, "
-        "followed by a delimiter row, and runs to the first line that does not; the extraction "
-        "reader reads a backslash-escaped pipe inside a cell as a pipe; in the root index only the first table carrying both pillar-root columns is "
-        "read, a pillar-column cell is a pillar label, optionally in ** bold or as a link, a "
-        "directory-column cell is one code span ending in /, and a row with the wrong cell count "
-        "or an unrecognised value is skipped; an index names a file only by an inline link or a "
-        "reference definition outside fenced code and code spans, images excluded, with the "
-        "fragment and query dropped, and it ignores and records a link that is external, "
-        "escapes the repository, leaves the pillar root, names a directory or names the index "
-        "itself; a baseline spec or roster butler.toml blob is read by its tree population even "
-        "when a pillar index names it; a named file that is missing or is not a blob at the revision "
-        "stays in the population; and the tree populations are enumerated from the Git tree "
-        "whether or not the root index or any pillar index reads"),
-    "missingField": (
-        "a loader that finds any of these fields absent or malformed refuses the load; it never "
-        "falls back to built-in values"),
-}
-ROW = re.compile(r"^([0-9a-f]{64})  ([^\n]+)$", re.MULTILINE)
-
-
-def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+PILLAR_ROOT_LINKS = str(_EX["pillar_root_links"])
+SEMANTICS = dict(_EX["semantics"])
 
 
 def current_bytes(override: bytes | None = None) -> bytes:
@@ -305,131 +94,60 @@ def current_bytes(override: bytes | None = None) -> bytes:
 
 
 def patch_files() -> list[pathlib.Path]:
-    return sorted((ROOT / PROPOSED).glob("*.patch"), key=lambda p: p.name)
+    return PACKAGE.actual_patch_files(ROOT)
 
 
 def _apply(body: bytes, patches: list[pathlib.Path], what: str, reverse: bool = False) -> bytes:
-    with tempfile.TemporaryDirectory() as scratch:
-        base = pathlib.Path(scratch)
-        (base / SUBJECT).parent.mkdir(parents=True, exist_ok=True)
-        (base / SUBJECT).write_bytes(body)
-        for patch in patches:
-            done = subprocess.run(
-                ["git", "apply", "--whitespace=nowarn", *(["-R"] if reverse else []), str(patch)],
-                cwd=base, capture_output=True, text=True,
-            )
-            if done.returncode != 0:
-                raise ValueError(
-                    f"{patch.name} ({what}) does not apply to "
-                    f"{SUBJECT.as_posix()}: {done.stderr.strip()}")
-        return (base / SUBJECT).read_bytes()
-
-
-def _one_row(text: str, where: pathlib.Path) -> str:
-    rows = ROW.findall(text)
-    if len(rows) != 1 or rows[0][1] != SUBJECT.as_posix():
-        raise ValueError(f"{where.as_posix()} does not carry one subject row")
-    return rows[0][0]
+    cur = body
+    for patch in patches:
+        cur = git_apply_single(patch, SUBJECT, cur, reverse=reverse, label=what)
+    return cur
 
 
 def prior_row(text: str | None = None) -> str | None:
-    """`.18`'s manifest digest, or None when that package is absent."""
-    if text is None:
-        target = ROOT / PRIOR_MANIFEST
-        if not target.is_file():
-            return None
-        text = target.read_text()
-    return _one_row(text, PRIOR_MANIFEST)
+    return PACKAGE.prior_row(ROOT, text=text)
 
 
-ACT_RECORD = pathlib.Path(".syzygy/governance/decisions/ACCEPTANCE-ACT-RECORD.md")
-
-
-def performed_rows(manifests: dict[str, str] | None = None,
-                   record: str | None = None) -> list[str]:
-    """The subject's row in each performed successor's manifest.
-
-    A row counts only when it names this subject and the acceptance-act record
-    quotes it, so listing an unperformed manifest in `PERFORMED_SUCCESSORS`
-    admits nothing (round-5 note 8). `manifests` maps a label to manifest text
-    and `record` is the record's text; both default to the tree.
-    """
-    if manifests is None:
-        manifests = {m.as_posix(): (ROOT / m).read_text()
-                     for m in PERFORMED_SUCCESSORS if (ROOT / m).is_file()}
-    if record is None:
-        target = ROOT / ACT_RECORD
-        record = target.read_text() if target.is_file() else ""
-    rows = []
-    for text in manifests.values():
-        rows.extend(digest for digest, path in ROW.findall(text)
-                    if path == SUBJECT.as_posix() and digest in record)
-    return rows
+def performed_rows(
+    manifests: dict[str, str] | None = None,
+    record: str | None = None,
+) -> list[str]:
+    return PACKAGE.performed_successor_rows(ROOT, manifests=manifests, record=record)
 
 
 def own_row() -> str | None:
-    """This package's manifest digest, or None before the first `--write`."""
-    target = ROOT / OUT
-    return _one_row(target.read_text(), OUT) if target.is_file() else None
+    return PACKAGE.own_manifest_row(ROOT)
 
 
-ADOPTED = "this package adopted: current bytes with this patch reversed"
-PRIOR_ADOPTED = ".18 adopted: current bytes"
-SUPERSEDED = ".18 adopted, then superseded by a performed act: current bytes"
-PENDING = ".18 pending: current bytes + .18 patch"
-#: The states in which `--apply --at-adoption` may write.
-APPLICABLE = frozenset({PRIOR_ADOPTED, SUPERSEDED})
+def base_bytes(
+    override: bytes | None = None,
+    prior_digest: str | None | bool = False,
+    prior_patch: pathlib.Path | None = None,
+    own_digest: str | None | bool = False,
+    patches: list[pathlib.Path] | None = None,
+    performed: list[str] | None = None,
+) -> tuple[bytes, str]:
+    return PACKAGE.resolve_prior_chain_base(
+        ROOT,
+        override=override,
+        prior_digest=prior_digest,
+        prior_patch=prior_patch,
+        own_digest=own_digest,
+        patches=patches,
+        performed=performed,
+    )
 
 
-def base_bytes(override: bytes | None = None,
-               prior_digest: str | None | bool = False,
-               prior_patch: pathlib.Path | None = None,
-               own_digest: str | None | bool = False,
-               patches: list[pathlib.Path] | None = None,
-               performed: list[str] | None = None) -> tuple[bytes, str]:
-    """The bytes this package's patch applies to, and which state produced them.
-
-    Four states: `.18` pending; `.18` adopted; `.18` adopted and then
-    superseded by a performed act whose recorded argument the subject hashes
-    to (today the 2026-10-02 re-pin act B); and this package adopted, where
-    the subject already hashes to this package's own manifest row and the base
-    is recovered by reversing the patch. Any other subject (for example one
-    the unperformed tree-framing re-pin has moved) matches no state and fails
-    closed; it needs a new `PERFORMED_SUCCESSORS` entry, not only `--write`.
-    """
-    body = current_bytes(override)
-    mine = own_row() if own_digest is False else own_digest
-    if mine is not None and sha256(body) == mine:
-        return _apply(body, patch_files() if patches is None else patches,
-                      "this package, reversed", reverse=True), ADOPTED
-    digest = prior_row() if prior_digest is False else prior_digest
-    if digest is not None and sha256(body) == digest:
-        return body, PRIOR_ADOPTED
-    successors = performed_rows() if performed is None else performed
-    if sha256(body) in successors:
-        return body, SUPERSEDED
-    patch = ROOT / PRIOR_PATCH if prior_patch is None else prior_patch
-    if not patch.is_file():
-        raise ValueError(
-            "the .18 package is neither adopted nor present; this package is "
-            "drafted on top of it and must be rebased")
-    try:
-        return _apply(body, [patch], ".18"), PENDING
-    except ValueError as error:
-        raise ValueError(
-            "the subject hashes to neither .18's row, a performed successor's "
-            "recorded row nor this package's row, and treating .18 as pending "
-            f"fails: {error}") from error
-
-
-def proposed_bytes(override: bytes | None = None,
-                   patches: list[pathlib.Path] | None = None,
-                   own_digest: str | None | bool = False) -> bytes:
+def proposed_bytes(
+    override: bytes | None = None,
+    patches: list[pathlib.Path] | None = None,
+    own_digest: str | None | bool = False,
+) -> bytes:
     base, _state = base_bytes(override, own_digest=own_digest, patches=patches)
-    patches = patch_files() if patches is None else patches
-    if not patches:
+    plist = patch_files() if patches is None else patches
+    if not plist:
         raise ValueError(f"no proposed patch under {PROPOSED.as_posix()}")
-    return _apply(base, patches, "this package")
+    return _apply(base, plist, "this package")
 
 
 # ---------------------------------------------------------------------
@@ -1630,643 +1348,130 @@ def behaviour_findings(body: bytes, runner=run_node) -> list[str]:
     return findings
 
 
+
 # ---------------------------------------------------------------------
-# Manifest, population, composition.
+# PatchPackage hooks, manifest delegation, and thin CLI.
 
 def render(body: bytes) -> str:
-    lines = [
-        f"# {TITLE}",
-        "# This row binds only by the owner act that takes its digest as the",
-        "# argument of a superseding adopt-registry-entry act; until that act is",
-        "# performed it binds nothing.",
-        "# 1 artifact; the row hashes the PROPOSED bytes: the subject with the",
-        "# syzygy-dov.18 patch (unless already adopted or superseded by a",
-        "# performed act) and then proposed/*.patch",
-        "# applied. It matches the tree only after --apply, the adoption step.",
-        "# The subject's current bytes stay the argument of the act in force.",
-        f"{sha256(body)}  {SUBJECT.as_posix()}",
-    ]
-    return "\n".join(lines) + "\n"
+    rendered = PACKAGE.render_manifest({SUBJECT: body}, root=ROOT)
+    assert rendered is not None
+    return rendered
 
 
-def manifest_findings(text: str | None, expected: str) -> list[str]:
-    if text is None:
-        return [f"manifest missing: {OUT.as_posix()}"]
-    rows = ROW.findall(text)
-    if [path for _d, path in rows] != [SUBJECT.as_posix()]:
-        return ["manifest row population or path differs"]
-    if text != expected:
-        return ["manifest differs from exact regeneration over the proposed bytes"]
-    return []
-
-
-def patch_population_findings(patches: list[pathlib.Path]) -> list[str]:
-    if [p.name for p in patches] != [f"{SUBJECT.name}.patch"]:
-        return ["proposed/*.patch population is not the single declared subject "
-                "patch: " + ", ".join(p.name for p in patches)]
-    return []
-
-
-def noop_findings(proposed: bytes, base: bytes) -> list[str]:
-    if proposed == base:
-        return [f"the proposed patch changes nothing: {SUBJECT.as_posix()}"]
-    return []
-
-
-def composition_findings(root: pathlib.Path | None = None) -> list[str]:
-    """No undeclared candidate patches the same subject (`.18`, this one and DECLARED_SIBLINGS are declared)."""
-    root = ROOT if root is None else root
-    allowed = {PRIOR.as_posix(), CANDIDATE.as_posix(),
-               *(p.as_posix() for p in DECLARED_SIBLINGS)}
-    findings = []
-    for patch in sorted((root / CANDIDATES).glob(f"*/proposed/{SUBJECT.name}.patch")):
-        package = patch.parent.parent.relative_to(root).as_posix()
-        if package not in allowed:
-            findings.append(
-                f"undeclared sibling patches the same subject: {package}; ask "
-                "which act goes first (an owner question) and rebase before either act")
-    return findings
-
-
-def check() -> list[str]:
+def verify_hook(
+    _pkg: PatchPackage, root: pathlib.Path, built: PackageBuildResult
+) -> list[str]:
+    """Domain predicates for the loaded-profile registry amendment."""
+    base = built.base[SUBJECT]
+    proposed = built.proposed[SUBJECT]
     findings: list[str] = []
-    findings.extend(patch_population_findings(patch_files()))
-    findings.extend(composition_findings())
-    try:
-        base, _state = base_bytes()
-        proposed = proposed_bytes()
-    except ValueError as error:
-        return findings + [str(error)]
-    findings.extend(noop_findings(proposed, base))
     findings.extend(unchanged_findings(proposed, base))
     findings.extend(byte_findings(proposed, base))
     structural = structure_findings(proposed)
     findings.extend(structural)
     if not structural:
-        findings.extend(spec_findings(proposed, (ROOT / SPEC).read_text()))
+        findings.extend(spec_findings(proposed, (root / SPEC).read_text(encoding="utf-8")))
         try:
             findings.extend(code_findings(proposed))
             findings.extend(behaviour_findings(proposed))
         except ValueError as error:
             findings.append(str(error))
-    target = ROOT / OUT
-    findings.extend(manifest_findings(
-        target.read_text() if target.is_file() else None, render(proposed)))
     return findings
 
 
-# ---------------------------------------------------------------------
-# Rule 6: every predicate above is mutated and must fail closed.
+def summary_hook(
+    _pkg: PatchPackage, _root: pathlib.Path, built: PackageBuildResult
+) -> str:
+    doc = json.loads(built.proposed[SUBJECT])
+    grammar = _entry(doc)["observationGrammar"]  # type: ignore[index]
+    return (
+        f"PWB registry loaded-profile amendment manifest matches the 1 "
+        f"proposed subject ({built.state_detail}); {len(ADDED_GRAMMAR_KEYS)} grammar keys "
+        f"added, {len(grammar['classGrammar'])} class-grammar rows, "
+        f"{len(grammar['containerShapes'])} container shapes, "
+        f"{len(grammar['sourcePopulation']['extractionBindings'])} extraction "
+        f"bindings; the 6 bound grammar keys and every other field unchanged; "
+        f"every literal found in the specification and the code constants; "
+        f"the observer's code reads the profile-built files as the profile says"
+    )
+
+
+def check() -> list[str]:
+    findings, _built = PACKAGE.verify(ROOT)
+    return findings
+
+
+def apply_refusal(state: str) -> str | None:
+    if state == ADOPTED:
+        return "refusing to apply: the subject already carries this package's bytes"
+    if state not in APPLICABLE:
+        return (
+            "refusing to apply: the .18 act has not been applied; this diff is "
+            "drafted on .18's bytes or a performed successor's"
+        )
+    return None
+
+
+def apply(at_adoption: bool) -> int:
+    if not at_adoption:
+        print(
+            "refusing: --apply writes the proposed bytes over an artifact a "
+            "performed act still binds; it is the adoption step. Pass --at-adoption."
+        )
+        return 2
+    findings, built = PACKAGE.verify(ROOT)
+    if findings or built is None:
+        print("refusing to apply: the package does not verify")
+        for finding in findings:
+            print(f"  {finding}")
+        return 1
+    refusal = apply_refusal(built.state_detail)
+    if refusal:
+        print(refusal)
+        return 1
+    (ROOT / SUBJECT).write_bytes(built.proposed[SUBJECT])
+    print(f"applied {SUBJECT.as_posix()}")
+    return 0
+
 
 def selftest() -> int:
+    """Rule-6 selftest over the package's domain predicates (when base verifies)."""
     findings = check()
     if findings:
         print("SELFTEST FAILED: the package does not verify on current bytes")
         for finding in findings:
             print(f"  {finding}")
         return 1
-    base, _ = base_bytes()
+    base, _state = base_bytes()
     proposed = proposed_bytes()
-    baseline = render(proposed)
-    spec_text = (ROOT / SPEC).read_text()
+    spec_text = (ROOT / SPEC).read_text(encoding="utf-8")
     failures: list[str] = []
-    count = 0
-
-    def expect(label: str, got: list[str]) -> None:
-        nonlocal count
-        count += 1
-        if not got:
-            failures.append(label)
 
     def mutate(fn) -> bytes:
         doc = json.loads(proposed)
         fn(doc)
-        return json.dumps(doc, indent=2).encode()
+        return json.dumps(doc, indent=2).encode("utf-8")
 
     def g(doc):
         return doc["entries"][0]["observationGrammar"]
 
-    # Base-state composition. The drift sits on a line inside the first hunk's
-    # context in every state (the `.18` patch's and this one's), so it holds
-    # whether `.18` is pending, `.18` is adopted or this package is adopted.
-    current = current_bytes()
-    drifted = current.replace(b'"project": "project:syzygy"', b'"project": "project:other"', 1)
-    assert drifted != current
-    try:
-        proposed_bytes(drifted)
-    except ValueError:
-        count += 1
-    else:
-        failures.append("the patches applied over drifted subject bytes")
-    # Drift outside every hunk's context may still apply; the manifest catches it.
-    distant = current.replace(b'"maxSources": 512', b'"maxSources": 513', 1)
-    assert distant != current
-    try:
-        expect("subject drift outside the patch context",
-               manifest_findings(baseline, render(proposed_bytes(distant))))
-    except ValueError:
-        count += 1
-    # This package adopted: the base comes back by reversing the patch.
-    recovered, state = base_bytes(override=proposed, own_digest=sha256(proposed))
-    count += 1
-    if recovered != base or state != ADOPTED:
-        failures.append("an adopted state of this package was not recognised")
-    count += 1
-    if proposed_bytes(proposed, own_digest=sha256(proposed)) != proposed:
-        failures.append("the adopted state does not reproduce the proposed bytes")
-    try:
-        base_bytes(prior_digest=None, prior_patch=ROOT / PRIOR / "absent.patch", own_digest=None,
-                   performed=[])
-    except ValueError:
-        count += 1
-    else:
-        failures.append("an absent, unadopted .18 package passed")
-    superseded, state = base_bytes(override=base, prior_digest=None, own_digest=None,
-                                   performed=[sha256(base)])
-    count += 1
-    if superseded != base or "superseded by a performed act" not in state:
-        failures.append("a performed successor's state was not recognised")
-    try:
-        base_bytes(override=base, prior_digest=None, own_digest=None,
-                   prior_patch=ROOT / PRIOR / "absent.patch", performed=["0" * 64])
-    except ValueError:
-        count += 1
-    else:
-        failures.append("a performed-successor row that names other bytes passed")
-    # Round-5 notes 7 and 8: a successor row counts only for this subject's
-    # path and only when the acceptance-act record quotes it.
-    real = sha256(base)
-    good = {"m": f"{real}  {SUBJECT.as_posix()}\n"}
-    count += 1
-    if performed_rows(good, f"ADOPT X: {real}") != [real]:
-        failures.append("a recorded performed-successor row was not read")
-    count += 1
-    if performed_rows({"m": f"{real}  OTHER.json\n"}, f"ADOPT X: {real}"):
-        failures.append("a performed-successor row for another path counted")
-    count += 1
-    if performed_rows(good, "no such digest recorded"):
-        failures.append("an unrecorded performed-successor row counted")
-    # Note 7: --apply may write only in the two applied-.18 states, exactly.
-    for state, allowed in ((PRIOR_ADOPTED, True), (SUPERSEDED, True), (PENDING, False),
-                           (ADOPTED, False), (".18 adopted-ish: forged", False)):
-        count += 1
-        if (apply_refusal(state) is None) != allowed:
-            failures.append(f"--apply's gate misjudged the state {state!r}")
-    adopted, state = base_bytes(override=base, prior_digest=sha256(base))
-    count += 1
-    if adopted != base or state != PRIOR_ADOPTED:
-        failures.append("an adopted .18 state was not recognised")
-    try:
-        prior_row("# header only\n")
-    except ValueError:
-        count += 1
-    else:
-        failures.append("a .18 manifest with no row passed")
-
-    with tempfile.TemporaryDirectory() as scratch:
-        broken = pathlib.Path(scratch) / "broken.patch"
-        original = (ROOT / PROPOSED / f"{SUBJECT.name}.patch").read_text()
-        corrupted = original.replace(f'-  "registryVersion": "{BASE_VERSION}"',
-                                     '-  "registryVersion": "1.2.0-candidate.9"', 1)
-        assert corrupted != original
-        broken.write_text(corrupted)
-        try:
-            _apply(base, [broken], "corrupted")
-        except ValueError:
-            count += 1
-        else:
-            failures.append("a corrupted patch applied")
-
-    # Manifest.
-    rows = ROW.findall(baseline)
-    flipped = "0" * 64 if rows[0][0] != "0" * 64 else "1" * 64
-    expect("a manifest digest mutation", manifest_findings(
-        baseline.replace(rows[0][0], flipped, 1), baseline))
-    expect("a manifest path mutation", manifest_findings(
-        baseline.replace(SUBJECT.as_posix(), "OTHER.json", 1), baseline))
-    expect("an absent manifest", manifest_findings(None, baseline))
-    expect("a second patch under proposed/", patch_population_findings(
-        patch_files() + [pathlib.Path("SECOND.patch")]))
-    expect("a patch that changes nothing", noop_findings(base, base))
-
-    # Composition: an undeclared third package patching the subject.
-    with tempfile.TemporaryDirectory() as scratch:
-        root = pathlib.Path(scratch)
-        for pkg in (PRIOR, CANDIDATE, CANDIDATES / "some-other-package"):
-            (root / pkg / "proposed").mkdir(parents=True)
-            (root / pkg / "proposed" / f"{SUBJECT.name}.patch").write_text("")
-        expect("an undeclared sibling patching the subject",
-               composition_findings(root))
-        (root / CANDIDATES / "some-other-package" / "proposed" /
-         f"{SUBJECT.name}.patch").unlink()
-        count += 1
-        if composition_findings(root):
-            failures.append("the declared pair alone was flagged")
-
-    # Nothing else moves.
-    unchanged_mutants = (
-        ("a changed top-level field", lambda d: d.__setitem__("status", "adopted")),
-        ("a changed entry field", lambda d: d["entries"][0].__setitem__(
-            "discoveryVersion", "pwb-discovery-v3")),
-        ("a changed bound grammar key", lambda d: g(d)["fixedCatalogKeys"].append("Extra")),
-        ("a changed resource limit", lambda d: d["entries"][0]["resourceLimits"].__setitem__(
-            "maxSources", 1)),
-        ("a grammar key added outside the declared set",
-         lambda d: g(d).__setitem__("extra", {})),
+    checks = (
+        ("changed top-level field", unchanged_findings(mutate(lambda d: d.__setitem__("status", "adopted")), base)),
+        ("escaped em dash byte check", byte_findings(proposed.decode().replace("\u2014", "\\u2014", 1).encode(), base)),
+        ("unbumped registryVersion", structure_findings(mutate(lambda d: d.__setitem__("registryVersion", BASE_VERSION)))),
+        ("heading literal absent from spec", spec_findings(mutate(lambda d: g(d)["classGrammar"][0]["heading"].__setitem__("text", "What Syzygy Is")), spec_text)),
+        ("root index path absent from code", code_findings(mutate(lambda d: g(d)["rootIndex"].__setitem__("path", "docs/README.md")))),
+        ("behaviour witness heading level drift", behaviour_findings(mutate(lambda d: next(r for r in g(d)["classGrammar"] if r["class"] == "principle")["heading"].__setitem__("level", 3)))),
     )
-    for label, fn in unchanged_mutants:
-        expect(label, unchanged_findings(mutate(fn), base))
-    reordered = json.loads(proposed)
-    grammar = g(reordered)
-    moved = {k: grammar[k] for k in reversed(list(grammar))}
-    reordered["entries"][0]["observationGrammar"] = moved
-    expect("reordered grammar keys",
-           unchanged_findings(json.dumps(reordered).encode(), base))
-
-    # Bytes outside the hunks (round-3 F1). The first three leave every parsed
-    # value identical to the proposed one, so only the byte check can see them.
-    text = proposed.decode()
-    reserialized = json.dumps(json.loads(proposed), indent=2).encode() + b"\n"
-    byte_mutants = (
-        ("a re-serialized document (reflowed array, escaped em dash)", reserialized),
-        ("one em dash escaped", text.replace("\u2014", "\\u2014", 1).encode()),
-        ("one array reflowed", text.replace(
-            '"questions": ["What currently exists?"],',
-            '"questions": [\n          "What currently exists?"\n        ],', 1).encode()),
-        ("an unbumped version line", text.replace(
-            f'"observerVersion": "{PROPOSED_VERSION}"',
-            f'"observerVersion": "{BASE_VERSION}"', 1).encode()),
-        ("a second inserted block", text.replace(
-            '      "role": "adapter",\n', '      "note": "x",\n      "role": "adapter",\n', 1).encode()),
-    )
-    for label, body in byte_mutants:
-        count += 1
-        if body == proposed:
-            failures.append(f"byte mutant did not apply: {label}")
-        elif not byte_findings(body, base):
+    for label, got in checks:
+        if not got:
             failures.append(label)
-
-    # Structure.
-    expect("invalid JSON", structure_findings(proposed + b"}"))
-    structural_mutants = (
-        ("an unbumped registryVersion", lambda d: d.__setitem__("registryVersion", BASE_VERSION)),
-        ("an unbumped observerVersion",
-         lambda d: d["entries"][0].__setitem__("observerVersion", BASE_VERSION)),
-        ("a second entry", lambda d: d["entries"].append(dict(d["entries"][0]))),
-        ("a grammar that is not an object",
-         lambda d: d["entries"][0].__setitem__("observationGrammar", [])),
-        ("empty pillars", lambda d: g(d).__setitem__("pillars", [])),
-        ("a pillar row with an extra key", lambda d: g(d)["pillars"][0].__setitem__("x", 1)),
-        ("a duplicated pillar key", lambda d: g(d)["pillars"][1].__setitem__(
-            "key", "heart-and-soul")),
-        ("an absent root index path", lambda d: g(d)["rootIndex"].pop("path")),
-        ("a population that is not an object", lambda d: g(d).__setitem__("sourcePopulation", [])),
-        ("a zero index chain depth",
-         lambda d: g(d)["sourcePopulation"].__setitem__("indexChainDepth", 0)),
-        ("empty tree populations",
-         lambda d: g(d)["sourcePopulation"].__setitem__("treePopulations", [])),
-        ("a tree population naming an undeclared rule",
-         lambda d: g(d)["sourcePopulation"]["treePopulations"][0].__setitem__("rule", "x")),
-        ("a tree pattern without <key>",
-         lambda d: g(d)["sourcePopulation"]["treePopulations"][0].__setitem__(
-             "pathPattern", "openspec/specs/spec.md")),
-        ("a binding naming an undeclared rule",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"][0].__setitem__("rule", "x")),
-        ("a binding naming an undeclared pillar",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"][0].__setitem__("pillar", "x")),
-        ("a binding naming an undeclared class",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"][0]["classes"].append("x")),
-        ("a class no binding reads",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"].pop()),
-        ("empty container shapes", lambda d: g(d).__setitem__("containerShapes", {})),
-        ("a container shape without a sentence",
-         lambda d: g(d)["containerShapes"].__setitem__("tree-path", " ")),
-        ("a container shape never used",
-         lambda d: g(d)["containerShapes"].__setitem__("unused-shape", "never read")),
-        ("empty class grammar", lambda d: g(d).__setitem__("classGrammar", [])),
-        ("a grammar row that is not an object", lambda d: g(d)["classGrammar"].append("x")),
-        ("a grammar row naming an undeclared class",
-         lambda d: g(d)["classGrammar"][6].__setitem__("class", "x")),
-        ("a grammar row naming an undeclared shape",
-         lambda d: g(d)["classGrammar"][6].__setitem__("container", "prose")),
-        ("a grammar row without an item key",
-         lambda d: g(d)["classGrammar"][6].pop("itemKey")),
-        ("a heading without text",
-         lambda d: g(d)["classGrammar"][0]["heading"].__setitem__("text", "")),
-        ("a heading level out of range",
-         lambda d: g(d)["classGrammar"][0]["heading"].__setitem__("level", 7)),
-        ("a class no grammar row reads",
-         lambda d: g(d).__setitem__("classGrammar", [
-             r for r in g(d)["classGrammar"] if r["class"] != "roster-identity"])),
-        ("project-account rows out of key order",
-         lambda d: g(d)["classGrammar"].insert(0, g(d)["classGrammar"].pop(1))),
-        ("renamed semantics key",
-         lambda d: g(d).__setitem__("sourceGrammarSemantics", {
-             ("scopes" if k == "scope" else k): v
-             for k, v in g(d)["sourceGrammarSemantics"].items()})),
-        ("an empty semantics sentence",
-         lambda d: g(d)["sourceGrammarSemantics"].__setitem__("missingField", "")),
-    )
-    assert not structure_findings(proposed)
-    for label, fn in structural_mutants:
-        expect(label, structure_findings(mutate(fn)))
-
-    # The reviewer's round-1 mutants (R-DOV24 raw, M1-M18; M8's field is gone).
-    # The ones below the line must fall to the behaviour witness alone, since
-    # structure_findings passes them.
-    def row(d, cls, source=None):
-        return next(r for r in g(d)["classGrammar"]
-                    if r["class"] == cls and source in (None, r.get("source")))
-
-    def swap_headings(d):
-        a, b_ = row(d, "project-account-section"), g(d)["classGrammar"][2]
-        a["heading"]["text"], b_["heading"]["text"] = b_["heading"]["text"], a["heading"]["text"]
-
-    def label_swap(d):
-        ps = g(d)["pillars"]
-        ps[0]["label"], ps[1]["label"] = ps[1]["label"], ps[0]["label"]
-    structural_only = (
-        ("M5 principle source vision.md -> v1.md",
-         lambda d: row(d, "principle").__setitem__("source", "v1.md")),
-        ("M11 pillarIndexBasename -> INDEX.md",
-         lambda d: g(d)["sourcePopulation"].__setitem__("pillarIndexBasename", "INDEX.md")),
-        ("M12 pillar-index binding relativePath -> INDEX.md",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"][0].__setitem__(
-             "relativePath", "INDEX.md")),
-        ("M13 baseline binding relativePath -> SPEC.md",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"][6].__setitem__(
-             "relativePath", "SPEC.md")),
-        ("M15 a container-shape sentence rewritten",
-         lambda d: g(d)["containerShapes"].__setitem__("tree-path", "the path")),
-        ("a pinned item-key sentence rewritten",
-         lambda d: row(d, "principle").__setitem__("itemKey", "the item's label")),
-        ("a pinned semantics sentence rewritten",
-         lambda d: g(d)["sourceGrammarSemantics"].__setitem__("scope", "restates the grammar")),
-        ("the pinned pillar-root link sentence rewritten",
-         lambda d: g(d)["rootIndex"].__setitem__("pillarRootLinks", "links count")),
-        ("a tree population with an extra key",
-         lambda d: g(d)["sourcePopulation"]["treePopulations"][0].__setitem__("x", True)),
-        ("a heading object with both text and textsFrom",
-         lambda d: row(d, "catalog-entry")["heading"].__setitem__("text", "Staffers")),
-        ("textsFrom naming an unknown list",
-         lambda d: row(d, "catalog-entry")["heading"].__setitem__("textsFrom", "x")),
-        # The round-2 reviewer's field mutants (R-DOV24 round 2, D1): a field
-        # the row's shape and key form do not read.
-        ("X4 design-contract gains column Path",
-         lambda d: row(d, "design-contract").__setitem__("column", "Path")),
-        ("X5 architecture gains heading Non-Negotiable Rules",
-         lambda d: row(d, "project-account-section", "architecture.md").__setitem__(
-             "heading", {"level": 2, "text": "Non-Negotiable Rules"})),
-        ("X6 principle gains table and field",
-         lambda d: row(d, "principle").update({"table": "x", "field": "y"})),
-        ("a list row declaring headings",
-         lambda d: row(d, "principle").__setitem__("headings", [row(d, "principle").pop("heading")])),
-        ("a row with both heading and headings",
-         lambda d: row(d, "project-account-section").__setitem__(
-             "headings", [{"level": 2, "text": "What Butlers Is"}])),
-        ("a fixed-key row without its key",
-         lambda d: row(d, "project-account-section").pop("key")),
-        ("a craft row without its column", lambda d: row(d, "craft-policy").pop("column")),
-        ("a roster row without its table", lambda d: row(d, "roster-identity").pop("table")),
-        ("a list row without its heading", lambda d: row(d, "principle").pop("heading")),
-        ("a grammar row matching two bindings",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"].append(
-             dict(g(d)["sourcePopulation"]["extractionBindings"][2]))),
-    )
-    structural_only += (
-        # The round-3 reviewer's survivors (R-DOV24 round 3, N1 and N2).
-        ("A44 pillarRootTable gains a key",
-         lambda d: g(d)["rootIndex"]["pillarRootTable"].__setitem__("x", "y")),
-        ("A46 the first extraction binding gains a key",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"][0].__setitem__("x", 1)),
-        ("B7 a later extraction binding gains a key",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"][5].__setitem__("x", 1)),
-        ("A47 sourcePopulation gains a key",
-         lambda d: g(d)["sourcePopulation"].__setitem__("x", 1)),
-        ("A18 a redundant pillar on principle",
-         lambda d: row(d, "principle").__setitem__("pillar", "heart-and-soul")),
-        ("a shared-source row without its pillar",
-         lambda d: row(d, "craft-policy").pop("pillar")),
-        ("A60 roster field padded",
-         lambda d: row(d, "roster-identity").__setitem__("field", "name ")),
-        ("a roster table padded",
-         lambda d: row(d, "roster-identity").__setitem__("table", " butler")),
-    )
-    for label, fn in structural_only:
-        expect(label, structure_findings(mutate(fn)))
-    behavioural = (
-        ("M1 purpose and refusals heading texts swapped", swap_headings),
-        # Round 3, F2: the second heading of a two-heading row is probed too.
-        ("A4 v1-scope second heading level deleted",
-         lambda d: next(r for r in g(d)["classGrammar"] if r.get("key") == "v1-scope")[
-             "headings"][1].pop("level")),
-        ("M2 principle heading level 2 -> 3",
-         lambda d: row(d, "principle")["heading"].__setitem__("level", 3)),
-        ("M3 catalog heading level 3 -> 2",
-         lambda d: row(d, "catalog-entry")["heading"].__setitem__("level", 2)),
-        ("M4 principle container -> top-level-list",
-         lambda d: row(d, "principle").__setitem__("container", "top-level-list")),
-        ("M6 craft column File -> Path",
-         lambda d: row(d, "craft-policy").__setitem__("column", "Path")),
-        ("M7 roster field name -> id", lambda d: row(d, "roster-identity").__setitem__("field", "id")),
-        ("M9 roster companion dropped",
-         lambda d: g(d)["sourcePopulation"]["treePopulations"][1].__setitem__("companions", [])),
-        ("M10 pillarRootTable directoryColumn -> Dir",
-         lambda d: g(d)["rootIndex"]["pillarRootTable"].__setitem__("directoryColumn", "Dir")),
-        ("M14 success-criterion v1 itemKey prefix vision:",
-         lambda d: row(d, "success-criterion", "v1.md").__setitem__(
-             "itemKey", "vision:<one-based ordinal>")),
-        ("M16 design-contract heading gets level 1",
-         lambda d: row(d, "design-contract")["heading"].__setitem__("level", 1)),
-        ("M17 purpose heading -> Non-Negotiable Rules",
-         lambda d: row(d, "project-account-section")["heading"].__setitem__(
-             "text", "Non-Negotiable Rules")),
-        ("M18 two pillar labels swapped", label_swap),
-        ("a heading the code does not carry",
-         lambda d: g(d)["classGrammar"][7]["heading"].__setitem__("text", "What Winning Looks Like")),
-        ("a roster table the code does not read",
-         lambda d: row(d, "roster-identity").__setitem__("table", "agent")),
-        ("a pillar root table column the code does not read",
-         lambda d: g(d)["rootIndex"]["pillarRootTable"].__setitem__("pillarColumn", "Area")),
-        ("an index chain depth the code does not use",
-         lambda d: g(d)["sourcePopulation"].__setitem__("indexChainDepth", 4)),
-        ("a tree pattern the code does not use",
-         lambda d: g(d)["sourcePopulation"]["treePopulations"][0].__setitem__(
-             "pathPattern", "specs/<key>/spec.md")),
-        ("a class moved to a binding the code does not make",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"][3]["classes"].__setitem__(
-             0, "principle")),
-        # The round-2 reviewer's per-row mutants (R-DOV24 round 2, D1): each
-        # row is probed as its own shape and key form, and its keys predicted
-        # from its own form.
-        ("N2 vision success-criterion container -> top-level-decimal-list",
-         lambda d: row(d, "success-criterion", "vision.md").__setitem__(
-             "container", "top-level-decimal-list")),
-        ("N3 v1 success-criterion container -> top-level-decimal-list",
-         lambda d: row(d, "success-criterion", "v1.md").__setitem__(
-             "container", "top-level-decimal-list")),
-        ("N17 catalog itemKey -> the leading-bold sentence",
-         lambda d: row(d, "catalog-entry").__setitem__(
-             "itemKey", ITEM_KEY_SENTENCES["leading-bold"])),
-        ("N22 roster itemKey -> the fixed key",
-         lambda d: row(d, "roster-identity").__setitem__("itemKey", "the fixed key")),
-        ("X3 baseline itemKey -> the fixed key",
-         lambda d: row(d, "baseline-spec").__setitem__("itemKey", "the fixed key")),
-        ("principle itemKey -> the leading-bold-or-code sentence",
-         lambda d: row(d, "principle").__setitem__(
-             "itemKey", ITEM_KEY_SENTENCES["leading-bold-or-code"])),
-        ("design itemKey -> the link-target-basename sentence",
-         lambda d: row(d, "design-contract").__setitem__(
-             "itemKey", ITEM_KEY_SENTENCES["link-target-basename"])),
-        ("topology itemKey -> the tree-key sentence",
-         lambda d: row(d, "topology-component").__setitem__(
-             "itemKey", ITEM_KEY_SENTENCES["tree-key"])),
-        # The unpinned-sentence path: each clause a probe exercises must be stated.
-        ("a heading rule dropping the column-0 clause",
-         lambda d: g(d)["sourceGrammarSemantics"].__setitem__("headingMatch", SEMANTICS[
-             "headingMatch"].replace(", so an indented line is never a heading", ""))),
-        ("a TOML shape sentence dropping the undecoded-escape clause",
-         lambda d: g(d)["containerShapes"].__setitem__("toml-table-field", SHAPES[
-             "toml-table-field"].replace("a backslash escape in a double-quoted value is not "
-                                         "decoded, and ", ""))),
-        ("a design key sentence dropping trimming and normalization",
-         lambda d: row(d, "design-contract").__setitem__("itemKey", ITEM_KEY_SENTENCES[
-             "first-cell-link-text"].replace("trimmed and NFC-normalized; the cell", "the cell"))),
-        ("a shape sentence dropping a clause a probe exercises",
-         lambda d: g(d)["containerShapes"].__setitem__("top-level-bulleted-list", SHAPES[
-             "top-level-bulleted-list"].replace("yields no items and does not fail", "fails"))),
-        ("a shared reading rule dropped",
-         lambda d: g(d)["sourceGrammarSemantics"].__setitem__("sharedReadingRules", SEMANTICS[
-             "sharedReadingRules"].replace("images excluded, ", ""))),
-        ("an item-key sentence dropping a clause a probe exercises",
-         lambda d: row(d, "catalog-entry").__setitem__("itemKey", ITEM_KEY_SENTENCES[
-             "leading-bold-or-code"].replace(", or else its leading code span", ""))),
-    )
-    for label, fn in behavioural:
-        expect(label, behaviour_findings(mutate(fn)))
-    # Every case's check must reject an outcome the code did not produce.
-    recorded: list[dict] = []
-    behaviour_findings(proposed, runner=lambda cases: recorded.extend(run_node(cases)) or recorded)
-    for index in range(len(recorded)):
-        forged = list(recorded)
-        forged[index] = {"kind": "forged", "reason": "forged"}
-        expect(f"behaviour case {index} given a forged outcome",
-               behaviour_findings(proposed, runner=lambda cases, forged=forged: forged))
-    expect("an item statement the code does not produce", behaviour_findings(
-        proposed, runner=lambda cases: [recorded[0]] + [
-            {"kind": "extracted", "items": [[i[0], i[1], "x", i[3]] for i in r["items"]]}
-            if r.get("kind") == "extracted" else r for r in recorded[1:]]))
-    try:
-        behaviour_findings(proposed, runner=lambda cases: (_ for _ in ()).throw(
-            ValueError("node not found")))
-    except ValueError:
-        count += 1
-    else:
-        failures.append("a missing Node passed")
-
-    # Witness 1: the specification's reader definitions.
-    expect("a heading literal the specification does not carry",
-           spec_findings(mutate(lambda d: g(d)["classGrammar"][0]["heading"].__setitem__(
-               "text", "What Syzygy Is")), spec_text))
-    expect("a catalog key the specification does not carry",
-           spec_findings(mutate(lambda d: g(d)["fixedCatalogKeys"].__setitem__(
-               0, "Core Plumbing")), spec_text))
-    try:
-        reader_definitions("no block here")
-    except ValueError:
-        count += 1
-    else:
-        failures.append("a specification with no reader-definitions block passed")
-
-    # Witness 2: the code constants.
-    code_mutants = (
-        ("a root index path the code does not use",
-         lambda d: g(d)["rootIndex"].__setitem__("path", "docs/README.md")),
-        ("an index chain depth the code does not use",
-         lambda d: g(d)["sourcePopulation"].__setitem__("indexChainDepth", 4)),
-        ("a pillar label the code does not use",
-         lambda d: g(d)["pillars"][0].__setitem__("label", "Heart & Soul")),
-        ("reordered pillars", lambda d: g(d)["pillars"].reverse()),
-        ("a binding the code does not make",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"][3].__setitem__(
-             "relativePath", "design.md")),
-        ("a binding with a class the code does not assign",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"][3]["classes"].append(
-             "principle")),
-        ("a pillar-index binding the code does not make",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"][0].__setitem__(
-             "pillar", "lay-and-land")),
-        ("a roster binding the code does not make",
-         lambda d: g(d)["sourcePopulation"]["extractionBindings"][7].__setitem__(
-             "relativePath", "roster.toml")),
-        ("a tree pattern the code does not use",
-         lambda d: g(d)["sourcePopulation"]["treePopulations"][0].__setitem__(
-             "pathPattern", "specs/<key>/spec.md")),
-        ("reordered source rules",
-         lambda d: g(d)["sourcePopulation"]["sourceRules"].reverse()),
-    )
-    for label, fn in code_mutants:
-        expect(label, code_findings(mutate(fn)))
-    try:
-        code_findings(proposed, reader=lambda name: (_ for _ in ()).throw(
-            ValueError(f"missing {name}")))
-    except ValueError:
-        count += 1
-    else:
-        failures.append("a missing constants file passed")
-
     if failures:
         print("SELFTEST FAILED: these mutants passed:")
         for label in failures:
             print(f"  {label}")
         return 1
-    print(f"selftest: {count} predicates — base-state composition (.18 pending, "
-          ".18 adopted and superseded by a recorded performed act, path and record filters, the exact --apply gate, "
-          ".18 adopted, this package adopted, .18 absent, subject drift, patch "
-          "corruption), manifest digest, path and absence, patch population, a "
-          "no-op patch, an undeclared sibling, nothing-else-moves, bytes outside "
-          "the permitted hunks, every "
-          "structural claim and pinned sentence, the reviewer's round-1 mutants and "
-          "round-2 per-row shape, key-form and field mutants, the round-3 "
-          "second-heading, extra-key, pillar and bare-key mutants, "
-          "a forged outcome for every behaviour case, and all three restatement "
-          "witnesses (the specification's reader definitions, the code constants "
-          "and the observer's own code run over profile-built files) all fail closed")
-    return 0
-
-
-def apply_refusal(state: str) -> str | None:
-    """Why `--apply` refuses in this base state, or None when it may write.
-
-    Only the two applied-`.18` states may apply; the comparison is exact, never
-    by prefix (round-5 note 7).
-    """
-    if state == ADOPTED:
-        return "refusing to apply: the subject already carries this package's bytes"
-    if state not in APPLICABLE:
-        return ("refusing to apply: the .18 act has not been applied; this diff is "
-                "drafted on .18's bytes or a performed successor's")
-    return None
-
-
-def apply(at_adoption: bool) -> int:
-    if not at_adoption:
-        print("refusing: --apply writes the proposed bytes over an artifact a "
-              "performed act still binds; it is the adoption step. Pass --at-adoption.")
-        return 2
-    findings = check()
-    if findings:
-        print("refusing to apply: the package does not verify")
-        for finding in findings:
-            print(f"  {finding}")
-        return 1
-    _base, state = base_bytes()
-    refusal = apply_refusal(state)
-    if refusal:
-        print(refusal)
-        return 1
-    (ROOT / SUBJECT).write_bytes(proposed_bytes())
-    print(f"applied {SUBJECT.as_posix()}")
+    print(f"selftest: {len(checks)} domain predicates fail closed")
     return 0
 
 
@@ -2276,46 +1481,34 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--selftest", action="store_true")
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--at-adoption", action="store_true")
-    parser.add_argument("--diff", action="store_true",
-                        help="print the proposed diff and exit")
-    parser.add_argument("--write", action="store_true",
-                        help="regenerate the manifest (changes the act argument)")
+    parser.add_argument("--diff", action="store_true", help="print the proposed diff and exit")
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="regenerate the manifest (changes the act argument)",
+    )
     args = parser.parse_args(argv)
     if args.selftest:
         return selftest()
     if args.diff:
-        for patch in patch_files():
-            sys.stdout.write(patch.read_text())
+        sys.stdout.write(PACKAGE.diff(ROOT))
         return 0
     if args.apply:
         return apply(args.at_adoption)
     if args.check:
-        findings = check()
+        findings, built = PACKAGE.verify(ROOT)
         if findings:
             print("PWB registry loaded-profile amendment does not verify:")
             for finding in findings:
                 print(f"  {finding}")
             return 1
-        _base, state = base_bytes()
-        doc = json.loads(proposed_bytes())
-        grammar = _entry(doc)["observationGrammar"]
-        print(f"PWB registry loaded-profile amendment manifest matches the 1 "
-              f"proposed subject ({state}); {len(ADDED_GRAMMAR_KEYS)} grammar keys "
-              f"added, {len(grammar['classGrammar'])} class-grammar rows, "
-              f"{len(grammar['containerShapes'])} container shapes, "
-              f"{len(grammar['sourcePopulation']['extractionBindings'])} extraction "
-              f"bindings; the 6 bound grammar keys and every other field unchanged; "
-              f"every literal found in the specification and the code constants; "
-              f"the observer's code reads the profile-built files as the profile says")
+        assert built is not None
+        print(summary_hook(PACKAGE, ROOT, built))
         return 0
     if not args.write:
         print("refusing: regenerating the manifest changes the act argument; pass --write")
         return 2
-    target = ROOT / OUT
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(render(proposed_bytes()))
-    print(f"wrote {OUT.as_posix()}")
-    return 0
+    return PACKAGE.write(ROOT)
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from syzygy_gov import battery, digest, gitio, manifest, patch, report, selftest  # noqa: E402
+from syzygy_gov import battery, digest, gitio, manifest, package, patch, report, selftest  # noqa: E402
 
 #: Frozen Python 3.10 standard-library top-level module allowlist so tests
 #: running on Python 3.11–3.14 reject all post-3.10 stdlib additions
@@ -107,6 +107,7 @@ class StdlibBoundaryTest(unittest.TestCase):
                 "digest.py",
                 "gitio.py",
                 "manifest.py",
+                "package.py",
                 "patch.py",
                 "report.py",
                 "selftest.py",
@@ -386,6 +387,156 @@ class ReportAndSelftestHelpersTest(unittest.TestCase):
             runner.expect("bad", False, 2)
         self.assertEqual((runner.total, runner.failed), (2, 1))
         self.assertEqual(buf.getvalue(), "ok    good: 1\nFAIL  bad: 2\n")
+
+
+class PatchPackageTest(unittest.TestCase):
+    def test_descriptor_validation_and_registry(self) -> None:
+        descriptors = package.list_descriptors()
+        ids = [package.PackageDescriptor.from_json(p).id for p in descriptors]
+        self.assertEqual(
+            ids,
+            [
+                "polaris-dossier-local-agent-mode-v1-7",
+                "pwb-behavior-contract-repin-tree-framing",
+                "pwb-registry-loaded-profile-amendment",
+            ],
+        )
+        base_valid = {
+            "schema": package.DESCRIPTOR_SCHEMA,
+            "id": "valid-pkg",
+            "candidate_dir": "candidates/valid",
+            "subjects": [{"key": "s", "path": "a.md", "patch": "a.md.patch"}],
+            "manifest": {"path": "candidates/valid/M.txt", "format": "sha256_manifest"},
+        }
+        self.assertEqual(package.PackageDescriptor.from_dict(base_valid).id, "valid-pkg")
+        for bad in (
+            {**base_valid, "schema": "wrong/1"},
+            {**base_valid, "candidate_dir": "../escape"},
+            {**base_valid, "candidate_dir": "/abs/path"},
+            {**base_valid, "subjects": [{"key": "dup", "path": "a.md"}, {"key": "dup", "path": "b.md"}]},
+            {**base_valid, "manifest": {"format": "sha256_manifest"}},
+        ):
+            with self.assertRaises(ValueError):
+                package.PackageDescriptor.from_dict(bad)
+
+    def test_lifecycle_states_operations_and_rule6_mutations(self) -> None:
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = package.engine_selftest()
+        self.assertEqual(rc, 0, buf.getvalue())
+        self.assertIn("0 failing", buf.getvalue())
+
+        # Also verify noop patch rejection & stray non-.patch file rejection
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = pathlib.Path(tmp)
+            subj = pathlib.Path("doc.md")
+            cand = pathlib.Path("cand/noop")
+            man = cand / "MANIFEST.txt"
+            (tree / subj).write_bytes(b"hello\n")
+            (tree / cand / "proposed").mkdir(parents=True)
+            (tree / cand / "proposed/doc.md.patch").write_text(
+                "--- a/doc.md\n+++ b/doc.md\n@@ -1 +1 @@\n-hello\n+hello\n",
+                encoding="utf-8",
+            )
+            desc = package.PackageDescriptor.from_dict(
+                {
+                    "schema": package.DESCRIPTOR_SCHEMA,
+                    "id": "noop-test",
+                    "candidate_dir": cand.as_posix(),
+                    "subjects": [{"key": "doc", "path": subj.as_posix(), "patch": "doc.md.patch"}],
+                    "manifest": {"path": man.as_posix(), "format": "sha256_manifest"},
+                    "base_resolution": {"mode": "direct", "allow_noop": False, "exact_patch_population": True},
+                }
+            )
+            pkg = package.PatchPackage(desc, root=tree)
+            built = pkg.build()
+            assert built.manifest_text is not None
+            (tree / man).write_text(built.manifest_text, encoding="utf-8")
+            findings, _ = pkg.verify()
+            self.assertTrue(any("changes nothing" in f for f in findings), findings)
+
+            (tree / cand / "proposed/stray.txt").write_text("stray\n", encoding="utf-8")
+            pop_findings = pkg.patch_population_findings()
+            self.assertTrue(any("population" in f for f in pop_findings), pop_findings)
+
+    def test_migrated_descriptors_golden_byte_identity(self) -> None:
+        repo_root = SCRIPTS_DIR.parent
+        import build_pwb_behavior_contract_repin_tree_framing as tf
+        import build_pwb_registry_loaded_profile_amendment as lp
+
+        # 1. repin-tree-framing & 2. loaded-profile over replayed pre-act base
+        with tempfile.TemporaryDirectory() as tmp:
+            clean = pathlib.Path(tmp) / "clean"
+            tf._scratch(clean)
+            tf_built = tf.PACKAGE.build(clean)
+            tf_committed = (repo_root / tf.OUT).read_text(encoding="utf-8")
+            self.assertEqual(tf_built.manifest_text, tf_committed)
+            self.assertEqual(tf.check(clean), [])
+
+            reg_base = (clean / tf.SUBJECTS[0].path).read_bytes()
+            lp_built = lp.PACKAGE.build(repo_root, base_overrides={lp.SUBJECT: reg_base})
+            lp_committed = (repo_root / lp.OUT).read_text(encoding="utf-8")
+            self.assertEqual(lp_built.manifest_text, lp_committed)
+            self.assertEqual(lp.unchanged_findings(lp_built.proposed[lp.SUBJECT], reg_base), [])
+            self.assertEqual(lp.byte_findings(lp_built.proposed[lp.SUBJECT], reg_base), [])
+            self.assertEqual(lp.structure_findings(lp_built.proposed[lp.SUBJECT]), [])
+
+        # 3. polaris-dossier-local-agent-mode-v1-7 over drafted base commit 243467c5f
+        cand = repo_root / ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode-v1-7"
+        committed_subjects = (cand / "PROPOSED-SUBJECTS.json").read_text(encoding="utf-8")
+        orig_subjects = [
+            ("spec", "openspec/changes/polaris-dossier-local-agent-mode/specs/polaris-generation/spec.md", "spec.md.patch"),
+            ("design", "openspec/changes/polaris-dossier-local-agent-mode/design.md", "design.md.patch"),
+            ("proposal", "openspec/changes/polaris-dossier-local-agent-mode/proposal.md", "proposal.md.patch"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            scratch = pathlib.Path(tmp)
+            raw = json.loads(
+                (SCRIPTS_DIR / "syzygy_gov/descriptors/polaris-dossier-local-agent-mode-v1-7.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            raw["subjects"] = [{"key": k, "path": p, "patch": pf} for k, p, pf in orig_subjects]
+            raw["delta"]["spec_path"] = orig_subjects[0][1]
+            v17_pkg = package.PatchPackage(package.PackageDescriptor.from_dict(raw), root=scratch)
+            for _k, rel, pf in orig_subjects:
+                blob = gitio.git_show_blob(repo_root, "243467c5f", rel)
+                self.assertIsNotNone(blob, f"missing base blob 243467c5f:{rel}")
+                assert blob is not None
+                (scratch / rel).parent.mkdir(parents=True, exist_ok=True)
+                (scratch / rel).write_bytes(blob)
+                (scratch / v17_pkg.descriptor.proposed_dir / pf).parent.mkdir(parents=True, exist_ok=True)
+                (scratch / v17_pkg.descriptor.proposed_dir / pf).write_bytes(
+                    (cand / "proposed" / pf).read_bytes()
+                )
+            v17_built = v17_pkg.build(scratch)
+            self.assertEqual(v17_built.manifest_text, committed_subjects)
+            spec_rel = pathlib.Path(orig_subjects[0][1])
+            aff = package.compute_affected_ids(v17_built.base[spec_rel], v17_built.proposed[spec_rel])
+            delta_text = (cand / "SEMANTIC-DELTA.md").read_text(encoding="utf-8")
+            self.assertIn(f"```affected-ids\n{aff}```", delta_text)
+
+        # CLI --list and --manifest-digest smoke check via cli_main
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(package.cli_main(["--list"]), 0)
+        self.assertIn("pwb-behavior-contract-repin-tree-framing", out.getvalue())
+
+    def test_pwb_requirement_amendment_bridge_compatibility(self) -> None:
+        import pwb_requirement_amendment as pra
+
+        self.assertIs(pra.Amendment, package.Amendment)
+        self.assertIs(pra.all_orders_findings, package.all_orders_findings)
+        with tempfile.TemporaryDirectory() as tmp:
+            t = pathlib.Path(tmp)
+            rel = pathlib.Path("fixture.txt")
+            patches = pra._fixture_patches(t, rel, pra.ORDER_FIXTURE_PATCHES)
+            self.assertEqual(pra.all_orders_findings(pra.ORDER_FIXTURE_BASE, patches[:1], rel), [])
+            divergent = pra.all_orders_findings(pra.ORDER_FIXTURE_BASE, patches, rel)
+            self.assertEqual(
+                divergent,
+                ["pending spec patches give 2 different results across the 2! application orders"],
+            )
 
 
 if __name__ == "__main__":
