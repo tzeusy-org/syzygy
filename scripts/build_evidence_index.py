@@ -127,7 +127,8 @@ Usage
     python3 scripts/build_evidence_index.py              # print the index (JSONL)
     python3 scripts/build_evidence_index.py --out PATH   # write it to PATH
     python3 scripts/build_evidence_index.py --summary    # print the class totals
-    python3 scripts/build_evidence_index.py --selftest   # fixtures
+
+Fixtures live in ``scripts/tests/test_build_evidence_index.py``.
 """
 
 from __future__ import annotations
@@ -140,14 +141,13 @@ import posixpath
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 from typing import Iterable
 
 _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
-from syzygy_gov.digest import sha256_hex, sha256_text
+from syzygy_gov.digest import sha256_hex
 
 EVIDENCE_PREFIX = "docs/evidence/"
 RELIANCE_CLASSES = (
@@ -412,164 +412,12 @@ def summary(totals: collections.Counter) -> str:
     return f"{n} rows: {parts}"
 
 
-# ---------------------------------------------------------------- selftest
-
-def _fixture(files: dict[str, str], links: dict[str, str]) -> Path:
-    root = Path(tempfile.mkdtemp(prefix="evidence-index-"))
-    subprocess.run(["git", "init", "-q", str(root)], check=True)
-    for rel, body in files.items():
-        p = root / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(body, encoding="utf-8")
-    for rel, target in links.items():
-        p = root / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        os.symlink(target, p)
-    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
-    return root
-
-
-def _rows(root: Path) -> dict[str, dict]:
-    text, _ = build(root)
-    return {r["path"]: r for r in map(json.loads, text.splitlines())}
-
-
-def selftest() -> int:
-    import shutil
-    E = EVIDENCE_PREFIX
-    bound_body = '{"commit": "abcdef1", "verdict": "PASS", "subject": "x/y.ts"}\n'
-    bound_digest = sha256_text(bound_body)
-    dig_body = '{"kind": "digest-only"}\n'
-    dig_digest = sha256_text(dig_body)
-    nested_body = "nested, named by digest only\n"
-    nested_digest = sha256_text(nested_body)
-    dual_body = '{"kind": "path-cited and digest-cited"}\n'
-    dual_digest = sha256_text(dual_body)
-    snapshot_row = json.dumps({k: None for k in ROW_KEYS} | {"path": E + "snapped-2026-01-01.json"})
-    files = {
-        E + "bound-2026-01-01.json": bound_body,
-        E + "gov-2026-01-01-v2.json": "{}\n",
-        E + "code-2026-01-01.json": "{}\n",
-        E + "raw-2026-01-01.json": "{}\n",
-        E + "evraw-2026-01-01.json": "{}\n",
-        E + "doc-2026-01-01.json": "{}\n",
-        E + "digest-2026-01-01.json": dig_body,
-        E + "evo-2026-01-01.json": "{}\n",
-        E + "listed-2026-01-01.json": "{}\n",
-        E + "lonely-2026-01-01-final.json": "{}\n",
-        E + "twotail-v3-final.json": "{}\n",
-        E + "wrapped-2026-01-01.json": "{}\n",
-        E + "stem-only-2026-01-01.json": "{}\n",
-        E + "selfnamed-2026-01-01.json": '{"path": "docs/evidence/selfnamed-2026-01-01.json"}\n',
-        E + "snapped-2026-01-01.json": "{}\n",
-        E + "fam/r1/deep.log": "x\n",
-        E + "fam/r1/nested.json": nested_body,
-        E + "fam/README.md": "Subject: the fam run\nReviewed commit: 1234567abc\n**Verdict:** CONFIRM\n\nsee `r1/deep.log` and evo-2026-01-01.json.\n",
-        E + "fam/HISTORY-1-RAW.md": "cites evraw-2026-01-01.json\n",
-        E + "other/main-changed.txt": "docs/evidence/listed-2026-01-01.json\nscripts/tool.py\n",
-        E + "pointed-2026-01-01.json": "{}\n",
-        E + "fam/POINTER.txt": "pointed-2026-01-01.json\n",
-        E + "other/KEPT.sha256": f"{dig_digest.upper()}  ./copy\n",
-        ".syzygy/decisions/ACT.md": f"digest {bound_digest}\n`docs/evidence/gov-2026-01-01-v2.json`\n",
-        "scripts/tool.py": "# reads docs/evidence/code-2026-01-01.json\n",
-        "docs/reviews/R-1-RAW.md": f"Anchor: raw-2026-01-01.json:3\n| `nested.json` | `{nested_digest}` |\n",
-        "docs/README.md": "See doc-2026-01-01.json. And `docs/evidence/wrapped-2026-01-01.\njson` here. And stem-only-2026-01-01 only.\n",
-        "docs/retention/SNAPSHOT.jsonl": snapshot_row + "\n",
-        E + "dual-2026-01-01.json": dual_body,
-        E + "other/KEPT2.sha256": f"{dual_digest}  dual-2026-01-01.json\n",
-        E + "mixed-target-2026-01-01.json": "{}\n",
-        E + "other/mixed.txt": "docs/evidence/mixed-target-2026-01-01.json\nsome prose on a second line\n",
-        E + "spec-target-2026-01-01.json": "{}\n",
-        "openspec/changes/x/spec.md": "cites spec-target-2026-01-01.json\n",
-        E + "subj-obj-2026-01-01.json": '{"subject": {"path": "a/b.ts"}}\n',
-        E + "subj-bad-2026-01-01.json": '{"subject": {"path": 3}}\n',
-        E + "commits-2026-01-01.json": '{"commit": "NOTHEX", "head": "def5678", "headCommit": "1234abc"}\n',
-        E + "empty-a-2026-01-01.json": "",
-        E + "empty-b-2026-01-01.json": "",
-        "docs/EMPTY.md": f"the empty input digest {EMPTY_SHA256}\n",
-        E + "dirfam/r1/inside.json": "x\n",
-        E + "dirfam/r1/other.json": "y\n",
-        E + "dirfam/top.json": "z\n",
-        "docs/NOTES.md": "see the runs under `dirfam/r1/` only\n",
-        E + "dirself/a.json": "x\n",
-        E + "dirself/NOTE.txt": "this is the dirself/ run\n",
-    }
-    links = {E + "link-2026-01-01.json": "code-2026-01-01.json"}
-    cases: list[tuple[str, bool]] = []
-    root = _fixture(files, links)
-    try:
-        rows = _rows(root)
-        rel = lambda name: rows[E + name]["reliance"]  # noqa: E731
-        cases.append(("act-bound: digest in a governed file", rel("bound-2026-01-01.json") == "act-bound"))
-        cases.append(("governed-citer: path in .syzygy/", rel("gov-2026-01-01-v2.json") == "governed-citer"))
-        cases.append(("code-reference: path in scripts/", rel("code-2026-01-01.json") == "code-reference"))
-        cases.append(("raw-review-citer: basename in a -RAW.md", rel("raw-2026-01-01.json") == "raw-review-citer"))
-        cases.append(("raw-review-citer: a -RAW.md under docs/evidence/ is a raw citer",
-                      rel("evraw-2026-01-01.json") == "raw-review-citer"))
-        cases.append(("docs-citer: basename in docs/README.md", rel("doc-2026-01-01.json") == "docs-citer"))
-        cases.append(("digest-cited: uppercase digest in a sibling manifest", rel("digest-2026-01-01.json") == "digest-cited"))
-        cases.append(("digest-cited: nested file named by basename and digest in a raw",
-                      rel("fam/r1/nested.json") == "digest-cited"))
-        cases.append(("evidence-only: cited from inside docs/evidence/", rel("evo-2026-01-01.json") == "evidence-only"))
-        cases.append(("listed-only: named only in a path dump", rel("listed-2026-01-01.json") == "listed-only"))
-        cases.append(("evidence-only: a one-token file with no `/` is not a listing",
-                      rel("pointed-2026-01-01.json") == "evidence-only"))
-        cases.append(("none: no citer", rel("lonely-2026-01-01-final.json") == "none"))
-        cases.append(("wrapped code span joins across the line break", rel("wrapped-2026-01-01.json") == "docs-citer"))
-        cases.append(("stem without extension is not a citation", rel("stem-only-2026-01-01.json") == "none"))
-        cases.append(("same-directory relative path cites", rel("fam/r1/deep.log") == "evidence-only"))
-        cases.append(("self-citation by path does not count", rel("selfnamed-2026-01-01.json") == "none"))
-        cases.append(("an index snapshot is not a citer", rel("snapped-2026-01-01.json") == "none"))
-        cases.append(("a symlink is not a row", E + "link-2026-01-01.json" not in rows))
-        cases.append(("family: date and version tokens cut", rows[E + "gov-2026-01-01-v2.json"]["family"] == "gov"
-                      and rows[E + "lonely-2026-01-01-final.json"]["family"] == "lonely"))
-        cases.append(("family: every trailing version token cut", rows[E + "twotail-v3-final.json"]["family"] == "twotail"))
-        cases.append(("family: nested file takes its directory", rows[E + "fam/r1/deep.log"]["family"] == "fam"))
-        b = rows[E + "bound-2026-01-01.json"]
-        cases.append(("json fields: subject, commit, verdict",
-                      (b["subject"], b["commit"], b["verdict"]) == ("x/y.ts", "abcdef1", "PASS")))
-        m = rows[E + "fam/README.md"]
-        cases.append(("markdown fields: subject, commit, verdict",
-                      (m["subject"], m["commit"], m["verdict"]) == ("the fam run", "1234567abc", "CONFIRM")))
-        cases.append(("digest-cited outranks evidence-only: path-cited by a sibling and digest-cited",
-                      rel("dual-2026-01-01.json") == "digest-cited"))
-        cases.append(("a listing needs every line bare: a path line beside prose is an evidence citer",
-                      rel("mixed-target-2026-01-01.json") == "evidence-only"))
-        cases.append(("openspec/ is a governed citer", rel("spec-target-2026-01-01.json") == "governed-citer"))
-        cases.append(("json subject object: its string path", rows[E + "subj-obj-2026-01-01.json"]["subject"] == "a/b.ts"))
-        cases.append(("json subject object: a non-string path is null", rows[E + "subj-bad-2026-01-01.json"]["subject"] is None))
-        cases.append(("json commit: first valid key in COMMIT_KEYS order wins",
-                      rows[E + "commits-2026-01-01.json"]["commit"] == "def5678"))
-        cases.append(("the empty-input digest cites no file", rel("empty-a-2026-01-01.json") == "none"
-                      and rel("empty-b-2026-01-01.json") == "none"))
-        cases.append(("directory-named: a directory cited from outside covers its subtree",
-                      rel("dirfam/r1/inside.json") == "directory-named" and rel("dirfam/r1/other.json") == "directory-named"))
-        cases.append(("directory-named: a sibling above the cited directory stays none", rel("dirfam/top.json") == "none"))
-        cases.append(("directory-named: a citer inside the directory does not count",
-                      rel("dirself/a.json") == "none" and rel("dirself/NOTE.txt") == "none"))
-        cases.append(("one row per tracked regular file under docs/evidence/", len(rows) == 38))
-        first, _ = build(root)
-        cases.append(("byte-stable on re-run", build(root)[0] == first))
-        (root / "docs/README.md").write_text("nothing here\n", encoding="utf-8")
-        cases.append(("a removed citation changes the class", _rows(root)[E + "doc-2026-01-01.json"]["reliance"] == "none"))
-    finally:
-        shutil.rmtree(root, ignore_errors=True)
-    failed = [name for name, ok in cases if not ok]
-    for name, ok in cases:
-        print(f"{'ok  ' if ok else 'FAIL'} {name}")
-    print(f"{len(cases) - len(failed)}/{len(cases)} selftest cases pass")
-    return 1 if failed else 0
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--out", metavar="PATH", help="write the index to PATH instead of stdout")
     g.add_argument("--summary", action="store_true", help="print only the class totals")
-    g.add_argument("--selftest", action="store_true")
     args = ap.parse_args(argv)
-    if args.selftest:
-        return selftest()
     root = Path(subprocess.run(
         ["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True,
     ).stdout.strip())

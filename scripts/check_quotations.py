@@ -79,7 +79,8 @@ mutation record, live in
 Usage:
   check_quotations.py              check the tracked corpus; exit 1 on findings
   check_quotations.py --verbose    also list drift and amended quotations
-  check_quotations.py --selftest   run the synthetic fixtures
+
+Fixtures live in ``scripts/tests/test_check_quotations.py``.
 """
 
 from __future__ import annotations
@@ -91,14 +92,12 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from syzygy_gov.gitio import git_history, run_git  # noqa: E402
+from syzygy_gov.gitio import git_history  # noqa: E402
 from syzygy_gov.report import is_raw_review as _is_raw_review  # noqa: E402
-from syzygy_gov.selftest import ExpectRunner  # noqa: E402
 
 EXTENSIONS = ("md", "py", "yaml", "yml", "txt", "json", "ts", "mjs", "toml")
 LOCATOR = (r"`?(?P<path>[A-Za-z0-9_][A-Za-z0-9_./\-]*\.(?:"
@@ -407,154 +406,11 @@ def report(res, verbose=False):
     return 1 if res.findings else 0
 
 
-# ------------------------------------------------------------------ selftest
-
-SOURCE = ("# Source\n\nline two\n\nThe modules win over this file, always.\n"
-          "A *second* sentence that wraps\nacross two lines.\n\n"
-          "She said “nothing here is dismissed”.\n")
-FIXTURE = {
-    "a/SOURCE.md": SOURCE,
-    "README.md": "Two rules everything else follows from:\n",
-    "docs/README.md": "unrelated\n",
-}
-OLD_SOURCE = "An earlier sentence the amendment replaced.\n"
-
-#: (name, citing text, expected (examined, findings, amended, drift)).
-CASES = (
-    ("loc-paren-quote passes",
-     '`a/SOURCE.md:5` ("The modules win over this file, always.")',
-     (1, 0, 0, 0)),
-    ("a quotation wrapped across the citing lines is one quotation",
-     '`a/SOURCE.md:5` ("The modules win\nover this file, always.")',
-     (1, 0, 0, 0)),
-    ("loc-colon-quote passes across a wrap and emphasis",
-     'See `SOURCE.md:6-7`: "a second sentence that wraps across two lines"',
-     (1, 0, 0, 0)),
-    ("a table-cell separator is a colon form",
-     '| `a/SOURCE.md:5` | "The modules win over this file" |', (1, 0, 0, 0)),
-    ("quote-paren-loc passes with an ellipsis gap",
-     '"The modules win … always" (`a/SOURCE.md:5`)', (1, 0, 0, 0)),
-    ("a bracketed insertion is a gap",
-     '"The modules [of the package] win over this file" (`a/SOURCE.md:5`)',
-     (1, 0, 0, 0)),
-    ("nested quote characters fold",
-     "`a/SOURCE.md:9` reads \"She said 'nothing here is dismissed'.\"",
-     (1, 0, 0, 0)),
-    ("a changed word is a finding",
-     '`a/SOURCE.md:5` ("The modules lose to this file, always.")',
-     (1, 1, 0, 0)),
-    ("fragments out of order are a finding",
-     '"always … The modules win" (`a/SOURCE.md:5`)', (1, 1, 0, 0)),
-    ("the wrong line is drift, not a finding",
-     '`a/SOURCE.md:1` ("The modules win over this file")', (1, 0, 0, 1)),
-    ("a sentence an earlier revision carried is amended, not a finding",
-     '`a/SOURCE.md:3` ("An earlier sentence the amendment replaced")',
-     (1, 0, 1, 0)),
-    ("an ambiguous basename passes on any candidate",
-     '`README.md:1` says "Two rules everything else follows from:"',
-     (1, 0, 0, 0)),
-    ("a fenced example is not a quotation",
-     '```\n`a/SOURCE.md:5` ("not in the source at all")\n```', (0, 0, 0, 0)),
-    ("an unresolved locator is skipped, not failed",
-     '`nowhere/MISSING.md:3` ("anything at all here")', (0, 0, 0, 0)),
-)
-
-
-def fake_revisions(path):
-    return [("c0ffee1", OLD_SOURCE)] if path == "a/SOURCE.md" else []
-
-
-def _git(cwd, *args):
-    run_git(cwd, *args, check=True)
-
-
-def selftest():
-    runner = ExpectRunner()
-    expect = runner.expect
-
-    for name, text, want in CASES:
-        corpus = dict(FIXTURE, **{"docs/CITER.md": text + "\n"})
-        res = check(corpus, revisions=fake_revisions, recorded=())
-        got = (sum(res.examined.values()), len(res.findings),
-               len(res.amended), len(res.drift))
-        expect(name, got == want, f"examined/findings/amended/drift {got}, "
-                                  f"expected {want}")
-
-    corpus = dict(FIXTURE)
-    corpus["docs/reviews/R-X-RAW.md"] = '`a/SOURCE.md:5` ("not there")\n'
-    corpus["x/round-2026-08c/NOTE.md"] = '`a/SOURCE.md:5` ("not there")\n'
-    res = check(corpus, revisions=fake_revisions, recorded=())
-    want = {"raw review": 1, "round directory": 1}
-    expect("verbatim records are counted, never failed",
-           not res.findings and dict(res.excluded_misses) == want,
-           dict(res.excluded_misses))
-    files = (res.scanned, dict(res.excluded_files))
-    expect("every .md file is scanned or counted in one excluded class",
-           files == (3, {"raw review": 1, "round directory": 1}), files)
-
-    # The raw-review class is `_is_raw_review` and nothing wider: a `-RAW.md`
-    # name outside its homes is an ordinary file (syzygy-02ez).
-    corpus = dict(FIXTURE)
-    corpus["docs/evidence/x/REVIEW-RAW.md"] = '`a/SOURCE.md:5` ("not there")\n'
-    res = check(corpus, revisions=fake_revisions, recorded=())
-    got = (len(res.findings), dict(res.excluded_files))
-    expect("a -RAW.md name outside the raw-review homes is not exempt",
-           got == (1, {}), got)
-
-    wrong = '`a/SOURCE.md:5` ("The modules lose to this file")\n'
-    entry = ("docs/CITER.md", "The modules lose", "fixture")
-    res = check(dict(FIXTURE, **{"docs/CITER.md": wrong}),
-                revisions=fake_revisions, recorded=(entry,))
-    got = (len(res.findings), len(res.recorded))
-    expect("a recorded finding is printed, not failed", got == (0, 1),
-           f"findings/recorded {got}")
-    res = check(dict(FIXTURE, **{"docs/CITER.md": "no quotation\n"}),
-                revisions=fake_revisions, recorded=(entry,))
-    expect("a recorded entry with no finding fails", len(res.findings) == 1,
-           f"findings {len(res.findings)}")
-
-    # The revision lookup itself, against a real two-commit repository with
-    # a rename between the commits, so `--follow` is what finds the old text.
-    with tempfile.TemporaryDirectory() as tmp:
-        _git(tmp, "init", "-q")
-        _git(tmp, "config", "gc.auto", "0")
-        _git(tmp, "config", "maintenance.auto", "false")
-        _git(tmp, "config", "user.email", "selftest@example.invalid")
-        _git(tmp, "config", "user.name", "selftest")
-        #: Enough unchanged lines that git still sees one file renamed.
-        kept = "".join(f"Unchanged line {i} of the source.\n"
-                       for i in range(12))
-        current = kept + "The sentence that replaced it.\n"
-        with open(os.path.join(tmp, "OLD.md"), "w") as fh:
-            fh.write(kept + OLD_SOURCE)
-        _git(tmp, "add", "-A")
-        _git(tmp, "commit", "-q", "-m", "one")
-        _git(tmp, "mv", "OLD.md", "NEW.md")
-        with open(os.path.join(tmp, "NEW.md"), "w") as fh:
-            fh.write(current)
-        _git(tmp, "add", "-A")
-        _git(tmp, "commit", "-q", "-m", "two")
-        corpus = {"NEW.md": current,
-                  "CITER.md": ('`NEW.md:13` ("An earlier sentence the '
-                               'amendment replaced")\n`NEW.md:13` ("A '
-                               'sentence no revision ever carried")\n')}
-        res = check(corpus, revisions=git_history(tmp), recorded=())
-        got = (len(res.findings), len(res.amended))
-        expect("git history across a rename: one amended, one finding",
-               got == (1, 1), f"findings/amended {got}")
-
-    print(f"selftest: {runner.total - runner.failed} of {runner.total} passed")
-    return 1 if runner.failed else 0
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--root", default=ROOT)
     args = ap.parse_args()
-    if args.selftest:
-        return selftest()
     corpus, tracked = tracked_corpus(args.root)
     shallow = subprocess.run(
         ["git", "-C", args.root, "rev-parse", "--is-shallow-repository"],

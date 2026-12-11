@@ -65,7 +65,7 @@ Each paid for by an incident in `decisions/PROCESS-LESSONS.md`. Numbering is sta
 3. Digests are scripted, never transcribed; totals are computed.
 4. Read a check's output, not its exit code, and check its denominator against the whole population.
 5. A citation is not a reliance; a status banner is not a dependency edge.
-6. Mutate the input and confirm the check fails, per predicate, before trusting it (`--selftest` holds the fixtures).
+6. Mutate the input and confirm the check fails, per predicate, before trusting it (`scripts/tests/` holds the fixtures).
 7. Run the battery in a clone before calling it green; the report is valid only for that commit.
 8. Anchor a contract claim to a defined clause and quote it; nearby prose is not the clause.
 9. A claim of absence needs a sweep with a denominator.
@@ -76,7 +76,7 @@ A generator that quotes prose has re-opened the door it closed.
 
 ## Validation
 
-Canonical governance battery: `scripts/battery.json` via `python3 scripts/run_battery.py` (`PROJECT-STATUS.md` §"How to verify this page"; `.github/workflows/governance-docs.yml`). Everyday read-only check: `python3 scripts/check_governance.py` (`--selftest` for fixtures). Code: `npm run check` while working, `npm run check:all` before a PR (`CONTRIBUTING.md`, `vitest.tiers.ts`).
+Canonical governance battery: `scripts/battery.json` via `python3 scripts/run_battery.py` (`PROJECT-STATUS.md` §"How to verify this page"; `.github/workflows/governance-docs.yml`). Everyday read-only check: `python3 scripts/check_governance.py`; fixtures: `python3 -m unittest discover -s scripts/tests`. Code: `npm run check` while working, `npm run check:all` before a PR (`CONTRIBUTING.md`, `vitest.tiers.ts`).
 
 ## Beads scope
 

@@ -30,7 +30,7 @@ covers. This script checks, read-only:
      path; a patch that does not apply on top of the earlier ones is
      reported, not failed).
 
---selftest breaks each predicate in a scratch fixture and confirms failure.
+Fixtures live in ``scripts/tests/test_check_polaris_response_ceiling_reading.py``.
 
 Known limits of C3 (R-DOV27-2 N2/N3, bd syzygy-dov.31), none fail-open on
 the issued direction's own text:
@@ -59,7 +59,6 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -396,197 +395,10 @@ def check(root: str = ROOT, verbose: bool = True) -> list[str]:
     return findings
 
 
-# ---- selftest ------------------------------------------------------------
-
-def _fixture_root(tmp: str) -> str:
-    root = os.path.join(tmp, "root")
-    rels = {PACKET, REGISTRY, RULINGS, CONTINUATION, RETENTION, ROUTES, SPEC, VISION}
-    base = os.path.join(ROOT, CANDIDATES)
-    for pkg in os.listdir(base):
-        pdir = os.path.join(base, pkg, "proposed")
-        if os.path.isdir(pdir):
-            rels |= {f"{CANDIDATES}/{pkg}/proposed/{n}" for n in os.listdir(pdir) if n.endswith(".patch")}
-    for rel in rels:
-        dest = os.path.join(root, rel)
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        shutil.copyfile(os.path.join(ROOT, rel), dest)
-    return root
-
-
-def _edit(root: str, rel: str, old: str, new: str) -> None:
-    path = os.path.join(root, rel)
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    if old not in text:
-        raise AssertionError(f"selftest fixture: {old!r} not in {rel}")
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text.replace(old, new))
-
-
-def _edit_ws(root: str, rel: str, phrase: str, new: str) -> None:
-    """Replace every occurrence of phrase, however it is wrapped."""
-    path = os.path.join(root, rel)
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    pattern = r"\s+(?:>\s*)?".join(re.escape(w) for w in phrase.split())
-    text, n = re.subn(pattern, new, text)
-    if n == 0:
-        raise AssertionError(f"selftest fixture: {phrase!r} not in {rel}")
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-
-
-def _sibling_patch(root: str) -> None:
-    rel = SPEC
-    with open(os.path.join(root, rel), encoding="utf-8") as fh:
-        lines = fh.read().splitlines(keepends=True)
-    idx = next(i for i, line in enumerate(lines) if "explicit byte ceiling." in line)
-    new = lines[:idx] + [lines[idx].replace("explicit byte ceiling.", "explicit byte allowance.")] + lines[idx + 1:]
-    import difflib
-    diff = "".join(difflib.unified_diff(lines, new, f"a/{rel}", f"b/{rel}"))
-    dest = os.path.join(root, CANDIDATES, "zz-selftest", "proposed", "spec.md.patch")
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    with open(dest, "w", encoding="utf-8") as fh:
-        fh.write(f"diff --git a/{rel} b/{rel}\n" + diff)
-
-
-VALID_DIRECTION = (
-    "# Direction\n\nDecision ID: `SELFTEST-DIR-1`\n\n1. THE READING. Each response ceiling is measured on the body "
-    "before any HTTP content coding is applied.\n\n2. WHAT MAY SHIP. [Q5] gzip response compression, applied only "
-    "when the client accepts gzip and only when the result is smaller.\n\n3. WHAT DOES NOT CHANGE. The ceilings.\n"
-)
-# R-DOV27-2 M2: a Q1 (c) decline that quotes the reading and names codings.
-DECLINE_DIRECTION = (
-    "# Direction\n\n1. THE READING. Declined: the packet's reading, \"before any HTTP content coding is "
-    "applied\", is not adopted.\n\n2. WHAT MAY SHIP. No gzip, no brotli.\n"
-)
-
-
-def _write(root: str, rel: str, text: str) -> None:
-    path = os.path.join(root, rel)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-
-
-def _gzip_code(root: str) -> None:
-    """Code the issued gzip direction permits: zlib, gzip and content-encoding."""
-    _land_compression(root, "const body = zlib.gzipSync(raw); res.setHeader('Content-Encoding', 'gzip');")
-
-
-def _issue_direction(root: str, text: str = VALID_DIRECTION) -> None:
-    with open(os.path.join(root, DIRECTION), "w", encoding="utf-8") as fh:
-        fh.write(text)
-
-
-def _land_compression(root: str, line: str = "const gz = require('node:zlib');") -> None:
-    _edit(root, ROUTES, "const observed = Buffer", f"{line}\n  const observed = Buffer")
-
-
-def _write_patch(root: str, name: str, before: list[str], after: list[str]) -> None:
-    import difflib
-    diff = "".join(difflib.unified_diff(before, after, f"a/{SPEC}", f"b/{SPEC}"))
-    dest = os.path.join(root, CANDIDATES, name, "proposed", "spec.md.patch")
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    with open(dest, "w", encoding="utf-8") as fh:
-        fh.write(f"diff --git a/{SPEC} b/{SPEC}\n" + diff)
-
-
-def _composed_patches(root: str) -> None:
-    """a inserts a line after the quoted sentence; b, written on top of a,
-    rewrites the quote. b alone does not apply; a then b does.
-
-    Both are written over the text the real candidate patches already compose
-    to (they sort after every real package), so a real candidate that rewrites
-    the spec around the quote cannot leave the pair inapplicable and hide the
-    composition this case exists to catch."""
-    base = os.path.join(root, CANDIDATES)
-    real = sorted(
-        f"{CANDIDATES}/{pkg}/proposed/{n}"
-        for pkg in os.listdir(base)
-        if os.path.isdir(os.path.join(base, pkg, "proposed"))
-        for n in os.listdir(os.path.join(base, pkg, "proposed"))
-        if n.endswith(".patch")
-        and f"+++ b/{SPEC}\n" in (read(root, f"{CANDIDATES}/{pkg}/proposed/{n}") or ""))
-    composed, _ = _apply_sequence(root, real, SPEC)
-    lines = (composed or "").splitlines(keepends=True)
-    idx = next(i for i, line in enumerate(lines) if "explicit byte ceiling." in line)
-    with_a = lines[:idx + 1] + ["Selftest inserted line.\n"] + lines[idx + 1:]
-    with_b = with_a[:idx] + [with_a[idx].replace("explicit byte ceiling.", "explicit byte allowance.")] + with_a[idx + 1:]
-    _write_patch(root, "zz-selftest-a", lines, with_a)
-    _write_patch(root, "zz-selftest-b", with_a, with_b)
-
-
-def selftest() -> int:
-    cases = [
-        ("baseline passes", None, None, True),
-        ("C1 source quote drifts", "C1", lambda r: _edit(r, RULINGS, "The registry entry is edited on no arm.", "The registry entry is left alone."), False),
-        ("C1 packet drops a quote", "C1", lambda r: _edit_ws(r, PACKET, "The registry entry is edited on no arm.", "The registry is left alone."), False),
-        ("C2 registry gains an unnamed response ceiling", "C2", lambda r: _edit(r, REGISTRY, '"maxHumanResponseBytes": "the final', '"maxOtherResponseBytes": "the final encoded HTTP body for x",\n        "maxHumanResponseBytes": "the final'), False),
-        ("C2 packet drops the briefing ceiling", "C2", lambda r: _edit(r, PACKET, "`maxBriefingResponseBytes`", "`the briefing ceiling`"), False),
-        ("C3 compression code lands before a direction", "C3", lambda r: _edit(r, ROUTES, "const observed = Buffer", "const gz = require('node:zlib');\n  const observed = Buffer"), False),
-        ("C3 an issued gzip direction permits zlib, gzip and content-encoding", None, lambda r: (_gzip_code(r), _issue_direction(r)), True),
-        ("C3 M1 a paragraph 2 that mentions gzip without the marker does not gate", "C3", lambda r: (_gzip_code(r), _issue_direction(r, VALID_DIRECTION.replace("[Q5] gzip response compression, applied only when the client accepts gzip and only when the result is smaller.", "Nothing. gzip is not permitted."))), False),
-        ("C3 M2 a decline quoting the reading does not gate", "C3", lambda r: (_gzip_code(r), _issue_direction(r, DECLINE_DIRECTION)), False),
-        ("C3 the reading answered outside paragraph 1 does not gate", "C3", lambda r: (_gzip_code(r), _issue_direction(r, VALID_DIRECTION.replace("measured on the body before any HTTP content coding is applied.", "left open.").replace("3. WHAT DOES NOT CHANGE.", "3. WHAT DOES NOT CHANGE. Measured before any HTTP content coding is applied."))), False),
-        ("C3 K10 the marker outside paragraph 2 does not gate", "C3", lambda r: (_gzip_code(r), _issue_direction(r, VALID_DIRECTION.replace("2. WHAT MAY SHIP. [Q5] gzip", "2. WHAT MAY SHIP. Nothing.\n\n4. NOTE. gzip"))), False),
-        ("C3 M3 a withdrawal in a subdirectory reopens the sweep", "C3", lambda r: (_gzip_code(r), _issue_direction(r), _write(r, f"{DECISIONS}/sub/W.md", "The owner withdrew POLARIS-RESPONSE-CEILING-READING-DIRECTION.md.\n")), False),
-        ("C3 M4 a narrowing record reopens the sweep", "C3", lambda r: (_gzip_code(r), _issue_direction(r), _write(r, f"{DECISIONS}/SELFTEST-NARROWING.md", "Direction SELFTEST-DIR-1 is narrowed: no coding may ship.\n")), False),
-        ("C3 M5 a gzip direction does not permit Brotli", "C3", lambda r: (_issue_direction(r), _land_compression(r, "const b = zlib.createBrotliCompress();")), False),
-        ("C3 M6 the name and a withdrawal word in different paragraphs do not close the gate", None, lambda r: (_gzip_code(r), _issue_direction(r), _write(r, f"{DECISIONS}/SELFTEST-SHAPE.md", "Recorded in the shape of `POLARIS-RESPONSE-CEILING-READING-DIRECTION.md`.\n\n6. **Withdrawal.** A later direction may narrow or withdraw this one; withdrawal defeats grant.\n")), True),
-        ("C3 M6 the name and a withdrawal word in sibling list items do not close the gate", None, lambda r: (_gzip_code(r), _issue_direction(r), _write(r, f"{DECISIONS}/SELFTEST-ITEMS.md", "1. A slope target is withdrawn.\n2. Compression (see `POLARIS-RESPONSE-CEILING-READING-DIRECTION.md`) changes bytes sent.\n")), True),
-        ("C3 a list item naming the direction beside a withdrawal closes the gate", "C3", lambda r: (_gzip_code(r), _issue_direction(r), _write(r, f"{DECISIONS}/SELFTEST-LIST.md", "1. Unrelated.\n2. `POLARIS-RESPONSE-CEILING-READING-DIRECTION.md` is withdrawn.\n")), False),
-        ("C3 xohp a labelled withdrawal in another paragraph than the name closes the gate", "C3", lambda r: (_gzip_code(r), _issue_direction(r), _write(r, f"{DECISIONS}/SELFTEST-LABEL.md", "# Record\n\nSubject: `SELFTEST-DIR-1`.\n\nRationale: the slope target moved.\n\nWithdraws: this direction.\n")), False),
-        ("C3 xohp a labelled withdrawal in a record that does not name the direction does not close the gate", None, lambda r: (_gzip_code(r), _issue_direction(r), _write(r, f"{DECISIONS}/SELFTEST-OTHER.md", "# Other\n\nSubject: `OTHER-DIR-9`.\n\nWithdraws: that one.\n")), True),
-        ("C3 xohp unlabelled withdrawal prose in another paragraph than the name does not close the gate", None, lambda r: (_gzip_code(r), _issue_direction(r), _write(r, f"{DECISIONS}/SELFTEST-PROSE.md", "Subject: `SELFTEST-DIR-1`.\n\nThe slope target was withdrawn.\n")), True),
-        ("C3 an empty direction file does not gate", "C3", lambda r: (_land_compression(r), _issue_direction(r, "")), False),
-        ("C3 a direction without a Q1 reading does not gate", "C3", lambda r: (_land_compression(r), _issue_direction(r, VALID_DIRECTION.replace("before any HTTP content coding is applied", "somehow"))), False),
-        ("C3 a direction without WHAT MAY SHIP does not gate", "C3", lambda r: (_land_compression(r), _issue_direction(r, VALID_DIRECTION.replace("WHAT MAY SHIP.", "SHIPPING."))), False),
-        ("C3 a direction that ships no coding does not gate", "C3", lambda r: (_land_compression(r), _issue_direction(r, VALID_DIRECTION.replace("[Q5] gzip response compression, applied only when the client accepts gzip and only when the result is smaller.", "Nothing."))), False),
-        ("C3 a withdrawal record reopens the sweep", "C3", lambda r: (_land_compression(r), _issue_direction(r), open(os.path.join(r, DECISIONS, "SELFTEST-WITHDRAWAL.md"), "w").write("The owner withdrew POLARIS-RESPONSE-CEILING-READING-DIRECTION.md.\n")), False),
-        ("C3 term zlib is caught", "C3", lambda r: _land_compression(r, "import * as z from 'node:zlib';"), False),
-        ("C3 term gzip is caught", "C3", lambda r: _land_compression(r, "const body = gzipSync(raw);"), False),
-        ("C3 term content-encoding is caught", "C3", lambda r: _land_compression(r, "res.setHeader('Content-Encoding', enc);"), False),
-        ("C3 term brotli is caught", "C3", lambda r: _land_compression(r, "const b = brotliCompressSync(raw);"), False),
-        ("C3 term deflate is caught", "C3", lambda r: _land_compression(r, "const d = deflateRawSync(raw);"), False),
-        ("C3 term CompressionStream is caught", "C3", lambda r: _land_compression(r, "const cs = new CompressionStream(mode);"), False),
-        ("C3 M8 a 'br' literal is caught", "C3", lambda r: _land_compression(r, "const enc = 'br';"), False),
-        ("C3 M7 the compression package is caught", "C3", lambda r: _land_compression(r, "import compression from 'compression';"), False),
-        ("C3 M9 a .js source under src is swept", "C3", lambda r: _write(r, "apps/three-surface-poc/src/extra.js", "const z = require('zlib');\n"), False),
-        ("C3 M9 a .mjs source under src is swept", "C3", lambda r: _write(r, "apps/three-surface-poc/src/extra.mjs", "import z from 'zlib';\n"), False),
-        ("C3 sweep over zero files", ("C3", "C1"), lambda r: shutil.rmtree(os.path.join(r, "apps")), False),
-        ("C4 banner removed", "C4", lambda r: _edit(r, PACKET, "**Candidate — binds nothing.**", "**Draft.**"), False),
-        ("C4 a question loses its default", "C4", lambda r: _edit(r, PACKET, "**Default if unanswered:** (a). No new dependency", "No new dependency"), False),
-        ("C4 packet quotes a 64-hex digest", "C4", lambda r: _edit(r, PACKET, "## Impact\n", "## Impact\n\n" + "ab" * 32 + "\n"), False),
-        ("C5 a sibling patch rewrites a quoted sentence", "C5", _sibling_patch, False),
-        ("C5 two patches composed rewrite a quoted sentence", "C5", _composed_patches, False),
-    ]
-    failed = 0
-    for name, prefix, mutate, expect_ok in cases:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = _fixture_root(tmp)
-            if mutate is not None:
-                mutate(root)
-            findings = check(root, verbose=False)
-            if expect_ok:
-                ok = not findings
-            else:
-                allowed = prefix if isinstance(prefix, tuple) else (prefix,)
-                ok = any(f.startswith(allowed[0]) for f in findings) and all(f.startswith(allowed) for f in findings)
-            print(f"{'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f": {findings}"))
-            failed += not ok
-    print(f"selftest: {len(cases) - failed}/{len(cases)} passed")
-    return 1 if failed else 0
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--check", action="store_true")
-    group.add_argument("--selftest", action="store_true")
-    args = parser.parse_args()
-    if args.selftest:
-        return selftest()
+    parser.add_argument("--check", action="store_true", required=True)
+    parser.parse_args()
     return 1 if check() else 0
 
 

@@ -36,8 +36,9 @@ rejects unqualified backticked ``status`` tokens inside generated output.
 Usage:
     python3 scripts/build_project_status.py                       # update PROJECT-STATUS.md
     python3 scripts/build_project_status.py --check               # fail on drift, write nothing
-    python3 scripts/build_project_status.py --selftest            # run Rule-6 mutation fixtures
     python3 scripts/build_project_status.py --dump-in-force-json  # print derived set as JSON
+
+Fixtures live in ``scripts/tests/test_build_project_status.py``.
 """
 
 from __future__ import annotations
@@ -45,14 +46,11 @@ from __future__ import annotations
 import argparse
 import collections
 from dataclasses import asdict, dataclass
-import hashlib
 import json
 import os
 import pathlib
 import re
-import subprocess
 import sys
-import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
@@ -61,16 +59,12 @@ if SCRIPTS_DIR not in sys.path:
 
 from syzygy_gov.digest import git_blob_oid, sha256_file, sha256_text  # noqa: E402
 from syzygy_gov.manifest import (  # noqa: E402
-    ADOPTION_LEDGER_TITLE,
-    ADOPTION_TABLE_DIVIDER,
-    ADOPTION_TABLE_HEADER,
     D10_MANIFEST,
     D10_PROPOSED,
     adoption_table_rows,
     d10_targets,
     parse_d10_manifest,
 )
-from syzygy_gov.selftest import ExpectRunner, init_temp_git_repo  # noqa: E402
 
 STATUS_REL = "PROJECT-STATUS.md"
 MAX_LINES = 149  # Strictly under 150 lines (syzygy-bpyt.9.3 AC #2).
@@ -859,409 +853,15 @@ def verify_project_status(
     return findings
 
 
-def _write(root: pathlib.Path, rel: str, text: str) -> pathlib.Path:
-    p = root / rel
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text, encoding="utf-8")
-    return p
-
-
-def _make_synthetic_repo(tmp: pathlib.Path) -> pathlib.Path:
-    """Build a minimal hermetic Git repository exercising every generator predicate."""
-    init_temp_git_repo(tmp, branch="main")
-
-    # Minimal governed records.
-    _write(
-        tmp,
-        DOCTRINE_LOG_REL,
-        "# Doctrine amendment log\n\n| Id | Date | What changed | Authority |\n"
-        "|---|---|---|---|\n"
-        "| D1 | 2026-08-01 | Map scope | Owner |\n"
-        "| D10 | 2026-11-18 | VIS-4 rewrite | Owner |\n",
-    )
-    _write(
-        tmp,
-        INSTALL_RECORD_REL,
-        "# Craft-and-care installation record\n\nApproved as **D2** (2026-08-01).\n"
-        "**Amendment — 2026-09-27: CC-REV-8 added.**\n",
-    )
-    _write(
-        tmp,
-        SDR_REL,
-        "# Surface Decision Record\n\nDate: 2026-07-30\n\n"
-        "- **SDR-1**: First decision.\n- **SDR-2**: Second decision.\n",
-    )
-    _write(tmp, LICENSE_REL, "# P-14 ruled — license choice: MIT\n\nDate: 2026-08-18\nMIT.\n")
-    _write(
-        tmp,
-        DECISION_HISTORY_REL,
-        "# Decision history\n\n"
-        "## Resolved on 2026-08-16 (owner ruling)\n\n"
-        "## Resolved on 2026-08-19 (the 2026-08-18 questionnaire rulings)\n\n"
-        "## Resolved on 2026-08-19, second sitting (P-45…P-48)\n",
-    )
-    _write(
-        tmp,
-        ADOPTIONS_REL,
-        f"{ADOPTION_LEDGER_TITLE}\n\n{ADOPTION_TABLE_HEADER}\n{ADOPTION_TABLE_DIVIDER}\n"
-        "| A-442 | 2026-12-07 | `deadbeef` | Archive polaris-v1 | Retired | git revert | — |\n",
-    )
-    _write(tmp, ACCEPTANCE_RECORD_REL, "# Acceptance Act Record\n")
-
-    for _sid, _kind, recs in STANDING_DIRECTION_SPECS:
-        for rel in recs:
-            m = ISO_DATE_RE.search(rel)
-            dt = m.group(1) if m else "2026-08-30"
-            stem = pathlib.Path(rel).stem.replace("-", " ").title()
-            _write(tmp, rel, f"# Owner direction — {stem}\n\nDate: {dt}\nBody.\n")
-
-    # Minimal D10 manifest (1 package doc + 1 proposed file installing to 2 mirrors).
-    d10_doc = ".syzygy/governance/contracts/candidates/governance-simplification-d10/PROPOSAL.md"
-    d10_prop = f"{D10_PROPOSED}.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md.proposed"
-    _write(tmp, d10_doc, "# D10 Proposal\n")
-    _write(tmp, d10_prop, "d10 rfc5 body\n")
-    d10_doc_sha = sha256_file(tmp / d10_doc)
-    d10_prop_sha = sha256_file(tmp / d10_prop)
-    _write(
-        tmp,
-        D10_MANIFEST,
-        f"# D10 manifest\n[package]\n{d10_doc_sha}  {d10_doc}\n{d10_prop_sha}  {d10_prop}\n[base]\n",
-    )
-    # Install the 2 D10 targets (matching proposed bytes).
-    for target in d10_targets(d10_prop):
-        _write(tmp, target, "d10 rfc5 body\n")
-
-    # Five ledger acts: superseded predecessor, archived Polaris v1 entry,
-    # non-in-force diagnostic admin entry, current chain head, and D10 entry.
-    rec_old = f"{DECISIONS_REL}/PWB-SPEC-V1-ACT.md"
-    rec_new = f"{DECISIONS_REL}/PWB-SPEC-V2-SIGNOFF-v1.0.md"
-    rec_arch = f"{DECISIONS_REL}/POLARIS-DOSSIER-LOCAL-AGENT-MODE-SIGNOFF-v1.0.md"
-    rec_admin = f"{DECISIONS_REL}/launch-gate/ADMINISTRATION-2026-08-18-CAPABILITY-1.md"
-    rec_d10 = f"{DECISIONS_REL}/GOVERNANCE-SIMPLIFICATION-D10-ACT.md"
-    _write(tmp, rec_old, "# Owner act — PWB spec v1\n\nDate: 2026-09-01\n")
-    _write(tmp, rec_new, "# PWB spec v2 — version-tagged sign-off v1.0\n\nDate: 2026-10-15\n")
-    _write(tmp, rec_arch, "# Polaris dossier v1.0\n\nDate: 2026-10-06\n")
-    _write(tmp, rec_admin, "# Launch-gate administration 1\n\nDate: 2026-08-18\n")
-    _write(tmp, rec_d10, "# Governance simplification D10 — owner act\n\nDate: 2026-11-18\n")
-
-    pwb_subj = "openspec/changes/polaris-project-wide-butlers-model/spec.md"
-    _write(tmp, pwb_subj, "pwb v2 spec\n")
-    pwb_sha = sha256_file(tmp / pwb_subj)
-
-    ledger = {
-        "schema": LEDGER_SCHEMA,
-        "note": "Synthetic ledger",
-        "aggregate_record": ACCEPTANCE_RECORD_REL,
-        "entry_count": 5,
-        "aggregate_block_count": 0,
-        "dedicated_record_count": 5,
-        "entries": [
-            {
-                "id": "launch-gate-administration-2026-08-18-capability-1",
-                "order": 1,
-                "record": {"path": rec_admin, "sha256": sha256_file(tmp / rec_admin)},
-                "aggregate_block": None,
-                "manifest": None,
-                "review_raws": [],
-                "subjects": [{"path": rec_admin, "sha256": sha256_file(tmp / rec_admin), "disposition": "current"}],
-                "superseded_by": [],
-            },
-            {
-                "id": "pwb-spec-v1-act",
-                "order": 2,
-                "record": {"path": rec_old, "sha256": sha256_file(tmp / rec_old)},
-                "aggregate_block": None,
-                "manifest": None,
-                "review_raws": [],
-                "subjects": [{"path": pwb_subj, "sha256": "0" * 64, "disposition": "superseded"}],
-                "superseded_by": ["pwb-spec-v2-signoff-v1-0"],
-            },
-            {
-                "id": "polaris-dossier-local-agent-mode-signoff-v1-0",
-                "order": 3,
-                "record": {"path": rec_arch, "sha256": sha256_file(tmp / rec_arch)},
-                "aggregate_block": None,
-                "manifest": None,
-                "review_raws": [],
-                "subjects": [],
-                "superseded_by": [],
-            },
-            {
-                "id": "pwb-spec-v2-signoff-v1-0",
-                "order": 4,
-                "record": {"path": rec_new, "sha256": sha256_file(tmp / rec_new)},
-                "aggregate_block": None,
-                "manifest": None,
-                "review_raws": [],
-                "subjects": [{"path": pwb_subj, "sha256": pwb_sha, "disposition": "current"}],
-                "superseded_by": [],
-            },
-            {
-                "id": "governance-simplification-d10-act",
-                "order": 5,
-                "record": {"path": rec_d10, "sha256": sha256_file(tmp / rec_d10)},
-                "aggregate_block": None,
-                "manifest": {"path": D10_MANIFEST, "sha256": sha256_file(tmp / D10_MANIFEST)},
-                "review_raws": [],
-                "subjects": [
-                    {"path": d10_doc, "sha256": d10_doc_sha, "disposition": "current"},
-                    {"path": d10_prop, "sha256": d10_prop_sha, "disposition": "current"},
-                ],
-                "superseded_by": [],
-            },
-        ],
-    }
-    _write(tmp, ACT_LEDGER_REL, json.dumps(ledger, indent=2) + "\n")
-
-    skeleton = (
-        "# Project status\n\n"
-        f"{STAMP_BEGIN}\nplaceholder\n{STAMP_END}\n\n"
-        "## Acts in force\n\n"
-        f"{TABLE_BEGIN}\nplaceholder\n{TABLE_END}\n"
-    )
-    _write(tmp, STATUS_REL, skeleton)
-    rendered, _stamp, _rows = render_updated_status(tmp)
-    _write(tmp, STATUS_REL, rendered)
-
-    env = dict(os.environ)
-    env["GIT_AUTHOR_DATE"] = "2026-12-10T12:00:00Z"
-    env["GIT_COMMITTER_DATE"] = "2026-12-10T12:00:00Z"
-    subprocess.run(["git", "-C", str(tmp), "add", "."], check=True, capture_output=True, env=env)
-    subprocess.run(
-        ["git", "-C", str(tmp), "commit", "-q", "-m", "synthetic seed"],
-        check=True,
-        capture_output=True,
-        env=env,
-    )
-    return tmp
-
-
-def selftest() -> int:
-    """Exercise every generator/checker predicate with Rule-6 mutate-and-fail fixtures."""
-    runner = ExpectRunner()
-
-    def run_case(mutate, expect_substr: str | None) -> tuple[bool, object]:
-        with tempfile.TemporaryDirectory(prefix="project-status-selftest-") as td:
-            repo = _make_synthetic_repo(pathlib.Path(td))
-            if mutate is not None:
-                mutate(repo)
-            try:
-                findings = verify_project_status(repo)
-            except Exception as exc:  # noqa: BLE001
-                return (False, f"unexpected {type(exc).__name__}: {exc}")
-            if expect_substr is None:
-                return (not findings, "0 findings" if not findings else findings)
-            matched = [f for f in findings if expect_substr in f]
-            return (bool(matched), matched[0] if matched else f"expected {expect_substr!r}, got {findings}")
-
-    # 1. Clean synthetic repo passes, reduces superseded/archived/non-in-force acts,
-    #    does not double-count D10 proposed files, and independently verifies stamp digests.
-    with tempfile.TemporaryDirectory(prefix="project-status-selftest-") as td:
-        repo = _make_synthetic_repo(pathlib.Path(td))
-        findings = verify_project_status(repo)
-        body = (repo / STATUS_REL).read_text(encoding="utf-8")
-        rows, srcs = derive_in_force_set(repo)
-        row_ids = {r.id for r in rows}
-
-        # Independent non-tautological recomputation of every digest in the stamp.
-        indep_ledger_sha = hashlib.sha256((repo / ACT_LEDGER_REL).read_bytes()).hexdigest()[:12]
-        indep_sha_lines = [
-            f"{hashlib.sha256((repo / p).read_bytes()).hexdigest()}  {p}"
-            for p in sorted(srcs)
-        ]
-        indep_inputs_sha = hashlib.sha256(("\n".join(indep_sha_lines) + "\n").encode("utf-8")).hexdigest()[:12]
-        indep_blob_lines = []
-        for p in sorted(srcs):
-            raw = (repo / p).read_bytes()
-            oid = hashlib.sha1(b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw).hexdigest()
-            indep_blob_lines.append(f"{oid}  {p}")
-        indep_blobs_sha = hashlib.sha256(("\n".join(indep_blob_lines) + "\n").encode("utf-8")).hexdigest()[:12]
-
-        d10_row = next((r for r in rows if r.id == "governance-simplification-d10-act"), None)
-        runner.expect(
-            "clean synthetic status passes, reduces superseded/archived/non-in-force acts, and matches independent stamp hashes",
-            not findings
-            and "pwb-spec-v2-signoff-v1-0" in row_ids
-            and "governance-simplification-d10-act" in row_ids
-            and "pwb-spec-v1-act" not in row_ids
-            and "polaris-dossier-local-agent-mode-signoff-v1-0" not in row_ids
-            and "launch-gate-administration-2026-08-18-capability-1" not in row_ids
-            and d10_row is not None
-            and d10_row.owned_paths == 3  # 1 package doc + 2 installed mirrors (not 4 with .proposed!)
-            and "3 distinct paths (1 package docs + 2 installed targets)" in body
-            and f"ledger `sha256:{indep_ledger_sha}`" in body
-            and f"inputs `sha256:{indep_inputs_sha}`" in body
-            and f"git-blobs `sha256:{indep_blobs_sha}`" in body
-            and "supersedes 1 prior act" in body,
-            f"findings={len(findings)}, rows={len(rows)}, d10_paths={d10_row.owned_paths if d10_row else None}",
-        )
-
-    # 2. Single-commit atomic edit: edit a governed source + regenerate + commit together -> passes!
-    with tempfile.TemporaryDirectory(prefix="project-status-selftest-") as td:
-        repo = _make_synthetic_repo(pathlib.Path(td))
-        doc_log = repo / DOCTRINE_LOG_REL
-        doc_log.write_text(
-            doc_log.read_text(encoding="utf-8") + "| D14 | 2026-12-11 | Atomic test | Owner |\n",
-            encoding="utf-8",
-        )
-        dirty_findings = verify_project_status(repo)
-        updated, _s, _r = render_updated_status(repo)
-        (repo / STATUS_REL).write_text(updated, encoding="utf-8")
-        subprocess.run(["git", "-C", str(repo), "add", DOCTRINE_LOG_REL, STATUS_REL], check=True, capture_output=True)
-        subprocess.run(
-            ["git", "-C", str(repo), "commit", "-q", "-m", "atomic doctrine + status update"],
-            check=True,
-            capture_output=True,
-        )
-        post_commit_findings = verify_project_status(repo)
-        runner.expect(
-            "single-commit atomic governed edit + regenerated status passes --check cleanly",
-            bool(dirty_findings) and not post_commit_findings and "D14" in updated,
-            f"dirty_findings={len(dirty_findings)}, post_commit_findings={len(post_commit_findings)}",
-        )
-
-    # 3. Exact 149-line boundary passes (MAX_LINES = 149); exact 150-line boundary fails.
-    def pad_to_exact_lines(repo: pathlib.Path, target_lines: int) -> None:
-        p = repo / STATUS_REL
-        lines = p.read_text(encoding="utf-8").splitlines()
-        assert len(lines) < target_lines
-        lines.extend("<!-- pad -->" for _ in range(target_lines - len(lines)))
-        p.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-    ok_149, got_149 = run_case(lambda r: pad_to_exact_lines(r, 149), None)
-    runner.expect("P2 exact 149-line page passes (<150 ceiling)", ok_149, got_149)
-
-    def mut_stamp_date(repo: pathlib.Path) -> None:
-        p = repo / STATUS_REL
-        p.write_text(
-            p.read_text(encoding="utf-8").replace("Owner acts as-of: `2026-12-07`", "Owner acts as-of: `2026-09-15`"),
-            encoding="utf-8",
-        )
-
-    def mut_table_row(repo: pathlib.Path) -> None:
-        p = repo / STATUS_REL
-        p.write_text(p.read_text(encoding="utf-8").replace("2 amendments (D1, D10)", "1 amendments (D1)"), encoding="utf-8")
-
-    def mut_exact_150_lines(repo: pathlib.Path) -> None:
-        pad_to_exact_lines(repo, 150)
-
-    def mut_missing_marker(repo: pathlib.Path) -> None:
-        p = repo / STATUS_REL
-        p.write_text(p.read_text(encoding="utf-8").replace(TABLE_END, ""), encoding="utf-8")
-
-    def mut_duplicate_marker(repo: pathlib.Path) -> None:
-        p = repo / STATUS_REL
-        p.write_text(p.read_text(encoding="utf-8") + f"\n{STAMP_BEGIN}\n{STAMP_END}\n", encoding="utf-8")
-
-    def mut_inverted_markers(repo: pathlib.Path) -> None:
-        p = repo / STATUS_REL
-        txt = p.read_text(encoding="utf-8")
-        txt = txt.replace(TABLE_BEGIN, "__TMP_SWAP__").replace(TABLE_END, TABLE_BEGIN).replace("__TMP_SWAP__", TABLE_END)
-        p.write_text(txt, encoding="utf-8")
-
-    def mut_new_doctrine_amendment(repo: pathlib.Path) -> None:
-        p = repo / DOCTRINE_LOG_REL
-        p.write_text(p.read_text(encoding="utf-8") + "| D14 | 2026-12-11 | New rule | Owner |\n", encoding="utf-8")
-
-    def mut_uncommitted_source_edit(repo: pathlib.Path) -> None:
-        p = repo / LICENSE_REL
-        p.write_text(p.read_text(encoding="utf-8") + "extra note\n", encoding="utf-8")
-
-    def mut_missing_a442(repo: pathlib.Path) -> None:
-        _write(repo, ADOPTIONS_REL, f"{ADOPTION_LEDGER_TITLE}\n")
-
-    def mut_missing_owning_record(repo: pathlib.Path) -> None:
-        (repo / f"{DECISIONS_REL}/PWB-SPEC-V2-SIGNOFF-v1.0.md").unlink()
-
-    def mut_zero_sdr(repo: pathlib.Path) -> None:
-        _write(repo, SDR_REL, "# Surface Decision Record\n\nDate: 2026-07-30\nNo items.\n")
-
-    def mut_missing_sitting(repo: pathlib.Path) -> None:
-        p = repo / DECISION_HISTORY_REL
-        p.write_text(p.read_text(encoding="utf-8").replace("2026-08-16", "2026-01-01"), encoding="utf-8")
-
-    def mut_bad_ledger_schema(repo: pathlib.Path) -> None:
-        p = repo / ACT_LEDGER_REL
-        data = json.loads(p.read_text(encoding="utf-8"))
-        data["schema"] = "wrong/0"
-        p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-
-    def mut_empty_doctrine_log(repo: pathlib.Path) -> None:
-        _write(repo, DOCTRINE_LOG_REL, "# Doctrine amendment log\n\nNo rows.\n")
-
-    def mut_missing_d10_manifest(repo: pathlib.Path) -> None:
-        (repo / D10_MANIFEST).unlink()
-
-    def mut_missing_craft_d2(repo: pathlib.Path) -> None:
-        p = repo / INSTALL_RECORD_REL
-        p.write_text(p.read_text(encoding="utf-8").replace("**D2**", "unapproved"), encoding="utf-8")
-
-    def mut_missing_license_mit(repo: pathlib.Path) -> None:
-        p = repo / LICENSE_REL
-        p.write_text(p.read_text(encoding="utf-8").replace("MIT", "Apache"), encoding="utf-8")
-
-    def mut_title_exceeds_max(repo: pathlib.Path) -> None:
-        p = repo / f"{DECISIONS_REL}/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md"
-        long_title = "A" * (TITLE_MAX + 15)
-        p.write_text(f"# {long_title}\n\nDate: 2026-12-07\n", encoding="utf-8")
-
-    def mut_broken_link_in_generated_block(repo: pathlib.Path) -> None:
-        p = repo / STATUS_REL
-        txt = p.read_text(encoding="utf-8")
-        p.write_text(
-            txt.replace(TABLE_END, "| Ghost | `2026-12-01` | x | y | [`missing.md`](nonexistent/missing.md) |\n" + TABLE_END),
-            encoding="utf-8",
-        )
-
-    def mut_bare_status_in_title(repo: pathlib.Path) -> None:
-        p = repo / f"{DECISIONS_REL}/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md"
-        p.write_text("# Owner direction — bare `status` token\n\nDate: 2026-12-07\n", encoding="utf-8")
-        updated, _s, _r = render_updated_status(repo)
-        (repo / STATUS_REL).write_text(updated, encoding="utf-8")
-
-    cases = [
-        ("P5 stale Owner-acts As-of stamp fails", mut_stamp_date, "status stamp differs from regeneration"),
-        ("P6 altered generated table row fails", mut_table_row, "acts-in-force table differs from regeneration"),
-        ("P2 exact 150-line page fails (<150 ceiling)", mut_exact_150_lines, "exceeding the <150-line ceiling"),
-        ("P1 missing end marker fails", mut_missing_marker, "markers invalid"),
-        ("P1 duplicate marker pair fails", mut_duplicate_marker, "markers invalid"),
-        ("P1 inverted BEGIN/END markers fail", mut_inverted_markers, "inverted markers"),
-        ("P4 added doctrine amendment trips drift check", mut_new_doctrine_amendment, "differs from regeneration"),
-        ("P4 empty doctrine amendment log fails closed", mut_empty_doctrine_log, "zero doctrine amendment rows"),
-        ("P4 missing craft D2 approval marker fails closed", mut_missing_craft_d2, "owner approval D2 marker absent"),
-        ("P4 missing MIT license marker fails closed", mut_missing_license_mit, "MIT license choice absent"),
-        ("P4 title exceeding TITLE_MAX fails closed", mut_title_exceeds_max, "exceeds TITLE_MAX"),
-        ("P5 uncommitted source byte edit trips content digests", mut_uncommitted_source_edit, "status stamp differs from regeneration"),
-        ("P3 missing D10 manifest fails closed", mut_missing_d10_manifest, "D10 manifest absent"),
-        ("P3 missing A-442 fails closed on archived Polaris v1 act", mut_missing_a442, "A-442 is absent"),
-        ("P3 deleted owning record fails closed", mut_missing_owning_record, "owning record absent"),
-        ("P4 unparseable SDR definitions fail closed", mut_zero_sdr, "zero SDR definitions"),
-        ("P4 missing pre-launch sitting heading fails closed", mut_missing_sitting, "sitting heading(s) missing"),
-        ("P3 bad act ledger schema fails closed", mut_bad_ledger_schema, "act ledger schema mismatch"),
-        ("P6b broken link in generated block detected", mut_broken_link_in_generated_block, "links absent path: nonexistent/missing.md"),
-        ("P7 unqualified backticked status in generated table fails", mut_bare_status_in_title, "unqualified backticked `status`"),
-    ]
-    for name, fn, expect in cases:
-        ok, got = run_case(fn, expect)
-        runner.expect(name, ok, got)
-
-    print(f"selftest: {runner.total - runner.failed}/{runner.total} passed")
-    return 0 if runner.failed == 0 else 1
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="Fail on drift or ceiling breach; write nothing.")
-    parser.add_argument("--selftest", action="store_true", help="Run Rule-6 mutation fixtures.")
     parser.add_argument(
         "--dump-in-force-json",
         action="store_true",
         help="Print the derived in-force set and stamp as JSON.",
     )
     args = parser.parse_args(argv)
-
-    if args.selftest:
-        return selftest()
 
     if args.dump_in_force_json:
         rows, sources = derive_in_force_set(ROOT)

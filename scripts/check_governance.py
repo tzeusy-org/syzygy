@@ -173,20 +173,6 @@ cg27_default_path_currency = _with_module_root(currency.cg27_default_path_curren
 cg28_boundary_register = _with_module_root(battery_and_boundaries.cg28_boundary_register)
 
 
-def selftest():
-    """Run every registered check's selftest fixtures and report pass/FAIL."""
-    with temporary_root(ROOT):
-        cases = REGISTRY.collect_selftest_cases()
-    width = max(len(n) for n, _ in cases)
-    bad = 0
-    for name, ok in cases:
-        print(f"  {'pass' if ok else 'FAIL'}  {name.ljust(width)}")
-        bad += 0 if ok else 1
-    print(f"\n{len(cases)} fixtures, {bad} failing — a check that cannot fail "
-          f"is not a check")
-    return 1 if bad else 0
-
-
 def main():
     ap = argparse.ArgumentParser(
         description="Read-only governance checks. Never rewrites anything.")
@@ -194,15 +180,7 @@ def main():
                     help="clone (default): tracked files plus untracked files "
                          "git does not ignore — what a clone will contain once "
                          "committed. tracked: `git ls-files` only.")
-    ap.add_argument("--selftest", action="store_true",
-                    help="run each check against a synthetic failing input "
-                         "and report whether it detects the defect. Proves "
-                         "the checks are not no-ops; examines no repository "
-                         "file.")
     args = ap.parse_args()
-
-    if args.selftest:
-        return selftest()
 
     with temporary_root(ROOT):
         paths, tracked, source = common.corpus_paths(args.scope)
