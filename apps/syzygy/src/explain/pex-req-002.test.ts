@@ -16,23 +16,35 @@ import { describe, expect, it } from 'vitest';
 import { checkerGitBytes, filesUnder, makeRepository, readJson, runExplain, sha256Hex, writeDeclaration, writeRecipe } from './fixtures.testkit.js';
 import { tempDir } from '@syzygy/test-kit';
 import {
-  PLANTED_ASSIGNMENT, PLANTED_URL, SYNTHETIC_STEM, declaredDependencies, policyFileBytes, standInStart, toolResult, writeSessionRecipe,
+  PLANTED_ASSIGNMENT, PLANTED_KEY_HEADER, PLANTED_URL, SYNTHETIC_STEM, declaredDependencies, policyFileBytes, standInStart, toolResult, writeSessionRecipe,
   type PreparedRun, type Start,
 } from './sessions.testkit.js';
 import { page, writePublishingRecipe, writeStandIn } from './publication-fixtures.testkit.js';
 import { asText, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached } from './coach-fixtures.testkit.js';
-import { readToolResult, unknownBecause } from '@syzygy/polaris-explanation';
+import { WITHHELD_LINE_MARKER, readToolResult, unknownBecause } from '@syzygy/polaris-explanation';
 import { authorStep, type SessionLauncher } from './session-runner.js';
 
 const MARKER = '[withheld: this content matched the secret-detection policy]';
 const DECLARATION = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation"]}]}\n';
 
+const GUARD_BEFORE_PY = 'PEX_GUARD_BEFORE_PY_71a0';
+const GUARD_AFTER_PY = 'PEX_GUARD_AFTER_PY_82b1';
+const GUARD_BEFORE_DOC = 'PEX_GUARD_BEFORE_DOC_93c2';
+const GUARD_AFTER_DOC = 'PEX_GUARD_AFTER_DOC_04d3';
+
+const SETTINGS_PY = `def header():\n    return 1\n# ${GUARD_BEFORE_PY}\n${PLANTED_ASSIGNMENT}\n# ${GUARD_AFTER_PY}\ndef footer():\n    return 2\n`;
+const REDACTED_SETTINGS_PY = `def header():\n    return 1\n${WITHHELD_LINE_MARKER}\n${WITHHELD_LINE_MARKER}\n${WITHHELD_LINE_MARKER}\ndef footer():\n    return 2\n`;
+const GUIDE_MD = `Overview line.\n${GUARD_BEFORE_DOC}\nSee ${PLANTED_URL} for the service.\n${GUARD_AFTER_DOC}\nClosing line.\n`;
+const REDACTED_GUIDE_MD = `Overview line.\n${WITHHELD_LINE_MARKER}\n${WITHHELD_LINE_MARKER}\n${WITHHELD_LINE_MARKER}\nClosing line.\n`;
+
 const SUBJECT = {
   'README.md': 'fixture subject\n',
   'src/main.py': "print('fixture')\n",
-  'src/settings.py': `${PLANTED_ASSIGNMENT}\n`,
-  'docs/guide.md': `See ${PLANTED_URL} for the service.\n`,
+  'src/settings.py': SETTINGS_PY,
+  'docs/guide.md': GUIDE_MD,
+  'src/key.py': `key = "${PLANTED_KEY_HEADER}"\n`,
+  'SECURITY.md': `Security policy\n${PLANTED_ASSIGNMENT}\n`,
 };
 
 function scratchWith(files: Readonly<Record<string, string>>): { scratch: string; subject: string; args: (out: string) => string[] } {
@@ -48,15 +60,19 @@ function scratchWith(files: Readonly<Record<string, string>>): { scratch: string
   };
 }
 
-/** Every file under the output directory that holds the planted stem, by path. */
+/** Every file under the output directory that holds any planted secret or guard marker, by path. */
 function sweep(out: string): string[] {
-  return filesUnder(out).filter((file) => readFileSync(join(out, file)).includes(SYNTHETIC_STEM));
+  const needles = [SYNTHETIC_STEM, GUARD_BEFORE_PY, GUARD_AFTER_PY, GUARD_BEFORE_DOC, GUARD_AFTER_DOC];
+  return filesUnder(out).filter((file) => {
+    const raw = readFileSync(join(out, file));
+    return needles.some((needle) => raw.includes(needle));
+  });
 }
 
 const blobDigest = (subject: string, path: string): string => sha256Hex(checkerGitBytes(subject, 'cat-file', 'blob', `HEAD:${path}`));
 
-describe('PEX-REQ-002: a planted match in the subject is excluded, and occurs in no output', () => {
-  it('excludes both planted files by digest under the declared policy, admits the rest with their classes, and leaks neither value', async () => {
+describe('PEX-REQ-002: a planted match in the subject is span-redacted or excluded whole per secretRedaction, and occurs in no output', () => {
+  it('span-redacts code-content and project-documentation files, withholds whole-artifact triggers and governance-text whole, and leaks no secret or guard line', async () => {
     const { scratch, subject, args } = scratchWith(SUBJECT);
     const out = join(scratch, 'out');
     const result = await runExplain(args(out), declaredDependencies());
@@ -65,12 +81,64 @@ describe('PEX-REQ-002: a planted match in the subject is excluded, and occurs in
     const policy = sha256Hex(policyFileBytes());
     expect(record['screeningPolicy']).toEqual({ identity: policy });
     expect(record['excluded']).toEqual([
-      { path: 'docs/guide.md', sha256: blobDigest(subject, 'docs/guide.md'), policy, class: 'excluded-artifact' },
-      { path: 'src/settings.py', sha256: blobDigest(subject, 'src/settings.py'), policy, class: 'excluded-artifact' },
+      { path: 'SECURITY.md', sha256: blobDigest(subject, 'SECURITY.md'), policy, class: 'excluded-artifact' },
+      {
+        path: 'docs/guide.md',
+        sha256: blobDigest(subject, 'docs/guide.md'),
+        policy,
+        class: 'redacted-span',
+        detectors: ['credential-bearing-url', 'credential-url-any-scheme'],
+        withheldLines: [2, 3, 4],
+      },
+      { path: 'src/key.py', sha256: blobDigest(subject, 'src/key.py'), policy, class: 'excluded-artifact' },
+      {
+        path: 'src/settings.py',
+        sha256: blobDigest(subject, 'src/settings.py'),
+        policy,
+        class: 'redacted-span',
+        detectors: ['credential-assignment'],
+        withheldLines: [3, 4, 5],
+      },
     ]);
     expect(record['admitted']).toEqual([
       { path: 'README.md', sha256: sha256Hex('fixture subject\n'), class: 'project-documentation' },
+      { path: 'docs/guide.md', sha256: sha256Hex(REDACTED_GUIDE_MD), class: 'project-documentation', redactedLines: 3 },
       { path: 'src/main.py', sha256: sha256Hex("print('fixture')\n"), class: 'code-content' },
+      { path: 'src/settings.py', sha256: sha256Hex(REDACTED_SETTINGS_PY), class: 'code-content', redactedLines: 3 },
+    ]);
+    // Neither withheld-line text nor a digest of any withheld line is recorded anywhere.
+    const recordText = readFileSync(join(out, 'run-record.json'), 'utf8');
+    for (const part of [PLANTED_ASSIGNMENT, PLANTED_URL, GUARD_BEFORE_PY, GUARD_AFTER_PY, GUARD_BEFORE_DOC, GUARD_AFTER_DOC]) {
+      expect(recordText).not.toContain(sha256Hex(part));
+      expect(recordText).not.toContain(sha256Hex(`${part}\n`));
+    }
+    expect(sweep(out)).toEqual([]);
+  });
+
+  it('withholds whole on wholeArtifactLinePattern, wholeArtifactFragments, known-token-formats, and denied paths (.pem, .key, .env)', async () => {
+    const tokenLine = `tok = "AKIA${'1234567890ABCDEF'}"\n`;
+    const { scratch, args } = scratchWith({
+      'README.md': 'ok\n',
+      'src/line-pattern.py': `  ---- BEGIN CERT\nok\n${PLANTED_ASSIGNMENT}\nok\n`,
+      'src/fragment.py': `LS0tLS1CRUdJT\nok\n${PLANTED_ASSIGNMENT}\nok\n`,
+      'src/token.py': `ok\n${tokenLine}ok\n`,
+      'certs/ca.pem': 'cert text\n',
+      'certs/server.key': 'key text\n',
+      'config/.env': 'PLAIN=1\n',
+    });
+    const out = join(scratch, 'out');
+    expect((await runExplain(args(out), declaredDependencies())).status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect(record['admitted']).toEqual([
+      { path: 'README.md', sha256: sha256Hex('ok\n'), class: 'project-documentation' },
+    ]);
+    expect((record['excluded'] as { path: string; class: string }[]).map((item) => `${item.path} ${item.class}`)).toEqual([
+      'certs/ca.pem excluded-artifact',
+      'certs/server.key excluded-artifact',
+      'config/.env excluded-artifact',
+      'src/fragment.py excluded-artifact',
+      'src/line-pattern.py excluded-artifact',
+      'src/token.py excluded-artifact',
     ]);
     expect(sweep(out)).toEqual([]);
   });
@@ -207,11 +275,11 @@ describe('PEX-REQ-002: a session step that fails between its send and its intake
 });
 
 describe("PEX-REQ-002: the subject's own policy file is data, never policy", () => {
-  it('screens with the declared policy while the subject carries a permissive copy beside a planted match', async () => {
+  it('screens with the declared policy while the subject carries a permissive copy beside planted matches', async () => {
     const permissive = JSON.stringify({ detectors: [], publicSourceScope: { scopeDetectors: { detectors: [] } } });
     const { scratch, subject, args } = scratchWith({
       ...SUBJECT,
-      '.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json': `${permissive}\n`,
+      '.syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json': `${permissive}\n`,
     });
     const out = join(scratch, 'out');
     expect((await runExplain(args(out), declaredDependencies())).status).toBe(0);
@@ -219,11 +287,13 @@ describe("PEX-REQ-002: the subject's own policy file is data, never policy", () 
     const policy = sha256Hex(policyFileBytes());
     expect(record['screeningPolicy']).toEqual({ identity: policy });
     expect((record['excluded'] as { path: string; class: string }[]).map((item) => `${item.path} ${item.class}`)).toEqual([
-      '.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json unclassifiable-excluded',
-      'docs/guide.md excluded-artifact',
-      'src/settings.py excluded-artifact',
+      '.syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json unclassifiable-excluded',
+      'SECURITY.md excluded-artifact',
+      'docs/guide.md redacted-span',
+      'src/key.py excluded-artifact',
+      'src/settings.py redacted-span',
     ]);
-    expect(blobDigest(subject, 'src/settings.py')).toBe(sha256Hex(`${PLANTED_ASSIGNMENT}\n`));
+    expect(blobDigest(subject, 'src/settings.py')).toBe(sha256Hex(SETTINGS_PY));
     expect(sweep(out)).toEqual([]);
   });
 });

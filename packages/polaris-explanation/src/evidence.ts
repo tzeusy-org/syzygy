@@ -11,11 +11,17 @@
 import { decodeUtf8 } from '@syzygy/support';
 import type { ReferenceFailure } from './vocabulary.js';
 import { at as charAt } from './keyed.js';
+import { WITHHELD_LINE_MARKER } from './screening.js';
 
-/** The source a run admitted at its pin: each admitted path's bytes, and every path it excluded. */
+/** The source a run admitted at its pin: each admitted path's bytes (line-preserving redacted text for `redacted-span` files),
+ * every path it excluded whole, the withheld 1-based line numbers of any `redacted-span` file, and an optional detector
+ * re-screen over cited text. */
 export interface AdmittedSource {
   readonly admitted: ReadonlyMap<string, Uint8Array>;
   readonly excluded: ReadonlySet<string>;
+  readonly withheldLines?: ReadonlyMap<string, ReadonlySet<number>>;
+  /** Returns `true` when `text` is clean under every declared detector, `false` on any match or screening fault. */
+  readonly screenText?: (text: string) => boolean;
 }
 
 export interface ParsedReference {
@@ -25,7 +31,7 @@ export interface ParsedReference {
 }
 
 export type ReferenceOutcome =
-  | { readonly result: 'resolves'; readonly path: string; readonly start: number; readonly end: number; readonly cited: string }
+  | { readonly result: 'resolves'; readonly path: string; readonly start: number; readonly end: number; readonly cited: string; readonly redactedLines?: number }
   | { readonly result: 'fails'; readonly reason: ReferenceFailure; readonly detail: string };
 
 /** The elision mark of a quotation. */
@@ -93,9 +99,38 @@ export function resolveReference(reference: string, quotation: string | null, so
   if (parsed.end > lines.length) {
     return { result: 'fails', reason: 'range-absent', detail: `${parsed.path} has ${lines.length} lines, and the reference names line ${parsed.end}` };
   }
+  const withheld = source.withheldLines?.get(parsed.path);
+  if (withheld !== undefined && withheld.size > 0) {
+    for (let line = parsed.start; line <= parsed.end; line += 1) {
+      if (withheld.has(line)) {
+        return { result: 'fails', reason: 'excluded-content', detail: `${parsed.path} lines ${parsed.start}-${parsed.end} include a line withheld by secret screening` };
+      }
+    }
+  }
   const cited = lines.slice(parsed.start - 1, parsed.end).map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line)).join('\n');
+  if (withheld !== undefined && withheld.size > 0 && cited.includes(WITHHELD_LINE_MARKER)) {
+    return { result: 'fails', reason: 'excluded-content', detail: `${parsed.path} lines ${parsed.start}-${parsed.end} include a line withheld by secret screening` };
+  }
+  if (source.screenText !== undefined) {
+    let clean = false;
+    try {
+      clean = source.screenText(cited) === true;
+    } catch {
+      clean = false;
+    }
+    if (!clean) {
+      return { result: 'fails', reason: 'excluded-content', detail: `the cited text of ${parsed.path} matched the secret-detection policy` };
+    }
+  }
   if (quotation !== null && !quotationMatches(quotation, cited)) {
     return { result: 'fails', reason: 'quotation-mismatch', detail: 'the quotation differs from the cited lines by more than whitespace' };
   }
-  return { result: 'resolves', path: parsed.path, start: parsed.start, end: parsed.end, cited };
+  return {
+    result: 'resolves',
+    path: parsed.path,
+    start: parsed.start,
+    end: parsed.end,
+    cited,
+    ...(withheld !== undefined && withheld.size > 0 ? { redactedLines: withheld.size } : {}),
+  };
 }

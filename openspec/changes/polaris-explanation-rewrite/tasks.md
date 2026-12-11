@@ -1,7 +1,7 @@
 # Tasks — polaris-explanation
 
-> Tasks for `polaris-explanation` 0.2.12, adopted by agent adoption A-478
-> (2026-12-10; 0.2.11 by A-477, 2026-12-10; 0.2.10 by A-475, 2026-12-09; 0.2.9 by A-474, 2026-12-09; 0.2.8 by A-472, 2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
+> Tasks for `polaris-explanation` 0.2.13, adopted by agent adoption A-481
+> (2026-12-11; 0.2.12 by A-478, 2026-12-10; 0.2.11 by A-477, 2026-12-10; 0.2.10 by A-475, 2026-12-09; 0.2.9 by A-474, 2026-12-09; 0.2.8 by A-472, 2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
 > grouped by the five milestones in `design.md`. A milestone ends with
@@ -218,6 +218,22 @@ an author session second.
   refusing every unsafe or untracked symbolic link. Unblocks M3-C on
   `psf/requests@76dfda3d` without touching `CLAUDE_CODE.namespace`,
   PEX-REQ-002 screening, PEX-REQ-004 disclosure or PEX-REQ-005.
+- [x] 1.21 Source-file span-level redaction (`redacted-span`, RFC5-17)
+  under `OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11` (`syzygy-08i9`,
+  option (c); PEX-REQ-001, PEX-REQ-002, PEX-REQ-020; A-481;
+  syzygy-x0j4.44): add dedicated declared policy
+  `.syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json`
+  (preserving PWB's pre-D10 act-bound policy untouched, keeping all eight
+  detectors unchanged, setting `secretRedaction.redactedClasses` to
+  `["project-documentation", "code-content"]`); implement overlapping
+  span matching and fail-closed line-preserving `redacted-span` screening
+  in `screening-policy.ts`, `screening.ts`, `source-preparation.ts`,
+  `shell-pages.ts`, `evidence.ts`, `publication.ts`, and `command.ts`
+  while keeping `wholeArtifactDetectors`, `wholeArtifactLinePattern`,
+  `wholeArtifactFragments`, denied paths, path matches, binary/unclassifiable
+  files and all generated content withheld whole; reject citations
+  overlapping withheld lines or matching detectors on re-screen with
+  `excluded-content` and disclose withheld line counts on `evidence.html`.
 
 **Acceptance, milestone 1.** AC-1 to AC-11 for PEX-REQ-001 to 005, 010
 to 013, 020 to 022, 033, 034 and 052. Beyond them: the allow-list test

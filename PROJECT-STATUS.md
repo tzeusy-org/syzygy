@@ -1,6 +1,6 @@
 # Project status
 
-> **As-of: 2026-12-10 (`polaris-explanation` 0.2.0 at 0.2.12, A-478/A-479, implemented under `tasks.md` A, B and C; all five milestones 1–5 ticked — Milestone 4 model-reader confirmation pilot recorded with provisional prefer-Unrepaired / open loop decision and 0 requirements retired, human reading `[Unknown]`; Milestone 5 unfamiliar Go repository transfer `go-chi/chi`, real-subject `C1->C2` regeneration under PEX-REQ-053, and Task 5.3 `U-6`/`U-1` record complete; Polaris v1 archived 2026-12-07 by owner direction; governance regime under doctrine amendment D10 stated 2026-11-24; the tables below keep their own cited dates, and their owner acts are history since D10).** To check whether that is still true, run
+> **As-of: 2026-12-11 (`polaris-explanation` 0.2.0 at 0.2.13, A-481, under `OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11` with Recipe v13 A-480 and refusal diagnostics A-479, implemented under `tasks.md` A, B and C; all five milestones 1–5 ticked — Milestone 4 model-reader confirmation pilot recorded with provisional prefer-Unrepaired / open loop decision and 0 requirements retired, human reading `[Unknown]`; Milestone 5 unfamiliar Go repository transfer `go-chi/chi`, real-subject `C1->C2` regeneration under PEX-REQ-053, and Task 5.3 `U-6`/`U-1` record complete; Polaris v1 archived 2026-12-07 by owner direction; governance regime under doctrine amendment D10 stated 2026-11-24; the tables below keep their own cited dates, and their owner acts are history since D10).** To check whether that is still true, run
 > `git log -1 --date=short --format='%h %ad' PROJECT-STATUS.md`: it names the
 > commit that last touched this page. **If its date is later than the As-of
 > above, someone edited this page without restating this line**, and the rows
@@ -20,7 +20,7 @@
 Syzygy is in **bounded Three-Surface POC mode (non-release)**. Capability 1
 and its local runtime are implemented; the first-generation Polaris
 generator and dossier estate was archived on 2026-12-07 by owner direction
-and its rewrite (`polaris-explanation` 0.2.0, at 0.2.12, A-478/A-479) is
+and its rewrite (`polaris-explanation` 0.2.0, at 0.2.13, A-481, with Recipe v13 A-480 and A-479) is
 implemented under `tasks.md` A, B and C with all five milestones (1–5) ticked
 (Milestone 4 model-reader confirmation recorded with provisional
 prefer-Unrepaired / open loop decision, human reading `[Unknown]`; Milestone 5
@@ -93,8 +93,8 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   record, evidence record and retained review, which still name the old
   paths.
 - **Next:** [Observed] the rewrite is **implemented** at
-  [`polaris-explanation` 0.2.12](openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md)
-  (agent adoptions A-444; for design profile version 2, A-456; for PEX-REQ-012's amendment, A-458; for the session tool's confinement, A-459; for design profile version 3, A-463; for the opening, journey and relationship checks, A-461; for the session's bubblewrap namespace, A-465; for the clauses milestone 1 guessed at and the coachless stop, A-467; for design profile version 4, A-472; for U-4 after a version 5 not adopted, A-474; for the author's unscreened read of the pinned commit, A-475; for Claude Code `2.1.341` confinement, A-476; for admitting safe in-tree tracked symbolic links in the author's view, A-477; for design profile version 6 and recipe version 12, A-478; 24 requirements and 39 scenarios under a stated
+  [`polaris-explanation` 0.2.13](openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md)
+  (agent adoptions A-444; for design profile version 2, A-456; for PEX-REQ-012's amendment, A-458; for the session tool's confinement, A-459; for design profile version 3, A-463; for the opening, journey and relationship checks, A-461; for the session's bubblewrap namespace, A-465; for the clauses milestone 1 guessed at and the coachless stop, A-467; for design profile version 4, A-472; for U-4 after a version 5 not adopted, A-474; for the author's unscreened read of the pinned commit, A-475; for Claude Code `2.1.341` confinement, A-476; for admitting safe in-tree tracked symbolic links in the author's view, A-477; for design profile version 6 and recipe version 12, A-478; for closed-vocabulary refusal diagnostics, A-479; for Recipe v13 coach turn-limit fix, A-480; for span-level redaction of source files under `OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11` with dedicated declared policy `.syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json`, A-481; 24 requirements and 39 scenarios under a stated
   ceiling of 24 and 40; its
   [funnel summary](openspec/changes/polaris-explanation-rewrite/FUNNEL-SUMMARY.md)
   answers each gate), written from the
@@ -105,7 +105,7 @@ it for reference. Do the same for specs, but keep the core heart-and-soul."
   all five milestones (1–5) of
   [`tasks.md`](openspec/changes/polaris-explanation-rewrite/tasks.md) are
   ticked, and conditions A, B and C of `tasks.md` ("What '0.2.0
-  achieved' means") all hold at `0.2.12` (A-478): all 24 conformance tests
+  achieved' means") all hold at `0.2.13` (A-481; earlier M3-C/M4/M5 runs at `0.2.12`, A-478): all 24 conformance tests
   pass with retained mutant records (A); two real paired runs (Unrepaired
   and Looped) of `syzygy explain` ran on `psf/requests@76dfda3d` under
   frozen evaluation protocol 1
@@ -487,13 +487,12 @@ surfaces:
   lean re-scope (epic `syzygy-jcgd`): a thin trusted core with
   skill-authored pages"; that estate is archived, section "Polaris v1 is
   archived" above.)* [Observed] Implemented as `polaris-explanation` 0.2.0
-  (at `0.2.12`, A-478/A-479; conditions A, B and C of `tasks.md` all hold;
+  (at `0.2.13`, A-481, with Recipe v13 A-480 and A-479; conditions A, B and C of `tasks.md` all hold;
   all five milestones 1–5 ticked:
   [`m3c-evidence-2026-12-10.json`](docs/evidence/syzygy-x0j4/m3c/m3c-evidence-2026-12-10.json),
   [`m4-evidence-2026-12-10.json`](docs/evidence/syzygy-x0j4/m4/m4-evidence-2026-12-10.json),
   [`m5-evidence-2026-12-10.json`](docs/evidence/syzygy-x0j4/m5/m5-evidence-2026-12-10.json);
-  human reading remains `[Unknown]` and follow-up coach turn-limit fix
-  `syzygy-x0j4.42` remains open).
+  human reading remains `[Unknown]`, coach turn-limit fix A-480 and span-level redaction 0.2.13 A-481 landed ahead of the follow-on paired-draft round).
 
 *(Marked 2026-12-06: the PWB order below is how project-wide Polaris work
 started; it is kept as written.)*

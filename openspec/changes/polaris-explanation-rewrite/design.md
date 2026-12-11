@@ -1,6 +1,6 @@
 # Polaris explanation rewrite — design boundaries
 
-**Design notes for `polaris-explanation` 0.2.12. Never authority:** the
+**Design notes for `polaris-explanation` 0.2.13. Never authority:** the
 [specification](specs/polaris-explanation/spec.md) states what is
 required, and this page says how the capability is placed and shaped so
 that a builder has no open design question. It separates what doctrine or
@@ -437,10 +437,12 @@ preparation (`docs/evidence/syzygy-x0j4-10/`). How it is built:
   for every other session, and is N/A, flagged for review, for that
   author, on D11's rule that what the authoring session writes back is
   bound as SEC-5 binds it: a secret reproduced breaks the trust floor.
-- What is not decided here, and is the owner's: whether the detectors
-  admit more of a subject's own code, so that its references resolve
-  (syzygy-08i9, SEC-5); whether a paraphrased secret is an accepted
-  residual (U-7); any change to D11 or the disclosure.
+- What is not decided here, and is the owner's: whether a paraphrased
+  secret is an accepted residual (U-7); any change to D11 or the
+  disclosure. (`syzygy-08i9` was answered by the owner on 2026-12-11,
+  `OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11`, choosing option (c) —
+  span-level redaction for source files under the declared policy, adopted
+  at `polaris-explanation` 0.2.13, A-481.)
 
 ## Components and what each must not become
 

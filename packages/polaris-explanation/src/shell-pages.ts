@@ -34,6 +34,23 @@ function sourcePage(record: RunRecord, candidate: RunRecord['candidates'][number
     const cell = counts === undefined ? unknownText(record.excluded as Unknown) : String(entry(counts, name));
     return `<tr><th scope="row">${name}</th><td data-pex-class="${name}">${cell}</td></tr>`;
   });
+  const redacted = isUnknown(record.excluded) ? [] : record.excluded.filter((item) => item.class === 'redacted-span');
+  const redactedSection = redacted.length === 0 ? [] : [
+    '<section data-pex="redacted-span-files">',
+    '<h2>Files admitted with span redaction</h2>',
+    '<table>',
+    '<caption>Source files admitted with matched lines and guard lines withheld</caption>',
+    '<thead><tr><th scope="col">Path</th><th scope="col">Withheld lines</th><th scope="col">Detectors</th></tr></thead>',
+    `<tbody>${redacted.map((item) => {
+      const count = item.withheldLines === undefined ? 'Unknown' : String(item.withheldLines.length);
+      const detectors = item.detectors === undefined || item.detectors.length === 0
+        ? 'none'
+        : item.detectors.map((id) => `<code>${escapeHtml(id)}</code>`).join(', ');
+      return `<tr><td><code>${escapeHtml(item.path)}</code></td><td>${count}</td><td>${detectors}</td></tr>`;
+    }).join('')}</tbody>`,
+    '</table>',
+    '</section>',
+  ];
   return [
     '<!DOCTYPE html>',
     '<html lang="en">',
@@ -53,6 +70,7 @@ function sourcePage(record: RunRecord, candidate: RunRecord['candidates'][number
     '<thead><tr><th scope="col">Class</th><th scope="col">Items</th></tr></thead>',
     `<tbody>${rows.join('')}</tbody>`,
     '</table>',
+    ...redactedSection,
     '</main>',
     '</body>',
     '</html>',
