@@ -4,7 +4,7 @@
   "finding": "GT-5",
   "scope": "Descriptor-driven PatchPackage engine (scripts/syzygy_gov/package.py) extending scripts/pwb_requirement_amendment.py and migrating all 3 unperformed candidate builders currently in-tree.",
   "baseCommit": "d92ac9ed6dbe129dedb8d794a64d340aec81c390",
-  "implementationCommit": "3cffdb6160ceab8a7f012adc8e31e3805cd9bfa0",
+  "implementationCommit": "76002f9d0dbdb178cd9f1ea2a534ab3526d97b54",
   "pythonRuntime": "3.14.4",
   "subjects": {
     "scripts/pwb_requirement_amendment.py": {
@@ -12,28 +12,28 @@
       "lines": 82
     },
     "scripts/build_pwb_behavior_contract_repin_tree_framing.py": {
-      "sha256": "74e16f9239853af7c54c9cf7645a060f7becf12df224b3ff490fa14cb3287803",
-      "lines": 288
+      "sha256": "6c4b0b5b94ceaa77d1817920c60c10a17a8ec759362becb4566995b0a132b41c",
+      "lines": 506
     },
     "scripts/build_polaris_dossier_local_agent_mode_v1_7.py": {
-      "sha256": "30712c3f650ba0e1a8b6ca25bb29c53c99b99d8a2bd3ce4f380e6bc90bfdf624",
-      "lines": 326
+      "sha256": "e7f5c1bf5a192303885bc3e5962d3fce82cc2d6763c27965ed163dce3bf07a4d",
+      "lines": 466
     },
     "scripts/build_pwb_registry_loaded_profile_amendment.py": {
-      "sha256": "f72148ed1707a5838aac17f75d05b7c31584d362e3fe3652d915011bbc92eaa3",
-      "lines": 1515
+      "sha256": "20a8787c0de0c2a4d015a44ae45c85fe8c6be30e6d127e9c2ee553d82c6a1b97",
+      "lines": 1768
     },
     "scripts/syzygy_gov/package.py": {
-      "sha256": "c689c21443186f016be7d1a4f23d94245361e2d753a16e35648b791bc816b003",
-      "lines": 1854
+      "sha256": "7b7c31b9ae6e20a43935ea5d7b382ee42ce130de3673323692bd43191dda70cf",
+      "lines": 2049
     },
     "scripts/syzygy_gov/descriptors/pwb-behavior-contract-repin-tree-framing.json": {
       "sha256": "1f7417c832ab52db407b74593aae42a9a4017216b8664c9498ee62abe1e601bd",
       "lines": 70
     },
     "scripts/syzygy_gov/descriptors/polaris-dossier-local-agent-mode-v1-7.json": {
-      "sha256": "f5922106244c38b70f29a065d9dc06043944e7504d01616b60b6ad27a5731b4f",
-      "lines": 109
+      "sha256": "b40aa6253e938f329007ce4246b4841fe791156bbf1264d06258102f9bf11699",
+      "lines": 111
     },
     "scripts/syzygy_gov/descriptors/pwb-registry-loaded-profile-amendment.json": {
       "sha256": "24828329b03afa9204ab41acb2907d8c840cc76f9e132e8b08f5eb4c75ac60d2",
@@ -44,11 +44,11 @@
       "lines": 13
     },
     "scripts/test_syzygy_gov.py": {
-      "sha256": "76ab1dfcd4f56d0eaf9d133c880fc0e22ab5075a60e25022d8e35496148514b4",
-      "lines": 543
+      "sha256": "f24281d40be4c490858994a70cccb4ce6085f68b694b3a4a48fa3bef3783df2c",
+      "lines": 555
     },
     "scripts/README.md": {
-      "sha256": "568447359fb7bb73d28d72a0926371be6f599e2fbc3fb2d05c0640c272d65090",
+      "sha256": "e20526d1c5274cb1613d49f4bf68ecd9bda860b841f0f80fd21d681f5caaddf0",
       "lines": 209
     }
   },
@@ -73,34 +73,75 @@
   },
   "liveToolingLines": {
     "migratedFourPythonScriptsBefore": 4684,
-    "migratedFourPythonScriptsAfter": 2211,
-    "migratedFourPythonScriptsDelta": -2473,
+    "migratedFourPythonScriptsAfter": 2822,
+    "migratedFourPythonScriptsDelta": -1862,
     "perMigratedScriptBefore": {
-      "scripts/pwb_requirement_amendment.py": 825,
-      "scripts/build_pwb_behavior_contract_repin_tree_framing.py": 836,
-      "scripts/build_polaris_dossier_local_agent_mode_v1_7.py": 701,
-      "scripts/build_pwb_registry_loaded_profile_amendment.py": 2322
+      "scripts/pwb_requirement_amendment.py": {
+        "total": 825,
+        "nonSelftest": 679,
+        "selftest": 146
+      },
+      "scripts/build_pwb_behavior_contract_repin_tree_framing.py": {
+        "total": 836,
+        "nonSelftest": 481,
+        "selftest": 355
+      },
+      "scripts/build_polaris_dossier_local_agent_mode_v1_7.py": {
+        "total": 701,
+        "nonSelftest": 522,
+        "selftest": 179
+      },
+      "scripts/build_pwb_registry_loaded_profile_amendment.py": {
+        "total": 2322,
+        "nonSelftest": 1807,
+        "selftest": 515
+      }
     },
     "perMigratedScriptAfter": {
-      "scripts/pwb_requirement_amendment.py": 82,
-      "scripts/build_pwb_behavior_contract_repin_tree_framing.py": 288,
-      "scripts/build_polaris_dossier_local_agent_mode_v1_7.py": 326,
-      "scripts/build_pwb_registry_loaded_profile_amendment.py": 1515
+      "scripts/pwb_requirement_amendment.py": {
+        "total": 82,
+        "nonSelftest": 82,
+        "selftest": 0
+      },
+      "scripts/build_pwb_behavior_contract_repin_tree_framing.py": {
+        "total": 506,
+        "nonSelftest": 277,
+        "selftest": 229
+      },
+      "scripts/build_polaris_dossier_local_agent_mode_v1_7.py": {
+        "total": 466,
+        "nonSelftest": 280,
+        "selftest": 186
+      },
+      "scripts/build_pwb_registry_loaded_profile_amendment.py": {
+        "total": 1768,
+        "nonSelftest": 1454,
+        "selftest": 314
+      }
     },
-    "enginePackagePyLines": 1854,
-    "descriptorsJsonLines": 355,
+    "nonSelftestMigratedBefore": 3489,
+    "nonSelftestMigratedAfter": 2093,
+    "nonSelftestMigratedDelta": -1396,
+    "selftestMigratedBefore": 1195,
+    "selftestMigratedAfter": 729,
+    "enginePackagePyBreakdown": {
+      "total": 2049,
+      "nonSelftest": 1679,
+      "selftest": 370
+    },
+    "descriptorsJsonLines": 357,
     "netMigratedPlusEnginePythonBefore": 4684,
-    "netMigratedPlusEnginePythonAfter": 4065,
-    "netMigratedPlusEnginePythonDelta": -619,
+    "netMigratedPlusEnginePythonAfter": 4871,
+    "netMigratedPlusEnginePythonDelta": 187,
     "allScriptsEstateBefore": {
       "files": 142,
       "lines": 126135
     },
     "allScriptsEstateAfter": {
       "files": 146,
-      "lines": 126038
+      "lines": 126858
     },
-    "allScriptsEstateDeltaLines": -97
+    "allScriptsEstateDeltaLines": 723
   },
   "committedCandidateArtifactsUnchanged": [
     {
@@ -182,9 +223,10 @@
       "unchanged": true
     }
   ],
-  "goldenCliParity": {
+  "goldenNonSelftestCliParity": {
     "casesChecked": 17,
     "allByteIdentical": true,
+    "note": "Covers all 17 non-selftest CLI invocations (--check, --diff, --manifest-digest, bare invocation, --apply without --at-adoption, --print-affected-ids, --write-subjects). Selftests are verified separately: repin-tree-framing (56/56 pass after updating stale V1-V5 literal to performed V1-V8), v1.7 (19/19 non-archived domain predicates pass), loaded-profile (268/268 full domain predicates incl. Node witness pass over replayed .18 base; 101/101 pure-Python predicates run in test_syzygy_gov).",
     "cases": [
       {
         "case": "repin_tf_check",
@@ -494,8 +536,8 @@
     "verifiedByteIdentical": true
   },
   "rule6DataCorruptionMutants": {
-    "total": 7,
-    "killed": 7,
+    "total": 9,
+    "killed": 9,
     "mutants": [
       {
         "id": "corrupt-patch",
@@ -503,6 +545,17 @@
         "old": "-line two\n+line two updated\n",
         "new": "-line two CORRUPTED\n+line two updated\n",
         "findings": [
+          "package 'rule6-demo' patches apply neither forward nor in reverse"
+        ],
+        "killed": true
+      },
+      {
+        "id": "multi-target-patch",
+        "target": "candidates/demo/proposed/subject.md.patch",
+        "old": "<single target>",
+        "new": "\n--- a/docs/extra.md\n+++ b/docs/extra.md\n@@ -1 +1 @@\n-x\n+y\n",
+        "findings": [
+          "subject.md.patch targets ['docs/subject.md', 'docs/extra.md'], expected exactly one declared patched subject",
           "package 'rule6-demo' patches apply neither forward nor in reverse"
         ],
         "killed": true
@@ -544,8 +597,7 @@
         "old": "<absent>",
         "new": "<duplicate patch file>",
         "findings": [
-          "proposed/*.patch population is ['extra.patch', 'subject.md.patch'], expected ['subject.md.patch']",
-          "package 'rule6-demo' patches apply neither forward nor in reverse"
+          "proposed/*.patch population is ['extra.patch', 'subject.md.patch', 'subject2.md.patch'], expected ['subject.md.patch', 'subject2.md.patch']"
         ],
         "killed": true
       },
@@ -567,16 +619,26 @@
         "exit": 2,
         "subjectUnchanged": true,
         "killed": true
+      },
+      {
+        "id": "apply-partial-subset-refused",
+        "target": "PatchPackage.apply(at_adoption=True, keys=['doc'])",
+        "old": "keys=['doc','doc2']",
+        "new": "keys=['doc'] with allow_subject_subset=False",
+        "exit": 2,
+        "subjectUnchanged": true,
+        "killed": true
       }
     ]
   },
   "rule6SourcePredicateMutants": {
     "subject": "scripts/syzygy_gov/package.py",
-    "subjectSha256": "c689c21443186f016be7d1a4f23d94245361e2d753a16e35648b791bc816b003",
-    "ranAtCommit": "3cffdb6160ceab8a7f012adc8e31e3805cd9bfa0",
-    "command": "python3 -B -m unittest scripts/test_syzygy_gov.py",
-    "total": 12,
-    "killed": 12,
+    "subjectSha256": "7b7c31b9ae6e20a43935ea5d7b382ee42ce130de3673323692bd43191dda70cf",
+    "ranAtCommit": "76002f9d0dbdb178cd9f1ea2a534ab3526d97b54",
+    "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest scripts/test_syzygy_gov.py",
+    "pycachePurgedBeforeEveryMutant": true,
+    "total": 19,
+    "killed": 19,
     "mutants": [
       {
         "id": "descriptor-schema-check",
@@ -619,7 +681,9 @@
         "unittestExit": 1,
         "killed": true,
         "failingHighlights": [
-          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)"
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL: test_migrated_descriptors_golden_byte_identity (scripts.test_syzygy_gov.PatchPackageTest.test_migrated_descriptors_golden_byte_identity)",
+          "FAIL absent package verifies cleanly without v1.7 record"
         ]
       },
       {
@@ -630,7 +694,82 @@
         "unittestExit": 1,
         "killed": true,
         "failingHighlights": [
-          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)"
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 extra patch fails verify",
+          "FAIL stray patch keeps state/build aligned while verify flags population"
+        ]
+      },
+      {
+        "id": "patch-multi-target-check",
+        "old": "                if len(targets) != 1:\n                    findings.append(f\"{patch.name} targets {targets}, expected exactly one declared patched subject\")",
+        "new": "                if False:\n                    findings.append(f\"{patch.name} targets {targets}, expected exactly one declared patched subject\")",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "ERROR: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)"
+        ]
+      },
+      {
+        "id": "patch-undeclared-target-check",
+        "old": "                elif check_declared_targets and pathlib.Path(targets[0]) not in declared:",
+        "new": "                elif False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 undeclared patch target fails verify"
+        ]
+      },
+      {
+        "id": "sibling-undeclared-check",
+        "old": "                    if rel not in allowed:\n                        findings.append(f\"undeclared sibling patches the same subject: {rel}; ask which act goes first (an owner question) and rebase before either act\")",
+        "new": "                    if False:\n                        findings.append(f\"undeclared sibling patches the same subject: {rel}; ask which act goes first (an owner question) and rebase before either act\")",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 undeclared sibling patch fails while declared sibling passes"
+        ]
+      },
+      {
+        "id": "predecessor-digest-check",
+        "old": "        if sha256(body) != want:\n            where = \"the tree with the patch reversed\" if is_perf else \"the subject\"",
+        "new": "        if False:\n            where = \"the tree with the patch reversed\" if is_perf else \"the subject\"",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 predecessor_records detects subject digest mismatch"
+        ]
+      },
+      {
+        "id": "unpatched-subject-moved-check",
+        "old": "                elif s.path not in patched and moved:",
+        "new": "                elif False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 unpatched subject moved by patch fails verify"
+        ]
+      },
+      {
+        "id": "delta-clause-reproduction-check",
+        "old": "        if work[rel].encode(\"utf-8\") != after[rel]:",
+        "new": "        if False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 non-reproducing delta clause fails delta_clause_findings",
+          "FAIL: test_migrated_descriptors_golden_byte_identity (scripts.test_syzygy_gov.PatchPackageTest.test_migrated_descriptors_golden_byte_identity)",
+          "FAIL mutated delta: Proposed block differs from patch"
         ]
       },
       {
@@ -641,7 +780,8 @@
         "unittestExit": 1,
         "killed": true,
         "failingHighlights": [
-          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)"
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 corrupt manifest path fails verify"
         ]
       },
       {
@@ -652,7 +792,10 @@
         "unittestExit": 1,
         "killed": true,
         "failingHighlights": [
-          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)"
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 corrupt manifest digest fails verify",
+          "FAIL: test_migrated_descriptors_golden_byte_identity (scripts.test_syzygy_gov.PatchPackageTest.test_migrated_descriptors_golden_byte_identity)",
+          "FAIL mutated PROPOSED-SUBJECTS.json fails as stale"
         ]
       },
       {
@@ -663,7 +806,8 @@
         "unittestExit": 1,
         "killed": true,
         "failingHighlights": [
-          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)"
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 governing patch wrong source digest fails verify"
         ]
       },
       {
@@ -674,7 +818,8 @@
         "unittestExit": 1,
         "killed": true,
         "failingHighlights": [
-          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)"
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL rule-6 tampered derived governing patch fails verify"
         ]
       },
       {
@@ -696,7 +841,25 @@
         "unittestExit": 1,
         "killed": true,
         "failingHighlights": [
-          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)"
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL apply without --at-adoption refuses",
+          "FAIL apply partial subject subset refuses when allow_subject_subset=False",
+          "FAIL apply partial subject subset writes only selected subject when allow_subject_subset=True",
+          "FAIL apply transitions unapplied -> applied and verifies"
+        ]
+      },
+      {
+        "id": "apply-subject-subset-gate",
+        "old": "            if not policy.allow_subject_subset and selected != declared_keys:",
+        "new": "            if False:",
+        "occurrencesReplaced": 1,
+        "unittestExit": 1,
+        "killed": true,
+        "failingHighlights": [
+          "FAIL: test_lifecycle_states_operations_and_rule6_mutations (scripts.test_syzygy_gov.PatchPackageTest.test_lifecycle_states_operations_and_rule6_mutations)",
+          "FAIL apply partial subject subset refuses when allow_subject_subset=False",
+          "FAIL apply partial subject subset writes only selected subject when allow_subject_subset=True",
+          "FAIL apply transitions unapplied -> applied and verifies"
         ]
       },
       {
