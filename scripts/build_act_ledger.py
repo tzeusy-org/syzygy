@@ -29,8 +29,12 @@ from syzygy_gov.manifest import (  # noqa: E402
     D10_ACT,
     D10_MANIFEST,
     D10_PROPOSED,
+    MANIFEST_ANNOTATION_RE as ANNOTATION_RE,
+    MANIFEST_VARIANT_RE as VARIANT_RE,
     VERSIONED_LATER,
+    classify_ledger_subject,
     d10_targets,
+    expand_manifest_subject_rows,
     parse_d10_manifest,
     parse_manifest_rows,
 )
@@ -214,8 +218,6 @@ TABLE_2COL_RE = re.compile(
 TABLE_3COL_RE = re.compile(
     r"^\|\s*`([^`\s]+)`\s*\|\s*`([0-9a-f]{64})`\s*\|\s*`([0-9a-f]{64})`\s*\|", re.M
 )
-VARIANT_RE = re.compile(r"^(.+?)\s+\[variant:\s*([^\]]+)\]$")
-ANNOTATION_RE = re.compile(r"\s+#\s+\S+")
 
 
 def discover_dedicated_records(root: pathlib.Path) -> list[str]:
@@ -446,16 +448,7 @@ def _extract_subjects(
     # 5. Plain manifest text file (sha256  path rows).
     if manifest_rel is not None:
         man_text = (root / manifest_rel).read_text(encoding="utf-8")
-        for sha, raw_path in parse_manifest_rows(man_text):
-            if ANNOTATION_RE.search(raw_path):
-                continue
-            if VARIANT_RE.match(raw_path):
-                continue
-            if raw_path.startswith("rfcs/"):
-                subjects[f".syzygy/governance/contracts/{raw_path}"] = sha
-                subjects[f"{CANDIDATES_REL}/{raw_path}"] = sha
-            else:
-                subjects[raw_path] = sha
+        subjects.update(expand_manifest_subject_rows(man_text))
         if subjects:
             return [{"path": p, "sha256": subjects[p]} for p in sorted(subjects)]
 
@@ -479,30 +472,6 @@ def _extract_subjects(
     if subjects:
         return [{"path": p, "sha256": subjects[p]} for p in sorted(subjects)]
     return []
-
-
-def _is_polaris_v1_archived(root: pathlib.Path, path: str) -> str | None:
-    """Return the archive path under openspec/changes/archive/polaris-v1/ if present."""
-    if not path.startswith("openspec/changes/"):
-        return None
-    rest = path[len("openspec/changes/"):]
-    cand = f"openspec/changes/archive/polaris-v1/{rest}"
-    if (root / cand).is_file():
-        return cand
-    return None
-
-
-def _is_d10_amended_subject(path: str) -> bool:
-    """Whether ``path`` is governed material legally amended post-D10 under VIS-4/RFC3-16."""
-    return (
-        path.startswith("openspec/changes/three-surface-poc-experience/")
-        or path.startswith(".syzygy/governance/doctrine/")
-        or path.startswith(".syzygy/governance/contracts/rfcs/")
-        or path.startswith(".syzygy/governance/contracts/candidates/rfcs/")
-        or path.startswith(".syzygy/governance/contracts/candidates/policy-candidates/")
-        or path == ".syzygy/governance/decisions/AGENT-ADOPTIONS.md"
-        or path == ".syzygy/governance/decisions/OWNED-REPOSITORIES.md"
-    )
 
 
 def build_ledger(root: pathlib.Path = ROOT) -> dict[str, object]:
@@ -645,56 +614,17 @@ def build_ledger(root: pathlib.Path = ROOT) -> dict[str, object]:
         for s in e["subjects"]:  # type: ignore[union-attr]
             p = s["path"]
             sha = s["sha256"]
-            disk = root / p
-            if disk.is_file() and sha256_file(disk) == sha:
-                new_subjects.append({"path": p, "sha256": sha, "disposition": "current"})
-                continue
-
-            # Find later entries declaring the same subject path.
             later = [
-                (l_idx, l_id, l_sha)
-                for l_idx, l_id, l_sha in path_owners.get(p, ())
+                (l_idx, l_id)
+                for l_idx, l_id, _l_sha in path_owners.get(p, ())
                 if l_idx > idx
             ]
-            if later:
-                # Link to the immediate next entry (or the matching current entry if earlier).
-                next_id = later[0][1]
-                sup_ids.add(next_id)
-                new_subjects.append({"path": p, "sha256": sha, "disposition": "superseded"})
-                continue
-
-            # Latest performed act for this path; check post-D10 adoption or Polaris v1 archive.
-            if disk.is_file() and _is_d10_amended_subject(p):
-                new_subjects.append({"path": p, "sha256": sha, "disposition": "d10-adopted"})
-                continue
-            archived = _is_polaris_v1_archived(root, p)
-            if archived is not None:
-                new_subjects.append({
-                    "path": p,
-                    "sha256": sha,
-                    "disposition": "archived-polaris-v1",
-                    "archive_path": archived,
-                })
-                continue
-            if p == "docs/design/POLARIS-GENERATOR-DELIVERY.md" or (
-                not disk.is_file()
-                and (
-                    p.startswith("openspec/changes/polaris-")
-                    or p.startswith(".syzygy/governance/declarations/adapter-registry/PUBLIC-GIT-SOURCE-ACQUISITION-")
-                    or p.startswith(".syzygy/governance/contracts/candidates/public-repo-admission/instances/redis/EGRESS-")
-                    or p.startswith("docs/polaris-generation/")
-                )
-            ):
-                new_subjects.append({
-                    "path": p,
-                    "sha256": sha,
-                    "disposition": "archived-polaris-v1",
-                })
-                continue
-            raise ValueError(
-                f"unclassified subject drift for entry {e['id']!r}: {p} "
-                f"(expected {sha[:12]}, disk={'present' if disk.is_file() else 'absent'})"
+            subj, next_id = classify_ledger_subject(
+                root, str(e["id"]), p, sha, later_owners=later
             )
+            new_subjects.append(subj)
+            if next_id is not None:
+                sup_ids.add(next_id)
 
         e["subjects"] = new_subjects
         e["superseded_by"] = sorted(sup_ids)

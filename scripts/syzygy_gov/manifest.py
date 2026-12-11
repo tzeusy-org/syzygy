@@ -7,7 +7,7 @@ from datetime import date as iso_date, datetime
 import pathlib
 import re
 
-from syzygy_gov.digest import sha256_hex
+from syzygy_gov.digest import sha256_file, sha256_hex
 
 DECISIONS = pathlib.Path(".syzygy/governance/decisions")
 CANDIDATES = pathlib.Path(".syzygy/governance/contracts/candidates")
@@ -613,3 +613,122 @@ def adoption_table_rows(root: pathlib.Path) -> list[str]:
     if not target.is_file():
         return []
     return adoption_table_rows_text(target.read_text(encoding="utf-8"))
+
+
+# --- Performed-act ledger subject expansion & disposition classification ----
+
+MANIFEST_ANNOTATION_RE = re.compile(r"\s+#\s+\S+")
+MANIFEST_VARIANT_RE = re.compile(r"^(.+?)\s+\[variant:\s*([^\]]+)\]$")
+VALID_LEDGER_DISPOSITIONS = frozenset({
+    "current",
+    "superseded",
+    "d10-adopted",
+    "archived-polaris-v1",
+})
+
+
+def expand_manifest_subject_rows(text: str) -> dict[str, str]:
+    """Parse plain manifest rows into repo-relative ``{path: sha256}`` subjects.
+
+    Skips comment-annotated and ``[variant: ...]`` rows, and expands ``rfcs/...``
+    rows into both installed (``.syzygy/governance/contracts/``) and candidate
+    (``.syzygy/governance/contracts/candidates/``) mirrors.
+    """
+    subjects: dict[str, str] = {}
+    cand_prefix = CANDIDATES.as_posix()
+    for sha, raw_path in parse_manifest_rows(text):
+        if MANIFEST_ANNOTATION_RE.search(raw_path):
+            continue
+        if MANIFEST_VARIANT_RE.match(raw_path):
+            continue
+        if raw_path.startswith("rfcs/"):
+            subjects[f".syzygy/governance/contracts/{raw_path}"] = sha
+            subjects[f"{cand_prefix}/{raw_path}"] = sha
+        else:
+            subjects[raw_path] = sha
+    return subjects
+
+
+def is_d10_amended_subject(path: str) -> bool:
+    """Whether ``path`` is governed material legally amended post-D10 under VIS-4/RFC3-16."""
+    return (
+        path.startswith("openspec/changes/three-surface-poc-experience/")
+        or path.startswith(".syzygy/governance/doctrine/")
+        or path.startswith(".syzygy/governance/contracts/rfcs/")
+        or path.startswith(".syzygy/governance/contracts/candidates/rfcs/")
+        or path.startswith(".syzygy/governance/contracts/candidates/policy-candidates/")
+        or path == ".syzygy/governance/decisions/AGENT-ADOPTIONS.md"
+        or path == ".syzygy/governance/decisions/OWNED-REPOSITORIES.md"
+    )
+
+
+def polaris_v1_archive_path(root: pathlib.Path, path: str) -> str | None:
+    """Return the archive path under ``openspec/changes/archive/polaris-v1/`` if present."""
+    if not path.startswith("openspec/changes/"):
+        return None
+    rest = path[len("openspec/changes/"):]
+    cand = f"openspec/changes/archive/polaris-v1/{rest}"
+    if (root / cand).is_file():
+        return cand
+    return None
+
+
+def is_polaris_v1_removed_subject(root: pathlib.Path, path: str) -> bool:
+    """Whether ``path`` was retired by the Polaris v1 archive (adoption A-442)."""
+    disk = root / path
+    return path == "docs/design/POLARIS-GENERATOR-DELIVERY.md" or (
+        not disk.is_file()
+        and (
+            path.startswith("openspec/changes/polaris-")
+            or path.startswith(
+                ".syzygy/governance/declarations/adapter-registry/PUBLIC-GIT-SOURCE-ACQUISITION-"
+            )
+            or path.startswith(
+                ".syzygy/governance/contracts/candidates/public-repo-admission/instances/redis/EGRESS-"
+            )
+            or path.startswith("docs/polaris-generation/")
+        )
+    )
+
+
+def classify_ledger_subject(
+    root: pathlib.Path,
+    entry_id: str,
+    path: str,
+    sha: str,
+    *,
+    later_owners: Sequence[tuple[int, str]] = (),
+) -> tuple[dict[str, str], str | None]:
+    """Classify one ledger subject into its valid disposition and optional successor id."""
+    disk = root / path
+    if disk.is_file() and sha256_file(disk) == sha:
+        return {"path": path, "sha256": sha, "disposition": "current"}, None
+
+    if later_owners:
+        next_id = later_owners[0][1]
+        return {"path": path, "sha256": sha, "disposition": "superseded"}, next_id
+
+    if disk.is_file() and is_d10_amended_subject(path):
+        return {"path": path, "sha256": sha, "disposition": "d10-adopted"}, None
+
+    archived = polaris_v1_archive_path(root, path)
+    if archived is not None:
+        return {
+            "path": path,
+            "sha256": sha,
+            "disposition": "archived-polaris-v1",
+            "archive_path": archived,
+        }, None
+
+    if is_polaris_v1_removed_subject(root, path):
+        return {
+            "path": path,
+            "sha256": sha,
+            "disposition": "archived-polaris-v1",
+        }, None
+
+    disk_state = "present" if disk.is_file() else "absent"
+    raise ValueError(
+        f"unclassified subject drift for entry {entry_id!r}: {path} "
+        f"(expected {sha[:12]}, disk={disk_state})"
+    )

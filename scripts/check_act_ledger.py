@@ -48,15 +48,12 @@ if SCRIPTS_DIR not in sys.path:
 import build_act_ledger as ledger_builder  # noqa: E402
 import d10_supersession  # noqa: E402
 from syzygy_gov.digest import sha256_file, sha256_hex  # noqa: E402
-from syzygy_gov.manifest import adoption_table_rows  # noqa: E402
+from syzygy_gov.manifest import (  # noqa: E402
+    VALID_LEDGER_DISPOSITIONS as VALID_DISPOSITIONS,
+    adoption_table_rows,
+)
 
 SCHEMA_VERSION = "syzygy-frozen-act-ledger/1"
-VALID_DISPOSITIONS = frozenset({
-    "current",
-    "superseded",
-    "d10-adopted",
-    "archived-polaris-v1",
-})
 A442_ID_RE = re.compile(r"^\|\s*A-442\s*\|")
 
 

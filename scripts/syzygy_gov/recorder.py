@@ -23,6 +23,7 @@ never by ``Reviewed commit`` (which is provenance only).
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping, Sequence
 import contextlib
 import dataclasses
 from dataclasses import dataclass
@@ -41,12 +42,16 @@ from typing import Any, Callable
 from syzygy_gov.digest import sha256_file, sha256_hex, sha256_text
 from syzygy_gov.gitio import run_git
 from syzygy_gov.manifest import (
+    D10_MANIFEST,
     DISPOSITION_FINDING_FORMS,
     FINDING_BOLD_RE,
     RAW_FINDING_FORMS,
     ROW_RE,
     VERSIONED_LATER,
+    classify_ledger_subject,
+    expand_manifest_subject_rows,
     finding_number_set,
+    parse_d10_manifest,
     parse_manifest_rows,
     raw_findings_section,
     rows_hash_tree,
@@ -62,6 +67,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 DESCRIPTORS_DIR = pathlib.Path(__file__).resolve().parent / "act_descriptors"
 VERSIONED_CATALOG_PATH = DESCRIPTORS_DIR / "versioned-signoffs.json"
 PHRASE_CATALOG_PATH = DESCRIPTORS_DIR / "phrase-acts.json"
+ACT_LEDGER_REL = pathlib.Path("scripts/syzygy_gov/act_ledger.json")
 CATALOG_SCHEMA = "syzygy-act-descriptor-catalog/1"
 
 DECISIONS = pathlib.Path(".syzygy/governance/decisions")
@@ -163,9 +169,10 @@ _BUILDER_ADAPTER_KEYS: dict[str, frozenset[str]] = {
 
 _PHRASE_ENTRY_KEYS = frozenset({
     "key", "title", "record_path", "layout", "phrase_prefix", "digest_source",
-    "manifest_path", "digest_target", "digest_variant", "has_date",
-    "has_instant", "instant_label", "has_exact_digest_header", "headers",
-    "phrase_intro", "body_paragraphs", "sections", "aggregate", "review", "tag",
+    "manifest_path", "ledger_manifest", "digest_target", "digest_variant",
+    "has_date", "has_instant", "instant_label", "has_exact_digest_header",
+    "headers", "phrase_intro", "body_paragraphs", "sections", "aggregate",
+    "review", "tag",
 })
 _PHRASE_AGGREGATE_KEYS = frozenset({"kind", "marker", "heading", "body"})
 _PHRASE_REVIEW_KEYS = frozenset({
@@ -1104,6 +1111,61 @@ def render_aggregate(
     )
 
 
+def _load_ledger_entries(root: pathlib.Path) -> list[dict[str, Any]]:
+    path = root / ACT_LEDGER_REL
+    if not path.is_file():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    entries = data.get("entries") if isinstance(data, dict) else None
+    return entries if isinstance(entries, list) else []
+
+
+def _resolve_ledger_subjects(
+    root: pathlib.Path,
+    entry_id: str,
+    raw_subjects: Mapping[str, str],
+    *,
+    order: int = 0,
+    ledger_entries: Sequence[Mapping[str, Any]] | None = None,
+) -> tuple[list[dict[str, str]], list[str], int]:
+    """Classify each ``(path, sha256)`` subject with valid disposition and supersession."""
+    entries = _load_ledger_entries(root) if ledger_entries is None else list(ledger_entries)
+    resolved_order = order
+    if resolved_order == 0:
+        for e in entries:
+            if e.get("id") == entry_id and isinstance(e.get("order"), int):
+                resolved_order = e["order"]
+                break
+
+    later_by_path: dict[str, list[tuple[int, str]]] = {}
+    if resolved_order > 0:
+        for other in entries:
+            other_id = other.get("id")
+            other_order = other.get("order")
+            if (
+                not isinstance(other_id, str)
+                or other_id == entry_id
+                or not isinstance(other_order, int)
+                or other_order <= resolved_order
+            ):
+                continue
+            for s in other.get("subjects") or ():
+                if isinstance(s, Mapping) and isinstance(s.get("path"), str):
+                    later_by_path.setdefault(s["path"], []).append((other_order, other_id))
+
+    subjects: list[dict[str, str]] = []
+    sup_ids: set[str] = set()
+    for p, sha in sorted(raw_subjects.items()):
+        later = sorted(later_by_path.get(p, ()))
+        subj, next_id = classify_ledger_subject(
+            root, entry_id, p, sha, later_owners=later
+        )
+        subjects.append(subj)
+        if next_id is not None:
+            sup_ids.add(next_id)
+    return subjects, sorted(sup_ids), resolved_order
+
+
 def render_versioned_ledger_row(
     root: pathlib.Path,
     pkg: Package,
@@ -1113,11 +1175,13 @@ def render_versioned_ledger_row(
     review_rel: str,
     *,
     order: int = 0,
+    ledger_entries: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Render a derived act-ledger entry matching ``act_ledger.json``'s schema."""
     start, end = block_markers(pkg, version)
     rec = record_rel(pkg, version)
     rec_path = rec.as_posix()
+    entry_id = _ledger_slug(rec.stem)
     raw_file = root / review_rel
     review_raws = (
         [{"path": review_rel, "sha256": sha256_file(raw_file)}]
@@ -1140,22 +1204,29 @@ def render_versioned_ledger_row(
         if manifest_path is not None
         else None
     )
-    subjects: list[dict[str, str]] = []
-    if manifest_path is not None and manifest_path.suffix == ".txt":
-        for sha, path_str in parse_manifest_rows(
-            (root / manifest_path).read_text(encoding="utf-8")
-        ):
-            subjects.append({"path": path_str, "sha256": sha})
+    raw_subjects: dict[str, str] = {}
+    if manifest_path is not None and manifest_path.name.endswith("-subject.json"):
+        cand_dir = root / pkg.candidate
+        if cand_dir.is_dir():
+            for p in sorted(cand_dir.rglob("*")):
+                if p.is_file():
+                    raw_subjects[p.relative_to(root).as_posix()] = sha256_file(p)
     elif pkg.installed is not None:
         shas = INSTALLED_SHA_LINE_RE.findall(record_text)
         if shas:
-            subjects.append({"path": pkg.installed.as_posix(), "sha256": shas[0]})
+            raw_subjects[pkg.installed.as_posix()] = shas[0]
+    elif manifest_path is not None and manifest_path.suffix == ".txt":
+        raw_subjects.update(
+            expand_manifest_subject_rows((root / manifest_path).read_text(encoding="utf-8"))
+        )
     elif pkg.applied_subjects:
-        for sha, path_str in ROW_RE.findall(record_text):
-            subjects.append({"path": path_str, "sha256": sha})
+        raw_subjects.update(expand_manifest_subject_rows(record_text))
+    subjects, superseded_by, resolved_order = _resolve_ledger_subjects(
+        root, entry_id, raw_subjects, order=order, ledger_entries=ledger_entries
+    )
     return {
-        "id": _ledger_slug(rec.stem),
-        "order": order,
+        "id": entry_id,
+        "order": resolved_order,
         "record": {"path": rec_path, "sha256": sha256_text(record_text)},
         "aggregate_block": {
             "kind": "marker",
@@ -1166,7 +1237,7 @@ def render_versioned_ledger_row(
         "manifest": manifest_info,
         "review_raws": review_raws,
         "subjects": subjects,
-        "superseded_by": [],
+        "superseded_by": superseded_by,
     }
 
 
@@ -1431,6 +1502,7 @@ class PhraseActDescriptor:
     sections: tuple[PhraseSectionSpec, ...] = ()
     review: PhraseReviewSpec | None = None
     tag: str | None = None
+    ledger_manifest: bool = True
 
 
 @dataclass(frozen=True)
@@ -1568,6 +1640,10 @@ def load_phrase_acts(
             if not isinstance(bp, list) or not bp or not all(isinstance(p, str) for p in bp):
                 raise ValueError(f"{key}: flat_mirror requires non-empty list body_paragraphs")
 
+        ledger_manifest = entry.get("ledger_manifest", True)
+        if not isinstance(ledger_manifest, bool):
+            raise ValueError(f"{key}: ledger_manifest must be a boolean")
+
         acts[key] = PhraseActDescriptor(
             key=key,
             title=str(entry["title"]),
@@ -1589,6 +1665,7 @@ def load_phrase_acts(
             sections=tuple(sections),
             review=review_spec,
             tag=str(entry["tag"]) if entry.get("tag") else None,
+            ledger_manifest=ledger_manifest,
         )
     return acts
 
@@ -1851,10 +1928,12 @@ def render_phrase_ledger_row(
     manifest_sha: str,
     *,
     order: int = 0,
+    ledger_entries: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Render a derived act-ledger entry matching ``act_ledger.json``'s schema."""
     agg = desc.aggregate
     vals = _phrase_slot_dict(slots, manifest_sha, None)
+    entry_id = _ledger_slug(desc.record_path.stem)
     if agg.kind in ("marker_mirror", "marker_template"):
         agg_obj: dict[str, Any] = {
             "kind": "marker",
@@ -1875,29 +1954,42 @@ def render_phrase_ledger_row(
             "path": desc.review.path,
             "sha256": sha256_file(root / desc.review.path),
         })
-    subjects: list[dict[str, str]] = []
+    manifest_info = (
+        {
+            "path": desc.manifest_path.as_posix(),
+            "sha256": manifest_sha,
+        }
+        if desc.ledger_manifest
+        else None
+    )
+    raw_subjects: dict[str, str] = {}
     if desc.digest_source == "manifest_row" and desc.digest_target:
-        subjects.append({"path": desc.digest_target, "sha256": slots.digest})
+        raw_subjects[desc.digest_target] = slots.digest
     elif (root / desc.manifest_path).is_file():
-        for sha, path_str in parse_manifest_rows(
-            (root / desc.manifest_path).read_text(encoding="utf-8")
+        man_text = (root / desc.manifest_path).read_text(encoding="utf-8")
+        if (
+            desc.manifest_path.as_posix() == D10_MANIFEST
+            or {"[package]", "[base]"} <= set(man_text.splitlines())
         ):
-            subjects.append({"path": path_str, "sha256": sha})
+            pkg_rows, _base = parse_d10_manifest(man_text)
+            raw_subjects.update(pkg_rows)
+        else:
+            raw_subjects.update(expand_manifest_subject_rows(man_text))
+    subjects, superseded_by, resolved_order = _resolve_ledger_subjects(
+        root, entry_id, raw_subjects, order=order, ledger_entries=ledger_entries
+    )
     return {
-        "id": _ledger_slug(desc.record_path.stem),
-        "order": order,
+        "id": entry_id,
+        "order": resolved_order,
         "record": {
             "path": desc.record_path.as_posix(),
             "sha256": sha256_text(record_text),
         },
         "aggregate_block": agg_obj,
-        "manifest": {
-            "path": desc.manifest_path.as_posix(),
-            "sha256": manifest_sha,
-        },
+        "manifest": manifest_info,
         "review_raws": review_raws,
         "subjects": subjects,
-        "superseded_by": [],
+        "superseded_by": superseded_by,
     }
 
 
@@ -2259,6 +2351,7 @@ def engine_selftest() -> list[tuple[str, bool]]:
         (tmp / flat_desc.record_path).write_text(orig_rec, encoding="utf-8")
 
         # 1b. sectioned_ceremony + manifest_row + Exact digest header + heading_template
+        (tmp / "policy.json").write_text("policy body\n", encoding="utf-8")
         row_sha = sha256_text("policy body\n")
         row_man_rel = pathlib.Path("pkg/test-row/MANIFEST.txt")
         (tmp / row_man_rel).parent.mkdir(parents=True, exist_ok=True)
@@ -2347,11 +2440,28 @@ def engine_selftest() -> list[tuple[str, bool]]:
             orig_sec, agg_rendered, row_man_sha,
         )
         expect(
-            "phrase_act ledger row carries exact record, aggregate, and manifest digests",
+            "phrase_act ledger row carries exact record, aggregate, manifest, and subject disposition",
             ledger_row["record"]["sha256"] == sha256_text(orig_sec)
             and ledger_row["aggregate_block"]["sha256"] == sha256_text(agg_rendered)
-            and ledger_row["manifest"]["sha256"] == row_man_sha,
+            and ledger_row["manifest"]["sha256"] == row_man_sha
+            and ledger_row["subjects"] == [
+                {"path": "policy.json", "sha256": row_sha, "disposition": "current"}
+            ],
         )
+
+        # Unclassified subject drift on disk fails closed in render_phrase_ledger_row
+        (tmp / "policy.json").write_text("drifted policy body\n", encoding="utf-8")
+        drift_failed = False
+        try:
+            render_phrase_ledger_row(
+                tmp, sec_desc,
+                PhraseSlots("APPROVE TEST ROW", row_sha, "2026-10-02", "2026-10-02T12:00:00Z"),
+                orig_sec, agg_rendered, row_man_sha,
+            )
+        except ValueError as exc:
+            drift_failed = "unclassified subject drift" in str(exc)
+        expect("phrase_act ledger row fails closed on unclassified subject drift", drift_failed)
+        (tmp / "policy.json").write_text("policy body\n", encoding="utf-8")
 
     # --- 2. Versioned sign-off fixtures (fresh git repo, every check predicate) ---
     with tempfile.TemporaryDirectory(prefix="syzygy-recorder-vs-") as tdir:
