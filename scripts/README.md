@@ -39,7 +39,7 @@ untouched (11 earlier leaf ceremony scripts, including the declined lane B
 recorders/builders and Redis sitting simulators, were already retired in
 commit `4b8eca0bf`).
 
-Current kept inventory: **141 files** (123,774 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
+Current kept inventory: **141 files** (123,940 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
 
 ### Removed scripts (archived at `tooling-archive/2026-12`)
 
@@ -81,7 +81,7 @@ Current kept inventory: **141 files** (123,774 lines), plus **7 removed** (4,054
 | `build_polaris_explanation_spec_dependencies.py` | kept | 123 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_polaris_project_wide_contract_coverage.py` | kept | 607 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `build_polaris_project_wide_spec_dependencies.py` | kept | 155 | Active battery / workflow / runtime / test script | scripts/battery.json |
-| `build_project_status.py` | kept | 1142 | PROJECT-STATUS.md current-state act table and stamp generator/verifier (DE-3, syzygy-bpyt.9.3) | PROJECT-STATUS.md, scripts/battery.json |
+| `build_project_status.py` | kept | 1308 | PROJECT-STATUS.md current-state act table and stamp generator/verifier (DE-3, syzygy-bpyt.9.3) | PROJECT-STATUS.md, scripts/battery.json |
 | `build_public_git_source_acquisition_local_agent.py` | kept | 430 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | REVIEW-BRIEF.md, IMPACT-LEDGER.md (+2 more) |
 | `build_public_git_source_acquisition_local_agent_v1_1.py` | kept | 719 | Cited by path in 2 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md |
 | `build_public_source_screening_scope.py` | kept | 614 | Cited by path in 4 non-frozen doc(s) checked by CG-1b | IMPACT-LEDGER.md, REVIEW-BRIEF.md (+2 more) |
