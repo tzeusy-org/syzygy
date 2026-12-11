@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "site-with-source-links",
+  "candidate": "pair-2/looped",
+  "taskId": "V3",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 28.347,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 7,
+    "durationMs": 28260,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 14,
+      "output_tokens": 3637,
+      "cache_creation_input_tokens": 5281,
+      "cache_read_input_tokens": 49097
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 14,
+        "outputTokens": 3637,
+        "cacheReadInputTokens": 49097,
+        "cacheCreationInputTokens": 5281,
+        "webSearchRequests": 0,
+        "costUSD": 0.06243170000000001,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 1206,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 5281,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.06243170000000001,
+    "result": "**Request 1 gets a 401 with no Authorization header ever sent. Request 2 authenticates with `qop=\"auth\"`, `nc=00000001`. Request 3 sends a header on its first attempt with `nc=00000002` and gets a 200.**\n\n**Sources.** The `site/` pages don't explain Digest auth. The only lead is a table in `site/source.html` that lists `src/requests/auth.py`, so I followed that file. All line numbers below are in `source/src/requests/auth.py`.\n\n**Request 1**\n- **`__call__` (321\u2013343):** `init_per_thread_state` sets `last_nonce=\"\"`, `nonce_count=0` and `chal={}`. `last_nonce` is empty, so no header is built. It registers the `handle_401` and `handle_redirect` hooks and sets `num_401_calls=1`.\n- **`handle_401` (273\u2013316):** The 401 passes the 4xx check, the header contains \"digest\", and `num_401_calls < 2`, so it proceeds.\n  - It sets `num_401_calls=2` and parses the challenge into `chal`: nonce n-1, qop `auth-int`, algorithm `SHA-256`.\n- **`build_digest_header` (157\u2013266):**\n  - `SHA-256` has a hash function, so it continues.\n  - n-1 differs from `last_nonce`, so it sets `nonce_count=1` (227\u2013231).\n  - qop `auth-int` is neither `\"auth\"` nor does `qop.split(\",\")` contain `\"auth\"`, so it takes the `else` branch (246\u2013248) and returns `None`.\n  - `last_nonce` is only assigned at line 250, after that return, so it stays `\"\"`.\n- **Retry:** `_digest_auth` is `None`, so no Authorization header is set (310\u2013311). The copied request is resent with no auth header.\n- **What the caller sees:** The retry goes through `r.connection.send(prep)`, an adapter-level send. Response hooks are not run again for it, so there is no further digest handling. The caller gets the second 401 with `history == [first 401]` (length 1).\n- **State afterward:** `last_nonce=\"\"`, `nonce_count=1`, `num_401_calls=2`. The `nonce_count=1` is a leftover from the failed build, since nothing was sent.\n\n**Request 2**\n- **`__call__`:** `last_nonce` is still `\"\"`, so there is no preemptive header. It resets `num_401_calls=1`.\n- **`handle_401`:** `num_401_calls` becomes 2 and `chal` is replaced with n-2, qop `\"auth, auth-int\"` and algorithm `sha-256`.\n- **`build_digest_header`:**\n  - `algorithm.upper()` gives `SHA-256`, so hashing works.\n  - n-2 differs from `last_nonce`, so `nonce_count=1`.\n  - `qop.split(\",\")` gives `[\"auth\", \" auth-int\"]`, which contains `\"auth\"`, so it computes the response with `auth`.\n  - It sets `last_nonce=n-2`.\n- **Header sent on the retry:**\n  - `uri=\"/v2/items?id=9\"`\n  - `algorithm=\"sha-256\"`, echoed in the server's original case (259\u2013260)\n  - `qop=\"auth\"`, hard-coded (263\u2013264), even though the server offered `auth-int` as well\n  - `nc=00000001`\n  - a fresh `cnonce`\n- **What the caller sees:** A 200 with `history == [401]`.\n- **State afterward:** `last_nonce=\"n-2\"`, `nonce_count=1`, `num_401_calls=2`.\n\n**Request 3**\n- **`__call__`:** `last_nonce` is `n-2`, so it calls `build_digest_header` on the first attempt (325\u2013330). `chal` persists from request 2, so the header uses n-2, qop `\"auth, auth-int\"` and `sha-256`.\n  - The nonce equals `last_nonce`, so `nonce_count=2`.\n  - The header carries `nc=00000002`, `qop=\"auth\"`, `algorithm=\"sha-256\"`, `uri=\"/v2/items?id=9\"` and a new `cnonce`.\n  - It then sets `num_401_calls=1`.\n- **Response:** The server returns 200. `handle_401` sees a non-4xx status, sets `num_401_calls=1` and returns the response unchanged (282\u2013284).\n- **What the caller sees:** A 200 with empty `history`. There was no 401 round-trip.\n- **State afterward:** `last_nonce=\"n-2\"`, `nonce_count=2`, `num_401_calls=1`.\n\n**What a caller should take from this:**\n- `requests` does not implement `auth-int`. When that is the only qop offered, it silently sends no Authorization header on the retry and returns the final 401. There is no exception.\n- When `auth` is among several offered qops, it picks `auth`.\n- The nonce counter resets whenever the nonce changes.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

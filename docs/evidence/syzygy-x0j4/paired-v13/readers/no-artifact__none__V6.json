@@ -1,0 +1,52 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "no-artifact",
+  "candidate": "none",
+  "taskId": "V6",
+  "maxTurns": 12,
+  "sandboxMounts": [],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 9.774,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 1,
+    "durationMs": 9685,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 1183,
+      "cache_creation_input_tokens": 757,
+      "cache_read_input_tokens": 4701
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 2,
+        "outputTokens": 1183,
+        "cacheReadInputTokens": 4701,
+        "cacheCreationInputTokens": 757,
+        "webSearchRequests": 0,
+        "costUSD": 0.0153321,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 757,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0153321,
+    "result": "**Short answer:** No. At that commit, requests doesn't guarantee that a stale socket is detected before reuse, that it is transparently replaced, or that the request is retried. I'm working from memory of the library, not from the source at that commit.\n\n**What requests does (as I remember it)**\n- `Session()` mounts `HTTPAdapter()` for `https://` and `http://`. `HTTPAdapter.__init__` defaults to `max_retries=DEFAULT_RETRIES`, which is `0`. It builds `Retry(0, read=False)`, so there are no retries on connect, read, or status errors.\n- The adapter keeps a urllib3 `PoolManager`. The defaults are `pool_connections=10`, `pool_maxsize=10` and `pool_block=False`.\n- `HTTPAdapter.send()` calls `conn.urlopen(..., retries=self.max_retries, ...)`. It has no keep-alive timers, no idle-expiry logic and no liveness probe of its own.\n- requests sets no TCP keepalive options by default and doesn't enable `SO_KEEPALIVE`. I don't recall the adapter doing so.\n- Request timeouts default to `None`. `Session.get` doesn't add a timeout, so a dead connection can hang indefinitely unless the caller passes `timeout=`.\n\n**What urllib3 does (a dependency, not part of this repo)**\n- When a connection is taken from the pool, urllib3's `HTTPConnectionPool._get_conn` checks `is_connection_dropped(conn)`. This is a non-blocking readability check using `wait_for_read` or `select` with a zero timeout. If the peer's FIN or RST has already arrived, the socket looks readable at EOF and urllib3 closes it and reconnects.\n- This is a best-effort local check done at checkout time. It only works if the OS has already received the close. If the NAT or server dropped the connection silently, with no FIN or RST delivered, the socket looks healthy.\n- In that case the request is written to a dead socket. You then get a timeout, a `ConnectionError` (reset or broken pipe), or `RemoteDisconnected`. With `Retry(0)`, urllib3 doesn't retry, and requests raises `ConnectionError` (or `ReadTimeout`).\n- The exact behavior depends on the installed urllib3 version, which I can't confirm from here.\n\n**What the repository does not establish**\n- It has no guarantee of liveness detection, transparent replacement or automatic retry for this case.\n- It doesn't establish what happens at the network level, such as when the NAT drops state or how the OS reports it.\n- I can't give exact line numbers or confirm the urllib3 version pinned alongside that commit.\n\n**What this means for the operator**\n- Always pass `timeout=(connect, read)`.\n- Mount `HTTPAdapter(max_retries=Retry(total=..., connect=..., read=..., allowed_methods=...))`. Only retry idempotent methods, or accept the duplicate-request risk for others. Retries on read errors can resend requests the server may already have processed.\n- Alternatively, catch `ConnectionError` and retry at the application level.\n- Reduce idle exposure by using shorter-lived sessions, or by closing or recreating the session or pool after idle periods.\n- Send `Connection: close` if reuse isn't worth the risk.\n- Enable TCP keepalive through a custom adapter, using `socket_options` in `init_poolmanager`, with keepalive intervals shorter than the NAT idle timeout.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

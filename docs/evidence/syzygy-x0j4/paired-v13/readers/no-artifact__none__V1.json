@@ -1,0 +1,52 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "no-artifact",
+  "candidate": "none",
+  "taskId": "V1",
+  "maxTurns": 12,
+  "sandboxMounts": [],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 12.936,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 1,
+    "durationMs": 12844,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 1979,
+      "cache_creation_input_tokens": 958,
+      "cache_read_input_tokens": 4701
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 2,
+        "outputTokens": 1979,
+        "cacheReadInputTokens": 4701,
+        "cacheCreationInputTokens": 958,
+        "webSearchRequests": 0,
+        "costUSD": 0.0240961,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 890,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 958,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0240961,
+    "result": "**Summary**\n\n| Call | proxy passed to `send` | `verify` passed to `send` |\n|---|---|---|\n| A | `{'https': 'http://env-proxy.example.test:8080'}` | `/etc/ssl/env-ca.pem` |\n| B | `{'https': 'http://sess-proxy.example.test:3128'}` | `/etc/ssl/env-ca.pem` |\n| C | `{'https': 'http://sess-proxy.example.test:3128'}` | `/etc/ssl/session-ca.pem` |\n\nThis comes from my recollection of `Session.request` and `merge_environment_settings` in requests 2.3x. I couldn't check the source at this commit.\n\n**Why**\n\n`Session.request` sets `proxies = proxies or {}`. The per-request dict is empty, and `verify` is `None`. It then calls `merge_environment_settings(prep.url, proxies, stream, verify, cert)`. That function does the following:\n\n1. If `trust_env` is true, it calls `get_environ_proxies(url, no_proxy=...)`. Each result is added with `proxies.setdefault(k, v)` to the request-level dict.\n2. If `trust_env` is true and `verify` is `True` or `None`, it sets `verify = os.environ.get(\"REQUESTS_CA_BUNDLE\") or os.environ.get(\"CURL_CA_BUNDLE\") or verify`.\n3. It then runs `proxies = merge_setting(proxies, self.proxies)` and `verify = merge_setting(verify, self.verify)`. In `merge_setting`, the request-level value wins unless it is `None`. Session values are only a fallback.\n\n**(A)**\n- The environment supplies `https` \u2192 `env-proxy` and puts it in the request-level dict. That beats the session's `sess-proxy`.\n- `verify` is `None`, so it becomes `env-ca.pem` from the environment. It is no longer `None`, so the session's `verify` is ignored.\n- So environment settings override session attributes. This is the well-known gotcha.\n\n**(B)**\n- `NO_PROXY=api.example.test` makes `get_environ_proxies` return `{}` for this host, so nothing is added to the request dict.\n- `merge_setting({}, self.proxies)` then falls back to the session proxy, `sess-proxy`.\n- `NO_PROXY` only affects proxies. `verify` is still `env-ca.pem`.\n\n**(C)**\n- With `trust_env = False`, the environment is skipped entirely.\n- Proxies come only from the session, so `sess-proxy` is used.\n- `verify` is `merge_setting(None, '/etc/ssl/session-ca.pem')`, which gives `session-ca.pem`.\n\n**Skipped step**\n\n`Session.request` always puts a `proxies` key into `send_kwargs`, even when the dict is empty. So in `Session.send`, the check `if \"proxies\" not in kwargs: kwargs[\"proxies\"] = resolve_proxies(request, self.proxies, self.trust_env)` is skipped. That means `resolve_proxies` does not run in `send`. In `send`, `stream`, `verify` and `cert` are filled by `kwargs.setdefault(...)` from the session, but they are already present as well.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

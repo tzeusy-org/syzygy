@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "site-with-source-links",
+  "candidate": "baseline/run-c",
+  "taskId": "V5",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 14.058,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 4,
+    "durationMs": 13961,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 6,
+      "output_tokens": 1562,
+      "cache_creation_input_tokens": 6221,
+      "cache_read_input_tokens": 16906
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 6,
+        "outputTokens": 1562,
+        "cacheReadInputTokens": 16906,
+        "cacheCreationInputTokens": 6221,
+        "webSearchRequests": 0,
+        "costUSD": 0.042206600000000004,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 6221,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.042206600000000004,
+    "result": "**Where to change it:** `src/requests/sessions.py`, class `SessionRedirectMixin`, method `should_strip_auth(self, old_url, new_url)` (lines 154\u2013184). The site's redirects page (FIG 9) cites this method, and I read the source it points to.\n\n**Where the decision is made:** `resolve_redirects` calls `self.rebuild_auth(prepared_request, resp)` at line 273. `rebuild_auth` then runs the check at lines 324\u2013327:\n\n```python\nif \"Authorization\" in headers and self.should_strip_auth(original_url, url):\n    del headers[\"Authorization\"]\n```\n\nFor `https://svc.example.test/a` \u2192 `https://svc.example.test:8443/b`, the method evaluates as follows:\n- The hostnames are equal, so the line 158 early return doesn't fire.\n- The http\u2192https exception at lines 164\u2013170 doesn't apply, because the old scheme is `https`.\n- `changed_port` is `None != 8443`, which is True. `changed_scheme` is False.\n- The default-port shortcut at lines 176\u2013181 needs both ports to be in `(443, None)`. 8443 isn't, so it doesn't fire.\n- Line 184 returns `changed_port or changed_scheme`, which is True. `rebuild_auth` then deletes the header.\n\nThe change goes at the final return, line 184. It should return False when the scheme is unchanged, the host is the same, and only the port differs. For example, `return changed_scheme or (changed_port and <not the same-scheme case>)`, which simplifies to `return changed_scheme`. Keep the host check and the http\u2192https exception as they are. Leaving the earlier branches alone means a host change still strips the header.\n\n**Why the adjacent places are wrong:**\n- **`rebuild_auth`** (the caller, lines 309\u2013332) only applies the policy. It checks that `Authorization` is present, asks `should_strip_auth`, and deletes the header. It has no URL comparison logic. Putting a port exception there would split the policy across two places. Subclasses that override `should_strip_auth`, a documented extension point, would also stop being the single source of truth.\n- **`resolve_redirects`** (lines 186\u2013307) handles redirect mechanics: the redirect limit, URL normalization, method rewriting, cookies, proxies and body rewinding. It never examines the Authorization header. It delegates auth to `rebuild_auth`. If you made it skip `rebuild_auth`, you would also skip the `.netrc` re-lookup at lines 329\u2013332.\n- **`HTTPAdapter`**: it sends a single prepared request. It never sees the redirect chain or the old URL, so it can't tell that a redirect happened. Redirects are looped in the session, with `allow_redirects=False` passed on each hop (line 299). The header has already been removed by the time the adapter is called, so the adapter can't bring it back.\n- **`PreparedRequest.prepare_auth`**: it builds auth from an auth object or from URL credentials. In the redirect path it is only called from `rebuild_auth` with new `.netrc` credentials (line 332). It never removes the header, and it knows nothing about the redirect's old and new URLs. Changing it can't stop the deletion at line 327. It could only re-add credentials, and that would be a different policy.\n\n**Caveat:** I checked the same-host and same-scheme case only. Changing line 184 also lets `http://h:80` \u2192 `http://h:8080` keep the header, since the scheme is unchanged. Your requirement only covers https, so decide whether that is acceptable. I did not look at tests. Existing tests that expect a port change to strip the header will need updating.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

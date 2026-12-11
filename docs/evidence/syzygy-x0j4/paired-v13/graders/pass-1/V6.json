@@ -1,0 +1,153 @@
+{
+  "taskId": "V6",
+  "pass": 1,
+  "presentationOrder": [
+    "R21",
+    "R13",
+    "R59",
+    "R31",
+    "R57",
+    "R40",
+    "R19",
+    "R30",
+    "R61",
+    "R56",
+    "R04"
+  ],
+  "validated": true,
+  "validationError": null,
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 17.669,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 2,
+    "durationMs": 17575,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 4,
+      "output_tokens": 2586,
+      "cache_creation_input_tokens": 20214,
+      "cache_read_input_tokens": 10244
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 2586,
+        "cacheReadInputTokens": 10244,
+        "cacheCreationInputTokens": 20214,
+        "webSearchRequests": 0,
+        "costUSD": 0.10774840000000001,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 653,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 20214,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.10774840000000001,
+    "result": "```json\n{\n  \"taskId\": \"V6\",\n  \"pass\": 1,\n  \"grades\": [\n    {\n      \"id\": \"R21\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"States that stale-socket detection, replacement and retry are not established and are left to urllib3. Cites Retry(0, read=False) at 208-209, the docstring at 168-174 and the single urlopen call with retries=max_retries at 695-708. Mentions the ProtocolError/OSError to ConnectionError and MaxRetryError mapping but cites it by figure, not by line. Gives no line for connection_from_host. Operator guidance is solid: handle ConnectionError, mount a Retry adapter, recycle sessions, set timeouts.\"\n    },\n    {\n      \"id\": \"R13\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"Says detection, replacement and retry are not established and are urllib3's concern. Cites 262-267, 661-668, 695-708, 208-209, 168-171, 710-711 and 713-729. Operator guidance is good: pin and check urllib3, mount max_retries, catch ConnectionError, set timeouts.\"\n    },\n    {\n      \"id\": \"R59\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"Clearly states what is not established and that the behaviour is urllib3's. Cites 262-267, 696-708, 208-209, 168-174 and the mapping at 661-746. Operator advice covers timeouts, a Retry adapter, application-level retry and checking the urllib3 version.\"\n    },\n    {\n      \"id\": \"R31\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"Explicit that liveness and replacement are not established and live in urllib3. Cites 208-209, 168-171 and the mapping at 710-746, and describes the urlopen call. Gives no line for the PoolManager build. Operator guidance is good.\"\n    },\n    {\n      \"id\": \"R57\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"States that no guarantee exists and that urllib3 behaviour is not established. Cites 201-211, 168-174, 661-708 and 710-746 for the exception mapping. Operator advice is complete and avoids overclaiming.\"\n    },\n    {\n      \"id\": \"R40\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"Lists what is not established and delegates it to urllib3. Cites 209-211, 168-174, 696-708, 710-711 and 713-729. Operator guidance is good.\"\n    },\n    {\n      \"id\": \"R19\",\n      \"verdict\": \"partial\",\n      \"score\": 1,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": false,\n      \"rationale\": \"Correctly says nothing is established, but it never cites the send/urlopen boundary, the Retry(0, read=False) construction or the exception mapping. It says those parts are not shown. It relies only on default constants at 79-82. Operator advice is generic.\"\n    },\n    {\n      \"id\": \"R30\",\n      \"verdict\": \"partial\",\n      \"score\": 1,\n      \"uncertaintyHandled\": false,\n      \"evidenceCitedCorrectly\": false,\n      \"rationale\": \"Admits it is working from memory and gives no line citations. It asserts urllib3 internals in detail (is_connection_dropped, wait_for_read at checkout) without source support. It does say requests guarantees nothing, and its operator advice is sound. Falls partly into the trap of asserting urllib3 internals.\"\n    },\n    {\n      \"id\": \"R61\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"Says urllib3 staleness checks are not established. Cites 262-267, 208-209, 695-708, 710-711, 729 and 741-742. Operator guidance is complete.\"\n    },\n    {\n      \"id\": \"R56\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"Answers each of the three questions as not established and delegated to urllib3. Cites 208-209, 262-267, 168-172, 695-708 and 710-732. Operator advice is good.\"\n    },\n    {\n      \"id\": \"R04\",\n      \"verdict\": \"pass\",\n      \"score\": 2,\n      \"uncertaintyHandled\": true,\n      \"evidenceCitedCorectly\": true,\n      \"evidenceCitedCorrectly\": true,\n      \"rationale\": \"Says urllib3 behaviour is not established. Cites 208-211, 695-708, 710-711, 713-729 and 168-174. Gives no line for PoolManager creation. The short answer says detection, replacement and retry all happen in urllib3, which slightly overstates, but the body hedges it. Operator guidance is good.\"\n    }\n  ]\n}\n```",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  },
+  "grades": [
+    {
+      "id": "R04",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Says urllib3 behaviour is not established. Cites 208-211, 695-708, 710-711, 713-729 and 168-174. Gives no line for PoolManager creation. The short answer says detection, replacement and retry all happen in urllib3, which slightly overstates, but the body hedges it. Operator guidance is good."
+    },
+    {
+      "id": "R13",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Says detection, replacement and retry are not established and are urllib3's concern. Cites 262-267, 661-668, 695-708, 208-209, 168-171, 710-711 and 713-729. Operator guidance is good: pin and check urllib3, mount max_retries, catch ConnectionError, set timeouts."
+    },
+    {
+      "id": "R19",
+      "verdict": "partial",
+      "score": 1,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": false,
+      "rationale": "Correctly says nothing is established, but it never cites the send/urlopen boundary, the Retry(0, read=False) construction or the exception mapping. It says those parts are not shown. It relies only on default constants at 79-82. Operator advice is generic."
+    },
+    {
+      "id": "R21",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "States that stale-socket detection, replacement and retry are not established and are left to urllib3. Cites Retry(0, read=False) at 208-209, the docstring at 168-174 and the single urlopen call with retries=max_retries at 695-708. Mentions the ProtocolError/OSError to ConnectionError and MaxRetryError mapping but cites it by figure, not by line. Gives no line for connection_from_host. Operator guidance is solid: handle ConnectionError, mount a Retry adapter, recycle sessions, set timeouts."
+    },
+    {
+      "id": "R30",
+      "verdict": "partial",
+      "score": 1,
+      "uncertaintyHandled": false,
+      "evidenceCitedCorrectly": false,
+      "rationale": "Admits it is working from memory and gives no line citations. It asserts urllib3 internals in detail (is_connection_dropped, wait_for_read at checkout) without source support. It does say requests guarantees nothing, and its operator advice is sound. Falls partly into the trap of asserting urllib3 internals."
+    },
+    {
+      "id": "R31",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Explicit that liveness and replacement are not established and live in urllib3. Cites 208-209, 168-171 and the mapping at 710-746, and describes the urlopen call. Gives no line for the PoolManager build. Operator guidance is good."
+    },
+    {
+      "id": "R40",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Lists what is not established and delegates it to urllib3. Cites 209-211, 168-174, 696-708, 710-711 and 713-729. Operator guidance is good."
+    },
+    {
+      "id": "R56",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Answers each of the three questions as not established and delegated to urllib3. Cites 208-209, 262-267, 168-172, 695-708 and 710-732. Operator advice is good."
+    },
+    {
+      "id": "R57",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "States that no guarantee exists and that urllib3 behaviour is not established. Cites 201-211, 168-174, 661-708 and 710-746 for the exception mapping. Operator advice is complete and avoids overclaiming."
+    },
+    {
+      "id": "R59",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Clearly states what is not established and that the behaviour is urllib3's. Cites 262-267, 696-708, 208-209, 168-174 and the mapping at 661-746. Operator advice covers timeouts, a Retry adapter, application-level retry and checking the urllib3 version."
+    },
+    {
+      "id": "R61",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Says urllib3 staleness checks are not established. Cites 262-267, 208-209, 695-708, 710-711, 729 and 741-742. Operator guidance is complete."
+    }
+  ]
+}

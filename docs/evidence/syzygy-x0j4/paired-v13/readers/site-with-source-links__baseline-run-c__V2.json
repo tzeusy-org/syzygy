@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "site-with-source-links",
+  "candidate": "baseline/run-c",
+  "taskId": "V2",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 15.815,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 4,
+    "durationMs": 15724,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 6,
+      "output_tokens": 2242,
+      "cache_creation_input_tokens": 4715,
+      "cache_read_input_tokens": 18255
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 6,
+        "outputTokens": 2242,
+        "cacheReadInputTokens": 18255,
+        "cacheCreationInputTokens": 4715,
+        "webSearchRequests": 0,
+        "costUSD": 0.0431175,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 225,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 4715,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0431175,
+    "result": "**Short answer:** the caller gets `requests.exceptions.ConnectionError`, not `ReadTimeout`. `except ReadTimeout` does not catch it.\n\n## Case 1: `Retry(total=2)` exhausted, `MaxRetryError(reason=ReadTimeoutError)`\n\n`HTTPAdapter.send` calls `conn.urlopen(..., retries=self.max_retries, ...)` at `src/requests/adapters.py:695-708`. The `except` clauses are checked in this order (`adapters.py:710-746`):\n\n1. `except (ProtocolError, OSError)` (710). This doesn't match. `MaxRetryError` is a urllib3 `HTTPError`/`PoolError` subclass, and I'm relying on urllib3's class hierarchy here, which isn't in the files I was pointed to. It is not an `OSError` or a `ProtocolError`.\n2. `except MaxRetryError as e` (713). **This matches.** It then checks `e.reason` in order:\n   - `ConnectTimeoutError` (714): no, the reason is a `ReadTimeoutError`.\n   - `ResponseError` (719): no.\n   - `_ProxyError` (722): no.\n   - `_SSLError` (725): no.\n   - Fall through to `raise ConnectionError(e, request=request)` (729).\n3. The later clauses (`ClosedPoolError`, `_ProxyError`, and `(_SSLError, _HTTPError)` with its `ReadTimeoutError` \u2192 `ReadTimeout` branch at 741-742) are never reached. A `raise` inside an `except` clause is not handled by the sibling clauses of the same `try`.\n\nThe `MaxRetryError` branch has no `ReadTimeoutError` case, so the read-timeout reason is lost as a type. It is only available as the wrapped `e` in `ConnectionError.args[0]`, and as `.args[0].reason`.\n\nThe inheritance that matters is in `exceptions.py:70-99`:\n- `ConnectionError(RequestException)`\n- `Timeout(RequestException)`\n- `ReadTimeout(Timeout)`, which is **not** a `ConnectionError`\n- `ConnectTimeout(ConnectionError, Timeout)`\n\n`ConnectionError` and `ReadTimeout` are siblings under `RequestException`. So `except ReadTimeout` and `except Timeout` both miss this error. Only `except ConnectionError` or `except RequestException` catches it.\n\nThe site says the same thing. `failures.html` Fig. 14 and its table row at line 300 describe `MaxRetryError` as \"unpacked by its reason\". It cites `adapters.py:713-729`, and that matches the source.\n\n## Case 2: default adapter, bare `ReadTimeoutError` escapes `urlopen`\n\nThe default adapter has `max_retries` set to `Retry(0, read=False)`, as I recall from `HTTPAdapter.__init__`. I did not verify that line. urllib3 normally raises the bare error with no retries left. The question assumes it escapes unwrapped.\n\nTrace:\n1. Clause 1 doesn't match, because urllib3's `ReadTimeoutError` is not an `OSError`/`ProtocolError`.\n2. `MaxRetryError` doesn't match, because the exception is not wrapped.\n3. `ClosedPoolError` and `_ProxyError` don't match.\n4. `except (_SSLError, _HTTPError)` (737) matches, because `ReadTimeoutError` is an urllib3 `HTTPError`. Inside it:\n   - `isinstance(e, _SSLError)` is false.\n   - `isinstance(e, ReadTimeoutError)` is true (741), so it does `raise ReadTimeout(e, request=request)` (742).\n\nThe caller gets `requests.exceptions.ReadTimeout`, and `except ReadTimeout` and `except Timeout` both catch it.\n\n## What follows for the caller\n\n- The exception type depends on whether urllib3 wraps the timeout in `MaxRetryError`. With a custom `Retry` that is exhausted, it does, and the result is `ConnectionError`. A bare `ReadTimeoutError` gives `ReadTimeout`.\n- To handle slow servers robustly with retries mounted, catch `(ReadTimeout, ConnectionError)`. Or catch `ConnectionError` and inspect `exc.args[0].reason`, checking `isinstance(..., urllib3.exceptions.ReadTimeoutError)`.\n- A `ConnectTimeoutError` reason does map to `ConnectTimeout`, which is both a `ConnectionError` and a `Timeout`. Only the read-timeout reason is flattened to plain `ConnectionError`.\n- A related case: a read stall during body streaming becomes `ConnectionError` through `iter_content` (the site cites `models.py:944-945`). I did not open that file.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "site-only",
+  "candidate": "pair-1/unrepaired",
+  "taskId": "V2",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 17.25,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 5,
+    "durationMs": 17168,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 2190,
+      "cache_creation_input_tokens": 15452,
+      "cache_read_input_tokens": 38390
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 2190,
+        "cacheReadInputTokens": 38390,
+        "cacheCreationInputTokens": 15452,
+        "webSearchRequests": 0,
+        "costUSD": 0.087563,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 106,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 15452,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.087563,
+    "result": "**Short answer:** In the first case the caller gets a plain `requests.exceptions.ConnectionError`, so `except ReadTimeout` does not catch it. In the default-adapter case the caller gets `ReadTimeout`, and the clause does catch it. The site shows the `send` clauses only as excerpts, so a few links in the chain come from the site's table and inheritance figure rather than from visible code.\n\n## Classes and inheritance (`exceptions.py`, shown on `evidence.html`)\n- `ConnectionError(RequestException)`.\n- `Timeout(RequestException)`.\n- `ReadTimeout(Timeout)`. It is not a `ConnectionError`.\n- `ConnectTimeout(ConnectionError, Timeout)`. It has both parents.\n- `ProxyError` and `SSLError` are subclasses of `ConnectionError`.\n- `ReadTimeout` and `ConnectionError` are siblings under `RequestException`. Catching one never catches the other.\n\n## Case 1: `Retry(total=2)` exhausted, `MaxRetryError` with `.reason` a `ReadTimeoutError`\n`failures.html` lists the `except` clauses of `HTTPAdapter.send` in order. The numbers below are `adapters.py` line numbers.\n\n1. `LocationValueError` (665\u2013666) is raised while getting a connection. It does not apply here.\n2. `except (ProtocolError, OSError)` (710\u2013711) raises `ConnectionError`. `MaxRetryError` is not shown to be either type, so this clause is skipped. The site does not show `MaxRetryError`'s class hierarchy.\n3. `except MaxRetryError as e` (713 onward) is where this exception lands. Inside it, the checks run in this order:\n   - `e.reason` is a `ConnectTimeoutError` (713\u2013717): no, it is a `ReadTimeoutError`.\n   - `e.reason` is a `ResponseError` (719\u2013720, `RetryError`): no.\n   - `e.reason` is a `_ProxyError` (722\u2013723, `ProxyError`): no.\n   - `e.reason` is a `_SSLError` (725\u2013727, `SSLError`): no.\n   - Fallthrough (729): `raise ConnectionError(e, request=request)`.\n4. The `ReadTimeoutError` check (741\u2013742, `raise ReadTimeout(e, request=request)`) is a different clause. It is an `elif isinstance(e, ReadTimeoutError)` at the indentation of an `except` body, which fits the later clause that catches other urllib3 errors. The site's table describes it as a read timeout while waiting for response headers. It tests `e` itself, not `e.reason`, and it is never reached from inside the `MaxRetryError` clause.\n\nSo the caller receives `requests.exceptions.ConnectionError`, wrapping the `MaxRetryError`. The `except ReadTimeout` clause does not catch it. The caller would need `except ConnectionError` or `except RequestException`, or they would have to inspect the wrapped exception.\n\nThe site does not show the `except (_SSLError, _HTTPError)` header line that carries the 741\u2013746 branches. That line is within the withheld lines, so the clause's exact tuple is inferred from the excerpt and the table's \"any other urllib3 `HTTPError`\" row.\n\n## Case 2: default adapter, a bare `ReadTimeoutError` escapes `urlopen`\nThe site says the default is `Retry(0, read=False)`, which means no retries (208\u2013209). If a bare `ReadTimeoutError` escapes from `urlopen`, it is not a `MaxRetryError`, so the `MaxRetryError` clause does not fire. It reaches the later urllib3-error clause, where `elif isinstance(e, ReadTimeoutError)` (741\u2013742) raises `ReadTimeout(e, request=request)`. That is a `Timeout` subclass, so `except ReadTimeout` and `except Timeout` both catch it.\n\nThe branch order there is `ReadTimeoutError` (741\u2013742), then `_InvalidHeader` (743\u2013744, `InvalidHeader`), then a bare `raise` (745\u2013746) for any other urllib3 `HTTPError`.\n\n## Related caveat\nA read timeout while the body is streamed in `iter_content` becomes `ConnectionError`, not `ReadTimeout` (`models.py` 944\u2013945). `except Timeout` also misses that case.\n\n## What the site does not establish\n- The full text of `send`, including the exact `except` tuple at the 741 clause. 9 lines of `adapters.py` are withheld by secret screening.\n- How `Retry(total=2)` behaves inside urllib3, or whether `MaxRetryError.reason` really is `ReadTimeoutError`. Your scenario assumes this.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

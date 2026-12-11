@@ -1,0 +1,54 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "site-only",
+  "candidate": "pair-1/unrepaired",
+  "taskId": "V3",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 14.003,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 5,
+    "durationMs": 13916,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 1289,
+      "cache_creation_input_tokens": 5376,
+      "cache_read_input_tokens": 23914
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 8,
+        "outputTokens": 1289,
+        "cacheReadInputTokens": 23914,
+        "cacheCreationInputTokens": 5376,
+        "webSearchRequests": 0,
+        "costUSD": 0.0368014,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 67,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 5376,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0368014,
+    "result": "The site doesn't establish any of this, so I can't trace the three requests from it. I'm not filling the gap from memory of `requests`.\n\n**What I checked.** I searched every file under `site/` for \"digest\" and \"Digest\" and got zero matches. That covers `HTTPDigestAuth`, `handle_401`, `build_digest_header`, `last_nonce`, `nonce_count` and `num_401_calls`. A broader search for `auth`, `401`, `nonce` and `qop` found only the material below.\n\n**What the site covers.**\n- The journey page follows `requests.get(..., auth=('user','pass'))`.\n  - `Session.request` merges the call's auth with the session's.\n  - `prepare_auth` runs near the end of `PreparedRequest.prepare`.\n  - The `('user','pass')` pair becomes an Authorization header at that point.\n  - It describes only the basic-auth tuple path, not `HTTPDigestAuth`.\n- The redirects page covers `rebuild_auth` and `should_strip_auth`.\n  - A redirect to a different host name strips the Authorization header (`sessions.py` 158\u2013159, 324\u2013327).\n  - `.netrc` credentials can be re-applied after a redirect.\n  - `Proxy-Authorization` is removed on redirect.\n  - This is redirect handling, not a 401 challenge/retry flow.\n- The evidence page quotes `sessions.py` snippets, `adapters.py` lines 375\u2013401, and README examples. None of them is from the digest-auth module.\n- `disclosure.html` only covers how the site was produced. It says the author provider is unknown because the candidate was a stand-in.\n\n**What the site doesn't establish.** For all three requests, it gives no information on any of these:\n- Whether an Authorization header is sent on the first attempt or the retry.\n- The algorithm, qop, nc or uri fields in that header.\n- Whether the caller sees the 401 or the 200, or what `history` holds.\n- The values of `last_nonce`, `nonce_count` and `num_401_calls` afterward.\n- How `HTTPDigestAuth.__call__`, `handle_401` and `build_digest_header` behave at all. That includes handling of `SHA-256`, `sha-256`, `auth-int` and `auth, auth-int`, and what happens when the retry also returns 401.\n\nTo answer this, the site would need pages or evidence covering `src/requests/auth.py` at commit 76dfda3d. It has none, so any trace I gave would be unsupported guesswork.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

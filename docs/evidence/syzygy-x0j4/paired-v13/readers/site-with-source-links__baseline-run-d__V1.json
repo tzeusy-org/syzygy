@@ -1,0 +1,55 @@
+{
+  "freezeCommit": "3ab6d59f6facd5a8553c16f7b9e3d81a9947b5f5",
+  "mode": "site-with-source-links",
+  "candidate": "baseline/run-d",
+  "taskId": "V1",
+  "maxTurns": 12,
+  "sandboxMounts": [
+    "/tmp/work/site",
+    "/tmp/work/source"
+  ],
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 21.432,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 9,
+    "durationMs": 21342,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 3058,
+      "cache_creation_input_tokens": 7359,
+      "cache_read_input_tokens": 39676
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 10,
+        "outputTokens": 3058,
+        "cacheReadInputTokens": 39676,
+        "cacheCreationInputTokens": 7359,
+        "webSearchRequests": 0,
+        "costUSD": 0.0640036,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 429,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 7359,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.0640036,
+    "result": "In all three cases the proxy and `verify` values come from `Session.request` calling `merge_environment_settings`. In (A) the environment values override the session's. In (B) the proxy falls back to the session's but `verify` stays on the environment's. In (C) both are the session's. I read the site's `lifecycle.html` and `sources.html` first, and they cite `sessions.py:831-868` and `sessions.py:759-763`. I then read those lines in `source/src/requests/sessions.py`, plus `utils.py` for `get_environ_proxies`, `should_bypass_proxies` and `resolve_proxies`. I did not run any code.\n\n## How the code gets there\n\n1. `Session.request` sets `proxies = proxies or {}` (`sessions.py:639`). This is the per-call dict, not `s.proxies`, so it is empty here.\n2. It then calls `merge_environment_settings(prep.url, proxies, stream, verify, cert)` (`sessions.py:641`) with `verify=None`.\n3. If `trust_env` is true (`sessions.py:845-860`):\n   - `get_environ_proxies` is called. It returns `{}` if `should_bypass_proxies` matches `NO_PROXY`. Otherwise it returns `getproxies()`, which here is `{'https': env-proxy}`.\n   - Those entries are added to the per-call dict with `setdefault`.\n   - Because `verify` is `None`, it becomes `REQUESTS_CA_BUNDLE`, then `CURL_CA_BUNDLE`, then the original value, whichever is set first.\n4. The final merge is `merge_setting(request_value, self.<attr>)` (`sessions.py:863-865`, `merge_setting` at `sessions.py:76-105`):\n   - For dicts, the session dict is the base and the per-call dict is applied on top, so the per-call dict wins on key conflicts.\n   - For non-dicts such as `verify`, a non-`None` per-call value wins outright. The session value is used only if the per-call value is `None`.\n5. The merged `proxies`, `stream`, `verify` and `cert` are passed to `send` as kwargs (`sessions.py:646-651`).\n\n## The three calls\n\n| Call | Proxy passed to `send` | `verify` passed to `send` |\n|---|---|---|\n| (A) | `{'https': 'http://env-proxy.example.test:8080'}` | `/etc/ssl/env-ca.pem` |\n| (B) | `{'https': 'http://sess-proxy.example.test:3128'}` | `/etc/ssl/env-ca.pem` |\n| (C) | `{'https': 'http://sess-proxy.example.test:3128'}` | `/etc/ssl/session-ca.pem` |\n\n**(A)** The environment proxy goes into the per-call dict, and that dict overrides `s.proxies` in `merge_setting`. `verify` is `None` on the call, so it is filled from `REQUESTS_CA_BUNDLE`. A non-`None` per-call value then beats `s.verify`. The session settings lose on both counts, which is a known quirk of this code path.\n\n**(B)** `NO_PROXY=api.example.test` matches the host (`utils.py:853-856`), so `get_environ_proxies` returns `{}`. The per-call proxy dict stays empty, and the merge falls back to `s.proxies`, giving the session proxy. `NO_PROXY` only affects proxies. `verify` is still filled from `REQUESTS_CA_BUNDLE`, so it is `env-ca.pem`.\n\n**(C)** With `trust_env=False` the whole environment block is skipped. The per-call `proxies` stays `{}` and `verify` stays `None`. Both fall through to the session values in `merge_setting`.\n\n## The step that is skipped\n\n`Session.send` has this at `sessions.py:762-763`:\n\n```python\nif \"proxies\" not in kwargs:\n    kwargs[\"proxies\"] = resolve_proxies(request, self.proxies, self.trust_env)\n```\n\n`request()` always passes a `proxies` key, even when the dict is empty. So `resolve_proxies` is skipped in all three calls. That function would otherwise redo the `NO_PROXY` check and add environment proxies with `setdefault` (`utils.py:911-939`). It matters only when someone calls `send()` directly with their own prepared request. The site says the same at `lifecycle.html:191`.\n\n## What a caller should take from this\n\n- To make the session's proxy and CA bundle win while `trust_env=True`, pass `proxies=` and `verify=` explicitly on the call. Otherwise set `trust_env=False`, or unset the environment variables.\n- `s.verify` is only a fallback while `REQUESTS_CA_BUNDLE` or `CURL_CA_BUNDLE` is set and `trust_env` is true.\n- I did not trace what `HTTPAdapter` does with these values once `send` hands them over, so I'm not claiming anything about the final connection.",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  }
+}

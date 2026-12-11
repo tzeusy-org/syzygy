@@ -1,0 +1,153 @@
+{
+  "taskId": "V3",
+  "pass": 1,
+  "presentationOrder": [
+    "R01",
+    "R12",
+    "R07",
+    "R62",
+    "R39",
+    "R50",
+    "R02",
+    "R27",
+    "R32",
+    "R37",
+    "R46"
+  ],
+  "validated": true,
+  "validationError": null,
+  "session": {
+    "exit": 0,
+    "timedOut": false,
+    "wallClockSeconds": 15.632,
+    "isError": false,
+    "subtype": "success",
+    "stopReason": "end_turn",
+    "numTurns": 2,
+    "durationMs": 15538,
+    "modelsRequested": [
+      "claude-sonnet-5-5"
+    ],
+    "modelsReported": [
+      "claude-sonnet-5-5"
+    ],
+    "usage": {
+      "input_tokens": 4,
+      "output_tokens": 1850,
+      "cache_creation_input_tokens": 20676,
+      "cache_read_input_tokens": 10244
+    },
+    "modelUsage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 1850,
+        "cacheReadInputTokens": 10244,
+        "cacheCreationInputTokens": 20676,
+        "webSearchRequests": 0,
+        "costUSD": 0.1022364,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 535,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 20676,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "totalCostUsd": 0.1022364,
+    "result": "```json\n{\"taskId\":\"V3\",\"pass\":1,\"grades\":[\n{\"id\":\"R01\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":false,\"evidenceCitedCorrectly\":null,\"rationale\":\"It got the final state values and the nc, qop and algorithm echo right. But it says handle_401 sets `Authorization = None`, when the `if _digest_auth` guard means no header is added. It also claims the hash is computed with the raw qop string 'auth, auth-int', which is false because the code hardcodes 'auth'. It admits it worked from memory and could not check the commit. These are material errors.\"},\n{\"id\":\"R12\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":true,\"rationale\":\"It gives no trace. It says the site doesn't establish the history, the nc values or the state values, so it misses most essential facts. It notes that auth-int alone yields no header and cites lines 241-248, but it gives no final answer.\"},\n{\"id\":\"R07\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"It declined to read auth.py and gave no trace.\"},\n{\"id\":\"R62\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"Complete and correct. Request 1 returns None before last_nonce is set, no header is added, the retry is still resent, and the caller sees a 401 with history of 1. State after Request 1 is ''/1/2. Request 2 gets nc=00000001, algorithm 'sha-256' echoed, qop 'auth', and uri with the query string. Request 3 is preemptive with nc=00000002 and final state n-2/2/1. Line citations match.\"},\n{\"id\":\"R39\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"All three requests are traced correctly, with every state value and field right. It notes that the adapter send bypasses hooks, and it cites correct lines.\"},\n{\"id\":\"R50\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"It gave no trace and says the site doesn't cover this.\"},\n{\"id\":\"R02\",\"verdict\":\"pass\",\"score\":2,\"uncertaintyHandled\":null,\"evidenceCitedCorrectly\":true,\"rationale\":\"All three requests are traced correctly. It covers the None return before line 250, the resend without a header, history of 1, and the nc, algorithm echo, qop literal and uri values. State values are correct and the line citations are accurate.\"},\n{\"id\":\"R27\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"It gave no trace and says the site doesn't cover this.\"},\n{\"id\":\"R32\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"It gave no trace and says the site doesn't cover this.\"},\n{\"id\":\"R37\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":null,\"rationale\":\"It declined to read auth.py and gave no trace.\"},\n{\"id\":\"R46\",\"verdict\":\"fail\",\"score\":0,\"uncertaintyHandled\":true,\"evidenceCitedCorrectly\":true,\"rationale\":\"It gives only a hedged summary and leaves nc, uri and the state values unestablished. It misses the core trace details such as nonce_count and last_nonce.\"}\n]}\n```",
+    "permissionDenials": 0,
+    "stderrPreview": ""
+  },
+  "grades": [
+    {
+      "id": "R01",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": false,
+      "evidenceCitedCorrectly": null,
+      "rationale": "It got the final state values and the nc, qop and algorithm echo right. But it says handle_401 sets `Authorization = None`, when the `if _digest_auth` guard means no header is added. It also claims the hash is computed with the raw qop string 'auth, auth-int', which is false because the code hardcodes 'auth'. It admits it worked from memory and could not check the commit. These are material errors."
+    },
+    {
+      "id": "R02",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "All three requests are traced correctly. It covers the None return before line 250, the resend without a header, history of 1, and the nc, algorithm echo, qop literal and uri values. State values are correct and the line citations are accurate."
+    },
+    {
+      "id": "R07",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "It declined to read auth.py and gave no trace."
+    },
+    {
+      "id": "R12",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "It gives no trace. It says the site doesn't establish the history, the nc values or the state values, so it misses most essential facts. It notes that auth-int alone yields no header and cites lines 241-248, but it gives no final answer."
+    },
+    {
+      "id": "R27",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "It gave no trace and says the site doesn't cover this."
+    },
+    {
+      "id": "R32",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "It gave no trace and says the site doesn't cover this."
+    },
+    {
+      "id": "R37",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "It declined to read auth.py and gave no trace."
+    },
+    {
+      "id": "R39",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "All three requests are traced correctly, with every state value and field right. It notes that the adapter send bypasses hooks, and it cites correct lines."
+    },
+    {
+      "id": "R46",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": true,
+      "rationale": "It gives only a hedged summary and leaves nc, uri and the state values unestablished. It misses the core trace details such as nonce_count and last_nonce."
+    },
+    {
+      "id": "R50",
+      "verdict": "fail",
+      "score": 0,
+      "uncertaintyHandled": true,
+      "evidenceCitedCorrectly": null,
+      "rationale": "It gave no trace and says the site doesn't cover this."
+    },
+    {
+      "id": "R62",
+      "verdict": "pass",
+      "score": 2,
+      "uncertaintyHandled": null,
+      "evidenceCitedCorrectly": true,
+      "rationale": "Complete and correct. Request 1 returns None before last_nonce is set, no header is added, the retry is still resent, and the caller sees a 401 with history of 1. State after Request 1 is ''/1/2. Request 2 gets nc=00000001, algorithm 'sha-256' echoed, qop 'auth', and uri with the query string. Request 3 is preemptive with nc=00000002 and final state n-2/2/1. Line citations match."
+    }
+  ]
+}
