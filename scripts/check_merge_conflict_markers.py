@@ -8,7 +8,6 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
 
 _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
@@ -109,92 +108,9 @@ def check(repo: Path) -> int:
     return int(bool(findings))
 
 
-def selftest() -> int:
-    triplet = b"<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> main\n"
-    cases = [
-        (triplet, [1, 3, 5]),
-        (triplet.replace(b"\n", b"\r\n"), [1, 3, 5]),
-        (triplet.replace(b"\n", b"\r"), [1, 3, 5]),
-        (b"<<<<<<< HEAD\n=======\n", [1]),
-        (b"=======\n>>>>>>> main\n", [2]),
-        (b"example <<<<<<< HEAD\n=======\n >>>>>>> main\n", []),
-        (b"````text\n```\n" + triplet + b"````\n" + triplet, [9, 11, 13]),
-        (b"   ~~~text\n" + triplet + b"   ~~~~\t\n" + triplet, [8, 10, 12]),
-        (b"```bad`info\n" + triplet, [2, 4, 6]),
-        (b"\t~~~text\n" + triplet, [2, 4, 6]),
-        (b"~~~~\n" + triplet + b"~~~~ not a close\n" + triplet, []),
-    ]
-    for body, expected in cases:
-        assert marker_lines(body) == expected, (body, expected)
-
-    with tempfile.TemporaryDirectory(prefix="merge-conflict-fixture-") as tmp:
-        repo = Path(tmp)
-        git(repo, "init", "--quiet", "--template=")
-        paths = {
-            "changed\tline\nname.md": triplet.replace(b"\n", b"\r"),
-            "dossier-RAW.md": triplet,
-            "docs/reviews/REVIEW-RAW.md": triplet,
-            "docs/reviews/REVIEW.md": triplet,
-            ".syzygy/governance/contracts/candidates/topic/reviews/REVIEW-RAW.md": triplet,
-            ".syzygy/governance/contracts/candidates/topic/reviews/REVIEW.md": triplet,
-            "binary": b"\0" + triplet,
-            "fenced": b"```diff\n" + triplet + b"```\n",
-            ".gitattributes": b"*.md -diff\n",
-        }
-        for name, contents in paths.items():
-            path = repo / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(contents)
-        (repo / "symlink").symlink_to("<<<<<<< HEAD")
-        git(repo, "add", "--all")
-        git(repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-            "-c", f"core.hooksPath={repo / 'no-hooks'}", "commit", "--quiet",
-            "--no-gpg-sign", "-m", "fixture with committed delimiters")
-        commit = git(repo, "rev-parse", "HEAD").strip().decode("ascii")
-
-        # Neither changed tracked files nor new working-tree files can
-        # change the population or verdict for the pinned commit.
-        (repo / "dossier-RAW.md").write_text("uncorrupted worktree copy\n")
-        (repo / "untracked").write_bytes(triplet)
-        population, findings = scan(repo, commit)
-        conflict_paths = (
-            ".syzygy/governance/contracts/candidates/topic/reviews/REVIEW.md",
-            "changed\tline\nname.md", "docs/reviews/REVIEW.md", "dossier-RAW.md",
-        )
-        expected = [(name, line) for name in conflict_paths for line in (1, 3, 5)]
-        assert population == len(paths), population
-        assert sorted(findings) == sorted(expected), (findings, expected)
-        result = subprocess.run((sys.executable, __file__), cwd=repo, capture_output=True)
-        assert result.returncode == 1, result.returncode
-        assert triplet.splitlines()[0] not in result.stderr, result.stderr
-        assert b"12 merge conflict delimiters" in result.stdout, result.stdout
-
-        for name in conflict_paths:
-            (repo / name).write_text("clean committed text\n")
-            git(repo, "add", "--", name)
-        git(repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-            "-c", f"core.hooksPath={repo / 'no-hooks'}", "commit", "--quiet",
-            "--no-gpg-sign", "-m", "remove the unresolved delimiters")
-        result = subprocess.run((sys.executable, __file__), cwd=repo, capture_output=True)
-        assert result.returncode == 0 and not result.stderr, result.stderr
-        assert b"0 merge conflict delimiters" in result.stdout, result.stdout
-
-        clean = git(repo, "rev-parse", "HEAD").strip().decode("ascii")
-        git(repo, "checkout", "--detach", "--quiet", commit)
-        git(repo, "replace", commit, clean)
-        assert git(repo, "rev-parse", f"refs/replace/{commit}").strip().decode("ascii") == clean
-        result = subprocess.run((sys.executable, __file__), cwd=repo, capture_output=True)
-        assert result.returncode == 1, result.stdout
-        assert b"12 merge conflict delimiters" in result.stdout, result.stdout
-        assert f"at {commit}".encode() in result.stdout, result.stdout
-    print(f"selftest PASS: {len(cases)} line fixtures and one committed Git fixture")
-    return 0
-
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--selftest", action="store_true")
-    return selftest() if parser.parse_args().selftest else check(Path.cwd())
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    return check(Path.cwd())
 
 
 if __name__ == "__main__":

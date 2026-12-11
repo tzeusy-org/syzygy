@@ -4,7 +4,8 @@
 Read-only. It prints computed counts and exits non-zero on any finding.
 
     check_polaris_explanation_spec.py             run the checks
-    check_polaris_explanation_spec.py --selftest  mutate inputs, expect findings
+
+Fixtures live in ``scripts/tests/test_check_polaris_explanation_spec.py``.
 
 What it checks, each against a stated population:
 
@@ -245,61 +246,10 @@ def load():
             read("CONTRACT-COVERAGE.md"), read("CAPABILITY-COVERAGE.md"), read("tasks.md"))
 
 
-def selftest():
-    spec, coverage, table, tasks = load()
-    base_findings, _ = run(spec, coverage, table, tasks)
-    if base_findings:
-        print("SELFTEST NEEDS A CLEAN TREE: the unmutated inputs have findings")
-        return 1
-    extra = "\n#### Scenario: extra\n\n- **WHEN** x\n- **THEN** y\n"
-    first_yaml = spec.index("```yaml")
-    mutations = [
-        ("three more scenarios pass the ceiling",
-         (spec[:first_yaml] + extra * 3 + spec[first_yaml:], coverage, table, tasks)),
-        ("a requirement loses its Oracle bullet",
-         (spec.replace("- **Oracle**:", "- **Oracle** :", 1), coverage, table, tasks)),
-        ("a form that is not a CC-SPEC-4 form",
-         (spec.replace("Form: **prohibition**", "Form: **wish**", 1), coverage, table, tasks)),
-        ("a clause dropped from Part B2",
-         (spec, coverage.replace("\n| RFC9-1 |", "\n| RFC9-9999 |", 1), table, tasks)),
-        ("a clause placed in two parts",
-         (spec, coverage.replace("\n| RFC9-2 |", "\n| RFC5-14 |", 1), table, tasks)),
-        ("a contracts warrant with no Part A row",
-         (spec.replace("contracts: [RFC1-19]", "contracts: [RFC1-19, RFC8-19]", 1),
-          coverage, table, tasks)),
-        ("a Part A row left Unknown",
-         (spec, coverage.replace(" | covered | PEX-REQ-005 |", " | **Unknown** | — |", 1),
-          table, tasks)),
-        ("a retired requirement that keeps a scenario",
-         (spec.replace("### Requirement: PEX-REQ-053 — ",
-                       "### Requirement: PEX-REQ-053 — (retired) ", 1),
-          coverage, table, tasks)),
-        ("an obligation with no coverage row",
-         (spec, coverage, table.replace("\n| O-30 |", "\n| O-99 |", 1), tasks)),
-        ("a coverage row naming a missing requirement",
-         (spec, coverage, table.replace("PEX-REQ-053", "PEX-REQ-099", 1), tasks)),
-        ("a task naming a missing requirement",
-         (spec, coverage, table, tasks.replace("PEX-REQ-053", "PEX-REQ-099", 1))),
-    ]
-    failed = 0
-    for label, inputs in mutations:
-        if inputs == (spec, coverage, table, tasks):
-            print(f"SELFTEST FAILED: mutation changed nothing: {label}")
-            failed += 1
-            continue
-        findings, _ = run(*inputs)
-        if not findings:
-            print(f"SELFTEST FAILED: mutation passed: {label}")
-            failed += 1
-    if failed:
-        return 1
-    print(f"selftest: {len(mutations)} mutations, each produced a finding")
-    return 0
-
-
 def main(argv):
-    if "--selftest" in argv:
-        return selftest()
+    if argv:
+        print(f"unknown argument(s): {' '.join(argv)}", file=sys.stderr)
+        return 2
     findings, lines = run(*load())
     for line in lines:
         print(line)

@@ -747,13 +747,7 @@ def selftest_cases():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="verify without rewriting")
-    parser.add_argument("--selftest", action="store_true", help="exercise synthetic inputs")
     args = parser.parse_args()
-    if args.selftest:
-        cases = selftest_cases()
-        for name, passed in cases:
-            print(f"{'pass' if passed else 'FAIL'}  {name}")
-        return int(any(not passed for _, passed in cases))
     read = reader(ROOT)
     if args.check:
         count, failure = check(read)

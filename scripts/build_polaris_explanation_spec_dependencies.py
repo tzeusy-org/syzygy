@@ -8,7 +8,8 @@ clause prose is quoted.
 
     build_polaris_explanation_spec_dependencies.py            write the file
     build_polaris_explanation_spec_dependencies.py --check    fail on drift
-    build_polaris_explanation_spec_dependencies.py --selftest fixtures
+
+Fixtures live in ``scripts/tests/test_build_polaris_explanation_spec_dependencies.py``.
 """
 
 import os
@@ -56,48 +57,11 @@ def generate(spec_text):
     return render(requirements, digest), []
 
 
-def selftest():
-    good = """\
-### Requirement: PEX-REQ-001 — Alpha
-
-body
-
-```yaml
-warrants:
-  primary: VIS-2
-  doctrine: [VIS-2]
-  contracts: []
-  policies: []
-  decisions: []
-  topology: []
-  parent_requirements: []
-```
-"""
-    output, errors = generate(good)
-    if errors or output is None or "`VIS-2`" not in output:
-        print(f"SELFTEST FAILED: valid block rejected: {errors}")
-        return 1
-    for label, mutated in (
-        ("primary outside every list", good.replace("primary: VIS-2", "primary: SEC-5")),
-        ("missing class", good.replace("  topology: []\n", "")),
-        ("unknown parent", good.replace("parent_requirements: []",
-                                        "parent_requirements: [PEX-REQ-999]")),
-    ):
-        _output, errors = generate(mutated)
-        if not errors:
-            print(f"SELFTEST FAILED: mutation passed: {label}")
-            return 1
-    output2, _errors = generate(good)
-    if output != output2:
-        print("SELFTEST FAILED: generation is not deterministic")
-        return 1
-    print("selftest: one valid block accepted, three mutations refused, deterministic")
-    return 0
-
-
 def main(argv):
-    if "--selftest" in argv:
-        return selftest()
+    unknown = [arg for arg in argv if arg != "--check"]
+    if unknown:
+        print(f"unknown argument(s): {' '.join(unknown)}", file=sys.stderr)
+        return 2
     spec_text = base.read(SPEC)
     output, errors = generate(spec_text)
     if errors:

@@ -27,7 +27,6 @@ from run_battery import (  # noqa: E402, F401
     main,
     run_battery,
     run_one,
-    selftest,
 )
 
 if __name__ == "__main__":
