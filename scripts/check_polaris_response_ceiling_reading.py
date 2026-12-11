@@ -75,7 +75,7 @@ RULINGS = f"{DECISIONS}/POLARIS-PURSUIT-OWNER-RULINGS-P68-P83-DECISION.md"
 CONTINUATION = f"{DECISIONS}/PWB-IMPLEMENTATION-AUTHORIZATION-CONTINUATION-ACT.md"
 RETENTION = f"{DECISIONS}/POLARIS-RETAINED-EVALUATIONS-RETENTION-POSTURE-DIRECTION.md"
 ROUTES = "apps/three-surface-poc/src/routes.ts"
-SPEC = "openspec/changes/polaris-project-wide-butlers-model/specs/polaris-project-wide-butlers-model/spec.md"
+SPEC = "openspec/specs/polaris-project-wide-butlers-model/spec.md"
 VISION = ".syzygy/governance/doctrine/vision.md"
 
 CEILING_PREFIX = "the final encoded HTTP body"

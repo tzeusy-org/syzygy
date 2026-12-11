@@ -183,6 +183,15 @@ COMPACT_ARCHIVED_PREFIXES = (
     "docs/review-campaigns/",
     "docs/evidence/",
     "docs/design/POLARIS-M",
+    # Promoted specs archived from openspec/changes/ to openspec/specs/ (COMPACT-04)
+    "openspec/changes/project-registration-and-honest-shape-visibility/",
+    "openspec/changes/three-surface-poc-experience/",
+    "openspec/changes/polaris-project-wide-butlers-model/",
+    "openspec/changes/cap1-trusted-bootstrap-consent/",
+    "changes/project-registration-and-honest-shape-visibility/",
+    "changes/three-surface-poc-experience/",
+    "changes/polaris-project-wide-butlers-model/",
+    "changes/cap1-trusted-bootstrap-consent/",
     ".syzygy/governance/policies/POLARIS-DOSSIER-",
     "policies/POLARIS-DOSSIER-",
     # Archived candidate-package subdirectories cited by pre-D10 decision records
@@ -333,6 +342,8 @@ def _compact_archived_target(rel, target):
     """Why an unresolved reference belongs to the 2026-12 compaction archive, or None."""
     if rel in COMPACT_FROZEN_RELOCATED_FILES:
         return "relocated frozen founding acceptance record (compact-archive/2026-12-governance)"
+    if rel.startswith("openspec/changes/archive/"):
+        return "cited from archived OpenSpec change (COMPACT-04)"
     bare, resolved = _normalize_target(rel, target)
     if rel.startswith(COMPACT_DEFERRED_RFCS_PREFIX) and bare == "CONTEXT-BUDGET-REPORT.md":
         return "archived candidate CONTEXT-BUDGET-REPORT.md (compact-archive/2026-12-governance)"

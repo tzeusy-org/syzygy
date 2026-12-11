@@ -26,10 +26,9 @@ if _SCRIPTS_DIR not in sys.path:
 from syzygy_gov.digest import sha256_text
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-CHANGE = os.path.join(ROOT, "openspec", "changes",
+CHANGE = os.path.join(ROOT, "openspec", "specs",
                       "project-registration-and-honest-shape-visibility")
-SPEC = os.path.join(CHANGE, "specs",
-                    "project-registration-and-honest-shape-visibility", "spec.md")
+SPEC = os.path.join(CHANGE, "spec.md")
 OUT = os.path.join(CHANGE, "GOVERNING-DEPENDENCIES.md")
 
 CLASSES = ("doctrine", "contracts", "policies", "decisions", "topology",

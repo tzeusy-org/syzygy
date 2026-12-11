@@ -18,7 +18,7 @@ import build_polaris_project_wide_spec_dependencies as dependencies
 from syzygy_gov.digest import sha256_text as digest
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-CHANGE = os.path.join(ROOT, "openspec", "changes", "polaris-project-wide-butlers-model")
+CHANGE = os.path.join(ROOT, "openspec", "specs", "polaris-project-wide-butlers-model")
 # This matrix verifies the 324 clauses reviewed in the third confirmation.
 # Later contract additions belong to their own review and coverage artifacts.
 REVIEW_INDEX = "f441517e5c036608ff9af1f2b76b8fd9828c2c84:.syzygy/governance/contracts/candidates/05-CONTRACT-INDEX.yaml"
