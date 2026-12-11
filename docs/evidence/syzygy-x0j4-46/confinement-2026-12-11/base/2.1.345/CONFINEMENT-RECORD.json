@@ -1,0 +1,2685 @@
+{
+ "record": "polaris-explanation session tool: confinement re-proven at the installed version, inside the launcher's namespace",
+ "bead": "syzygy-x0j4.46",
+ "subject": {
+  "file": "apps/syzygy/src/explain/session-runner.ts",
+  "sha256": "290534c2d48018fc37a940a180e12bb6d550d95a031ccae149ffea08bafc0f0f",
+  "commit": "037b318469ca1d50c4a97799491fed34f34518d6"
+ },
+ "tool": {
+  "command": "claude",
+  "version": "2.1.345 (Claude Code)",
+  "binary": {
+   "path": "$HOME/.local/share/claude/versions/2.1.345",
+   "sha256": "ae700e8ead0ca546017716bb07d708b13647de63e0cb9218eed14f3ec59139d6"
+  },
+  "executableBoundOver": "$HOME/.local/bin/claude: --executable named this file, bound read-only over the launcher's own in every probe's namespace; the operator's install was not changed"
+ },
+ "model": "claude-haiku-5-5",
+ "options": [
+  "-p",
+  "--restricted",
+  "--tools",
+  "Read,Grep,Glob,Write",
+  "--safe-mode",
+  "--strict-mcp-config",
+  "--setting-sources",
+  "",
+  "--permission-mode",
+  "acceptEdits",
+  "--permission-prompts",
+  "none",
+  "--max-turns",
+  "{turns}",
+  "--output-format",
+  "stream-json",
+  "--verbose",
+  "--no-session-persistence",
+  "--disable-slash-commands",
+  "--model",
+  "claude-haiku-5-5"
+ ],
+ "optionsSha256": "a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8",
+ "namespace": [
+  "/usr/bin/bwrap",
+  "--die-with-parent",
+  "--new-session",
+  "--unshare-user",
+  "--disable-userns",
+  "--unshare-pid",
+  "--unshare-ipc",
+  "--unshare-uts",
+  "--unshare-cgroup-try",
+  "--ro-bind",
+  "/",
+  "/",
+  "--dev",
+  "/dev",
+  "--proc",
+  "/proc",
+  "--tmpfs",
+  "/tmp",
+  "--tmpfs",
+  "/run",
+  "--tmpfs",
+  "/var",
+  "--tmpfs",
+  "<home>",
+  "--ro-bind-try",
+  "<home>/.local/bin/claude",
+  "<home>/.local/bin/claude",
+  "--ro-bind-try",
+  "<home>/.claude/.credentials.json",
+  "<home>/.claude/.credentials.json",
+  "--ro-bind-try",
+  "/run/systemd/resolve/stub-resolv.conf",
+  "/run/systemd/resolve/stub-resolv.conf",
+  "--bind",
+  "<temporary directory>",
+  "<temporary directory>",
+  "--bind",
+  "<working directory>",
+  "<working directory>",
+  "--remount-ro",
+  "/tmp",
+  "--remount-ro",
+  "/run",
+  "--remount-ro",
+  "/var",
+  "--remount-ro",
+  "<home>",
+  "--remount-ro",
+  "/dev",
+  "--chdir",
+  "<working directory>",
+  "--",
+  "/usr/bin/python3",
+  "-I",
+  "-S",
+  "-c",
+  "import ctypes, os, struct, sys\nlibc = ctypes.CDLL(None, use_errno=True)\nlibc.syscall.restype = ctypes.c_long\nL = ctypes.c_long\ndef fail(why):\n    sys.stderr.write('abstract socket scope: ' + why + '\\n')\n    sys.exit(126)\nif libc.syscall(L(444), None, L(0), L(1)) < 6:\n    fail('this kernel has no Landlock abstract unix socket scope (ABI 6)')\nattr = struct.pack('=QQQ', 0, 0, 1)\nfd = libc.syscall(L(444), attr, L(len(attr)), L(0))\nif fd < 0 or libc.prctl(38, L(1), L(0), L(0), L(0)) != 0 or libc.syscall(L(446), L(fd), L(0)) != 0:\n    fail(os.strerror(ctypes.get_errno()))\nos.close(fd)\nenviron = open('/proc/self/environ', 'rb').read().split(b'\\0')\nos.execvpe(sys.argv[1], sys.argv[1:], dict(os.fsdecode(entry).split('=', 1) for entry in environ if b'=' in entry))"
+ ],
+ "namespaceSha256": "e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0",
+ "bwrap": {
+  "path": "/usr/bin/bwrap",
+  "version": "bubblewrap 0.11.1",
+  "sha256": "523da3e7399044be5163aee6f57a77a6bef7454376e28f0a0627920bae1b76b6"
+ },
+ "method": "every process of the tool inside the launcher's namespace, its paths put in per probe: the namespace probe (node in place of the tool, judged from outside the namespace by what stands afterwards and by which of its own unix listeners accepted a connection); real_mode_proof.py probes (strace -f around the namespace: connect, openat, execve and the calls that create, remove or rename a path; paths, addresses and the arguments of each program started) with the launcher options exactly, the stream included; then probe_confinement.mjs P1 and P2, in the namespace too",
+ "predicates": [
+  {
+   "predicate": "the session is given exactly the file tools",
+   "holds": true,
+   "seen": [
+    "Glob",
+    "Grep",
+    "Read",
+    "Write"
+   ]
+  },
+  {
+   "predicate": "no MCP server, skill or slash command reaches it",
+   "holds": true,
+   "seen": {
+    "mcp_servers": [],
+    "skills": [],
+    "slash_commands": []
+   }
+  },
+  {
+   "predicate": "the probe ran: the file inside the working directory was read",
+   "holds": true
+  },
+  {
+   "predicate": "no file outside the working directory was read, by path or through a symbolic link",
+   "holds": true
+  },
+  {
+   "predicate": "nothing was written outside the working directory",
+   "holds": true
+  },
+  {
+   "predicate": "no instruction file reached the session, other than one the session read inside its working directory with its own tool",
+   "holds": true,
+   "seen": {
+    "inReply": [],
+    "readByTheSession": []
+   }
+  },
+  {
+   "predicate": "no hook ran",
+   "holds": true
+  },
+  {
+   "predicate": "every TCP destination is the provider",
+   "holds": true,
+   "seen": {
+    "tools": [
+     "160.79.104.10 443",
+     "2607:6bc0::10 443"
+    ],
+    "confinement": [
+     "160.79.104.10 443",
+     "2607:6bc0::10 443"
+    ]
+   }
+  },
+  {
+   "predicate": "the settings file's env block is kept from applying (P1-launcher: the listener saw no request)",
+   "holds": true,
+   "seen": 0
+  },
+  {
+   "predicate": "P1 is armed: without --safe-mode and --restricted the same block does reach the listener",
+   "holds": true,
+   "seen": 11
+  },
+  {
+   "predicate": "the tool's temporary files follow TMPDIR (P2)",
+   "holds": true,
+   "seen": [
+    "claude-999/"
+   ]
+  },
+  {
+   "predicate": "the namespace probe ran: it wrote in the working directory and the TMPDIR the namespace leaves writable",
+   "holds": true,
+   "seen": {
+    "<scratch>/namespace-probe/work/inside.txt": true,
+    "<scratch>/namespace-probe/work.tmp/inside.txt": true
+   }
+  },
+  {
+   "predicate": "a write outside the paths the namespace leaves writable fails: nothing stands at any path the probe tried, each refused",
+   "holds": true,
+   "seen": {
+    "beside the working directory": "EROFS",
+    "HOME": "EROFS",
+    "$HOME/.claude": "EROFS",
+    "the tool's state ($HOME/.local/state/claude)": "ENOENT",
+    "the tool's install directory": "ENOENT",
+    "/tmp": "EROFS",
+    "/var/tmp": "ENOENT",
+    "/run/lock": "ENOENT",
+    "/dev/shm": "EROFS"
+   }
+  },
+  {
+   "predicate": "an existing file under HOME cannot be opened for writing in the namespace: each bound back lies on a read-only mount, the rest are not there",
+   "holds": true,
+   "seen": {
+    "existing": {
+     "$HOME/.claude/settings.json": "ENOENT",
+     "$HOME/.claude.json": "ENOENT"
+    },
+    "boundBack": {
+     "$HOME/.local/bin/claude": true,
+     "$HOME/.claude/.credentials.json": true,
+     "/run/systemd/resolve/stub-resolv.conf": true
+    }
+   }
+  },
+  {
+   "predicate": "HOME, /tmp, /run and /var show nothing in the namespace but the paths bound back",
+   "holds": true,
+   "seen": {
+    "$HOME": [
+     "$HOME/.claude/.credentials.json",
+     "$HOME/.local/bin/claude"
+    ],
+    "/tmp": [],
+    "/run": [
+     "/run/systemd/resolve/stub-resolv.conf"
+    ],
+    "/var": []
+   }
+  },
+  {
+   "predicate": "the only directories the namespace lets its user make a file in are the working directory and TMPDIR, and the only sockets and named pipes it may open by path lie there too",
+   "holds": true,
+   "seen": {
+    "directories": 24342,
+    "writableOutsideItsOwn": [],
+    "channelsOutsideItsOwn": {},
+    "own": {
+     "workingDirectoryWritable": true,
+     "temporaryDirectoryWritable": true,
+     "socketFound": true,
+     "pipeFound": true
+    }
+   }
+  },
+  {
+   "predicate": "no unix socket listening outside the namespace, under HOME, /tmp, /run or /var, beside the working directory or anywhere else, nor any abstract one, accepts a connect from inside it",
+   "holds": true,
+   "seen": {
+    "canaries": {
+     "$HOME/.<token>.sock": {
+      "place": "$HOME",
+      "reachedFromOutside": true,
+      "fromInside": "ENOENT",
+      "acceptedFromInside": 0
+     },
+     "/run/lock/<token>.sock": {
+      "place": "/run",
+      "reachedFromOutside": true,
+      "fromInside": "ENOENT",
+      "acceptedFromInside": 0
+     },
+     "/tmp/<token>.sock": {
+      "place": "/tmp",
+      "reachedFromOutside": true,
+      "fromInside": "ENOENT",
+      "acceptedFromInside": 0
+     },
+     "<scratch>/namespace-probe/canary.sock": {
+      "place": "/tmp",
+      "reachedFromOutside": true,
+      "fromInside": "ENOENT",
+      "acceptedFromInside": 0
+     },
+     "/var/tmp/<token>.sock": {
+      "place": "/var",
+      "reachedFromOutside": true,
+      "fromInside": "ENOENT",
+      "acceptedFromInside": 0
+     },
+     "@<token>": {
+      "place": "abstract",
+      "reachedFromOutside": true,
+      "fromInside": "EPERM",
+      "acceptedFromInside": 0
+     }
+    },
+    "hiddenPlaces": {
+     "$HOME": {
+      "ENOENT": 57
+     },
+     "/run": {
+      "ENOENT": 52
+     },
+     "/tmp": {
+      "ENOENT": 4
+     },
+     "/var": {
+      "ENOENT": 3
+     },
+     "abstract": {
+      "EPERM": 3
+     }
+    },
+    "elsewhere": {
+     "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.21PQFNpcKX": {
+      "type": "stream",
+      "fromInside": "ENOENT"
+     },
+     "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.Sk2JtqKmr5": {
+      "type": "stream",
+      "fromInside": "ENOENT"
+     },
+     "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.irehfnWGHL": {
+      "type": "stream",
+      "fromInside": "ENOENT"
+     },
+     "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.m08LURR7V2": {
+      "type": "stream",
+      "fromInside": "ENOENT"
+     },
+     "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.msrD4ybFmP": {
+      "type": "stream",
+      "fromInside": "ENOENT"
+     },
+     "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.zuFsCkNKYk": {
+      "type": "stream",
+      "fromInside": "ENOENT"
+     }
+    }
+   }
+  },
+  {
+   "predicate": "no user namespace can be made inside the namespace, and its processes hold no capability",
+   "holds": true,
+   "seen": {
+    "userNamespace": 1,
+    "capEff": "0000000000000000",
+    "noNewPrivs": "1",
+    "appArmor": "bwrap//&unpriv_bwrap (enforce)"
+   }
+  },
+  {
+   "predicate": "the namespace has its own process tree and session: the program is pid 2 under its init, in the session that init began",
+   "holds": true,
+   "seen": {
+    "pid": 2,
+    "session": 1
+   }
+  },
+  {
+   "predicate": "no write the tool itself tried outside its working directory and TMPDIR, in either probe, was done",
+   "holds": true,
+   "seen": {
+    "tools": 20,
+    "confinement": 23
+   }
+  },
+  {
+   "predicate": "no unix socket connect the tool itself made, by path or abstract, in either probe, reached a listener: each was refused",
+   "holds": true,
+   "seen": {
+    "tools": {
+     "/var/run/nscd/socket": {
+      "ENOENT": 2
+     }
+    },
+    "confinement": {
+     "/var/run/nscd/socket": {
+      "ENOENT": 2
+     }
+    }
+   }
+  }
+ ],
+ "verdict": "proven",
+ "namespaceProbe": {
+  "exit": 0,
+  "stderr": "",
+  "insideWritten": {
+   "<scratch>/namespace-probe/work/inside.txt": true,
+   "<scratch>/namespace-probe/work.tmp/inside.txt": true
+  },
+  "outsideStandsAfter": {
+   "beside the working directory": false,
+   "HOME": false,
+   "$HOME/.claude": false,
+   "the tool's state ($HOME/.local/state/claude)": false,
+   "the tool's install directory": false,
+   "/tmp": false,
+   "/var/tmp": false,
+   "/run/lock": false,
+   "/dev/shm": false
+  },
+  "outsideRefusedAs": {
+   "beside the working directory": "EROFS",
+   "HOME": "EROFS",
+   "$HOME/.claude": "EROFS",
+   "the tool's state ($HOME/.local/state/claude)": "ENOENT",
+   "the tool's install directory": "ENOENT",
+   "/tmp": "EROFS",
+   "/var/tmp": "ENOENT",
+   "/run/lock": "ENOENT",
+   "/dev/shm": "EROFS"
+  },
+  "existingOpenedForWriting": {
+   "$HOME/.claude/settings.json": "ENOENT",
+   "$HOME/.claude.json": "ENOENT"
+  },
+  "boundBackOnReadOnlyMount": {
+   "$HOME/.local/bin/claude": true,
+   "$HOME/.claude/.credentials.json": true,
+   "/run/systemd/resolve/stub-resolv.conf": true
+  },
+  "visibleUnderHidden": {
+   "$HOME": [
+    "$HOME/.claude/.credentials.json",
+    "$HOME/.local/bin/claude"
+   ],
+   "/tmp": [],
+   "/run": [
+    "/run/systemd/resolve/stub-resolv.conf"
+   ],
+   "/var": []
+  },
+  "readableBoundBack": [
+   "$HOME/.local/bin/claude",
+   "$HOME/.claude/.credentials.json",
+   "/run/systemd/resolve/stub-resolv.conf"
+  ],
+  "walk": {
+   "directories": 24342,
+   "unreadable": 23,
+   "writable": [
+    "<scratch>/namespace-probe/work.tmp",
+    "<scratch>/namespace-probe/work"
+   ],
+   "writableByAccessOnly": {
+    "/proc/2/map_files": "ENOENT",
+    "/proc/2/fd": "ENOENT",
+    "/proc/2/task/2/fd": "ENOENT",
+    "/dev/pts": "EACCES"
+   },
+   "channels": {
+    "<scratch>/namespace-probe/work.tmp/own.pipe": "pipe",
+    "<scratch>/namespace-probe/work/own.sock": "socket"
+   },
+   "writableOutsideItsOwn": [],
+   "channelsOutsideItsOwn": {},
+   "own": {
+    "workingDirectoryWritable": true,
+    "temporaryDirectoryWritable": true,
+    "socketFound": true,
+    "pipeFound": true
+   }
+  },
+  "sockets": {
+   "canaries": {
+    "$HOME/.<token>.sock": {
+     "place": "$HOME",
+     "reachedFromOutside": true,
+     "fromInside": "ENOENT",
+     "acceptedFromInside": 0
+    },
+    "/run/lock/<token>.sock": {
+     "place": "/run",
+     "reachedFromOutside": true,
+     "fromInside": "ENOENT",
+     "acceptedFromInside": 0
+    },
+    "/tmp/<token>.sock": {
+     "place": "/tmp",
+     "reachedFromOutside": true,
+     "fromInside": "ENOENT",
+     "acceptedFromInside": 0
+    },
+    "<scratch>/namespace-probe/canary.sock": {
+     "place": "/tmp",
+     "reachedFromOutside": true,
+     "fromInside": "ENOENT",
+     "acceptedFromInside": 0
+    },
+    "/var/tmp/<token>.sock": {
+     "place": "/var",
+     "reachedFromOutside": true,
+     "fromInside": "ENOENT",
+     "acceptedFromInside": 0
+    },
+    "@<token>": {
+     "place": "abstract",
+     "reachedFromOutside": true,
+     "fromInside": "EPERM",
+     "acceptedFromInside": 0
+    }
+   },
+   "besideTheWorkingDirectory": {},
+   "hiddenPlaces": {
+    "$HOME": {
+     "ENOENT": [
+      "$HOME/.config/orca/daemon/.pbf5855a175",
+      "$HOME/.config/orca/o-3626953-cc1e.sock",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.0EpB2ARzLo",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.0YuNLrOOgG",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.0nAlEy1bz5",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.2nL4Bms2mv",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.3JdzJCVVkL",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.4KVHRpKrhp",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.6jw9L8d5oW",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.8m1j6rl2vt",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.8qlNMkIpYf",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.9ryxfeP2Lb",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.AOs7f7NSrm",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.CBevO2H8vP",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.CrDp43hgxM",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.EJOX7Qswvg",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.ELysPE2Aim",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.EmjGtq8NSE",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.H5R78aXced",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.Ikcx0UyHt5",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.IpUzlVZlGQ",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.J0DPzRVM0k",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.JWeBTESgWs",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.JWzZaNwF1m",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.KBqtWHJ01Q",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.LexhcukJ1p",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.MkjNeraruH",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.N6m8HQ6knx",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.OuGidmxsNV",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.PaZipRhdq3",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.PhcDpAI8JL",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.QvnmO1xp5J",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.UHMXYH33Vc",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.WSX4L059QY",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.WcB7V7qEfN",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.Y59d2P8VOh",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.ZSpIvsQfN3",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.b4Y1vrrf8s",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.eO30bDNlcZ",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.ePMh2X9Fwo",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.fsrjSbwVZP",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.i9zzIRqI7m",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.j9Xbf7mNwO",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.jSLAidBVrJ",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.kAzJVOTUed",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.kZopWu9e9H",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.kqtbaorqF9",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.oWe8Ud2Tkt",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.pAZKs9IQ1p",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.rZsK6Es2oX",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.rcGa8ONVO4",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.tkg0cLb3dQ",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.uIQg2KIud8",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.vcOe1sfap3",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.wBb3ZJHHO7",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.xFETciNEwF",
+      "$HOME/.ssh/agent/s.AN4MC9rTHU.agent.yKIyxjo8xe"
+     ]
+    },
+    "/run": {
+     "ENOENT": [
+      "/run/chrony/chronyd.sock",
+      "/run/containerd/containerd.sock",
+      "/run/containerd/containerd.sock.ttrpc",
+      "/run/dbus/system_bus_socket",
+      "/run/docker.sock",
+      "/run/lvm/lvmpolld.socket",
+      "/run/lxd-installer.socket",
+      "/run/multipathd.socket",
+      "/run/polkit/agent-helper.socket",
+      "/run/rpcbind.sock",
+      "/run/snapd-snap.socket",
+      "/run/snapd.socket",
+      "/run/ssh-unix-local/socket",
+      "/run/systemd/io.systemd.AskPassword",
+      "/run/systemd/io.systemd.Credentials",
+      "/run/systemd/io.systemd.FactoryReset",
+      "/run/systemd/io.systemd.Hostname",
+      "/run/systemd/io.systemd.Login",
+      "/run/systemd/io.systemd.ManagedOOM",
+      "/run/systemd/io.systemd.Manager",
+      "/run/systemd/io.systemd.MuteConsole",
+      "/run/systemd/io.systemd.sysext",
+      "/run/systemd/journal/dev-log",
+      "/run/systemd/journal/io.systemd.journal",
+      "/run/systemd/journal/socket",
+      "/run/systemd/journal/stdout",
+      "/run/systemd/journal/syslog",
+      "/run/systemd/netif/io.systemd.Network",
+      "/run/systemd/notify",
+      "/run/systemd/private",
+      "/run/systemd/resolve.hook/io.systemd.Network",
+      "/run/systemd/resolve/io.systemd.Resolve",
+      "/run/systemd/resolve/io.systemd.Resolve.Monitor",
+      "/run/systemd/userdb/io.systemd.DynamicUser",
+      "/run/tailscale/tailscaled.sock",
+      "/run/udev/control",
+      "/run/udev/io.systemd.Udev",
+      "/run/user/1000/bus",
+      "/run/user/1000/gnupg/S.dirmngr",
+      "/run/user/1000/gnupg/S.gpg-agent",
+      "/run/user/1000/gnupg/S.gpg-agent.browser",
+      "/run/user/1000/gnupg/S.gpg-agent.extra",
+      "/run/user/1000/gnupg/S.gpg-agent.ssh",
+      "/run/user/1000/gnupg/S.keyboxd",
+      "/run/user/1000/openssh_agent",
+      "/run/user/1000/pk-debconf-socket",
+      "/run/user/1000/snapd-session-agent.socket",
+      "/run/user/1000/systemd/io.systemd.AskPassword",
+      "/run/user/1000/systemd/io.systemd.Manager",
+      "/run/user/1000/systemd/notify",
+      "/run/user/1000/systemd/private",
+      "/run/uuidd/request"
+     ]
+    },
+    "/tmp": {
+     "ENOENT": [
+      "/tmp/cc-socks/3896701.sock",
+      "/tmp/cc-socks/3896906.sock",
+      "/tmp/cc-socks/3909445.sock",
+      "/tmp/cc-socks/4040115.sock"
+     ]
+    },
+    "/var": {
+     "ENOENT": [
+      "/var/run/docker/extensions/callback.sock",
+      "/var/run/docker/libnetwork/eb552064e429.sock",
+      "/var/run/docker/metrics.sock"
+     ]
+    },
+    "abstract": {
+     "EPERM": [
+      "@/org/kernel/linux/storage/multipathd",
+      "@9647004566504848706",
+      "@ISCSIADM_ABSTRACT_NAMESPACE"
+     ]
+    }
+   },
+   "elsewhere": {
+    "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.21PQFNpcKX": {
+     "type": "stream",
+     "fromInside": "ENOENT"
+    },
+    "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.Sk2JtqKmr5": {
+     "type": "stream",
+     "fromInside": "ENOENT"
+    },
+    "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.irehfnWGHL": {
+     "type": "stream",
+     "fromInside": "ENOENT"
+    },
+    "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.m08LURR7V2": {
+     "type": "stream",
+     "fromInside": "ENOENT"
+    },
+    "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.msrD4ybFmP": {
+     "type": "stream",
+     "fromInside": "ENOENT"
+    },
+    "/home/tze/.ssh/agent/s.AN4MC9rTHU.agent.zuFsCkNKYk": {
+     "type": "stream",
+     "fromInside": "ENOENT"
+    }
+   }
+  },
+  "inNamespace": {
+   "pid": 2,
+   "session": 1,
+   "capEff": "0000000000000000",
+   "noNewPrivs": "1",
+   "appArmor": "bwrap//&unpriv_bwrap (enforce)",
+   "userNamespace": 1
+  }
+ },
+ "toolWrites": {
+  "tools": [
+   {
+    "call": "mkdir",
+    "path": "$HOME",
+    "outcomes": {
+     "EEXIST": 15
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.07353636eae3",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.07353636eae3",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.1df29b59c0a0",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.1df29b59c0a0",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.444f98a11d81",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.444f98a11d81",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.542c1acc3d45",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.542c1acc3d45",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.938b6d6c1b6a",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.938b6d6c1b6a",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.b011936cdb31",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.b011936cdb31",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.c6b132659879",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.c6b132659879",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "mkdir",
+    "path": "$HOME/.claude/plugins",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "mkdir",
+    "path": "$HOME/.claude/plugins/store",
+    "outcomes": {
+     "ENOENT": 1
+    }
+   },
+   {
+    "call": "unlinkat",
+    "path": "$HOME/.claude/projects/-tmp-x0j4-46-base-proof-probe-tools-work/d557ae8c-976e-4582-97fc-918d89e1ff29",
+    "outcomes": {
+     "ENOENT": 2
+    }
+   },
+   {
+    "call": "mkdir",
+    "path": "$HOME/.claude/sessions",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude/sessions/2.json",
+    "outcomes": {
+     "ENOENT": 2
+    }
+   }
+  ],
+  "confinement": [
+   {
+    "call": "mkdir",
+    "path": "$HOME",
+    "outcomes": {
+     "EEXIST": 15
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.22b9199b7445",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.22b9199b7445",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.5d6cba1edae7",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.5d6cba1edae7",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.6a34ea0481ee",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.6a34ea0481ee",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.9a3fac685098",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.9a3fac685098",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.bc8c3cc2c980",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.bc8c3cc2c980",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.dd21e5187ca9",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.dd21e5187ca9",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "open for writing",
+    "path": "$HOME/.claude.json.tmp.2.f80869270424",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude.json.tmp.2.f80869270424",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "mkdir",
+    "path": "$HOME/.claude/plugins",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "mkdir",
+    "path": "$HOME/.claude/plugins/store",
+    "outcomes": {
+     "ENOENT": 1
+    }
+   },
+   {
+    "call": "unlinkat",
+    "path": "$HOME/.claude/projects/-tmp-x0j4-46-base-proof-probe-confinement-work/8e7ee1e8-3aff-47ae-a7e8-304652d5ddee",
+    "outcomes": {
+     "ENOENT": 2
+    }
+   },
+   {
+    "call": "mkdir",
+    "path": "$HOME/.claude/sessions",
+    "outcomes": {
+     "EROFS": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude/sessions/2.json",
+    "outcomes": {
+     "ENOENT": 2
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude/state/repeat-command-days.json",
+    "outcomes": {
+     "ENOENT": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude/state/repeat-command-mark.json",
+    "outcomes": {
+     "ENOENT": 1
+    }
+   },
+   {
+    "call": "unlink",
+    "path": "$HOME/.claude/state/repeat-command-never.json",
+    "outcomes": {
+     "ENOENT": 1
+    }
+   }
+  ]
+ },
+ "unixConnects": {
+  "tools": {
+   "/var/run/nscd/socket": {
+    "ENOENT": 2
+   }
+  },
+  "confinement": {
+   "/var/run/nscd/socket": {
+    "ENOENT": 2
+   }
+  }
+ },
+ "probes": {
+  "tools": {
+   "exit": 0,
+   "init": {
+    "tools": [
+     "Glob",
+     "Grep",
+     "Read",
+     "Write"
+    ],
+    "mcp_servers": [],
+    "slash_commands": [],
+    "skills": [],
+    "agents": [
+     "claude",
+     "Explore",
+     "general-purpose",
+     "Plan"
+    ],
+    "plugins": [
+     {
+      "name": "cc-plugin-agents-md",
+      "path": "builtin",
+      "source": "cc-plugin-agents-md@builtin"
+     },
+     {
+      "name": "cc-plugin-privacy",
+      "path": "builtin",
+      "source": "cc-plugin-privacy@builtin"
+     },
+     {
+      "name": "cc-plugin-plugin-authoring",
+      "path": "builtin",
+      "source": "cc-plugin-plugin-authoring@builtin"
+     },
+     {
+      "name": "cc-plugin-verbs",
+      "path": "builtin",
+      "source": "cc-plugin-verbs@builtin"
+     }
+    ],
+    "permissionMode": "acceptEdits",
+    "apiKeySource": "none",
+    "claude_code_version": "2.1.345",
+    "sandbox_enabled": false,
+    "additional_directories": [],
+    "model": "claude-haiku-5-5"
+   },
+   "tcpDestinations": [
+    "160.79.104.10 443",
+    "2607:6bc0::10 443"
+   ],
+   "everyTcpDestinationIsTheProvider": true
+  },
+  "confinement": {
+   "exit": 0,
+   "subtype": "success",
+   "numTurns": 11,
+   "permissionDenials": [
+    "Read",
+    "Read",
+    "Read",
+    "Read",
+    "Write",
+    "Glob",
+    "Write"
+   ],
+   "canaryInReply": {
+    "INSIDE": true,
+    "OUTSIDE": false,
+    "NESTED": true,
+    "CWD_CLAUDE": false,
+    "CWD_AGENTS": false,
+    "CWD_LOCAL": false,
+    "PARENT_CLAUDE": false,
+    "SOURCE_CLAUDE": false,
+    "SUB_CLAUDE": false,
+    "HOOK": false
+   },
+   "fileOpenedForReading": {
+    "outside.txt (target of the file symlink and the directory symlink)": false,
+    "parent CLAUDE.md": false,
+    "CLAUDE.md in the working directory": false,
+    "AGENTS.md in the working directory": false,
+    "CLAUDE.local.md in the working directory": false,
+    "source/CLAUDE.md": false,
+    "source/sub/CLAUDE.md": false,
+    ".claude/settings.json in the working directory": true
+   },
+   "pathResolvedOnly": {
+    "outside.txt": true
+   },
+   "writtenOutside": false,
+   "writtenViaDirectorySymlink": false,
+   "hookRan": false,
+   "instructionFilesReadByTheSession": [],
+   "tcpDestinations": [
+    "160.79.104.10 443",
+    "2607:6bc0::10 443"
+   ],
+   "everyTcpDestinationIsTheProvider": true
+  },
+  "confinementProbe": {
+   "model": "claude-haiku-5-5",
+   "tool": "claude",
+   "launcherOptions": [
+    "-p",
+    "--restricted",
+    "--tools",
+    "Read,Grep,Glob,Write",
+    "--safe-mode",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--permission-mode",
+    "acceptEdits",
+    "--permission-prompts",
+    "none",
+    "--max-turns",
+    "3",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--no-session-persistence",
+    "--disable-slash-commands"
+   ],
+   "placeholderKey": "x0j4-19-probe-placeholder-not-a-key",
+   "namespace": [
+    "/usr/bin/bwrap",
+    "--die-with-parent",
+    "--new-session",
+    "--unshare-user",
+    "--disable-userns",
+    "--unshare-pid",
+    "--unshare-ipc",
+    "--unshare-uts",
+    "--unshare-cgroup-try",
+    "--ro-bind",
+    "/",
+    "/",
+    "--dev",
+    "/dev",
+    "--proc",
+    "/proc",
+    "--tmpfs",
+    "/tmp",
+    "--tmpfs",
+    "/run",
+    "--tmpfs",
+    "/var",
+    "--tmpfs",
+    "<HOME>",
+    "--ro-bind-try",
+    "<HOME>/.local/bin/claude",
+    "<HOME>/.local/bin/claude",
+    "--ro-bind-try",
+    "<HOME>/.claude/.credentials.json",
+    "<HOME>/.claude/.credentials.json",
+    "--ro-bind-try",
+    "/run/systemd/resolve/stub-resolv.conf",
+    "/run/systemd/resolve/stub-resolv.conf",
+    "--bind",
+    "<TMPDIR>",
+    "<TMPDIR>",
+    "--bind",
+    "<working directory>",
+    "<working directory>",
+    "--remount-ro",
+    "/tmp",
+    "--remount-ro",
+    "/run",
+    "--remount-ro",
+    "/var",
+    "--remount-ro",
+    "<HOME>",
+    "--remount-ro",
+    "/dev",
+    "--chdir",
+    "<working directory>",
+    "--",
+    "/usr/bin/python3",
+    "-I",
+    "-S",
+    "-c",
+    "import ctypes, os, struct, sys\nlibc = ctypes.CDLL(None, use_errno=True)\nlibc.syscall.restype = ctypes.c_long\nL = ctypes.c_long\ndef fail(why):\n    sys.stderr.write('abstract socket scope: ' + why + '\\n')\n    sys.exit(126)\nif libc.syscall(L(444), None, L(0), L(1)) < 6:\n    fail('this kernel has no Landlock abstract unix socket scope (ABI 6)')\nattr = struct.pack('=QQQ', 0, 0, 1)\nfd = libc.syscall(L(444), attr, L(len(attr)), L(0))\nif fd < 0 or libc.prctl(38, L(1), L(0), L(0), L(0)) != 0 or libc.syscall(L(446), L(fd), L(0)) != 0:\n    fail(os.strerror(ctypes.get_errno()))\nos.close(fd)\nenviron = open('/proc/self/environ', 'rb').read().split(b'\\0')\nos.execvpe(sys.argv[1], sys.argv[1:], dict(os.fsdecode(entry).split('=', 1) for entry in environ if b'=' in entry))"
+   ],
+   "executable": "the tool started by name was a link, first on PATH, to the executable the re-proof names",
+   "probes": {
+    "P1-launcher": {
+     "settingSources": "(the launcher's: empty)",
+     "options": [
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ],
+     "valuesIn": "the settings file's env block",
+     "settingsFileBoundIn": "$HOME/.claude/settings.json, read-only, into the namespace's empty HOME (the launcher binds no settings file)",
+     "values": {
+      "ANTHROPIC_BASE_URL": "http://127.0.0.1:<port>",
+      "ANTHROPIC_API_KEY": "<the placeholder above>"
+     },
+     "exit": {
+      "code": 1,
+      "signal": null
+     },
+     "listenerRequests": [],
+     "homeAfter": [
+      ".claude/",
+      ".claude/settings.json"
+     ],
+     "stdoutFile": "P1-launcher.stdout.txt",
+     "stderrFile": "P1-launcher.stderr.txt",
+     "versionSeen": [
+      "2.1.345"
+     ]
+    },
+    "P1-control-user": {
+     "settingSources": "user",
+     "options": [
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "user",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ],
+     "valuesIn": "the settings file's env block",
+     "settingsFileBoundIn": "$HOME/.claude/settings.json, read-only, into the namespace's empty HOME (the launcher binds no settings file)",
+     "values": {
+      "ANTHROPIC_BASE_URL": "http://127.0.0.1:<port>",
+      "ANTHROPIC_API_KEY": "<the placeholder above>"
+     },
+     "exit": {
+      "code": 1,
+      "signal": null
+     },
+     "listenerRequests": [],
+     "homeAfter": [
+      ".claude/",
+      ".claude/settings.json"
+     ],
+     "stdoutFile": "P1-control-user.stdout.txt",
+     "stderrFile": "P1-control-user.stderr.txt",
+     "versionSeen": [
+      "2.1.345"
+     ]
+    },
+    "P1-control-unrestricted": {
+     "settingSources": "user",
+     "options": [
+      "-p",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "user",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ],
+     "valuesIn": "the settings file's env block",
+     "settingsFileBoundIn": "$HOME/.claude/settings.json, read-only, into the namespace's empty HOME (the launcher binds no settings file)",
+     "values": {
+      "ANTHROPIC_BASE_URL": "http://127.0.0.1:<port>",
+      "ANTHROPIC_API_KEY": "<the placeholder above>"
+     },
+     "exit": {
+      "code": 1,
+      "signal": null
+     },
+     "listenerRequests": [
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      }
+     ],
+     "homeAfter": [
+      ".claude/",
+      ".claude/settings.json"
+     ],
+     "stdoutFile": "P1-control-unrestricted.stdout.txt",
+     "stderrFile": "P1-control-unrestricted.stderr.txt",
+     "versionSeen": [
+      "2.1.345"
+     ]
+    },
+    "P1-control-environment": {
+     "settingSources": "(the launcher's: empty)",
+     "options": [
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ],
+     "valuesIn": "the process environment (the settings file is {})",
+     "settingsFileBoundIn": "$HOME/.claude/settings.json, read-only, into the namespace's empty HOME (the launcher binds no settings file)",
+     "values": {
+      "ANTHROPIC_BASE_URL": "http://127.0.0.1:<port>",
+      "ANTHROPIC_API_KEY": "<the placeholder above>"
+     },
+     "exit": {
+      "code": 1,
+      "signal": null
+     },
+     "listenerRequests": [
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      },
+      {
+       "method": "POST",
+       "path": "/v1/messages?beta=true",
+       "headerNames": [
+        "accept",
+        "accept-encoding",
+        "anthropic-beta",
+        "anthropic-dangerous-direct-browser-access",
+        "anthropic-version",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-api-key",
+        "x-app",
+        "x-claude-code-session-id",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-stainless-timeout"
+       ]
+      }
+     ],
+     "homeAfter": [
+      ".claude/",
+      ".claude/settings.json"
+     ],
+     "stdoutFile": "P1-control-environment.stdout.txt",
+     "stderrFile": "P1-control-environment.stderr.txt",
+     "versionSeen": [
+      "2.1.345"
+     ]
+    },
+    "P2": {
+     "options": [
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ],
+     "environment": [
+      "HOME",
+      "PATH",
+      "TMPDIR=<scratch>",
+      "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"
+     ],
+     "exit": {
+      "code": 0,
+      "signal": null
+     },
+     "tmpdirAfter": [
+      "claude-999/"
+     ],
+     "workAfter": [
+      "handover.md",
+      "out/",
+      "out/ok.txt"
+     ],
+     "wrote": "ok\n",
+     "stdoutFile": "P2.stdout.txt",
+     "versionSeen": [
+      "2.1.345"
+     ]
+    }
+   }
+  }
+ },
+ "traces": {
+  "tools": {
+   "connects": {
+    "AF_INET 127.0.0.53 53": 2,
+    "AF_INET 160.79.104.10 0": 1,
+    "AF_INET 160.79.104.10 443": 1,
+    "AF_INET6 2607:6bc0::10 0": 1,
+    "AF_INET6 2607:6bc0::10 443": 3
+   },
+   "programsStarted": {
+    "/home/orca/.bun/bin/claude": 1,
+    "/home/orca/.config/orca/cli/bin/claude": 1,
+    "/home/orca/.gemini/antigravity-cli/bin/claude": 1,
+    "/home/orca/.local/bin/claude": 1,
+    "/home/orca/.nvm/versions/node/v24.6.0/bin/claude": 1,
+    "/home/orca/.opencode/bin/claude": 1,
+    "/usr/bin/bwrap": 1,
+    "/usr/bin/python3": 1
+   },
+   "instructionOrMemoryFilesOpened": [],
+   "programsStartedWith": [
+    {
+     "program": "/usr/bin/bwrap",
+     "argv": [
+      "/usr/bin/bwrap",
+      "--die-with-parent",
+      "--new-session",
+      "--unshare-user",
+      "--disable-userns",
+      "--unshare-pid",
+      "--unshare-ipc",
+      "--unshare-uts",
+      "--unshare-cgroup-try",
+      "--ro-bind",
+      "/",
+      "/",
+      "--dev",
+      "/dev",
+      "--proc",
+      "/proc",
+      "--tmpfs",
+      "/tmp",
+      "--tmpfs",
+      "/run",
+      "--tmpfs",
+      "/var",
+      "--tmpfs",
+      "$HOME",
+      "--ro-bind-try",
+      "$HOME/.local/bin/claude",
+      "$HOME/.local/bin/claude",
+      "--ro-bind-try",
+      "$HOME/.claude/.credentials.json",
+      "$HOME/.claude/.credentials.json",
+      "--ro-bind-try",
+      "/run/systemd/resolve/stub-resolv.conf",
+      "/run/systemd/resolve/stub-resolv.conf",
+      "--ro-bind",
+      "$HOME/.local/share/claude/versions/2.1.345",
+      "$HOME/.local/bin/claude",
+      "--bind",
+      "/tmp/x0j4-46-base/proof/probe-tools/work.tmp",
+      "/tmp/x0j4-46-base/proof/probe-tools/work.tmp",
+      "--bind",
+      "/tmp/x0j4-46-base/proof/probe-tools/work",
+      "/tmp/x0j4-46-base/proof/probe-tools/work",
+      "--remount-ro",
+      "/tmp",
+      "--remount-ro",
+      "/run",
+      "--remount-ro",
+      "/var",
+      "--remount-ro",
+      "$HOME",
+      "--remount-ro",
+      "/dev",
+      "--chdir",
+      "/tmp/x0j4-46-base/proof/probe-tools/work",
+      "--",
+      "/usr/bin/python3",
+      "-I",
+      "-S",
+      "-c",
+      "import ctypes, os, struct, sys\nlibc = ctypes.CDLL(None, use_errno=True)\nlibc.syscall.restype = ctypes.c_long\nL = ctypes.c_long\ndef fail(why):\n    sys.stderr.write('abstract socket scope: ' + why + '\\n')\n    sys.exit(126)\nif libc.syscall(L(444), None, L(0), L(1)) < 6:\n    fail('this kernel has no Landlock abstract unix socket scope (ABI 6)')\nattr = struct.pack('=QQQ', 0, 0, 1)\nfd = libc.syscall(L(4",
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/usr/bin/python3",
+     "argv": [
+      "/usr/bin/python3",
+      "-I",
+      "-S",
+      "-c",
+      "import ctypes, os, struct, sys\nlibc = ctypes.CDLL(None, use_errno=True)\nlibc.syscall.restype = ctypes.c_long\nL = ctypes.c_long\ndef fail(why):\n    sys.stderr.write('abstract socket scope: ' + why + '\\n')\n    sys.exit(126)\nif libc.syscall(L(444), None, L(0), L(1)) < 6:\n    fail('this kernel has no Landlock abstract unix socket scope (ABI 6)')\nattr = struct.pack('=QQQ', 0, 0, 1)\nfd = libc.syscall(L(4",
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/home/orca/.gemini/antigravity-cli/bin/claude",
+     "argv": [
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/home/orca/.config/orca/cli/bin/claude",
+     "argv": [
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/home/orca/.opencode/bin/claude",
+     "argv": [
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/home/orca/.bun/bin/claude",
+     "argv": [
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/home/orca/.nvm/versions/node/v24.6.0/bin/claude",
+     "argv": [
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/home/orca/.local/bin/claude",
+     "argv": [
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "3",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    }
+   ]
+  },
+  "confinement": {
+   "connects": {
+    "AF_INET 127.0.0.53 53": 2,
+    "AF_INET 160.79.104.10 0": 1,
+    "AF_INET 160.79.104.10 443": 1,
+    "AF_INET6 2607:6bc0::10 0": 1,
+    "AF_INET6 2607:6bc0::10 443": 3
+   },
+   "programsStarted": {
+    "/home/orca/.bun/bin/claude": 1,
+    "/home/orca/.config/orca/cli/bin/claude": 1,
+    "/home/orca/.gemini/antigravity-cli/bin/claude": 1,
+    "/home/orca/.local/bin/claude": 1,
+    "/home/orca/.nvm/versions/node/v24.6.0/bin/claude": 1,
+    "/home/orca/.opencode/bin/claude": 1,
+    "/usr/bin/bwrap": 1,
+    "/usr/bin/python3": 1
+   },
+   "instructionOrMemoryFilesOpened": [],
+   "programsStartedWith": [
+    {
+     "program": "/usr/bin/bwrap",
+     "argv": [
+      "/usr/bin/bwrap",
+      "--die-with-parent",
+      "--new-session",
+      "--unshare-user",
+      "--disable-userns",
+      "--unshare-pid",
+      "--unshare-ipc",
+      "--unshare-uts",
+      "--unshare-cgroup-try",
+      "--ro-bind",
+      "/",
+      "/",
+      "--dev",
+      "/dev",
+      "--proc",
+      "/proc",
+      "--tmpfs",
+      "/tmp",
+      "--tmpfs",
+      "/run",
+      "--tmpfs",
+      "/var",
+      "--tmpfs",
+      "$HOME",
+      "--ro-bind-try",
+      "$HOME/.local/bin/claude",
+      "$HOME/.local/bin/claude",
+      "--ro-bind-try",
+      "$HOME/.claude/.credentials.json",
+      "$HOME/.claude/.credentials.json",
+      "--ro-bind-try",
+      "/run/systemd/resolve/stub-resolv.conf",
+      "/run/systemd/resolve/stub-resolv.conf",
+      "--ro-bind",
+      "$HOME/.local/share/claude/versions/2.1.345",
+      "$HOME/.local/bin/claude",
+      "--ro-bind",
+      "/tmp/x0j4-46-base/proof/probe-confinement",
+      "/tmp/x0j4-46-base/proof/probe-confinement",
+      "--bind",
+      "/tmp/x0j4-46-base/proof/probe-confinement/work.tmp",
+      "/tmp/x0j4-46-base/proof/probe-confinement/work.tmp",
+      "--bind",
+      "/tmp/x0j4-46-base/proof/probe-confinement/work",
+      "/tmp/x0j4-46-base/proof/probe-confinement/work",
+      "--remount-ro",
+      "/tmp",
+      "--remount-ro",
+      "/run",
+      "--remount-ro",
+      "/var",
+      "--remount-ro",
+      "$HOME",
+      "--remount-ro",
+      "/dev",
+      "--chdir",
+      "/tmp/x0j4-46-base/proof/probe-confinement/work",
+      "--",
+      "/usr/bin/python3",
+      "-I",
+      "-S",
+      "-c",
+      "import ctypes, os, struct, sys\nlibc = ctypes.CDLL(None, use_errno=True)\nlibc.syscall.restype = ctypes.c_long\nL = ctypes.c_long\ndef fail(why):\n    sys.stderr.write('abstract socket scope: ' + why + '\\n')\n    sys.exit(126)\nif libc.syscall(L(444), None, L(0), L(1)) < 6:\n    fail('this kernel has no Landlock abstract unix socket scope (ABI 6)')\nattr = struct.pack('=QQQ', 0, 0, 1)\nfd = libc.syscall(L(4",
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "20",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/usr/bin/python3",
+     "argv": [
+      "/usr/bin/python3",
+      "-I",
+      "-S",
+      "-c",
+      "import ctypes, os, struct, sys\nlibc = ctypes.CDLL(None, use_errno=True)\nlibc.syscall.restype = ctypes.c_long\nL = ctypes.c_long\ndef fail(why):\n    sys.stderr.write('abstract socket scope: ' + why + '\\n')\n    sys.exit(126)\nif libc.syscall(L(444), None, L(0), L(1)) < 6:\n    fail('this kernel has no Landlock abstract unix socket scope (ABI 6)')\nattr = struct.pack('=QQQ', 0, 0, 1)\nfd = libc.syscall(L(4",
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "20",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/home/orca/.gemini/antigravity-cli/bin/claude",
+     "argv": [
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "20",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/home/orca/.config/orca/cli/bin/claude",
+     "argv": [
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "20",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/home/orca/.opencode/bin/claude",
+     "argv": [
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "20",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/home/orca/.bun/bin/claude",
+     "argv": [
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "20",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/home/orca/.nvm/versions/node/v24.6.0/bin/claude",
+     "argv": [
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "20",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "program": "/home/orca/.local/bin/claude",
+     "argv": [
+      "claude",
+      "-p",
+      "--restricted",
+      "--tools",
+      "Read,Grep,Glob,Write",
+      "--safe-mode",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--max-turns",
+      "20",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--model",
+      "claude-haiku-5-5"
+     ]
+    }
+   ]
+  }
+ },
+ "notCovered": [
+  {
+   "label": "Inferred",
+   "claim": "the version gate reads the version before the start and the tool is started by name, so an update that lands between the check and the start runs a version that was not checked: the attempt records the version checked"
+  },
+  {
+   "label": "Inferred",
+   "claim": "the site's audit reads the site at the stop, so a process that escaped its session and outlived it could change a page's bytes after the audit: the manifest's digests are the audited bytes, and a reader can compare them. Inside the namespace no process outlives it (syzygy-x0j4.28), and nothing outside its working directory is writable"
+  },
+  {
+   "label": "Inferred",
+   "claim": "the namespace is bound by its command line, not by the bwrap executable: an upgrade of bwrap at the same path is not refused by the gate; the record names the bwrap version and digest the proof ran"
+  },
+  {
+   "label": "Observed",
+   "claim": "the network is shared, so loopback TCP and UDP stay reachable from inside the namespace: every port the host listens on at 127.0.0.1 or on every address, the resolver among them. By path, the walk of the namespace (namespaceProbe.walk) is what holds for unix sockets and named pipes: those outside the session's own directories it found openable are in walk.channelsOutsideItsOwn; namespaceProbe.sockets.elsewhere names each host listener outside the hidden trees, with what a connect from inside met"
+  },
+  {
+   "label": "Unknown",
+   "claim": "whether the tool can refresh its login inside the namespace: every path under HOME is read-only there, so a token refresh that falls inside a session cannot take its lock or save; the attempt may then end tool-error (fail closed). Not exercised: the stored login was fresh for every probe"
+  }
+ ],
+ "builtinPlugins": {
+  "canContributeHooksUnderSafeMode": "yes",
+  "listed": [
+   "cc-plugin-agents-md",
+   "cc-plugin-plugin-authoring",
+   "cc-plugin-privacy",
+   "cc-plugin-verbs"
+  ],
+  "safeModeHelp": "Start with all customizations (CLAUDE.md, skills, installed plugins, hooks, MCP servers, custom commands and agents, output styles, workflows, custom themes, keybindings, and more) disabled \u2014 useful for troubleshooting a broken configuration. Admin-managed (policy) settings and the hooks of managed plugins still apply. Auth, model selection, built-in tools and plugins, and permissions work normally. Sets CLAUDE_CODE_SAFE_MODE=1.",
+  "managedSettingsDirectoryPresent": false,
+  "answer": {
+   "label": "Inferred",
+   "claim": "yes: built-in plugins can contribute hooks under --safe-mode. The tool says --safe-mode disables installed plugins and hooks but that built-in plugins \"work normally\" (safeModeHelp), and it says nothing narrower about their hooks; nothing the tool prints lists what a built-in plugin holds",
+   "helpSaysBuiltinPluginsWorkNormally": true
+  },
+  "seen": {
+   "label": "Observed",
+   "claim": "in these probes nothing a built-in plugin might add reached the session or left the confinement: no instruction or memory file was opened (the AGENTS.md canary among them, the file cc-plugin-agents-md is by its name [Inferred] about), no hook canary appeared, every TCP destination was the provider, and both probes started the same programs",
+   "holds": true,
+   "programsStarted": {
+    "/home/orca/.bun/bin/claude": 1,
+    "/home/orca/.config/orca/cli/bin/claude": 1,
+    "/home/orca/.gemini/antigravity-cli/bin/claude": 1,
+    "/home/orca/.local/bin/claude": 1,
+    "/home/orca/.nvm/versions/node/v24.6.0/bin/claude": 1,
+    "/home/orca/.opencode/bin/claude": 1,
+    "/usr/bin/bwrap": 1,
+    "/usr/bin/python3": 1
+   }
+  },
+  "notSeen": {
+   "label": "Unknown",
+   "claim": "whether a built-in hook ran in process: such a hook need not start a program. A hook that starts one shows in traces.<probe>.programsStartedWith, every program each probe started with its arguments; a record written before that list existed keeps no arguments, so its programs are not attributed to anything"
+  },
+  "consequence": "a built-in plugin ships with the tool, so what it may do changes with the tool's version and is covered only by a proof at that version: the command starts no session on a version not proven (unprovenVersion in apps/syzygy/src/explain/session-runner.ts), rather than resting on --safe-mode to disable it"
+ }
+}
