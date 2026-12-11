@@ -9,7 +9,7 @@
     "prepareSource"
   ],
   "bead": "syzygy-x0j4.44",
-  "commit": "85ae364e9372a9bc04366777abd5f3d5605dd6f5",
+  "commit": "34350e8ae5734e0c24afcf3e85cf5192c240dccf",
   "subject": [
     "apps/syzygy/src/explain/command.ts",
     "apps/syzygy/src/explain/screening-policy.ts",
@@ -22,11 +22,11 @@
   "subjectSha256": {
     "apps/syzygy/src/explain/command.ts": "03f2e6ff19126daa7577a1e584e67a676f985af4df35317067e09e313f99cea7",
     "apps/syzygy/src/explain/screening-policy.ts": "ea0a6e446f90371b21ca160197e5750419193609fa738aca984dc089bc9d37f1",
-    "packages/polaris-explanation/src/evidence.ts": "00bbf553be1edccb3612e6535cb99775b87fc72e60619690ed6ef4626d632c8b",
+    "packages/polaris-explanation/src/evidence.ts": "d921a4d79d9d57a740ea1183b803d930f1f54e98964745afe9c4f63f1b2a22ce",
     "packages/polaris-explanation/src/publication.ts": "ce28e9baf5759161c4a827597c94c734df3a019dbf871dd830d44907ebcc0540",
     "packages/polaris-explanation/src/screening.ts": "a4fbb1c1ae136bd76cf3d2e1b465421e6a2f218fd953816ea663afe3eb31a7c1",
     "packages/polaris-explanation/src/shell-pages.ts": "258a7c2419616501f7f5eaf31934d2fff40ce8cc660ffec0b79a653eb423360c",
-    "packages/polaris-explanation/src/source-preparation.ts": "d7ca24b5b08afc9340fa497fc2847cf5725c1f13d66378283e72099ee973cd39"
+    "packages/polaris-explanation/src/source-preparation.ts": "193a978348f2a5b67d3455bb22a8e907012332b69918ae05758a05f101db37e7"
   },
   "tool": "docs/evidence/syzygy-x0j4-44/tools/run_mutants.py",
   "unmutatedRunsGreen": true,
@@ -55,7 +55,7 @@
         "apps/syzygy/src/explain/screening-policy.test.ts"
       ],
       "exitCode": 0,
-      "total": 287,
+      "total": 295,
       "failed": []
     },
     {
@@ -81,7 +81,7 @@
         "apps/syzygy/src/explain/screening-policy.test.ts"
       ],
       "exitCode": 0,
-      "total": 287,
+      "total": 295,
       "failed": []
     }
   ],
@@ -309,12 +309,12 @@
       "requirement": "PEX-REQ-001",
       "falsifier": "prepareSource stores unredacted raw file bytes in admittedBytes for a redacted-span file",
       "file": "packages/polaris-explanation/src/source-preparation.ts",
-      "subjectSha256": "d7ca24b5b08afc9340fa497fc2847cf5725c1f13d66378283e72099ee973cd39",
+      "subjectSha256": "193a978348f2a5b67d3455bb22a8e907012332b69918ae05758a05f101db37e7",
       "old": "        admittedBytes.set(file.path, decision.redacted.bytes);",
       "new": "        admittedBytes.set(file.path, file.bytes);",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/core.test.ts",
       "exitCode": 1,
-      "total": 30,
+      "total": 37,
       "failedTests": [
         "prepareSource admits a redacted-span file with redacted bytes and records its raw digest, detectors and withheld lines in excluded"
       ],
@@ -329,15 +329,21 @@
       "requirement": "PEX-REQ-001",
       "falsifier": "prepareSource accepts a malformed redacted payload instead of failing closed to unclassifiable-excluded",
       "file": "packages/polaris-explanation/src/source-preparation.ts",
-      "subjectSha256": "d7ca24b5b08afc9340fa497fc2847cf5725c1f13d66378283e72099ee973cd39",
-      "old": "    const checked = validRedacted(redacted);\n    if (checked === undefined) return { admit: false, class: 'unclassifiable-excluded' };",
-      "new": "    const checked = redacted as RedactedSource;",
+      "subjectSha256": "193a978348f2a5b67d3455bb22a8e907012332b69918ae05758a05f101db37e7",
+      "old": "      const checked = validRedacted(redacted);\n      if (checked === undefined) return { admit: false, class: 'unclassifiable-excluded' };",
+      "new": "      const checked = redacted as RedactedSource;",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/core.test.ts",
       "exitCode": 1,
-      "total": 30,
+      "total": 37,
       "failedTests": [
+        "prepareSource withholds a redacted-span decision whose redacted.bytes getter throws as unclassifiable-excluded",
         "prepareSource withholds a redacted-span decision with NUL bytes as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with a Uint16Array smuggling a mod-256 NUL byte as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with a byte-like object smuggling a mod-256 NUL byte as unclassifiable-excluded",
         "prepareSource withholds a redacted-span decision with a zero line number as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with an ArrayBuffer instead of Uint8Array as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with an empty ArrayBuffer instead of Uint8Array as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with an empty Uint16Array instead of Uint8Array as unclassifiable-excluded",
         "prepareSource withholds a redacted-span decision with invalid UTF-8 bytes as unclassifiable-excluded",
         "prepareSource withholds a redacted-span decision with no detectors as unclassifiable-excluded",
         "prepareSource withholds a redacted-span decision with no withheld lines as unclassifiable-excluded",
@@ -346,8 +352,14 @@
       "outcome": "killed",
       "restored": true,
       "behaviouralFailures": [
+        "prepareSource withholds a redacted-span decision whose redacted.bytes getter throws as unclassifiable-excluded",
         "prepareSource withholds a redacted-span decision with NUL bytes as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with a Uint16Array smuggling a mod-256 NUL byte as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with a byte-like object smuggling a mod-256 NUL byte as unclassifiable-excluded",
         "prepareSource withholds a redacted-span decision with a zero line number as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with an ArrayBuffer instead of Uint8Array as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with an empty ArrayBuffer instead of Uint8Array as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with an empty Uint16Array instead of Uint8Array as unclassifiable-excluded",
         "prepareSource withholds a redacted-span decision with invalid UTF-8 bytes as unclassifiable-excluded",
         "prepareSource withholds a redacted-span decision with no detectors as unclassifiable-excluded",
         "prepareSource withholds a redacted-span decision with no withheld lines as unclassifiable-excluded",
@@ -359,12 +371,12 @@
       "requirement": "PEX-REQ-001",
       "falsifier": "a withholding decision naming redacted-span is not forced to unclassifiable-excluded",
       "file": "packages/polaris-explanation/src/source-preparation.ts",
-      "subjectSha256": "d7ca24b5b08afc9340fa497fc2847cf5725c1f13d66378283e72099ee973cd39",
+      "subjectSha256": "193a978348f2a5b67d3455bb22a8e907012332b69918ae05758a05f101db37e7",
       "old": "  if (admit === false && oneOf(WITHHOLDING, withheldAs)) return { admit: false, class: withheldAs };",
       "new": "  if (admit === false && oneOf(['excluded-artifact', 'unclassifiable-excluded', 'redacted-span'] as const, withheldAs)) return { admit: false, class: withheldAs as WithholdingClass };",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/core.test.ts",
       "exitCode": 1,
-      "total": 30,
+      "total": 37,
       "failedTests": [
         "prepareSource withholds a withholding decision naming redacted-span as unclassifiable-excluded"
       ],
@@ -379,39 +391,53 @@
       "requirement": "PEX-REQ-020",
       "falsifier": "a citation overlapping a withheld line resolves instead of failing excluded-content",
       "file": "packages/polaris-explanation/src/evidence.ts",
-      "subjectSha256": "00bbf553be1edccb3612e6535cb99775b87fc72e60619690ed6ef4626d632c8b",
-      "old": "      if (withheld.has(line)) {\n        return { result: 'fails', reason: 'excluded-content', detail: `${parsed.path} lines ${parsed.start}-${parsed.end} include a line withheld by secret screening` };\n      }\n",
+      "subjectSha256": "d921a4d79d9d57a740ea1183b803d930f1f54e98964745afe9c4f63f1b2a22ce",
+      "old": "      if (withheldLf.has(line)) {\n        return { result: 'fails', reason: 'excluded-content', detail: `${parsed.path} lines ${parsed.start}-${parsed.end} include a line withheld by secret screening` };\n      }\n",
       "new": "",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/evidence.test.ts",
       "exitCode": 1,
-      "total": 14,
+      "total": 15,
       "failedTests": [
-        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails closed with excluded-content by withheld line number even when the admitted line holds empty text without the marker"
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails closed with excluded-content by withheld line number even when the admitted line holds empty text without the marker",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails with excluded-content (never quotation-mismatch) for a guard line before",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails with excluded-content (never quotation-mismatch) for a range spanning across withheld lines",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails with excluded-content (never quotation-mismatch) for a range starting before and entering withheld lines",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails with excluded-content (never quotation-mismatch) for a range starting on a guard line after",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails with excluded-content (never quotation-mismatch) for a single withheld line",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) maps bare-CR policy withheld lines onto LF line numbers so withheld lines fail and clean trailing lines resolve (Probe 1A)",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) resolves a clean line literally containing WITHHELD_LINE_MARKER while failing actual withheld lines (Probe 1C)"
       ],
       "outcome": "killed",
       "restored": true,
       "behaviouralFailures": [
-        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails closed with excluded-content by withheld line number even when the admitted line holds empty text without the marker"
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails closed with excluded-content by withheld line number even when the admitted line holds empty text without the marker",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails with excluded-content (never quotation-mismatch) for a guard line before",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails with excluded-content (never quotation-mismatch) for a range spanning across withheld lines",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails with excluded-content (never quotation-mismatch) for a range starting before and entering withheld lines",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails with excluded-content (never quotation-mismatch) for a range starting on a guard line after",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails with excluded-content (never quotation-mismatch) for a single withheld line",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) maps bare-CR policy withheld lines onto LF line numbers so withheld lines fail and clean trailing lines resolve (Probe 1A)",
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) resolves a clean line literally containing WITHHELD_LINE_MARKER while failing actual withheld lines (Probe 1C)"
       ]
     },
     {
-      "id": "R15-bare-cr-marker-check-removed",
+      "id": "R15-bare-cr-lf-mapping-skipped",
       "requirement": "PEX-REQ-020",
-      "falsifier": "a bare-CR cited slice containing the redaction marker is not rejected fail-closed",
+      "falsifier": "bare-CR policy withheld lines are not mapped onto LF line numbers, breaking mixed-CR and all-CR alignment",
       "file": "packages/polaris-explanation/src/evidence.ts",
-      "subjectSha256": "00bbf553be1edccb3612e6535cb99775b87fc72e60619690ed6ef4626d632c8b",
-      "old": "  if (withheld !== undefined && withheld.size > 0 && cited.includes(WITHHELD_LINE_MARKER)) {\n    return { result: 'fails', reason: 'excluded-content', detail: `${parsed.path} lines ${parsed.start}-${parsed.end} include a line withheld by secret screening` };\n  }\n",
-      "new": "",
+      "subjectSha256": "d921a4d79d9d57a740ea1183b803d930f1f54e98964745afe9c4f63f1b2a22ce",
+      "old": "    const withheldLf = withheldLfLines(text, withheld);",
+      "new": "    const withheldLf = withheld;",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/evidence.test.ts",
       "exitCode": 1,
-      "total": 14,
+      "total": 15,
       "failedTests": [
-        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails closed with excluded-content when bare-CR line splitting places a redaction marker inside the cited slice"
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) maps bare-CR policy withheld lines onto LF line numbers so withheld lines fail and clean trailing lines resolve (Probe 1A)"
       ],
       "outcome": "killed",
       "restored": true,
       "behaviouralFailures": [
-        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) fails closed with excluded-content when bare-CR line splitting places a redaction marker inside the cited slice"
+        "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) maps bare-CR policy withheld lines onto LF line numbers so withheld lines fail and clean trailing lines resolve (Probe 1A)"
       ]
     },
     {
@@ -419,12 +445,12 @@
       "requirement": "PEX-REQ-020",
       "falsifier": "cited text matching screenText is not rejected as excluded-content",
       "file": "packages/polaris-explanation/src/evidence.ts",
-      "subjectSha256": "00bbf553be1edccb3612e6535cb99775b87fc72e60619690ed6ef4626d632c8b",
+      "subjectSha256": "d921a4d79d9d57a740ea1183b803d930f1f54e98964745afe9c4f63f1b2a22ce",
       "old": "  if (source.screenText !== undefined) {",
       "new": "  if (false && source.screenText !== undefined) {",
       "command": "npx vitest run --project unit packages/polaris-explanation/src/evidence.test.ts",
       "exitCode": 1,
-      "total": 14,
+      "total": 15,
       "failedTests": [
         "citations into a redacted-span source file (PEX-REQ-020, 0.2.13) re-screens the cited text via screenText and fails closed with excluded-content on a match or fault"
       ],
@@ -595,10 +621,76 @@
         "PEX-REQ-002: a planted match in the subject is span-redacted or excluded whole per secretRedaction, and occurs in no output span-redacts code-content and project-documentation files, withholds whole-artifact triggers and governance-text whole, and leaks no secret or guard line",
         "PEX-REQ-002: the subject's own policy file is data, never policy screens with the declared policy while the subject carries a permissive copy beside planted matches"
       ]
+    },
+    {
+      "id": "R25-valid-redacted-bytes-per-element-removed",
+      "requirement": "PEX-REQ-001",
+      "falsifier": "validRedacted accepts non-byte views such as ArrayBuffer or Uint16Array",
+      "file": "packages/polaris-explanation/src/source-preparation.ts",
+      "subjectSha256": "193a978348f2a5b67d3455bb22a8e907012332b69918ae05758a05f101db37e7",
+      "old": "    view.BYTES_PER_ELEMENT !== 1\n    || typeof view.byteLength !== 'number'\n    || typeof view.byteOffset !== 'number'\n    || typeof view.length !== 'number'\n    || view.byteLength !== view.length",
+      "new": "    typeof view.byteLength !== 'number'",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/core.test.ts",
+      "exitCode": 1,
+      "total": 37,
+      "failedTests": [
+        "prepareSource withholds a redacted-span decision with an empty ArrayBuffer instead of Uint8Array as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with an empty Uint16Array instead of Uint8Array as unclassifiable-excluded"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "prepareSource withholds a redacted-span decision with an empty ArrayBuffer instead of Uint8Array as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with an empty Uint16Array instead of Uint8Array as unclassifiable-excluded"
+      ]
+    },
+    {
+      "id": "R26-valid-redacted-copy-nul-check-removed",
+      "requirement": "PEX-REQ-001",
+      "falsifier": "validRedacted does not reject NUL bytes produced by copying a byte-like view (mod-256 NUL smuggling)",
+      "file": "packages/polaris-explanation/src/source-preparation.ts",
+      "subjectSha256": "193a978348f2a5b67d3455bb22a8e907012332b69918ae05758a05f101db37e7",
+      "old": "  if (copy.byteLength !== view.byteLength || copy.includes(0) || decodeUtf8(copy) === undefined) return undefined;",
+      "new": "  if (copy.byteLength !== view.byteLength || decodeUtf8(copy) === undefined) return undefined;",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/core.test.ts",
+      "exitCode": 1,
+      "total": 37,
+      "failedTests": [
+        "prepareSource withholds a redacted-span decision with NUL bytes as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with a byte-like object smuggling a mod-256 NUL byte as unclassifiable-excluded"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "prepareSource withholds a redacted-span decision with NUL bytes as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision with a byte-like object smuggling a mod-256 NUL byte as unclassifiable-excluded"
+      ]
+    },
+    {
+      "id": "R27-decision-of-getter-catch-removed",
+      "requirement": "PEX-REQ-001",
+      "falsifier": "a throwing getter on a screen decision or redacted payload escapes instead of failing closed to unclassifiable-excluded",
+      "file": "packages/polaris-explanation/src/source-preparation.ts",
+      "subjectSha256": "193a978348f2a5b67d3455bb22a8e907012332b69918ae05758a05f101db37e7",
+      "old": "    if (admit === false && oneOf(WITHHOLDING, withheldAs)) return { admit: false, class: withheldAs };\n    return { admit: false, class: 'unclassifiable-excluded' };\n  } catch {\n    return { admit: false, class: 'unclassifiable-excluded' };\n  }",
+      "new": "    if (admit === false && oneOf(WITHHOLDING, withheldAs)) return { admit: false, class: withheldAs };\n    return { admit: false, class: 'unclassifiable-excluded' };\n  } catch (err) {\n    throw err;\n  }",
+      "command": "npx vitest run --project unit packages/polaris-explanation/src/core.test.ts",
+      "exitCode": 1,
+      "total": 37,
+      "failedTests": [
+        "prepareSource withholds a decision whose redacted getter throws as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision whose redacted.bytes getter throws as unclassifiable-excluded"
+      ],
+      "outcome": "killed",
+      "restored": true,
+      "behaviouralFailures": [
+        "prepareSource withholds a decision whose redacted getter throws as unclassifiable-excluded",
+        "prepareSource withholds a redacted-span decision whose redacted.bytes getter throws as unclassifiable-excluded"
+      ]
     }
   ],
-  "killed": 24,
+  "killed": 27,
   "survived": 0,
   "zeroTestMutants": 0,
-  "of": 24
+  "of": 27
 }
