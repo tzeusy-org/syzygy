@@ -15,8 +15,9 @@ import { describe, expect, it } from 'vitest';
 import { tempDir } from '@syzygy/test-kit';
 import { checkerGit, filesUnder, makeRepository, readJson, runExplain, sha256Hex, writeDeclaration, writeRecipe } from './fixtures.testkit.js';
 import {
-  PLANTED_ASSIGNMENT, declaredDependencies, directoryFiles, policyFileBytes, writeSessionRecipe, writeStandIn, type PreparedRun, type Start,
+  PLANTED_ASSIGNMENT, PLANTED_KEY_HEADER, SYNTHETIC_STEM, declaredDependencies, directoryFiles, policyFileBytes, writeSessionRecipe, writeStandIn, type PreparedRun, type Start,
 } from './sessions.testkit.js';
+import { WITHHELD_LINE_MARKER } from '@syzygy/polaris-explanation';
 import { authorStep, standInLauncher, type SessionLauncher } from './session-runner.js';
 import { readBounded } from './held-read.js';
 
@@ -28,7 +29,7 @@ const SUBJECT = {
   'README.md': 'fixture subject\n',
   'src/main.py': "print('fixture')\n",
   'notes/ideas.txt': `${UNCLASSIFIABLE_MARKER}\n`,
-  'src/config.py': `${PLANTED_ASSIGNMENT}\n# ${EXCLUDED_MARKER}\n`,
+  'src/config.py': `${PLANTED_KEY_HEADER}\n# ${EXCLUDED_MARKER}\n`,
 };
 const AUTHOR_MD = 'fixture author instructions\n';
 const WIDE = '{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}';
@@ -86,6 +87,38 @@ describe('PEX-REQ-003: a declared provider receives only screened, classified co
     for (const body of ['fixture subject', "print('fixture')", 'fixture author instructions']) expect(recordText).not.toContain(body);
     expect(markerHolders(out)).toEqual([]);
     expect(readFileSync(join(out, 'site/disclosure.html'), 'utf8')).toContain('<span data-pex-provider="fixture-provider">fixture-provider</span>');
+  });
+
+  it('hands a redacted-span source file to a session only as its redacted bytes, never raw withheld lines (0.2.13)', async () => {
+    const scratch = tempDir('pex-003-redacted-');
+    const subject = join(scratch, 'subject');
+    const guardLine = 'PEX_GUARD_LINE_003_e3f1';
+    const rawSettings = `safe = 1\n# ${guardLine}\n${PLANTED_ASSIGNMENT}\n# after\nend = 2\n`;
+    const redactedSettings = `safe = 1\n${WITHHELD_LINE_MARKER}\n${WITHHELD_LINE_MARKER}\n${WITHHELD_LINE_MARKER}\nend = 2\n`;
+    makeRepository(subject, { 'README.md': 'fixture subject\n', 'src/settings.py': rawSettings });
+    const declarationFile = writeDeclaration(scratch, `{"providers":[${WIDE}]}\n`);
+    const recipe = writeRecipe(scratch);
+    const out = join(scratch, 'out');
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', declarationFile, '--budget', '1000', '--recipe', recipe];
+    const seenTexts: Record<string, string> = {};
+    const sessions = async (run: PreparedRun) => {
+      await run.workingDirectory('author-1', recipeFile);
+      const outcome = await run.send('author-1', 'fixture-provider', async (directory) => {
+        for (const file of filesUnder(directory)) seenTexts[file] = readFileSync(join(directory, file), 'utf8');
+      });
+      expect(outcome).toEqual({ sent: true });
+      return undefined;
+    };
+    expect((await runExplain(args, declaredDependencies(sessions))).status).toBe(0);
+    expect(seenTexts['source/src/settings.py']).toBe(redactedSettings);
+    for (const [file, text] of Object.entries(seenTexts)) {
+      expect(text, file).not.toContain(SYNTHETIC_STEM);
+      expect(text, file).not.toContain(guardLine);
+    }
+    const record = readJson(join(out, 'run-record.json'));
+    expect((record['admitted'] as { path: string; sha256: string; redactedLines?: number }[]).find((f) => f.path === 'src/settings.py')).toEqual({
+      path: 'src/settings.py', sha256: sha256Hex(redactedSettings), class: 'code-content', redactedLines: 3,
+    });
   });
 });
 

@@ -6,7 +6,16 @@ import { describe, expect, it } from 'vitest';
 import { classifyPath, type ClassificationRules } from './classification.js';
 import { decideSend, providersLeft, withdrawnBetween, type SendQuestion } from './egress.js';
 import { discloseRawRead } from './disclosure.js';
-import { screenGenerated, sourceScreen, type DeclaredPolicy, type SecretDetector } from './screening.js';
+import {
+  WITHHELD_LINE_MARKER,
+  screenGenerated,
+  screenGeneratedBytes,
+  sourceScreen,
+  type DeclaredPolicy,
+  type SecretDetector,
+  type SecretRedactionPolicy,
+  type SpanMatch,
+} from './screening.js';
 
 const RULES: ClassificationRules = {
   governanceTextPaths: ['security.md', 'policy.py'],
@@ -87,6 +96,142 @@ describe('the source screen withholds every file it cannot pass, and classes the
     const overlapping = sourceScreen(policy([word('token', 'token=AAAAAAAApass'), word('password', 'password = hunter2hunter2')]));
     expect(overlapping.redactPath?.('token=AAAAAAAApassword = hunter2hunter2.md')).toBe('[withheld: this content matched the secret-detection policy]');
     expect(screen.redactPath?.('dir/plain.md')).toBe('dir/plain.md');
+  });
+});
+
+/** A literal detector over one word, with overlapping span finder. */
+const wordSpans = (id: string, value: string): SecretDetector => ({
+  id,
+  matches: (text) => text.includes(value),
+  findSpans: (text) => {
+    const spans: SpanMatch[] = [];
+    let from = 0;
+    while (from <= text.length - value.length) {
+      const at = text.indexOf(value, from);
+      if (at < 0) break;
+      spans.push({ start: at, end: at + value.length });
+      from = at + 1;
+    }
+    return spans;
+  },
+});
+
+const REDACTION: SecretRedactionPolicy = {
+  redactedClasses: ['project-documentation', 'code-content'],
+  wholeArtifactDetectors: ['whole-key'],
+  wholeArtifactLineMatches: (line) => /^[ \t]*-{4,}[ \t]*BEGIN/.test(line),
+  wholeArtifactFragments: ['-----BEGIN ', 'LS0tLS1CRUdJT'],
+  guardLines: 1,
+};
+
+describe('span-level redaction (redacted-span) for source files (0.2.13)', () => {
+  const assign = wordSpans('assign', 'SECRETX');
+  const url = wordSpans('url', 'URLSECRET');
+  const wholeKey = wordSpans('whole-key', 'WHOLEKEY');
+  const basePolicy = (overrides: Partial<DeclaredPolicy> = {}): DeclaredPolicy =>
+    policy([wholeKey, assign, url], { secretRedaction: REDACTION, ...overrides });
+
+  it('redacts matched line plus one guard line before and after in code-content and project-documentation, preserving 1-to-1 line numbering and line endings', () => {
+    const screen = sourceScreen(basePolicy());
+    const pyBody = ['line 1', 'guard before', 'x = SECRETX', 'guard after', 'line 5', 'line 6'].join('\n') + '\n';
+    const py = screen.decide('src/app.py', bytes(pyBody));
+    expect(py.admit).toBe(true);
+    if (!py.admit || py.redacted === undefined) throw new Error('expected redacted-span');
+    expect(py.class).toBe('code-content');
+    expect(py.redacted.detectors).toEqual(['assign']);
+    expect(py.redacted.withheldLines).toEqual([2, 3, 4]);
+    const expectedPy = ['line 1', WITHHELD_LINE_MARKER, WITHHELD_LINE_MARKER, WITHHELD_LINE_MARKER, 'line 5', 'line 6'].join('\n') + '\n';
+    expect(new TextDecoder().decode(py.redacted.bytes)).toBe(expectedPy);
+
+    // CRLF and bare CR terminators are preserved 1-to-1, and guard lines clamp at line 1 and the last line.
+    const docBody = 'SECRETX on line 1\r\nguard 2\rkeep 3\r\nguard 4\nURLSECRET on line 5';
+    const doc = screen.decide('docs/guide.md', bytes(docBody));
+    expect(doc.admit).toBe(true);
+    if (!doc.admit || doc.redacted === undefined) throw new Error('expected redacted-span');
+    expect(doc.class).toBe('project-documentation');
+    expect(doc.redacted.detectors).toEqual(['assign', 'url']);
+    expect(doc.redacted.withheldLines).toEqual([1, 2, 4, 5]);
+    const expectedDoc = `${WITHHELD_LINE_MARKER}\r\n${WITHHELD_LINE_MARKER}\rkeep 3\r\n${WITHHELD_LINE_MARKER}\n${WITHHELD_LINE_MARKER}`;
+    expect(new TextDecoder().decode(doc.redacted.bytes)).toBe(expectedDoc);
+  });
+
+  it('withholds every line spanned by a multi-line match plus guard lines and respects guardLines = 0', () => {
+    const multi: SecretDetector = {
+      id: 'multi',
+      matches: (text) => text.includes('secret =\nval'),
+      findSpans: (text) => {
+        const at = text.indexOf('secret =\nval');
+        return at < 0 ? [] : [{ start: at, end: at + 'secret =\nval'.length }];
+      },
+    };
+    const body = ['l1', 'l2', 'secret =', 'val', 'l5', 'l6'].join('\n') + '\n';
+    const withGuard = sourceScreen(policy([multi], { secretRedaction: REDACTION })).decide('src/a.py', bytes(body));
+    expect(withGuard.admit && withGuard.redacted?.withheldLines).toEqual([2, 3, 4, 5]);
+
+    const zeroGuard = sourceScreen(policy([multi], { secretRedaction: { ...REDACTION, guardLines: 0 } })).decide('src/a.py', bytes(body));
+    expect(zeroGuard.admit && zeroGuard.redacted?.withheldLines).toEqual([3, 4]);
+  });
+
+  it('fails closed to whole-file excluded-artifact on wholeArtifactDetectors, wholeArtifactLinePattern, wholeArtifactFragments, non-redacted classes, and unknown classes', () => {
+    const screen = sourceScreen(basePolicy());
+    // wholeArtifactDetectors wins even when a non-whole detector also matches.
+    expect(screen.decide('src/a.py', bytes('ok\nSECRETX\nWHOLEKEY\nok\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    // wholeArtifactLinePattern on any line withholds whole.
+    expect(screen.decide('src/a.py', bytes('  ---- BEGIN CERT\nok\nSECRETX\nok\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    // wholeArtifactFragments is exact and case-sensitive.
+    expect(screen.decide('src/a.py', bytes('LS0tLS1CRUdJT\nok\nSECRETX\nok\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    const lowerFrag = screen.decide('src/a.py', bytes('ls0tLS1CRUdJT\nok\nSECRETX\nok\n'));
+    expect(lowerFrag.admit && lowerFrag.redacted?.withheldLines).toEqual([2, 3, 4]);
+    // governance-text is outside redactedClasses -> excluded whole.
+    expect(screen.decide('SECURITY.md', bytes('ok\nSECRETX\nok\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    // Unclassifiable path with a body secret -> excluded-artifact whole (never redacted-span, never unclassifiable-excluded).
+    expect(screen.decide('notes/ideas.txt', bytes('ok\nSECRETX\nok\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+  });
+
+  it('fails closed to whole-file excluded-artifact when span placement or re-screening fails', () => {
+    // Missing findSpans on a matching detector.
+    expect(sourceScreen(policy([SECRETX], { secretRedaction: REDACTION })).decide('src/a.py', bytes('a\nSECRETX\nb\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    // findSpans returns empty despite matches() === true (both alone and beside another matching detector whose spans would cover the line).
+    const emptySpans: SecretDetector = { id: 'empty-spans', matches: (t) => t.includes('SECRETX'), findSpans: () => [] };
+    expect(sourceScreen(policy([emptySpans], { secretRedaction: REDACTION })).decide('src/a.py', bytes('a\nSECRETX\nb\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    expect(sourceScreen(policy([assign, emptySpans], { secretRedaction: REDACTION })).decide('src/a.py', bytes('a\nSECRETX\nb\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    // findSpans throws.
+    const throwsSpans: SecretDetector = { id: 'assign', matches: (t) => t.includes('SECRETX'), findSpans: () => { throw new Error('boom'); } };
+    expect(sourceScreen(policy([throwsSpans], { secretRedaction: REDACTION })).decide('src/a.py', bytes('a\nSECRETX\nb\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    // Out-of-bounds or zero-length span.
+    const badSpan: SecretDetector = { id: 'assign', matches: (t) => t.includes('SECRETX'), findSpans: () => [{ start: 3, end: 3 }] };
+    expect(sourceScreen(policy([badSpan], { secretRedaction: REDACTION })).decide('src/a.py', bytes('a\nSECRETX\nb\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    // findSpans disagrees with matches() on a non-matching detector.
+    const disagree: SecretDetector = { id: 'other', matches: () => false, findSpans: () => [{ start: 0, end: 1 }] };
+    expect(sourceScreen(policy([assign, disagree], { secretRedaction: REDACTION })).decide('src/a.py', bytes('a\nSECRETX\nb\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    // wholeArtifactLineMatches throws.
+    expect(sourceScreen(basePolicy({ secretRedaction: { ...REDACTION, wholeArtifactLineMatches: () => { throw new Error('boom'); } } })).decide('src/a.py', bytes('a\nSECRETX\nb\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    // Negative guardLines.
+    expect(sourceScreen(basePolicy({ secretRedaction: { ...REDACTION, guardLines: -1 } })).decide('src/a.py', bytes('a\nSECRETX\nb\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    // Re-screen catches a match in emptyRetained (e.g. a detector matching across the emptied lines).
+    const rescreenEmptyCatch: SecretDetector = {
+      id: 'assign',
+      matches: (t) => t.includes('SECRETX') || t.includes('a\n\n\n\ne'),
+      findSpans: (t) => {
+        const at = t.indexOf('SECRETX');
+        return at < 0 ? [] : [{ start: at, end: at + 'SECRETX'.length }];
+      },
+    };
+    expect(sourceScreen(policy([rescreenEmptyCatch], { secretRedaction: REDACTION })).decide('src/a.py', bytes('a\nb\nSECRETX\nd\ne\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+    // Re-screen catches a match in markedRetained (e.g. a detector matching the redaction marker itself).
+    const rescreenMarkedCatch: SecretDetector = {
+      id: 'marker-hit',
+      matches: (t) => t.includes(WITHHELD_LINE_MARKER),
+      findSpans: () => [],
+    };
+    expect(sourceScreen(policy([assign, rescreenMarkedCatch], { secretRedaction: REDACTION })).decide('src/a.py', bytes('a\nb\nSECRETX\nd\ne\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
+  });
+
+  it('always withholds generated text and generated bytes whole even when secretRedaction is configured', () => {
+    const p = basePolicy();
+    const text = 'line 1\nline 2\nSECRETX\nline 4\nline 5\n';
+    expect(screenGenerated(p, text)).toEqual({ kind: 'withheld', class: 'excluded-artifact', sha256: sha256Of(text), detectors: ['assign'] });
+    expect(screenGeneratedBytes(p, bytes(text))).toEqual({ kind: 'withheld', class: 'excluded-artifact', sha256: sha256Of(text), detectors: ['assign'] });
   });
 });
 

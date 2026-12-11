@@ -7,11 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { tempDir } from '@syzygy/test-kit';
 import { describe, expect, it } from 'vitest';
+import { WITHHELD_LINE_MARKER } from '@syzygy/polaris-explanation';
 import { productionDependencies, readDeclarationFile } from './command.js';
 import { dependencies, listing, runExplain, standInPolicy, withholdPlanted } from './fixtures.testkit.js';
-import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
+import { PLANTED_ASSIGNMENT, PLANTED_KEY_HEADER } from './sessions.testkit.js';
 
-const POLICY_FILE = fileURLToPath(new URL('../../../../.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json', import.meta.url));
+const POLICY_FILE = fileURLToPath(new URL('../../../../.syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json', import.meta.url));
 
 const deps = dependencies(standInPolicy('pex-fixture-policy-1', withholdPlanted));
 
@@ -60,12 +61,19 @@ describe('the declaration is read afresh at every reading', () => {
 });
 
 describe('the production dependencies', () => {
-  it("load the declared policy file of this checkout as the screen: its digest is the identity, and it withholds a planted credential", async () => {
+  it("load the declared policy file of this checkout as the screen: its digest is the identity, span-redacts a planted assignment in code-content, and withholds a whole-artifact key or denied path", async () => {
     const loaded = await productionDependencies().loadScreeningPolicy();
     if (!('screen' in loaded)) throw new Error(`expected a screen, got ${JSON.stringify(loaded)}`);
     expect(loaded.screen.policyIdentity).toBe(createHash('sha256').update(readFileSync(POLICY_FILE)).digest('hex'));
     expect(loaded.policy?.identity).toBe(loaded.screen.policyIdentity);
-    expect(loaded.screen.decide('config/settings.py', new TextEncoder().encode(`${PLANTED_ASSIGNMENT}\n`))).toEqual({ admit: false, class: 'excluded-artifact' });
+    const redacted = loaded.screen.decide('config/settings.py', new TextEncoder().encode(`ok\n${PLANTED_ASSIGNMENT}\n`));
+    expect(redacted.admit).toBe(true);
+    if (!redacted.admit || redacted.redacted === undefined) throw new Error('expected redacted-span');
+    expect(redacted.class).toBe('code-content');
+    expect(redacted.redacted.detectors).toEqual(['credential-assignment']);
+    expect(redacted.redacted.withheldLines).toEqual([1, 2]);
+    expect(new TextDecoder().decode(redacted.redacted.bytes)).toBe(`${WITHHELD_LINE_MARKER}\n${WITHHELD_LINE_MARKER}\n`);
+    expect(loaded.screen.decide('config/key.py', new TextEncoder().encode(`${PLANTED_KEY_HEADER}\n`))).toEqual({ admit: false, class: 'excluded-artifact' });
     expect(loaded.screen.decide('src/main.py', new TextEncoder().encode('print(1)\n'))).toEqual({ admit: true, class: 'code-content' });
     expect(loaded.screen.decide('deploy/id_rsa', new TextEncoder().encode('x\n'))).toEqual({ admit: false, class: 'excluded-artifact' });
   });

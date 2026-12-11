@@ -9,11 +9,15 @@
 //
 // The subject's later commit rewrites every cited file, and the clone's working tree is at that later commit, so a resolver that
 // read the working tree or HEAD instead of the pinned commit would see other lines.
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { checkerGit } from './fixtures.testkit.js';
+import { tempDir } from '@syzygy/test-kit';
+import { WITHHELD_LINE_MARKER } from '@syzygy/polaris-explanation';
+import { checkerGit, filesUnder, makeRepository, readJson, runExplain, writeDeclaration } from './fixtures.testkit.js';
 import { REFERENCES, REFS, SUBJECT } from './evidence-fixtures.testkit.js';
-import { readHtml, readText, runWithCandidate, textUnder, walk, type PublishedRun } from './publication-fixtures.testkit.js';
+import { page, readHtml, readText, runWithCandidate, textUnder, walk, writePublishingRecipe, writeStandIn, type PublishedRun } from './publication-fixtures.testkit.js';
+import { PLANTED_ASSIGNMENT, SYNTHETIC_STEM, declaredDependencies } from './sessions.testkit.js';
 
 const squeeze = (text: string): string => text.replace(/\s+/gu, ' ').trim();
 
@@ -88,5 +92,75 @@ describe('PEX-REQ-020: every evidence reference resolves at the pinned commit, a
     // A failing reference's route shows no cited text, and says why it fails.
     expect([...walk(entry('pex-ref-3'))].some((element) => element.tag === 'pre')).toBe(false);
     expect(textUnder(entry('pex-ref-3'))).toContain('excluded-content');
+  });
+});
+
+describe('PEX-REQ-020: citations into a redacted-span source file (0.2.13)', () => {
+  it('resolves non-withheld lines with withheld-line count disclosed, and fails any citation overlapping a withheld or guard line with excluded-content', async () => {
+    const scratch = tempDir('pex-020-redacted-');
+    const subject = join(scratch, 'subject');
+    const guardBefore = 'PEX_GUARD_BEFORE_020_a1c3';
+    const guardAfter = 'PEX_GUARD_AFTER_020_b2d4';
+    const rawPy = [
+      'def safe_start():',
+      `# ${guardBefore}`,
+      PLANTED_ASSIGNMENT,
+      `# ${guardAfter}`,
+      'def safe_end():',
+      '    return 42',
+    ].join('\n') + '\n';
+    makeRepository(subject, { 'README.md': 'fixture subject\n', 'src/auth.py': rawPy });
+
+    const authoredPage = page('Auth overview', [
+      '<main>',
+      '<h1 data-pex-framing="">Auth overview</h1>',
+      '<p data-pex-kind="implementation">Starts cleanly: <q data-pex-ref="src/auth.py#L1" data-pex-quote="">def safe_start():</q></p>',
+      '<p data-pex-kind="implementation">Ends cleanly: <q data-pex-ref="src/auth.py#L5-L6" data-pex-quote="">def safe_end(): return 42</q></p>',
+      `<p data-pex-kind="implementation">Guard before: <q data-pex-ref="src/auth.py#L2" data-pex-quote="">${WITHHELD_LINE_MARKER}</q></p>`,
+      '<p data-pex-kind="implementation" data-pex-ref="src/auth.py#L3">Matched line.</p>',
+      '<p data-pex-kind="implementation" data-pex-ref="src/auth.py#L4">Guard after.</p>',
+      '<p data-pex-kind="implementation" data-pex-ref="src/auth.py#L1-L5">Range crossing withheld lines.</p>',
+      '</main>',
+    ].join('\n'));
+    const out = join(scratch, 'out');
+    const recipe = writePublishingRecipe(scratch, true);
+    const standIn = writeStandIn(scratch, { 'index.html': authoredPage });
+    const args = [
+      '--repo', subject, '--commit', 'HEAD', '--out', out,
+      '--declaration', writeDeclaration(scratch), '--budget', '1000',
+      '--recipe', recipe, '--stand-in', standIn,
+    ];
+    const result = await runExplain(args, declaredDependencies());
+    expect(result.status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    const candidate = (record['candidates'] as Record<string, unknown>[])[0]!;
+    const refs = candidate['evidenceReferences'] as { reference: string; result: string; reason?: string }[];
+    expect(refs.map((ref) => [ref.reference, ref.result, ref.reason ?? null])).toEqual([
+      ['src/auth.py#L1', 'resolves', null],
+      ['src/auth.py#L5-L6', 'resolves', null],
+      ['src/auth.py#L2', 'fails', 'excluded-content'],
+      ['src/auth.py#L3', 'fails', 'excluded-content'],
+      ['src/auth.py#L4', 'fails', 'excluded-content'],
+      ['src/auth.py#L1-L5', 'fails', 'excluded-content'],
+    ]);
+    const checks = record['checks'] as { check: string; result: string }[];
+    expect(checks.filter((check) => check.check === 'shell-constructs' && check.result !== 'passed')).toEqual([]);
+
+    const evidenceText = readText(join(out, 'site', 'evidence.html'));
+    const evidence = readHtml(evidenceText);
+    const entry = (id: string) => [...walk(evidence)].find((element) => element.attributes['id'] === id)!;
+    const cited = (id: string): string => [...walk(entry(id))].find((element) => element.tag === 'pre')!.children.filter((child) => typeof child === 'string').join('');
+    expect(cited('pex-ref-1')).toBe('def safe_start():');
+    expect(textUnder(entry('pex-ref-1'))).toContain('Note: this file has 3 lines withheld by secret screening (outside this cited range).');
+    expect(cited('pex-ref-2')).toBe('def safe_end():\n    return 42');
+    expect(textUnder(entry('pex-ref-2'))).toContain('Note: this file has 3 lines withheld by secret screening (outside this cited range).');
+    for (const id of ['pex-ref-3', 'pex-ref-4', 'pex-ref-5', 'pex-ref-6']) {
+      expect([...walk(entry(id))].some((element) => element.tag === 'pre'), id).toBe(false);
+      expect(textUnder(entry(id)), id).toContain('excluded-content');
+    }
+    expect(evidenceText).not.toContain(WITHHELD_LINE_MARKER);
+    for (const needle of [SYNTHETIC_STEM, guardBefore, guardAfter]) {
+      expect(filesUnder(out).filter((file) => readFileSync(join(out, file), 'utf8').includes(needle)), needle).toEqual([]);
+    }
   });
 });

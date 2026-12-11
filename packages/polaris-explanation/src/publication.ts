@@ -517,7 +517,13 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
       ? { id, page: site, reference, result: 'resolves' }
       : { id, page: site, reference, result: 'fails', reason: outcome.reason };
     references.push(recorded);
-    entries.push({ reference: recorded, citedAt, outcome: outcome.result === 'resolves' ? { cited: outcome.cited } : { failure: `${outcome.reason}: ${outcome.detail}` } });
+    entries.push({
+      reference: recorded,
+      citedAt,
+      outcome: outcome.result === 'resolves'
+        ? { cited: outcome.cited, ...(outcome.redactedLines === undefined ? {} : { redactedLines: outcome.redactedLines }) }
+        : { failure: `${outcome.reason}: ${outcome.detail}` },
+    });
     const words = describeReference(reference);
     const label = figure === undefined ? `Evidence: ${words}` : `Evidence of the figure: ${words}`;
     let mark = `<span ${SHELL_ATTRIBUTE}="evidence-route"> <a href="../${EVIDENCE_PAGE}#${id}">[evidence: ${escapeHtml(words)}]</a></span>`;
@@ -853,16 +859,22 @@ interface ResolvedEntry {
   readonly reference: EvidenceReference;
   /** The fragment, in the citing page, of where the citing statement begins: the way back from the entry (syzygy-x0j4.24). */
   readonly citedAt: string;
-  /** The cited lines when the reference resolves, or why it fails. */
-  readonly outcome: { readonly cited: string } | { readonly failure: string };
+  /** The cited lines when the reference resolves (plus withheld-line count for a `redacted-span` file), or why it fails. */
+  readonly outcome: { readonly cited: string; readonly redactedLines?: number } | { readonly failure: string };
 }
 
 function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclosure: Disclosure, authorship: string): string {
   const entry = ({ reference: ref, citedAt, outcome }: ResolvedEntry): string => {
     const where = `<code>${escapeHtml(describeReference(ref.reference))}</code> at the pinned commit <code>${escapeHtml(commit)}</code>, cited by <a href="${escapeHtml(ref.page)}#${citedAt}">${escapeHtml(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a>`;
-    const result = 'cited' in outcome
-      ? `<p>The cited text exists at the pinned commit:</p>\n<pre data-pex="cited-text">${escapeHtml(outcome.cited)}</pre>`
-      : `<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (${escapeHtml(outcome.failure)}).</p>`;
+    let result: string;
+    if ('cited' in outcome) {
+      const disclosureNote = outcome.redactedLines === undefined
+        ? ''
+        : `\n<p data-pex="redacted-lines">Note: this file has ${outcome.redactedLines} ${outcome.redactedLines === 1 ? 'line' : 'lines'} withheld by secret screening (outside this cited range).</p>`;
+      result = `<p>The cited text exists at the pinned commit:</p>${disclosureNote}\n<pre data-pex="cited-text">${escapeHtml(outcome.cited)}</pre>`;
+    } else {
+      result = `<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (${escapeHtml(outcome.failure)}).</p>`;
+    }
     return `<li id="${ref.id}">${where}\n${result}</li>`;
   };
   const items = entries.length === 0
