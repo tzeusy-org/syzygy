@@ -983,6 +983,115 @@ def _external_sha256(data: bytes, cmd: list[str]) -> str:
     return m.group(0).lower()
 
 
+def _evaluate_binding_conclusion(
+    subject_paths: Sequence[str],
+    act_record_hits: Sequence[Mapping[str, object]],
+    current_digest_hits: Sequence[Mapping[str, object]],
+    independent_current_digest_counts: Mapping[str, int],
+) -> dict[str, object]:
+    """Fail-closed binding evaluation cross-checking primary and independent sweeps."""
+    primary_counts = {
+        rel: len({str(h["file"]) for h in current_digest_hits if h["target"] == rel})
+        for rel in subject_paths
+    }
+    disagreements: dict[str, dict[str, int]] = {}
+    for rel in subject_paths:
+        ind_count = independent_current_digest_counts.get(rel, -1)
+        if primary_counts[rel] != ind_count:
+            disagreements[rel] = {
+                "primaryFiles": primary_counts[rel],
+                "independentGitGrepFiles": ind_count,
+            }
+    bound = (
+        bool(act_record_hits)
+        or bool(current_digest_hits)
+        or bool(disagreements)
+    )
+    return {
+        "primaryVsIndependentCurrentDigestAgree": not disagreements,
+        "currentDigestMethodDisagreements": disagreements,
+        "independentCurrentDigestHitsTotal": sum(
+            independent_current_digest_counts.get(rel, 0) for rel in subject_paths
+        ),
+        "boundByPerformedOrPreparedOwnerAct": bound,
+        "safeToProceedUnderGpQ0Part3": not bound,
+    }
+
+
+def _format_cc_sec_3_disposition(
+    *,
+    source_commit: str,
+    pending_matches_manifest: bool,
+    commits_past_review: int | None,
+    live_pending_sha: str,
+    manifest_pending_sha: str,
+    a12_present: bool,
+    a13_present: bool,
+) -> str:
+    if pending_matches_manifest:
+        return (
+            f"Active reviewed-subject overlap at {source_commit[:9]}: live "
+            f"PENDING-OWNER-DECISIONS.md matches SHA256SUMS row 8 "
+            f"({manifest_pending_sha[:12]}...) bound by R-CC-SEC-3-ATTENDED-SESSION-1-RAW.md. "
+            "Record an additive historical subject-transition receipt retaining all "
+            "8 candidate files, raw review, and historical git blob unchanged before "
+            "mutating live register bytes; any current-head CC-SEC-3 offering requires "
+            "a freshly frozen and reviewed successor."
+        )
+    distance_phrase = (
+        f"has moved {commits_past_review} commit(s) past {CC_SEC_3_REVIEW_COMMIT[:9]}"
+        if commits_past_review is not None
+        else f"diverged from {CC_SEC_3_REVIEW_COMMIT[:9]}"
+    )
+    adoption_clause = ""
+    if a12_present and a13_present:
+        adoption_clause = (
+            " Agent adoption A-12 folded P-117 into CC-SEC-3 and A-13 triaged "
+            "P-117 out of the register into DECISION-HISTORY.md."
+        )
+    return (
+        "Historical candidate review only; no current-head subject conflict at "
+        f"{source_commit[:9]}. Live PENDING-OWNER-DECISIONS.md {distance_phrase} "
+        f"(SHA-256 {live_pending_sha[:12]}... != historical manifest "
+        f"{manifest_pending_sha[:12]}...).{adoption_clause} "
+        "All 8 CC-SEC-3 candidate files, R-CC-SEC-3-ATTENDED-SESSION-1-RAW.md, "
+        "docs/review-campaigns/cc-sec-3-attended-session.md, and the historical "
+        f"git blob at {CC_SEC_3_REVIEW_COMMIT[:9]} remain preserved byte-for-byte "
+        "unchanged. Any future current-head CC-SEC-3 offering requires a freshly "
+        "frozen and reviewed successor."
+    )
+
+
+def _format_legacy_p104_note(
+    *,
+    source_commit: str,
+    row_ids: Sequence[str],
+    present_legacy_readers: Sequence[str],
+) -> str:
+    n_rows = len(row_ids)
+    has_p104 = "P-104" in row_ids
+    if n_rows == 0 and not present_legacy_readers:
+        return (
+            f"At {source_commit[:9]}, PENDING-OWNER-DECISIONS.md holds 0 P-rows "
+            "(P-53, P-104..P-107, and P-117 already left the register prior to this "
+            "commit) and 0/2 legacy P-104 readers "
+            "(scripts/install_redis_local_agent_sitting.py, "
+            "packages/polaris-dossier/src/gate-acts.test.ts) exist in the tracked "
+            "tree. No synthetic P-104 row is invented in the live file; "
+            "compatibility-row conservation is enforced and fixture-verified in "
+            "--selftest."
+        )
+    readers_desc = (
+        ", ".join(present_legacy_readers) if present_legacy_readers else "none"
+    )
+    return (
+        f"At {source_commit[:9]}, PENDING-OWNER-DECISIONS.md holds {n_rows} P-row(s) "
+        f"(P-104 present: {has_p104}); tracked legacy P-104 readers present: "
+        f"{readers_desc}. Preserve exact P-104 compatibility placement whenever "
+        "P-104 or its readers exist."
+    )
+
+
 def build_frozen_premise_ledger(
     repo: pathlib.Path,
     *,
@@ -1054,9 +1163,9 @@ def build_frozen_premise_ledger(
             "distinctHistoricalDigests": len(seen_hist),
         }
 
-    # Build lookup for PENDING and HISTORY current + historical digests.
+    # Build lookup for ALL subject paths' current + historical digests.
     lookup_digests: dict[str, tuple[str, bool, str]] = {}
-    for rel in (PENDING_REL, HISTORY_REL):
+    for rel in subject_paths:
         cur_h = str(subjects[rel]["sha256"])
         for h, cs in historical_digests[rel].items():
             lookup_digests[h] = (rel, h == cur_h, cs[0])
@@ -1074,9 +1183,9 @@ def build_frozen_premise_ledger(
         )
         assert proc.stdout is not None
 
-        path_hits: dict[str, list[str]] = {PENDING_REL: [], HISTORY_REL: []}
-        basename_hits: dict[str, list[str]] = {PENDING_REL: [], HISTORY_REL: []}
-        preservation_citers: dict[str, list[str]] = {PENDING_REL: [], HISTORY_REL: []}
+        path_hits: dict[str, list[str]] = {rel: [] for rel in subject_paths}
+        basename_hits: dict[str, list[str]] = {rel: [] for rel in subject_paths}
+        preservation_citers: dict[str, list[str]] = {rel: [] for rel in subject_paths}
         current_digest_hits: list[dict[str, object]] = []
         historical_digest_hits: list[dict[str, object]] = []
         act_record_paths = {
@@ -1099,7 +1208,7 @@ def build_frozen_premise_ledger(
             except UnicodeDecodeError:
                 continue
 
-            for target in (PENDING_REL, HISTORY_REL):
+            for target in subject_paths:
                 bn = pathlib.Path(target).name
                 if target in txt:
                     path_hits[target].append(rel)
@@ -1136,7 +1245,7 @@ def build_frozen_premise_ledger(
 
     # Independent second method for current digests and hit digests: git grep -i -F at source_commit.
     independent_current_digest_counts: dict[str, int] = {}
-    for target in (PENDING_REL, HISTORY_REL, CAP1_VIEWS_REL):
+    for target in subject_paths:
         d = str(subjects[target]["sha256"])
         g = subprocess.run(
             ["git", "-C", str(repo), "grep", "-i", "-F", "-l", d, source_commit],
@@ -1201,6 +1310,70 @@ def build_frozen_premise_ledger(
         _git_show_blob(repo, source_commit, HISTORY_REL),
     )
 
+    # Derive CC-SEC-3 commit distance, A-12/A-13 presence, and legacy reader presence dynamically.
+    anc_proc = run_git(
+        repo, "merge-base", "--is-ancestor", CC_SEC_3_REVIEW_COMMIT, source_commit
+    )
+    if anc_proc.returncode == 0:
+        commits_past_cc_sec_3: int | None = int(
+            run_git(
+                repo,
+                "rev-list",
+                "--count",
+                f"{CC_SEC_3_REVIEW_COMMIT}..{source_commit}",
+                "--",
+                PENDING_REL,
+                text=True,
+                check=True,
+            ).stdout.strip()
+        )
+    else:
+        commits_past_cc_sec_3 = None
+
+    adoptions_proc = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "show",
+            f"{source_commit}:.syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+        ],
+        capture_output=True,
+        check=False,
+    )
+    adoptions_text = (
+        adoptions_proc.stdout.decode("utf-8", "replace")
+        if adoptions_proc.returncode == 0
+        else ""
+    )
+    a12_present = "| A-12 |" in adoptions_text
+    a13_present = "| A-13 |" in adoptions_text
+
+    cc_pending_row = next(
+        (r for r in cc_rows if r["path"] == PENDING_REL), None
+    )
+    cc_pending_matches_head = bool(
+        cc_pending_row and cc_pending_row.get("matchesCurrentHead")
+    )
+    cc_manifest_pending_sha = (
+        str(cc_pending_row["manifestSha256"]) if cc_pending_row else ""
+    )
+
+    tracked_set = set(tracked_regular)
+    legacy_reader_candidates = (
+        "scripts/install_redis_local_agent_sitting.py",
+        "packages/polaris-dossier/src/gate-acts.test.ts",
+    )
+    present_legacy_readers = [p for p in legacy_reader_candidates if p in tracked_set]
+    row_ids = [r.row_id for r in source_ledger.rows]
+
+    binding_conclusion = _evaluate_binding_conclusion(
+        subject_paths,
+        act_record_hits,
+        current_digest_hits,
+        independent_current_digest_counts,
+    )
+
     return {
         "schema": "syzygy-frozen-premise-ledger/1",
         "bead": "syzygy-bpyt.9.4",
@@ -1248,44 +1421,33 @@ def build_frozen_premise_ledger(
             "campaignPath": CC_SEC_3_CAMPAIGN_REL,
             "campaignSha256": sha256_hex(cc_camp_bytes),
             "historicalReviewCommit": CC_SEC_3_REVIEW_COMMIT,
+            "pendingCommitsPastHistoricalReview": commits_past_cc_sec_3,
             "manifestRows": cc_rows,
-            "disposition": (
-                "Historical candidate review only; no current-head subject conflict at "
-                f"{source_commit[:9]}. Live PENDING-OWNER-DECISIONS.md already moved 12 "
-                f"commits past {CC_SEC_3_REVIEW_COMMIT[:9]}, P-117 was folded into CC-SEC-3 "
-                "by agent adoption A-12 (0457ccad7, 2026-11-21) and triaged out of the "
-                "register into DECISION-HISTORY.md:63 by A-13 (ec1604963, 2026-11-21). "
-                "All 8 CC-SEC-3 candidate files, R-CC-SEC-3-ATTENDED-SESSION-1-RAW.md, "
-                "docs/review-campaigns/cc-sec-3-attended-session.md, and the historical "
-                f"git blob at {CC_SEC_3_REVIEW_COMMIT[:9]} remain preserved byte-for-byte "
-                "unchanged. Any future current-head CC-SEC-3 offering requires a freshly "
-                "frozen and reviewed successor."
+            "disposition": _format_cc_sec_3_disposition(
+                source_commit=source_commit,
+                pending_matches_manifest=cc_pending_matches_head,
+                commits_past_review=commits_past_cc_sec_3,
+                live_pending_sha=str(subjects[PENDING_REL]["sha256"]),
+                manifest_pending_sha=cc_manifest_pending_sha,
+                a12_present=a12_present,
+                a13_present=a13_present,
             ),
         },
         "currentRegisterStateAtSourceCommit": {
             "openRowCount": len(source_ledger.rows),
-            "rowIds": [r.row_id for r in source_ledger.rows],
+            "rowIds": row_ids,
             "movedQuoteSpansCount": len(source_ledger.quote_spans),
             "datedQuoteStartsCount": sum(
                 s.dated_starts_count for s in source_ledger.quote_spans
             ),
-            "legacyP104AndDossierNote": (
-                "At this commit, PENDING-OWNER-DECISIONS.md has 0 P-rows: P-53, P-104, "
-                "P-105..P-107, and P-117 already left the register under D10 F-10 "
-                "(ec1604963, 2026-11-21) and are recorded in DECISION-HISTORY.md:63,65-69. "
-                "install_redis_local_agent_sitting.py and packages/polaris-dossier/src/gate-acts.test.ts "
-                "are absent from the working tree (decoupled in ec1604963; Polaris v1 "
-                "archived 2026-12-07 at tag polaris-v1-final, A-442). No synthetic P-104 "
-                "row is invented in the live file; compatibility-row conservation is "
-                "nevertheless enforced and fixture-verified in --selftest."
+            "presentLegacyP104Readers": present_legacy_readers,
+            "legacyP104AndDossierNote": _format_legacy_p104_note(
+                source_commit=source_commit,
+                row_ids=row_ids,
+                present_legacy_readers=present_legacy_readers,
             ),
         },
-        "bindingConclusion": {
-            "boundByPerformedOrPreparedOwnerAct": bool(
-                act_record_hits or current_digest_hits
-            ),
-            "safeToProceedUnderGpQ0Part3": not (act_record_hits or current_digest_hits),
-        },
+        "bindingConclusion": binding_conclusion,
     }
 
 
@@ -1746,7 +1908,115 @@ def run_selftest(repo: pathlib.Path) -> int:
         swap_errs,
     )
 
-    # 16. Live repository check against pre-split commit (when reachable in git).
+    # 16. Fail-closed binding conclusion & dynamic premise disposition helpers.
+    s_paths = [PENDING_REL, HISTORY_REL, CAP1_VIEWS_REL]
+    clean_bind = _evaluate_binding_conclusion(
+        s_paths, [], [], {PENDING_REL: 0, HISTORY_REL: 0, CAP1_VIEWS_REL: 0}
+    )
+    runner.expect(
+        "binding conclusion clears when primary and independent counts agree at zero",
+        clean_bind["boundByPerformedOrPreparedOwnerAct"] is False
+        and clean_bind["safeToProceedUnderGpQ0Part3"] is True
+        and clean_bind["primaryVsIndependentCurrentDigestAgree"] is True,
+        clean_bind,
+    )
+
+    ind_only_bind = _evaluate_binding_conclusion(
+        s_paths, [], [], {PENDING_REL: 0, HISTORY_REL: 0, CAP1_VIEWS_REL: 1}
+    )
+    runner.expect(
+        "binding conclusion fails closed when independent git grep reports a hit",
+        ind_only_bind["boundByPerformedOrPreparedOwnerAct"] is True
+        and ind_only_bind["safeToProceedUnderGpQ0Part3"] is False
+        and ind_only_bind["primaryVsIndependentCurrentDigestAgree"] is False,
+        ind_only_bind,
+    )
+
+    prim_disagree_bind = _evaluate_binding_conclusion(
+        s_paths,
+        [],
+        [{"file": "some/manifest.json", "target": CAP1_VIEWS_REL, "sha256": "a" * 64}],
+        {PENDING_REL: 0, HISTORY_REL: 0, CAP1_VIEWS_REL: 0},
+    )
+    runner.expect(
+        "binding conclusion fails closed when primary hit disagrees with independent count",
+        prim_disagree_bind["boundByPerformedOrPreparedOwnerAct"] is True
+        and prim_disagree_bind["safeToProceedUnderGpQ0Part3"] is False
+        and prim_disagree_bind["primaryVsIndependentCurrentDigestAgree"] is False,
+        prim_disagree_bind,
+    )
+
+    both_hit_bind = _evaluate_binding_conclusion(
+        s_paths,
+        [],
+        [{"file": "some/manifest.json", "target": CAP1_VIEWS_REL, "sha256": "a" * 64}],
+        {PENDING_REL: 0, HISTORY_REL: 0, CAP1_VIEWS_REL: 1},
+    )
+    runner.expect(
+        "binding conclusion fails closed when both primary and independent agree on a hit",
+        both_hit_bind["boundByPerformedOrPreparedOwnerAct"] is True
+        and both_hit_bind["safeToProceedUnderGpQ0Part3"] is False
+        and both_hit_bind["primaryVsIndependentCurrentDigestAgree"] is True,
+        both_hit_bind,
+    )
+
+    act_bind = _evaluate_binding_conclusion(
+        s_paths,
+        [{"file": ".syzygy/governance/decisions/ACCEPTANCE-ACT-RECORD.md", "target": PENDING_REL, "match": "basename"}],
+        [],
+        {PENDING_REL: 0, HISTORY_REL: 0, CAP1_VIEWS_REL: 0},
+    )
+    runner.expect(
+        "binding conclusion fails closed on act-record hit",
+        act_bind["boundByPerformedOrPreparedOwnerAct"] is True
+        and act_bind["safeToProceedUnderGpQ0Part3"] is False,
+        act_bind,
+    )
+
+    overlap_disp = _format_cc_sec_3_disposition(
+        source_commit="1c9acf2e54d4fd385f3098750f3e260c983c7f71",
+        pending_matches_manifest=True,
+        commits_past_review=0,
+        live_pending_sha="33b4fa61" + "0" * 56,
+        manifest_pending_sha="33b4fa61" + "0" * 56,
+        a12_present=False,
+        a13_present=False,
+    )
+    diverged_disp = _format_cc_sec_3_disposition(
+        source_commit=DEFAULT_SOURCE_COMMIT,
+        pending_matches_manifest=False,
+        commits_past_review=12,
+        live_pending_sha="023d057a" + "0" * 56,
+        manifest_pending_sha="33b4fa61" + "0" * 56,
+        a12_present=True,
+        a13_present=True,
+    )
+    runner.expect(
+        "CC-SEC-3 disposition branches dynamically on manifest match and commit distance",
+        "Active reviewed-subject overlap" in overlap_disp
+        and "moved 12 commit(s)" in diverged_disp
+        and "A-12" in diverged_disp,
+        {"overlap": overlap_disp[:60], "diverged": diverged_disp[:80]},
+    )
+
+    pop_note = _format_legacy_p104_note(
+        source_commit="1c9acf2e54d4fd385f3098750f3e260c983c7f71",
+        row_ids=["P-104", "P-117"],
+        present_legacy_readers=["scripts/install_redis_local_agent_sitting.py"],
+    )
+    empty_note = _format_legacy_p104_note(
+        source_commit=DEFAULT_SOURCE_COMMIT,
+        row_ids=[],
+        present_legacy_readers=[],
+    )
+    runner.expect(
+        "legacy P-104 state note branches dynamically on row count and tracked readers",
+        "holds 2 P-row(s) (P-104 present: True)" in pop_note
+        and "holds 0 P-rows" in empty_note,
+        {"populated": pop_note[:70], "empty": empty_note[:70]},
+    )
+
+    # 17. Live repository check against pre-split commit (when reachable in git).
     check_proc = subprocess.run(
         ["git", "-C", str(repo), "cat-file", "-e", f"{DEFAULT_SOURCE_COMMIT}:{PENDING_REL}"],
         capture_output=True,
