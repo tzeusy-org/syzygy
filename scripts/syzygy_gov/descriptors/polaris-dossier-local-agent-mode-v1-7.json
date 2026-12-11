@@ -105,7 +105,6 @@
   "hooks": {
     "pre_verify": "build_polaris_dossier_local_agent_mode_v1_7:pre_verify_hook",
     "verify": "build_polaris_dossier_local_agent_mode_v1_7:verify_hook",
-    "post_apply": "build_polaris_dossier_local_agent_mode_v1_7:post_apply_hook",
-    "selftest": "build_polaris_dossier_local_agent_mode_v1_7:selftest"
+    "post_apply": "build_polaris_dossier_local_agent_mode_v1_7:post_apply_hook"
   }
 }

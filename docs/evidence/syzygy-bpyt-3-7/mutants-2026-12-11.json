@@ -1,0 +1,613 @@
+{
+  "schema": "syzygy-rule6-mutation-evidence/2",
+  "package": "package:m1b-gt8-convergence",
+  "beads": [
+    "syzygy-bpyt.3.7",
+    "syzygy-bpyt.3.8"
+  ],
+  "date": "2026-12-11",
+  "commit": "814da5d194516366dc0218a07a90f76205a756d6",
+  "bytecode_isolation": "Executed in fresh git clone with PYTHONDONTWRITEBYTECODE=1 python3 -B (and uv run --python 3.10 python -B) with __pycache__/*.pyc purge + zero-.pyc assertion before and after every mutant.",
+  "totals": {
+    "mutants": 16,
+    "member_3_8_mutants": 8,
+    "member_3_7_mutants": 8,
+    "killed_py314": 16,
+    "killed_py310": 16,
+    "survived": 0,
+    "signature_matched_both": 16
+  },
+  "mutants": [
+    {
+      "id": "M01-3.8-gov-checks-tomllib",
+      "member": "syzygy-bpyt.3.8",
+      "family": "StdlibBoundaryTest (scripts/governance_checks/*.py)",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subject_sha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "from __future__ import annotations\n",
+      "new": "from __future__ import annotations\nimport tomllib\n",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "imports non-3.10-stdlib modules: ['tomllib']",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest.test_package_uses_python_310_stdlib_only)",
+          "        bad, [], f\"{label}/{py_file.name} imports non-3.10-stdlib modules: {bad}\"",
+          "AssertionError: Lists differ: ['tomllib'] != []",
+          "+ [] : scripts/governance_checks/hygiene.py imports non-3.10-stdlib modules: ['tomllib']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "imports non-3.10-stdlib modules: ['tomllib']",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest)",
+          "AssertionError: Lists differ: ['tomllib'] != []",
+          "+ [] : scripts/governance_checks/hygiene.py imports non-3.10-stdlib modules: ['tomllib']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M02-3.8-gov-checks-pep701-backslash",
+      "member": "syzygy-bpyt.3.8",
+      "family": "StdlibBoundaryTest (scripts/governance_checks/*.py)",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subject_sha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "from __future__ import annotations\n",
+      "new": "from __future__ import annotations\n_PEP701_MUTANT = f\"{'a\\\\n'}\"\n",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "uses PEP-701 f-strings unsupported on Python 3.10/3.11",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest.test_package_uses_python_310_stdlib_only)",
+          "        f\"{label}/{py_file.name} uses PEP-701 f-strings unsupported on Python 3.10/3.11: {fstr_bad}\",",
+          "AssertionError: Lists differ: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts[80 chars]\\'\"'] != []",
+          "-  'backslash in f-string expression: \"\\'a\\\\\\\\\\\\\\\\n\\'\"'] : scripts/governance_checks/hygiene.py uses PEP-701 f-strings unsupported on Python 3.10/3.11: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts/governance_checks/hygiene.py:4: backslash in f-string expression: \"\\'a\\\\\\\\\\\\\\\\n\\'\"']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "SyntaxError: f-string expression part cannot include a backslash",
+        "signature_matched": true,
+        "excerpt": [
+          "ERROR: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest)",
+          "SyntaxError: f-string expression part cannot include a backslash",
+          "FAILED (errors=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M03-3.8-tests-tomllib",
+      "member": "syzygy-bpyt.3.8",
+      "family": "StdlibBoundaryTest (scripts/tests/*.py)",
+      "file": "scripts/tests/test_run_battery.py",
+      "subject_sha256": "d2fc339fefab670337fe184203f60448a8f8fdd844a256a4e3889c0cd5fe0d69",
+      "old": "from __future__ import annotations\n",
+      "new": "from __future__ import annotations\nimport tomllib\n",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "imports non-3.10-stdlib modules: ['tomllib']",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest.test_package_uses_python_310_stdlib_only)",
+          "        bad, [], f\"{label}/{py_file.name} imports non-3.10-stdlib modules: {bad}\"",
+          "AssertionError: Lists differ: ['tomllib'] != []",
+          "+ [] : scripts/tests/test_run_battery.py imports non-3.10-stdlib modules: ['tomllib']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "imports non-3.10-stdlib modules: ['tomllib']",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest)",
+          "AssertionError: Lists differ: ['tomllib'] != []",
+          "+ [] : scripts/tests/test_run_battery.py imports non-3.10-stdlib modules: ['tomllib']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M04-3.8-tests-pep701-backslash",
+      "member": "syzygy-bpyt.3.8",
+      "family": "StdlibBoundaryTest (scripts/tests/*.py)",
+      "file": "scripts/tests/test_run_battery.py",
+      "subject_sha256": "d2fc339fefab670337fe184203f60448a8f8fdd844a256a4e3889c0cd5fe0d69",
+      "old": "from __future__ import annotations\n",
+      "new": "from __future__ import annotations\n_PEP701_MUTANT = f\"{'a\\\\n'}\"\n",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "uses PEP-701 f-strings unsupported on Python 3.10/3.11",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest.test_package_uses_python_310_stdlib_only)",
+          "        f\"{label}/{py_file.name} uses PEP-701 f-strings unsupported on Python 3.10/3.11: {fstr_bad}\",",
+          "AssertionError: Lists differ: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts[77 chars]\\'\"'] != []",
+          "-  'backslash in f-string expression: \"\\'a\\\\\\\\\\\\\\\\n\\'\"'] : scripts/tests/test_run_battery.py uses PEP-701 f-strings unsupported on Python 3.10/3.11: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts/tests/test_run_battery.py:4: backslash in f-string expression: \"\\'a\\\\\\\\\\\\\\\\n\\'\"']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "SyntaxError: f-string expression part cannot include a backslash",
+        "signature_matched": true,
+        "excerpt": [
+          "ERROR: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest)",
+          "SyntaxError: f-string expression part cannot include a backslash",
+          "FAILED (errors=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M05-3.8-tests-pep701-implicit-concat-quote",
+      "member": "syzygy-bpyt.3.8",
+      "family": "StdlibBoundaryTest (scripts/tests/*.py PEP-701 implicit concat)",
+      "file": "scripts/tests/test_run_battery.py",
+      "subject_sha256": "d2fc339fefab670337fe184203f60448a8f8fdd844a256a4e3889c0cd5fe0d69",
+      "old": "from __future__ import annotations\n",
+      "new": "from __future__ import annotations\n_PEP701_CONCAT = (\"p \" f\"a {dict(k=1)[\"k\"]}\")\n",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "matching quote",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest.test_package_uses_python_310_stdlib_only)",
+          "        f\"{label}/{py_file.name} uses PEP-701 f-strings unsupported on Python 3.10/3.11: {fstr_bad}\",",
+          "AssertionError: Lists differ: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts[79 chars]\"\\''] != []",
+          "-  'matching quote \\'\"\\' in f-string expression: \\'\"k\"\\''] : scripts/tests/test_run_battery.py uses PEP-701 f-strings unsupported on Python 3.10/3.11: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts/tests/test_run_battery.py:4: matching quote \\'\"\\' in f-string expression: \\'\"k\"\\'']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "SyntaxError",
+        "signature_matched": true,
+        "excerpt": [
+          "ERROR: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest)",
+          "SyntaxError: f-string: unmatched '['",
+          "FAILED (errors=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M05b-3.8-gov-checks-pep701-line-cont-rbrace",
+      "member": "syzygy-bpyt.3.8",
+      "family": "StdlibBoundaryTest (scripts/governance_checks/*.py PEP-701 line continuation before '}')",
+      "file": "scripts/governance_checks/hygiene.py",
+      "subject_sha256": "c0539c0de1c1ea0615598348c29827719ac96a4199f8fa982308ac5e2afe74eb",
+      "old": "from __future__ import annotations\n",
+      "new": "from __future__ import annotations\n_PEP701_CONT_RB = f\"\"\"a {1 \\\n}\"\"\"\n",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "line-continuation backslash in f-string expression",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest.test_package_uses_python_310_stdlib_only)",
+          "        f\"{label}/{py_file.name} uses PEP-701 f-strings unsupported on Python 3.10/3.11: {fstr_bad}\",",
+          "AssertionError: Lists differ: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts[80 chars]ion'] != []",
+          "-  'line-continuation backslash in f-string expression'] : scripts/governance_checks/hygiene.py uses PEP-701 f-strings unsupported on Python 3.10/3.11: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts/governance_checks/hygiene.py:4: line-continuation backslash in f-string expression']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "SyntaxError: f-string expression part cannot include a backslash",
+        "signature_matched": true,
+        "excerpt": [
+          "ERROR: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest)",
+          "SyntaxError: f-string expression part cannot include a backslash",
+          "FAILED (errors=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M05c-3.8-tests-pep701-line-cont-lbrace",
+      "member": "syzygy-bpyt.3.8",
+      "family": "StdlibBoundaryTest (scripts/tests/*.py PEP-701 line continuation before '{')",
+      "file": "scripts/tests/test_run_battery.py",
+      "subject_sha256": "d2fc339fefab670337fe184203f60448a8f8fdd844a256a4e3889c0cd5fe0d69",
+      "old": "from __future__ import annotations\n",
+      "new": "from __future__ import annotations\n_PEP701_CONT_LB = f\"\"\"a {0 or \\\n{1: 2}}\"\"\"\n",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "line-continuation backslash in f-string expression",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest.test_package_uses_python_310_stdlib_only)",
+          "        f\"{label}/{py_file.name} uses PEP-701 f-strings unsupported on Python 3.10/3.11: {fstr_bad}\",",
+          "AssertionError: Lists differ: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts[77 chars]ion'] != []",
+          "-  'line-continuation backslash in f-string expression'] : scripts/tests/test_run_battery.py uses PEP-701 f-strings unsupported on Python 3.10/3.11: ['/tmp/syzygy-bpyt-3-7-clean-clone/scripts/tests/test_run_battery.py:4: line-continuation backslash in f-string expression']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "SyntaxError: f-string expression part cannot include a backslash",
+        "signature_matched": true,
+        "excerpt": [
+          "ERROR: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest)",
+          "SyntaxError: f-string expression part cannot include a backslash",
+          "FAILED (errors=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M06-3.8-tests-cross-test-import",
+      "member": "syzygy-bpyt.3.8",
+      "family": "StdlibBoundaryTest (scripts/tests/*.py cross-test import prohibition)",
+      "file": "scripts/tests/test_run_battery.py",
+      "subject_sha256": "d2fc339fefab670337fe184203f60448a8f8fdd844a256a4e3889c0cd5fe0d69",
+      "old": "from __future__ import annotations\n",
+      "new": "from __future__ import annotations\nimport test_check_quotations\n",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "imports non-3.10-stdlib modules: ['test_check_quotations']",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest.test_package_uses_python_310_stdlib_only)",
+          "        bad, [], f\"{label}/{py_file.name} imports non-3.10-stdlib modules: {bad}\"",
+          "AssertionError: Lists differ: ['test_check_quotations'] != []",
+          "+ [] : scripts/tests/test_run_battery.py imports non-3.10-stdlib modules: ['test_check_quotations']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "imports non-3.10-stdlib modules: ['test_check_quotations']",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_package_uses_python_310_stdlib_only (test_syzygy_gov.StdlibBoundaryTest)",
+          "AssertionError: Lists differ: ['test_check_quotations'] != []",
+          "+ [] : scripts/tests/test_run_battery.py imports non-3.10-stdlib modules: ['test_check_quotations']",
+          "FAILED (failures=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M07-3.7-selftest-re-enabled-rvs",
+      "member": "syzygy-bpyt.3.7",
+      "family": "Fail-closed --selftest CLI guard (record_versioned_signoff.py)",
+      "file": "scripts/record_versioned_signoff.py",
+      "subject_sha256": "3b8c7a51fb5f7911ff5cb7239e4e6ae00c5f439fc27bfff65061f39806b566ce",
+      "old": "    mode.add_argument(\"--check\", metavar=\"PACKAGE\")\n",
+      "new": "    mode.add_argument(\"--check\", metavar=\"PACKAGE\")\n    mode.add_argument(\"--selftest\", action=\"store_true\")\n",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "test_migrated_clis_refuse_selftest_flag",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_migrated_clis_refuse_selftest_flag (test_syzygy_gov.ActRecorderTest.test_migrated_clis_refuse_selftest_flag) (cli='record_versioned_signoff')",
+          "AssertionError: SystemExit not raised",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "test_migrated_clis_refuse_selftest_flag",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_migrated_clis_refuse_selftest_flag (test_syzygy_gov.ActRecorderTest) (cli='record_versioned_signoff')",
+          "AssertionError: SystemExit not raised",
+          "FAILED (failures=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M08-3.7-rvs-options-forwarding",
+      "member": "syzygy-bpyt.3.7",
+      "family": "Extracted selftest (scripts/record_versioned_signoff.py)",
+      "file": "scripts/record_versioned_signoff.py",
+      "subject_sha256": "3b8c7a51fb5f7911ff5cb7239e4e6ae00c5f439fc27bfff65061f39806b566ce",
+      "old": "        options, instant=instant, p115_record_fn=p115_record,",
+      "new": "        frozenset(), instant=instant, p115_record_fn=p115_record,",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_record_versioned_signoff.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_145_an_option_taken_is_applied_and_named_in_the_record (test_record_versioned_signoff.RecordVersionedSignoffFixtureTest.test_145_an_option_taken_is_applied_and_named_in_the_record)",
+          "AssertionError: False is not true : record_versioned_signoff fixture failed: an option taken is applied and named in the record",
+          "FAIL: test_146_an_edited_options_line_fails_check (test_record_versioned_signoff.RecordVersionedSignoffFixtureTest.test_146_an_edited_options_line_fails_check)",
+          "AssertionError: False is not true : record_versioned_signoff fixture failed: an edited options line fails --check",
+          "FAIL: test_148_refused_an_option_the_package_does_not_offer (test_record_versioned_signoff.RecordVersionedSignoffFixtureTest.test_148_refused_an_option_the_package_does_not_offer)",
+          "AssertionError: False is not true : record_versioned_signoff fixture failed: refused: an option the package does not offer"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_record_versioned_signoff.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_145_an_option_taken_is_applied_and_named_in_the_record (test_record_versioned_signoff.RecordVersionedSignoffFixtureTest)",
+          "AssertionError: False is not true : record_versioned_signoff fixture failed: an option taken is applied and named in the record",
+          "FAIL: test_146_an_edited_options_line_fails_check (test_record_versioned_signoff.RecordVersionedSignoffFixtureTest)",
+          "AssertionError: False is not true : record_versioned_signoff fixture failed: an edited options line fails --check",
+          "FAIL: test_148_refused_an_option_the_package_does_not_offer (test_record_versioned_signoff.RecordVersionedSignoffFixtureTest)",
+          "AssertionError: False is not true : record_versioned_signoff fixture failed: refused: an option the package does not offer"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M09-3.7-package-manifest-row-mismatch",
+      "member": "syzygy-bpyt.3.7",
+      "family": "Extracted selftest (scripts/syzygy_gov/package.py)",
+      "file": "scripts/syzygy_gov/package.py",
+      "subject_sha256": "c7ca2786474ad45e12a5aa97598fbbe422d40d8e85da5c6a1eca60398ab50d8c",
+      "old": "findings.append(\"manifest row population or path differs\")",
+      "new": "pass",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov_package.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_07_rule_6_corrupt_manifest_path_fails_verify (test_syzygy_gov_package.SyzygyGovPackageEngineTest.test_07_rule_6_corrupt_manifest_path_fails_verify)",
+          "AssertionError: False is not true : syzygy_gov.package fixture failed: rule-6 corrupt manifest path fails verify",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov_package.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_07_rule_6_corrupt_manifest_path_fails_verify (test_syzygy_gov_package.SyzygyGovPackageEngineTest)",
+          "AssertionError: False is not true : syzygy_gov.package fixture failed: rule-6 corrupt manifest path fails verify",
+          "FAILED (failures=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M10-3.7-recorder-phrase-prefix-guard",
+      "member": "syzygy-bpyt.3.7",
+      "family": "Extracted selftest (scripts/syzygy_gov/recorder.py)",
+      "file": "scripts/syzygy_gov/recorder.py",
+      "subject_sha256": "93989d15fa92c16452a310fbdf8faaa52137c4eb5d833e74958d2134e7f81213",
+      "old": "    if prefix != expected_prefix:",
+      "new": "    if False:",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_syzygy_gov_recorder.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_02_phrase_act_refuses_wrong_phrase_prefix (test_syzygy_gov_recorder.SyzygyGovRecorderEngineTest.test_02_phrase_act_refuses_wrong_phrase_prefix)",
+          "AssertionError: False is not true : syzygy_gov.recorder fixture failed: phrase_act refuses wrong phrase prefix",
+          "FAIL: test_03_phrase_act_refuses_wrong_digest (test_syzygy_gov_recorder.SyzygyGovRecorderEngineTest.test_03_phrase_act_refuses_wrong_digest)",
+          "AssertionError: False is not true : syzygy_gov.recorder fixture failed: phrase_act refuses wrong digest",
+          "FAIL: test_04_phrase_act_records_flat_mirror_cleanly (test_syzygy_gov_recorder.SyzygyGovRecorderEngineTest.test_04_phrase_act_records_flat_mirror_cleanly)",
+          "AssertionError: False is not true : syzygy_gov.recorder fixture failed: phrase_act records flat_mirror cleanly"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_syzygy_gov_recorder.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_02_phrase_act_refuses_wrong_phrase_prefix (test_syzygy_gov_recorder.SyzygyGovRecorderEngineTest)",
+          "AssertionError: False is not true : syzygy_gov.recorder fixture failed: phrase_act refuses wrong phrase prefix",
+          "FAIL: test_03_phrase_act_refuses_wrong_digest (test_syzygy_gov_recorder.SyzygyGovRecorderEngineTest)",
+          "AssertionError: False is not true : syzygy_gov.recorder fixture failed: phrase_act refuses wrong digest",
+          "FAIL: test_04_phrase_act_records_flat_mirror_cleanly (test_syzygy_gov_recorder.SyzygyGovRecorderEngineTest)",
+          "AssertionError: False is not true : syzygy_gov.recorder fixture failed: phrase_act records flat_mirror cleanly"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M11-3.7-repin-tree-framing-contract-id-guard",
+      "member": "syzygy-bpyt.3.7",
+      "family": "Extracted selftest (scripts/build_pwb_behavior_contract_repin_tree_framing.py)",
+      "file": "scripts/build_pwb_behavior_contract_repin_tree_framing.py",
+      "subject_sha256": "2732b8c576ee9f2271bc2a8c13641df7b61578b5eb94ad8977ab237228a36161",
+      "old": "findings.append(f\"{label}: governingBehaviorContract.id is {contract.get('id')!r}, not {CONTRACT_ID!r}\")",
+      "new": "pass",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_build_pwb_behavior_contract_repin_tree_framing.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_09_fails_contract_id_changed (test_build_pwb_behavior_contract_repin_tree_framing.BuildPwbBehaviorContractRepinTreeFramingTest.test_09_fails_contract_id_changed)",
+          "AssertionError: False is not true : build_pwb_behavior_contract_repin_tree_framing fixture failed: fails: contract id changed",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_build_pwb_behavior_contract_repin_tree_framing.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_09_fails_contract_id_changed (test_build_pwb_behavior_contract_repin_tree_framing.BuildPwbBehaviorContractRepinTreeFramingTest)",
+          "AssertionError: False is not true : build_pwb_behavior_contract_repin_tree_framing fixture failed: fails: contract id changed",
+          "FAILED (failures=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M12-3.7-dossier-v17-status-links-guard",
+      "member": "syzygy-bpyt.3.7",
+      "family": "Extracted selftest (scripts/build_polaris_dossier_local_agent_mode_v1_7.py)",
+      "file": "scripts/build_polaris_dossier_local_agent_mode_v1_7.py",
+      "subject_sha256": "c37738454945daef28fb9c1e5082ab77cbadfbfcfe93775755d9d9edbbc70be9",
+      "old": "if (root / STATUS).is_file() and (root / STATUS).read_text(encoding=\"utf-8\").count(V16_LINKS) != 1:",
+      "new": "if False:",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_build_polaris_dossier_local_agent_mode_v1_7.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_12_missing_v1_0_v1_6_record_links_in_project_status_md_fails_verify_hook (test_build_polaris_dossier_local_agent_mode_v1_7.BuildPolarisDossierLocalAgentModeV17Test.test_12_missing_v1_0_v1_6_record_links_in_project_status_md_fails_verify_hook)",
+          "AssertionError: False is not true : build_polaris_dossier_local_agent_mode_v1_7 fixture failed: missing v1.0..v1.6 record links in PROJECT-STATUS.md fails verify_hook",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_build_polaris_dossier_local_agent_mode_v1_7.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_12_missing_v1_0_v1_6_record_links_in_project_status_md_fails_verify_hook (test_build_polaris_dossier_local_agent_mode_v1_7.BuildPolarisDossierLocalAgentModeV17Test)",
+          "AssertionError: False is not true : build_polaris_dossier_local_agent_mode_v1_7 fixture failed: missing v1.0..v1.6 record links in PROJECT-STATUS.md fails verify_hook",
+          "FAILED (failures=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M13-3.7-loaded-profile-top-level-field-guard",
+      "member": "syzygy-bpyt.3.7",
+      "family": "Extracted selftest (scripts/build_pwb_registry_loaded_profile_amendment.py)",
+      "file": "scripts/build_pwb_registry_loaded_profile_amendment.py",
+      "subject_sha256": "4c88dc23cf4b861515f6ec28091c5f09b6b4927531b8dcc2b23215311119d483",
+      "old": "findings.append(f\"top-level field changed: {key}\")",
+      "new": "pass",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_build_pwb_registry_loaded_profile_amendment.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_016_a_changed_top_level_field (test_build_pwb_registry_loaded_profile_amendment.BuildPwbRegistryLoadedProfileAmendmentTest.test_016_a_changed_top_level_field)",
+          "AssertionError: False is not true : build_pwb_registry_loaded_profile_amendment fixture failed: a changed top-level field",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_build_pwb_registry_loaded_profile_amendment.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_016_a_changed_top_level_field (test_build_pwb_registry_loaded_profile_amendment.BuildPwbRegistryLoadedProfileAmendmentTest)",
+          "AssertionError: False is not true : build_pwb_registry_loaded_profile_amendment fixture failed: a changed top-level field",
+          "FAILED (failures=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    },
+    {
+      "id": "M14-3.7-adoption-collisions-inherited-diff-guard",
+      "member": "syzygy-bpyt.3.7",
+      "family": "Migrated loose suite (scripts/check_adoption_collisions.py)",
+      "file": "scripts/check_adoption_collisions.py",
+      "subject_sha256": "04063d06a41db2d6dcfb01a74573ec6867aead3b97af3b56c51bd96842b93b59",
+      "old": "if rows.get(identity) != original:",
+      "new": "if False:",
+      "py314": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s scripts/tests -p test_adoption_collisions.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_inherited_row_rewrite_does_not_report_clear (test_adoption_collisions.GitComparisonTest.test_inherited_row_rewrite_does_not_report_clear)",
+          "AssertionError: 0 != 2 : {",
+          "FAILED (failures=1)"
+        ]
+      },
+      "py310": {
+        "command": "PYTHONDONTWRITEBYTECODE=1 uv run --python 3.10 python -B -m unittest discover -s scripts/tests -p test_adoption_collisions.py",
+        "returncode": 1,
+        "killed": true,
+        "expected_signature": "FAILED",
+        "signature_matched": true,
+        "excerpt": [
+          "FAIL: test_inherited_row_rewrite_does_not_report_clear (test_adoption_collisions.GitComparisonTest)",
+          "AssertionError: 0 != 2 : {",
+          "FAILED (failures=1)"
+        ]
+      },
+      "killed_both": true,
+      "signature_matched_both": true
+    }
+  ]
+}

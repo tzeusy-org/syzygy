@@ -11,12 +11,24 @@ import pathlib
 import re
 import sys
 import tempfile
+import tokenize
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
-SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
+_TESTS_DIR = str(pathlib.Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
+
+from support import (  # noqa: E402
+    REPO_ROOT,
+    SCRIPTS_DIR,
+    ensure_scripts_on_path,
+    git_commit_all,
+    init_temp_git_repo,
+    repin_tree_framing_scratch,
+)
+
+ensure_scripts_on_path()
 
 from syzygy_gov import (  # noqa: E402
     battery,
@@ -108,101 +120,267 @@ def _pre312_fstring_violations(source: str, filename: str) -> list[str]:
 
     On Python 3.10/3.11, ``ast.parse`` itself rejects PEP-701 f-strings with
     ``SyntaxError``. On Python 3.12+, where PEP-701 is enabled natively, walk
-    every ``ast.JoinedStr`` / ``ast.FormattedValue`` using exact UTF-8 byte
-    offsets and reject backslashes, raw newlines, or the enclosing f-string's
-    own quote delimiter inside expression spans.
+    ``tokenize.generate_tokens`` across ``FSTRING_START``/``FSTRING_END``
+    boundaries so backslashes (including line continuations), comments, raw
+    newlines in single-quoted f-strings, and reuse of any enclosing f-string's
+    quote delimiter inside expression spans are rejected, including inside
+    implicitly concatenated and nested f-strings.
     """
-    violations: list[str] = []
     try:
-        tree = ast.parse(source, filename=filename)
+        ast.parse(source, filename=filename)
     except SyntaxError as exc:
         return [f"{filename}:{exc.lineno}: SyntaxError: {exc.msg}"]
     if sys.version_info < (3, 12):
-        return violations
-    line_bytes = source.encode("utf-8").splitlines(keepends=True)
+        return []
 
-    def _slice(node: ast.AST) -> str:
-        if not (hasattr(node, "lineno") and hasattr(node, "end_lineno")):
-            return ""
-        start_ln, start_col = node.lineno - 1, node.col_offset
-        end_ln, end_col = node.end_lineno - 1, node.end_col_offset
-        if start_ln == end_ln:
-            return line_bytes[start_ln][start_col:end_col].decode("utf-8", errors="replace")
-        parts = [line_bytes[start_ln][start_col:]]
-        for ln in range(start_ln + 1, end_ln):
-            parts.append(line_bytes[ln])
-        parts.append(line_bytes[end_ln][:end_col])
-        return b"".join(parts).decode("utf-8", errors="replace")
+    violations: list[str] = []
+    lines = source.splitlines()
+    # Each stack frame is [enclosing_quote, brace_depth].
+    stack: list[list[object]] = []
+    fstart = getattr(tokenize, "FSTRING_START", None)
+    fmiddle = getattr(tokenize, "FSTRING_MIDDLE", None)
+    fend = getattr(tokenize, "FSTRING_END", None)
+    assert fstart is not None and fmiddle is not None and fend is not None
+    prev_end: tuple[int, int] = (1, 0)
 
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.JoinedStr):
+    for tok in tokenize.generate_tokens(io.StringIO(source).readline):
+        lineno = tok.start[0]
+        # Backslash line continuations inside {...} are consumed by tokenize;
+        # check before any token-specific early continue (fstart, fend, '{', '}')
+        # so continuations before '}', '{', or nested f-strings cannot bypass it.
+        if any(int(d) > 0 for _, d in stack) and tok.type != fmiddle and prev_end[0] < lineno:
+            for skipped_ln in range(prev_end[0], lineno):
+                if skipped_ln - 1 < len(lines) and lines[skipped_ln - 1].rstrip("\r\n").endswith("\\"):
+                    violations.append(
+                        f"{filename}:{skipped_ln}: line-continuation backslash in f-string expression"
+                    )
+        if tok.type == fstart:
+            for q, depth in stack:
+                if depth > 0 and q and q in tok.string:
+                    violations.append(
+                        f"{filename}:{lineno}: matching quote {q!r} in f-string expression: {tok.string!r}"
+                    )
+            m = re.search(r"('''|\"\"\"|'|\")$", tok.string)
+            stack.append([m.group(1) if m else "", 0])
+            prev_end = tok.end
             continue
-        outer = _slice(node)
-        quote = ""
-        m = re.match(r"^[rRuUbBfF]{1,2}('''|\"\"\"|'|\")", outer)
-        if m:
-            quote = m.group(1)
-        for val in node.values:
-            if not isinstance(val, ast.FormattedValue):
-                continue
-            expr_src = _slice(val.value)
-            if "\\" in expr_src:
+        if tok.type == fend:
+            if stack:
+                stack.pop()
+            for q, depth in stack:
+                if depth > 0 and q and q in tok.string:
+                    violations.append(
+                        f"{filename}:{lineno}: matching quote {q!r} in f-string expression: {tok.string!r}"
+                    )
+            prev_end = tok.end
+            continue
+        if not stack:
+            prev_end = tok.end
+            continue
+
+        top_q, top_depth = stack[-1]
+        if tok.type == tokenize.OP and tok.string == "{":
+            stack[-1][1] = int(top_depth) + 1
+            prev_end = tok.end
+            continue
+        if tok.type == tokenize.OP and tok.string == "}" and int(top_depth) > 0:
+            stack[-1][1] = int(top_depth) - 1
+            prev_end = tok.end
+            continue
+
+        outer_active = [(q, int(d)) for q, d in stack[:-1] if int(d) > 0]
+        top_active = int(top_depth) > 0
+        if not top_active and not outer_active:
+            prev_end = tok.end
+            continue
+
+        if tok.type == tokenize.COMMENT:
+            violations.append(
+                f"{filename}:{lineno}: comment in f-string expression: {tok.string!r}"
+            )
+
+        if "\\" in tok.string and (tok.type != fmiddle or bool(outer_active)):
+            violations.append(
+                f"{filename}:{lineno}: backslash in f-string expression: {tok.string!r}"
+            )
+
+        raw_nl_text = tok.string
+        if tok.type == fmiddle and not outer_active:
+            raw_nl_text = raw_nl_text.replace("\\\r\n", "").replace("\\\n", "")
+        if tok.type in (tokenize.NL, tokenize.NEWLINE) or "\n" in raw_nl_text or "\r" in raw_nl_text:
+            for q, d in stack:
+                if int(d) > 0 and isinstance(q, str) and len(q) == 1:
+                    violations.append(
+                        f"{filename}:{lineno}: newline in single-quoted f-string expression"
+                    )
+                    break
+
+        for q, d in stack:
+            if int(d) > 0 and isinstance(q, str) and q and q in tok.string:
+                if tok.type == fmiddle and not outer_active and q == top_q:
+                    cleaned = re.sub(r"\\.", "", tok.string)
+                    if q not in cleaned:
+                        continue
                 violations.append(
-                    f"{filename}:{val.lineno}: backslash in f-string expression: {expr_src!r}"
+                    f"{filename}:{lineno}: matching quote {q!r} in f-string expression: {tok.string!r}"
                 )
-            if "\n" in expr_src or "\r" in expr_src:
-                violations.append(
-                    f"{filename}:{val.lineno}: newline in f-string expression: {expr_src!r}"
-                )
-            if quote and len(quote) == 1 and quote in expr_src:
-                violations.append(
-                    f"{filename}:{val.lineno}: matching quote {quote!r} in f-string expression: {expr_src!r}"
-                )
+
+        prev_end = tok.end
     return violations
 
 
 class StdlibBoundaryTest(unittest.TestCase):
-    def _allowed(self) -> frozenset[str]:
-        return (PY310_STDLIB_ALLOWLIST & set(sys.stdlib_module_names)) | {"syzygy_gov"}
+    def _allowed(self, internal: frozenset[str] = frozenset({"syzygy_gov"})) -> frozenset[str]:
+        return (PY310_STDLIB_ALLOWLIST & set(sys.stdlib_module_names)) | internal
 
     def test_package_uses_python_310_stdlib_only(self) -> None:
-        pkg_dir = SCRIPTS_DIR / "syzygy_gov"
-        allowed = self._allowed()
-        py_files = sorted(pkg_dir.glob("*.py"))
-        self.assertEqual(
-            [p.name for p in py_files],
-            [
-                "__init__.py",
-                "battery.py",
-                "digest.py",
-                "gitio.py",
-                "manifest.py",
-                "package.py",
-                "patch.py",
-                "recorder.py",
-                "report.py",
-                "selftest.py",
-            ],
+        gov_internal = frozenset({"syzygy_gov"})
+        checks_internal = frozenset({"syzygy_gov", "governance_checks"})
+        script_modules = frozenset(
+            p.stem for p in SCRIPTS_DIR.glob("*.py") if not p.stem.startswith("test_")
         )
-        for py_file in py_files:
-            src = py_file.read_text(encoding="utf-8")
-            bad = _non_310_imports(src, str(py_file), allowed)
+        tests_internal = frozenset({"syzygy_gov", "governance_checks", "support"}) | script_modules
+
+        scan_groups = [
+            (
+                "scripts/syzygy_gov",
+                sorted((SCRIPTS_DIR / "syzygy_gov").glob("*.py")),
+                [
+                    "__init__.py",
+                    "battery.py",
+                    "digest.py",
+                    "gitio.py",
+                    "manifest.py",
+                    "package.py",
+                    "patch.py",
+                    "recorder.py",
+                    "report.py",
+                    "selftest.py",
+                ],
+                self._allowed(gov_internal),
+            ),
+            (
+                "scripts/governance_checks",
+                sorted((SCRIPTS_DIR / "governance_checks").glob("*.py")),
+                [
+                    "__init__.py",
+                    "banners.py",
+                    "battery_and_boundaries.py",
+                    "common.py",
+                    "contracts.py",
+                    "currency.py",
+                    "hygiene.py",
+                    "links.py",
+                    "measurements.py",
+                    "meta.py",
+                    "registry.py",
+                    "substrate.py",
+                    "vocabulary.py",
+                ],
+                self._allowed(checks_internal),
+            ),
+            (
+                "scripts/check_governance.py",
+                [SCRIPTS_DIR / "check_governance.py"],
+                ["check_governance.py"],
+                self._allowed(checks_internal),
+            ),
+            (
+                "scripts/tests",
+                sorted((SCRIPTS_DIR / "tests").glob("*.py")),
+                [
+                    "__init__.py",
+                    "support.py",
+                    "test_adoption_collisions.py",
+                    "test_build_capability_1_spec_dependencies.py",
+                    "test_build_directive_register.py",
+                    "test_build_evidence_index.py",
+                    "test_build_polaris_dossier_local_agent_mode_v1_7.py",
+                    "test_build_polaris_explanation_spec_dependencies.py",
+                    "test_build_polaris_project_wide_spec_dependencies.py",
+                    "test_build_project_status.py",
+                    "test_build_pwb_behavior_contract_repin_tree_framing.py",
+                    "test_build_pwb_registry_loaded_profile_amendment.py",
+                    "test_build_three_surface_poc_spec_dependencies.py",
+                    "test_check_act_ledger.py",
+                    "test_check_docs_review_campaign_partition.py",
+                    "test_check_governance.py",
+                    "test_check_merge_conflict_markers.py",
+                    "test_check_polaris_explanation_spec.py",
+                    "test_check_polaris_response_ceiling_reading.py",
+                    "test_check_quotations.py",
+                    "test_polaris_reading_plan.py",
+                    "test_record_versioned_signoff.py",
+                    "test_run_battery.py",
+                    "test_spent_round_routing_behavior.py",
+                    "test_syzygy_gov.py",
+                    "test_syzygy_gov_package.py",
+                    "test_syzygy_gov_recorder.py",
+                ],
+                self._allowed(tests_internal),
+            ),
+        ]
+
+        total_scanned = 0
+        for label, py_files, expected_names, allowed in scan_groups:
             self.assertEqual(
-                bad, [], f"{py_file.name} imports non-3.10-stdlib modules: {bad}"
+                [p.name for p in py_files],
+                expected_names,
+                f"Unexpected file membership in {label}",
             )
-            fstr_bad = _pre312_fstring_violations(src, str(py_file))
-            self.assertEqual(
-                fstr_bad, [], f"{py_file.name} uses PEP-701 f-strings unsupported on Python 3.10/3.11: {fstr_bad}"
-            )
+            for py_file in py_files:
+                self.assertTrue(py_file.is_file(), f"Missing guarded file: {py_file}")
+                src = py_file.read_text(encoding="utf-8")
+                bad = _non_310_imports(src, str(py_file), allowed)
+                self.assertEqual(
+                    bad, [], f"{label}/{py_file.name} imports non-3.10-stdlib modules: {bad}"
+                )
+                fstr_bad = _pre312_fstring_violations(src, str(py_file))
+                self.assertEqual(
+                    fstr_bad,
+                    [],
+                    f"{label}/{py_file.name} uses PEP-701 f-strings unsupported on Python 3.10/3.11: {fstr_bad}",
+                )
+                total_scanned += 1
+        self.assertEqual(total_scanned, 51)
 
     def test_rejects_pep701_fstrings(self) -> None:
-        # Must catch backslashes and matching quotes inside f-string expressions
-        # on both Python 3.10/3.11 (SyntaxError) and Python 3.12+ (AST check).
+        # Must catch backslashes, matching quotes (including implicit concat and
+        # nested f-strings), comments, and single-quoted newlines inside f-string
+        # expressions on both Python 3.10/3.11 (SyntaxError) and Python 3.12+.
         bad_backslash = 'x = f"a {fn(\'hi\\\\n\')}"\n'
         bad_quote = 'x = f"a {fn("hi")}"\n'
-        good_fstr = 's = "hi\\n"\nx = f"a {fn(s)}"\n'
+        bad_concat_quote = 'x = ("prefix " f"a {d["k"]}")\n'
+        bad_comment = 'x = f"""a {(\n    1 # comment\n)}"""\n'
+        bad_single_nl = 'x = f"a {(\n    1 + 2\n)}"\n'
+        bad_line_cont = 'x = f"""a {1 + \\\n2}"""\n'
+        bad_cont_single_rbrace = 'x = f"a {1 \\\n}"\n'
+        bad_cont_triple_rbrace = 'x = f"""a {1 \\\n}"""\n'
+        bad_cont_lbrace = 'x = f"""a {0 or \\\n{1: 2}}"""\n'
+        bad_cont_nested_sq = 'x = f"""a { \\\nf\'b\'}"""\n'
+        bad_cont_nested_dq = 'x = f\'\'\'a { \\\nf"b"}\'\'\'\n'
+        bad_cont_after_fend = 'x = f"""a {f\'b\' \\\n}"""\n'
+        good_fstr = (
+            's = "hi\\n"\n'
+            'x = f"a {fn(s)}"\n'
+            'y = f"""a {d["k"]}"""\n'
+            'z1 = f"a \\\n{1}"\n'
+            'z2 = f"""{1:a \\\nb}"""\n'
+            'z3 = f"""{1:a \\\n}"""\n'
+            'z4 = f"{1:a \\\n}"\n'
+        )
         self.assertTrue(_pre312_fstring_violations(bad_backslash, "<mutant-bs>"))
         self.assertTrue(_pre312_fstring_violations(bad_quote, "<mutant-q>"))
+        self.assertTrue(_pre312_fstring_violations(bad_concat_quote, "<mutant-concat-q>"))
+        self.assertTrue(_pre312_fstring_violations(bad_comment, "<mutant-comment>"))
+        self.assertTrue(_pre312_fstring_violations(bad_single_nl, "<mutant-nl>"))
+        self.assertTrue(_pre312_fstring_violations(bad_line_cont, "<mutant-cont>"))
+        self.assertTrue(_pre312_fstring_violations(bad_cont_single_rbrace, "<mutant-cont-srb>"))
+        self.assertTrue(_pre312_fstring_violations(bad_cont_triple_rbrace, "<mutant-cont-trb>"))
+        self.assertTrue(_pre312_fstring_violations(bad_cont_lbrace, "<mutant-cont-lb>"))
+        self.assertTrue(_pre312_fstring_violations(bad_cont_nested_sq, "<mutant-cont-nsq>"))
+        self.assertTrue(_pre312_fstring_violations(bad_cont_nested_dq, "<mutant-cont-ndq>"))
+        self.assertTrue(_pre312_fstring_violations(bad_cont_after_fend, "<mutant-cont-fend>"))
         self.assertEqual(_pre312_fstring_violations(good_fstr, "<good>"), [])
 
     def test_rejects_post_310_stdlib_and_third_party_modules(self) -> None:
@@ -505,13 +683,8 @@ class PatchPackageTest(unittest.TestCase):
                 package.PackageDescriptor.from_dict(bad)
 
     def test_lifecycle_states_operations_and_rule6_mutations(self) -> None:
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            rc = package.engine_selftest()
-        self.assertEqual(rc, 0, buf.getvalue())
-        self.assertIn("0 failing", buf.getvalue())
-
-        # Also verify noop patch rejection & stray non-.patch file rejection
+        # Verify noop patch rejection & stray non-.patch file rejection
+        # (full 25+9 engine & order fixtures live in test_syzygy_gov_package.py)
         with tempfile.TemporaryDirectory() as tmp:
             tree = pathlib.Path(tmp)
             subj = pathlib.Path("doc.md")
@@ -553,7 +726,7 @@ class PatchPackageTest(unittest.TestCase):
         # 1. repin-tree-framing & 2. loaded-profile over replayed pre-act base
         with tempfile.TemporaryDirectory() as tmp:
             clean = pathlib.Path(tmp) / "clean"
-            tf._scratch(clean)
+            repin_tree_framing_scratch(clean)
             tf_built = tf.PACKAGE.build(clean)
             tf_committed = (repo_root / tf.OUT).read_text(encoding="utf-8")
             self.assertEqual(tf_built.manifest_text, tf_committed)
@@ -563,19 +736,9 @@ class PatchPackageTest(unittest.TestCase):
             lp_built = lp.PACKAGE.build(repo_root, base_overrides={lp.SUBJECT: reg_base})
             lp_committed = (repo_root / lp.OUT).read_text(encoding="utf-8")
             self.assertEqual(lp_built.manifest_text, lp_committed)
-            spec_text = (repo_root / lp.SPEC).read_text(encoding="utf-8")
-            lp_count, lp_failures = lp.run_domain_selftest(
-                reg_base, lp_built.proposed[lp.SUBJECT], spec_text, include_behaviour=False
-            )
-            self.assertGreaterEqual(lp_count, 100)
-            self.assertEqual(lp_failures, [])
 
-        # Unified v1.7 check path through PatchPackage & non-archived domain selftest
+        # Unified v1.7 check path through PatchPackage
         self.assertEqual(v17.check(repo_root), v17.PACKAGE.verify(repo_root)[0])
-        v17_buf = io.StringIO()
-        with redirect_stdout(v17_buf):
-            self.assertEqual(v17.selftest(), 0, v17_buf.getvalue())
-        self.assertIn("0 failing", v17_buf.getvalue())
 
         # 3. polaris-dossier-local-agent-mode-v1-7 over drafted base commit 243467c5f
         cand = repo_root / ".syzygy/governance/contracts/candidates/polaris-dossier-local-agent-mode-v1-7"
@@ -746,11 +909,25 @@ class ActRecorderTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing or invalid"):
                 recorder.load_phrase_acts(pa_sh)
 
-    def test_engine_selftest_passes(self) -> None:
-        results = recorder.engine_selftest()
-        self.assertGreaterEqual(len(results), 24)
-        failed = [name for name, ok in results if not ok]
-        self.assertEqual(failed, [], f"engine_selftest failures: {failed}")
+    def test_migrated_clis_refuse_selftest_flag(self) -> None:
+        import build_polaris_dossier_local_agent_mode_v1_7 as v17
+        import build_pwb_behavior_contract_repin_tree_framing as tf
+        import build_pwb_registry_loaded_profile_amendment as lp
+        import record_versioned_signoff as rvs
+
+        for label, entry in (
+            ("syzygy_gov.package", package.cli_main),
+            ("syzygy_gov.recorder", recorder.main),
+            ("record_versioned_signoff", rvs.main),
+            ("build_pwb_registry_loaded_profile_amendment", lp.main),
+            ("build_pwb_behavior_contract_repin_tree_framing", tf.main),
+            ("build_polaris_dossier_local_agent_mode_v1_7", v17.main),
+        ):
+            with self.subTest(cli=label):
+                err = io.StringIO()
+                with redirect_stderr(err), self.assertRaises(SystemExit) as ctx:
+                    entry(["--selftest"])
+                self.assertEqual(ctx.exception.code, 2, f"{label} --selftest exited {ctx.exception.code}")
 
     def test_golden_byte_identity_all_committed_shapes(self) -> None:
         import check_act_ledger
@@ -1167,13 +1344,13 @@ class ActRecorderTest(unittest.TestCase):
             # while copies == 2 — ONLY `copies != 1` catches it!
             with tempfile.TemporaryDirectory() as vs_dir:
                 vt = pathlib.Path(vs_dir)
-                recorder._init_temp_git(vt)
+                init_temp_git_repo(vt)
                 (vt / recorder.DECISIONS).mkdir(parents=True, exist_ok=True)
                 (vt / recorder.AGGREGATE_REL).write_text("# Record\n", encoding="utf-8")
                 (vt / "pkg/s").mkdir(parents=True, exist_ok=True)
                 (vt / "pkg/s/STUB-MANIFEST.txt").write_text("bytes\n", encoding="utf-8")
                 s_sha = digest.sha256_file(vt / "pkg/s/STUB-MANIFEST.txt")
-                c_sha = recorder._commit_all(vt, "init")
+                c_sha = git_commit_all(vt, "init")
                 r_rel = "docs/reviews/R-S-RAW.md"
                 (vt / r_rel).parent.mkdir(parents=True, exist_ok=True)
                 (vt / r_rel).write_text(

@@ -224,7 +224,7 @@ effective-spec composition and acceptance of the merged tree. The preflight
 leaves the checkout, refs and tags as they were.
 
 ```sh
-python3 -B scripts/test_adoption_collisions.py
+python3 -B scripts/tests/test_adoption_collisions.py
 ```
 
 ### CI time budget

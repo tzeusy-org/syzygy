@@ -11,43 +11,11 @@ _TESTS_DIR = str(_Path(__file__).resolve().parent)
 if _TESTS_DIR not in _sys.path:
     _sys.path.insert(0, _TESTS_DIR)
 
-from support import ensure_scripts_on_path, safe_test_id
+from support import CAP1_SPEC_DEPS_GOOD as GOOD, ensure_scripts_on_path, safe_test_id
 
 ensure_scripts_on_path()
 
 import build_capability_1_spec_dependencies as mod  # noqa: E402
-
-GOOD = """\
-### Requirement: CAP1-REQ-001 — Alpha
-
-body
-
-```yaml
-warrants:
-  primary: RFC1-1
-  doctrine: [VIS-2]
-  contracts: [RFC1-1, RFC1-10]
-  policies: []
-  decisions: []
-  topology: []
-  parent_requirements: []
-```
-
-### Requirement: CAP1-REQ-002 — Beta
-
-body
-
-```yaml
-warrants:
-  primary: SDR-36
-  doctrine: []
-  contracts: [RFC1-1]
-  policies: []
-  decisions: [SDR-36]
-  topology: []
-  parent_requirements: [CAP1-REQ-001]
-```
-"""
 
 FAIL_CASES: tuple[tuple[str, str, str], ...] = (
     (

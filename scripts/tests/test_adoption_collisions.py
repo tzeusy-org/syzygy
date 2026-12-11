@@ -9,7 +9,15 @@ import sys
 import tempfile
 import unittest
 
-from syzygy_gov.manifest import (
+_TESTS_DIR = str(Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
+
+from support import SCRIPTS_DIR, ensure_scripts_on_path  # noqa: E402
+
+ensure_scripts_on_path()
+
+from syzygy_gov.manifest import (  # noqa: E402
     ADOPTION_LEDGER_TITLE,
     ADOPTION_TABLE_DIVIDER,
     ADOPTION_TABLE_HEADER,
@@ -17,7 +25,7 @@ from syzygy_gov.manifest import (
 )
 
 
-CLI = Path(__file__).with_name("check_adoption_collisions.py").resolve()
+CLI = (SCRIPTS_DIR / "check_adoption_collisions.py").resolve()
 
 
 class GitComparisonTest(unittest.TestCase):
@@ -50,7 +58,7 @@ class GitComparisonTest(unittest.TestCase):
     def branch(self, name: str, base: str | None = None):
         self.git("switch", "-qc", name, self.start if base is None else base)
 
-    def append_row(self, identity: str, subject: str, description: str, tag: str = "—"):
+    def append_row(self, identity: str, subject: str, description: str, tag: str = "\u2014"):
         with self.ledger.open("a", encoding="utf-8") as target:
             target.write(
                 f"| {identity} | 2026-11-24 | `{subject}` | {description} | fixture | reverse fixture | {tag} |\n"
