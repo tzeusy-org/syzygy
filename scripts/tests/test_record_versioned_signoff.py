@@ -1518,6 +1518,7 @@ def load_tests(
             label="record_versioned_signoff",
             expected_count=181,
             width=3,
+            module=__name__,
         )
     )
     return suite

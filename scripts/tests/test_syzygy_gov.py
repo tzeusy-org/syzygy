@@ -145,6 +145,15 @@ def _pre312_fstring_violations(source: str, filename: str) -> list[str]:
 
     for tok in tokenize.generate_tokens(io.StringIO(source).readline):
         lineno = tok.start[0]
+        # Backslash line continuations inside {...} are consumed by tokenize;
+        # check before any token-specific early continue (fstart, fend, '{', '}')
+        # so continuations before '}', '{', or nested f-strings cannot bypass it.
+        if any(int(d) > 0 for _, d in stack) and tok.type != fmiddle and prev_end[0] < lineno:
+            for skipped_ln in range(prev_end[0], lineno):
+                if skipped_ln - 1 < len(lines) and lines[skipped_ln - 1].rstrip("\r\n").endswith("\\"):
+                    violations.append(
+                        f"{filename}:{skipped_ln}: line-continuation backslash in f-string expression"
+                    )
         if tok.type == fstart:
             for q, depth in stack:
                 if depth > 0 and q and q in tok.string:
@@ -185,15 +194,6 @@ def _pre312_fstring_violations(source: str, filename: str) -> list[str]:
             prev_end = tok.end
             continue
 
-        # Backslash line continuations inside {...} are consumed by tokenize;
-        # inspect any line boundary crossed within an active expression span.
-        if tok.type != fmiddle and prev_end[0] < lineno:
-            for skipped_ln in range(prev_end[0], lineno):
-                if skipped_ln - 1 < len(lines) and lines[skipped_ln - 1].rstrip("\r\n").endswith("\\"):
-                    violations.append(
-                        f"{filename}:{skipped_ln}: line-continuation backslash in f-string expression"
-                    )
-
         if tok.type == tokenize.COMMENT:
             violations.append(
                 f"{filename}:{lineno}: comment in f-string expression: {tok.string!r}"
@@ -204,7 +204,10 @@ def _pre312_fstring_violations(source: str, filename: str) -> list[str]:
                 f"{filename}:{lineno}: backslash in f-string expression: {tok.string!r}"
             )
 
-        if tok.type in (tokenize.NL, tokenize.NEWLINE) or "\n" in tok.string or "\r" in tok.string:
+        raw_nl_text = tok.string
+        if tok.type == fmiddle and not outer_active:
+            raw_nl_text = raw_nl_text.replace("\\\r\n", "").replace("\\\n", "")
+        if tok.type in (tokenize.NL, tokenize.NEWLINE) or "\n" in raw_nl_text or "\r" in raw_nl_text:
             for q, d in stack:
                 if int(d) > 0 and isinstance(q, str) and len(q) == 1:
                     violations.append(
@@ -351,13 +354,33 @@ class StdlibBoundaryTest(unittest.TestCase):
         bad_comment = 'x = f"""a {(\n    1 # comment\n)}"""\n'
         bad_single_nl = 'x = f"a {(\n    1 + 2\n)}"\n'
         bad_line_cont = 'x = f"""a {1 + \\\n2}"""\n'
-        good_fstr = 's = "hi\\n"\nx = f"a {fn(s)}"\ny = f"""a {d["k"]}"""\n'
+        bad_cont_single_rbrace = 'x = f"a {1 \\\n}"\n'
+        bad_cont_triple_rbrace = 'x = f"""a {1 \\\n}"""\n'
+        bad_cont_lbrace = 'x = f"""a {0 or \\\n{1: 2}}"""\n'
+        bad_cont_nested_sq = 'x = f"""a { \\\nf\'b\'}"""\n'
+        bad_cont_nested_dq = 'x = f\'\'\'a { \\\nf"b"}\'\'\'\n'
+        bad_cont_after_fend = 'x = f"""a {f\'b\' \\\n}"""\n'
+        good_fstr = (
+            's = "hi\\n"\n'
+            'x = f"a {fn(s)}"\n'
+            'y = f"""a {d["k"]}"""\n'
+            'z1 = f"a \\\n{1}"\n'
+            'z2 = f"""{1:a \\\nb}"""\n'
+            'z3 = f"""{1:a \\\n}"""\n'
+            'z4 = f"{1:a \\\n}"\n'
+        )
         self.assertTrue(_pre312_fstring_violations(bad_backslash, "<mutant-bs>"))
         self.assertTrue(_pre312_fstring_violations(bad_quote, "<mutant-q>"))
         self.assertTrue(_pre312_fstring_violations(bad_concat_quote, "<mutant-concat-q>"))
         self.assertTrue(_pre312_fstring_violations(bad_comment, "<mutant-comment>"))
         self.assertTrue(_pre312_fstring_violations(bad_single_nl, "<mutant-nl>"))
         self.assertTrue(_pre312_fstring_violations(bad_line_cont, "<mutant-cont>"))
+        self.assertTrue(_pre312_fstring_violations(bad_cont_single_rbrace, "<mutant-cont-srb>"))
+        self.assertTrue(_pre312_fstring_violations(bad_cont_triple_rbrace, "<mutant-cont-trb>"))
+        self.assertTrue(_pre312_fstring_violations(bad_cont_lbrace, "<mutant-cont-lb>"))
+        self.assertTrue(_pre312_fstring_violations(bad_cont_nested_sq, "<mutant-cont-nsq>"))
+        self.assertTrue(_pre312_fstring_violations(bad_cont_nested_dq, "<mutant-cont-ndq>"))
+        self.assertTrue(_pre312_fstring_violations(bad_cont_after_fend, "<mutant-cont-fend>"))
         self.assertEqual(_pre312_fstring_violations(good_fstr, "<good>"), [])
 
     def test_rejects_post_310_stdlib_and_third_party_modules(self) -> None:

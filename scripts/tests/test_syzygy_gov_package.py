@@ -421,6 +421,7 @@ def load_tests(
             label="syzygy_gov.package",
             expected_count=34,
             width=2,
+            module=__name__,
         )
     )
     return suite

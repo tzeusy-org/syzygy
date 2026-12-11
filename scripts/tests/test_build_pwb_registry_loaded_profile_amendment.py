@@ -405,6 +405,7 @@ def load_tests(
             label="build_pwb_registry_loaded_profile_amendment",
             expected_count=102,
             width=3,
+            module=__name__,
         )
     )
     return suite

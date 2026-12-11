@@ -433,6 +433,7 @@ def load_tests(
             label="build_pwb_behavior_contract_repin_tree_framing",
             expected_count=56,
             width=2,
+            module=__name__,
         )
     )
     return suite

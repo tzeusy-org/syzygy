@@ -65,7 +65,7 @@ untouched (11 earlier leaf ceremony scripts, including the declined lane B
 recorders/builders and Redis sitting simulators, were already retired in
 commit `4b8eca0bf`).
 
-Current kept inventory: **186 files** (131,688 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
+Current kept inventory: **186 files** (131,721 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
 
 ### Removed scripts (archived at `tooling-archive/2026-12`)
 
@@ -241,17 +241,17 @@ Current kept inventory: **186 files** (131,688 lines), plus **7 removed** (4,054
 | `test-inventory.mjs` | kept | 236 | Active optional static test-inventory tool adopted in A-204 (2026-11-24) | AGENT-ADOPTIONS.md (A-204) |
 | `test_spent_round_routing.py` | kept | 27 | Thin CG-1b path and import shim re-exporting RoutingTests from `scripts/tests/test_spent_round_routing_behavior.py` (GT-8, syzygy-bpyt.3.7) | docs/evidence/syzygy-bpyt-1-7/README.md, .syzygy/governance/contracts/candidates/scripts/build_task_router.py |
 | `tests/__init__.py` | kept | 8 | Stdlib unittest suite package for live governance tooling (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/README.md |
-| `tests/support.py` | kept | 284 | Shared temp-tree, temp-Git-repo, fixture, and mutation helpers for `scripts/tests/` (GT-8, syzygy-bpyt.3.4, syzygy-bpyt.3.7) | scripts/tests/*.py |
+| `tests/support.py` | kept | 288 | Shared temp-tree, temp-Git-repo, fixture, and mutation helpers for `scripts/tests/` (GT-8, syzygy-bpyt.3.4, syzygy-bpyt.3.7) | scripts/tests/*.py |
 | `tests/test_adoption_collisions.py` | kept | 264 | Unittest suite for `scripts/check_adoption_collisions.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, CONTRIBUTING.md, scripts/check_adoption_collisions.py |
 | `tests/test_build_capability_1_spec_dependencies.py` | kept | 117 | Unittest fixtures for `scripts/build_capability_1_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_capability_1_spec_dependencies.py |
 | `tests/test_build_directive_register.py` | kept | 201 | Unittest fixtures for `scripts/build_directive_register.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_directive_register.py |
 | `tests/test_build_evidence_index.py` | kept | 235 | Unittest fixtures for `scripts/build_evidence_index.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_evidence_index.py |
-| `tests/test_build_polaris_dossier_local_agent_mode_v1_7.py` | kept | 296 | Unittest fixtures for `scripts/build_polaris_dossier_local_agent_mode_v1_7.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/build_polaris_dossier_local_agent_mode_v1_7.py |
+| `tests/test_build_polaris_dossier_local_agent_mode_v1_7.py` | kept | 297 | Unittest fixtures for `scripts/build_polaris_dossier_local_agent_mode_v1_7.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/build_polaris_dossier_local_agent_mode_v1_7.py |
 | `tests/test_build_polaris_explanation_spec_dependencies.py` | kept | 79 | Unittest fixtures for `scripts/build_polaris_explanation_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_polaris_explanation_spec_dependencies.py |
 | `tests/test_build_polaris_project_wide_spec_dependencies.py` | kept | 59 | Unittest fixtures for `scripts/build_polaris_project_wide_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_polaris_project_wide_spec_dependencies.py |
 | `tests/test_build_project_status.py` | kept | 413 | Unittest fixtures for `scripts/build_project_status.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_project_status.py |
-| `tests/test_build_pwb_behavior_contract_repin_tree_framing.py` | kept | 442 | Unittest fixtures for `scripts/build_pwb_behavior_contract_repin_tree_framing.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/build_pwb_behavior_contract_repin_tree_framing.py |
-| `tests/test_build_pwb_registry_loaded_profile_amendment.py` | kept | 414 | Unittest fixtures for `scripts/build_pwb_registry_loaded_profile_amendment.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/build_pwb_registry_loaded_profile_amendment.py |
+| `tests/test_build_pwb_behavior_contract_repin_tree_framing.py` | kept | 443 | Unittest fixtures for `scripts/build_pwb_behavior_contract_repin_tree_framing.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/build_pwb_behavior_contract_repin_tree_framing.py |
+| `tests/test_build_pwb_registry_loaded_profile_amendment.py` | kept | 415 | Unittest fixtures for `scripts/build_pwb_registry_loaded_profile_amendment.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/build_pwb_registry_loaded_profile_amendment.py |
 | `tests/test_build_three_surface_poc_spec_dependencies.py` | kept | 83 | Unittest fixtures for `scripts/build_three_surface_poc_spec_dependencies.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/build_three_surface_poc_spec_dependencies.py |
 | `tests/test_check_act_ledger.py` | kept | 344 | Unittest fixtures for `scripts/check_act_ledger.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_act_ledger.py |
 | `tests/test_check_docs_review_campaign_partition.py` | kept | 344 | Unittest fixtures for `scripts/check_docs_review_campaign_partition.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_docs_review_campaign_partition.py |
@@ -261,11 +261,11 @@ Current kept inventory: **186 files** (131,688 lines), plus **7 removed** (4,054
 | `tests/test_check_polaris_response_ceiling_reading.py` | kept | 406 | Unittest fixtures for `scripts/check_polaris_response_ceiling_reading.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_polaris_response_ceiling_reading.py |
 | `tests/test_check_quotations.py` | kept | 137 | Unittest fixtures for `scripts/check_quotations.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/check_quotations.py |
 | `tests/test_polaris_reading_plan.py` | kept | 76 | Unittest suite for `scripts/polaris_reading_plan.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/polaris_reading_plan.py |
-| `tests/test_record_versioned_signoff.py` | kept | 1527 | Unittest fixtures for `scripts/record_versioned_signoff.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/record_versioned_signoff.py |
+| `tests/test_record_versioned_signoff.py` | kept | 1528 | Unittest fixtures for `scripts/record_versioned_signoff.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/record_versioned_signoff.py |
 | `tests/test_run_battery.py` | kept | 166 | Unittest fixtures for `scripts/run_battery.py` (GT-8, syzygy-bpyt.3.4) | scripts/battery.json, scripts/run_battery.py |
 | `tests/test_spent_round_routing_behavior.py` | kept | 180 | Unittest suite for `scripts/spent_round_routing.py` (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/spent_round_routing.py, scripts/test_spent_round_routing.py |
-| `tests/test_syzygy_gov.py` | kept | 1397 | Shared library, engine, and widened Python 3.10 stdlib/PEP-701 boundary unittest suite (GT-8, syzygy-bpyt.3.7, syzygy-bpyt.3.8) | scripts/battery.json, scripts/README.md |
-| `tests/test_syzygy_gov_package.py` | kept | 430 | Unittest fixtures for `scripts/syzygy_gov/package.py` engine and order invariants (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/syzygy_gov/package.py |
-| `tests/test_syzygy_gov_recorder.py` | kept | 376 | Unittest fixtures for `scripts/syzygy_gov/recorder.py` engine invariants (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/syzygy_gov/recorder.py |
+| `tests/test_syzygy_gov.py` | kept | 1420 | Shared library, engine, and widened Python 3.10 stdlib/PEP-701 boundary unittest suite (GT-8, syzygy-bpyt.3.7, syzygy-bpyt.3.8) | scripts/battery.json, scripts/README.md |
+| `tests/test_syzygy_gov_package.py` | kept | 431 | Unittest fixtures for `scripts/syzygy_gov/package.py` engine and order invariants (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/syzygy_gov/package.py |
+| `tests/test_syzygy_gov_recorder.py` | kept | 377 | Unittest fixtures for `scripts/syzygy_gov/recorder.py` engine invariants (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/syzygy_gov/recorder.py |
 | `timeout_census.mjs` | kept | 489 | Active Vitest timeout-census maintenance tool (syzygy-bpyt.4.41) | docs/evidence/syzygy-bpyt-4-31/ |
 | `validate_launch_administration.py` | kept | 3046 | Active battery / workflow / runtime / test script | scripts/battery.json |

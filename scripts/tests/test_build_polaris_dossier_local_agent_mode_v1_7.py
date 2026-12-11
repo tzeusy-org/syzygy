@@ -287,6 +287,7 @@ def load_tests(
             label="build_polaris_dossier_local_agent_mode_v1_7",
             expected_count=19,
             width=2,
+            module=__name__,
         )
     )
     return suite

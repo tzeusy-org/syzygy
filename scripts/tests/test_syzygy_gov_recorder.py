@@ -367,6 +367,7 @@ def load_tests(
             label="syzygy_gov.recorder",
             expected_count=25,
             width=2,
+            module=__name__,
         )
     )
     return suite

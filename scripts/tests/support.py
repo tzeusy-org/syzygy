@@ -225,6 +225,7 @@ def make_fixture_suite(
     label: str,
     expected_count: int | None = None,
     width: int = 3,
+    module: str | None = None,
 ) -> unittest.TestSuite:
     """Bind ``(name, passed)`` pairs into deterministic ``unittest.TestCase`` items."""
     if expected_count is not None and len(cases) != expected_count:
@@ -240,7 +241,10 @@ def make_fixture_suite(
 
         _test.__name__ = method_name
         _test.__doc__ = name
-        cls = type(class_name, (unittest.TestCase,), {method_name: _test})
+        namespace: dict[str, object] = {method_name: _test}
+        if module is not None:
+            namespace["__module__"] = module
+        cls = type(class_name, (unittest.TestCase,), namespace)
         suite.addTest(cls(method_name))
     return suite
 
