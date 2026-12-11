@@ -376,3 +376,7 @@ with an evidence-linked account of what changed and why.
   proving ground, the owner still learns projects through the old ritual and
   still cannot account for fleet days from Syzygy alone, the thesis — not the
   scope — is judged wrong and reformulated.
+
+## Maturity tier
+
+Maturity tier: personal-homelab
