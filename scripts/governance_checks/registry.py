@@ -110,6 +110,10 @@ class CheckRegistry:
         report_only=False,
     ):
         """Decorator registering a check family with mandatory owner and fixtures."""
+        if self._finalized:
+            raise RegistryError(
+                f"{check_id}: cannot register check after CheckRegistry.finalize()"
+            )
         if not isinstance(check_id, str) or not CHECK_ID_RE.match(check_id):
             raise RegistryError(
                 f"invalid check_id {check_id!r}; expected `CG-<digits>`"
@@ -127,6 +131,10 @@ class CheckRegistry:
         _validate_advisory(check_id, advisory_kind, advisory_reason)
 
         def decorator(fn):
+            if self._finalized:
+                raise RegistryError(
+                    f"{check_id}: cannot register check after CheckRegistry.finalize()"
+                )
             if not callable(fn):
                 raise RegistryError(f"{check_id}: check runner must be callable")
             self._specs[check_id] = CheckSpec(
@@ -225,7 +233,10 @@ class CheckRegistry:
         """Execute every registered check's fixtures and return [(name, ok), ...]."""
         cases = []
         for spec in self.ordered_checks():
-            produced_for_check = 0
+            if not spec.fixtures:
+                raise RegistryError(
+                    f"{spec.check_id}: declares zero selftest fixtures"
+                )
             for fx in spec.fixtures:
                 result = fx()
                 if (
@@ -252,11 +263,6 @@ class CheckRegistry:
                             f"yielded malformed case {item!r}"
                         )
                     cases.append((item[0], bool(item[1])))
-                    produced_for_check += 1
-            if produced_for_check == 0:
-                raise RegistryError(
-                    f"{spec.check_id}: produced zero selftest cases"
-                )
         return cases
 
 

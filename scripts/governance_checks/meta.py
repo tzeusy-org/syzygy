@@ -133,9 +133,32 @@ def _cg24_fixtures():
     reg_empty_fx.register(
         "CG-95", owner="mechanical", fixtures=(lambda: [],), order=95
     )(_dummy_runner)
+    reg_multi_empty_fx = CheckRegistry()
+    reg_multi_empty_fx.register(
+        "CG-96",
+        owner="mechanical",
+        fixtures=(_dummy_fixture, lambda: []),
+        order=96,
+    )(_dummy_runner)
     cases.append((
         "CG-24 registry selftest rejects fixture returning zero cases",
-        _raises(RegistryError, reg_empty_fx.collect_selftest_cases),
+        _raises(RegistryError, reg_empty_fx.collect_selftest_cases)
+        and _raises(RegistryError, reg_multi_empty_fx.collect_selftest_cases),
+    ))
+
+    reg_finalized = CheckRegistry()
+    deferred = reg_finalized.register(
+        "CG-97", owner="mechanical", fixtures=(_dummy_fixture,), order=97
+    )
+    reg_finalized.register(
+        "CG-98", owner="mechanical", fixtures=(_dummy_fixture,), order=98
+    )(_dummy_runner)
+    reg_finalized.finalize()
+    cases.append((
+        "CG-24 registry rejects registration after finalize",
+        _raises(RegistryError, lambda: reg_finalized.register(
+            "CG-99", owner="mechanical", fixtures=(_dummy_fixture,), order=99))
+        and _raises(RegistryError, lambda: deferred(_dummy_runner)),
     ))
     return cases
 

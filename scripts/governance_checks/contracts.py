@@ -400,7 +400,8 @@ def _cg17_fixtures():
         c, matrix="## RFC-0006 — x\n| `RFC6-1` | OS |\n| `RFC6-1` | OS |",
         modules=[])
     cases.append(("CG-17 double-routed clause detected",
-                  c.rows[0][0] == "FAIL"))
+                  c.rows[0][0] == "FAIL"
+                  and any("routed 2 times" in d for d in c.rows[0][4])))
 
     c = Cap()
     cg17_routing_completeness(c, matrix="## RFC-0006 — x\n| `RFC6-999` | OS |",

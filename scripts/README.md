@@ -55,7 +55,7 @@ untouched (11 earlier leaf ceremony scripts, including the declined lane B
 recorders/builders and Redis sitting simulators, were already retired in
 commit `4b8eca0bf`).
 
-Current kept inventory: **155 files** (126,073 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
+Current kept inventory: **155 files** (126,103 lines), plus **7 removed** (4,054 lines archived under `tooling-archive/2026-12` from `fc09e30c67f4c638ef100a710f738d294e206e72`).
 
 ### Removed scripts (archived at `tooling-archive/2026-12`)
 
@@ -164,13 +164,13 @@ Current kept inventory: **155 files** (126,073 lines), plus **7 removed** (4,054
 | `governance_checks/banners.py` | kept | 445 | Governance check family module: CG-4, CG-5, CG-8 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
 | `governance_checks/battery_and_boundaries.py` | kept | 408 | Governance check family module: CG-26, CG-28 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
 | `governance_checks/common.py` | kept | 249 | Shared governance-check paths, corpus I/O, and capture doubles (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/*.py, scripts/check_governance.py |
-| `governance_checks/contracts.py` | kept | 443 | Governance check family module: CG-13, CG-14, CG-17 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
+| `governance_checks/contracts.py` | kept | 444 | Governance check family module: CG-13, CG-14, CG-17 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
 | `governance_checks/currency.py` | kept | 378 | Governance check family module: CG-27 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
 | `governance_checks/hygiene.py` | kept | 445 | Governance check family module: CG-2, CG-3, CG-9, CG-10, CG-11, CG-12 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
 | `governance_checks/links.py` | kept | 554 | Governance check family module: CG-1 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
 | `governance_checks/measurements.py` | kept | 336 | Governance check family module: CG-18, CG-20, CG-21 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
-| `governance_checks/meta.py` | kept | 222 | Governance check family module: CG-24, CG-25 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
-| `governance_checks/registry.py` | kept | 341 | `@check` decorator, structural `CheckRegistry`, and `Results` reporter (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/*.py, scripts/check_governance.py |
+| `governance_checks/meta.py` | kept | 245 | Governance check family module: CG-24, CG-25 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
+| `governance_checks/registry.py` | kept | 347 | `@check` decorator, structural `CheckRegistry`, and `Results` reporter (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/*.py, scripts/check_governance.py |
 | `governance_checks/substrate.py` | kept | 462 | Governance check family module: CG-19 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
 | `governance_checks/vocabulary.py` | kept | 492 | Governance check family module: CG-16, CG-22, CG-23 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
 | `launch_gate_results.py` | kept | 3721 | Cited by path in 8 non-frozen doc(s) checked by CG-1b | launch-gate-pre-specifications.md, LAUNCH-GATE-v1.4-SEMANTIC-DELTA.md (+6 more) |
