@@ -54,10 +54,11 @@ def _fixture_root(tmp: Path) -> Path:
         mod.VISION,
     }
     base = Path(mod.ROOT) / mod.CANDIDATES
-    for pkg in os.listdir(base):
-        pdir = base / pkg / "proposed"
-        if pdir.is_dir():
-            rels |= {f"{mod.CANDIDATES}/{pkg}/proposed/{n}" for n in os.listdir(pdir) if n.endswith(".patch")}
+    if base.is_dir():
+        for pkg in os.listdir(base):
+            pdir = base / pkg / "proposed"
+            if pdir.is_dir():
+                rels |= {f"{mod.CANDIDATES}/{pkg}/proposed/{n}" for n in os.listdir(pdir) if n.endswith(".patch")}
     for rel in rels:
         dest = root / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
