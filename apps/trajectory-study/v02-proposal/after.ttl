@@ -1,0 +1,40 @@
+@prefix w: <https://ontological.tze.how/namespaces/syzygy/work#> .
+@prefix e: <https://example.org/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix op: <https://ontological.tze.how/namespaces/core/provenance#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+e:s2 a w:Snapshot ; w:profile "0.2" ; w:scope e:portfolio ; w:coverage w:Partial ;
+    w:observedAt "2026-05-02T00:00:00Z"^^xsd:dateTime ; prov:wasGeneratedBy e:c2 .
+e:c2 a prov:Activity ; op:sourceIdentity "example-portfolio" ; op:sourceRevision "2" .
+e:x a w:WorkItem ; w:issuer e:a ; w:nativeKind "issue" ; w:nativeId "0042" .
+e:y a w:WorkItem ; w:issuer e:b ; w:nativeKind "issue" ; w:nativeId "0042" .
+e:p a w:Project ; w:issuer e:a ; w:nativeId "delivery" .
+e:q a w:Project ; w:issuer e:a ; w:nativeId "review" .
+e:m1 a w:Membership ; w:project e:p ; w:item e:x ; w:role e:member .
+e:m2 a w:Membership ; w:project e:q ; w:item e:x ; w:role e:member .
+e:team a w:Actor ; w:issuer e:a ; w:nativeId "team-2" .
+e:gate a w:Milestone ; w:issuer e:a ; w:nativeId "launch" .
+e:goal a w:Outcome ; w:issuer e:a ; w:nativeId "activation" .
+
+e:ox a w:Observation ; w:snapshot e:s2 ; w:subject e:x ; w:context e:portfolio ;
+    rdfs:label "Provision accounts" ; w:displayKey "OPS-19" ; w:owner e:team ;
+    w:calendar e:civil ; w:plannedFinish "2026-05-18"^^xsd:date .
+e:oy a w:Observation ; w:snapshot e:s2 ; w:subject e:y ; w:context e:portfolio ;
+    rdfs:label "Verify addresses" ; w:displayKey "OPS-19" .
+e:o1 a w:Observation ; w:snapshot e:s2 ; w:subject e:x ; w:context e:m1 ;
+    rdfs:label "Provision accounts" ; w:status e:Ready .
+e:o2 a w:Observation ; w:snapshot e:s2 ; w:subject e:x ; w:context e:m2 ;
+    rdfs:label "Provision accounts" ; w:status e:InReview .
+e:og a w:Observation ; w:snapshot e:s2 ; w:subject e:gate ; w:context e:portfolio ;
+    rdfs:label "Launch" ; w:calendar e:civil ; w:targetStart "2026-05-15"^^xsd:date .
+e:out a w:Observation ; w:snapshot e:s2 ; w:subject e:goal ; w:context e:portfolio ;
+    rdfs:label "Self-service activation" ; w:criterion "An invited user can activate unaided" .
+
+e:r1 a w:Relation ; w:snapshot e:s2 ; w:context e:portfolio ;
+    w:from e:gate ; w:kind w:Requires ; w:to e:x ; w:timing w:FinishBeforeStart .
+e:r2 a w:Relation ; w:snapshot e:s2 ; w:context e:portfolio ;
+    w:from e:gate ; w:kind w:RequiredFor ; w:to e:goal .
+e:r3 a w:Relation ; w:snapshot e:s2 ; w:context e:portfolio ;
+    w:from e:y ; w:kind w:Candidate ; w:to e:goal .

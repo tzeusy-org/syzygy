@@ -1,0 +1,14 @@
+# Direct, necessary paths with a contradictory pair of intended dates.
+PREFIX w: <https://ontological.tze.how/namespaces/syzygy/work#>
+SELECT DISTINCT ?capture ?context ?work ?gate ?goal ?finish ?start WHERE {
+  ?dependency w:snapshot ?capture ; w:context ?context ; w:from ?gate ;
+              w:kind w:Requires ; w:to ?work ; w:timing w:FinishBeforeStart .
+  ?link w:snapshot ?capture ; w:context ?context ; w:from ?gate ;
+        w:kind w:RequiredFor ; w:to ?goal .
+  ?work a w:WorkItem .
+  ?gate a w:Milestone .
+  ?goal a w:Outcome .
+  ?a w:snapshot ?capture ; w:context ?context ; w:subject ?work ; w:calendar ?calendar ; w:plannedFinish ?finish .
+  ?b w:snapshot ?capture ; w:context ?context ; w:subject ?gate ; w:calendar ?calendar ; w:targetStart ?start .
+  FILTER (?finish > ?start)
+}

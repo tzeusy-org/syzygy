@@ -1,0 +1,71 @@
+[
+  {
+    "input": {
+      "rule": "https://ontological.tze.how/namespaces/syzygy/work#WorkItemByIssuer",
+      "key": [
+        {
+          "iri": "https://example.org/a"
+        },
+        {
+          "literal": {
+            "datatype": "http://www.w3.org/2001/XMLSchema#string",
+            "value": "issue"
+          }
+        },
+        {
+          "literal": {
+            "datatype": "http://www.w3.org/2001/XMLSchema#string",
+            "value": "0042"
+          }
+        }
+      ]
+    },
+    "entity": "https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2"
+  },
+  {
+    "input": {
+      "rule": "https://ontological.tze.how/namespaces/syzygy/work#WorkItemByIssuer",
+      "key": [
+        {
+          "iri": "https://example.org/b"
+        },
+        {
+          "literal": {
+            "datatype": "http://www.w3.org/2001/XMLSchema#string",
+            "value": "issue"
+          }
+        },
+        {
+          "literal": {
+            "datatype": "http://www.w3.org/2001/XMLSchema#string",
+            "value": "0042"
+          }
+        }
+      ]
+    },
+    "entity": "https://ontological.tze.how/entities/syzygy/WorkItem/d311d99710c15ed52da0c38e4c2448055f9c6ec8eb2d1699b81c59cebf98a6fc"
+  },
+  {
+    "input": {
+      "rule": "https://ontological.tze.how/namespaces/syzygy/work#WorkItemByIssuer",
+      "key": [
+        {
+          "iri": "https://example.org/a"
+        },
+        {
+          "literal": {
+            "datatype": "http://www.w3.org/2001/XMLSchema#string",
+            "value": "issue"
+          }
+        },
+        {
+          "literal": {
+            "datatype": "http://www.w3.org/2001/XMLSchema#string",
+            "value": "42"
+          }
+        }
+      ]
+    },
+    "entity": "https://ontological.tze.how/entities/syzygy/WorkItem/20d5da47460ad1cb8eb681024096306d02c2df5bd1450c8dc1c3f0f1842b6baa"
+  }
+]

@@ -2,6 +2,8 @@
 
 Open [index.html](index.html) locally in a browser. The file works offline, has no external dependencies and keeps filter choices in browser history for reload. The two snapshots are historical. Start on the strategic atlas. Select work and open the roadmap to follow its prerequisites and dependents. Use the workbench to remove a blocker hypothetically. The comparison follows you back to the atlas and text ledger until you clear it, select different work or change snapshots. Changing snapshots opens the new atlas at its starting item.
 
+[Explore the v0.2 ontology proposal](v02-proposal/README.md) for identity across captures, board-specific status and outcome exposure. The running atlas uses profile 1.
+
 ## Working with the atlas
 
 Select a work item beside the graph. Follow **blocks** from left to right.
