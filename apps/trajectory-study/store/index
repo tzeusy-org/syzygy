@@ -1,0 +1,152 @@
+#!/usr/bin/env -S python3 -I -B
+"""Apply one screened Trajectory 0.2 operation to an append-only study index."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from transport import HERE, OP, decode, encode, sandbox, support, triples
+
+W = "https://ontological.tze.how/namespaces/syzygy/work#"
+TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+GENERATED = "http://www.w3.org/ns/prov#wasGeneratedBy"
+RULES = json.loads((HERE.parent / "v02-proposal/rules.json").read_bytes())
+CLASSES = {r["rule"].removesuffix("ByIssuer"): r["rule"] for r in RULES}
+
+
+def unique_object(pairs):
+    if len(dict(pairs)) != len(pairs):
+        raise ValueError("duplicate JSON member")
+    return dict(pairs)
+
+
+def claims(rows, capture, source):
+    """Reconstruct the typed key inputs from screened RDF. The engine owns derivation."""
+    snapshots = [s for s, p, k, o in rows if (p, k, o) == (TYPE, "iri", W + "Snapshot")]
+    if snapshots != [capture] or support(rows) != source:
+        raise ValueError("capture or provenance mismatch")
+    activity, = [s for s, p, _, _ in rows if p == OP + "sourceIdentity"]
+    if (capture, GENERATED, "iri", activity) not in rows:
+        raise ValueError("unrelated activity")
+    fields = {}
+    for s, p, kind, value in rows:
+        if p in (W + "issuer", W + "nativeId", W + "nativeKind"):
+            if (s, p) in fields or kind != ("iri" if p == W + "issuer" else "literal"):
+                raise ValueError("invalid key term")
+            fields[s, p] = encode((s, p, kind, value))["o"]
+    keys = []
+    for s, p, kind, cls in rows:
+        if p == TYPE and kind == "iri" and cls in CLASSES:
+            terms = [fields.pop((s, W + "issuer"))]
+            if cls == W + "WorkItem":
+                terms.append(fields.pop((s, W + "nativeKind")))
+            terms.append(fields.pop((s, W + "nativeId")))
+            keys.append({"input": {"rule": CLASSES[cls], "key": terms}, "entity": s})
+    if fields:
+        raise ValueError("unclaimed key fields")
+    return keys
+
+
+def prepare(request):
+    if not isinstance(request, dict) or set(request) not in (
+        {"capture"}, {"withdraw", "source"}, {"capture", "source", "keys", "rows"}
+    ):
+        raise ValueError("invalid request")
+    capture = request.get("capture", request.get("withdraw"))
+    # Screen identifiers even on a read or a withdrawal without input triples.
+    meta = [[capture, TYPE, "iri", W + "Snapshot"]]
+    if "source" in request:
+        source = request["source"]
+        if not isinstance(source, dict) or set(source) != {"identity", "revision"}:
+            raise ValueError("invalid source")
+        meta.extend([[capture, OP + "sourceIdentity", "literal", source["identity"]],
+                     [capture, OP + "sourceRevision", "literal", source["revision"]]])
+    triples(meta)
+    if "rows" not in request:
+        return request, None
+    rows = triples(request["rows"])
+    keys = claims(rows, capture, source)
+    supplied = request["keys"]
+    if not isinstance(supplied, list) or sorted(supplied, key=lambda k: k["entity"]) != keys:
+        raise ValueError("key mismatch")
+    return {"capture": capture, "source": source, "keys": keys,
+            "triples": list(map(encode, rows))}, rows
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def execute(repo, store, request, expected):
+    # The enclosing directory is locked from head selection through publication.
+    history = sorted(store.glob("index-*"))
+    for seq, path in enumerate(history, 1):
+        if (not re.fullmatch(f"index-{seq:016d}-[a-f0-9]{{64}}[.]run[.]image", path.name)
+                or path.is_symlink() or not path.is_file()):
+            raise ValueError("invalid history")
+    with tempfile.TemporaryDirectory(dir=store) as tmp:
+        scratch = Path(tmp).resolve()
+        data = scratch / "data"
+        data.mkdir()
+        if history:
+            previous = data / "previous.run.image"
+            shutil.copyfile(history[-1], previous)
+            if not history[-1].name.endswith("-" + digest(previous) + ".run.image"):
+                raise ValueError("image digest mismatch")
+        payload = {"request": request, "sequence": str(len(history))}
+        (data / "input.json").write_text(json.dumps(payload, sort_keys=True))
+        raw = sandbox(repo, scratch, data, "index:0.2")
+        result = json.loads(raw, object_pairs_hook=unique_object)
+        if "withdraw" in request:
+            if result != []:
+                raise ValueError("incomplete withdrawal")
+            actual = []
+        else:
+            actual = triples([decode(t) for t in result])
+            if expected is not None and actual != expected:
+                raise ValueError("capture mismatch")
+        staged = data / "next.run.image"
+        if staged.is_symlink():
+            raise ValueError("invalid image")
+        if staged.exists():
+            if not staged.is_file() or set(request) == {"capture"}:
+                raise ValueError("unexpected image")
+            image = store / f"index-{len(history)+1:016d}-{digest(staged)}.run.image"
+            os.link(staged, image)
+        return actual
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("repo", type=Path)
+    cli.add_argument("store", type=Path)
+    cli.add_argument("request", type=Path)
+    args = cli.parse_args()
+    request, expected = prepare(json.loads(args.request.read_bytes(), object_pairs_hook=unique_object))
+    if expected is not None:
+        args.store.mkdir(parents=True, exist_ok=True)
+    lock = os.open(args.store, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        actual = execute(args.repo, args.store, request, expected)
+    finally:
+        os.close(lock)
+    print(json.dumps(actual, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError, RecursionError,
+            subprocess.SubprocessError):
+        raise SystemExit("Index refused the request, history or sandbox. No fallback storage used.")

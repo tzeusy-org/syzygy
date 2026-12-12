@@ -1,8 +1,13 @@
 # Trajectory · Choosing the next move
 
-Open [index.html](index.html) locally in a browser. The file works offline, has no external dependencies and keeps filter choices in browser history for reload. The two snapshots are historical. Start on the strategic atlas. Select work and open the roadmap to follow its prerequisites and dependents. Use the workbench to remove a blocker hypothetically. The comparison follows you back to the atlas and text ledger until you clear it, select different work or change snapshots. Changing snapshots opens the new atlas at its starting item.
+Open [index.html](index.html) locally in a browser. The file works offline, has no external dependencies and keeps filter choices in browser history for reload. The two Butlers captures are historical. The May examples are synthetic. Start on the strategic atlas. Select work and open the roadmap to follow its prerequisites and dependents. Use the workbench to remove a blocker hypothetically. The comparison follows you back to the atlas and text ledger until you clear it, select different work or change snapshots. Changing snapshots keeps the selected work if its resolved identity recurs. Otherwise the new capture opens at its starting item.
 
-[Explore the v0.2 ontology proposal](v02-proposal/README.md) for identity across captures, board-specific status and outcome exposure. The running atlas uses profile 1.
+[Explore the v0.2 ontology proposal](v02-proposal/README.md) for identity across captures, board-specific status and outcome exposure. The [persistent atlas](v02/README.md) uses the study subset of v0.2.
+
+Try **May 1** followed by **May 2**. Provision accounts stays selected as
+ENG-7 becomes OPS-19. A different issuer also uses OPS-19. Select
+**Self-service activation** for a three-day plan conflict, then
+**Address quality** for an example where calendar evidence is missing.
 
 ## Working with the atlas
 
@@ -18,8 +23,8 @@ filter** preserves a dependency. Comparisons use the full recorded slice.
 Changing snapshots clears filters and assumptions. No completion date,
 readiness or assignment is inferred.
 
-[Observed] The [RDF input contract](CONTRACT.md) and [Syzygy ontology](ontology.ttl)
-describe the study's source boundary. Both historical graphs were loaded
+[Observed] The original [RDF input contract](CONTRACT.md) and [Syzygy ontology](ontology.ttl)
+describe the historical source boundary. Both historical graphs were loaded
 through the Ontological engine and reopened from its SQLite test backend.
 The two samples keep the original screened titles and local blockers.
 At their pinned revisions the 13 and five items have 63 and 36 tag

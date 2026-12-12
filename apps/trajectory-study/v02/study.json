@@ -1,0 +1,44 @@
+[
+  {
+    "file": "../snapshots/butlers-07.nt",
+    "legacy": true,
+    "identity": "Butlers · Beads",
+    "capture": "https://tze.how/syzygy/butlers/observations/2026-12-07",
+    "issuers": [
+      "https://ontological.tze.how/namespaces/syzygy#LegacyIRI"
+    ],
+    "digest": "6d7d65296a27fdc8a9c2d7ce0467c1f01bee666b0b3a39d8d2ea5c55ba93b182"
+  },
+  {
+    "file": "../snapshots/butlers-12.nt",
+    "legacy": true,
+    "identity": "Butlers · Beads",
+    "capture": "https://tze.how/syzygy/butlers/observations/2026-12-12",
+    "issuers": [
+      "https://ontological.tze.how/namespaces/syzygy#LegacyIRI"
+    ],
+    "digest": "c2fa9432a8037c2a46bdb7fcf30c8e4e2e3358e2d9184aab12cbd1fa5f1037b8"
+  },
+  {
+    "file": "before.nt",
+    "identity": "example-portfolio",
+    "synthetic": true,
+    "capture": "https://example.org/s1",
+    "issuers": [
+      "https://example.org/a",
+      "https://example.org/b"
+    ],
+    "digest": "a5e253dc4e5c5edfe202c7294de14984c62cf7e5f314ea7ec5034200c50c5993"
+  },
+  {
+    "file": "after.nt",
+    "identity": "example-portfolio",
+    "synthetic": true,
+    "capture": "https://example.org/s2",
+    "issuers": [
+      "https://example.org/a",
+      "https://example.org/b"
+    ],
+    "digest": "556937fe7ac55933a39c75dcd69c180129db0ee978250077ab11df3b58520dbf"
+  }
+]
