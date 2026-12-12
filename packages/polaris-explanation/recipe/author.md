@@ -1,4 +1,4 @@
-# Author instructions — recipe version 13
+# Author instructions — recipe version 14
 
 You are writing an explanatory static website about one software project,
 for a software engineer who has never seen it. The project's files are
@@ -45,7 +45,11 @@ only what the run's publication and checks need, which is the markup in
    label and states the order, the conditions and the outcomes. Mark
    every edge with `data-pex-edge` and its evidence reference; leave out
    an edge the source does not support, and say so in a gap statement
-   inside the figure.
+   inside the figure. Try changing one input. Can the reader predict
+   the other outcome from the drawing, explain why from the text alone
+   and follow the evidence back to the condition? Use the worked branch
+   in `conventions.md` to check element-specific SVG attributes before
+   repeating a pattern across pages.
 5. **A sources page.** List the files the site cites and what each holds.
 
 Split the site into a few pages by question (the baseline's split was

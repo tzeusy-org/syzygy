@@ -634,7 +634,7 @@ describe('the shipped recipe carries the coach half (task 2.6)', () => {
     expect(writeCoachRecipe).toBeTypeOf('function');
   });
 
-  it('ships recipe version 13 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)', () => {
+  it('ships recipe version 14 with a 30-turn coach budget and turn-pacing instruction (syzygy-x0j4.42)', () => {
     const shipped = new URL('../../../../packages/polaris-explanation/recipe/', import.meta.url);
     const settings = JSON.parse(readFileSync(new URL('settings.json', shipped), 'utf8')) as {
       sessions: { coach: { wallClockSeconds: number; maxTurns: number } };
@@ -643,11 +643,11 @@ describe('the shipped recipe carries the coach half (task 2.6)', () => {
     const coach = readFileSync(new URL('coach.md', shipped), 'utf8').replace(/\s+/gu, ' ');
     expect(coach).toContain('Batch independent file reads into parallel tool calls and reserve your final turns to write `assessment.json` under `out/` before reaching the session turn limit.');
     for (const [file, heading] of [
-      ['author.md', '# Author instructions — recipe version 13'],
-      ['coach.md', '# Coach instructions — recipe version 13'],
-      ['conventions.md', '# Markup conventions — recipe version 13 (publication part)'],
-      ['reader-tasks.md', '# Fixed reader tasks — recipe version 13'],
-      ['repair.md', '# Repair instructions — recipe version 13'],
+      ['author.md', '# Author instructions — recipe version 14'],
+      ['coach.md', '# Coach instructions — recipe version 14'],
+      ['conventions.md', '# Markup conventions — recipe version 14 (publication part)'],
+      ['reader-tasks.md', '# Fixed reader tasks — recipe version 14'],
+      ['repair.md', '# Repair instructions — recipe version 14'],
     ] as const) {
       expect(readFileSync(new URL(file, shipped), 'utf8').split('\n', 1)[0], file).toBe(heading);
     }

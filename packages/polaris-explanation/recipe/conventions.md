@@ -1,4 +1,4 @@
-# Markup conventions — recipe version 13 (publication part)
+# Markup conventions — recipe version 14 (publication part)
 
 The one named place where an authored page says what a block is
 (`design.md`, "The recipe"). Publication and the checks read exactly
@@ -47,17 +47,31 @@ tasks 3.1 and 3.2).
 
 ## Figures
 
-A figure is one block:
+Keep the condition and both outcomes in the same figure. In this example
+the source checks for a cached value on line 2, returns it on line 3 and
+computes a value on line 4 otherwise. Use the subject's own labels and
+lines. Put `text-anchor` on each `<text>`. Putting it on a `<g>` refuses
+the entire page. A group can carry the evidence for the marks it holds.
 
 ```html
-<figure data-pex-figure="">
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 120">
-    <text x="10" y="20">Request</text>
-    …
+<figure id="lookup" data-pex-figure="" data-pex-kind="implementation">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100">
+    <text x="8" y="55" data-pex-ref="cache.py#L2">Look up key</text>
+    <g data-pex-ref="cache.py#L2-L3">
+      <path data-pex-edge="" d="M100 50 L150 22 H196" fill="none" stroke="#333"/>
+      <text x="154" y="17" text-anchor="middle">Hit</text>
+      <text x="204" y="27">Return cached value</text>
+    </g>
+    <g data-pex-ref="cache.py#L2-L4">
+      <path data-pex-edge="" d="M100 50 L150 78 H196" fill="none" stroke="#333"/>
+      <text x="154" y="73" text-anchor="middle">Miss</text>
+      <text x="204" y="83">Compute value</text>
+    </g>
   </svg>
-  <figcaption>What the figure shows, in one line</figcaption>
+  <figcaption>When does a lookup require computation?</figcaption>
   <div data-pex-text-equivalent="">
-    <ol><li>Request …</li> …</ol>
+    <p>Look up key. <span data-pex-condition="">Hit means the key is present.</span>
+      Return cached value on a Hit. Compute value on a Miss.</p>
   </div>
 </figure>
 ```
