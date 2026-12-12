@@ -89,7 +89,7 @@ describe('admission refuses by class', () => {
     ['a style attribute', page('<p style="color: red">x</p>'), ['unlisted-construct']],
     ['a style element', page('<style>p{}</style>'), ['unlisted-construct']],
     ['a details element', page('<details><summary>s</summary>x</details>'), ['unlisted-construct']],
-    ['a tabindex', page('<p tabindex="0">x</p>'), ['unlisted-construct']],
+    ['a tabindex', page('<p tabindex="0">x</p>'), ['reserved-for-shell']],
     ['a meta refresh', page('<p>x</p>', '<meta http-equiv="refresh" content="0; url=https://example.invalid/">\n'), ['external-load', 'unlisted-construct']],
     ['an unquoted attribute', page('<p class=a>x</p>'), ['unparseable']],
     ['a self-closed non-void element', page('<div/>x'), ['unparseable']],
@@ -409,6 +409,8 @@ describe('stylesheets are judged by the same list', () => {
     ['an unlisted property', 'p { float: left; }', ['unlisted-construct']],
     ['a value outside its list', 'p { display: none; }', ['unlisted-construct']],
     ['a pseudo-element', 'p::before { color: red; }', ['unlisted-construct']],
+    ['a forged scroll region', 'div { overflow-x: auto; }', ['reserved-for-shell']],
+    ['a clipped region', 'table { overflow-x: hidden; }', ['reserved-for-shell']],
     ['the shell\'s focus rule', 'a:focus-visible { outline: none; }', ['reserved-for-shell']],
     ['the shell\'s focus band', 'a { box-shadow: 0 0 0 2px #b3261e; }', ['reserved-for-shell']],
     ['!important', 'p { color: red !important; }', ['unlisted-construct']],
@@ -463,6 +465,20 @@ describe('publication', () => {
   ];
   const result = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c0ffee', recipeIdentity: 'r', constructs: list, authored });
 
+  it('honors a legacy recipe that lacks local scrolling without refusing its content', () => {
+    const legacy = JSON.parse(shipped.toString('utf8'));
+    legacy.shellOnly.html.attributes = legacy.shellOnly.html.attributes.filter((name: string) => name !== 'tabindex');
+    delete legacy.shellOnly.css.properties['overflow-x'];
+    delete legacy.shellOnly.css.properties.all;
+    const constructs = readConstructList(encode(JSON.stringify(legacy))) as ConstructList;
+    const old = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c0ffee', recipeIdentity: 'old', constructs, authored });
+    expect(old.files['shell.css']).toBe(SHELL_CSS);
+    expect(old.files['pages/a.html']).toContain('<svg');
+    expect(old.files['pages/a.html']).not.toContain('tabindex');
+    expect(result.files['pages/a.html']).toContain('data-pex="scroll" tabindex="0"');
+    expect(judgeStylesheet(encode(result.files['shell.css']!), list, 'shell')).toEqual([]);
+  });
+
   it('keeps every authored byte of an admitted page, in order, around the shell\'s marks', () => {
     const published = result.files['pages/a.html']!;
     let at = 0;
@@ -473,11 +489,18 @@ describe('publication', () => {
     }
     const read = readMarkup(published);
     if ('fault' in read) throw new Error(read.fault);
-    const cuts = [...elementsOf(read.children)].filter((element) => element.attributes.some((attribute) => attribute.name === 'data-pex-shell'))
-      .map((element) => [element.open.start, (element.close ?? element.open).end] as const);
+    const cuts: { start: number; end: number }[] = [];
+    for (const element of elementsOf(read.children)) {
+      if (element.attributes.some((attribute) => attribute.name === 'data-pex-shell')) {
+        cuts.push({ start: element.open.start, end: (element.close ?? element.open).end });
+      } else if (element.attributes.some((attribute) => attribute.name === 'data-pex' && attribute.value === 'scroll')) {
+        cuts.push(element.open, element.close!);
+      }
+    }
+    cuts.sort((a, b) => a.start - b.start);
     let shellless = '';
     let from = 0;
-    for (const [start, end] of cuts) {
+    for (const { start, end } of cuts) {
       if (start < from) continue;
       shellless += published.slice(from, start);
       from = end;

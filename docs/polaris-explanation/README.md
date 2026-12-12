@@ -247,11 +247,21 @@ check results. The policy identity changed. No coach ran.
 
 [Observed] After wrapping shell text, horizontal overflow at 390 CSS pixels
 fell from 40/40 page views to 2/40 in offline Chromium. Both remaining
-articles overflowed by the same amount with shell labels removed. Wide
-authored content remains open under `syzygy-lsqt`. At 1280 pixels both
+articles overflowed by the same amount with shell labels removed.
+At 1280 pixels both
 builds fit 40/40 views. Selected hashes matched the recorded identities.
 
-[Inferred] Keep v14. No supplement beat its baseline. Test whether
+[Observed] Replaying the eight archived first submissions with v15 in
+offline Chromium 159 removed document overflow on both remaining articles
+(`h2` and `w4`, previously 341 and 41 CSS pixels). Each article fit at
+390 and 1280 CSS pixels. Tab and Right Arrow brought every label and cell
+in the two affected articles into its scroll region's view at both widths
+(9 and 7 labels, 24 cells each). This checks geometry on desktop Chromium
+at two widths. Touch devices and human comprehension remain unmeasured.
+The [statement path experiment](FIRST-DRAFT.md#relay-development-check)
+compares evidence available to an author separately from these reader grades.
+
+[Inferred] Retain the v14 drafting strategy. No supplement beat its baseline. Test whether
 explaining a tie that changes the outcome helps readers predict a new
 case. Score finding a line separately from inferring it.
 

@@ -64,10 +64,10 @@
   },
   "shellOnly": {
     "html": {
-      "attributes": ["data-pex-shell", "data-pex-check", "data-pex", "data-pex-unknown", "data-pex-class", "data-pex-disclosure", "data-pex-provider"]
+      "attributes": ["tabindex", "data-pex-shell", "data-pex-check", "data-pex", "data-pex-unknown", "data-pex-class", "data-pex-disclosure", "data-pex-provider"]
     },
     "css": {
-      "properties": { "outline": "*", "outline-offset": "*", "box-shadow": "*", "position": "*", "z-index": "*" },
+      "properties": { "all": ["revert"], "overflow-x": ["auto"], "outline": "*", "outline-offset": "*", "box-shadow": "*", "position": "*", "z-index": "*" },
       "pseudoClasses": ["focus-visible"]
     }
   }

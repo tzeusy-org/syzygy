@@ -130,7 +130,12 @@ export function withoutShell(node: CheckerElement): CheckerElement {
     ...node,
     children: node.children
       .filter((child) => typeof child === 'string' || child.attributes['data-pex-shell'] === undefined)
-      .map((child) => (typeof child === 'string' ? child : withoutShell(child))),
+      .flatMap((child): CheckerNode[] => {
+        if (typeof child === 'string') return [child];
+        const clean = withoutShell(child);
+        // Publication adds the box, but what it contains is still authored and must compare exactly.
+        return child.attributes['data-pex'] === 'scroll' ? clean.children : [clean];
+      }),
   };
 }
 

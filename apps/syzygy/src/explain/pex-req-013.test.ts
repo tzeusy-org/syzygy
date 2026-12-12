@@ -136,6 +136,54 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
 
   const htmlFiles = (site: string): string[] => filesUnder(site).filter((name) => name.endsWith('.html'));
 
+  it.each([390, 1280])('keeps a wide table and diagram locally reachable by keyboard at %dpx (syzygy-lsqt)', async (width) => {
+    const wide = page('Turns', [
+      '<main><table><tr><th>Job</th><th>Priority</th><th>Outcome</th></tr><tr><td>A</td><td data-pex-ref="src/main.py#L1">3</td><td>Sent</td></tr></table>',
+      '<figure data-pex-figure="" data-pex-kind="implementation">',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 146" width="660" height="146" font-size="16">',
+      '<text x="8" y="78" data-pex-ref="src/main.py#L1">Start</text><text x="590" y="78">Finish</text></svg>',
+      '<figcaption>One turn</figcaption><p data-pex-text-equivalent="">Start then Finish</p></figure>',
+      FIGURE('Control', 'src/main.py#L1'), '</main>',
+    ].join('\n'), '<link rel="stylesheet" href="wide.css">');
+    const target = await runWithCandidate({ 'wide.html': wide, 'wide.css': 'table { width: 660px; } th { width: 210px; } main > div, figure > span { width: 960px; font-size: 1px; }' });
+    await withPage(async (tab) => {
+      await tab.setViewport(width, 820);
+      await tab.navigate(pathToFileURL(join(target.site, 'pages', 'wide.html')).href);
+      const layout = await tab.evaluate<number[]>(`[
+        document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        document.querySelector('table').offsetWidth, document.querySelector('svg').getBoundingClientRect().width,
+        document.querySelector('svg text').getScreenCTM().a,
+        document.querySelectorAll('svg')[1].parentElement.scrollWidth - document.querySelectorAll('svg')[1].parentElement.clientWidth
+      ]`);
+      expect(layout).toEqual([0, 660, 660, 1, 0]);
+      for (const [tag, first, last] of [['table', 'th', 'th:last-child'], ['svg', 'text', 'text:last-child']] as const) {
+        const box = `document.querySelector('${tag}').parentElement`;
+        for (let count = 0; count < 25 && !await tab.evaluate<boolean>(`document.activeElement === ${box}`); count += 1) {
+          await tab.press('Tab');
+        }
+        expect(await tab.evaluate(`document.activeElement === ${box} && getComputedStyle(document.activeElement).outlineStyle === 'solid'`)).toBe(true);
+        const visible = (selector: string) => tab.evaluate<boolean>(`(() => {
+          const region = ${box}.getBoundingClientRect();
+          const rect = document.querySelector('${tag} ${selector}').getBoundingClientRect();
+          return rect.width > 0 && rect.left >= region.left - 1 && rect.right <= region.right + 1;
+        })()`);
+        expect(await visible(first)).toBe(true);
+        expect(await visible(last)).toBe(width === 1280);
+        if (width === 390) {
+          for (let i = 0; i < 16; i += 1) {
+            const key = { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 };
+            await tab.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key });
+            await tab.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+          }
+          await expect.poll(() => visible(last), { timeout: 3000 }).toBe(true);
+          expect(await tab.evaluate('window.scrollX')).toBe(0);
+        }
+      }
+      expect(await tab.evaluate(`document.querySelector('[data-pex-text-equivalent]').innerText`)).toContain('Start then Finish');
+      expect(await tab.evaluate(`document.querySelector('td a').getAttribute('href')`)).toMatch(/^\.\.\/evidence\.html#pex-ref-/u);
+    });
+  }, 60_000);
+
   it('loads every published page offline with no failed load and no request outside the site', async () => {
     const pages = htmlFiles(run.site);
     expect(pages).toEqual(['disclosure.html', 'evidence.html', 'index.html', 'pages/a-opening.html', 'pages/b-detail.html', 'source.html']);

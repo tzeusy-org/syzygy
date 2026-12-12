@@ -1,4 +1,4 @@
-# Repair instructions — recipe version 14
+# Repair instructions — recipe version 15
 
 You are repairing an earlier version of an explanatory site. Its pages
 are under `candidate/`, the project's files under `source/`, and the

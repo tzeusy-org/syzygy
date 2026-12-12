@@ -28,7 +28,7 @@
 //   here. Every local resource a
 //   published page loads exists in the site, and every stop the navigation lists exists where it points (PEX-REQ-013). The
 //   capability cannot run a browser, so these checks are static. They stand in for the browser's behaviour as far as admission
-//   narrows what a page can do: no load from elsewhere, no script, no tabindex, no hiding property (display:none, visibility,
+//   narrows what a page can do: no load from elsewhere, no script, no authored tabindex, no hiding property (display:none, visibility,
 //   opacity, overflow, position), no author focus style, and the core's value rules (no transparent or translucent colour, no
 //   zero font size, width, height, line height or grid track, no negative value, no reversed direction, no background in the
 //   text's own colour; on an SVG presentation attribute, read decoded as a browser reads it, the same rules, and no transform
@@ -216,6 +216,14 @@ export const ROUTE_LABEL = 'Primary reading route';
 const AUTHORED_NAME = /^[a-z0-9][a-z0-9._-]*\.(html|css)$/u;
 /** A file name a browser would open as a page, in any folder and any case. */
 const READS_AS_PAGE = /\.html?$/iu;
+
+// Keep the native table and drawing size. Reset authored span/div styles on the new box only. The caption,
+// equivalent and evidence links after a drawing stay outside it, even when the reader pans to the far edge.
+const SCROLL_CSS = [
+  '[data-pex="scroll"] { all: revert !important; display: block !important; overflow-x: auto !important; max-width: 100% !important; }',
+  '[data-pex="scroll"]:focus-visible { outline: 3px solid #b3261e !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px #ffffff !important; }',
+  '',
+].join('\n');
 
 /** The shell's stylesheet. Focus is the shell's alone: no authored stylesheet may name `outline`, `box-shadow` or `:focus-visible`.
  * The focus ring is two-tone, a dark red outline outside a white band, so it shows on any one background an author may paint
@@ -428,6 +436,7 @@ interface ContractMark {
 }
 
 interface PageContext {
+  readonly scrollRegions: boolean;
   readonly nextReference: () => number;
   readonly source: AdmittedSource;
   /** The authorship statement, as the shell writes it on every page. */
@@ -585,10 +594,18 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
   const counters = { opening: 0, journey: 0, figure: 0, drawing: 0 };
   const inFigure = new Set<ElementNode>();
   for (const element of elementsOf(body.children)) {
+    const drawing = element.namespace === 'svg' && element.name === 'svg' && parentOf.get(element)?.namespace !== 'svg';
+    if (context.scrollRegions && (isHtml(element, 'table') || (drawing && inFigure.has(element)))) {
+      const tag = drawing ? 'span' : 'div';
+      insertions.push(
+        { at: element.open.start, text: `<${tag} data-pex="scroll" tabindex="0">` },
+        { at: element.close?.end ?? element.open.end, text: `</${tag}>` },
+      );
+    }
     // A drawing outside a figure marked data-pex-figure is a figure with no text equivalent: its check fails at the drawing, and
     // it is a stop of the route like every figure (syzygy-x0j4.17). Elements are visited in document order, so a marked figure's
     // drawings are in `inFigure` before they are reached.
-    if (element.namespace === 'svg' && element.name === 'svg' && parentOf.get(element)?.namespace !== 'svg' && !inFigure.has(element)) {
+    if (drawing && !inFigure.has(element)) {
       counters.drawing += 1;
       const detail = 'the drawing stands outside a figure marked data-pex-figure, so it has no text equivalent';
       const failed = failedMark('text-equivalent', detail);
@@ -1011,6 +1028,12 @@ export function publish(input: PublicationInput): Publication {
   const matched = new Set<string>();
 
   const list = 'fault' in input.constructs ? undefined : input.constructs;
+  // Older, explicitly selected recipes must still publish under their own closed lists.
+  const overflow = list?.shellOnly.css.properties.get('overflow-x');
+  const reset = list?.shellOnly.css.properties.get('all');
+  const scrollRegions = list?.shellOnly.htmlAttributes.has('tabindex') === true
+    && (overflow === '*' || overflow?.has('auto') === true)
+    && (reset === '*' || reset?.has('revert') === true);
   const stylesheets = new Map<string, readonly Finding[]>();
   const pages: AuthoredFile[] = [];
   for (const file of authored) {
@@ -1118,6 +1141,7 @@ export function publish(input: PublicationInput): Publication {
     const contract = readerContract(admitted.map((one) => ({ site: pagePath(one.file.path), document: one.document })), input.source);
     for (const { file, document } of admitted) {
       const outcome = publishPage(file.path, decodeUtf8(file.bytes)!, document, {
+        scrollRegions,
         nextReference: () => (referenceCount += 1),
         source: input.source,
         authorship,
@@ -1160,7 +1184,7 @@ export function publish(input: PublicationInput): Publication {
     withheld.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
     put(site.files, ENTRY_PAGE, entryPage(route, published, site.refused, withheld, input.disclosure, authorship, routeMarks));
     put(site.files, EVIDENCE_PAGE, evidencePage(input.commit, entries, input.disclosure, authorship));
-    put(site.files, SHELL_STYLESHEET, SHELL_CSS);
+    put(site.files, SHELL_STYLESHEET, scrollRegions ? SHELL_CSS + SCROLL_CSS : SHELL_CSS);
 
     const links = markLinks(site.files, site.notices);
     checks.push(...links.checks);
