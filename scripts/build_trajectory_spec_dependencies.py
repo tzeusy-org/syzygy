@@ -15,10 +15,15 @@ OUTPUT = CHANGE / "GOVERNING-DEPENDENCIES.md"
 
 def generate(text, poc):
     """Read OpenSpec ID and Source lines and check parents against the active POC."""
-    parents = set(re.findall(r"^### Requirement: (POC-REQ-\d+) — ", poc, re.M))
+    parents = re.findall(r"^### Requirement: (POC-REQ-\d+) — ", poc, re.M)
+    # A strict split alone can strand the first requirement in the preamble.
+    bodies = re.split(r"^### Requirement: ", text, flags=re.M)[1:]
+    for marker in (r"###\s*Requirement\b", r"ID\s*:", r"Source\s*:", r"```yaml", r"warrants\s*:"):
+        if len(re.findall(r"^[ \t]*" + marker, text, re.M)) != len(bodies):
+            raise ValueError(f"unassigned or malformed marker {marker}")
     requirements = []
     seen = set()
-    for body in re.split(r"^### Requirement: ", text, flags=re.M)[1:]:
+    for body in bodies:
         ids = re.findall(r"^ID: (REQ-trajectory-work-surface-\d{3})$", body, re.M)
         sources = re.findall(r"^Source: (\S+) and the warrants below$", body, re.M)
         blocks = base.BLOCK_RE.findall(body)
@@ -39,8 +44,8 @@ def generate(text, poc):
             raise ValueError(f"{rid} expected six warrant lists")
         if sources[0] not in warrants["contracts"]:
             raise ValueError(f"{rid} source absent from contracts")
-        if not set(warrants["parent_requirements"]) <= parents:
-            raise ValueError(f"{rid} unknown POC parent")
+        if any(parents.count(ref) != 1 for ref in warrants["parent_requirements"]):
+            raise ValueError(f"{rid} unknown POC parent or ambiguous reference")
         requirements.append((rid, warrants))
     if not requirements:
         raise ValueError("no Trajectory requirements")

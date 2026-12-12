@@ -23,9 +23,14 @@ class TrajectoryDependencies(unittest.TestCase):
             ("POC-REQ-040,", "POC-REQ-999,", "unknown POC parent"),
             ("  policies: []", "  policies: []\n  policies: []", "duplicate warrant field"),
             ("  policies: []", "  policies: none", "six warrant lists"),
-            ("warrants:", "bad:", "invalid warrants"),
+            ("warrants:", "bad:", "malformed marker"),
+            ("### Requirement: ", "### Requirement:", "malformed marker"),
+            ("ID: ", "ID: invalid\nID: ", "malformed marker"),
+            ("Source: ", "Source: invalid\nSource: ", "malformed marker"),
         ]:
             with self.subTest(old=old, new=new):
                 self.assertIn(old, spec)
                 with self.assertRaisesRegex(ValueError, error):
                     mod.generate(spec.replace(old, new, 1), poc)
+        with self.assertRaisesRegex(ValueError, "ambiguous reference"):
+            mod.generate(spec, poc + "\n" + poc)

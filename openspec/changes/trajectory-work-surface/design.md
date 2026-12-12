@@ -154,3 +154,14 @@ candidate mapping examples. They authorize no mapping file.
 [Observed] The [consequence map](CONTRACT-COVERAGE.md) includes later-stage
 boundaries separately. [Unknown] The proving project's actual warrant
 coverage, effective mappings and observed coordinator use.
+
+## Validation limits
+
+[Observed] The [declaration review](DEPENDENCIES-REVIEW-RAW.md) at
+`fbbe68018` found malformed markers could drop a row. The generator now
+checks their populations before parsing and rejects ambiguous parents.
+[Observed] The Butlers Git trees at `3b293a52a5`, `e6f6e7100e` and
+`1bd89289d3` contain neither the RFC3-4 declaration nor the RFC3-19 work
+namespace. [Unknown] The location of a separate governing repository and
+a qualifying Commission at either evaluation. Preserve the broken join
+until independent evidence supports it.
