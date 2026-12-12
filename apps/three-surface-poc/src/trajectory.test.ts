@@ -249,7 +249,11 @@ describe('Trajectory dependency eligibility (POC-REQ-062)', () => {
     const hub = model.trajectory.eligibility.deferredLinks?.['bu-hub'];
     expect(hub?.prerequisites.map((link) => link.id)).toEqual(['bu-p1', 'bu-p2', 'bu-p3', 'bu-p4']);
     expect(hub?.dependents.map((link) => link.id)).toEqual(['bu-d1', 'bu-d2', 'bu-d3', 'bu-d4', 'bu-d5']);
-    const card = cardBody(trajectoryView(model, 'status=deferred'), 'bu-hub');
+    const html = trajectoryView(model, 'status=deferred');
+    const card = cardBody(html, 'bu-hub');
+    // The fourth dependent can reach the hub, but falls outside its card prefix.
+    expect(linkedIds(cardBody(html, 'bu-d4'), 'prerequisite')).toEqual(['bu-hub']);
+    expect(model.trajectory.eligibility.deferredLinks?.['bu-d4']?.prerequisites).toEqual([{ id: 'bu-hub', page: 1 }]);
     expect(linkedIds(card, 'prerequisite')).toEqual(['bu-p1', 'bu-p2', 'bu-p3']);
     expect(linkedIds(card, 'deferred-dependent')).toEqual(['bu-d1', 'bu-d2', 'bu-d3']);
     expect(card).toContain('1 more');

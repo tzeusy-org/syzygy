@@ -2012,9 +2012,10 @@ The machine field `trajectory.eligibility.deferredLinks` SHALL contain exactly t
 
 #### Scenario: A busy junction remains traversable
 
-- **WHEN** four deferred items require D and deferred D requires five distinct targets including one on a different page in the visible prefix of the list
+- **WHEN** four deferred items require D and deferred D requires five distinct targets including a cross-page pair visible in both three-entry prefixes
 - **THEN** D links the first three in each direction with one more dependent and two more prerequisites, while the machine carries all nine pairs
-- **AND** following a cross-page link and its inverse reaches the exact cards without scripts on either mount
+- **AND** following that cross-page link and its inverse reaches the exact cards without scripts on either mount
+- **AND** the fourth dependent can link to D even though D omits that inverse link from its card and preserves it in the machine answer
 
 ```yaml
 warrants:

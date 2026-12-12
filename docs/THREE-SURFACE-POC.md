@@ -287,7 +287,9 @@ eligibility reason remains visible when a separate edge is unresolved.
 
 Follow **Recorded prerequisites** from deferred work and **Deferred
 dependents** back from each known target. Cards show up to three links per
-direction and count any remainder. The machine answer lists every pair at
+direction and count any remainder. You can follow a link back from the
+target card only when the reverse link is also among its first three.
+The machine answer lists every pair at
 `trajectory.eligibility.deferredLinks` when present. An unresolved edge
 can leave eligibility undetermined while a known link remains visible.
 Clearing a dependency alone cannot lift a deferral.

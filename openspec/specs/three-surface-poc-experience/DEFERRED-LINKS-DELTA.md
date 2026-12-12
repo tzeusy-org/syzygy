@@ -17,7 +17,7 @@ blocked lists retain their separate size concern (syzygy-262m).
 | Obligation | Disposition |
 | --- | --- |
 | Preserve known deferred edges through partial uncertainty, withhold unproven edges | Covered by POC-REQ-062, deferral case and existing refusal cases |
-| Follow each edge either way without affecting dispatch | Covered by POC-REQ-062, deferral and junction cases |
+| Follow each displayed link without affecting dispatch, with round trips for mutually visible pairs | Covered by POC-REQ-062, deferral and junction cases |
 | Share complete identities and pages, disclose bounded card lists and omissions | Covered by POC-REQ-062, junction case |
 
 [Inferred] Three declared obligations, three covered. Carry the existing
@@ -40,3 +40,9 @@ No new source, permission, persisted record, or evaluation. Regenerate
 the [union](GOVERNING-DEPENDENCIES.md) for the changed source digest.
 Revert projection, rendering, checks and specification together using the
 adoption row. The offline study and archived specifications stay intact.
+
+[Observed] [Independent review](../../../docs/reviews/TRAJECTORY-DEFERRED-LINKS-RAW.md)
+returned REVISE on `2b97d7fb0`. The amended junction case and guide
+limit round trips to mutually visible pairs. The test follows the fourth
+dependent back to the hub and checks the inverse omission independently.
+The projection and renderer are unchanged since review.
