@@ -53,6 +53,61 @@ reason and resolution route travel through navigation and queries.
 Keep personal experiments outside project truth (VIS-6). Free-form
 simulation, durable scenario editing and promotion need separate analysis.
 
+## Record shapes to test before adoption
+
+[Inferred] RFC8 §7 delegates four physical shapes and the starting
+mapping to the successor. Exercise these candidate inputs at an
+isolated governance root. An observation reads the plane stamp and
+class versions together. No fixture grants authority.
+
+Use UTF-8 JSON objects under the work namespace, grouped by the
+directory below. A file name is a locator. Each object carries
+`schema` (integer 1), `project`, `id`, `actor` (nonempty scoped identity
+strings) and `at` (UTC instant). Fields below are required except where
+conditional. A reference is a nonempty canonical identity string.
+Brackets denote duplicate-free arrays of references. A revision pairs
+a warranted reference with its exact immutable version.
+
+| Directory | Additional fields | Acceptance boundary |
+|---|---|---|
+| plans | proposal, warrant, revision, group, compatible[], children[], state, approval when approved | The ID is the execution-intent Proposal. Resolve its Decision before treating the proposal as approved. Children are distinct Proposals. No compatibility follows from omission. |
+| queue | proposal, approval, position (positive integer) | The act references an approved Proposal. Tied positions require correction. No queue act schedules work. |
+| commissions | proposal, items[], revision, supersedes[] | The kernel identity binds the proposal, nonempty scheduler ID set and pinned revision. The revision must match the warrant. A recovery names the adjudicated orphan. Keep the commissioning evaluation alongside this record. |
+| compactions | summarized[], discarded[], queryable[], policy | Resolve preservation entries to retained artifacts and the governing retention policy. Never infer work status from these arrays. |
+
+[Inferred] The pre-commission plan state uses RFC1-31. The immutable
+Commission makes it terminal. Never accept duplicate keys or identities,
+unknown fields, malformed types or records with missing required fields as
+partial proof. Preserve valid independent facts and expose the broken
+join. Newer unsupported versions prevent writes and downgrade. For older
+planes require the declared migration path. Only an explicit reviewed,
+revertible migration naming the exact adopted target version can write.
+Compare identity, adoption, attribution, times, consent scope, dismissals,
+expiry, evidence digests and citation targets before and after (RFC3-22–25).
+Execution Records keep their own RFC4-18/19 envelope.
+
+### Starting Beads mapping for the paired cases
+
+[Inferred] Use the seven POC raw statuses. This proposal has no effect
+until adopted for the project under RFC3-16(a). First test mapping
+coverage, then admitted merge, then remaining conditions. Preserve the
+POC-REQ-062 eligibility column independently.
+
+| Raw | Without an admitted merge |
+|---|---|
+| open | With complete inputs, planned for an unmet edge and ready only for proven dispatch eligibility. Missing required inputs give eligibility-undetermined. |
+| deferred | Planned with freeze reason when inputs resolve. With unreadable eligibility inputs preserve the freeze and expose eligibility-undetermined. |
+| blocked | Blocked with all supported causes or cause Unknown alone. |
+| in_progress | For a claim with an assignee apply the timed signal cases in 009. Do not invent an assignee or worker. |
+| closed | Closed-unmerged with coverage and closure reason. |
+| pinned, hooked | Keep raw. Leave unmapped until a project declares semantics. |
+
+[Unknown] A missing assignee has no confirmed activity derivation.
+Test it as an uncovered mapping condition in the draft, preserving the raw
+value and route. An exact-head open review lane uses the distinct review
+derivation in 009. No project-specific bound, adoption or permission to
+dispatch follows from this table.
+
 ## What survives from the POC
 
 [Inferred] Proposed dispositions only. Preserve existing IDs and tests

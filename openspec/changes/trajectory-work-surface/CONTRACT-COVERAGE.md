@@ -38,6 +38,7 @@ binds only its own scope. No reviewed N/A is claimed here.
 | RFC8-8 | Known adapter creator and missing C create a pinned Contradiction and suspend conclusion | 002 |
 | RFC8-8 | Other creator and unknown creator differ on orphan-check certainty | 002 |
 | RFC8-8 | Independent adjudication and a superseding reference are required after partial failure | 002 |
+| RFC8-8 | Merge without Commission preserves external versus orphan routing | 006 |
 | RFC8-9 | Polaris and Trajectory agree on the plan, but only Polaris adopts intent | 005 |
 | RFC8-10 | One immutable proposal, item set and intent revision join with commissioning evaluation alongside | 003 |
 | RFC8-10 | Missing or incomplete record supplies no Commission or evidence of worker action | 002, 003 |
@@ -55,6 +56,7 @@ binds only its own scope. No reviewed N/A is claimed here.
 | RFC8-13 | Missing, stale, boundary and future signals use the effective bound | 009 |
 | RFC8-13 | Terminal closure preserves incomplete merge coverage | 006 |
 | RFC8-13 | Projection from a qualifying reconciled verdict | 011 · V1 |
+| RFC8-13 | Raw open, eligibility blocked and normalized planned coexist at one evaluation | 009 |
 | RFC8-14 | Raw spelling remains queryable and uncovered rows route to a mapping remedy | 006, 009 |
 | RFC8-15 | Covered negative, unresolved merge and joined merge preserve closure separately | 006 |
 | RFC8-16 | No effective bound and no qualifying signal have different routes | 009 |
@@ -62,6 +64,7 @@ binds only its own scope. No reviewed N/A is claimed here.
 | RFC8-16 | A winning merge retains activity limitations | 009 |
 | RFC8-17 | All four resolving causes survive filtering. Unknown alone represents an empty set | 004 |
 | RFC8-17 | A comparison removes only selected edges and counts a dependent once | 004 |
+| RFC8-17 | Two exclusive overlays affect disjoint dependents and keep the same unresolved constraint | 005 |
 | RFC8-18 | Declared estimates and derived cost retain different evidence classes | 007 |
 | RFC8-18 | Elapsed, active and blocked time differ. Multi-cause intervals are counted once | 007 |
 | RFC8-18 | Tokens, costs, attempts, review, CI, rework and touched scope cannot become one score | 007 |
@@ -88,6 +91,7 @@ binds only its own scope. No reviewed N/A is claimed here.
 | RFC8-31 | Kernel identities, one drawer and explicit context survive every URL, query and return | 005, 008 |
 | RFC8-31 | Each selection returns one of nine outcomes with the corresponding disclosure | 008 |
 | RFC8-31 | Text preserves every tuple. Keyboard reaches the chain, runs and evidence | 008 |
+| RFC8-31 | Whole-project Base is the default selection in both channels | 008 |
 | RFC8-32 | Authoring boundary. Confirm approved coverage or reviewed, adopted N/A for each consequence before implementation | Open · adoption |
 
 ## What would falsify readiness

@@ -143,6 +143,11 @@ Scope: v1-mandatory
 - **AND** commissioning establishes neither materialization nor verification
 - **AND** an incomplete C missing any required field cannot supply the join
 
+#### Scenario: A later writer presents a record the reader cannot interpret
+- **WHEN** a work plane uses a newer unsupported version or a supported Commission contains a mismatched revision, empty item set or duplicate key
+- **THEN** expose the unreadable version or malformed record without accepting a partial join or losing independent observed work
+- **AND** no read migrates or downgrades the plane, and a newer unsupported version permits no write
+
 #### Scenario: A commit is weak evidence of a link
 - **WHEN** a pinned history contains exact item token W and a longer near miss, an Execution Record for W, a linked PR, an admitted merge and no verdict
 - **THEN** traverse warrant, approved plan, Commission, W, run, commit, PR and merge in either direction with each relation's basis and fidelity
@@ -153,7 +158,7 @@ Scope: v1-mandatory
 ```yaml
 warrants:
   doctrine: [VIS-2, VIS-3, VIS-5, SEC-5]
-  contracts: [RFC1-25, RFC1-29, RFC2-24, RFC4-11, RFC4-15, RFC4-22, RFC8-4, RFC8-7, RFC8-10, RFC8-21, RFC8-22]
+  contracts: [RFC1-25, RFC1-29, RFC2-24, RFC3-19, RFC3-22, RFC3-23, RFC3-24, RFC3-25, RFC4-11, RFC4-15, RFC4-22, RFC8-4, RFC8-7, RFC8-10, RFC8-21, RFC8-22]
   policies: []
   decisions: [SDR-7, SDR-18]
   topology: []
@@ -212,6 +217,12 @@ Scope: v1-mandatory
 - **THEN** resolution returns `incompatible-scenario` and offers each alternative separately
 - **AND** the base evaluation and scheduler remain unchanged
 
+#### Scenario: Compare two routes without pooling their benefits
+- **WHEN** Base at E has active task T, X waiting on R and D, Y waiting on S and D, and exclusive plans P and Q proposing to remove R and S respectively
+- **THEN** P alone names only X as directly affected with D remaining, and Q alone names only Y with D remaining
+- **AND** each selection gives the same E and its own proposal identity, assumption, supporting relation and unresolved D
+- **AND** T's activity is unchanged, neither path advances the destination as a fact or grants authority, and returning to Base restores both original blocker sets
+
 #### Scenario: Return from proposed structure
 - **WHEN** the owner follows a compatible proposal from Trajectory to Orrery and returns
 - **THEN** each selection names the original evaluation and proposal set and marks proposed structure as proposed
@@ -233,7 +244,7 @@ Scope: v1-mandatory
 ```yaml
 warrants:
   doctrine: [VIS-1, VIS-4, VIS-5, VIS-6]
-  contracts: [RFC1-27, RFC1-29, RFC1-31, RFC4-5, RFC4-16, RFC6-5, RFC6-24, RFC6-25, RFC8-2, RFC8-3, RFC8-7, RFC8-8, RFC8-9, RFC8-10, RFC8-11, RFC8-23, RFC8-31]
+  contracts: [RFC1-27, RFC1-29, RFC1-31, RFC4-5, RFC4-16, RFC6-5, RFC6-24, RFC6-25, RFC8-2, RFC8-3, RFC8-7, RFC8-8, RFC8-9, RFC8-10, RFC8-11, RFC8-17, RFC8-23, RFC8-31]
   policies: []
   decisions: [SDR-7, SDR-18]
   topology: []
@@ -248,9 +259,15 @@ Source: RFC8-30 and the warrants below
 Scope: v1-mandatory
 
 #### Scenario: Active claim and admitted merge coincide
-- **WHEN** an in-progress claim with a covered mapping, assignee and current progress signal also has an admitted same-item merge and lacks reconciliation evidence
+- **WHEN** Commission C pins approved P, W and warranted revision I, and W has a mapped in-progress claim with assignee, qualifying commit at 95 under bound 10 at E=100, an admitted same-item merge and no admitted verdict
 - **THEN** the normalized state is `merged` while the tracker claim and signal remain inspectable
 - **AND** the chain counts one pending absence outside claim reasons, expandable to item, merge and warranted revision with the route to run reconciliation, and the destination receives no satisfaction verdict
+
+#### Scenario: An admitted merge survives the loss of its warrant link
+- **WHEN** the same captured claim and merge are present for W but a complete search finds no matching Commission
+- **THEN** retain normalized `merged` and the merge evidence with a broken warrant link, without a pinned revision, invented pending chain or satisfaction verdict
+- **AND** scheduler attribution to the adapter creates an unfilterable orphan Contradiction with suspended conclusion and adjudication route
+- **AND** repeating with an external creator instead yields counted Unknown provenance with the warrant route and no orphan
 
 #### Scenario: Unmapped status with the same merge
 - **WHEN** the effective mapping omits the item's raw status and its admitted merge is available
@@ -282,7 +299,7 @@ Scope: v1-mandatory
 ```yaml
 warrants:
   doctrine: [VIS-1, VIS-2, VIS-3]
-  contracts: [RFC2-18, RFC2-19, RFC2-19(a), RFC4-11, RFC4-22, RFC4-27, RFC8-2, RFC8-4, RFC8-12, RFC8-13, RFC8-14, RFC8-15, RFC8-16, RFC8-28, RFC8-29, RFC8-30]
+  contracts: [RFC2-18, RFC2-19, RFC2-19(a), RFC4-11, RFC4-22, RFC4-27, RFC8-2, RFC8-4, RFC8-8, RFC8-10, RFC8-12, RFC8-13, RFC8-14, RFC8-15, RFC8-16, RFC8-22, RFC8-23, RFC8-28, RFC8-29, RFC8-30]
   policies: []
   decisions: [SDR-12, SDR-34]
   topology: []
@@ -363,6 +380,11 @@ Scope: v1-mandatory
 - **THEN** the page, text and query show the historical evaluation's status with visible staleness and historical context
 - **AND** the current status remains separately reachable
 
+#### Scenario: Opening without an explicit selection
+- **WHEN** the reader and coordinator open the same project at E without a saved selection
+- **THEN** both answer for the whole project in Base with no board filter, the atlas as the human opening, and matching populations including unlinked work
+- **AND** if a board orders columns, terminal and absence values sit outside the apparent progression and raw columns retain the queryable normalized state
+
 #### Scenario: Resolve every selection once
 - **WHEN** a checker requests a present identity, an absent-at-E identity, a retired identity, Unknown claims, a surface without a projection, screened content, a source lacking consent, a dangling identity and incompatible proposals
 - **THEN** the respective outcomes are `resolved`, `resolved-absent`, `retired`, `unknown`, `not-applicable`, `excluded`, `unconsented`, `unresolvable` and `incompatible-scenario`
@@ -372,7 +394,7 @@ Scope: v1-mandatory
 ```yaml
 warrants:
   doctrine: [VIS-1, VIS-2, VIS-3, SEC-5]
-  contracts: [RFC6-1, RFC6-5, RFC6-14, RFC6-15, RFC6-17, RFC6-18, RFC6-19, RFC6-24, RFC6-25, RFC8-28, RFC8-31]
+  contracts: [RFC6-1, RFC6-5, RFC6-13, RFC6-14, RFC6-15, RFC6-17, RFC6-18, RFC6-19, RFC6-24, RFC6-25, RFC8-12, RFC8-28, RFC8-31]
   policies: []
   decisions: []
   topology: []
@@ -392,6 +414,12 @@ Scope: v1-mandatory
 - **AND** the open dependent retains the dependency cause while explicit blocked status with the same edge stays blocked
 - **AND** moving to H2 invalidates H's review verdict and no lock establishes reviewer activity
 - **AND** changing the live scheduler after E cannot change an answer at E or cause a live readiness lookup
+
+#### Scenario: One item has three different answers
+- **WHEN** the only served items at E are commissioned W with observed status `open` and deferred R, with a settled same-revision feed containing W's sole blocking edge to R, effective mapping and no merge
+- **THEN** both channels show W as raw `open`, eligibility `blocked`, normalized `planned` with dependency cause and link to R
+- **AND** over those two items raw counts are one open and one deferred, eligibility counts one blocked and one planned, and normalized counts two planned with distinct reasons
+- **AND** removing R hypothetically affects W alone and leaves it without a known local blocker, preserving all three recorded fields and counts without authorizing dispatch
 
 #### Scenario: Eligibility inputs are incomplete
 - **WHEN** a commissioned open item lacks its captured work export, dependency feed or both, with effective mapping and no admitted merge
