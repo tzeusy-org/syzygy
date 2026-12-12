@@ -64,3 +64,32 @@ Unknown. This screen measures one synthetic case
 and text-only reading. It cannot establish cost, human comprehension,
 visual quality or generality. These independent drafts do not share a
 repair checkpoint and cannot be scored as repairs by [PB-2](BENCHMARK.md).
+
+## Isolate statement paths
+
+**FD-4.** On the same admitted synthetic inputs, add `--paths` to FD-1
+to request a single `paths` supplement instead of the four FD-2 choices.
+Without the flag the original packet must replay byte for byte. Use the
+same FD-3 comparison and advancement rules in a new trial. Keep the
+original frozen trial separate.
+
+Map normal statement flow within each top-level synchronous Python
+function in path and line order. Follow `entry` to a statement's starting
+line, then `true` or `false` for an if, `item` or `exhausted` for a for
+loop, and `next` for an assignment or augmented assignment. A loop edge
+back to the header means advance the iterator. A return ends that route.
+Falling off the function ends at `implicit-return`. Never infer whether a
+path runs. Expressions (including filters), call targets, effects and
+exceptions remain unknown. Check the source for each claim.
+
+Reject the entire request as in FD-1 for unsupported statements, generators,
+async control, decorated functions or ambiguous same-line nodes. Module
+imports are inert. Limit this experiment to 64 KiB of Python text, 512
+function and statement nodes, 16 nested control statements and 256,000
+bytes of encoded map. Store edges once, without unrolling loops.
+
+[Inferred] A useful mechanical check on the archived Relay development
+subject is whether an author can follow the success, failure, retry and
+exhaustion edges from the supplement alone. Compare explicit edges and
+packet size with the index. Only a fresh blind trial can measure whether
+those extra bytes help readers.
