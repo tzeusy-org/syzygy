@@ -1,8 +1,24 @@
 # Generate a Polaris explanation
 
-Recipe v14 gives you one draft and its assessment by default. The coach
+Recipe v15 gives you one draft and its assessment by default. The coach
 can identify gaps and propose repairs. The command stops before spending
 on an escalation or a second draft.
+
+## Read a wide diagram or table
+
+In v15, use Tab to focus a diagram or table, then the left and right
+arrow keys to move across it. On a touch screen, swipe inside the region.
+A narrow window should leave the article in place. The drawing retains
+its authored size and the table retains its cells. A responsive drawing
+can still size itself to the available width. Style drawings and tables
+by class. Direct-child selectors such as `figure > svg` no longer match
+through the scroll region.
+
+Publication adds the local scroll region to tables and outer SVG drawings
+in marked figures. Only the shell can add the focus stop and scrolling
+style. Authors remain responsible for legible labels and a text equivalent
+(PEX-REQ-010 through PEX-REQ-013). An older recipe without those constructs
+retains its previous layout. The version change does not enable repairs.
 
 ## Run locally
 
@@ -233,11 +249,21 @@ check results. The policy identity changed. No coach ran.
 
 [Observed] After wrapping shell text, horizontal overflow at 390 CSS pixels
 fell from 40/40 page views to 2/40 in offline Chromium. Both remaining
-articles overflowed by the same amount with shell labels removed. Wide
-authored content remains open under `syzygy-lsqt`. At 1280 pixels both
+articles overflowed by the same amount with shell labels removed.
+At 1280 pixels both
 builds fit 40/40 views. Selected hashes matched the recorded identities.
 
-[Inferred] Keep v14. No supplement beat its baseline. Test whether
+[Observed] Replaying the eight archived first submissions with v15 in
+offline Chromium 159 removed document overflow on both remaining articles
+(`h2` and `w4`, previously 341 and 41 CSS pixels). Each article fit at
+390 and 1280 CSS pixels. Tab and Right Arrow brought every label and cell
+in the two affected articles into its scroll region's view at both widths
+(9 and 7 labels, 24 cells each). This checks geometry on desktop Chromium
+at two widths. Touch devices and human comprehension remain unmeasured.
+The [statement path experiment](FIRST-DRAFT.md#relay-development-check)
+compares evidence available to an author separately from these reader grades.
+
+[Inferred] Retain the v14 drafting strategy. No supplement beat its baseline. Test whether
 explaining a tie that changes the outcome helps readers predict a new
 case. Score finding a line separately from inferring it.
 

@@ -1,4 +1,4 @@
-# Markup conventions — recipe version 14 (publication part)
+# Markup conventions — recipe version 15 (publication part)
 
 The one named place where an authored page says what a block is
 (`design.md`, "The recipe"). Publication and the checks read exactly
@@ -33,9 +33,13 @@ tasks 3.1 and 3.2).
 - A page links its siblings by name (`other.html#id`) and may link an
   outside address (`https://…`) for a reader to follow. It loads nothing
   from outside the site.
-- The `id` prefix `pex-` and the attribute `data-pex-shell` are the
-  shell's.
-- So are the shell's words: the openings of its marks (`Check failed:`,
+- The `id` prefix `pex-`, attributes `data-pex-shell`, `data-pex` and
+  `tabindex`, and styles `all` and `overflow-x` belong to the shell. Publication
+  provides a keyboard scroll region around a table or a drawing in a
+  marked figure. Keep labels readable and the text equivalent outside
+  the drawing. Style the table or SVG directly by class. A selector
+  such as `figure > svg` stops matching when the shell inserts the box.
+- Also reserved are the shell's words: the openings of its marks (`Check failed:`,
   `What a check shows:`, `[evidence:`, …) and its kind labels. A page whose
   text holds one is refused, however it is cased, spaced or hyphenated.
 - A stylesheet may underline or overline text, in a style, and nothing

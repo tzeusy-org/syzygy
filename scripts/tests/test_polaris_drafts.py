@@ -1,4 +1,4 @@
-"""Offline first-draft packet boundary tests (FD-1 and FD-2)."""
+"""Offline first-draft packet boundary tests (FD-1, FD-2 and FD-4)."""
 
 import hashlib
 import json
@@ -36,10 +36,11 @@ class AuthorSupplements(unittest.TestCase):
             "admitted": [{"path": p, "sha256": sha(t.encode())} for p, t in self.files.items()],
         }
 
-    def invoke(self, *, expected=2, pin=None, data=None):
+    def invoke(self, *options, expected=2, pin=None, data=None):
         raw = json.dumps(self.run_record).encode()
         self.record.write_bytes(raw)
-        result = subprocess.run([sys.executable, "-Walways", TOOL, self.record, pin or sha(raw)],
+        result = subprocess.run([sys.executable, "-Walways", TOOL, *options,
+                                 self.record, pin or sha(raw)],
                                 input=data or json.dumps(self.files).encode(), capture_output=True)
         self.assertEqual(result.returncode, expected, result.stderr)
         if expected:
@@ -114,3 +115,116 @@ class AuthorSupplements(unittest.TestCase):
             self.files[path] = source
             self.run_record["admitted"][0] = {"path": path, "sha256": sha(source.encode())}
             self.invoke()
+
+    def admit(self, files):
+        self.files = files
+        self.run_record["admitted"] = [
+            {"path": p, "sha256": sha(t.encode())} for p, t in files.items()
+        ]
+
+    def paths(self):
+        packet = json.loads(self.invoke("--paths", expected=0))
+        self.assertEqual(set(packet["supplements"]), {"paths"})
+        return json.loads(packet["supplements"]["paths"].split("\n")[1])
+
+    def test_relay_failed_send_advances_after_both_updates_and_success_stops(self):
+        # dispatch.py from evidence/polaris-relay-fd1-results, texts.json.
+        self.admit({"dispatch.py": """from routing import select
+from limits import delay
+
+def dispatch(jobs, tick, send):
+    for job in select(jobs, tick)[:2]:
+        if send(job.name):
+            return ("sent", job.name)
+        job.due = tick + delay(job.failures)
+        job.failures += 1
+    return ("idle", None)
+"""})
+        self.assertEqual(self.paths(), [{
+            "path": "dispatch.py", "function": 4, "entry": 5, "steps": [
+                {"line": 5, "kind": "For", "item": 6, "exhausted": 10},
+                {"line": 6, "kind": "If", "true": 7, "false": 8},
+                {"line": 7, "kind": "Return"},
+                {"line": 8, "kind": "Assign", "next": 9},
+                {"line": 9, "kind": "AugAssign", "next": 5},
+                {"line": 10, "kind": "Return"},
+            ],
+        }])
+        self.files["dispatch.py"] += "# private-input"
+        self.invoke("--paths")  # Still requires an exact admission match.
+
+    def test_loop_else_branch_join_and_fallthrough(self):
+        self.admit({"z.py": "def f():\n    return 1\n", "a.py": """def choose(items):
+    for item in items:
+        if item:
+            x = 1
+        else:
+            x = 2
+        total += x
+    else:
+        done = True
+"""})
+        first, second = self.paths()
+        self.assertEqual([first["path"], second["path"]], ["a.py", "z.py"])
+        self.assertEqual(first["steps"], [
+            {"line": 2, "kind": "For", "item": 3, "exhausted": 9},
+            {"line": 3, "kind": "If", "true": 4, "false": 6},
+            {"line": 4, "kind": "Assign", "next": 7},
+            {"line": 6, "kind": "Assign", "next": 7},
+            {"line": 7, "kind": "AugAssign", "next": 2},
+            {"line": 9, "kind": "Assign", "next": "implicit-return"},
+        ])
+        self.admit(dict(reversed(self.files.items())))
+        self.assertEqual(self.paths(), [first, second])
+
+    def test_inner_loop_entry_and_body_back_edge(self):
+        self.admit({"rows.py": """def flatten(rows, output):
+    for row in rows:
+        for value in row:
+            output += [value]
+    return output
+"""})
+        # 2 -> 3 starts a row, 4 -> 3 keeps the current row's iterator.
+        self.assertEqual(self.paths()[0]["steps"], [
+            {"line": 2, "kind": "For", "item": 3, "exhausted": 5},
+            {"line": 3, "kind": "For", "item": 4, "exhausted": 2},
+            {"line": 4, "kind": "AugAssign", "next": 3},
+            {"line": 5, "kind": "Return"},
+        ])
+
+    def test_reject_partial_maps_or_ambiguous_targets(self):
+        for bad in (
+            "while x:\n    return x", "x = 1; return x", "x = yield from calls()",
+            "for x in y:\n    break", "try:\n    return 1\nfinally:\n    return 2",
+            "return [x async for x in source]", "return (x for x in source)",
+        ):
+            with self.subTest(bad=bad):
+                self.admit({"a.py": self.files["a.py"],
+                            "z.py": "def f():\n    " + bad.replace("\n", "\n    ")})
+                self.invoke("--paths")
+        for bad in ("@wrap\ndef f():\n    return 1", "async def f():\n    return 2",
+                    "def f(): return 1", "import private_input"):
+            self.admit({"private-input.py": bad})
+            self.invoke("--paths")
+
+    def test_path_budget_boundaries(self):
+        def nested(depth):
+            return ("def f():\n" + "".join(" " * i + "if x:\n" for i in range(1, depth + 1))
+                    + " " * (depth + 1) + "return x\n")
+        for at_limit, over_limit in (
+            (nested(16), nested(17)),
+            ("def f():\n" + " x = 1\n" * 511, "def f():\n" + " x = 1\n" * 512),
+            (nested(1).ljust(65536), nested(1).ljust(65536) + " "),
+        ):
+            self.admit({"fixture.py": at_limit})
+            self.paths()
+            self.admit({"fixture.py": over_limit})
+            self.invoke("--paths")
+        imports = "import a\nfrom a import b\n" * 255
+        function = "def f():\n return 1\n"
+        self.admit({"a.py": imports, "b.py": function})
+        self.paths()
+        self.admit({"a.py": imports, "b.py": "import c\n" + function})
+        self.invoke("--paths")
+        self.admit({"z" * 2000 + ".py": "def f():\n return 1\n" * 150})
+        self.invoke("--paths")

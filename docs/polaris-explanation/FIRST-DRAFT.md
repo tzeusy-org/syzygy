@@ -64,3 +64,63 @@ Unknown. This screen measures one synthetic case
 and text-only reading. It cannot establish cost, human comprehension,
 visual quality or generality. These independent drafts do not share a
 repair checkpoint and cannot be scored as repairs by [PB-2](BENCHMARK.md).
+
+## Isolate statement paths
+
+**FD-4.** On the same admitted synthetic inputs, add `--paths` to FD-1
+to request a single `paths` supplement instead of the four FD-2 choices.
+Without the flag the original packet must replay byte for byte. Use the
+same FD-3 comparison and advancement rules in a new trial. Keep the
+original frozen trial separate.
+
+Map normal statement flow within each top-level synchronous Python
+function in path and line order. Follow `entry` to a statement's starting
+line, then `true` or `false` for an if, `item` or `exhausted` for a for
+loop, and `next` for an assignment or augmented assignment. Entering a for
+loop evaluates the iterable. An edge back from its body advances the
+current iterator. For example, with one loop over rows and another over
+values in each row, each new row starts the inner loop again. The inner
+body returns to its own header for the next value. A return ends the route.
+Falling off the function ends at `implicit-return`. Never infer whether a
+path runs. Expressions (including filters), call targets, effects and
+exceptions remain unknown. Check the source for each claim.
+
+Reject the entire request as in FD-1 for unsupported statements, generators,
+async control, decorated functions or ambiguous same-line nodes. Module
+imports are inert. Limit this experiment to 64 KiB of Python text, 512
+statements across files (including imports and function definitions),
+16 nested control statements and 256,000 bytes of encoded map.
+Store edges once, without unrolling loops.
+
+[Inferred] A useful mechanical check on the archived Relay development
+subject is whether an author can follow the success, failure, retry and
+exhaustion edges from the supplement alone. Compare explicit edges and
+packet size with the index. Only a fresh blind trial can measure whether
+those extra bytes help readers.
+
+### Relay development check
+
+[Observed] From `git cat-file tag evidence/polaris-relay-fd1-results`,
+verify the length and SHA-256 in the two embedded section headers
+“texts.json” and “clean/packet.json”. For an offline regression fixture, use the synthetic
+stand-in record shape in [the packet tests](../../scripts/tests/test_polaris_drafts.py)
+with the latter packet's commit, policy and admitted digests. This
+reconstructs the input fields the tool uses and cannot attest to an
+original run. With those inputs, the default command reproduced the
+1,980-byte clean packet exactly. Two `--paths` invocations agreed byte
+for byte. Compare the UTF-8 size of each decoded supplement, since the
+default packet contains three other choices.
+
+| Supplement | Bytes | Explicit statement transitions in `dispatch.py` |
+|---|---:|---:|
+| Index | 778 | 0 |
+| Paths | 1,010 | 6 |
+
+The map starts at line 5. An item leads to 6 and exhaustion to 10.
+A true test leads to 7. False leads to 8, then 9, then 5 to advance.
+Both returns stop. The index identifies the loop, test and returns but
+omits the two update locations. Neither supplement establishes the
+selection rule inside `routing.py`'s comprehension.
+
+[Unknown] Whether those 232 extra bytes improve an explanation or a
+reader's answers. Keep this option experimental.
