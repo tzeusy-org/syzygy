@@ -72,7 +72,34 @@ script or query that produced the answer, so that the key can be re-run.
 
 ## Record
 
-The run's record is one JSON file under `docs/evidence/` naming T, the
+Under A-484, keep the JSON record in `.syzygy/local/evidence/` and retain
+shared evidence in an annotated Git tag on the observer commit. It names T, the
 Butlers commit, the digest of the tracker export, the digest of the
 captured page, each arm's answers, time and tool calls, the key with its
 queries, the excluded items and the result under the win rule.
+
+
+## Independent capture on the Orca host
+
+From a clean Syzygy checkout with dependencies installed, run
+`python3 scripts/capture_trajectory_baseline.py`. The command prints a private
+directory under the agent account. It uses the dedicated Butlers clone on
+hosted main and the existing local Butlers tracker through a Beads redirect.
+It checks the origin, revision, tracker location, stable export across the
+observation, item identities and channel stamps. Both tracker checks require
+a clean data working set and the same committed Dolt revision the POC read.
+Local Beads configuration is excluded from the data check. A refusal leaves the run
+unscored. Check the named input before recapturing.
+
+The daemon uses an ephemeral loopback port and a temporary machine credential.
+The dedicated clone has no materialization route. It uses the same Trajectory
+projection without the unrelated WhatsApp demonstration graph. The proposed
+work and governing evidence for that demonstration remain Unknown. The full
+POC still requires its own artifacts.
+
+Use the instant and commits in `capture.json`. Give only `export` and the
+pinned repository and hosting sources to the key session. After it records
+the key, start fresh timed sessions under the Arms table. Give the Trajectory
+session only `page` and `machine`. Check for later tracker changes and apply
+the exclusion rule. Keep the raw inputs private and delete the capture after
+the sanitized score record and its digests have been checked.
