@@ -148,9 +148,9 @@ and are never themselves authoritative.
 | Why; non-negotiable rules | [`.syzygy/governance/doctrine/`](.syzygy/governance/doctrine/) (VIS-1…7, SEC-1…5) | **Adopted** 2026-07-30 |
 | Prior owner rulings | [`.syzygy/governance/decisions/`](.syzygy/governance/decisions/) | **Recorded** |
 | Engineering and evidence bar | [`.syzygy/governance/policies/craft-and-care/`](.syzygy/governance/policies/craft-and-care/) | **Owner-approved** (D2); CC-SPEC and CC-IMPACT are in force, with CC-SPEC-8 amended by the 2026-09-01 transaction |
-| Load-bearing technical contracts | [`.syzygy/governance/contracts/`](.syzygy/governance/contracts/) | **RFC 0001–0009 accepted** — originally through the 2026-08-17 Wave A/B acts and amended at the current 30-module manifest by the 2026-09-01 transaction ([`PROJECT-STATUS.md`](PROJECT-STATUS.md) owns this state); RFC 0010–0011 remain **candidate** in `contracts/candidates/` |
+| Load-bearing technical contracts | [`.syzygy/governance/contracts/`](.syzygy/governance/contracts/) | The founding Wave A/B acts accepted RFC 0001–0009 on 2026-08-17. [Project status](PROJECT-STATUS.md) identifies the current installed modules and later adoptions |
 | Intended placement | [`.syzygy/map/topology-candidates/`](.syzygy/map/topology-candidates/) | **Candidate** |
-| Required observable behavior | [`openspec/`](openspec/README.md) | **Capability 1, the Three-Surface POC and the PWB slice of Polaris are adopted or signed off**; the first-generation Polaris generator and dossier changes were archived on 2026-12-07 by owner direction and bind nothing ([`openspec/changes/archive/polaris-v1/`](openspec/changes/archive/polaris-v1/README.md)); [`openspec/README.md`](openspec/README.md) names each change's acts and [`PROJECT-STATUS.md`](PROJECT-STATUS.md) owns their state. The POC is explicitly experimental, not a new conformance claim |
+| Required observable behavior | [`openspec/`](openspec/README.md) | The OpenSpec index identifies the current specifications and their adoption records. [`PROJECT-STATUS.md`](PROJECT-STATUS.md) reports implementation and verification. The Three-Surface POC is experimental |
 | What currently exists | Code, tests, CI, runtime | Capability 1 domain/runtime implementation and its evidence; Three-Surface POC implementation is in progress |
 
 ## Start here
@@ -200,7 +200,8 @@ Pick a glossary by the kind of word, then read nine sources in order.
 Read these in order:
 
 1. [`.syzygy/intent/OVERVIEW.md`](.syzygy/intent/OVERVIEW.md) — the project
-   argument in presentation form. D10 withdrew the prepared overview act.
+   argument in presentation form. The governance simplification amendment
+   withdrew the prepared overview act.
 2. [`.syzygy/governance/doctrine/vision.md`](.syzygy/governance/doctrine/vision.md)
    — the thesis and the non-negotiables.
 3. [`.syzygy/governance/doctrine/v1.md`](.syzygy/governance/doctrine/v1.md)
@@ -267,17 +268,11 @@ evidence, the listed relationships stay Unknown (VIS-2).
 - **No positive claim:** No claim of alignment, convergence, regeneration,
   deployment health, conformance, or release is intended; without current
   evidence those relationships remain Unknown (VIS-2).
-- **PWB provenance:** the PWB behavioral amendment signs state (1) or state
-  (2) as valid provenance for PWB-REQ-005 and PWB-REQ-022, with exact state
-  visible and only state (2) called independently verified.
-  - That behavioral sign-off does not itself create an effect: an effect
-    needs its own consent, policy and registry acts, and implementation
-    needs its own authorization.
-  - **Whether those have been performed is not stated here** —
-    `PROJECT-STATUS.md` owns that row, and the acts themselves are recorded
-    in
-    [`.syzygy/governance/decisions/ACCEPTANCE-ACT-RECORD.md`](.syzygy/governance/decisions/ACCEPTANCE-ACT-RECORD.md).
-    Read one of those, not this paragraph.
+- **Project-wide Butlers (PWB) provenance.** The historical behavioral
+  amendment records which provenance states it accepted for PWB-REQ-005
+  and PWB-REQ-022. See the
+  [acceptance act record](.syzygy/governance/decisions/ACCEPTANCE-ACT-RECORD.md)
+  for the acts and [project status](PROJECT-STATUS.md) for current scope.
   - *Superseded, dated:* until 2026-09-05 this paragraph ended
     "Effect-specific consent, policy and registry acts are still required
     before any new repository-body read, and separate authorization is

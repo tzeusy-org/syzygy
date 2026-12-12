@@ -482,7 +482,7 @@ flowchart TD
 | **Edit prose** | Wording within existing structure of a curated Narrative | RFC7-7's write discipline **and RFC7-2 at the act**, per claim (RFC7-2's authoring-act rule — this row is not an exemption); materiality assessed per RFC7-25 |
 | **Edit structure** | Reading order, section set, claim-block anchor sets, canonical diagram set | Same artifact class and discipline (SDR-13 — deliberately **not** a separate governance tier); presumptively **material** (RFC7-25) |
 | **Adopt editorial draft** | Draft → curated narrative | Human act; RFC7-2 enforced (RFC7-21) |
-| **Author/adopt intent artifacts** | Doctrine drafts, spec deltas, capability/topology declarations — drafted, reviewed, **adopted in reading context** | The target artifact's own gate, unchanged: owner sign-off per VIS-4 for shape-level deltas; the spec-adoption gate stays closed absent the VIS-4 amendment event; Polaris confers nothing |
+| **Author/adopt intent artifacts** | Doctrine drafts, spec deltas, capability/topology declarations — drafted, reviewed, **adopted in reading context** | The target artifact follows its governing adoption rule under VIS-4. The owner decides changes in the four reserved classes. Agents record other adoptions under the applicable contract or specification rule |
 
 **RFC7-24 — The SDR-18 seam.** Trajectory owns the **drafting queue and work
 lifecycle**; Polaris owns the **contextual intent-authoring and adoption
@@ -508,46 +508,38 @@ the owner, or a contest's resolution, classifies a change immaterial. An
 undeclared wording-only edit proceeds without review but is **never recorded
 as immaterial on the strength of the author's silence**: its classification
 stays open and contestable until an owner classification or contest resolution
-closes it. Self-declaration would leave the review decision with the party
-that has the incentive to avoid review, frequently an agent; VIS-4 states
-classification is never made by the agent performing the change.
+closes it. The materiality judgment is separate from deciding whether the
+edit falls in an owner class. Under VIS-4 the agent making the edit
+classifies it against the four owner classes. VIS-4 also governs who
+resolves a contest and records the decision.
 
 **Review triggers are not narrative-edit-only.** A block entering the
 RFC7-11(a) **target-changed** state is itself a review trigger, whether or not
 a word of narrative was touched — otherwise a narrative can rot indefinitely,
 every anchor resolving and no change ever becoming "material".
 
-A failed review is **recorded in `.syzygy/governance/decisions/`** — a
-recorded human judgment, not narrative content — and is **rendered** on the
-narrative's surface, machine-readably (RFC7-33), until a subsequent pass clears
-it. "On the narrative's surface" is a **rendering duty, never a storage
-location**: storing the record under `.syzygy/intent/**` would put a VIS-3
-review-failure record — whose effect is to freeze autonomous adoption — inside
-the tree RFC7-3 says may be deleted without changing any truth, status, work,
-consent, or normative fact.
+A failed review is **recorded in `.syzygy/governance/decisions/`** and
+**rendered** on the narrative's surface, machine-readably (RFC7-33), with
+its reason and disposition. The stored finding stays in governance as
+review evidence. The narrative shows whether the finding remains open or
+has been addressed and links to the record.
 
-**The verdict is honored only through an effective owner act under
-RFC3-16(a).** The record's home makes it governance-plane content, and that
-plane is writable by the untrusted actor class (SEC-3's class, extended to
-committed artifacts by the premise RFC3-16(a) states), so a *pass* in
-`decisions/` is only a stored assertion until a real human owner act makes it
-effective. A valid state-(1) or state-(2) act may clear or hold the freeze as
-the verdict directs, with its exact provenance state rendered; state (1)
-remains visibly uncorrelated. The verdict is a warrant governing the review
-freeze, never project evidence. The stake: the verdict's effect under VIS-3 is
-to lift or hold the freeze on autonomous adoption, so a worker-committed pass
-would lift the freeze that exists to stop that same actor class from adopting
-its own prose. A verdict without an effective owner act **does not clear the
-freeze** — the failure stands rendered and the condition mints a contradiction
-(RFC3-16(a)'s effect rule), rather than the freeze quietly resolving in the
-author's favor.
+In the Syzygy repository, VIS-3 requires repair before reliance on a failing
+artifact. Record the repair under VIS-4 and CC-REV-4. For a governed project,
+show the failure and follow the governing project's policy for disposition.
+A recorded finding, disposition or pass describes the review. Project
+claims need their own evidence.
 
-Agents may draft repairs freely (VIS-3's freeze reaches adoption, never
-authorship) — freely as to *permission*, never as to conformance: a drafted
-repair is an authoring act and crosses RFC7-2's per-claim check like every
-other (RFC7-2, RFC7-23). [Inferred: materiality, not a structure/prose split,
-is the gate axis — SDR-13's rejection of the split composed with SDR-14's
-review scope.]
+VIS-4 reserves release and other owner-class decisions to the owner. Where
+a decision authorizes an owner-class effect, RFC3-16(a) governs its
+effectiveness and the applicable provenance stays visible under RFC3-16(c).
+A missing or ineffective decision leaves that effect blocked. RFC7-31 owns
+the separate formal walkthrough judgment and its prerequisites.
+
+A drafted repair remains an authoring act and crosses RFC7-2's per-claim
+check and the applicable RFC7-23 gate.
+
+[Inferred] The materiality distinction comes from SDR-13 and SDR-14.
 
 ---
 
