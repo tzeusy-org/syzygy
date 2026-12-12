@@ -1,0 +1,13 @@
+@prefix w: <https://ontological.tze.how/namespaces/syzygy/work#> .
+@prefix e: <https://example.org/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix op: <https://ontological.tze.how/namespaces/core/provenance#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+e:s1 a w:Snapshot ; w:profile "0.2" ; w:scope e:portfolio ; w:coverage w:Partial ;
+    w:observedAt "2026-05-01T00:00:00Z"^^xsd:dateTime ; prov:wasGeneratedBy e:c1 .
+e:c1 a prov:Activity ; op:sourceIdentity "example-portfolio" ; op:sourceRevision "1" .
+e:old a w:WorkItem ; w:issuer e:a ; w:nativeKind "issue" ; w:nativeId "0042" .
+e:one a w:Observation ; w:snapshot e:s1 ; w:subject e:old ; w:context e:portfolio ;
+    rdfs:label "Provision accounts" ; w:displayKey "ENG-7" .

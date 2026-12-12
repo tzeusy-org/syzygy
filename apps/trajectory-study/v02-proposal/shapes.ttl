@@ -1,0 +1,126 @@
+@prefix w: <https://ontological.tze.how/namespaces/syzygy/work#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix op: <https://ontological.tze.how/namespaces/core/provenance#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+w:SnapshotShape a sh:NodeShape ;
+    sh:targetClass w:Snapshot ; sh:nodeKind sh:IRI ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path w:profile ; sh:datatype xsd:string ; sh:minLength 1 ; sh:hasValue "0.2" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:observedAt ; sh:datatype xsd:dateTime ; sh:pattern "(Z|[+]00:00)$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:scope ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:coverage ; sh:in ( w:Complete w:Partial w:Unknown ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path prov:wasGeneratedBy ; sh:nodeKind sh:IRI ; sh:class prov:Activity ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+w:ActivityShape a sh:NodeShape ;
+    sh:targetClass prov:Activity ; sh:nodeKind sh:IRI ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path op:sourceIdentity ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path op:sourceRevision ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+w:WorkItemShape a sh:NodeShape ;
+    sh:targetClass w:WorkItem ; sh:nodeKind sh:IRI ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path w:issuer ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:nativeKind ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:nativeId ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+w:ProjectShape a sh:NodeShape ;
+    sh:targetClass w:Project ; sh:nodeKind sh:IRI ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path w:issuer ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:nativeId ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+w:ActorShape a sh:NodeShape ;
+    sh:targetClass w:Actor ; sh:nodeKind sh:IRI ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path w:issuer ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:nativeId ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+w:OutcomeShape a sh:NodeShape ;
+    sh:targetClass w:Outcome ; sh:nodeKind sh:IRI ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path w:issuer ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:nativeId ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+w:MilestoneShape a sh:NodeShape ;
+    sh:targetClass w:Milestone ; sh:nodeKind sh:IRI ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path w:issuer ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:nativeId ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+w:MembershipShape a sh:NodeShape ;
+    sh:targetClass w:Membership ; sh:nodeKind sh:IRI ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path w:item ; sh:nodeKind sh:IRI ; sh:class w:WorkItem ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:project ; sh:nodeKind sh:IRI ; sh:class w:Project ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:role ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+w:ObservationShape a sh:NodeShape ;
+    sh:targetClass w:Observation ; sh:nodeKind sh:IRI ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path w:snapshot ; sh:nodeKind sh:IRI ; sh:class w:Snapshot ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:subject ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:context ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rdfs:label ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:displayKey ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:status ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:phase ; sh:in ( w:Unstarted w:Started w:Completed w:Cancelled ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:priority ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:tag ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path w:owner ; sh:nodeKind sh:IRI ; sh:class w:Actor ] ;
+    sh:property [ sh:path w:assignee ; sh:nodeKind sh:IRI ; sh:class w:Actor ] ;
+    sh:property [ sh:path w:reviewer ; sh:nodeKind sh:IRI ; sh:class w:Actor ] ;
+    sh:property [ sh:path w:plannedFinish ; sh:datatype xsd:date ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:targetStart ; sh:datatype xsd:date ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:criterion ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] .
+
+w:RelationShape a sh:NodeShape ;
+    sh:targetClass w:Relation ; sh:nodeKind sh:IRI ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path w:snapshot ; sh:nodeKind sh:IRI ; sh:class w:Snapshot ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:context ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:from ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:to ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:kind ; sh:in ( w:Requires w:PartOf w:RelatesTo w:Duplicates w:Supersedes w:Mitigates w:ContributesTo w:RequiredFor w:Candidate ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:timing ; sh:in ( w:FinishBeforeStart ) ; sh:maxCount 1 ] .
+
+# The input is one capture. Global and cross-capture checks are in README.
+w:ObservationShape sh:sparql [
+    sh:message "Repeated observation or incompatible membership" ;
+    sh:select """
+      PREFIX w: <https://ontological.tze.how/namespaces/syzygy/work#>
+      SELECT $this WHERE {
+        $this w:snapshot ?s ; w:subject ?item ; w:context ?c .
+        FILTER (EXISTS { ?other w:snapshot ?s ; w:subject ?item ; w:context ?c .
+          FILTER (?other != $this) }
+        || EXISTS
+        { ?c w:item ?placed . FILTER (?item != ?placed) })
+      }
+    """
+] .
+w:RelationShape sh:sparql [
+    sh:message "Unsupported timing or self dependency" ;
+    sh:select """
+      PREFIX w: <https://ontological.tze.how/namespaces/syzygy/work#>
+      SELECT $this WHERE {
+        $this w:kind ?kind ; w:from ?a ; w:to ?b .
+        FILTER ((?a = ?b && ?kind = w:Requires) ||
+                (EXISTS { $this w:timing ?t } && ?kind != w:Requires))
+      }
+    """
+] .
+w:WorkItemShape sh:sparql [
+    sh:message "Two subjects claim one durable work key" ;
+    sh:select """
+      PREFIX w: <https://ontological.tze.how/namespaces/syzygy/work#>
+      SELECT $this WHERE {
+        $this w:issuer ?i ; w:nativeKind ?k ; w:nativeId ?id .
+        ?other a w:WorkItem ; w:issuer ?i ; w:nativeKind ?k ; w:nativeId ?id .
+        FILTER (?other != $this)
+      }
+    """
+] .

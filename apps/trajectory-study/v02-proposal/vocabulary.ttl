@@ -1,0 +1,80 @@
+@prefix w: <https://ontological.tze.how/namespaces/syzygy/work#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix op: <https://ontological.tze.how/namespaces/core/provenance#> .
+
+# Work ontology 0.2 proposal. Shapes define context and multiplicity.
+w:Coverage a rdfs:Class .
+w:Complete a w:Coverage .
+w:Partial a w:Coverage .
+w:Unknown a w:Coverage .
+
+w:Phase a rdfs:Class .
+w:Unstarted a w:Phase .
+w:Started a w:Phase .
+w:Completed a w:Phase .
+w:Cancelled a w:Phase .
+
+w:Kind a rdfs:Class .
+w:Requires a w:Kind .
+w:PartOf a w:Kind .
+w:RelatesTo a w:Kind .
+w:Duplicates a w:Kind .
+w:Supersedes a w:Kind .
+w:Mitigates a w:Kind .
+w:ContributesTo a w:Kind .
+w:RequiredFor a w:Kind .
+w:Candidate a w:Kind .
+
+w:Timing a rdfs:Class .
+w:FinishBeforeStart a w:Timing .
+
+w:Snapshot a rdfs:Class ;
+  rdfs:comment "Immutable capture of a declared scope" .
+w:WorkItem a rdfs:Class ;
+  rdfs:comment "A unit of work independent of its board placements" .
+w:Project a rdfs:Class ;
+  rdfs:comment "A planning container" .
+w:Actor a rdfs:Class ;
+  rdfs:comment "A screened person, automation or team" .
+w:Outcome a rdfs:Class ;
+  rdfs:comment "A desired change with an optional success test" .
+w:Milestone a rdfs:Class ;
+  rdfs:comment "A checkpoint on a plan" .
+w:Membership a rdfs:Class ;
+  rdfs:comment "One placement in a project" .
+w:Observation a rdfs:Class ;
+  rdfs:comment "Facts about one entity in one context at one capture" .
+w:Relation a rdfs:Class ;
+  rdfs:comment "A directed claim supported by a capture" .
+
+w:assignee a rdf:Property .
+w:context a rdf:Property .
+w:coverage a rdf:Property .
+w:criterion a rdf:Property .
+w:displayKey a rdf:Property .
+w:from a rdf:Property .
+w:issuer a rdf:Property .
+w:item a rdf:Property .
+w:kind a rdf:Property .
+w:nativeId a rdf:Property .
+w:nativeKind a rdf:Property .
+w:observedAt a rdf:Property .
+w:owner a rdf:Property .
+w:phase a rdf:Property .
+w:plannedFinish a rdf:Property .
+w:priority a rdf:Property .
+w:profile a rdf:Property .
+w:project a rdf:Property .
+w:reviewer a rdf:Property .
+w:role a rdf:Property .
+w:scope a rdf:Property .
+w:snapshot a rdf:Property .
+w:status a rdf:Property .
+w:subject a rdf:Property .
+w:tag a rdf:Property .
+w:targetStart a rdf:Property .
+w:timing a rdf:Property .
+w:to a rdf:Property .

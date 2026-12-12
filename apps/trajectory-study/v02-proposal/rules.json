@@ -1,0 +1,57 @@
+[
+  {
+    "rule": "https://ontological.tze.how/namespaces/syzygy/work#WorkItemByIssuer",
+    "arity": 3,
+    "prefix": "https://ontological.tze.how/entities/syzygy/WorkItem/",
+    "resolution": {
+      "exclusive": true,
+      "scope": "historical",
+      "weight": 1,
+      "conflict": 1
+    }
+  },
+  {
+    "rule": "https://ontological.tze.how/namespaces/syzygy/work#ProjectByIssuer",
+    "arity": 2,
+    "prefix": "https://ontological.tze.how/entities/syzygy/Project/",
+    "resolution": {
+      "exclusive": true,
+      "scope": "historical",
+      "weight": 1,
+      "conflict": 1
+    }
+  },
+  {
+    "rule": "https://ontological.tze.how/namespaces/syzygy/work#ActorByIssuer",
+    "arity": 2,
+    "prefix": "https://ontological.tze.how/entities/syzygy/Actor/",
+    "resolution": {
+      "exclusive": true,
+      "scope": "historical",
+      "weight": 1,
+      "conflict": 1
+    }
+  },
+  {
+    "rule": "https://ontological.tze.how/namespaces/syzygy/work#OutcomeByIssuer",
+    "arity": 2,
+    "prefix": "https://ontological.tze.how/entities/syzygy/Outcome/",
+    "resolution": {
+      "exclusive": true,
+      "scope": "historical",
+      "weight": 1,
+      "conflict": 1
+    }
+  },
+  {
+    "rule": "https://ontological.tze.how/namespaces/syzygy/work#MilestoneByIssuer",
+    "arity": 2,
+    "prefix": "https://ontological.tze.how/entities/syzygy/Milestone/",
+    "resolution": {
+      "exclusive": true,
+      "scope": "historical",
+      "weight": 1,
+      "conflict": 1
+    }
+  }
+]
