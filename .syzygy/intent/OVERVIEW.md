@@ -2,9 +2,9 @@
 
 > **Presentation, never authority.** This page explains and decides nothing;
 > any clause it summarizes overrides it. Current state lives in
-> [`PROJECT-STATUS.md`](../../PROJECT-STATUS.md). No act adopts this page:
-> the owner act once prepared for it was withdrawn under D10, so it is edited
-> like any other presentation document.
+> [`PROJECT-STATUS.md`](../../PROJECT-STATUS.md). The governance
+> simplification amendment withdrew the owner act prepared for this page.
+> This page follows the ordinary presentation editing process.
 
 *(Syzygy, Polaris, Trajectory, Orrery, and Mission Control are working
 codenames; each poetic name always comes with a literal subtitle.)*
@@ -92,7 +92,8 @@ The three project surfaces:
 **workspace-level operator domain** — a *workspace* being the owner's whole
 portfolio rather than one project — that shows which bounded, delegated
 missions are running across it. It creates no project truth. It rests on a
-candidate contract (RFC-0010), and it is deferred by agent decision (D10
+candidate contract (RFC-0010), and the governance simplification amendment
+records its deferral by agent decision (D10
 F-10); the doctrine amendment once proposed for it (D3) is withdrawn.
 
 ## What the owner actually approves
@@ -164,10 +165,11 @@ authority:
 
 Syzygy itself only displays rebuildable projections of these.
 
-When authorities conflict, the conflict surfaces as a **contradiction** routed
-to the owner — never auto-resolved by precedence, never silently scheduled
-into work. A **gap** (something missing) and a **contradiction** (two
-authorities disagreeing) are different findings with different remedies.
+When applicable authorities cannot both be satisfied, the **contradiction**
+renders Unknown and goes to adjudication. The owner decides cases in the
+four classes reserved by VIS-4. An agent resolves other cases through a
+recorded adoption open to veto. A **gap** identifies something missing and
+has its own resolution path.
 
 ### Evidence, claims, and Unknown
 
@@ -206,7 +208,7 @@ flowchart LR
     Eval -->|gate-backed evidence| Rec["reconciled@E"]
     Eval -->|evidence insufficient| Unk["Unknown(reason)"]
     Eval -->|intent not satisfied| Unsat["unsatisfied"]
-    Eval -->|authoritative conflict| Con["contradiction → owner"]
+    Eval -->|authoritative conflict| Con["contradiction → VIS-4 adjudication"]
 ```
 
 ### Write and trust boundaries
@@ -216,11 +218,10 @@ Syzygy writes project content directly in exactly two namespaces,
 through typed, explicitly authorized adapters. Syzygy never writes
 implementation code.
 
-Fleet workers are untrusted **even inside** the writable plane. That leads to
-the corpus's most consequential rule: anything that *authorizes* an effect is
-honored only with owner-act provenance the repository itself cannot forge.
-Until that mechanism ships, every authorization gate shows its gap honestly —
-"owner-adopted (bootstrap, uncorrelated)", never "verified".
+Fleet workers are untrusted **even inside** the writable plane. The
+applicable authorization rule determines which record and evidence can
+warrant an effect. The surface discloses provenance under RFC3-16. An
+in-tree record alone cannot independently verify who wrote it.
 
 </details>
 
@@ -228,10 +229,10 @@ Until that mechanism ships, every authorization gate shows its gap honestly —
 <summary><b>Drawer 2 — exact sources</b> (which authority owns each claim
 above)</summary>
 
-Doctrine and recorded decisions are binding. A contract clause binds only
-once an owner act has accepted it; which contracts are accepted is stated in
-[`PROJECT-STATUS.md`](../../PROJECT-STATUS.md), not here, so this page cannot
-hold a second, staler answer.
+VIS-4 governs how doctrine, contracts and other decisions take effect.
+Contracts take effect through the applicable recorded decision or agent
+adoption. [Project status](../../PROJECT-STATUS.md) identifies current
+contracts and their recorded authority.
 
 | Claim on this page | Owning authority |
 |---|---|
@@ -252,7 +253,7 @@ hold a second, staler answer.
 | Evidence, epistemic labels, staleness | `doctrine/trust-and-evidence.md`; RFC-0002 (RFC2-3, RFC2-4) |
 | Reconciliation chain and its four answers | RFC-0002 (RFC2-17…21), RFC-0004, RFC-0008 |
 | Two-namespace write boundary | `doctrine/vision.md` (VIS-5, VIS-6) |
-| Untrusted workers; unforgeable owner acts | `doctrine/security.md` (SEC-3); RFC-0003 (RFC3-3, RFC3-16), RFC-0005 (RFC5-25) |
+| Untrusted workers and authorization provenance | `doctrine/security.md` (SEC-3); RFC-0003 (RFC3-3, RFC3-16), RFC-0005 (RFC5-25) |
 | Engineering and evidence bar | `policies/craft-and-care/` (CC-*) |
 | Vocabulary | `contracts/candidates/policy-candidates/TERM-REGISTRY.md` — a working registry, not a settled vocabulary |
 

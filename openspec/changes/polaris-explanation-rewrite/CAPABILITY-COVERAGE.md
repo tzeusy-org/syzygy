@@ -22,7 +22,7 @@
 > for source-file span-level redaction under
 > `OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11`, and changed no
 > obligation.
-> 0.2.14 (A-486) clarifies O-25, O-26 and O-29 for the default assessed
+> 0.2.14 (A-487) clarifies O-25, O-26 and O-29 for the default assessed
 > draft, the optional repair handoff and the recorded limit.
 > **CC-SPEC-11 coverage table.** The population is the obligations the
 > specification's own `## Scope` section declares, O-1 to O-34. Each is in

@@ -25,7 +25,7 @@
 > PEX-REQ-002, PEX-REQ-020 and U-8 to allow span-level redaction
 > (`redacted-span`) for source files in `secretRedaction.redactedClasses`,
 > restoring RFC5-17's redacted-span row to `covered`.
-> 0.2.14 (A-486) keeps the same contract warrants and coverage.
+> 0.2.14 (A-487) keeps the same contract warrants and coverage.
 > **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable
 > consequence, not per clause. A row label is for mapping only: the clause
 > text is the authority, and nothing here restates a clause normatively.
@@ -310,7 +310,7 @@ requirement's oracle observes it, and none needs to.
 | RFC4-19 | Run envelope of that Execution Record. Same reading as RFC4-18. **Flagged for review** |
 | RFC4-20 | Optional enrichment of that Execution Record. Same reading as RFC4-18 |
 | RFC4-22 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
-| RFC4-23 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
+| RFC4-23 | Worker liveness. This run reports session attempts and usage, without inferring a worker’s activity from a claim or heartbeat |
 | RFC4-24 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
 | RFC4-25 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
 | RFC4-26 | A registered observer or adapter that feeds the kernel. The capability registers none and emits no kernel fact |
@@ -403,9 +403,9 @@ requirement's oracle observes it, and none needs to.
 | RFC7-20 | The editorial-draft state of generated prose on the intent surface (see the family note). PEX-REQ-033 states on every page that a model session composed the account |
 | RFC7-21 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
 | RFC7-22 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
-| RFC7-23 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-23 | Acts on the intent surface. The generated site offers no adoption action and writes no governed artifact |
 | RFC7-24 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
-| RFC7-25 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
+| RFC7-25 | Review of material narrative changes. The site is outside the governed intent namespace (see the family note) |
 | RFC7-26 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
 | RFC7-27 | The intent surface over the shared kernel and its narrative artifacts (see the family note) |
 | RFC7-28 | Curated diagrams on the intent surface (see the family note). The analogous behavior here is PEX-REQ-012 and PEX-REQ-032 |
@@ -444,11 +444,11 @@ requirement's oracle observes it, and none needs to.
 | RFC8-9 | The work surface. The capability renders no work item, plan, chain or cost view |
 | RFC8-10 | The work surface. The capability renders no work item, plan, chain or cost view |
 | RFC8-11 | The work surface. The capability renders no work item, plan, chain or cost view |
-| RFC8-12 | The work surface. The capability renders no work item, plan, chain or cost view |
-| RFC8-13 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-12 | Trajectory work states. The five stop reasons describe the explanation run alone |
+| RFC8-13 | Selection of normalized work state. The explanation joins no scheduler claim to a merge |
 | RFC8-14 | The work surface. The capability renders no work item, plan, chain or cost view |
-| RFC8-15 | The work surface. The capability renders no work item, plan, chain or cost view |
-| RFC8-16 | The work surface. The capability renders no work item, plan, chain or cost view |
+| RFC8-15 | Scheduler closure and merge evidence. The capability projects neither as a work state |
+| RFC8-16 | Activity and staleness signals. No work item is assigned an activity state by the explanation |
 | RFC8-17 | The work surface. The capability renders no work item, plan, chain or cost view |
 | RFC8-18 | The work surface. The capability renders no work item, plan, chain or cost view |
 | RFC8-19 | Cost rendering on the work surface. Absent usage is Unknown here under RFC4-21 (PEX-REQ-052) |

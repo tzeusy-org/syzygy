@@ -1,6 +1,6 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.14, adopted by agent adoption A-486**
+> **Version 0.2.14, adopted by agent adoption A-487**
 > (VIS-4, CC-SPEC-10), tag `polaris-explanation-v0.2.14`.
 > The default is one assessed draft. A selected recipe can enable repairs
 > within the recorded limit. See [the amendment](../../SEMANTIC-DELTA-0.2.14.md)
@@ -1688,8 +1688,8 @@ enable repairs. Before the first provider send the run SHALL fix its
 *effective repair limit* at the lesser of two and the selected recipe's
 nonnegative whole number of repair rounds. This limit SHALL NOT change
 during the run. At zero, the first published draft still requires
-assessment under PEX-REQ-051. No repair or escalation starts or receives
-a send.
+assessment under PEX-REQ-051. At a zero limit, neither a repair nor an
+escalation SHALL start or receive a send.
 
 Within one run there SHALL NOT be more rounds than that limit, more
 than three repairs handed to the author in a round, or more than one
@@ -1895,8 +1895,10 @@ projection/query**.
 limit before the first provider send and distinguish proposed repairs in
 the assessment from rounds actually started, including zero. If the
 run cannot determine the limit, it SHALL record Unknown with the reason
-and make no provider send. Earlier
-records without a limit SHALL NOT be interpreted as selecting zero.
+and make no provider send. A missing limit in a pre-0.2.14 record means
+Unknown, never zero. This is a reading rule for existing records. The
+command accepts no earlier run record as input and SHALL NOT rewrite
+one to supply a default.
 
 WHEN a run stops, for any reason, its run record
 SHALL name: the subject and pinned commit; the recipe identity; every
@@ -1929,10 +1931,14 @@ the digest of the closed record as its last line of output.
   The stand-in author also tries to write a marker into the run record and
   into a published page, by path. A second run is ended by the checker
   between two steps. In a third run the author fails after reporting
-  usage under a one-round recipe.
+  usage under a one-round recipe. In a fourth use the same setup
+  with an unreadable repair bound in otherwise valid settings. Also
+  try to start in a directory holding a pre-0.2.14 record without a
+  limit. Compare it with a default record from PEX-REQ-050 in a
+  fresh directory.
 - **Observable**: the run record before the first provider send, at
-  interruption or at stop, the published files and the last line the
-  command prints.
+  interruption or at stop, launches and boundary sends, the published
+  files, the command's exit and last output line and the earlier file.
 - **Oracle**: the record names every item above; the three attempts are
   all listed, each with its provider and model; the absent usage is
   Unknown with a reason; the total reads as covering two of three
@@ -1944,17 +1950,24 @@ the digest of the closed record as its last line of output.
   checker's digest of the record file. The second run's record reads as
   incomplete and holds no stop reason. The third records one as the
   limit before the send and at stop, the failed attempt's usage and
-  charge, and zero rounds. Three runs.
+  charge, and zero rounds. The fourth records an Unknown limit with
+  a reason and makes no provider send. The nonempty directory causes
+  a refused start under PEX-REQ-005. The earlier file remains identical
+  with no limit, distinct from the explicit zero in the fresh record.
+  Four runs, one refused start and one reused observation.
 - **Oracle independence**: usage figures are the checker's stand-in
-  values. The checker samples the record at the send boundary and
-  recomputes candidate identities.
+  values. It captures launches and sends at the fixture boundary,
+  reads the on-disk record before the first payload is received, checks
+  earlier bytes against its own fixture and recomputes candidate identities.
 - **Falsifier**: a missing item; a failed attempt left out; absent usage
   shown as zero; a partial total shown as complete; a worked-out cost not
   labelled Inferred; a combined usage figure; a check that did not run
   shown as passed; a session's write found in the record or the site; a
   recorded or printed digest that differs from the file's; an interrupted
   run whose record shows a stop reason or does not read as incomplete,
-  a late or wrong limit or a proposal counted as a round.
+  a late or wrong limit, a proposal counted as a round, a send with an
+  undetermined limit, an unexplained Unknown, or an earlier record
+  overwritten or assigned a zero limit.
 
 #### Scenario: A failed attempt is still counted
 

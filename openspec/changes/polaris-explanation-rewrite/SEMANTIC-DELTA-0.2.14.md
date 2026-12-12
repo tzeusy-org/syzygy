@@ -1,6 +1,6 @@
 # Polaris explanation 0.2.14 · assess one draft by default
 
-Agent adoption A-486 under VIS-4 and CC-SPEC-10, 2026-12-12, for
+Agent adoption A-487 under VIS-4 and CC-SPEC-10, 2026-12-12, for
 `syzygy-cmfa.1`. This amends [the specification](specs/polaris-explanation/spec.md)
 in place from 0.2.13 (A-481, tag `polaris-explanation-v0.2.13`).
 The successor tag is `polaris-explanation-v0.2.14`.
@@ -41,6 +41,11 @@ three proposals per round, single escalation and ban on retries remain.
 There is no change to the contract warrants, screening, source access,
 provider egress, sandbox, repositories, exposure or release. The protocol
 and old results keep their original meanings.
+
+[Inferred] The A-486 changes on main remain outside this capability.
+The Part B2 reasons now name the specific boundaries for RFC4-23,
+RFC7-23/25 and RFC8-12/13/15/16. A local explanation neither projects
+Trajectory state nor acts as a governed intent artifact.
 
 [Observed] At the predecessor, the detailed design and the controller in
 `packages/polaris-explanation/src/rounds.ts` already honor a lower recipe
