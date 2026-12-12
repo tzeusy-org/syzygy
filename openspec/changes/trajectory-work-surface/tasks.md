@@ -11,13 +11,34 @@ case but cannot substitute for it.
 - [ ] **Observe an ordinary coordinator.** Use a case with competing eligible items and another with none. Compare choices, cited reasons, repeated reads, time and tokens where measured. Retain an actual session reference. Preserve independent scheduler and authorization checks. A demonstration alone cannot meet the V0 agent-consumption test.
 - [ ] **Decide what survives.** Report per-question accuracy, unsupported assertions, omitted evidence, uncertainty, decision quality and time. Reject any design that fabricates authority or changes state during exploration. Recommend a design only if it preserves factual accuracy and improves a recorded decision or its time against both alternatives. If evidence is mixed, retain the trade-off and withhold the claim of a win. Re-run the original five-question comparison separately, retaining its losses. Complete the design's coverage and impact work before considering adoption.
 
-## Design decision after the exploratory pilot
+## Acceptance evidence to collect
 
-[Observed] The [pilot](../../../apps/trajectory-study/README.md) tried the
-three readings and a plain list. The owner chose the atlas as the primary
-experience. The controlled comparison above remains open. Use it to test
-the chosen design against the alternatives. Keep the choice separate
-from any claim about reader performance.
+[Observed] The [pilot](../../../apps/trajectory-study/README.md) used
+two screened slices. It established no Commission links and included
+decision hints. Preserve that limitation in any comparison.
+
+[Inferred] Use the [consequence map](CONTRACT-COVERAGE.md) to review
+the paired answers. Pin the same observation, inputs, mapping adoption
+and clock for each channel. Compare full ID sets and cause sets before
+totals. For a mixed day supply a known warrant, an unrecorded external
+item, an unattributed run, an unattributed merge and an orphan. Hide
+the external records with an ordinary filter. Expect one hidden in
+each of the three populations and a still-visible orphan. In the day
+view expect those three records pinned and no hidden records. Exclude
+the orphan from the provenance count. Reject even a matching total if
+an identity moves between populations.
+
+Use the [normalized cases](../../../docs/launch-gate/trajectory/E2-E3-NORMALIZED-STATE-DELTA.md)
+as independent inputs including the 95/100/10 overlap. Retain evaluation
+identity, input digests, observed response and differences in permitted
+evidence. Never log subjects or screened titles. Check the archived
+evaluation again after changing scheduler state. Reverting the successor
+must restore the previous POC answers without rewriting old observations.
+
+Before adoption, sweep the predecessor scenarios and other applicable
+contracts under CC-IMPACT. Verify the approved change → Commission →
+worker materialization path on Butlers independently of the historical
+slices. No V0 test requires a computed V1 verdict.
 
 ## Replay inputs
 
