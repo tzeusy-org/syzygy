@@ -29,8 +29,8 @@ npm run poc:fresh-checkout-demo -- --repo /home/tze/GitHub/butlers
 It clones Syzygy at the current head, installs, builds and tests, serves the
 POC on a private daemon, probes every human and machine route, checks
 PWB-REQ-020 parity and a browser pass, and writes a JSON record under
-`docs/evidence/`. Pass a suffixed `--date` when a same-day record exists; the
-file is overwritten silently.
+`.syzygy/local/evidence/`. Save any existing same-day record first.
+The command overwrites the file for the selected date.
 
 - **Green** means the command exited 0: every invariant in
   `fresh-checkout-verdict.ts` held, and the record lists none as failed.
@@ -229,8 +229,8 @@ within each status column. Accepted times have a valid Gregorian date,
 and an explicit `Z` or numeric `±HH:MM` offset. The page states the selection
 rule and its rendered, excluded and full observed counts. A demonstrated
 item outside the displayed selection gets a callout. The response ceilings
-apply to each encoded page. The historical recency size comparison is in
-`docs/evidence/syzygy-blbu-trajectory-selection-2026-10-20.json`.
+apply to each encoded page. Retrieve the historical recency size comparison with
+`git show evidence-archive/2026-12:docs/evidence/syzygy-blbu-trajectory-selection-2026-10-20.json`.
 
 **Trajectory views.** Every served item is reachable (`syzygy-t3jk.18`,
 POC-REQ-042). `GET /trajectory` (and its tailnet mount) takes a closed
