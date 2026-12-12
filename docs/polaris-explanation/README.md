@@ -95,3 +95,14 @@ Unknown. Keep held-out answers away from generation, separate site-only
 reading from source-assisted reading and report model judgments apart
 from human walkthroughs. A result on one repository needs a fresh subject
 before it can support a broader claim.
+
+### Score a paired experiment offline
+
+Use the [operator benchmark](BENCHMARK.md) after blind grades are locked.
+Run its synthetic example first. In the report, `assessed.result` compares
+the first drafts with the plain sessions and `repair.result` compares the
+repairs with those drafts. True means the supplied sample met the criteria,
+false means it fell short and null means Unknown. Check `boundaryVeto`,
+each block's `repairDelta` and the `costs` denominators before interpreting
+a result. A matching replay establishes repeatable arithmetic. It cannot
+authenticate the operator's inputs or establish human comprehension.
