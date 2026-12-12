@@ -25,16 +25,20 @@ export type TrajectoryColumn = (typeof STATUS_TO_COLUMN)[WorkItemStatus];
 export type TrajectoryEligibilityState = 'ready' | 'planned' | 'blocked' | 'eligibility-undetermined';
 export type TrajectoryEligibilityReason = DependencyEdgeReason | DependencyFeedReason | 'tracker-deferred';
 
+type CardLink = { readonly id: string; readonly page: number };
+type DeferredLinks = { readonly prerequisites: readonly CardLink[]; readonly dependents: readonly CardLink[] };
+
 export interface TrajectoryItemEligibility {
   readonly state: TrajectoryEligibilityState;
   readonly reasons: readonly TrajectoryEligibilityReason[];
   readonly block?: {
     readonly causes: readonly ['dependency'] | readonly [];
-    readonly blockers: readonly { readonly id: string; readonly page: number }[];
+    readonly blockers: readonly CardLink[];
   };
 }
 
 export interface TrajectoryEligibility {
+  readonly deferredLinks?: Readonly<Partial<Record<string, DeferredLinks>>>;
   readonly served: number;
   readonly counts: Readonly<Record<TrajectoryEligibilityState | 'absent', number>>;
   readonly feed: { readonly kind: 'unknown'; readonly reason: DependencyFeedReason } |
@@ -710,7 +714,7 @@ function byId(a: WorkItemFact, b: WorkItemFact): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function itemEligibility(item: WorkItemFact, dependencies: WorkItemDependencyObservation, pageById: ReadonlyMap<string, number>): TrajectoryItemEligibility | null {
+function itemEligibility(item: WorkItemFact, dependencies: WorkItemDependencyObservation, blockers: readonly CardLink[]): TrajectoryItemEligibility | null {
   if (item.status === 'closed') return null;
   if (dependencies.kind === 'unknown') {
     return {
@@ -723,10 +727,6 @@ function itemEligibility(item: WorkItemFact, dependencies: WorkItemDependencyObs
 
   const facts = dependencies.byItem.get(item.id);
   const reasons = DEPENDENCY_EDGE_REASONS.filter((reason) => facts?.reasons.has(reason));
-  const blockers = [...(facts?.blockers ?? [])].sort().flatMap((id) => {
-    const page = pageById.get(id);
-    return page === undefined ? [] : [{ id, page }];
-  });
   const block: NonNullable<TrajectoryItemEligibility['block']> = {
     blockers,
     causes: blockers.length > 0 ? ['dependency'] : [],
@@ -743,11 +743,34 @@ function projectEligibility(sorted: readonly WorkItemFact[], dependencies: WorkI
   const pageById = new Map(sorted.map((item, index) => [item.id, Math.floor(index / TRAJECTORY_PAGE_SIZE) + 1]));
   const counts = { ready: 0, planned: 0, blocked: 0, 'eligibility-undetermined': 0, absent: 0 };
   const items: [string, TrajectoryItemEligibility][] = [];
+  // Include targets without eligibility (e.g. in progress). Source iteration
+  // is already in ID order, so inverse lists need no second sort.
+  type Neighbors = { prerequisites: CardLink[]; dependents: CardLink[] };
+  const links = new Map<string, Neighbors>();
+  function incident(id: string) {
+    const existing = links.get(id);
+    if (existing) return existing;
+    const entry: Neighbors = { prerequisites: [], dependents: [] };
+    links.set(id, entry);
+    return entry;
+  }
   let served = 0;
   for (const item of sorted) {
     if (item.status === 'closed') continue;
     served++;
-    const eligibility = itemEligibility(item, dependencies, pageById);
+    const usesEdges = item.status === 'deferred' || item.status === 'open' || item.status === 'blocked';
+    const facts = usesEdges && dependencies.kind === 'observed' ? dependencies.byItem.get(item.id) : undefined;
+    const blockers = [...(facts?.blockers ?? [])].sort().flatMap((id) => {
+      const page = pageById.get(id);
+      return page === undefined ? [] : [{ id, page }];
+    });
+    if (item.status === 'deferred') {
+      for (const target of blockers) {
+        incident(item.id).prerequisites.push(target);
+        incident(target.id).dependents.push({ id: item.id, page: pageById.get(item.id)! });
+      }
+    }
+    const eligibility = itemEligibility(item, dependencies, blockers);
     if (eligibility === null) counts.absent++;
     else {
       counts[eligibility.state]++;
@@ -755,7 +778,10 @@ function projectEligibility(sorted: readonly WorkItemFact[], dependencies: WorkI
     }
   }
   const feed = dependencies.kind === 'unknown' ? dependencies : { kind: 'observed' as const, counts: dependencies.counts };
-  return { served, counts, feed, items: Object.fromEntries(items) };
+  return {
+    served, counts, feed, items: Object.fromEntries(items),
+    ...(links.size ? { deferredLinks: Object.fromEntries(links) } : {}),
+  };
 }
 
 /** Missing or invalid recorded times rank last; never substitute another field. */

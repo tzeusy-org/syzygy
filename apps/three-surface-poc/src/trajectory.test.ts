@@ -173,6 +173,93 @@ describe('Trajectory dependency eligibility (POC-REQ-062)', () => {
     expect(cardBody(renderTrajectoryPage(afterClose), 'bu-b-blocked')).not.toContain('data-blocker-id');
   });
 
+  const linkedIds = (card: string, relation: 'prerequisite' | 'deferred-dependent') =>
+    [...card.matchAll(new RegExp(`<a [^>]*data-${relation}-id="([^"]+)"`, 'g'))].map((match) => match[1]);
+
+  it('reveals five deferred edges in both directions without implying blocked or ready work', async () => {
+    const rows = ['bu-d', 'bu-b', 'bu-c', 'bu-a'].map((id) => item(id, 'deferred'));
+    const edges = [
+      witness, edge('bu-d', 'bu-c'), edge('bu-c', 'bu-b'), edge('bu-d', 'bu-a'),
+      edge('bu-d', 'bu-b'), edge('bu-c', 'bu-a'), edge('bu-d', 'bu-b'),
+    ];
+    const model = buildFixtureModel(cleanups, { workItemRows: rows, runDependencyQuery: () => JSON.stringify(edges) });
+    const route = pocRoutes(() => model).find((entry) => entry.path === '/api/poc')!;
+    const response = await route.handle({ request: { method: 'GET', path: route.path, query: new URLSearchParams(), headers: {} } });
+    expect(response.status).toBe(200);
+    const { trajectory } = JSON.parse(response.body as string) as PocModel;
+    if (trajectory.kind !== 'observed') throw new Error('expected observed trajectory');
+    const a = { id: 'bu-a', page: 1 }, b = { id: 'bu-b', page: 1 };
+    const c = { id: 'bu-c', page: 1 }, d = { id: 'bu-d', page: 1 };
+    const expected = {
+      'bu-a': { prerequisites: [], dependents: [c, d] },
+      'bu-b': { prerequisites: [], dependents: [c, d] },
+      'bu-c': { prerequisites: [a, b], dependents: [d] },
+      'bu-d': { prerequisites: [a, b, c], dependents: [] },
+    };
+    expect(trajectory.eligibility.deferredLinks).toEqual(expected);
+    expect(trajectory.eligibility.counts).toEqual({ planned: 4, blocked: 0, ready: 0, absent: 0, 'eligibility-undetermined': 0 });
+    const html = renderTrajectoryPage(model);
+    for (const [id, { prerequisites, dependents }] of Object.entries(expected)) {
+      expect(trajectory.eligibility.items[id]).toEqual({ state: 'planned', reasons: ['tracker-deferred'] });
+      const card = cardBody(html, id);
+      expect(card).toContain('data-trajectory-eligibility="planned"');
+      expect(card).toContain('data-eligibility-reason="tracker-deferred"');
+      expect(card).not.toMatch(/data-blocked-cause|data-blocker-id/);
+      expect(linkedIds(card, 'prerequisite')).toEqual(prerequisites.map((link) => link.id));
+      expect(linkedIds(card, 'deferred-dependent')).toEqual(dependents.map((link) => link.id));
+    }
+  });
+
+  it('keeps only known links when a deferred item has unresolved edges and a working prerequisite', () => {
+    const rows = [
+      item('bu-source', 'deferred'), { ...item('bu-working', 'in_progress'), title: null },
+      item('bu-closed', 'closed'), item('bu-other', 'open'),
+    ];
+    const edges = [
+      witness, edge('bu-source', 'bu-working'), edge('bu-source', 'bu-other', 'blocks', 1),
+      edge('bu-source', 'bu-closed'), edge('bu-source', 'bu-other', 'related'), edge('bu-other', 'bu-working'),
+    ];
+    const model = buildFixtureModel(cleanups, { workItemRows: rows, runDependencyQuery: () => JSON.stringify(edges) });
+    if (model.trajectory.kind !== 'observed') throw new Error('expected observed trajectory');
+    const { eligibility } = model.trajectory;
+    expect(eligibility.items['bu-source']).toEqual({ state: 'eligibility-undetermined', reasons: ['external-blocker'] });
+    expect(eligibility.items['bu-working']).toBeUndefined();
+    expect(eligibility.deferredLinks).toEqual({
+      'bu-source': { prerequisites: [{ id: 'bu-working', page: 1 }], dependents: [] },
+      'bu-working': { prerequisites: [], dependents: [{ id: 'bu-source', page: 1 }] },
+    });
+    const html = renderTrajectoryPage(model);
+    const source = cardBody(html, 'bu-source');
+    expect(linkedIds(source, 'prerequisite')).toEqual(['bu-working']);
+    expect(source).toContain('data-eligibility-reason="external-blocker"');
+    expect(source).not.toContain('data-blocked-cause');
+    expect(source).toContain('Title: withheld (unclassifiable)');
+    const working = cardBody(html, 'bu-working');
+    expect(linkedIds(working, 'deferred-dependent')).toEqual(['bu-source']);
+    expect(working).toContain('data-title-of="bu-source"');
+  });
+
+  it('caps each direction independently on the card and preserves the full sorted sets on the wire', () => {
+    const before = ['bu-p4', 'bu-p3', 'bu-p2', 'bu-p1'];
+    const after = ['bu-d5', 'bu-d4', 'bu-d3', 'bu-d2', 'bu-d1'];
+    const rows = [...before, 'bu-hub', ...after].map((id) => item(id, 'deferred'));
+    const edges = [witness, ...before.map((id) => edge('bu-hub', id)), ...after.map((id) => edge(id, 'bu-hub'))];
+    const model = buildFixtureModel(cleanups, { workItemRows: rows, runDependencyQuery: () => JSON.stringify(edges) });
+    if (model.trajectory.kind !== 'observed') throw new Error('expected observed trajectory');
+    const hub = model.trajectory.eligibility.deferredLinks?.['bu-hub'];
+    expect(hub?.prerequisites.map((link) => link.id)).toEqual(['bu-p1', 'bu-p2', 'bu-p3', 'bu-p4']);
+    expect(hub?.dependents.map((link) => link.id)).toEqual(['bu-d1', 'bu-d2', 'bu-d3', 'bu-d4', 'bu-d5']);
+    const html = trajectoryView(model, 'status=deferred');
+    const card = cardBody(html, 'bu-hub');
+    // The fourth dependent can reach the hub, but falls outside its card prefix.
+    expect(linkedIds(cardBody(html, 'bu-d4'), 'prerequisite')).toEqual(['bu-hub']);
+    expect(model.trajectory.eligibility.deferredLinks?.['bu-d4']?.prerequisites).toEqual([{ id: 'bu-hub', page: 1 }]);
+    expect(linkedIds(card, 'prerequisite')).toEqual(['bu-p1', 'bu-p2', 'bu-p3']);
+    expect(linkedIds(card, 'deferred-dependent')).toEqual(['bu-d1', 'bu-d2', 'bu-d3']);
+    expect(card).toContain('1 more');
+    expect(card).toContain('2 more');
+  });
+
   it('retains the observed statuses when the dependency feed is unavailable', () => {
     const statuses = ['open', 'blocked', 'deferred', 'in_progress', 'pinned', 'hooked', 'closed'];
     const rows = statuses.map((status) => item(`bu-status-${status}`, status));
@@ -184,6 +271,8 @@ describe('Trajectory dependency eligibility (POC-REQ-062)', () => {
     const html = renderTrajectoryPage(model);
     expect(html).toContain('data-dependency-feed="unknown">Dependency rows. Unknown.');
     expect(html).not.toContain('data-eligibility-count="rows"');
+    expect(model.trajectory.eligibility).not.toHaveProperty('deferredLinks');
+    expect(html).not.toMatch(/data-prerequisite-id|data-deferred-dependent-id/);
     for (const status of statuses.slice(0, -1)) {
       const card = cardBody(html, `bu-status-${status}`);
       expect(card).toContain(`data-parity-field="work-item-status">${status}<`);
