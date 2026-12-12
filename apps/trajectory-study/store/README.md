@@ -3,7 +3,7 @@
 [Observed] The adapter uses Ontological commit
 `cc3ff462ac90cf1094552974896a0b9da4ce0dfd`. It invokes the Rust
 `engine` and the test backend `sqlitestore`. Ontological's
-`core/README.md` reserves the production storage choice.
+core README reserves the production storage choice.
 
 The atlas calls `roundtrip REPO STORE ID [INPUT]` **after** screening and
 validating the graph. This is an internal transport for admitted triples.
