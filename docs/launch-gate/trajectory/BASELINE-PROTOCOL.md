@@ -86,7 +86,9 @@ From a clean Syzygy checkout with dependencies installed, run
 directory under the agent account. It uses the dedicated Butlers clone on
 hosted main and the existing local Butlers tracker through a Beads redirect.
 It checks the origin, revision, tracker location, stable export across the
-observation, item identities and channel stamps. A refusal leaves the run
+observation, item identities and channel stamps. Both tracker checks require
+a clean data working set and the same committed Dolt revision the POC read.
+Local Beads configuration is excluded from the data check. A refusal leaves the run
 unscored. Check the named input before recapturing.
 
 The daemon uses an ephemeral loopback port and a temporary machine credential.

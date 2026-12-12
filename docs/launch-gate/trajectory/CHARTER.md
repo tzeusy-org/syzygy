@@ -302,6 +302,14 @@ and retained review receipts. The key found neither in its defined
 populations. The OpenSpec tree was absent at the observed revision.
 This result says nothing about evidence held elsewhere.
 
+[Inferred] The score uses retained tracker review receipts as the proxy
+for verification evidence, as in the earlier runs. Other forms of evidence
+remain [Unknown]. Giving Trajectory credit for that uncertainty alone
+would raise its score to 8/10 against 9/10. Dropping that question gives
+7/9 against 8/9. The scored capture preceded the working-set check.
+A later matching export can corroborate its contents but cannot establish
+the working-set state at the earlier instant.
+
 [Inferred] Stop version 1 under the win rule. The faster arm lost accuracy.
 Both arms found no eligible item. The run measured time for each whole
 arm, so it establishes no faster individual answer on which to narrow

@@ -90,11 +90,24 @@ def capture(state):
                 daemon.kill()
 
 
+def tracker_revision():
+    # Beads export reads the working set. The POC reads AS OF HEAD.
+    # Local config changes have no issue data and are absent from both.
+    sql = ("SELECT HASHOF('HEAD') AS revision, COUNT(*) AS dirty "
+           "FROM dolt_status WHERE table_name <> 'config'")
+    rows = json.loads(run("bd", "--readonly", "-C", CLONE, "sql", sql, "--json"))
+    require(len(rows) == 1 and rows[0]["dirty"] == 0, "uncommitted tracker data")
+    revision = rows[0]["revision"]
+    require(re.fullmatch("[0-9a-v]{32}", revision), "invalid tracker revision")
+    return revision
+
+
 def main():
     os.umask(0o077)
     head = prepare()
     run("npm", "run", "build:poc")
     export = ("bd", "--readonly", "-C", CLONE, "export")
+    revision = tracker_revision()
     tracker = run(*export)
     with tempfile.TemporaryDirectory(dir=CLONE.parent) as state:
         page, machine = capture(Path(state))
@@ -105,6 +118,8 @@ def main():
     expected = sorted(json.loads(row)["id"] for row in tracker.splitlines())
     require(expected and sorted(item["id"] for item in items["items"]) == expected,
             "check tracker and observed populations")
+    require(tracker_revision() == revision == items["provenance"]["revision"],
+            "committed tracker revision changed")
     instant = model["evaluation"]["asOf"]
     require(items["capturedAt"] == instant and all(value.encode() in page for value in
             [instant, items["provenance"]["revision"], model["observerRevision"]]), "channel mismatch")
