@@ -15,6 +15,37 @@ source and compare again. For every stated refusal or read-only transition
 compare authoritative records before and after. A changed record falsifies
 isolation. Use the independent cases in the [coverage map](../../CONTRACT-COVERAGE.md).
 
+## Frozen V0 scope
+
+[Inferred] Keep the ten existing requirements and their 52 scenarios.
+The obligation population below covers the declared V0 scope. Each row
+maps to a requirement in this draft, using the suffix of
+`REQ-trajectory-work-surface-`. Coverage here means specified behavior.
+Implementation, evidence and adoption have separate dispositions in the
+[consequence map](../../CONTRACT-COVERAGE.md) and [discovery tasks](../../tasks.md).
+
+| Obligation | Covered by |
+|---|---|
+| Open at a destination and next choice, retain selection and the five execution answers even with missing inputs | 001 |
+| Enumerate uncovered intent, proposals and commissioned work by authority, preserving unattributed work | 002 |
+| Traverse recorded paths in both directions and stop at broken joins | 003 |
+| Show the direct impact and residual blockers of a choice without promising readiness | 004 |
+| Isolate proposals, preserve scenario identity and refuse writes | 005 |
+| Distinguish merge evidence, chain state and the limits of attribution | 006 |
+| Explain a selected fleet day with source bounds, coverage, cost and provenance | 007 |
+| Preserve evidence, missing answers and context across visual, keyboard and machine queries | 008 |
+| Derive normalized readiness and activity from the captured mapping and signals | 009 |
+| Retain evidence at its justified tier and explain unavailable history | 010 |
+
+[Inferred] Of ten declared obligations, ten have draft requirements,
+zero are excluded and zero lack a mapping. The three scenarios of 011
+remain outside this population. V0 admits no qualifying reconciliation
+verdict as input. It preserves the six chain values in the query vocabulary
+and distinguishes marks, counts, filters and handoffs for each. It cannot
+simulate a positive result. Missing reconciliation for an identified
+warranted merge is a pending absence. A missing warrant interrupts that
+path. Neither case proves that the destination was reached.
+
 ## ADDED Requirements
 
 ### Requirement: Direction remains visible when work runs out
@@ -422,8 +453,9 @@ Scope: v1-mandatory
 - **AND** removing R hypothetically affects W alone and leaves it without a known local blocker, preserving all three recorded fields and counts without authorizing dispatch
 
 #### Scenario: Eligibility inputs are incomplete
-- **WHEN** a commissioned open item lacks its captured work export, dependency feed or both, with effective mapping and no admitted merge
+- **WHEN** an independently observed commissioned open item lacks the complete captured work set, dependency feed or both, with effective mapping and no admitted merge
 - **THEN** retain the open fact and return `eligibility-undetermined` naming each missing input, any retention event and the capture route
+- **AND** if the work source itself is unreadable, show the region Unknown with the read reason on both channels, never recover items from a passive export or assert an open fact without evidence
 - **AND** an admitted same-item merge would instead give normalized `merged` with those eligibility limitations still disclosed
 
 #### Scenario: The last progress signal is at the boundary
@@ -451,7 +483,7 @@ warrants:
   policies: []
   decisions: []
   topology: []
-  parent_requirements: [POC-REQ-040, POC-REQ-062]
+  parent_requirements: [POC-REQ-010, POC-REQ-012, POC-REQ-013, POC-REQ-040, POC-REQ-062]
 ```
 
 ### Requirement: Missing history cannot become a favorable answer
