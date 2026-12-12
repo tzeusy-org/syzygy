@@ -7,7 +7,7 @@ const op = 'https://ontological.tze.how/namespaces/core/provenance#';
 const prov = 'http://www.w3.org/ns/prov#';
 const rdfType = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 const label = 'http://www.w3.org/2000/01/rdf-schema#label';
-const iri = /^https?:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._~:/#-]*$/;
+export const iri = /^https?:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._~:/#-]*$/;
 export function check(ok, reason) {
   if (!ok) throw new Error('Trajectory refused this snapshot — ' + reason);
 }

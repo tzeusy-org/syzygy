@@ -93,3 +93,11 @@ Filtering is never access control. This remains a bounded study using
 Ontological's SQLite test backend. External references, live syncing,
 forecasting, arbitrary custom fields and automatic cross-issuer merges
 are outside this experiment.
+
+## Review
+
+[Observed] The [independent review](REVIEW-RAW.md) of `a41dd0216`
+returned REVISE. Subsequent changes check issuer membership against an
+array of exact IRIs on both import and reopen. They reject unresolved
+and competing scalar references before local handles can collapse to
+one resolved IRI. Both defects have negative fixtures in the study tests.

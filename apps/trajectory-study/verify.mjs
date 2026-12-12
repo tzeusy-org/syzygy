@@ -160,3 +160,25 @@ test('refuse unauthorized, ambiguous, wrongly typed and unresolved inputs before
     /datatype/,
   );
 });
+
+import { authorize } from './v02/input.mjs';
+test('issuer revocation applies to resolved stored rows and local references must resolve before canonicalization', () => {
+  const req = resolve(profile, catalog[3]);
+  const limited = { ...catalog[3], issuers: [e + 'a'] };
+  assert.throws(() => authorize(req.rows, limited), /unregistered issuer/);
+  assert.throws(
+    () => resolve(profile, { ...catalog[3], issuers: e + 'a,' + e + 'b' }),
+    /invalid issuer list/,
+  );
+  assert.throws(() => authorize(req.rows, { ...catalog[3], issuers: [7] }), /invalid issuer list/);
+  assert.doesNotThrow(() =>
+    authorize([[e + 'x', w + 'issuer', 'iri', limited.capture]], { ...limited, issuers: [] }),
+  );
+  const canonical = published[2].items[0].uri;
+  assert.throws(
+    () => render([...profile, [e + 'ox', w + 'subject', 'iri', canonical]]),
+    /unresolved reference/,
+  );
+  assert.throws(() => render([...profile, [e + 'ox', w + 'subject', 'iri', e + 'y']]), /ambiguous reference/);
+  assert.throws(() => render(mutate('ox', 'subject', canonical)), /unresolved reference/);
+});

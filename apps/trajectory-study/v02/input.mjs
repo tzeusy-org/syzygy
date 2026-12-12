@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { check, fieldsOf, parse, project } from '../graph.mjs';
+import { check, iri as allowedIRI, fieldsOf, parse, project } from '../graph.mjs';
 
 export const w = 'https://ontological.tze.how/namespaces/syzygy/work#';
 export const sy = 'https://ontological.tze.how/namespaces/syzygy#';
@@ -112,7 +112,20 @@ export function migrate(rows) {
   return result;
 }
 
+export function authorize(rows, authority) {
+  const { issuers, capture } = authority;
+  check(
+    Array.isArray(issuers) && issuers.every((i) => typeof i === 'string' && allowedIRI.test(i)),
+    'invalid issuer list',
+  );
+  for (const [, p, k, o] of rows) {
+    if (p === w + 'issuer')
+      check(k === 'iri' && (o === capture || issuers.includes(o)), 'unregistered issuer');
+  }
+}
+
 export function resolve(rows, authority) {
+  authorize(rows, authority);
   const { ids, kind, take } = fieldsOf(rows, w);
   const roots = ids.filter((s) => kind.get(s) === w + 'Snapshot');
   check(roots.length === 1, 'one capture');
@@ -133,7 +146,6 @@ export function resolve(rows, authority) {
     const cls = kind.get(s).slice(w.length);
     if (rules.some((r) => kind.get(s) === w + cls && r.rule === w + cls + 'ByIssuer')) {
       const issuer = take(s, 'issuer', 'iri');
-      check(issuer === capture || authority.issuers.includes(issuer), 'unregistered issuer');
       const claim = bind(
         cls,
         issuer,
@@ -156,6 +168,19 @@ export function resolve(rows, authority) {
       .map((p) => w + p)
       .concat([prov + 'wasGeneratedBy', sy + 'primary', sy + 'focus', sy + 'secondary', sy + 'investigate']),
   );
+  // Reject a dangling handle even when it equals a declared handle's future IRI.
+  const scope = take(capture, 'scope', 'iri');
+  check(!kind.has(scope), 'scope must be independent');
+  const repeated = new Set([w + 'owner', w + 'assignee', w + 'reviewer', sy + 'investigate']);
+  const scalar = new Map();
+  for (const [s, p, k, o] of rows) {
+    if (!links.has(p)) continue;
+    check(k === 'iri' && (kind.has(o) || (p === w + 'context' && o === scope)), 'unresolved reference');
+    if (repeated.has(p)) continue;
+    const field = JSON.stringify([s, p]);
+    check(!scalar.has(field) || scalar.get(field) === o, 'ambiguous reference');
+    scalar.set(field, o);
+  }
   const resolved = rows.map(([s, p, k, o]) => [
     names.get(s) ?? s,
     p,

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { resolve as path, dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { check, parse } from '../graph.mjs';
-import { migrate, native, resolve, ordered, digest } from './input.mjs';
+import { authorize, migrate, native, resolve, ordered, digest } from './input.mjs';
 import { project02 } from './project.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -32,6 +32,7 @@ function transact(request) {
   }
 }
 function verify(rows, authority) {
+  authorize(rows, authority);
   const view = project02(rows);
   check(authority.capture === view.root && view.source === authority.identity, 'unregistered capture');
   check(view.digest === authority.digest, 'catalog graph digest mismatch');
