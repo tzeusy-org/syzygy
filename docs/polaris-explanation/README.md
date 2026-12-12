@@ -155,3 +155,51 @@ several plausible source locations compete.
 sessions supplied recorded first drafts to the real publisher. The runs
 had no coach and stopped at evidence or access blocked. The study leaves
 live cost, human comprehension and visual effectiveness open.
+
+## Can the benchmark catch a misleading explanation?
+
+[Observed] We tested the questions and grading key on Relay, a synthetic
+dispatcher with two plausible places to edit. Both dispatch and the
+dashboard preview take the first two jobs. Only dispatch limits callback
+attempts. Q5 explicitly asks for the file, function, exact slice and why
+editing the preview would be ineffective. Both graders accepted the short
+answer “dispatch.py, dispatch, [:2]. Preview has its own independent limit.”
+They rejected the same answer with the slice omitted.
+
+[Observed] Five model readers answered six questions each. Both graders
+rejected each answer from the shared control, so six questions qualified.
+
+| Material supplied | Joint passes | Missed questions |
+|---|---:|---|
+| Questions alone | 0/6 | Q1–Q6 |
+| Correct explanation | 6/6 | None |
+| Same text, fresh reader | 6/6 | None |
+| Equality excluded at the due tick | 5/6 | Q1 predicted B instead of A |
+| Citation points to the dashboard | 5/6 | Q4 pointed to the preview |
+
+[Observed] The four readers given explanations copied the displayed
+locator correctly. Q4 measures where the explanation sends a reader.
+The wrong citation led to `dashboard.py:2`. Two additional readers with
+numbered source judged support correctly (2/2). One verified that
+`select` includes equality at `routing.py:2`. The other identified that
+`preview` excludes equality and cannot support the stated rule.
+
+[Observed] Two blind graders agreed on 44/44 decisions across 30 primary
+answers, 12 grading probes and two source checks. They accepted six of
+six minimal answers and rejected six of six near misses. One grader
+flagged “A outranks B” as shorthand for higher priority and accepted it.
+
+[Inferred] Relay met the predeclared criteria. Try these questions on
+independently generated drafts where similar code paths compete. Keep
+source verification separate from finding a citation. The repeat checks
+stability on one text and adds no independent draft.
+
+[Unknown] This exercise leaves human comprehension, visual usefulness,
+generation quality and cost unmeasured. Parcel Desk scores and v14 stand.
+
+Inspect the frozen procedure, then the answers and individual grades.
+
+```sh
+git cat-file tag evidence/polaris-relay-v1-freeze
+git cat-file tag evidence/polaris-relay-v1-results
+```
