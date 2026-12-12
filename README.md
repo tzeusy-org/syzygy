@@ -249,7 +249,9 @@ content**, and are named here so they are not mistaken for either *(added
   is v2.5 with schema 2.1, approved on 2026-09-15. The earlier v2.4 approval
   is historical (P-34). The v2.5 approval record explains the retained
   candidate-era source banner. Trajectory used a separately pinned
-  instrument and parameter block. A-443 ended that series after three runs.
+  instrument and parameter block. A-443 ruled out a fourth launch-gate
+  administration and set a separate baseline comparison rule. A-488
+  applied that rule to stop version 1.
   [Capability 1 policy record](.syzygy/governance/decisions/LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md)
   [Trajectory parameters](docs/launch-gate/trajectory/PARAMETERS.md)
 - [`FORMAL-CAPABILITY-1-LAUNCH-PACKET/`](FORMAL-CAPABILITY-1-LAUNCH-PACKET/)
