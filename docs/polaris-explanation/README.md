@@ -47,3 +47,51 @@ the limit. Check `state` before reading `stop.reason`. An incomplete run
 has no final verdict. A plateau can still leave a useful site, and
 readiness applies only to the inspected scope. Neither measures
 [reader comprehension](EVALUATION.md).
+
+## How to judge an improvement
+
+[Inferred] The goal is for an engineer to make a better decision about
+unfamiliar code. Start with a capable author using a general visualization
+skill on the same admitted files, model and budget. Give the author room
+to choose the story and visual form. Keep the evidence and the rules for
+choosing a draft reproducible.
+
+For example, a reader who can name the cache has found a component.
+A reader who can predict the next lookup after expiry, explain why, find
+the condition and identify an unsupported guarantee has a model they can
+use. Ask about a case the explanation did not walk through.
+
+### What to replay
+
+Given the same source bytes, policies and tool versions, check the admitted
+paths and content digests. Given the same candidates, recorded assessments,
+checks, limits and spend, replay the comparison and stopping decisions.
+A fresh model judgment is another inference. If a finding disappears on an
+unchanged page, check the surrounding evidence and assessment scope before
+crediting a repair. A new commit starts a fresh assessment.
+
+See [the specification](../../openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md)
+for the controller and run record (PEX-REQ-050 through PEX-REQ-053).
+The [design profile](DESIGN-PROFILE.md) helps a coach identify friction.
+A coach score cannot establish reader benefit.
+
+### Which experiments would change the design?
+
+[Inferred] These are questions for future experiments. The frozen
+Protocol 2
+keeps its own tasks, thresholds and decision rules. Read its full text
+locally with `git cat-file tag evidence/polaris-protocol-2-2e0c1eb09`.
+
+| Decision | Comparison | What would change our mind |
+|---|---|---|
+| Can we trust the benchmark? | On development examples, reverse a branch or replace a citation with a valid but irrelevant one. Include an unchanged control. | If readers and graders miss the planted error or penalize the control just as often, improve the task before optimizing against it. |
+| What helps the first draft? | Try a stronger prompt, then vary one addition at a time, such as a source index or a worked counterexample. | Prefer the simpler approach if it yields equally usable explanations and readers predict unfamiliar cases just as accurately and quickly. |
+| When is repair worth paying for? | Compare the same draft and first assessment with and without a targeted repair. Charge each procedure for its complete work, including failures. | Keep repair explicit unless it reliably helps readers without losing prior correct answers, trust or usable yield at the agreed cost. |
+
+Report usable sites per request, correctness by task, time to a correct
+answer and cost per usable site separately. A material falsehood
+disqualifies the site. Missing evidence leaves the affected judgment
+Unknown. Keep held-out answers away from generation, separate site-only
+reading from source-assisted reading and report model judgments apart
+from human walkthroughs. A result on one repository needs a fresh subject
+before it can support a broader claim.

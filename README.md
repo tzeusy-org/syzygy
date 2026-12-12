@@ -22,9 +22,13 @@ state, and [Start here](#start-here) to run the POC or find a source.
 
 ## What exists today
 
-Today Syzygy is a local daemon plus a bounded, non-release POC; the complete
-loop below is not current capability.
+Syzygy has a local daemon, a bounded non-release POC and a standalone
+explanation command. The complete loop below remains a goal.
 
+- **[Polaris explanations](docs/polaris-explanation/README.md)** are designed to help an
+  engineer trace one input through a pinned project, predict what changes
+  under a different condition and check the evidence. The command writes
+  an offline site independently of the POC's intent surface.
 - **Runtime:** a TypeScript/Node local daemon, a server-rendered human view,
   and an authenticated machine endpoint for Capability 1.
 - **The POC's question:** can one shared project model make one real
