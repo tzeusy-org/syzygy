@@ -133,6 +133,8 @@ class PolarisBenchmark(unittest.TestCase):
         self.assertEqual(report["costs"]["repair"]["perUsable"], [300, 1])
         self.assertIs(report["repair"]["economics"], False)
         self.assertIs(report["repair"]["readers"], False)
+        self.second["repair"]["site"][2] = None
+        self.assertIsNone(self.score()["repair"]["result"])
         self.second["repair"].update(status="disqualified", artifact=None, site=None, source=None)
         self.assertIsNone(self.score()["repair"]["economics"])
         self.first["repair"]["status"] = "unknown"

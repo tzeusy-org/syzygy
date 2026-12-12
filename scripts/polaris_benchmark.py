@@ -198,11 +198,11 @@ def boundary_loss(block, eligible):
 
 
 def repair_mode(blocks, mode):
+    if any(b[name][mode]["passes"] is None for b in blocks for name in ("assessed", "repair")):
+        return None
     if any(block["repair"]["status"] == "disqualified" for block in blocks):
         return False
     deltas = [block["repairDelta"][mode] for block in blocks]
-    if any(delta["lost"] is None for delta in deltas):
-        return None
     return all(not d["lost"] and (mode == "source" or bool(d["gained"])) for d in deltas)
 
 
