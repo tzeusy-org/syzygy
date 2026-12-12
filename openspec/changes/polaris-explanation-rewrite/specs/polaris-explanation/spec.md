@@ -1,6 +1,6 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.14, adopted by agent adoption A-487**
+> **Version 0.2.14, adopted by agent adoption A-490**
 > (VIS-4, CC-SPEC-10), tag `polaris-explanation-v0.2.14`.
 > The default is one assessed draft. A selected recipe can enable repairs
 > within the recorded limit. See [the amendment](../../SEMANTIC-DELTA-0.2.14.md)

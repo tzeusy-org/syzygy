@@ -1,6 +1,6 @@
 # Polaris explanation 0.2.14 · assess one draft by default
 
-Agent adoption A-487 under VIS-4 and CC-SPEC-10, 2026-12-12, for
+Agent adoption A-490 under VIS-4 and CC-SPEC-10, 2026-12-12, for
 `syzygy-cmfa.1`. This amends [the specification](specs/polaris-explanation/spec.md)
 in place from 0.2.13 (A-481, tag `polaris-explanation-v0.2.13`).
 The successor tag is `polaris-explanation-v0.2.14`.

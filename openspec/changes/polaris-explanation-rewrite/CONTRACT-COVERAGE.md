@@ -25,7 +25,7 @@
 > PEX-REQ-002, PEX-REQ-020 and U-8 to allow span-level redaction
 > (`redacted-span`) for source files in `secretRedaction.redactedClasses`,
 > restoring RFC5-17's redacted-span row to `covered`.
-> 0.2.14 (A-487) keeps the same contract warrants and coverage.
+> 0.2.14 (A-490) keeps the same contract warrants and coverage.
 > **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable
 > consequence, not per clause. A row label is for mapping only: the clause
 > text is the authority, and nothing here restates a clause normatively.

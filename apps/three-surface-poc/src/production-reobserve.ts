@@ -26,6 +26,7 @@ export interface PocRuntimeCapture {
 }
 
 interface ProductionModelBuildOptions {
+  readonly trajectoryBaseline?: boolean;
   readonly capture: PocRuntimeCapture;
   readonly repoRoot: string;
   readonly stateDir: string;
@@ -64,10 +65,10 @@ export function buildPocEvaluationEvidence(
  * keeping the seam here makes its capture-owned identity and asOf contract
  * directly testable without importing the CLI entrypoint.
  */
-export function buildProductionPocModel({ capture, repoRoot, stateDir, observerRoot = process.cwd(), runWorkItemQuery }: ProductionModelBuildOptions): PocModel {
+export function buildProductionPocModel({ capture, repoRoot, stateDir, trajectoryBaseline = false, observerRoot = process.cwd(), runWorkItemQuery }: ProductionModelBuildOptions): PocModel {
   let materializationRecord;
   try {
-    materializationRecord = readMaterializationRecordFile(stateDir);
+    materializationRecord = trajectoryBaseline ? null : readMaterializationRecordFile(stateDir);
   } catch {
     // A corrupt record must not crash startup or silently look
     // unmaterialized — model.ts's own confirmation step already
@@ -78,7 +79,7 @@ export function buildProductionPocModel({ capture, repoRoot, stateDir, observerR
   }
   let testArtifactRecord;
   try {
-    testArtifactRecord = readTestArtifactRecordFile(stateDir);
+    testArtifactRecord = trajectoryBaseline ? null : readTestArtifactRecordFile(stateDir);
   } catch {
     // Same fail-closed posture as the materialization record above:
     // an unreadable ingested artifact must never be treated as
@@ -129,6 +130,7 @@ export function buildProductionPocModel({ capture, repoRoot, stateDir, observerR
   });
   return buildPocModel({
     seeds: BUTLERS_POC_SEEDS,
+    trajectoryBaseline,
     repoRoot,
     repositoryRevision: capture.repositoryRevision,
     observerRevision: capture.observerRevision,

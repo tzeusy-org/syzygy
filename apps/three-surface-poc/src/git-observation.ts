@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { sha256 } from '@syzygy/support';
 
 export type PwbRepositoryBinding =
-  | { readonly kind: 'bound'; readonly locator: string; readonly gitCommonDirectory: string }
+  | { readonly kind: 'bound'; readonly locator: string; readonly gitCommonDirectory: string; readonly observationOnly?: true }
   | { readonly kind: 'rejected'; readonly reason: 'locator-mismatched' | 'git-common-directory-mismatched' | 'binding-unreadable' };
 
 interface ResolvePwbRepositoryBindingOptions {
@@ -38,8 +38,12 @@ export function resolvePwbRepositoryBinding(
   const realpath = options.realpath ?? realpathSync;
   const runGit = options.runGit ?? readGit;
   try {
-    const approvedLocator = realpath(resolve(options.approvedLocator));
     const locator = realpath(resolve(configuredLocator));
+    // The dedicated baseline clone is an additional physical location for
+    // the same admitted subject. A matching remote alone never admits a path.
+    const observationOnly = locator === '/home/orca/.local/share/syzygy/trajectory/butlers'
+      && options.approvedLocator === '/home/tze/GitHub/butlers';
+    const approvedLocator = observationOnly ? locator : realpath(resolve(options.approvedLocator));
     if (locator !== approvedLocator) return { kind: 'rejected', reason: 'locator-mismatched' };
     const gitCommonDirectory = realpath(
       resolve(locator, runGit(locator, ['rev-parse', '--path-format=absolute', '--git-common-dir']).trim()),
@@ -47,6 +51,16 @@ export function resolvePwbRepositoryBinding(
     const approvedGitCommonDirectory = realpath(join(approvedLocator, '.git'));
     if (gitCommonDirectory !== approvedGitCommonDirectory) {
       return { kind: 'rejected', reason: 'git-common-directory-mismatched' };
+    }
+    if (observationOnly) {
+      if (gitCommonDirectory !== join(locator, '.git')) {
+        return { kind: 'rejected', reason: 'git-common-directory-mismatched' };
+      }
+      const origin = runGit(locator, ['config', '--local', '--get-all', 'remote.origin.url']);
+      if (origin !== 'https://github.com/tzeusy-org/butlers.git\n') {
+        return { kind: 'rejected', reason: 'locator-mismatched' };
+      }
+      return { kind: 'bound', locator, gitCommonDirectory, observationOnly };
     }
     return { kind: 'bound', locator, gitCommonDirectory };
   } catch {

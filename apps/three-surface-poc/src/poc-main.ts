@@ -211,6 +211,7 @@ async function serveBoundRepository(
   ));
   const buildModel = (currentCapture: PocRuntimeCapture): PocModel => deps.buildProductionPocModel({
     capture: currentCapture,
+    trajectoryBaseline: binding.observationOnly === true,
     repoRoot,
     stateDir,
     observerRoot: initialObserver.repoRoot,
@@ -267,12 +268,12 @@ async function serveBoundRepository(
         }), servedResponses, () => credentialProvision, session.latest, () => admitsTransientReads
           ? session.briefingResponseLimit()
           : undefined),
-        ...deps.materializeRoutes({
+        ...(binding.observationOnly ? [] : deps.materializeRoutes({
           getModel: session.model,
           targetRepoRoot: repoRoot,
           stateDir: () => stateDir,
           onMaterialized: session.afterMaterialized,
-        }),
+        })),
         ...reobserveRoutes({ reobserve: session.reobserve }),
       ],
     });

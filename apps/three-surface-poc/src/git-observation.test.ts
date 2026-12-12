@@ -119,6 +119,30 @@ describe('read-only Git observation', () => {
     expect(result).toEqual({ kind: 'bound', locator: '/approved/butlers', gitCommonDirectory: '/approved/butlers/.git' });
   });
 
+  it('binds the dedicated baseline clone only with its own Git directory and one Butlers origin', () => {
+    const root = '/home/orca/.local/share/syzygy/trajectory/butlers';
+    const origin = 'https://github.com/tzeusy-org/butlers.git\n';
+    const bind = (remote: string, dir = join(root, '.git'), approvedLocator = '/home/tze/GitHub/butlers') =>
+      resolvePwbRepositoryBinding(root, {
+        approvedLocator,
+        realpath: (path) => {
+          if (path === '/home/tze/GitHub/butlers') throw new Error('unavailable');
+          return path === join(root, '.git') ? dir : path;
+        },
+        runGit: (_, args) => {
+          if (args[0] === 'rev-parse') return dir;
+          if (args.join(' ') === 'config --local --get-all remote.origin.url') return remote;
+          throw new Error('unexpected query');
+        },
+      });
+    expect(bind(origin)).toEqual({ kind: 'bound', locator: root, gitCommonDirectory: join(root, '.git'), observationOnly: true });
+    for (const remote of ['', origin + origin, 'https://github.com/other/butlers.git\n']) {
+      expect(bind(remote)).toEqual({ kind: 'rejected', reason: 'locator-mismatched' });
+    }
+    expect(bind(origin, '/redirect')).toEqual({ kind: 'rejected', reason: 'git-common-directory-mismatched' });
+    expect(bind(origin, undefined, '/other')).toEqual({ kind: 'rejected', reason: 'locator-mismatched' });
+  });
+
   it('rejects a second Butlers-shaped repository before any repository observation', () => {
     let gitCalls = 0;
     const result = resolvePwbRepositoryBinding('/other/butlers', {
