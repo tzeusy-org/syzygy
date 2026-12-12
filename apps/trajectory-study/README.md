@@ -2,6 +2,15 @@
 
 Open [index.html](index.html) locally in a browser. The file works offline, has no dependencies and records nothing. The two snapshots are historical. Start on the strategic atlas. Select work and open the roadmap to follow its prerequisites and dependents. Use the workbench to remove a blocker hypothetically. The comparison follows you back to the atlas and text ledger until you clear it, select different work or change snapshots. Changing snapshots opens the new atlas at its starting item.
 
+The atlas follows recorded blocking links from the selection toward each
+candidate target. Choose **Database authority** on December 7 to see three
+steps through Finance field origins and Capability admissions to Cross-source
+monitoring. Select an intermediate item to start there. The shortest path
+shows one connection, even if another route or another prerequisite exists.
+Ties follow the order in the full slice. On December 12, Voice reply and
+fallback reaches Voice reconciliation but has no recorded path to Safe
+in-room voice. The connection to the overall destination remains inferred.
+
 Try **Capability admissions → Test a change → A only → Return to atlas**. Ten items are affected. Eight would lose their last observed local blocker. Open the roadmap and follow Finance field origins upstream to investigate why admissions itself may have to wait.
 
 The two starting selections default to the original comparison pairs below. When more than two items are available, choose any pair from the workbench. Changing the pair clears the previous assumption. Other links remain in the calculation. For example, on December 12 select Voice reconciliation and compare Provider handoff with Voice reply and fallback. Removing both leaves Endpoint and presence as a blocker. A selection without local links offers no hypothetical removal.
@@ -34,3 +43,17 @@ The two starting selections default to the original comparison pairs below. When
 - To verify the dependency data independently, omit titles from the tuples. The SHA-256 values are `9c287f2af3545733097f666da22ba9474546b696baaa9654df5aeccb1c70b404` and `ab5cf04c3a8ae5a88263c22f77657b0873eb51022199118b47959acfb457d992`.
 - For A, B and both, the affected / without-other-blocker pairs are 10/8, 2/0 and 10/9 on December 7. On December 12 they are 2/0, 2/0 and 2/1. Compare by distinct dependent ID. Removing an incoming blocker never changes a status or recursively completes another item.
 - Check each reading at desktop and phone widths. Use Tab and Enter on each workbench assumption and return to Recorded. Check the persistent status text, unchanged ledger and focus after following a link. Opening the source details must work offline.
+
+## Checking the recorded paths
+
+[Observed] The [path review](PATHS-REVIEW-RAW.md) covers `981adae71`.
+After review the connector label was kept on one line. To reproduce the
+comparison, start at each candidate target in the full slice and follow
+its waiting-on IDs back toward each selected item. Reject repeated nodes.
+Reverse each resulting sequence and compare the shortest length and
+each consecutive edge with the atlas buttons. Include a target selected
+itself and an unreachable target. At each of 320, 375, 941, 1024 and
+1280 CSS pixels in Chrome 148 the 36 comparisons included four self
+selections, eight direct paths, four indirect paths and twenty missing
+paths. Pressing Enter on a different step cleared the comparison and
+returned focus to the work selector. Screen-reader speech remains Unknown.
