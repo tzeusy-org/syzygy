@@ -212,10 +212,26 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
         '<main>',
         '<table data-pex-opening=""><tbody data-pex-kind="declares" data-pex-ref="README.md#L1"><tr><td>Row one</td></tr></tbody></table>',
         '<dl data-pex-journey=""><div><dt data-pex-kind="declares" data-pex-ref="README.md#L1">Term</dt><dd data-pex-framing="">Its meaning.</dd></div></dl>',
+        '<table id="jobs"><tr><th>Name</th><th>Due</th><th>Paused</th><th>Priority</th><th data-pex-ref="src/main.py#L1">Failures</th><th>Would send succeed?</th></tr></table>',
         '</main>',
       ].join('\n')),
     });
     const file = join(containers.site, 'pages', 'c-containers.html');
+    // The citation may add height, but should not widen this already crowded table on a phone.
+    await withPage(async (tab) => {
+      await tab.setViewport(390, 820);
+      await tab.navigate(pathToFileURL(file).href);
+      const widths = await tab.evaluate<{ published: number; withoutLink: number; label: string }>(`(() => {
+        const table = document.getElementById('jobs');
+        const link = table.querySelector('[data-pex-shell="evidence-route"]');
+        const label = link.innerText.trim();
+        const published = table.offsetWidth;
+        link.remove();
+        return { published, withoutLink: table.offsetWidth, label };
+      })()`);
+      expect(widths.label).toBe('[evidence: src/main.py, line 1]');
+      expect(widths.published).toBe(widths.withoutLink);
+    });
     const landings: string[] = [];
     for (const id of ['pex-opening-1', 'pex-cite-1', 'pex-journey-1', 'pex-cite-2']) {
       landings.push(await withPage(async (tab) => {

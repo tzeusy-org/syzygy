@@ -371,9 +371,9 @@ function phrasingStart(element: ElementNode): ElementNode {
   return element;
 }
 
-/** Whether `element` or one of its ancestors is a link, so a mark there may hold no link. */
-function inLink(element: ElementNode, parentOf: ReadonlyMap<ElementNode, ElementNode | null>): boolean {
-  for (let at: ElementNode | null = element; at !== null; at = parentOf.get(at) ?? null) if (isHtml(at, 'a')) return true;
+/** Whether `element` or one of its ancestors is the named HTML element. */
+function inHtml(element: ElementNode, parentOf: ReadonlyMap<ElementNode, ElementNode | null>, name: string): boolean {
+  for (let at: ElementNode | null = element; at !== null; at = parentOf.get(at) ?? null) if (isHtml(at, name)) return true;
   return false;
 }
 
@@ -527,7 +527,8 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     });
     const words = describeReference(reference);
     const label = figure === undefined ? `Evidence: ${words}` : `Evidence of the figure: ${words}`;
-    let mark = `<span ${SHELL_ATTRIBUTE}="evidence-route"> <a href="../${EVIDENCE_PAGE}#${id}">[evidence: ${wrappingText(words)}]</a></span>`;
+    const linkText = wrappingText(`[evidence: ${words}]`, inHtml(element, parentOf, 'table') ? 'table' : 'page');
+    let mark = `<span ${SHELL_ATTRIBUTE}="evidence-route"> <a href="../${EVIDENCE_PAGE}#${id}">${linkText}</a></span>`;
     if (outcome.result === 'resolves') {
       checks.push({ check: 'reference', subject, result: 'passed', detail: quotation === null ? 'the cited lines exist in the admitted source at the pinned commit' : 'the cited lines exist in the admitted source at the pinned commit, and the quotation matches them' });
     } else {
@@ -561,7 +562,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     });
   }
   for (const side of statements.disagreements) {
-    const other = inLink(side.element, parentOf)
+    const other = inHtml(side.element, parentOf, 'a')
       ? `the statement of ${escapeHtml(entry(KIND_WORDS, side.otherKind))} marked <code>${escapeHtml(side.otherId)}</code>`
       : `<a href="#${escapeHtml(side.otherId)}">the statement of ${escapeHtml(entry(KIND_WORDS, side.otherKind))}</a>`;
     insertions.push({
