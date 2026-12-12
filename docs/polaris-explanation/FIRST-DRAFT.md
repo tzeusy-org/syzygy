@@ -93,3 +93,30 @@ subject is whether an author can follow the success, failure, retry and
 exhaustion edges from the supplement alone. Compare explicit edges and
 packet size with the index. Only a fresh blind trial can measure whether
 those extra bytes help readers.
+
+### Relay development check
+
+[Observed] From `git cat-file tag evidence/polaris-relay-fd1-results`,
+verify the length and SHA-256 headers for `texts.json` and
+`clean/packet.json`. For an offline regression fixture, use the synthetic
+stand-in record shape in [the packet tests](../../scripts/tests/test_polaris_drafts.py)
+with the latter packet's commit, policy and admitted digests. This
+reconstructs the input fields the tool uses and cannot attest to an
+original run. With those inputs, the default command reproduced the
+1,980-byte clean packet exactly. Two `--paths` invocations agreed byte
+for byte. Compare the UTF-8 size of each decoded supplement, since the
+default packet contains three other choices.
+
+| Supplement | Bytes | Explicit statement transitions in `dispatch.py` |
+|---|---:|---:|
+| Index | 778 | 0 |
+| Paths | 924 | 6 |
+
+The map starts at line 5. An item leads to 6 and exhaustion to 10.
+A true test leads to 7. False leads to 8, then 9, then 5 to advance.
+Both returns stop. The index identifies the loop, test and returns but
+omits the two update locations. Neither supplement establishes the
+selection rule inside `routing.py`'s comprehension.
+
+[Unknown] Whether those 146 extra bytes improve an explanation or a
+reader's answers. Keep this option experimental.
