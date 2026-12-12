@@ -250,8 +250,7 @@ check results. The policy identity changed. No coach ran.
 [Observed] After wrapping shell text, horizontal overflow at 390 CSS pixels
 fell from 40/40 page views to 2/40 in offline Chromium. Both remaining
 articles overflowed by the same amount with shell labels removed.
-At 1280 pixels both
-builds fit 40/40 views. Selected hashes matched the recorded identities.
+At 1280 pixels both builds fit 40/40 views. Selected hashes matched the recorded identities.
 
 [Observed] Replaying the eight archived first submissions with v15 in
 offline Chromium 159 removed document overflow on both remaining articles
@@ -263,10 +262,65 @@ at two widths. Touch devices and human comprehension remain unmeasured.
 The [statement path experiment](FIRST-DRAFT.md#relay-development-check)
 compares evidence available to an author separately from these reader grades.
 
-[Inferred] Retain the v14 drafting strategy. No supplement beat its baseline. Test whether
-explaining a tie that changes the outcome helps readers predict a new
-case. Score finding a line separately from inferring it.
+[Inferred] Retain the v14 drafting strategy. No supplement in this first
+trial beat its baseline.
 
 [Unknown] Human benefit, cost and transfer remain unmeasured. Inspect
 `git cat-file tag evidence/polaris-relay-fd1-freeze` for the design and
 `git cat-file tag evidence/polaris-relay-fd1-results` for the evidence.
+
+## Does explaining a tie improve predictions?
+
+[Observed] In the Relay FD2 development trial, **four of four model readers
+given an explanation of the tie predicted both cases correctly**. Neither
+baseline reader did. When priority and due tick tie, filtering and Python’s
+stable sort preserve input order. If both jobs would succeed, swapping
+them changes which job dispatch calls. The first success ends the call.
+
+We generated two independent drafts per condition with recipe v15. One
+supplement pointed authors to the rule and its source lines. The longer
+one also asked for a worked reversal with one failure and one success.
+The separate swap question used new names and two potential successes.
+
+| Author input | Extra bytes | Core draw 1 | Core draw 2 | Original tie (Q3) | Swap (Q7) |
+|---|---:|---:|---:|---:|---:|
+| Ordinary brief | 0 | 4/6 | 5/6 | 0/2 | 0/2 |
+| Tie rule | 325 | 5/6 | 5/6 | 2/2 | 2/2 |
+| Tie rule and reversal | 585 | 5/6 | 5/6 | 2/2 | 2/2 |
+
+[Observed] The [paired decision rule](FIRST-DRAFT.md#decide-what-merits-another-experiment)
+required improvement without losing a prior pass in **both** draws.
+Both supplements gained Q3 but lost Q5 in draw 2. Q7 was separate.
+The extra example yielded the same scores as the rule alone.
+
+**Why Q5 matters.** Q5 asked where to change the attempt limit and for
+the exact slice. Every reader with an article located the limit in
+`dispatch.py`’s `dispatch`. None of the six articles showed `[:2]`.
+The second baseline reader inferred that expression and explicitly
+qualified it. Both graders awarded credit. By contrast, the eligibility
+locator on Q4 appeared as an exact citation in each article.
+
+[Inferred] Keep the shipped recipe unchanged. In a future trial, score
+finding the decision separately from recovering literal syntax. Ask
+whether the page displays the expression, check that against the rendered
+text, and test exact transcription only when the evidence is available.
+Keep this trial’s grades intact.
+
+[Observed] The six first submissions published without refusal. The 984
+mechanical checks passed. No coach ran. A fresh model reader saw each
+article’s offline text with text equivalents retained and source withheld.
+The questions-only control passed 0/7. Two independently shuffled blind
+grading runs agreed on 49/49 answers. A separate source audit found no
+material falsehood. Context isolation was by instruction. The same seven
+questions were visible together, so Q7 could cue Q3. These are paired
+results within FD2, not a comparison to FD1.
+
+[Unknown] Human benefit, transfer and provider cost remain unmeasured.
+The byte counts measure added instructions. Inspect the frozen design
+and the length-delimited evidence, including the prompts, pages, reader
+inputs, grades, scoring script and audit, with these commands.
+
+```sh
+git cat-file tag evidence/polaris-relay-fd2-freeze
+git cat-file tag evidence/polaris-relay-fd2-results
+```
