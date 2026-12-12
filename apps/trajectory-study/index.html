@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Trajectory · Butlers field study</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162f38;--muted:#52676b;--line:#ccd6d3;--green:#006454;--paper:#f5f6f0;--amber:#904611}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main,header{max-width:1180px;margin:auto;padding:0 4%}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-block:22px}
+header strong{font-size:21px;letter-spacing:-1px}
+.logo{font: bold 24px Georgia;color:var(--green);margin-right:8px}
+small,code{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+label{font-size:14px}
+button,select{font:inherit;color:inherit;border:1px solid var(--line);background:white;cursor:pointer;border-radius:8px;padding:10px 15px}
+button:hover,select:hover{border-color:var(--green);background:#e5f2eb}
+button[aria-pressed=true]{background:var(--ink);color:white}
+:focus-visible{outline:3px solid #de7828;outline-offset:3px}
+nav{border-block:1px solid var(--line);padding:10px 0}
+.group{display:flex;gap:5px;flex-wrap:wrap}
+nav button{font-weight:600;font-size:15px;background:none;border-color:transparent}
+h1,h2,p{margin:0 0 12px}
+h1{font:normal clamp(31px,4vw,51px)/1.12 Georgia;letter-spacing:-.035em;max-width:810px}
+h2{font-size:19px;letter-spacing:-.03em}
+p{max-width:76ch}
+.kicker{font:bold 12px/1.4 system-ui;letter-spacing:.105em;text-transform:uppercase;color:var(--green);margin-bottom:10px}
+.hero{padding:32px 0 14px}
+.hero p{font-size:17px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+article,aside,details,.panel{padding:20px;border:1px solid var(--line);background:white;border-radius:12px;min-width:0}
+article{border-top:4px solid var(--green)}
+article:nth-child(2){border-top-color:#c96f30}
+article p,aside p,.panel p{font-size:15px}
+.item{display:block;text-align:left;margin:7px 0;padding:10px;width:100%;font-weight:600;font-size:15px}
+.item small{display:block;font-weight:400;margin-top:3px}
+.item[aria-pressed=true] small,.dark small{color:#c1d9d8}
+.dark{background:var(--ink);color:white;border:none}
+.dark .kicker{color:#94e2cd}
+.dark button{color:var(--ink)}
+.warn{color:var(--amber);background:#fff0dc;padding:4px 8px;border-radius:6px;font-size:13px;display:inline-block}
+.split{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin:14px 0}
+.panel,.dark,details{margin:14px 0}
+.split .panel,.split .dark{margin:0}
+summary{cursor:pointer;font-weight:650}
+.big{font:38px/1.2 Georgia;display:block}
+ul{padding-left:20px;margin-block:8px}
+li{margin-bottom:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);text-align:left;padding:10px 6px;vertical-align:top;overflow-wrap:anywhere}
+footer{padding:15px 0 42px}
+[hidden]{display:none}
+@media(max-width:760px){.grid,.split{grid-template-columns:1fr}nav button{padding:9px}article,aside,details,.panel{padding:14px}select{max-width:100%}td,th{font-size:12px;padding:6px 3px}header{padding-block:15px}}
+</style>
+<header><strong><span class="logo" aria-hidden="true">↗</span>Trajectory &nbsp; / &nbsp; Butlers</strong>
+<label>Snapshot &nbsp;<select id="date"><option>07 Dec 2026 · Busy queue</option><option>12 Dec 2026 · Quiet queue</option></select></label></header>
+<main>
+<nav aria-label="Reading"><div class="group" id="modes">
+<button>Strategic atlas</button><button>Roadmap</button><button>Workbench</button><button>Text ledger</button>
+</div><small>Offline study · Read only</small></nav>
+<noscript>This local study requires JavaScript to display the frozen records.</noscript>
+<div id="page"></div>
+<details><summary>Try the same questions in each reading</summary>
+<ol><li>What does Butlers aim to do? How firmly does this path serve that goal?</li>
+<li>What has to happen before the focus item?</li><li>What would removing assumption A’s blocker change directly?</li>
+<li>Which blocker would remain after A and B?</li><li>What is still unknown, and why?</li></ol>
+<p>Which next move would you choose? What supports your decision?</p></details>
+<footer><small>Historical snapshots · Exploratory V0 · No scheduler access, saved choices or live updates</small></footer>
+</main>
+<script>
+'use strict';
+// Each row contains a stable tracker identity, screened title paraphrase,
+// recorded state and the complete list of open local blockers at the cut.
+const voice='bu-7exe4.13', provider=voice+'.2', endpoint=voice+'.3', reply=voice+'.4';
+const admissions='bu-o9qax4', policy='bu-kfnoah', finance='bu-svqpzo.17', db='bu-dss7he.6', memory='bu-vbdug9.2';
+const cases=[
+ {
+  revision:'d5kg6scf1t4kui208m0qu9undiag3l6h',git:'3b293a52a5f5cca934517107924e06e3dc906137',
+  cut:'7 Dec · 17:25 UTC',total:902,blocked:322,focus:admissions,options:[admissions,policy],
+  title:'Notice useful work before the owner asks',
+  aim:'The vision calls for proactive help. These tasks suggest a path through capability controls to monitoring and delivery.',
+  caution:'The link to this outcome is inferred. No Commission or approved plan is established here.',
+  question:'Why is database authority blocked?',
+  next:'Inspect the missing cause before advancing admissions. Its Finance prerequisite still depends on the database task.',
+  stages:[[db],[finance],[admissions]],targets:['bu-kqme7f.3','bu-i1stnl'],
+  rows:[
+   ['bu-6jv4m.6','Check freshness before delivery','open',[admissions]],
+   ['bu-7exe4.6','Route unsolicited notices through the broker','open',[admissions]],
+   [db,'Database authority','blocked',[]],
+   ['bu-h40h2b.13','Steer proactive delivery','open',[admissions]],
+   ['bu-i1stnl','Domain reconciliation','open',[policy,admissions,memory]],
+   ['bu-idcqzy','Pause and resume goals','open',[admissions]],
+   [policy,'Lead policy and guidance','open',[admissions]],
+   ['bu-kqme7f.2','Watch chosen spreadsheets','open',[admissions]],
+   ['bu-kqme7f.3','Cross-source monitoring','open',[policy,admissions]],
+   [admissions,'Capability admissions','open',[finance]],
+   ['bu-s11n0s.12','Offer recurring answers','open',[admissions]],
+   [finance,'Finance field origins','blocked',[db]],
+   [memory,'Memory consolidation','open',[admissions]]
+  ]
+ },
+ {
+  revision:'kqil3rk8gj99n2bsdu0lf1aqk40g5b3q',git:'e6f6e7100ea95ac6b19cf4f873b0a7c170a76d13',
+  cut:'11 Dec · 08:36 UTC',total:16,blocked:2,focus:reply,options:[provider,endpoint],
+  title:'Reply aloud only when the room is safe',
+  aim:'Draft RFC 0034 proposes local voice replies with fresh evidence of owner presence and quiet-hour suppression.',
+  caution:'The voice route is a draft. The tracker connection is inferred. Approval and Commission are unknown.',
+  question:'Should the voice path leave deferral?',
+  next:'Check the draft decision and the reason for deferral. Provider and presence work are both deferred, even without listed blockers.',
+  stages:[[provider,endpoint],[reply],[voice+'.5']],targets:[reply,voice+'.5'],
+  rows:[
+   [voice,'Safe in-room voice','deferred',[]],
+   [provider,'Provider handoff','deferred',[]],
+   [endpoint,'Endpoint and presence','deferred',[]],
+   [reply,'Voice reply and fallback','deferred',[provider,endpoint]],
+   [voice+'.5','Voice reconciliation','deferred',[provider,endpoint,reply]]
+  ]
+ }
+];
+const date=document.querySelector('#date'),page=document.querySelector('#page');
+const modes=[...document.querySelectorAll('#modes button')];
+let mode=0, selected=admissions, mask=0;
+const vision='Butlers aims to reduce recurring mental work for one owner.';
+function render(focusId){
+ const c=cases[date.selectedIndex], rows=c.rows;
+ const byId=new Map(rows.map(([id,name,state,blocks])=>[id,{id,name,state,blocks}]));
+ const item=id=>byId.get(id);
+ const names=ids=>ids.map(id=>item(id).name).join(' + ');
+ const dependents=id=>rows.filter(row=>row[3].includes(id)).map(row=>row[0]);
+ const button=id=>'<button class="item" data-id="'+id+'" aria-pressed="'+(id===selected)+'">'+item(id).name+
+  '<small>'+id+' · '+item(id).state+'</small></button>';
+ const buttons=ids=>ids.map(button).join('');
+ const label=text=>'<div class="kicker">'+text+'</div>';
+ const card=(prefix,title,copy,ids)=>'<article>'+label(prefix)+'<h2>'+title+'</h2><p>'+copy+'</p>'+buttons(ids)+'</article>';
+ const intro=(prefix,title,copy)=>'<div class="hero">'+label(prefix)+'<h1>'+title+'</h1><p>'+copy+'</p></div>';
+ const coverage=rows.length+' of '+c.total+' non-closed items shown · '+c.blocked+' have open local blockers across the snapshot';
+ const [a,b]=c.options;
+ const conditions='A · '+item(a).name+' &nbsp; / &nbsp; B · '+item(b).name;
+ const context='<div class="panel">'+label('Destination · Butlers vision')+'<p>'+vision+' '+c.aim+'</p><span class="warn">'+c.caution+'</span></div>';
+ const focus='<p><strong>Focus · '+item(c.focus).name+'</strong><br>'+conditions+'</p>';
+ const next='<aside class="dark">'+label('Possible next move · inferred')+'<h2>'+c.question+'</h2><p>'+c.next+'</p></aside>';
+ const record=item(selected);
+ const trace='<section class="panel" tabindex="-1" id="trace" aria-label="Selected work">'+label('Observed · '+record.id+' · '+record.state)+
+ '<div class="row"><h2>'+record.name+'</h2><button data-id="'+c.focus+'">Return to focus</button></div>'+
+ '<div class="split"><div><strong>Waiting on in this slice</strong>'+ (buttons(record.blocks)||'<p>No open local blocker recorded. Eligibility unknown.</p>')+
+ '</div><div><strong>Direct dependents in this slice</strong>'+(buttons(dependents(selected))||'<p>None shown in this slice.</p>')+'</div></div></section>';
+ function effect(bits){
+  const removed=c.options.filter((_,i)=>bits & (1<<i));
+  const affected=rows.filter(row=>row[3].some(id=>removed.includes(id)));
+  const remaining=row=>row[3].filter(id=>!removed.includes(id));
+  const clear=affected.filter(row=>!remaining(row).length);
+  return {affected,remaining,clear};
+ }
+ function summary(bits){
+  const {affected,clear}=effect(bits);
+  return '<span class="big">'+affected.length+'</span>directly affected · '+clear.length+' with no other open local blocker';
+ }
+ const options=['Recorded','A only','B only','A + B'];
+ function experiment(){
+  const {affected,remaining}=effect(mask);
+  const result=mask?'<p>'+summary(mask)+'</p><ul>'+affected.map(row=>'<li><b>'+row[1]+'</b> · '+(names(remaining(row))||'No other open local blocker')+'</li>').join('')+'</ul>':
+   '<p>Recorded view. Select an assumption to see which direct blockers would remain.</p>';
+  return '<section class="panel">'+label('Hypothetical · no writes')+'<h2>Remove these items as blockers</h2>'+focus+
+   '<div class="group">'+options.map((text,i)=>'<button id="opt'+i+'" data-mask="'+i+'" aria-pressed="'+(mask===i)+'">'+text+'</button>').join('')+
+   '</div><div aria-live="polite" id="results">'+result+'</div><small>Only direct links in this slice change in the calculation. Counts include a selected item if it also depends on another selection. Status stays recorded. No readiness, approval or downstream completion follows.</small></section>';
+ }
+ const ledger='<section class="panel">'+label('Observed · '+coverage)+'<h2>Recorded work</h2>'+
+ '<table><caption>Item names are paraphrased. Only non-closed local blocking relations are counted.</caption><thead><tr><th>Work</th><th>State</th><th>Waiting on</th></tr></thead><tbody>'+
+ rows.map(([id,name,state,blocks])=>'<tr><td>'+name+'<br><code>'+id+'</code></td><td>'+state+'</td><td>'+(names(blocks)||'None recorded locally')+'</td></tr>').join('')+
+ '</tbody></table></section>';
+ const source='<details><summary>Evidence and limits · '+rows.length+' of '+c.total+' items</summary><p>'+coverage+'. '+(c.total-rows.length)+' items omitted by topic. A missing relation outside the slice remains unknown.</p>'+
+ '<p>Beads commit · '+c.cut+'<br><code>'+c.revision+'</code></p><p>Butlers main · nearest preceding commit by time<br><code>'+c.git+'</code></p>'+
+ '<p>Sources include the vision opening and draft RFC 0034 summary. No due dates in either non-closed population. Check the original scheduler, Commission and verification evidence before acting.</p></details>';
+ let body;
+ if(mode===0){
+  body=intro('01 / Strategic atlas · inferred route',c.title,vision+' '+c.aim)+
+  '<div class="grid">'+card('Destination','What could change?',c.caution,date.selectedIndex?[voice]:c.targets)+
+  card('Trace backward','What does it require?','Start at the focus and follow the recorded blockers.',[c.focus])+
+  card('Investigate','Where does the evidence stop?',c.next,c.stages[0])+'</div>'+trace+experiment();
+ }else if(mode===1){
+  body=intro('02 / Roadmap · dependency order',c.question,'Read left to right. These are prerequisites, with no promised dates or approved sequence.')+
+  '<div class="grid">'+c.stages.map((ids,i)=>card(['01 · Inspect','02 · Depends on 01','03 · Depends on 02'][i],['First constraint','Next link','Further along'][i],
+   ids.map(id=>names(item(id).blocks)).filter(Boolean).join(', ')||'No open local blockers. Eligibility unknown.',ids)).join('')+'</div>'+next+context+trace+experiment();
+ }else if(mode===2){
+  body=intro('03 / Workbench · hypothetical','Which choice changes the path?','Compare two assumptions against the same recorded work. These are experiments, with no recorded proposal authority.')+
+  '<div class="grid">'+[1,2,3].map(bits=>'<article>'+label(options[bits])+'<h2>'+names(c.options.filter((_,i)=>bits&(1<<i)))+'</h2>'+summary(bits)+'</article>').join('')+'</div>'+
+  experiment()+next+context+trace;
+ }else{
+  body=intro('04 / Text ledger',c.title,vision+' '+c.aim)+'<p>'+c.caution+'</p>'+focus+ledger+experiment()+next;
+ }
+ page.innerHTML=body+(mode===3?'':'<details><summary>Full slice · '+coverage+'</summary>'+ledger+'</details>')+source;
+ modes.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===mode)));
+ if(focusId)document.getElementById(focusId).focus();
+}
+modes.forEach((btn,i)=>btn.onclick=()=>{mode=i;mask=0;render()});
+date.onchange=()=>{selected=cases[date.selectedIndex].focus;mask=0;render()};
+page.onclick=event=>{
+ const btn=event.target.closest('button');
+ if(!btn)return;
+ if(btn.dataset.id){selected=btn.dataset.id;render('trace')}
+ if(btn.dataset.mask){mask=Number(btn.dataset.mask);render('opt'+mask)}
+};
+render();
+</script>
+</html>
