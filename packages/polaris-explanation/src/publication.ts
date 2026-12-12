@@ -500,7 +500,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     markCount += 1;
     const id = `pex-check-${markCount}`;
     return {
-      mark: `<${element} ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="${check}" id="${id}"> Check failed: ${escapeHtml(detail)}.</${element}>`,
+      mark: `<${element} ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="${check}" id="${id}"> Check failed: ${wrappingText(detail)}.</${element}>`,
       subject: `${site}#${id}`,
     };
   };
@@ -563,7 +563,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
   }
   for (const side of statements.disagreements) {
     const other = inHtml(side.element, parentOf, 'a')
-      ? `the statement of ${escapeHtml(entry(KIND_WORDS, side.otherKind))} marked <code>${escapeHtml(side.otherId)}</code>`
+      ? `the statement of ${escapeHtml(entry(KIND_WORDS, side.otherKind))} marked <code>${wrappingText(side.otherId)}</code>`
       : `<a href="#${escapeHtml(side.otherId)}">the statement of ${escapeHtml(entry(KIND_WORDS, side.otherKind))}</a>`;
     insertions.push({
       at: inlinePlace(side.element, parentOf),
@@ -656,7 +656,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
         if (missing.length > 0) {
           const list = missing.map((label) => JSON.stringify(label)).join(', ');
           checks.push({ check: 'text-equivalent', subject, result: 'failed', detail: `the text equivalent does not name ${list}` });
-          atEnd.push(`<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="text-equivalent">Check failed: the text equivalent does not name ${escapeHtml(list)}, which the figure shows.</p>`);
+          atEnd.push(`<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="text-equivalent">Check failed: the text equivalent does not name ${wrappingText(list)}, which the figure shows.</p>`);
         } else {
           const of = drawings.length === 1 ? 'the drawing' : `its ${drawings.length} drawings`;
           checks.push({ check: 'text-equivalent', subject, result: 'passed', detail: `the text equivalent names all ${labels.length} labels of ${of}` });
@@ -717,7 +717,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
  * recipe, through this provider. Either may be Unknown, with its reason. */
 export function authorshipStatement(recipeIdentity: string | Unknown | undefined, provider: string | Unknown): string {
   const named = (value: string | Unknown): string => (isUnknown(value)
-    ? `<span data-pex-unknown="">Unknown: ${escapeHtml(value.unknown)}</span>`
+    ? `<span data-pex-unknown="">Unknown: ${wrappingText(value.unknown)}</span>`
     : `<code>${wrappingText(value)}</code>`);
   const recipe = named(recipeIdentity ?? { unknown: 'the run could not establish the recipe\'s identity' });
   return `<p ${SHELL_ATTRIBUTE}="authorship">This account was composed by a model session: recipe ${recipe}, provider ${named(provider)}. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>`;
@@ -758,13 +758,13 @@ function refusalNotice(
     : [
       '<h2>What was found</h2>',
       '<ul>',
-      ...found.map((line) => `<li>${escapeHtml(line)}</li>`),
+      ...found.map((line) => `<li>${wrappingText(line)}</li>`),
       '</ul>',
     ];
   return shellPage(`Refused at publication: ${name}`, `../${SHELL_STYLESHEET}`, [
     `<main ${SHELL_ATTRIBUTE}="refusal">`,
     '<h1>This page was refused at publication</h1>',
-    `<p>The authored page <code>${escapeHtml(name)}</code> ${why}, and nothing of it was removed or rewritten to make it publishable. Refused: ${named}. The run record names the page and what was found.</p>`,
+    `<p>The authored page <code>${wrappingText(name)}</code> ${why}, and nothing of it was removed or rewritten to make it publishable. Refused: ${named}. The run record names the page and what was found.</p>`,
     ...details,
     `<p><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>`,
     '</main>',
@@ -793,7 +793,7 @@ function withheldBecause(item: WithheldItem): string {
 function withheldNotice(name: string, item: WithheldItem, disclosure: Disclosure, authorship: string): string {
   const detectors = item.detectors.length === 0
     ? ''
-    : ` Detector${item.detectors.length === 1 ? '' : 's'} that matched: ${item.detectors.map((id) => `<code>${escapeHtml(id)}</code>`).join(', ')}.`;
+    : ` Detector${item.detectors.length === 1 ? '' : 's'} that matched: ${item.detectors.map((id) => `<code>${wrappingText(id)}</code>`).join(', ')}.`;
   // Line positions are not recorded: the policy retains detectorId, not a position, for an item excluded whole (syzygy-x0j4.13).
   const where = item.class === 'excluded-artifact'
     ? ' Where in the page it matched is Unknown: for an item withheld whole the declared policy keeps the detector ids and no position, so no line is recorded.'
@@ -801,7 +801,7 @@ function withheldNotice(name: string, item: WithheldItem, disclosure: Disclosure
   return shellPage(`Withheld by screening: ${name}`, `../${SHELL_STYLESHEET}`, [
     `<main ${SHELL_ATTRIBUTE}="withheld">`,
     '<h1>This page was withheld by secret screening</h1>',
-    `<p>The page <code>${escapeHtml(name)}</code> that the author wrote was withheld whole before publication, because ${escapeHtml(withheldBecause(item))}. Nothing of it is published or kept, and it was not judged or refused by publication. The author's page had the digest <code>${escapeHtml(item.sha256)}</code>.${detectors} The run record names the page, its digest and the detectors; the matched text is recorded nowhere.${where}</p>`,
+    `<p>The page <code>${wrappingText(name)}</code> that the author wrote was withheld whole before publication, because ${wrappingText(withheldBecause(item))}. Nothing of it is published or kept, and it was not judged or refused by publication. The author's page had the digest <code>${wrappingText(item.sha256)}</code>.${detectors} The run record names the page, its digest and the detectors; the matched text is recorded nowhere.${where}</p>`,
     `<p><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>`,
     '</main>',
   ].join('\n'), disclosure, authorship);
@@ -816,16 +816,16 @@ function entryPage(
     : `<ol>\n${route.map((stop) => `<li><a href="${escapeHtml(stop.href)}">${wrappingText(stop.label)}</a></li>`).join('\n')}\n</ol>`;
   const published = pages.length === 0
     ? '<p>No authored page was published.</p>'
-    : `<ul>\n${pages.map((name) => `<li><a href="${PAGES_DIRECTORY}/${escapeHtml(name)}">${escapeHtml(name)}</a></li>`).join('\n')}\n</ul>`;
+    : `<ul>\n${pages.map((name) => `<li><a href="${PAGES_DIRECTORY}/${escapeHtml(name)}">${wrappingText(name)}</a></li>`).join('\n')}\n</ul>`;
   const refusals = refused.length === 0
     ? '<p>Nothing was refused.</p>'
     : `<ul>\n${refused.map((file) => {
-      const what = file.notice === null ? `<code>${escapeHtml(file.path)}</code>` : `<a href="${escapeHtml(file.notice)}">${escapeHtml(file.path)}</a>`;
+      const what = file.notice === null ? `<code>${wrappingText(file.path)}</code>` : `<a href="${escapeHtml(file.notice)}">${wrappingText(file.path)}</a>`;
       return `<li>${what}: ${file.classes.map((cls) => `<span data-pex-class="${cls}">${cls}</span>`).join(', ')}</li>`;
     }).join('\n')}\n</ul>`;
   const withheldList = withheld.length === 0
     ? '<p>Nothing was withheld by screening.</p>'
-    : `<ul>\n${withheld.map((file) => `<li>${file.notice === null ? `<code>${escapeHtml(file.path)}</code>` : `<a href="${escapeHtml(file.notice)}">${escapeHtml(file.path)}</a>`}</li>`).join('\n')}\n</ul>`;
+    : `<ul>\n${withheld.map((file) => `<li>${file.notice === null ? `<code>${wrappingText(file.path)}</code>` : `<a href="${escapeHtml(file.notice)}">${wrappingText(file.path)}</a>`}</li>`).join('\n')}\n</ul>`;
   return shellPage('Contents of this explanation', SHELL_STYLESHEET, [
     `<main ${SHELL_ATTRIBUTE}="contents">`,
     '<h1>Contents of this explanation</h1>',
@@ -867,7 +867,7 @@ interface ResolvedEntry {
 
 function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclosure: Disclosure, authorship: string): string {
   const entry = ({ reference: ref, citedAt, outcome }: ResolvedEntry): string => {
-    const where = `<code>${wrappingText(describeReference(ref.reference))}</code> at the pinned commit <code>${wrappingText(commit)}</code>, cited by <a href="${escapeHtml(ref.page)}#${citedAt}">${escapeHtml(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a>`;
+    const where = `<code>${wrappingText(describeReference(ref.reference))}</code> at the pinned commit <code>${wrappingText(commit)}</code>, cited by <a href="${escapeHtml(ref.page)}#${citedAt}">${wrappingText(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a>`;
     let result: string;
     if ('cited' in outcome) {
       const disclosureNote = outcome.redactedLines === undefined
@@ -875,7 +875,7 @@ function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclos
         : `\n<p data-pex="redacted-lines">Note: this file has ${outcome.redactedLines} ${outcome.redactedLines === 1 ? 'line' : 'lines'} withheld by secret screening (outside this cited range).</p>`;
       result = `<p>The cited text exists at the pinned commit:</p>${disclosureNote}\n<pre data-pex="cited-text">${wrappingText(outcome.cited)}</pre>`;
     } else {
-      result = `<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (${escapeHtml(outcome.failure)}).</p>`;
+      result = `<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (${wrappingText(outcome.failure)}).</p>`;
     }
     return `<li id="${ref.id}">${where}\n${result}</li>`;
   };
@@ -940,7 +940,7 @@ function markLinks(files: Record<string, string>, notices: ReadonlyMap<string, s
       const detail = instead === undefined ? link.detail : `${link.detail}; ${instead}`;
       checks.push({ check: 'link', subject: `${link.page}#${id}`, result: 'failed', detail: `the link to ${link.href} does not resolve: ${detail}` });
       trustFailures.push({ class: 'link', foundBy: 'check:link', subject: `${link.page}#${id}`, detail: `the link to ${link.href} does not resolve: ${detail}` });
-      text = `<span ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="link" id="${id}"> Check failed: this link does not resolve in the site (${escapeHtml(detail)}).</span>`;
+      text = `<span ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="link" id="${id}"> Check failed: this link does not resolve in the site (${wrappingText(detail)}).</span>`;
     }
     const list = byPage.get(link.page) ?? [];
     list.push({ at: link.at, text });
@@ -1147,7 +1147,7 @@ export function publish(input: PublicationInput): Publication {
       } else if (result.at === undefined) {
         const id = `pex-check-${result.check}`;
         const subject = `${ENTRY_PAGE}#${id}`;
-        routeMarks.push(`<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="${result.check}" id="${id}"> Check failed: ${escapeHtml(result.detail)}.</p>`);
+        routeMarks.push(`<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="${result.check}" id="${id}"> Check failed: ${wrappingText(result.detail)}.</p>`);
         checks.push({ check: result.check, subject, result: 'failed', detail: result.detail });
         site.trustFailures.push({ class: 'opening-or-journey', foundBy: `check:${result.check}`, subject, detail: result.detail });
       }

@@ -59,16 +59,17 @@ export function renderDisclosurePage(
   /** The authorship statement, when the run published a candidate: this page is then one of its site's pages (PEX-REQ-033). */
   authorship?: string,
 ): string {
+  const text = authorship === undefined ? escapeHtml : wrappingText;
   const providers = isUnknown(declaration)
-    ? `<p data-pex="providers"><span data-pex-unknown="">Unknown: ${escapeHtml(declaration.unknown)}</span></p>`
+    ? `<p data-pex="providers"><span data-pex-unknown="">Unknown: ${text(declaration.unknown)}</span></p>`
     : declaration.providers.length === 0
       ? '<p data-pex="providers">The run declares no provider.</p>'
       : `<ul data-pex="providers">${declaration.providers
-          .map((provider) => `<li><span data-pex-provider="${escapeHtml(provider.name)}">${escapeHtml(provider.name)}</span>: ${escapeHtml(provider.classes.join(', '))}</li>`)
+          .map((provider) => `<li><span data-pex-provider="${escapeHtml(provider.name)}">${text(provider.name)}</span>: ${text(provider.classes.join(', '))}</li>`)
           .join('')}</ul>`;
   const policy = isUnknown(policyIdentity)
-    ? `<span data-pex-unknown="">Unknown: ${escapeHtml(policyIdentity.unknown)}</span>`
-    : `<code>${authorship === undefined ? escapeHtml(policyIdentity) : wrappingText(policyIdentity)}</code>`;
+    ? `<span data-pex-unknown="">Unknown: ${text(policyIdentity.unknown)}</span>`
+    : `<code>${text(policyIdentity)}</code>`;
   return [
     '<!DOCTYPE html>',
     '<html lang="en">',
@@ -82,7 +83,7 @@ export function renderDisclosurePage(
     ...(authorship === undefined ? [] : [authorship]),
     '<main>',
     '<h1>About this run: providers and disclosure</h1>',
-    `<p data-pex="disclosure">${escapeHtml(disclosure.statement)}</p>`,
+    `<p data-pex="disclosure">${text(disclosure.statement)}</p>`,
     '<h2>Providers declared for the run</h2>',
     providers,
     `<p>Secret-detection policy, by the SHA-256 of its file: <span data-pex="screening-policy">${policy}</span></p>`,

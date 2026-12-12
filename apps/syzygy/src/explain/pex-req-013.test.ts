@@ -8,10 +8,11 @@
 // the published navigation, and the checker confirms it covers every figure by its own count of the published files. The test
 // prints the browser build it ran on. With no Chrome installed (SYZYGY_POC_BROWSER unset and none on PATH) the browser rows
 // skip, and say so in the run's output and on standard error (`browserForRows`); they are not passed. On CI they fail instead.
-import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { filesUnder, sha256Hex } from './fixtures.testkit.js';
+import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
 import { page, readHtml, readText, runWithCandidate, walk, type PublishedRun } from './publication-fixtures.testkit.js';
 import {
   browserForRows, focusRingPixels, launchBrowser, nextNavigation, openCaptured, prepareOffline, styleExpression, type Browser, type BrowserPage,
@@ -39,6 +40,11 @@ const FILES = {
 };
 
 const CITED_LINE = `    print("a long line with a continuous token: <${'b'.repeat(64)}&>")`;
+
+const PROVIDER = 'm'.repeat(64);
+const LONG_PAGE = `${'w'.repeat(64)}.html`;
+const LONG_PATH = `src/${'W'.repeat(64)}.py`;
+const WITHHELD = page('Withheld', `<p>${PLANTED_ASSIGNMENT}</p>`);
 
 const ROUTE = 'nav[aria-label="Primary reading route"] a';
 
@@ -90,6 +96,7 @@ describe('PEX-REQ-013: the capability\'s own offline and keyboard checks', () =>
 describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline and by keyboard, in a browser', () => {
   let browser: Browser;
   let run: PublishedRun;
+  let longNames: PublishedRun;
   let broken: PublishedRun;
   let ring: PublishedRun;
   beforeAll(async () => {
@@ -99,6 +106,14 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
         first: { 'README.md': 'It prints one line.\n', 'src/main.py': `${CITED_LINE}\n` },
         later: { 'README.md': 'Later.\n' }, withhold: [],
       },
+    });
+    longNames = await runWithCandidate({
+      [LONG_PAGE]: page('Guide', `<main><p data-pex-kind="implementation" data-pex-ref="${LONG_PATH}#L1">It prints one line.</p></main>`),
+      'withheld.html': WITHHELD,
+    }, {
+      policyIdentity: 'a'.repeat(64),
+      declaration: JSON.stringify({ providers: [{ name: PROVIDER, classes: ['code-content'] }] }),
+      subject: { first: { [LONG_PATH]: `${CITED_LINE}\n` }, later: { 'README.md': 'Later.\n' }, withhold: [] },
     });
     ring = await runWithCandidate(RING_FILES);
     broken = await runWithCandidate({ ...FILES, 'b-detail.html': FILES['b-detail.html'].replace('look.css', 'absent.css') });
@@ -119,15 +134,16 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
     }
   };
 
-  const htmlFiles = (site: string): string[] => ['evidence.html', 'index.html', 'source.html', ...readdirSync(join(site, 'pages')).filter((name) => name.endsWith('.html')).map((name) => `pages/${name}`)];
+  const htmlFiles = (site: string): string[] => filesUnder(site).filter((name) => name.endsWith('.html'));
 
   it('loads every published page offline with no failed load and no request outside the site', async () => {
     const pages = htmlFiles(run.site);
-    expect(pages).toEqual(['evidence.html', 'index.html', 'source.html', 'pages/a-opening.html', 'pages/b-detail.html']);
+    expect(pages).toEqual(['disclosure.html', 'evidence.html', 'index.html', 'pages/a-opening.html', 'pages/b-detail.html', 'source.html']);
     const prefix = pathToFileURL(run.site).href;
     for (const name of pages) {
       const load = await withPage((tab) => openCaptured(tab, join(run.site, name)));
       expect(load.failed, name).toEqual([]);
+      expect(load.requests, name).toContain(`${prefix}/shell.css`);
       expect(load.requests.filter((url) => !url.startsWith(`${prefix}/`)), name).toEqual([]);
     }
   });
@@ -257,13 +273,13 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
 
   it.each([390, 1280])('fits the shell at %dpx, keeps identities selectable and opens disclosure by Tab and Enter with visible focus', async (width) => {
     const DISCLOSURE = 'nav[data-pex-shell="disclosure"] a';
-    const pages = [...htmlFiles(run.site), 'disclosure.html'];
-    expect(pages).toEqual(['evidence.html', 'index.html', 'source.html', 'pages/a-opening.html', 'pages/b-detail.html', 'disclosure.html']);
+    const pages = [run, longNames].flatMap((target) => htmlFiles(target.site).map((name) => ({ target, name })));
+    expect(htmlFiles(longNames.site)).toEqual(['disclosure.html', 'evidence.html', 'index.html', 'pages/withheld.html', `pages/${LONG_PAGE}`, 'source.html']);
     const seen: [string, boolean, boolean, string][] = [];
-    for (const name of pages) {
+    for (const { target, name } of pages) {
       seen.push(await withPage(async (tab) => {
         await tab.setViewport(width, 820);
-        await tab.navigate(pathToFileURL(join(run.site, name)).href);
+        await tab.navigate(pathToFileURL(join(target.site, name)).href);
         const layout = await tab.evaluate<{ overflow: number; identities: string[] }>(`(() => {
           const root = document.documentElement;
           const selection = getSelection();
@@ -276,14 +292,31 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
           return { overflow: root.scrollWidth - root.clientWidth, identities };
         })()`);
         expect.soft(layout.overflow, name).toBe(0);
-        expect(layout.identities, name).toContain((run.record['recipe'] as { identity: string }).identity);
+        expect(layout.identities, name).toContain((target.record['recipe'] as { identity: string }).identity);
         if (name === 'evidence.html' || name === 'source.html') {
-          expect(layout.identities, name).toContain((run.record['subject'] as { commit: string }).commit);
+          expect(layout.identities, name).toContain((target.record['subject'] as { commit: string }).commit);
         }
         if (name === 'disclosure.html') expect(layout.identities).toContain('a'.repeat(64));
         if (name === 'evidence.html') {
           const cited = await tab.evaluate<string[]>('[...document.querySelectorAll("pre")].map(pre => pre.innerText)');
           expect(cited).toContain(CITED_LINE);
+        }
+        if (target === longNames) {
+          if (name === 'disclosure.html') {
+            const provider = await tab.evaluate<string[]>(`(() => {
+              const item = document.querySelector('[data-pex-provider]');
+              return [item.innerText, item.dataset.pexProvider, document.querySelector('[data-pex="disclosure"]').innerText,
+                document.querySelector('[data-pex-disclosure]').dataset.pexDisclosure];
+            })()`);
+            const statement = (target.record['disclosure'] as { statement: string }).statement;
+            expect(provider).toEqual([PROVIDER, PROVIDER, statement, statement]);
+          }
+          if (name === 'evidence.html') expect(layout.identities).toContain(`${LONG_PATH}, line 1`);
+          if (name === 'pages/withheld.html') expect(layout.identities).toContain(sha256Hex(WITHHELD));
+          if (name === 'index.html' || name === 'evidence.html') {
+            const links = await tab.evaluate<string[][]>('[...document.links].map(a => [a.innerText, a.getAttribute("href")])');
+            expect(links).toContainEqual([LONG_PAGE, `pages/${LONG_PAGE}${name === 'index.html' ? '' : '#pex-cite-1'}`]);
+          }
         }
         const unfocused = await tab.evaluate<string[]>(styleExpression({ selector: DISCLOSURE, index: 0 }));
         await tab.press('Tab');
@@ -296,7 +329,7 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
         return [name, first, JSON.stringify(focused) !== JSON.stringify(unfocused), landed] as [string, boolean, boolean, string];
       }));
     }
-    expect(seen).toEqual(pages.map((name) => [name, true, true, 'disclosure.html']));
+    expect(seen).toEqual(pages.map(({ name }) => [name, true, true, 'disclosure.html']));
   }, 60_000);
 
   it('reaches every stop of the navigation by Tab and Enter alone, with focus visibly different at each, and covers every figure', async () => {

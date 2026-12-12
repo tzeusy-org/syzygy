@@ -60,12 +60,16 @@ function scratchWith(files: Readonly<Record<string, string>>): { scratch: string
   };
 }
 
+// The shell may insert an empty inline box inside a digest. Check the joined text as well as the original bytes.
+const joinSoftWraps = (text: string): string => text.replaceAll('<span data-pex="wrap"></span>', '');
+
 /** Every file under the output directory that holds any planted secret or guard marker, by path. */
 function sweep(out: string): string[] {
   const needles = [SYNTHETIC_STEM, GUARD_BEFORE_PY, GUARD_AFTER_PY, GUARD_BEFORE_DOC, GUARD_AFTER_DOC];
   return filesUnder(out).filter((file) => {
     const raw = readFileSync(join(out, file));
-    return needles.some((needle) => raw.includes(needle));
+    const joined = file.endsWith('.html') ? joinSoftWraps(raw.toString('utf8')) : '';
+    return needles.some((needle) => raw.includes(needle) || joined.includes(needle));
   });
 }
 
@@ -355,7 +359,7 @@ describe('PEX-REQ-002: a page withheld by screening is said to be withheld, neve
     ]);
 
     const notice = readFileSync(join(out, 'site/pages/journey.html'), 'utf8');
-    expect(notice).toContain([
+    expect(joinSoftWraps(notice)).toContain([
       '<main data-pex-shell="withheld">',
       '<h1>This page was withheld by secret screening</h1>',
       `<p>The page <code>journey.html</code> that the author wrote was withheld whole before publication, because it matched the secret-detection policy, by the detector credential-assignment. Nothing of it is published or kept, and it was not judged or refused by publication. The author's page had the digest <code>${sha256Hex(journey)}</code>. Detector that matched: <code>credential-assignment</code>. The run record names the page, its digest and the detectors; the matched text is recorded nowhere. Where in the page it matched is Unknown: for an item withheld whole the declared policy keeps the detector ids and no position, so no line is recorded.</p>`,
@@ -363,7 +367,7 @@ describe('PEX-REQ-002: a page withheld by screening is said to be withheld, neve
       '</main>',
     ].join('\n'));
     expect(notice).toContain('<title>Withheld by screening: journey.html</title>');
-    expect(readFileSync(join(out, 'site/pages/broken.html'), 'utf8')).toContain(`<p>The page <code>broken.html</code> that the author wrote was withheld whole before publication, because it could not be screened (it is not UTF-8 text, or the policy could not be applied to it), so it was withheld as unclassifiable. Nothing of it is published or kept, and it was not judged or refused by publication. The author's page had the digest <code>${sha256Hex(broken)}</code>. The run record names the page, its digest and the detectors; the matched text is recorded nowhere.</p>`);
+    expect(joinSoftWraps(readFileSync(join(out, 'site/pages/broken.html'), 'utf8'))).toContain(`<p>The page <code>broken.html</code> that the author wrote was withheld whole before publication, because it could not be screened (it is not UTF-8 text, or the policy could not be applied to it), so it was withheld as unclassifiable. Nothing of it is published or kept, and it was not judged or refused by publication. The author's page had the digest <code>${sha256Hex(broken)}</code>. The run record names the page, its digest and the detectors; the matched text is recorded nowhere.</p>`);
     for (const false_ of ['Refused', 'was refused', 'unparseable', 'nothing of it was removed or rewritten']) expect(notice).not.toContain(false_);
 
     const candidate = (record['candidates'] as Record<string, unknown>[])[0]!;
