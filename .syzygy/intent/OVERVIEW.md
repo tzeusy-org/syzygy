@@ -96,6 +96,21 @@ candidate contract (RFC-0010), and the governance simplification amendment
 records its deferral by agent decision (D10
 F-10); the doctrine amendment once proposed for it (D3) is withdrawn.
 
+## What understanding a project looks like
+
+**Polaris, the intent surface,** starts with what a project promises and
+why. The test for a reader is whether they can use that understanding.
+For example, if a cache promises fresh results, what happens to a request
+just after an entry expires? Which condition decides the outcome? Where
+would you change it, and what would you need to verify afterwards?
+
+The standalone [Polaris explanation](../../docs/polaris-explanation/README.md)
+pursues that goal for one pinned commit. A reader can follow the argument
+from a diagram to the cited lines and back. A stated promise, a branch in
+the code and a ticket to fix it are three different things. If the source
+leaves the freshness guarantee open, recognizing that limit is part of
+understanding the project. The explanation has no authority to settle it.
+
 ## What the owner actually approves
 
 The owner adopts doctrine and decides four classes of change: doctrine,
@@ -244,6 +259,7 @@ contracts and their recorded authority.
 | Two first-class consumers (owner, agents) | `doctrine/vision.md` |
 | Machine/human answer parity | RFC-0006 (RFC6-13, RFC6-14) |
 | Surface charter; Polaris/Trajectory/Orrery | `decisions/SURFACE-DECISION-RECORD.md` (SDR-1…2) |
+| Polaris explanation and its limits | [Explanation specification](../../openspec/changes/polaris-explanation-rewrite/specs/polaris-explanation/spec.md) (PEX-REQ-030 through PEX-REQ-034, NG-6, NG-7, NG-11 through NG-14) |
 | Orrery renders historical state | doctrine amendment D1 |
 | Mission Control is not a fourth surface | RFC-0010 (RFC10-1) |
 | Mission envelope; no self-widening | RFC-0010 (RFC10-7, RFC10-8) |
