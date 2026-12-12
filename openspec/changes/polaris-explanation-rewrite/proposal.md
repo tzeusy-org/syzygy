@@ -89,11 +89,13 @@ runner over files and a few subprocess calls.
    trusted shell without changing what they claim, and runs the mechanical
    checks: references resolve, quotations match, output is inert, links and
    fragments work.
-4. **Coach, repair, keep the best.** One fresh evaluator reads the rendered
+4. **Assess the draft.** One fresh evaluator reads the rendered
    result against fixed reader tasks and a compact design profile, records
    which required relationships are covered, and names at most three
-   repairs. The author repairs; the controller keeps whichever candidate is
-   better and says why it stopped.
+   repairs. By default the reader gets this first assessed draft and the
+   operator can see its gaps in the record. When the operator selects a
+   recipe that allows repairs, the controller compares each revision to
+   the kept candidate. In either case it records why it stopped.
 
 The loop is bounded: at most two repair rounds, at most one targeted
 escalation, a budget set before the run. "Stopped because the budget ran

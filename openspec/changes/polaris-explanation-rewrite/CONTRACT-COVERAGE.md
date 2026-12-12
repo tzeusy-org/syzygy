@@ -1,6 +1,6 @@
 # Contract coverage — polaris-explanation
 
-> **Travels with the specification it covers, version 0.2.13**, adopted
+> **Travels with the specification it covers, version 0.2.14**, adopted
 > with it by agent adoption A-444 at 0.2.0 (VIS-4, CC-SPEC-10); 0.2.1
 > (A-456) changed the design profile's version and no row here.
 > 0.2.2 (A-458) amended PEX-REQ-012 and the trust failure (c) note, and
@@ -25,6 +25,7 @@
 > PEX-REQ-002, PEX-REQ-020 and U-8 to allow span-level redaction
 > (`redacted-span`) for source files in `secretRedaction.redactedClasses`,
 > restoring RFC5-17's redacted-span row to `covered`.
+> 0.2.14 (A-486) keeps the same contract warrants and coverage.
 > **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable
 > consequence, not per clause. A row label is for mapping only: the clause
 > text is the authority, and nothing here restates a clause normatively.

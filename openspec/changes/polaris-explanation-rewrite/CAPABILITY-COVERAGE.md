@@ -1,6 +1,6 @@
 # Capability coverage — polaris-explanation
 
-> **Travels with the specification it covers, version 0.2.13**, adopted
+> **Travels with the specification it covers, version 0.2.14**, adopted
 > with it by agent adoption A-444 at 0.2.0 (VIS-4, CC-SPEC-10); 0.2.1
 > (A-456) changed the design profile's version and no obligation.
 > 0.2.2 (A-458) amended PEX-REQ-012 and the trust failure (c) note, and
@@ -22,6 +22,8 @@
 > for source-file span-level redaction under
 > `OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11`, and changed no
 > obligation.
+> 0.2.14 (A-486) clarifies O-25, O-26 and O-29 for the default assessed
+> draft, the optional repair handoff and the recorded limit.
 > **CC-SPEC-11 coverage table.** The population is the obligations the
 > specification's own `## Scope` section declares, O-1 to O-34. Each is in
 > exactly one of three sets. Review R1 confirmed the table at commit
@@ -63,11 +65,11 @@ named by at least one row. It prints the three set sizes.
 | O-22 | A qualification stays with its statement | covered | PEX-REQ-034 |
 | O-23 | A six-dimension scorecard, no total, inspected scope named | covered | PEX-REQ-040, PEX-REQ-041 |
 | O-24 | An assessment is bound to the one candidate it inspected | covered | PEX-REQ-041 |
-| O-25 | At most three repairs; coverage and trust failures in full | covered | PEX-REQ-042 |
-| O-26 | The loop's bounds | covered | PEX-REQ-050 |
+| O-25 | Full findings and at most three proposals, handed over only on repair | covered | PEX-REQ-042 |
+| O-26 | One assessed draft by default, bounded repairs on explicit selection | covered | PEX-REQ-050 |
 | O-27 | Keep the better candidate | covered | PEX-REQ-051 |
 | O-28 | One stop reason; ready only on stated conditions | covered | PEX-REQ-051 |
-| O-29 | A run record with usage counted and missing usage Unknown | covered | PEX-REQ-052 |
+| O-29 | Limit, proposed repairs, rounds started and usage, with missing usage Unknown | covered | PEX-REQ-052 |
 | O-30 | A new lineage at a new source commit | covered | PEX-REQ-053 |
 | O-31 | Measure whether a reader understood the subject | lawfully out of scope | NG-1 |
 | O-32 | Write output only under the operator's output directory, outside every repository | covered | PEX-REQ-005 |
