@@ -106,3 +106,52 @@ false means it fell short and null means Unknown. Check `boundaryVeto`,
 each block's `repairDelta` and the `costs` denominators before interpreting
 a result. A matching replay establishes repeatable arithmetic. It cannot
 authenticate the operator's inputs or establish human comprehension.
+
+### Isolate a first-draft change
+
+The [development procedure](FIRST-DRAFT.md) compares three independent
+additions to the v14 author instructions. Use small screened synthetic
+Python examples. From a built checkout, supply the preparation record,
+its separately retained printed digest and an object mapping admitted
+paths to exact UTF-8 text. Both inputs are limited to 2,000,000 bytes
+each. The location list must fit in 256,000 serialized bytes and contain
+a Python definition, branch, loop or return.
+
+```sh
+python3 scripts/polaris_drafts.py "$RECORD" "$DIGEST" < "$TEXTS"
+```
+
+Give each author just one entry from `supplements`. The empty baseline
+keeps the common brief. Keep questions and answers outside the author
+packet. For a worked fixture and the reader evidence, inspect
+`git cat-file tag evidence/polaris-lockers-v1`.
+
+[Observed] On the synthetic Parcel Desk fixture, eight first submissions
+published with no refusals. Across those submissions 1,673 mechanical
+checks passed, 0 failed and 0 were unrun. Coach assessment was absent.
+A separate model reader answered the same six questions from
+each page's text, including the figure equivalent. Two blind graders
+agreed on 52 of 54 decisions including the shared no-site control.
+Readers and graders saw no arm labels.
+
+| Supplement | Joint passes in draw 1 | Joint passes in draw 2 |
+|---|---:|---:|
+| None (v14) | 5/6 | 4/6 |
+| Python source index | 5/6 | 5/6 |
+| Evidence-first plan | 4/6 | 4/6 |
+| Counterexample | 5/6 | 5/6 |
+
+[Inferred] Keep v14 unchanged. Index and counterexample tied the first
+baseline. In the second draw they gained two answers but lost one.
+Seven readers predicted the right locker but omitted the exact-capacity
+condition from their reasoning. Both grading disagreements involved
+uncertainty about concurrent claims. Question 5 asked for a file and function while the key also required the
+precise slice. Crediting the requested location alone gives every draft
+5/6 in a separate sensitivity check. In the next study, ask explicitly
+for each scored reason and the expression to edit. Test a case where
+several plausible source locations compete.
+
+[Unknown] These are model judgments on one short fixture. Native author
+sessions supplied recorded first drafts to the real publisher. The runs
+had no coach and stopped at evidence or access blocked. The study leaves
+live cost, human comprehension and visual effectiveness open.
