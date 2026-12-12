@@ -16,10 +16,11 @@ key, grades prose or changes the generation controller. Revisit by
 ## Run and verify
 
 From the repository root, with Python 3.11 or later, try the synthetic
-example. Use fresh output files outside repositories for real evidence.
+example. Keep trial files outside repositories. Set tool to an absolute path if changing directories.
 
 ```sh
-tool=scripts/polaris_benchmark.py
+tool="$PWD/scripts/polaris_benchmark.py"
+cd "$(mktemp -d)" || exit 1
 python3 "$tool" example > trial.json
 python3 "$tool" score trial.json > report.json
 python3 "$tool" replay trial.json report.json
@@ -28,7 +29,7 @@ python3 "$tool" replay trial.json report.json
 **PB-1 · Reproducibility.** When given the same trial bytes and calculator,
 score emits identical sorted JSON including SHA-256 of both inputs (trial
 and script). Replay recomputes and checks the exact report bytes. Success
-exits 0. A mismatch exits 1. Malformed data, duplicate keys, bad field sets
+exits 0. A mismatch, including a damaged report, exits 1. Malformed trials, duplicate keys, bad field sets
 or unreadable files exit 2 without a report or input contents in diagnostics.
 Unknown is a valid measurement outcome. The hashes detect drift against a
 retained report, not forgery of both files. Keep the original evidence
@@ -82,10 +83,10 @@ reasons, usage by token type, elapsed times and grounds for disqualification.
 **PB-4 · Useful first drafts.** When both assessed drafts are usable,
 each meets the threshold in both modes, and their pooled passes at least
 match baseline in each mode, the reader criterion holds unless the assessed
-arm loses a baseline boundary pass in both blocks in a mode. A weak boundary
+arm loses a baseline boundary pass in both blocks. Count a loss in either mode within each block, even if the modes differ across blocks. A weak boundary
 cannot veto. Report the two modes independently.
 
-**PB-5 · Incremental repair.** When each paired draft gains a site-only
+**PB-5 · Incremental repair.** When each paired draft gains a non-weak site-only
 pass, loses no eligible pass in either mode, retains usable yield and
 introduces no new trust failure, the reader and trust criterion holds.
 Report gained and lost tasks for each block. Record `newTrustFailure` per
