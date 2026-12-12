@@ -74,8 +74,9 @@ w:ObservationShape a sh:NodeShape ;
     sh:property [ sh:path w:owner ; sh:nodeKind sh:IRI ; sh:class w:Actor ] ;
     sh:property [ sh:path w:assignee ; sh:nodeKind sh:IRI ; sh:class w:Actor ] ;
     sh:property [ sh:path w:reviewer ; sh:nodeKind sh:IRI ; sh:class w:Actor ] ;
-    sh:property [ sh:path w:plannedFinish ; sh:datatype xsd:date ; sh:maxCount 1 ] ;
-    sh:property [ sh:path w:targetStart ; sh:datatype xsd:date ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:calendar ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:plannedFinish ; sh:datatype xsd:date ; sh:pattern "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" ; sh:maxCount 1 ] ;
+    sh:property [ sh:path w:targetStart ; sh:datatype xsd:date ; sh:pattern "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" ; sh:maxCount 1 ] ;
     sh:property [ sh:path w:criterion ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxCount 1 ] .
 
 w:RelationShape a sh:NodeShape ;

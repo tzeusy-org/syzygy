@@ -8,7 +8,7 @@ SELECT DISTINCT ?capture ?context ?work ?gate ?goal ?finish ?start WHERE {
   ?work a w:WorkItem .
   ?gate a w:Milestone .
   ?goal a w:Outcome .
-  ?a w:snapshot ?capture ; w:context ?context ; w:subject ?work ; w:plannedFinish ?finish .
-  ?b w:snapshot ?capture ; w:context ?context ; w:subject ?gate ; w:targetStart ?start .
+  ?a w:snapshot ?capture ; w:context ?context ; w:subject ?work ; w:calendar ?calendar ; w:plannedFinish ?finish .
+  ?b w:snapshot ?capture ; w:context ?context ; w:subject ?gate ; w:calendar ?calendar ; w:targetStart ?start .
   FILTER (?finish > ?start)
 }

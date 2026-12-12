@@ -44,6 +44,9 @@ for a, b, c in [
 for a, b, c in [
     (e.r2, w.kind, w.Candidate),
     (e.r1, w.timing, None),
+    (e.og, w.calendar, None),
+    (e.ox, w.calendar, None),
+    (e.ox, w.calendar, e.otherCalendar),
     (e.ox, w.plannedFinish, None),
     (e.r2, w.context, e.m2),
     (e.og, w.targetStart, Literal("2026-05-18", datatype=XSD.date)),

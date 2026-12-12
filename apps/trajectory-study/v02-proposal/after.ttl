@@ -20,7 +20,7 @@ e:goal a w:Outcome ; w:issuer e:a ; w:nativeId "activation" .
 
 e:ox a w:Observation ; w:snapshot e:s2 ; w:subject e:x ; w:context e:portfolio ;
     rdfs:label "Provision accounts" ; w:displayKey "OPS-19" ; w:owner e:team ;
-    w:plannedFinish "2026-05-18"^^xsd:date .
+    w:calendar e:civil ; w:plannedFinish "2026-05-18"^^xsd:date .
 e:oy a w:Observation ; w:snapshot e:s2 ; w:subject e:y ; w:context e:portfolio ;
     rdfs:label "Verify addresses" ; w:displayKey "OPS-19" .
 e:o1 a w:Observation ; w:snapshot e:s2 ; w:subject e:x ; w:context e:m1 ;
@@ -28,7 +28,7 @@ e:o1 a w:Observation ; w:snapshot e:s2 ; w:subject e:x ; w:context e:m1 ;
 e:o2 a w:Observation ; w:snapshot e:s2 ; w:subject e:x ; w:context e:m2 ;
     rdfs:label "Provision accounts" ; w:status e:InReview .
 e:og a w:Observation ; w:snapshot e:s2 ; w:subject e:gate ; w:context e:portfolio ;
-    rdfs:label "Launch" ; w:targetStart "2026-05-15"^^xsd:date .
+    rdfs:label "Launch" ; w:calendar e:civil ; w:targetStart "2026-05-15"^^xsd:date .
 e:out a w:Observation ; w:snapshot e:s2 ; w:subject e:goal ; w:context e:portfolio ;
     rdfs:label "Self-service activation" ; w:criterion "An invited user can activate unaided" .
 

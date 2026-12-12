@@ -55,7 +55,7 @@ A captured display key is a searchable alias, including when ambiguous.
 | Project, Actor, Outcome, Milestone | issuer IRI, nativeId under separate class rules | One pair per entity. Separate issuer namespaces for overlapping ID spaces. |
 | Snapshot | capture IRI | One per input graph, one UTC instant, scope, coverage and generating activity. One source identity and revision per activity. |
 | Membership | snapshot, work, project, role IRI | Zero or more placements. Role distinguishes placements only when the producer guarantees uniqueness. |
-| Observation | snapshot, subject, context | One label, optional display key, status, phase, priority, planned finish, target start and criterion. Each optional scalar occurs at most once. |
+| Observation | snapshot, subject, context | One label, optional display key, status, phase, priority, calendar, planned finish, target start and criterion. Each optional scalar occurs at most once. |
 | Assignment | observation, role predicate, actor | Zero or more owners, assignees and reviewers independently. A team can be an actor. |
 | Facet | observation, predicate, value IRI | Zero or more tags. Scope option IRIs to their field and workflow. |
 | Relation | snapshot, context, from, kind, to, timing or absent | Set semantics. One claim per tuple. Preserve independent support. |
@@ -123,7 +123,7 @@ Compute constraints from the complete offered slice before display filters.
 [The reference query](exposure.rq) finds the direct work → milestone →
 outcome case. FinishBeforeStart uses day boundaries with same-day handoff
 allowed. Report a conflict only when planned finish exceeds target start.
-Subtract calendar dates in the same declared planning calendar. A missing
+Compare local YYYY-MM-DD dates only when both observations declare the same calendar IRI. Each IRI identifies one civil calendar and day boundary. Count calendar days including weekends. A missing
 date, incompatible calendar or unspecified timing leaves exposure by date
 Unknown. A planned conflict is neither an observed delay nor a forecast.
 
@@ -163,3 +163,9 @@ opaque. Do not dereference them. The shapes alone cannot admit a graph.
 Run the [fixture checks](check.py) from this directory with Python 3.12,
 RDFLib 7.6.0 and pySHACL 0.40.2 in a disposable environment. They read only
 the bundled examples. They are independent of the live atlas build.
+
+[Observed] The [independent review](REVIEW-RAW.md) returned REVISE on
+`8e932c032`. The subsequent fixture, shapes and query now carry the calendar
+condition. Removing either declaration or changing one identifier suppresses
+the conflict witness. The absence of a query row alone cannot distinguish
+a compatible schedule from missing evidence.

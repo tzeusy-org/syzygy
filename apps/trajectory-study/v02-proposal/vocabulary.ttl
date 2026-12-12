@@ -64,6 +64,7 @@ w:nativeKind a rdf:Property .
 w:observedAt a rdf:Property .
 w:owner a rdf:Property .
 w:phase a rdf:Property .
+w:calendar a rdf:Property .
 w:plannedFinish a rdf:Property .
 w:priority a rdf:Property .
 w:profile a rdf:Property .
