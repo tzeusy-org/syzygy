@@ -1,5 +1,9 @@
 # First specification charter: Trajectory, the work surface
 
+> **Historical scope, 2026-12-12.** The [direction decision](../../../.syzygy/governance/decisions/TRAJECTORY-DIRECTION.md)
+> supersedes this authoring brief for new exploration. The recorded
+> comparisons and stop decision below still describe this approach.
+
 This charter states what Trajectory's first specification of record is
 meant to cover. It is the `FIRST_SPEC_CANDIDATE` of the launch gate whose
 parameters are in `PARAMETERS.md` beside it. It is a working charter, not

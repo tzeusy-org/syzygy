@@ -29,8 +29,9 @@ doctrine's opening premise, not a third numbered rule.
 
 ## The problem this exists to solve
 
-One owner runs fleets of AI agents across a portfolio of projects. The day
-that motivates everything: the owner dispatches a fleet and gets back
+One owner runs fleets of AI agents across a portfolio of projects. Before
+dispatch, the owner needs to see where each project is headed, which paths
+are open and what a change of direction would affect. After dispatch, the owner gets back
 oversized diffs and scattered completions, with no evidence-linked account of
 what changed, under whose authority, or whether any of it met the intent.
 Underspecification surfaces at the most expensive moment, after deployment,
@@ -85,7 +86,7 @@ The three project surfaces:
 | Surface | Literal subtitle | Answers |
 |---|---|---|
 | **Polaris** | the intent surface | What is this project supposed to be? |
-| **Trajectory** | the work surface | What remains, what is running, what changed, what did it cost — and has the result been verified against intent? Never satisfied by an issue list |
+| **Trajectory** | the work surface | Where is this project headed, what could we advance next, and why? |
 | **Orrery** | the map surface | Where does everything live, and in what state? Unknown is a first-class colour |
 
 **Mission Control** is *not* a fourth project surface. It is a
@@ -110,6 +111,25 @@ from a diagram to the cited lines and back. A stated promise, a branch in
 the code and a ticket to fix it are three different things. If the source
 leaves the freshness guarantee open, recognizing that limit is part of
 understanding the project. The explanation has no authority to settle it.
+
+## What steering a project looks like
+
+**Trajectory, the work surface,** should help the owner decide what to
+advance. Suppose a project promises unattended operation. Its plan calls
+for recovery after a failed job. Two pieces of work depend on recovery,
+and one also needs a decision about retries. Resolving the shared blocker
+would leave the retry decision open. That is a reason to inspect the
+decision before sending another agent.
+
+Follow the promise to Polaris to reconsider it, or the implementation to
+Orrery to inspect the evidence. Trajectory should show which route has
+authority, which is a proposal, and what remains Unknown. Even if the
+queue empties, the promise is still there. The owner and the coordinator
+should be able to inspect the same explanation without reconstructing it
+from a day's activity.
+
+This is the [product goal](../governance/decisions/TRAJECTORY-DIRECTION.md).
+[Project status](../../PROJECT-STATUS.md) distinguishes the shipped POC.
 
 ## What the owner actually approves
 
