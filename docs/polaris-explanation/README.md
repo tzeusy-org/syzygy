@@ -1,8 +1,22 @@
 # Generate a Polaris explanation
 
-Recipe v14 gives you one draft and its assessment by default. The coach
+Recipe v15 gives you one draft and its assessment by default. The coach
 can identify gaps and propose repairs. The command stops before spending
 on an escalation or a second draft.
+
+## Read a wide diagram or table
+
+In v15, use Tab to focus a diagram or table, then the left and right
+arrow keys to move across it. On a touch screen, swipe inside the region.
+A narrow window should leave the article in place. The drawing retains
+its authored size and the table retains its cells. A responsive drawing
+can still size itself to the available width.
+
+Publication adds the local scroll region to tables and outer SVG drawings
+in marked figures. Only the shell can add the focus stop and scrolling
+style. Authors remain responsible for legible labels and a text equivalent
+(PEX-REQ-010 through PEX-REQ-013). An older recipe without those constructs
+retains its previous layout. The version change does not enable repairs.
 
 ## Run locally
 
