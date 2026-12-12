@@ -1,874 +1,1307 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta
-    http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
-  />
-  <title>Trajectory · Butlers strategic atlas</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    :root {
-      --ink: #162f38;
-      --muted: #52676b;
-      --line: #ccd6d3;
-      --green: #006454;
-      --paper: #f5f6f0;
-      --amber: #904611;
-    }
-    body {
-      margin: 0;
-      background: var(--paper);
-      color: var(--ink);
-      font:
-        16px/1.5 system-ui,
-        sans-serif;
-    }
-    main,
-    header {
-      max-width: 1180px;
-      margin: auto;
-      padding: 0 4%;
-    }
-    header,
-    nav,
-    .row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    header {
-      padding-block: 22px;
-    }
-    header strong {
-      font-size: 21px;
-      letter-spacing: -1px;
-    }
-    .logo {
-      font: bold 24px Georgia;
-      color: var(--green);
-      margin-right: 8px;
-    }
-    small,
-    code {
-      color: var(--muted);
-      font-size: 13px;
-      overflow-wrap: anywhere;
-    }
-    label {
-      font-size: 14px;
-    }
-    button,
-    select {
-      font: inherit;
-      color: inherit;
-      border: 1px solid var(--line);
-      background: white;
-      cursor: pointer;
-      border-radius: 8px;
-      padding: 10px 15px;
-    }
-    button:hover,
-    select:hover {
-      border-color: var(--green);
-      background: #e5f2eb;
-    }
-    button[aria-pressed='true'] {
-      background: var(--ink);
-      color: white;
-    }
-    :focus-visible {
-      outline: 3px solid #de7828;
-      outline-offset: 3px;
-    }
-    nav {
-      border-block: 1px solid var(--line);
-      padding: 10px 0;
-    }
-    .group {
-      display: flex;
-      gap: 5px;
-      flex-wrap: wrap;
-    }
-    nav button {
-      font-weight: 600;
-      font-size: 15px;
-      background: none;
-      border-color: transparent;
-    }
-    h1,
-    h2,
-    p {
-      margin: 0 0 12px;
-    }
-    h1 {
-      font: normal clamp(31px, 4vw, 51px)/1.12 Georgia;
-      letter-spacing: -0.035em;
-      max-width: 810px;
-    }
-    h2 {
-      font-size: 19px;
-      letter-spacing: -0.03em;
-    }
-    p {
-      max-width: 76ch;
-    }
-    .kicker {
-      font: bold 12px/1.4 system-ui;
-      letter-spacing: 0.105em;
-      color: var(--green);
-      margin-bottom: 10px;
-    }
-    .selection {
-      margin: 16px 0;
-      padding: 16px;
-      background: #e1ede6;
-      border-radius: 12px;
-    }
-    #pair {
-      max-width: 100%;
-      margin: 6px 0;
-    }
-    .selection select {
-      max-width: 100%;
-      width: min(480px, 100%);
-      margin-top: 4px;
-    }
-    .selection label {
-      min-width: 0;
-      flex: 1 1 340px;
-    }
-    .selection p {
-      margin: 6px 0 0;
-      font-size: 14px;
-    }
-    .hero {
-      padding: 32px 0 14px;
-    }
-    .hero p {
-      font-size: 17px;
-      color: var(--muted);
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-    }
-    article,
-    aside,
-    details,
-    .panel {
-      padding: 20px;
-      border: 1px solid var(--line);
-      background: white;
-      border-radius: 12px;
-      min-width: 0;
-    }
-    article {
-      border-top: 4px solid var(--green);
-    }
-    article:nth-child(2) {
-      border-top-color: #c96f30;
-    }
-    article p,
-    aside p,
-    .panel p {
-      font-size: 15px;
-    }
-    .item {
-      display: block;
-      text-align: left;
-      margin: 7px 0;
-      padding: 10px;
-      width: 100%;
-      font-weight: 600;
-      font-size: 15px;
-    }
-    .path {
-      border-top: 1px solid var(--line);
-      padding: 14px 0 4px;
-    }
-    .path ol {
-      display: flex;
-      align-items: stretch;
-      padding: 0;
-      list-style: none;
-      gap: 10px;
-      margin: 8px 0;
-    }
-    .path li {
-      display: flex;
-      align-items: center;
-      flex: 1;
-      gap: 10px;
-    }
-    .path .item {
-      margin: 0;
-      height: 100%;
-      overflow-wrap: anywhere;
-    }
-    .path li > small {
-      flex-shrink: 0;
-      white-space: nowrap;
-    }
-    .path small {
-      color: var(--muted);
-    }
-    @media (max-width: 940px) {
-      .path ol,
-      .path li {
-        flex-direction: column;
-        gap: 4px;
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Trajectory · Strategic atlas</title>
+    <style>
+      /* Blue = selection / interaction. Teal = open, amber = blocked,
+   violet = deferred, rose = hypothetical. Shapes and text carry the same facts. */
+      :root {
+        --ink: #172d44;
+        --muted: #486079;
+        --line: #cfdbe4;
+        --soft: #eff4f8;
+        --paper: white;
+        --nav: #10263c;
+        --blue: #1556c3;
+        --wash: #e8f1ff;
+        --open: #006b59;
+        --open-bg: #dcf5eb;
+        --blocked: #945006;
+        --blocked-bg: #fff0d6;
+        --deferred: #69409e;
+        --deferred-bg: #f1eafe;
+        --scenario: #9e285b;
+        --pink: #fbeaf2;
+        --edge: #869eb6;
+        --r: 8px;
       }
-    }
-    .item small {
-      display: block;
-      font-weight: 400;
-      margin-top: 3px;
-    }
-    .item[aria-pressed='true'] small,
-    .dark small {
-      color: #c1d9d8;
-    }
-    .dark {
-      background: var(--ink);
-      color: white;
-      border: none;
-    }
-    .dark .kicker {
-      color: #94e2cd;
-    }
-    .dark button {
-      color: var(--ink);
-    }
-    .warn {
-      color: var(--amber);
-      background: #fff0dc;
-      padding: 4px 8px;
-      border-radius: 6px;
-      font-size: 13px;
-      display: inline-block;
-    }
-    .split {
-      display: grid;
-      grid-template-columns: 1.15fr 1fr;
-      gap: 14px;
-      margin: 14px 0;
-    }
-    .panel,
-    .dark,
-    details {
-      margin: 14px 0;
-    }
-    .split .panel,
-    .split .dark {
-      margin: 0;
-    }
-    summary {
-      cursor: pointer;
-      font-weight: 650;
-    }
-    .big {
-      font: 38px/1.2 Georgia;
-      display: block;
-    }
-    ul {
-      padding-left: 20px;
-      margin-block: 8px;
-    }
-    li {
-      margin-bottom: 6px;
-    }
-    table {
-      border-collapse: collapse;
-      width: 100%;
-      font-size: 14px;
-    }
-    td,
-    th {
-      border-bottom: 1px solid var(--line);
-      text-align: left;
-      padding: 10px 6px;
-      vertical-align: top;
-      overflow-wrap: anywhere;
-    }
-    footer {
-      padding: 15px 0 42px;
-    }
-    [hidden] {
-      display: none;
-    }
-    @media (max-width: 760px) {
-      .grid,
-      .split {
-        grid-template-columns: 1fr;
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.45 system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: var(--soft);
+      }
+      button,
+      input,
+      select {
+        color: inherit;
+        font: inherit;
+        max-width: 100%;
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      button,
+      select,
+      input[type='search'] {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: white;
+        padding: 8px 12px;
+        min-height: 39px;
+      }
+      button {
+        font-weight: 600;
+      }
+      button:hover,
+      select:hover,
+      summary:hover {
+        border-color: var(--blue);
+        color: var(--blue);
+        background: var(--wash);
+      }
+      button[aria-pressed='true'],
+      .primary {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: white;
+      }
+      button:disabled {
+        cursor: default;
+        background: var(--soft);
+        color: var(--muted);
+        border-color: var(--line);
+      }
+      :focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 3px;
+        box-shadow: 0 0 0 3px white;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      h1 {
+        font-size: clamp(23px, 2vw, 35px);
+        letter-spacing: -0.035em;
+        line-height: 1.17;
+      }
+      h2 {
+        font-size: 19px;
+        line-height: 1.25;
+        letter-spacing: -0.025em;
+      }
+      h3 {
+        font-size: 15px;
+      }
+      small,
+      .sub {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      code {
+        font:
+          13px/1.5 ui-monospace,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      .row,
+      header,
+      nav,
+      .toolbar,
+      .title,
+      .legend,
+      .cluster {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .row,
+      .title {
+        justify-content: space-between;
+      }
+      header {
+        background: var(--nav);
+        color: white;
+        padding: 10px 2vw;
+        gap: clamp(10px, 2vw, 34px);
+      }
+      .brand {
+        font-size: 21px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        letter-spacing: -0.5px;
+        font-weight: 680;
+      }
+      header select,
+      header button {
+        background: var(--nav);
+        color: white;
+        border-color: #60768a;
+      }
+      header select {
+        max-width: min(100%, 340px);
+      }
+      nav {
+        gap: 3px;
       }
       nav button {
-        padding: 9px;
+        border-color: transparent;
+        color: #d5e0ed;
+        font-size: 14px;
       }
-      article,
-      aside,
-      details,
+      nav button[aria-pressed='true'] {
+        background: #e8f1ff;
+        color: #123d81;
+        border-color: transparent;
+      }
+      header .cluster {
+        margin-left: auto;
+      }
+
+      #browse {
+        display: none;
+      }
+      .workspace .list {
+        overflow: hidden;
+      }
+      #distribution {
+        display: flex;
+        gap: 4px;
+        padding: 10px 10px 4px;
+      }
+      #distribution button {
+        min-width: 0;
+        padding: 6px;
+        font-size: 13px;
+        min-height: 34px;
+        overflow-wrap: anywhere;
+        border: 2px solid transparent;
+      }
+      #distribution button[aria-pressed='true'] {
+        border-color: var(--blue);
+        color: var(--ink);
+        background: var(--wash);
+      }
+      #distribution button:hover {
+        text-decoration: underline;
+      }
+      #distribution button.open {
+        background: var(--open-bg);
+        color: var(--open);
+      }
+      #distribution button.blocked {
+        background: var(--blocked-bg);
+        color: var(--blocked);
+      }
+      #distribution button.deferred {
+        background: var(--deferred-bg);
+        color: var(--deferred);
+      }
+      main {
+        padding: 0 1.6vw 20px;
+      }
+      #intent {
+        padding: 20px 4px 16px;
+        display: grid;
+        grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+        gap: 28px;
+        align-items: center;
+      }
+      #intent .prompt {
+        padding-left: 20px;
+        border-left: 3px solid var(--edge);
+      }
+      .eyebrow {
+        font-weight: 730;
+        text-transform: uppercase;
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      #intent p {
+        margin-top: 5px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .surface {
+        background: var(--paper);
+        border-radius: var(--r);
+        border: 1px solid var(--line);
+      }
+      .toolbar {
+        padding: 10px 12px;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      #search {
+        width: clamp(175px, 18vw, 380px);
+      }
+      .facets {
+        display: contents;
+      }
+      .facet {
+        position: relative;
+      }
+      summary {
+        list-style: none;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        padding: 9px 12px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: '⌄';
+        margin-left: 10px;
+      }
+      [open] > summary,
+      .has {
+        background: var(--wash);
+        color: var(--blue);
+        border-color: var(--blue);
+      }
+      .menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        z-index: 5;
+        min-width: 230px;
+        max-height: 350px;
+        overflow: auto;
+        padding: 6px;
+        background: white;
+        box-shadow: 0 6px 22px #18375722;
+      }
+      .menu label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        padding: 7px 8px;
+        overflow-wrap: anywhere;
+        font-size: 14px;
+      }
+      .menu label:hover {
+        background: var(--soft);
+      }
+      .menu span {
+        margin-left: auto;
+        color: var(--muted);
+      }
+      input[type='checkbox'] {
+        width: 17px;
+        height: 17px;
+        accent-color: var(--blue);
+        flex-shrink: 0;
+      }
+      #count {
+        margin-left: auto;
+        font-size: 14px;
+        font-weight: 650;
+      }
+      #reset {
+        border-color: transparent;
+        color: var(--blue);
+      }
+      #chips:empty,
+      #scenario:empty {
+        display: none;
+      }
+      #chips,
+      #scenario {
+        margin-bottom: 12px;
+      }
+      #chips button {
+        padding: 5px 10px;
+        font-size: 13px;
+        min-height: 33px;
+        color: var(--blue);
+        background: var(--wash);
+        border-color: #adc7ee;
+      }
+      .workspace {
+        display: grid;
+        grid-template-columns: clamp(245px, 20vw, 390px) minmax(0, 1fr) clamp(265px, 22vw, 420px);
+        gap: 12px;
+        align-items: start;
+      }
+      .workspace > * {
+        min-width: 0;
+      }
+      .title {
+        padding: 15px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      #work {
+        max-height: max(520px, calc(100vh - 324px));
+        overflow: auto;
+        padding: 5px;
+      }
+      .work {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: 1px solid transparent;
+        border-bottom-color: var(--soft);
+        border-radius: 6px;
+        padding: 12px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .work .row {
+        margin-top: 8px;
+        gap: 5px;
+      }
+      .work[aria-pressed='true'],
+      .node[aria-pressed='true'] {
+        background: var(--wash);
+        color: var(--ink);
+        border-color: var(--blue);
+        box-shadow: inset 3px 0 var(--blue);
+      }
+      .badge {
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
+        color: var(--muted);
+        background: var(--soft);
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: 690;
+        line-height: 1.5;
+        padding: 2px 7px;
+        overflow-wrap: anywhere;
+      }
+      .open {
+        color: var(--open);
+        background: var(--open-bg);
+      }
+      .blocked {
+        color: var(--blocked);
+        background: var(--blocked-bg);
+      }
+      .deferred {
+        color: var(--deferred);
+        background: var(--deferred-bg);
+      }
+      .legend {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .legend b {
+        color: var(--blue);
+      }
+      .flow {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: clamp(22px, 3vw, 78px);
+        padding: 12px;
+        background: radial-gradient(#dde5ed 0.9px, transparent 1px) 0 0/16px 16px;
+      }
+      .connectors {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        width: 100%;
+        height: 100%;
+      }
+      .lane {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        gap: 9px;
+      }
+      .stack {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: center;
+        gap: 9px;
+        min-height: 270px;
+      }
+      .node {
+        display: block;
+        text-align: left;
+        width: 100%;
+        padding: 11px;
+        border-radius: var(--r);
+        font-size: 14px;
+        line-height: 1.32;
+        overflow-wrap: anywhere;
+        box-shadow: 0 2px 4px #16385d0a;
+      }
+      .node .badge {
+        margin-bottom: 6px;
+      }
+      .node small,
+      .node code,
+      .work small {
+        display: block;
+        font-weight: 450;
+        margin-top: 5px;
+      }
+      .context {
+        border-style: dashed;
+      }
+      .center {
+        padding: 16px 12px;
+        font-size: 16px;
+      }
+      .lane h3 {
+        font-size: 13px;
+        text-align: center;
+        padding: 5px 0;
+        background: white;
+      }
+      .note {
+        padding: 14px 16px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .center p {
+        font-size: 13px;
+        margin-top: 9px;
+        font-weight: 500;
+      }
       .panel {
-        padding: 14px;
+        padding: 16px;
       }
-      select {
+      .panel > * + *,
+      .section > * + * {
+        margin-top: 12px;
+      }
+      .section {
+        border-top: 1px solid var(--line);
+        padding: 16px;
+      }
+      .section .work {
+        border-color: var(--line);
+      }
+      .pair {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .pair button {
+        flex: 1;
+      }
+      #scenario,
+      .hypo {
+        background: var(--pink);
+        color: var(--scenario);
+        border-left: 4px solid var(--scenario);
+        padding: 12px 16px;
+      }
+      .hypo strong {
+        font-size: 22px;
+      }
+      .hypo button {
+        color: var(--ink);
+      }
+      .path {
+        padding: 13px 16px;
+        border-top: 1px solid var(--line);
+      }
+      .path ol {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        list-style: none;
+        padding: 0;
+        margin: 9px 0 0;
+      }
+      .path li {
+        display: flex;
+        align-items: center;
+        gap: 6px;
         max-width: 100%;
+      }
+      .path button {
+        font-size: 13px;
+        min-height: 34px;
+        overflow-wrap: anywhere;
+        padding: 6px 9px;
+      }
+      .path li + li:before {
+        content: '→';
+        color: var(--blue);
+        font-weight: bold;
+      }
+      .path button[aria-pressed='true'] {
+        color: var(--blue);
+        background: var(--wash);
+      }
+      dt {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      dd {
+        margin: 0 0 10px;
+        overflow-wrap: anywhere;
+      }
+      #inspector .row {
+        gap: 6px;
+      }
+      #inspector button.primary {
+        width: 100%;
+      }
+      .results {
+        padding: 0;
+        margin: 0;
+        list-style: none;
+      }
+      .results li {
+        padding: 12px 0;
+        border-bottom: 1px solid var(--line);
+        overflow-wrap: anywhere;
+      }
+      .results li:last-child {
+        border-bottom: none;
+      }
+      table {
+        min-width: 680px;
+        border-collapse: collapse;
+        text-align: left;
+        width: 100%;
+        font-size: 14px;
       }
       td,
       th {
-        font-size: 12px;
-        padding: 6px 3px;
+        padding: 10px;
+        vertical-align: top;
+        border-bottom: 1px solid var(--line);
+        overflow-wrap: anywhere;
       }
-      header {
-        padding-block: 15px;
+      th {
+        background: var(--soft);
       }
-    }
-  </style>
-  <header>
-    <strong><span class="logo" aria-hidden="true">↗</span>Trajectory &nbsp; / &nbsp; Butlers</strong>
-    <label
-      >Observed &nbsp;<select id="date">
-        <option>07 Dec 2026 · Busy queue</option>
-        <option>12 Dec 2026 · Quiet queue</option>
-      </select></label
-    >
-  </header>
-  <main>
-    <div id="destination"></div>
-    <nav aria-label="Atlas views">
-      <div class="group" id="modes">
-        <button>Atlas overview</button><button>Roadmap</button><button>Workbench</button
-        ><button>Text ledger</button>
+      .table {
+        overflow-x: auto;
+      }
+      .table button {
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      #evidence summary {
+        display: inline-block;
+      }
+      #evidence {
+        margin-top: 12px;
+      }
+      #evidence[open] {
+        background: white;
+        padding: 12px;
+      }
+      #evidence p {
+        margin: 10px 0;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      footer {
+        margin: 12px 0;
+      }
+      @media (max-width: 1200px) {
+        .workspace {
+          grid-template-columns: 245px minmax(0, 1fr);
+        }
+        #inspector {
+          grid-column: 1/-1;
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        #inspector > .section {
+          border-top: 0;
+          border-left: 1px solid var(--line);
+        }
+      }
+      @media (max-width: 900px) {
+        .workspace {
+          display: flex;
+          flex-direction: column;
+        }
+        .workspace > * {
+          width: 100%;
+        }
+        #intent {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        #work {
+          max-height: 222px;
+        }
+        #browse {
+          display: inline-block;
+        }
+        .list:not(.expanded) #work {
+          display: none;
+        }
+        #distribution {
+          padding: 6px 10px;
+        }
+        header .cluster {
+          margin-left: 0;
+        }
+        .facet {
+          position: static;
+        }
+        .toolbar {
+          position: relative;
+        }
+        .menu {
+          left: 8px;
+          right: 8px;
+          top: 100%;
+          min-width: 0;
+        }
+      }
+      @media (max-width: 620px) {
+        main {
+          padding: 0 9px;
+        }
+        header {
+          padding: 12px;
+        }
+        header .cluster,
+        header select,
+        #search {
+          width: 100%;
+        }
+        nav {
+          width: 100%;
+          justify-content: space-between;
+        }
+        nav button {
+          padding: 7px;
+          font-size: 13px;
+        }
+        .flow,
+        #inspector {
+          display: block;
+        }
+        .lane:has(.node) + .lane:has(.node)::before {
+          content: '↓ blocks';
+          text-align: center;
+          color: var(--blue);
+          font-weight: 650;
+          margin-top: 8px;
+        }
+        .connectors {
+          display: none;
+        }
+        .stack {
+          min-height: 0;
+        }
+        #count {
+          margin-left: 0;
+        }
+        .toolbar {
+          gap: 6px;
+        }
+        .menu {
+          max-height: 230px;
+        }
+        #intent .prompt {
+          display: none;
+        }
+        #intent p {
+          font-size: 13px;
+        }
+        #intent {
+          padding: 10px 0;
+        }
+        #intent h1 {
+          font-size: 21px;
+        }
+        summary {
+          padding: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg
+          aria-hidden="true"
+          width="28"
+          height="28"
+          viewBox="0 0 28 28"
+          fill="none"
+          stroke="#81b9ff"
+          stroke-width="2.4"
+        >
+          <path d="M4 22V11Q4 5 11 5H23M4 22H14Q23 22 23 13V5" />
+          <circle cx="4" cy="22" r="3" fill="#10263c" />
+          <circle cx="23" cy="5" r="3" fill="#81b9ff" /></svg
+        >Trajectory
       </div>
-      <small>Offline prototype · Read only</small>
-    </nav>
-    <noscript>This local study requires JavaScript to display the frozen records.</noscript>
-    <p id="resetNotice" role="status"></p>
-    <div id="page"></div>
-    <div
-      id="announce"
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-      style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)"
-    ></div>
-    <footer>
-      <small
-        >Historical snapshots · Exploratory V0 · No scheduler access, saved choices or live
-        updates</small
-      >
-    </footer>
-  </main>
-  <script>
-    'use strict';
-    // Each row contains a stable tracker identity, screened title paraphrase,
-    // recorded state and the complete list of open local blockers at the cut.
-    const voice = 'bu-7exe4.13',
-      provider = voice + '.2',
-      endpoint = voice + '.3',
-      reply = voice + '.4';
-    const admissions = 'bu-o9qax4',
-      policy = 'bu-kfnoah',
-      finance = 'bu-svqpzo.17',
-      db = 'bu-dss7he.6',
-      memory = 'bu-vbdug9.2';
-    const cases = [
-      {
-        revision: 'd5kg6scf1t4kui208m0qu9undiag3l6h',
-        git: '3b293a52a5f5cca934517107924e06e3dc906137',
-        observed: '7 Dec 2026',
-        visionHash: 'f5f6b1933bf3f3dcfeb9ecadc5a76d4da0a3b1b944ed6f15de3b9afb1c602125',
-        titleHash: 'd9b19723086d7a906f3ec53f0d1ce6b64faa039b8722576d3f47aaf1314c9fbb',
-        cut: '7 Dec · 17:25 UTC',
-        total: 902,
-        blocked: 322,
-        focus: admissions,
-        options: [admissions, policy],
-        title: 'Notice useful work before the owner asks',
-        aim: 'The vision calls for proactive help. These tasks suggest a path through capability controls to monitoring and delivery.',
-        caution:
-          'The link to this outcome is inferred. No Commission or approved plan is established here.',
-        question: 'Why is database authority blocked?',
-        next: 'The database task is marked blocked. Its local blocker list is empty.',
-        limits: [db],
-        targets: ['bu-kqme7f.3', 'bu-i1stnl'],
-        rows: [
-          ['bu-6jv4m.6', 'Check freshness before delivery', 'open', [admissions]],
-          ['bu-7exe4.6', 'Route unsolicited notices through the broker', 'open', [admissions]],
-          [db, 'Database authority', 'blocked', []],
-          ['bu-h40h2b.13', 'Steer proactive delivery', 'open', [admissions]],
-          ['bu-i1stnl', 'Domain reconciliation', 'open', [policy, admissions, memory]],
-          ['bu-idcqzy', 'Pause and resume goals', 'open', [admissions]],
-          [policy, 'Lead policy and guidance', 'open', [admissions]],
-          ['bu-kqme7f.2', 'Watch chosen spreadsheets', 'open', [admissions]],
-          ['bu-kqme7f.3', 'Cross-source monitoring', 'open', [policy, admissions]],
-          [admissions, 'Capability admissions', 'open', [finance]],
-          ['bu-s11n0s.12', 'Offer recurring answers', 'open', [admissions]],
-          [finance, 'Finance field origins', 'blocked', [db]],
-          [memory, 'Memory consolidation', 'open', [admissions]],
-        ],
-      },
-      {
-        revision: 'kqil3rk8gj99n2bsdu0lf1aqk40g5b3q',
-        git: 'e6f6e7100ea95ac6b19cf4f873b0a7c170a76d13',
-        observed: '12 Dec 2026',
-        visionHash: '99c0e5f6c277b89764a4f1037370966c96ddc9a05086c16687b33b0e29f4635b',
-        titleHash: 'd3f64aa346cdc710b5d2424f9503be942f999b79b054e9275a6dcf8f4f444edc',
-        cut: '11 Dec · 08:36 UTC',
-        total: 16,
-        blocked: 2,
-        focus: reply,
-        options: [provider, endpoint],
-        title: 'Reply aloud only when the room is safe',
-        aim: 'Draft RFC 0034 proposes local voice replies with fresh evidence of owner presence and quiet-hour suppression.',
-        caution:
-          'The voice route is a draft. The umbrella item has no recorded blocking link to the reply. The tracker connection is inferred. Approval and Commission are unknown.',
-        question: 'Should the voice path leave deferral?',
-        next: 'Provider and presence work both remain deferred, even without listed blockers.',
-        limits: [provider, endpoint],
-        targets: [voice, voice + '.5'],
-        rows: [
-          [voice, 'Safe in-room voice', 'deferred', []],
-          [provider, 'Provider handoff', 'deferred', []],
-          [endpoint, 'Endpoint and presence', 'deferred', []],
-          [reply, 'Voice reply and fallback', 'deferred', [provider, endpoint]],
-          [voice + '.5', 'Voice reconciliation', 'deferred', [provider, endpoint, reply]],
-        ],
-      },
-    ];
-    const date = document.querySelector('#date'),
-      page = document.querySelector('#page');
-    const modes = [...document.querySelectorAll('#modes button')];
-    let mode = 0,
-      selected = cases[date.selectedIndex].focus,
-      pairIndex = 0,
-      mask = 0;
-    const vision = 'Butlers aims to reduce recurring mental work for one owner.';
-    function render(focusId) {
-      const c = cases[date.selectedIndex],
-        rows = c.rows;
-      const byId = new Map(rows.map(([id, name, state, blocks]) => [id, { id, name, state, blocks }]));
-      const item = (id) => byId.get(id);
-      const names = (ids) => ids.map((id) => item(id).name).join(' + ');
-      const dependents = (id) => rows.filter((row) => row[3].includes(id)).map((row) => row[0]);
-      const button = (id) =>
-        '<button class="item" data-id="' +
-        id +
-        '" aria-pressed="' +
-        (id === selected) +
-        '">' +
-        item(id).name +
-        '<small>' +
-        id +
-        ' · ' +
-        item(id).state +
-        '</small></button>';
-      const buttons = (ids) => ids.map(button).join('');
-      const label = (text) => '<div class="kicker">' + text + '</div>';
-      const card = (prefix, title, copy, ids) =>
-        '<article>' +
-        label(prefix) +
-        '<h2>' +
-        title +
-        '</h2><p>' +
-        copy +
-        '</p>' +
-        buttons(ids) +
-        '</article>';
-      const record = item(selected);
-      const downstream = dependents(selected);
-      const destination = document.getElementById('destination');
-      destination.innerHTML =
-        '<div class="hero">' +
-        label('Strategic atlas · Butlers') +
-        '<h1>' +
-        c.title +
-        '</h1><p>' +
-        vision +
-        ' ' +
-        c.aim +
-        '</p><span class="warn">' +
-        c.caution +
-        '</span><br><small>Observed ' +
-        c.observed +
-        ' · Tracker commit ' +
-        c.cut +
-        ' · ' +
-        rows.length +
-        ' of ' +
-        c.total +
-        ' non-closed items</small></div>';
-      const coverage =
-        rows.length +
-        ' of ' +
-        c.total +
-        ' non-closed items shown · ' +
-        c.blocked +
-        ' have open local blockers across the snapshot';
-      // Offer every pair, with the historical pilot pair first when present.
-      const candidates = [
-        ...new Set([
-          ...(selected === c.focus ? c.options : []),
-          ...(downstream.length ? [selected] : []),
-          ...record.blocks,
-        ]),
-      ];
-      const pairs =
-        candidates.length < 2
-          ? [candidates]
-          : candidates.flatMap((first, i) => candidates.slice(i + 1).map((second) => [first, second]));
-      const pair = pairs[pairIndex];
-      const pairSelector =
-        pairs.length < 2
-          ? ''
-          : '<label>Compare two items<br><select id="pair">' +
-            pairs
-              .map(
-                (ids, i) =>
-                  '<option value="' +
-                  i +
-                  '"' +
-                  (i === pairIndex ? ' selected' : '') +
-                  '>' +
-                  names(ids) +
-                  '</option>',
-              )
-              .join('') +
-            '</select></label><p>Other blockers stay in the calculation.</p>';
-      const conditions = pair.map((id, i) => (i ? 'B · ' : 'A · ') + item(id).name).join(' / ');
-      const options = ['Recorded', 'A only', 'B only', 'A + B'].slice(0, 2 ** pair.length);
-      const active = effect(mask);
-      const selection =
-        '<section class="selection"><div class="row"><label>Selected work · ' +
-        selected +
-        ' · ' +
-        record.state +
-        '<br><select id="pick">' +
-        rows
-          .map(
-            ([id, name]) =>
-              '<option value="' +
-              id +
-              '"' +
-              (id === selected ? ' selected' : '') +
-              '>' +
-              name +
-              '</option>',
-          )
-          .join('') +
-        '</select></label><div class="group"><button data-view="1">Trace dependencies</button><button data-view="2">Test a change</button></div></div>' +
-        (mask
-          ? '<p class="warn">Hypothetical · ' +
-            options[mask] +
-            ' · ' +
-            names(pair.filter((_, i) => mask & (1 << i))) +
-            ' · ' +
-            active.affected.length +
-            ' affected · ' +
-            active.clear.length +
-            ' without another local blocker' +
-            (active.overlap.length ? ' (including ' + active.overlap.join(', ') + ')' : '') +
-            ' · Recorded work unchanged</p> <button data-reset="yes">Clear comparison</button>'
-          : '') +
-        '</section>';
-      const back = '<button data-view="0">Return to atlas</button>';
-      const roadmap =
-        '<section id="route" tabindex="-1"><div class="row"><h2>Roadmap · recorded links</h2>' +
-        back +
-        '</div>' +
-        '<p>Choose an item to follow its direct links. Dates, eligibility and approval remain unknown.</p><div class="grid">' +
-        card(
-          'Prerequisites',
-          'Waiting on',
-          record.blocks.length
-            ? 'Each listed item blocks the selection.'
-            : 'No open local blocker recorded.',
-          record.blocks,
-        ) +
-        card('Selected work', record.name, record.id + ' · ' + record.state, [selected]) +
-        card(
-          'Consequences',
-          'Direct dependents',
-          downstream.length ? 'Other blockers may remain.' : 'None recorded in this slice.',
-          downstream,
-        ) +
-        '</div></section>';
-      function effect(bits) {
-        const removed = pair.filter((_, i) => bits & (1 << i));
-        const affected = rows.filter((row) => row[3].some((id) => removed.includes(id)));
-        const remaining = (row) => row[3].filter((id) => !removed.includes(id));
-        const clear = affected.filter((row) => !remaining(row).length);
-        const overlap = clear.filter((row) => removed.includes(row[0])).map((row) => row[1]);
-        return { affected, remaining, clear, overlap };
+      <nav aria-label="Views" id="modes"></nav>
+      <div class="cluster"><select id="date" aria-label="Snapshot"></select></div>
+    </header>
+    <main>
+      <section id="intent"></section>
+      <section class="surface toolbar" aria-label="Filter work">
+        <input id="search" type="search" aria-label="Search work" placeholder="Search work or ID" />
+        <div id="facets" class="facets"></div>
+        <span id="count"></span><button id="reset">Clear filters</button>
+      </section>
+      <div id="chips" class="cluster"></div>
+      <div id="scenario" class="row"></div>
+      <div class="workspace">
+        <section class="surface list">
+          <div class="title">
+            <h2>Work</h2>
+            <small id="range"></small
+            ><button id="browse" aria-controls="work" aria-expanded="false">Show list</button>
+          </div>
+          <div id="distribution" aria-label="Status in slice"></div>
+          <div id="work"></div>
+        </section>
+        <section class="surface" id="view" tabindex="-1" aria-label="Current view"></section>
+        <aside class="surface" id="inspector" aria-label="Selected work"></aside>
+      </div>
+      <details id="evidence">
+        <summary>Evidence and source limits</summary>
+        <div id="sources"></div>
+      </details>
+      <footer class="sub">Trajectory study · Read-only snapshot · Calculations stay on this device</footer>
+      <div id="announce" class="sr" role="status"></div>
+    </main>
+    <!-- prettier-ignore -->
+    <script id="observations" type="application/json">[{"root":"https://tze.how/syzygy/butlers/observations/2026-12-07","project":"Butlers","observed":"2026-12-07","source":"Butlers · Beads","revision":"d5kg6scf1t4kui208m0qu9undiag3l6h","goal":"https://tze.how/syzygy/butlers/outcomes/proactive","title":"Notice useful work before the owner asks","items":[{"uri":"https://tze.how/syzygy/butlers/items/bu-6jv4m.6","id":"bu-6jv4m.6","name":"Check freshness before delivery","status":"open","priority":"P1","type":"feature","owner":["Owner 2"],"tag":["Tag 02","Tag 06","Tag 11","Tag 20"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-7exe4.6","id":"bu-7exe4.6","name":"Route unsolicited notices through the broker","status":"open","priority":"P2","type":"task","owner":["Owner 2"],"tag":["Tag 02","Tag 13"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-dss7he.6","id":"bu-dss7he.6","name":"Database authority","status":"blocked","priority":"P1","type":"bug","owner":["Owner 1"],"tag":["Tag 02","Tag 14","Tag 15","Tag 23"],"requires":[]},{"uri":"https://tze.how/syzygy/butlers/items/bu-h40h2b.13","id":"bu-h40h2b.13","name":"Steer proactive delivery","status":"open","priority":"P2","type":"feature","owner":["Owner 2"],"tag":["Tag 03","Tag 09","Tag 13","Tag 24"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-i1stnl","id":"bu-i1stnl","name":"Domain reconciliation","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 08","Tag 09","Tag 18","reconciliation"],"requires":["bu-kfnoah","bu-o9qax4","bu-vbdug9.2"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-idcqzy","id":"bu-idcqzy","name":"Pause and resume goals","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 09","Tag 18","backend","safety"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-kfnoah","id":"bu-kfnoah","name":"Lead policy and guidance","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 18","Tag 19","backend","docs"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-kqme7f.2","id":"bu-kqme7f.2","name":"Watch chosen spreadsheets","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 09","Tag 10","Tag 12","Tag 18"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-kqme7f.3","id":"bu-kqme7f.3","name":"Cross-source monitoring","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 02","Tag 05","Tag 09","Tag 16","Tag 18","Tag 25","backend"],"requires":["bu-kfnoah","bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-o9qax4","id":"bu-o9qax4","name":"Capability admissions","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 18","Tag 19","backend"],"requires":["bu-svqpzo.17"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-s11n0s.12","id":"bu-s11n0s.12","name":"Offer recurring answers","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 11","Tag 13","Tag 18"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-svqpzo.17","id":"bu-svqpzo.17","name":"Finance field origins","status":"blocked","priority":"P2","type":"bug","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 13","finance","security"],"requires":["bu-dss7he.6"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-vbdug9.2","id":"bu-vbdug9.2","name":"Memory consolidation","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 03","Tag 09","Tag 18","backend"],"requires":["bu-o9qax4"]}],"targets":["bu-i1stnl","bu-kqme7f.3"],"limits":["bu-dss7he.6"],"aim":"The vision calls for proactive help. These tasks suggest a path through capability controls to monitoring and delivery.","question":"Why is database authority blocked?","next":"The database task is marked blocked. Its local blocker list is empty.","caution":"The link to this outcome is inferred. No Commission or approved plan is established here.","vision":"Butlers aims to reduce recurring mental work for one owner.","facetNote":"Owner numbers and unnamed tag numbers are local to this snapshot. Owners are distinct from assignees. Titles are paraphrased.","git":"3b293a52a5f5cca934517107924e06e3dc906137","visionHash":"f5f6b1933bf3f3dcfeb9ecadc5a76d4da0a3b1b944ed6f15de3b9afb1c602125","titleHash":"d9b19723086d7a906f3ec53f0d1ce6b64faa039b8722576d3f47aaf1314c9fbb","cut":"7 Dec · 17:25 UTC","focus":"bu-o9qax4","primary":"bu-o9qax4","secondary":"bu-kfnoah","total":902,"blocked":322,"digest":"1109dfcd87531423c9be8ad7bfb01f23babd8f63b234b1799dad18525dc52ef5"},{"root":"https://tze.how/syzygy/butlers/observations/2026-12-12","project":"Butlers","observed":"2026-12-12","source":"Butlers · Beads","revision":"kqil3rk8gj99n2bsdu0lf1aqk40g5b3q","goal":"https://tze.how/syzygy/butlers/outcomes/voice","title":"Reply aloud only when the room is safe","items":[{"uri":"https://tze.how/syzygy/butlers/items/bu-7exe4.13","id":"bu-7exe4.13","name":"Safe in-room voice","status":"deferred","priority":"P3","type":"epic","owner":["Owner 1"],"tag":["Tag 03","messenger","openspec","security","voice"],"requires":[]},{"uri":"https://tze.how/syzygy/butlers/items/bu-7exe4.13.2","id":"bu-7exe4.13.2","name":"Provider handoff","status":"deferred","priority":"P2","type":"task","owner":["Owner 1"],"tag":["Tag 04","Tag 06","Tag 11","messenger","openspec","privacy","runtime","security","voice"],"requires":[]},{"uri":"https://tze.how/syzygy/butlers/items/bu-7exe4.13.3","id":"bu-7exe4.13.3","name":"Endpoint and presence","status":"deferred","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 04","Tag 12","api","database","frontend","messenger","openspec","security","voice"],"requires":[]},{"uri":"https://tze.how/syzygy/butlers/items/bu-7exe4.13.4","id":"bu-7exe4.13.4","name":"Voice reply and fallback","status":"deferred","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 04","Tag 09","backend","messenger","openspec","security","voice"],"requires":["bu-7exe4.13.2","bu-7exe4.13.3"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-7exe4.13.5","id":"bu-7exe4.13.5","name":"Voice reconciliation","status":"deferred","priority":"P2","type":"task","owner":["Owner 1"],"tag":["Tag 04","messenger","openspec","reconciliation","security","voice"],"requires":["bu-7exe4.13.2","bu-7exe4.13.3","bu-7exe4.13.4"]}],"targets":["bu-7exe4.13","bu-7exe4.13.5"],"limits":["bu-7exe4.13.2","bu-7exe4.13.3"],"aim":"Draft RFC 0034 proposes local voice replies with fresh evidence of owner presence and quiet-hour suppression.","question":"Should the voice path leave deferral?","next":"Provider and presence work both remain deferred, even without listed blockers.","caution":"The voice route is a draft. The umbrella item has no recorded blocking link to the reply. The tracker connection is inferred. Approval and Commission are unknown.","vision":"Butlers aims to reduce recurring mental work for one owner.","sourceNote":"Draft RFC 0034 summary · SHA-256 666d8c21aa027b7ad5284b22ba7beae35348881cf8ef701b18fac39e5e5d55e8","facetNote":"Owner numbers and unnamed tag numbers are local to this snapshot. Owners are distinct from assignees. Titles are paraphrased.","git":"e6f6e7100ea95ac6b19cf4f873b0a7c170a76d13","visionHash":"99c0e5f6c277b89764a4f1037370966c96ddc9a05086c16687b33b0e29f4635b","titleHash":"d3f64aa346cdc710b5d2424f9503be942f999b79b054e9275a6dcf8f4f444edc","cut":"11 Dec · 08:36 UTC","focus":"bu-7exe4.13.4","primary":"bu-7exe4.13.2","secondary":"bu-7exe4.13.3","total":16,"blocked":2,"digest":"8410a7c7ecb4579e8c6ca80a9072958824a2daae55ec5436d9c308ceb319bd4a"}]</script>
+    <script>
+      'use strict';
+
+      const snapshots = JSON.parse(document.getElementById('observations').textContent);
+      const $ = (id) => document.getElementById(id);
+      const esc = (value) =>
+        String(value ?? 'Unknown')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;');
+      const modes = ['Atlas', 'Roadmap', 'Workbench', 'Ledger'];
+      const facets = { owner: 'Owner', tag: 'Tags', status: 'Status', priority: 'Priority', type: 'Type' };
+      const filters = new Map(Object.keys(facets).map((k) => [k, new Set()]));
+      const values = (w, k) => (Array.isArray(w[k]) ? (w[k].length ? w[k] : [null]) : [w[k] ?? null]);
+      const show = (v) => (v === null ? 'Not supplied' : esc(v));
+      const labels = (w, k) => values(w, k).map(show).join(', ');
+      let snapshot,
+        byId,
+        children,
+        selected,
+        mode = 0,
+        pair = [],
+        removed = new Set(),
+        matches,
+        visible,
+        options;
+      let before = 0,
+        after = 0;
+      function badge(w) {
+        const symbol = new Map([
+          ['open', '○'],
+          ['blocked', '⊘'],
+          ['deferred', 'Ⅱ'],
+        ]).get(w.status);
+        return `<span class="badge ${symbol ? w.status : ''}">${symbol || '◇'} ${show(w.status ?? null)}</span>`;
       }
-      function summary(bits) {
-        const { affected, clear, overlap } = effect(bits);
-        return (
-          '<span class="big">' +
-          affected.length +
-          '</span>directly affected · ' +
-          clear.length +
-          ' with no other open local blocker' +
-          (overlap.length
-            ? '<p class="warn">The count includes an assumed item that itself loses its last observed blocker.</p>'
-            : '')
-        );
+      const outside = (id) => (!visible.has(id) ? ' <small>Outside filter</small>' : '');
+      const link = (id) =>
+        `<button data-id="${id}" aria-pressed="${selected === id}">${esc(byId.get(id).name)}${outside(id)}</button>`;
+      function work(w) {
+        return `<button class="work" data-id="${w.id}" aria-pressed="${selected === w.id}">${esc(w.name)}
+    <span class="row">${badge(w)} <small>${esc(w.priority)} · ${labels(w, 'owner')}</small></span></button>`;
       }
-      function experiment() {
-        const { affected, remaining } = effect(mask);
-        const result = mask
-          ? '<div>' +
-            summary(mask) +
-            '</div><ul>' +
-            affected
-              .map(
-                (row) =>
-                  '<li><b>' +
-                  row[1] +
-                  '</b> · ' +
-                  (names(remaining(row)) || 'No other open local blocker') +
-                  '</li>',
-              )
-              .join('') +
-            '</ul>'
-          : '<p>Recorded view. Select an assumption to see which direct blockers would remain.</p>';
-        return (
-          '<section class="panel">' +
-          label('Hypothetical · no writes') +
-          '<h2>Remove these items as blockers</h2>' +
-          '<p>' +
-          conditions +
-          '</p>' +
-          '<div class="group">' +
-          options
-            .map(
-              (text, i) =>
-                '<button id="opt' +
-                i +
-                '" data-mask="' +
-                i +
-                '" aria-pressed="' +
-                (mask === i) +
-                '">' +
-                text +
-                '</button>',
-            )
-            .join('') +
-          '</div><div id="results">' +
-          result +
-          '</div><small>Only direct links in this slice change in the calculation. Counts include a selected item if it also depends on another selection. Status stays recorded. No readiness, approval or downstream completion follows.</small></section>'
-        );
+      function clearFilters() {
+        for (const group of filters.values()) group.clear();
+        $('search').value = '';
       }
-      const ledger =
-        '<section class="panel">' +
-        label('Observed · ' + coverage) +
-        '<h2>Recorded work</h2>' +
-        '<table><caption>Item names are paraphrased. Only non-closed local blocking relations are counted.</caption><thead><tr><th>Work</th><th>State</th><th>Waiting on</th></tr></thead><tbody>' +
-        rows
-          .map(
-            ([id, name, state, blocks]) =>
-              '<tr><td>' +
-              name +
-              '<br><code>' +
-              id +
-              '</code></td><td>' +
-              state +
-              '</td><td>' +
-              (names(blocks) || 'None recorded locally') +
-              '</td></tr>',
-          )
-          .join('') +
-        '</tbody></table></section>';
-      const source =
-        '<details><summary>Evidence and limits · ' +
-        rows.length +
-        ' of ' +
-        c.total +
-        ' items</summary><p>' +
-        coverage +
-        '. ' +
-        (c.total - rows.length) +
-        ' items omitted by topic. A missing relation outside the slice remains unknown.</p>' +
-        '<p>Observed ' +
-        c.observed +
-        ' · exact observation time unknown<br>Beads commit · ' +
-        c.cut +
-        '<br><code>' +
-        c.revision +
-        '</code></p><p>Butlers main · nearest preceding commit by time<br><code>' +
-        c.git +
-        '</code></p>' +
-        '<p>Each item paraphrases its Beads title by ID. SHA-256 of the ordered ID, screened title, status and blocker tuples<br><code>' +
-        c.titleHash +
-        '</code></p>' +
-        '<p>Butlers · about/heart-and-soul/vision.md · opening<br><code>' +
-        c.visionHash +
-        '</code></p>' +
-        '<p>Voice · about/legends-and-lore/rfcs/0034-messenger-voice-egress.md · draft summary<br><code>666d8c21aa027b7ad5284b22ba7beae35348881cf8ef701b18fac39e5e5d55e8</code></p>' +
-        '<p>No due dates in either non-closed population. Check the original scheduler, Commission and verification evidence before acting.</p></details>';
-      // Walk only recorded blocker → dependent edges. First discovery fixes
-      // a shortest witness in snapshot order, even with a cycle or a diamond.
-      function recordedPaths() {
-        const previous = new Map([[selected, null]]);
-        const queue = [selected];
-        for (const id of queue) {
-          for (const next of dependents(id)) {
+      function comparisonOptions() {
+        if (!selected) return [];
+        return [
+          ...new Set(
+            [
+              ...(selected === snapshot.focus ? [snapshot.primary, snapshot.secondary] : []),
+              ...(children.get(selected).length ? [selected] : []),
+              ...byId.get(selected).requires,
+            ].filter(Boolean),
+          ),
+        ];
+      }
+      function select(id) {
+        if (id === selected) return;
+        selected = id;
+        removed.clear();
+        before = after = 0;
+        pair = comparisonOptions().slice(0, 2);
+      }
+      function optionsForStatus(items) {
+        const counts = new Map();
+        items.forEach((w) => counts.set(w.status ?? null, (counts.get(w.status ?? null) ?? 0) + 1));
+        return [...counts].map(([value, count]) => ({ value, count }));
+      }
+      function toggleList(open) {
+        $('browse').closest('.list').classList.toggle('expanded', open);
+        $('browse').setAttribute('aria-expanded', open);
+        $('browse').textContent = open ? 'Hide list' : 'Show list';
+      }
+      // History stores only indexes for this exact graph, never search text,
+      // owner names, tag labels or a hypothetical choice.
+      function rememberFacets() {
+        const groups = [...filters].map(([k, set]) => [k, [...set].map((v) => options.get(k).indexOf(v))]);
+        try {
+          history.replaceState({ digest: snapshot.digest, groups }, '');
+        } catch {
+          // Sandboxed file viewers may disable browser history.
+        }
+      }
+      function load(saved) {
+        snapshot = snapshots[$('date').selectedIndex];
+        byId = new Map(snapshot.items.map((w) => [w.id, w]));
+        children = new Map(snapshot.items.map((w) => [w.id, []]));
+        for (const w of snapshot.items) for (const p of w.requires) children.get(p).push(w.id);
+        selected = null;
+        mode = 0;
+        clearFilters();
+        removed.clear();
+        select(snapshot.focus ?? snapshot.items[0]?.id);
+
+        const statuses = optionsForStatus(snapshot.items);
+        $('distribution').innerHTML =
+          statuses.length <= 4
+            ? statuses
+                .map(
+                  ({ value, count }, i) =>
+                    `<button class="${['open', 'blocked', 'deferred'].includes(value) ? value : ''}" data-status="${i}">${count} ${show(value)}</button>`,
+                )
+                .join('')
+            : '';
+        toggleList(false);
+        $('intent').innerHTML = `<div><div class="eyebrow">Destination · candidate links inferred</div>
+    <h1>${esc(snapshot.title)}</h1><p>${esc(snapshot.aim ?? snapshot.vision ?? 'No additional context supplied.')}</p></div>
+    <div class="prompt"><div class="eyebrow">Open decision</div><h2>${esc(snapshot.question ?? 'What could move next?')}</h2>
+    <p>${esc(snapshot.next ?? 'Approval and readiness are unknown.')}</p></div>`;
+        $('sources').innerHTML =
+          `<p>${esc(snapshot.caution ?? 'Candidate links do not establish approval.')} ${esc(snapshot.vision ?? '')}</p>
+    <p>${snapshot.items.length} work items in this slice. Full population · ${esc(snapshot.total)}. With recorded prerequisites · ${esc(snapshot.blocked)} across the source. Missing connections outside this slice remain unknown.</p>
+    <p>${esc(snapshot.facetNote ?? 'Missing fields are shown as not supplied.')}</p>
+    <p>Ontological · stored RDF snapshot <code>${esc(snapshot.root)}</code><br>Graph digest · <code>${esc(snapshot.digest)}</code></p>
+    <p>${esc(snapshot.source)} · <code>${esc(snapshot.revision)}</code> · ${esc(snapshot.cut ?? snapshot.observed)}</p>
+    ${[
+      ['Nearest repository revision', snapshot.git],
+      ['Screened title tuples · SHA-256', snapshot.titleHash],
+      ['Vision · SHA-256', snapshot.visionHash],
+      ['Source', snapshot.sourceNote],
+    ]
+      .map(([name, value]) => (value ? `<p>${name} · <code>${esc(value)}</code></p>` : ''))
+      .join('')}`;
+        $('evidence').open = false;
+        options = new Map();
+        $('facets').innerHTML = Object.entries(facets)
+          .map(([k, name]) => {
+            const list = [...new Set(snapshot.items.flatMap((w) => values(w, k)))].sort((a, b) =>
+              String(a).localeCompare(String(b), 'en', { numeric: true }),
+            );
+            options.set(k, list);
+            return `<details class="facet"><summary id="label-${k}">${name}</summary><div class="menu surface">
+      ${list.map((value, i) => `<label><input type="checkbox" data-key="${k}" value="${i}">${show(value)}<span></span></label>`).join('') || 'No values'}</div></details>`;
+          })
+          .join('');
+        if (saved?.digest === snapshot.digest && Array.isArray(saved.groups)) {
+          for (const [k, indexes] of saved.groups) {
+            if (!options.has(k) || !Array.isArray(indexes)) continue;
+            for (const i of indexes) {
+              if (Number.isInteger(i) && i >= 0 && i < options.get(k).length)
+                filters.get(k).add(options.get(k)[i]);
+            }
+          }
+        }
+        draw('Snapshot loaded. Comparison cleared.', true);
+        rememberFacets();
+      }
+      function updateFilters() {
+        const term = $('search').value.trim().toLowerCase();
+        const accepts = (w, skip) =>
+          [...filters].every(([k, set]) => k === skip || !set.size || values(w, k).some((v) => set.has(v))) &&
+          (w.name + ' ' + w.id).toLowerCase().includes(term);
+        matches = snapshot.items.filter((w) => accepts(w));
+        visible = new Set(matches.map((w) => w.id));
+        const chips = [];
+        for (const [k, set] of filters) {
+          const heading = $('label-' + k);
+          heading.textContent = facets[k] + (set.size ? ' · ' + set.size : '');
+          heading.classList.toggle('has', !!set.size);
+          const pool = snapshot.items.filter((w) => accepts(w, k));
+          for (const box of heading.nextElementSibling.querySelectorAll('input')) {
+            const v = options.get(k)[+box.value];
+            box.checked = set.has(v);
+            box.nextElementSibling.textContent = pool.filter((w) => values(w, k).includes(v)).length;
+            if (box.checked)
+              chips.push(
+                `<button data-remove="${k}" data-index="${box.value}">${facets[k]} · ${show(v)} ×</button>`,
+              );
+          }
+        }
+        const statuses = optionsForStatus(snapshot.items);
+        for (const button of $('distribution').children) {
+          button.setAttribute(
+            'aria-pressed',
+            filters.get('status').has(statuses[+button.dataset.status].value),
+          );
+        }
+        $('chips').innerHTML = chips.join('');
+        $('count').textContent = matches.length + ' of ' + snapshot.items.length + ' items';
+      }
+      function pathPanel(id) {
+        const previous = new Map([[id, null]]),
+          queue = [id];
+        for (const from of queue) {
+          for (const next of children.get(from)) {
             if (previous.has(next)) continue;
-            previous.set(next, id);
+            previous.set(next, from);
             queue.push(next);
           }
         }
-        return c.targets.map((target) => {
-          const start = '<div class="path" data-target="' + target + '"><strong>' + item(target).name + '</strong>';
-          if (!previous.has(target)) {
-            return start + '<p>No recorded path from this selection in the slice. Other links are unknown.</p></div>';
-          }
-          const path = [];
-          for (let id = target; id !== null; id = previous.get(id)) path.push(id);
-          const steps = path.reverse().map((id, i) =>
-            '<li>' + (i ? '<small>blocks</small>' : '') + button(id) + '</li>',
-          );
-          const caption = ['Selected target', 'Direct blocker'][path.length - 1]
-            ?? 'Indirect · ' + (path.length - 1) + ' links';
-          return start + ' · ' + caption + '<ol>' + steps.join('') + '</ol></div>';
-        }).join('');
+        return (
+          `<div class="title"><h2>Paths to candidate work</h2><small>One shortest path · recorded links only</small></div>` +
+          (snapshot.targets
+            .map((to) => {
+              if (!previous.has(to))
+                return `<div class="path" data-target="${to}"><strong>${esc(byId.get(to).name)}</strong><p class="sub">No recorded path in this slice.</p></div>`;
+              const steps = [];
+              for (let step = to; step !== null; step = previous.get(step)) steps.unshift(step);
+              const label =
+                steps.length === 1
+                  ? 'Selected target'
+                  : steps.length === 2
+                    ? 'Direct blocker'
+                    : 'Indirect · ' + (steps.length - 1) + ' links';
+              return `<div class="path" data-target="${to}"><strong>${esc(byId.get(to).name)}</strong> · ${label}
+        <ol aria-label="Each step blocks the next">${steps.map((key) => `<li>${link(key)}</li>`).join('')}</ol></div>`;
+            })
+            .join('') || '<p class="note">No candidate work supplied for this outcome.</p>')
+        );
       }
-      const paths = '<section class="panel" aria-label="Recorded paths">' +
-        label('Recorded dependencies · ' + c.observed) +
-        '<h2>Where could ' + record.name + ' lead?</h2>' +
-        '<p>Waiting on · ' + (names(record.blocks) || 'No open local blocker recorded') +
-        '<br>Direct dependents in this slice · ' + downstream.length + '. Eligibility remains unknown.</p>' +
-        '<p>One shortest path to each candidate target. The link from target to destination is inferred. ' +
-        'A path does not guarantee that work will start.</p>' +
-        (mask ? '<p class="warn">Recorded links only. The comparison above does not change these paths.</p>' : '') +
-        recordedPaths() + '</section>';
-      const comparison = pair.length
-        ? '<div class="grid">' +
-          options
-            .slice(1)
-            .map(
-              (option, i) =>
-                '<article>' +
-                label(option) +
-                '<h2>' +
-                names(pair.filter((_, j) => (i + 1) & (1 << j))) +
-                '</h2>' +
-                summary(i + 1) +
-                '</article>',
-            )
-            .join('') +
-          '</div>' +
-          experiment()
-        : '<p>No direct links to vary in this slice. Choose another item to compare blockers.</p>';
-      const views = [
-        paths +
-          '<div class="grid">' +
-          card(
-            'Destination',
-            'Related work · inferred',
-            'These links to intent are hypotheses.',
-            c.targets,
-          ) +
-          card(
-            'Recorded path',
-            'Where does work converge?',
-            'Inspect the prerequisites and the work that depends on this item.',
-            [c.focus],
-          ) +
-          card('Open decision', c.question, c.next, c.limits) +
-          '</div>',
-        roadmap,
-        '<section id="compare" tabindex="-1"><div class="row"><h2>Workbench · hypothetical</h2>' +
-          back +
-          '</div>' +
-          '<p>What if these items stopped blocking work? These assumptions have no proposal authority. Counts cover only this slice.</p>' +
-          pairSelector +
-          comparison +
-          '</section>',
-        ledger + back,
-      ];
-      const expanded = Array.from(page.querySelectorAll('details'), (detail) => detail.open);
-      page.innerHTML =
-        selection +
-        views[mode] +
-        (mode === 3
-          ? ''
-          : '<details><summary>Full slice · ' + coverage + '</summary>' + ledger + '</details>') +
-        source;
-      modes.forEach((btn, i) => btn.setAttribute('aria-pressed', String(i === mode)));
-      if (focusId) {
-        page.querySelectorAll('details').forEach((detail, i) => (detail.open = expanded[i]));
-        document.getElementById(focusId).focus();
-      } else {
-        document.getElementById('announce').textContent = '';
+      function node(id, center = false) {
+        const w = byId.get(id);
+        return `<button data-id="${id}" class="node ${center ? 'center' : ''} ${visible.has(id) ? '' : 'context'}" aria-pressed="${center}">
+    ${badge(w)}<br>${esc(w.name)}${outside(id)}${center ? `<code>${id}</code><small>${esc(w.priority)} · ${labels(w, 'owner')}</small>` : ''}</button>`;
       }
+      function lane(ids, label, which, start) {
+        const size = 4;
+        return `<div class="lane" id="${which}"><h3>${label} · ${ids.length}</h3>
+    <div class="stack">${
+      ids
+        .slice(start, start + size)
+        .map((id) => node(id))
+        .join('') || '<p class="note">None recorded in this slice.</p>'
+    }</div>
+    ${
+      ids.length > size
+        ? `<div class="row"><button aria-label="Earlier ${label}" data-lane="${which}" data-jump="-4" ${!start ? 'disabled' : ''}>‹</button>
+    <small>${start + 1}–${Math.min(ids.length, start + size)} of ${ids.length}</small>
+    <button aria-label="Later ${label}" data-lane="${which}" data-jump="4" ${start + size >= ids.length ? 'disabled' : ''}>›</button></div>`
+        : ''
+    }</div>`;
+      }
+      function flow(w) {
+        return `<div class="title"><h2>Dependency map</h2><div class="legend"><b>→</b> blocks · direct links</div></div>
+   <div class="flow" id="flow"><svg class="connectors" aria-hidden="true"><defs>
+   <marker id="tip" markerWidth="6" markerHeight="6" orient="auto" refX="5" refY="3"><path fill="var(--blue)" d="M0 0L6 3L0 6Z"/></marker></defs><g></g></svg>
+   ${lane(w.requires, 'Prerequisites', 'before', before)}
+   <div class="lane"><h3>Selected work</h3><div class="stack">${node(w.id, true)}</div></div>
+   ${lane(children.get(w.id), 'Dependents', 'after', after)}</div>
+   <p class="note">Recorded dependencies remain visible through filters. Eligibility and approval are unknown.</p>`;
+      }
+      function wires() {
+        const map = $('flow');
+        if (!map) return;
+        const box = map.getBoundingClientRect(),
+          center = map.querySelector('.center');
+        const curve = (a, b) => {
+          const l = a.getBoundingClientRect(),
+            r = b.getBoundingClientRect();
+          const x = l.right - box.left,
+            y = l.top + l.height / 2 - box.top,
+            X = r.left - box.left - 2,
+            Y = r.top + r.height / 2 - box.top;
+          const m = (x + X) / 2;
+          return `<path d="M${x} ${y} C${m} ${y}, ${m} ${Y}, ${X} ${Y}" stroke="var(--blue)" stroke-width="1.8" fill="none" marker-end="url(#tip)"/>`;
+        };
+        map.querySelector('svg g').innerHTML =
+          [...$('before').querySelectorAll('.node')].map((el) => curve(el, center)).join('') +
+          [...$('after').querySelectorAll('.node')].map((el) => curve(center, el)).join('');
+      }
+
+      function effect() {
+        const affected = snapshot.items.filter((w) => w.requires.some((id) => removed.has(id)));
+        const remaining = (w) => w.requires.filter((id) => !removed.has(id));
+        const cleared = affected.filter((w) => !remaining(w).length);
+        return { affected, remaining, cleared };
+      }
+      function workbench() {
+        const candidates = comparisonOptions();
+        const { affected, remaining, cleared } = effect();
+        const options =
+          pair.length === 1 ? ['Recorded', 'A only'] : ['Recorded', 'A only', 'B only', 'A + B'];
+        const mask = pair.reduce((n, id, i) => (removed.has(id) ? n | (1 << i) : n), 0);
+        const selectors = pair
+          .map(
+            (id, i) => `<label style="display:block">${i ? 'B' : 'A'} · Remove as blocker<br>
+    <select data-pair="${i}" aria-label="Blocker ${i ? 'B' : 'A'}">${candidates.map((c) => `<option value="${c}" ${id === c ? 'selected' : ''} ${pair[1 - i] === c ? 'disabled' : ''}>${esc(byId.get(c).name)}</option>`).join('')}</select></label>`,
+          )
+          .join('');
+        return `<div class="panel"><div class="eyebrow">Workbench · hypothetical</div><h2>What changes if a blocker clears?</h2>
+    <p class="sub">Compare direct effects across the entire slice. No change to recorded work, status or permission to start.</p>
+    ${
+      !pair.length
+        ? '<p>No direct links to vary. Select another item.</p>'
+        : selectors +
+          `<div class="pair">${options.map((s, i) => `<button data-mask="${i}" aria-pressed="${i === mask}">${s}</button>`).join('')}</div>
+       ${
+         removed.size
+           ? `<div class="hypo"><strong>${affected.length}</strong> affected · <strong>${cleared.length}</strong> without another local blocker.
+       ${affected.some((w) => removed.has(w.id)) ? 'Includes a selected blocker that also depends on the other.' : ''}</div>
+       <ul class="results">${affected
+         .map(
+           (w) =>
+             `<li>${link(w.id)}<p>${
+               remaining(w).length
+                 ? 'Still waiting on ' +
+                   remaining(w)
+                     .map((k) => esc(byId.get(k).name))
+                     .join(', ')
+                 : 'No other open local blocker'
+             }</p></li>`,
+         )
+         .join('')}</ul>`
+           : '<p>Choose an assumption above to compare it with the recorded graph.</p>'
+       }`
     }
-    modes.forEach(
-      (btn, i) =>
-        (btn.onclick = () => {
-          showView(i);
-        }),
-    );
-    function showView(i) {
-      mode = i;
-      render();
-      modes[i].focus();
-      modes[i].scrollIntoView({ block: 'nearest' });
-      document.getElementById('announce').textContent = modes[i].textContent + ' · ' + selected;
-    }
-    function resetComparison(reason) {
-      document.getElementById('resetNotice').textContent = mask ? reason + ' · Comparison cleared.' : '';
-      mask = 0;
-    }
-    function choose(id) {
-      if (id !== selected) {
-        pairIndex = 0;
-        resetComparison('Selected work changed');
+    <button data-view="0">Return to atlas</button></div>`;
       }
-      selected = id;
-      render('pick');
-      document.getElementById('announce').textContent =
-        'Selected ' + selected + ' · ' + (mask ? 'Hypothetical' : 'Recorded');
-    }
-    page.onchange = (event) => {
-      if (event.target.id === 'pick') choose(event.target.value);
-      if (event.target.id === 'pair') {
-        pairIndex = Number(event.target.value);
-        resetComparison('Comparison pair changed');
-        render('pair');
+      function ledger(items) {
+        return `<div class="title"><h2>Work ledger</h2><small>${items.length} items</small></div>
+    <div class="table" tabindex="0" role="region" aria-label="Recorded work"><table>
+    <thead><tr><th>Work</th><th>Status</th><th>Owners</th><th>Tags</th><th>Requires</th></tr></thead>
+    <tbody>${items
+      .map(
+        (
+          w,
+        ) => `<tr><td>${link(w.id)}<br><code>${w.id}</code></td><td>${badge(w)}</td><td>${labels(w, 'owner')}</td>
+      <td>${labels(w, 'tag')}</td><td>${w.requires.map(link).join(' ') || 'None recorded'}</td></tr>`,
+      )
+      .join('')}</tbody></table></div>`;
       }
-    };
-    date.onchange = () => {
-      mode = 0;
-      pairIndex = 0;
-      selected = cases[date.selectedIndex].focus;
-      resetComparison('Snapshot changed');
-      render();
-    };
-    page.onclick = (event) => {
-      const btn = event.target.closest('button');
-      if (!btn) return;
-      if (btn.dataset.reset) {
-        mask = 0;
-        render('pick');
-        document.getElementById('announce').textContent = 'Comparison cleared. Recorded work unchanged.';
+      function details(w) {
+        return `<div class="panel"><div class="row"><span class="eyebrow">Selected work</span>${badge(w)}</div>
+    <h2>${esc(w.name)}</h2><code>${w.id}</code>
+    ${outside(w.id) ? '<p class="sub">Outside filter · kept as dependency context.</p>' : ''}
+    <dl><dt>Owner</dt><dd>${labels(w, 'owner')}</dd><dt>Priority · type</dt><dd>${labels(w, 'priority')} · ${labels(w, 'type')}</dd>
+    <dt>Tags</dt><dd class="cluster">${values(w, 'tag')
+      .map((v) => `<span class="badge">${show(v)}</span>`)
+      .join('')}</dd></dl>
+    <p class="sub">${esc(snapshot.facetNote ?? 'Missing fields are not supplied by the source.')}</p>
+    <button class="primary" data-view="${mode === 2 ? 0 : 2}">${mode === 2 ? 'Back to atlas' : 'Test a change →'}</button></div>
+    <div class="section"><h3>Evidence boundary</h3><p class="sub">${esc(snapshot.caution ?? 'No approved link established.')}</p>
+    ${snapshot.limits.length ? '<h3>Open questions involve</h3>' + snapshot.limits.map(link).join(' ') : ''}
+    ${snapshot.question ? `<h3>${esc(snapshot.question)}</h3><p class="sub">${esc(snapshot.next ?? 'Unknown')}</p>` : ''}
+    <button id="sourceLink">Inspect source</button></div>`;
       }
-      if (btn.dataset.id) choose(btn.dataset.id);
-      if (btn.dataset.view) showView(Number(btn.dataset.view));
-      if (btn.dataset.mask) {
-        document.getElementById('resetNotice').textContent = '';
-        mask = Number(btn.dataset.mask);
-        render('opt' + mask);
-        document.getElementById('announce').textContent =
-          btn.textContent + ' · ' + document.getElementById('results').innerText;
+      function draw(message = '', filterChange = false) {
+        updateFilters();
+        if (filterChange && !visible.has(selected)) {
+          if (removed.size) message = 'Selection changed. Comparison cleared.';
+          select(matches[0]?.id);
+        }
+        const w = byId.get(selected);
+        $('modes').innerHTML = modes
+          .map((s, i) => `<button data-view="${i}" aria-pressed="${i === mode}">${s}</button>`)
+          .join('');
+        $('range').textContent =
+          snapshot.total == null
+            ? 'Slice only'
+            : snapshot.items.length + ' of ' + snapshot.total + ' in slice';
+
+        const offset = $('work').scrollTop;
+        const ordered = [...matches].sort(
+          (a, b) => Number(b.id === snapshot.focus) - Number(a.id === snapshot.focus),
+        );
+        $('work').innerHTML = ordered.map(work).join('') || '<p class="note">No matching work</p>';
+        $('work').scrollTop = filterChange ? 0 : offset;
+        $('view').innerHTML = !w
+          ? `<div class="panel"><h2>${snapshot.items.length ? 'No matches' : 'No work supplied'}</h2>
+    <p>${snapshot.items.length ? 'Change a filter or clear your search.' : 'The outcome stays visible. Completion is unknown.'}</p>
+    ${snapshot.items.length ? '<button id="undo">Clear filters</button>' : ''}</div>`
+          : mode === 0
+            ? flow(w) + pathPanel(w.id)
+            : mode === 1
+              ? flow(w) +
+                ledger(
+                  [...w.requires, w.id, ...children.get(w.id)]
+                    .filter((x, i, a) => a.indexOf(x) === i)
+                    .map((id) => byId.get(id)),
+                )
+              : mode === 2
+                ? workbench()
+                : ledger(matches);
+        $('inspector').innerHTML = w ? details(w) : '<div class="panel">No selection</div>';
+        $('scenario').innerHTML = removed.size
+          ? `<strong>Hypothetical · ${[...removed].map((id) => esc(byId.get(id).name)).join(' + ')} removed as blockers · ${effect().affected.length} affected</strong>
+    <button id="restore">Clear comparison</button>`
+          : '';
+        $('announce').textContent = [
+          message,
+          $('count').textContent,
+          w?.name,
+          removed.size ? effect().cleared.length + ' without another local blocker' : '',
+        ]
+          .filter(Boolean)
+          .join('. ');
+        wires();
       }
-    };
-    render();
-  </script>
+      function reset() {
+        clearFilters();
+        draw('Filters cleared', true);
+        rememberFacets();
+        $('search').focus();
+      }
+      function closeMenus(except) {
+        for (const menu of document.querySelectorAll('.facet[open]')) if (menu !== except) menu.open = false;
+      }
+      document.addEventListener('focusin', (e) => closeMenus(e.target.closest('.facet')));
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const active = document.querySelector('.facet[open]');
+          closeMenus();
+          active?.querySelector('summary').focus();
+        }
+      });
+      document.addEventListener('click', (e) => {
+        closeMenus(e.target.closest('.facet'));
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const { view, id, remove, index, lane: side, jump, mask } = btn.dataset;
+        if (btn.id === 'browse') {
+          toggleList(btn.getAttribute('aria-expanded') !== 'true');
+          return;
+        }
+        if (btn.dataset.status !== undefined) {
+          const v = optionsForStatus(snapshot.items)[+btn.dataset.status].value;
+          const set = filters.get('status');
+          if (set.has(v)) set.delete(v);
+          else set.add(v);
+          draw('Status filter updated', true);
+          rememberFacets();
+          return;
+        }
+        if (view !== undefined) {
+          mode = +view;
+          draw(modes[mode]);
+          $('view').focus();
+          return;
+        }
+        if (id) {
+          const cleared = removed.size && id !== selected;
+          toggleList(false);
+          select(id);
+          draw(cleared ? 'Selection changed. Comparison cleared.' : 'Selected');
+          $('view').focus();
+          return;
+        }
+        if (remove) {
+          filters.get(remove).delete(options.get(remove)[+index]);
+          draw('Filter removed', true);
+          rememberFacets();
+          $('label-' + remove).focus();
+          return;
+        }
+        if (side) {
+          if (side === 'before') before += +jump;
+          else after += +jump;
+          draw('Showing more links');
+          $(side).querySelector('.node').focus();
+          return;
+        }
+        if (mask !== undefined) {
+          removed = new Set(pair.filter((id, i) => +mask & (1 << i)));
+          draw('Comparison updated');
+          document.querySelector('[data-mask="' + mask + '"]').focus();
+          return;
+        }
+        if (btn.id === 'restore') {
+          removed.clear();
+          draw('Comparison cleared');
+          $('view').focus();
+        }
+        if (btn.id === 'undo' || btn.id === 'reset') reset();
+        if (btn.id === 'sourceLink') {
+          $('evidence').open = true;
+          $('evidence').querySelector('summary').focus();
+        }
+      });
+      $('search').oninput = () => draw('', true);
+      $('facets').onchange = (e) => {
+        const { key } = e.target.dataset,
+          value = options.get(key)[+e.target.value],
+          group = filters.get(key);
+        if (e.target.checked) group.add(value);
+        else group.delete(value);
+        draw('Filter updated', true);
+        rememberFacets();
+      };
+      $('view').onchange = (e) => {
+        const i = e.target.dataset.pair;
+        if (i === undefined) return;
+        pair[+i] = e.target.value;
+        removed.clear();
+        draw('Pair changed. Comparison cleared.');
+        document.querySelector('[data-pair="' + i + '"]').focus();
+      };
+      $('date').onchange = () => load();
+      $('date').innerHTML = snapshots
+        .map((s, i) => `<option value="${i}">${esc(s.observed)} · ${esc(s.project)}</option>`)
+        .join('');
+      new ResizeObserver(wires).observe($('view'));
+      const saved = history.state;
+      const initial = snapshots.findIndex((s) => s.digest === saved?.digest);
+      if (initial >= 0) $('date').selectedIndex = initial;
+      if (snapshots.length) load(saved);
+      else $('view').textContent = 'No stored snapshot. Open a generated atlas.';
+    </script>
+  </body>
 </html>

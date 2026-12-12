@@ -1,0 +1,198 @@
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#Snapshot> .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <http://www.w3.org/2000/01/rdf-schema#label> "Butlers" .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#profile> "1" .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#observed> "2026-12-07" .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#outcome> <https://tze.how/syzygy/butlers/outcomes/proactive> .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#focus> <https://tze.how/syzygy/butlers/items/bu-o9qax4> .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#primary> <https://tze.how/syzygy/butlers/items/bu-o9qax4> .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#secondary> <https://tze.how/syzygy/butlers/items/bu-kfnoah> .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <http://www.w3.org/ns/prov#wasGeneratedBy> <https://tze.how/syzygy/butlers/observations/2026-12-07/capture> .
+<https://tze.how/syzygy/butlers/observations/2026-12-07/capture> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/prov#Activity> .
+<https://tze.how/syzygy/butlers/observations/2026-12-07/capture> <https://ontological.tze.how/namespaces/core/provenance#sourceIdentity> "Butlers · Beads" .
+<https://tze.how/syzygy/butlers/observations/2026-12-07/capture> <https://ontological.tze.how/namespaces/core/provenance#sourceRevision> "d5kg6scf1t4kui208m0qu9undiag3l6h" .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#git> "3b293a52a5f5cca934517107924e06e3dc906137" .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#visionHash> "f5f6b1933bf3f3dcfeb9ecadc5a76d4da0a3b1b944ed6f15de3b9afb1c602125" .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#titleHash> "d9b19723086d7a906f3ec53f0d1ce6b64faa039b8722576d3f47aaf1314c9fbb" .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#cut> "7 Dec · 17:25 UTC" .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#total> "902" .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#blocked> "322" .
+<https://tze.how/syzygy/butlers/observations/2026-12-07> <https://ontological.tze.how/namespaces/syzygy#facetNote> "Owner numbers and unnamed tag numbers are local to this snapshot. Owners are distinct from assignees. Titles are paraphrased." .
+<https://tze.how/syzygy/butlers/outcomes/proactive> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#Outcome> .
+<https://tze.how/syzygy/butlers/outcomes/proactive> <http://www.w3.org/2000/01/rdf-schema#label> "Notice useful work before the owner asks" .
+<https://tze.how/syzygy/butlers/outcomes/proactive> <https://ontological.tze.how/namespaces/syzygy#aim> "The vision calls for proactive help. These tasks suggest a path through capability controls to monitoring and delivery." .
+<https://tze.how/syzygy/butlers/outcomes/proactive> <https://ontological.tze.how/namespaces/syzygy#question> "Why is database authority blocked?" .
+<https://tze.how/syzygy/butlers/outcomes/proactive> <https://ontological.tze.how/namespaces/syzygy#next> "The database task is marked blocked. Its local blocker list is empty." .
+<https://tze.how/syzygy/butlers/outcomes/proactive> <https://ontological.tze.how/namespaces/syzygy#caution> "The link to this outcome is inferred. No Commission or approved plan is established here." .
+<https://tze.how/syzygy/butlers/outcomes/proactive> <https://ontological.tze.how/namespaces/syzygy#vision> "Butlers aims to reduce recurring mental work for one owner." .
+<https://tze.how/syzygy/butlers/outcomes/proactive> <https://ontological.tze.how/namespaces/syzygy#candidate> <https://tze.how/syzygy/butlers/items/bu-kqme7f.3> .
+<https://tze.how/syzygy/butlers/outcomes/proactive> <https://ontological.tze.how/namespaces/syzygy#candidate> <https://tze.how/syzygy/butlers/items/bu-i1stnl> .
+<https://tze.how/syzygy/butlers/outcomes/proactive> <https://ontological.tze.how/namespaces/syzygy#investigate> <https://tze.how/syzygy/butlers/items/bu-dss7he.6> .
+<https://tze.how/syzygy/butlers/items/bu-6jv4m.6> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-6jv4m.6> <http://www.w3.org/2000/01/rdf-schema#label> "Check freshness before delivery" .
+<https://tze.how/syzygy/butlers/items/bu-6jv4m.6> <https://ontological.tze.how/namespaces/syzygy#id> "bu-6jv4m.6" .
+<https://tze.how/syzygy/butlers/items/bu-6jv4m.6> <https://ontological.tze.how/namespaces/syzygy#status> "open" .
+<https://tze.how/syzygy/butlers/items/bu-6jv4m.6> <https://ontological.tze.how/namespaces/syzygy#priority> "P1" .
+<https://tze.how/syzygy/butlers/items/bu-6jv4m.6> <https://ontological.tze.how/namespaces/syzygy#type> "feature" .
+<https://tze.how/syzygy/butlers/items/bu-6jv4m.6> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 2" .
+<https://tze.how/syzygy/butlers/items/bu-6jv4m.6> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 02" .
+<https://tze.how/syzygy/butlers/items/bu-6jv4m.6> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 06" .
+<https://tze.how/syzygy/butlers/items/bu-6jv4m.6> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 11" .
+<https://tze.how/syzygy/butlers/items/bu-6jv4m.6> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 20" .
+<https://tze.how/syzygy/butlers/items/bu-6jv4m.6> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-o9qax4> .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.6> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.6> <http://www.w3.org/2000/01/rdf-schema#label> "Route unsolicited notices through the broker" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.6> <https://ontological.tze.how/namespaces/syzygy#id> "bu-7exe4.6" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.6> <https://ontological.tze.how/namespaces/syzygy#status> "open" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.6> <https://ontological.tze.how/namespaces/syzygy#priority> "P2" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.6> <https://ontological.tze.how/namespaces/syzygy#type> "task" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.6> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 2" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.6> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 02" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.6> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 13" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.6> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-o9qax4> .
+<https://tze.how/syzygy/butlers/items/bu-dss7he.6> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-dss7he.6> <http://www.w3.org/2000/01/rdf-schema#label> "Database authority" .
+<https://tze.how/syzygy/butlers/items/bu-dss7he.6> <https://ontological.tze.how/namespaces/syzygy#id> "bu-dss7he.6" .
+<https://tze.how/syzygy/butlers/items/bu-dss7he.6> <https://ontological.tze.how/namespaces/syzygy#status> "blocked" .
+<https://tze.how/syzygy/butlers/items/bu-dss7he.6> <https://ontological.tze.how/namespaces/syzygy#priority> "P1" .
+<https://tze.how/syzygy/butlers/items/bu-dss7he.6> <https://ontological.tze.how/namespaces/syzygy#type> "bug" .
+<https://tze.how/syzygy/butlers/items/bu-dss7he.6> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-dss7he.6> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 02" .
+<https://tze.how/syzygy/butlers/items/bu-dss7he.6> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 14" .
+<https://tze.how/syzygy/butlers/items/bu-dss7he.6> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 15" .
+<https://tze.how/syzygy/butlers/items/bu-dss7he.6> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 23" .
+<https://tze.how/syzygy/butlers/items/bu-h40h2b.13> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-h40h2b.13> <http://www.w3.org/2000/01/rdf-schema#label> "Steer proactive delivery" .
+<https://tze.how/syzygy/butlers/items/bu-h40h2b.13> <https://ontological.tze.how/namespaces/syzygy#id> "bu-h40h2b.13" .
+<https://tze.how/syzygy/butlers/items/bu-h40h2b.13> <https://ontological.tze.how/namespaces/syzygy#status> "open" .
+<https://tze.how/syzygy/butlers/items/bu-h40h2b.13> <https://ontological.tze.how/namespaces/syzygy#priority> "P2" .
+<https://tze.how/syzygy/butlers/items/bu-h40h2b.13> <https://ontological.tze.how/namespaces/syzygy#type> "feature" .
+<https://tze.how/syzygy/butlers/items/bu-h40h2b.13> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 2" .
+<https://tze.how/syzygy/butlers/items/bu-h40h2b.13> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 03" .
+<https://tze.how/syzygy/butlers/items/bu-h40h2b.13> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 09" .
+<https://tze.how/syzygy/butlers/items/bu-h40h2b.13> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 13" .
+<https://tze.how/syzygy/butlers/items/bu-h40h2b.13> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 24" .
+<https://tze.how/syzygy/butlers/items/bu-h40h2b.13> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-o9qax4> .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <http://www.w3.org/2000/01/rdf-schema#label> "Domain reconciliation" .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#id> "bu-i1stnl" .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#status> "open" .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#priority> "P1" .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#type> "task" .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 02" .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 08" .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 09" .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 18" .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#tag> "reconciliation" .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-kfnoah> .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-o9qax4> .
+<https://tze.how/syzygy/butlers/items/bu-i1stnl> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-vbdug9.2> .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <http://www.w3.org/2000/01/rdf-schema#label> "Pause and resume goals" .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <https://ontological.tze.how/namespaces/syzygy#id> "bu-idcqzy" .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <https://ontological.tze.how/namespaces/syzygy#status> "open" .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <https://ontological.tze.how/namespaces/syzygy#priority> "P2" .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <https://ontological.tze.how/namespaces/syzygy#type> "feature" .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 03" .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 05" .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 09" .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 18" .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <https://ontological.tze.how/namespaces/syzygy#tag> "backend" .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <https://ontological.tze.how/namespaces/syzygy#tag> "safety" .
+<https://tze.how/syzygy/butlers/items/bu-idcqzy> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-o9qax4> .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <http://www.w3.org/2000/01/rdf-schema#label> "Lead policy and guidance" .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <https://ontological.tze.how/namespaces/syzygy#id> "bu-kfnoah" .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <https://ontological.tze.how/namespaces/syzygy#status> "open" .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <https://ontological.tze.how/namespaces/syzygy#priority> "P1" .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <https://ontological.tze.how/namespaces/syzygy#type> "task" .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 02" .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 09" .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 18" .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 19" .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <https://ontological.tze.how/namespaces/syzygy#tag> "backend" .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <https://ontological.tze.how/namespaces/syzygy#tag> "docs" .
+<https://tze.how/syzygy/butlers/items/bu-kfnoah> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-o9qax4> .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <http://www.w3.org/2000/01/rdf-schema#label> "Watch chosen spreadsheets" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <https://ontological.tze.how/namespaces/syzygy#id> "bu-kqme7f.2" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <https://ontological.tze.how/namespaces/syzygy#status> "open" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <https://ontological.tze.how/namespaces/syzygy#priority> "P2" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <https://ontological.tze.how/namespaces/syzygy#type> "feature" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 03" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 05" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 09" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 10" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 12" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 18" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.2> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-o9qax4> .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <http://www.w3.org/2000/01/rdf-schema#label> "Cross-source monitoring" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#id> "bu-kqme7f.3" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#status> "open" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#priority> "P2" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#type> "feature" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 02" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 05" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 09" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 16" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 18" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 25" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#tag> "backend" .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-kfnoah> .
+<https://tze.how/syzygy/butlers/items/bu-kqme7f.3> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-o9qax4> .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <http://www.w3.org/2000/01/rdf-schema#label> "Capability admissions" .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <https://ontological.tze.how/namespaces/syzygy#id> "bu-o9qax4" .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <https://ontological.tze.how/namespaces/syzygy#status> "open" .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <https://ontological.tze.how/namespaces/syzygy#priority> "P1" .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <https://ontological.tze.how/namespaces/syzygy#type> "task" .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 02" .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 09" .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 18" .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 19" .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <https://ontological.tze.how/namespaces/syzygy#tag> "backend" .
+<https://tze.how/syzygy/butlers/items/bu-o9qax4> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-svqpzo.17> .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <http://www.w3.org/2000/01/rdf-schema#label> "Offer recurring answers" .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <https://ontological.tze.how/namespaces/syzygy#id> "bu-s11n0s.12" .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <https://ontological.tze.how/namespaces/syzygy#status> "open" .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <https://ontological.tze.how/namespaces/syzygy#priority> "P2" .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <https://ontological.tze.how/namespaces/syzygy#type> "feature" .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 02" .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 09" .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 11" .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 13" .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 18" .
+<https://tze.how/syzygy/butlers/items/bu-s11n0s.12> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-o9qax4> .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <http://www.w3.org/2000/01/rdf-schema#label> "Finance field origins" .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <https://ontological.tze.how/namespaces/syzygy#id> "bu-svqpzo.17" .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <https://ontological.tze.how/namespaces/syzygy#status> "blocked" .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <https://ontological.tze.how/namespaces/syzygy#priority> "P2" .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <https://ontological.tze.how/namespaces/syzygy#type> "bug" .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 03" .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 05" .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 13" .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <https://ontological.tze.how/namespaces/syzygy#tag> "finance" .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <https://ontological.tze.how/namespaces/syzygy#tag> "security" .
+<https://tze.how/syzygy/butlers/items/bu-svqpzo.17> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-dss7he.6> .
+<https://tze.how/syzygy/butlers/items/bu-vbdug9.2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-vbdug9.2> <http://www.w3.org/2000/01/rdf-schema#label> "Memory consolidation" .
+<https://tze.how/syzygy/butlers/items/bu-vbdug9.2> <https://ontological.tze.how/namespaces/syzygy#id> "bu-vbdug9.2" .
+<https://tze.how/syzygy/butlers/items/bu-vbdug9.2> <https://ontological.tze.how/namespaces/syzygy#status> "open" .
+<https://tze.how/syzygy/butlers/items/bu-vbdug9.2> <https://ontological.tze.how/namespaces/syzygy#priority> "P1" .
+<https://tze.how/syzygy/butlers/items/bu-vbdug9.2> <https://ontological.tze.how/namespaces/syzygy#type> "task" .
+<https://tze.how/syzygy/butlers/items/bu-vbdug9.2> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-vbdug9.2> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 03" .
+<https://tze.how/syzygy/butlers/items/bu-vbdug9.2> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 09" .
+<https://tze.how/syzygy/butlers/items/bu-vbdug9.2> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 18" .
+<https://tze.how/syzygy/butlers/items/bu-vbdug9.2> <https://ontological.tze.how/namespaces/syzygy#tag> "backend" .
+<https://tze.how/syzygy/butlers/items/bu-vbdug9.2> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-o9qax4> .

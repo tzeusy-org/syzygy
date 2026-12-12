@@ -1,0 +1,23 @@
+<https://example.org/s1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#Snapshot> .
+<https://example.org/s1> <http://www.w3.org/2000/01/rdf-schema#label> "Orchard" .
+<https://example.org/s1> <https://ontological.tze.how/namespaces/syzygy#profile> "1" .
+<https://example.org/s1> <https://ontological.tze.how/namespaces/syzygy#observed> "2026-10-20" .
+<https://example.org/s1> <https://ontological.tze.how/namespaces/syzygy#outcome> <https://example.org/goals/harvest> .
+<https://example.org/s1> <http://www.w3.org/ns/prov#wasGeneratedBy> <https://example.org/capture> .
+<https://example.org/capture> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/prov#Activity> .
+<https://example.org/capture> <https://ontological.tze.how/namespaces/core/provenance#sourceIdentity> "Field journal" .
+<https://example.org/capture> <https://ontological.tze.how/namespaces/core/provenance#sourceRevision> "edition-4" .
+<https://example.org/goals/harvest> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#Outcome> .
+<https://example.org/goals/harvest> <http://www.w3.org/2000/01/rdf-schema#label> "Harvest before the first frost" .
+<https://example.org/goals/harvest> <https://ontological.tze.how/namespaces/syzygy#candidate> <https://example.org/pick> .
+<https://example.org/check> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://example.org/check> <http://www.w3.org/2000/01/rdf-schema#label> "Check ripeness" .
+<https://example.org/check> <https://ontological.tze.how/namespaces/syzygy#id> "sample" .
+<https://example.org/check> <https://ontological.tze.how/namespaces/syzygy#owner> "Field team" .
+<https://example.org/check> <https://ontological.tze.how/namespaces/syzygy#owner> "Lab team" .
+<https://example.org/check> <https://ontological.tze.how/namespaces/syzygy#tag> "apple" .
+<https://example.org/check> <https://ontological.tze.how/namespaces/syzygy#status> "sampling" .
+<https://example.org/pick> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://example.org/pick> <http://www.w3.org/2000/01/rdf-schema#label> "Pick fruit" .
+<https://example.org/pick> <https://ontological.tze.how/namespaces/syzygy#id> "harvest" .
+<https://example.org/pick> <https://ontological.tze.how/namespaces/syzygy#requires> <https://example.org/check> .
