@@ -101,8 +101,8 @@ those extra bytes help readers.
 ### Relay development check
 
 [Observed] From `git cat-file tag evidence/polaris-relay-fd1-results`,
-verify the length and SHA-256 headers for `texts.json` and
-`clean/packet.json`. For an offline regression fixture, use the synthetic
+verify the length and SHA-256 in the two embedded section headers
+“texts.json” and “clean/packet.json”. For an offline regression fixture, use the synthetic
 stand-in record shape in [the packet tests](../../scripts/tests/test_polaris_drafts.py)
 with the latter packet's commit, policy and admitted digests. This
 reconstructs the input fields the tool uses and cannot attest to an
