@@ -81,7 +81,30 @@ with an explicit decision on each predecessor and an observable reason
 for each new scenario. Keep the existing POC in force until a reviewed
 successor explicitly changes it. No fourth launch administration.
 
-The [exploration](../../../openspec/changes/trajectory-work-surface/proposal.md)
-tests competing designs before selecting one. Its examples, timing target
-and requirements remain candidates. Nothing here establishes a benchmark
-win, exercises a Commission, releases held work or selects a layout.
+## Strategic atlas as the opening · 2026-12-12
+
+[Observed] A-494 originally left the layout open. After the
+[offline pilot](../../../apps/trajectory-study/README.md) under A-495,
+the owner directed us to proceed with the recommendation to make the
+strategic atlas primary, with the roadmap and workbench as supporting
+views. This settles the product direction. The plain list also supported
+the factual answers. Comparative benefit remains Unknown.
+
+[Inferred] Start at a destination and the next unresolved choice. Keep
+the destination in view as the reader moves between three questions.
+
+- **Atlas** — Which outcomes matter, what work might serve them, and
+  where does the evidence stop? Distinguish a declared link from an
+  inferred association, even when both explain the same destination.
+- **Roadmap** — What does the selected work depend on and what depends
+  on it? Expose direct links and remaining blockers without converting
+  dependency order into dates or a commitment.
+- **Workbench** — What would change if we chose this path? Show exactly
+  which assumptions differ from the recorded state and which constraints
+  survive. Give the reader an explicit return to recorded evidence.
+
+Keep the same selection, evaluation and context through a round trip.
+Keep the text equivalent alongside the visual experience. The
+[successor requirements](../../../openspec/changes/trajectory-work-surface/proposal.md)
+remain candidates. This decision leaves POC-REQ-044, Commission authority,
+the previous stop and the work holds intact.

@@ -1,8 +1,12 @@
 # Trajectory · Choosing the next move
 
-Open [index.html](index.html) locally in a browser. The file works offline, has no dependencies and records nothing. The two snapshots are historical. Switch between the atlas, roadmap, workbench and text ledger. Select a task to follow its recorded links, or try removing a blocker in the comparison. Switching readings resets the experiment. Switching dates resets the selection too.
+Open [index.html](index.html) locally in a browser. The file works offline, has no dependencies and records nothing. The two snapshots are historical. Start on the strategic atlas. Select work and open the roadmap to follow its prerequisites and dependents. Use the workbench to remove a blocker hypothetically. The comparison follows you back to the atlas and text ledger until you clear it, select different work or change snapshots. Changing snapshots opens the new atlas at its starting item.
 
-[Inferred] Try the **atlas** to orient yourself, then follow a blocker and open the **workbench** to inspect the consequences. The **roadmap** makes the prerequisite chain visible immediately. Its columns can imply a sequence the project never chose. Keep the full list within reach. This is a design suggestion from an exploratory study under A-494. The shipped POC is unchanged.
+Try **Capability admissions → Test a change → A only → Return to atlas**. Ten items are affected. Eight would lose their last observed local blocker. Open the roadmap and follow Finance field origins upstream to investigate why admissions itself may have to wait.
+
+The two starting selections use the original comparison pairs below. Other selections compare the item itself when it blocks another task and then its direct prerequisites, up to two candidates. Other links remain in the calculation. A selection without local links offers no hypothetical removal.
+
+[Inferred] Try the **atlas** to orient yourself, then follow a blocker and open the **workbench** to inspect the consequences. The **roadmap** makes the prerequisite chain visible immediately. Its columns can imply a sequence the project never chose. Keep the full list within reach. The owner chose this arrangement after the A-495 pilot. The shipped POC is unchanged.
 
 ## What the pilot established
 
@@ -17,7 +21,7 @@ Open [index.html](index.html) locally in a browser. The file works offline, has 
 
 [Observed] Each response identified the destination and uncertain authority, the prerequisite chain, A's direct effect, the blocker remaining after both changes and a specific uncertainty. Each reader chose to investigate the database blockage and the voice deferral. The prototype transcripts included suggestions for those choices. Discard the choice comparison. The [independent review](REVIEW-RAW.md) returned REVISE on the same commit. The revised file removes suggested moves, distinguishes inferred links, flags overlapping counts and direct dependencies, adds source details and keeps a persistent status region. The pilot scores describe the original text only.
 
-[Unknown] Owner preference, decision speed, actual coordinator use, screen-reader speech and improvement over ordinary tools. This exercise did not time questions, simulate a real strategic reversal, establish approved proposals, or repeat the earlier execution benchmark. It cannot justify choosing a layout or adopting a specification. The [study protocol](../../openspec/changes/trajectory-work-surface/tasks.md) still applies.
+[Unknown] Owner preference, decision speed, actual coordinator use, screen-reader speech and improvement over ordinary tools. This exercise did not time questions, simulate a real strategic reversal, establish approved proposals, or repeat the earlier execution benchmark. The choice reflects product preference. The pilot cannot establish superiority or justify specification adoption. The [study protocol](../../openspec/changes/trajectory-work-surface/tasks.md) still applies.
 
 ## Evidence and repeatability
 
@@ -29,4 +33,4 @@ Open [index.html](index.html) locally in a browser. The file works offline, has 
 - The evidence panel gives SHA-256 over UTF-8 Git blobs and compact JSON arrays ordered by ID. Each tuple contains ID, admitted original title, status and sorted distinct blocker IDs. The page displays paraphrases. Recompute the title digest from admitted sources only.
 - To verify the dependency data independently, omit titles from the tuples. The SHA-256 values are `9c287f2af3545733097f666da22ba9474546b696baaa9654df5aeccb1c70b404` and `ab5cf04c3a8ae5a88263c22f77657b0873eb51022199118b47959acfb457d992`.
 - For A, B and both, the affected / without-other-blocker pairs are 10/8, 2/0 and 10/9 on December 7. On December 12 they are 2/0, 2/0 and 2/1. Compare by distinct dependent ID. Removing an incoming blocker never changes a status or recursively completes another item.
-- Check each reading at desktop and phone widths. Use Tab and Enter on each assumption and return to Recorded. Check the persistent status text, unchanged ledger and focus after following a link. Opening the source details must work offline.
+- Check each reading at desktop and phone widths. Use Tab and Enter on each workbench assumption and return to Recorded. Check the persistent status text, unchanged ledger and focus after following a link. Opening the source details must work offline.

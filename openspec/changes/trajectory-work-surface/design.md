@@ -4,6 +4,26 @@
 share one question. What could we advance, on what evidence, and with
 what consequences? The examples below are illustrative.
 
+## One selection across views
+
+[Observed] The [direction decision](../../../.syzygy/governance/decisions/TRAJECTORY-DIRECTION.md)
+selects the strategic atlas for the successor. The [two-case pilot](../../../apps/trajectory-study/README.md)
+did not establish an accuracy advantage. The choice follows the owner's
+product preference.
+
+[Inferred] Open the atlas at a destination, with the evidence boundary
+and next question visible. Carry its evaluation, selected identity and
+scenario context into a dependency roadmap and hypothetical workbench.
+A reader can return without choosing the task again. Preserve recorded
+state beside any scenario. When a new selection makes a local assumption
+inapplicable, disclose the reset. A failed explicit proposal selection
+still follows the refusal rules below.
+
+The offline prototype exercises local blocker removal. These calculations
+are conditional readings of recorded edges. They are neither proposals
+nor a new kernel context. A comparison of actual proposed changes needs
+separate compatible selections, evidence and machine parity.
+
 ## First reading
 
 Imagine a project that promises to run unattended for a week. Its plan

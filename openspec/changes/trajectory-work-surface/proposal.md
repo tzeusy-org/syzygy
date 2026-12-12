@@ -23,7 +23,9 @@ the December 12 snapshot. That comparison establishes scheduler movement.
 next consequential choice. Follow prerequisites backward and dependents
 forward. Compare proposed paths at the same evaluation. Bring in execution,
 history and cost to explain the choice. Test the same questions through a
-coordinator's query. Keep grouping and presentation open to experiment.
+coordinator's query. Use the strategic atlas as the primary reading. Open the
+roadmap and workbench in the same context. Detailed grouping, interaction
+and comparative benefit remain open to experiment.
 
 ## Capabilities
 

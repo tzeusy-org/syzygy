@@ -7,7 +7,7 @@ V0. These examples convey no implementation authority.
 ## ADDED Requirements
 
 ### Requirement: Direction remains visible when work runs out
-Trajectory SHALL open with declared outcomes, their recorded plans and the next unresolved choices at the selected evaluation, keeping the five execution answers reachable together.
+Trajectory SHALL open on the strategic atlas with declared outcomes, their recorded plans and the next unresolved choices at the selected evaluation, keeping the five execution answers reachable together.
 
 ID: REQ-trajectory-work-surface-001
 Source: VIS-1, VIS-2, RFC8-1, RFC8-8, TRAJECTORY-DIRECTION.md
@@ -23,6 +23,18 @@ Scope: v1-mandatory
 - **WHEN** the intent source cannot be read and three scheduler items are observed
 - **THEN** the destination is Unknown with the reason and a route to resolve it
 - **AND** the three items remain visible without a goal inferred from their titles
+
+#### Scenario: Follow one selection through the roadmap and workbench
+- **WHEN** a reader selects a work item under a destination in the atlas, opens its roadmap, inspects a hypothetical change in the workbench and returns
+- **THEN** each view identifies the same destination, item, evaluation and scenario context
+- **AND** the roadmap distinguishes direct prerequisites from dependents and shows no invented dates
+- **AND** the atlas labels the active assumption separately from the recorded state until the reader clears it
+- **AND** the text and machine answers distinguish the same recorded and conditional consequences
+
+#### Scenario: A comparison cannot follow a different evaluation silently
+- **WHEN** the reader changes evaluations during a local blocker comparison
+- **THEN** the atlas discloses the new evaluation and reset of the comparison
+- **AND** no consequence from the earlier calculation appears as a current fact
 
 ### Requirement: Remaining work distinguishes authority and lifecycle
 Trajectory SHALL enumerate uncovered adopted claims, approved execution proposals awaiting commission and open commissioned items separately by durable identity, with drafts and unattributed items disclosed separately.

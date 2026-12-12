@@ -128,6 +128,10 @@ queue empties, the promise is still there. The owner and the coordinator
 should be able to inspect the same explanation without reconstructing it
 from a day's activity.
 
+The strategic atlas is the starting point. From a destination, open the
+roadmap to follow dependencies or the workbench to compare a possible
+change. Return to the atlas with the same work selected.
+
 This is the [product goal](../governance/decisions/TRAJECTORY-DIRECTION.md).
 [Project status](../../PROJECT-STATUS.md) distinguishes the shipped POC.
 
