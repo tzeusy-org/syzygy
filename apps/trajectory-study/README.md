@@ -4,7 +4,7 @@ Open [index.html](index.html) locally in a browser. The file works offline, has 
 
 Try **Capability admissions → Test a change → A only → Return to atlas**. Ten items are affected. Eight would lose their last observed local blocker. Open the roadmap and follow Finance field origins upstream to investigate why admissions itself may have to wait.
 
-The two starting selections use the original comparison pairs below. Other selections compare the item itself when it blocks another task and then its direct prerequisites, up to two candidates. Other links remain in the calculation. A selection without local links offers no hypothetical removal.
+The two starting selections default to the original comparison pairs below. When more than two items are available, choose any pair from the workbench. Changing the pair clears the previous assumption. Other links remain in the calculation. For example, on December 12 select Voice reconciliation and compare Provider handoff with Voice reply and fallback. Removing both leaves Endpoint and presence as a blocker. A selection without local links offers no hypothetical removal.
 
 [Inferred] Try the **atlas** to orient yourself, then follow a blocker and open the **workbench** to inspect the consequences. The **roadmap** makes the prerequisite chain visible immediately. Its columns can imply a sequence the project never chose. Keep the full list within reach. The owner chose this arrangement after the A-495 pilot. The shipped POC is unchanged.
 
@@ -21,7 +21,7 @@ The two starting selections use the original comparison pairs below. Other selec
 
 [Observed] Each response identified the destination and uncertain authority, the prerequisite chain, A's direct effect, the blocker remaining after both changes and a specific uncertainty. Each reader chose to investigate the database blockage and the voice deferral. The prototype transcripts included suggestions for those choices. Discard the choice comparison. The [independent review](REVIEW-RAW.md) returned REVISE on the same commit. The revised file removes suggested moves, distinguishes inferred links, flags overlapping counts and direct dependencies, adds source details and keeps a persistent status region. The pilot scores describe the original text only.
 
-[Unknown] Owner preference, decision speed, actual coordinator use, screen-reader speech and improvement over ordinary tools. This exercise did not time questions, simulate a real strategic reversal, establish approved proposals, or repeat the earlier execution benchmark. The choice reflects product preference. The pilot cannot establish superiority or justify specification adoption. The [study protocol](../../openspec/changes/trajectory-work-surface/tasks.md) still applies.
+[Unknown] Decision speed, actual coordinator use, screen-reader speech and improvement over ordinary tools. The owner chose the atlas after the pilot. This exercise did not time questions, simulate a real strategic reversal, establish approved proposals, or repeat the earlier execution benchmark. The choice reflects product preference. The pilot cannot establish superiority or justify specification adoption. The [study protocol](../../openspec/changes/trajectory-work-surface/tasks.md) still applies.
 
 ## Evidence and repeatability
 

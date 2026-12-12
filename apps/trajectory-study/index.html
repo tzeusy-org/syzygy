@@ -130,6 +130,10 @@
       background: #e1ede6;
       border-radius: 12px;
     }
+    #pair {
+      max-width: 100%;
+      margin: 6px 0;
+    }
     .selection select {
       max-width: 100%;
       width: min(480px, 100%);
@@ -406,6 +410,7 @@
     const modes = [...document.querySelectorAll('#modes button')];
     let mode = 0,
       selected = cases[date.selectedIndex].focus,
+      pairIndex = 0,
       mask = 0;
     const vision = 'Butlers aims to reduce recurring mental work for one owner.';
     function render(focusId) {
@@ -469,11 +474,36 @@
         ' non-closed items shown · ' +
         c.blocked +
         ' have open local blockers across the snapshot';
-      // The original two focus items retain the study comparisons.
-      // Elsewhere compare only the selected blocker and its direct prerequisites.
-      const candidates =
-        selected === c.focus ? c.options : [...(downstream.length ? [selected] : []), ...record.blocks];
-      const pair = candidates.slice(0, 2);
+      // Offer every pair, with the historical pilot pair first when present.
+      const candidates = [
+        ...new Set([
+          ...(selected === c.focus ? c.options : []),
+          ...(downstream.length ? [selected] : []),
+          ...record.blocks,
+        ]),
+      ];
+      const pairs =
+        candidates.length < 2
+          ? [candidates]
+          : candidates.flatMap((first, i) => candidates.slice(i + 1).map((second) => [first, second]));
+      const pair = pairs[pairIndex];
+      const pairSelector =
+        pairs.length < 2
+          ? ''
+          : '<label>Compare two items<br><select id="pair">' +
+            pairs
+              .map(
+                (ids, i) =>
+                  '<option value="' +
+                  i +
+                  '"' +
+                  (i === pairIndex ? ' selected' : '') +
+                  '>' +
+                  names(ids) +
+                  '</option>',
+              )
+              .join('') +
+            '</select></label><p>Other blockers stay in the calculation.</p>';
       const conditions = pair.map((id, i) => (i ? 'B · ' : 'A · ') + item(id).name).join(' / ');
       const options = ['Recorded', 'A only', 'B only', 'A + B'].slice(0, 2 ** pair.length);
       const active = effect(mask);
@@ -505,7 +535,9 @@
             active.affected.length +
             ' affected · ' +
             active.clear.length +
-            ' without another local blocker · Recorded work unchanged</p> <button data-reset="yes">Clear comparison</button>'
+            ' without another local blocker' +
+            (active.overlap.length ? ' (including ' + active.overlap.join(', ') + ')' : '') +
+            ' · Recorded work unchanged</p> <button data-reset="yes">Clear comparison</button>'
           : '') +
         '</section>';
       const back = '<button data-view="0">Return to atlas</button>';
@@ -535,17 +567,18 @@
         const affected = rows.filter((row) => row[3].some((id) => removed.includes(id)));
         const remaining = (row) => row[3].filter((id) => !removed.includes(id));
         const clear = affected.filter((row) => !remaining(row).length);
-        return { affected, remaining, clear };
+        const overlap = clear.filter((row) => removed.includes(row[0])).map((row) => row[1]);
+        return { affected, remaining, clear, overlap };
       }
       function summary(bits) {
-        const { affected, clear } = effect(bits);
+        const { affected, clear, overlap } = effect(bits);
         return (
           '<span class="big">' +
           affected.length +
           '</span>directly affected · ' +
           clear.length +
           ' with no other open local blocker' +
-          (clear.some((row) => pair.some((id, i) => id === row[0] && bits & (1 << i)))
+          (overlap.length
             ? '<p class="warn">The count includes an assumed item that itself loses its last observed blocker.</p>'
             : '')
         );
@@ -693,9 +726,7 @@
           back +
           '</div>' +
           '<p>What if these items stopped blocking work? These assumptions have no proposal authority. Counts cover only this slice.</p>' +
-          (candidates.length > 2
-            ? '<p>Only the first two candidates are compared here. Other blockers stay in the calculation. Select a blocker in Roadmap to test it directly.</p>'
-            : '') +
+          pairSelector +
           comparison +
           '</section>',
         ledger + back,
@@ -734,7 +765,10 @@
       mask = 0;
     }
     function choose(id) {
-      if (id !== selected) resetComparison('Selected work changed');
+      if (id !== selected) {
+        pairIndex = 0;
+        resetComparison('Selected work changed');
+      }
       selected = id;
       render('pick');
       document.getElementById('announce').textContent =
@@ -742,9 +776,15 @@
     }
     page.onchange = (event) => {
       if (event.target.id === 'pick') choose(event.target.value);
+      if (event.target.id === 'pair') {
+        pairIndex = Number(event.target.value);
+        resetComparison('Comparison pair changed');
+        render('pair');
+      }
     };
     date.onchange = () => {
       mode = 0;
+      pairIndex = 0;
       selected = cases[date.selectedIndex].focus;
       resetComparison('Snapshot changed');
       render();
