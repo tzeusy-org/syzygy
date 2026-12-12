@@ -24,6 +24,13 @@ import { isUnknown, TRUST_FAILURE_CLASSES, type TrustFailureClass, type Unknown 
 /** At most two repair rounds in a run, whatever the recipe's settings say (PEX-REQ-050). */
 export const MOST_ROUNDS = 2;
 
+/** The default is one assessed draft even if a different recipe is installed at the default path. */
+export function effectiveRepairLimit(settings: Pick<RecipeSettings, 'bounds'>, explicitlySelected: boolean): number {
+  if (!explicitlySelected) return 0;
+  const requested = settings.bounds.repairRounds;
+  return requested < MOST_ROUNDS ? requested : MOST_ROUNDS;
+}
+
 /** The step of PEX-REQ-051's ordered comparison that decided whether the later candidate is kept. */
 export type ComparisonStep = 'assessed' | 'trust' | 'coverage' | 'dimensions';
 
@@ -88,7 +95,7 @@ const plural = (count: number, one: string, many: string): string => `${count} $
 
 /** Decide (`design.md`, "A run's states"): whether the loop ends, and why, or which round starts. `repairStep` says whether the
  * run can start a repair attempt at all. */
-export function decideLoop(record: RunRecord, settings: Pick<RecipeSettings, 'bounds'>, repairStep: boolean): LoopDecision {
+export function decideLoop(record: RunRecord, escalations: number, repairStep: boolean): LoopDecision {
   const kept = record.keptCandidate;
   const end = (ended: LoopEnd, detail: string): LoopDecision => ({ end: { ended, detail } });
   const last = record.rounds.at(-1);
@@ -104,7 +111,8 @@ export function decideLoop(record: RunRecord, settings: Pick<RecipeSettings, 'bo
     return end('kept-unassessed', `the kept candidate ${kept} has no valid assessment`);
   }
   if (assessment.repairs.length === 0) return end('no-repairs', `the valid assessment of the kept candidate ${kept} names no repair`);
-  const rounds = settings.bounds.repairRounds < MOST_ROUNDS ? settings.bounds.repairRounds : MOST_ROUNDS;
+  const rounds = record.repairLimit;
+  if (isUnknown(rounds)) return end('no-repair-step', rounds.unknown);
   if (record.rounds.length >= rounds) {
     return end('rounds-used', `${plural(record.rounds.length, 'repair round', 'repair rounds')} used, the most this run allows (${rounds})`);
   }
@@ -115,7 +123,7 @@ export function decideLoop(record: RunRecord, settings: Pick<RecipeSettings, 'bo
     round: record.rounds.length + 1,
     from: kept,
     repairs: assessment.repairs,
-    question: escalationOwed(record, kept, settings.bounds.escalations),
+    question: escalationOwed(record, kept, escalations),
   };
 }
 

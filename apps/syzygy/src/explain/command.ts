@@ -1,4 +1,4 @@
-// `syzygy explain`, the composition root of polaris-explanation 0.2.0 (`design.md`, "The command"): a batch command that reads its
+// `syzygy explain`, the composition root of polaris-explanation (`design.md`, "The command"): a batch command that reads its
 // inputs, runs once and exits. It asks no question and takes no consent. The pure core (@syzygy/polaris-explanation) decides;
 // this module reads the clone's objects, the declaration and the recipe, writes the output directory and reads the clock.
 //
@@ -9,10 +9,9 @@
 // (`session-runner.ts`, tasks 1.17 and 1.18) starts one author attempt, a stand-in's recorded result under `--stand-in` and the
 // installed agent tool otherwise, records it, and keeps its screened result under `candidates/author-1/`; the run publishes
 // that kept result and records the candidate and its checks (syzygy-x0j4.4.3: tasks 1.6 to 1.9, `publish-step.ts`). With no
-// author step, a stand-in's recorded result is published directly (the M1-C route its tests drive). At the stop the site's
-// shell pages and the manifest are written and the run record closed. With a launcher, a published candidate is then handed to
-// one coach attempt with its packet, and its `assessment.json` taken in as the candidate's one assessment, valid or invalid; an
-// assessment that names a question is answered by the run's one escalation attempt (syzygy-x0j4.5.2, `coach-step.ts`). A stand-in
+// author step, a stand-in's recorded result is published directly. The default assesses the first draft once. Only an
+// explicitly selected recipe can permit a repair round, and only an eligible round can ask an escalation question.
+// At the stop the site's shell pages and the manifest are written and the run record closed. A stand-in
 // starts a coach attempt only when it records one (`<stand-in>/coach/`). With no launcher, a coach's recorded result handed in
 // with `--stand-in` (`<stand-in>/coach/out/assessment.json`) is screened and taken in directly (syzygy-x0j4.5.1,
 // `assessment.ts`). `--live <roles>` beside `--stand-in` starts real sessions for the steps it names and stands in for the rest,
@@ -28,6 +27,7 @@ import {
   CONSTRUCTS_FILE,
   SOURCE_PAGE,
   closeUnreached,
+  effectiveRepairLimit,
   openRunRecord,
   prepareSource,
   readConstructList,
@@ -133,7 +133,7 @@ export function productionDependencies(): ExplainDependencies {
   };
 }
 
-const USAGE = `syzygy explain — explain one repository at one pinned commit (polaris-explanation 0.2.0)
+const USAGE = `syzygy explain — explain one repository at one pinned commit (polaris-explanation 0.2.14)
 
 Usage: node apps/syzygy/dist/main.js explain --repo <path> --commit <revision> --out <dir>
          --declaration <file> --budget <number> [--budget-measure <name>] [--recipe <dir>] [--stand-in <dir> [--live <roles>]]
@@ -146,7 +146,8 @@ Usage: node apps/syzygy/dist/main.js explain --repo <path> --commit <revision> -
   --budget <number>        the run's budget, in one usage measure
   --budget-measure <name>  that measure, one the session tool reports and the recipe's ceilings name: input-tokens,
                            output-tokens, cache-creation-input-tokens or cache-read-input-tokens (default: output-tokens)
-  --recipe <dir>           the recipe (default: the one shipped in packages/polaris-explanation)
+  --recipe <dir>           select a recipe to allow repairs (settings.json bounds.repairRounds, capped at two)
+                           default: assess one draft and record proposals without repair or escalation
   --stand-in <dir>         recorded session results used in place of real sessions
   --live <roles>           with --stand-in: the steps (author, repair, coach, escalation; comma-separated) that start real
                            sessions all the same
@@ -164,6 +165,7 @@ interface Inputs {
   readonly declaration: string;
   readonly budget: { readonly limit: number; readonly measure: string };
   readonly recipe: string;
+  readonly explicitRecipe: boolean;
   readonly standIn: string | null;
   /** The steps that start real sessions even with a stand-in; empty without `--live`. */
   readonly live: readonly StepRole[];
@@ -224,6 +226,7 @@ function parseInputs(args: readonly string[], defaultRecipe: string): Parsed {
       declaration: path.resolve(value('--declaration')),
       budget: { limit, measure },
       recipe: path.resolve(read.values.get('--recipe') ?? defaultRecipe),
+      explicitRecipe: read.values.has('--recipe'),
       standIn: standIn === undefined ? null : path.resolve(standIn),
       live,
       admittedOnly: read.flags.has('--admitted-only'),
@@ -362,8 +365,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
   const authorStepRuns = deps.sessions === undefined && deps.launcher !== undefined;
   const repairStepRuns = deps.launcher !== undefined;
   const authorGivesView = authorLive ? authorStepRuns && !inputs.admittedOnly : standIn.authorReadsUnscreenedClone;
-  const repairGivesView = repairLive && repairStepRuns && !inputs.admittedOnly;
-  const authorReadsUnscreenedClone = authorGivesView || repairGivesView;
+  const liveRepairView = repairLive && repairStepRuns && !inputs.admittedOnly;
 
   if (!verdict.exists) {
     try {
@@ -384,7 +386,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
       budget: inputs.budget,
       recipe: inputs.recipe,
       standIn: inputs.standIn,
-      authorReadsUnscreenedClone,
+      authorReadsUnscreenedClone: authorGivesView,
       ...(inputs.live.length === 0 ? {} : { live: inputs.live }),
     },
   });
@@ -395,7 +397,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
 
   try {
     await write(record);
-    const prepared = await prepare(inputs, deps, write, () => record, io);
+    const prepared = await prepare(inputs, deps, write, () => record, io, liveRepairView);
     let ended: Ended = prepared.blocked === undefined ? {} : { blocked: prepared.blocked };
     let answered: Awaited<ReturnType<SessionStep>>;
     // Every candidate the run published, by identity: its pages, figures, staged site and authored files.
@@ -447,7 +449,7 @@ export async function explain(args: readonly string[], io: ExplainIo, deps: Expl
             recipe: prepared.recipe,
             repairLauncher: run === undefined ? undefined : repairLauncher,
             escalationLauncher: launcherFor('escalation'),
-            repairGivesView,
+            repairGivesView: liveRepairView,
             assess: (candidate, attempt) => assess(candidate, attempt, launcherFor('coach'), run, inputs.standIn, prepared, deps, out, write, () => record),
             publish: (attempt, origin) => publishFrom(path.join(out, 'candidates', attempt), origin, attempt),
             staged,
@@ -489,8 +491,8 @@ async function prepare(
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
   io: ExplainIo,
+  liveRepairView: boolean,
 ): Promise<Prepared> {
-  const configured = current().configuration.authorReadsUnscreenedClone;
   // git's own message can name the clone's path, so it reaches the operator's terminal and never the record or the site.
   const tellOperator = (fault: { readonly detail?: string }): void => {
     if (fault.detail !== undefined && fault.detail !== '') io.stderr(`syzygy explain: git said: ${fault.detail}\n`);
@@ -499,15 +501,22 @@ async function prepare(
   // stops the run once the recipe and the policy are read too, so its record names both identities like every other run's
   // (PEX-REQ-002, PEX-REQ-052; syzygy-x0j4.21). Nothing is sent and no source is read before that stop.
   const declaration = await readDeclarationFile(inputs.declaration);
-  if ('fault' in declaration) {
-    const unread = unknownBecause(declaration.fault);
-    await write({ ...current(), declaration: unread, disclosure: discloseRawRead(configured, unread) });
-  } else {
-    await write({ ...current(), declaration: declaration.declaration, disclosure: discloseRawRead(configured, declaration.declaration) });
-  }
-
+  const declared = 'fault' in declaration ? unknownBecause(declaration.fault) : declaration.declaration;
   const recipe = await readRecipe(inputs.recipe);
-  await write({ ...current(), recipe: { identity: 'unreadable' in recipe ? unknownBecause(recipe.unreadable) : recipeIdentity(recipe) } });
+  const settings = 'unreadable' in recipe ? { fault: recipe.unreadable } : readSettings(recipe.find((file) => file.path === SETTINGS_FILE)?.bytes);
+  const repairLimit = 'fault' in settings ? unknownBecause(settings.fault) : effectiveRepairLimit(settings, inputs.explicitRecipe);
+  // A live repair cannot receive the clone when the run ends after the first assessment.
+  const configuration = current().configuration;
+  const authorReadsUnscreenedClone = configuration.authorReadsUnscreenedClone
+    || (liveRepairView && typeof repairLimit === 'number' && repairLimit > 0);
+  await write({
+    ...current(),
+    configuration: { ...configuration, authorReadsUnscreenedClone },
+    declaration: declared,
+    disclosure: discloseRawRead(authorReadsUnscreenedClone, declared),
+    recipe: { identity: 'unreadable' in recipe ? unknownBecause(recipe.unreadable) : recipeIdentity(recipe) },
+    repairLimit,
+  });
   const recipeRead: Prepared = 'unreadable' in recipe ? {} : { recipe };
 
   // The policy, before any source is read (PEX-REQ-002).

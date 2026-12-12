@@ -41,7 +41,9 @@ describe('a start refused for its arguments creates nothing and exits 2', () => 
   it('prints its usage for --help and exits 0, creating nothing', async () => {
     const result = await runExplain(['--help'], deps);
     expect(result.status).toBe(0);
-    expect(result.stdout.split('\n')[0]).toBe('syzygy explain — explain one repository at one pinned commit (polaris-explanation 0.2.0)');
+    expect(result.stdout.split('\n')[0]).toBe('syzygy explain — explain one repository at one pinned commit (polaris-explanation 0.2.14)');
+    expect(result.stdout).toContain('bounds.repairRounds, capped at two');
+    expect(result.stdout).toContain('assess one draft and record proposals without repair or escalation');
   });
 });
 

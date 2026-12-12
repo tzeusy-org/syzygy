@@ -57,6 +57,34 @@ const oneRound = (first: Record<string, string>, coach1: string, second: Record<
   attempts: { 'coach-2/out/assessment.json': coach2 },
 });
 
+describe('PEX-REQ-051: the default keeps the draft and applies the usual stop precedence', () => {
+  const polish = assessment({ repairs: 1, extra: { scope: ROUTE_SCOPE } });
+  const missing = wellFormed();
+  (missing['dimensions'] as Record<string, unknown>)['visual explanation'] = { score: null, reason: 'unobserved', why: 'no figure' };
+  it.each([
+    ['a proposed polish', polish, 'ready within inspected scope'],
+    ['a missing relationship', asText({ ...missing, scope: ROUTE_SCOPE, repairs: [fixtureRepair(1)],
+      relationships: [{ relationship: 'the script reaches print', disposition: 'missing' }] }), 'plateau'],
+    ['no coach', undefined, 'evidence or access blocked'],
+    ['an invalid assessment', INVALID, 'recipe defect'],
+  ] as const)('with %s and no remaining repair budget', async (_case, coach, reason) => {
+    // Exactly the author and coach ceilings. A live repair would receive the clone, but is ineligible.
+    const run = await runCoached({ recipe: 'default', budget: '124000', live: { roles: 'repair,escalation' },
+      ...(coach === undefined ? {} : { coach }) });
+    expect(stopReason(run)).toBe(reason);
+    expect(run.record['keptCandidate']).toBe(identities(run)[0]);
+    expect(run.liveSeen).toEqual([]);
+    expect(run.livePreflights).toEqual([]);
+    expect(run.record['configuration']).toMatchObject({ authorReadsUnscreenedClone: false });
+    expect(run.record['disclosure']).toMatchObject({ unscreenedCloneRead: false });
+    expect(rounds(run)).toEqual([]);
+    if (reason === 'plateau') {
+      expect(run.record['assessments']).toMatchObject([{ valid: true, repairs: [fixtureRepair(1)],
+        relationships: [{ relationship: 'the script reaches print', disposition: 'missing' }] }]);
+    }
+  });
+});
+
 describe('PEX-REQ-051: the ordered comparison keeps the better candidate, and newer is never a reason', () => {
   it('(a) keeps the first when the second scores higher on two dimensions but introduces a failed reference: the trust step', async () => {
     const run = await oneRound(variant(0), assessment({ repairs: 1 }), variant(1), assessment({ scores: { orientation: 4, 'explanation and useful depth': 3 } }));

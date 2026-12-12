@@ -77,26 +77,7 @@ export function standInStart(starts: Start[], attempt: string, provider: string,
 
 export type { PreparedRun };
 
-/** A recipe whose settings the author step can read: the author instructions, the given author limits and an author ceiling. */
-export function writeSessionRecipe(
-  scratch: string,
-  author: { readonly wallClockSeconds: number; readonly maxTurns: number; readonly model?: string } = { wallClockSeconds: 60, maxTurns: 5 },
-  authorCeiling = 1000,
-): string {
-  const directory = join(scratch, 'session-recipe');
-  const settings = {
-    format: 'polaris-explanation/settings/1',
-    dimensions: ['orientation', 'explanation and useful depth', 'information structure', 'navigation and evidence access', 'visual explanation', 'accessible use'],
-    bounds: { repairRounds: 2, repairsPerRound: 3, escalations: 1 },
-    ceilings: { measure: 'output-tokens', steps: { author: authorCeiling, repair: 500, coach: 100, escalation: 100 } },
-    captures: 3,
-    sessions: { author, repair: { wallClockSeconds: 60, maxTurns: 5 }, coach: { wallClockSeconds: 60, maxTurns: 5 }, escalation: { wallClockSeconds: 60, maxTurns: 5 } },
-  };
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(join(directory, 'author.md'), 'fixture author instructions\n');
-  writeFileSync(join(directory, 'settings.json'), `${JSON.stringify(settings, null, 2)}\n`);
-  return directory;
-}
+export { writeRecipe as writeSessionRecipe } from './fixtures.testkit.js';
 
 /** A stand-in directory holding a recorded author `out/` and, when given, the tool's recorded result. */
 export function writeStandIn(scratch: string, out: Readonly<Record<string, string>>, result?: unknown): string {

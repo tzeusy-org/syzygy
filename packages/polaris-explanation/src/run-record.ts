@@ -108,6 +108,8 @@ export interface RunRecord {
   readonly configuration: RunConfiguration;
   readonly declaration: Declaration | Unknown;
   readonly recipe: { readonly identity: string | Unknown };
+  /** Fixed before the first send. A pre-0.2.14 record without this field supplies no limit. */
+  readonly repairLimit: number | Unknown;
   readonly screeningPolicy: { readonly identity: string | Unknown };
   /** The policy that classifies content into the seven classes (PEX-REQ-003). */
   readonly classificationPolicy: { readonly identity: string | Unknown };
@@ -165,6 +167,7 @@ export function openRunRecord(input: {
     configuration: input.configuration,
     declaration: unknownBecause(NOT_REACHED),
     recipe: { identity: unknownBecause(NOT_REACHED) },
+    repairLimit: unknownBecause(NOT_REACHED),
     screeningPolicy: { identity: unknownBecause(NOT_REACHED) },
     classificationPolicy: { identity: unknownBecause(NOT_REACHED) },
     disclosure: discloseRawRead(input.configuration.authorReadsUnscreenedClone, unknownBecause(NOT_REACHED)),
@@ -202,6 +205,7 @@ export function closeUnreached(record: RunRecord, why: string): RunRecord {
     subject: { ...record.subject, commit: close(record.subject.commit) },
     declaration: close(record.declaration),
     recipe: { identity: close(record.recipe.identity) },
+    repairLimit: close(record.repairLimit),
     screeningPolicy: { identity: close(record.screeningPolicy.identity) },
     classificationPolicy: { identity: close(record.classificationPolicy.identity) },
     disclosure: isUnknown(record.disclosure.providers) && record.disclosure.providers.unknown === NOT_REACHED
@@ -225,6 +229,7 @@ export function serializeRunRecord(record: RunRecord): string {
     configuration: record.configuration,
     declaration: record.declaration,
     recipe: record.recipe,
+    repairLimit: record.repairLimit,
     screeningPolicy: record.screeningPolicy,
     classificationPolicy: record.classificationPolicy,
     disclosure: record.disclosure,

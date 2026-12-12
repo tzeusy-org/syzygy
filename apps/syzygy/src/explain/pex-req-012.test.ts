@@ -6,6 +6,7 @@
 // Observable: the published figure, its text equivalent, the check result at the figure and in the run record. The expected
 // content is the checker's written key below and its own parse of the figure (`readHtml`, publication-fixtures.testkit.ts).
 // That the equivalent is reachable without a pointing device is driven by keyboard in PEX-REQ-013's test.
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { page, readHtml, readText, runWithCandidate, textUnder, walk, type CheckerElement, type PublishedRun } from './publication-fixtures.testkit.js';
@@ -246,4 +247,35 @@ describe('PEX-REQ-012: every drawing is checked, inside a marked figure or not (
       'pages/drawings.html#pex-drawing-1', 'pages/drawings.html#pex-drawing-2', 'pages/drawings.html#pex-text-1',
     ]);
   });
+});
+
+// The v13 trial lost four pages to text-anchor on a group. Exercise the actual example that authors copy.
+it('PEX-REQ-012: publishes the recipe branch with equivalent outcomes and evidence routes, refusing group alignment', async () => {
+  const recipe = readFileSync(new URL('../../../../packages/polaris-explanation/recipe/conventions.md', import.meta.url), 'utf8');
+  const example = /<figure id="lookup"[^>]*>[\s\S]*?<\/figure>/u.exec(recipe)?.[0];
+  if (!example) throw new Error('Missing lookup figure in the shipped conventions');
+  const run = await runWithCandidate({
+    'lookup.html': page('Lookup', example),
+    'broken.html': page('Group alignment', example.replace('<g ', '<g text-anchor="middle" ')),
+  }, { subject: {
+    first: { 'cache.py': 'def lookup(key, cache, compute):\n    if key in cache:\n        return cache[key]\n    return compute(key)\n' },
+    later: { 'cache.py': 'def lookup(key): pass\n' }, withhold: [],
+  } });
+  expect(run.record['candidates']).toMatchObject([{ refused: [{
+    path: 'broken.html', found: ['unlisted-construct: an unlisted attribute on <g>'],
+  }] }]);
+  const figure = figuresOf(readText(join(run.site, 'pages/lookup.html')))[0]!;
+  expect(labelsOf(figure)).toEqual(['Look up key', 'Hit', 'Return cached value', 'Miss', 'Compute value']);
+  expect(textUnder(equivalentOf(figure)!).replace(/\s+/gu, ' ').trim()).toBe(
+    'Look up key. Hit means the key is present. Return cached value on a Hit. Compute value on a Miss.');
+  expect(marksOf(figure)).toEqual([]);
+  expect(run.record['checks']).toContainEqual(expect.objectContaining({
+    check: 'reference', subject: 'pages/lookup.html#pex-figure-1', result: 'passed',
+    detail: 'each of the figure\'s 2 marked edges carries an evidence reference',
+  }));
+  const routes = [...walk(figure)].filter((node) => node.tag === 'a').map((node) => node.attributes['href']);
+  expect(routes).toEqual(['../evidence.html#pex-ref-1', '../evidence.html#pex-ref-2', '../evidence.html#pex-ref-3']);
+  const evidence = readText(join(run.site, 'evidence.html'));
+  expect(evidence).toContain('if key in cache:\n        return cache[key]\n    return compute(key)');
+  expect(evidence.match(/href="pages\/lookup\.html#pex-figure-1"/gu)).toHaveLength(3);
 });

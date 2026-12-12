@@ -351,6 +351,8 @@ export function openPreparedRun(state: RunState): PreparedRun {
 
     async send(attempt, provider, start, transmits = true, view = false) {
       const directory = directoryOf(attempt);
+      const limit = state.current().repairLimit;
+      if (transmits && isUnknown(limit)) return { refused: `the repair limit is unknown: ${limit.unknown}` };
       const reading = await readDeclarationFile(state.declarationFile);
       // The instant is read after the declaration, so a withdrawal is never dated before the reading that saw it.
       const instant = state.now();

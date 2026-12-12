@@ -12,7 +12,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  dependencies, readJson, runExplain, scratchWithFiles, scratchWithSubject, standInPolicy, writeDeclaration, type CommandRun,
+  dependencies, readJson, runExplain, scratchWithFiles, scratchWithSubject, standInPolicy, writeDeclaration, writeRecipe, type CommandRun,
 } from './fixtures.testkit.js';
 
 /** The shipped closed list, as a file of the recipe the package ships. */
@@ -20,10 +20,7 @@ export const SHIPPED_CONSTRUCTS = fileURLToPath(new URL('../../../../packages/po
 
 /** A fixture recipe: two instruction files and the shipped closed list, unless `constructs` is false. */
 export function writePublishingRecipe(scratch: string, constructs = true): string {
-  const directory = join(scratch, 'recipe');
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(join(directory, 'author.md'), 'fixture author instructions\n');
-  writeFileSync(join(directory, 'settings.json'), '{"fixture": true}\n');
+  const directory = writeRecipe(scratch);
   if (constructs) copyFileSync(SHIPPED_CONSTRUCTS, join(directory, 'constructs.json'));
   return directory;
 }

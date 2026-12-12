@@ -17,7 +17,7 @@ export type { StopInputs } from './stop.js';
 export { COST_HOW, overrun, stepFits, usageTotals } from './loop.js';
 export type { Budget, ChargedAttempt, CostTotal, MeasureTotal, Spend, StepRefusal, UsageTotals } from './loop.js';
 export {
-  CANDIDATE_DIRECTORY, LOOP_ENDS, MOST_ROUNDS, REPAIRS_FILE, compareCandidates, decideLoop, repairAttempt, repairHandover, roundCoachAttempt,
+  CANDIDATE_DIRECTORY, LOOP_ENDS, MOST_ROUNDS, REPAIRS_FILE, compareCandidates, decideLoop, effectiveRepairLimit, repairAttempt, repairHandover, roundCoachAttempt,
 } from './rounds.js';
 export type { ClassCount, ComparisonRecord, ComparisonStep, LoopDecision, LoopEnd, LoopRecord, RoundRecord } from './rounds.js';
 export { NO_LIST, RELATIONSHIP_NOT_ASSESSED, candidateRelationships, relationshipRecords, requiredRelationships } from './relationships.js';

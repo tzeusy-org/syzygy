@@ -15,8 +15,6 @@
 import {
   ESCALATION_ATTEMPT,
   HANDOVER_FILE,
-  MOST_REPAIRS,
-  MOST_ROUNDS,
   CANDIDATE_DIRECTORY,
   REPAIRS_FILE,
   ROUND_OPEN,
@@ -91,9 +89,6 @@ export interface LoopContext {
   readonly current: () => RunRecord;
 }
 
-/** The bounds the loop reads when the recipe's settings cannot be read: then no repair attempt can start either. */
-const UNREAD_BOUNDS: Pick<RecipeSettings, 'bounds'> = { bounds: { repairRounds: MOST_ROUNDS, repairsPerRound: MOST_REPAIRS, escalations: 1 } };
-
 const encoder = new TextEncoder();
 
 /** The loop, from the first candidate's assessment to its end. */
@@ -107,7 +102,7 @@ export async function runLoop(context: LoopContext, first: PublishedCandidate): 
     const launcher = context.repairLauncher;
     const repairStep = context.run !== undefined && launcher !== undefined && !('fault' in settings)
       && (launcher.recorded === undefined || await launcher.recorded('repair', repairAttempt(next)));
-    const decision = decideLoop(context.current(), 'fault' in settings ? UNREAD_BOUNDS : settings, repairStep);
+    const decision = decideLoop(context.current(), 'fault' in settings ? 0 : settings.bounds.escalations, repairStep);
     if ('end' in decision) {
       await context.write({ ...context.current(), loop: decision.end });
       return unassessed;

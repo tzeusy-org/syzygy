@@ -74,12 +74,12 @@ describe('the recipe settings', () => {
     });
   });
 
-  it('reads the settings the package ships, with the recipe v13 coach turn budget (syzygy-x0j4.42)', () => {
+  it('reads the settings the package ships, with no automatic repairs and the 30-turn coach budget', () => {
     const shipped = readSettings(readFileSync(new URL('../recipe/settings.json', import.meta.url)));
     expect(shipped).toEqual({
       format: 'polaris-explanation/settings/1',
       dimensions: ['orientation', 'explanation and useful depth', 'information structure', 'navigation and evidence access', 'visual explanation', 'accessible use'],
-      bounds: { repairRounds: 2, repairsPerRound: 3, escalations: 1 },
+      bounds: { repairRounds: 0, repairsPerRound: 3, escalations: 1 },
       ceilings: { measure: 'output-tokens', steps: { author: 120000, repair: 60000, coach: 4000, escalation: 4000 } },
       captures: 3,
       sessions: {

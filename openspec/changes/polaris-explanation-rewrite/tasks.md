@@ -14,7 +14,7 @@
 The checked milestones below describe the original rewrite. The following
 task is new and subject to AC-1 through AC-11.
 
-- [ ] 3.7 Make the default one assessed draft. Update the shipped recipe,
+- [x] 3.7 Make the default one assessed draft. Update the shipped recipe,
   command help and run record together. Verify PEX-REQ-042, PEX-REQ-050,
   PEX-REQ-051 and PEX-REQ-052 in their existing conformance files. Pin
   the older comparison cases to a two-round recipe. Switch between
@@ -25,7 +25,8 @@ task is new and subject to AC-1 through AC-11.
   record without a limit. Mutate the default, cap, assessment, handoff,
   escalation, stop precedence and record timing separately. Retain the
   evidence under the current evidence policy (A-484). A passing fixture
-  says nothing about reader benefit.
+  says nothing about reader benefit. See syzygy-cmfa.2 for the v14
+  conformance runs and mutation record at `56095e745`.
 
 ## The acceptance contract every milestone carries
 
