@@ -324,3 +324,57 @@ inputs, grades, scoring script and audit, with these commands.
 git cat-file tag evidence/polaris-relay-fd2-freeze
 git cat-file tag evidence/polaris-relay-fd2-results
 ```
+
+## Repeat with separate location and transcription scores
+
+[Observed] In Relay FD3, both supplements met the threshold for a broader
+development trial. Each improved on the ordinary brief in both matched
+draws without losing a core answer. The gain common to both was predicting
+which of two equally ranked jobs would run first.
+
+| Author input | Added bytes | Core draw 1 | Core draw 2 | Tie (Q3) | Separate swap (Q7) |
+|---|---:|---:|---:|---:|---:|
+| Ordinary brief | 0 | 5/6 | 4/6 | 0/2 | 0/2 |
+| Tie rule | 325 | 6/6 | 5/6 | 2/2 | 2/2 |
+| Tie rule and reversal | 585 | 6/6 | 6/6 | 2/2 | 2/2 |
+
+[Observed] We kept FD2’s synthetic inputs, author prompts and recipe v15,
+generated six fresh articles and applied [FD-5](FIRST-DRAFT.md#separate-a-decision-from-its-spelling).
+Each article had two independent model readers. One answered the core
+questions, the other saw only the swap task. Q7 added no core points.
+The two questions-only controls earned no credit. The graders agreed on
+56/56 judgments, including the two parts of Q5. Earlier grades stand.
+
+- **Q5 location and behavior.** All six core readers named the file and
+  function, explained the two-job limit and stopping rule, and distinguished
+  the preview. Each earned one point for the two parts together.
+- **Availability.** Two articles cited line 5 directly and four cited a
+  range containing it. All six readers correctly reported that the slice
+  itself was absent. Transcription had no eligible cases. Before generation,
+  three calibration readers correctly handled a displayed dispatch slice,
+  a range alone and a preview-only slice.
+- **Remaining difference.** In draw 2, the ordinary and rule-only readers
+  got the retry tick and failure count right but omitted the multiplication
+  required by Q2. The worked-example reader showed it. That single point
+  accounts for the score difference between the supplements.
+
+[Observed] All six first drafts published without refusal. The 930
+mechanical checks passed. No coach ran. An independent source audit found
+no material contradiction under the stated assumption that callbacks
+return normally without changing jobs. Context separation was by instruction.
+
+[Inferred] Test the shorter rule first on an unfamiliar synthetic subject
+where evidence must distinguish preserved input order from an explicit
+secondary key. Both prompts gave the author the tie rule. This trial
+measured how well explanations conveyed it, not autonomous discovery.
+Keep recipe v15 and the held-out procedure unchanged. Human benefit,
+transfer and provider cost remain unknown.
+
+The following tags retain the frozen protocol and the results. The latter
+includes the scoring code, calibration checks, reader inputs, responses,
+blind grading records and audit. Each entry has a byte count and SHA-256.
+
+```sh
+git cat-file tag evidence/polaris-relay-fd3-freeze
+git cat-file tag evidence/polaris-relay-fd3-results
+```

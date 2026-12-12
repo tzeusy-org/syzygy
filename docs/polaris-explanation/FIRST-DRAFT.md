@@ -124,3 +124,34 @@ selection rule inside `routing.py`'s comprehension.
 
 [Unknown] Whether those 232 extra bytes improve an explanation or a
 reader's answers. Keep this option experimental.
+
+## Separate a decision from its spelling
+
+**FD-5 · Relay development only.** Keep FD-3’s six-point scale and the
+earlier trials’ recorded grades. Replace Q5 for new trials. Give the
+reader the rendered article without the underlying source. Two blind
+graders independently assess the following parts.
+
+- **Location.** Identify the file and function controlling the attempt
+  limit. A line range alone does not establish the function.
+- **Behavior.** Explain which jobs can be tried, when attempts stop and
+  why editing the preview alone cannot change dispatch.
+
+Award one core point only if both graders pass both parts. Report them
+separately as well. Never require quoting source to earn this point.
+
+Record **availability** independently from the answer by inspecting
+exactly what the reader saw. Distinguish a displayed dispatch slice, a
+single-line citation, a range alone and no relevant evidence. A preview
+slice or a link to unseen source does not display the dispatch slice.
+Ask the reader whether the literal is shown. Collect the exact bracketed
+slice only if shown. Report recognition of availability for every read
+and transcription only over reads where the dispatch literal is present.
+A correctly guessed string cannot earn transcription credit. If nothing
+is displayed, the transcription rate is undefined. Missing evidence is
+Unknown. Check visible, range-only and absent controls before generation.
+
+Use a separate fresh reader for the input swap, with no core questions.
+Keep its score separate from the six points. Freeze the decision rule,
+prompts, control keys and reader assignments before collecting drafts.
+This experiment changes neither the held-out protocol nor the recipe.
