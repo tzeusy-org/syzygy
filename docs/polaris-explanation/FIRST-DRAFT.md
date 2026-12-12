@@ -45,8 +45,9 @@ failed and unrun checks separately. A missing coach cannot certify a draft.
 
 Compare comprehension on the published page text with answers and links
 to underlying source withheld. Keep the text equivalent. Use a fresh
-model reader per artifact for the same six questions and another with
-no explanation. Exclude control passes. Have two independent graders
+model reader per artifact for the same six questions and one shared control reader with
+no explanation. Exclude control passes equally across both blocks and every arm.
+Missing control or eligible grades leave the comparison Unknown. Have two independent graders
 apply the fixed answer key to anonymized responses. Count only joint
 passes. Record disagreements. Credit no passes per request for a rejected
 page and mark the read absent. Missing measurements stay Unknown.
@@ -56,7 +57,10 @@ beat their corresponding baseline by at least one eligible answer, lose
 no prior pass, and introduce no new publication failure. Require at least
 four eligible questions including the boundary case. An incomplete pair
 or missing baseline read cannot establish improvement. Keep ties and
-mixed results experimental. This screen measures one synthetic case
+mixed results experimental. Require an independent check of material claims
+and qualifications against the admitted source before advancement. A known
+material falsehood blocks advancement. Missing verification leaves benefit
+Unknown. This screen measures one synthetic case
 and text-only reading. It cannot establish cost, human comprehension,
 visual quality or generality. These independent drafts do not share a
 repair checkpoint and cannot be scored as repairs by [PB-2](BENCHMARK.md).
