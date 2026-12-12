@@ -189,6 +189,39 @@
       font-weight: 600;
       font-size: 15px;
     }
+    .path {
+      border-top: 1px solid var(--line);
+      padding: 14px 0 4px;
+    }
+    .path ol {
+      display: flex;
+      align-items: stretch;
+      padding: 0;
+      list-style: none;
+      gap: 10px;
+      margin: 8px 0;
+    }
+    .path li {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      gap: 10px;
+    }
+    .path .item {
+      margin: 0;
+      height: 100%;
+      overflow-wrap: anywhere;
+    }
+    .path small {
+      color: var(--muted);
+    }
+    @media (max-width: 940px) {
+      .path ol,
+      .path li {
+        flex-direction: column;
+        gap: 4px;
+      }
+    }
     .item small {
       display: block;
       font-weight: 400;
@@ -675,17 +708,42 @@
         '</code></p>' +
         '<p>Voice · about/legends-and-lore/rfcs/0034-messenger-voice-egress.md · draft summary<br><code>666d8c21aa027b7ad5284b22ba7beae35348881cf8ef701b18fac39e5e5d55e8</code></p>' +
         '<p>No due dates in either non-closed population. Check the original scheduler, Commission and verification evidence before acting.</p></details>';
-      const preview =
-        '<div class="panel">' +
-        label('Recorded · ' + record.state) +
-        '<h2>' +
-        record.name +
-        '</h2><p>Waiting on · ' +
-        (names(record.blocks) || 'No open local blocker recorded') +
-        '</p><p>Direct dependents in this slice · ' +
-        downstream.length +
-        '. Eligibility remains unknown.</p>' +
-        '<button data-view="1">Follow this path →</button></div>';
+      // Walk only recorded blocker → dependent edges. First discovery fixes
+      // a shortest witness in snapshot order, even with a cycle or a diamond.
+      function recordedPaths() {
+        const previous = new Map([[selected, null]]);
+        const queue = [selected];
+        for (const id of queue) {
+          for (const next of dependents(id)) {
+            if (previous.has(next)) continue;
+            previous.set(next, id);
+            queue.push(next);
+          }
+        }
+        return c.targets.map((target) => {
+          const start = '<div class="path" data-target="' + target + '"><strong>' + item(target).name + '</strong>';
+          if (!previous.has(target)) {
+            return start + '<p>No recorded path from this selection in the slice. Other links are unknown.</p></div>';
+          }
+          const path = [];
+          for (let id = target; id !== null; id = previous.get(id)) path.push(id);
+          const steps = path.reverse().map((id, i) =>
+            '<li>' + (i ? '<small>blocks</small>' : '') + button(id) + '</li>',
+          );
+          const caption = ['Selected target', 'Direct blocker'][path.length - 1]
+            ?? 'Indirect · ' + (path.length - 1) + ' links';
+          return start + ' · ' + caption + '<ol>' + steps.join('') + '</ol></div>';
+        }).join('');
+      }
+      const paths = '<section class="panel" aria-label="Recorded paths">' +
+        label('Recorded dependencies · ' + c.observed) +
+        '<h2>Where could ' + record.name + ' lead?</h2>' +
+        '<p>Waiting on · ' + (names(record.blocks) || 'No open local blocker recorded') +
+        '<br>Direct dependents in this slice · ' + downstream.length + '. Eligibility remains unknown.</p>' +
+        '<p>One shortest path to each candidate target. The link from target to destination is inferred. ' +
+        'A path does not guarantee that work will start.</p>' +
+        (mask ? '<p class="warn">Recorded links only. The comparison above does not change these paths.</p>' : '') +
+        recordedPaths() + '</section>';
       const comparison = pair.length
         ? '<div class="grid">' +
           options
@@ -705,7 +763,8 @@
           experiment()
         : '<p>No direct links to vary in this slice. Choose another item to compare blockers.</p>';
       const views = [
-        '<div class="grid">' +
+        paths +
+          '<div class="grid">' +
           card(
             'Destination',
             'Related work · inferred',
@@ -719,8 +778,7 @@
             [c.focus],
           ) +
           card('Open decision', c.question, c.next, c.limits) +
-          '</div>' +
-          preview,
+          '</div>',
         roadmap,
         '<section id="compare" tabindex="-1"><div class="row"><h2>Workbench · hypothetical</h2>' +
           back +

@@ -2,6 +2,15 @@
 
 Open [index.html](index.html) locally in a browser. The file works offline, has no dependencies and records nothing. The two snapshots are historical. Start on the strategic atlas. Select work and open the roadmap to follow its prerequisites and dependents. Use the workbench to remove a blocker hypothetically. The comparison follows you back to the atlas and text ledger until you clear it, select different work or change snapshots. Changing snapshots opens the new atlas at its starting item.
 
+The atlas follows recorded blocking links from the selection toward each
+candidate target. Choose **Database authority** on December 7 to see three
+steps through Finance field origins and Capability admissions to Cross-source
+monitoring. Select an intermediate item to start there. The shortest path
+shows one connection, even if another route or another prerequisite exists.
+Ties follow the order in the full slice. On December 12, Voice reply and
+fallback reaches Voice reconciliation but has no recorded path to Safe
+in-room voice. The connection to the overall destination remains inferred.
+
 Try **Capability admissions → Test a change → A only → Return to atlas**. Ten items are affected. Eight would lose their last observed local blocker. Open the roadmap and follow Finance field origins upstream to investigate why admissions itself may have to wait.
 
 The two starting selections default to the original comparison pairs below. When more than two items are available, choose any pair from the workbench. Changing the pair clears the previous assumption. Other links remain in the calculation. For example, on December 12 select Voice reconciliation and compare Provider handoff with Voice reply and fallback. Removing both leaves Endpoint and presence as a blocker. A selection without local links offers no hypothetical removal.
