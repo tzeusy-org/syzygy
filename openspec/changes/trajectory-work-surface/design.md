@@ -1,6 +1,6 @@
 # From a destination to a decision
 
-**Candidate design.** Baseline `28053be42`. The owner and coordinator
+**Candidate design.** Baseline `d93b0fdf7`. The owner and coordinator
 share one question. What could we advance, on what evidence, and with
 what consequences? The examples below are illustrative.
 
@@ -23,26 +23,6 @@ The offline prototype exercises local blocker removal. These calculations
 are conditional readings of recorded edges. They are neither proposals
 nor a new kernel context. A comparison of actual proposed changes needs
 separate compatible selections, evidence and machine parity.
-
-## First reading
-
-Imagine a project that promises to run unattended for a week. Its plan
-names recovery after interrupted jobs. The owner can start with the
-promise or with the work in front of them.
-
-| Follow the path | What the reader can establish | Where the path stops |
-|---|---|---|
-| Unattended operation → recovery | The adopted requirement names recovery as a prerequisite | No seven-day observation is retained |
-| Recovery → retry policy | Two proposals describe different retry limits | They are mutually exclusive |
-| Recovery → work item R | The Commission identifies R | Tracker closure supplies no verification |
-| R → dependents X and Y | X also depends on a decision D | Removing R alone leaves D |
-
-[Inferred] Start with the choice between settling D and advancing R.
-Expanding a row reveals the source, revision, authority and limitations.
-One route leads to the intent in Polaris, another to the affected region
-in Orrery. Preserve a return to the same selection. A reader can inspect
-the full list by keyboard and through text alone. Unattributed work stays
-counted even when it cannot be drawn beneath a destination.
 
 ## Model and boundaries
 
@@ -84,27 +64,34 @@ until a versioned delta explicitly retires or amends them.
 | 014 | Replace blanket Unknown only for resolved intent links. Count unresolved items and retain Unknown reasons. |
 | 040, 062 | Preserve raw status and eligibility. Add separately derived normalized state and effective mapping provenance. |
 | 041, 045 | Keep recorded time and coverage. Elapsed time is no forecast. |
-| 043, 065 | Keep closure, merge evidence and verification distinct. |
+| 043, 065 | Keep closedLanding at reduced fidelity. A naming commit alone cannot establish an admitted merge or verification. |
 | 044 | Replace first-content ordering only in the successor. Keep the five factual answers together and queryable in their existing order. |
-| 010, 012, 020, 060 | Reference live revision-bound reads, passive-export exclusion, shared facts and accessible evidence encoding. |
-| 064 | Keep exact commit tokens. Review commission wording separately from worker materialization and commit evidence. |
+| 010, 012, 020, 060, 061 | Reference live revision-bound reads, passive-export exclusion, shared facts and accessible evidence encoding and keyboard paths. |
+| 064 | Retain the exact-token join and bound. A worker materializes a change. The rebuild observes it. Commission neither writes code nor proves a commit. |
 
-## Coverage still to establish
+## Where a misleading answer would change a decision
 
-[Observed] RFC8-32 says “This contract schedules nothing.”
-This is a discovery index, not the required consequence-level coverage
-map. Each row identifies work remaining before adoption.
+[Inferred] Under POC-REQ-064, retain the pinned, newest-first 5,000-commit
+limit, subject disposal, reduced fidelity and four read failures. In its
+When paragraph the proposed successor replaces “the rebuild after an
+operator materializes” with “the operator-triggered rebuild after a worker
+materializes a change”. Do not change the token rule, read triggers or
+`commitJoins` payload. POC-REQ-044's remaining-work disclosure also needs
+the Commission distinction. Only the successor replaces the first-content
+rule. Preserve the five answers, their ordering and the original windows.
 
-| RFC8 clauses | Unsettled specification work |
-|---|---|
-| 1–6 | Complete identity, plane, compaction and rebuild rules. Preserve the bounded fleet-day account under 2(c). |
-| 7–11 | Define plan, queue and Commission schemas, divergence and orphan adjudication. Exercise the adopted-delta → dispatch → worker path on Butlers. |
-| 12–17 | Bind mapping policy, every normalized row, absent activity signals, cause sets and the paired channel oracle for the RFC8-13 correction. |
-| 18–20 | Define independent cost populations and missing evidence. Keep V1 telemetry separate from later live monitoring. |
-| 21–27 | Bind source joins, broken paths, retained detail, expiry and mixed provenance, including inherited changes. |
-| 28–31 | Complete chain-state disclosure, V0 absence, non-visual parity and context refusal cases. V1 computes gaps. |
-| 32 | Map each observable consequence of 1–31 to adopted coverage or a reviewed, adopted N/A decision. Record impact on predecessor scenarios, review, adoption and version tag. |
+[Inferred] RFC8-13 describes `planned` with “unmet dependency edges” and
+`blocked` with “dependency edges, gates”. The draft follows the
+[open dependency example](../../../docs/launch-gate/trajectory/E2-E3-NORMALIZED-STATE-DELTA.md)
+and distinguishes an open item from an explicitly blocked one. Keep the
+same dependency visible in both. This is a proposed disambiguation.
+[Inferred] Use the effective mapping to separate review-lane identities
+from implementation items. Without an admitted merge, show an open
+exact-head review lane as review with its claim and waits alongside.
+An implementation item explicitly waiting stays blocked. A worker
+claim by itself provides no review or activity evidence. These are
+candidate mapping examples. They authorize no mapping file.
 
-[Unknown] Which project sources can establish strategic order, which
-outcomes lack admissible identities, and whether a coordinator uses the
-answer in normal work. The study must report those limits.
+[Observed] The [consequence map](CONTRACT-COVERAGE.md) includes later-stage
+boundaries separately. [Unknown] The proving project's actual warrant
+coverage, effective mappings and observed coordinator use.

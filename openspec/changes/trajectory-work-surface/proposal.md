@@ -44,5 +44,5 @@ change to POC-REQ-044 and the affected requirements in the [design](design.md).
 scheduler, daemon, telemetry feed or owner-maintained roadmap. No deadline
 prediction, inferred plan adoption, computed reconciliation or dispatch
 from exploration. The [draft scenarios](specs/trajectory-work-surface/spec.md)
-probe product risks. [Study tasks](tasks.md) identify the evidence needed
+probe product risks. The [contract map](CONTRACT-COVERAGE.md) separates the first version from later-stage requirements. [Study tasks](tasks.md) identify the evidence needed
 before deciding which behavior deserves a complete specification.
