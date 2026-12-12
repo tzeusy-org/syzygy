@@ -1957,6 +1957,10 @@ A derived `blocked` result and an observed tracker `blocked` status each require
 
 On Trajectory, each card SHALL show the derived eligibility where present, and any fixed reason. A card with a derived blocked result or a tracker `blocked` status SHALL show its cause set or cause-Unknown, and each of its known blocker identifiers SHALL link to its existing work-item card via the paging rules of POC-REQ-042. Links SHALL work without client script from the default and narrowed views on the direct and tailnet paths. Trajectory SHALL declare the served non-closed denominator, each of the four eligibility counts, and the count of records with absent eligibility so those figures reconcile. It SHALL likewise disclose dependency rows observed, each recognized type's count, unlisted type rows, and external, wisp, and out-of-prefix target counts. One dependency row may contribute to more than one target-withholding count. When the feed is unavailable the edge counts SHALL be unavailable with the fixed reason, preserving the observed work-item denominator. The machine answer SHALL carry the same facts and link identities from the one shared model.
 
+For each deferred item, Trajectory SHALL expose its known blockers as **recorded prerequisites** and the inverse on each target as **deferred dependents**, including when another row is unresolved. This is a direct relation only. It changes neither eligibility nor blocked causes. With no witnessed feed there are no links and the existing feed reason remains visible. No missing link implies readiness.
+
+The machine field `trajectory.eligibility.deferredLinks` SHALL contain exactly the incident item IDs, each with complete `prerequisites` and `dependents` arrays of distinct `{id, page}` pairs ordered by identifier (ascending UTF-16 code units), including empty arrays. Omit the field when there are no such edges. For each nonempty direction every occurrence of the card SHALL show the first three entries or the entire array if shorter. Disclose the exact remainder when positive and point to the complete machine field. Apply the same POC-REQ-042 script-free paging links and POC-REQ-063 list rendering to both directions. Keep the existing blocked-card lists unchanged.
+
 - **Scope.** An identified work-item evaluation and its same-revision dependency metadata, every served item's state, and the displayed totals and links over that exact population. No live tracker readiness call, source-body read, changed default selection, or derivation of PR, external-event or decision causes enters this slice.
 - **Case (fixture, counterexamples and sweep).** An independent checker supplies fixed work statuses and dependency rows at a captured revision A. A distinct revision B carries different rows. The checker exercises the complete table, witnessed empty, witnessed and unwitnessed refusal cases, unsupported types, missing/foreign targets, a known and a withheld blocker on the same item, and dependency read failure. The checker reads both channels, including a blocker on another page, and sweeps every relevant card and board count.
 - **Observable.** Fixed-column queries, source-returned revision witness, classified edge totals, four eligibility counts and absent count, item-local reasons, blocked-cause set, exact blocker card targets, and unchanged epistemic status for the work-item observation.
@@ -1998,6 +2002,19 @@ On Trajectory, each card SHALL show the derived eligibility where present, and a
 
 - **WHEN** the blocked item and its known blocker are served on different pages and a reader follows the blocker link with scripts disabled
 - **THEN** the direct and tailnet forms both reach the exact blocker card outside a collapsed element, and the machine carries the equal blocker identity and target page
+
+#### Scenario: Deferral preserves both directions of the recorded path
+
+- **WHEN** deferred A and B each require X and Y, B also requires A, and a second row for B points outside the prefix
+- **THEN** the two channels expose exactly five direct pairs in both directions, A remains planned and B remains undetermined with the fixed reason
+- **AND** neither acquires a blocked cause and neither reveals the outside target
+- **AND** a feed refusal removes the links and retains the feed reason
+
+#### Scenario: A busy junction remains traversable
+
+- **WHEN** four deferred items require D and deferred D requires five distinct targets including one on a different page in the visible prefix of the list
+- **THEN** D links the first three in each direction with one more dependent and two more prerequisites, while the machine carries all nine pairs
+- **AND** following a cross-page link and its inverse reaches the exact cards without scripts on either mount
 
 ```yaml
 warrants:
