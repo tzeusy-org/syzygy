@@ -22,20 +22,17 @@ accept a later change only when an AGENT-ADOPTIONS.md row adopts it (`judge`,
 `amendment` and the predicate stated above `POC_CHANGE` below;
 `syzygy-k54o.5.1`).
 """
-import importlib.util
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
 
-_REC = Path(__file__).resolve().with_name("record_governance_simplification_d10.py")
-if _REC.is_file():
-    _spec = importlib.util.spec_from_file_location("record_governance_simplification_d10", _REC)
-    rec = importlib.util.module_from_spec(_spec)
-    _spec.loader.exec_module(rec)
-else:  # a partial copy of scripts/ (some selftests): D10 is never in effect there
-    rec = None
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.gitio import git_bytes as _git
+from syzygy_gov.manifest import D10Verifier as rec
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "GOVERNANCE-SIMPLIFICATION-D10"
@@ -107,11 +104,6 @@ def superseded(what, root=ROOT):
 POC_CHANGE = "openspec/changes/three-surface-poc-experience"
 ADOPTIONS = ".syzygy/governance/decisions/AGENT-ADOPTIONS.md"
 _COMMIT_CELL = re.compile(r"`([0-9a-f]{7,40})`")
-
-
-def _git(objects, *args):
-    done = subprocess.run(["git", "-C", str(objects), *args], capture_output=True)
-    return done.stdout if done.returncode == 0 else None
 
 
 def objects_root(root):

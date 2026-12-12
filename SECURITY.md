@@ -26,6 +26,12 @@ a reader who runs it takes on a real local attack surface.
       browser page and a credential-gated machine endpoint through it.
     - `apps/three-surface-poc` and `packages/three-surface-poc-core` are the
       bounded Three-Surface POC; `npm run poc` starts them.
+    - `apps/syzygy` and `packages/polaris-explanation`: `syzygy explain`
+      spawns `git` on a local clone the operator names, reading one commit's
+      tree and blobs from its object database. It never reads the working
+      tree, runs no hook or filter, fetches nothing, and gives git only
+      `PATH` and its own settings, so neither the operator's global nor the
+      system git configuration is read.
   - **`npm run poc:pwb-mutation-run` and `poc:pwb-mutation-sweep` rewrite
     source files in place** while they run — a working-tree effect, not a
     read-only check. Do not run either over uncommitted work.

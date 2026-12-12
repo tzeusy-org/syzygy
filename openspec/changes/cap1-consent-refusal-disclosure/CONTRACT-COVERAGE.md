@@ -1,7 +1,7 @@
 # Proposed consent refusal contract-coverage overlay
 
 One consent-only CC-SPEC-8 consequence supplements the
-[adopted P-109 overlay](../cap1-trusted-bootstrap-consent/CONTRACT-COVERAGE.md).
+[adopted P-109 overlay](../archive/2026-12-11-cap1-trusted-bootstrap-consent/CONTRACT-COVERAGE.md) (promoted Capability 1 coverage at [`CONTRACT-COVERAGE.md`](../../specs/project-registration-and-honest-shape-visibility/CONTRACT-COVERAGE.md)).
 Its current invalid-act row continues to own blocking the effect, returning
 authorization Unknown and routing the contradiction.
 

@@ -77,7 +77,7 @@ missing or differing mirror bytes. These checks concern record consistency;
 they do not establish owner intent or product comprehension from fabricated
 records.
 
-Run `python3 scripts/check_governance.py --selftest` for the fixture suite.
+Run `python3 -m unittest discover -s scripts/tests -p test_check_governance.py` (or `python3 -m unittest discover -s scripts/tests`) for the fixture suite.
 Before reporting the final tooling commit as passing, run the current canonical
 battery from PROJECT-STATUS.md in a fresh clone. Generated-output drift and
 invalid records must be investigated, not suppressed to make that battery pass.

@@ -8,14 +8,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "docs/launch-gate/trajectory/evidence/E2-E3-NORMALIZED-STATE-FIXTURE.json"
-FIXTURE_SHA256 = "c7da2e96ebfe7859e8ba9240742c4e72306beb941ca1167c57a7fbb5e573297d"
+FIXTURE_SHA256 = "509f0ecbddbb67dc98e8f4ab7b6bd30baf403e33c0e6163cdc52a9d4a4a192b2"
 CONTRACTS = (
     "RFC-0008/state-vocabulary-and-cost.md",
     "RFC-0004/fidelity-joins-and-mappings.md",
 )
 SUBJECTS = {
-    f".syzygy/governance/contracts/{area}/{contract}"
-    for area in ("rfcs", "candidates/rfcs")
+    f".syzygy/governance/contracts/rfcs/{contract}"
     for contract in CONTRACTS
 }
 ASSESSMENT = "docs/reviews/trajectory-launch-gate/LG-2026-12-06-95c09387-RAW.md"

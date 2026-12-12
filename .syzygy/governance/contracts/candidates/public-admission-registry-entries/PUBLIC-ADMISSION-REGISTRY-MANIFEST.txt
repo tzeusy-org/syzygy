@@ -1,7 +1,0 @@
-# PUBLIC ADMISSION REGISTRY ENTRIES MANIFEST
-# Candidate; this file and its rows bind nothing by themselves.
-# 2 artifacts; rows sorted by codepoint path; each row hashes the
-# proposed file's exact bytes and is the argument of one separate owner act.
-# Each row requires its own act; neither row binds the other.
-3e544fbdc623544d62dd718d227926b9c8b4366087df5842c89b3a874a099395  .syzygy/governance/contracts/candidates/public-admission-registry-entries/proposed/POLARIS-PROVIDER-ROUTE-ANTHROPIC-AGENT-SDK-CANDIDATE.json
-e50036e266f5147b95ec5a5d9f466c9068033aa357f46486e670f775c5483240  .syzygy/governance/contracts/candidates/public-admission-registry-entries/proposed/POLARIS-PUBLIC-GIT-SOURCE-ACQUISITION-CANDIDATE.json

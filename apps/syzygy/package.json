@@ -7,7 +7,11 @@
   "dependencies": {
     "@syzygy/cap1-daemon": "0.0.0",
     "@syzygy/http-host": "0.0.0",
-    "@syzygy/polaris-dossier": "0.0.0",
-    "@syzygy/three-surface-poc-app": "0.0.0"
+    "@syzygy/polaris-explanation": "0.0.0",
+    "@syzygy/support": "0.0.0",
+    "@syzygy/three-surface-poc-core": "0.0.0"
+  },
+  "devDependencies": {
+    "@syzygy/test-kit": "0.0.0"
   }
 }

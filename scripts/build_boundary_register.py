@@ -3,11 +3,15 @@
 
 import argparse
 from copy import deepcopy
-from hashlib import sha256
 import json
 from pathlib import Path
 import re
 import sys
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.digest import sha256_text as digest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,10 +27,8 @@ BRIEFING_DECISION = (".syzygy/governance/decisions/"
                      "PWB-BRIEFING-IMPLEMENTATION-SCOPE-DECISION.md")
 REGISTRY = (".syzygy/governance/declarations/adapter-registry/"
             "POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json")
-POC_SPEC = ("openspec/changes/three-surface-poc-experience/specs/"
-            "three-surface-poc-experience/spec.md")
-PWB_SPEC = ("openspec/changes/polaris-project-wide-butlers-model/specs/"
-            "polaris-project-wide-butlers-model/spec.md")
+POC_SPEC = "openspec/specs/three-surface-poc-experience/spec.md"
+PWB_SPEC = "openspec/specs/polaris-project-wide-butlers-model/spec.md"
 CORE = "packages/three-surface-poc-core/src/effect-authority.ts"
 CORE_TEST = "packages/three-surface-poc-core/src/effect-authority.test.ts"
 ROUTES = "apps/three-surface-poc/src/routes.ts"
@@ -102,9 +104,6 @@ class InvalidRegister(ValueError):
     """A scoped register input is missing, inconsistent, or stale."""
 
 
-def digest(body):
-    return sha256(body.encode("utf-8")).hexdigest()
-
 
 def require(condition, message):
     if not condition:
@@ -176,7 +175,7 @@ def spec_sources(read):
             requirement = REQUIREMENT.match(line)
             if requirement:
                 identity = requirement[1]
-            elif path == POC_SPEC and line.rstrip() == "## ADDED Requirements":
+            elif path == POC_SPEC and line.rstrip() == "## Requirements":
                 identity = POC_READER
             elif SPEC_SECTION.match(line):
                 identity = None
@@ -474,7 +473,7 @@ def selftest_cases():
                            "never runs Beads (P-71-Q5)', syntheticTest);\n"),
     }
     fixture_specs = {
-        "Three-Surface POC reader notes": "## ADDED Requirements\nSynthetic adopted read notes.\n",
+        "Three-Surface POC reader notes": "## Requirements\nSynthetic adopted read notes.\n",
         "POC-REQ-030": "### Requirement: POC-REQ-030 — Synthetic Polaris requirement\n",
         "POC-REQ-042": "### Requirement: POC-REQ-042 — Synthetic Trajectory requirement\n",
         "POC-REQ-050": "### Requirement: POC-REQ-050 — Synthetic Orrery requirement\n",
@@ -746,13 +745,7 @@ def selftest_cases():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="verify without rewriting")
-    parser.add_argument("--selftest", action="store_true", help="exercise synthetic inputs")
     args = parser.parse_args()
-    if args.selftest:
-        cases = selftest_cases()
-        for name, passed in cases:
-            print(f"{'pass' if passed else 'FAIL'}  {name}")
-        return int(any(not passed for _, passed in cases))
     read = reader(ROOT)
     if args.check:
         count, failure = check(read)

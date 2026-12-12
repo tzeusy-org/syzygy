@@ -163,7 +163,7 @@
     "packages/polaris-dossier/src/inventory.ts",
     "packages/polaris-dossier/src/review-packet.ts",
     "packages/polaris-dossier/src/review.ts",
-    "openspec/changes/dossier-declared-source-model/proposed/polaris-generation/spec.md (REQ-polaris-generation-035)"
+    "openspec/changes/archive/polaris-v1/dossier-declared-source-model/proposed/polaris-generation/spec.md (REQ-polaris-generation-035)"
    ],
    "bead": "syzygy-5dhm.4",
    "slice_beads": [
@@ -203,7 +203,7 @@
     "packages/polaris-dossier/src/review.ts",
     "packages/polaris-dossier/src/polaris.ts",
     "packages/polaris-dossier/src/render.ts",
-    "openspec/changes/dossier-declared-source-model/proposed/polaris-generation/spec.md (REQ-polaris-generation-035)"
+    "openspec/changes/archive/polaris-v1/dossier-declared-source-model/proposed/polaris-generation/spec.md (REQ-polaris-generation-035)"
    ],
    "bead": "syzygy-5dhm.5",
    "slice_beads": [
@@ -417,7 +417,7 @@
     "packages/polaris-dossier/src/git-object-reader.ts",
     "packages/polaris-dossier/src/screen.ts",
     ".syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v1.json (by successor)",
-    "openspec/changes/dossier-declared-source-model/"
+    "openspec/changes/archive/polaris-v1/dossier-declared-source-model/"
    ],
    "bead": "syzygy-5dhm.10",
    "slice_beads": [
@@ -5717,7 +5717,7 @@
       "packages/polaris-dossier/src/git-object-reader.ts (commit object reads, path diffs)",
       "packages/polaris-dossier/src/screen.ts plus secret-redaction.ts in polaris-generation-core (messages as screened content)",
       "Q2 derive stage: churn, age and co-change rules; Q7 model views for the coupling figure",
-      "openspec/changes/dossier-declared-source-model (acquisition form) and openspec/changes/polaris-dossier-one-command-run"
+      "openspec/changes/archive/polaris-v1/dossier-declared-source-model (acquisition form) and openspec/changes/archive/polaris-v1/polaris-dossier-one-command-run"
      ],
      "slices": [
       "S1 (owner question first): H1 metadata-only acquisition plus churn and age per unit on atlas cards.",
@@ -5765,7 +5765,7 @@
       "packages/polaris-dossier/src/session-handover.ts (an 'editor' role brief)",
       "packages/polaris-dossier/src/polaris.ts (supervisor stage between check and fidelity)",
       "packages/polaris-dossier/src/check-derive.ts (an invariant-preservation check over an edit diff)",
-      "openspec/changes/polaris-dossier-local-agent-mode (a session role addition, agent-decidable under D10)"
+      "openspec/changes/archive/polaris-v1/polaris-dossier-local-agent-mode (a session role addition, agent-decidable under D10)"
      ],
      "slices": [
       "S1: an editor brief plus the diff format plus invariant check; run manually on the stored Redis rev-4 and measured with VO4 and the V1 benchmark.",

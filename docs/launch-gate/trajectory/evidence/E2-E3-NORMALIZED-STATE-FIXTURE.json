@@ -4,9 +4,7 @@
   "assessment_sha256": "9ebd8607687e2ecfc3b1a48e8b8378ca507452a211fd18201c07080f875d454d",
   "candidate_subjects": {
     ".syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md": "ccdbc94e12ec7c70e8af5410dfcbeabff68750c7b165a08a5b2cb068b572f9e4",
-    ".syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md": "df943017d77c3929b6db4d61c0fe6308b352896471c00677d337eda4d2fad236",
-    ".syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md": "ccdbc94e12ec7c70e8af5410dfcbeabff68750c7b165a08a5b2cb068b572f9e4",
-    ".syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md": "df943017d77c3929b6db4d61c0fe6308b352896471c00677d337eda4d2fad236"
+    ".syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md": "df943017d77c3929b6db4d61c0fe6308b352896471c00677d337eda4d2fad236"
   },
   "scope": "Author model over supplied snapshot facts. It compares normalized work state and illustrative mapping, eligibility, merge and V0 chain disclosures. Mapping effectiveness, eligibility inputs, chain state, verdict fields, closure, coverage and adapter facts are supplied. The model does not derive declaration authority, live dispatch or chain verdicts, verify capture completeness, or exercise served routes, privacy, aggregation or human/machine parity.",
   "predecessor_assessment_predicates": ["active", "merged"],

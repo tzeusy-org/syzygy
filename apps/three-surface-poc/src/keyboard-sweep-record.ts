@@ -38,9 +38,9 @@ export function parseKeyboardSweepArguments(argv: readonly string[]): KeyboardSw
   return { task, baseUrl, files, date: valueOf('--date'), out: valueOf('--out') };
 }
 
-/** Where the record is written, and the one directory the sweep may create: `--out`'s own, else `docs/evidence` for the dated default. */
+/** Where the record is written, and the one directory the sweep may create: `--out`'s own, else git-ignored `.syzygy/local/evidence` for the dated default. */
 export function keyboardSweepOutput(parsed: Pick<KeyboardSweepArguments, 'date' | 'out'>, today: string): { readonly file: string; readonly directory: string } {
-  const file = parsed.out ?? join('docs', 'evidence', `polaris-keyboard-sweep-${parsed.date ?? today}.json`);
+  const file = parsed.out ?? join('.syzygy', 'local', 'evidence', `polaris-keyboard-sweep-${parsed.date ?? today}.json`);
   return { file, directory: dirname(file) };
 }
 

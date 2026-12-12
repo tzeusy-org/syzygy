@@ -1,11 +1,11 @@
 # Semantic delta for E2/E3 — normalized work state at a joined merge
 
-**Class** Normative. **Author** Codex. **Date** 2026-12-06.
-**Subject** Protected base `30078ee133cef28a7950028e324c6042a69b10dd`.
-**Stable clauses** RFC8-12, RFC8-13, RFC8-15, RFC8-16 and RFC4-23(3).
-RFC8-14 retains the mapping rule. The mirrored contract modules carry the
-same bytes as their installed counterparts. The charter cites the shape
-choice as a specification prerequisite.
+**Class** Normative. **Subject** `958299c1d28a9c3ac9986ed4cb904cafa249332b`.
+The installed RFC4-23(3), RFC7-23/25 and RFC8-12/13/15/16 change together.
+RFC8-14 retains its mapping rule. The protected assessment keeps its original
+subject. The correction at `6c63e367` predates COMPACT-02, which removed the
+candidate mirrors. The replay now pins the two installed state modules and
+the assessment. Its cases, model and mutations are unchanged.
 
 ## Warrant and authority
 
@@ -30,8 +30,7 @@ successor authority. [Installed RFC8 state module](../../../.syzygy/governance/c
 
 ## Current and proposed meaning
 
-The exact old and new passages are in the attached source diff. The active
-and mirrored RFC4 and RFC8 paths are paired. For the author fixture, the
+The exact old and new passages are in the attached source diff. For the author fixture, the
 record pins the exact candidate subjects and the archived E2/E3 report by
 SHA-256. [Source diff below](#source-diff) [Fixture record](evidence/E2-E3-NORMALIZED-STATE-FIXTURE.json).
 
@@ -69,34 +68,24 @@ SHA-256. [Source diff below](#source-diff) [Fixture record](evidence/E2-E3-NORMA
 
 ## Downstream impact
 
-[Observed] The tracked base census has 109 OpenSpec `spec.md` files and
-270 physical requirement-block occurrences. A Python split on line-start
-`### Requirement:` over the Git path inventory, checked against a separate
-`rg` line count, gave the same denominator. Six requirement blocks cite
-RFC4-23 or RFC8-12 through RFC8-16. A broader search for same-item merge,
-worker liveness, the three named absence values, normalized state,
-merge fact, staleness bound, work-item state and reopened returned 20
-distinct matching blocks, including those six, in 14 files. A separate
-`rg -l` pass agreed with the 14-file set. Historical, installed, candidate
-and effective artifacts were classified by the specific behavior each uses.
-
-[Observed] The dependency search separately covered 30 installed RFC
-files, 30 tracked Wave A/B candidate RFC twins, 11 topology candidates,
-the Trajectory launch-gate folder, and OpenSpec reading and coverage
-companions. Git's tracked path list and the independent `rg --files`
-inventory agreed on the installed RFC and topology sets. Exact clause
-references and merge, activity and normalized-state phrases led back to
-the governing paragraphs. The relevant changes and dispositions follow.
+[Observed] At `958299c1d`, Git and a separate filesystem
+search found 119 physical requirement headings across 7 non-archived
+OpenSpec `spec.md` files, including proposals. Splitting at each
+`### Requirement:`, the search covered RFC4-23, RFC7-23/25, RFC8-12 through
+RFC8-16, normalized state, worker liveness, staleness bound, merge fact,
+closed-unmerged, the three undetermined states, materiality and review
+freeze. The matches were POC-REQ-040/042/043/044/062 and PWB-REQ-021.
+The table distinguishes reliance from citation.
 
 | Reliance | Same-change disposition or covered follow-up |
 |---|---|
-| RFC8-12/13/15/16 and RFC4-23(3) | The normalized field, closure and activity passages now point to the same decision. RFC8-15 preserves a covered negative only within executed coverage under RFC4-27 and requires Unknown merge status for unresolved evidence. The RFC4 clause keeps the expired-signal disclosure and sends normalized rendering to RFC8. The installed and candidate twin files carry this amendment. |
+| RFC8-12/13/15/16 and RFC4-23(3) | The normalized field, closure and activity passages now point to the same decision. RFC8-15 preserves a covered negative only within executed coverage under RFC4-27 and requires Unknown merge status for unresolved evidence. The RFC4 clause keeps the expired-signal disclosure and sends normalized rendering to RFC8. The installed modules carry this amendment. |
 | RFC1-29, RFC2-2/18, RFC4-11/15/19/20/22, RFC8-14/28/29 and RFC6-13/14/17 | These govern commission, snapshot closure, separate facts and field parity. Their predicates are used directly. The selected state adds no join basis or verdict, and each field retains its own authority. RFC9-32 consumes both fields from their existing owners. |
-| Trajectory charter and gate records | The charter adds the E2/E3 prerequisite and routes the first spec to both-channel cases. The historical parameters and assessments keep the subjects and outcomes each names. The new protected subject needs its own independent launch-gate result. |
-| Three-Surface POC (POC-REQ-040/042/043/044/062 and CONTRACT-COVERAGE) | REQ-040/042 consume a fixed raw status population and selection. REQ-043 prohibits treating activity, closure or merge as satisfaction. REQ-044's activity answer is over raw claims without an effective bound, while its worker changes are separately observed. REQ-062 consumes the snapshot eligibility limb. The bounded POC reads no joined RFC4-11 merged history for this projection. Its coverage map already marks the remaining RFC8-13 PR/VCS/liveness arms Unknown. Add the overlap, negative joins and parity as explicit successor coverage in `syzygy-oj20.4`. [POC coverage](../../../openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md). |
-| REQ-polaris-generation-028 and frozen WORK-STATE-CONTRACT | The adopted requirement expressly consumes RFC8-13's current predicates. Its missing-bound/expired-signal scenario needs an explicit same-item admitted-merge arm. Its frozen companion's sentence about an old signal yielding `stale-or-dead` is limited to the case where activity supplies the normalized value. The effective reading route carries that qualification. The existing `syzygy-oj20.6` lag carries the companion and scenario reconciliation under CC-IMPACT-6. Selected-live-profile support remains Unknown. [Current OpenSpec route](../../../openspec/README.md) [Previously identified impact](READINESS-REPAIR-IMPACT.md). |
-| Other OpenSpec matches and topology | The 14 lexical-only blocks use generation session/grading work, shared drafting state or selection/reopening terminology. No matched clause supplies the disputed precedence. The topology candidates place adapters, evidence flow or work authority, all of which the repair uses at their existing seam. |
-| Derived artifacts | Regenerate the active contract manifest, three anchored context-budget fixtures and their report after the source decision. Verify the performed manifests on their recorded historical bytes. The contract and dependency indexes match regeneration in the authoring tree. The combined change may add its own derived impacts. |
+| Trajectory charter and gate records | The charter adds the E2/E3 prerequisite and routes the first spec to both-channel cases. The historical parameters and assessments keep the subjects and outcomes each names. A-443 ends the series after three administrations. |
+| Three-Surface POC (POC-REQ-040/042/043/044/062 and CONTRACT-COVERAGE) | REQ-040/042 consume a fixed raw status population and selection. REQ-043 prohibits treating activity, closure or merge as satisfaction. REQ-044's activity answer is over raw claims without an effective bound, while its worker changes are separately observed. REQ-062 consumes the snapshot eligibility limb. The bounded POC reads no joined RFC4-11 merged history for this projection. Its coverage map already marks the remaining RFC8-13 PR/VCS/liveness arms Unknown. Add the overlap, negative joins and parity as explicit successor coverage in `syzygy-oj20.4`. [POC coverage](../../../openspec/specs/three-surface-poc-experience/CONTRACT-COVERAGE.md). |
+| PWB-REQ-021 | The whole-project walkthrough still uses its independent evidence and judgment. It does not select normalized work state. RFC7-25 keeps the materiality floor and the formal walkthrough intact. |
+| Polaris generation | The [owner direction](../../../.syzygy/governance/decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md) archived the earlier generation requirements, including REQ-024 and REQ-028. Their earlier reconciliation proposals are historical. The current explanation rewrite supplies no normalized-state projection. |
+| Derived artifacts | Regenerate the directive register from installed clauses. COMPACT-02 retired the candidate task router, mirrored modules and context fixtures. |
 
 [Inferred] CC-REV-2 brings each invalidated authority into the same logical
 change. RFC8 and its RFC4 pointer travel together. A retained specification
@@ -118,24 +107,8 @@ their historical subject.
 | README | Route the specification inventory to OpenSpec and installed evidence to project status. Spell out project-wide Butlers and name the governance amendment. Present the old provenance acceptance as historical. | The acceptance record supplies historical acts. The current project status and requirement index carry current scope. |
 | Overview | Route contradictions to VIS-4 adjudication, use the recorded contract authority, and describe RFC3-16 provenance. The Mermaid destination and source table agree with the prose. | Architecture’s “Typed authority” and RFC2-15/18 govern adjudication. RFC3-16 owns the trust premise. No historical record gains a stronger provenance label. |
 | RFC7-23 | Replace the retired cross-artifact owner-signoff line with the target artifact’s VIS-4 adoption rule. | Applies the superior rule already in effect. The other RFC7-23 authoring acts and per-claim requirements are unchanged. |
-| RFC7-25 | Apply VIS-3 repair before reliance and VIS-4 adoption for ordinary narrative edits. Route a disputed owner-class classification to VIS-4. | The deterministic materiality floor, target-drift review, formal walkthrough and owner-class release use their governing rules. The frozen REQ-024 wording is open under CC-IMPACT-6 in `syzygy-yjoq`. |
-| Task router | Source both current authoring routes from the existing generator. The generic route loads project status, and the Capability 1 route keeps its two historical acts within their recorded scope. | The generated view passed the 13-route validation and 11 selftests. |
-| OpenSpec entry navigation | Mark how the installed overlap rule narrows reading the frozen REQ-028 companion. | The companion and new scenario remain visible spec lag under CC-IMPACT-6 on existing syzygy-oj20.6. The effective live profile and implementation remain independently unverified. |
-
-[Observed] Git’s tracked index search and a separate byte-level path sweep
-each found 115 candidate references to RFC7-23/25 or their distinctive
-materiality wording across 12,302 tracked paths in README, intent, governance,
-OpenSpec, apps, packages, scripts, docs and workflow definitions. No matching
-application, package, root-tool or workflow path occurred in this literal
-sweep of the reviewed draft. The Polaris base REQ-024 constrains author
-self-classification of materiality and records formal walkthrough and older
-freeze behavior. Its frozen language retains the broader freeze. The
-OpenSpec entry route identifies the difference and the `syzygy-yjoq`
-follow-up under CC-IMPACT-6. PWB-REQ-021 and REQ-022 cover the concrete
-reader walkthrough and its judgment. Their coverage already excludes a reusable
-materiality classifier. Three-Surface POC coverage excludes the editing and
-materiality workflows. These are behavioral dispositions reached by opening
-the owning requirement and coverage texts, independent of the citation count.
+| RFC7-25 | Apply VIS-3 repair before reliance and VIS-4 adoption for ordinary narrative edits. Route a disputed owner-class classification to VIS-4. | The deterministic materiality floor, target-drift review, formal walkthrough and owner-class release use their governing rules. Archived REQ-024 has no current effect. |
+| OpenSpec entry navigation | Direct readers to the promoted POC coverage and charter correction. | The paired evidence remains Unknown pending successor coverage. |
 
 [Unknown] The C4 provenance limitation requires independent evidence of the
 human source of a decision. The current RFC3-16 trust premise remains explicit.
@@ -174,15 +147,15 @@ In a trusted Syzygy checkout, run
 `python3 scripts/check_trajectory_normalized_state_fixture.py` to compare
 the literals and replay the mutations against the author model. The
 checker binds the exact fixture bytes before evaluating the authored
-model. It reads the five repository subjects from fixed checkout paths.
+model. It reads the three repository subjects from fixed checkout paths.
 [Fixture record](evidence/E2-E3-NORMALIZED-STATE-FIXTURE.json).
 
 [Unknown] The fixture supplies chain and verdict facts, mapping
 effectiveness, scheduler and coverage facts, and snapshot eligibility
-inputs. The first-specification evidence under `syzygy-oj20.4` covers
+inputs. Evidence still needed under `syzygy-oj20.4` covers
 admission from declarations and snapshots, adapter capture and recovery
 routes, chain derivation across evaluations and runs, and the rendered
-chain-local counts, expansion and routing under RFC2-19(a). It also covers
+chain-local counts, expansion and routing under RFC2-19(a). Additional unverified behavior includes
 actual eligibility responses, live dispatch, serve-time privacy and
 human/machine parity. The fixture's structured descriptions leave served
 encoding and behavior to that evidence. The protected administration
@@ -206,8 +179,8 @@ and launch assessment retain the subjects each names.
 | Finding | Disposition |
 | --- | --- |
 | 1. Terminal closure overstates absence when the merge join is broken | RFC8 distinguishes observed scheduler closure from the absence or uncertainty of an admitted merge. The terminal-row and closure definitions use answering-evaluation evidence consistently. The fixture includes closed items with a broken or uncaptured join. |
-| 2. RFC7-25 carried the former owner-only autonomous adoption freeze | Current Syzygy review requires repair before reliance under VIS-3 and an agent adoption under VIS-4. Governed projects disclose failure and follow their own policy. Formal walkthrough judgments and owner-class release retain their separate governing requirements. RFC3-16's gate inventory already names the RFC7-25 owner judgment. Read that reference within its owner-class scope under amended RFC3-16 and VIS-4. The exact RFC3-16(b) wording used by the existing URL adoption check stays fixed. REQ-polaris-generation-024 still contains the older freeze in its frozen text. The default OpenSpec route identifies the scoped CC-IMPACT-6 lag through existing `syzygy-yjoq`, whose velocity work includes removing the surface freeze. |
-| 3. Default routes combined current and historical scope | The OpenSpec no-signal case needs a covered raw status. The generic specification and readiness routes start at Project Status and let it identify the current scope's charter and assessment. The Capability 1-specific route keeps its own historical material. The root README dates the founding acts and points to the current installed contract inventory. |
+| 2. RFC7-25 carried the former owner-only autonomous adoption freeze | Current Syzygy review requires repair before reliance under VIS-3 and an agent adoption under VIS-4. Governed projects disclose failure and follow their own policy. Formal walkthrough judgments and owner-class release retain their separate governing requirements. RFC3-16's gate inventory already names the RFC7-25 owner judgment. Read that reference within its owner-class scope under amended RFC3-16 and VIS-4. The exact RFC3-16(b) wording used by the existing URL adoption check stays fixed. The former REQ-024 is archived by owner direction. |
+| 3. Default routes combined current and historical scope | The current OpenSpec route discloses POC lag. The README points to installed authority. The original task-router correction was superseded by COMPACT-02. |
 | 4. The fixture's eligibility, join and verdict facts were insufficient | The directed fixture distinguishes a missing mapping row from an ineffective declaration, and a missing eligibility input with and without an admitted merge. It checks invalid joins, verdict tier and evaluation identity, and the V0 chain-local disclosure alongside normalized state. The model uses supplied declaration authority, snapshot and chain facts. The first-specification evidence under `syzygy-oj20.4` carries declaration admission, adapter capture, actual recovery routing and chain derivation and parity. |
 
 [Observed] The reviewed draft described the former general owner-only

@@ -77,7 +77,7 @@
   "batch6_harvested": "2026-09-13T14:35+08:00"
  },
  "posture": "# Pursuit posture (inherited by every agent)\n\n## North star (quoted from `.syzygy/governance/doctrine/vision.md`)\n- \"Showing the truth is the soul of the product.\"\n- Owner's words: \"open one place, understand what a project's vision and goals are, tune or guide\n  them if necessary, and know that the rest of the project will (eventually) mold itself to fit\n  around that goal.\"\n- VIS-1 ordering: (1) truth and observation determinism; (2) comprehension of the truth's\n  presentation; (3) momentum; (4) breadth/fidelity; (5) reproducibility of derived convenience.\n  \"Comprehension is achieved by simplifying presentation, never content.\"\n- VIS-2: no evidence means Unknown, never success. VIS-3: every normative artifact stays digestible\n  by a human unfamiliar with the project. VIS-7: every rendered internal link resolves; every\n  encoding means what its legend says; no secret material on any surface.\n- \"Not a documentation portal\": rendering governance artifacts is a means; the escape property is\n  that intent changes produce dispatched work. Two first-class consumers from day one: the owner\n  (spatially, visually) and agents (machine-queryable endpoints).\n- Success: \"the observatory displaces the README-and-ad-hoc-investigation ritual as the owner's\n  instinctive first stop\".\n- Polaris product goal (owner, 2026-09-12): generalizable LLM-assisted manifesto generation across\n  projects. Butlers is a proving case. A beautiful page for Butlers is a proving case, not the product.\n\n## How to judge\n- Verdicts are gap-to-ideal, not pass/fail. Tier every surface:\n  `world-class | solid | functional | weak | broken`, with a one-paragraph gap statement.\n- Propose the ideal. Backward compatibility inside Syzygy's own POC surface is waived: redesigns and\n  removals are in scope; note migration cost, never let it veto a move. Signed/act-bound artifacts,\n  Butlers consent scope and the machine contract are NOT waived.\n- Every finding cites `file:line` in the Syzygy repo or a line/element in the captured HTML/JSON.\n  Label claims [Observed] / [Inferred] / [Unknown]. No evidence → Unknown.\n- Read `LEDGER.md` first. Drop duplicates yourself; do not re-report anything there.\n- Fewer findings is fine. Never pad. Quality over count.\n\n## Hard limits for this run\n- READ-ONLY. No edits to any file in the repo or worktrees, no git commands that change state, no\n  `bd` writes, no daemon on port 7478, no Butlers checkout reads (judge Polaris by its captured\n  output and Syzygy source only), no network. Scratchpad writes only under the harvest path given.\n- Do not open `.worktrees/parallel-agents/polaris-generalized-generator` (another lead is editing it);\n  its scope is summarized in LEDGER.md.\n\n## Where things are\n- Repo: `/home/tze/GitHub/syzygy` (main, clean at f4589e2). App: `apps/three-surface-poc/src/`\n  (renderer `polaris.ts`, `polaris-narrative.ts`, `polaris-reading-plan.ts`, `polaris-reading.ts`,\n  `polaris-markdown.ts`, `polaris-copy.ts`, `polaris-source.ts`, `verbatim-route.ts`,\n  `page-shell.ts`, `design-tokens.ts`, `routes.ts`). Core: `packages/three-surface-poc-core/src/`\n  (`model.ts`, `project-shape-*.ts`, `body-read-authority.ts`, `content-classification.ts`,\n  `walkthrough-*.ts`). Kit: `docs/polaris-generation/`. Layout note: `docs/POLARIS-READING-LAYOUT.md`.\n  Spec: `openspec/changes/three-surface-poc-experience/` and `openspec/changes/polaris-project-wide-butlers-model/`.\n- Live captures, all under CAPTURE_DIR = `/tmp/claude-1000/-home-tze-GitHub-syzygy/6b8e9d74-3b46-4418-b725-5b74d21d660a/scratchpad/capture/`:\n  * `polaris-7478.html` (2,087,400 bytes; 7 h2 sections, 39 h3, 353 `<details>`, 10 tables, 1,061 links,\n    372 source routes, 0 svg) — THE rendered Polaris page to audit. Provenance [Observed]: served by\n    the owner's loopback daemon, evaluation Butlers 66ed58f / observer a121591, as-of 2026-09-10.\n    `source-sample-7478.html`, `trajectory-7478.html`, `orrery-7478.html` from the same daemon.\n  * `polaris.html` (838 bytes) — [Observed] a FRESH private daemon at Syzygy f4589e2 / Butlers 7c8743f63\n    (2026-09-13) answered `/polaris` with HTTP 503 `{\"served\":\"nothing\",\"failure\":\"response-limit-breached\",\n    \"declared\":2097152,\"observed\":2132656,\"population\":{\"sources\":278,\"items\":415,\"facts\":439,\"exclusions\":9}}`.\n    The page no longer fits the 2 MB human ceiling at current Butlers head. This is ALREADY RECORDED by\n    the orchestrator as finding P0-CEILING — do not re-report it, but you may reason from it (e.g. what\n    structural change would make page size independent of catalog growth).\n  * `api-poc.json` (5.5 MB) and `api-poc-polaris.json` (640 KB) — fresh machine captures at f4589e2/7c8743f63\n    (these did fit their ceilings). `home.html`, `trajectory.html`, `orrery.html` fresh too.\n  Large files: use grep/sed/python slices, never cat whole.\n- Page section map (h2 ids in polaris-7478.html): polaris-group-overview \"What Butlers is\";\n  polaris-group-boundaries \"Scope and principles\"; polaris-group-v1 \"What V1 ships\";\n  polaris-group-architecture \"How Butlers is built\"; polaris-group-catalog \"Project catalog\";\n  polaris-group-capability-detail \"One capability in depth\"; polaris-group-evidence-and-gaps \"Evidence and gaps\".\n- HARVEST_DIR = `/tmp/claude-1000/-home-tze-GitHub-syzygy/6b8e9d74-3b46-4418-b725-5b74d21d660a/scratchpad/harvest/`\n\n## Output contract (mandatory)\nWrite two files under HARVEST_DIR before finishing, then reply with ≤10 lines summarizing tier and\ntop 3 moves:\n1. `HARVEST_DIR/<label>.json`:\n   {\"label\",\"surface\",\"model\",\"tier\",\"gap\",\"findings\":[{\"id\",\"title\",\"severity\":\"high|medium|low\",\n    \"evidence\":[\"path:line\" ...],\"doctrine\":[\"VIS-n\" ...],\"claim_label\":\"Observed|Inferred|Unknown\"}],\n    \"moves\":[{\"id\",\"title\",\"what\",\"why\",\"doctrine\":[...],\"evidence\":[...],\"slice_plan\":[...],\n    \"owner_value\":1-5,\"build_cost\":1-5,\"class\":\"surface|mandate-grounded|vision-extending\",\n    \"prerequisite\":\"none|doctrine amendment|owner act|spec amendment\"}],\n    \"dropped_as_known\":[...titles...]}\n2. `HARVEST_DIR/<label>.md`: the same, readable, ranked moves first.\nWrite the JSON via a small python snippet (json.dump) so it is valid; write to a temp name then\nrename.\n",
- "ledger": "# Known and in-flight — do NOT re-report any of these\n\nDedup input for the 2026-09-13 Polaris vision pursuit. If a finding you are about to\nmake is one of these, drop it (you may cite it as context, never as a new move).\n\n## In-flight branches (other lead session is actively working; treat as landing)\n- `codex/polaris-generalized-generator` (worktree `.worktrees/parallel-agents/polaris-generalized-generator`, dirty, edited today): the\n  generalized Polaris manifesto generator. Adds `packages/polaris-generation-core/`\n  (canonical JSON, prompts, provider-draft, pipeline), `apps/three-surface-poc/src/polaris-generation/`\n  (draft-preview, pipeline-demo), the OpenSpec change `openspec/changes/polaris-manifesto-generation/`\n  (+ an understanding amendment overlay), three owner acts (specification adoption, applicability,\n  implementation authorization), design docs `docs/design/POLARIS-GENERATOR-*.md` and\n  `docs/design/polaris-product-understanding/{VISION,SPEC-DELTA,EVALUATION,README}.md`.\n  Its tasks.md already plans: project-neutral admitted inputs and profiles; source understanding →\n  argument → bounded asset generation; lifecycle/cancellation/resume/effect uncertainty; review\n  invalidation and source-change regeneration; per-block human acts; adapter registration and\n  run envelopes; record schemas; guided owner start flow; effect-host isolation and credentials;\n  README discoverability + walkthrough gates; consent-class granularity; shared selection/context\n  and Why-this-answer parity; snapshot-derived work/liveness fields; failure/injection/timeout\n  tests; two-real-project + changed-source runs; independent fidelity/cold-reader/design judgments;\n  fresh-clone battery. An evaluation design (cases, judgments, evidence ladder, baseline comparison)\n  exists in EVALUATION.md. **Anything in that list is known.**\n- `agent/syzygy-1z3.29` (bead syzygy-1z3.29, P1 bug, open): phase-A seed allowlist refuses a declared\n  pillar index at a home not named for the pillar (Butlers `openspec/README.md`); fix + rule-6 evidence\n  on the branch, unmerged. Also `codex/pwb-walkthrough-readiness-20260909` (retain missing declared\n  sources, reuse screened roots, reviewed walkthrough readiness).\n- Several other `codex/polaris-*` worktrees hold already-merged work (PRs #28–#31).\n\n## Open beads (Polaris-relevant)\n- syzygy-mea (P1, in progress): deliver generalized Polaris generation and verification — the owner's\n  active goal; acceptance: same generator/prompts on two materially different real projects, changed-\n  source regeneration, usable human start/progress/review/repair, exact claim support, independent\n  fidelity + full-page reader/design reviews, PWB behavior intact, clone/CI evidence.\n- syzygy-1z3 (P1, in progress): make Polaris model the full declared Butlers project (PWB). Open\n  children: 1z3.22 owner cold-open walkthrough (RFC7-30) not yet performed (aborted 2026-09-05 as\n  \"Polaris unusable\", repaired since, re-offer pending); 1z3.25 report the cycle to the owner;\n  1z3.28 characterise one flaky '2 failed | 340 passed' vitest run; 1z3.29 (above).\n- syzygy-vrq: six generator --check modes run by neither battery nor CI. syzygy-8t9: CG-27 table-scope\n  exemption bug. syzygy-e3e: surface consent reference-unresolvable (#11) in coverage rendering.\n- Pending owner decision P-52: no automated WCAG AA contrast measurement / keyboard E2E, no single\n  cross-surface parity sweep against /api/poc, fresh-checkout demo not from a true git clone — all\n  acknowledged gaps awaiting an owner ruling (eight-item POC cap).\n\n## Recently merged on the audited surfaces (2026-09-07 … 2026-09-12)\n- PR #31 reusable candidate authoring kit `docs/polaris-generation/` (guidance only, no runtime).\n- PR #30 four source-backed diagrams visible by default in the first reading.\n- PR #29 navigable visual manifesto: wider section navigation/outline drawer, ten optional component\n  guides, compact evidence, repaired guide event ordering.\n- PR #28 scoped Polaris contract amendment successor validated.\n- P-63 trim: ~435 KB cut from `/polaris` for the 2 MB response ceiling (a 503 with `served: nothing`\n  on breach, unlogged — known).\n- Butlers-side repairs P-60/P-61/P-62 (v1.md colon forms, components.md table grammar, openspec index)\n  ruled and delegated; `frontend.md` and 7 of 13 `butler.toml` withheld as active content by policy.\n\n## Known permanent constraints (not findings)\n- Bounded, non-release POC; one Butlers repository; content class declared-project-shape-text only;\n  no provider egress or second-project reads authorized today; daemon never executes observed code;\n  Syzygy never writes implementation code; Unknown is never rendered green; every act-bound artifact\n  is immutable (including permanently wrong \"candidate\" banners).\n- The response ceiling, the `boundedResponse` 503 behaviour, and the literal-grammar strictness that\n  makes v1.md whole-source Unknown are known and gated by owner decisions — do not re-report them as\n  defects; you MAY propose moves that build on them.\n\n## UPDATE 2026-09-13 11:08 — main moved to 63f0e50 (PR #32 merged the generalized generator)\nThe `codex/polaris-generalized-generator` branch listed above as in-flight is NOW ON MAIN: `packages/polaris-generation-core/`,\n`apps/three-surface-poc/src/polaris-generation/` (draft-preview, pipeline-demo), `openspec/changes/polaris-manifesto-generation/`\nplus `polaris-manifesto-understanding-amendment/`, three owner acts, `docs/design/POLARIS-GENERATOR-*.md` and\n`docs/design/polaris-product-understanding/`. Its planned-but-unbuilt tasks (tasks.md §2–§3) stay \"known\"; the code that DID land is\nnow an auditable surface — findings against it are welcome if they are not already listed as open tasks in its tasks.md.\nThe captures in CAPTURE_DIR were taken at f4589e2 (renderer unchanged by #32 unless the diff says otherwise — check\n`git diff --stat f4589e2..63f0e50 -- apps/three-surface-poc/src/polaris.ts`).\n\n## UPDATE 2026-09-13 13:20 — main moved to 1932f74\nPRs #33 (syzygy-8t9, CG-27 scoped to table rows) and #34 (syzygy-vrq, governance generator battery) merged. Only scripts/check_governance.py, two packet builders and PROJECT-STATUS.md changed; no renderer, core or route files touched, so captures remain valid. Beads syzygy-8t9 and syzygy-vrq are now closed work — do not propose them.\n",
+ "ledger": "# Known and in-flight — do NOT re-report any of these\n\nDedup input for the 2026-09-13 Polaris vision pursuit. If a finding you are about to\nmake is one of these, drop it (you may cite it as context, never as a new move).\n\n## In-flight branches (other lead session is actively working; treat as landing)\n- `codex/polaris-generalized-generator` (worktree `.worktrees/parallel-agents/polaris-generalized-generator`, dirty, edited today): the\n  generalized Polaris manifesto generator. Adds `packages/polaris-generation-core/`\n  (canonical JSON, prompts, provider-draft, pipeline), `apps/three-surface-poc/src/polaris-generation/`\n  (draft-preview, pipeline-demo), the OpenSpec change `openspec/changes/archive/polaris-v1/polaris-manifesto-generation/`\n  (+ an understanding amendment overlay), three owner acts (specification adoption, applicability,\n  implementation authorization), design docs `docs/design/POLARIS-GENERATOR-*.md` and\n  `docs/design/polaris-product-understanding/{VISION,SPEC-DELTA,EVALUATION,README}.md`.\n  Its tasks.md already plans: project-neutral admitted inputs and profiles; source understanding →\n  argument → bounded asset generation; lifecycle/cancellation/resume/effect uncertainty; review\n  invalidation and source-change regeneration; per-block human acts; adapter registration and\n  run envelopes; record schemas; guided owner start flow; effect-host isolation and credentials;\n  README discoverability + walkthrough gates; consent-class granularity; shared selection/context\n  and Why-this-answer parity; snapshot-derived work/liveness fields; failure/injection/timeout\n  tests; two-real-project + changed-source runs; independent fidelity/cold-reader/design judgments;\n  fresh-clone battery. An evaluation design (cases, judgments, evidence ladder, baseline comparison)\n  exists in EVALUATION.md. **Anything in that list is known.**\n- `agent/syzygy-1z3.29` (bead syzygy-1z3.29, P1 bug, open): phase-A seed allowlist refuses a declared\n  pillar index at a home not named for the pillar (Butlers `openspec/README.md`); fix + rule-6 evidence\n  on the branch, unmerged. Also `codex/pwb-walkthrough-readiness-20260909` (retain missing declared\n  sources, reuse screened roots, reviewed walkthrough readiness).\n- Several other `codex/polaris-*` worktrees hold already-merged work (PRs #28–#31).\n\n## Open beads (Polaris-relevant)\n- syzygy-mea (P1, in progress): deliver generalized Polaris generation and verification — the owner's\n  active goal; acceptance: same generator/prompts on two materially different real projects, changed-\n  source regeneration, usable human start/progress/review/repair, exact claim support, independent\n  fidelity + full-page reader/design reviews, PWB behavior intact, clone/CI evidence.\n- syzygy-1z3 (P1, in progress): make Polaris model the full declared Butlers project (PWB). Open\n  children: 1z3.22 owner cold-open walkthrough (RFC7-30) not yet performed (aborted 2026-09-05 as\n  \"Polaris unusable\", repaired since, re-offer pending); 1z3.25 report the cycle to the owner;\n  1z3.28 characterise one flaky '2 failed | 340 passed' vitest run; 1z3.29 (above).\n- syzygy-vrq: six generator --check modes run by neither battery nor CI. syzygy-8t9: CG-27 table-scope\n  exemption bug. syzygy-e3e: surface consent reference-unresolvable (#11) in coverage rendering.\n- Pending owner decision P-52: no automated WCAG AA contrast measurement / keyboard E2E, no single\n  cross-surface parity sweep against /api/poc, fresh-checkout demo not from a true git clone — all\n  acknowledged gaps awaiting an owner ruling (eight-item POC cap).\n\n## Recently merged on the audited surfaces (2026-09-07 … 2026-09-12)\n- PR #31 reusable candidate authoring kit `docs/polaris-generation/` (guidance only, no runtime).\n- PR #30 four source-backed diagrams visible by default in the first reading.\n- PR #29 navigable visual manifesto: wider section navigation/outline drawer, ten optional component\n  guides, compact evidence, repaired guide event ordering.\n- PR #28 scoped Polaris contract amendment successor validated.\n- P-63 trim: ~435 KB cut from `/polaris` for the 2 MB response ceiling (a 503 with `served: nothing`\n  on breach, unlogged — known).\n- Butlers-side repairs P-60/P-61/P-62 (v1.md colon forms, components.md table grammar, openspec index)\n  ruled and delegated; `frontend.md` and 7 of 13 `butler.toml` withheld as active content by policy.\n\n## Known permanent constraints (not findings)\n- Bounded, non-release POC; one Butlers repository; content class declared-project-shape-text only;\n  no provider egress or second-project reads authorized today; daemon never executes observed code;\n  Syzygy never writes implementation code; Unknown is never rendered green; every act-bound artifact\n  is immutable (including permanently wrong \"candidate\" banners).\n- The response ceiling, the `boundedResponse` 503 behaviour, and the literal-grammar strictness that\n  makes v1.md whole-source Unknown are known and gated by owner decisions — do not re-report them as\n  defects; you MAY propose moves that build on them.\n\n## UPDATE 2026-09-13 11:08 — main moved to 63f0e50 (PR #32 merged the generalized generator)\nThe `codex/polaris-generalized-generator` branch listed above as in-flight is NOW ON MAIN: `packages/polaris-generation-core/`,\n`apps/three-surface-poc/src/polaris-generation/` (draft-preview, pipeline-demo), `openspec/changes/archive/polaris-v1/polaris-manifesto-generation/`\nplus `polaris-manifesto-understanding-amendment/`, three owner acts, `docs/design/POLARIS-GENERATOR-*.md` and\n`docs/design/polaris-product-understanding/`. Its planned-but-unbuilt tasks (tasks.md §2–§3) stay \"known\"; the code that DID land is\nnow an auditable surface — findings against it are welcome if they are not already listed as open tasks in its tasks.md.\nThe captures in CAPTURE_DIR were taken at f4589e2 (renderer unchanged by #32 unless the diff says otherwise — check\n`git diff --stat f4589e2..63f0e50 -- apps/three-surface-poc/src/polaris.ts`).\n\n## UPDATE 2026-09-13 13:20 — main moved to 1932f74\nPRs #33 (syzygy-8t9, CG-27 scoped to table rows) and #34 (syzygy-vrq, governance generator battery) merged. Only scripts/check_governance.py, two packet builders and PROJECT-STATUS.md changed; no renderer, core or route files touched, so captures remain valid. Beads syzygy-8t9 and syzygy-vrq are now closed work — do not propose them.\n",
  "orchestrator": {
   "label": "ORCH-observations",
   "findings": [
@@ -3082,9 +3082,9 @@
       "packages/polaris-generation-core/src/prompts.ts:13",
       "packages/polaris-generation-core/src/prompts.ts:21",
       "packages/polaris-generation-core/src/prompts.ts:22",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:52",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:98",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:1015",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:52",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:98",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:1015",
       "docs/polaris-generation/README.md:62",
       "docs/polaris-generation/README.md:70"
      ],
@@ -3127,7 +3127,7 @@
       "packages/polaris-generation-core/src/pipeline.ts:263",
       "packages/polaris-generation-core/src/provider-draft.ts:148-152",
       "packages/polaris-generation-core/src/provider-draft.ts:124",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:302"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:302"
      ],
      "doctrine": [
       "VIS-2",
@@ -3145,8 +3145,8 @@
       "packages/polaris-generation-core/src/provider-draft.ts:30",
       "packages/polaris-generation-core/src/provider-draft.ts:127-130",
       "packages/polaris-generation-core/src/provider-draft.ts:116",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:302",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:325-329"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:302",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:325-329"
      ],
      "doctrine": [
       "VIS-2",
@@ -3166,7 +3166,7 @@
       "apps/three-surface-poc/src/routes.ts:21-22",
       "apps/three-surface-poc/src/routes.ts:220",
       ".syzygy/governance/decisions/POLARIS-GENERATOR-IMPLEMENTATION-AUTHORIZATION-ACT.md:42",
-      "openspec/changes/polaris-manifesto-generation/tasks.md:21-42"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/tasks.md:21-42"
      ],
      "doctrine": [
       "VIS-4",
@@ -3185,7 +3185,7 @@
       "apps/three-surface-poc/src/polaris-generation/draft-preview.ts:23",
       "apps/three-surface-poc/src/polaris-generation/pipeline-demo.ts:33-37",
       "apps/three-surface-poc/src/polaris-generation/pipeline-demo.ts:67",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:98"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:98"
      ],
      "doctrine": [
       "VIS-7",
@@ -3223,8 +3223,8 @@
       "packages/polaris-generation-core/src/pipeline.test.ts:74-75",
       "packages/polaris-generation-core/src/provider-draft.ts:137",
       "packages/polaris-generation-core/src/pipeline.ts:265-270",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:325-329",
-      "openspec/changes/polaris-manifesto-generation/EXECUTION-PHASES.md:18"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:325-329",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/EXECUTION-PHASES.md:18"
      ],
      "doctrine": [
       "VIS-1"
@@ -3262,8 +3262,8 @@
      "evidence": [
       "packages/polaris-generation-core/src/provider-draft.ts:18",
       "packages/polaris-generation-core/src/prompts.ts:6",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:52",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:1015"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:52",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:1015"
      ],
      "slice_plan": [
       "Define the support discriminant and asset disposition in provider-draft.ts; bump every stage schema version to -v2.",
@@ -3289,7 +3289,7 @@
      "evidence": [
       "packages/polaris-generation-core/src/provider-draft.ts:30",
       "packages/polaris-generation-core/src/provider-draft.ts:148-152",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:302"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:302"
      ],
      "slice_plan": [
       "Extend the fidelity schema and keep same() on both id sets, now derived from the disposition rows.",
@@ -3341,7 +3341,7 @@
       "packages/polaris-generation-core/src/pipeline.ts:19",
       "packages/polaris-generation-core/src/pipeline.ts:263",
       "packages/polaris-generation-core/src/prompts.ts:21",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:302"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:302"
      ],
      "slice_plan": [
       "Change providerRoute to a per-stage map; thread it into AttemptInput and the receipt.",
@@ -3367,7 +3367,7 @@
       "packages/polaris-generation-core/src/provider-draft.ts:109",
       "apps/three-surface-poc/src/polaris-generation/draft-preview.ts:11",
       "apps/three-surface-poc/src/polaris-generation/draft-preview.ts:23",
-      "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md:98"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/specs/polaris-generation/spec.md:98"
      ],
      "slice_plan": [
       "Define the observation-shaped source type in polaris-generation-core, with no import from three-surface-poc-core (keep the core project-neutral).",
@@ -3390,7 +3390,7 @@
       "VIS-1"
      ],
      "evidence": [
-      "openspec/changes/polaris-manifesto-generation/tasks.md:47",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/tasks.md:47",
       "packages/polaris-generation-core/src/provider-draft.ts:15",
       "apps/three-surface-poc/src/polaris-generation/pipeline-demo.ts:33-37"
      ],
@@ -3468,7 +3468,7 @@
      ],
      "evidence": [
       ".syzygy/governance/decisions/POLARIS-GENERATOR-IMPLEMENTATION-AUTHORIZATION-ACT.md:42",
-      "openspec/changes/polaris-manifesto-generation/tasks.md:45-51",
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/tasks.md:45-51",
       "PROJECT-STATUS.md:38-44",
       "docs/polaris-generation/README.md:3-4"
      ],
@@ -3485,7 +3485,7 @@
    ],
    "dropped_as_known": [
     "P0-CEILING: /polaris returning HTTP 503 response-limit-breached at current Butlers head (orchestrator-recorded); the boundedResponse 503 being unlogged.",
-    "Every unchecked item of openspec/changes/polaris-manifesto-generation/tasks.md sections 2 and 3 as such -- LEDGER marks planned-but-unbuilt tasks known. Findings here are against LANDED bytes (schemas, port contracts, wiring) that foreclose or contradict those tasks, not against their being unbuilt.",
+    "Every unchecked item of openspec/changes/archive/polaris-v1/polaris-manifesto-generation/tasks.md sections 2 and 3 as such -- LEDGER marks planned-but-unbuilt tasks known. Findings here are against LANDED bytes (schemas, port contracts, wiring) that foreclose or contradict those tasks, not against their being unbuilt.",
     "The generalized generator branch / syzygy-mea as an in-flight effort -- now merged and audited rather than re-reported.",
     "Proposal and spec files retaining permanently-wrong 'Candidate -- binds nothing' banners after the act bound those bytes (AGENTS.md known pattern; PROJECT-STATUS.md:27-28 discloses it correctly).",
     "Hard-coded Butlers profile, locator, ontology, copy table and reading-plan offsets in the RENDERER (L1-F1..F11) -- the generator core is verified project-neutral here, zero proper nouns.",
@@ -3764,7 +3764,7 @@
       "packages/polaris-generation-core/src/provider-draft.ts:109",
       "packages/polaris-generation-core/src/pipeline.ts:247,254",
       "packages/three-surface-poc-core/src/project-shape-observation.ts:275-289",
-      "openspec/changes/polaris-manifesto-generation/tasks.md:24"
+      "openspec/changes/archive/polaris-v1/polaris-manifesto-generation/tasks.md:24"
      ],
      "slice_plan": [
       "Lift the horizon out of ProjectShapeIdentity into a shared pure type with its own digest.",

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 
-import { reach, readModule, WORKSPACE } from '../../../packages/polaris-generation-core/src/workspace-reach.testkit.js';
+import { reach, readModule, WORKSPACE } from '../../../packages/test-kit/src/workspace-reach.testkit.js';
 import {
   observeGitRepository,
   observeGitHorizon,
@@ -188,17 +188,16 @@ describe('read-only Git observation', () => {
       'packages/cap1-core',
       'packages/cap1-daemon',
       'packages/http-host',
-      'packages/polaris-generation-consent',
-      'packages/polaris-generation-core',
       'packages/support',
       'packages/three-surface-poc-core',
     ]);
     expect(exact).toEqual(['package-lock.json', 'package.json', 'scripts/clean_build.mjs', 'tsconfig.base.json']);
+    // 11 since syzygy-x0j4.4.1 added packages/polaris-explanation: no POC start input; its five probes must be refused, as below.
     const workspaces = [...WORKSPACE.manifests.values()].map((manifest) => manifest.dir).filter((dir) => dir !== '.').sort();
-    expect(workspaces, 'the workspaces the probes are built over; a new workspace needs its probes reviewed').toHaveLength(13);
+    expect(workspaces, 'the workspaces the probes are built over; a new workspace needs its probes reviewed').toHaveLength(11);
     const tracked = git(REPO_ROOT, ['ls-files', '-z']).split('\0').filter((path) => path !== '');
     const probes = [...workspaces.flatMap((dir) => [`${dir}/package.json`, `${dir}/tsconfig.json`, `${dir}/src/__untracked__.ts`, `${dir}x/a.ts`, `docs/${dir}/a.ts`]), 'scripts/clean_build.mjs.bak'];
-    expect(probes, 'five probes per workspace and the program\'s near-miss; a changed count means the probe list changed').toHaveLength(66);
+    expect(probes, 'five probes per workspace and the program\'s near-miss; a changed count means the probe list changed').toHaveLength(56);
     const population = [...new Set([...tracked, ...probes])].sort();
     const isInput = (path: string): boolean => exact.includes(path) || projects.some((dir) => path.startsWith(`${dir}/`));
     expect(population.filter((path) => pocObserverInputsAreClean({ changedPaths: [path] }) === isInput(path))
@@ -223,12 +222,13 @@ describe('read-only Git observation', () => {
   });
 
   // The two edits observed on 2026-10-27 (syzygy-bpyt.1.16): a protected-looking project's tsconfig.json sends its outDir into
-  // packages/http-host/dist, and an untracked module there overwrites one the daemon imports. Through polaris-generation-core the
-  // gate accepted that tree before syzygy-bpyt.56; through cap1-daemon it refused it. Both forms are planted, the project's own
+  // packages/http-host/dist, and an untracked module there overwrites one the daemon imports. Through polaris-generation-core (a
+  // package archived 2026-12-07; packages/support stands in for it here) the gate accepted that tree before syzygy-bpyt.56; through
+  // cap1-daemon it refused it. Both forms are planted, the project's own
   // outDir and one inherited through `extends`, and observed as the gate observes them, untracked files included. Since #549
   // scripts/clean_build.mjs refuses both before building too (a project's own outDir must be dist, and the inherited form sets
   // none), so these rows pin the gate's own refusal, beside the build's.
-  it.each(['packages/polaris-generation-core', 'packages/cap1-daemon'])('refuses a tree that builds %s into another package\'s dist', (project) => {
+  it.each(['packages/support', 'packages/cap1-daemon'])('refuses a tree that builds %s into another package\'s dist', (project) => {
     const tsconfig = `${project}/tsconfig.json`;
     const base = JSON.stringify({ extends: '../../tsconfig.base.json', compilerOptions: { outDir: 'dist', tsBuildInfoFile: 'dist/.tsbuildinfo' }, include: ['src'] });
     const escape = JSON.stringify({ extends: '../../tsconfig.base.json', compilerOptions: { outDir: '../http-host/dist' } });

@@ -9,22 +9,26 @@ second hand-maintained list. This script is that generator.
 
     build_capability_1_spec_dependencies.py            write the union file
     build_capability_1_spec_dependencies.py --check    fail on drift, write nothing
-    build_capability_1_spec_dependencies.py --selftest mutation fixtures
+
+Fixtures live in ``scripts/tests/test_build_capability_1_spec_dependencies.py``.
 
 The generator quotes no clause prose — identifiers only. Totals are
 computed, never transcribed (verification rule 3).
 """
 
-import hashlib
 import os
 import re
 import sys
 
+_SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from syzygy_gov.digest import sha256_text
+
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-CHANGE = os.path.join(ROOT, "openspec", "changes",
+CHANGE = os.path.join(ROOT, "openspec", "specs",
                       "project-registration-and-honest-shape-visibility")
-SPEC = os.path.join(CHANGE, "specs",
-                    "project-registration-and-honest-shape-visibility", "spec.md")
+SPEC = os.path.join(CHANGE, "spec.md")
 OUT = os.path.join(CHANGE, "GOVERNING-DEPENDENCIES.md")
 
 CLASSES = ("doctrine", "contracts", "policies", "decisions", "topology",
@@ -199,13 +203,15 @@ def generate(spec_text):
     reqs, errors = parse(spec_text)
     if errors:
         return None, errors
-    digest = hashlib.sha256(spec_text.encode()).hexdigest()
+    digest = sha256_text(spec_text)
     return render(reqs, digest), []
 
 
 def main(argv):
-    if "--selftest" in argv:
-        return selftest()
+    unknown = [arg for arg in argv if arg != "--check"]
+    if unknown:
+        print(f"unknown argument(s): {' '.join(unknown)}", file=sys.stderr)
+        return 2
     check = "--check" in argv
 
     spec_text = read(SPEC)
@@ -230,112 +236,6 @@ def main(argv):
         fh.write(out)
     print(f"wrote GOVERNING-DEPENDENCIES.md — {len(reqs)} requirement(s), "
           f"{n_auth} distinct authorities")
-    return 0
-
-
-# -------------------------------------------------------------- the fixtures
-
-GOOD = """\
-### Requirement: CAP1-REQ-001 — Alpha
-
-body
-
-```yaml
-warrants:
-  primary: RFC1-1
-  doctrine: [VIS-2]
-  contracts: [RFC1-1, RFC1-10]
-  policies: []
-  decisions: []
-  topology: []
-  parent_requirements: []
-```
-
-### Requirement: CAP1-REQ-002 — Beta
-
-body
-
-```yaml
-warrants:
-  primary: SDR-36
-  doctrine: []
-  contracts: [RFC1-1]
-  policies: []
-  decisions: [SDR-36]
-  topology: []
-  parent_requirements: [CAP1-REQ-001]
-```
-"""
-
-
-def selftest():
-    """Every predicate is mutation-tested: the mutated input must FAIL
-    (verification rule 6)."""
-    failures = []
-
-    def expect_ok(name, text):
-        out, errors = generate(text)
-        if errors or out is None:
-            failures.append(f"{name}: expected clean, got {errors}")
-
-    def expect_fail(name, text, needle):
-        _, errors = generate(text)
-        if not errors:
-            failures.append(f"{name}: mutation passed the check")
-        elif needle not in " | ".join(errors):
-            failures.append(f"{name}: failed for the wrong reason: {errors}")
-
-    expect_ok("well-formed", GOOD)
-    expect_fail("duplicate-id",
-                GOOD.replace("CAP1-REQ-002 — Beta", "CAP1-REQ-001 — Beta", 1),
-                "duplicate requirement identifier")
-    expect_fail("missing-block",
-                GOOD.replace("```yaml\nwarrants:\n  primary: SDR-36", "```yaml\nx:", 1),
-                "exactly one top-level `warrants` mapping")
-    expect_fail("no-block", GOOD.split("```yaml")[0],
-                "expected exactly one fenced yaml warrants block, found 0")
-    expect_fail("two-blocks",
-                GOOD.replace("### Requirement: CAP1-REQ-002",
-                             "```yaml\nwarrants: {}\n```\n\n"
-                             "### Requirement: CAP1-REQ-002", 1),
-                "found 2")
-    expect_fail("extra-field",
-                GOOD.replace("  topology: []", "  topology: []\n  extra: []", 1),
-                "fields must be exactly")
-    expect_fail("empty-primary",
-                GOOD.replace("primary: RFC1-1", "primary: ''", 1),
-                "`primary` must be a non-empty string")
-    expect_fail("primary-not-listed",
-                GOOD.replace("primary: RFC1-1", "primary: RFC9-99", 1),
-                "does not appear in any warrant class list")
-    expect_fail("empty-list-entry",
-                GOOD.replace("doctrine: [VIS-2]", "doctrine: [VIS-2, '']", 1),
-                "list of non-empty strings")
-    expect_fail("phantom-parent",
-                GOOD.replace("parent_requirements: [CAP1-REQ-001]",
-                             "parent_requirements: [CAP1-REQ-099]", 1),
-                "does not exist in this specification")
-    expect_fail("no-headers", "no requirements here\n",
-                "no `### Requirement:")
-
-    # Drift predicate: a mutated output must differ from regeneration.
-    out, _ = generate(GOOD)
-    if out == out.replace("RFC1-10", "RFC1-11"):
-        failures.append("drift: mutation did not change the rendering")
-
-    # Determinism: two runs render identically.
-    out2, _ = generate(GOOD)
-    if out != out2:
-        failures.append("determinism: two runs differ")
-
-    n_cases = 13
-    if failures:
-        print(f"SELFTEST FAILED ({len(failures)}/{n_cases}):")
-        for f in failures:
-            print(f"  {f}")
-        return 1
-    print(f"selftest: {n_cases}/{n_cases} fixtures behave "
-          f"(1 clean, 10 mutations rejected, drift + determinism hold)")
     return 0
 
 

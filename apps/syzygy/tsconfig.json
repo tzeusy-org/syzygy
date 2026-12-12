@@ -5,7 +5,28 @@
     "outDir": "dist",
     "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
-  "include": ["src"],
-  "exclude": ["src/**/*.test.ts"],
-  "references": [{ "path": "../../packages/cap1-daemon" }, { "path": "../../packages/http-host" }, { "path": "../../packages/polaris-dossier" }, { "path": "../three-surface-poc" }]
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.testkit.ts"
+  ],
+  "references": [
+    {
+      "path": "../../packages/cap1-daemon"
+    },
+    {
+      "path": "../../packages/http-host"
+    },
+    {
+      "path": "../../packages/polaris-explanation"
+    },
+    {
+      "path": "../../packages/support"
+    },
+    {
+      "path": "../../packages/three-surface-poc-core"
+    }
+  ]
 }

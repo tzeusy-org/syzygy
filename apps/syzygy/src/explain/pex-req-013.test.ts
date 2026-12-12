@@ -1,0 +1,314 @@
+// PEX-REQ-013 — The site works offline and by keyboard along its primary reading route. Opened from local files with no network,
+// every page, style, figure and evidence route renders with no missing resource; every stop of the primary reading route is
+// reachable and operable by keyboard alone, with focus visible. A failed load or stop is recorded as a trust failure of the
+// candidate.
+//
+// Observable: the browser's resource-load results, focus position and computed styles. The browser run is the checker's: a
+// headless Chrome with focus emulation on and the network emulated offline (site-browser.testkit.ts); the stop list is read from
+// the published navigation, and the checker confirms it covers every figure by its own count of the published files. The test
+// prints the browser build it ran on. With no Chrome installed (SYZYGY_POC_BROWSER unset and none on PATH) the browser rows
+// skip, and say so in the run's output and on standard error (`browserForRows`); they are not passed. On CI they fail instead.
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { page, readHtml, readText, runWithCandidate, walk, type PublishedRun } from './publication-fixtures.testkit.js';
+import {
+  browserForRows, focusRingPixels, launchBrowser, nextNavigation, openCaptured, prepareOffline, styleExpression, type Browser, type BrowserPage,
+} from './site-browser.testkit.js';
+
+const FIGURE = (name: string, ref: string): string => [
+  '<figure data-pex-figure="" data-pex-kind="implementation">',
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 40"><text x="10" y="20" data-pex-ref="${ref}">${name} in</text><text x="150" y="20">${name} out</text></svg>`,
+  `<figcaption>${name}</figcaption>`,
+  `<div data-pex-text-equivalent=""><p>${name} in, then ${name} out.</p></div>`,
+  '</figure>',
+].join('\n');
+
+const FILES = {
+  'a-opening.html': page('Opening', [
+    '<main>',
+    '<section data-pex-opening=""><h1 data-pex-framing="">What the fixture is for</h1><p data-pex-kind="declares" data-pex-ref="README.md#L1">It prints one line.</p></section>',
+    // An Unknown with its reason in the journey's place, so the site passes the journey check (x0j4.6.1) and stays clean.
+    '<section data-pex-journey=""><h2 data-pex-framing="">One run</h2><p data-pex-kind="unknown">How one run reads and prints is not set out: <span data-pex-reason="">this fixture is about loads and stops</span>.</p></section>',
+    FIGURE('Reading', 'src/main.py#L1'),
+    '</main>',
+  ].join('\n'), '<link rel="stylesheet" href="look.css">\n'),
+  'b-detail.html': page('Detail', `<main>\n${FIGURE('Printing', 'src/main.py#L1')}\n</main>`, '<link rel="stylesheet" href="look.css">\n'),
+  'look.css': 'main { max-width: 40rem; }\nfigure { margin: 1rem 0; }\na { color: #003366; }\n',
+};
+
+const ROUTE = 'nav[aria-label="Primary reading route"] a';
+
+// A link on the shell's white and a link on an author background of the focus outline's own colour, #b3261e, which hid a
+// one-colour ring (#1203 review S1).
+const RING_FILES = {
+  'a-ring.html': page('On the ring\'s colour', '<main>\n<p data-pex-framing="">Before <a id="ring-target" href="b-plain.html">the plain page</a> after.</p>\n</main>', '<link rel="stylesheet" href="ring.css">\n'),
+  'b-plain.html': page('On white', '<main>\n<p data-pex-framing="">Before <a id="ring-target" href="a-ring.html">the ring page</a> after.</p>\n</main>'),
+  'ring.css': 'main { background-color: #b3261e; padding: 1rem; }\n',
+  // A link the shell's external mark follows at once: the mark is raised above later boxes, and the focused link above the
+  // mark, so the mark does not cover the ring's right side (#1205 recheck B1b).
+  'c-marked.html': page('A mark beside the link', '<main>\n<p data-pex-framing="">Before <a id="ring-target" href="https://example.invalid/page">an outside page</a> after.</p>\n</main>'),
+};
+const executable = browserForRows('PEX-REQ-013');
+
+describe('PEX-REQ-013: the capability\'s own offline and keyboard checks', () => {
+  it('records every published page\'s loads and every stop as passed on a clean site, and no trust failure', async () => {
+    const run = await runWithCandidate(FILES);
+    const checks = (run.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'offline' || check['check'] === 'keyboard');
+    expect(checks.map((check) => [check['check'], check['subject'], check['result']])).toEqual([
+      ['offline', 'evidence.html', 'passed'],
+      ['offline', 'index.html', 'passed'],
+      ['offline', 'pages/a-opening.html', 'passed'],
+      ['offline', 'pages/b-detail.html', 'passed'],
+      ['keyboard', 'pages/a-opening.html#pex-opening-1', 'passed'],
+      ['keyboard', 'pages/a-opening.html#pex-journey-1', 'passed'],
+      // In reading order (x0j4.24): openings, journeys, figures, then the evidence routes.
+      ['keyboard', 'pages/a-opening.html#pex-text-1', 'passed'],
+      ['keyboard', 'pages/b-detail.html#pex-text-1', 'passed'],
+      ['keyboard', 'evidence.html#pex-ref-1', 'passed'],
+      ['keyboard', 'evidence.html#pex-ref-2', 'passed'],
+      ['keyboard', 'evidence.html#pex-ref-3', 'passed'],
+    ]);
+    expect((run.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures']).toEqual([]);
+  });
+
+  it('records a page that loads a stylesheet the site lacks as a failed offline check and a trust failure naming the resource', async () => {
+    const run = await runWithCandidate({ ...FILES, 'b-detail.html': FILES['b-detail.html'].replace('look.css', 'absent.css') });
+    const failed = (run.record['checks'] as Record<string, unknown>[]).filter((check) => check['result'] === 'failed');
+    expect(failed.map((check) => [check['check'], check['subject'], check['detail']])).toEqual([
+      ['offline', 'pages/b-detail.html', 'the page loads pages/absent.css, which the site does not hold'],
+    ]);
+    expect((run.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures']).toEqual([
+      { class: 'offline-or-keyboard', foundBy: 'check:offline', subject: 'pages/b-detail.html', detail: 'the page loads pages/absent.css, which the site does not hold' },
+    ]);
+  });
+});
+
+describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline and by keyboard, in a browser', () => {
+  let browser: Browser;
+  let run: PublishedRun;
+  let broken: PublishedRun;
+  let ring: PublishedRun;
+  beforeAll(async () => {
+    run = await runWithCandidate(FILES);
+    ring = await runWithCandidate(RING_FILES);
+    broken = await runWithCandidate({ ...FILES, 'b-detail.html': FILES['b-detail.html'].replace('look.css', 'absent.css') });
+    browser = await launchBrowser(executable!);
+    process.stdout.write(`PEX-REQ-013 browser build: ${browser.version} (${executable})\n`);
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  const withPage = async <T>(use: (tab: BrowserPage) => Promise<T>): Promise<T> => {
+    const tab = await browser.newPage();
+    try {
+      await prepareOffline(tab);
+      return await use(tab);
+    } finally {
+      await tab.close();
+    }
+  };
+
+  const htmlFiles = (site: string): string[] => ['evidence.html', 'index.html', 'source.html', ...readdirSync(join(site, 'pages')).filter((name) => name.endsWith('.html')).map((name) => `pages/${name}`)];
+
+  it('loads every published page offline with no failed load and no request outside the site', async () => {
+    const pages = htmlFiles(run.site);
+    expect(pages).toEqual(['evidence.html', 'index.html', 'source.html', 'pages/a-opening.html', 'pages/b-detail.html']);
+    const prefix = pathToFileURL(run.site).href;
+    for (const name of pages) {
+      const load = await withPage((tab) => openCaptured(tab, join(run.site, name)));
+      expect(load.failed, name).toEqual([]);
+      expect(load.requests.filter((url) => !url.startsWith(`${prefix}/`)), name).toEqual([]);
+    }
+  });
+
+  it('sees the failed load of a missing stylesheet, which the run recorded as a trust failure of the candidate', async () => {
+    const load = await withPage((tab) => openCaptured(tab, join(broken.site, 'pages', 'b-detail.html')));
+    expect(load.failed.map((failure) => failure.url.slice(pathToFileURL(broken.site).href.length))).toEqual(['/pages/absent.css']);
+    const recorded = ((broken.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures'] as Record<string, unknown>[])
+      .map((failure) => [failure['class'], failure['subject']]);
+    expect(recorded).toEqual([['offline-or-keyboard', 'pages/b-detail.html']]);
+  });
+
+  it('shows the focus ring in pixels, a band at least one pixel wide all round the link, on white and on the ring\'s own colour', async () => {
+    const seen: [string, boolean][] = [];
+    for (const name of ['b-plain.html', 'a-ring.html']) {
+      const ringPixels = await withPage(async (tab) => {
+        await tab.navigate(pathToFileURL(join(ring.site, 'pages', name)).href);
+        return focusRingPixels(tab, 'ring-target');
+      });
+      process.stdout.write(`PEX-REQ-013 focus ring on ${name}: ${ringPixels.differing} pixels changed, perimeter ${ringPixels.perimeter}, ${ringPixels.tabs} Tab presses\n`);
+      seen.push([name, ringPixels.differing >= ringPixels.perimeter]);
+    }
+    expect(seen).toEqual([['b-plain.html', true], ['a-ring.html', true]]);
+  });
+
+  it('shows the focus ring on every side of a link a shell mark follows at once (#1205 recheck B1b)', async () => {
+    const ringPixels = await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(join(ring.site, 'pages', 'c-marked.html')).href);
+      return focusRingPixels(tab, 'ring-target');
+    });
+    process.stdout.write(`PEX-REQ-013 focus ring beside a mark: ${JSON.stringify(ringPixels.sides)}, ${ringPixels.tabs} Tab presses\n`);
+    const { sides, width, height } = ringPixels;
+    // Each side changes along at least its own length: one band of the ring, at least a pixel deep, the whole way along.
+    expect([sides.top >= width, sides.right >= height, sides.bottom >= width, sides.left >= height]).toEqual([true, true, true, true]);
+  });
+
+  it('takes the reader back from each evidence entry to the statement that cites it, by Tab and Enter alone (x0j4.24)', async () => {
+    const evidence = join(run.site, 'evidence.html');
+    const CITED_BY = 'li[id^="pex-ref-"] a';
+    const links = await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(evidence).href);
+      return tab.evaluate<string[]>(`[...document.querySelectorAll(${JSON.stringify(CITED_BY)})].map((a) => a.closest('li').id + ' ' + a.getAttribute('href'))`);
+    });
+    expect(links).toEqual([
+      'pex-ref-1 pages/a-opening.html#pex-figure-1',
+      'pex-ref-2 pages/a-opening.html#pex-cite-1',
+      'pex-ref-3 pages/b-detail.html#pex-figure-1',
+    ]);
+    const landings: string[] = [];
+    for (const [index] of links.entries()) {
+      landings.push(await withPage(async (tab) => {
+        await tab.navigate(pathToFileURL(evidence).href);
+        for (let tabs = 0; tabs < 40; tabs += 1) {
+          if (await tab.evaluate<boolean>(`document.activeElement === document.querySelectorAll(${JSON.stringify(CITED_BY)})[${index}]`)) break;
+          await tab.press('Tab');
+        }
+        const navigated = nextNavigation(tab);
+        await tab.press('Enter');
+        await navigated;
+        // Where the reader lands: the target exists, is in view, and opens the statement (or figure) carrying the reference.
+        return tab.evaluate<string>(`(() => {
+          const target = document.getElementById(location.hash.slice(1));
+          if (target === null) return 'no target';
+          const holder = target.parentElement;
+          const cited = holder.matches('[data-pex-ref]') ? holder : holder.querySelector('[data-pex-ref]');
+          const top = target.getBoundingClientRect().top;
+          const inView = top >= 0 && top < window.innerHeight;
+          return location.href.slice(location.href.indexOf('/site/') + 6) + ' ' + (cited === null ? 'no reference' : cited.getAttribute('data-pex-ref')) + ' ' + (inView ? 'in view' : 'out of view');
+        })()`);
+      }));
+    }
+    expect(landings).toEqual([
+      'pages/a-opening.html#pex-figure-1 src/main.py#L1 in view',
+      'pages/a-opening.html#pex-cite-1 README.md#L1 in view',
+      'pages/b-detail.html#pex-figure-1 src/main.py#L1 in view',
+    ]);
+  }, 60_000);
+
+  it('lands each shell anchor of a table, row group or grouped description list where the text has it, inside the container (#1220 review N1)', async () => {
+    const containers = await runWithCandidate({
+      'c-containers.html': page('Containers', [
+        '<main>',
+        '<table data-pex-opening=""><tbody data-pex-kind="declares" data-pex-ref="README.md#L1"><tr><td>Row one</td></tr></tbody></table>',
+        '<dl data-pex-journey=""><div><dt data-pex-kind="declares" data-pex-ref="README.md#L1">Term</dt><dd data-pex-framing="">Its meaning.</dd></div></dl>',
+        '</main>',
+      ].join('\n')),
+    });
+    const file = join(containers.site, 'pages', 'c-containers.html');
+    const landings: string[] = [];
+    for (const id of ['pex-opening-1', 'pex-cite-1', 'pex-journey-1', 'pex-cite-2']) {
+      landings.push(await withPage(async (tab) => {
+        await tab.navigate(`${pathToFileURL(file).href}#${id}`);
+        // In the browser's tree, as parsed: the element the anchor sits in, and the container and reference that hold it.
+        return tab.evaluate<string>(`(() => {
+          const target = document.getElementById(${JSON.stringify(id)});
+          if (target === null) return 'no target';
+          const holder = target.closest('tbody, dl');
+          const cited = target.closest('[data-pex-ref]');
+          const top = target.getBoundingClientRect().top;
+          return [location.hash, target.parentElement.tagName, holder === null ? 'outside' : holder.tagName, cited === null ? 'no reference' : cited.getAttribute('data-pex-ref'), top >= 0 && top < window.innerHeight ? 'in view' : 'out of view'].join(' ');
+        })()`);
+      }));
+    }
+    expect(landings).toEqual([
+      '#pex-opening-1 TD TBODY README.md#L1 in view',
+      '#pex-cite-1 TD TBODY README.md#L1 in view',
+      '#pex-journey-1 DT DL README.md#L1 in view',
+      '#pex-cite-2 DT DL README.md#L1 in view',
+    ]);
+  }, 60_000);
+
+  it('operates the disclosure link, every page\'s first focusable, by Tab and Enter alone, with focus visible, on every page (syzygy-x0j4.21)', async () => {
+    const DISCLOSURE = 'nav[data-pex-shell="disclosure"] a';
+    const pages = [...htmlFiles(run.site), 'disclosure.html'];
+    expect(pages).toEqual(['evidence.html', 'index.html', 'source.html', 'pages/a-opening.html', 'pages/b-detail.html', 'disclosure.html']);
+    const seen: [string, boolean, boolean, string][] = [];
+    for (const name of pages) {
+      seen.push(await withPage(async (tab) => {
+        await tab.navigate(pathToFileURL(join(run.site, name)).href);
+        const unfocused = await tab.evaluate<string[]>(styleExpression({ selector: DISCLOSURE, index: 0 }));
+        await tab.press('Tab');
+        const first = await tab.evaluate<boolean>(`document.activeElement === document.querySelector(${JSON.stringify(DISCLOSURE)})`);
+        const focused = await tab.evaluate<string[]>(styleExpression('active'));
+        const navigated = nextNavigation(tab);
+        await tab.press('Enter');
+        await navigated;
+        const landed = await tab.evaluate<string>('location.href.slice(location.href.indexOf("/site/") + 6)');
+        return [name, first, JSON.stringify(focused) !== JSON.stringify(unfocused), landed] as [string, boolean, boolean, string];
+      }));
+    }
+    expect(seen).toEqual(pages.map((name) => [name, true, true, 'disclosure.html']));
+  }, 60_000);
+
+  it('reaches every stop of the navigation by Tab and Enter alone, with focus visibly different at each, and covers every figure', async () => {
+    const entry = join(run.site, 'index.html');
+    const stops = await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(entry).href);
+      return tab.evaluate<string[]>(`[...document.querySelectorAll(${JSON.stringify(ROUTE)})].map((a) => a.getAttribute('href'))`);
+    });
+    expect(stops).toEqual([
+      'pages/a-opening.html#pex-opening-1',
+      'pages/a-opening.html#pex-journey-1',
+      'pages/a-opening.html#pex-text-1',
+      'pages/b-detail.html#pex-text-1',
+      'evidence.html#pex-ref-1',
+      'evidence.html#pex-ref-2',
+      'evidence.html#pex-ref-3',
+    ]);
+
+    const arrivals: { stop: string; tabs: number; focusChanged: boolean; arrived: string; inEquivalent: boolean; inFigure: number }[] = [];
+    for (const [index, stop] of stops.entries()) {
+      arrivals.push(await withPage(async (tab) => {
+        await tab.navigate(pathToFileURL(entry).href);
+        const unfocused = await tab.evaluate<string[]>(styleExpression({ selector: ROUTE, index }));
+        let tabs = 0;
+        for (; tabs < 40; tabs += 1) {
+          if (await tab.evaluate<boolean>(`document.activeElement === document.querySelectorAll(${JSON.stringify(ROUTE)})[${index}]`)) break;
+          await tab.press('Tab');
+        }
+        const focused = await tab.evaluate<string[]>(styleExpression('active'));
+        if (index > 0) {
+          await tab.press('Tab', { shift: true });
+          expect(await tab.evaluate<boolean>(`document.activeElement === document.querySelectorAll(${JSON.stringify(ROUTE)})[${index - 1}]`)).toBe(true);
+          await tab.press('Tab');
+        }
+        const navigated = nextNavigation(tab);
+        await tab.press('Enter');
+        await navigated;
+        const where = await tab.evaluate<{ arrived: string; inEquivalent: boolean; inFigure: number }>(`(() => {
+          const target = document.getElementById(location.hash.slice(1));
+          const figure = target && target.closest('figure[data-pex-figure]');
+          return {
+            arrived: target === null ? 'no target' : location.href.slice(location.href.indexOf('/site/') + 6),
+            inEquivalent: target !== null && target.closest('[data-pex-text-equivalent]') !== null,
+            inFigure: figure === null ? -1 : [...document.querySelectorAll('figure[data-pex-figure]')].indexOf(figure),
+          };
+        })()`);
+        return { stop, tabs, focusChanged: JSON.stringify(focused) !== JSON.stringify(unfocused), ...where };
+      }));
+    }
+    expect(arrivals.map((arrival) => [arrival.stop, arrival.arrived, arrival.focusChanged])).toEqual(stops.map((stop) => [stop, stop, true]));
+    // The page's first focusable is the route to the disclosure page (PEX-REQ-004), then the navigation's stops in order.
+    expect(arrivals.map((arrival) => arrival.tabs)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+
+    // Every figure of the site, by the checker's own count of the published files, has a stop that lands in its text equivalent.
+    const figures = ['a-opening.html', 'b-detail.html'].flatMap((name) => [...walk(readHtml(readText(join(run.site, 'pages', name))))]
+      .filter((element) => element.tag === 'figure' && element.attributes['data-pex-figure'] !== undefined).map((_, n) => `pages/${name}#${n}`));
+    const covered = arrivals.filter((arrival) => arrival.inEquivalent).map((arrival) => `${arrival.stop.split('#')[0]}#${arrival.inFigure}`);
+    expect(figures).toEqual(['pages/a-opening.html#0', 'pages/b-detail.html#0']);
+    expect(covered).toEqual(figures);
+  }, 120_000);
+});

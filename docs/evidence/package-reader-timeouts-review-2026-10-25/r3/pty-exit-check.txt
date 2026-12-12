@@ -1,2 +1,0 @@
-print: exit 120
-noprint: exit 129

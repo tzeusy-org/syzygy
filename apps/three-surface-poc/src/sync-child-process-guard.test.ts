@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { WORKSPACE, resolveIn, type Workspace } from '../../../packages/polaris-generation-core/src/workspace-reach.testkit.js';
+import { WORKSPACE, resolveIn, type Workspace } from '../../../packages/test-kit/src/workspace-reach.testkit.js';
 import { SYSTEM_TEST_SUFFIX, TIERS, workspaceDirectories } from '../../../vitest.tiers.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -30,13 +30,8 @@ const SHORT_COMMANDS = new Set(['git', 'mkfifo', 'bd', 'which', 'ss']);
 // command, each with why it cannot hold a worker near the 60s bound. An entry
 // that matches no call fails, so none outlives its call. Syzygy runs no
 // observed test suite (syzygy-hjuz: SEC-3, RFC5-18), so no entry may name one.
-const LAUNCHER = 'the `syzygy polaris` launcher at run time; suite tests use its pure helpers or runPolarisCli with spawnSync replaced by a fixture that starts no process';
-const EXEMPT: Readonly<Record<string, string>> = {
-  "packages/polaris-dossier/src/polaris.ts 'tmux'": LAUNCHER,
-  "packages/polaris-dossier/src/polaris.ts 'sh'": LAUNCHER,
-  "packages/polaris-dossier/src/polaris.ts claudeExecutable(": LAUNCHER,
-  "packages/polaris-dossier/src/session-view.ts 'bwrap'": 'viewProbeRefusal is called by the launcher; its reader fixture replaces spawnSync and starts no process',
-};
+// None today: the four entries this table held named the Polaris v1 launcher (archived 2026-12-07, tag polaris-v1-final).
+const EXEMPT: Readonly<Record<string, string>> = {};
 const SELF = 'apps/three-surface-poc/src/sync-child-process-guard.test.ts';
 const SYNC_FUNCTIONS = ['execFileSync', 'execSync', 'spawnSync'];
 const MODULE_SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g;
@@ -190,10 +185,9 @@ describe('suite child processes and the vitest worker RPC', () => {
     const modules = importClosure(tests, (path) => sources.get(path));
     // Every workspace package's tests, in every tier, are scanned.
     expect(roots.length).toBeGreaterThanOrEqual(7);
-    expect(roots).toEqual(expect.arrayContaining(['packages/polaris-dossier/src/', 'packages/polaris-generation-consent/src/']));
-    // The workspaces with no test file here are the only roots left unscanned: the daemon entry app, and cap1-system (system
-    // tests only).
-    expect(roots.filter((root) => !tests.some((path) => path.startsWith(root)))).toEqual(['packages/cap1-system/src/', 'apps/syzygy/src/']);
+    expect(roots).toEqual(expect.arrayContaining(['packages/http-host/src/', 'packages/three-surface-poc-core/src/']));
+    // The workspace with no test file here is the only root left unscanned: cap1-system (system tests only).
+    expect(roots.filter((root) => !tests.some((path) => path.startsWith(root)))).toEqual(['packages/cap1-system/src/']);
     expect(tests.length).toBeGreaterThan(100);
     expect(tests).toContain(SELF);
     expect(modules.length).toBeGreaterThan(tests.length + 100);

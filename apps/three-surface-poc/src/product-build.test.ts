@@ -7,7 +7,7 @@ import { tempDir } from '@syzygy/test-kit';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { ROOT, readModule, resolve } from '../../../packages/polaris-generation-core/src/workspace-reach.testkit.js';
+import { ROOT, readModule, resolve } from '../../../packages/test-kit/src/workspace-reach.testkit.js';
 
 // syzygy-bpyt.4.2: `npm run build` emits the product, with no test and no test-support module but two kits a reader takes from
 // dist, and `npm run typecheck` is the one program that reads the tests. TypeScript emits every module of the project in the
@@ -21,20 +21,16 @@ const TEST = /\.test\.ts$/u;
 const KIT = /\.testkit\.ts$/u;
 const isTestSupport = (path: string): boolean => TEST.test(path) || KIT.test(path);
 // The kits the product build keeps, each for the reader that takes it from dist.
-const BUILT_KITS = {
-  'packages/polaris-dossier/src/full-run.testkit.ts': 'scripts/dossier_scale_measure.mjs imports its dist',
-  'packages/polaris-generation-consent/src/recorder-fixtures.testkit.ts': "the package's ./testing export re-exports it",
-};
+// None today: the two kits this table held went with the Polaris v1 packages (archived 2026-12-07, tag polaris-v1-final).
+const BUILT_KITS: Readonly<Record<string, string>> = {};
 // What each project's tsconfig.json excludes from its include, ["src"].
 const EXCLUDES: Readonly<Record<string, readonly string[]>> = {
-  'apps/syzygy': ['src/**/*.test.ts'],
+  'apps/syzygy': ['src/**/*.test.ts', 'src/**/*.testkit.ts'],
   'apps/three-surface-poc': ['src/**/*.test.ts', 'src/**/*.testkit.ts'],
   'packages/cap1-core': ['src/**/*.test.ts'],
   'packages/cap1-daemon': ['src/**/*.test.ts'],
   'packages/http-host': ['src/**/*.test.ts'],
-  'packages/polaris-dossier': ['src/**/*.test.ts', 'src/child-process.testkit.ts', 'src/fs-patch.testkit.ts', 'src/regression-hold-out.testkit.ts', 'src/screening-v8.testkit.ts'],
-  'packages/polaris-generation-consent': ['src/**/*.test.ts'],
-  'packages/polaris-generation-core': ['src/**/*.test.ts', 'src/**/*.testkit.ts'],
+  'packages/polaris-explanation': ['src/**/*.test.ts', 'src/**/*.testkit.ts'],
   'packages/support': ['src/**/*.test.ts', 'src/**/*.testkit.ts'],
   'packages/three-surface-poc-core': ['src/**/*.test.ts', 'src/**/*.testkit.ts'],
 };
@@ -82,21 +78,21 @@ describe('the product build', () => {
     // A tool runs a built module only after one of the two builds, in the same script. poc:restart replaces a running listener
     // with an identical successor from the dist that listener runs, so it builds nothing.
     const tools = scripts.filter(([, script]) => /\bnode (?:apps|packages)\/[^ ]+\/dist\//u.test(script)).map(([name, script]) => ({ name, script }));
-    expect(tools.length).toBeGreaterThanOrEqual(16);
-    expect(tools.filter(({ script }) => !/^(?:node scripts\/check_generator_install\.mjs && )?npm run build(?::poc)? --silent && node /u.test(script)).map(({ name }) => name))
+    expect(tools.length).toBeGreaterThanOrEqual(10);
+    expect(tools.filter(({ script }) => !/^npm run build(?::poc)? --silent && node /u.test(script)).map(({ name }) => name))
       .toEqual(['poc:restart']);
   });
 
-  it('emits no test and no test-support module, but the two kits a reader takes from dist', () => {
-    expect(modules.length).toBeGreaterThan(200);
+  it('emits no test and no test-support module', () => {
+    expect(modules.length).toBeGreaterThan(150);
     expect(modules.filter(isTestSupport)).toEqual(Object.keys(BUILT_KITS).sort());
   });
 
-  it('imports no test or test-support module from any module it builds, but the consent package\'s testing entry its kit', () => {
+  it('imports no test or test-support module from any module it builds', () => {
     const edges = modules.flatMap((from) => importsOf(from).map((specifier) => ({ from, to: resolve(from, specifier) })));
-    expect(edges.length).toBeGreaterThan(1000);
+    expect(edges.length).toBeGreaterThan(600);
     expect(edges.filter(({ to }) => typeof to === 'string' && isTestSupport(to)).map(({ from, to }) => `${from} imports ${to}`))
-      .toEqual(['packages/polaris-generation-consent/src/testing.ts imports packages/polaris-generation-consent/src/recorder-fixtures.testkit.ts']);
+      .toEqual([]);
   });
 });
 

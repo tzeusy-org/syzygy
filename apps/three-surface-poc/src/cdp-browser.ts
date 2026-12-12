@@ -36,8 +36,8 @@ export interface BrowserPage {
   /** Dispatches a real key press (down + up) through the browser's input pipeline. */
   press(key: KeyName, modifiers?: { readonly shift?: boolean }): Promise<void>;
   mouseMove(x: number, y: number): Promise<void>;
-  /** Emulates a CSS media type and optional color scheme. An empty media string restores the page's type. */
-  emulateMedia(media: '' | 'print' | 'screen', colorScheme?: 'light' | 'dark'): Promise<void>;
+  /** Emulates a CSS media type and optional color scheme / reduced-motion preference. An empty media string restores the page's type. */
+  emulateMedia(media: '' | 'print' | 'screen', colorScheme?: 'light' | 'dark', reducedMotion?: 'reduce' | 'no-preference'): Promise<void>;
   /** A PNG of the page region `clip` names, in CSS pixels from the document's top left, at the viewport's scale (syzygy-3efd.65). */
   screenshot(clip: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }): Promise<Uint8Array>;
   axTree(): Promise<readonly AxNode[]>;
@@ -48,6 +48,11 @@ export interface BrowserPage {
   accessibleNames(expression: string): Promise<readonly string[]>;
   /** Closes this page's target; the browser stays open for other pages. */
   close(): Promise<void>;
+  /** Sends one DevTools command to this page's session and answers its result: the domains the methods above do not wrap, such
+   * as network conditions and the debugger (syzygy-x0j4.4.3, the polaris-explanation offline and inert-publication checks). */
+  send<T>(method: string, params?: unknown): Promise<T>;
+  /** Calls `listener` with each DevTools event of this page's session, until the returned function is called. */
+  onEvent(listener: (method: string, params: unknown) => void): () => void;
 }
 
 // Test seam: exported type the tests name; production code uses it only inside this file.
@@ -155,6 +160,11 @@ class CdpConnection {
     });
   }
 
+  listen(listener: (message: CdpMessage) => void): () => void {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  }
+
   close(): void {
     for (const [id, waiter] of this.pending) {
       this.pending.delete(id);
@@ -191,6 +201,16 @@ class CdpPage implements BrowserPage {
     await this.connection.send('Target.closeTarget', { targetId: this.targetId });
   }
 
+  send<T>(method: string, params: unknown = {}): Promise<T> {
+    return this.connection.send<T>(method, params, this.sessionId);
+  }
+
+  onEvent(listener: (method: string, params: unknown) => void): () => void {
+    return this.connection.listen((message) => {
+      if (message.sessionId === this.sessionId && message.method !== undefined) listener(message.method, message.params);
+    });
+  }
+
   async setViewport(width: number, height: number): Promise<void> {
     await this.connection.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, this.sessionId);
   }
@@ -221,8 +241,11 @@ class CdpPage implements BrowserPage {
     await this.connection.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }, this.sessionId);
   }
 
-  async emulateMedia(media: '' | 'print' | 'screen', colorScheme?: 'light' | 'dark'): Promise<void> {
-    const features = colorScheme === undefined ? [] : [{ name: 'prefers-color-scheme', value: colorScheme }];
+  async emulateMedia(media: '' | 'print' | 'screen', colorScheme?: 'light' | 'dark', reducedMotion?: 'reduce' | 'no-preference'): Promise<void> {
+    const features = [
+      ...(colorScheme === undefined ? [] : [{ name: 'prefers-color-scheme', value: colorScheme }]),
+      ...(reducedMotion === undefined ? [] : [{ name: 'prefers-reduced-motion', value: reducedMotion }]),
+    ];
     await this.connection.send('Emulation.setEmulatedMedia', { media, features }, this.sessionId);
   }
 

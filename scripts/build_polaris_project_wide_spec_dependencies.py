@@ -6,18 +6,18 @@ blocks. Qualified parent requirements are resolved against another OpenSpec
 change because this additive capability builds on the signed POC requirements.
 """
 
-import hashlib
 import os
 import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_capability_1_spec_dependencies as base
+from syzygy_gov.digest import sha256_text
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CHANGE_NAME = "polaris-project-wide-butlers-model"
-CHANGE = os.path.join(ROOT, "openspec", "changes", CHANGE_NAME)
-SPEC = os.path.join(CHANGE, "specs", CHANGE_NAME, "spec.md")
+CHANGE = os.path.join(ROOT, "openspec", "specs", CHANGE_NAME)
+SPEC = os.path.join(CHANGE, "spec.md")
 OUT = os.path.join(CHANGE, "GOVERNING-DEPENDENCIES.md")
 
 REQ_RE = re.compile(r"^### Requirement: (PWB-REQ-\d{3}) — ", re.M)
@@ -29,12 +29,15 @@ def _parent_exists(parent):
     if match is None:
         return False
     change_name, requirement_id = match.groups()
-    change_dir = os.path.join(ROOT, "openspec", "changes", change_name, "specs")
-    if not os.path.isdir(change_dir):
-        return False
     heading = re.compile(
         rf"^### Requirement: {re.escape(requirement_id)}(?:\s+—|\s*$)", re.M
     )
+    promoted_spec = os.path.join(ROOT, "openspec", "specs", change_name, "spec.md")
+    if os.path.isfile(promoted_spec) and heading.search(base.read(promoted_spec)):
+        return True
+    change_dir = os.path.join(ROOT, "openspec", "changes", change_name, "specs")
+    if not os.path.isdir(change_dir):
+        return False
     for current_root, _dirs, files in os.walk(change_dir):
         for name in files:
             if name != "spec.md":
@@ -89,47 +92,15 @@ def generate(spec_text):
     requirements, errors = parse(spec_text)
     if errors:
         return None, errors
-    digest = hashlib.sha256(spec_text.encode()).hexdigest()
+    digest = sha256_text(spec_text)
     return render(requirements, digest), []
 
 
-def selftest():
-    good = """\
-### Requirement: PWB-REQ-001 — Alpha
-
-body
-
-```yaml
-warrants:
-  primary: VIS-1
-  doctrine: [VIS-1]
-  contracts: []
-  policies: []
-  decisions: []
-  topology: []
-  parent_requirements: [three-surface-poc-experience/POC-REQ-030]
-```
-"""
-    output, errors = generate(good)
-    if errors or output is None:
-        print(f"SELFTEST FAILED: qualified parent rejected: {errors}")
-        return 1
-    mutated = good.replace("POC-REQ-030", "POC-REQ-999")
-    _output, errors = generate(mutated)
-    if not errors or "does not resolve" not in " | ".join(errors):
-        print(f"SELFTEST FAILED: missing qualified parent passed: {errors}")
-        return 1
-    output2, errors2 = generate(good)
-    if errors2 or output != output2:
-        print("SELFTEST FAILED: generation is not deterministic")
-        return 1
-    print("selftest: qualified-parent success/failure and determinism hold")
-    return 0
-
-
 def main(argv):
-    if "--selftest" in argv:
-        return selftest()
+    unknown = [arg for arg in argv if arg != "--check"]
+    if unknown:
+        print(f"unknown argument(s): {' '.join(unknown)}", file=sys.stderr)
+        return 2
     check = "--check" in argv
     spec_text = base.read(SPEC)
     output, errors = generate(spec_text)

@@ -40,9 +40,9 @@ are reused where they apply.
 
 - [Delivery plan](POLARIS-GENERATOR-DELIVERY.md)
 - [Frozen source manifest](../evidence/polaris-generator-review-subject-2026-09-12.json)
-- [Output design acceptance](../../openspec/changes/polaris-manifesto-generation/DESIGN-ACCEPTANCE.md)
-- [Execution phases and completion criteria](../../openspec/changes/polaris-manifesto-generation/EXECUTION-PHASES.md)
-- [Proposed applicability scope](../../openspec/changes/polaris-manifesto-generation/APPLICABILITY-DECISIONS.md)
+- [Output design acceptance](../../openspec/changes/archive/polaris-v1/polaris-manifesto-generation/DESIGN-ACCEPTANCE.md)
+- [Execution phases and completion criteria](../../openspec/changes/archive/polaris-v1/polaris-manifesto-generation/EXECUTION-PHASES.md)
+- [Proposed applicability scope](../../openspec/changes/archive/polaris-v1/polaris-manifesto-generation/APPLICABILITY-DECISIONS.md)
 
 ## Exact approval
 

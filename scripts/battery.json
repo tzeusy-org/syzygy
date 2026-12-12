@@ -1,0 +1,105 @@
+{
+  "schema": "syzygy-governance-battery/1",
+  "note": "Single canonical definition of the governance verification battery (GT-4, syzygy-bpyt.2.4; compacted under COMPACT-02). Executed locally and in .github/workflows/governance-docs.yml via python3 scripts/run_battery.py.",
+  "stages": [
+    {
+      "name": "core-governance",
+      "description": "Repository-wide governance rules, merge-conflict delimiters, and the unified scripts/tests unittest suite",
+      "commands": [
+        {
+          "name": "check_governance",
+          "command": "python3 scripts/check_governance.py"
+        },
+        {
+          "name": "check_merge_conflict_markers",
+          "command": "python3 scripts/check_merge_conflict_markers.py"
+        },
+        {
+          "name": "scripts_unittest_suite",
+          "command": "python3 -m unittest discover -s scripts/tests"
+        }
+      ]
+    },
+    {
+      "name": "specs-and-guards",
+      "description": "OpenSpec dependency unions, Polaris explanation invariants, and live daemon/compression ceiling guards",
+      "commands": [
+        {
+          "name": "build_capability_1_spec_dependencies_check",
+          "command": "python3 scripts/build_capability_1_spec_dependencies.py --check"
+        },
+        {
+          "name": "build_polaris_project_wide_contract_coverage_check",
+          "command": "python3 scripts/build_polaris_project_wide_contract_coverage.py --check"
+        },
+        {
+          "name": "build_polaris_project_wide_spec_dependencies_check",
+          "command": "python3 scripts/build_polaris_project_wide_spec_dependencies.py --check"
+        },
+        {
+          "name": "check_polaris_response_ceiling_reading_check",
+          "command": "python3 scripts/check_polaris_response_ceiling_reading.py --check"
+        },
+        {
+          "name": "build_three_surface_poc_spec_dependencies_check",
+          "command": "python3 scripts/build_three_surface_poc_spec_dependencies.py --check"
+        },
+        {
+          "name": "check_polaris_explanation_spec",
+          "command": "python3 scripts/check_polaris_explanation_spec.py"
+        },
+        {
+          "name": "build_polaris_explanation_spec_dependencies_check",
+          "command": "python3 scripts/build_polaris_explanation_spec_dependencies.py --check"
+        }
+      ]
+    },
+    {
+      "name": "docs-and-registers",
+      "description": "Directive register and project status current-state page",
+      "commands": [
+        {
+          "name": "build_directive_register_check",
+          "command": "python3 scripts/build_directive_register.py --check"
+        },
+        {
+          "name": "build_project_status_check",
+          "command": "python3 scripts/build_project_status.py --check"
+        }
+      ]
+    },
+    {
+      "name": "launch-administration",
+      "description": "Structured launch-administration validator and renderer fixtures and dry-run record",
+      "commands": [
+        {
+          "name": "validate_launch_administration_selftest",
+          "command": "python3 scripts/validate_launch_administration.py --selftest"
+        },
+        {
+          "name": "render_launch_administration_selftest",
+          "command": "python3 scripts/render_launch_administration.py --selftest"
+        },
+        {
+          "name": "validate_launch_administration_dry_run",
+          "command": "python3 scripts/validate_launch_administration.py scripts/fixtures/DRY-RUN-ADMINISTRATION.json"
+        },
+        {
+          "name": "render_launch_administration_dry_run_check",
+          "command": "python3 scripts/render_launch_administration.py scripts/fixtures/DRY-RUN-ADMINISTRATION.json --check"
+        }
+      ]
+    },
+    {
+      "name": "orientation",
+      "description": "Orientation commands (non-failing context printed alongside the battery)",
+      "commands": [
+        {
+          "name": "doctrine_tags",
+          "command": "git tag --list 'doctrine-*'",
+          "kind": "orientation"
+        }
+      ]
+    }
+  ]
+}

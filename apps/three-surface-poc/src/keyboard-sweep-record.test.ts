@@ -32,11 +32,11 @@ describe('keyboard sweep arguments (syzygy-buzg)', () => {
     });
   });
 
-  it('writes to --out and creates only its directory; the dated default goes under docs/evidence (syzygy-7dch)', () => {
+  it('writes to --out and creates only its directory; the dated default goes under git-ignored .syzygy/local/evidence (syzygy-7dch, COMPACT-03)', () => {
     expect(keyboardSweepOutput({ date: undefined, out: '/tmp/x/sweep.json' }, '2026-10-04')).toEqual({ file: '/tmp/x/sweep.json', directory: '/tmp/x' });
     expect(keyboardSweepOutput({ date: '2026-10-04-b', out: 'scratch/r.json' }, '2026-10-05')).toEqual({ file: 'scratch/r.json', directory: 'scratch' });
-    expect(keyboardSweepOutput({ date: undefined, out: undefined }, '2026-10-04')).toEqual({ file: 'docs/evidence/polaris-keyboard-sweep-2026-10-04.json', directory: 'docs/evidence' });
-    expect(keyboardSweepOutput({ date: '2026-10-04-b', out: undefined }, '2026-10-05')).toEqual({ file: 'docs/evidence/polaris-keyboard-sweep-2026-10-04-b.json', directory: 'docs/evidence' });
+    expect(keyboardSweepOutput({ date: undefined, out: undefined }, '2026-10-04')).toEqual({ file: '.syzygy/local/evidence/polaris-keyboard-sweep-2026-10-04.json', directory: '.syzygy/local/evidence' });
+    expect(keyboardSweepOutput({ date: '2026-10-04-b', out: undefined }, '2026-10-05')).toEqual({ file: '.syzygy/local/evidence/polaris-keyboard-sweep-2026-10-04-b.json', directory: '.syzygy/local/evidence' });
   });
 });
 

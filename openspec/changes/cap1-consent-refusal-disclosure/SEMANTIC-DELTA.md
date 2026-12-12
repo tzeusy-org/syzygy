@@ -2,10 +2,10 @@
 
 This behavior-changing candidate proposes one complete MODIFIED block for
 CAP1-REQ-046. It composes over the
-[P-109 v1.0 adoption](../cap1-trusted-bootstrap-consent/ADOPTION.md) at
+[P-109 v1.0 adoption](../archive/2026-12-11-cap1-trusted-bootstrap-consent/ADOPTION.md) at
 actual main commit `fd485fcc22f376413d2ac02bd5b81f546723486b`. The adopted
-[effective overlay specification](../cap1-trusted-bootstrap-consent/specs/project-registration-and-honest-shape-visibility/spec.md)
-has SHA-256 `359ff741742902f0b07bbf1b4ec9aa997d17145cd56805fb49d6e683a12776e7`.
+[effective capability specification](../../specs/project-registration-and-honest-shape-visibility/spec.md) (archived overlay at
+[`cap1-trusted-bootstrap-consent`](../archive/2026-12-11-cap1-trusted-bootstrap-consent/specs/project-registration-and-honest-shape-visibility/spec.md), SHA-256 `359ff741742902f0b07bbf1b4ec9aa997d17145cd56805fb49d6e683a12776e7`).
 
 | Subject | Current predecessor | Candidate |
 | --- | --- | --- |

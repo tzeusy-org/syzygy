@@ -53,8 +53,8 @@ behavior is **[target]**; draft-RFC citations bind nothing until their acts.
 - **[target]** marks target-state elements: things these diagrams commit to
   as intended shape but which do not exist.
   - The diagram baseline describes pre-implementation targets. The
-    dossier path notes in [view 03](03-kernel-and-surfaces.md#polaris-dossier-placement)
-    name observed source paths. See [PROJECT-STATUS](../../../PROJECT-STATUS.md)
+    explanation placement notes in [view 03](03-kernel-and-surfaces.md#polaris-explanation-placement)
+    name target source paths. See [PROJECT-STATUS](../../../PROJECT-STATUS.md)
     for current implementation evidence.
   - Each file's closing section says precisely what is target versus already
     true: adopted doctrine, recorded decisions, the existing

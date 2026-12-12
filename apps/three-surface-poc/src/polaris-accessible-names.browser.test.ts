@@ -221,6 +221,8 @@ describe('PWB-REQ-016 whole-surface page list (pure)', () => {
       screenshot: unexpected,
       axTree: unexpected,
       close: unexpected,
+      send: unexpected,
+      onEvent: () => { throw new Error('unexpected browser operation in this fixture'); },
     };
     const sweep = sweepPolarisNamesAndHeadings(
       page, 'http://fixture.invalid', { evaluation: EVALUATION, projectShape: { kind: 'observed', sources } }, '/polaris', '/polaris/source',
@@ -398,6 +400,8 @@ describe.skipIf(executable === undefined)('PWB-REQ-016 names and headings in a r
           screenshot: tab.screenshot.bind(tab),
           axTree: tab.axTree.bind(tab),
           close: tab.close.bind(tab),
+          send: tab.send.bind(tab),
+          onEvent: tab.onEvent.bind(tab),
         };
         const sweep = sweepPolarisNamesAndHeadings(controlled, baseUrl, answer, '/polaris', '/polaris/source', async (url) => (await fetch(url)).status);
         if (phase === 'no-replacement') {

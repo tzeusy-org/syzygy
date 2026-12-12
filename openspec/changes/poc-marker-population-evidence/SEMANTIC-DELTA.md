@@ -3,7 +3,7 @@
 Class is behavior-changing for the conformance oracle. Both proposed
 MODIFIED blocks carry the complete current P-108 requirements, including
 their existing scenarios and each warrant. The source of record for both
-blocks is the adopted [Three-Surface POC specification](../three-surface-poc-experience/specs/three-surface-poc-experience/spec.md).
+blocks is the adopted [Three-Surface POC specification](../../specs/three-surface-poc-experience/spec.md).
 
 | Requirement | Proposed obligation |
 | --- | --- |
@@ -12,8 +12,8 @@ blocks is the adopted [Three-Surface POC specification](../three-surface-poc-exp
 
 ## Same logical change at adoption
 
-- Reconcile the affected marked-only RFC1-26 and RFC2-25 rows in [contract coverage](../three-surface-poc-experience/CONTRACT-COVERAGE.md) against the revised oracle evidence limit. Keep the existing unmarked-rendering dispositions distinct.
-- Regenerate [governing dependencies](../three-surface-poc-experience/GOVERNING-DEPENDENCIES.md) with the POC-REQ-055 VIS-2 and RFC2-24 links. Review the [current proposal](../three-surface-poc-experience/proposal.md) and current specification routing for any reliance on the superseded oracle wording.
+- Reconcile the affected marked-only RFC1-26 and RFC2-25 rows in [contract coverage](../../specs/three-surface-poc-experience/CONTRACT-COVERAGE.md) against the revised oracle evidence limit. Keep the existing unmarked-rendering dispositions distinct.
+- Regenerate [governing dependencies](../../specs/three-surface-poc-experience/GOVERNING-DEPENDENCIES.md) with the POC-REQ-055 VIS-2 and RFC2-24 links. Review the [archived proposal](../archive/2026-12-11-three-surface-poc-experience/proposal.md) and current specification routing for any reliance on the superseded oracle wording.
 - Carry the marker declaration, independent fixture expectations and evidenced oracle behavior through the same logical change, subject to the governing implementation and review rules at adoption. Record the effective composition and version under VIS-4 and CC-SPEC-10. Preserve the signed P-108 record and separately authorized delivery scope.
 
 The scope above governs a future adoption. The current package freezes

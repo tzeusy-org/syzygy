@@ -2,8 +2,9 @@
 
 This charter states what Trajectory's first specification of record is
 meant to cover. It is the `FIRST_SPEC_CANDIDATE` of the launch gate whose
-parameters are in `PARAMETERS.md` beside it. It is a draft for the gate to
-judge, not a specification and not an adoption.
+parameters are in `PARAMETERS.md` beside it. It is a working charter, not
+a specification and not an adoption. "Launch gate" below says what the
+gate's three administrations settled and where the open findings go.
 
 **Commission** is the effect on the approved Proposal and scheduler that
 RFC1-29 defines, including the immutable Commission record. **Materialize**
@@ -35,15 +36,23 @@ Recording a dispatch preserves evidence of the commission and its warrant.
 - **Coverage:** each observable consequence in RFC-0008's coverage scope
   maps to an adopted requirement or scenario, or to a reviewed and adopted
   N/A judgment in `decisions/` (RFC8-32, VIS-4).
+- **Starting point:** version 1 restates what the POC's Trajectory already
+  does and tightens it. [Observed] The eleven superseded POC requirements
+  carry 38 scenarios in the adopted POC specification. Version 1 designs
+  no new architecture; it adds what G2 to G4 need and nothing else.
+- **Size:** version 1 holds at most 60 scenarios: the 38 inherited and at
+  most 22 new. A later version that passes 60 states, in its adoption row,
+  the reader or agent observation that each added scenario answers. A
+  scenario with no such observation is not added.
+- **One writer:** one session at a time amends this specification. A
+  second session that needs a change hands it to the session holding the
+  specification's open bead; it does not open a parallel version.
 
 ## Prerequisites
 
-The first specification takes these shape prerequisites from the installed
-contracts. The schemas and starting mapping remain specification deliverables.
-Adoption and implementation are later steps. The archived assessment of
-`95c09387` retains its **NOT READY** verdict. The launch gate judges the
-repaired shape at its own identified subject.
-[Archived assessment](../../reviews/trajectory-launch-gate/LG-2026-12-06-95c09387-RAW.md).
+[Observed] The installed contracts settle the first specification's shape
+prerequisites. The schemas and the starting mapping remain deliverables of
+the specification. Their adoption and implementation are later steps.
 
 1. RFC3-24 and RFC-0008 §7 delegate the plan, queue, commission and
    compaction schemas to the adopted Trajectory specification (A-401).
@@ -68,10 +77,42 @@ normalized liveness and its absences. RFC8-20 governs V0 capture and
 display, and the V1 telemetry boundary. The first specification
 uses these contract choices and identifies their observable scenarios.
 
+## Baseline and win rule
+
+Trajectory is worth building only if it beats what the owner and the
+agents already use. The baseline and the rule are fixed here, before any
+run, and are not changed to suit a result.
+
+- **Baseline.** The same five questions of G1, asked of Butlers at one
+  named evaluation, answered with the tools in use today: `bd` for work
+  items, `gh pr list` for hosted changes and `git log` for commits. For
+  the agent consumer, the baseline is the beads coordinator ranking with
+  its own `bd ready` query.
+- **Measures.** For the owner: the time to answer the five questions, and
+  how many answers are correct against a key written from the sources
+  before either arm is read. For the coordinator: whether its chosen next
+  item is eligible and warranted, judged against the same key.
+- **Win rule.** Trajectory wins a measure when it is no slower and no less
+  correct than the baseline, and better on at least one of the two. An
+  answer Trajectory renders as Unknown with its reason counts as correct
+  when the key says the evidence is absent, and as wrong when the key
+  holds the answer.
+- **If Trajectory does not win.** The finding goes to the owner with both
+  arms' records. The specification is re-scoped to the answers where it
+  wins, or stopped. No requirement is added to recover a lost measure.
+- **When.** Once on the POC's Trajectory before version 1 is written,
+  which gives the figure version 1 must not fall below, and again at each
+  goal's acceptance.
+
 ## Goals, in order
 
 Each goal is accepted or rejected on its own; a later goal never decides an
 earlier one.
+
+A figure Trajectory computes is shown only when a reader can check it
+against a named source at the named evaluation. A figure with no such
+route renders as Unknown with its reason (VIS-2). No goal is met by an
+aggregate nobody can verify.
 
 - **G1 — Five answers for every observed project.** What remains, what is
   running, what changed, what it cost, and whether the result was verified
@@ -88,15 +129,25 @@ earlier one.
   visible with reason and route (RFC8-19/22/24). Every qualifying account
   view, human or machine, pins its Unknown-provenance work under RFC8-23.
   Ordinary boards may filter it and disclose the count hidden.
-- **G2 — Dispatched work carries its intent.** When work is commissioned
-  from an adopted spec delta, its Commission record under `.syzygy/work/`
-  carries the work identity and the pinned warranted intent revision,
-  including a route to the requirement (RFC1-29, RFC8-10). Work no record
-  explains follows prerequisite 3 and the orphan distinction in RFC8-23.
-  Depends on prerequisites 1, 2, 3 and 5. *If G2 is rejected,* G1 survives
-  with Unknown warrants where no admissible link exists.
+- **G2 — Work shows the intent it names.** Trajectory joins a work item
+  to a requirement from what normal dispatch already leaves behind: an
+  exact requirement identifier, or the tracker's own specification field,
+  in the work item's record, resolved against the specifications at the
+  observed revision. Each join renders as a citation the item makes,
+  [Observed], with a route to the requirement. It is never rendered as a
+  Commission or as a verdict. An item with no resolving citation keeps its
+  governing intent Unknown, with the reason, and the page states how many
+  items are covered. Reading a tracker field follows the existing secret
+  screening unchanged (SEC-5); the specification names the fields read.
+  The Commission record (RFC1-29, RFC8-10) stays the only record that
+  commission occurred. G3 exercises one; version 1 does not require one
+  of every dispatch. Work no record explains follows prerequisite 3 and
+  the orphan distinction in RFC8-23. Depends on prerequisite 3. *If G2 is
+  rejected,* G1 survives with Unknown warrants where no admissible link
+  exists.
 - **G3 — The V0 work-axis slice, end to end.** From one adopted spec delta,
-  one work item is dispatched and recorded (G2), a worker materializes it,
+  one work item is dispatched and recorded by its Commission record
+  (RFC1-29, RFC8-10; prerequisites 1, 2 and 5), a worker materializes it,
   and Trajectory shows the item, its warrant, its commits and the
   verification evidence that exists, with no verdict. This is v1.md's
   V0 mandatory work-axis propagation proof. G2 is its acceptance dependency.
@@ -152,17 +203,39 @@ earlier one.
 ## Riskiest assumption, tested first
 
 The thesis this surface serves fails if real fleet work cannot carry a
-recorded warrant without daily effort from the owner. G2 and G3 test that
-assumption on the proving ground first, before G4 and before any further
-presentation work. If dispatches made by agent sessions do not record their
-warrant in normal use, that finding goes to the owner as evidence against
-the approach, not as a defect to patch around.
+recorded warrant without daily effort from the owner. That assumption was
+measured on the proving ground before version 1 was written, and it does
+not hold today.
+
+[Observed] Of 176 Butlers work items closed in the 14 days to 2026-12-07,
+29 cite a requirement identifier, 18 cite one that exists in Butlers'
+specifications, 78 have a merged commit naming them and 7 have both. None
+of Butlers' 2,241 requirement headings carries an identifier
+(`docs/evidence/syzygy-oj20-9/`). [Inferred] On the same day the POC's
+Trajectory answered 2 of 10 baseline questions against 7 for `bd`, `gh`
+and `git`, and showed governing intent as Unknown for every work item
+(`docs/evidence/syzygy-oj20-10/`).
+
+What follows from it:
+
+- G2 is narrowed to what dispatch already leaves behind. Version 1 shows
+  the citations that exist and counts the rest as Unknown. It asks no
+  agent session to write a new record.
+- The covered share is the measure. The 18 of 176 is the starting figure;
+  the baseline protocol is re-run at each goal's acceptance.
+- Requirement identities in Butlers are Butlers' to add. Whether and when
+  is decided there, apart from this specification.
+- G3 still proves the Commission route once, end to end, before G4 and
+  before any further presentation work.
+
+If the covered share does not rise in normal use, that finding goes to the
+owner as evidence against the approach, not as a defect to patch around.
 
 ## Projects observed, and where acceptance rests
 
 - **Butlers, the proving ground**, already observed by the Three-Surface
   POC and on the owner's owned-repository list. G1 to G4 are accepted on
-  Butlers. G2 and G3 write their dispatch records into Butlers' own
+  Butlers. G3 writes its Commission record into Butlers' own
   `.syzygy/work/` (VIS-5: Syzygy writes only within `openspec/**` and
   `.syzygy/**`).
 - **Syzygy's own repository**, as a second demonstration only. No goal's
@@ -186,3 +259,27 @@ the approach, not as a defect to patch around.
 - Editing or dispatching work from the Trajectory page itself.
 - Mission Control and the deferred waves C1, C2, D1 and D2.
 - Multi-user use.
+
+## Launch gate
+
+[Observed] The gate was administered three times, on `60754c05`,
+`022ba094` and `95c09387`, and returned NOT READY each time, with 18, 9
+and 8 questions Not met (`TREND.md`). The full instrument is not
+administered a fourth time. A review gates nothing (VIS-4); the findings
+of administration 3 are routed as follows.
+
+- **The normalized-state overlap (E2, E3)** is settled by prerequisite 6.
+  A covered claim with recent progress and an admitted same-item merge
+  projects as `merged` in V0. Both channels retain the claim, signal and
+  distinct chain evidence. The [semantic delta](E2-E3-NORMALIZED-STATE-DELTA.md)
+  records the assessor's case and the limits of the model evidence.
+- **The reading-route and attribution findings (C1, C3, C4, D3, D4, F4)**
+  concern the Overview, the README, the task router, RFC7-25 and
+  RFC3-16(a). None is about Trajectory. They are repaired as ordinary
+  hygiene and do not hold the specification.
+- **The Unknowns (A6, F1, F2, F3)** ask for evidence this charter now
+  supplies in part: "Size" bounds the specification, and the spike and the
+  baseline run produce the first observed records. The rest stay Unknown.
+
+Version 1 gets one fresh review when it is written, is repaired once and
+is adopted (CC-REV-2). The spike and the baseline run come first.

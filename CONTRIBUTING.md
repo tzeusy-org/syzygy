@@ -113,7 +113,7 @@ See [repository scripts](scripts/README.md) for the Python governance tools.
 |---|---|---|
 | `npm test` | one complete **unit** run in a fresh private TMPDIR, with a post-run leak check | node, python3 with pidfd support, Linux `/proc` |
 | `npm run check` | `npm run typecheck`, then `npm test` | node, python3 with pidfd support, Linux `/proc` |
-| `npm run test:integration` | bounded TMPDIR-driver selftests, then the **integration** tier | git, python3 with pidfd support, Linux `/proc` |
+| `npm run test:integration` | bounded TMPDIR-driver selftests, then the **integration** tier | git, python3 with pidfd support, Linux `/proc`, bubblewrap at `/usr/bin/bwrap` able to make a user namespace |
 | `npm run test:e2e` | the **e2e** tier, then the system tests (`npm run test:system`, which builds first) | Chrome or Chromium, strace, git, npm |
 | `npm run check:all` | `check`, `test:tiers`, `test:integration`, `test:e2e`, then the governance battery (`npm run check:battery`) | all of the above |
 | `npm run test:live` | the **live** tier: operator-run, skips unless `SYZYGY_POC_BUTLERS_REPO` names a real repository | a Butlers checkout |
@@ -135,7 +135,11 @@ See [repository scripts](scripts/README.md) for the Python governance tools.
   cleanliness gate. Focused development runs use `npx --no-install vitest run
   --project <tier> <file>` directly.
 - **Integration** may use git, a real tree, loopback servers, python recorders
-  and other child processes.
+  and other child processes. The session runner's real launcher runs its stub
+  tool inside bubblewrap, as it runs the session tool (`syzygy-x0j4.28`); on a
+  host where AppArmor restricts unprivileged user namespaces, bwrap needs the
+  distribution's `bwrap-userns-restrict` profile, or the restriction lifted (the
+  CI job does that on its throwaway runner).
 - **e2e** drives a browser, builds or installs in a clone, traces with strace
   or runs the compiled daemon (the `*.system.test.ts` files under
   `packages/cap1-system`, which keep their own config).
@@ -180,9 +184,10 @@ See [repository scripts](scripts/README.md) for the Python governance tools.
   then the integration and e2e jobs in parallel; the job named `node` (the
   required check) passes only when all three passed.
 - **What `check:all` leaves to CI:** the node-segment-rules pin and the egress
-  and Redis-observation builders, which `node-ci` runs in its unit job, and
-  `governance-docs.yml`, whose battery `check:battery` reads from
-  `PROJECT-STATUS.md` ("How to verify this page") and never copies.
+  and Redis-observation builders, which `node-ci` runs in its unit job.
+  `governance-docs.yml` and `npm run check:battery` both run the single
+  canonical battery defined in `scripts/battery.json` via
+  `python3 scripts/run_battery.py`.
 
 ### Adoption collision preflight
 
@@ -219,7 +224,7 @@ effective-spec composition and acceptance of the merged tree. The preflight
 leaves the checkout, refs and tags as they were.
 
 ```sh
-python3 -B scripts/test_adoption_collisions.py
+python3 -B scripts/tests/test_adoption_collisions.py
 ```
 
 ### CI time budget
@@ -247,71 +252,6 @@ The clock is the slowest job of a workflow, not the sum of its steps.
 - **Measure, then place.** Step durations come from the run's job record
   (`gh api repos/<owner>/<repo>/actions/jobs/<id>`); cite them when moving a
   check between jobs.
-
-## Changing the dossier brief, draft schema or renderer
-
-Review practice, adopted by agents under VIS-4 (the row is in
-`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`). The reporting rule gates
-no merge; the hold-out test and the seven checks fail CI like any other
-check.
-
-A change to what a Polaris dossier author is told, may write or is rendered
-as reports the comprehension regression in its pull request. That is a change
-to `packages/polaris-dossier/src/brief.ts` (and the brief version), to
-`packages/polaris-dossier/src/draft-schema.ts`, or to a renderer:
-`packages/polaris-dossier/src/render.ts` and the `dossier-render*.ts` files
-under `apps/three-surface-poc/src/polaris-generation/`.
-
-1. **Report the reader's share before and after.** On at least one stored run
-   rendered again, or one new run, give the share of required facts a fresh
-   reader recovers from the dossier, overall and for each of the six question
-   kinds (purpose, structure, mechanism, rationale, change, limits), before
-   the change and after it. The steps and commands are in
-   `docs/evidence/pursuit-2026-11-21b/pilot/README.md`; the kept arms there
-   are the "before" for a stored run.
-2. **Explain a drop beyond the instrument's noise.** A point is 0.01 of
-   share. If the overall share falls by more than five points, or any kind's
-   share falls by more than one required fact (a kind has 13 to 15 facts, so
-   one fact is 6.7 to 7.7 points; a grade moves in half facts), or three or
-   more kinds each fall by a full fact, the change says why, or is repaired.
-   The last clause catches many one-fact drops in one direction, which can
-   otherwise stay under five points overall.
-3. **Do not call one result a regression, and never call one a win.**
-   [Observed] Over one repository
-   (`docs/evidence/syzygy-5dhm-127/stored-run-measures.json`,
-   `scripts/dossier_stored_run_measures.py --check`): the same stored answers
-   graded again (arms D and P four times, E three times) moved the overall
-   share by up to 3.7 points (arm D, 0.302 to 0.340) and a kind's share by up
-   to 7.7 points, one fact; a second reader of the same stored site moved the
-   overall share by 1.2 and 0.6 points (arms D and Y, E and Z) and a kind's by
-   up to 3.8; every measurement of one site together, readers and gradings,
-   spans 4.9 points overall. So five points overall sits at the edge of the
-   measured noise, and a kind moves by a whole fact without any change.
-   [Inferred] Treating facts as independent, one standard error is about five
-   points overall and about thirteen in a kind (error over the choice of
-   questions, not the repeat noise of a before/after on this key). So a drop is reported and
-   explained as a drop, and is called a regression only after it holds on two
-   runs or under a second key. The pilot is uncalibrated (one repository,
-   model readers, a model grader), so a rise is reported as a number and
-   never as evidence that a change is better.
-4. **Regression checks and blind comparison custody.** Keep the regression
-   questions and key out of authoring briefs and packets.
-   `packages/polaris-dossier/src/regression-hold-out.test.ts` fails if any
-   eight consecutive words of one of the key's 24 question texts or 81
-   required facts appear in the brief's sources, the installed agent texts or
-   the authoring kit, and `brief.test.ts` checks a rendered brief for the 24
-   question texts only. [Observed] The required facts were added to the
-   search on 2026-11-22 because they gave no hit in those files that day;
-   none is shorter than eight words. The test does not search for the model
-   answers, and a paraphrase passes it. The published Redis regression key
-   is tracked in the Syzygy checkout, which the supervised role views mount
-   read-only. Use separately frozen evaluator keys for blind comparisons.
-   Keep those keys outside every checkout, mount and packet the authoring
-   roles can read. The public question file carries opaque key identifiers,
-   digests and counts. `packages/polaris-dossier/src/question-file-hold-out.test.ts`
-   checks selected fixture role texts against synthetic keys and checks the
-   supervised view using a synthetic evaluator location. The shipped Redis
-   comparison lists are unwritten.
 
 ## Public-clone validation is part of done
 

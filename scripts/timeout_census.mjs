@@ -28,7 +28,7 @@
 // properties) is the reason of each member, recorded with `group: true`. A comment above the registration call is
 // recorded as `precedingComment` for triage and is never a reason.
 // Citation, inside a reason: a hex run of 7 to 40 characters naming a commit object in REPO, or a path starting
-// docs/evidence/ that exists at COMMIT.
+// docs/evidence/ that existed at a historical COMMIT (new routine local dumps live in git-ignored .syzygy/local/evidence/ per COMPACT-03).
 //
 // Second method (verification rule 2): the line regexes of syzygy-bpyt.4.5's timing census over the test files, `}, N)`
 // and `timeout: N` with N a numeric literal of 100 or more or an upper-case name; the record lists every line only one

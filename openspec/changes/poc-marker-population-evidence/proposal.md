@@ -20,7 +20,7 @@ checks independently chosen nonempty marker occurrences. Scope is confined
 to the two marker-dependent rendering checks and their evidence reports.
 The existing `syzygy-dov.9.3` acceptance condition continues to govern its
 signed implementation package.
-[Current requirement blocks](../three-surface-poc-experience/specs/three-surface-poc-experience/spec.md),
+[Current requirement blocks](../../specs/three-surface-poc-experience/spec.md),
 [P-108 implementation direction](../../../.syzygy/governance/decisions/OWNER-DIRECTION-P108-IMPLEMENTATION-2026-10-21.md).
 
 ## Deliverables

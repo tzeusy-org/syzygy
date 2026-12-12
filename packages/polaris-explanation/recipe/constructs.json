@@ -1,0 +1,74 @@
+{
+  "format": "polaris-explanation/constructs/1",
+  "note": "The closed list publication admits (PEX-REQ-010; design.md, 'The recipe'). Names are compared without case, as a browser reads them. A construct not named here is refused, whether or not it is harmful. The core refuses some constructs whatever this file says: script, an event-handler attribute, embedded active content, any address-bearing attribute but a@href and link@href, any load from outside the site, an HTML title in the body, a page with no <meta charset=\"utf-8\"> in its head or with one past its first 1024 bytes, an aria-current whose value is not \"page\" (a@aria-current is admitted with that value alone), and a figure marked data-pex-figure inside another. The title, aria-label, aria-labelledby and aria-describedby this list admits are also refused on or inside a claim (conventions.md says which elements): a title on an element carrying a data-pex-* mark other than data-pex-framing, or on any element inside a block marked data-pex-kind or data-pex-ref, and any of the three aria attributes on or inside an element carrying such a mark; an unmarked svg whose nearest marked ancestor is a figure marked data-pex-figure may still name its drawing with aria-label or aria-labelledby. 'shellOnly' names what only publication's shell writes; an authored page that uses one is refused as reserved for the shell.",
+  "html": {
+    "globalAttributes": [
+      "id", "class", "lang", "title", "aria-label", "aria-labelledby", "aria-describedby",
+      "data-pex-figure", "data-pex-text-equivalent", "data-pex-ref", "data-pex-opening", "data-pex-journey",
+      "data-pex-kind", "data-pex-framing", "data-pex-quote", "data-pex-reason", "data-pex-condition", "data-pex-gap", "data-pex-disagrees",
+      "data-pex-input", "data-pex-step", "data-pex-outcome", "data-pex-branch", "data-pex-limit"
+    ],
+    "elements": {
+      "html": [], "head": [], "title": [], "body": [],
+      "meta": ["charset"],
+      "link": ["rel", "href"],
+      "header": [], "main": [], "footer": [], "nav": [], "section": [], "article": [], "aside": [],
+      "h1": [], "h2": [], "h3": [], "h4": [], "h5": [], "h6": [],
+      "p": [], "div": [], "span": [], "br": [], "hr": [],
+      "ul": [], "ol": ["start"], "li": [], "dl": [], "dt": [], "dd": [],
+      "a": ["href", "aria-current"],
+      "em": [], "strong": [], "b": [], "i": [], "small": [], "sub": [], "sup": [], "mark": [],
+      "code": [], "pre": [], "kbd": [], "samp": [], "var": [], "abbr": [], "dfn": [], "cite": [], "q": [], "blockquote": [],
+      "table": [], "caption": [], "thead": [], "tbody": [], "tfoot": [], "tr": [],
+      "th": ["scope", "colspan", "rowspan"], "td": ["colspan", "rowspan"],
+      "figure": [], "figcaption": []
+    }
+  },
+  "svg": {
+    "globalAttributes": [
+      "id", "class", "transform", "fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin",
+      "font-size", "font-family", "font-weight", "marker-start", "marker-mid", "marker-end", "data-pex-ref", "data-pex-edge"
+    ],
+    "elements": {
+      "svg": ["xmlns", "viewBox", "width", "height", "role", "aria-labelledby", "aria-label", "preserveAspectRatio"],
+      "g": [], "defs": [], "title": [], "desc": [],
+      "rect": ["x", "y", "width", "height", "rx", "ry"],
+      "circle": ["cx", "cy", "r"],
+      "ellipse": ["cx", "cy", "rx", "ry"],
+      "line": ["x1", "y1", "x2", "y2"],
+      "polyline": ["points"],
+      "polygon": ["points"],
+      "path": ["d"],
+      "text": ["x", "y", "dx", "dy", "text-anchor", "dominant-baseline"],
+      "tspan": ["x", "y", "dx", "dy"],
+      "marker": ["viewBox", "refX", "refY", "markerWidth", "markerHeight", "orient", "markerUnits"]
+    }
+  },
+  "css": {
+    "properties": {
+      "color": "*", "background-color": "*",
+      "font-family": "*", "font-size": "*", "font-style": "*", "font-weight": "*", "line-height": "*", "letter-spacing": "*",
+      "text-align": "*", "text-decoration": "*", "text-transform": "*", "white-space": "*", "vertical-align": "*",
+      "margin": "*", "margin-top": "*", "margin-right": "*", "margin-bottom": "*", "margin-left": "*",
+      "padding": "*", "padding-top": "*", "padding-right": "*", "padding-bottom": "*", "padding-left": "*",
+      "border": "*", "border-top": "*", "border-right": "*", "border-bottom": "*", "border-left": "*",
+      "border-color": "*", "border-style": "*", "border-width": "*", "border-radius": "*", "border-collapse": "*", "border-spacing": "*",
+      "width": "*", "min-width": "*", "max-width": "*", "height": "*", "box-sizing": "*",
+      "display": ["block", "inline", "inline-block", "flex", "inline-flex", "grid", "table", "table-row", "table-cell", "list-item"],
+      "flex-direction": "*", "flex-wrap": "*", "justify-content": "*", "align-items": "*", "gap": "*", "grid-template-columns": "*",
+      "list-style-type": "*", "list-style-position": "*", "caption-side": "*",
+      "fill": "*", "stroke": "*", "stroke-width": "*"
+    },
+    "pseudoClasses": ["first-child", "last-child", "nth-child", "target"],
+    "functions": ["rgb", "rgba", "hsl", "hsla", "calc", "repeat", "minmax"]
+  },
+  "shellOnly": {
+    "html": {
+      "attributes": ["data-pex-shell", "data-pex-check", "data-pex", "data-pex-unknown", "data-pex-class", "data-pex-disclosure", "data-pex-provider"]
+    },
+    "css": {
+      "properties": { "outline": "*", "outline-offset": "*", "box-shadow": "*", "position": "*", "z-index": "*" },
+      "pseudoClasses": ["focus-visible"]
+    }
+  }
+}
