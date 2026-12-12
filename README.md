@@ -115,6 +115,18 @@ workspace-level operator domain that is still candidate.
   would have admitted it (D3) was withdrawn on 2026-11-21.
 - All four names are working codenames only.
 
+### Where is the project headed?
+
+The [Trajectory product direction](.syzygy/governance/decisions/TRAJECTORY-DIRECTION.md)
+starts with a choice. Which goal should I advance, what would that enable,
+and what still stands in the way? Follow a declared goal back to the work
+that serves it, or a blocker forward to the goals it affects. A proposed
+route stays visibly separate from the route the project has chosen.
+
+The table above describes the POC's five opening questions. The
+[successor exploration](openspec/changes/trajectory-work-surface/proposal.md)
+keeps those answers available as evidence for the choice.
+
 ## The core loop
 
 Code, tests, CI and runtime are observed against intent, the difference
@@ -236,9 +248,8 @@ content**, and are named here so they are not mistaken for either *(added
   — the Capability 1 launch-gate instrument. Its successor process policy
   is v2.5 with schema 2.1, approved on 2026-09-15. The earlier v2.4 approval
   is historical (P-34). The v2.5 approval record explains the retained
-  candidate-era source banner. Trajectory uses its separately pinned
-  instrument and parameter block. A verdict supplies evidence for the next
-  decision.
+  candidate-era source banner. Trajectory used a separately pinned
+  instrument and parameter block. A-443 ended that series after three runs.
   [Capability 1 policy record](.syzygy/governance/decisions/LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md)
   [Trajectory parameters](docs/launch-gate/trajectory/PARAMETERS.md)
 - [`FORMAL-CAPABILITY-1-LAUNCH-PACKET/`](FORMAL-CAPABILITY-1-LAUNCH-PACKET/)
