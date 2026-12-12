@@ -10,7 +10,9 @@ In v15, use Tab to focus a diagram or table, then the left and right
 arrow keys to move across it. On a touch screen, swipe inside the region.
 A narrow window should leave the article in place. The drawing retains
 its authored size and the table retains its cells. A responsive drawing
-can still size itself to the available width.
+can still size itself to the available width. Style drawings and tables
+by class. Direct-child selectors such as `figure > svg` no longer match
+through the scroll region.
 
 Publication adds the local scroll region to tables and outer SVG drawings
 in marked figures. Only the shell can add the focus stop and scrolling

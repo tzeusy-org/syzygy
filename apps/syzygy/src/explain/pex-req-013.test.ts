@@ -143,9 +143,13 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 146" width="660" height="146" font-size="16">',
       '<text x="8" y="78" data-pex-ref="src/main.py#L1">Start</text><text x="590" y="78">Finish</text></svg>',
       '<figcaption>One turn</figcaption><p data-pex-text-equivalent="">Start then Finish</p></figure>',
-      FIGURE('Control', 'src/main.py#L1'), '</main>',
+      FIGURE('Control', 'src/main.py#L1').replace('<svg ', '<svg class="fluid" width="660" '), '</main>',
     ].join('\n'), '<link rel="stylesheet" href="wide.css">');
-    const target = await runWithCandidate({ 'wide.html': wide, 'wide.css': 'table { width: 660px; } th { width: 210px; } main > div, figure > span { width: 960px; font-size: 1px; }' });
+    const target = await runWithCandidate({
+      'wide.html': wide,
+      'wide.css': 'table { width: 660px; } th { width: 210px; } .fluid { width: 100%; height: auto; } '
+        + 'main > div, figure > span { width: 960px; font-size: 1px; }',
+    });
     await withPage(async (tab) => {
       await tab.setViewport(width, 820);
       await tab.navigate(pathToFileURL(join(target.site, 'pages', 'wide.html')).href);
@@ -153,7 +157,7 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
         document.documentElement.scrollWidth - document.documentElement.clientWidth,
         document.querySelector('table').offsetWidth, document.querySelector('svg').getBoundingClientRect().width,
         document.querySelector('svg text').getScreenCTM().a,
-        document.querySelectorAll('svg')[1].parentElement.scrollWidth - document.querySelectorAll('svg')[1].parentElement.clientWidth
+        Math.round(document.querySelector('.fluid').getBoundingClientRect().width) - document.querySelector('figure:last-child').clientWidth
       ]`);
       expect(layout).toEqual([0, 660, 660, 1, 0]);
       for (const [tag, first, last] of [['table', 'th', 'th:last-child'], ['svg', 'text', 'text:last-child']] as const) {

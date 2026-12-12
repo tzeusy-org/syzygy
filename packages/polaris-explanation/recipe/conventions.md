@@ -37,7 +37,8 @@ tasks 3.1 and 3.2).
   `tabindex`, and styles `all` and `overflow-x` belong to the shell. Publication
   provides a keyboard scroll region around a table or a drawing in a
   marked figure. Keep labels readable and the text equivalent outside
-  the drawing.
+  the drawing. Style the table or SVG directly by class. A selector
+  such as `figure > svg` stops matching when the shell inserts the box.
 - Also reserved are the shell's words: the openings of its marks (`Check failed:`,
   `What a check shows:`, `[evidence:`, …) and its kind labels. A page whose
   text holds one is refused, however it is cased, spaced or hyphenated.
