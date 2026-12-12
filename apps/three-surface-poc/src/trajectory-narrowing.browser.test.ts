@@ -185,10 +185,10 @@ describe.skipIf(executable === undefined)('Trajectory narrowing to the governing
     }
   });
 
-  it.each(['', '/butlers-syzygy'])('follows a cross-page blocker with page scripts forbidden (mount prefix %j)', async (prefix) => {
+  it.each(['', '/butlers-syzygy'])('follows a blocker and round-trips a deferred link across pages without scripts (mount prefix %j)', async (prefix) => {
     const revision = '0123456789abcdefghijklmnopqrstuv';
     const rows = Array.from({ length: 251 }, (_, index) => ({
-      ...fixtureWorkItemRow(`bu-${String(index).padStart(3, '0')}`, index === 0 ? 'blocked' : 'open', '2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z', null),
+      ...fixtureWorkItemRow(`bu-${String(index).padStart(3, '0')}`, index === 0 ? 'blocked' : index === 1 ? 'deferred' : 'open', '2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z', null),
       revision,
     }));
     const model = buildFixtureModel(cleanups, {
@@ -196,7 +196,13 @@ describe.skipIf(executable === undefined)('Trajectory narrowing to the governing
       runDependencyQuery: () => JSON.stringify([
         { revision, issue_id: null, depends_on_issue_id: null, type: null, has_external: null, has_wisp: null },
         { revision: null, issue_id: 'bu-000', depends_on_issue_id: 'bu-250', type: 'blocks', has_external: 0, has_wisp: 0 },
+        { revision: null, issue_id: 'bu-001', depends_on_issue_id: 'bu-250', type: 'blocks', has_external: 0, has_wisp: 0 },
       ]),
+    });
+    if (model.trajectory.kind !== 'observed') throw new Error('expected observed trajectory');
+    expect(model.trajectory.eligibility.deferredLinks).toEqual({
+      'bu-001': { prerequisites: [{ id: 'bu-250', page: 2 }], dependents: [] },
+      'bu-250': { prerequisites: [], dependents: [{ id: 'bu-001', page: 1 }] },
     });
     const policy = "script-src 'none'";
     const server = createServer((request, response) => {
@@ -215,21 +221,29 @@ describe.skipIf(executable === undefined)('Trajectory narrowing to the governing
       const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
       const start = `${base}${prefix}/trajectory?status=blocked&page=1`;
       expect((await fetch(start)).headers.get('content-security-policy')).toBe(policy);
+      const follow = async (tab: BrowserPage, selector: string, id: string, targetPage: number) => {
+        const fragment = `#workitem-${id}`;
+        const search = `?page=${targetPage}`;
+        expect(await tab.evaluate(`(() => {
+          const link = document.querySelector(${JSON.stringify(selector)});
+          link.focus();
+          return [link.getAttribute('href'), link.closest('details') === null, document.activeElement === link];
+        })()`)).toEqual([`${prefix}/trajectory${search}${fragment}`, true, true]);
+        await tab.press('Enter');
+        for (let attempt = 0; attempt < 50; attempt++) {
+          if (await tab.evaluate(`location.hash === '${fragment}' && document.readyState === 'complete'`)) break;
+          await setTimeout(20);
+        }
+        expect(await tab.evaluate(`(() => {
+          const target = document.querySelector(':target');
+          return [location.pathname, location.search, target?.id, target?.closest('details') === null];
+        })()`)).toEqual([`${prefix}/trajectory`, search, `workitem-${id}`, true]);
+      };
       await page.navigate(start);
-      expect(await page.evaluate(`(() => {
-        const link = document.querySelector('a[data-blocker-id="bu-250"]');
-        link.focus();
-        return [link.getAttribute('href'), link.closest('details') === null, document.activeElement === link];
-      })()`)).toEqual([`${prefix}/trajectory?page=2#workitem-bu-250`, true, true]);
-      await page.press('Enter');
-      for (let attempt = 0; attempt < 50; attempt++) {
-        if (await page.evaluate(`location.hash === '#workitem-bu-250' && document.readyState === 'complete'`)) break;
-        await setTimeout(20);
-      }
-      expect(await page.evaluate(`(() => {
-        const target = document.querySelector(':target');
-        return [location.pathname, location.search, target?.id, target?.closest('details') === null];
-      })()`)).toEqual([`${prefix}/trajectory`, '?page=2', 'workitem-bu-250', true]);
+      await follow(page, 'a[data-blocker-id="bu-250"]', 'bu-250', 2);
+      await page.navigate(`${base}${prefix}/trajectory?status=deferred&page=1`);
+      await follow(page, 'a[data-prerequisite-id="bu-250"]', 'bu-250', 2);
+      await follow(page, ':target a[data-deferred-dependent-id="bu-001"]', 'bu-001', 1);
     } finally {
       try {
         await page?.close();

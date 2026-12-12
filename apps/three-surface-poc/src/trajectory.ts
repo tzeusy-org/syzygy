@@ -507,6 +507,24 @@ function eligibilityRegion(model: PocModel, eligibility: TrajectoryEligibility, 
   </section>`;
 }
 
+function deferredRelations(model: PocModel, id: string, mountPrefix: string): string {
+  if (model.trajectory.kind !== 'observed') return '';
+  const links = model.trajectory.eligibility.deferredLinks?.[id];
+  if (!links) return '';
+
+  function list(label: string, attribute: 'prerequisite' | 'deferred-dependent', entries: readonly { id: string; page: number }[]): string {
+    if (!entries.length) return '';
+    const visible = entries.slice(0, 3).map(({ id, page }) =>
+      itemName(model, id, `<a data-${attribute}-id="${escapeHtml(id)}" href="${viewHref(mountPrefix, { page })}#${encodeURIComponent(`workitem-${id}`)}">${escapeHtml(id)}</a>`),
+    );
+    const rest = entries.length - visible.length;
+    const more = rest ? ` · ${rest} more in the machine answer (trajectory.eligibility.deferredLinks)` : '';
+    return `<div class="wi-facts">${label} · ${visible.join(', ')}${more}</div>`;
+  }
+  return list('Recorded prerequisites', 'prerequisite', links.prerequisites)
+    + list('Deferred dependents', 'deferred-dependent', links.dependents);
+}
+
 function itemEligibility(model: PocModel, eligibility: TrajectoryItemEligibility | undefined, mountPrefix: string): string {
   if (eligibility === undefined) return '';
   const reasons = eligibility.reasons.map((reason) =>
@@ -649,6 +667,7 @@ function itemCard(
     ${itemTitle(model, served.title)}
     <span class="wi-status" data-parity-field="work-item-status">${escapeHtml(item.status)}</span>
     ${itemEligibility(model, eligibility, mountPrefix)}
+    ${deferredRelations(model, item.id, mountPrefix)}
     ${itemFacts(item)}
     ${itemGoverningIntent(governedBy)}
     ${itemVerification()}

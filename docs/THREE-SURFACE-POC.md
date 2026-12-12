@@ -285,6 +285,13 @@ totals Unknown. A blocked card shows its known cause and links to known
 blockers' cards in the all-items view, including on other pages. The fixed
 eligibility reason remains visible when a separate edge is unresolved.
 
+Follow **Recorded prerequisites** from deferred work and **Deferred
+dependents** back from each known target. Cards show up to three links per
+direction and count any remainder. The machine answer lists every pair at
+`trajectory.eligibility.deferredLinks` when present. An unresolved edge
+can leave eligibility undetermined while a known link remains visible.
+Clearing a dependency alone cannot lift a deferral.
+
 **Steps.**
 
 1. Open the printed human URL. Polaris shows the purpose and governing intent
