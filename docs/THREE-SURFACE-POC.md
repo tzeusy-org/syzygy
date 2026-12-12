@@ -29,8 +29,8 @@ npm run poc:fresh-checkout-demo -- --repo /home/tze/GitHub/butlers
 It clones Syzygy at the current head, installs, builds and tests, serves the
 POC on a private daemon, probes every human and machine route, checks
 PWB-REQ-020 parity and a browser pass, and writes a JSON record under
-`docs/evidence/`. Pass a suffixed `--date` when a same-day record exists; the
-file is overwritten silently.
+`.syzygy/local/evidence/`. Save any existing same-day record first.
+The command overwrites the file for the selected date.
 
 - **Green** means the command exited 0: every invariant in
   `fresh-checkout-verdict.ts` held, and the record lists none as failed.
@@ -229,8 +229,8 @@ within each status column. Accepted times have a valid Gregorian date,
 and an explicit `Z` or numeric `±HH:MM` offset. The page states the selection
 rule and its rendered, excluded and full observed counts. A demonstrated
 item outside the displayed selection gets a callout. The response ceilings
-apply to each encoded page. The historical recency size comparison is in
-`docs/evidence/syzygy-blbu-trajectory-selection-2026-10-20.json`.
+apply to each encoded page. Retrieve the historical recency size comparison with
+`git show evidence-archive/2026-12:docs/evidence/syzygy-blbu-trajectory-selection-2026-10-20.json`.
 
 **Trajectory views.** Every served item is reachable (`syzygy-t3jk.18`,
 POC-REQ-042). `GET /trajectory` (and its tailnet mount) takes a closed
@@ -338,7 +338,7 @@ eligibility reason remains visible when a separate edge is unresolved.
      values in `trajectory.timeMeasures`. An unavailable measure and
      other cost dimensions, including active compute time and billed cost,
      show Unknown with a reason and route.
-     [Elapsed-time requirement](../openspec/changes/three-surface-poc-experience/specs/three-surface-poc-experience/spec.md#L1460).
+     [Elapsed-time requirement](../openspec/specs/three-surface-poc-experience/spec.md#requirement-poc-req-045--trajectory-measures-elapsed-time-over-every-served-item).
    - verified against intent: three separate counts, never added together.
      They are the items with no traceable warrant; work observed on
      the default branch, each with reconciliation evidence absent; and
@@ -358,8 +358,8 @@ eligibility reason remains visible when a separate edge is unresolved.
    The POC measures cover the served tracker population. [Unknown] The
    successor joins, retained-input coverage and displayed answers require
    their own evidence.
-   [Frozen coverage map, lines 245–246](../openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md#L245-L246)
-   [Frozen coverage map, line 461](../openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md#L461)
+   [Frozen coverage map, lines 245–246](../openspec/specs/three-surface-poc-experience/CONTRACT-COVERAGE.md#L245-L246)
+   [Frozen coverage map, line 461](../openspec/specs/three-surface-poc-experience/CONTRACT-COVERAGE.md#L461)
    [Effective liveness rule](../.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md#36-activity-and-liveness)
    [Readiness repair impact](launch-gate/trajectory/READINESS-REPAIR-IMPACT.md#affected-or-previously-lagging).
 
