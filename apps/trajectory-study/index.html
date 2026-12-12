@@ -174,6 +174,7 @@
         border-color: transparent;
       }
       header .cluster {
+        max-width: 100%;
         margin-left: auto;
       }
 
@@ -225,6 +226,30 @@
         grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
         gap: 28px;
         align-items: center;
+      }
+      #plans:empty {
+        display: none;
+      }
+      #plans .plan {
+        margin-bottom: 12px;
+        padding: 12px 16px;
+        border-left: 4px solid var(--edge);
+        overflow-wrap: anywhere;
+      }
+      #plans .conflict {
+        border-left-color: var(--blocked);
+        background: var(--blocked-bg);
+      }
+      #plans button {
+        padding: 2px 6px;
+        min-height: 32px;
+      }
+      #scenario,
+      .path,
+      #chips button,
+      #inspector button,
+      #plans button {
+        overflow-wrap: anywhere;
       }
       #intent .prompt {
         padding-left: 20px;
@@ -383,6 +408,7 @@
         box-shadow: inset 3px 0 var(--blue);
       }
       .badge {
+        max-width: 100%;
         display: inline-flex;
         gap: 5px;
         align-items: center;
@@ -565,6 +591,9 @@
       dd {
         margin: 0 0 10px;
         overflow-wrap: anywhere;
+      }
+      #inspector details code {
+        display: block;
       }
       #inspector .row {
         gap: 6px;
@@ -769,10 +798,14 @@
         >Trajectory
       </div>
       <nav aria-label="Views" id="modes"></nav>
-      <div class="cluster"><select id="date" aria-label="Snapshot"></select></div>
+      <div class="cluster">
+        <select id="date" aria-label="Snapshot"></select>
+        <select id="outcome" aria-label="Outcome" hidden></select>
+      </div>
     </header>
     <main>
       <section id="intent"></section>
+      <section id="plans" aria-label="Recorded plan comparisons"></section>
       <section class="surface toolbar" aria-label="Filter work">
         <input id="search" type="search" aria-label="Search work" placeholder="Search work or ID" />
         <div id="facets" class="facets"></div>
@@ -801,7 +834,7 @@
       <div id="announce" class="sr" role="status"></div>
     </main>
     <!-- prettier-ignore -->
-    <script id="observations" type="application/json">[{"root":"https://tze.how/syzygy/butlers/observations/2026-12-07","project":"Butlers","observed":"2026-12-07","source":"Butlers · Beads","revision":"d5kg6scf1t4kui208m0qu9undiag3l6h","goal":"https://tze.how/syzygy/butlers/outcomes/proactive","title":"Notice useful work before the owner asks","items":[{"uri":"https://tze.how/syzygy/butlers/items/bu-6jv4m.6","id":"bu-6jv4m.6","name":"Check freshness before delivery","status":"open","priority":"P1","type":"feature","owner":["Owner 2"],"tag":["Tag 02","Tag 06","Tag 11","Tag 20"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-7exe4.6","id":"bu-7exe4.6","name":"Route unsolicited notices through the broker","status":"open","priority":"P2","type":"task","owner":["Owner 2"],"tag":["Tag 02","Tag 13"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-dss7he.6","id":"bu-dss7he.6","name":"Database authority","status":"blocked","priority":"P1","type":"bug","owner":["Owner 1"],"tag":["Tag 02","Tag 14","Tag 15","Tag 23"],"requires":[]},{"uri":"https://tze.how/syzygy/butlers/items/bu-h40h2b.13","id":"bu-h40h2b.13","name":"Steer proactive delivery","status":"open","priority":"P2","type":"feature","owner":["Owner 2"],"tag":["Tag 03","Tag 09","Tag 13","Tag 24"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-i1stnl","id":"bu-i1stnl","name":"Domain reconciliation","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 08","Tag 09","Tag 18","reconciliation"],"requires":["bu-kfnoah","bu-o9qax4","bu-vbdug9.2"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-idcqzy","id":"bu-idcqzy","name":"Pause and resume goals","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 09","Tag 18","backend","safety"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-kfnoah","id":"bu-kfnoah","name":"Lead policy and guidance","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 18","Tag 19","backend","docs"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-kqme7f.2","id":"bu-kqme7f.2","name":"Watch chosen spreadsheets","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 09","Tag 10","Tag 12","Tag 18"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-kqme7f.3","id":"bu-kqme7f.3","name":"Cross-source monitoring","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 02","Tag 05","Tag 09","Tag 16","Tag 18","Tag 25","backend"],"requires":["bu-kfnoah","bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-o9qax4","id":"bu-o9qax4","name":"Capability admissions","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 18","Tag 19","backend"],"requires":["bu-svqpzo.17"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-s11n0s.12","id":"bu-s11n0s.12","name":"Offer recurring answers","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 11","Tag 13","Tag 18"],"requires":["bu-o9qax4"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-svqpzo.17","id":"bu-svqpzo.17","name":"Finance field origins","status":"blocked","priority":"P2","type":"bug","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 13","finance","security"],"requires":["bu-dss7he.6"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-vbdug9.2","id":"bu-vbdug9.2","name":"Memory consolidation","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 03","Tag 09","Tag 18","backend"],"requires":["bu-o9qax4"]}],"targets":["bu-i1stnl","bu-kqme7f.3"],"limits":["bu-dss7he.6"],"aim":"The vision calls for proactive help. These tasks suggest a path through capability controls to monitoring and delivery.","question":"Why is database authority blocked?","next":"The database task is marked blocked. Its local blocker list is empty.","caution":"The link to this outcome is inferred. No Commission or approved plan is established here.","vision":"Butlers aims to reduce recurring mental work for one owner.","facetNote":"Owner numbers and unnamed tag numbers are local to this snapshot. Owners are distinct from assignees. Titles are paraphrased.","git":"3b293a52a5f5cca934517107924e06e3dc906137","visionHash":"f5f6b1933bf3f3dcfeb9ecadc5a76d4da0a3b1b944ed6f15de3b9afb1c602125","titleHash":"d9b19723086d7a906f3ec53f0d1ce6b64faa039b8722576d3f47aaf1314c9fbb","cut":"7 Dec · 17:25 UTC","focus":"bu-o9qax4","primary":"bu-o9qax4","secondary":"bu-kfnoah","total":902,"blocked":322,"digest":"1109dfcd87531423c9be8ad7bfb01f23babd8f63b234b1799dad18525dc52ef5"},{"root":"https://tze.how/syzygy/butlers/observations/2026-12-12","project":"Butlers","observed":"2026-12-12","source":"Butlers · Beads","revision":"kqil3rk8gj99n2bsdu0lf1aqk40g5b3q","goal":"https://tze.how/syzygy/butlers/outcomes/voice","title":"Reply aloud only when the room is safe","items":[{"uri":"https://tze.how/syzygy/butlers/items/bu-7exe4.13","id":"bu-7exe4.13","name":"Safe in-room voice","status":"deferred","priority":"P3","type":"epic","owner":["Owner 1"],"tag":["Tag 03","messenger","openspec","security","voice"],"requires":[]},{"uri":"https://tze.how/syzygy/butlers/items/bu-7exe4.13.2","id":"bu-7exe4.13.2","name":"Provider handoff","status":"deferred","priority":"P2","type":"task","owner":["Owner 1"],"tag":["Tag 04","Tag 06","Tag 11","messenger","openspec","privacy","runtime","security","voice"],"requires":[]},{"uri":"https://tze.how/syzygy/butlers/items/bu-7exe4.13.3","id":"bu-7exe4.13.3","name":"Endpoint and presence","status":"deferred","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 04","Tag 12","api","database","frontend","messenger","openspec","security","voice"],"requires":[]},{"uri":"https://tze.how/syzygy/butlers/items/bu-7exe4.13.4","id":"bu-7exe4.13.4","name":"Voice reply and fallback","status":"deferred","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 04","Tag 09","backend","messenger","openspec","security","voice"],"requires":["bu-7exe4.13.2","bu-7exe4.13.3"]},{"uri":"https://tze.how/syzygy/butlers/items/bu-7exe4.13.5","id":"bu-7exe4.13.5","name":"Voice reconciliation","status":"deferred","priority":"P2","type":"task","owner":["Owner 1"],"tag":["Tag 04","messenger","openspec","reconciliation","security","voice"],"requires":["bu-7exe4.13.2","bu-7exe4.13.3","bu-7exe4.13.4"]}],"targets":["bu-7exe4.13","bu-7exe4.13.5"],"limits":["bu-7exe4.13.2","bu-7exe4.13.3"],"aim":"Draft RFC 0034 proposes local voice replies with fresh evidence of owner presence and quiet-hour suppression.","question":"Should the voice path leave deferral?","next":"Provider and presence work both remain deferred, even without listed blockers.","caution":"The voice route is a draft. The umbrella item has no recorded blocking link to the reply. The tracker connection is inferred. Approval and Commission are unknown.","vision":"Butlers aims to reduce recurring mental work for one owner.","sourceNote":"Draft RFC 0034 summary · SHA-256 666d8c21aa027b7ad5284b22ba7beae35348881cf8ef701b18fac39e5e5d55e8","facetNote":"Owner numbers and unnamed tag numbers are local to this snapshot. Owners are distinct from assignees. Titles are paraphrased.","git":"e6f6e7100ea95ac6b19cf4f873b0a7c170a76d13","visionHash":"99c0e5f6c277b89764a4f1037370966c96ddc9a05086c16687b33b0e29f4635b","titleHash":"d3f64aa346cdc710b5d2424f9503be942f999b79b054e9275a6dcf8f4f444edc","cut":"11 Dec · 08:36 UTC","focus":"bu-7exe4.13.4","primary":"bu-7exe4.13.2","secondary":"bu-7exe4.13.3","total":16,"blocked":2,"digest":"8410a7c7ecb4579e8c6ca80a9072958824a2daae55ec5436d9c308ceb319bd4a"}]</script>
+    <script id="observations" type="application/json">[{"profile":"0.2","root":"https://tze.how/syzygy/butlers/observations/2026-12-07","project":"Butlers","observed":"2026-12-07","source":"Butlers · Beads","revision":"d5kg6scf1t4kui208m0qu9undiag3l6h","coverage":"Partial","digest":"6d7d65296a27fdc8a9c2d7ce0467c1f01bee666b0b3a39d8d2ea5c55ba93b182","items":[{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/f4149a540a406844c15adde85bb3aa77b83baf8df380d36474b8ef536270fc27","id":"bu-6jv4m.6","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Check freshness before delivery","status":"open","priority":"P1","type":"feature","owner":["Owner 2"],"tag":["Tag 02","Tag 06","Tag 11","Tag 20"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/c98a45a8d5a3676efeceee7a9ff40eca7c7fee52b39923c2447fea5f5aaf5c86","id":"bu-7exe4.6","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Route unsolicited notices through the broker","status":"open","priority":"P2","type":"task","owner":["Owner 2"],"tag":["Tag 02","Tag 13"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/f559aadaab17179ecddcbee91c7d51a37fccc2bf4732770c673969e58bd60093","id":"bu-dss7he.6","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Database authority","status":"blocked","priority":"P1","type":"bug","owner":["Owner 1"],"tag":["Tag 02","Tag 14","Tag 15","Tag 23"],"assignee":[],"reviewer":[],"boards":[],"statuses":["blocked"],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/38af766450f5c592d14dcf054dc1c335b5273e8e95d00e05ebf09250f07b5b9a","id":"bu-h40h2b.13","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Steer proactive delivery","status":"open","priority":"P2","type":"feature","owner":["Owner 2"],"tag":["Tag 03","Tag 09","Tag 13","Tag 24"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/d54cc2845bfd60fb406c43440394d1e7929c7a9d44335d5f3647493cf1f64975","id":"bu-i1stnl","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Domain reconciliation","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 08","Tag 09","Tag 18","reconciliation"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/f99762e1f13d290371c37d9f0ae40182451aa69637721f877f2c64a5cf239365","https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627","https://ontological.tze.how/entities/syzygy/WorkItem/6cddf5db73babc9eb14f01cc7782074b6c2b3d7bb07394cb714c4ba66c2a5e1b"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/02fa480960ce1ca34215afe3a8f5edae3a0dd4948130591fbb3cd159d1529a3a","id":"bu-idcqzy","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Pause and resume goals","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 09","Tag 18","backend","safety"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/f99762e1f13d290371c37d9f0ae40182451aa69637721f877f2c64a5cf239365","id":"bu-kfnoah","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Lead policy and guidance","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 18","Tag 19","backend","docs"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/41284faf18fc50ae60bebe1c82183bf1157b5f7257c234fd764756aed9d3a25b","id":"bu-kqme7f.2","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Watch chosen spreadsheets","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 09","Tag 10","Tag 12","Tag 18"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/3b4aabc4cae3bdcbbe9492b916ecd945c64d7aa4c9425a08c5a621ae8d1a1034","id":"bu-kqme7f.3","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Cross-source monitoring","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 02","Tag 05","Tag 09","Tag 16","Tag 18","Tag 25","backend"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/f99762e1f13d290371c37d9f0ae40182451aa69637721f877f2c64a5cf239365","https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627","id":"bu-o9qax4","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Capability admissions","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 18","Tag 19","backend"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/bca6a1bb18cb74950a3884f7daf662001d4176148dc27e01d3156b84260e7f6a"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/af7f47f6d5c77015b81ec8a36a6a34ad0300a49413ed52216d7b45012b674d5c","id":"bu-s11n0s.12","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Offer recurring answers","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 11","Tag 13","Tag 18"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/bca6a1bb18cb74950a3884f7daf662001d4176148dc27e01d3156b84260e7f6a","id":"bu-svqpzo.17","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Finance field origins","status":"blocked","priority":"P2","type":"bug","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 13","finance","security"],"assignee":[],"reviewer":[],"boards":[],"statuses":["blocked"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/f559aadaab17179ecddcbee91c7d51a37fccc2bf4732770c673969e58bd60093"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/6cddf5db73babc9eb14f01cc7782074b6c2b3d7bb07394cb714c4ba66c2a5e1b","id":"bu-vbdug9.2","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Memory consolidation","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 03","Tag 09","Tag 18","backend"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]}],"vision":"Butlers aims to reduce recurring mental work for one owner.","question":"Why is database authority blocked?","aim":"The vision calls for proactive help. These tasks suggest a path through capability controls to monitoring and delivery.","caution":"The link to this outcome is inferred. No Commission or approved plan is established here.","next":"The database task is marked blocked. Its local blocker list is empty.","outcomes":[{"goal":"https://ontological.tze.how/entities/syzygy/Outcome/e407443d33d1db9b2a26f5252efc55a39dcb74e0372f17473941ff8dc6d931d3","title":"Notice useful work before the owner asks","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/d54cc2845bfd60fb406c43440394d1e7929c7a9d44335d5f3647493cf1f64975","https://ontological.tze.how/entities/syzygy/WorkItem/3b4aabc4cae3bdcbbe9492b916ecd945c64d7aa4c9425a08c5a621ae8d1a1034"],"limits":["https://ontological.tze.how/entities/syzygy/WorkItem/f559aadaab17179ecddcbee91c7d51a37fccc2bf4732770c673969e58bd60093"],"required":[],"plans":[]}],"goal":"https://ontological.tze.how/entities/syzygy/Outcome/e407443d33d1db9b2a26f5252efc55a39dcb74e0372f17473941ff8dc6d931d3","title":"Notice useful work before the owner asks","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/d54cc2845bfd60fb406c43440394d1e7929c7a9d44335d5f3647493cf1f64975","https://ontological.tze.how/entities/syzygy/WorkItem/3b4aabc4cae3bdcbbe9492b916ecd945c64d7aa4c9425a08c5a621ae8d1a1034"],"limits":["https://ontological.tze.how/entities/syzygy/WorkItem/f559aadaab17179ecddcbee91c7d51a37fccc2bf4732770c673969e58bd60093"],"required":[],"plans":[],"facetNote":"Owner numbers and unnamed tag numbers are local to this snapshot. Owners are distinct from assignees. Titles are paraphrased.","git":"3b293a52a5f5cca934517107924e06e3dc906137","titleHash":"d9b19723086d7a906f3ec53f0d1ce6b64faa039b8722576d3f47aaf1314c9fbb","visionHash":"f5f6b1933bf3f3dcfeb9ecadc5a76d4da0a3b1b944ed6f15de3b9afb1c602125","cut":"7 Dec · 17:25 UTC","focus":"https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627","primary":"https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627","secondary":"https://ontological.tze.how/entities/syzygy/WorkItem/f99762e1f13d290371c37d9f0ae40182451aa69637721f877f2c64a5cf239365","total":902,"blocked":322},{"profile":"0.2","root":"https://tze.how/syzygy/butlers/observations/2026-12-12","project":"Butlers","observed":"2026-12-12","source":"Butlers · Beads","revision":"kqil3rk8gj99n2bsdu0lf1aqk40g5b3q","coverage":"Partial","digest":"c2fa9432a8037c2a46bdb7fcf30c8e4e2e3358e2d9184aab12cbd1fa5f1037b8","items":[{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/9713e3e790844f54ace1f6d8ebdc62d83a3ac412289e14372f0da8aa91481d9d","id":"bu-7exe4.13","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Safe in-room voice","status":"deferred","priority":"P3","type":"epic","owner":["Owner 1"],"tag":["Tag 03","messenger","openspec","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","id":"bu-7exe4.13.2","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Provider handoff","status":"deferred","priority":"P2","type":"task","owner":["Owner 1"],"tag":["Tag 04","Tag 06","Tag 11","messenger","openspec","privacy","runtime","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160","id":"bu-7exe4.13.3","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Endpoint and presence","status":"deferred","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 04","Tag 12","api","database","frontend","messenger","openspec","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/6d50de488278ce78066471ea69c440d89ec304ecb4928004b869fc109ba672a5","id":"bu-7exe4.13.4","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Voice reply and fallback","status":"deferred","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 04","Tag 09","backend","messenger","openspec","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/3c1b7284afe59d664018c49993bb053509363e13458f054f79e2cb4f2303bba7","id":"bu-7exe4.13.5","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Voice reconciliation","status":"deferred","priority":"P2","type":"task","owner":["Owner 1"],"tag":["Tag 04","messenger","openspec","reconciliation","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160","https://ontological.tze.how/entities/syzygy/WorkItem/6d50de488278ce78066471ea69c440d89ec304ecb4928004b869fc109ba672a5"]}],"vision":"Butlers aims to reduce recurring mental work for one owner.","question":"Should the voice path leave deferral?","sourceNote":"Draft RFC 0034 summary · SHA-256 666d8c21aa027b7ad5284b22ba7beae35348881cf8ef701b18fac39e5e5d55e8","aim":"Draft RFC 0034 proposes local voice replies with fresh evidence of owner presence and quiet-hour suppression.","caution":"The voice route is a draft. The umbrella item has no recorded blocking link to the reply. The tracker connection is inferred. Approval and Commission are unknown.","next":"Provider and presence work both remain deferred, even without listed blockers.","outcomes":[{"goal":"https://ontological.tze.how/entities/syzygy/Outcome/510da61e0f37f3bdd6093000a86572e04c7f55483f20e948bf87aa504997a78d","title":"Reply aloud only when the room is safe","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/9713e3e790844f54ace1f6d8ebdc62d83a3ac412289e14372f0da8aa91481d9d","https://ontological.tze.how/entities/syzygy/WorkItem/3c1b7284afe59d664018c49993bb053509363e13458f054f79e2cb4f2303bba7"],"limits":["https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160"],"required":[],"plans":[]}],"goal":"https://ontological.tze.how/entities/syzygy/Outcome/510da61e0f37f3bdd6093000a86572e04c7f55483f20e948bf87aa504997a78d","title":"Reply aloud only when the room is safe","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/9713e3e790844f54ace1f6d8ebdc62d83a3ac412289e14372f0da8aa91481d9d","https://ontological.tze.how/entities/syzygy/WorkItem/3c1b7284afe59d664018c49993bb053509363e13458f054f79e2cb4f2303bba7"],"limits":["https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160"],"required":[],"plans":[],"facetNote":"Owner numbers and unnamed tag numbers are local to this snapshot. Owners are distinct from assignees. Titles are paraphrased.","git":"e6f6e7100ea95ac6b19cf4f873b0a7c170a76d13","titleHash":"d3f64aa346cdc710b5d2424f9503be942f999b79b054e9275a6dcf8f4f444edc","visionHash":"99c0e5f6c277b89764a4f1037370966c96ddc9a05086c16687b33b0e29f4635b","cut":"11 Dec · 08:36 UTC","focus":"https://ontological.tze.how/entities/syzygy/WorkItem/6d50de488278ce78066471ea69c440d89ec304ecb4928004b869fc109ba672a5","primary":"https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","secondary":"https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160","total":16,"blocked":2},{"profile":"0.2","root":"https://example.org/s1","project":"Example portfolio · synthetic","observed":"2026-05-01","source":"example-portfolio","revision":"1","coverage":"Partial","digest":"a5e253dc4e5c5edfe202c7294de14984c62cf7e5f314ea7ec5034200c50c5993","items":[{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","id":"ENG-7","issuer":"https://example.org/a","name":"Provision accounts","owner":[],"tag":[],"assignee":[],"reviewer":[],"boards":[],"statuses":[],"requires":[]}],"outcomes":[],"goal":"","title":"No outcome supplied","targets":[],"limits":[]},{"profile":"0.2","root":"https://example.org/s2","project":"Example portfolio · synthetic","observed":"2026-05-02","source":"example-portfolio","revision":"2","coverage":"Partial","digest":"556937fe7ac55933a39c75dcd69c180129db0ee978250077ab11df3b58520dbf","items":[{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/d311d99710c15ed52da0c38e4c2448055f9c6ec8eb2d1699b81c59cebf98a6fc","id":"OPS-19","issuer":"https://example.org/b","name":"Verify addresses","owner":[],"tag":[],"assignee":[],"reviewer":[],"boards":[],"statuses":[],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","id":"OPS-19","issuer":"https://example.org/a","name":"Provision accounts","owner":["team-2"],"tag":[],"assignee":[],"reviewer":[],"boards":[{"project":"delivery","status":"Ready","uri":"https://ontological.tze.how/entities/syzygy/Project/0f2da7c549c9c55dec506743000d1d0588fd250267b914f31ab4dfdcb52e57fd","role":"https://example.org/member"},{"project":"review","status":"InReview","uri":"https://ontological.tze.how/entities/syzygy/Project/94f187dbb84a8d386bb93eea1477cabc9ebcbbf36e3e4a6227c7d5cf38baaab4","role":"https://example.org/member"}],"statuses":["Ready","InReview"],"requires":[]}],"outcomes":[{"goal":"https://ontological.tze.how/entities/syzygy/Outcome/fbc8dfe7ca90b3ec8f8353c9eb9a9f67fb835715fb34776040c82eb7bab306f0","title":"Self-service activation","criterion":"An invited user can activate unaided","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/d311d99710c15ed52da0c38e4c2448055f9c6ec8eb2d1699b81c59cebf98a6fc"],"limits":[],"required":[],"plans":[{"work":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","gate":"https://ontological.tze.how/entities/syzygy/Milestone/202b94feceeca6208f94cf997bcfbe5daa1e7cbeac24c081fa616ff54b03e2e9","label":"Launch","finish":"2026-05-18","start":"2026-05-15","days":3}]},{"goal":"https://ontological.tze.how/entities/syzygy/Outcome/05f2108d294bbabea3488d984fb324f7e2fac4901081576016e9803ef95a2b38","title":"Address quality","targets":[],"limits":[],"required":[],"plans":[{"work":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","gate":"https://ontological.tze.how/entities/syzygy/Milestone/264ed2ecf88dcdb9192b94639ec6482a13a04701b2654a76e00c7eca9b796cab","label":"Address review","finish":"2026-05-18","start":"2026-05-14","days":null}]}],"goal":"https://ontological.tze.how/entities/syzygy/Outcome/fbc8dfe7ca90b3ec8f8353c9eb9a9f67fb835715fb34776040c82eb7bab306f0","title":"Self-service activation","criterion":"An invited user can activate unaided","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/d311d99710c15ed52da0c38e4c2448055f9c6ec8eb2d1699b81c59cebf98a6fc"],"limits":[],"required":[],"plans":[{"work":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","gate":"https://ontological.tze.how/entities/syzygy/Milestone/202b94feceeca6208f94cf997bcfbe5daa1e7cbeac24c081fa616ff54b03e2e9","label":"Launch","finish":"2026-05-18","start":"2026-05-15","days":3}]}]</script>
     <script>
       'use strict';
 
@@ -816,11 +849,16 @@
       const modes = ['Atlas', 'Roadmap', 'Workbench', 'Ledger'];
       const facets = { owner: 'Owner', tag: 'Tags', status: 'Status', priority: 'Priority', type: 'Type' };
       const filters = new Map(Object.keys(facets).map((k) => [k, new Set()]));
-      const values = (w, k) => (Array.isArray(w[k]) ? (w[k].length ? w[k] : [null]) : [w[k] ?? null]);
+      const values = (w, k) => {
+        const value = k === 'status' ? (w.statuses ?? w.status) : w[k];
+        return Array.isArray(value) ? (value.length ? value : [null]) : [value ?? null];
+      };
       const show = (v) => (v === null ? 'Not supplied' : esc(v));
       const labels = (w, k) => values(w, k).map(show).join(', ');
       let snapshot,
+        outcome,
         byId,
+        ambiguous,
         children,
         selected,
         mode = 0,
@@ -831,19 +869,49 @@
         options;
       let before = 0,
         after = 0;
-      function badge(w) {
+      // Identity and display aliases can differ, even within a single capture.
+      const key = (w) => (snapshot.profile === '0.2' ? w?.uri : w?.id);
+      function displayAliases(items) {
+        const groups = new Map();
+        for (const w of items) {
+          if (!groups.has(w.id)) groups.set(w.id, []);
+          groups.get(w.id).push(w);
+        }
+        const labels = new Map();
+        for (const group of groups.values()) {
+          if (group.length < 2) continue;
+          const number = new Set(group.map((w) => w.issuer)).size < group.length;
+          group.forEach((w, i) => {
+            const suffix = number ? ` · match ${i + 1} of ${group.length}` : '';
+            labels.set(key(w), w.id + ' · ' + w.issuer + suffix);
+          });
+        }
+        return labels;
+      }
+      const identity = (w) => ambiguous.get(key(w)) ?? w.id;
+      const displayName = (w) => (ambiguous.has(key(w)) ? w.name + ' · ' + identity(w) : w.name);
+      const workName = (id) => esc(displayName(byId.get(id)));
+      function statusBadge(status, board) {
         const symbol = new Map([
           ['open', '○'],
           ['blocked', '⊘'],
           ['deferred', 'Ⅱ'],
-        ]).get(w.status);
-        return `<span class="badge ${symbol ? w.status : ''}">${symbol || '◇'} ${show(w.status ?? null)}</span>`;
+        ]).get(status);
+        return `<span class="badge ${symbol ? status : ''}">${symbol || '◇'} ${board ? esc(board) + ' · ' : ''}${show(status ?? null)}</span>`;
+      }
+      function badge(w) {
+        const boards = w.boards ?? [];
+        return [
+          ...(w.status || !boards.length ? [statusBadge(w.status)] : []),
+          ...boards.map((b) => statusBadge(b.status, b.project)),
+        ].join(' ');
       }
       const outside = (id) => (!visible.has(id) ? ' <small>Outside filter</small>' : '');
       const link = (id) =>
-        `<button data-id="${id}" aria-pressed="${selected === id}">${esc(byId.get(id).name)}${outside(id)}</button>`;
+        `<button data-id="${esc(id)}" aria-pressed="${selected === id}">${workName(id)}${outside(id)}</button>`;
       function work(w) {
-        return `<button class="work" data-id="${w.id}" aria-pressed="${selected === w.id}">${esc(w.name)}
+        return `<button class="work" data-id="${esc(key(w))}" aria-pressed="${selected === key(w)}">${esc(w.name)}
+    ${w.issuer ? `<small>${esc(identity(w))}</small>` : ''}
     <span class="row">${badge(w)} <small>${esc(w.priority)} · ${labels(w, 'owner')}</small></span></button>`;
       }
       function clearFilters() {
@@ -871,7 +939,9 @@
       }
       function optionsForStatus(items) {
         const counts = new Map();
-        items.forEach((w) => counts.set(w.status ?? null, (counts.get(w.status ?? null) ?? 0) + 1));
+        for (const w of items) {
+          for (const status of values(w, 'status')) counts.set(status, (counts.get(status) ?? 0) + 1);
+        }
         return [...counts].map(([value, count]) => ({ value, count }));
       }
       function toggleList(open) {
@@ -889,16 +959,57 @@
           // Sandboxed file viewers may disable browser history.
         }
       }
+      function showOutcome() {
+        outcome = snapshot.outcomes?.[$('outcome').selectedIndex] ?? snapshot;
+        const context = outcome.criterion ?? snapshot.aim ?? snapshot.vision;
+        const description = outcome.targets.length
+          ? 'Destination · candidate links inferred'
+          : outcome.goal
+            ? 'Destination'
+            : 'Recorded work';
+        $('intent').innerHTML = `<div><div class="eyebrow">${description}</div>
+    <h1>${esc(outcome.title)}</h1><p>${esc(context ?? 'No additional context supplied.')}</p></div>
+    <div class="prompt"><div class="eyebrow">Open decision</div><h2>${esc(snapshot.question ?? 'What could move next?')}</h2>
+    <p>${esc(snapshot.next ?? 'Approval and readiness are unknown.')}</p></div>`;
+      }
+      function planPanel() {
+        const required = outcome.required ?? [];
+        const direct = required.length
+          ? `<div class="surface plan">Required for ${esc(outcome.title)} · ${required.map(link).join(' ')}</div>`
+          : '';
+        const plans = (outcome.plans ?? []).map(({ work, gate, label, finish, start, days }) => {
+          const verdict =
+            days == null
+              ? 'Timing unknown · need both dates, matching calendars and a finish-before-start constraint'
+              : days > 0
+                ? `Plan conflict · ${days} calendar ${days === 1 ? 'day' : 'days'}`
+                : 'No date conflict on this link';
+          return `<div class="surface plan ${days > 0 ? 'conflict' : ''}" data-gate="${esc(gate)}">
+    <strong>${verdict}</strong>
+    <p>${link(work)} planned finish · ${esc(finish)} → prerequisite for ${esc(label)} · target start · ${esc(start)} → required for ${esc(outcome.title)}</p>
+    <small>Recorded plans only. Actual delay and readiness are unknown.</small></div>`;
+        });
+        return direct + plans.join('');
+      }
       function load(saved) {
+        const prior = snapshot?.profile === '0.2' ? selected : undefined;
         snapshot = snapshots[$('date').selectedIndex];
-        byId = new Map(snapshot.items.map((w) => [w.id, w]));
-        children = new Map(snapshot.items.map((w) => [w.id, []]));
-        for (const w of snapshot.items) for (const p of w.requires) children.get(p).push(w.id);
+        byId = new Map(snapshot.items.map((w) => [key(w), w]));
+        ambiguous = displayAliases(snapshot.items);
+        children = new Map(snapshot.items.map((w) => [key(w), []]));
+        for (const w of snapshot.items) for (const p of w.requires) children.get(p).push(key(w));
         selected = null;
         mode = 0;
         clearFilters();
         removed.clear();
-        select(snapshot.focus ?? snapshot.items[0]?.id);
+        const retained = snapshot.profile === '0.2' && byId.has(prior);
+        select(retained ? prior : (snapshot.focus ?? key(snapshot.items[0])));
+        const outcomes = snapshot.outcomes ?? [];
+        $('outcome').hidden = outcomes.length < 2;
+        $('outcome').innerHTML = outcomes
+          .map((o, i) => `<option value="${i}">${esc(o.title)}</option>`)
+          .join('');
+        showOutcome();
 
         const statuses = optionsForStatus(snapshot.items);
         $('distribution').innerHTML =
@@ -911,14 +1022,11 @@
                 .join('')
             : '';
         toggleList(false);
-        $('intent').innerHTML = `<div><div class="eyebrow">Destination · candidate links inferred</div>
-    <h1>${esc(snapshot.title)}</h1><p>${esc(snapshot.aim ?? snapshot.vision ?? 'No additional context supplied.')}</p></div>
-    <div class="prompt"><div class="eyebrow">Open decision</div><h2>${esc(snapshot.question ?? 'What could move next?')}</h2>
-    <p>${esc(snapshot.next ?? 'Approval and readiness are unknown.')}</p></div>`;
         $('sources').innerHTML =
           `<p>${esc(snapshot.caution ?? 'Candidate links do not establish approval.')} ${esc(snapshot.vision ?? '')}</p>
     <p>${snapshot.items.length} work items in this slice. Full population · ${esc(snapshot.total)}. With recorded prerequisites · ${esc(snapshot.blocked)} across the source. Missing connections outside this slice remain unknown.</p>
-    <p>${esc(snapshot.facetNote ?? 'Missing fields are shown as not supplied.')}</p>
+    <p>${esc(snapshot.facetNote ?? 'Missing fields are shown as not supplied. Board statuses can overlap. Each work item counts once per status.')}</p>
+    ${snapshot.coverage ? `<p>Profile ${esc(snapshot.profile)} · Coverage · ${esc(snapshot.coverage)}</p>` : ''}
     <p>Ontological · stored RDF snapshot <code>${esc(snapshot.root)}</code><br>Graph digest · <code>${esc(snapshot.digest)}</code></p>
     <p>${esc(snapshot.source)} · <code>${esc(snapshot.revision)}</code> · ${esc(snapshot.cut ?? snapshot.observed)}</p>
     ${[
@@ -941,7 +1049,7 @@
       ${list.map((value, i) => `<label><input type="checkbox" data-key="${k}" value="${i}">${show(value)}<span></span></label>`).join('') || 'No values'}</div></details>`;
           })
           .join('');
-        if (saved?.digest === snapshot.digest && Array.isArray(saved.groups)) {
+        if (saved?.digest === snapshot.digest && Array.isArray(saved?.groups)) {
           for (const [k, indexes] of saved.groups) {
             if (!options.has(k) || !Array.isArray(indexes)) continue;
             for (const i of indexes) {
@@ -957,9 +1065,9 @@
         const term = $('search').value.trim().toLowerCase();
         const accepts = (w, skip) =>
           [...filters].every(([k, set]) => k === skip || !set.size || values(w, k).some((v) => set.has(v))) &&
-          (w.name + ' ' + w.id).toLowerCase().includes(term);
+          [w.name, w.id, w.issuer].filter(Boolean).join(' ').toLowerCase().includes(term);
         matches = snapshot.items.filter((w) => accepts(w));
-        visible = new Set(matches.map((w) => w.id));
+        visible = new Set(matches.map(key));
         const chips = [];
         for (const [k, set] of filters) {
           const heading = $('label-' + k);
@@ -987,6 +1095,7 @@
         $('count').textContent = matches.length + ' of ' + snapshot.items.length + ' items';
       }
       function pathPanel(id) {
+        if (!outcome.goal) return '';
         const previous = new Map([[id, null]]),
           queue = [id];
         for (const from of queue) {
@@ -998,10 +1107,10 @@
         }
         return (
           `<div class="title"><h2>Paths to candidate work</h2><small>One shortest path · recorded links only</small></div>` +
-          (snapshot.targets
+          (outcome.targets
             .map((to) => {
               if (!previous.has(to))
-                return `<div class="path" data-target="${to}"><strong>${esc(byId.get(to).name)}</strong><p class="sub">No recorded path in this slice.</p></div>`;
+                return `<div class="path" data-target="${esc(to)}"><strong>${workName(to)}</strong><p class="sub">No recorded path in this slice.</p></div>`;
               const steps = [];
               for (let step = to; step !== null; step = previous.get(step)) steps.unshift(step);
               const label =
@@ -1010,7 +1119,7 @@
                   : steps.length === 2
                     ? 'Direct blocker'
                     : 'Indirect · ' + (steps.length - 1) + ' links';
-              return `<div class="path" data-target="${to}"><strong>${esc(byId.get(to).name)}</strong> · ${label}
+              return `<div class="path" data-target="${esc(to)}"><strong>${workName(to)}</strong> · ${label}
         <ol aria-label="Each step blocks the next">${steps.map((key) => `<li>${link(key)}</li>`).join('')}</ol></div>`;
             })
             .join('') || '<p class="note">No candidate work supplied for this outcome.</p>')
@@ -1018,8 +1127,8 @@
       }
       function node(id, center = false) {
         const w = byId.get(id);
-        return `<button data-id="${id}" class="node ${center ? 'center' : ''} ${visible.has(id) ? '' : 'context'}" aria-pressed="${center}">
-    ${badge(w)}<br>${esc(w.name)}${outside(id)}${center ? `<code>${id}</code><small>${esc(w.priority)} · ${labels(w, 'owner')}</small>` : ''}</button>`;
+        return `<button data-id="${esc(id)}" class="node ${center ? 'center' : ''} ${visible.has(id) ? '' : 'context'}" aria-pressed="${center}">
+    ${badge(w)}<br>${esc(w.name)}${outside(id)}${center || ambiguous.has(key(w)) ? `<code>${esc(identity(w))}</code>` : ''}${center ? `<small>${esc(w.priority)} · ${labels(w, 'owner')}</small>` : ''}</button>`;
       }
       function lane(ids, label, which, start) {
         const size = 4;
@@ -1043,8 +1152,8 @@
    <div class="flow" id="flow"><svg class="connectors" aria-hidden="true"><defs>
    <marker id="tip" markerWidth="6" markerHeight="6" orient="auto" refX="5" refY="3"><path fill="var(--blue)" d="M0 0L6 3L0 6Z"/></marker></defs><g></g></svg>
    ${lane(w.requires, 'Prerequisites', 'before', before)}
-   <div class="lane"><h3>Selected work</h3><div class="stack">${node(w.id, true)}</div></div>
-   ${lane(children.get(w.id), 'Dependents', 'after', after)}</div>
+   <div class="lane"><h3>Selected work</h3><div class="stack">${node(key(w), true)}</div></div>
+   ${lane(children.get(key(w)), 'Dependents', 'after', after)}</div>
    <p class="note">Recorded dependencies remain visible through filters. Eligibility and approval are unknown.</p>`;
       }
       function wires() {
@@ -1082,29 +1191,26 @@
         const selectors = pair
           .map(
             (id, i) => `<label style="display:block">${i ? 'B' : 'A'} · Remove as blocker<br>
-    <select data-pair="${i}" aria-label="Blocker ${i ? 'B' : 'A'}">${candidates.map((c) => `<option value="${c}" ${id === c ? 'selected' : ''} ${pair[1 - i] === c ? 'disabled' : ''}>${esc(byId.get(c).name)}</option>`).join('')}</select></label>`,
+    <select data-pair="${i}" aria-label="Blocker ${i ? 'B' : 'A'}">${candidates.map((c) => `<option value="${esc(c)}" ${id === c ? 'selected' : ''} ${pair[1 - i] === c ? 'disabled' : ''}>${workName(c)}</option>`).join('')}</select></label>`,
           )
           .join('');
         return `<div class="panel"><div class="eyebrow">Workbench · hypothetical</div><h2>What changes if a blocker clears?</h2>
-    <p class="sub">Compare direct effects across the entire slice. No change to recorded work, status or permission to start.</p>
+    <p class="sub">Compare direct effects on work items across the entire slice. Recorded plans, status and permission to start stay unchanged.</p>
     ${
       !pair.length
-        ? '<p>No direct links to vary. Select another item.</p>'
+        ? '<p>No direct links between work items to vary. Select another item.</p>'
         : selectors +
           `<div class="pair">${options.map((s, i) => `<button data-mask="${i}" aria-pressed="${i === mask}">${s}</button>`).join('')}</div>
        ${
          removed.size
            ? `<div class="hypo"><strong>${affected.length}</strong> affected · <strong>${cleared.length}</strong> without another local blocker.
-       ${affected.some((w) => removed.has(w.id)) ? 'Includes a selected blocker that also depends on the other.' : ''}</div>
+       ${affected.some((w) => removed.has(key(w))) ? 'Includes a selected blocker that also depends on the other.' : ''}</div>
        <ul class="results">${affected
          .map(
            (w) =>
-             `<li>${link(w.id)}<p>${
+             `<li>${link(key(w))}<p>${
                remaining(w).length
-                 ? 'Still waiting on ' +
-                   remaining(w)
-                     .map((k) => esc(byId.get(k).name))
-                     .join(', ')
+                 ? 'Still waiting on ' + remaining(w).map(workName).join(', ')
                  : 'No other open local blocker'
              }</p></li>`,
          )
@@ -1122,33 +1228,50 @@
       .map(
         (
           w,
-        ) => `<tr><td>${link(w.id)}<br><code>${w.id}</code></td><td>${badge(w)}</td><td>${labels(w, 'owner')}</td>
+        ) => `<tr><td>${link(key(w))}${ambiguous.has(key(w)) ? '' : `<br><code>${esc(w.id)}</code>`}</td><td>${badge(w)}</td><td>${labels(w, 'owner')}</td>
       <td>${labels(w, 'tag')}</td><td>${w.requires.map(link).join(' ') || 'None recorded'}</td></tr>`,
       )
       .join('')}</tbody></table></div>`;
       }
       function details(w) {
         return `<div class="panel"><div class="row"><span class="eyebrow">Selected work</span>${badge(w)}</div>
-    <h2>${esc(w.name)}</h2><code>${w.id}</code>
-    ${outside(w.id) ? '<p class="sub">Outside filter · kept as dependency context.</p>' : ''}
-    <dl><dt>Owner</dt><dd>${labels(w, 'owner')}</dd><dt>Priority · type</dt><dd>${labels(w, 'priority')} · ${labels(w, 'type')}</dd>
+    <h2>${esc(w.name)}</h2><code>${esc(identity(w))}</code>
+    ${outside(key(w)) ? '<p class="sub">Outside filter · kept as dependency context.</p>' : ''}
+    <dl><dt>Owner</dt><dd>${labels(w, 'owner')}</dd>
+    ${['assignee', 'reviewer']
+      .map((role) =>
+        w[role]?.length
+          ? `<dt>${role === 'assignee' ? 'Assignee' : 'Reviewer'}</dt><dd>${labels(w, role)}</dd>`
+          : '',
+      )
+      .join('')}
+    <dt>Priority · type</dt><dd>${labels(w, 'priority')} · ${labels(w, 'type')}</dd>
     <dt>Tags</dt><dd class="cluster">${values(w, 'tag')
       .map((v) => `<span class="badge">${show(v)}</span>`)
       .join('')}</dd></dl>
     <p class="sub">${esc(snapshot.facetNote ?? 'Missing fields are not supplied by the source.')}</p>
     <button class="primary" data-view="${mode === 2 ? 0 : 2}">${mode === 2 ? 'Back to atlas' : 'Test a change →'}</button></div>
     <div class="section"><h3>Evidence boundary</h3><p class="sub">${esc(snapshot.caution ?? 'No approved link established.')}</p>
-    ${snapshot.limits.length ? '<h3>Open questions involve</h3>' + snapshot.limits.map(link).join(' ') : ''}
+    ${outcome.limits.length ? '<h3>Open questions involve</h3>' + outcome.limits.map(link).join(' ') : ''}
     ${snapshot.question ? `<h3>${esc(snapshot.question)}</h3><p class="sub">${esc(snapshot.next ?? 'Unknown')}</p>` : ''}
+    ${
+      w.issuer
+        ? `<details><summary>Identity and boards</summary>
+      <h3>Issuer</h3><code>${esc(w.issuer)}</code><h3>Resolved identity</h3><code>${esc(w.uri)}</code>
+      ${w.boards.map((b) => `<h3>${esc(b.project)} · ${esc(b.status)}</h3><code>${esc(b.uri)}</code>Role · <code>${esc(b.role)}</code>`).join('')}
+    </details>`
+        : ''
+    }
     <button id="sourceLink">Inspect source</button></div>`;
       }
       function draw(message = '', filterChange = false) {
         updateFilters();
         if (filterChange && !visible.has(selected)) {
           if (removed.size) message = 'Selection changed. Comparison cleared.';
-          select(matches[0]?.id);
+          select(key(matches[0]));
         }
         const w = byId.get(selected);
+        $('plans').innerHTML = planPanel();
         $('modes').innerHTML = modes
           .map((s, i) => `<button data-view="${i}" aria-pressed="${i === mode}">${s}</button>`)
           .join('');
@@ -1159,7 +1282,7 @@
 
         const offset = $('work').scrollTop;
         const ordered = [...matches].sort(
-          (a, b) => Number(b.id === snapshot.focus) - Number(a.id === snapshot.focus),
+          (a, b) => Number(key(b) === snapshot.focus) - Number(key(a) === snapshot.focus),
         );
         $('work').innerHTML = ordered.map(work).join('') || '<p class="note">No matching work</p>';
         $('work').scrollTop = filterChange ? 0 : offset;
@@ -1168,11 +1291,11 @@
     <p>${snapshot.items.length ? 'Change a filter or clear your search.' : 'The outcome stays visible. Completion is unknown.'}</p>
     ${snapshot.items.length ? '<button id="undo">Clear filters</button>' : ''}</div>`
           : mode === 0
-            ? flow(w) + pathPanel(w.id)
+            ? flow(w) + pathPanel(key(w))
             : mode === 1
               ? flow(w) +
                 ledger(
-                  [...w.requires, w.id, ...children.get(w.id)]
+                  [...w.requires, key(w), ...children.get(key(w))]
                     .filter((x, i, a) => a.indexOf(x) === i)
                     .map((id) => byId.get(id)),
                 )
@@ -1181,13 +1304,13 @@
                 : ledger(matches);
         $('inspector').innerHTML = w ? details(w) : '<div class="panel">No selection</div>';
         $('scenario').innerHTML = removed.size
-          ? `<strong>Hypothetical · ${[...removed].map((id) => esc(byId.get(id).name)).join(' + ')} removed as blockers · ${effect().affected.length} affected</strong>
+          ? `<strong>Hypothetical · ${[...removed].map(workName).join(' + ')} removed as blockers · ${effect().affected.length} affected</strong>
     <button id="restore">Clear comparison</button>`
           : '';
         $('announce').textContent = [
           message,
           $('count').textContent,
-          w?.name,
+          w && displayName(w),
           removed.size ? effect().cleared.length + ' without another local blocker' : '',
         ]
           .filter(Boolean)
@@ -1291,6 +1414,10 @@
         removed.clear();
         draw('Pair changed. Comparison cleared.');
         document.querySelector('[data-pair="' + i + '"]').focus();
+      };
+      $('outcome').onchange = () => {
+        showOutcome();
+        draw('Outcome changed to ' + outcome.title);
       };
       $('date').onchange = () => load();
       $('date').innerHTML = snapshots

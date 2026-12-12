@@ -8,7 +8,7 @@ const prov = 'http://www.w3.org/ns/prov#';
 const rdfType = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 const label = 'http://www.w3.org/2000/01/rdf-schema#label';
 const iri = /^https?:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._~:/#-]*$/;
-function check(ok, reason) {
+export function check(ok, reason) {
   if (!ok) throw new Error('Trajectory refused this snapshot — ' + reason);
 }
 
@@ -26,7 +26,7 @@ export function parse(text) {
   return triples;
 }
 
-export function project(triples) {
+export function fieldsOf(triples, namespace = sy) {
   check(Array.isArray(triples) && triples.length <= 900, 'invalid graph size');
   const nodes = new Map();
   for (const triple of triples) {
@@ -51,7 +51,7 @@ export function project(triples) {
   function take(id, p, kind = 'literal', cardinality = 'one') {
     const fields = nodes.get(id);
     check(fields, 'unresolved subject');
-    const key = p.includes(':') ? p : sy + p;
+    const key = p.includes(':') ? p : namespace + p;
     const terms = fields.get(key) ?? new Map();
     fields.delete(key);
     check(
@@ -64,6 +64,10 @@ export function project(triples) {
     return values[0];
   }
   const kind = new Map(ids.map((id) => [id, take(id, rdfType, 'iri')]));
+  return { nodes, ids, kind, take };
+}
+export function project(triples) {
+  const { nodes, ids, kind, take } = fieldsOf(triples);
   const roots = ids.filter((id) => kind.get(id) === sy + 'Snapshot');
   check(roots.length === 1, 'expected one snapshot');
   const root = roots[0];

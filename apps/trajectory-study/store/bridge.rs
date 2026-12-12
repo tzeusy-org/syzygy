@@ -1,4 +1,5 @@
-// A sandbox-only graph writer and reader for one immutable study snapshot.
+// Sandbox-only adapters for the study's two storage profiles.
+mod index;
 use engine::store::Store;
 use engine::{Bundle, Clock, Digest, Engine, Instant, Json, NewEnvironment};
 use sqlitestore::SqliteStore;
@@ -88,6 +89,9 @@ fn write(db: &Path, id: &str, input: Json) {
 fn main() {
     let db = Path::new("/data/graph.sqlite");
     let id = std::env::args().nth(1).unwrap();
+    if id == "index:0.2" {
+        return index::run();
+    }
     let image = Path::new("/data/snapshot.run.image");
     if !image.exists() {
         let text = std::fs::read_to_string("/data/input.json").unwrap();

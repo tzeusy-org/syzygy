@@ -1,5 +1,7 @@
 # Trajectory RDF input · study profile 1
 
+For the current atlas and persistent storage see [profile 0.2](v02/README.md).
+
 A producer supplies a snapshot, expressed as RDF. Trajectory consumes it
 without opening a tracker. [Orchard](example.nt) is a second producer with
 no Beads concepts. [Vocabulary](ontology.ttl) defines Syzygy terms.
