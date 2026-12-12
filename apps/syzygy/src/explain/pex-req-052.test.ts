@@ -198,7 +198,7 @@ describe('PEX-REQ-052: a check that cannot run is recorded as not run, never pas
   };
 
   it('records the label check not run with why, marks it at the figure, and stops recipe defect naming it', async () => {
-    const run = await runCoached({ recipe: 'default', coach: asText(wellFormed()), candidate: UNLABELLED });
+    const run = await runCoached({ recipe: 'default', budget: '124000', coach: asText(wellFormed()), candidate: UNLABELLED });
     expect(run.result.status).toBe(0);
     const identity = String((run.record['candidates'] as Record<string, unknown>[])[0]!['identity']);
     expect((run.record['assessments'] as { valid: boolean }[]).map((entry) => entry.valid)).toEqual([true]);

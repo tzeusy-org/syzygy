@@ -456,6 +456,7 @@ describe('PEX-REQ-050: the default assesses once and a selected recipe can enabl
       },
     });
     const attempts = ['author-1', 'coach-1', ...after];
+    expect(run.result.stdout.split('\n').at(-2)).toBe(sha256Hex(readFileSync(join(run.out, 'run-record.json'))));
     expect(run.seen).toEqual([]);
     expect(run.livePreflights).toHaveLength(attempts.length);
     expect(run.liveSeen.map((seen) => seen.attempt)).toEqual(attempts);
