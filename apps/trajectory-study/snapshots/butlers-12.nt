@@ -1,0 +1,107 @@
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#Snapshot> .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <http://www.w3.org/2000/01/rdf-schema#label> "Butlers" .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#profile> "1" .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#observed> "2026-12-12" .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#outcome> <https://tze.how/syzygy/butlers/outcomes/voice> .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#focus> <https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#primary> <https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#secondary> <https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <http://www.w3.org/ns/prov#wasGeneratedBy> <https://tze.how/syzygy/butlers/observations/2026-12-12/capture> .
+<https://tze.how/syzygy/butlers/observations/2026-12-12/capture> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/prov#Activity> .
+<https://tze.how/syzygy/butlers/observations/2026-12-12/capture> <https://ontological.tze.how/namespaces/core/provenance#sourceIdentity> "Butlers · Beads" .
+<https://tze.how/syzygy/butlers/observations/2026-12-12/capture> <https://ontological.tze.how/namespaces/core/provenance#sourceRevision> "kqil3rk8gj99n2bsdu0lf1aqk40g5b3q" .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#git> "e6f6e7100ea95ac6b19cf4f873b0a7c170a76d13" .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#visionHash> "99c0e5f6c277b89764a4f1037370966c96ddc9a05086c16687b33b0e29f4635b" .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#titleHash> "d3f64aa346cdc710b5d2424f9503be942f999b79b054e9275a6dcf8f4f444edc" .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#cut> "11 Dec · 08:36 UTC" .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#total> "16" .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#blocked> "2" .
+<https://tze.how/syzygy/butlers/observations/2026-12-12> <https://ontological.tze.how/namespaces/syzygy#facetNote> "Owner numbers and unnamed tag numbers are local to this snapshot. Owners are distinct from assignees. Titles are paraphrased." .
+<https://tze.how/syzygy/butlers/outcomes/voice> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#Outcome> .
+<https://tze.how/syzygy/butlers/outcomes/voice> <http://www.w3.org/2000/01/rdf-schema#label> "Reply aloud only when the room is safe" .
+<https://tze.how/syzygy/butlers/outcomes/voice> <https://ontological.tze.how/namespaces/syzygy#aim> "Draft RFC 0034 proposes local voice replies with fresh evidence of owner presence and quiet-hour suppression." .
+<https://tze.how/syzygy/butlers/outcomes/voice> <https://ontological.tze.how/namespaces/syzygy#question> "Should the voice path leave deferral?" .
+<https://tze.how/syzygy/butlers/outcomes/voice> <https://ontological.tze.how/namespaces/syzygy#next> "Provider and presence work both remain deferred, even without listed blockers." .
+<https://tze.how/syzygy/butlers/outcomes/voice> <https://ontological.tze.how/namespaces/syzygy#caution> "The voice route is a draft. The umbrella item has no recorded blocking link to the reply. The tracker connection is inferred. Approval and Commission are unknown." .
+<https://tze.how/syzygy/butlers/outcomes/voice> <https://ontological.tze.how/namespaces/syzygy#vision> "Butlers aims to reduce recurring mental work for one owner." .
+<https://tze.how/syzygy/butlers/outcomes/voice> <https://ontological.tze.how/namespaces/syzygy#sourceNote> "Draft RFC 0034 summary · SHA-256 666d8c21aa027b7ad5284b22ba7beae35348881cf8ef701b18fac39e5e5d55e8" .
+<https://tze.how/syzygy/butlers/outcomes/voice> <https://ontological.tze.how/namespaces/syzygy#candidate> <https://tze.how/syzygy/butlers/items/bu-7exe4.13> .
+<https://tze.how/syzygy/butlers/outcomes/voice> <https://ontological.tze.how/namespaces/syzygy#candidate> <https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> .
+<https://tze.how/syzygy/butlers/outcomes/voice> <https://ontological.tze.how/namespaces/syzygy#investigate> <https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> .
+<https://tze.how/syzygy/butlers/outcomes/voice> <https://ontological.tze.how/namespaces/syzygy#investigate> <https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13> <http://www.w3.org/2000/01/rdf-schema#label> "Safe in-room voice" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13> <https://ontological.tze.how/namespaces/syzygy#id> "bu-7exe4.13" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13> <https://ontological.tze.how/namespaces/syzygy#status> "deferred" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13> <https://ontological.tze.how/namespaces/syzygy#priority> "P3" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13> <https://ontological.tze.how/namespaces/syzygy#type> "epic" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 03" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13> <https://ontological.tze.how/namespaces/syzygy#tag> "messenger" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13> <https://ontological.tze.how/namespaces/syzygy#tag> "openspec" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13> <https://ontological.tze.how/namespaces/syzygy#tag> "security" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13> <https://ontological.tze.how/namespaces/syzygy#tag> "voice" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <http://www.w3.org/2000/01/rdf-schema#label> "Provider handoff" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#id> "bu-7exe4.13.2" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#status> "deferred" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#priority> "P2" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#type> "task" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 04" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 06" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 11" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#tag> "messenger" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#tag> "openspec" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#tag> "privacy" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#tag> "runtime" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#tag> "security" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> <https://ontological.tze.how/namespaces/syzygy#tag> "voice" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <http://www.w3.org/2000/01/rdf-schema#label> "Endpoint and presence" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#id> "bu-7exe4.13.3" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#status> "deferred" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#priority> "P2" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#type> "feature" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 04" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 12" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#tag> "api" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#tag> "database" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#tag> "frontend" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#tag> "messenger" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#tag> "openspec" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#tag> "security" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> <https://ontological.tze.how/namespaces/syzygy#tag> "voice" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <http://www.w3.org/2000/01/rdf-schema#label> "Voice reply and fallback" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#id> "bu-7exe4.13.4" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#status> "deferred" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#priority> "P2" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#type> "feature" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 04" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 09" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#tag> "backend" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#tag> "messenger" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#tag> "openspec" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#tag> "security" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#tag> "voice" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://ontological.tze.how/namespaces/syzygy#WorkItem> .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <http://www.w3.org/2000/01/rdf-schema#label> "Voice reconciliation" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#id> "bu-7exe4.13.5" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#status> "deferred" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#priority> "P2" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#type> "task" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#owner> "Owner 1" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#tag> "Tag 04" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#tag> "messenger" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#tag> "openspec" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#tag> "reconciliation" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#tag> "security" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#tag> "voice" .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-7exe4.13.2> .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-7exe4.13.3> .
+<https://tze.how/syzygy/butlers/items/bu-7exe4.13.5> <https://ontological.tze.how/namespaces/syzygy#requires> <https://tze.how/syzygy/butlers/items/bu-7exe4.13.4> .

@@ -108,3 +108,26 @@ Keep the text equivalent alongside the visual experience. The
 [successor requirements](../../../openspec/changes/trajectory-work-surface/proposal.md)
 remain candidates. This decision leaves POC-REQ-044, Commission authority,
 the previous stop and the work holds intact.
+
+## RDF input and the strategic atlas
+
+[Observed] The owner chose an RDF contract for Trajectory, Ontological's
+core vocabulary and storage, and a Syzygy domain ontology. Projects
+supply observations. A new tracker should require no Trajectory importer.
+
+[Inferred] Accept an identified graph at a named source revision. Validate
+the offered facts before storage and compute from the stored graph. Keep
+source identity and revision in Ontological's core provenance vocabulary.
+Keep outcomes, work, facets and dependency direction in Syzygy's namespace.
+A recorded dependency can connect candidates without proving that the
+project approved a plan. Unknown stays visible when fields are absent.
+
+Use available space for the work list, directed flow and inspection together.
+Filter across owners, tags, status and other supplied dimensions. Keep
+filtered-out prerequisites in the evidence and label their exclusion.
+Scenario changes stay local. No filter or experiment writes a tracker.
+
+This decision scopes the [study](../../../apps/trajectory-study/README.md).
+The SQLite test backend exercises the storage boundary. Neither an
+Ontological production backend nor a change to the POC's sources or
+the successor's adoption follows from this choice.

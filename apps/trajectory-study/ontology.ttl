@@ -1,0 +1,46 @@
+@prefix sy: <https://ontological.tze.how/namespaces/syzygy#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix op: <https://ontological.tze.how/namespaces/core/provenance#> .
+
+# Syzygy vocabulary for the read-only Trajectory study, profile 1.
+# The producing prov:Activity supplies op:sourceIdentity and op:sourceRevision.
+# Field multiplicity and the closed input profile are enforced by graph.mjs.
+sy:Snapshot a rdfs:Class ; rdfs:subClassOf prov:Entity ;
+    rdfs:comment "One immutable slice with one outcome at one producer revision." .
+sy:Outcome a rdfs:Class ; rdfs:comment "A destination under consideration. No approval implied." .
+sy:WorkItem a rdfs:Class ; rdfs:comment "An identified unit of work in the offered slice." .
+sy:profile a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range xsd:string .
+sy:observed a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range xsd:string .
+sy:outcome a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range sy:Outcome .
+sy:focus a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range sy:WorkItem .
+sy:primary a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range sy:WorkItem .
+sy:secondary a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range sy:WorkItem .
+sy:facetNote a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range xsd:string .
+sy:total a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range xsd:string ;
+    rdfs:comment "Number of items in the producer's full population before slicing." .
+sy:blocked a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range xsd:string ;
+    rdfs:comment "Number with recorded prerequisites across that population, independent of status." .
+sy:git a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range xsd:string .
+sy:visionHash a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range xsd:string .
+sy:titleHash a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range xsd:string .
+sy:cut a rdf:Property ; rdfs:domain sy:Snapshot ; rdfs:range xsd:string .
+sy:candidate a rdf:Property ; rdfs:domain sy:Outcome ; rdfs:range sy:WorkItem ;
+    rdfs:comment "Inferred relevance only. Neither authority nor a scheduler dependency." .
+sy:investigate a rdf:Property ; rdfs:domain sy:Outcome ; rdfs:range sy:WorkItem .
+sy:vision a rdf:Property ; rdfs:domain sy:Outcome ; rdfs:range xsd:string .
+sy:aim a rdf:Property ; rdfs:domain sy:Outcome ; rdfs:range xsd:string .
+sy:question a rdf:Property ; rdfs:domain sy:Outcome ; rdfs:range xsd:string .
+sy:next a rdf:Property ; rdfs:domain sy:Outcome ; rdfs:range xsd:string .
+sy:caution a rdf:Property ; rdfs:domain sy:Outcome ; rdfs:range xsd:string .
+sy:sourceNote a rdf:Property ; rdfs:domain sy:Outcome ; rdfs:range xsd:string .
+sy:id a rdf:Property ; rdfs:domain sy:WorkItem ; rdfs:range xsd:string .
+sy:status a rdf:Property ; rdfs:domain sy:WorkItem ; rdfs:range xsd:string .
+sy:priority a rdf:Property ; rdfs:domain sy:WorkItem ; rdfs:range xsd:string .
+sy:type a rdf:Property ; rdfs:domain sy:WorkItem ; rdfs:range xsd:string .
+sy:owner a rdf:Property ; rdfs:domain sy:WorkItem ; rdfs:range xsd:string .
+sy:tag a rdf:Property ; rdfs:domain sy:WorkItem ; rdfs:range xsd:string .
+sy:requires a rdf:Property ; rdfs:domain sy:WorkItem ; rdfs:range sy:WorkItem ;
+    rdfs:comment "Subject depends directly on object. Draw the blocking arrow from object to subject." .

@@ -1,0 +1,13 @@
+[package]
+name = "trajectory-study"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "roundtrip"
+path = "bridge.rs"
+
+[dependencies]
+engine = { path = "/core/engine" }
+sqlitestore = { path = "/core/sqlitestore" }
