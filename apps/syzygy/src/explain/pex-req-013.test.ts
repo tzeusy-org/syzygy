@@ -38,6 +38,8 @@ const FILES = {
   'look.css': 'main { max-width: 40rem; }\nfigure { margin: 1rem 0; }\na { color: #003366; }\n',
 };
 
+const CITED_LINE = `    print("a long line with a continuous token: <${'b'.repeat(64)}&>")`;
+
 const ROUTE = 'nav[aria-label="Primary reading route"] a';
 
 // A link on the shell's white and a link on an author background of the focus outline's own colour, #b3261e, which hid a
@@ -91,7 +93,13 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
   let broken: PublishedRun;
   let ring: PublishedRun;
   beforeAll(async () => {
-    run = await runWithCandidate(FILES);
+    run = await runWithCandidate(FILES, {
+      policyIdentity: 'a'.repeat(64),
+      subject: {
+        first: { 'README.md': 'It prints one line.\n', 'src/main.py': `${CITED_LINE}\n` },
+        later: { 'README.md': 'Later.\n' }, withhold: [],
+      },
+    });
     ring = await runWithCandidate(RING_FILES);
     broken = await runWithCandidate({ ...FILES, 'b-detail.html': FILES['b-detail.html'].replace('look.css', 'absent.css') });
     browser = await launchBrowser(executable!);
@@ -231,14 +239,36 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
     ]);
   }, 60_000);
 
-  it('operates the disclosure link, every page\'s first focusable, by Tab and Enter alone, with focus visible, on every page (syzygy-x0j4.21)', async () => {
+  it.each([390, 1280])('fits the shell at %dpx, keeps identities selectable and opens disclosure by Tab and Enter with visible focus', async (width) => {
     const DISCLOSURE = 'nav[data-pex-shell="disclosure"] a';
     const pages = [...htmlFiles(run.site), 'disclosure.html'];
     expect(pages).toEqual(['evidence.html', 'index.html', 'source.html', 'pages/a-opening.html', 'pages/b-detail.html', 'disclosure.html']);
     const seen: [string, boolean, boolean, string][] = [];
     for (const name of pages) {
       seen.push(await withPage(async (tab) => {
+        await tab.setViewport(width, 820);
         await tab.navigate(pathToFileURL(join(run.site, name)).href);
+        const layout = await tab.evaluate<{ overflow: number; identities: string[] }>(`(() => {
+          const root = document.documentElement;
+          const selection = getSelection();
+          const identities = [...document.querySelectorAll('code')].map(code => {
+            selection.selectAllChildren(code);
+            const text = selection.toString();
+            selection.removeAllRanges();
+            return text;
+          });
+          return { overflow: root.scrollWidth - root.clientWidth, identities };
+        })()`);
+        expect.soft(layout.overflow, name).toBe(0);
+        expect(layout.identities, name).toContain((run.record['recipe'] as { identity: string }).identity);
+        if (name === 'evidence.html' || name === 'source.html') {
+          expect(layout.identities, name).toContain((run.record['subject'] as { commit: string }).commit);
+        }
+        if (name === 'disclosure.html') expect(layout.identities).toContain('a'.repeat(64));
+        if (name === 'evidence.html') {
+          const cited = await tab.evaluate<string[]>('[...document.querySelectorAll("pre")].map(pre => pre.innerText)');
+          expect(cited).toContain(CITED_LINE);
+        }
         const unfocused = await tab.evaluate<string[]>(styleExpression({ selector: DISCLOSURE, index: 0 }));
         await tab.press('Tab');
         const first = await tab.evaluate<boolean>(`document.activeElement === document.querySelector(${JSON.stringify(DISCLOSURE)})`);

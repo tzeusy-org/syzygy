@@ -72,6 +72,7 @@
 // - Each figure is listed by the site paths a coach may name it by, so an assessment that marks a relationship drawn at a figure
 //   the candidate does not hold is invalid (`assessment.ts`).
 // No wording the shell writes calls a statement true, verified or proven, and none calls an authored statement observed.
+import { escapeHtml, SHELL_STYLESHEET, wrappingText } from './shell-markup.js';
 import { decodeUtf8, sha256 } from '@syzygy/support';
 import { classesOf, judgePage, judgeStylesheet, type Finding } from './admission.js';
 import type { ConstructList } from './constructs.js';
@@ -208,7 +209,7 @@ export interface PublicationInput {
 export const PAGES_DIRECTORY = 'pages';
 export const ENTRY_PAGE = 'index.html';
 export const EVIDENCE_PAGE = 'evidence.html';
-export const SHELL_STYLESHEET = 'shell.css';
+export { SHELL_STYLESHEET };
 export const SHELL_ATTRIBUTE = 'data-pex-shell';
 export const ROUTE_LABEL = 'Primary reading route';
 
@@ -226,6 +227,9 @@ const READS_AS_PAGE = /\.html?$/iu;
 export const SHELL_CSS = [
   'body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 48rem; margin: 0 auto; padding: 1rem; color: #1b1b1b; background-color: #ffffff; }',
   'a { color: #0b4f9c; }',
+  // Empty inline boxes permit a soft wrap without inserting characters into selected text.
+  '[data-pex="wrap"] { display: inline-block !important; }',
+  'pre[data-pex="cited-text"] { white-space: pre-wrap !important; }',
   // A focused link paints above the marks, which paint above any later box (#1205 recheck B1b), so no mark covers its ring.
   'a:focus-visible { outline: 3px solid #b3261e; outline-offset: 2px; box-shadow: 0 0 0 2px #ffffff; position: relative; z-index: 2; }',
   `[${SHELL_ATTRIBUTE}], [${SHELL_ATTRIBUTE}] * { color: #1b1b1b !important; background-color: #ffffff !important; font-size: 16px !important; `
@@ -257,9 +261,6 @@ function namesLabel(said: string, label: string): boolean {
   }
   return false;
 }
-
-const escapeHtml = (text: string): string =>
-  text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
 
 /** A candidate's identity: one digest over the pinned commit, the recipe, every kept authored byte and every withheld item's
  * metadata, so two candidates that differ in any of them (a withheld file name removed, or a body withheld for different content)
@@ -526,7 +527,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     });
     const words = describeReference(reference);
     const label = figure === undefined ? `Evidence: ${words}` : `Evidence of the figure: ${words}`;
-    let mark = `<span ${SHELL_ATTRIBUTE}="evidence-route"> <a href="../${EVIDENCE_PAGE}#${id}">[evidence: ${escapeHtml(words)}]</a></span>`;
+    let mark = `<span ${SHELL_ATTRIBUTE}="evidence-route"> <a href="../${EVIDENCE_PAGE}#${id}">[evidence: ${wrappingText(words)}]</a></span>`;
     if (outcome.result === 'resolves') {
       checks.push({ check: 'reference', subject, result: 'passed', detail: quotation === null ? 'the cited lines exist in the admitted source at the pinned commit' : 'the cited lines exist in the admitted source at the pinned commit, and the quotation matches them' });
     } else {
@@ -716,7 +717,7 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
 export function authorshipStatement(recipeIdentity: string | Unknown | undefined, provider: string | Unknown): string {
   const named = (value: string | Unknown): string => (isUnknown(value)
     ? `<span data-pex-unknown="">Unknown: ${escapeHtml(value.unknown)}</span>`
-    : `<code>${escapeHtml(value)}</code>`);
+    : `<code>${wrappingText(value)}</code>`);
   const recipe = named(recipeIdentity ?? { unknown: 'the run could not establish the recipe\'s identity' });
   return `<p ${SHELL_ATTRIBUTE}="authorship">This account was composed by a model session: recipe ${recipe}, provider ${named(provider)}. Each statement in it is the author's reading of the source, whatever kind it is marked.</p>`;
 }
@@ -811,7 +812,7 @@ function entryPage(
 ): string {
   const stops = route.length === 0
     ? '<p>No stop: the published pages mark no opening, journey or figure.</p>'
-    : `<ol>\n${route.map((stop) => `<li><a href="${escapeHtml(stop.href)}">${escapeHtml(stop.label)}</a></li>`).join('\n')}\n</ol>`;
+    : `<ol>\n${route.map((stop) => `<li><a href="${escapeHtml(stop.href)}">${wrappingText(stop.label)}</a></li>`).join('\n')}\n</ol>`;
   const published = pages.length === 0
     ? '<p>No authored page was published.</p>'
     : `<ul>\n${pages.map((name) => `<li><a href="${PAGES_DIRECTORY}/${escapeHtml(name)}">${escapeHtml(name)}</a></li>`).join('\n')}\n</ul>`;
@@ -865,13 +866,13 @@ interface ResolvedEntry {
 
 function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclosure: Disclosure, authorship: string): string {
   const entry = ({ reference: ref, citedAt, outcome }: ResolvedEntry): string => {
-    const where = `<code>${escapeHtml(describeReference(ref.reference))}</code> at the pinned commit <code>${escapeHtml(commit)}</code>, cited by <a href="${escapeHtml(ref.page)}#${citedAt}">${escapeHtml(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a>`;
+    const where = `<code>${wrappingText(describeReference(ref.reference))}</code> at the pinned commit <code>${wrappingText(commit)}</code>, cited by <a href="${escapeHtml(ref.page)}#${citedAt}">${escapeHtml(ref.page.slice(PAGES_DIRECTORY.length + 1))}</a>`;
     let result: string;
     if ('cited' in outcome) {
       const disclosureNote = outcome.redactedLines === undefined
         ? ''
         : `\n<p data-pex="redacted-lines">Note: this file has ${outcome.redactedLines} ${outcome.redactedLines === 1 ? 'line' : 'lines'} withheld by secret screening (outside this cited range).</p>`;
-      result = `<p>The cited text exists at the pinned commit:</p>${disclosureNote}\n<pre data-pex="cited-text">${escapeHtml(outcome.cited)}</pre>`;
+      result = `<p>The cited text exists at the pinned commit:</p>${disclosureNote}\n<pre data-pex="cited-text">${wrappingText(outcome.cited)}</pre>`;
     } else {
       result = `<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (${escapeHtml(outcome.failure)}).</p>`;
     }
@@ -883,7 +884,7 @@ function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclos
   return shellPage('Evidence routes', SHELL_STYLESHEET, [
     `<main ${SHELL_ATTRIBUTE}="evidence">`,
     '<h1>Evidence routes</h1>',
-    `<p>Each entry names a path of the subject at the pinned commit <code>${escapeHtml(commit)}</code>, the lines a statement cites and, where the reference resolves, the text of those lines in the source the run admitted. This page says where a statement points; it does not say that the statement is right.</p>`,
+    `<p>Each entry names a path of the subject at the pinned commit <code>${wrappingText(commit)}</code>, the lines a statement cites and, where the reference resolves, the text of those lines in the source the run admitted. This page says where a statement points; it does not say that the statement is right.</p>`,
     items,
     // The way back to the contents, in one step (syzygy-x0j4.24).
     `<p><a href="${ENTRY_PAGE}">Contents of this explanation</a></p>`,
