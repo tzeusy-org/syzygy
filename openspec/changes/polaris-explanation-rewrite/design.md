@@ -1,6 +1,6 @@
 # Polaris explanation rewrite — design boundaries
 
-**Design notes for `polaris-explanation` 0.2.13. Never authority:** the
+**Design notes for `polaris-explanation` 0.2.14. Never authority:** the
 [specification](specs/polaris-explanation/spec.md) states what is
 required, and this page says how the capability is placed and shaped so
 that a builder has no open design question. It separates what doctrine or
@@ -93,7 +93,7 @@ stateDiagram-v2
     Check --> Assess: results recorded
     Assess --> Decide: assessment, valid or invalid
     Decide --> Repair: kept, valid assessment, repairs named, a round remains
-    Decide --> Escalate: the assessment names a question, none asked yet
+    Decide --> Escalate: repair eligible, question named, none asked yet
     Escalate --> Repair: answer recorded
     Repair --> Publish: a later candidate
     Repair --> Decide: no candidate, so not kept
@@ -112,13 +112,20 @@ is not a run. A run whose process is ended from outside reaches no state
 here: its record reads as incomplete.*
 
 The loop has ended at *Decide* when the kept candidate has no valid
-assessment, when its valid assessment names no repair, when two rounds
-are used, or when the round's candidate was not kept.
+assessment, when its valid assessment names no repair, when the effective
+repair limit is reached, or when the round's candidate was not kept.
+
+The default is one assessed draft. Select a recipe with `--recipe <dir>`
+to allow a repair. The run fixes its limit from `bounds.repairRounds`
+before the first send and caps it at two. A default run can record up
+to three proposed repairs alongside the full findings. It starts neither
+a repair nor an escalation. The same stop table applies with or without
+repairs.
 
 | State | Does | Requirements |
 |---|---|---|
 | Start | Refuses an output directory that is not empty or is inside a repository, before any run record exists | 005 |
-| Prepare | Pins the commit in the operator's clone; screens; records the admitted set, the exclusions, the declaration and the budget | 001, 002, 003, 050 |
+| Prepare | Pins the commit in the operator's clone; screens; records the admitted set, the exclusions, the declaration, the budget and the effective repair limit | 001, 002, 003, 050, 052 |
 | Author | One author session, in a working directory holding the admitted set (and, unless `--admitted-only`, the author's view at `subject/`), writes pages, figures and references; the hand-over is recorded as a send | 003, 004 |
 | Publish | Admits the closed construct list, refuses the rest by whole page, adds the shell | 010, 011 |
 | Check | References, quotations, links, text equivalents, offline and keyboard routes, the opening, the journey, kinds, qualifications. Each failure is a trust failure of its class | 012, 013, 020–022, 030–034 |
@@ -300,7 +307,7 @@ exits. It asks no question and takes no consent.
 | `--out <dir>` | The output directory: absent or empty, outside every repository, one per run |
 | `--declaration <file>` | The run's declaration, outside the output directory: the providers and, for each, the content classes it may receive. The command reads it again before every send, so the operator withdraws a provider by editing it |
 | `--budget <number>` and `--budget-measure <name>` | The run's budget in one usage measure the session tool reports; the default measure is output tokens |
-| `--recipe <dir>` | The recipe; the default is the one shipped in the package |
+| `--recipe <dir>` | Select a recipe, including its repair limit. Omit for the shipped recipe with one assessment and no repairs |
 | `--stand-in <dir>` | Recorded session results used in place of real sessions, for the checker and the conformance tests |
 | `--admitted-only` | The author is not given the author's view: every session reads the admitted set only, as before 0.2.10, and the run record and the disclosure say no session was given the unscreened clone |
 
@@ -500,7 +507,7 @@ explanation or figure never turns its dimension into not-applicable.
 
 | Setting | Starting value |
 |---|---|
-| Repair rounds | at most two per run |
+| Repair rounds | zero by default, at most two with an explicitly selected recipe |
 | Repairs handed to the author | at most three per round |
 | Escalation | at most one, for a named question, inside the same budget |
 | Coach intake | about 8,000 text tokens and three viewport captures |

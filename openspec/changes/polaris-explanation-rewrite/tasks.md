@@ -1,13 +1,31 @@
 # Tasks — polaris-explanation
 
-> Tasks for `polaris-explanation` 0.2.13, adopted by agent adoption A-481
-> (2026-12-11; 0.2.12 by A-478, 2026-12-10; 0.2.11 by A-477, 2026-12-10; 0.2.10 by A-475, 2026-12-09; 0.2.9 by A-474, 2026-12-09; 0.2.8 by A-472, 2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
+> Tasks for `polaris-explanation` 0.2.14, adopted by agent adoption A-490
+> (2026-12-12, following 0.2.13 by A-481 on 2026-12-11; 0.2.12 by A-478, 2026-12-10; 0.2.11 by A-477, 2026-12-10; 0.2.10 by A-475, 2026-12-09; 0.2.9 by A-474, 2026-12-09; 0.2.8 by A-472, 2026-12-09; 0.2.7 by A-467, 2026-12-09; 0.2.6 by A-465, 2026-12-09; 0.2.5 by A-461, 2026-12-09; 0.2.4 by A-463, 2026-12-09; 0.2.3 by A-459, 2026-12-09; 0.2.2 by A-458, 2026-12-09; 0.2.1 by A-456, 2026-12-09; 0.2.0 by A-444, 2026-12-08); the adoption authorizes its implementation (VIS-4,
 > CC-SPEC-10). Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
 > grouped by the five milestones in `design.md`. A milestone ends with
 > what was observed, not with a claim that the capability works. Each
 > milestone carries its acceptance contract, and the last section says
 > what "0.2.0 achieved" means.
+
+## Follow-up to milestone 3 · one assessed draft (0.2.14)
+
+The checked milestones below describe the original rewrite. The following
+task is new and subject to AC-1 through AC-11.
+
+- [ ] 3.7 Make the default one assessed draft. Update the shipped recipe,
+  command help and run record together. Verify PEX-REQ-042, PEX-REQ-050,
+  PEX-REQ-051 and PEX-REQ-052 in their existing conformance files. Pin
+  the older comparison cases to a two-round recipe. Switch between
+  explicit and default recipes in both directions and check that a new
+  pin starts fresh (PEX-REQ-053). Compare boundary sends and launches
+  with the pre-send record and its final digest. Include a refused or
+  failed session, an interrupted run, a rejected repair and a legacy
+  record without a limit. Mutate the default, cap, assessment, handoff,
+  escalation, stop precedence and record timing separately. Retain the
+  evidence under the current evidence policy (A-484). A passing fixture
+  says nothing about reader benefit.
 
 ## The acceptance contract every milestone carries
 

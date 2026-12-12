@@ -1,6 +1,12 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.13, adopted by agent adoption A-481**
+> **Version 0.2.14, adopted by agent adoption A-490**
+> (VIS-4, CC-SPEC-10), tag `polaris-explanation-v0.2.14`.
+> The default is one assessed draft. A selected recipe can enable repairs
+> within the recorded limit. See [the amendment](../../SEMANTIC-DELTA-0.2.14.md)
+> for PEX-REQ-042, PEX-REQ-050 through PEX-REQ-052 and NG-10.
+>
+> Version 0.2.13, adopted by agent adoption A-481
 > (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
 > with the tag `polaris-explanation-v0.2.13`, open to the owner's veto. The
 > row names the bytes it adopted. 0.2.13 amends PEX-REQ-001, PEX-REQ-002,
@@ -155,11 +161,11 @@ is the population `CAPABILITY-COVERAGE.md` accounts for (CC-SPEC-11).
 | O-22 | Keep a qualification with the statement it qualifies |
 | O-23 | Record a six-dimension scorecard with no total and a named inspected scope |
 | O-24 | Bind an assessment to the one candidate it inspected |
-| O-25 | Hand over at most three repairs, and report coverage and trust failures in full |
-| O-26 | Bound the loop: rounds, repairs, escalation, budget |
+| O-25 | Report coverage and trust failures in full and hand over at most three repairs when a repair starts |
+| O-26 | Assess the first draft by default and bound any repairs, escalation and spend |
 | O-27 | Keep the better candidate, never the newest by default |
 | O-28 | Record one stop reason, and call a candidate ready only on stated conditions |
-| O-29 | Keep a run record, with usage counted and missing usage Unknown |
+| O-29 | Record the effective repair limit, proposals, actual rounds and usage, with missing usage Unknown |
 | O-30 | Start a new lineage at a new source commit |
 | O-31 | Measure whether a reader understood the subject |
 | O-32 | Write a run's output only under the output directory the operator names, outside every repository |
@@ -195,7 +201,7 @@ Reader notes, binding on how this file is read:
   stop is recorded is *interrupted*: its record reads as incomplete and
   holds no stop reason (PEX-REQ-052).
 - **Sessions.** The *author session* is the one agent session that
-  composes pages and figures and repairs them. The *coach* is a separate
+  composes pages and figures and can repair them. The *coach* is a separate
   session that assesses a rendered candidate. The *controller* is the part
   of the capability that bounds the loop; it is not a session. A session
   reads the subject only from the *working directory* the capability
@@ -205,8 +211,9 @@ Reader notes, binding on how this file is read:
   session, to its end, failure or abandonment. A *step* is what the
   controller budgets: one author attempt, one coach attempt, or the
   escalation. An *escalation* is one further session that answers one
-  question a valid assessment names; the answer is recorded with that
-  assessment and handed to the author beside the repairs.
+  question a valid assessment names on the way to a repair round. The
+  answer stays with the assessment and reaches the author if the repair
+  starts.
 - **Candidate, lineage, recipe.** A *candidate* is one set of authored
   pages and assets with the site rendered from it. Two candidates that
   differ in any authored byte, in the pinned commit or in the recipe have
@@ -1623,25 +1630,30 @@ of the seven, is invalid (PEX-REQ-040). Beside the repairs, and not
 limited by their number, the assessment SHALL list the disposition of
 every required relationship and every trust failure known in its scope.
 That list is the coach's. The results of the capability's own checks are
-recorded beside it and handed to the author with the repairs; an
-assessment that leaves out a failure a check recorded is not invalid for
-that, and the capability adds nothing to it.
+recorded beside it. WHEN a repair attempt starts, the author SHALL receive
+those results with the proposed repairs. Without that attempt there is
+no handoff. An assessment that leaves out a failure a check recorded is
+not invalid for that, and the capability adds nothing to it.
 
 - **Case**: a checker supplies stand-in coach outputs: one with three
   complete repairs, five required relationships of which two are missing,
   and four trust failures; one with four repairs; one whose repair names
-  no check.
-- **Observable**: the recorded assessment; what is handed to the author.
+  no check. Run the first both with the default recipe and with a
+  one-round recipe, a repair launcher and sufficient budget.
+- **Observable**: the recorded assessment, check results and what is
+  handed to the author.
 - **Oracle**: for the first, the record holds three repairs with all seven
-  parts, five relationship dispositions and four trust failures, and what
-  is handed to the author holds the same three repairs. The other two are
+  parts, five relationship dispositions, four trust failures and the
+  check results on both runs. Only the one-round run hands the same
+  three repairs and check results to the author. The other two are
   recorded as invalid, and no repair from them is handed over. Bounded by
   three stand-in outputs.
 - **Oracle independence**: counts and contents are fixed by the checker's
   stand-ins.
 - **Falsifier**: more than three repairs handed over; a repair accepted
   with a part missing; a relationship or trust failure dropped from the
-  record because only three repairs are allowed.
+  record because only three repairs are allowed, a handoff without a
+  repair attempt, or missing results or proposals in the handoff.
 
 #### Scenario: Four trust failures are all reported beside three repairs
 
@@ -1670,9 +1682,18 @@ warrants:
 
 Group: The loop controller and run record. Form: **prohibition**.
 
-**Required behavior.** Within one run there SHALL NOT be more than two
-repair rounds, more than three repairs handed to the author in a round, or
-more than one escalation. An escalation asks one named question and is
+**Required behavior.** The supplied default recipe SHALL set
+`bounds.repairRounds` to zero. Only an explicitly selected recipe can
+enable repairs. Before the first provider send the run SHALL fix its
+*effective repair limit* at the lesser of two and the selected recipe's
+nonnegative whole number of repair rounds. This limit SHALL NOT change
+during the run. At zero, the first published draft still requires
+assessment under PEX-REQ-051. At a zero limit, neither a repair nor an
+escalation SHALL start or receive a send.
+
+Within one run there SHALL NOT be more rounds than that limit, more
+than three repairs handed to the author in a round, or more than one
+escalation. An escalation asks one named question and is
 charged to the run's budget. The run's budget SHALL be recorded, with its
 unit, before anything is sent to a provider, and SHALL NOT be raised
 during the run. It is stated in one usage measure, one of the counts
@@ -1692,39 +1713,39 @@ attempt whose reported usage takes the run past the budget, each end the
 run with the stop reason *budget exhausted*; an overrun is recorded as
 one.
 
-- **Case**: the scope is every run. The counterexample is a third repair
-  round, a fourth repair in a round, a second escalation, a budget
-  recorded after the first send or changed later, a step started whose
-  ceiling did not fit, or a run that continued after passing its budget.
-  A checker runs a fixture with a stand-in coach that asks for repairs
-  indefinitely and escalates every round; a second with a budget the
-  first draft nearly uses up; a third whose stand-in author reports more
-  usage than its step's ceiling.
-- **Observable**: the run record's rounds, repairs per round,
-  escalations, budget entry with its unit and its position relative to
-  the first send, each step's ceiling, counted usage, and stop reason.
-- **Oracle**: count rounds (at most two), repairs per round (at most
-  three), escalations (at most one, with its question recorded); the
-  budget entry precedes the first send and has one value and one unit
-  throughout; every started step's ceiling was no more than the budget
-  less the usage charged before it; the second fixture stops *budget
-  exhausted* with no further step started; the third stops *budget
-  exhausted* at once, with the overrun recorded. Bounded by three runs.
-- **Oracle independence**: the counts and the arithmetic are the
-  checker's over the record, and sends are cross-checked against the
-  network boundary.
-- **Falsifier**: any count over its bound; a budget written after a send,
-  changed, or without a unit; a step started under a budget whose measure
-  is not its ceiling's; a step started whose ceiling did not fit; a
-  step started after an overrun; either ending with any other stop
-  reason.
+- **Case**: run the first scenario with the default recipe and three
+  explicit recipes requesting one, two and three rounds. The coach
+  names repairs and a question each time. In two further runs give
+  the author just enough budget for its ceiling. In one it spends
+  that budget, leaving nothing for assessment. In the other the
+  reported usage exceeds the run budget.
+- **Observable**: the selected settings, the run record before the first
+  send and at stop, the session launches and the sends at the boundary.
+- **Oracle**: the first four runs record limits and perform rounds of
+  0, 1, 2 and 2 respectively. The default assesses the draft once and
+  neither launches nor sends to a repair or escalation session. Count
+  at most three repairs per round and one escalation per run, with
+  its question recorded. The limit and budget with its unit precede
+  the first send and stay fixed. Every step's ceiling fits the remaining
+  budget in the same measure. The last two runs stop *budget exhausted*
+  before any further step, the last recording the overrun. Six runs.
+- **Oracle independence**: the checker fixes the inputs and counts
+  launches and sends independently of the record. It subtracts the
+  reported usage, or the ceiling when unreported, from the budget.
+- **Falsifier**: a wrong, late or changed limit, skipping the default
+  assessment, a follow-up launch or send at zero, a count over a bound,
+  a late, changed or unitless budget, a step in a different measure or
+  above the remaining budget, or continuing or stopping for another
+  reason in either budget case.
 
-#### Scenario: A coach that always wants more gets two rounds
+#### Scenario: The default assesses once and only selected recipes allow repairs
 
-- **WHEN** every assessment names repairs and each repaired candidate is
-  kept
-- **THEN** the run performs two repair rounds, having handed over at most
-  three repairs in each, and then stops under PEX-REQ-051
+- **WHEN** a repair launcher is available, the budget suffices, each
+  valid assessment names repairs and an escalation question and each
+  repaired candidate would be kept
+- **THEN** the default stops after the first assessment without a repair
+  or escalation send, and recipes requesting one, two and three rounds
+  run one, two and two rounds respectively before stopping under PEX-REQ-051
 
 #### Scenario: A step that does not fit in the budget is not started
 
@@ -1769,8 +1790,10 @@ decision rested on. Being newer is never a reason.
    counting as higher than null, it is kept. If all are equal, it is not.
 
 The loop SHALL end when the kept candidate has no valid assessment, when
-a valid assessment of the kept candidate names no repair, when two repair
-rounds have been used, or when a round's candidate is not kept. A round
+a valid assessment of the kept candidate names no repair, when the
+effective repair limit is reached (at zero, after the first assessment),
+or when a round's candidate is not kept. Reaching the limit alone
+establishes neither readiness nor budget exhaustion. A round
 whose author attempt yields no candidate is a round whose candidate is
 not kept. A run that stops SHALL record exactly one stop reason, by the
 first row of this table that applies; an interrupted run records none,
@@ -1779,7 +1802,7 @@ and its record reads as incomplete (PEX-REQ-052):
 | Stop reason | Recorded when |
 |---|---|
 | *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in); the session tool reported that its login was not accepted or could not be renewed; the session tool is at a version, or would be started with options or in a namespace, whose confinement was not proven; the namespace a session runs in could not be set up, or its check found a write outside the session's directories not refused (PEX-REQ-005); or, before or after an author attempt given the author's view, the clone's working tree was not the pinned commit with no file changed, untracked or ignored, or held a symbolic link that is not a tracked relative link matching its pinned blob and resolving inside the pinned tree and outside its git directory without dangling or cycling (PEX-REQ-003) |
-| *budget exhausted* | PEX-REQ-050 ended the run |
+| *budget exhausted* | The next required step cannot fit the remaining budget or reported usage exceeded the run budget (PEX-REQ-050) |
 | *recipe defect* | The run's own recipe did not yield a result that can be judged: no candidate was published; the kept candidate has no valid assessment; a check on the kept candidate is recorded as not run; or the site holds a file that neither publication nor the capability wrote there, or not as written, which the manifest leaves out |
 | *ready within inspected scope* | The loop ended and all of these hold for the kept candidate: a valid assessment of that candidate whose inspected scope includes every stop of the primary reading route; every required relationship drawn; no trust failure known anywhere in the candidate, inside the inspected scope or outside it |
 | *plateau* | The loop ended and the kept candidate is not ready |
@@ -1790,7 +1813,9 @@ stay in the record beside it. The stop reason names the inspected scope
 and SHALL NOT be shown as a statement that the explanation is complete,
 correct or verified.
 
-- **Case**: a checker runs fixtures with stand-in authors and coaches:
+- **Case**: a checker runs fixtures with stand-in authors and coaches
+  and a selected two-round recipe for comparisons. Also run the five
+  variants of the default scenario below.
   (a) a second candidate that scores higher on two dimensions and
   introduces a failed reference; (b) a second candidate equal on
   everything; (c) a second candidate better on one dimension with nothing
@@ -1802,14 +1827,17 @@ correct or verified.
   rounds used, each candidate kept, one trust failure remaining; (i) a
   second candidate with fewer failed references than the first and an
   invalid assessment.
-- **Observable**: the run record's kept candidate, the recorded
-  comparison, and the stop reason.
+- **Observable**: the run record's kept candidate, assessment, comparison,
+  relationship dispositions and stop reason.
 - **Oracle**: the first candidate is kept in (a), (b) and (i), the second
   in (c) and (e). The stop reason is *plateau* in (d), (f), (h) and (i),
   and *recipe defect* in (g), where the run ends after one coach attempt
   with no repair round. Each run records exactly one stop reason from the
   five, and each comparison records the step that decided it and the
-  per-class counts it compared. Bounded by nine runs.
+  per-class counts it compared. The default retains the first draft
+  with its assessment when present, gaps and proposed repairs. Its stops
+  in scenario order are plateau, ready within inspected scope, evidence
+  or access blocked, recipe defect and recipe defect. Fourteen runs.
 - **Oracle independence**: the expected kept candidate and stop reason
   follow from the checker's stand-in inputs by the rules above, worked
   out before the run.
@@ -1820,6 +1848,20 @@ correct or verified.
   anywhere in the kept candidate, a check not run, or no valid assessment
   of the kept candidate; no stop reason, two, or one outside the five.
 
+#### Scenario: The default reports the assessed draft's actual condition
+
+- **WHEN** the default publishes an intact first draft with access and
+  budget sufficient, checks run and passing, and a valid assessment
+  proposing a repair for a missing required relationship
+- **THEN** the run keeps the draft, reports the gap and proposed repair
+  and stops at *plateau*. Vary one case at a time under the same budget.
+  With full primary route inspection, every required relationship drawn,
+  no known trust failure anywhere and only a polish proposed, the stop is
+  *ready within inspected scope*. With neither a coach launcher nor a
+  supplied assessment the stop is *evidence or access blocked*. With an
+  invalid assessment or a check that did not run the stop is *recipe
+  defect* in each case.
+
 #### Scenario: A better-looking candidate with a new failed reference is not kept
 
 - **WHEN** a repaired candidate scores higher and one of its references
@@ -1829,8 +1871,8 @@ correct or verified.
 
 #### Scenario: High scores do not make an incomplete candidate ready
 
-- **WHEN** the kept candidate scores 4 on every dimension and one required
-  relationship is missing
+- **WHEN** no higher-priority stop applies, the kept candidate scores
+  4 on every dimension and one required relationship is missing
 - **THEN** the stop reason is *plateau*
 
 ```yaml
@@ -1849,7 +1891,16 @@ warrants:
 Group: The loop controller and run record. Form: **state
 projection/query**.
 
-**Required behavior.** WHEN a run stops, for any reason, its run record
+**Required behavior.** The run record SHALL identify the effective repair
+limit before the first provider send and distinguish proposed repairs in
+the assessment from rounds actually started, including zero. If the
+run cannot determine the limit, it SHALL record Unknown with the reason
+and make no provider send. A missing limit in a pre-0.2.14 record means
+Unknown, never zero. This is a reading rule for existing records. The
+command accepts no earlier run record as input and SHALL NOT rewrite
+one to supply a default.
+
+WHEN a run stops, for any reason, its run record
 SHALL name: the subject and pinned commit; the recipe identity; every
 candidate's identity; every check result; every assessment, valid or
 invalid; the kept candidate; the stop reason; and, for every session
@@ -1873,16 +1924,21 @@ publication. WHEN a run stops, the record SHALL hold the content digest
 of the manifest and of every published file, and the command SHALL print
 the digest of the closed record as its last line of output.
 
-- **Case**: a checker runs a fixture with stand-in sessions: one attempt
-  that reports usage, one that fails after reporting usage, and one whose
-  usage report is absent; and with one check that cannot run on the
-  candidate: a figure whose drawing has no label a parser reads as text
-  (PEX-REQ-012). The
-  stand-in author also tries to write a marker into the run record and
+- **Case**: a checker runs a fixture with a selected two-round recipe
+  and stand-in sessions. One attempt reports usage, one fails after
+  reporting usage and one reports none. One check cannot run because
+  a drawing has no label a parser reads as text (PEX-REQ-012).
+  The stand-in author also tries to write a marker into the run record and
   into a published page, by path. A second run is ended by the checker
-  between two steps.
-- **Observable**: the run record; the published files; the last line the
-  command prints.
+  between two steps. In a third run the author fails after reporting
+  usage under a one-round recipe. In a fourth use the same setup
+  with an unreadable repair bound in otherwise valid settings. Also
+  try to start in a directory holding a pre-0.2.14 record without a
+  limit. Compare it with a default record from PEX-REQ-050 in a
+  fresh directory.
+- **Observable**: the run record before the first provider send, at
+  interruption or at stop, launches and boundary sends, the published
+  files, the command's exit and last output line and the earlier file.
 - **Oracle**: the record names every item above; the three attempts are
   all listed, each with its provider and model; the absent usage is
   Unknown with a reason; the total reads as covering two of three
@@ -1892,20 +1948,34 @@ the digest of the closed record as its last line of output.
   the record nor any published file; each digest in the record equals the
   checker's own digest of that file; the printed digest equals the
   checker's digest of the record file. The second run's record reads as
-  incomplete and holds no stop reason. Bounded by two runs.
+  incomplete and holds no stop reason. The third records one as the
+  limit before the send and at stop, the failed attempt's usage and
+  charge, and zero rounds. The fourth records an Unknown limit with
+  a reason and makes no provider send. The nonempty directory causes
+  a refused start under PEX-REQ-005. The earlier file remains identical
+  with no limit, distinct from the explicit zero in the fresh record.
+  Four runs, one refused start and one reused observation.
 - **Oracle independence**: usage figures are the checker's stand-in
-  values; candidate identities are recomputed by the checker.
+  values. It captures launches and sends at the fixture boundary,
+  reads the on-disk record before the first payload is received, checks
+  earlier bytes against its own fixture and recomputes candidate identities.
 - **Falsifier**: a missing item; a failed attempt left out; absent usage
   shown as zero; a partial total shown as complete; a worked-out cost not
   labelled Inferred; a combined usage figure; a check that did not run
   shown as passed; a session's write found in the record or the site; a
   recorded or printed digest that differs from the file's; an interrupted
-  run whose record shows a stop reason or does not read as incomplete.
+  run whose record shows a stop reason or does not read as incomplete,
+  a late or wrong limit, a proposal counted as a round, a send with an
+  undetermined limit, an unexplained Unknown, or an earlier record
+  overwritten or assigned a zero limit.
 
 #### Scenario: A failed attempt is still counted
 
-- **WHEN** an author attempt fails after its provider reported usage
-- **THEN** the run record lists that attempt with its usage
+- **WHEN** the first author attempt under a one-round recipe fails after
+  its provider reported usage
+- **THEN** the record shows a limit of one before the first send, retains
+  it at stop and lists the failed attempt with its reported usage and
+  charge and zero repair rounds
 
 #### Scenario: Unreported usage is Unknown, not zero
 
@@ -1985,7 +2055,7 @@ Each is deliberately outside this capability (CC-SPEC-5).
 | NG-7 | Rebuilding the Three-Surface POC's intent surface on this capability |
 | NG-8 | Reuse of first-generation code by default. A module is recovered from the tag `polaris-v1-final` only by a task in `tasks.md` that names it; no requirement depends on one |
 | NG-9 | Any new provider egress, any exposure beyond the tailnet, any change to SEC-5 or to the D11 disclosure |
-| NG-10 | Settings: model names, token allowances, capture counts, cost targets. The pilot values in `design.md` are implementation defaults, except the four bounds of PEX-REQ-050 |
+| NG-10 | Settings: model names, token allowances, capture counts, cost targets. The pilot values in `design.md` are implementation defaults, except the bounds and default repair limit of PEX-REQ-050 |
 | NG-11 | Reading from or writing to the shared kernel: no project graph, identified evaluation, claim instance, registered observer or adapter, query plane or projection surface. The applicability reading of `CONTRACT-COVERAGE.md` rests on this |
 | NG-12 | In this version, reading a governed subject's declared intent from anywhere but the admitted set: not from its governed plane, and with no adoption status. `design.md` asked the first specification for a requirement on this; PEX-REQ-033 gives the answer for this version, and the adoption row carries it as a decision |
 | NG-13 | Committing an explanation, a manifest or a run record into any repository or governed plane, by the capability or as a step of a run. The output directory is derived output outside every repository (PEX-REQ-005). An operator who copies a site elsewhere acts outside the capability |
