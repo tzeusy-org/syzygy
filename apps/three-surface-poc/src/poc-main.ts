@@ -211,6 +211,7 @@ async function serveBoundRepository(
   ));
   const buildModel = (currentCapture: PocRuntimeCapture): PocModel => deps.buildProductionPocModel({
     capture: currentCapture,
+    trajectoryBaseline: binding.observationOnly === true,
     repoRoot,
     stateDir,
     observerRoot: initialObserver.repoRoot,

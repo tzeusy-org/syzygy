@@ -18,7 +18,7 @@ import { PocObservationError } from './poc-observation-error.js';
 import type { PocSeedInput } from './poc-seeds.js';
 import { buildProjectShape, unevaluatedProjectShape, type ProjectShape } from './project-shape-model.js';
 import { gitRunnerFor } from './project-shape-observation.js';
-import { deriveProposedWork, type ProposedWork } from './proposed-work.js';
+import { NO_SEED_SET_CURRENT_AUTHORITY_REASON, deriveProposedWork, type ProposedWork } from './proposed-work.js';
 import { resourceHeadroom, type ResourceHeadroom } from './resource-headroom.js';
 import {
   capabilityIdFromSeeds,
@@ -74,9 +74,19 @@ export interface SeedObservation {
   readonly gitProvenance: PocProvenance;
 }
 
-export function observeSeeds(input: BuildPocModelInput): SeedObservation {
+type Observation = SeedObservation | (Pick<SeedObservation, 'repoRoot' | 'inputsDigest' | 'gitProvenance'> & { readonly artifacts: null });
+
+export function observeSeeds(input: BuildPocModelInput): Observation {
   const { seeds } = input;
   const repoRoot = resolve(input.repoRoot);
+  if (input.trajectoryBaseline) {
+    return {
+      repoRoot,
+      artifacts: null,
+      inputsDigest: sha256(JSON.stringify([repoRoot, input.repositoryRevision, input.observerRevision, 'trajectory-baseline', seeds.beadPrefix])),
+      gitProvenance: { kind: 'git-revision', source: seeds.project.provenanceSource, revision: input.repositoryRevision },
+    };
+  }
   const artifacts = {
     design: observeArtifact(repoRoot, seeds.artifacts.design, seeds.intentMarkers.design),
     proposal: observeArtifact(repoRoot, seeds.artifacts.proposal, seeds.intentMarkers.proposal),
@@ -114,7 +124,7 @@ export interface OrrerySlice {
   readonly orrery: OrreryProjection;
 }
 
-export function buildOrrerySlice(input: BuildPocModelInput, seed: SeedObservation): OrrerySlice {
+export function buildOrrerySlice(input: BuildPocModelInput, seed: Observation): OrrerySlice {
   const codeStructure = observeCodeStructure({
     repoRoot: seed.repoRoot,
     revision: input.repositoryRevision,
@@ -122,7 +132,7 @@ export function buildOrrerySlice(input: BuildPocModelInput, seed: SeedObservatio
     provenanceSource: seed.gitProvenance.source,
     ...(input.runGit === undefined ? {} : { runGit: input.runGit }),
   });
-  return { codeStructure, orrery: projectOrrery(codeStructure, input.seeds.orreryMappings) };
+  return { codeStructure, orrery: projectOrrery(codeStructure, seed.artifacts === null ? [] : input.seeds.orreryMappings) };
 }
 
 export interface MaterializationEpistemic {
@@ -187,7 +197,7 @@ export interface TrajectorySlice {
   readonly dispatch: DispatchDisclosure | null;
 }
 
-export function buildTrajectorySlice(input: BuildPocModelInput, seed: SeedObservation): TrajectorySlice {
+export function buildTrajectorySlice(input: BuildPocModelInput, seed: Observation): TrajectorySlice {
   const { seeds } = input;
   const capturedAt = input.evaluation.asOf;
   const { workItems, dependencies, changes } = observeTrajectoryWorkItems({
@@ -221,7 +231,7 @@ export function buildTrajectorySlice(input: BuildPocModelInput, seed: SeedObserv
     commitAuthoredAt: commit === null ? null : commit.authoredAt,
     evaluationAsOf: capturedAt,
   });
-  const dispatch = buildDispatchDisclosure({
+  const dispatch = seed.artifacts === null ? null : buildDispatchDisclosure({
     seedRepositoryId: seeds.project.repositoryId,
     targetRepoRoot: seed.repoRoot,
     proposalPath: seed.artifacts.proposal.path,
@@ -257,7 +267,7 @@ export interface ProjectSlice {
   readonly governingIntentId: string | null;
 }
 
-export function buildProjectSlice(input: BuildPocModelInput, seed: SeedObservation, codeStructure: CodeStructureResult): ProjectSlice {
+export function buildProjectSlice(input: BuildPocModelInput, seed: Observation, codeStructure: CodeStructureResult): ProjectSlice {
   const shapeInput = input.projectShape;
   const projectShape: ProjectShape =
     shapeInput === undefined
@@ -274,6 +284,24 @@ export function buildProjectSlice(input: BuildPocModelInput, seed: SeedObservati
           ...(shapeInput.profile === undefined ? {} : { profile: shapeInput.profile }),
           ...(shapeInput.resourceLimits === undefined ? {} : { resourceLimits: shapeInput.resourceLimits }),
         });
+  const headroom = deepFreeze(resourceHeadroom(projectShape, shapeInput?.resourceLimits));
+  if (seed.artifacts === null) {
+    const absent = { path: '', revision: input.repositoryRevision, digest: '' };
+    const capabilityId = 'capability:unknown';
+    return {
+      projectShape, resourceHeadroom: headroom, capabilityId, governingIntentId: null,
+      proposedWork: {
+        kind: 'proposed-work', id: 'proposed-work:unknown', changeId: 'unknown', capabilityId, specKey: 'unknown',
+        proposal: absent, delta: absent,
+        lifecycle: { kind: 'unknown', reason: NO_SEED_SET_CURRENT_AUTHORITY_REASON, closedReason: 'source-uncaptured-or-unreachable' },
+        currentAuthority: {
+          kind: 'unknown', reason: NO_SEED_SET_CURRENT_AUTHORITY_REASON,
+          route: 'Use the full demonstration with its required artifacts.',
+          detail: 'The Trajectory baseline excludes the demonstration graph.',
+        },
+      },
+    };
+  }
   const capabilityId = capabilityIdFromSeeds(input.seeds);
   const artifactAt = (artifact: ObservedArtifact) => ({
     path: artifact.path,
@@ -283,7 +311,7 @@ export function buildProjectSlice(input: BuildPocModelInput, seed: SeedObservati
   const intentId = input.seeds.workerChangeIntentId;
   return {
     projectShape,
-    resourceHeadroom: deepFreeze(resourceHeadroom(projectShape, shapeInput?.resourceLimits)),
+    resourceHeadroom: headroom,
     proposedWork: deriveProposedWork({
       capabilityId,
       proposal: artifactAt(seed.artifacts.proposal),

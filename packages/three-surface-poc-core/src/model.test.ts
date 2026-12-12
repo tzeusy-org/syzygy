@@ -193,6 +193,28 @@ function passingTestArtifactRecord(
 }
 
 describe('three-surface Butlers POC model', () => {
+  it('isolates the read-only Trajectory baseline from the retired demonstration artifacts', () => {
+    const input = {
+      seeds: BUTLERS_POC_SEEDS, repoRoot: butlersFixture(),
+      repositoryRevision: 'c13894238989d3bebb24094730992970b31fe546',
+      observerRevision: 'bfdb7963e4ff5628d0d1ec0f59e831d7e8209abe',
+      evaluation: { snapshot: 'butlers@c1389423', asOf: '2026-08-29T12:00:00Z' },
+    };
+    const full = buildPocModel(input);
+    rmSync(join(input.repoRoot, BUTLERS_POC_SEEDS.artifacts.proposal));
+    expect(() => buildPocModel(input)).toThrow(PocObservationError);
+    const baseline = buildPocModel({ ...input, trajectoryBaseline: true });
+    expect(baseline.evaluation.inputsDigest).not.toBe(full.evaluation.inputsDigest);
+    expect(baseline.trajectory).toEqual(full.trajectory);
+    expect(baseline.workItems).toEqual(full.workItems);
+    expect(baseline.entities).toEqual([]);
+    expect(baseline.relationships).toEqual([]);
+    expect(baseline.dispatch).toBeNull();
+    expect(baseline.governingIntentId).toBeNull();
+    expect(baseline.proposedWork.lifecycle.kind).toBe('unknown');
+    expect(baseline.proposedWork.currentAuthority.kind).toBe('unknown');
+  });
+
   it('reads a directory with no Beads project through the spawned default runner exactly as through the in-process one', () => {
     const input = {
       seeds: BUTLERS_POC_SEEDS,

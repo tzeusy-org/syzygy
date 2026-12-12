@@ -261,6 +261,8 @@ export interface BuildPocModelInput {
   /** The implementation-plane seeds: the graph, artifacts and mappings
    * every surface is observed through. */
   readonly seeds: PocSeedInput;
+  /** Dedicated read-only evaluation without the historical demonstration graph. */
+  readonly trajectoryBaseline?: boolean;
   /** Replaces the code-structure and worker-change observers' git runner: it returns git's stdout decoded as strict UTF-8, or throws,
    * since a replacing decoder would record a lossy path as Observed (syzygy-bpyt.6.1). */
   readonly runGit?: (repoRoot: string, args: readonly string[]) => string;
@@ -454,7 +456,9 @@ export function buildPocModel(input: BuildPocModelInput): PocModel {
   const orrery = buildOrrerySlice(input, seed);
   const trajectory = buildTrajectorySlice(input, seed);
   const project = buildProjectSlice(input, seed, orrery.codeStructure);
-  const graph = buildGraphSlice(input.seeds, seed, trajectory.materialization);
+  const graph = seed.artifacts === null
+    ? { entities: [], relationships: [], surfaces: input.seeds.surfaces.map(surface => ({ ...surface, entityIds: [], relationshipIds: [] })) }
+    : buildGraphSlice(input.seeds, seed, trajectory.materialization);
   const acceptance = (input.acceptance ?? walkthroughAcceptance())(project.projectShape);
   const snapshotLabel = snapshotLabelFor(input.evaluation.snapshot, input.seeds.project.repositoryId);
 
