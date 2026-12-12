@@ -685,6 +685,7 @@
           experiment() +
           next;
       }
+      const expanded = Array.from(page.querySelectorAll('details'), (detail) => detail.open);
       page.innerHTML =
         body +
         (mode === 3
@@ -692,7 +693,12 @@
           : '<details><summary>Full slice · ' + coverage + '</summary>' + ledger + '</details>') +
         source;
       modes.forEach((btn, i) => btn.setAttribute('aria-pressed', String(i === mode)));
-      if (focusId) document.getElementById(focusId).focus();
+      if (focusId) {
+        page.querySelectorAll('details').forEach((detail, i) => (detail.open = expanded[i]));
+        document.getElementById(focusId).focus();
+      } else {
+        document.getElementById('announce').textContent = '';
+      }
     }
     modes.forEach(
       (btn, i) =>
