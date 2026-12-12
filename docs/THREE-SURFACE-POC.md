@@ -338,7 +338,7 @@ eligibility reason remains visible when a separate edge is unresolved.
      values in `trajectory.timeMeasures`. An unavailable measure and
      other cost dimensions, including active compute time and billed cost,
      show Unknown with a reason and route.
-     [Elapsed-time requirement](../openspec/changes/three-surface-poc-experience/specs/three-surface-poc-experience/spec.md#L1460).
+     [Elapsed-time requirement](../openspec/specs/three-surface-poc-experience/spec.md#requirement-poc-req-045--trajectory-measures-elapsed-time-over-every-served-item).
    - verified against intent: three separate counts, never added together.
      They are the items with no traceable warrant; work observed on
      the default branch, each with reconciliation evidence absent; and
@@ -358,8 +358,8 @@ eligibility reason remains visible when a separate edge is unresolved.
    The POC measures cover the served tracker population. [Unknown] The
    successor joins, retained-input coverage and displayed answers require
    their own evidence.
-   [Frozen coverage map, lines 245–246](../openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md#L245-L246)
-   [Frozen coverage map, line 461](../openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md#L461)
+   [Frozen coverage map, lines 245–246](../openspec/specs/three-surface-poc-experience/CONTRACT-COVERAGE.md#L245-L246)
+   [Frozen coverage map, line 461](../openspec/specs/three-surface-poc-experience/CONTRACT-COVERAGE.md#L461)
    [Effective liveness rule](../.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md#36-activity-and-liveness)
    [Readiness repair impact](launch-gate/trajectory/READINESS-REPAIR-IMPACT.md#affected-or-previously-lagging).
 

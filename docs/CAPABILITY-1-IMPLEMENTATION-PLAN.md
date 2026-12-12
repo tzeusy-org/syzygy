@@ -1,12 +1,8 @@
 # Capability 1 implementation plan
 
-> **Implementation guidance, never behavioral authority** (the
-> authorization act's own limb). Required behavior is owned by the
-> adopted specification
-> (`openspec/changes/project-registration-and-honest-shape-visibility/`,
-> adopted 2026-08-20 at exact digests). Authorized by
-> `decisions/CAPABILITY-1-IMPLEMENTATION-AUTHORIZATION-ACT.md`
-> (2026-08-21); bounded by the P-35 operating constraints and the
+> [Observed] The [Capability 1 specification](../openspec/specs/project-registration-and-honest-shape-visibility/spec.md)
+> defines behavior. The [implementation authorization](../.syzygy/governance/decisions/CAPABILITY-1-IMPLEMENTATION-AUTHORIZATION-ACT.md)
+> (2026-08-21) is bounded by the P-35 operating constraints and the
 > P-45/A6 envelope (2h/week owner attention, $200/mo, 2–3 workstreams).
 > Scope: **Capability 1 only** — local development, tests, and a local
 > demonstration; no production deployment, no external onboarding.
