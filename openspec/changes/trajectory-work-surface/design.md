@@ -112,6 +112,10 @@ dispatch follows from this table.
 
 [Inferred] Proposed dispositions only. Preserve existing IDs and tests
 until a versioned delta explicitly retires or amends them.
+The [generated warrant union](GOVERNING-DEPENDENCIES.md) includes the
+later-stage requirement separately by ID. The captured work set in 009
+comes from the revision-bound observation. A private export can check
+a replay independently. It cannot populate either served channel.
 
 | POC-REQ | Proposed disposition |
 |---|---|

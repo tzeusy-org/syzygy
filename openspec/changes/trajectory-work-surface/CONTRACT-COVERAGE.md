@@ -84,7 +84,7 @@ binds only its own scope. No reviewed N/A is claimed here.
 | RFC8-27 | Expiry-dependent answer cites K. Loss cannot establish nothing happened | 010 |
 | RFC8-27 | Captured confirmation keeps its tier. Hash alone, later degradation and a broken reference differ | 010 |
 | RFC8-28 | Normalized and chain fields coexist on every rendering, filter, count and handoff | 006, 008 |
-| RFC8-28 | Six chain values include distinct unsatisfied, contradiction and reconciled outcomes | 011 · V1 |
+| RFC8-28 | Six distinct chain values remain queryable. Only the later evaluator supplies verdicts | 006, 008, 011 · V1 |
 | RFC8-29 | Pending absence identifies the item, merge and intent and routes to reconciliation | 006, 010 |
 | RFC8-29 | Computed navigable gap | 011 · V1 |
 | RFC8-30 | No closure-based success in prose or counts. Merged progress discloses composition | 006 |
@@ -93,6 +93,21 @@ binds only its own scope. No reviewed N/A is claimed here.
 | RFC8-31 | Text preserves every tuple. Keyboard reaches the chain, runs and evidence | 008 |
 | RFC8-31 | Whole-project Base is the default selection in both channels | 008 |
 | RFC8-32 | Authoring boundary. Confirm approved coverage or reviewed, adopted N/A for each consequence before implementation | Open · adoption |
+
+## V0 boundaries after [scope review](SCOPE-REVIEW-RAW.md)
+
+[Inferred] The following limits qualify the five rows that reference
+011. Review corrected an overbroad exclusion for chain states. These are
+proposed phase boundaries. A versioned decision would have to adopt each
+applicable N/A before it could justify successor implementation.
+
+| Consequence | Evidence that stays in V0 | What would cross the boundary |
+|---|---|---|
+| RFC8-12 qualified positive state | 006 preserves the mapped merge and separates pending from a broken warrant | A verdict at a named tier and evaluation becomes admissible |
+| RFC8-13 projection | 006 and 009 exercise both covered and unmapped raw values with the same merge | An admitted qualifying verdict would require positive projection |
+| RFC8-20 telemetry | 003, 007 and 008 retain available run references, source fidelity and partial costs | A structured execution tree with per-attempt telemetry |
+| RFC8-28 verdict distinctions | 006 and 008 preserve the closed vocabulary, rendering, filters and handoffs, including separate gap and contradiction counts | Computing a verdict from the warranted revision |
+| RFC8-29 computed gap | 006 and 010 explain pending evidence by item, merge, revision and reconciliation route | Computing a navigable gap from a reconciliation evaluation |
 
 ## What would falsify readiness
 
