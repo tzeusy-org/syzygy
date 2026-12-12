@@ -85,10 +85,13 @@ node build.mjs "$ONTOLOGICAL" "$work/store" "$work/replay.html" $(cat "$work/ids
 cmp "$work/atlas.html" "$work/replay.html"
 node build.mjs "$ONTOLOGICAL" "$work/store" "$work/orchard.html" example.nt
 node --test verify.mjs
+node verify-browser.mjs
 python3 -I store/verify.py "$ONTOLOGICAL"
 ```
 
 Use a new output file. The HTML template and default embedded study data
 live in index.html. Replace only the observations slot when building.
-The browser does no storage writes and loads no external scripts or fonts.
+The browser loads no external scripts or fonts. Where permitted, it saves
+the graph digest and facet option indexes in the current history entry
+for reload. It does not save the search text or scenario.
 The bridge can be replaced when Ontological selects production storage.

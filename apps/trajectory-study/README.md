@@ -1,6 +1,6 @@
 # Trajectory · Choosing the next move
 
-Open [index.html](index.html) locally in a browser. The file works offline, has no dependencies and records nothing. The two snapshots are historical. Start on the strategic atlas. Select work and open the roadmap to follow its prerequisites and dependents. Use the workbench to remove a blocker hypothetically. The comparison follows you back to the atlas and text ledger until you clear it, select different work or change snapshots. Changing snapshots opens the new atlas at its starting item.
+Open [index.html](index.html) locally in a browser. The file works offline, has no external dependencies and keeps filter choices in browser history for reload. The two snapshots are historical. Start on the strategic atlas. Select work and open the roadmap to follow its prerequisites and dependents. Use the workbench to remove a blocker hypothetically. The comparison follows you back to the atlas and text ledger until you clear it, select different work or change snapshots. Changing snapshots opens the new atlas at its starting item.
 
 ## Working with the atlas
 
@@ -81,3 +81,13 @@ itself and an unreachable target. At each of 320, 375, 941, 1024 and
 selections, eight direct paths, four indirect paths and twenty missing
 paths. Pressing Enter on a different step cleared the comparison and
 returned focus to the work selector. Screen-reader speech remains Unknown.
+
+## RDF study review
+
+[Observed] The [design review](DESIGN-REVIEW-RAW.md) returned FIX and the
+[storage review](STORAGE-REVIEW-RAW.md) returned REPAIR on `43ef42d27`.
+Subsequent changes close menus on focus exit, give tables room to scroll
+on narrow screens and restore selected facets on reload. Extraction reads
+pinned Git objects in isolation. The bridge screens terms on both input
+and export. The fixture tests independently recompute graph digests.
+Run the [contract checks](CONTRACT.md) with Chrome to exercise the UI.

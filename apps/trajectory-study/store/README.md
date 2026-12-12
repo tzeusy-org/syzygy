@@ -7,7 +7,10 @@
 
 The atlas calls `roundtrip REPO STORE ID [INPUT]` **after** screening and
 validating the graph. This is an internal transport for admitted triples.
-It does no tracker extraction or secret detection. Keep STORE private,
+It invokes the same POC-REQ-063 detector on decoded subject, predicate
+and object terms before staging and again on export. Missing Node or
+scanner build, rejected content and scanner failures refuse the operation.
+Build Syzygy with `npm run build:poc` first. Keep STORE private,
 outside the checkout and the web root. ID uses 1–64 ASCII letters,
 digits or hyphens. INPUT is a local JSON array of
 `[subjectIRI, predicateIRI, "iri" or "literal", value]` rows. Literals
@@ -28,11 +31,19 @@ the exported terms before publishing `ID.run.image` with a no-overwrite
 hard link. Reads omit INPUT and restore from a temporary copy. Refusals
 return nonzero. There is no fallback to the offered triples.
 
-The CLI builds from the pinned Git archive in a fresh offline bubblewrap
-sandbox per invocation. It uses the x86-64 Linux rustup toolchain 1.88.0,
-Python 3.12+, GCC and system SQLite development libraries. The Cargo paths
-in this folder refer to sandbox mounts. No other project checkout, Git
-metadata or caller environment is passed to the sandbox.
+The reader mounts only a local repository's `.git/objects` read-only
+inside an offline bubblewrap sandbox with a fresh bare repository.
+It refuses indirect stores, replacement lookup, alternate databases
+and symlinks. The recursive `git ls-tree -rz` listing for the pinned
+commit's `core/` is checked by SHA-256. Each ordinary file is read by
+`git cat-file --batch` and checked against its blob ID. No archive
+conversion, user settings, attributes or hooks participate.
+
+A second offline sandbox builds and runs the bridge with only the
+extracted core sources, bridge files, scratch data and toolchain. It uses
+the x86-64 Linux rustup toolchain 1.88.0, Python 3.12+, GCC and system
+SQLite development libraries. The Cargo paths refer to sandbox mounts.
+The builder has no access to Git objects or the caller's environment.
 
 Run the disposable storage checks from this directory with
 `python3 -I verify.py /path/to/ontological`.

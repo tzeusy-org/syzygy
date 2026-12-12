@@ -586,6 +586,7 @@
         border-bottom: none;
       }
       table {
+        min-width: 680px;
         border-collapse: collapse;
         text-align: left;
         width: 100%;
@@ -878,7 +879,17 @@
         $('browse').setAttribute('aria-expanded', open);
         $('browse').textContent = open ? 'Hide list' : 'Show list';
       }
-      function load() {
+      // History stores only indexes for this exact graph, never search text,
+      // owner names, tag labels or a hypothetical choice.
+      function rememberFacets() {
+        const groups = [...filters].map(([k, set]) => [k, [...set].map((v) => options.get(k).indexOf(v))]);
+        try {
+          history.replaceState({ digest: snapshot.digest, groups }, '');
+        } catch {
+          // Sandboxed file viewers may disable browser history.
+        }
+      }
+      function load(saved) {
         snapshot = snapshots[$('date').selectedIndex];
         byId = new Map(snapshot.items.map((w) => [w.id, w]));
         children = new Map(snapshot.items.map((w) => [w.id, []]));
@@ -930,7 +941,17 @@
       ${list.map((value, i) => `<label><input type="checkbox" data-key="${k}" value="${i}">${show(value)}<span></span></label>`).join('') || 'No values'}</div></details>`;
           })
           .join('');
-        draw('Snapshot loaded. Filters and comparison cleared.');
+        if (saved?.digest === snapshot.digest && Array.isArray(saved.groups)) {
+          for (const [k, indexes] of saved.groups) {
+            if (!options.has(k) || !Array.isArray(indexes)) continue;
+            for (const i of indexes) {
+              if (Number.isInteger(i) && i >= 0 && i < options.get(k).length)
+                filters.get(k).add(options.get(k)[i]);
+            }
+          }
+        }
+        draw('Snapshot loaded. Comparison cleared.', true);
+        rememberFacets();
       }
       function updateFilters() {
         const term = $('search').value.trim().toLowerCase();
@@ -1136,9 +1157,12 @@
             ? 'Slice only'
             : snapshot.items.length + ' of ' + snapshot.total + ' in slice';
 
-        const ordered = [...matches].sort((a, b) => Number(b.id === selected) - Number(a.id === selected));
+        const offset = $('work').scrollTop;
+        const ordered = [...matches].sort(
+          (a, b) => Number(b.id === snapshot.focus) - Number(a.id === snapshot.focus),
+        );
         $('work').innerHTML = ordered.map(work).join('') || '<p class="note">No matching work</p>';
-        $('work').scrollTop = 0;
+        $('work').scrollTop = filterChange ? 0 : offset;
         $('view').innerHTML = !w
           ? `<div class="panel"><h2>${snapshot.items.length ? 'No matches' : 'No work supplied'}</h2>
     <p>${snapshot.items.length ? 'Change a filter or clear your search.' : 'The outcome stays visible. Completion is unknown.'}</p>
@@ -1173,11 +1197,13 @@
       function reset() {
         clearFilters();
         draw('Filters cleared', true);
+        rememberFacets();
         $('search').focus();
       }
       function closeMenus(except) {
         for (const menu of document.querySelectorAll('.facet[open]')) if (menu !== except) menu.open = false;
       }
+      document.addEventListener('focusin', (e) => closeMenus(e.target.closest('.facet')));
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           const active = document.querySelector('.facet[open]');
@@ -1200,6 +1226,7 @@
           if (set.has(v)) set.delete(v);
           else set.add(v);
           draw('Status filter updated', true);
+          rememberFacets();
           return;
         }
         if (view !== undefined) {
@@ -1219,6 +1246,7 @@
         if (remove) {
           filters.get(remove).delete(options.get(remove)[+index]);
           draw('Filter removed', true);
+          rememberFacets();
           $('label-' + remove).focus();
           return;
         }
@@ -1254,6 +1282,7 @@
         if (e.target.checked) group.add(value);
         else group.delete(value);
         draw('Filter updated', true);
+        rememberFacets();
       };
       $('view').onchange = (e) => {
         const i = e.target.dataset.pair;
@@ -1263,12 +1292,15 @@
         draw('Pair changed. Comparison cleared.');
         document.querySelector('[data-pair="' + i + '"]').focus();
       };
-      $('date').onchange = load;
+      $('date').onchange = () => load();
       $('date').innerHTML = snapshots
         .map((s, i) => `<option value="${i}">${esc(s.observed)} · ${esc(s.project)}</option>`)
         .join('');
       new ResizeObserver(wires).observe($('view'));
-      if (snapshots.length) load();
+      const saved = history.state;
+      const initial = snapshots.findIndex((s) => s.digest === saved?.digest);
+      if (initial >= 0) $('date').selectedIndex = initial;
+      if (snapshots.length) load(saved);
       else $('view').textContent = 'No stored snapshot. Open a generated atlas.';
     </script>
   </body>

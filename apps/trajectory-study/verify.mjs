@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -50,9 +51,13 @@ test('pinned study projections agree with offered graphs including all incident 
   );
   assert.equal(snapshots.length, 2);
   for (const [i, day] of ['07', '12'].entries()) {
-    const view = project(parse(read('snapshots/butlers-' + day + '.nt')));
+    const triples = parse(read('snapshots/butlers-' + day + '.nt'));
+    const view = project(triples);
     const { digest, ...published } = snapshots[i];
-    assert.match(digest, /^[a-f0-9]{64}$/);
+    const lines = triples.map((t) => JSON.stringify(t)).sort();
+    const distinct = lines.filter((line, n) => !n || line !== lines[n - 1]);
+    const expected = createHash('sha256').update(JSON.stringify(distinct)).digest('hex');
+    assert.equal(digest, expected);
     assert.deepEqual(published, JSON.parse(JSON.stringify(view)));
     assert.equal(view.items.length, [13, 5][i]);
     assert.equal(
