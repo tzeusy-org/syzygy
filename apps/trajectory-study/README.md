@@ -2,6 +2,30 @@
 
 Open [index.html](index.html) locally in a browser. The file works offline, has no dependencies and records nothing. The two snapshots are historical. Start on the strategic atlas. Select work and open the roadmap to follow its prerequisites and dependents. Use the workbench to remove a blocker hypothetically. The comparison follows you back to the atlas and text ledger until you clear it, select different work or change snapshots. Changing snapshots opens the new atlas at its starting item.
 
+## Working with the atlas
+
+Select a work item beside the graph. Follow **blocks** from left to right.
+Use the arrows under a lane to page through additional neighbors. The roadmap
+has a text table of direct relations. The ledger lists the filtered slice.
+On a phone, open **Show list** to switch work.
+
+Select several values in a filter to accept any of them. Different filters
+must all match. Option counts apply the other filters and search. The
+status shortcuts count the full slice. A dashed node marked **Outside
+filter** preserves a dependency. Comparisons use the full recorded slice.
+Changing snapshots clears filters and assumptions. No completion date,
+readiness or assignment is inferred.
+
+[Observed] The [RDF input contract](CONTRACT.md) and [Syzygy ontology](ontology.ttl)
+describe the study's source boundary. Both historical graphs were loaded
+through the Ontological engine and reopened from its SQLite test backend.
+The two samples keep the original screened titles and local blockers.
+At their pinned revisions the 13 and five items have 63 and 36 tag
+assignments. Owner and unrecognized tag identities are numbered within
+each snapshot. Named tags are fixed allowlisted labels selected by exact
+matches. No raw owner names are included. All 18 assignee fields were empty.
+Owner aliases do not identify assignees or carry across snapshots.
+
 The atlas follows recorded blocking links from the selection toward each
 candidate target. Choose **Database authority** on December 7 to see three
 steps through Finance field origins and Capability admissions to Cross-source

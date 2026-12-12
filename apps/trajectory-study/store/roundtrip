@@ -1,0 +1,141 @@
+#!/usr/bin/env -S python3 -I
+"""Store a screened graph once, or reopen its immutable Ontological image."""
+import argparse
+import io
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+
+CORE = "cc3ff462ac90cf1094552974896a0b9da4ce0dfd"
+RUST = Path.home() / ".rustup/toolchains/1.88.0-x86_64-unknown-linux-gnu"
+HERE = Path(__file__).resolve().parent
+OP = "https://ontological.tze.how/namespaces/core/provenance#"
+STRING = "http://www.w3.org/2001/XMLSchema#string"
+CLEAN = {"PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+def triples(rows):
+    """The transport covers IRIs and simple strings only."""
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("expected a non-empty triple array")
+    unique = set()
+    for row in rows:
+        if not isinstance(row, list) or len(row) != 4 or not all(
+            isinstance(t, str) and t.strip() and t.isprintable() for t in row
+        ):
+            raise ValueError("invalid triple")
+        s, p, kind, obj = row
+        if kind not in ("iri", "literal"):
+            raise ValueError("unsupported term")
+        for iri in ([s, p, obj] if kind == "iri" else [s, p]):
+            if not re.fullmatch(r'https?://[^/\s?#]+[^\s<>"{}|^\\]*', iri):
+                raise ValueError("expected an absolute HTTP(S) IRI")
+        unique.add(tuple(row))
+    return sorted(unique)
+
+
+def support(rows):
+    """One capture per graph. An incomplete or split source must not lend support."""
+    identity = [(s, k, v) for s, p, k, v in rows if p == OP + "sourceIdentity"]
+    revision = [(s, k, v) for s, p, k, v in rows if p == OP + "sourceRevision"]
+    if not identity and not revision:
+        return None  # The transport alone can attest only to the snapshot and digest.
+    if (len(identity) != 1 or len(revision) != 1 or identity[0][:2] != revision[0][:2]
+            or identity[0][1] != "literal"):
+        raise ValueError("expected one source pair")
+    return {"identity": identity[0][2], "revision": revision[0][2]}
+
+
+def encode(row):
+    s, p, kind, obj = row
+    term = {"iri": obj} if kind == "iri" else {"literal": {"datatype": STRING, "value": obj}}
+    return {"s": {"iri": s}, "p": {"iri": p}, "o": term}
+
+
+def decode(t):
+    obj = t["o"]
+    if "iri" in obj:
+        kind, value = "iri", obj["iri"]
+    else:
+        kind, value = "literal", obj["literal"]["value"]
+    row = [t["s"]["iri"], t["p"]["iri"], kind, value]
+    if encode(row) != t:
+        raise ValueError("unsupported stored term")
+    return row
+
+
+def sandbox(repo, scratch, data, name):
+    # Only committed core sources, no Git directory, user config or worktree.
+    archive = subprocess.check_output(
+        ["git", "-C", repo, "archive", "--format=tar", CORE, "core"], env=CLEAN
+    )
+    with tarfile.open(fileobj=io.BytesIO(archive)) as contents:
+        contents.extractall(scratch, filter="data")
+    cmd = [
+        "bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
+        "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin",
+        "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+        "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
+        "--setenv", "HOME", "/tmp", "--setenv", "PATH", "/rust/bin:/usr/bin",
+        "--setenv", "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER", "gcc",
+        "--setenv", "CARGO_PROFILE_DEV_DEBUG", "0",
+        "--ro-bind", RUST, "/rust", "--ro-bind", scratch / "core", "/core",
+        "--ro-bind", HERE / "Cargo.toml", "/manifest",
+        "--ro-bind", HERE / "bridge.rs", "/source",
+        "--bind", data, "/data", "--chdir", "/tmp",
+        "/bin/sh", "-ec", 'cp /manifest Cargo.toml; cp /source bridge.rs; '
+        'cargo build --quiet --offline; exec target/debug/roundtrip "$1"', "bridge", name,
+    ]
+    return subprocess.check_output(cmd, env=CLEAN, stdin=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, timeout=120)
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("repo", type=Path)
+    cli.add_argument("store", type=Path)
+    cli.add_argument("snapshot")
+    cli.add_argument("input", type=Path, nargs="?")
+    args = cli.parse_args()
+    if not re.fullmatch("[A-Za-z0-9-]{1,64}", args.snapshot):
+        cli.error("invalid snapshot identifier")
+    image = args.store / (args.snapshot + ".run.image")
+    if args.input and image.exists():
+        cli.error("snapshot already exists")
+    if args.input:
+        args.store.mkdir(parents=True, exist_ok=True)
+    if not args.input and (image.is_symlink() or not image.is_file()):
+        cli.error("snapshot unavailable")
+    with tempfile.TemporaryDirectory(dir=args.store) as tmp:
+        scratch = Path(tmp).resolve()
+        data = scratch / "data"
+        data.mkdir()
+        staged = data / "snapshot.run.image"
+        if args.input:
+            expected = triples(json.loads(args.input.read_bytes()))
+            payload = {"triples": list(map(encode, expected)), "source": support(expected)}
+            (data / "input.json").write_text(json.dumps(payload))
+        else:
+            shutil.copyfile(image, staged)
+        raw = sandbox(args.repo, scratch, data, args.snapshot)
+        actual = triples([decode(t) for t in json.loads(raw)])
+        if args.input:
+            if actual != expected or staged.is_symlink() or not staged.is_file():
+                cli.error("snapshot mismatch")
+            # Same-filesystem no-clobber publication, including concurrent writers.
+            os.link(staged, image)
+        print(json.dumps(actual, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, tarfile.TarError,
+            subprocess.SubprocessError):
+        raise SystemExit("Store refused the graph, image or sandbox. No fallback storage used.")
