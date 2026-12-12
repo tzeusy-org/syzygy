@@ -29,12 +29,12 @@
 | [`changes/cap1-consent-refusal-disclosure`](changes/cap1-consent-refusal-disclosure) | Draft P-109 v1.1 disclosure of the refused consent record and its independently evidenced safe artifact identity in both answers | **Candidate.** Adoption and implementation pending | [Draft semantic delta](changes/cap1-consent-refusal-disclosure/SEMANTIC-DELTA.md) |
 | [`changes/cap1-root-adjudication`](changes/cap1-root-adjudication) | CAP1-REQ-006 adjudication route for multiple governance roots | **Conditional activation.** Version 1.0 binds only when `cap1-root-adjudication-v1.0` annotates the exact source of a protected adoption row. Served conformance remains Unknown. | [Semantic delta](changes/cap1-root-adjudication/SEMANTIC-DELTA.md) · [Agent adoptions](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md) |
 | [`changes/poc-marker-population-evidence`](changes/poc-marker-population-evidence) | Proposed evidence rule for the rendering-marker checks of POC-REQ-055 and POC-REQ-060 | **Candidate.** Adoption pending | [Draft semantic delta](changes/poc-marker-population-evidence/SEMANTIC-DELTA.md) |
+| [`changes/trajectory-work-surface`](changes/trajectory-work-surface/proposal.md) | Choosing a next move from declared goals, recorded paths and alternatives | **Exploration only.** [Candidate scenarios](changes/trajectory-work-surface/specs/trajectory-work-surface/spec.md) · [study](changes/trajectory-work-surface/tasks.md) |
 
 [Observed] The [Trajectory predecessor](specs/three-surface-poc-experience/CONTRACT-COVERAGE.md)
 covers raw tracker state and snapshot eligibility. The [RFC8-13 amendment](../docs/launch-gate/trajectory/E2-E3-NORMALIZED-STATE-DELTA.md)
-resolves a covered claim coinciding with a joined merge. The successor
-scenarios and paired human and machine evidence for that choice remain
-`[Unknown]` under CC-IMPACT-6 (`syzygy-oj20.4`).
+resolves a covered claim coinciding with a joined merge. The draft explores that choice. Adopted successor
+coverage and paired human and machine evidence remain `[Unknown]` under CC-IMPACT-6 (`syzygy-oj20.4`).
 
 The PWB chain between its first and latest outcome, and every other bound
 digest, is listed in
