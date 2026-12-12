@@ -267,12 +267,12 @@ async function serveBoundRepository(
         }), servedResponses, () => credentialProvision, session.latest, () => admitsTransientReads
           ? session.briefingResponseLimit()
           : undefined),
-        ...deps.materializeRoutes({
+        ...(binding.observationOnly ? [] : deps.materializeRoutes({
           getModel: session.model,
           targetRepoRoot: repoRoot,
           stateDir: () => stateDir,
           onMaterialized: session.afterMaterialized,
-        }),
+        })),
         ...reobserveRoutes({ reobserve: session.reobserve }),
       ],
     });

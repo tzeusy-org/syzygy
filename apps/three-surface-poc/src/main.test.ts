@@ -397,6 +397,22 @@ describe('main(argv, io): startup refusals after the gate', () => {
 });
 
 describe('main(argv, io): serving', () => {
+  it('keeps both observation channels and omits tracker writes on the baseline clone', async () => {
+    const fake = fakeIo();
+    const h = harness({
+      resolveBinding: (locator) => ({ kind: 'bound', locator, gitCommonDirectory: join(locator, '.git'), observationOnly: true }),
+    });
+    const run = main(['--repo', repoRoot, '--state-dir', join(scratch, 'state')], fake.io, h.deps);
+    await started(run, fake);
+    const paths = h.daemonOptions()?.routes.map((route) => route.path);
+    expect(paths).toContain('/trajectory');
+    expect(paths).toContain('/api/poc');
+    expect(paths).not.toContain('/trajectory/materialize');
+    expect(h.materializeOptions()).toBeUndefined();
+    fake.signal('SIGTERM');
+    await run;
+  }, TEST_TIMEOUT_MS);
+
   it('prints the banner, registers the three route groups, and closes once on the first signal', async () => {
     const fake = fakeIo();
     const h = harness({}, { readiness: EVALUATED });
