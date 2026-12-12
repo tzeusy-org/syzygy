@@ -6,7 +6,7 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
   />
-  <title>Trajectory · Butlers field study</title>
+  <title>Trajectory · Butlers strategic atlas</title>
   <style>
     * {
       box-sizing: border-box;
@@ -123,6 +123,29 @@
       letter-spacing: 0.105em;
       color: var(--green);
       margin-bottom: 10px;
+    }
+    .selection {
+      margin: 16px 0;
+      padding: 16px;
+      background: #e1ede6;
+      border-radius: 12px;
+    }
+    #pair {
+      max-width: 100%;
+      margin: 6px 0;
+    }
+    .selection select {
+      max-width: 100%;
+      width: min(480px, 100%);
+      margin-top: 4px;
+    }
+    .selection label {
+      min-width: 0;
+      flex: 1 1 340px;
+    }
+    .selection p {
+      margin: 6px 0 0;
+      font-size: 14px;
     }
     .hero {
       padding: 32px 0 14px;
@@ -280,14 +303,16 @@
     >
   </header>
   <main>
-    <nav aria-label="Reading">
+    <div id="destination"></div>
+    <nav aria-label="Atlas views">
       <div class="group" id="modes">
-        <button>Strategic atlas</button><button>Roadmap</button><button>Workbench</button
+        <button>Atlas overview</button><button>Roadmap</button><button>Workbench</button
         ><button>Text ledger</button>
       </div>
-      <small>Offline study · Read only</small>
+      <small>Offline prototype · Read only</small>
     </nav>
     <noscript>This local study requires JavaScript to display the frozen records.</noscript>
+    <p id="resetNotice" role="status"></p>
     <div id="page"></div>
     <div
       id="announce"
@@ -296,17 +321,6 @@
       aria-atomic="true"
       style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)"
     ></div>
-    <details>
-      <summary>Try the same questions in each reading</summary>
-      <ol>
-        <li>What does Butlers aim to do? How firmly does this path serve that goal?</li>
-        <li>What has to happen before the focus item?</li>
-        <li>What would removing assumption A’s blocker change directly?</li>
-        <li>Which blocker would remain after A and B?</li>
-        <li>What is still unknown, and why?</li>
-      </ol>
-      <p>Which next move would you choose? What supports your decision?</p>
-    </details>
     <footer>
       <small
         >Historical snapshots · Exploratory V0 · No scheduler access, saved choices or live
@@ -345,7 +359,7 @@
           'The link to this outcome is inferred. No Commission or approved plan is established here.',
         question: 'Why is database authority blocked?',
         next: 'The database task is marked blocked. Its local blocker list is empty.',
-        stages: [[db], [finance], [admissions]],
+        limits: [db],
         targets: ['bu-kqme7f.3', 'bu-i1stnl'],
         rows: [
           ['bu-6jv4m.6', 'Check freshness before delivery', 'open', [admissions]],
@@ -380,8 +394,8 @@
           'The voice route is a draft. The umbrella item has no recorded blocking link to the reply. The tracker connection is inferred. Approval and Commission are unknown.',
         question: 'Should the voice path leave deferral?',
         next: 'Provider and presence work both remain deferred, even without listed blockers.',
-        stages: [[provider, endpoint], [reply], [voice + '.5']],
-        targets: [reply, voice + '.5'],
+        limits: [provider, endpoint],
+        targets: [voice, voice + '.5'],
         rows: [
           [voice, 'Safe in-room voice', 'deferred', []],
           [provider, 'Provider handoff', 'deferred', []],
@@ -395,7 +409,8 @@
       page = document.querySelector('#page');
     const modes = [...document.querySelectorAll('#modes button')];
     let mode = 0,
-      selected = admissions,
+      selected = cases[date.selectedIndex].focus,
+      pairIndex = 0,
       mask = 0;
     const vision = 'Butlers aims to reduce recurring mental work for one owner.';
     function render(focusId) {
@@ -429,10 +444,21 @@
         '</p>' +
         buttons(ids) +
         '</article>';
-      const intro = (prefix, title, copy) =>
+      const record = item(selected);
+      const downstream = dependents(selected);
+      const destination = document.getElementById('destination');
+      destination.innerHTML =
         '<div class="hero">' +
-        label(prefix) +
-        '<small>Observed ' +
+        label('Strategic atlas · Butlers') +
+        '<h1>' +
+        c.title +
+        '</h1><p>' +
+        vision +
+        ' ' +
+        c.aim +
+        '</p><span class="warn">' +
+        c.caution +
+        '</span><br><small>Observed ' +
         c.observed +
         ' · Tracker commit ' +
         c.cut +
@@ -440,11 +466,7 @@
         rows.length +
         ' of ' +
         c.total +
-        ' items</small><h1>' +
-        title +
-        '</h1><p>' +
-        copy +
-        '</p></div>';
+        ' non-closed items</small></div>';
       const coverage =
         rows.length +
         ' of ' +
@@ -452,68 +474,121 @@
         ' non-closed items shown · ' +
         c.blocked +
         ' have open local blockers across the snapshot';
-      const [a, b] = c.options;
-      const conditions = 'A · ' + item(a).name + ' &nbsp; / &nbsp; B · ' + item(b).name;
-      const context =
-        '<div class="panel">' +
-        label('Destination · Butlers vision') +
-        '<p>' +
-        vision +
-        ' ' +
-        c.aim +
-        '</p><span class="warn">' +
-        c.caution +
-        '</span></div>';
-      const focus = '<p><strong>Focus · ' + item(c.focus).name + '</strong><br>' + conditions + '</p>';
-      const next =
-        '<aside class="dark">' +
-        label('Open question · evidence limit') +
-        '<h2>' +
-        c.question +
-        '</h2><p>' +
-        c.next +
-        '</p></aside>';
-      const record = item(selected);
-      const trace =
-        '<section class="panel" tabindex="-1" id="trace" aria-label="Selected work">' +
-        label('Observed · ' + record.id + ' · ' + record.state) +
-        '<div class="row"><h2>' +
-        record.name +
-        '</h2><button data-id="' +
-        c.focus +
-        '">Return to focus</button></div>' +
-        '<div class="split"><div><strong>Waiting on in this slice</strong>' +
-        (buttons(record.blocks) || '<p>No open local blocker recorded. Eligibility unknown.</p>') +
-        '</div><div><strong>Direct dependents in this slice</strong>' +
-        (buttons(dependents(selected)) || '<p>None shown in this slice.</p>') +
-        '</div></div></section>';
+      // Offer every pair, with the historical pilot pair first when present.
+      const candidates = [
+        ...new Set([
+          ...(selected === c.focus ? c.options : []),
+          ...(downstream.length ? [selected] : []),
+          ...record.blocks,
+        ]),
+      ];
+      const pairs =
+        candidates.length < 2
+          ? [candidates]
+          : candidates.flatMap((first, i) => candidates.slice(i + 1).map((second) => [first, second]));
+      const pair = pairs[pairIndex];
+      const pairSelector =
+        pairs.length < 2
+          ? ''
+          : '<label>Compare two items<br><select id="pair">' +
+            pairs
+              .map(
+                (ids, i) =>
+                  '<option value="' +
+                  i +
+                  '"' +
+                  (i === pairIndex ? ' selected' : '') +
+                  '>' +
+                  names(ids) +
+                  '</option>',
+              )
+              .join('') +
+            '</select></label><p>Other blockers stay in the calculation.</p>';
+      const conditions = pair.map((id, i) => (i ? 'B · ' : 'A · ') + item(id).name).join(' / ');
+      const options = ['Recorded', 'A only', 'B only', 'A + B'].slice(0, 2 ** pair.length);
+      const active = effect(mask);
+      const selection =
+        '<section class="selection"><div class="row"><label>Selected work · ' +
+        selected +
+        ' · ' +
+        record.state +
+        '<br><select id="pick">' +
+        rows
+          .map(
+            ([id, name]) =>
+              '<option value="' +
+              id +
+              '"' +
+              (id === selected ? ' selected' : '') +
+              '>' +
+              name +
+              '</option>',
+          )
+          .join('') +
+        '</select></label><div class="group"><button data-view="1">Trace dependencies</button><button data-view="2">Test a change</button></div></div>' +
+        (mask
+          ? '<p class="warn">Hypothetical · ' +
+            options[mask] +
+            ' · ' +
+            names(pair.filter((_, i) => mask & (1 << i))) +
+            ' · ' +
+            active.affected.length +
+            ' affected · ' +
+            active.clear.length +
+            ' without another local blocker' +
+            (active.overlap.length ? ' (including ' + active.overlap.join(', ') + ')' : '') +
+            ' · Recorded work unchanged</p> <button data-reset="yes">Clear comparison</button>'
+          : '') +
+        '</section>';
+      const back = '<button data-view="0">Return to atlas</button>';
+      const roadmap =
+        '<section id="route" tabindex="-1"><div class="row"><h2>Roadmap · recorded links</h2>' +
+        back +
+        '</div>' +
+        '<p>Choose an item to follow its direct links. Dates, eligibility and approval remain unknown.</p><div class="grid">' +
+        card(
+          'Prerequisites',
+          'Waiting on',
+          record.blocks.length
+            ? 'Each listed item blocks the selection.'
+            : 'No open local blocker recorded.',
+          record.blocks,
+        ) +
+        card('Selected work', record.name, record.id + ' · ' + record.state, [selected]) +
+        card(
+          'Consequences',
+          'Direct dependents',
+          downstream.length ? 'Other blockers may remain.' : 'None recorded in this slice.',
+          downstream,
+        ) +
+        '</div></section>';
       function effect(bits) {
-        const removed = c.options.filter((_, i) => bits & (1 << i));
+        const removed = pair.filter((_, i) => bits & (1 << i));
         const affected = rows.filter((row) => row[3].some((id) => removed.includes(id)));
         const remaining = (row) => row[3].filter((id) => !removed.includes(id));
         const clear = affected.filter((row) => !remaining(row).length);
-        return { affected, remaining, clear };
+        const overlap = clear.filter((row) => removed.includes(row[0])).map((row) => row[1]);
+        return { affected, remaining, clear, overlap };
       }
       function summary(bits) {
-        const { affected, clear } = effect(bits);
+        const { affected, clear, overlap } = effect(bits);
         return (
           '<span class="big">' +
           affected.length +
           '</span>directly affected · ' +
           clear.length +
           ' with no other open local blocker' +
-          (bits === 3 && !date.selectedIndex
-            ? '<p class="warn">Includes B itself. Eight other items lose their last observed blocker.</p>'
+          (overlap.length
+            ? '<p class="warn">The count includes an assumed item that itself loses its last observed blocker.</p>'
             : '')
         );
       }
-      const options = ['Recorded', 'A only', 'B only', 'A + B'];
       function experiment() {
         const { affected, remaining } = effect(mask);
         const result = mask
-          ? '<p>' +
+          ? '<div>' +
             summary(mask) +
-            '</p><ul>' +
+            '</div><ul>' +
             affected
               .map(
                 (row) =>
@@ -530,7 +605,9 @@
           '<section class="panel">' +
           label('Hypothetical · no writes') +
           '<h2>Remove these items as blockers</h2>' +
-          focus +
+          '<p>' +
+          conditions +
+          '</p>' +
           '<div class="group">' +
           options
             .map(
@@ -598,96 +675,66 @@
         '</code></p>' +
         '<p>Voice · about/legends-and-lore/rfcs/0034-messenger-voice-egress.md · draft summary<br><code>666d8c21aa027b7ad5284b22ba7beae35348881cf8ef701b18fac39e5e5d55e8</code></p>' +
         '<p>No due dates in either non-closed population. Check the original scheduler, Commission and verification evidence before acting.</p></details>';
-      let body;
-      if (mode === 0) {
-        body =
-          intro('01 / Strategic atlas · inferred route', c.title, vision + ' ' + c.aim) +
-          '<div class="grid">' +
-          card(
-            'Destination',
-            'Related work · inferred',
-            c.caution,
-            date.selectedIndex ? [voice] : c.targets,
-          ) +
-          card(
-            'Trace backward',
-            'What does it require?',
-            'Start at the focus and follow the recorded blockers.',
-            [c.focus],
-          ) +
-          card('Investigate', 'Where does the evidence stop?', c.next, c.stages[0]) +
-          '</div>' +
-          trace +
-          experiment();
-      } else if (mode === 1) {
-        body =
-          intro(
-            '02 / Roadmap · dependency order',
-            c.question,
-            'Each column names its own prerequisites. A later item can depend directly on several earlier ones. Dates and approved sequence are unknown.',
-          ) +
-          '<div class="grid">' +
-          c.stages
-            .map((ids, i) =>
-              card(
-                [
-                  '01 · Inspect',
-                  '02 · Depends on 01',
-                  date.selectedIndex ? '03 · Depends on 01 and 02' : '03 · Depends on 02',
-                ][i],
-                ['First constraint', 'Next link', 'Further along'][i],
-                ids
-                  .map((id) => names(item(id).blocks))
-                  .filter(Boolean)
-                  .join(', ') || 'No open local blockers. Eligibility unknown.',
-                ids,
-              ),
-            )
-            .join('') +
-          '</div>' +
-          next +
-          context +
-          trace +
-          experiment();
-      } else if (mode === 2) {
-        body =
-          intro(
-            '03 / Workbench · hypothetical',
-            'Which choice changes the path?',
-            'Compare two assumptions against the same recorded work. These are experiments, with no recorded proposal authority.',
-          ) +
-          '<div class="grid">' +
-          [1, 2, 3]
+      const preview =
+        '<div class="panel">' +
+        label('Recorded · ' + record.state) +
+        '<h2>' +
+        record.name +
+        '</h2><p>Waiting on · ' +
+        (names(record.blocks) || 'No open local blocker recorded') +
+        '</p><p>Direct dependents in this slice · ' +
+        downstream.length +
+        '. Eligibility remains unknown.</p>' +
+        '<button data-view="1">Follow this path →</button></div>';
+      const comparison = pair.length
+        ? '<div class="grid">' +
+          options
+            .slice(1)
             .map(
-              (bits) =>
+              (option, i) =>
                 '<article>' +
-                label(options[bits]) +
+                label(option) +
                 '<h2>' +
-                names(c.options.filter((_, i) => bits & (1 << i))) +
+                names(pair.filter((_, j) => (i + 1) & (1 << j))) +
                 '</h2>' +
-                summary(bits) +
+                summary(i + 1) +
                 '</article>',
             )
             .join('') +
           '</div>' +
-          experiment() +
-          next +
-          context +
-          trace;
-      } else {
-        body =
-          intro('04 / Text ledger', c.title, vision + ' ' + c.aim) +
-          '<p>' +
-          c.caution +
-          '</p>' +
-          focus +
-          ledger +
-          experiment() +
-          next;
-      }
+          experiment()
+        : '<p>No direct links to vary in this slice. Choose another item to compare blockers.</p>';
+      const views = [
+        '<div class="grid">' +
+          card(
+            'Destination',
+            'Related work · inferred',
+            'These links to intent are hypotheses.',
+            c.targets,
+          ) +
+          card(
+            'Recorded path',
+            'Where does work converge?',
+            'Inspect the prerequisites and the work that depends on this item.',
+            [c.focus],
+          ) +
+          card('Open decision', c.question, c.next, c.limits) +
+          '</div>' +
+          preview,
+        roadmap,
+        '<section id="compare" tabindex="-1"><div class="row"><h2>Workbench · hypothetical</h2>' +
+          back +
+          '</div>' +
+          '<p>What if these items stopped blocking work? These assumptions have no proposal authority. Counts cover only this slice.</p>' +
+          pairSelector +
+          comparison +
+          '</section>',
+        ledger + back,
+      ];
       const expanded = Array.from(page.querySelectorAll('details'), (detail) => detail.open);
       page.innerHTML =
-        body +
+        selection +
+        views[mode] +
         (mode === 3
           ? ''
           : '<details><summary>Full slice · ' + coverage + '</summary>' + ledger + '</details>') +
@@ -703,24 +750,57 @@
     modes.forEach(
       (btn, i) =>
         (btn.onclick = () => {
-          mode = i;
-          mask = 0;
-          render();
+          showView(i);
         }),
     );
-    date.onchange = () => {
-      selected = cases[date.selectedIndex].focus;
+    function showView(i) {
+      mode = i;
+      render();
+      modes[i].focus();
+      modes[i].scrollIntoView({ block: 'nearest' });
+      document.getElementById('announce').textContent = modes[i].textContent + ' · ' + selected;
+    }
+    function resetComparison(reason) {
+      document.getElementById('resetNotice').textContent = mask ? reason + ' · Comparison cleared.' : '';
       mask = 0;
+    }
+    function choose(id) {
+      if (id !== selected) {
+        pairIndex = 0;
+        resetComparison('Selected work changed');
+      }
+      selected = id;
+      render('pick');
+      document.getElementById('announce').textContent =
+        'Selected ' + selected + ' · ' + (mask ? 'Hypothetical' : 'Recorded');
+    }
+    page.onchange = (event) => {
+      if (event.target.id === 'pick') choose(event.target.value);
+      if (event.target.id === 'pair') {
+        pairIndex = Number(event.target.value);
+        resetComparison('Comparison pair changed');
+        render('pair');
+      }
+    };
+    date.onchange = () => {
+      mode = 0;
+      pairIndex = 0;
+      selected = cases[date.selectedIndex].focus;
+      resetComparison('Snapshot changed');
       render();
     };
     page.onclick = (event) => {
       const btn = event.target.closest('button');
       if (!btn) return;
-      if (btn.dataset.id) {
-        selected = btn.dataset.id;
-        render('trace');
+      if (btn.dataset.reset) {
+        mask = 0;
+        render('pick');
+        document.getElementById('announce').textContent = 'Comparison cleared. Recorded work unchanged.';
       }
+      if (btn.dataset.id) choose(btn.dataset.id);
+      if (btn.dataset.view) showView(Number(btn.dataset.view));
       if (btn.dataset.mask) {
+        document.getElementById('resetNotice').textContent = '';
         mask = Number(btn.dataset.mask);
         render('opt' + mask);
         document.getElementById('announce').textContent =

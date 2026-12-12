@@ -125,7 +125,10 @@ route stays visibly separate from the route the project has chosen.
 
 The table above describes the POC's five opening questions. The
 [successor exploration](openspec/changes/trajectory-work-surface/proposal.md)
-keeps those answers available as evidence for the choice.
+keeps those answers available as evidence for the choice. The
+[offline prototype](apps/trajectory-study/README.md) opens on the strategic
+atlas. Follow the selected work into the roadmap or try a hypothetical
+change in the workbench.
 
 ## The core loop
 

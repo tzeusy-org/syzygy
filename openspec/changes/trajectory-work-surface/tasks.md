@@ -11,6 +11,14 @@ case but cannot substitute for it.
 - [ ] **Observe an ordinary coordinator.** Use a case with competing eligible items and another with none. Compare choices, cited reasons, repeated reads, time and tokens where measured. Retain an actual session reference. Preserve independent scheduler and authorization checks. A demonstration alone cannot meet the V0 agent-consumption test.
 - [ ] **Decide what survives.** Report per-question accuracy, unsupported assertions, omitted evidence, uncertainty, decision quality and time. Reject any design that fabricates authority or changes state during exploration. Recommend a design only if it preserves factual accuracy and improves a recorded decision or its time against both alternatives. If evidence is mixed, retain the trade-off and withhold the claim of a win. Re-run the original five-question comparison separately, retaining its losses. Complete the design's coverage and impact work before considering adoption.
 
+## Design decision after the exploratory pilot
+
+[Observed] The [pilot](../../../apps/trajectory-study/README.md) tried the
+three readings and a plain list. The owner chose the atlas as the primary
+experience. The controlled comparison above remains open. Use it to test
+the chosen design against the alternatives. Keep the choice separate
+from any claim about reader performance.
+
 ## Replay inputs
 
 [Observed] Butlers Dolt revisions, using distinct issue IDs whose status
