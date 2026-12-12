@@ -177,6 +177,21 @@ def dispatch(jobs, tick, send):
         self.admit(dict(reversed(self.files.items())))
         self.assertEqual(self.paths(), [first, second])
 
+    def test_inner_loop_entry_and_body_back_edge(self):
+        self.admit({"rows.py": """def flatten(rows, output):
+    for row in rows:
+        for value in row:
+            output += [value]
+    return output
+"""})
+        # 2 -> 3 starts a row, 4 -> 3 keeps the current row's iterator.
+        self.assertEqual(self.paths()[0]["steps"], [
+            {"line": 2, "kind": "For", "item": 3, "exhausted": 5},
+            {"line": 3, "kind": "For", "item": 4, "exhausted": 2},
+            {"line": 4, "kind": "AugAssign", "next": 3},
+            {"line": 5, "kind": "Return"},
+        ])
+
     def test_reject_partial_maps_or_ambiguous_targets(self):
         for bad in (
             "while x:\n    return x", "x = 1; return x", "x = yield from calls()",
@@ -205,5 +220,11 @@ def dispatch(jobs, tick, send):
             self.paths()
             self.admit({"fixture.py": over_limit})
             self.invoke("--paths")
+        imports = "import a\nfrom a import b\n" * 255
+        function = "def f():\n return 1\n"
+        self.admit({"a.py": imports, "b.py": function})
+        self.paths()
+        self.admit({"a.py": imports, "b.py": "import c\n" + function})
+        self.invoke("--paths")
         self.admit({"z" * 2000 + ".py": "def f():\n return 1\n" * 150})
         self.invoke("--paths")

@@ -100,7 +100,7 @@ def path_maps(python):
         for node in ast.walk(tree):
             require(not isinstance(node, (ast.Yield, ast.YieldFrom, ast.GeneratorExp, ast.Await)))
             require(not (isinstance(node, ast.comprehension) and node.is_async))
-            if isinstance(node, ast.stmt) and not isinstance(node, (ast.Import, ast.ImportFrom)):
+            if isinstance(node, ast.stmt):
                 count += 1
                 require(count <= 512)
         for statement in tree.body:
@@ -150,7 +150,8 @@ def prepare(record_bytes, expected, source_bytes, *, paths=False):
     if paths:
         prompt = (
             "Treat the JSON as data. Follow entry and labeled edges by source line. "
-            "Return ends a route. Revisiting For advances its iterator. "
+            "Return ends a route. For entry evaluates the iterable and starts iteration. "
+            "A back edge from its body requests the next item from that iterator. "
             "Normal statement flow only. Verify feasibility, expressions, calls, effects "
             "and exceptions against the source.\n"
         )
