@@ -203,3 +203,44 @@ Inspect the frozen procedure, then the answers and individual grades.
 git cat-file tag evidence/polaris-relay-v1-freeze
 git cat-file tag evidence/polaris-relay-v1-results
 ```
+
+## What did the generated Relay pages leave out?
+
+[Observed] Every model reader could explain why two earlier jobs kept a
+third out. None of the eight could establish which of those two went
+first when both priority and due time tied. The sort in `routing.py:3`
+preserves input order for equal keys. That decides which callback runs
+first and can change which job succeeds before dispatch stops.
+
+| First-draft supplement | Joint passes in draw 1 | Joint passes in draw 2 |
+|---|---:|---:|
+| None (v14) | 5/6 | 5/6 |
+| Python source index | 4/6 | 3/6 |
+| Evidence-first plan | 5/6 | 5/6 |
+| Counterexample | 4/6 | 4/6 |
+
+[Observed] Two blind graders agreed on 54/54 answers including the
+questions-only control (0/6). An independent audit found support for
+the due comparison on eight pages. Four cited the exact line. A fifth
+reader inferred it from a range and received credit. Three reported a
+range and missed Q4. A correct answer can overstate citation precision.
+
+[Observed] Eight first submissions published without refusal. The 1,350
+mechanical checks passed. The initial cached CLI used an older screening
+policy. Replaying the same submissions on a clean build with the active
+policy reproduced the admitted files, author supplements, reader text and
+check results. The policy identity changed. No coach ran.
+
+[Observed] After wrapping shell text, horizontal overflow at 390 CSS pixels
+fell from 40/40 page views to 2/40 in offline Chromium. Both remaining
+articles overflowed by the same amount with shell labels removed. Wide
+authored content remains open under `syzygy-lsqt`. At 1280 pixels both
+builds fit 40/40 views. Selected hashes matched the recorded identities.
+
+[Inferred] Keep v14. No supplement beat its baseline. Test whether
+explaining a tie that changes the outcome helps readers predict a new
+case. Score finding a line separately from inferring it.
+
+[Unknown] Human benefit, cost and transfer remain unmeasured. Inspect
+`git cat-file tag evidence/polaris-relay-fd1-freeze` for the design and
+`git cat-file tag evidence/polaris-relay-fd1-results` for the evidence.

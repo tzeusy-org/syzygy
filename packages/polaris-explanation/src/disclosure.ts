@@ -5,6 +5,7 @@
 // secret in it may have reached each provider the run names, in doctrine's words though the view is narrower; a run that gives
 // none records that. The same statement is on the site's disclosure page, which every page links to, and in every page's
 // machine-readable form (the route's `data-pex-disclosure` attribute). This module binds the disclosure. It grants no read.
+import { escapeHtml, SHELL_STYLESHEET, wrappingText } from './shell-markup.js';
 import type { Declaration } from './declaration.js';
 import { isUnknown, type Unknown } from './vocabulary.js';
 
@@ -41,9 +42,6 @@ export function discloseRawRead(unscreenedCloneRead: boolean, declaration: Decla
   };
 }
 
-const escapeHtml = (text: string): string =>
-  text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
-
 /** The route every page carries to the disclosure page, which carries the statement in its machine-readable form too: one shell
  * mark (`data-pex-shell`, so a reader removing the shell gets an authored page back) whose `data-pex-disclosure` attribute is the
  * statement and whose link resolves to the disclosure page. `toSite` is the path from the page to the site's top (`../` from
@@ -61,29 +59,31 @@ export function renderDisclosurePage(
   /** The authorship statement, when the run published a candidate: this page is then one of its site's pages (PEX-REQ-033). */
   authorship?: string,
 ): string {
+  const text = authorship === undefined ? escapeHtml : wrappingText;
   const providers = isUnknown(declaration)
-    ? `<p data-pex="providers"><span data-pex-unknown="">Unknown: ${escapeHtml(declaration.unknown)}</span></p>`
+    ? `<p data-pex="providers"><span data-pex-unknown="">Unknown: ${text(declaration.unknown)}</span></p>`
     : declaration.providers.length === 0
       ? '<p data-pex="providers">The run declares no provider.</p>'
       : `<ul data-pex="providers">${declaration.providers
-          .map((provider) => `<li><span data-pex-provider="${escapeHtml(provider.name)}">${escapeHtml(provider.name)}</span>: ${escapeHtml(provider.classes.join(', '))}</li>`)
+          .map((provider) => `<li><span data-pex-provider="${escapeHtml(provider.name)}">${text(provider.name)}</span>: ${text(provider.classes.join(', '))}</li>`)
           .join('')}</ul>`;
   const policy = isUnknown(policyIdentity)
-    ? `<span data-pex-unknown="">Unknown: ${escapeHtml(policyIdentity.unknown)}</span>`
-    : `<code>${escapeHtml(policyIdentity)}</code>`;
+    ? `<span data-pex-unknown="">Unknown: ${text(policyIdentity.unknown)}</span>`
+    : `<code>${text(policyIdentity)}</code>`;
   return [
     '<!DOCTYPE html>',
     '<html lang="en">',
     '<head>',
     '<meta charset="utf-8">',
     '<title>About this run: providers and disclosure</title>',
+    ...(authorship === undefined ? [] : [`<link rel="stylesheet" href="${SHELL_STYLESHEET}">`]),
     '</head>',
     '<body>',
     disclosureRoute(disclosure, '', true),
     ...(authorship === undefined ? [] : [authorship]),
     '<main>',
     '<h1>About this run: providers and disclosure</h1>',
-    `<p data-pex="disclosure">${escapeHtml(disclosure.statement)}</p>`,
+    `<p data-pex="disclosure">${text(disclosure.statement)}</p>`,
     '<h2>Providers declared for the run</h2>',
     providers,
     `<p>Secret-detection policy, by the SHA-256 of its file: <span data-pex="screening-policy">${policy}</span></p>`,

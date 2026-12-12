@@ -1,7 +1,8 @@
 // The shell's own statements about a run's source (PEX-REQ-001): the site states the pinned commit and the count of excluded
 // items in each of the three classes. These are the shell's, not authored content, and they are the only statements on the
 // page. A count the run never established (it stopped before it read the source) is Unknown with the reason, never zero; a
-// commit it never resolved is the same. The page is static and inert: no script, no style, no external reference.
+// commit it never resolved is the same. The page is static and inert: no script or external reference.
+import { escapeHtml, SHELL_STYLESHEET, wrappingText } from './shell-markup.js';
 import { authorshipStatement } from './publication.js';
 import { exclusionCounts } from './source-preparation.js';
 import { EXCLUSION_CLASSES, isUnknown, type Unknown } from './vocabulary.js';
@@ -11,11 +12,6 @@ import { entry, own } from './keyed.js';
 
 /** Where the page sits under `site/`. */
 export const SOURCE_PAGE = 'source.html';
-
-const escapeHtml = (text: string): string =>
-  text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
-
-const unknownText = (value: Unknown): string => `Unknown: ${escapeHtml(value.unknown)}`;
 
 /** The candidate a page of the site belongs to: the one named, else the kept one. */
 const shownCandidate = (record: RunRecord, identity?: string) =>
@@ -27,8 +23,10 @@ export function renderSourcePage(record: RunRecord, candidate?: string): string 
 }
 
 function sourcePage(record: RunRecord, candidate: RunRecord['candidates'][number] | undefined): string {
+  const text = candidate === undefined ? escapeHtml : wrappingText;
+  const unknownText = (value: Unknown): string => `Unknown: ${text(value.unknown)}`;
   const commit = record.subject.commit;
-  const commitCell = isUnknown(commit) ? `<span data-pex-unknown="">${unknownText(commit)}</span>` : `<code>${escapeHtml(commit)}</code>`;
+  const commitCell = isUnknown(commit) ? `<span data-pex-unknown="">${unknownText(commit)}</span>` : `<code>${text(commit)}</code>`;
   const counts = isUnknown(record.excluded) ? undefined : exclusionCounts(record.excluded);
   const rows = EXCLUSION_CLASSES.map((name) => {
     const cell = counts === undefined ? unknownText(record.excluded as Unknown) : String(entry(counts, name));
@@ -45,8 +43,8 @@ function sourcePage(record: RunRecord, candidate: RunRecord['candidates'][number
       const count = item.withheldLines === undefined ? 'Unknown' : String(item.withheldLines.length);
       const detectors = item.detectors === undefined || item.detectors.length === 0
         ? 'none'
-        : item.detectors.map((id) => `<code>${escapeHtml(id)}</code>`).join(', ');
-      return `<tr><td><code>${escapeHtml(item.path)}</code></td><td>${count}</td><td>${detectors}</td></tr>`;
+        : item.detectors.map((id) => `<code>${text(id, 'table')}</code>`).join(', ');
+      return `<tr><td><code>${text(item.path, 'table')}</code></td><td>${count}</td><td>${detectors}</td></tr>`;
     }).join('')}</tbody>`,
     '</table>',
     '</section>',
@@ -57,6 +55,7 @@ function sourcePage(record: RunRecord, candidate: RunRecord['candidates'][number
     '<head>',
     '<meta charset="utf-8">',
     '<title>The source this explanation reads</title>',
+    ...(candidate === undefined ? [] : [`<link rel="stylesheet" href="${SHELL_STYLESHEET}">`]),
     '</head>',
     '<body>',
     disclosureRoute(record.disclosure),

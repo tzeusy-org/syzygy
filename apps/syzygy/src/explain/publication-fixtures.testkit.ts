@@ -63,7 +63,7 @@ export interface FixtureSubject {
 /** Runs the command on the fixture subject with `files` as the stand-in author's result; every source file is admitted. */
 export async function runWithCandidate(
   files: Readonly<Record<string, string>>,
-  options: { readonly constructs?: boolean; readonly standIn?: boolean; readonly authorOut?: boolean; readonly subject?: FixtureSubject; readonly declaration?: string } = {},
+  options: { readonly constructs?: boolean; readonly standIn?: boolean; readonly authorOut?: boolean; readonly subject?: FixtureSubject; readonly declaration?: string; readonly policyIdentity?: string } = {},
 ): Promise<PublishedRun> {
   const { scratch, subject } = options.subject === undefined ? scratchWithSubject() : scratchWithFiles(options.subject.first, options.subject.later);
   const withheld = new Set(options.subject?.withhold ?? []);
@@ -72,7 +72,7 @@ export async function runWithCandidate(
   const args = ['--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration', options.declaration === undefined ? writeDeclaration(scratch) : writeDeclaration(scratch, options.declaration), '--budget', '1000', '--recipe', recipe];
   if (options.standIn ?? true) args.push('--stand-in', writeStandIn(scratch, files, options.authorOut ?? true));
   const decide = (path: string): unknown => (withheld.has(path) ? { admit: false, class: 'excluded-artifact' } : { admit: true });
-  const result = await runExplain(args, dependencies(standInPolicy('pex-fixture-policy-1', decide)));
+  const result = await runExplain(args, dependencies(standInPolicy(options.policyIdentity ?? 'pex-fixture-policy-1', decide)));
   return { result, out, site: join(out, 'site'), recipe, record: readJson(join(out, 'run-record.json')), subject };
 }
 

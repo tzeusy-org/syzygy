@@ -12,6 +12,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { asText, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached, type CoachedRun } from './coach-fixtures.testkit.js';
 import { checkerGit } from './fixtures.testkit.js';
+import { readHtml, textUnder } from './publication-fixtures.testkit.js';
 
 const ROUTE_SCOPE = { pages: ['evidence.html', 'pages/index.html', 'pages/journey.html'], captures: [] };
 
@@ -69,10 +70,15 @@ describe('PEX-REQ-053: a new source commit starts a new lineage and inherits no 
 
   it('states R2 in the second site, and no file of it states R1 or a first-lineage identity', () => {
     const site = texts(second.site);
-    expect(site['source.html']!.includes(r2)).toBe(true);
+    expect(textUnder(readHtml(site['source.html']!))).toContain(r2);
     const manifest = readFileSync(join(second.out, 'manifest.json'), 'utf8');
     for (const [name, text] of Object.entries({ ...site, 'manifest.json': manifest })) {
-      expect([name, text.includes(r1), firstIdentities.some((identity) => text.includes(identity))]).toEqual([name, false, false]);
+      // Check both raw files and joined page text so a soft wrap cannot hide a stale identity.
+      const forms = name.endsWith('.html') ? [text, textUnder(readHtml(text))] : [text];
+      for (const form of forms) {
+        expect(form, name).not.toContain(r1);
+        for (const identity of firstIdentities) expect(form, name).not.toContain(identity);
+      }
     }
   });
 });
