@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { repairHandOver, type AssessmentRecord, type DimensionValue, type ReportedTrustFailure, type Repair } from './assessment.js';
 import type { TrustFailure } from './publication.js';
 import { openRunRecord, type CandidateRecord, type RunRecord } from './run-record.js';
-import { compareCandidates, decideLoop, repairHandover, type RoundRecord } from './rounds.js';
+import { compareCandidates, decideLoop, effectiveRepairLimit, repairHandover, type RoundRecord } from './rounds.js';
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -60,7 +60,7 @@ function record(kept: Parts | undefined, later?: Parts, rounds: readonly RoundRe
     configuration: { output: '/out', declaration: '/declaration.json', budget: { limit: 1000, measure: 'output-tokens' }, recipe: '/recipe', standIn: null, authorReadsUnscreenedClone: false },
   });
   return {
-    ...opened,
+    ...opened, repairLimit: 2,
     candidates: [candidate(A, kept?.found), ...(later === undefined ? [] : [candidate(B, later.found)])],
     keptCandidate: A,
     assessments: [...(kept === undefined ? [] : [assessment(A, kept)]), ...(later === undefined ? [] : [assessment(B, later)])],
@@ -68,8 +68,6 @@ function record(kept: Parts | undefined, later?: Parts, rounds: readonly RoundRe
     rounds,
   };
 }
-
-const BOUNDS = { bounds: { repairRounds: 2, repairsPerRound: 3, escalations: 1 } };
 
 const round = (n: number, candidateOf: RoundRecord['candidate'], laterKept: boolean | null): RoundRecord => ({
   round: n, from: A, repairs: 1, escalation: null, attempt: `repair-${n}`, candidate: candidateOf,
@@ -107,11 +105,12 @@ describe('decideLoop: the loop ends at Decide, saying why, or a round starts (PE
     ['the run escalated already: no question', record({ repairs: 1, question: 'which file?' }, undefined, [], true), 2, true,
       { round: 1, from: A, repairs: [REPAIR], question: undefined }],
   ])('%s', (_name, given, rounds, repairStep, expected) => {
-    expect(decideLoop(given, { bounds: { ...BOUNDS.bounds, repairRounds: rounds } }, repairStep)).toEqual(expected);
+    const repairLimit = effectiveRepairLimit({ bounds: { repairRounds: rounds, repairsPerRound: 3, escalations: 1 } }, true);
+    expect(decideLoop({ ...given, repairLimit }, 1, repairStep)).toEqual(expected);
   });
 
   it('asks no question when the recipe allows no escalation', () => {
-    expect(decideLoop(record({ repairs: 1, question: 'which file?' }), { bounds: { ...BOUNDS.bounds, escalations: 0 } }, true))
+    expect(decideLoop(record({ repairs: 1, question: 'which file?' }), 0, true))
       .toEqual({ round: 1, from: A, repairs: [REPAIR], question: undefined });
   });
 });
@@ -233,7 +232,7 @@ describe('the repair hand-over names only what its working directory holds', () 
         }],
       } : entry)),
     };
-    expect(decideLoop(withRefusal, BOUNDS, true)).toEqual({ round: 1, from: A, repairs: [REPAIR], question: undefined });
+    expect(decideLoop(withRefusal, 1, true)).toEqual({ round: 1, from: A, repairs: [REPAIR], question: undefined });
     expect(repairHandOver(withRefusal, A)?.checks).toEqual({
       results: [],
       trustFailures: [{

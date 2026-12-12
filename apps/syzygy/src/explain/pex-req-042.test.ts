@@ -8,8 +8,7 @@
 // capability does not add to it. The other two are recorded as invalid, and nothing from them is handed over. Bounded by three
 // stand-in outputs; counts and contents are fixed by the checker's stand-ins.
 //
-// What is handed to the author is the hand-over the repair step puts in the author's working directory; the repair step that
-// sends it arrives with task 3 (`tasks.md`), so the test reads the hand-over the core builds from the run's own record.
+import { runCoached } from './coach-fixtures.testkit.js';
 import { describe, expect, it } from 'vitest';
 import { repairHandOver, type RunRecord } from '@syzygy/polaris-explanation';
 import { CANDIDATE, asText, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
@@ -87,8 +86,11 @@ function full(): Record<string, unknown> {
 }
 
 describe('PEX-REQ-042: at most three repairs are handed over, beside the full list of gaps', () => {
-  it('records three complete repairs with every relationship and trust failure, and hands the same three over with the gaps', async () => {
-    const run = await runAssessed(asText(full()), { candidate: WITH_BROKEN_LINK });
+  it.each(['default', 'one'] as const)('records every gap and only hands over the three repairs when enabled (%s)', async (mode) => {
+    const run = await runCoached({
+      coach: asText(full()), candidate: WITH_BROKEN_LINK, capture: 'none',
+      recipe: mode === 'default' ? 'default' : { repairRounds: 1 }, keep: ['repairs.json'], repair: WITH_BROKEN_LINK,
+    });
     const assessment = (run.record['assessments'] as Record<string, unknown>[])[0]!;
     expect(assessment['valid']).toBe(true);
     expect(assessment['repairs']).toEqual(REPAIRS);
@@ -115,18 +117,21 @@ describe('PEX-REQ-042: at most three repairs are handed over, beside the full li
     // syzygy-x0j4.21).
     expect(checks.length).toBe(73);
 
-    expect(repairHandOver(run.record as unknown as RunRecord, identity)).toEqual({
+    expect(run.record['stop']).toMatchObject({ reason: 'plateau' });
+    expect(run.seen.map(({ attempt }) => attempt)).toEqual(mode === 'default' ? ['author-1', 'coach-1'] : ['author-1', 'coach-1', 'repair-1']);
+    if (mode === 'default') return;
+    // The two shell checks are made at the stop, after the hand-over.
+    const before = (run.recordsAtStart[2]!.record['checks'] as Record<string, unknown>[])
+      .filter((check) => check['candidate'] === identity)
+      .map(({ candidate: _candidate, ...check }) => check);
+    expect(before).toHaveLength(71);
+    expect(JSON.parse(run.seen[2]!.texts['repairs.json']!)).toEqual({
       format: 'polaris-explanation/repair-hand-over/1',
       candidate: identity,
       repairs: REPAIRS,
       coach: { relationships: RELATIONSHIPS, trustFailures: TRUST_FAILURES },
-      checks: { results: checks, trustFailures: found, refused: [] },
+      checks: { results: before, trustFailures: found, refused: [] },
       escalation: null,
-    });
-    expect(run.record['stop']).toEqual({
-      reason: 'plateau',
-      detail: `the loop ended: no repair attempt could start: 3 repairs of the kept candidate ${identity} recorded and handed to no author; candidate ${identity} is not ready: a check on the candidate failed (link on pages/notes.html#pex-link-1); the inspected scope leaves out a page of the primary reading route (evidence.html); 2 required relationships are not drawn (an import skips the print; the notes refer to the run); trust failures are known: 1 found by the capability's checks and 4 reported by the coach`,
-      instant: '2026-12-08T00:00:00.000Z',
     });
   });
 

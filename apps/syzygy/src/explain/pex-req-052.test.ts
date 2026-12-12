@@ -9,7 +9,7 @@
 // and the spend against the budget; every attempt's provider is the one its send record names.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -20,7 +20,7 @@ import { standInLauncher } from './session-runner.js';
 import { CANDIDATE, asText, fixtureRepair, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached } from './coach-fixtures.testkit.js';
 
-const RECIPE_IDENTITY = '37fbb9c1756e3ddb588d78b3761ce494bec6c5eea7cfbc9aad10f63c7585a4d5';
+const RECIPE_IDENTITY = '187bb21a814bdacd3eb29eb641505f4774d3de11c44b25d17c30f0e62725e0b3';
 
 function argsFor(scratch: string, subject: string, out: string, declaration = writeDeclaration(scratch)): string[] {
   return ['--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration', declaration, '--budget', '1000', '--recipe', writeRecipe(scratch)];
@@ -96,6 +96,7 @@ describe('PEX-REQ-052: a run ended between two steps leaves a record that reads 
     }
     const midway = readJson(join(out, 'run-record.json'));
     expect(midway['state']).toBe('incomplete');
+    expect(midway['repairLimit']).toMatchObject({ unknown: expect.any(String) });
     expect('stop' in midway).toBe(false);
     expect('files' in midway).toBe(false);
     expect(existsSync(join(out, 'manifest.json'))).toBe(false);
@@ -112,6 +113,7 @@ describe('PEX-REQ-052: a run ended between two steps leaves a record that reads 
     expect(result.stdout).toBe('');
     const record = readJson(join(out, 'run-record.json'));
     expect(record['state']).toBe('incomplete');
+    expect(record['repairLimit']).toBe(2);
     expect('stop' in record).toBe(false);
   });
 });
@@ -196,7 +198,7 @@ describe('PEX-REQ-052: a check that cannot run is recorded as not run, never pas
   };
 
   it('records the label check not run with why, marks it at the figure, and stops recipe defect naming it', async () => {
-    const run = await runAssessed(asText(wellFormed()), { candidate: UNLABELLED });
+    const run = await runCoached({ recipe: 'default', coach: asText(wellFormed()), candidate: UNLABELLED });
     expect(run.result.status).toBe(0);
     const identity = String((run.record['candidates'] as Record<string, unknown>[])[0]!['identity']);
     expect((run.record['assessments'] as { valid: boolean }[]).map((entry) => entry.valid)).toEqual([true]);
@@ -229,6 +231,66 @@ describe('PEX-REQ-052: every attempt\'s usage totalled, each measure apart, sayi
     subtype: 'error_during_execution', is_error: true, total_cost_usd: 0.125,
     usage: { input_tokens: 5, output_tokens: 30, cache_creation_input_tokens: 0, cache_read_input_tokens: 7 },
   });
+  it('persists the limit before the first author send even when the author fails', async () => {
+    const run = await runCoached({
+      recipe: { repairRounds: 1 }, args: ['--admitted-only'],
+      live: { roles: 'author', attempts: { 'author/result.json': JSON.stringify(FAILED), 'author/out/index.html': CANDIDATE['index.html']! } },
+    });
+    expect(run.liveSeen.map(({ attempt }) => attempt)).toEqual(['author-1']);
+    expect(run.recordsAtStart.map(({ record }) => record['repairLimit'])).toEqual([1]);
+    expect(run.record).toMatchObject({
+      repairLimit: 1, rounds: [], candidates: [], sends: [{ attempt: 'author-1', outcome: 'sent' }],
+      attempts: [{ attempt: 'author-1', end: 'tool-error', usage: { 'output-tokens': 30 }, charged: { amount: 30, basis: 'reported' } }],
+    });
+  });
+
+  it('names an unreadable bound and never sends, even from an injected session', async () => {
+    const recipe = { repairRounds: -1 };
+    const run = await runCoached({ recipe, live: { roles: 'author' }, args: ['--admitted-only'] });
+    expect(run.record).toMatchObject({
+      repairLimit: { unknown: expect.stringContaining('settings.json bounds') },
+      sends: [], attempts: [], rounds: [], stop: { reason: 'recipe defect' },
+    });
+    expect([run.liveSeen, run.seen]).toEqual([[], []]);
+    const starts: string[] = [];
+    let result: unknown;
+    const injected = await runCoached({ recipe, sessions: async (session) => {
+      await session.workingDirectory('author-1');
+      result = await session.send('author-1', 'fixture-provider', async () => { starts.push('author-1'); });
+      return undefined;
+    } });
+    expect(result).toMatchObject({ refused: expect.stringContaining('repair limit is unknown') });
+    expect([starts, injected.record['sends']]).toEqual([[], []]);
+  });
+
+  it('does not opt in when the recipe installed at the default path permits two rounds', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const args = argsFor(scratch, subject, out);
+    const result = await runExplain(args.slice(0, -2), { ...declaredDependencies(), defaultRecipe: args.at(-1)! });
+    expect(result.status).toBe(0);
+    expect(readJson(join(out, 'run-record.json'))['repairLimit']).toBe(0);
+  });
+
+  it('keeps a legacy record distinct from an explicit zero and selects the limit afresh for each run on the same pin', async () => {
+    const options = { recipe: { repairRounds: 1 }, coach: asText(wellFormed()) };
+    const first = await runCoached(options);
+    const { scratch, subject } = first;
+    const legacy = { ...first.record };
+    delete legacy['repairLimit'];
+    const out = join(scratch, 'legacy');
+    await mkdir(out);
+    const file = join(out, 'run-record.json');
+    await writeFile(file, JSON.stringify(legacy));
+    expect((await runExplain(argsFor(scratch, subject, out), declaredDependencies())).status).toBe(2);
+    expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(legacy));
+    const next = await runCoached({ ...options, subject, recipe: 'default' });
+    const restored = await runCoached({ ...options, subject });
+    expect([first, next, restored].map(({ record }) => record['repairLimit'])).toEqual([1, 0, 1]);
+    expect(first.record['recipe']).not.toEqual(next.record['recipe']);
+    expect(first.record['recipe']).toEqual(restored.record['recipe']);
+  });
+
   const coached = () => runCoached({
     coach: asText({ ...wellFormed(), repairs: [fixtureRepair(1)] }),
     repair: CANDIDATE,

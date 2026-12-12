@@ -146,7 +146,7 @@ describe('the hand-over listing is screened as the end listing is (the #1231 rev
     const subject = join(scratch, 'subject');
     makeRepository(subject, { 'README.md': 'fixture subject\n', 'src/main.py': "print('fixture')\n" });
     const out = join(scratch, 'out');
-    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000'];
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000', '--recipe', writeSessionRecipe(scratch)];
     let listed: WorkingDirectoryRecord | undefined;
     const sessions = async (run: PreparedRun) => {
       await run.workingDirectory('author-1');

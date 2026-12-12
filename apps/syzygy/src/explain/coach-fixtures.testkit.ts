@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { CaptureTarget } from '@syzygy/polaris-explanation';
 import type { Captured, Capturer } from './capture.js';
-import type { SessionStep } from './command.js';
+import { productionDependencies, type SessionStep } from './command.js';
 import { dependencies, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { loadDeclaredPolicy } from './screening-policy.js';
 import { CANDIDATE, writeAssessingRecipe } from './assessment-fixtures.testkit.js';
@@ -43,7 +43,7 @@ export const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-c
 
 /** A recipe that can publish, judge an assessment and hand a coach its packet: the scorecard recipe, with coach instructions,
  * reader tasks, conventions and a `profile.json` naming the checker's profile by `digest` (its true digest unless given). */
-export function writeCoachRecipe(scratch: string, options: { readonly escalations?: number; readonly captures?: number; readonly profileDigest?: string; readonly profileReference?: string | null; readonly coachModel?: string } = {}): string {
+export function writeCoachRecipe(scratch: string, options: { readonly repairRounds?: number; readonly escalations?: number; readonly captures?: number; readonly profileDigest?: string; readonly profileReference?: string | null; readonly coachModel?: string } = {}): string {
   const directory = writeAssessingRecipe(scratch);
   writeFileSync(join(directory, 'coach.md'), 'fixture coach instructions\n');
   writeFileSync(join(directory, 'reader-tasks.md'), 'fixture reader tasks\n');
@@ -51,7 +51,7 @@ export function writeCoachRecipe(scratch: string, options: { readonly escalation
   const settings = readJson(join(directory, 'settings.json'));
   writeFileSync(join(directory, 'settings.json'), `${JSON.stringify({
     ...settings,
-    bounds: { ...(settings['bounds'] as object), escalations: options.escalations ?? 1 },
+    bounds: { ...(settings['bounds'] as object), repairRounds: options.repairRounds ?? 2, escalations: options.escalations ?? 1 },
     captures: options.captures ?? 3,
     ...(options.coachModel === undefined ? {} : {
       sessions: { ...(settings['sessions'] as object), coach: { wallClockSeconds: 60, maxTurns: 5, model: options.coachModel } },
@@ -156,7 +156,8 @@ export interface CoachedRun extends PublishedRun {
 export async function runCoached(options: {
   readonly coach?: string | null;
   readonly answer?: string;
-  readonly recipe?: Parameters<typeof writeCoachRecipe>[1];
+  /** Omit --recipe to exercise the shipped recipe. Other fixtures select two rounds unless overridden. */
+  readonly recipe?: Parameters<typeof writeCoachRecipe>[1] | 'default';
   readonly profile?: string;
   readonly capture?: Capturer | 'none';
   readonly keep?: readonly string[];
@@ -177,7 +178,7 @@ export async function runCoached(options: {
   readonly args?: readonly string[];
   /** The command's session step in place of the author step (`deps.sessions`). */
   readonly sessions?: SessionStep;
-  /** The run's `--budget`; 100000 output tokens unless given. */
+  /** The run's `--budget`; 100000 output tokens for fixtures, 1000000 for the shipped recipe unless given. */
   readonly budget?: string;
   /** The tool's recorded result (`<role>/result.json`) for each stand-in step given, as the stand-in reports it. */
   readonly results?: Partial<Readonly<Record<string, unknown>>>;
@@ -193,7 +194,7 @@ export async function runCoached(options: {
   const scratch = fresh.scratch;
   const subject = options.subject ?? fresh.subject;
   const out = join(scratch, 'out');
-  const recipe = writeCoachRecipe(scratch, options.recipe);
+  const recipe = options.recipe === 'default' ? productionDependencies().defaultRecipe : writeCoachRecipe(scratch, options.recipe);
   const profiles = join(scratch, 'profiles');
   mkdirSync(profiles, { recursive: true });
   writeFileSync(join(profiles, 'FIXTURE-PROFILE.md'), options.profile ?? FIXTURE_PROFILE);
@@ -239,10 +240,12 @@ export async function runCoached(options: {
   const seen: SeenStart[] = [];
   const captures: SeenCapture[] = [];
   const base = dependencies(() => loadDeclaredPolicy());
-  const args = ['--repo', subject, '--commit', options.commit ?? 'HEAD~1', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', options.budget ?? '100000', '--recipe', recipe, '--stand-in', standIn,
+  const args = ['--repo', subject, '--commit', options.commit ?? 'HEAD~1', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', options.budget ?? (options.recipe === 'default' ? '1000000' : '100000'),
+    ...(options.recipe === 'default' ? [] : ['--recipe', recipe]), '--stand-in', standIn,
     ...(options.live === undefined ? [] : ['--live', options.live.roles]), ...(options.args ?? [])];
   const result = await runExplain(args, {
     ...base,
+    defaultRecipe: recipe,
     now: steppingClock(),
     launcher: (directory) => recording(directory === null ? liveStandIn(liveDirectory, liveSeen, options.keep ?? [], livePreflights) : watchedLauncher(directory, seen, options.keep ?? [])),
     profiles,

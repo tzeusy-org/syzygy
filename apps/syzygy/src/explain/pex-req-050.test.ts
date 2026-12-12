@@ -416,9 +416,9 @@ describe('PEX-REQ-050: the budget is fixed before the first send, and a step sta
   });
 });
 
-describe('PEX-REQ-050: a coach that always wants more gets two rounds (syzygy-x0j4.6.2)', () => {
+describe('PEX-REQ-050: the default assesses once and a selected recipe can enable up to two rounds', () => {
   // Every assessment names three repairs and a question, and each repaired candidate scores higher on one dimension, so each is
-  // kept (PEX-REQ-051's dimensions step). Expected: two repair rounds of three repairs, one escalation, then the loop's end.
+  // kept (PEX-REQ-051's dimensions step). Only a positive limit allows escalation and repair.
   const QUESTION = 'Does src/main.py print once per run, or once per call?';
   const wanting = (depth: number): string => {
     const value = wellFormed();
@@ -431,37 +431,68 @@ describe('PEX-REQ-050: a coach that always wants more gets two rounds (syzygy-x0
   const repaired = (attempt: string, line: string): Record<string, string> =>
     Object.fromEntries(Object.entries(notes(line)).map(([name, text]) => [`${attempt}/out/${name}`, text]));
 
-  it('performs two rounds of at most three repairs, escalates once, and then stops under PEX-REQ-051', async () => {
+  it.each([
+    ['default', 0, []],
+    [0, 0, []],
+    [1, 1, ['escalation-1', 'repair-1', 'coach-2']],
+    [2, 2, ['escalation-1', 'repair-1', 'coach-2', 'repair-2', 'coach-3']],
+    [3, 2, ['escalation-1', 'repair-1', 'coach-2', 'repair-2', 'coach-3']],
+  ] as const)('enforces the cap for a %s request with repeated requests for three repairs and a question', async (requested, limit, after) => {
     const run = await runCoached({
-      coach: wanting(2),
-      answer: 'Once per run.\n',
+      recipe: requested === 'default' ? 'default' : { repairRounds: requested },
+      args: ['--admitted-only'],
       keep: ['handover.md', 'repairs.json'],
-      attempts: {
-        ...repaired('repair-1', 'The first repair.'),
-        ...repaired('repair-2', 'The second repair.'),
-        'coach-2/out/assessment.json': wanting(3),
-        'coach-3/out/assessment.json': wanting(4),
+      live: {
+        roles: 'author,coach,repair,escalation',
+        coach: wanting(2),
+        answer: 'Once per run.\n',
+        attempts: {
+          ...Object.fromEntries(Object.entries(CANDIDATE).map(([name, text]) => [`author/out/${name}`, text])),
+          ...repaired('repair-1', 'The first repair.'),
+          ...repaired('repair-2', 'The second repair.'),
+          'coach-2/out/assessment.json': wanting(3),
+          'coach-3/out/assessment.json': wanting(4),
+        },
       },
     });
-    expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1', 'escalation-1', 'repair-1', 'coach-2', 'repair-2', 'coach-3']);
+    const attempts = ['author-1', 'coach-1', ...after];
+    expect(run.seen).toEqual([]);
+    expect(run.livePreflights).toHaveLength(attempts.length);
+    expect(run.liveSeen.map((seen) => seen.attempt)).toEqual(attempts);
+    expect(run.record['sends']).toMatchObject(attempts.map((attempt) => ({ attempt, outcome: 'sent' })));
+    const budget = { limit: requested === 'default' ? 1000000 : 100000, measure: 'output-tokens' };
+    for (const record of [run.record, ...run.recordsAtStart.map((start) => start.record)]) {
+      expect(record).toMatchObject({ repairLimit: limit, configuration: { budget } });
+    }
+    // The fixtures report no usage, so every launch costs its ceiling.
+    const costs = requested === 'default' ? [120000, 4000] : [1000, 100, 100, 500, 100, 500, 100];
+    const charged = costs.slice(0, attempts.length).reduce((sum, cost) => sum + cost, 0);
+    expect(run.record['usage']).toMatchObject({ spend: { charged, remaining: budget.limit - charged } });
+    expect(run.record['assessments']).toHaveLength(limit + 1);
+    expect((run.record['assessments'] as unknown[])[0]).toMatchObject({
+      valid: true, repairs: [fixtureRepair(1), fixtureRepair(2), fixtureRepair(3)], question: QUESTION,
+    });
     const rounds = run.record['rounds'] as { round: number; repairs: number; escalation: string | null; comparison: { laterKept: boolean } }[];
     expect(rounds.map(({ round, repairs, escalation, comparison }) => [round, repairs, escalation, comparison.laterKept])).toEqual([
       [1, 3, 'escalation-1', true],
       [2, 3, null, true],
-    ]);
-    expect((run.record['escalations'] as { attempt: string; question: string }[]).map(({ attempt, question }) => [attempt, question])).toEqual([['escalation-1', QUESTION]]);
-    expect(run.record['loop']).toEqual({ ended: 'rounds-used', detail: '2 repair rounds used, the most this run allows (2)' });
+    ].slice(0, limit));
+    expect((run.record['escalations'] as { attempt: string; question: string }[]).map((entry) => [entry.attempt, entry.question]))
+      .toEqual(limit === 0 ? [] : [['escalation-1', QUESTION]]);
+    expect(run.record['loop']).toEqual({ ended: 'rounds-used', detail: `${limit} repair ${limit === 1 ? 'round' : 'rounds'} used, the most this run allows (${limit})` });
     expect((run.record['stop'] as { reason: string }).reason).toBe('plateau');
+    if (limit === 0) return;
     // Each repair attempt is handed the source, the recipe, the kept candidate's authored files and its repairs; the first, the
     // escalation's answer beside them. Nothing of the site and nothing of another candidate.
-    const first = run.seen.find((seen) => seen.attempt === 'repair-1')!;
+    const first = run.liveSeen.find((seen) => seen.attempt === 'repair-1')!;
     expect(Object.keys(first.files).filter((name) => !name.startsWith('recipe/')).sort()).toEqual([
       'candidate/index.html', 'candidate/journey.html', 'candidate/notes.html', 'handover.md', 'repairs.json', 'source/README.md', 'source/src/main.py',
     ]);
     const handed = JSON.parse(first.texts['repairs.json']!) as { candidate: string; repairs: unknown[]; escalation: unknown };
     const identities = (run.record['candidates'] as { identity: string }[]).map((entry) => entry.identity);
     expect([handed.candidate, handed.repairs.length, handed.escalation]).toEqual([identities[0], 3, { question: QUESTION, answer: 'Once per run.\n' }]);
-    const second = JSON.parse(run.seen.find((seen) => seen.attempt === 'repair-2')!.texts['repairs.json']!) as { candidate: string; escalation: unknown };
+    if (limit === 1) return;
+    const second = JSON.parse(run.liveSeen.find((seen) => seen.attempt === 'repair-2')!.texts['repairs.json']!) as { candidate: string; escalation: unknown };
     expect([second.candidate, second.escalation]).toEqual([identities[1], null]);
     expect(run.record['keptCandidate']).toBe(identities[2]);
   });
