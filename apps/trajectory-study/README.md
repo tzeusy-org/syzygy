@@ -1,0 +1,32 @@
+# Trajectory · Choosing the next move
+
+Open [index.html](index.html) locally in a browser. The file works offline, has no dependencies and records nothing. The two snapshots are historical. Switch between the atlas, roadmap, workbench and text ledger. Select a task to follow its recorded links, or try removing a blocker in the comparison. Switching readings resets the experiment. Switching dates resets the selection too.
+
+[Inferred] Try the **atlas** to orient yourself, then follow a blocker and open the **workbench** to inspect the consequences. The **roadmap** makes the prerequisite chain visible immediately. Its columns can imply a sequence the project never chose. Keep the full list within reach. This is a design suggestion from an exploratory study under A-494. The shipped POC is unchanged.
+
+## What the pilot established
+
+[Observed] Four fresh agent sessions read two cases each. The [key](KEY.md) was committed at 73962796c before the trials. The [raw responses](readings.json) preserve the four outputs as JSON strings. Each reader got only their own texts from fde8bed87. For the three prototypes these were browser text extracts including the expanded list and assumption results. The plain reader got only the text ledger through the last recorded row. The coding agent inspected evidence before writing the key and scored the answers.
+
+| Reading | Dec 7 | Dec 12 | Risk exposed |
+|---|---|---|---|
+| Atlas | 5/5 | 5/5 | A related outcome could look like a recorded blocker. |
+| Roadmap | 5/5 | 5/5 | Reconciliation depends directly on both earlier prerequisites as well as reply. |
+| Workbench | 5/5 | 5/5 | Removing both blockers counts the second assumption itself among affected items. |
+| Plain list | 5/5 | 5/5 | A blocked task can have an empty local blocker list. |
+
+[Observed] Each response identified the destination and uncertain authority, the prerequisite chain, A's direct effect, the blocker remaining after both changes and a specific uncertainty. Each reader chose to investigate the database blockage and the voice deferral. The prototype transcripts included suggestions for those choices. Discard the choice comparison. The [independent review](REVIEW-RAW.md) returned REVISE on the same commit. The revised file removes suggested moves, distinguishes inferred links, flags overlapping counts and direct dependencies, adds source details and keeps a persistent status region. The pilot scores describe the original text only.
+
+[Unknown] Owner preference, decision speed, actual coordinator use, screen-reader speech and improvement over ordinary tools. This exercise did not time questions, simulate a real strategic reversal, establish approved proposals, or repeat the earlier execution benchmark. It cannot justify choosing a layout or adopting a specification. The [study protocol](../../openspec/changes/trajectory-work-surface/tasks.md) still applies.
+
+## Evidence and repeatability
+
+[Observed] The page pins the two Butlers Dolt commits and the preceding Git main commits by timestamp. Commit time alone cannot prove what was visible together. December 12 is the observation label for a December 11 tracker commit. Exact observation times are unknown. The vision opening supplies the common outcome. RFC 0034 supplies a draft direction. Connections to tasks are interpretations. No Commission evidence was admitted. RFC 0038 bodies failed screening and were excluded.
+
+[Observed] At each Dolt revision, select non-closed issue IDs and join local blocks relations to non-closed targets at that same revision. The busy population has 586 links across 322 of 902 items. The quiet population has five across two of 16. A separate SQL join reproduced the counts. Exclude other relations and external targets from the calculation. A missing local blocker says nothing about those exclusions. Screen titles with POC-REQ-063 before use. Four busy titles were withheld outside the selected slice.
+
+- December 7 includes admissions, ten direct dependents and their transitive open local prerequisites. December 12 includes the five non-closed entries in the voice family. The slice omits 889 and 11 other items respectively.
+- The evidence panel gives SHA-256 over UTF-8 Git blobs and compact JSON arrays ordered by ID. Each tuple contains ID, admitted original title, status and sorted distinct blocker IDs. The page displays paraphrases. Recompute the title digest from admitted sources only.
+- To verify the dependency data independently, omit titles from the tuples. The SHA-256 values are `9c287f2af3545733097f666da22ba9474546b696baaa9654df5aeccb1c70b404` and `ab5cf04c3a8ae5a88263c22f77657b0873eb51022199118b47959acfb457d992`.
+- For A, B and both, the affected / without-other-blocker pairs are 10/8, 2/0 and 10/9 on December 7. On December 12 they are 2/0, 2/0 and 2/1. Compare by distinct dependent ID. Removing an incoming blocker never changes a status or recursively completes another item.
+- Check each reading at desktop and phone widths. Use Tab and Enter on each assumption and return to Recorded. Check the persistent status text, unchanged ledger and focus after following a link. Opening the source details must work offline.
