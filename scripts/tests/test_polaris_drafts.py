@@ -77,6 +77,10 @@ class AuthorSupplements(unittest.TestCase):
         self.files["extra.py"] = "private-input"
         self.invoke()
         del self.files["extra.py"]
+        # Omit a non-Python file so that the index would still be nonempty.
+        readme = self.files.pop("README.md")
+        self.invoke()
+        self.files["README.md"] = readme
         self.files["a.py"] += "# private-input"
         self.invoke()
         del self.files["a.py"]
@@ -96,6 +100,13 @@ class AuthorSupplements(unittest.TestCase):
                 old, obj[key] = obj[key], replacement
                 self.invoke()
                 obj[key] = old
+
+    def test_refuse_expanding_index_without_partial_output(self):
+        path = "synthetic" * 25 + ".py"
+        text = "def f():\n" + "    return 1\n" * 1000
+        self.files = {path: text}
+        self.run_record["admitted"] = [{"path": path, "sha256": sha(text.encode())}]
+        self.invoke()
 
     def test_parse_failure_and_unsafe_paths_emit_no_partial_index(self):
         for path, source in (("z.py", "def private-input"), ("../private-input", "pass")):

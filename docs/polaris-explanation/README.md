@@ -114,7 +114,8 @@ additions to the v14 author instructions. Use small screened synthetic
 Python examples. From a built checkout, supply the preparation record,
 its separately retained printed digest and an object mapping admitted
 paths to exact UTF-8 text. Both inputs are limited to 2,000,000 bytes
-each. The index requires a Python definition, branch, loop or return.
+each. The location list must fit in 256,000 serialized bytes and contain
+a Python definition, branch, loop or return.
 
 ```sh
 python3 scripts/polaris_drafts.py "$RECORD" "$DIGEST" < "$TEXTS"
@@ -126,7 +127,9 @@ packet. For a worked fixture and the reader evidence, inspect
 `git cat-file tag evidence/polaris-lockers-v1`.
 
 [Observed] On the synthetic Parcel Desk fixture, eight first submissions
-published. A separate model reader answered the same six questions from
+published with no refusals. Across those submissions 1,673 mechanical
+checks passed, 0 failed and 0 were unrun. Coach assessment was absent.
+A separate model reader answered the same six questions from
 each page's text, including the figure equivalent. Two blind graders
 agreed on 52 of 54 decisions including the shared no-site control.
 Readers and graders saw no arm labels.
@@ -140,7 +143,9 @@ Readers and graders saw no arm labels.
 
 [Inferred] Keep v14 unchanged. Index and counterexample tied the first
 baseline. In the second draw they gained two answers but lost one.
-Question 5 asked for a file and function while the key also required the
+Seven readers predicted the right locker but omitted the exact-capacity
+condition from their reasoning. Both grading disagreements involved
+uncertainty about concurrent claims. Question 5 asked for a file and function while the key also required the
 precise slice. Crediting the requested location alone gives every draft
 5/6 in a separate sensitivity check. In the next study, ask explicitly
 for each scored reason and the expression to edit. Test a case where
