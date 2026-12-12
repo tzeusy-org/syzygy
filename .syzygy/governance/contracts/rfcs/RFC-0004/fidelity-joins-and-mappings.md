@@ -107,9 +107,10 @@ existence outlive the processes they describe [Observed]. Therefore:
      writer and a permissive default have no standing.
    - Adoption warrants use of the bound. A worker's progress signal supplies
      the evidence of liveness.
-3. Between signals, worker liveness renders **Unknown**; past the bound, the
-   item renders stale-or-dead with the last-signal instant shown — never
-   "active", never green.
+3. Between signals, worker liveness renders **Unknown**. Past the bound,
+   disclose the expired signal with its last-signal instant. RFC8-13 and
+   RFC8-16 govern when the normalized work state renders `stale-or-dead`.
+   The expired signal supplies no basis for `active` or a green claim.
 4. Not admissible as liveness, ever: the coordinator heartbeat, lock labels,
    worktree existence.
 

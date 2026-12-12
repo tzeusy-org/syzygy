@@ -66,6 +66,11 @@ the specification. Their adoption and implementation are later steps.
    mapping policy (A-396, A-402).
 5. RFC1-29 governs commission and VIS-5 governs worker materialization
    (A-398, A-405).
+6. RFC8-13 selects a single normalized value when an admitted merge joins
+   to the same item as a covered scheduler status. RFC8-14 preserves the
+   unmapped case, RFC8-16 preserves the activity evidence, and RFC8-28
+   carries the separate chain state. The specification exercises these
+   outcomes at one identified evaluation in both channels.
 
 RFC8-2(c) places the bounded fleet-day account in V0. RFC8-13/16 govern
 normalized liveness and its absences. RFC8-20 governs V0 capture and
@@ -263,10 +268,11 @@ and 8 questions Not met (`TREND.md`). The full instrument is not
 administered a fourth time. A review gates nothing (VIS-4); the findings
 of administration 3 are routed as follows.
 
-- **The normalized-state overlap (E2, E3)** is a Trajectory shape
-  question: a tracker can report an item claimed while a joined VCS record
-  proves its merge, and RFC8-13 lets both hold. It is settled, with the
-  assessor's fixture, before version 1's state scenarios are written.
+- **The normalized-state overlap (E2, E3)** is settled by prerequisite 6.
+  A covered claim with recent progress and an admitted same-item merge
+  projects as `merged` in V0. Both channels retain the claim, signal and
+  distinct chain evidence. The [semantic delta](E2-E3-NORMALIZED-STATE-DELTA.md)
+  records the assessor's case and the limits of the model evidence.
 - **The reading-route and attribution findings (C1, C3, C4, D3, D4, F4)**
   concern the Overview, the README, the task router, RFC7-25 and
   RFC3-16(a). None is about Trajectory. They are repaired as ordinary
