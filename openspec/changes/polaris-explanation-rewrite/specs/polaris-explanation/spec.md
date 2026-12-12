@@ -1,127 +1,23 @@
 # Specification — polaris-explanation
 
-> **Version 0.2.14, adopted by agent adoption A-490**
+> **Behavioral version 0.2.14, adopted under A-490**
 > (VIS-4, CC-SPEC-10), tag `polaris-explanation-v0.2.14`.
 > The default is one assessed draft. A selected recipe can enable repairs
 > within the recorded limit. See [the amendment](../../SEMANTIC-DELTA-0.2.14.md)
 > for PEX-REQ-042, PEX-REQ-050 through PEX-REQ-052 and NG-10.
 >
-> Version 0.2.13, adopted by agent adoption A-481
-> (`.syzygy/governance/decisions/AGENT-ADOPTIONS.md`; VIS-4, CC-SPEC-10),
-> with the tag `polaris-explanation-v0.2.13`, open to the owner's veto. The
-> row names the bytes it adopted. 0.2.13 amends PEX-REQ-001, PEX-REQ-002,
-> PEX-REQ-020, Unknown U-8 and `CONTRACT-COVERAGE.md`'s RFC5-17 row, and
-> adds or retires no requirement or scenario: under the owner's 2026-12-11
-> Class-2 SEC-5 ruling (`OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11`,
-> answering `syzygy-08i9`, option (c)) and the dedicated declared policy
-> `.syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json`,
-> source files in `secretRedaction.redactedClasses` (`project-documentation`
-> and `code-content`) may be retained as `redacted-span` (RFC5-17) with
-> matched lines and policy-defined guard lines replaced 1-to-1 by a fixed
-> marker while failing closed to whole-file `excluded-artifact` on
-> `wholeArtifactDetectors`, `wholeArtifactLinePattern`,
-> `wholeArtifactFragments`, unplaceable matches or re-screen matches;
-> generated content stays withheld whole on every match; and citations into
-> `redacted-span` files fail `excluded-content` if overlapping any withheld
-> line or matching a detector on re-screen, while non-withheld citations
-> resolve and disclose the file's withheld line count on `evidence.html`
-> (syzygy-x0j4.44; `SEMANTIC-DELTA-0.2.13.md`). 0.2.12, adopted by A-478
-> with the tag `polaris-explanation-v0.2.12`, changes one reader note and one
-> open question, and adds or retires no requirement or scenario: the design
-> profile is version 6 (the widening question as a filter, never a branch
-> inventory) and the recipe is version 12 (adding narrow-citation guidance
-> for authors and repairs), after a 12-run trial across two new subjects
-> (`pallets/markupsafe` and `sindresorhus/p-limit`) in which all eight
-> substantive criteria held (syzygy-x0j4.39; the "Design profile" note and
-> U-4; `SEMANTIC-DELTA-0.2.12.md`). 0.2.11, adopted by A-477 with the tag
-> `polaris-explanation-v0.2.11`, amended PEX-REQ-003 and one row of
-> PEX-REQ-051's stop table, and added or retired no requirement or scenario:
-> the author's view admits a pinned tree holding symbolic links when every
-> tracked symbolic link is relative, matches its pinned blob on disk, and
-> resolves step by step without leaving the pinned tree, entering its git
-> directory, dangling or cycling, while refusing every other symbolic link
-> (syzygy-x0j4.41; `SEMANTIC-DELTA-0.2.11.md`). 0.2.10, adopted by A-475
-> with the tag `polaris-explanation-v0.2.10`, amended PEX-REQ-003,
-> PEX-REQ-004, PEX-REQ-005, one row of PEX-REQ-051's stop table, O-4, one
-> reader note, U-7 and Q-1, and added or retired no requirement or
-> scenario: an author attempt, unless the operator asks otherwise, is given
-> the *author's view*, the pinned commit's tracked files read-only and
-> unscreened, as the owner's ruling on Q-1 permits; it is disclosed, and
-> everything kept or published is screened as before (syzygy-x0j4.10;
-> `SEMANTIC-DELTA-0.2.10.md`). 0.2.9, adopted by A-474 with the tag
-> `polaris-explanation-v0.2.9`, changed one open question, and no
-> requirement, scenario or reader note: U-4 records the separating arm on
-> version 4's bytes and the trial of a version 5 that was not adopted, so
-> the design profile stays version 4 (syzygy-x0j4.38;
-> `SEMANTIC-DELTA-0.2.9.md`). 0.2.8, adopted by A-472 with the tag
-> `polaris-explanation-v0.2.8`, changed one reader note and one open
-> question, and no requirement or scenario: the design profile is
-> version 4, after version 3's trial (syzygy-x0j4.34; the "Design profile"
-> note and U-4; `SEMANTIC-DELTA-0.2.8.md`). 0.2.7, adopted by A-467 with
-> the tag `polaris-explanation-v0.2.7`, amended thirteen requirements, two
-> scenarios and four reader notes, and added or retired none: it settled the
-> clauses milestone 1 had to guess at, each to the code's reading or to
-> changed code. Generated content is withheld whole, never redacted by span;
-> a payload carries every class it holds; the whitespace, line, check-mark,
-> qualification and budget-measure rules are stated; an outside link's check
-> is *external*; and a published candidate with no coach to assess it stops
-> *evidence or access blocked* (syzygy-x0j4.20, syzygy-x0j4.11;
-> `SEMANTIC-DELTA-0.2.7.md`). 0.2.6, adopted by A-465 with the tag
-> `polaris-explanation-v0.2.6`, changed PEX-REQ-005 and one row
-> of PEX-REQ-051's stop table, and no scenario: every session runs in a
-> namespace in which every path is read-only but its working directory
-> and its temporary directory, so the session tool's bookkeeping under the
-> operator's home directory is refused rather than excepted; a namespace
-> that cannot be set up or does not confine a write, and a session tool
-> whose login was not accepted or could not be renewed, stop the run
-> *evidence or access blocked* (syzygy-x0j4.28; `SEMANTIC-DELTA-0.2.6.md`).
-> 0.2.5, adopted by A-461 with the tag `polaris-explanation-v0.2.5`,
-> amended four requirements, one
-> scenario and one reader note, and added no requirement or scenario: the
-> opening check reads the opening's first block that is not framing, a
-> journey's input, steps, outcome and branch or limit each carry a kind,
-> the branch or limit where a reader reaches it, an edge a check reads is
-> one the conventions mark and an unmarked one is the coach's judgment,
-> and a
-> relationship an invalid assessment did not judge is Unknown, not
-> missing (PEX-REQ-030, PEX-REQ-031, PEX-REQ-032, PEX-REQ-040's second
-> scenario and the "Trust failure" note, (a); syzygy-x0j4.6.1;
-> `SEMANTIC-DELTA-0.2.5.md`). 0.2.4, adopted by A-463 with the tag
-> `polaris-explanation-v0.2.4`, changed one reader note and one open
-> question, and no requirement or scenario: the design profile is
-> version 3, after version 2's trial (syzygy-x0j4.26; the "Design
-> profile" note and U-4; `SEMANTIC-DELTA-0.2.4.md`). 0.2.3, adopted by
-> A-459 with the tag `polaris-explanation-v0.2.3`, changed PEX-REQ-005,
-> two rows of PEX-REQ-051's stop table and the "Output directory" note,
-> and added no requirement or scenario: a session tool's own bookkeeping
-> under the operator's home directory is the one place a file may be created
-> outside the output directory, a session starts only on a tool version
-> whose confinement was proven with the options it is started with, and a
-> site file nobody published stops the run *recipe defect*
-> (syzygy-x0j4.19; `SEMANTIC-DELTA-0.2.3.md`). 0.2.2, adopted by A-458
-> with the tag `polaris-explanation-v0.2.2`, amended one requirement and
-> one reader note, and no scenario: PEX-REQ-012's check reads labels
-> only, a drawing outside a block marked as a figure is a figure without
-> an equivalent, and whether an equivalent states the figure's order,
-> conditions and outcomes is the coach's judgment, a trust failure the
-> coach reports (PEX-REQ-012 and the "Trust failure" note, (c);
-> `SEMANTIC-DELTA-0.2.2.md`). 0.2.1, adopted by A-456 with the tag
-> `polaris-explanation-v0.2.1`, changed one reader note and one open
-> question, and no requirement or scenario: the design profile is
-> version 2, after the calibration of syzygy-x0j4.5.2 found that version
-> 1's anchors did not separate three planted defects (the "Design
-> profile" note and U-4). 0.2.0, adopted by A-444 with
-> the tag `polaris-explanation-v0.2.0`, is the first adopted version of
-> this capability, and the number is the owner's target of 2026-12-08.
-> [`FUNNEL-SUMMARY.md`](../../FUNNEL-SUMMARY.md) answers each gate this
-> version went through, and
-> `docs/reviews/syzygy-x0j4/PEX-SPEC-R2-DISPOSITION.md` records its one
-> review. It is written from
-> [the rewrite proposal](../../proposal.md) and
-> [its design boundaries](../../design.md), under
-> `.syzygy/governance/decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md`.
-> It inherits no requirement, identifier or vocabulary from the archived
-> `polaris-generation` capability.
+> For editorial changes and earlier versions, follow the [adoption log](../../../../../.syzygy/governance/decisions/AGENT-ADOPTIONS.md)
+> and the change directory's `SEMANTIC-DELTA-0.2.*.md` files. Each tag
+> `polaris-explanation-v<version>` preserves the adopted text.
+> The [source redaction ruling](../../../../../.syzygy/governance/decisions/OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11.md)
+> applies to PEX-REQ-001, PEX-REQ-002 and PEX-REQ-020.
+>
+> The [rewrite direction](../../../../../.syzygy/governance/decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md)
+> starts a new capability with no inherited requirements, identifiers or
+> vocabulary from `polaris-generation`. For the first adoption (0.2.0, A-444),
+> see the [proposal](../../proposal.md), [design](../../design.md),
+> [funnel summary](../../FUNNEL-SUMMARY.md) and
+> [review disposition](../../../../../docs/reviews/syzygy-x0j4/PEX-SPEC-R2-DISPOSITION.md).
 
 ## Purpose
 

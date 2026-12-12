@@ -5,63 +5,13 @@
 Polaris explains the full declared shape of the configured Butlers project in
 plain language, with complete coverage, exact sources and visible gaps.
 
-**Reading guide (non-normative).** This guide is a reading aid. It adds,
-removes and changes no requirement; where it and a requirement differ, the
-requirement governs.
-
-- **What the specification covers.** Polaris shows the owner the whole
-  Butlers project, not one capability.
-  - A bounded observer reads Butlers' declared project-shape sources at one
-    Git revision, and reads no body until three owner acts authorize it.
-  - It accounts for every declared item and keeps every gap visible as
-    Unknown, never as zero or as a missing row.
-  - Polaris and the machine answer render one shared model, so both carry the
-    same facts.
-  - A cold-open walkthrough records what the owner could answer from Polaris
-    alone; a separate owner judgment decides whether the comprehension
-    criterion is met.
-- **How a requirement reads.** Each requirement opens with its group and
-  form, then states its required behavior.
-  - Short requirements keep one paragraph; longer ones use bullets whose bold
-    labels are reading aids, not defined terms.
-  - **Verification** follows: the case, observable, oracle, oracle
-    independence, falsifier and, where present, mutation proof.
-  - Scenarios come next, and a `warrants` block closes each requirement with
-    the authorities it rests on.
-- **Order.** Requirements appear in file order, not numeric order:
-  PWB-REQ-004 follows PWB-REQ-007, and the numbering has gaps (no 008, 009
-  or 017–019).
-
-```mermaid
-flowchart LR
-    A["Three owner acts:<br/>consent, policy, registry<br/>(PWB-REQ-005)"] --> R["Body reads: exact Git objects<br/>at one revision<br/>(PWB-REQ-001, 006)"]
-    R --> C["Every source and declared item<br/>accounted for; conflicts kept<br/>(PWB-REQ-002, 003, 004)"]
-    C --> M["One shared model;<br/>every claim carries its epistemic state<br/>(PWB-REQ-007)"]
-    M --> P["Polaris: project first, then catalogs,<br/>item detail and exact sources<br/>(PWB-REQ-010 to 016)"]
-    M --> J["Machine answer: the same facts<br/>(PWB-REQ-020)"]
-    P --> W["Cold-open walkthrough readiness<br/>(PWB-REQ-021)"]
-    W --> O["Separate owner judgment<br/>(PWB-REQ-022)"]
-```
-
-| Requirement | Group | Title |
-|---|---|---|
-| PWB-REQ-001 | Observation | Project-shape observation is revision-bound and explicitly scoped |
-| PWB-REQ-002 | Coverage | Every declared project-shape item is accounted for |
-| PWB-REQ-003 | Coverage | Missing, unreadable and excluded sources remain visible |
-| PWB-REQ-005 | Admission | Consent and policy authority precede every body read |
-| PWB-REQ-006 | Admission | Project-shape content stays contained, inert and bounded |
-| PWB-REQ-007 | Truth | Every project claim carries its complete epistemic state |
-| PWB-REQ-004 | Coverage | Conflicting declarations are disclosed and precedence is explicit |
-| PWB-REQ-010 | Presentation | Polaris opens with the whole project |
-| PWB-REQ-011 | Presentation | Project summary, catalogs and exact sources are progressively reachable |
-| PWB-REQ-012 | Presentation | Owner-facing copy is direct and concise |
-| PWB-REQ-013 | Presentation | Proposed work stays subordinate to current project truth |
-| PWB-REQ-014 | Presentation | Every narrative claim is bounded, anchored and non-authoritative |
-| PWB-REQ-015 | Presentation | Item detail preserves authority bands and exact intent |
-| PWB-REQ-016 | Evaluation | Project comprehension works without vision or a pointing device |
-| PWB-REQ-020 | Parity | Project-wide facts remain identical across human and machine views |
-| PWB-REQ-021 | Evaluation | POC success includes whole-project cold-open comprehension |
-| PWB-REQ-022 | Evaluation | Absent or unlawful owner judgment never becomes success |
+**Reading guide (non-normative).** Start with admission (PWB-REQ-005
+and 006) before reading source bodies. Follow observation and coverage
+(001–004) into the shared model (007). Compare the human view (010–016)
+with the machine answer (020). Walkthrough readiness (021) and the
+owner's judgment (022) are separate. Each requirement includes its
+verification, scenarios and warrants. The definitions below govern how
+the reader counts items.
 
 Reader definitions:
 
