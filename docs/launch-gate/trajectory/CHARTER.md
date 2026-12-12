@@ -277,3 +277,29 @@ of administration 3 are routed as follows.
 
 Version 1 gets one fresh review when it is written, is repaired once and
 is adopted (CC-REV-2). The spike and the baseline run come first.
+
+## Version 1 disposition
+
+[Observed] The [third baseline record](https://github.com/tzeusy-org/syzygy/tree/evidence/trajectory-2026-12-12)
+is the JSON message of annotated tag `evidence/trajectory-2026-12-12`.
+Read it with `git cat-file tag evidence/trajectory-2026-12-12`. At the
+December 12 evaluation, 16 items remained, each deferred. Three closed
+inside the day. The two arms agreed on those items and a median elapsed
+time of 58,095 seconds.
+
+[Inferred] The baseline scored 9/10 in 37 seconds and Trajectory scored
+7/10 in 19 seconds. Both missed the count of closures named in reachable
+commit messages. The key found two. The baseline counted three from
+hosted PR text. Trajectory counted one from bounded commit subjects.
+Trajectory also returned Unknown for the counts of named requirements
+and retained review receipts. The key found neither in its defined
+populations. The OpenSpec tree was absent at the observed revision.
+This result says nothing about evidence held elsewhere.
+
+[Inferred] Stop version 1 under the win rule. The faster arm lost accuracy.
+Both arms found no eligible item. The run measured time for each whole
+arm, so it establishes no faster individual answer on which to narrow
+scope. The POC requirements stay in force. No successor, version tag,
+new recovery requirement or implementation authority follows. Preserve
+the goals above for reconsideration if a future comparison establishes a
+win. A positive coordinator choice and G3 propagation remain [Unknown].
