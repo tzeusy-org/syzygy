@@ -146,9 +146,11 @@ def measure(block, eligible):
         for mode in MODES:
             result[name][mode] = summarize(arm[mode], successes(arm, mode, eligible))
     result["repairDelta"] = {}
+    # A disqualification costs the request its passes, but nobody read that site.
+    both_read = all(block[name]["status"] == "usable" for name in ("assessed", "repair"))
     for mode in MODES:
         before, after = [successes(block[name], mode, eligible) for name in ("assessed", "repair")]
-        comparable = block["paired"] and before is not None and after is not None
+        comparable = both_read and block["paired"] and before is not None and after is not None
         result["repairDelta"][mode] = {
             "gained": sorted(after - before) if comparable else None,
             "lost": sorted(before - after) if comparable else None,
@@ -196,6 +198,8 @@ def boundary_loss(block, eligible):
 
 
 def repair_mode(blocks, mode):
+    if any(block["repair"]["status"] == "disqualified" for block in blocks):
+        return False
     deltas = [block["repairDelta"][mode] for block in blocks]
     if any(delta["lost"] is None for delta in deltas):
         return None

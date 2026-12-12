@@ -138,6 +138,15 @@ class PolarisBenchmark(unittest.TestCase):
         self.first["repair"]["status"] = "unknown"
         self.assertIsNone(self.score()["repair"]["result"])
 
+    def test_no_reader_gain_from_an_unread_draft(self):
+        self.first["assessed"].update(status="disqualified", artifact=None, site=None, source=None)
+        report = self.score()
+        self.assertEqual(report["blocks"][0]["assessed"]["site"]["passes"], 0)
+        self.assertIsNone(report["repair"]["result"])
+        for mode in ("site", "source"):
+            self.assertEqual(report["blocks"][0]["repairDelta"][mode],
+                             {"gained": None, "lost": None})
+
     def test_missing_observations_affect_only_dependent_comparisons(self):
         for obj, key, assessed in (
             (self.data, "verified", None), (self.data, "comparable", None),
@@ -150,6 +159,8 @@ class PolarisBenchmark(unittest.TestCase):
                 report = self.score()
                 self.assertIs(report["assessed"]["result"], assessed)
                 self.assertIsNone(report["repair"]["result"])
+                if key in ("verified", "paired", "comparable"):
+                    self.assertIsNone(report["repair"]["economics"])
                 obj[key] = original
 
     def test_reused_readings_are_disclosed_but_costs_still_count_both_requests(self):
