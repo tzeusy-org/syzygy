@@ -1,31 +1,8 @@
 # Contract coverage — polaris-explanation
 
-> **Travels with the specification it covers, version 0.2.14**, adopted
-> with it by agent adoption A-444 at 0.2.0 (VIS-4, CC-SPEC-10); 0.2.1
-> (A-456) changed the design profile's version and no row here.
-> 0.2.2 (A-458) amended PEX-REQ-012 and the trust failure (c) note, and
-> changed no row here. 0.2.3 (A-459) changed PEX-REQ-005 and two
-> stop-table rows and no row here. 0.2.4 (A-463) changed the
-> design profile's version and no row here. 0.2.5 (A-461) amended
-> PEX-REQ-030, 031, 032, PEX-REQ-040's second scenario and the trust
-> failure (a) note, and changed no row here. 0.2.6 (A-465) changed
-> PEX-REQ-005 and one stop-table row and no row here. 0.2.7 (A-467)
-> amended thirteen requirements and four reader notes; one row here
-> changed: RFC5-17's redacted span is N/A, as the capability redacts no span.
-> 0.2.8 (A-472) changed the design profile's version and U-4, and no row
-> here. 0.2.9 (A-474) changed U-4 alone, and no row here. 0.2.10
-> (A-475) gave an author attempt the author's view, and split
-> one row here: RFC6-27's derived-content limb stays covered for every
-> session but an author given the view, and is N/A for that author.
-> 0.2.11 (A-477) amended PEX-REQ-003 and one stop-table row to admit
-> safe in-tree tracked symbolic links in the author's view, and changed
-> no row here. 0.2.12 (A-478) changed the design profile's version (to 6)
-> and U-4, and changed no row here. 0.2.13 (A-481, under
-> `OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11`) amended PEX-REQ-001,
-> PEX-REQ-002, PEX-REQ-020 and U-8 to allow span-level redaction
-> (`redacted-span`) for source files in `secretRedaction.redactedClasses`,
-> restoring RFC5-17's redacted-span row to `covered`.
-> 0.2.14 (A-490) keeps the same contract warrants and coverage.
+> Coverage for [Polaris explanation](specs/polaris-explanation/spec.md).
+> The specification links to the adoption record and amendment history.
+>
 > **CC-SPEC-8 coverage matrix.** Rows of Part A are per observable
 > consequence, not per clause. A row label is for mapping only: the clause
 > text is the authority, and nothing here restates a clause normatively.
