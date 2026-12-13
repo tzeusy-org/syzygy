@@ -6,7 +6,7 @@ on an escalation or a second draft.
 
 ## Read a wide diagram or table
 
-As in v15, use Tab to focus a diagram or table, then the left and right
+Use Tab to focus a diagram or table, then the left and right
 arrow keys to move across it. On a touch screen, swipe inside the region.
 A narrow window should leave the article in place. The drawing retains
 its authored size and the table retains its cells. A responsive drawing
@@ -54,9 +54,11 @@ repair or escalation.
 21,115 output tokens. The
 [first pair](https://github.com/tzeusy-org/syzygy/blob/33cbcddff302fc26250e5b3072652a24551edbc8/docs/evidence/syzygy-x0j4/paired-v13/pair-1/looped/output/run-record.json)
 and [second pair](https://github.com/tzeusy-org/syzygy/blob/33cbcddff302fc26250e5b3072652a24551edbc8/docs/evidence/syzygy-x0j4/paired-v13/pair-2/looped/output/run-record.json)
-record each attempt’s charge.
-[Inferred] Rounding the highest observed count up to 22,000 gives a
-reservation for v16. Future usage can exceed it.
+show why the recipe reserves 22,000. Future usage can exceed it.
+
+Pair a text color with its contrasting background in one rule. Polaris
+can refuse matching colors on an explicit ancestor path. Check the actual
+page by keyboard for clipping, contrast and visible focus.
 
 Open `site/index.html` under the output directory if a site was published.
 Follow a branch to its cited lines, then use the citing page link to return
@@ -182,30 +184,13 @@ excerpt passed only its own swap. Both graders agreed on 8/8 decisions.
 | Relay FD1 | The index, plan and counterexample each failed to beat both plain drafts. |
 | Relay FD2 and FD3 | Explaining the tie helped prediction. Only the repeat with separate swap readers and [separate display checks](FIRST-DRAFT.md#separate-a-decision-from-its-spelling) qualified both prompts for further trials. |
 | Lantern L1 | Automatic and supplied evidence each scored 24/24 against 19/24. Three of four comparisons improved. The fourth tied at ceiling. The original four-gain rule still applies to that trial. |
+| Marquee | Automatic evidence took both drafts from 5/6 to 6/6. Supplied rules fixed ties but lost source navigation twice, leaving both at 5/6. |
+| Orchard | Ranking before filtering. Both arms scored 6/6 twice. Exact swaps improved from 0/2 to 2/2 with 777 extra bytes per draft. FD-7 was inconclusive at ceiling. |
+| Ferry | Filtering before ranking. Automatic evidence raised 4/6 and 5/6 to 6/6 twice, with 769 extra bytes. Exact swaps rose from 0/2 to 2/2. FD-7 advanced despite the disputed Q2. |
 
-## Do generated Marquee pages explain both ties?
-
-[Observed] Automatic evidence improved both drafts from 5/6 to 6/6,
-gaining the core ordering question and exact swap without a loss.
-Supplying the rule also fixed ties but lost source navigation twice.
-One reader missed how the poster differed and another could not name
-the ranking function. Both supplied drafts stayed at 5/6.
-
-## Does ordering evidence transfer when the limit moves?
-
-[Observed] Orchard ranks before skipping damaged crates. Ferry filters
-before ranking. In both, plain and automatic pages passed both partial
-swaps. Exact swaps improved from 0/2 to 2/2 in each workflow.
-
-| Workflow | Plain core | Automatic core | Extra input bytes per draft | FD-7 decision |
-|---|---|---|---:|---|
-| Orchard | 6/6, 6/6 | 6/6, 6/6 | 777 | Inconclusive. Two perfect scores retained. |
-| Ferry | 4/6, 5/6 | 6/6, 6/6 | 769 | Advance to wider development. The disputed Q2 does not change the decision. |
-
-[Inferred] Keep ordering experimental. The trials leave open whether
-the stability reminder alone explains the gains. Human benefit, visual
-quality and live cost remain unknown. Recipe v15 and the held-out
-procedure are unchanged.
+[Observed] Both arms passed both partial swaps on Orchard and Ferry.
+The [v15 trial descriptions](https://github.com/tzeusy-org/syzygy/blob/b729ec4244f3a02e32c8b0cef161193e1db1a82d/docs/polaris-explanation/README.md)
+preserve the individual misses. Ordering remains experimental.
 
 ## Does the extracted index add to a stability reminder?
 
@@ -238,9 +223,9 @@ used extra guidance. Saying an order fits leaves exact equality unstated.
 A prediction can include an inference. Leaving two winners unresolved or
 withholding a requested callback argument fails.
 
-[Inferred] Keep v15 and the existing rubric. Neither extraction nor extra
-grading guidance showed an incremental gain here. These synthetic trials
-leave human benefit and live cost unknown.
+[Inferred] Keep the existing rubric. Neither extraction nor extra grading
+guidance improved on the simpler alternative in these v15 trials. Human
+benefit, visual quality and live cost remain unknown.
 
 ### Inspect a result
 

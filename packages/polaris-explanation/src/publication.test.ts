@@ -376,6 +376,17 @@ describe('the #1205 review: what an authored page or stylesheet may not do to th
     expect(reads('The evidence: a.py, line 1.')).toEqual([]);
   });
 
+  it('catches matching colours on a simple ancestor and its text without banning unrelated palette reuse', () => {
+    const background = 'figure { background-color: #eee; }';
+    expect(sheetClasses(background + 'figure p { color: rgb(238,238,238); }')).toEqual(['unlisted-construct']);
+    expect(sheetClasses('figure>p { color: #eee; }' + background)).toEqual(['unlisted-construct']);
+    expect(sheetClasses(background + 'figure { color: #eee; }')).toEqual(['unlisted-construct']);
+    expect(sheetClasses(background + 'figure p { background-color: #111; } figure p { color: #eee; }')).toEqual([]);
+    expect(sheetClasses(background + 'figure p { color: #eee; } figure p { background-color: #111; }')).toEqual([]);
+    expect(sheetClasses(background + 'aside p { color: #eee; }')).toEqual([]);
+    expect(sheetClasses(background + 'figure p { color: #eee; background-color: #111; }')).toEqual([]);
+  });
+
   it('refuses a rule whose text colour equals its own background, however each is spelled (S3)', () => {
     expect(sheetDetails('p { color: white; background-color: #fff; }')).toEqual(['unlisted-construct: a text colour equal to its background in one rule']);
     expect(sheetDetails('p { color: #000000; background-color: rgb(0, 0, 0); }')).toEqual(['unlisted-construct: a text colour equal to its background in one rule']);

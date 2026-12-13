@@ -13,6 +13,7 @@ import * as core from '@syzygy/polaris-explanation';
 import { describe, expect, it, vi } from 'vitest';
 import { CANDIDATE, UNLABELLED, asText, fixtureRepair, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached, standInCapturer, standInDrawingLayout, type CoachedRun } from './coach-fixtures.testkit.js';
+import { filesUnder, readJson, sha256Hex } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
 
 const GOOD_REF = 'data-pex-ref="src/main.py#L1"';
@@ -44,8 +45,14 @@ type Round = { round: number; attempt: string; candidate: unknown; comparison: C
 
 const identities = (run: CoachedRun): string[] => (run.record['candidates'] as { identity: string }[]).map((entry) => entry.identity);
 const rounds = (run: CoachedRun): Round[] => run.record['rounds'] as Round[];
-const stopReason = (run: CoachedRun): string => (run.record['stop'] as { reason: string }).reason;
-const loopEnd = (run: CoachedRun): string => (run.record['loop'] as { ended: string }).ended;
+const stopReason = (run: CoachedRun): string => {
+  expect(run.record).toHaveProperty('stop.reason');
+  return (run.record['stop'] as { reason: string }).reason;
+};
+const loopEnd = (run: CoachedRun): string => {
+  expect(run.record).toHaveProperty('loop.ended');
+  return (run.record['loop'] as { ended: string }).ended;
+};
 const referenceCounts = (comparison: Comparison | null): unknown =>
   comparison?.trust === null || comparison === null ? null
     : { kept: comparison.trust.kept.find((entry) => entry.class === 'reference'), later: comparison.trust.later.find((entry) => entry.class === 'reference') };
@@ -121,8 +128,24 @@ describe('PEX-REQ-051: the ordered comparison keeps the better candidate, and ne
     expect(run.record['checks']).toContainEqual(expect.objectContaining({ check: 'shell-constructs', subject: 'source.html', result: 'failed' }));
     expect(stopReason(run)).toBe('recipe defect');
     expect((run.record['stop'] as { detail: string }).detail).toContain('left out of the manifest and the record: source.html');
-    expect(Object.keys(run.record['files'] as object)).not.toContain('site/source.html');
     expect(readFileSync(join(run.site, 'source.html'), 'utf8')).toBe('foreign');
+
+    // PEX-REQ-052. The candidate records pre-publication bytes. The manifest and files map cover the final pages,
+    // including shell additions, with site-relative and output-relative paths respectively. Neither counts the plant.
+    const authored = join(run.out, 'candidates', String(run.record['keptCandidate']), 'authored');
+    const originals = filesUnder(authored);
+    expect(originals).toEqual(Object.keys(CANDIDATE).sort());
+    const digests = (root: string, paths: string[]) => paths.map((path) => ({ path, sha256: sha256Hex(readFileSync(join(root, path))) }));
+    expect(run.record['candidates']).toMatchObject([{ authored: digests(authored, originals) }]);
+    const published = ['disclosure.html', 'evidence.html', 'index.html', ...originals.map((path) => `pages/${path}`), 'shell.css'];
+    expect(filesUnder(run.site)).toEqual([...published, 'source.html']);
+    const pages = digests(run.site, published);
+    const manifest = join(run.out, 'manifest.json');
+    expect(readJson(manifest)['pages']).toEqual(pages);
+    expect(run.record['files']).toEqual({
+      'manifest.json': sha256Hex(readFileSync(manifest)),
+      ...Object.fromEntries(pages.map(({ path, sha256 }) => [`site/${path}`, sha256])),
+    });
   });
 
   it('(a) keeps the first when the second scores higher on two dimensions but introduces a failed reference: the trust step', async () => {

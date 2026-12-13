@@ -246,6 +246,41 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
     });
   });
 
+  it('distinguishes a reachable target from hidden or clipped text in the offline browser', async () => {
+    const withInk = (color: string) => runWithCandidate({
+      ...FILES,
+      'look.css': FILES['look.css'] + `figure { background-color: #eee; } figure p { color: ${color}; }`,
+    });
+    const hidden = await withInk('#eee');
+    const refused = (hidden.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures'] as Record<string, unknown>[];
+    expect(refused.filter((failure) => failure['class'] === 'refused-page').map((failure) => failure['subject']))
+      .toEqual(['pages/a-opening.html', 'pages/b-detail.html']);
+
+    const site = await withInk('#222');
+    const subject = 'pages/a-opening.html#pex-text-1';
+    const candidate = (site.record['candidates'] as Record<string, unknown>[])[0]!;
+    expect(site.record['checks']).toContainEqual(expect.objectContaining({ check: 'keyboard', subject, result: 'passed' }));
+    expect(candidate['renderedVisibility']).toEqual({ unknown: expect.stringMatching(/static/u) });
+    expect(candidate['trustFailures']).toEqual([]);
+    await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(join(site.site, 'index.html')).href);
+      await focusLink(tab, ROUTE, 2);
+      const navigated = nextNavigation(tab);
+      await tab.press('Enter');
+      await navigated;
+      expect(await tab.evaluate('location.href')).toBe(pathToFileURL(site.site).href + '/' + subject);
+      // Change only the rendering. The published bytes and the keyboard target stay fixed.
+      const text = "document.querySelector('[data-pex-text-equivalent] p')";
+      expect(await stopInk(tab)).toBeGreaterThan(0);
+      for (const style of ['color: #eee', 'clip-path: inset(0 100% 0 0)']) {
+        await tab.evaluate(`${text}.style.cssText = ${JSON.stringify(style)}`);
+        expect(await stopInk(tab), style).toBe(0);
+        await tab.evaluate(`${text}.style.cssText = ''`);
+        expect(await stopInk(tab), style).toBeGreaterThan(0);
+      }
+    });
+  });
+
   it('loads every published page offline with no failed load and no request outside the site', async () => {
     const pages = htmlFiles(run.site);
     expect(pages).toEqual(['disclosure.html', 'evidence.html', 'index.html', 'pages/a-opening.html', 'pages/b-detail.html', 'source.html']);

@@ -642,16 +642,22 @@ function colourKey(value: string): string | null {
   return hex(channels.map((channel) => channel + lightness - chroma / 2));
 }
 
-/** Refuse same-rule matches and white text without its own background on the white shell.
- * Other rules and inheritance may still change the contrast. Admission does not compute the cascade. */
+/** A simple type, class or id can supply the background for a descendant in the same sheet.
+ * Limit this check to explicit descendant and child paths. Other selectors and sheets may
+ * still change the contrast. Admission does not compute the cascade. */
 function textColours(declarations: readonly Declaration[]): Finding[] {
   const findings: Finding[] = [];
-  const rules = new Map<number, { color?: string | null; background?: string | null }>();
+  const rules = new Map<number, { selectors: string; color?: string | null; background?: string | null }>();
   for (const declaration of declarations) {
-    const entry = rules.get(declaration.rule) ?? {};
+    const entry = rules.get(declaration.rule) ?? { selectors: declaration.selectors ?? '' };
     if (declaration.property === 'color') entry.color = colourKey(declaration.value);
     if (declaration.property === 'background-color') entry.background = colourKey(declaration.value);
     rules.set(declaration.rule, entry);
+  }
+  const simple = (selector: string): string => /^[a-z][a-z0-9-]*$/iu.test(selector) ? selector.toLowerCase() : selector;
+  const backgrounds = new Map<string, string>();
+  for (const { selectors, background } of rules.values()) {
+    if (background) backgrounds.set(simple(selectors), background);
   }
   for (const entry of rules.values()) {
     if (entry.color !== undefined && entry.background !== undefined && (entry.color === null || entry.background === null)) {
@@ -660,6 +666,10 @@ function textColours(declarations: readonly Declaration[]): Finding[] {
       findings.push({ class: 'unlisted-construct', detail: 'a text colour equal to its background in one rule' });
     } else if (entry.color === '#ffffff' && entry.background === undefined) {
       findings.push({ class: 'unlisted-construct', detail: 'white text without a background in the same rule on the white shell' });
+    } else if (entry.color && entry.background === undefined && /^[.\w#>\s-]+$/u.test(entry.selectors)) {
+      const path = entry.selectors.split(/[\s>]+/u);
+      const nearest = backgrounds.get(entry.selectors) ?? path.reverse().map((part) => backgrounds.get(simple(part))).find((value) => value !== undefined);
+      if (nearest === entry.color) findings.push({ class: 'unlisted-construct', detail: 'a text colour matching a background on its selector path' });
     }
   }
   return findings;
