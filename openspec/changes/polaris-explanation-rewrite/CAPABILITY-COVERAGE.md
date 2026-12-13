@@ -32,7 +32,7 @@ named by at least one row. It prints the three set sizes.
 | O-10 | A text equivalent for every figure | covered | PEX-REQ-012 |
 | O-11 | A site that works offline | covered | PEX-REQ-013 |
 | O-12 | A primary reading route that works by keyboard | covered | PEX-REQ-013 |
-| O-13 | References resolve at the pinned commit; quotations match | covered | PEX-REQ-020 |
+| O-13 | Check admitted pages at the pin and compare decoded quotations | covered | PEX-REQ-020 |
 | O-14 | Internal links and fragments resolve | covered | PEX-REQ-021 |
 | O-15 | A failed reference is shown as failed, at the claim | covered | PEX-REQ-022 |
 | O-16 | A resolving reference is never presented as proof | covered | PEX-REQ-022 |
@@ -42,13 +42,13 @@ named by at least one row. It prints the three set sizes.
 | O-20 | Kinds of statement kept apart; missing evidence is Unknown with a reason | covered | PEX-REQ-033 |
 | O-21 | For intent declared in admitted source: intent, implementation and work kept apart, a marked disagreement shown at both sides | covered | PEX-REQ-033 |
 | O-22 | A qualification stays with its statement | covered | PEX-REQ-034 |
-| O-23 | A six-dimension scorecard, no total, inspected scope named | covered | PEX-REQ-040, PEX-REQ-041 |
+| O-23 | Six dimensions and inspected scope without aggregate fields or displays | covered | PEX-REQ-040, PEX-REQ-041 |
 | O-24 | An assessment is bound to the one candidate it inspected | covered | PEX-REQ-041 |
 | O-25 | Full findings and at most three proposals, handed over only on repair | covered | PEX-REQ-042 |
 | O-26 | One assessed draft by default, bounded repairs on explicit selection | covered | PEX-REQ-050 |
 | O-27 | Keep the better candidate | covered | PEX-REQ-051 |
 | O-28 | One stop reason; ready only on stated conditions | covered | PEX-REQ-051 |
-| O-29 | Limit, proposed repairs, rounds started and usage, with missing usage Unknown | covered | PEX-REQ-052 |
+| O-29 | Limit, assessments, proposals, rounds started, published files and usage, with missing usage Unknown | covered | PEX-REQ-052 |
 | O-30 | A new lineage at a new source commit | covered | PEX-REQ-053 |
 | O-31 | Measure whether a reader understood the subject | lawfully out of scope | NG-1 |
 | O-32 | Write output only under the operator's output directory, outside every repository | covered | PEX-REQ-005 |
