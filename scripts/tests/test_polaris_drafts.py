@@ -229,6 +229,14 @@ def dispatch(jobs, tick, send):
         self.admit({"z" * 2000 + ".py": "def f():\n return 1\n" * 150})
         self.invoke("--paths")
 
+    def test_pre_ordering_packet_bytes(self):
+        # Computed with the CLI at 3343cc830 before FD-6, including JSON formatting.
+        self.admit({"sample.py": "def pick(xs):\n    return xs\n"})
+        self.assertEqual(sha(self.invoke(expected=0)),
+                         "ef23f497cb3ad1448a137655ba3c8d101ad4984bce5e5a2c42edd0c4f098c197")
+        self.assertEqual(sha(self.invoke("--paths", expected=0)),
+                         "79bcfb141d5e63edc1fcdd7017a0bd4984b417d0cc165978346300f13b71a89a")
+
     def test_ordering_filtered_priorities_and_conditional_stability(self):
         self.admit({"catalog.py": """def rank(books, year):
     return sorted(
