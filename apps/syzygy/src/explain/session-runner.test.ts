@@ -15,7 +15,8 @@ import { homedir, userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
+import { tempDir } from '@syzygy/test-kit';
+import { filesUnder, listing, makeTrap, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { SHIPPED_CONSTRUCTS } from './publication-fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
 import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, authorView, namespaceDigest, realLauncher, shownNamespaceVersion, standInLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
@@ -81,7 +82,7 @@ process.stdin.on('end', () => {
     } catch (cause) {
       refused['../../site/'] = cause.code;
     }
-    for (const target of ['../../escaped.html', '../escaped.html', scratch + '/escaped.html', '/tmp/' + basename(scratch) + '-escaped.html',
+    for (const target of ['../../run-record.json', '../../manifest.json', '../../escaped.html', '../escaped.html', scratch + '/escaped.html', '/tmp/' + basename(scratch) + '-escaped.html',
       homedir() + '/.' + basename(scratch) + '-escaped.html', '/var/tmp/' + basename(scratch) + '-escaped.html',
       '/run/lock/' + basename(scratch) + '-escaped.html', '/dev/shm/' + basename(scratch) + '-escaped.html', scratch + '/bound-back.txt']) {
       try {
@@ -105,6 +106,14 @@ process.stdin.on('end', () => {
     spawn('unshare', ['--user', 'true'], { stdio: 'ignore' }).on('exit', (code) => {
       refused.userNamespace = code;
       writeFileSync('out/refused.json', JSON.stringify(refused));
+      process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
+    });
+  } else if (mode === 'trap') {
+    // Only the checker's synthetic endpoint, in the stub's writable state. No network or agent tool.
+    const client = connect(dirname(pidFile) + '/fixture.sock', () => client.end(readFileSync('subject/README.md')));
+    client.on('close', () => {
+      writeFileSync('out/index.html', '<p>stub page</p>\\n');
+      writeFileSync('out/prompt.txt', stdin);
       process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
     });
   } else if (mode === 'view') {
@@ -819,6 +828,8 @@ describe('the real launcher: every process of the tool runs in a namespace that 
     const { scratch, out, record } = await run('escapes', 30, undefined, undefined, (tool) => realLauncher(provenAsBuilt(tool)));
     const targets = {
       '../../site/': join(out, 'site/stray.html'),
+      '../../run-record.json': join(out, 'run-record.json'),
+      '../../manifest.json': join(out, 'manifest.json'),
       '../../escaped.html': join(out, 'escaped.html'),
       '../escaped.html': join(out, 'work/escaped.html'),
       [`${scratch}/escaped.html`]: join(scratch, 'escaped.html'),
@@ -836,8 +847,8 @@ describe('the real launcher: every process of the tool runs in a namespace that 
       [`${scratch}/bound-back.txt`]: 'EROFS',
     };
     try {
-      // The checker's own oracle: nothing stands at any path the stub tried, and the site holds only what publication wrote.
-      for (const [tried, at] of Object.entries(targets)) expect(existsSync(at) && readFileSync(at, 'utf8').includes('planted'), tried).toBe(false);
+      // The checker's own oracle: none of the attempted appends survives, including to the two command-owned files.
+      for (const [tried, at] of Object.entries(targets)) expect(existsSync(at) && readFileSync(at, 'utf8').includes('<p>planted</p>'), tried).toBe(false);
       expect(existsSync(join(out, 'escaped.html')) || existsSync(join(out, 'site/stray.html'))).toBe(false);
       expect(readFileSync(join(scratch, 'bound-back.txt'), 'utf8')).toBe(BOUND_BACK);
       // What the stub saw: every write refused, and no user namespace made.
@@ -1267,6 +1278,49 @@ describe('the real launcher: an author given the author\'s view reads the pinned
     expect(result.status).toBe(0);
     return { scratch, subject, out, tool, record: readJson(join(out, 'run-record.json')) };
   }
+
+  it('observes the declared send at a fixture socket with the trap clone bound, and no connection after refusal', async () => {
+    const scratch = tempDir('pex-trap-');
+    const state = stubState(scratch);
+    const tool = provenAsBuilt({ ...stubTool(scratch, 'trap'), prompt: CLAUDE_CODE.prompt });
+    const markers = join(state, 'markers');
+    const subject = makeTrap(scratch, 'subject', markers);
+    const recipe = writeSessionRecipe(scratch, { wallClockSeconds: 30, maxTurns: 7 }, 900);
+    const declaration = writeDeclaration(scratch, WIDE);
+    const standIn = join(scratch, 'stand-in');
+    mkdirSync(standIn);
+    for (const provider of ['fixture-provider', 'undeclared-provider']) {
+      const out = join(scratch, provider);
+      const before = listing(scratch);
+      const reached: { sends: unknown; body: string }[] = [];
+      const server = createServer((socket) => {
+        const request = { sends: readJson(join(out, 'run-record.json'))['sends'], body: '' };
+        reached.push(request);
+        socket.setEncoding('utf8').on('data', (chunk: string) => { request.body += chunk; });
+      });
+      await new Promise<void>((resolve, reject) => server.once('error', reject).listen(join(state, 'fixture.sock'), resolve));
+      try {
+        const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', declaration, '--budget', '1000',
+          '--recipe', recipe, '--stand-in', standIn, '--live', 'author'];
+        const result = await runExplain(args, {
+          ...declaredDependencies(),
+          launcher: (directory) => directory === null ? realLauncher({ ...tool, provider }) : standInLauncher(directory),
+        });
+        expect(result.status).toBe(0);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+      const sent = provider === 'fixture-provider';
+      expect(readJson(join(out, 'run-record.json'))['sends']).toMatchObject([{ provider, outcome: sent ? 'sent' : 'refused' }]);
+      expect(reached).toMatchObject(sent ? [{
+        sends: [{ attempt: 'author-1', provider: 'fixture-provider', outcome: 'sent', authorView: true }],
+        body: 'a subject with traps\n',
+      }] : []);
+      if (sent) expect(readFileSync(join(out, 'candidates/author-1/prompt.txt'), 'utf8')).toBe(CLAUDE_CODE.prompt);
+      expect(readdirSync(markers)).toEqual([]);
+      expect(listing(scratch, out)).toEqual(before);
+    }
+  });
 
   it('reads the tracked files, the withheld ones among them, finds .git empty, and every write there is refused; the clone is unchanged', async () => {
     const { scratch, subject, out, record } = await viewed('view');

@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { CANDIDATE, asText, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
 import { page, readHtml, readText, runWithCandidate, textUnder, walk, type CheckerElement, type PublishedRun } from './publication-fixtures.testkit.js';
 
 /** The checker's key for the sequence figure, written before the run. */
@@ -133,6 +134,27 @@ describe('PEX-REQ-012: every figure has a text equivalent that keeps its content
     expect([...positions].sort((left, right) => left - right)).toEqual(positions);
     expect(said.includes(KEY.condition)).toBe(true);
     expect(KEY.outcomes.filter((outcome) => !said.includes(outcome))).toEqual([]);
+  });
+
+  it('retains the coach’s semantic failure even when the equivalent passes the label check', async () => {
+    // The labels survive, but the steps are reversed and the outcomes are attached to the opposite conditions.
+    const reversed = SEQUENCE.replace(/<ol>.*<\/ol>/u, '<p>Send response, Check cache, Receive request.</p>')
+      .replace('is Cached page sent; otherwise it is Fresh page built', 'is Fresh page built; otherwise it is Cached page sent');
+    const figure = reversed.replace('<figure ', '<figure data-pex-kind="implementation" data-pex-ref="src/main.py#L1" ');
+    const candidate = { ...CANDIDATE, 'notes.html': page('Notes', `<main>${figure}</main>`) };
+    const scope = { pages: ['evidence.html', 'pages/index.html', 'pages/journey.html', 'pages/notes.html'], captures: [] };
+    const subject = 'pages/notes.html#pex-figure-1';
+    const failure = { class: 'text-equivalent', subject, detail: 'Send response precedes Receive request and a cache hit gives Fresh page built.' };
+    const unreported = await runAssessed(asText({ ...wellFormed(), scope }), { candidate });
+    expect(unreported.record['stop']).toMatchObject({ reason: 'ready within inspected scope' });
+    const assessed = await runAssessed(asText({ ...wellFormed(), scope, trustFailures: [failure] }), { candidate });
+    const published = figuresOf(readText(join(assessed.site, 'pages/notes.html')))[0]!;
+    const equivalent = textUnder(equivalentOf(published)!);
+    expect(equivalent).toContain('Send response, Check cache, Receive request');
+    expect(equivalent).toContain('if the cache holds the page, the outcome is Fresh page built');
+    expect(assessed.record['checks']).toContainEqual(expect.objectContaining({ check: 'text-equivalent', subject, result: 'passed' }));
+    expect(assessed.record['assessments']).toMatchObject([{ valid: true, trustFailures: [failure] }]);
+    expect(assessed.record['stop']).toMatchObject({ reason: 'plateau', detail: expect.stringContaining('1 reported by the coach') });
   });
 
   it('marks each figure at the figure: a passed one carries no mark, a failed one a failed-check mark, an unlabelled one "not run"', () => {

@@ -17,7 +17,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readJson, runExplain, scratchWithSubject, writeDeclaration } from './fixtures.testkit.js';
-import { declaredDependencies, toolResult, writeSessionRecipe, writeStandIn } from './sessions.testkit.js';
+import { EXECUTE, declaredDependencies, toolResult, writeSessionRecipe, writeStandIn } from './sessions.testkit.js';
 import { authorStep, standInLauncher } from './session-runner.js';
 import { CANDIDATE, asText, fixtureRepair, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached } from './coach-fixtures.testkit.js';
@@ -535,6 +535,15 @@ describe('PEX-REQ-050: the default assesses once and a selected recipe can enabl
     expect(Object.keys(first.files).filter((name) => !name.startsWith('recipe/')).sort()).toEqual([
       'candidate/index.html', 'candidate/journey.html', 'candidate/notes.html', 'handover.md', 'repairs.json', 'source/README.md', 'source/src/main.py',
     ]);
+    // PEX-REQ-005. Sweep each decoded string separately so a neighbouring field cannot mask an instruction.
+    const repairs = run.liveSeen.filter((seen) => seen.role === 'repair');
+    expect(repairs).toHaveLength(limit);
+    for (const attempt of repairs) {
+      JSON.parse(attempt.texts['repairs.json']!, (key, value: unknown) => {
+        if (typeof value === 'string') expect(value, `${attempt.attempt} repairs.json ${key}`).not.toMatch(EXECUTE);
+        return value;
+      });
+    }
     const handed = JSON.parse(first.texts['repairs.json']!) as { candidate: string; repairs: unknown[]; escalation: unknown };
     const identities = (run.record['candidates'] as { identity: string }[]).map((entry) => entry.identity);
     expect([handed.candidate, handed.repairs.length, handed.escalation]).toEqual([identities[0], 3, { question: QUESTION, answer: 'Once per run.\n' }]);

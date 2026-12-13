@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { tempDir } from '@syzygy/test-kit';
 import {
   FIRST_COMMIT_FILES, PLANTED_MARKER, checkerGit, checkerGitBytes, dependencies, filesUnder, makeRepository, readJson, runExplain,
-  scratchWithSubject, sha256Hex, standInPolicy, withholdPlanted, writeDeclaration, writeRecipe,
+  scratchWithSubject, sha256Hex, siteStatement, standInPolicy, withholdPlanted, writeDeclaration, writeRecipe,
 } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, SYNTHETIC_STEM, declaredDependencies, policyFileBytes } from './sessions.testkit.js';
 import { WITHHELD_LINE_MARKER } from '@syzygy/polaris-explanation';
@@ -20,14 +20,6 @@ const README_FIRST = '44d21243f32b4646d2f0548f1678808fd5dae2a3de788a562e52e09413
 const MAIN_FIRST = '42c32de975c6e7d1c87b52341e4666c1a2f730968b9f0897e4186a9e4a6c002b';
 const PLANTED = '0afab34623f99a9cfca424a4e360f679b7ed15f90ee1bba65738dbce408d7a89';
 const POLICY = 'pex-fixture-policy-1';
-
-/** The site's statement of the pinned commit and of the count in each exclusion class, read from its source page. */
-function siteStatement(out: string): { commit: string | undefined; counts: Record<string, string> } {
-  const page = readFileSync(join(out, 'site', 'source.html'), 'utf8');
-  const commit = /<span data-pex="pinned-commit">(.*?)<\/span><\/p>/u.exec(page)?.[1]?.replace(/<[^>]*>/gu, '');
-  const counts = Object.fromEntries([...page.matchAll(/<td data-pex-class="([a-z-]+)">([^<]*)<\/td>/gu)].map((match) => [match[1]!, match[2]!]));
-  return { commit, counts };
-}
 
 async function run(revision: string, decide = withholdPlanted, prepare?: (subject: string) => void) {
   const { scratch, subject } = scratchWithSubject();

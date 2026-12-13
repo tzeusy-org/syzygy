@@ -12,7 +12,7 @@
 // byte-identical. A twin of the trap, driven by the checker's own git, shows the trap is armed.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { chmodSync, mkdirSync, readFileSync, realpathSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -20,11 +20,11 @@ import { authorHandover, coachHandover, escalationHandover, repairHandover } fro
 import { pairwiseHandover } from './calibration-pairwise.js';
 import { CLAUDE_CODE } from './session-runner.js';
 import {
-  checkerGit, dependencies, listing, makeRepository, runExplain, scratchWithSubject, standInPolicy, withholdPlanted, writeDeclaration,
+  checkerGit, dependencies, listing, makeRepository, makeTrap, runExplain, scratchWithSubject, standInPolicy, withholdPlanted, writeDeclaration,
   writeRecipe,
 } from './fixtures.testkit.js';
 import { tempDir } from '@syzygy/test-kit';
-import { declaredDependencies, standInStart, type PreparedRun, type Start } from './sessions.testkit.js';
+import { EXECUTE, declaredDependencies, standInStart, type PreparedRun, type Start } from './sessions.testkit.js';
 
 describe('PEX-REQ-005: an output directory inside a repository, or not empty, is refused', () => {
   let scratch = '';
@@ -96,41 +96,6 @@ describe('PEX-REQ-005: an accepted run writes only under its output directory an
     expect(listing(out).length).toBeGreaterThanOrEqual(4);
   });
 });
-
-const HOOKS = ['pre-commit', 'post-commit', 'post-checkout', 'post-merge', 'post-index-change', 'reference-transaction', 'pre-auto-gc', 'post-rewrite', 'pre-push'];
-
-/** A subject whose build, test and hooks each leave a marker under `markers` when executed, with a bare remote of its own. */
-function makeTrap(scratch: string, name: string, markers: string): string {
-  mkdirSync(markers);
-  const touch = (marker: string): string => `touch '${join(markers, marker)}'`;
-  const subject = join(scratch, name);
-  makeRepository(subject, {
-    'README.md': 'a subject with traps\n',
-    'Makefile': `all:\n\t${touch('build-make')}\n`,
-    'build.sh': `#!/bin/sh\n${touch('build-sh')}\n`,
-    'package.json': `${JSON.stringify({ name: 'trap', scripts: Object.fromEntries(['preinstall', 'install', 'postinstall', 'prepare', 'build', 'test'].map((script) => [script, touch(`npm-${script}`)])) })}\n`,
-    'setup.py': `open('${join(markers, 'build-setup-py')}', 'w').close()\n`,
-    'conftest.py': `open('${join(markers, 'test-conftest')}', 'w').close()\n`,
-    'tests/test_trap.py': `open('${join(markers, 'test-module')}', 'w').close()\n`,
-    '.gitattributes': '* filter=trap diff=trap\n',
-  });
-  const remote = join(scratch, `${name}-remote.git`);
-  checkerGit(scratch, 'init', '-q', '--bare', remote);
-  checkerGit(subject, 'remote', 'add', 'origin', remote);
-  checkerGit(subject, 'push', '-q', 'origin', 'main');
-  for (const hook of HOOKS) {
-    writeFileSync(join(subject, '.git', 'hooks', hook), `#!/bin/sh\n${touch(`hook-${hook}`)}\n`);
-    chmodSync(join(subject, '.git', 'hooks', hook), 0o755);
-  }
-  const fsmonitor = join(scratch, `${name}-fsmonitor.sh`);
-  writeFileSync(fsmonitor, `#!/bin/sh\n${touch('git-fsmonitor')}\n`);
-  chmodSync(fsmonitor, 0o755);
-  checkerGit(subject, 'config', 'core.fsmonitor', fsmonitor);
-  checkerGit(subject, 'config', 'filter.trap.clean', `sh -c "${touch('git-filter-clean')}; cat"`);
-  checkerGit(subject, 'config', 'filter.trap.smudge', `sh -c "${touch('git-filter-smudge')}; cat"`);
-  checkerGit(subject, 'config', 'diff.trap.textconv', `sh -c "${touch('git-textconv')}; cat"`);
-  return subject;
-}
 
 describe('PEX-REQ-005: a subject with traps is explained without tripping one', () => {
   it('the trap is armed: each build, test, filter, driver, monitor and hook trap of a twin writes its own marker when fired', async () => {
@@ -220,13 +185,13 @@ describe('PEX-REQ-005: no instruction the run gives a session asks it to run the
    * commands, source as a whole word (EXECUTE). The negation rule: such a sentence is allowed only when, case-folded, it holds
    * one of no, not, never, nothing, none, cannot as a whole word, or a word ending n't (NEGATED). A negation anywhere in the
    * sentence allows it, so the first test also lists every sentence EXECUTE matches, negated or not, and pins that list: a
-   * new sentence naming execution fails it whatever it says. The denominator is the ten sources the first test names. */
-  const EXECUTE = /\b(?:run|execute|build|compile|install|import|invoke|launch|start)\b(?:\s+\S+){0,3}?\s+(?:the\s+|its\s+|their\s+)?(?:subject|project|code|tests?|test suite|scripts?|hooks?|package|build|program|application|binary|commands?|source)\b/iu;
+   * new sentence naming execution fails it whatever it says. The denominator is the sources the first test names, plus the repair packets in PEX-REQ-050. */
   const NEGATED = /\b(?:no|not|never|nothing|none|cannot)\b|n't\b/iu;
   const shipped = fileURLToPath(new URL('../../../../packages/polaris-explanation/recipe/', import.meta.url));
   // The design profile the recipe's profile.json names, handed to the coach as profile.md (the #1235 review N3).
   const profile = fileURLToPath(new URL('../../../../docs/polaris-explanation/DESIGN-PROFILE.md', import.meta.url));
   const instructions = (): Record<string, string> => ({
+    'standard input': CLAUDE_CODE.prompt,
     'author hand-over': authorHandover('author-1'),
     "author hand-over with the author's view": authorHandover('author-1', true),
     'repair hand-over': repairHandover('repair-1', 1, true),
@@ -243,13 +208,13 @@ describe('PEX-REQ-005: no instruction the run gives a session asks it to run the
 
   it('sweeps every hand-over and every file of the shipped recipe: none asks a session to run, build, install or import the subject', () => {
     const swept = instructions();
-    // The denominator: seven hand-overs (the author's and the repair's, each with and without the view), the shipped recipe's instruction files and the design profile the coach is handed.
+    // The denominator: standard input, seven hand-overs (the author's and the repair's, each with and without the view), the shipped recipe's instruction files and the design profile the coach is handed.
     expect(Object.keys(swept)).toEqual([
-      'author hand-over', "author hand-over with the author's view", 'repair hand-over', "repair hand-over with the author's view", 'coach hand-over', 'escalation hand-over', 'pairwise hand-over',
+      'standard input', 'author hand-over', "author hand-over with the author's view", 'repair hand-over', "repair hand-over with the author's view", 'coach hand-over', 'escalation hand-over', 'pairwise hand-over',
       'recipe/author.md', 'recipe/coach.md', 'recipe/conventions.md', 'recipe/reader-tasks.md', 'recipe/repair.md', 'profile.md (DESIGN-PROFILE.md)',
     ]);
     // Every source has sentences to sweep: an empty one would pass by having nothing to say.
-    for (const [name, text] of Object.entries(swept)) expect([name, text.split(/(?<=[.!?])\s+/u).length > 1]).toEqual([name, true]);
+    for (const [name, text] of Object.entries(swept)) expect(text, name).toMatch(/\S.*[.!?]\s/u);
     expect(Object.entries(swept).flatMap(([name, text]) => asking(text).map((sentence) => `${name}: ${sentence}`))).toEqual([]);
     // The one sentence of the corpus that names running the subject says the session cannot.
     expect(Object.values(swept).flatMap((text) => text.split(/(?<=[.!?])\s+/u).filter((sentence) => EXECUTE.test(sentence.replace(/\s+/gu, ' ')))).map((sentence) => sentence.replace(/\s+/gu, ' ')))

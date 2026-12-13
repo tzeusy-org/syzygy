@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BROWSER_OPTIONS, browserArguments, browserCapturer, findCaptureBrowser, type Captured } from './capture.js';
 import { tempDir } from '@syzygy/test-kit';
+import { listing } from './fixtures.testkit.js';
 
 const executable = findCaptureBrowser();
 
@@ -90,6 +91,7 @@ describe.skipIf(executable === undefined)('the capturer, on a headless Chrome', 
     const { root, site: directory, files } = site();
     mkdirSync(join(root, 'work'));
     const scratch = join(root, 'work', 'cap');
+    const before = listing(root);
     const captured = await browserCapturer(executable, { sandbox: false })({
       site: directory,
       files,
@@ -133,6 +135,7 @@ describe.skipIf(executable === undefined)('the capturer, on a headless Chrome', 
       "the view could not be captured: linked/index.html is not a page publication or the command wrote",
     ]);
     // The scratch directory is gone, and no process the browser started is left: its group is empty.
+    expect(listing(root)).toEqual(before);
     expect(existsSync(scratch)).toBe(false);
     expect(await processesNaming(scratch)).toBe('');
   }, 120_000);

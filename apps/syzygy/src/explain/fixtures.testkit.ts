@@ -4,7 +4,7 @@
 // sweep looks for, never a credential shape (AC-8).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { tempDir } from '@syzygy/test-kit';
 import { explain, type ExplainDependencies } from './command.js';
@@ -161,3 +161,46 @@ export function filesUnder(root: string): string[] {
 }
 
 export const readJson = (file: string): Record<string, unknown> => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+
+const HOOKS = ['pre-commit', 'post-commit', 'post-checkout', 'post-merge', 'post-index-change', 'reference-transaction', 'pre-auto-gc', 'post-rewrite', 'pre-push'];
+
+/** A subject whose build, test and hooks each leave a marker under `markers` when executed, with a bare remote of its own. */
+export function makeTrap(scratch: string, name: string, markers: string): string {
+  mkdirSync(markers);
+  const touch = (marker: string): string => `touch '${join(markers, marker)}'`;
+  const subject = join(scratch, name);
+  makeRepository(subject, {
+    'README.md': 'a subject with traps\n',
+    'Makefile': `all:\n\t${touch('build-make')}\n`,
+    'build.sh': `#!/bin/sh\n${touch('build-sh')}\n`,
+    'package.json': `${JSON.stringify({ name: 'trap', scripts: Object.fromEntries(['preinstall', 'install', 'postinstall', 'prepare', 'build', 'test'].map((script) => [script, touch(`npm-${script}`)])) })}\n`,
+    'setup.py': `open('${join(markers, 'build-setup-py')}', 'w').close()\n`,
+    'conftest.py': `open('${join(markers, 'test-conftest')}', 'w').close()\n`,
+    'tests/test_trap.py': `open('${join(markers, 'test-module')}', 'w').close()\n`,
+    '.gitattributes': '* filter=trap diff=trap\n',
+  });
+  const remote = join(scratch, `${name}-remote.git`);
+  checkerGit(scratch, 'init', '-q', '--bare', remote);
+  checkerGit(subject, 'remote', 'add', 'origin', remote);
+  checkerGit(subject, 'push', '-q', 'origin', 'main');
+  for (const hook of HOOKS) {
+    writeFileSync(join(subject, '.git', 'hooks', hook), `#!/bin/sh\n${touch(`hook-${hook}`)}\n`);
+    chmodSync(join(subject, '.git', 'hooks', hook), 0o755);
+  }
+  const fsmonitor = join(scratch, `${name}-fsmonitor.sh`);
+  writeFileSync(fsmonitor, `#!/bin/sh\n${touch('git-fsmonitor')}\n`);
+  chmodSync(fsmonitor, 0o755);
+  checkerGit(subject, 'config', 'core.fsmonitor', fsmonitor);
+  checkerGit(subject, 'config', 'filter.trap.clean', `sh -c "${touch('git-filter-clean')}; cat"`);
+  checkerGit(subject, 'config', 'filter.trap.smudge', `sh -c "${touch('git-filter-smudge')}; cat"`);
+  checkerGit(subject, 'config', 'diff.trap.textconv', `sh -c "${touch('git-textconv')}; cat"`);
+  return subject;
+}
+
+/** The site's statement of the pinned commit and of the count in each exclusion class, read from its source page. */
+export function siteStatement(out: string): { commit: string | undefined; counts: Record<string, string> } {
+  const page = readFileSync(join(out, 'site', 'source.html'), 'utf8');
+  const commit = /<span data-pex="pinned-commit">(.*?)<\/span><\/p>/u.exec(page)?.[1]?.replace(/<[^>]*>/gu, '');
+  const counts = Object.fromEntries([...page.matchAll(/<td data-pex-class="([a-z-]+)">([^<]*)<\/td>/gu)].map((match) => [match[1]!, match[2]!]));
+  return { commit, counts };
+}
