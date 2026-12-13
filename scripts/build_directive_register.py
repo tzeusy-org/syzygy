@@ -187,7 +187,6 @@ def families():
         )
     ]
     rfc_acc = rel(RFCS_ACCEPTED + "/*.md") + rel(RFCS_ACCEPTED + "/*/*.md")
-    rfc_def = rel(RFCS_DEFERRED + "/*.md") + rel(RFCS_DEFERRED + "/*/*.md")
     rfc_pat = r"\bRFC\d+-\d+(?:\([a-z]\))?(?!\w|\([a-z]\))"
     return [
         Family("VIS", "Vision doctrine", r"\bVIS-\d+\b", doctrine,
@@ -213,11 +212,9 @@ def families():
                "decided narrower or wider than the review recommended \u2014 open the "
                "entry to see which way."),
         Family("RFC-accepted", "Design contract clauses", rfc_pat, rfc_acc,
-               "**Accepted** — Waves A and B, 2026-08-17"),
-        Family("RFC-deferred", "Design contract clauses (deferred candidates)", rfc_pat,
-               rfc_def,
-               "Candidate — **binds nothing.** Deferred RFC-0010 and RFC-0011 "
-               "under `.syzygy/governance/contracts/deferred/`"),
+               "**Accepted** — Waves A and B, 2026-08-17 (deferred RFC-0010/0011 "
+               "archived at `compact-archive/2026-12-governance`; see "
+               "`.syzygy/governance/contracts/deferred/DEFERRED-WAVE-POSTURE.md`)"),
     ]
 
 

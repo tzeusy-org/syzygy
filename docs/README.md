@@ -15,7 +15,7 @@ for authority.
 | Trace the Butlers observer, evidence or walkthrough | [PWB implementation plan](PWB-IMPLEMENTATION-PLAN.md) |
 | Follow the Capability 1 build | [Implementation plan](CAPABILITY-1-IMPLEMENTATION-PLAN.md) |
 | Check the greenfield parity backlog | [Audit](plans/2026-10-21-greenfield-parity-audit.md) and `bd show syzygy-bpyt` |
-| Locate an active review | [Polaris rewrite](reviews/syzygy-x0j4/), [Trajectory launch gate](reviews/trajectory-launch-gate/) or the delivery PR |
+| Locate a review record | Active PR reviews (and retained Trajectory fixture review in [reviews/trajectory-launch-gate/](reviews/trajectory-launch-gate/)); earlier review raws live at `compact-archive/2026-12-governance` |
 
 ## Retrieve historical material
 

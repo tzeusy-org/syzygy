@@ -243,26 +243,14 @@ Read these in order:
 8. [`CONTRIBUTING.md`](CONTRIBUTING.md) — posture and change discipline.
 9. [`SECURITY.md`](SECURITY.md) — committed security posture and reporting.
 
-**Two things in the repository root are process instruments, not project
-content**, and are named here so they are not mistaken for either *(added
-2026-08-13, RD-50 f10 — both were unmentioned by this page)*:
-
-- [`launch-gate-pre-specifications.md`](launch-gate-pre-specifications.md)
-  — the Capability 1 launch-gate instrument. Its successor process policy
-  is v2.5 with schema 2.1, approved on 2026-09-15. The earlier v2.4 approval
-  is historical (P-34). The v2.5 approval record explains the retained
-  candidate-era source banner. Trajectory used a separately pinned
-  instrument and parameter block. A-443 ruled out a fourth launch-gate
-  administration and set a separate baseline comparison rule. A-488
-  applied that rule to stop version 1.
-  [Capability 1 policy record](.syzygy/governance/decisions/LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md)
-  [Trajectory parameters](docs/launch-gate/trajectory/PARAMETERS.md)
-- [`FORMAL-CAPABILITY-1-LAUNCH-PACKET/`](FORMAL-CAPABILITY-1-LAUNCH-PACKET/)
-  — **historical and retired after Administration 1 was performed under it
-  on 2026-08-18.** Its purpose is discharged; the canonical structured record
-  is
-  [`.syzygy/governance/decisions/launch-gate/ADMINISTRATION-2026-08-18-CAPABILITY-1.json`](.syzygy/governance/decisions/launch-gate/ADMINISTRATION-2026-08-18-CAPABILITY-1.json),
-  with verdict `NOT READY`.
+**Historical launch-gate instruments (retired under VIS-4):** the Capability 1
+pre-specification launch-gate instrument, schema, and formal launch packet, plus
+the stopped Trajectory v1 launch-gate charter and parameters, are archived at
+`compact-archive/2026-12-governance`. The policy record remains at
+[Capability 1 policy record](.syzygy/governance/decisions/LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md),
+and the canonical structured record of Administration 1 remains at
+[`.syzygy/governance/decisions/launch-gate/ADMINISTRATION-2026-08-18-CAPABILITY-1.json`](.syzygy/governance/decisions/launch-gate/ADMINISTRATION-2026-08-18-CAPABILITY-1.json)
+(verdict `NOT READY`).
 
 Agents: read [`AGENTS.md`](AGENTS.md) — operating procedure, not project
 truth.

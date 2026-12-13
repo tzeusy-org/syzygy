@@ -7,7 +7,8 @@
 > for PEX-REQ-042, PEX-REQ-050 through PEX-REQ-052 and NG-10.
 >
 > For editorial changes and earlier versions, follow the [adoption log](../../../../../.syzygy/governance/decisions/AGENT-ADOPTIONS.md)
-> and the change directory's `SEMANTIC-DELTA-0.2.*.md` files. Each tag
+> and git history (superseded `0.2.1`–`0.2.13` deltas are archived at
+> `compact-archive/2026-12-governance`). Each tag
 > `polaris-explanation-v<version>` preserves the adopted text.
 > The [source redaction ruling](../../../../../.syzygy/governance/decisions/OWNER-RULING-POLARIS-SPAN-REDACTION-2026-12-11.md)
 > applies to PEX-REQ-001, PEX-REQ-002 and PEX-REQ-020.
@@ -16,8 +17,8 @@
 > starts a new capability with no inherited requirements, identifiers or
 > vocabulary from `polaris-generation`. For the first adoption (0.2.0, A-444),
 > see the [proposal](../../proposal.md), [design](../../design.md),
-> [funnel summary](../../FUNNEL-SUMMARY.md) and
-> [review disposition](../../../../../docs/reviews/syzygy-x0j4/PEX-SPEC-R2-DISPOSITION.md).
+> [funnel summary](../../FUNNEL-SUMMARY.md), and the initial review disposition
+> archived at `compact-archive/2026-12-governance`.
 
 ## Purpose
 

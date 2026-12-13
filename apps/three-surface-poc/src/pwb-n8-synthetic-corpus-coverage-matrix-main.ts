@@ -97,7 +97,7 @@ function main(): void {
     subject: 'N8 slice 2 (syzygy-u05.8) — repairFor narrowing re-run of the synthetic second-project corpus coverage matrix',
     bead: 'syzygy-u05.8',
     releasedBy: 'syzygy-dca (owner gate, closed)',
-    dossier: 'docs/pursuits/2026-09-22-vision-pursuit.md §N8',
+    dossier: 'compact-archive/2026-12-governance:docs/pursuits/2026-09-22-vision-pursuit.md §N8',
     predecessor: 'docs/evidence/pwb-n8-synthetic-corpus-coverage-matrix-2026-09-23.json (N8 slice 1, PR #63)',
     generatedAt: new Date().toISOString(),
     generator: 'apps/three-surface-poc/src/pwb-n8-synthetic-corpus-coverage-matrix-main.ts',

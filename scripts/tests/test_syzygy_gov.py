@@ -810,9 +810,9 @@ class ActRecorderTest(unittest.TestCase):
         repo_root = SCRIPTS_DIR.parent
         summary, audit_findings = recorder.audit_all_phrase_act_records(repo_root)
         self.assertEqual(audit_findings, [])
-        self.assertEqual(summary["total_act_files"], 49)
-        self.assertEqual(summary["phrase_act_files"], 41)
-        self.assertEqual(summary["non_phrase_act_files"], 8)
+        self.assertEqual(summary["total_act_files"], 31)
+        self.assertEqual(summary["phrase_act_files"], 25)
+        self.assertEqual(summary["non_phrase_act_files"], 6)
 
     def test_every_review_and_record_predicate_fails_closed(self) -> None:
         # Input validation predicates

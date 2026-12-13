@@ -69,28 +69,6 @@
       ]
     },
     {
-      "name": "launch-administration",
-      "description": "Structured launch-administration validator and renderer fixtures and dry-run record",
-      "commands": [
-        {
-          "name": "validate_launch_administration_selftest",
-          "command": "python3 scripts/validate_launch_administration.py --selftest"
-        },
-        {
-          "name": "render_launch_administration_selftest",
-          "command": "python3 scripts/render_launch_administration.py --selftest"
-        },
-        {
-          "name": "validate_launch_administration_dry_run",
-          "command": "python3 scripts/validate_launch_administration.py scripts/fixtures/DRY-RUN-ADMINISTRATION.json"
-        },
-        {
-          "name": "render_launch_administration_dry_run_check",
-          "command": "python3 scripts/render_launch_administration.py scripts/fixtures/DRY-RUN-ADMINISTRATION.json --check"
-        }
-      ]
-    },
-    {
       "name": "orientation",
       "description": "Orientation commands (non-failing context printed alongside the battery)",
       "commands": [

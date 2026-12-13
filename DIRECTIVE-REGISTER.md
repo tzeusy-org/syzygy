@@ -20,7 +20,7 @@ what `P-nn`, `RD-nn`, `CG-nn` and the rest mean. This page lists the
 "what kind of thing is this?" and "where does it live?"; neither answers
 "what does it say?", because only the clause does.
 
-**490 identifiers, 8 families**, recomputed from the files named
+**447 identifiers, 7 families**, recomputed from the files named
 in each section every time the generator runs. A family whose files stop
 defining its identifiers renders an empty table rather than a stale one.
 
@@ -192,7 +192,7 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 
 ## Design contract clauses — `RFC-accepted`
 
-**Accepted** — Waves A and B, 2026-08-17. 325 identifiers, defined across 24 files.
+**Accepted** — Waves A and B, 2026-08-17 (deferred RFC-0010/0011 archived at `compact-archive/2026-12-governance`; see `.syzygy/governance/contracts/deferred/DEFERRED-WAVE-POSTURE.md`). 325 identifiers, defined across 24 files.
 
 | Identifier | Title, as the corpus marks it | Defined at |
 |---|---|---|
@@ -527,63 +527,6 @@ in this family's own files but at no definition site in them:
 `RFC4-8(c)`, `RFC5-7(d)`, `RFC5-18(a)`, `RFC5-18(c)`, `RFC5-18(e)`, `RFC7-2(a)`, `RFC7-9(a)`, `RFC8-2(a)`, `RFC8-8(a)`, `RFC9-10(c)`, `RFC9-16(a)`, `RFC9-16(d)`,
 `RFC9-19(b)`, `RFC9-19(c)`, `RFC10-16`, `RFC11-12`.
 
-## Design contract clauses (deferred candidates) — `RFC-deferred`
-
-Candidate — **binds nothing.** Deferred RFC-0010 and RFC-0011 under `.syzygy/governance/contracts/deferred/`. 43 identifiers, defined across 7 files.
-
-| Identifier | Title, as the corpus marks it | Defined at |
-|---|---|---|
-| `RFC10-1` | — | `.syzygy/governance/contracts/deferred/RFC-0010/mission-identity-approval-and-lifecycle.md`:58 |
-| `RFC10-2` | Service-and-client boundary | `.syzygy/governance/contracts/deferred/RFC-0010/mission-identity-approval-and-lifecycle.md`:67 |
-| `RFC10-3` | — | `.syzygy/governance/contracts/deferred/RFC-0010/mission-identity-approval-and-lifecycle.md`:81 |
-| `RFC10-4` | — | `.syzygy/governance/contracts/deferred/RFC-0010/mission-identity-approval-and-lifecycle.md`:114 |
-| `RFC10-5` | — | `.syzygy/governance/contracts/deferred/RFC-0010/mission-identity-approval-and-lifecycle.md`:135 |
-| `RFC10-6` | A mission is not work, and work is never proof | `.syzygy/governance/contracts/deferred/RFC-0010/mission-identity-approval-and-lifecycle.md`:231 |
-| `RFC10-7` | — | `.syzygy/governance/contracts/deferred/RFC-0010/prevention-envelope-and-attention.md`:59 |
-| `RFC10-8` | No self-widening — the load-bearing rule | `.syzygy/governance/contracts/deferred/RFC-0010/prevention-envelope-and-attention.md`:139 |
-| `RFC10-9` | — | `.syzygy/governance/contracts/deferred/RFC-0010/prevention-envelope-and-attention.md`:204 |
-| `RFC10-10` | — | `.syzygy/governance/contracts/deferred/RFC-0010/prevention-envelope-and-attention.md`:226 |
-| `RFC10-11` | Bound exhaustion never self-extends | `.syzygy/governance/contracts/deferred/RFC-0010/prevention-envelope-and-attention.md`:279 |
-| `RFC10-12` | — | `.syzygy/governance/contracts/deferred/RFC-0010/prevention-envelope-and-attention.md`:292 |
-| `RFC10-13` | — | `.syzygy/governance/contracts/deferred/RFC-0010/prevention-envelope-and-attention.md`:315 |
-| `RFC10-14` | — | `.syzygy/governance/contracts/deferred/RFC-0010/mission-identity-approval-and-lifecycle.md`:263 |
-| `RFC10-15` | Portfolio authority is a distinct plane | `.syzygy/governance/contracts/deferred/RFC-0010/portfolio-and-cross-project-consent.md`:47 |
-| `RFC10-16` | — | `.syzygy/governance/contracts/deferred/RFC-0010/mission-identity-approval-and-lifecycle.md`:293 |
-| `RFC10-17` | Budget is reserved, and reservation is enforcement, never accounting alone | `.syzygy/governance/contracts/deferred/RFC-0010/budget-reservation.md`:52 |
-| `RFC10-17(a)` | Every reservation has a stated release point | `.syzygy/governance/contracts/deferred/RFC-0010/budget-reservation.md`:159 |
-| `RFC10-18` | Completion is reported by the executor and established by another | `.syzygy/governance/contracts/deferred/RFC-0010/effects-recovery-and-stop.md`:60 |
-| `RFC10-18(a)` | Whether effects were applied is established, not asserted | `.syzygy/governance/contracts/deferred/RFC-0010/effects-recovery-and-stop.md`:106 |
-| `RFC10-19` | Effects are classified before they are authorized | `.syzygy/governance/contracts/deferred/RFC-0010/effects-recovery-and-stop.md`:192 |
-| `RFC10-19(a)` | Sibling disposition after a partial failure is a declared policy input, never an inference | `.syzygy/governance/contracts/deferred/RFC-0010/effects-recovery-and-stop.md`:276 |
-| `RFC10-20` | What stop guarantees | `.syzygy/governance/contracts/deferred/RFC-0010/effects-recovery-and-stop.md`:313 |
-| `RFC10-21` | Cross-project composites carry every embedded project's consent requirement | `.syzygy/governance/contracts/deferred/RFC-0010/portfolio-and-cross-project-consent.md`:68 |
-| `RFC10-22` | The attention queue is bounded | `.syzygy/governance/contracts/deferred/RFC-0010/prevention-envelope-and-attention.md`:331 |
-| `RFC10-23` | Effect dimensions are recorded separately, and no single predicate collapses them | `.syzygy/governance/contracts/deferred/RFC-0010/effects-recovery-and-stop.md`:374 |
-| `RFC10-24` | — | `.syzygy/governance/contracts/deferred/RFC-0010/mission-identity-approval-and-lifecycle.md`:323 |
-| `RFC11-1` | — | `.syzygy/governance/contracts/deferred/RFC-0011/packet-identity-provenance-and-memory.md`:59 |
-| `RFC11-2` | — | `.syzygy/governance/contracts/deferred/RFC-0011/packet-identity-provenance-and-memory.md`:86 |
-| `RFC11-3` | — | `.syzygy/governance/contracts/deferred/RFC-0011/packet-identity-provenance-and-memory.md`:93 |
-| `RFC11-4` | Mandatory context is selected deterministically | `.syzygy/governance/contracts/deferred/RFC-0011/deterministic-selection-and-budget.md`:58 |
-| `RFC11-5` | — | `.syzygy/governance/contracts/deferred/RFC-0011/packet-identity-provenance-and-memory.md`:102 |
-| `RFC11-6` | Incomplete is Unknown, and Unknown blocks when policy says complete | `.syzygy/governance/contracts/deferred/RFC-0011/packet-identity-provenance-and-memory.md`:107 |
-| `RFC11-7` | No second truth store | `.syzygy/governance/contracts/deferred/RFC-0011/packet-identity-provenance-and-memory.md`:137 |
-| `RFC11-8` | Raw chat history is not canonical project memory | `.syzygy/governance/contracts/deferred/RFC-0011/packet-identity-provenance-and-memory.md`:145 |
-| `RFC11-9` | Retention and privacy boundaries | `.syzygy/governance/contracts/deferred/RFC-0011/packet-identity-provenance-and-memory.md`:160 |
-| `RFC11-10` | — | `.syzygy/governance/contracts/deferred/RFC-0011/packet-identity-provenance-and-memory.md`:174 |
-| `RFC11-11` | — | `.syzygy/governance/contracts/deferred/RFC-0011/deterministic-selection-and-budget.md`:188 |
-| `RFC11-12` | — | `.syzygy/governance/contracts/deferred/RFC-0011/packet-identity-provenance-and-memory.md`:201 |
-| `RFC11-13` | Every active contract declares its implementation boundary | `.syzygy/governance/contracts/deferred/RFC-0011/deterministic-selection-and-budget.md`:99 |
-| `RFC11-14` | Dependency traversal is defined, bounded, and recorded | `.syzygy/governance/contracts/deferred/RFC-0011/deterministic-selection-and-budget.md`:141 |
-| `RFC11-15` | Doctrine and craft rule ownership is declared, not judged | `.syzygy/governance/contracts/deferred/RFC-0011/deterministic-selection-and-budget.md`:168 |
-| `RFC11-16` | constrains is consumed clause-first | `.syzygy/governance/contracts/deferred/RFC-0011/deterministic-selection-and-budget.md`:180 |
-
-**Cited here, defined elsewhere or nowhere (39).** These appear
-in this family's own files but at no definition site in them:
-`RFC1-7`, `RFC2-15`, `RFC2-19`, `RFC2-23`, `RFC2-25`, `RFC3-15`, `RFC3-16`, `RFC3-16(a)`, `RFC3-16(b)`, `RFC3-16(c)`, `RFC4-18`, `RFC4-21`,
-`RFC5-3`, `RFC5-5`, `RFC5-6`, `RFC5-12`, `RFC5-14`, `RFC5-15`, `RFC5-16`, `RFC5-18`, `RFC5-21`, `RFC5-22`, `RFC5-25`, `RFC6-13`,
-`RFC6-14`, `RFC6-28`, `RFC7-38`, `RFC8-12`, `RFC8-18`, `RFC8-19`, `RFC8-20`, `RFC8-28`, `RFC8-30`, `RFC8-32`, `RFC9-8(a)`, `RFC9-52`,
-`RFC10-20(b)`, `RFC10-20(c)`, `RFC10-20(d)`.
-
 ## Cited without a definition site
 
 Every identifier above was found at a **heading or a leading bold run** —
@@ -618,45 +561,6 @@ Resolving one means opening the citing line, not trusting this table.
 | `RFC9-19(c)` | Design contract clauses |
 | `RFC10-16` | Design contract clauses |
 | `RFC11-12` | Design contract clauses |
-| `RFC1-7` | Design contract clauses (deferred candidates) |
-| `RFC2-15` | Design contract clauses (deferred candidates) |
-| `RFC2-19` | Design contract clauses (deferred candidates) |
-| `RFC2-23` | Design contract clauses (deferred candidates) |
-| `RFC2-25` | Design contract clauses (deferred candidates) |
-| `RFC3-15` | Design contract clauses (deferred candidates) |
-| `RFC3-16` | Design contract clauses (deferred candidates) |
-| `RFC3-16(a)` | Design contract clauses (deferred candidates) |
-| `RFC3-16(b)` | Design contract clauses (deferred candidates) |
-| `RFC3-16(c)` | Design contract clauses (deferred candidates) |
-| `RFC4-18` | Design contract clauses (deferred candidates) |
-| `RFC4-21` | Design contract clauses (deferred candidates) |
-| `RFC5-3` | Design contract clauses (deferred candidates) |
-| `RFC5-5` | Design contract clauses (deferred candidates) |
-| `RFC5-6` | Design contract clauses (deferred candidates) |
-| `RFC5-12` | Design contract clauses (deferred candidates) |
-| `RFC5-14` | Design contract clauses (deferred candidates) |
-| `RFC5-15` | Design contract clauses (deferred candidates) |
-| `RFC5-16` | Design contract clauses (deferred candidates) |
-| `RFC5-18` | Design contract clauses (deferred candidates) |
-| `RFC5-21` | Design contract clauses (deferred candidates) |
-| `RFC5-22` | Design contract clauses (deferred candidates) |
-| `RFC5-25` | Design contract clauses (deferred candidates) |
-| `RFC6-13` | Design contract clauses (deferred candidates) |
-| `RFC6-14` | Design contract clauses (deferred candidates) |
-| `RFC6-28` | Design contract clauses (deferred candidates) |
-| `RFC7-38` | Design contract clauses (deferred candidates) |
-| `RFC8-12` | Design contract clauses (deferred candidates) |
-| `RFC8-18` | Design contract clauses (deferred candidates) |
-| `RFC8-19` | Design contract clauses (deferred candidates) |
-| `RFC8-20` | Design contract clauses (deferred candidates) |
-| `RFC8-28` | Design contract clauses (deferred candidates) |
-| `RFC8-30` | Design contract clauses (deferred candidates) |
-| `RFC8-32` | Design contract clauses (deferred candidates) |
-| `RFC9-8(a)` | Design contract clauses (deferred candidates) |
-| `RFC9-52` | Design contract clauses (deferred candidates) |
-| `RFC10-20(b)` | Design contract clauses (deferred candidates) |
-| `RFC10-20(c)` | Design contract clauses (deferred candidates) |
-| `RFC10-20(d)` | Design contract clauses (deferred candidates) |
 
 ## What this page will not tell you
 

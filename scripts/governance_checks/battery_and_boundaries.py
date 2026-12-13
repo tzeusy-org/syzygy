@@ -149,7 +149,7 @@ def cg26_battery_parity(res, status=None, workflow=None, manifest=None):
     if not re.search(r"^\s*fetch-depth:\s*0\s*$", wf_text, re.M):
         findings.append(
             f"{BATTERY_WORKFLOW_FILE} — checkout must keep `fetch-depth: 0` "
-            f"(launch-administration and D10 anchor checks need full history)"
+            f"(D10 anchor and history checks need full history)"
         )
     for cmd in manifest_cmds:
         if cmd != BATTERY_RUNNER_CMD and cmd in hosted_runs:
@@ -397,9 +397,9 @@ def _cg28_fixtures():
 @check(
     "CG-28",
     owner=(
-        "mechanical — N6 slice 3 in "
-        "`docs/pursuits/2026-09-22-vision-pursuit.md` and A-24's "
-        "register distinction; exact source and mapping integrity only"
+        "mechanical — N6 slice 3 in archived "
+        "compact-archive/2026-12-governance:docs/pursuits/2026-09-22-vision-pursuit.md "
+        "and A-24's register distinction; exact source and mapping integrity only"
     ),
     fixtures=(_cg28_fixtures,),
     order=28,

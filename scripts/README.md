@@ -34,7 +34,7 @@ Repository-wide governance checks (`scripts/check_governance.py`, GT-7 / `syzygy
 - `governance_checks/battery_and_boundaries.py` — CG-26, CG-28
 - `governance_checks/meta.py` — CG-24 (registry-backed selftest coverage), CG-25 (registry-backed check owners)
 
-The unified stdlib `unittest` suite for live governance tooling (GT-8 / `syzygy-bpyt.3.4`, converged across M1b in `syzygy-bpyt.3.7` and `syzygy-bpyt.3.8`) lives under `scripts/tests/`, with shared temp-tree and temp-Git-repo helpers in `scripts/tests/support.py` and one test module per migrated tool, including `scripts/tests/test_syzygy_gov.py` (whose `StdlibBoundaryTest` guards `scripts/syzygy_gov/*.py`, `scripts/governance_checks/*.py`, `scripts/check_governance.py`, and `scripts/tests/*.py` for Python 3.10 stdlib-only imports and pre-PEP-701 f-strings). Frozen scripts (`validate_launch_administration.py`, `render_launch_administration.py`, `build_pwb_registry_machine_ceiling_amendment.py`), `.syzygy/**` candidate scripts, and OpenSpec-documented `build_polaris_project_wide_contract_coverage.py` keep their embedded `--selftest` flags untouched.
+The unified stdlib `unittest` suite for live governance tooling (GT-8 / `syzygy-bpyt.3.4`, converged across M1b in `syzygy-bpyt.3.7` and `syzygy-bpyt.3.8`) lives under `scripts/tests/`, with shared temp-tree and temp-Git-repo helpers in `scripts/tests/support.py` and one test module per migrated tool, including `scripts/tests/test_syzygy_gov.py` (whose `StdlibBoundaryTest` guards `scripts/syzygy_gov/*.py`, `scripts/governance_checks/*.py`, `scripts/check_governance.py`, and `scripts/tests/*.py` for Python 3.10 stdlib-only imports and pre-PEP-701 f-strings). OpenSpec-documented `build_polaris_project_wide_contract_coverage.py` keeps its embedded `--selftest` flag untouched. (The pre-D10 launch-administration scripts were retired under VIS-4.)
 
 The single canonical governance battery is declared in `scripts/battery.json`
 and run by `python3 scripts/run_battery.py` (with `scripts/run_status_battery.py`
@@ -119,7 +119,6 @@ Current kept inventory: **186 files** (131,721 lines), plus **7 removed** (4,054
 | `record_public_source_screening_scope_v3_act.py` | kept | 806 | Transitive Python import dependency of `record_public_source_screening_scope_v4_act.py` (`owner-act-record.test.ts`) | scripts/record_public_source_screening_scope_v4_act.py |
 | `record_public_source_screening_scope_v4_act.py` | kept | 950 | Preserved recorder tested by `packages/three-surface-poc-core/src/owner-act-record.test.ts` | packages/three-surface-poc-core/src/owner-act-record.test.ts |
 | `record_versioned_signoff.py` | kept | 995 | Compatibility entry point delegating to `syzygy_gov/recorder.py`; transitive import of `record_public_source_screening_scope_v4_act.py` | scripts/record_public_source_screening_scope_v4_act.py, scripts/syzygy_gov/recorder.py |
-| `render_launch_administration.py` | kept | 996 | Active battery / workflow / runtime / test script | scripts/battery.json |
 | `run_battery.py` | kept | 233 | Single canonical governance battery runner (GT-4, syzygy-bpyt.2.4) | PROJECT-STATUS.md, governance-docs.yml, package.json |
 | `run_ci_tier.mjs` | kept | 47 | Active battery / workflow / runtime / test script | workflow; .github/workflows/node-ci.yml + ci-selection.test.ts |
 | `run_status_battery.py` | kept | 33 | Compatibility shim delegating to scripts/run_battery.py (GT-4) | scripts/README.md, scripts/run_battery.py |
@@ -159,4 +158,3 @@ Current kept inventory: **186 files** (131,721 lines), plus **7 removed** (4,054
 | `tests/test_syzygy_gov_package.py` | kept | 431 | Unittest fixtures for `scripts/syzygy_gov/package.py` engine and order invariants (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/syzygy_gov/package.py |
 | `tests/test_syzygy_gov_recorder.py` | kept | 377 | Unittest fixtures for `scripts/syzygy_gov/recorder.py` engine invariants (GT-8, syzygy-bpyt.3.7) | scripts/battery.json, scripts/syzygy_gov/recorder.py |
 | `timeout_census.mjs` | kept | 489 | Active Vitest timeout-census maintenance tool (syzygy-bpyt.4.41) | docs/evidence/syzygy-bpyt-4-31/ |
-| `validate_launch_administration.py` | kept | 3046 | Active battery / workflow / runtime / test script | scripts/battery.json |

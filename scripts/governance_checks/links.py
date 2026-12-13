@@ -172,8 +172,7 @@ D10_RETIRED_SCRIPTS = frozenset(f"scripts/{name}.py" for name in (
 #: `compact-archive/2026-12-governance`, COMPACT-02). Matched strictly by
 #: directory prefix or exact path (never single-basename tail expansion).
 COMPACT_ACTIVE_REVIEW_PREFIXES = (
-    "docs/reviews/trajectory-launch-gate/",
-    "docs/reviews/syzygy-x0j4/",
+    "docs/reviews/trajectory-launch-gate/LG-2026-12-06-95c09387-RAW.md",
 )
 COMPACT_ARCHIVED_PREFIXES = (
     ".syzygy/governance/contracts/candidates/",
@@ -204,6 +203,17 @@ COMPACT_ARCHIVED_PREFIXES = (
     "spec-policy-readability-restyle/",
     "templates/RFC7-20-READING-IN-FORCE-RECORD-TEMPLATE.md",
     "compatibility/STATIC-TRACE.json",
+    # Archived stalled candidate changes and deferred RFCs (2026-12-14 VIS-4 compaction)
+    "openspec/changes/cap1-consent-refusal-disclosure/",
+    "openspec/changes/poc-marker-population-evidence/",
+    "changes/cap1-consent-refusal-disclosure/",
+    "changes/poc-marker-population-evidence/",
+    ".syzygy/governance/contracts/deferred/RFC-0010/",
+    ".syzygy/governance/contracts/deferred/RFC-0011/",
+    "contracts/deferred/RFC-0010/",
+    "contracts/deferred/RFC-0011/",
+    "deferred/RFC-0010/",
+    "deferred/RFC-0011/",
 )
 COMPACT_FROZEN_RELOCATED_FILES = frozenset({
     ".syzygy/governance/decisions/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md",
@@ -319,6 +329,165 @@ COMPACT_RETIRED_FILES = frozenset({
     "scripts/spent_round_routing.py",
     "scripts/sweep_consent_act_record_readers.py",
     "scripts/test_spent_round_routing.py",
+    # Exact retired files (2026-12-14 VIS-4 governance compaction)
+    ".syzygy/governance/decisions/A6-SCOPE-VS-CAPACITY-ASSESSMENT.md",
+    ".syzygy/governance/decisions/ADMINISTRATION-1-OWNER-INPUTS-DECISION.md",
+    ".syzygy/governance/decisions/ARBITRARY-PUBLIC-REPO-DOSSIER-DIRECTION.md",
+    ".syzygy/governance/decisions/BOUNDED-MISSION-DOCTRINE-INTERPRETATION-ACT.md",
+    ".syzygy/governance/decisions/CAP1-TRUSTED-BOOTSTRAP-CONSENT-OWNER-DECISION-PACKET.md",
+    ".syzygy/governance/decisions/CC-REV-2-LAGGING-SPEC-EXCEPTION-DECISION.md",
+    ".syzygy/governance/decisions/D4-RULING-DECISION.md",
+    ".syzygy/governance/decisions/DOCTRINE-AMENDMENT-D5-READABILITY-REVIEW-1-RAW.md",
+    ".syzygy/governance/decisions/DOCTRINE-AMENDMENT-D5-READABILITY.md",
+    ".syzygy/governance/decisions/DOCTRINE-AMENDMENT-D6-TREE-STYLE-REVIEW-1-RAW.md",
+    ".syzygy/governance/decisions/DOCTRINE-AMENDMENT-D6-TREE-STYLE-REVIEW-2-RAW.md",
+    ".syzygy/governance/decisions/DOCTRINE-AMENDMENT-D6-TREE-STYLE-REVIEW-3-RAW.md",
+    ".syzygy/governance/decisions/DOCTRINE-AMENDMENT-D6-TREE-STYLE.md",
+    ".syzygy/governance/decisions/DOCUMENTATION-ESTATE-DECISION-PACKET.md",
+    ".syzygy/governance/decisions/DOSSIER-AGENT-PROVIDER-V2-REDIS-ANTHROPIC-ACT.md",
+    ".syzygy/governance/decisions/DOSSIER-BLOCKERS-DECISION-PACKET-2026-10-08-REVIEW-NOTES.md",
+    ".syzygy/governance/decisions/DOSSIER-DECLARED-SOURCE-CONTRACT-APPLICABILITY.md",
+    ".syzygy/governance/decisions/DOSSIER-LOCAL-AGENT-D9-IN-FORCE-ACT.md",
+    ".syzygy/governance/decisions/DOSSIER-LOCAL-AGENT-REDIS-AGENT-ANTHROPIC-ACT.md",
+    ".syzygy/governance/decisions/DOSSIER-LOCAL-AGENT-RFC7-20-READING-IN-FORCE-ACT.md",
+    ".syzygy/governance/decisions/DOSSIER-URL-RUN-CONTRACT-APPLICABILITY.md",
+    ".syzygy/governance/decisions/F6-GOVERNANCE-CEILING-DECISION.md",
+    ".syzygy/governance/decisions/GENERAL-TRUSTED-BOOTSTRAP-AUTHORIZATION-DIRECTION.md",
+    ".syzygy/governance/decisions/KNOWLEDGE-HYGIENE-DECISION.md",
+    ".syzygy/governance/decisions/LAUNCH-CONSENT-WRITE-CONSENT-ACT.md",
+    ".syzygy/governance/decisions/LAUNCH-REPAIR-STOP-CONDITION-DECISION.md",
+    ".syzygy/governance/decisions/MERGED-UNRECONCILED-DECISION.md",
+    ".syzygy/governance/decisions/OPENSPEC-MULTI-CHANGE-DIRECTION.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-2026-09-28-TREE-STYLE-ROLLOUT.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-2026-10-03-OVERNIGHT-BEADS-LOOP.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-CLONE-AND-URL-SCOPE-2026-11-09.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-CLONE-AND-URL-SCOPE-IMPLEMENTATION-2026-11-12.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-CONFIRMATION-CYCLE-2-2026-10-14.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-CONFIRMATION-CYCLE-2026-10-14.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-DOSSIER-CLI-RUNNER-REPAIR-AND-DISCLOSE-2026-10-15.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-DOSSIER-LOCAL-CLI-SUBPROCESS-2026-10-15.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-DOSSIER-RICH-ELEMENTS-2026-11-04.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-DOSSIER-VOICE-AND-SCRIPTS-2026-11-06.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-FIDELITY-REVIEW-ROUNDS-2026-11-09.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-GREENFIELD-PARITY-FOLLOWUPS-2026-10-28.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-GREENFIELD-PARITY-LAUNCHED-MARKER-SCOPE-2026-10-21.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-IMPLEMENTATION-SIGNED-AMENDMENTS-2026-10-20-CONFIRMATION-NOTES.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-LAUNCH-CONSENT-IMPLEMENTATION-2026-11-09.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-P115-LATER-SIGNED-INPUTS-2026-11-04.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-POLARIS-WAIT-MODE-UTC-DAY-2026-11-05.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-11-03.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-11-05.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-11-06-2.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-11-06.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-11-07-2.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-11-07-3.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-11-07.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-11-15.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-REDIS-SCREENING-NEXT-2026-11-03.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-REVIEW-STOPPING-RULE-2026-11-09.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-SCREENING-V4-SPAN-INSTALL-2026-10-20.md",
+    ".syzygy/governance/decisions/OWNER-DIRECTION-SYZYGY-BPYT-33-SCOPE-EXCEPTION-2026-11-07.md",
+    ".syzygy/governance/decisions/OWNER-INSTRUCTIONS-2026-09-29-30-READABILITY-AND-REGISTRY.md",
+    ".syzygy/governance/decisions/OWNER-INSTRUCTIONS-2026-10-02-POLARIS-UNDERSTANDING-DEPENDENCY-UNION.md",
+    ".syzygy/governance/decisions/OWNER-SELECTION-SCREENING-SCOPE-V8-2026-11-08.md",
+    ".syzygy/governance/decisions/POLARIS-DOSSIER-LAUNCH-CONSENT-DIRECTION.md",
+    ".syzygy/governance/decisions/POLARIS-DOSSIER-LAUNCH-CONSENT-SIGNOFF-v1.0.md",
+    ".syzygy/governance/decisions/POLARIS-DOSSIER-LAUNCH-CONSENT-SIGNOFF-v1.1.md",
+    ".syzygy/governance/decisions/POLARIS-DOSSIER-LAUNCH-CONSENT-SIGNOFF-v1.2.md",
+    ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-D9-ROUND-2-DIRECTION.md",
+    ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-MODE-DIRECTION.md",
+    ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-RECORDS-DIRECTION.md",
+    ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-REVIEW-1-RULINGS-DIRECTION.md",
+    ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-RULINGS-DIRECTION.md",
+    ".syzygy/governance/decisions/POLARIS-DOSSIER-LOCAL-AGENT-SCOPE-REVIEW-SIGNOFF-DIRECTION.md",
+    ".syzygy/governance/decisions/POLARIS-DOSSIER-ONE-COMMAND-RUN-DIRECTION.md",
+    ".syzygy/governance/decisions/POLARIS-DOSSIER-WAITING-SESSIONS-DIRECTION.md",
+    ".syzygy/governance/decisions/POLARIS-GATE-PACKAGE-OPEN-QUESTIONS-2026-09-23-DECISION.md",
+    ".syzygy/governance/decisions/POLARIS-GATE-PACKAGE-OWNER-VALUES-2026-09-23-DECISION.md",
+    ".syzygy/governance/decisions/POLARIS-GENERATOR-APPLICABILITY-ACT.md",
+    ".syzygy/governance/decisions/POLARIS-GENERATOR-SPECIFICATION-ADOPTION-ACT.md",
+    ".syzygy/governance/decisions/POLARIS-LANE-B-DECLINED-AND-TARGET-REVISED-DIRECTION.md",
+    ".syzygy/governance/decisions/POLARIS-NON-GOVERNED-NARRATIVE-PROFILE-ADOPTION.md",
+    ".syzygy/governance/decisions/POLARIS-POST-CEILING-CORRECTION-AUTHORIZATION.md",
+    ".syzygy/governance/decisions/POLARIS-PROJECT-WIDE-POC-EVALUATION-DIRECTION.md",
+    ".syzygy/governance/decisions/POLARIS-RETAINED-EVALUATIONS-RETENTION-POSTURE-DECISION-PACKET.md",
+    ".syzygy/governance/decisions/POLARIS-TREE-FORM-AMENDMENT-ADOPTION.md",
+    ".syzygy/governance/decisions/POLARIS-TREE-FORM-AMENDMENT-REVIEW-1-RAW.md",
+    ".syzygy/governance/decisions/POLARIS-TREE-FORM-AMENDMENT-REVIEW-2-RAW.md",
+    ".syzygy/governance/decisions/POLARIS-TREE-FORM-AMENDMENT-REVIEW-3-RAW.md",
+    ".syzygy/governance/decisions/POLARIS-TREE-FORM-AMENDMENT-REVIEW-4-RAW.md",
+    ".syzygy/governance/decisions/POLARIS-TREE-FORM-AMENDMENT.md",
+    ".syzygy/governance/decisions/POLARIS-TRUSTED-BOOTSTRAP-OBSERVATION-DIRECTION.md",
+    ".syzygy/governance/decisions/POLARIS-UNDERSTANDING-DEPENDENCY-UNION-SUCCESSOR-ACT.md",
+    ".syzygy/governance/decisions/POLARIS-UNDERSTANDING-READABILITY-SUCCESSOR-ACT.md",
+    ".syzygy/governance/decisions/POLARIS-UNDERSTANDING-SPECIFICATION-ADOPTION-ACT.md",
+    ".syzygy/governance/decisions/PROJECT-SHAPE-FACETS-DECISION.md",
+    ".syzygy/governance/decisions/PUBLIC-GIT-SOURCE-ACQUISITION-LOCAL-AGENT-SIGNOFF-v1.1.md",
+    ".syzygy/governance/decisions/PUBLIC-REPO-ADMISSION-OWNER-ANSWERS-2026-10-03.md",
+    ".syzygy/governance/decisions/PWB-CYCLE-REPORT-DECISION-PACKET.md",
+    ".syzygy/governance/decisions/PWB-FOREIGN-REPOSITORY-EXTRACTION-DISPOSITION.md",
+    ".syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-ENTRY-ACT.md",
+    ".syzygy/governance/decisions/PWB-OBSERVER-REGISTRY-ENTRY-AMENDMENT-ACT.md",
+    ".syzygy/governance/decisions/PWB-SECRET-CLASSIFICATION-POLICY-AMENDMENT-ACT.md",
+    ".syzygy/governance/decisions/PWB-SECRET-CLASSIFICATION-POLICY-PUBLIC-SOURCE-SCOPE-V5-ACT.md",
+    ".syzygy/governance/decisions/PWB-SECRET-CLASSIFICATION-POLICY-PUBLIC-SOURCE-SCOPE-V6-ACT.md",
+    ".syzygy/governance/decisions/PWB-STATE1-AMENDMENT-DIRECTION.md",
+    ".syzygy/governance/decisions/PWB-TRUTH-READINESS-AMENDMENT-ACT.md",
+    ".syzygy/governance/decisions/SHAPE-TO-SPEC-IMPACT-DECISION.md",
+    ".syzygy/governance/decisions/SPECIFICATION-ACCEPTANCE-DECISION.md",
+    ".syzygy/governance/decisions/TERM-REGISTRY-DRAFTING-VOCABULARY-DECISION.md",
+    ".syzygy/governance/decisions/THREE-SURFACE-POC-BLOCK-PROVENANCE-AMENDMENT-SIGNOFF-v1.0.md",
+    ".syzygy/governance/decisions/THREE-SURFACE-POC-READABILITY-SUCCESSOR-ACT.md",
+    ".syzygy/governance/decisions/UNKNOWNS-AND-GAPS-DECISION.md",
+    ".syzygy/governance/decisions/WAVE-A-INSTALL-SHAPE-DECISION.md",
+    ".syzygy/governance/decisions/launch-gate/ADMINISTRATION-2026-08-18-CAPABILITY-1-VALIDATION-TRANSCRIPT-RAW.txt",
+    "FORMAL-CAPABILITY-1-LAUNCH-PACKET/README.md",
+    "docs/launch-gate/trajectory/BASELINE-3-REVIEW-RAW.md",
+    "docs/launch-gate/trajectory/CHARTER.md",
+    "docs/launch-gate/trajectory/PARAMETERS.md",
+    "docs/launch-gate/trajectory/READINESS-REPAIR-IMPACT.md",
+    "docs/launch-gate/trajectory/REMEDIATION-2026-12-06-95c09387.md",
+    "docs/launch-gate/trajectory/REMEDIATION-2026-12-06.md",
+    "docs/launch-gate/trajectory/REMEDIATION.md",
+    "docs/launch-gate/trajectory/TREND.md",
+    "docs/launch-gate/trajectory/evidence/LG-2026-12-06-95c09387-SWEEP.json",
+    "docs/launch-gate/trajectory/evidence/LG-2026-12-06-95c09387-VERDICT.json",
+    "docs/pursuits/2026-09-13-vision-pursuit-coverage.json",
+    "docs/pursuits/2026-09-13-vision-pursuit-data.json",
+    "docs/pursuits/2026-09-13-vision-pursuit-harvest.json",
+    "docs/pursuits/2026-09-13-vision-pursuit.md",
+    "docs/pursuits/2026-09-22-vision-pursuit-data.json",
+    "docs/pursuits/2026-09-22-vision-pursuit-harvest.json",
+    "docs/pursuits/2026-09-22-vision-pursuit.md",
+    "docs/pursuits/2026-11-09-vision-pursuit-data.json",
+    "docs/pursuits/2026-11-09-vision-pursuit.md",
+    "docs/pursuits/2026-11-21-trajectory-fifth-question-pursuit-data.json",
+    "docs/pursuits/2026-11-21-trajectory-fifth-question-pursuit.md",
+    "docs/pursuits/2026-11-21-vision-pursuit-data.json",
+    "docs/pursuits/2026-11-21-vision-pursuit.md",
+    "docs/pursuits/2026-11-21b-vision-pursuit-data.json",
+    "docs/pursuits/2026-11-21b-vision-pursuit.md",
+    "launch-gate-administration.schema.json",
+    "launch-gate-pre-specifications.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.1.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.10.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.11.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.12.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.13.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.2.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.3.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.4.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.5.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.6.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.7.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.8.md",
+    "openspec/changes/polaris-explanation-rewrite/SEMANTIC-DELTA-0.2.9.md",
+    "scripts/fixtures/DRY-RUN-ADMINISTRATION.json",
+    "scripts/fixtures/DRY-RUN-ADMINISTRATION.md",
+    "scripts/fixtures/three_surface_poc_readability_serial_apply_mutation.json",
+    "scripts/render_launch_administration.py",
+    "scripts/validate_launch_administration.py",
+    "syzygy_begin_specification_stage_capability1_prompt.md",
 })
 
 
@@ -351,6 +520,12 @@ def _compact_archived_target(rel, target):
             return "archived round directory (compact-archive/2026-12-governance)"
         if cand in COMPACT_RETIRED_FILES:
             return "retired script/artifact (compact-archive/2026-12-governance)"
+        if (cand.startswith("decisions/")
+                and f".syzygy/governance/{cand}" in COMPACT_RETIRED_FILES):
+            return "retired historical decision record (compact-archive/2026-12-governance)"
+        if (cand.startswith("governance/decisions/")
+                and f".syzygy/{cand}" in COMPACT_RETIRED_FILES):
+            return "retired historical decision record (compact-archive/2026-12-governance)"
     return None
 
 
@@ -729,18 +904,24 @@ def _cg1_fixtures():
                   row[0] == "FAIL" and row[3] == 1))
 
     cases.append((
-        "COMPACT-02 prefix exemption covers archived candidates/reviews/scripts only",
+        "COMPACT-02 prefix exemption covers archived candidates/reviews/scripts/decisions only",
         _compact_archived_target("README.md", ".syzygy/governance/contracts/candidates/TASK-ROUTER.md") is not None
         and _compact_archived_target("README.md", "docs/reviews/R-OLD-RAW.md") is not None
+        and _compact_archived_target("README.md", "docs/reviews/syzygy-x0j4/R-OLD.md") is not None
         and _compact_archived_target("README.md", "docs/review-campaigns/C1.md") is not None
-        and _compact_archived_target("README.md", "scripts/check_act_ledger.py") is not None,
+        and _compact_archived_target("README.md", "scripts/check_act_ledger.py") is not None
+        and _compact_archived_target("README.md", "decisions/WAVE-A-INSTALL-SHAPE-DECISION.md") is not None,
     ))
     cases.append((
-        "COMPACT-02 prefix exemption stays strict on active review dirs and live scripts",
-        _compact_archived_target("README.md", "docs/reviews/trajectory-launch-gate/missing.md") is None
-        and _compact_archived_target("README.md", "docs/reviews/syzygy-x0j4/missing.md") is None
+        "COMPACT-02 prefix exemption stays strict on pinned active reviews, live scripts, and live decisions",
+        _compact_archived_target(
+            "README.md",
+            "docs/reviews/trajectory-launch-gate/LG-2026-12-06-95c09387-RAW.md",
+        ) is None
         and _compact_archived_target("README.md", "scripts/not_a_retired_script.py") is None
-        and _compact_archived_target("README.md", "check_act_ledger.py") is None,
+        and _compact_archived_target("README.md", "check_act_ledger.py") is None
+        and _compact_archived_target("README.md", ".syzygy/governance/decisions/NOT-RETIRED.md") is None
+        and _compact_archived_target("README.md", "decisions/NOT-RETIRED.md") is None,
     ))
     return cases
 

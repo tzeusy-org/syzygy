@@ -18,8 +18,8 @@ Under doctrine amendment D10 (2026-11-18, `VIS-4`), decisions split in two:
 | Owner rulings | Decisions (`SDR-1…37`, acts, queue) | `.syzygy/governance/decisions/` | In force; changes are adoptions |
 | Agent adoptions | Adoption log | `decisions/AGENT-ADOPTIONS.md` | Append-only, one row each |
 | Engineering bar | Craft-and-care (`CC-*`) | `.syzygy/governance/policies/craft-and-care/` | Owner-approved |
-| Spec bar | `CC-SPEC-1…11`, `CC-IMPACT-1…7` | `contracts/candidates/policy-candidates/` (not `craft-and-care/`) | In force (D10-amended; candidate banners remain) |
-| Contracts | `RFC 0001–0011` | `.syzygy/governance/contracts/` | 0001–0009 accepted; 0010–0011 candidate in `contracts/candidates/` |
+| Spec bar | `CC-SPEC-1…11`, `CC-IMPACT-1…7` | `.syzygy/governance/policies/craft-and-care/` | In force (D10-amended) |
+| Contracts | `RFC 0001–0009` | `.syzygy/governance/contracts/rfcs/` | Accepted (`RFC 0010–0011` deferred, archived at `compact-archive/2026-12-governance`) |
 | Placement | Topology bundle | `.syzygy/map/topology-candidates/` | Candidate |
 | Narrative | Overview | `.syzygy/intent/OVERVIEW.md` | Presentation, never authority |
 
@@ -30,17 +30,16 @@ Under doctrine amendment D10 (2026-11-18, `VIS-4`), decisions split in two:
 | Task | Start here |
 |---|---|
 | State, gates, spec versions | `PROJECT-STATUS.md` |
-| Doctrine / craft / contracts | One doctrine file (`heart-and-soul` skill); owning craft policy; `contracts/candidates/TASK-ROUTER.md` |
+| Doctrine / craft / contracts | One doctrine file (`heart-and-soul` skill); owning craft policy; `.syzygy/governance/contracts/rfcs/` |
 | Implementation & plans | Adopt outside owner classes (`decisions/AGENT-ADOPTIONS.md`); `docs/CAPABILITY-1-IMPLEMENTATION-PLAN.md`, `docs/PWB-IMPLEMENTATION-PLAN.md` |
-| Active specs | `openspec/changes/project-registration-and-honest-shape-visibility/`, `openspec/changes/three-surface-poc-experience/`, `openspec/changes/polaris-explanation-rewrite/` (`≤24` reqs, `≤40` scenarios; `decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md`; never revive archived Polaris v1 reqs). Amend via `CC-REV-2` + adoption row |
-| Authoring / adopting specs | `contracts/candidates/HOW-TO-AUTHOR-A-SYZYGY-SPEC.md`; bind by `AGENT-ADOPTIONS.md` row + tag (`VIS-4`, `CC-SPEC-10`; replaces `decisions/OWNER-DIRECTION-VERSIONED-SIGNOFF-SCOPE-A-2026-10-02.md`) |
-| Pre-D10 acts & queue | `contracts/candidates/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md`, `decisions/ACCEPTANCE-ACT-RECORD.md`, `decisions/PENDING-OWNER-DECISIONS.md` |
-| Launch-gate administration | JSON (`launch-gate-administration.schema.json`); Markdown is generated, never parsed |
-| Mission / Context | `contracts/candidates/DEFERRED-WAVE-POSTURE.md` first |
+| Active specs | `openspec/specs/` (shipped CAP1/PWB/POC), `openspec/changes/polaris-explanation-rewrite/` (`≤24` reqs, `≤40` scenarios; `decisions/OWNER-DIRECTION-POLARIS-REWRITE-2026-12-07.md`; never revive archived Polaris v1 reqs), `openspec/changes/trajectory-work-surface/`. Amend via `CC-REV-2` + adoption row |
+| Authoring / adopting specs | `docs/launch-gate/HOW-TO-AUTHOR-A-SYZYGY-SPEC.md`; bind by `AGENT-ADOPTIONS.md` row + tag (`VIS-4`, `CC-SPEC-10`) |
+| Pre-D10 acts & queue | `decisions/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md`, `decisions/ACCEPTANCE-ACT-RECORD.md`, `decisions/PENDING-OWNER-DECISIONS.md` |
+| Mission / Context | `.syzygy/governance/contracts/deferred/DEFERRED-WAVE-POSTURE.md` first |
 | Terms & clauses | `governance/doctrine/README.md`, `PROCESS-GLOSSARY.md`, `DIRECTIVE-REGISTER.md` |
 | Incident lessons | `decisions/PROCESS-LESSONS.md` (non-default; seams below) |
 
-Historical trees (`_bootstrap/`, `contracts/candidates/history/`, `round-*`) are never default paths or authority; superseded offerings carry banners and retired phrases satisfy nothing. Read `contracts/candidates/ROUND-ESTATE.md` before opening any `round-*` directory.
+Historical trees (`_bootstrap/`, `contracts/candidates/`, `round-*`, pre-D10 launch-gate instruments) are archived at `compact-archive/2026-12-governance` and are never default paths or authority.
 
 ## Hard prohibitions
 
@@ -54,7 +53,7 @@ Historical trees (`_bootstrap/`, `contracts/candidates/history/`, `round-*`) are
 
 ## Epistemic and change discipline
 
-Label substantive claims `[Observed]`, `[Inferred]`, or `[Unknown]`; no evidence yields Unknown — never green, never zero (`VIS-2`). LLM assertions are Inferred. Preserve owner trade-offs. Normative edits travel as semantic deltas (`policy-candidates/NORMATIVE-CHANGE-WORKFLOW.md`); "editorial" is reviewable. Reviews run in fresh context (artifact, governing refs, acceptance criteria only); store raw output verbatim (`CC-REV-6`) and copy verdict words exactly. Per `decisions/POLARIS-GATE-SITTING-2026-09-26-DECISION.md` §1, a confirmation round clears exact reviewed bytes when no revise-severity finding is raised (`CONFIRM` or notes-only `CONFIRM WITH EXCEPTIONS`), notes are dispositioned beside those bytes, and editing cleared bytes retires clearance; under D10/D13 (`CC-REV-4`/`6`, `VIS-3`), reviews are one non-gating round and never chase a bare `CONFIRM`.
+Label substantive claims `[Observed]`, `[Inferred]`, or `[Unknown]`; no evidence yields Unknown — never green, never zero (`VIS-2`). LLM assertions are Inferred. Preserve owner trade-offs. Normative edits carry explicit semantic diffs in git/PRs and `AGENT-ADOPTIONS.md` (avoid accumulating numbered per-bump delta files inside active changes); "editorial" is reviewable. Reviews run in fresh context (artifact, governing refs, acceptance criteria only); record findings and raw output on PR reviews or concise notes (`CC-REV-6`) and copy verdict words exactly. Under D10/D13 (`CC-REV-4`/`6`, `VIS-3`), reviews are one non-gating round and never chase a bare `CONFIRM`.
 
 ## Verification rules
 
