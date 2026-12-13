@@ -1420,6 +1420,7 @@
       @media (max-width: 640px) {
         .insight {
           display: flex;
+          align-items: stretch;
           gap: 10px;
         }
         .terrain {
@@ -2013,11 +2014,10 @@
         color: var(--ink);
       }
       .terrain .pin span {
-        text-shadow:
-          0 0 4px white,
-          0 0 4px white,
-          0 0 4px white,
-          0 0 4px white;
+        text-shadow: none;
+        background: white;
+        border-radius: 4px;
+        box-shadow: 0 0 0 2px white;
         letter-spacing: -0.012em;
       }
       .terrain .pin b {
@@ -2165,6 +2165,25 @@
         }
         #gravity .map-foot {
           margin-top: auto;
+        }
+      }
+      .map-picker {
+        display: none;
+      }
+      @media (max-width: 1110px) {
+        .map-picker {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          font-size: 13px;
+          color: var(--muted);
+          padding: 0 4px 10px;
+        }
+        .map-picker select {
+          flex: 1;
+          min-width: 0;
+          color: var(--ink);
+          font-size: 14px;
         }
       }
     </style>
@@ -2710,6 +2729,7 @@
                '<button data-lens="' + m + '" aria-pressed="' + (lens === m) + '">' + masses[m] + '</button>',
            )
            .join('')}</div></div>
+         <label class="map-picker">Find work<select id="map-pick">${landscape.map((d) => `<option value="${d.index}" ${d === picked ? 'selected' : ''}>${esc(displayName(d.item) + outsideText(d.id))}</option>`).join('')}</select></label>
          <div class="terrain" id="terrain" role="group" aria-label="Choose work on the map"><canvas aria-hidden="true"></canvas></div>
          <div class="map-foot">${['open', 'blocked', 'deferred']
            .filter((s) => items.some((d) => d.item.status === s))
@@ -2730,6 +2750,12 @@
          ${sample}<small>Connections alone don’t establish delivery.</small>
         </div>
         <div class="matrix">${matrix(items, picked)}</div></section>`;
+      }
+      function pickWork(index) {
+        const d = landscape[index];
+        const cleared = removed.size && selected !== d.id;
+        select(d.id);
+        draw('Selected ' + d.item.name + outsideText(d.id) + (cleared ? '. Comparison cleared' : ''));
       }
       function focusSelection() {
         const pin = document.querySelector('.pin[aria-pressed=true]');
@@ -3460,10 +3486,7 @@
           return;
         }
         if (btn.dataset.pick !== undefined) {
-          const d = landscape[Number(btn.dataset.pick)];
-          const cleared = removed.size && selected !== d.id;
-          select(d.id);
-          draw('Selected ' + d.item.name + outsideText(d.id) + (cleared ? '. Comparison cleared' : ''));
+          pickWork(Number(btn.dataset.pick));
           focusSelection();
           return;
         }
@@ -3551,6 +3574,11 @@
         rememberFacets();
       };
       $('view').onchange = (e) => {
+        if (e.target.id === 'map-pick') {
+          pickWork(Number(e.target.value));
+          $('map-pick').focus({ preventScroll: true });
+          return;
+        }
         if (e.target.id === 'call-filter') return filterCalls(e.target);
         const i = e.target.dataset.pair;
         if (i === undefined) return;
