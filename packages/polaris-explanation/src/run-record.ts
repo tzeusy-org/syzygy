@@ -60,6 +60,8 @@ export interface CandidateRecord {
   readonly refused: readonly RefusedFile[];
   readonly evidenceReferences: readonly EvidenceReference[];
   readonly route: readonly RouteStop[];
+  /** PEX-REQ-013. Static checks do not measure rendered content or focus. Older records without this field supply no observation. */
+  readonly renderedVisibility: Unknown;
   readonly trustFailures: readonly TrustFailure[];
   /** Its six dimensions: from its one valid assessment, else each unobserved with why (PEX-REQ-041); Unknown when the recipe's
    * settings name no dimensions. Never another candidate's scores. */

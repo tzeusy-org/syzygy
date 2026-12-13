@@ -126,12 +126,12 @@ export const styleExpression = (target: { readonly selector: string; readonly in
   })()`;
 };
 
-/** What a reader sees change around the element with id `id` when it takes focus by keyboard, counted in pixels rather than read
+/** What a reader sees change around the target element when it takes focus by keyboard, counted in pixels rather than read
  * from computed styles: a computed outline can be drawn and still be invisible, on a background of its own colour (#1203 review
  * S1). Screenshots the element's box and 8 pixels round it, presses Tab until the element is focused, screenshots again, and
  * counts the pixels whose colour differs by more than 48 of 255 in some channel. Answers that count beside the element's
  * perimeter, the pixels of a band one pixel wide all the way round it, and the Tab presses it took. */
-export async function focusRingPixels(page: BrowserPage, id: string): Promise<{
+export async function focusRingPixels(page: BrowserPage, target: string | { readonly selector: string; readonly index: number }): Promise<{
   readonly differing: number;
   readonly perimeter: number;
   readonly tabs: number;
@@ -141,15 +141,17 @@ export async function focusRingPixels(page: BrowserPage, id: string): Promise<{
   readonly width: number;
   readonly height: number;
 }> {
+  const element = typeof target === 'string' ? `document.getElementById(${JSON.stringify(target)})`
+    : `document.querySelectorAll(${JSON.stringify(target.selector)})[${target.index}]`;
   const box = await page.evaluate<{ x: number; y: number; width: number; height: number }>(`(() => {
-    const r = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect();
+    const r = ${element}.getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height };
   })()`);
   const clip = { x: Math.floor(box.x) - 8, y: Math.floor(box.y) - 8, width: Math.ceil(box.width) + 16, height: Math.ceil(box.height) + 16 };
   const before = Buffer.from(await page.screenshot(clip)).toString('base64');
   let tabs = 0;
   for (; tabs < 40; tabs += 1) {
-    if (await page.evaluate<boolean>(`document.activeElement === document.getElementById(${JSON.stringify(id)})`)) break;
+    if (await page.evaluate<boolean>(`document.activeElement === ${element}`)) break;
     await page.press('Tab');
   }
   const after = Buffer.from(await page.screenshot(clip)).toString('base64');
