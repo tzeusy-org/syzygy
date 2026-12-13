@@ -144,7 +144,7 @@ export interface TrustFailure {
 }
 
 export interface EvidenceReference {
-  /** The route's fragment in `evidence.html`. */
+  /** The route's fragment in `evidence.html`, or a record-only id for a page refused after its references were checked. */
   readonly id: string;
   /** The site path of the page that cites it. */
   readonly page: string;
@@ -256,6 +256,19 @@ export const SHELL_CSS = [
   '',
 ].join('\n');
 
+/** Read the HTML prose independently of any drawings inside the equivalent (PEX-REQ-012). */
+function equivalentText(element: ElementNode): string {
+  const prose: Node[] = [];
+  function collect(nodes: readonly Node[]): void {
+    for (const node of nodes) {
+      if (node.kind === 'text') prose.push(node);
+      else if (node.kind === 'element' && node.namespace === 'html') collect(node.children);
+    }
+  }
+  collect(element.children);
+  return textOf(prose);
+}
+
 const WORD = /[\p{L}\p{N}]+/gu;
 
 /** Whether `said` names `label`: the label's words occur in `said` as whole words, consecutive and in order, so a short label
@@ -326,7 +339,7 @@ function parents(nodes: readonly Node[], parent: ElementNode | null, into: Map<E
 
 const childElements = (element: ElementNode): ElementNode[] => element.children.filter((node): node is ElementNode => node.kind === 'element');
 
-/** The cell a table's last row ends with, or its caption when it has one: where a mark goes inside a table. */
+/** The last cell within this table or row group. A table's own caption takes precedence. */
 function tableEnd(table: ElementNode): ElementNode | undefined {
   const caption = childElements(table).find((child) => isHtml(child, 'caption'));
   if (caption !== undefined) return caption;
@@ -337,15 +350,13 @@ function tableEnd(table: ElementNode): ElementNode | undefined {
 
 /** The element inside `element` that holds phrasing at its end: a list's last item, a table's caption or last cell, a row's last
  * cell, or the element itself. */
-function phrasingEnd(element: ElementNode, parentOf: ReadonlyMap<ElementNode, ElementNode | null>): ElementNode {
+function phrasingEnd(element: ElementNode): ElementNode {
   if (element.namespace !== 'html') return element;
   if (['ul', 'ol'].includes(element.name)) return childElements(element).filter((child) => isHtml(child, 'li')).pop() ?? element;
   if (element.name === 'dl') return termsOf(element).pop() ?? element;
   if (element.name === 'tr') return childElements(element).filter((cell) => isHtml(cell, 'td') || isHtml(cell, 'th')).pop() ?? element;
   if (['table', 'thead', 'tbody', 'tfoot'].includes(element.name)) {
-    let table: ElementNode = element;
-    while (!isHtml(table, 'table')) table = parentOf.get(table)!;
-    return tableEnd(table) ?? element;
+    return tableEnd(element) ?? element;
   }
   return element;
 }
@@ -394,7 +405,7 @@ function inlinePlace(element: ElementNode, parentOf: ReadonlyMap<ElementNode, El
     if (isHtml(at, 'a')) outerLink = at;
   }
   if (outerLink !== undefined) return outerLink.close!.end;
-  const holder = phrasingEnd(element, parentOf);
+  const holder = phrasingEnd(element);
   return holder.close === null ? holder.open.end : holder.close.start;
 }
 
@@ -655,7 +666,8 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     const authoredId = attributeOf(element, 'id');
     figures.push(subject, ...(authoredId === undefined || authoredId === '' ? [] : [`${site}#${authoredId}`]));
     const atEnd: string[] = [];
-    if (equivalent === undefined) {
+    const said = equivalent === undefined ? '' : equivalentText(equivalent);
+    if (equivalent === undefined || said === '') {
       route.push({ kind: 'figure', href: subject, label: `${title} (no text equivalent: check failed)` });
       checks.push({ check: 'text-equivalent', subject, result: 'failed', detail: 'the figure has no text equivalent' });
       atEnd.push(`<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="text-equivalent">Check failed: this figure has no text equivalent.</p>`);
@@ -668,7 +680,6 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
         checks.push({ check: 'text-equivalent', subject, result: 'not-run', detail: `label check not run: ${why}` });
         atEnd.push(`<p ${SHELL_ATTRIBUTE}="check-not-run" data-pex-check="text-equivalent">Label check not run: ${why}.</p>`);
       } else {
-        const said = textOf(equivalent);
         const missing = labels.filter((label) => !namesLabel(said, label));
         if (missing.length > 0) {
           const list = missing.map((label) => JSON.stringify(label)).join(', ');
@@ -890,7 +901,11 @@ function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclos
       const disclosureNote = outcome.redactedLines === undefined
         ? ''
         : `\n<p data-pex="redacted-lines">Note: this file has ${outcome.redactedLines} ${outcome.redactedLines === 1 ? 'line' : 'lines'} withheld by secret screening (outside this cited range).</p>`;
-      result = `<p>The cited text exists at the pinned commit:</p>${disclosureNote}\n<pre data-pex="cited-text">${wrappingText(outcome.cited)}</pre>`;
+      // HTML cannot represent NUL, even by character reference. Encode only the display, after screening and comparison.
+      const escaped = outcome.cited.includes('\u0000');
+      const note = escaped ? '<p>This excerpt contains NUL. It is shown as a JSON string so the original text can be recovered.</p>' : '';
+      const display = escaped ? JSON.stringify(outcome.cited) : outcome.cited;
+      result = `<p>The cited text exists at the pinned commit:</p>${disclosureNote}${note}\n<pre data-pex="cited-text">${wrappingText(display)}</pre>`;
     } else {
       result = `<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (${wrappingText(outcome.failure)}).</p>`;
     }
@@ -1085,6 +1100,9 @@ export function publish(input: PublicationInput): Publication {
   // the list admits is refused in place, and the site is assembled again without it, so no published page holds what admission
   // refuses (syzygy-x0j4.18). Each round refuses at least one page more, so the rounds end.
   const late = new Map<string, readonly Finding[]>();
+  const refusedReferences: EvidenceReference[] = [];
+  const refusedChecks: CheckResult[] = [];
+  const refusedFailures: TrustFailure[] = [];
   for (;;) {
     const site = assemble(late);
     const marked = list === undefined ? [] : site.published.filter((path) => site.checks.some((check) => check.check === 'shell-constructs' && check.result === 'failed' && check.subject === pagePath(path)));
@@ -1095,12 +1113,25 @@ export function publish(input: PublicationInput): Publication {
         authored: authored.map((file) => ({ path: file.path, sha256: sha256(file.bytes) })),
         refused: site.refused,
         withheld,
-        evidenceReferences: site.references,
+        evidenceReferences: [...site.references, ...refusedReferences],
         route: site.route,
-        checks: site.checks,
-        trustFailures: site.trustFailures,
+        checks: [...site.checks, ...refusedChecks],
+        trustFailures: [...site.trustFailures, ...refusedFailures],
         figures: site.figures,
       };
+    }
+    // Preserve results already obtained on admitted bytes. The rebuilt site has no evidence route for the
+    // refused page, so its checks name the notice and a record-only id, never a reused evidence fragment.
+    const notices = new Set(marked.map(pagePath));
+    const bySubject = new Map(site.checks.filter((check) => check.check === 'reference').map((check) => [check.subject, check]));
+    for (const ref of site.references) {
+      if (!notices.has(ref.page)) continue;
+      const id = `pex-ref-refused-${refusedReferences.length + 1}`;
+      const check = bySubject.get(`${EVIDENCE_PAGE}#${ref.id}`)!;
+      refusedReferences.push({ ...ref, id });
+      const detail = `${id} (before publication refused the page): ${check.detail}`;
+      refusedChecks.push({ ...check, subject: ref.page, detail });
+      if (ref.result === 'fails') refusedFailures.push({ class: 'reference', foundBy: 'check:reference', subject: ref.page, detail });
     }
     for (const path of marked) {
       const findings = judgePage(encodeUtf8(own(site.files, pagePath(path))!), list!, 'shell').findings;
