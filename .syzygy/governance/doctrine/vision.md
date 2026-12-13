@@ -356,6 +356,48 @@ every roadmap must carry that as a named, sequenced item.
 - **What sets it apart from a terminal cockpit:** every stream is anchored to
   the spec and work item that motivated it.
 
+## Orrery — the 3D city vision
+
+Orrery projects a codebase — plus optional other resources, such as
+documentation — into a navigable, grid-like 3D city (in the spirit of
+*Cities: Skylines*) whose quantitative encodings can change completely per
+view and whose backend lets LLMs render guided stories directly inside the
+city.
+
+- **In the owner's words (2026-12-14):** "A visual way of projecting a
+  codebase (+ optional other resources e.g. docs) into a 3 dimensional,
+  navigable city, designed similar to Cities:Skylines. Grid-like. Within this
+  city we have several ways of expressing a quantitative measure: Height (of
+  city blocks), Color (i.e. heatmaps), Proximity (clusters of buildings for
+  similar purposes). These quantitative measures can be *different* for
+  different views, so the same codebase can have a completely different
+  building topology if I'm viewing 'Code Maturity' versus 'Lines of code'. This
+  UI needs to be a fully LLM-friendly backend, so LLMs can render 'stories'
+  inside a city: Highlighting how a particular function call propagates
+  between functions in imported modules by simply emitting a chain of
+  `file:line_number` calls, for example."
+- **Three quantitative visual channels** — every encoding legended under
+  VIS-7, with missing evidence rendered Unknown rather than zero or green
+  (VIS-2):
+  - **Height** — height of city blocks;
+  - **Color** — heatmaps and state or measure fills;
+  - **Proximity** — clusters of buildings grouped for similar purposes.
+- **View-dependent building topology:** the quantitative measures and spatial
+  clustering may differ across views, so the same codebase can take a
+  completely different building topology for *Code Maturity* versus *Lines of
+  code*. Each view remains deterministic for its identified snapshot and view
+  definition (VIS-7), and exact 2D/tabular equivalents stay available
+  (architecture.md).
+- **LLM-friendly story backend:** Orrery exposes an LLM-friendly backend so
+  LLMs can render guided **stories** directly inside the city — for example,
+  highlighting how a function call propagates between functions in imported
+  modules by emitting a chain of `file:line_number` references.
+  - A story is a presentation overlay, not a status claim (VIS-6;
+    trust-and-evidence.md): emitted references resolve against the identified
+    source snapshot (VIS-7; unresolved references surface honestly), and
+    LLM-authored commentary or unverified inferred hops stay visibly marked
+    Inferred rather than Observed (VIS-1, VIS-2).
+
 ## Success — and what failure would look like
 
 Success is the owner reaching for Syzygy first, and ending orchestration days
