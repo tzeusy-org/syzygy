@@ -538,3 +538,77 @@ SHA-256. The design tag binds the source, packets and scoring protocol.
 git cat-file tag evidence/polaris-marquee-design
 git cat-file tag evidence/polaris-marquee-results
 ```
+
+## Does ordering evidence transfer when the limit moves?
+
+[Observed] We ran [FD-7](FIRST-DRAFT.md#can-readers-distinguish-the-two-kinds-of-tie)
+separately on two new synthetic workflows. Each had two matched pairs
+of v15 first drafts. One author in each pair received the FD-6 supplement.
+Both designs were frozen before authors started. Each page had separate
+readers for the core questions and the two swaps, plus one shared set
+of no-page controls per workflow. Readers saw rendered text and citations
+without SVG or underlying source.
+
+- **Orchard** ranks every crate by decreasing ripeness, then increasing
+  distance. Only the first two are considered. Skipping a damaged crate
+  leaves its place empty.
+- **Ferry** filters out inactive routes and those without enough seats
+  before ranking by increasing cost, then increasing changes. The first
+  three qualify for attempts. Success returns a code and cost pair.
+
+| Workflow | Author input | Core /6 by draw | Partial /2 | Exact /2 | Input bytes per draw | Draft bytes |
+|---|---|---|---|---|---|---|
+| Orchard | Plain | 6, 6 | 2 | 0 | 44,265 | 6067, 6848 |
+| Orchard | Automatic | 6, 6 | 2 | 2 | 45,042 | 7787, 7058 |
+| Ferry | Plain | 4, 5 | 2 | 0 | 44,330 | 6748, 7090 |
+| Ferry | Automatic | 6, 6 | 2 | 2 | 45,099 | 7290, 7082 |
+
+[Observed] **Orchard was inconclusive.** Both plain pages omitted the
+full-tie rule. Both core readers inferred stable sorting and predicted
+the winner correctly. Separate readers given only the exact swap
+described the right outcomes conditionally but declined to predict a
+winner. Both automatic pages explained stability and both exact swaps
+passed. FD-7 counts two retained perfect core scores and no core gain.
+
+[Observed] **Ferry qualified for wider development.** Both automatic
+drafts gained Q3 and the exact swap without losing a pass. The first
+also gained Q2 under joint grading. The plain reader wrote that the
+callback left the route unchanged and that no change by the reservation
+function was described. Graders split on whether that established the
+route stayed unchanged. Giving the baseline credit in a separate
+sensitivity check still yielded two improving draws. The recorded
+grades stand.
+
+[Observed] Graders agreed on 45/45 binary decisions for Orchard and
+44/45 for Ferry, including controls. Neither set of no-page controls
+earned a pass. Every page passed source navigation, Q5 location and
+behavior, and the callback uncertainty question. All four core readers in
+each workflow correctly identified whether the slice appeared. Orchard
+readers copied both displayed slices correctly. Ferry pages cited the
+exact line without displaying the slice, so transcription is undefined.
+
+Four drafts published per workflow. Orchard passed 687 mechanical checks
+and Ferry passed 596, with no refusals, failed checks or unrun checks.
+No coach ran. Independent source audits found no material falsehood
+under the stated assumptions of ordinary integers, fixed inputs and
+normally returning callbacks without mutation. Some diagrams showed
+only a single iteration. Readers had the accompanying prose.
+
+[Inferred] The most consistent gain was predicting an exact tie after
+reversing the input. A core answer alone can conceal whether the page
+explains stability. Keep that swap independent. These trials cannot
+separate reliance on the page from prior Python knowledge. Two draws
+per condition with agent contexts separated by instruction leave human
+benefit and generality unknown. Keep FD-6 experimental and v15 unchanged.
+
+The supplement added 777 UTF-8 bytes on Orchard and 769 on Ferry.
+Both preparations per workflow produced identical bytes. Each results
+tag retains both packets and hashes, reader and grading records, audit,
+trial and scorer report. Inspect each workflow separately.
+
+```sh
+git cat-file tag evidence/polaris-orchard-design
+git cat-file tag evidence/polaris-orchard-results
+git cat-file tag evidence/polaris-ferry-design
+git cat-file tag evidence/polaris-ferry-results
+```
