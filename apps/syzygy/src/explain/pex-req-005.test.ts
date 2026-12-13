@@ -78,13 +78,14 @@ describe('PEX-REQ-005: an output directory inside a repository, or not empty, is
 });
 
 describe('PEX-REQ-005: an accepted run writes only under its output directory and changes no repository', () => {
-  it('leaves the scratch area outside the output directory, and the subject refs, as they were', async () => {
+  it.each(['absent', 'empty'])('preserves scratch and subject refs with an initially %s output directory', async (initial) => {
     const { scratch, subject } = scratchWithSubject();
     const declaration = writeDeclaration(scratch);
     const recipe = writeRecipe(scratch);
     mkdirSync(join(scratch, 'runs'));
     const out = join(scratch, 'runs', 'run-1');
-    const before = listing(scratch);
+    if (initial === 'empty') mkdirSync(out);
+    const before = listing(scratch, out);
     const refsBefore = checkerGit(subject, 'for-each-ref', '--format=%(refname) %(objectname)');
     const result = await runExplain(
       ['--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration', declaration, '--budget', '1000', '--recipe', recipe],
