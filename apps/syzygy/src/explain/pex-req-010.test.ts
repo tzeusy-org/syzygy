@@ -14,12 +14,12 @@
 // The milestone's acceptance asks for one refused fixture per refusal class the run record names and one admitted fixture per
 // construct of the closed list: REFUSED holds the first, and the two COVERAGE pages and stylesheet hold every listed construct,
 // which the last browser row confirms against the list.
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SHIPPED_CONSTRUCTS, page, readText, runWithCandidate, type PublishedRun } from './publication-fixtures.testkit.js';
-import { filesUnder } from './fixtures.testkit.js';
+import { SHIPPED_CONSTRUCTS, writePublishingRecipe, writeStandIn, page, readText, runWithCandidate, type PublishedRun } from './publication-fixtures.testkit.js';
+import { dependencies, filesUnder, readJson, runExplain, scratchWithSubject, standInPolicy, writeDeclaration } from './fixtures.testkit.js';
 import { browserForRows, launchBrowser, openCaptured, prepareOffline, type Browser, type BrowserPage } from './site-browser.testkit.js';
 
 /** Synthetic markers, one per refused fixture: none may occur in any published file. */
@@ -203,14 +203,17 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
     expect(admitted).toEqual(['clean.html', 'coverage-html.html', 'coverage-svg.html', 'coverage.css']);
   });
 
-  it('refuses every page, visibly, when the recipe holds no closed list, and says why in the notice and record', async () => {
+  it('records the refused page and withholds the entire shell without a closed list (PEX-REQ-010, PEX-REQ-051)', async () => {
     const bare = await runWithCandidate({ 'clean.html': CLEAN }, { constructs: false });
+    expect(filesUnder(bare.site)).toEqual([]);
     expect(candidateOf(bare)['refused']).toEqual([
-      { path: 'clean.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: 'pages/clean.html' },
+      { path: 'clean.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: null },
     ]);
-    const notice = readText(join(bare.site, 'pages', 'clean.html'));
-    expect(notice).toContain('<h1>This page was refused at publication</h1>');
-    expect(notice).toContain('<h2>What was found</h2>\n<ul>\n<li>unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json</li>\n</ul>');
+    expect(bare.record['stop']).toMatchObject({ reason: 'recipe defect' });
+    expect(bare.record['files']).toEqual({ 'manifest.json': expect.any(String) });
+    expect(readJson(join(bare.out, 'manifest.json'))['pages']).toEqual([]);
+    const failed = (bare.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'shell-constructs' && check['result'] === 'failed');
+    expect(failed.map((check) => check['subject']).sort()).toEqual(['disclosure.html', 'evidence.html', 'index.html', 'pages/clean.html', 'shell.css', 'source.html']);
   });
 
   it('surfaces stylesheet construct refusal diagnostics in refusal notices and trust failures while leaking no refused marker bytes (syzygy-x0j4.43)', async () => {
@@ -287,6 +290,38 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
     expect(readText(join(crafted.site, 'pages', 'css-all.html'))).toContain('<li>unlisted-construct: through its stylesheet css-all.css: an unlisted value of display</li>');
     const shell = (crafted.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'shell-constructs');
     expect(shell.filter((check) => check['result'] !== 'passed')).toEqual([]);
+  });
+
+  it('withholds rejected shell files from staging and the final site, retaining the defect and accurate manifest (x0j4.47)', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const recipe = writePublishingRecipe(scratch);
+    const list = JSON.parse(readText(SHIPPED_CONSTRUCTS)) as { html: { elements: Record<string, string[]> } };
+    // Only generated pages use these constructs in this fixture.
+    for (const name of ['pre', 'section', 'caption']) delete list.html.elements[name];
+    writeFileSync(join(recipe, 'constructs.json'), JSON.stringify(list));
+    const standIn = writeStandIn(scratch, {
+      'claim.html': page('Claim', '<p data-pex-kind="declares" data-pex-ref="README.md#L1">Claim.</p>'),
+    });
+    const out = join(scratch, 'out');
+    const result = await runExplain([
+      '--repo', subject, '--commit', 'HEAD~1', '--out', out, '--declaration', writeDeclaration(scratch),
+      '--budget', '1000', '--recipe', recipe, '--stand-in', standIn,
+    ], dependencies(standInPolicy('fixture', () => ({ admit: true }))));
+    expect(result.status, result.stderr).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    const rejected = ['evidence.html', 'index.html', 'source.html'];
+    const checks = record['checks'] as { check: string; subject: string; result: string }[];
+    expect(checks.filter((check) => check.check === 'shell-constructs' && check.result === 'failed').map((check) => check.subject).sort()).toEqual(rejected);
+    expect(record['stop']).toMatchObject({ reason: 'recipe defect' });
+    expect(checks).toContainEqual(expect.objectContaining({ check: 'link', result: 'failed' }));
+    expect(record['candidates']).toMatchObject([{ trustFailures: expect.arrayContaining([expect.objectContaining({ class: 'link' })]) }]);
+    const kept = String(record['keptCandidate']);
+    expect(filesUnder(join(out, 'candidates', kept, 'site'))).toEqual(['pages/claim.html', 'shell.css']);
+    const retained = ['disclosure.html', 'pages/claim.html', 'shell.css'];
+    expect(filesUnder(join(out, 'site'))).toEqual(retained);
+    const manifest = readJson(join(out, 'manifest.json'));
+    expect((manifest['pages'] as { path: string }[]).map((file) => file.path)).toEqual(retained);
+    expect(Object.keys(record['files'] as object).sort()).toEqual(['manifest.json', ...retained.map((file) => `site/${file}`)]);
   });
 
   it('publishes an empty author result as an empty candidate whose contents say so, and records no refusal', async () => {

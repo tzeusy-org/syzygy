@@ -123,6 +123,8 @@ function decisionOf(screen: SourceScreen, file: SourceFile): SourceDecision {
     if (typeof decision !== 'object' || decision === null) return { admit: false, class: 'unclassifiable-excluded' };
     const { admit, class: withheldAs, redacted } = decision as { admit?: unknown; class?: unknown; redacted?: unknown };
     if (admit === true && (withheldAs === undefined || oneOf(CONTENT_CLASSES, withheldAs))) {
+      // A NUL body must stay excluded whole, even if a substitute screen would admit it or redact a span.
+      if (file.bytes.includes(0)) return { admit: false, class: 'unclassifiable-excluded' };
       if (redacted === undefined) return withheldAs === undefined ? { admit: true } : { admit: true, class: withheldAs };
       const checked = validRedacted(redacted);
       if (checked === undefined) return { admit: false, class: 'unclassifiable-excluded' };

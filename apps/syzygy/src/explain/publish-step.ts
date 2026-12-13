@@ -121,6 +121,7 @@ export async function writeSiteFiles(out: string, directory: string, files: Read
  * candidate's identity, the run published it already, and nothing is written. */
 export async function publishCandidate(input: {
   readonly out: string;
+  readonly commandPages: Readonly<Record<'source.html' | 'disclosure.html', string>>;
   readonly commit: string;
   readonly recipeIdentity: string | undefined;
   readonly constructs: ConstructList | { readonly fault: string };
@@ -136,7 +137,7 @@ export async function publishCandidate(input: {
 }): Promise<Publication> {
   const publication = publish({
     commit: input.commit, recipeIdentity: input.recipeIdentity, constructs: input.constructs, authored: input.authored, disclosure: input.disclosure,
-    source: input.source, provider: input.provider, ...(input.withheld === undefined ? {} : { withheld: input.withheld }),
+    commandPages: input.commandPages, source: input.source, provider: input.provider, ...(input.withheld === undefined ? {} : { withheld: input.withheld }),
   });
   if (input.known?.includes(publication.candidate) === true) return publication;
   // Every write goes through real directories under the output directory, made one level at a time and checked, and creates its

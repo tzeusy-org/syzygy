@@ -45,6 +45,17 @@ describe('PEX-REQ-020: every evidence reference resolves at the pinned commit, a
     references = ((run.record['candidates'] as Record<string, unknown>[])[0]!['evidenceReferences']) as Record<string, unknown>[];
   });
 
+  it('excludes a whole NUL file even when the stand-in admits it and the cited line has no NUL (x0j4.47)', async () => {
+    const subject = { first: { 'a.txt': 'PEX_NUL_MARKER\nline two\u0000' }, later: { 'a.txt': 'later' }, withhold: [] };
+    const checked = await runWithCandidate({
+      'claim.html': page('Claim', '<p data-pex-kind="declares" data-pex-ref="a.txt#L1">Claim.</p>'),
+    }, { subject });
+    expect(checked.record['admitted']).toEqual([]);
+    expect(checked.record['excluded']).toMatchObject([{ path: 'a.txt', class: 'unclassifiable-excluded' }]);
+    expect(checked.record['candidates']).toMatchObject([{ evidenceReferences: [{ result: 'fails', reason: 'excluded-content' }] }]);
+    expect(readText(join(checked.site, 'evidence.html'))).not.toContain('PEX_NUL_MARKER');
+  });
+
   it('pins the first commit, not the one the clone has checked out', () => {
     expect(run.result.status).toBe(0);
     expect(commit).toBe(checkerGit(run.subject, 'rev-parse', 'HEAD~1'));

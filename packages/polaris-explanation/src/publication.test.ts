@@ -38,7 +38,7 @@ describe('the shipped list reads, and a list that does not read admits nothing',
 
   it('refuses every authored file when the recipe states no list', () => {
     const published = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: undefined, constructs: { fault: 'the recipe holds no constructs.json' }, authored: [{ path: 'a.html', bytes: encode(page('<p>x</p>')) }] });
-    expect(published.refused).toEqual([{ path: 'a.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: 'pages/a.html' }]);
+    expect(published.refused).toEqual([{ path: 'a.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: null }]);
   });
 });
 
@@ -760,6 +760,19 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     ]);
   });
 
+  it('requires equivalent text independent of the drawing, even without readable labels (x0j4.47)', () => {
+    const svg = '<svg><text>Gamma</text> <text>Delta</text></svg>';
+    const figure = (body: string) => one(`<figure data-pex-figure=""><div data-pex-text-equivalent="">${body}</div></figure>`);
+    for (const body of [`<div>${svg}</div>`, '<svg></svg>  ']) {
+      const published = figure(body);
+      expect(textEquivalent(published)).toEqual([['pages/a.html#pex-figure-1', 'failed', 'the figure has no text equivalent']]);
+      expect(published.files['pages/a.html']).toContain('data-pex-check="text-equivalent"');
+      expect(published.route.map((stop) => stop.kind)).toEqual(['figure']);
+    }
+    expect(textEquivalent(figure(`${svg}Gamma`))).toEqual([['pages/a.html#pex-figure-1', 'failed', 'the text equivalent does not name "Delta"']]);
+    expect(textEquivalent(figure(`${svg}<p>Gam<em>ma</em> and Delta.</p>`))[0]?.[1]).toBe('passed');
+  });
+
   it('refuses a page holding a marked figure inside another, so the outer never borrows the inner\'s equivalent or labels (#1224 review S1)', () => {
     const inner = '<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text></svg><p data-pex-text-equivalent="">Alpha.</p></figure>';
     const nested = `<figure data-pex-figure=""><svg xmlns="http://www.w3.org/2000/svg"><text>Beta</text></svg>${inner}</figure>`;
@@ -834,6 +847,21 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     expect(published.checks.filter((check) => check.check === 'shell-constructs' && check.result === 'failed')).toEqual([]);
   });
 
+  it('keeps each failed reference and its evidence link in its own row group (x0j4.47)', () => {
+    const groups = ['thead', 'tbody', 'tfoot'];
+    const row = (tag: string) => `<${tag} data-pex-kind="declares" data-pex-ref="a#L1"><tr><td>Unsupported</td></tr></${tag}>`;
+    const published = one(`<table><caption data-pex-framing="">Summary</caption>${row('thead')}${row('tbody')}<tbody data-pex-framing=""><tr><td>Other</td></tr></tbody>${row('tfoot')}</table>`);
+    expect(published.refused).toEqual([]);
+    const text = published.files['pages/a.html']!;
+    for (const group of groups) {
+      const block = text.split(`<${group} `)[1]!.split(`</${group}>`)[0]!;
+      expect(block).toContain('data-pex-shell="evidence-route"');
+      expect(block).toContain('data-pex-check="reference"');
+    }
+    expect(text).toContain('Other</td>');
+    expect(text).toContain('Summary</caption>');
+  });
+
   it('places a start anchor in a description list\'s first grouped term, in an empty list as written, and refuses an empty row group\'s page (#1220 review N1)', () => {
     const published = one([
       '<dl data-pex-opening=""><div><dt data-pex-framing="">Term</dt><dd data-pex-framing="">Its meaning.</dd></div></dl>',
@@ -851,8 +879,9 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
   });
 
   it('refuses in place a page the shell\'s marks would make one admission refuses, and publishes the rest without it (x0j4.18 item 2)', () => {
-    const published = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [
-      { path: 'a.html', bytes: encode(page('<table data-pex-opening=""></table><p data-pex-kind="declares" data-pex-ref="src/a.py#L1">x</p>')) },
+    const source = { admitted: new Map([['src/admitted.py', encode('kept off the site')]]), excluded: new Set<string>() };
+    const published = publish({ ...SOURCELESS, source, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: [
+      { path: 'a.html', bytes: encode(page('<table data-pex-opening=""></table><p data-pex-kind="declares" data-pex-ref="src/a.py#L1">x</p><p data-pex-kind="declares" data-pex-ref="src/admitted.py#L1">z</p>')) },
       { path: 'b.html', bytes: encode(page('<section data-pex-opening=""><p data-pex-kind="declares" data-pex-ref="src/b.py#L1">y</p></section>')) },
     ] });
     expect(published.refused).toEqual([{
@@ -865,7 +894,17 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     ]);
     // The refused page leaves nothing on the route or the evidence page, and the next page's references are numbered from one.
     expect(published.route.map((stop) => stop.href)).toEqual(['pages/b.html#pex-opening-1', 'evidence.html#pex-ref-1']);
-    expect(published.evidenceReferences.map((ref) => [ref.id, ref.page])).toEqual([['pex-ref-1', 'pages/b.html']]);
+    expect(published.evidenceReferences.map((ref) => [ref.id, ref.page, ref.reference, ref.result])).toEqual([
+      ['pex-ref-1', 'pages/b.html', 'src/b.py#L1', 'fails'],
+      ['pex-ref-refused-1', 'pages/a.html', 'src/a.py#L1', 'fails'],
+      ['pex-ref-refused-2', 'pages/a.html', 'src/admitted.py#L1', 'resolves'],
+    ]);
+    expect(published.files['evidence.html']).not.toContain('src/a.py');
+    expect(published.files['evidence.html']).not.toContain('kept off the site');
+    expect(published.checks.filter((check) => check.check === 'reference').map((check) => [check.subject, check.result])).toEqual([
+      ['evidence.html#pex-ref-1', 'failed'], ['pages/a.html', 'failed'], ['pages/a.html', 'passed'],
+    ]);
+    expect(published.trustFailures.filter((failure) => failure.class === 'reference' && failure.subject === 'pages/a.html')).toHaveLength(1);
     expect(published.checks.filter((check) => check.check === 'shell-constructs').map((check) => [check.subject, check.result])).toEqual([
       ['evidence.html', 'passed'], ['index.html', 'passed'], ['pages/a.html', 'passed'], ['pages/b.html', 'passed'], ['shell.css', 'passed'],
     ]);
@@ -1163,21 +1202,22 @@ describe('refusal notices and refused-page trust failures surface safe structura
     expect(published.checks.filter((check) => check.check === 'shell-constructs' && check.result !== 'passed')).toEqual([]);
   });
 
-  it('surfaces the missing-constructs-list diagnostic in the refusal notice and trust failure, and records nothing refused for clean pages', () => {
+  it('records a malformed-list diagnostic, withholding even the refusal notice, and records nothing refused for clean pages', () => {
     const missingList = publish({
       ...SOURCELESS,
       disclosure: DISCLOSURE,
       commit: 'c',
       recipeIdentity: undefined,
-      constructs: { fault: 'the recipe holds no constructs.json' },
+      constructs: readConstructList(encode('{')),
       authored: [{ path: 'a.html', bytes: encode(page('<p>x</p>')) }],
     });
-    expect(missingList.files['pages/a.html']).toContain('<li>unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json</li>');
+    expect(missingList.files).toEqual({});
+    expect(missingList.commandPages).toEqual({});
     expect(missingList.trustFailures.filter((failure) => failure.class === 'refused-page')).toEqual([{
       class: 'refused-page',
       foundBy: 'check:publication',
       subject: 'pages/a.html',
-      detail: 'the page was refused (unlisted-construct): unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json',
+      detail: 'the page was refused (unlisted-construct): unlisted-construct: the recipe states no closed list: constructs.json is not JSON',
     }]);
 
     const clean = publish({
@@ -1190,6 +1230,17 @@ describe('refusal notices and refused-page trust failures surface safe structura
     });
     expect(clean.refused).toEqual([]);
     expect(clean.trustFailures.filter((failure) => failure.class === 'refused-page')).toEqual([]);
+  });
+
+  it('rejects every range of a NUL body even if handed as admitted source (x0j4.47)', () => {
+    const source = { admitted: new Map([['a', encode('PEX_MARKER_A\nPEX_MARKER_B\u0000')]]), excluded: new Set<string>() };
+    const claims = [1, 2].map((line) => `<p data-pex-kind="declares" data-pex-ref="a#L${line}">Claim</p>`);
+    const authored = [{ path: 'a.html', bytes: encode(page(claims.join(''))) }];
+    const published = publish({ ...SOURCELESS, source, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored });
+    expect(published.evidenceReferences.map((ref) => ref.reason)).toEqual(['excluded-content', 'excluded-content']);
+    expect(JSON.stringify(published)).not.toContain('PEX_MARKER');
+    expect(published.files['evidence.html']).toContain('excluded-content');
+    expect(published.files['evidence.html']).not.toContain('data-pex="cited-text"');
   });
 
   it('discloses the withheld line count on evidence.html for a redacted-span citation and fails a citation overlapping a withheld line', () => {
