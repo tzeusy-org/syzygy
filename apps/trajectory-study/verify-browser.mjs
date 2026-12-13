@@ -29,7 +29,7 @@ await withBrowserPage(chrome, async (page) => {
     evaluate(`{
     const field = document.querySelector(${JSON.stringify(selector)});
     field.selectedIndex = ${index};
-    field.dispatchEvent(new Event('change'));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
   }`);
   const search = (term) =>
     evaluate(`{
@@ -54,6 +54,13 @@ await withBrowserPage(chrome, async (page) => {
     await click('#after [data-jump="4"]');
     await click('#after [data-jump="4"]');
     assert.equal(await count('#after .node'), 2);
+    await evaluate("document.querySelector('.log-link').focus()");
+    await page.press('Enter');
+    assert.equal(await evaluate('document.activeElement.id'), 'view');
+    assert.match(await content('#work-log'), /Activity · Unknown/);
+    assert.doesNotMatch(await content('#work-log'), /Synthetic|0 (model |tool )?calls/);
+    assert.equal(await count('.token-grid'), 0);
+    await click('#modes [data-view="0"]');
     await click('#label-owner');
     await click('input[data-key=owner]');
     assert.equal(await count('#work button'), 10);
@@ -91,7 +98,7 @@ await withBrowserPage(chrome, async (page) => {
   async function layout() {
     for (const width of [320, 390, 760, 970, 1201, 1440, 1920]) {
       await page.setViewport(width, 860);
-      for (const view of [0, 1, 2, 3]) {
+      for (const view of [0, 1, 2, 3, 4]) {
         await click(`#modes [data-view="${view}"]`);
         assert.ok(
           await evaluate('document.documentElement.scrollWidth <= innerWidth'),
@@ -164,6 +171,82 @@ await withBrowserPage(chrome, async (page) => {
   await choose('#outcome', activation);
   await layout();
 
+  const totals = () =>
+    evaluate(
+      "Array.from(document.querySelectorAll('.log-totals dd'), d => d.firstChild.textContent)",
+    );
+  const pickCalls = async (label) => {
+    const index = await evaluate(
+      `Array.from(document.querySelector('#call-filter').options).findIndex(o => o.text === ${JSON.stringify(label)})`,
+    );
+    assert.ok(index >= 0, label);
+    await choose('#call-filter', index);
+  };
+  await choose('#date', 2);
+  await click('#modes [data-view="4"]');
+  assert.equal(await count('.run'), 1);
+  assert.match(await content('#work-log'), /Synthetic example/);
+  assert.deepEqual(await totals(), ['10,000', '1,230', '3,072', '512']);
+  assert.doesNotMatch(await content('#work-log'), /Atlas Pro|repeat invitations/);
+  await pickCalls('read_file');
+  await choose('#date', 3);
+  assert.equal(await selected(), provision);
+  await click('.log-link');
+  assert.equal(await content('#call-count'), '11 of 11 calls');
+  assert.match(await content('#work-log'), /Provision accounts.*example\.org\/a/);
+  assert.match(await content('.log-totals'), /3 runs · 5 model calls · 6 tool calls/);
+  assert.match(await content('.log-totals'), /Input includes cache reads and writes/);
+  assert.deepEqual(await totals(), ['46,400', '5,200', '25,408', '2,560']);
+  assert.match(await content('.log-totals [data-measure="cacheWrite"]'), /Partial · 4 of 5/);
+  assert.deepEqual(
+    await evaluate("Array.from(document.querySelectorAll('.run summary time:first-child'), t => t.dateTime)"),
+    ['2026-04-30T15:02:00.000Z', '2026-05-01T08:15:00.000Z', '2026-05-01T09:32:00.000Z'],
+  );
+  assert.equal(await count('.run[open]'), 1);
+  await evaluate("document.querySelector('.run + .run summary').focus()");
+  await page.press('Enter');
+  assert.equal(await count('.run[open]'), 2);
+  assert.equal(await content('.run[open] [data-measure="cacheWrite"]'), 'Unknown');
+  assert.equal(await content('.run:last-child .call:last-child [data-measure="cacheWrite"]'), '0');
+  assert.match(await content('.run[open] summary'), /UTC · 1 min 4 s.*failed/);
+  assert.match(await content('.run[open] .run-source'), /example-portfolio.*log-2/);
+  await pickCalls('All model calls');
+  assert.equal(await count('.call:not([hidden])'), 5);
+  assert.equal(await count('.call[data-kind="tool"]:not([hidden])'), 0);
+  await pickCalls('Example AI / Atlas Pro');
+  assert.equal(await content('#call-count'), '2 of 11 calls');
+  assert.equal(await count('.run:not([hidden])'), 2);
+  await pickCalls('run_tests');
+  assert.equal(await count('.call:not([hidden])'), 2);
+  assert.match(await content('.call:not([hidden])'), /run_tests.*failed/);
+  assert.match(await content('.call:not([hidden]) .call-meta'), /tool-4.*call-3/);
+  assert.deepEqual(await totals(), ['46,400', '5,200', '25,408', '2,560']);
+  await click(`#work [data-id="${verify}"]`);
+  assert.match(await content('#work-log'), /Activity · Unknown/);
+  assert.equal(await count('.run'), 0);
+  await click(`#work [data-id="${provision}"]`);
+  assert.equal(await content('#call-count'), '11 of 11 calls');
+
+  const sparse = await evaluate("JSON.parse(document.querySelector('#observations').textContent)[3]");
+  delete sparse.digest;
+  sparse.focus = provision;
+  const item = sparse.items.find((w) => w.uri === provision);
+  item.runs[0].events = [];
+  await page.navigate(renderFixture([sparse]));
+  await click('.log-link');
+  assert.match(await content('.log-totals'), /Call details supplied for 2 of 3 runs/);
+  await pickCalls('All tool calls');
+  assert.equal(await count('.run:not([hidden])'), 2);
+  await pickCalls('All calls');
+  assert.equal(await count('.run:not([hidden])'), 3);
+  item.runs = [item.runs[0]];
+  await page.navigate(renderFixture([sparse]));
+  await click('.log-link');
+  assert.match(await content('#work-log'), /No call details supplied/);
+  assert.doesNotMatch(await content('#work-log'), /0 (model |tool )?calls/);
+  assert.deepEqual(await totals(), ['Unknown', 'Unknown', 'Unknown', 'Unknown']);
+
+  await page.navigate(app);
   // A browser-only fixture adds a work edge between the namesakes. An alias
   // join would turn it into a self-loop and remove both ends together.
   const fixture = await evaluate("JSON.parse(document.querySelector('#observations').textContent)[3]");
@@ -195,5 +278,5 @@ await withBrowserPage(chrome, async (page) => {
   assert.match(await content('#work'), /match 2 of 2/);
 });
 console.log(
-  'Both profiles passed browser checks for navigation, filters, scenarios, plan evidence and layout.',
+  'Both profiles passed browser checks for navigation, filters, scenarios, plan evidence, work logs and layout.',
 );

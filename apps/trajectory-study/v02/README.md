@@ -1,5 +1,7 @@
 # Persistent atlas study • 0.2
 
+Open the [work log](WORK-LOG.md) for per-item model calls, cache usage and tool activity. Try **Provision accounts** in the synthetic May examples.
+
 [Observed] This is the working subset of the [proposal](../v02-proposal/README.md).
 The [study catalog](study.json) contains two migrated Butlers slices and two
 synthetic examples. The [older builder](../CONTRACT.md) still accepts profile 1.

@@ -23,22 +23,22 @@
     "file": "before.nt",
     "identity": "example-portfolio",
     "synthetic": true,
-    "capture": "https://example.org/s1",
+    "capture": "https://example.org/log-s1",
     "issuers": [
       "https://example.org/a",
       "https://example.org/b"
     ],
-    "digest": "a5e253dc4e5c5edfe202c7294de14984c62cf7e5f314ea7ec5034200c50c5993"
+    "digest": "17cf362d5828ca3e527396a8e84b916d964f1f90f81ce7209dd9c617399a94a8"
   },
   {
     "file": "after.nt",
     "identity": "example-portfolio",
     "synthetic": true,
-    "capture": "https://example.org/s2",
+    "capture": "https://example.org/log-s2",
     "issuers": [
       "https://example.org/a",
       "https://example.org/b"
     ],
-    "digest": "556937fe7ac55933a39c75dcd69c180129db0ee978250077ab11df3b58520dbf"
+    "digest": "7cbdd6425a912620b8423e944b8af87d37feb0c057902ce275134c46fd4664aa"
   }
 ]
