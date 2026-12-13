@@ -131,6 +131,9 @@ describe('PEX-REQ-031: the site gives one representative journey, with its branc
   });
 
   it('fails a site with neither a journey nor an Unknown in its place, marked in the contents page\'s route section (falsifier)', async () => {
+    const bodyOnly = THREE['journey.html'].replace(' data-pex-journey=""', '').replace('<body>', '<body data-pex-journey="">');
+    const bodyRun = await runWithCandidate({ ...THREE, 'journey.html': bodyOnly }, { subject: SUBJECT });
+    expect(checksOf(bodyRun)[0]?.slice(0, 2)).toEqual(['index.html#pex-check-journey', 'failed']);
     const run = await runWithCandidate(NEITHER, { subject: SUBJECT });
     const detail = 'the site marks no journey, and no Unknown stands in its place: no element carries data-pex-journey';
     expect(checksOf(run)).toEqual([['index.html#pex-check-journey', 'failed', detail]]);

@@ -8,7 +8,7 @@
 //   and no opening at all, is a failed opening check.
 // - The journey is the element marked `data-pex-journey`; the site gives one. It holds a named input (`data-pex-input`), two or
 //   more steps (`data-pex-step`) and a named outcome (`data-pex-outcome`), in that order, each a block that carries a kind and
-//   holds text. After its outcome, on the journey's page or on a page a reader reaches by links from the opening's page, the
+//   holds text. After its outcome, on the journey's page or on a page a reader reaches by following links onward from the journey, the
 //   site holds a block marked `data-pex-branch` or `data-pex-limit` that carries a kind and holds text, or the fixed
 //   no-branch-or-limit form. In its place the author may give a block of kind *Unknown* with its reason, and nothing else is
 //   asked of it. The journey stands on the opening's page or on a page the opening's page links to. Anything else, and no
@@ -62,17 +62,27 @@ function kindOf(element: ElementNode): StatementKind | undefined {
   return kind !== undefined && !has(element, 'data-pex-framing') ? kind : undefined;
 }
 
-const isFraming = (element: ElementNode): boolean => has(element, 'data-pex-framing') && !has(element, 'data-pex-kind');
-
-/** The marked blocks inside `element`, itself included, in document order. */
-function blocksIn(page: ContractPage, element: ElementNode): ElementNode[] {
-  const inside = new Set(descendantsOrSelf(element));
-  return page.statements.blocks.filter((block) => inside.has(block));
+/** Read text where it occurs: an unmarked paragraph before a declaration cannot be skipped, and text after it cannot
+ * make the enclosing section come first. Framing owns its text but may contain independently marked blocks. */
+function firstBlock(element: ElementNode, framed = false): ElementNode | undefined {
+  if (element.namespace === 'html' && has(element, 'data-pex-kind')) return element;
+  const framing = framed || (element.namespace === 'html' && has(element, 'data-pex-framing'));
+  for (const child of element.children) {
+    if (child.kind === 'text' && !framing && /[^\t\n\f\r ]/u.test(child.text)) return element;
+    if (child.kind === 'element') {
+      const first = firstBlock(child, framing);
+      if (first !== undefined) return first;
+    }
+  }
+  return undefined;
 }
 
 /** Every element marked `name` across the pages, in reading order, with its page. */
 function marked(pages: readonly ContractPage[], name: string): { page: ContractPage; element: ElementNode }[] {
-  return pages.flatMap((page) => [...descendantsOrSelf(page.body)].filter((element) => element.namespace === 'html' && has(element, name)).map((element) => ({ page, element })));
+  // Publication lists route stops below the body, never the body itself.
+  return pages.flatMap((page) => [...descendantsOrSelf(page.body)]
+    .filter((element) => element !== page.body && element.namespace === 'html' && has(element, name))
+    .map((element) => ({ page, element })));
 }
 
 const hasReason = (page: ContractPage, block: ElementNode): boolean =>
@@ -81,9 +91,14 @@ const hasReason = (page: ContractPage, block: ElementNode): boolean =>
 /** The opening check (PEX-REQ-030). */
 export function checkOpening(pages: readonly ContractPage[]): ContractResult {
   const opening = marked(pages, 'data-pex-opening')[0];
-  if (opening === undefined) return { check: 'opening', result: 'failed', detail: 'the site marks no opening: no element carries data-pex-opening' };
+  if (opening === undefined) {
+    const detail = pages.some((page) => has(page.body, 'data-pex-opening'))
+      ? 'data-pex-opening on the body gives no route stop: mark an element inside the body'
+      : 'the site marks no opening: no element carries data-pex-opening';
+    return { check: 'opening', result: 'failed', detail };
+  }
   const { page, element } = opening;
-  const first = blocksIn(page, element).find((block) => !isFraming(block));
+  const first = firstBlock(element);
   const failed = (detail: string): ContractResult => ({ check: 'opening', result: 'failed', detail, at: { page: page.site, element: first ?? element } });
   if (first === undefined) return failed('the opening holds no block of a kind, so it states no purpose and does not say that none is declared');
   const kind = kindOf(first);
@@ -111,7 +126,12 @@ export function checkOpening(pages: readonly ContractPage[]): ContractResult {
 export function checkJourney(pages: readonly ContractPage[]): ContractResult {
   const journeys = marked(pages, 'data-pex-journey');
   const journey = journeys[0];
-  if (journey === undefined) return { check: 'journey', result: 'failed', detail: 'the site marks no journey, and no Unknown stands in its place: no element carries data-pex-journey' };
+  if (journey === undefined) {
+    const detail = pages.some((page) => has(page.body, 'data-pex-journey'))
+      ? 'data-pex-journey on the body gives no route stop: mark an element inside the body'
+      : 'the site marks no journey, and no Unknown stands in its place: no element carries data-pex-journey';
+    return { check: 'journey', result: 'failed', detail };
+  }
   const { page, element } = journey;
   const unmet: string[] = [];
   if (journeys.length > 1) unmet.push(`the site marks ${journeys.length} journeys, where it gives one`);
@@ -124,11 +144,11 @@ export function checkJourney(pages: readonly ContractPage[]): ContractResult {
   const inputs = inside.filter((inner) => has(inner, 'data-pex-input'));
   const steps = inside.filter((inner) => has(inner, 'data-pex-step'));
   const outcomes = inside.filter((inner) => has(inner, 'data-pex-outcome'));
-  const first = blocksIn(page, element).find((block) => !isFraming(block));
   const failed = (): ContractResult => ({ check: 'journey', result: 'failed', detail: unmet.join('; '), at: { page: page.site, element } });
 
   // No journey given: an Unknown with its reason stands in its place.
   if (inputs.length + steps.length + outcomes.length === 0) {
+    const first = firstBlock(element);
     if (first !== undefined && kindOf(first) === 'unknown' && hasReason(page, first)) {
       if (unmet.length > 0) return failed();
       return { check: 'journey', result: 'passed', detail: 'no journey is given: an Unknown with its reason stands in its place' };
@@ -138,7 +158,9 @@ export function checkJourney(pages: readonly ContractPage[]): ContractResult {
   }
 
   const input = inputs[0];
-  const outcome = outcomes.at(-1);
+  const outcome = outcomes[0];
+  if (inputs.length > 1) unmet.push(`the journey names ${inputs.length} starting inputs, where it gives one`);
+  if (outcomes.length > 1) unmet.push(`the journey names ${outcomes.length} outcomes, where it gives one`);
   const empty = (inner: ElementNode): boolean => words(textOf(inner)) === '';
   if (input === undefined || empty(input)) unmet.push('the journey names no starting input (data-pex-input)');
   else if (kindOf(input) === undefined) unmet.push('the journey\'s input carries no kind of statement: it is a block of a kind, never framing');
@@ -149,22 +171,25 @@ export function checkJourney(pages: readonly ContractPage[]): ContractResult {
   if (kindless > 0) unmet.push(`${kindless === 1 ? 'a step carries' : `${kindless} steps carry`} no kind of statement: each step is a block of a kind, never framing`);
   const blank = steps.filter(empty).length;
   if (blank > 0) unmet.push(`${blank === 1 ? 'a step holds' : `${blank} steps hold`} no text`);
-  const before = (left: ElementNode, right: ElementNode): boolean => left.open.start < right.open.start;
-  if (input !== undefined && steps.some((step) => !before(input, step))) unmet.push('a step stands before the journey\'s input');
-  if (outcome !== undefined && steps.some((step) => !before(step, outcome))) unmet.push('a step stands after the journey\'s outcome');
+  const before = (left: ElementNode, right: ElementNode): boolean => (left.close ?? left.open).end <= right.open.start;
+  const overlap = (left: ElementNode, right: ElementNode): boolean => !before(left, right) && !before(right, left);
+  if (input !== undefined && steps.some((step) => overlap(input, step))) unmet.push('a step overlaps the journey\'s input');
+  else if (input !== undefined && steps.some((step) => before(step, input))) unmet.push('a step stands before the journey\'s input');
+  if (outcome !== undefined && steps.some((step) => overlap(step, outcome))) unmet.push('a step overlaps the journey\'s outcome');
+  else if (outcome !== undefined && steps.some((step) => before(outcome, step))) unmet.push('a step stands after the journey\'s outcome');
+  if (steps.some((step, index) => index > 0 && !before(steps.at(index - 1)!, step))) unmet.push('one journey step contains another');
 
-  // After the outcome: a branch or limit block of a kind, with text, or the fixed form; on the journey's page after the outcome,
-  // or on another page a reader reaches by links from the opening's page.
-  const reachable = new Set<string>();
-  const queue = opening === undefined ? [] : [opening.page.site];
-  while (queue.length > 0) {
-    const next = queue.shift()!;
-    if (reachable.has(next)) continue;
-    reachable.add(next);
-    queue.push(...(pages.find((one) => one.site === next)?.linksTo ?? []));
+  // The opening-to-journey link was checked above. Follow the route onward from the journey, without backtracking
+  // through the opening. On the journey page itself a block must start after the complete outcome.
+  const reachable = new Set<string>([page.site]);
+  const links = new Map(pages.map((one) => [one.site, one.linksTo]));
+  for (const site of reachable) {
+    for (const target of links.get(site) ?? []) {
+      if (target !== opening?.page.site) reachable.add(target);
+    }
   }
   const after = (candidate: { page: ContractPage; element: ElementNode }): boolean => candidate.page.site === page.site
-    ? outcome === undefined || candidate.element.open.start > (outcome.close ?? outcome.open).end
+    ? outcome !== undefined && before(outcome, candidate.element)
     : reachable.has(candidate.page.site);
   const isBlock = (candidate: { page: ContractPage; element: ElementNode }): boolean =>
     candidate.page.statements.blocks.includes(candidate.element) && kindOf(candidate.element) !== undefined && !empty(candidate.element);
