@@ -2,7 +2,16 @@
 
 Open the [work log](v02/WORK-LOG.md) for per-item model calls, cache usage and tool activity. Try **Provision accounts** in the synthetic May examples.
 
-Open [index.html](index.html) locally in a browser. The file works offline, has no external dependencies and keeps filter choices in browser history for reload. The two Butlers captures are historical. The May examples are synthetic. Start on the strategic atlas. Select work and open the roadmap to follow its prerequisites and dependents. Use the workbench to remove a blocker hypothetically. The comparison follows you back to the atlas and text ledger until you clear it, select different work or change snapshots. Changing snapshots keeps the selected work if its resolved identity recurs. Otherwise the new capture opens at its starting item.
+Open [index.html](index.html) locally in a browser. The file works offline, has no external dependencies and keeps filter choices in browser history for reload. The two Butlers captures are historical. The May examples are synthetic. Start on **Overview**. Select work and open the roadmap to follow its prerequisites and dependents. Use the workbench to remove a blocker hypothetically. The comparison follows you back to the atlas and text ledger until you clear it, select different work or change snapshots. Changing snapshots keeps the selected work if its resolved identity recurs. Otherwise Overview highlights the highest count for its opening measure when available. The other views return to the starting item in Atlas.
+
+## Where could a change matter most?
+
+On December 7, start with **Capability admissions**. Ten items depend on it directly. Choose **Furthest reach** to follow **Database authority** through the chain to twelve distinct items. Select a well to see which outcome links it reaches. **Trace links** opens the immediate neighborhood and **Test a change** opens a local what-if comparison.
+
+- Arrows point from prerequisite to dependent. Depth scales with the square root of the count relative to the largest count on this map. Read the number for an exact comparison. The layout keeps prominent items apart. Distance has no time or effort meaning.
+- Read across the dependency heat map from work to its prerequisites. The number is the shortest path length. Each downstream item counts once even when paths converge or cycle.
+- Filters dim surrounding work. Counts and paths still use the supplied slice, only 13 of 902 items on December 7. Outcome links show possible exposure. They cannot establish a delivery date.
+- Choose synthetic May 2 for hourly activity. Select a colored hour to find work with recorded calls, then open its work log. Blank hours have no reports. The historical captures lack call evidence.
 
 [Explore the v0.2 ontology proposal](v02-proposal/README.md) for identity across captures, board-specific status and outcome exposure. The [persistent atlas](v02/README.md) uses the study subset of v0.2.
 
