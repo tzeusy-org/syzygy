@@ -49,7 +49,9 @@ await withBrowserPage(chrome, async (page) => {
     assert.match(await content('.destinations'), /2 of 2 linked items in reach/);
     assert.equal(await count('[data-lens=calls]'), 0);
     const positions = () =>
-      evaluate("Array.from(document.querySelectorAll('.pin'), p=>p.dataset.pick+'='+p.style.left).sort()");
+      evaluate(
+        "Array.from(document.querySelectorAll('.pin'), p=>p.dataset.pick+'='+p.style.left+','+p.style.top).sort()",
+      );
     const direct = await positions();
     await click('.rank-jump');
     assert.deepEqual(await positions(), direct);
@@ -268,6 +270,16 @@ await withBrowserPage(chrome, async (page) => {
 
   await page.navigate(app);
   await page.setViewport(390, 667);
+  assert.equal(await count('#map-pick option'), 13);
+  assert.ok(await evaluate("document.querySelector('#map-pick').offsetWidth > 0"));
+  const offer = await evaluate(
+    "Array.from(document.querySelector('#map-pick').options).findIndex(o=>o.text==='Offer recurring answers')",
+  );
+  assert.ok(offer >= 0);
+  await choose('#map-pick', offer);
+  assert.equal(await content('.insight h2'), 'Offer recurring answers');
+  assert.equal(await evaluate('document.activeElement.id'), 'map-pick');
+  await click('.ranking button');
   for (const measure of ['reach', 'direct']) {
     await click('[data-lens=' + measure + ']');
     await evaluate("document.querySelector('#terrain').scrollIntoView({block:'center'})");
