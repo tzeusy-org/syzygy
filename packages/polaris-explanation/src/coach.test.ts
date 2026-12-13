@@ -139,6 +139,7 @@ function recordOf(assessments: readonly AssessmentRecord[], escalations: readonl
   return {
     ...opened,
     candidates: ['c-1', 'c-2'].map((identity) => ({
+      renderedVisibility: { unknown: 'fixture' },
       identity, origin: 'stand-in', provider: { unknown: 'a stand-in' }, authored: [], refused: [], evidenceReferences: [], route: [], trustFailures: [], dimensions: [],
     })),
     assessments,

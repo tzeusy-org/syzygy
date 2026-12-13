@@ -11,6 +11,7 @@ const KEPT = 'k'.repeat(64);
 const PAGES = ['pages/index.html', 'pages/journey.html'];
 
 const candidate = (trustFailures: CandidateRecord['trustFailures'] = []): CandidateRecord => ({
+  renderedVisibility: { unknown: 'fixture' },
   identity: KEPT, origin: 'stand-in', provider: { unknown: 'a stand-in' }, authored: [], refused: [], evidenceReferences: [],
   route: [{ kind: 'opening', href: 'pages/index.html#pex-opening-1', label: 'Opening' }, { kind: 'journey', href: 'pages/journey.html#step-1', label: 'Journey' }],
   trustFailures, dimensions: [],

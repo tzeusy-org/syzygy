@@ -101,6 +101,8 @@ describe('admission refuses by class', () => {
     ['an evidence reference on an SVG title', page('<svg xmlns="http://www.w3.org/2000/svg"><title data-pex-ref="a.py#L1">x</title></svg>'), ['unlisted-construct']],
     ['text in an SVG desc inside a cited group', page('<svg xmlns="http://www.w3.org/2000/svg"><g data-pex-ref="a.py#L1"><desc>x</desc></g></svg>'), ['unlisted-construct']],
     ['text in an SVG title inside a label', page('<svg xmlns="http://www.w3.org/2000/svg"><text>a<title>x</title></text></svg>'), ['unlisted-construct']],
+    ['an SVG description in an uncited claim', page('<p data-pex-kind="inference"><svg xmlns="http://www.w3.org/2000/svg"><desc>x</desc></svg></p>'), ['unlisted-construct']],
+    ['an SVG title in a qualification', page('<p data-pex-framing=""><span data-pex-condition=""><svg xmlns="http://www.w3.org/2000/svg"><title>x</title></svg></span></p>'), ['unlisted-construct']],
     ['text in an SVG title inside a cited paragraph', page('<p data-pex-ref="a.py#L1">a <svg xmlns="http://www.w3.org/2000/svg"><title>x</title></svg></p>'), ['unlisted-construct']],
     ['a title attribute on a statement', page('<p data-pex-kind="inference" title="x">a</p>'), ['unlisted-construct']],
     ['a title attribute on a qualification', page('<p data-pex-framing="">a <span data-pex-condition="" title="x">b</span></p>'), ['unlisted-construct']],
@@ -271,6 +273,7 @@ describe('the value rules judge an SVG attribute as the CSS a browser reads it a
   it.each([
     ['a transparent fill', svg('<text x="1" y="15" fill="transparent">Hidden</text>'), 'unlisted-construct: a transparent colour in fill on <text>'],
     ['a transparent fill spelled with a reference', svg('<text x="1" y="15" fill="&#116;ransparent">Hidden</text>'), 'unlisted-construct: a transparent colour in fill on <text>'],
+    ['a tiny SVG font', svg('<text font-size="0.001">Hidden</text>'), 'unlisted-construct: a subpixel size in font-size on <text>'],
     ['a fill with an alpha digit', svg('<text x="1" y="15" fill="#0000">Hidden</text>'), 'unlisted-construct: a colour with an alpha channel in fill on <text>'],
     ['a zero font size', svg('<text x="1" y="15" font-size="0">Hidden</text>'), 'unlisted-construct: a zero size in font-size on <text>'],
     ['a zero scale', svg('<text x="1" y="15" transform="scale(0)">Hidden</text>'), 'unlisted-construct: a zero scale in transform on <text>'],
@@ -296,6 +299,8 @@ describe('the value rules close the residuals a stylesheet rule can name', () =>
   // #1203 review S3: the residuals the reviewer found that one value names alone. A colour equal to a background set elsewhere,
   // a tiny but non-zero size and a one-pixel box whose content overflows stay residuals (publication.ts and the evidence record).
   it.each([
+    ['a subpixel font', 'p { font-size: 0.001px; }', 'a subpixel size in font-size'],
+    ['a subpixel width', 'p { max-width: 0.0001px; }', 'a subpixel size in max-width'],
     ['a zero line height', 'p { line-height: 0; }', 'a zero size in line-height'],
     ['zero grid tracks', 'main { display: grid; grid-template-columns: 0 0; }', 'a zero track in grid-template-columns'],
     ['repeated zero grid tracks', 'main { display: grid; grid-template-columns: repeat(3, 0px); }', 'a zero track in grid-template-columns'],
@@ -314,11 +319,11 @@ describe('the #1205 review: what an authored page or stylesheet may not do to th
   const sheetDetails = (css: string): string[] => judgeStylesheet(encode(css), list).map((finding) => `${finding.class}: ${finding.detail}`);
 
   it('refuses a selector naming a shell mark or a shell id, in any case (B1)', () => {
-    expect(sheetDetails('main p [data-pex-shell="failed-check"] { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [data-pex-shell]']);
-    expect(sheetDetails('[DATA-PEX-CHECK] { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [data-pex-check]']);
-    expect(sheetDetails('#pex-check-1 { color: #ffffff; }')).toEqual(["reserved-for-shell: a selector naming an id with the shell's prefix pex-"]);
-    expect(sheetDetails('[id="PEX-check-1"] { color: #ffffff; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [id]']);
-    expect(sheetDetails('span { color: #ffffff; } #mine { color: #333333; }')).toEqual([]);
+    expect(sheetDetails('main p [data-pex-shell="failed-check"] { color: #112233; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [data-pex-shell]']);
+    expect(sheetDetails('[DATA-PEX-CHECK] { color: #112233; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [data-pex-check]']);
+    expect(sheetDetails('#pex-check-1 { color: #112233; }')).toEqual(["reserved-for-shell: a selector naming an id with the shell's prefix pex-"]);
+    expect(sheetDetails('[id="PEX-check-1"] { color: #112233; }')).toEqual(['reserved-for-shell: a selector naming the shell\'s attribute [id]']);
+    expect(sheetDetails('span { color: #112233; } #mine { color: #333333; }')).toEqual([]);
   });
 
   it('admits the shell\'s own stylesheet, whose pins on its marks are the only !important a stylesheet may carry (B1)', () => {
@@ -374,7 +379,9 @@ describe('the #1205 review: what an authored page or stylesheet may not do to th
   it('refuses a rule whose text colour equals its own background, however each is spelled (S3)', () => {
     expect(sheetDetails('p { color: white; background-color: #fff; }')).toEqual(['unlisted-construct: a text colour equal to its background in one rule']);
     expect(sheetDetails('p { color: #000000; background-color: rgb(0, 0, 0); }')).toEqual(['unlisted-construct: a text colour equal to its background in one rule']);
-    expect(sheetDetails('p { color: #ffffff; } main { background-color: #ffffff; }')).toEqual([]);
+    expect(sheetClasses('p { color: #ffffff; } main { background-color: #ffffff; }')).toEqual(['unlisted-construct']);
+    expect(sheetClasses('p { color: white; }')).toEqual(['unlisted-construct']);
+    expect(sheetClasses('p { color: white; background-color: #123; font-size: 0.875rem; width: calc(100% - 0.5px); }')).toEqual([]);
     expect(sheetDetails('p { color: #1b1b1b; background-color: #ffffff; }')).toEqual([]);
   });
 
@@ -917,7 +924,7 @@ describe('the publication checks the 2026-12-08 audit found escaping (syzygy-x0j
     ]);
     expect(published.trustFailures.map((failure) => [failure.class, failure.subject, failure.detail])).toEqual([
       ...['X.HTML', 'sub/x.html', 'x.htm'].map((path) => [
-        'refused-page', path, 'the page was refused for its name, which publication does not admit, so no notice stands in its place: unlisted-file',
+        'refused-page', path, 'the page was refused for its name, so its notice belongs in the contents: unlisted-file',
       ]),
       // No page is published, so the site has no opening and no journey (x0j4.6.1).
       ['opening-or-journey', 'index.html#pex-check-opening', 'the site marks no opening: no element carries data-pex-opening'],

@@ -348,7 +348,7 @@ const DRAWING_NAMES: ReadonlySet<string> = new Set(['aria-label', 'aria-labelled
  *   check resolved it;
  * - a quotation (`data-pex-quote`) on an element that carries no evidence reference of its own: the conventions quote on the
  *   element that carries both, and no check would compare the quotation with any source;
- * - an SVG `<title>` or `<desc>` that carries a mark, or that holds text inside a cited element or inside an SVG text: a browser
+ * - an SVG `<title>` or `<desc>` that carries a mark, or that holds text inside a cited element, claim block or SVG text: a browser
  *   does not render it, so the cited statement or label would be claimed and unseen;
  * - a `title` attribute on an element carrying a claim's mark, or on any element inside a statement's block: its words are seen
  *   only on hover (conventions.md, "Qualifications");
@@ -360,7 +360,7 @@ const DRAWING_NAMES: ReadonlySet<string> = new Set(['aria-label', 'aria-labelled
  *   caption and text equivalent;
  * - any mark on an SVG `<defs>` or `<marker>` or inside one, and any SVG text inside one: a browser draws neither where it
  *   stands, so a cited statement or a label there would be claimed and unseen (the #1235 review S1).
- * A plain `<title>` naming a drawing that no reference cites, and a `title` or an announced name outside every claim, are admitted. */
+ * A plain `<title>` naming an uncited figure drawing, and a `title` or an announced name outside every claim, are admitted. */
 function judgeUnseenMarks(element: ElementNode, context: UnseenContext, list: ConstructList, findings: Finding[]): void {
   const where = safeElement(element, list);
   const has = (name: string): boolean => attributeOf(element, name) !== undefined;
@@ -386,8 +386,9 @@ function judgeUnseenMarks(element: ElementNode, context: UnseenContext, list: Co
     const worded = /\S/u.test(textOf(element.children));
     if (pexMarks.length > 0) {
       findings.push({ class: 'unlisted-construct', detail: `${markPhrase} on an SVG ${where}, which a browser does not render` });
-    } else if (worded && (context.cited || context.inSvgText)) {
-      const why = context.cited ? 'inside an element that carries an evidence reference' : 'inside an SVG text, whose label the checks read';
+    } else if (worded && (context.cited || context.inSvgText || context.markedBy === 'block')) {
+      const why = context.cited ? 'inside an element that carries an evidence reference'
+        : context.inSvgText ? 'inside an SVG text, whose label the checks read' : 'inside a claim or qualification';
       findings.push({ class: 'unlisted-construct', detail: `text in an SVG ${where} ${why}: a browser does not render it, so it would be claimed and unseen` });
     }
   }
@@ -618,9 +619,9 @@ function colourKey(value: string): string {
   return named;
 }
 
-/** A rule whose text colour equals its own background colour, however each is spelled (#1205 review S3). A colour equal to a
- * background set by another rule or on another element is a residual: it needs the cascade. */
-function equalColours(declarations: readonly Declaration[]): Finding[] {
+/** Refuse same-rule matches and white text without its own background on the white shell.
+ * Other rules and inheritance may still change the contrast. Admission does not compute the cascade. */
+function textColours(declarations: readonly Declaration[]): Finding[] {
   const findings: Finding[] = [];
   const rules = new Map<number, { color?: string; background?: string }>();
   for (const declaration of declarations) {
@@ -632,6 +633,8 @@ function equalColours(declarations: readonly Declaration[]): Finding[] {
   for (const entry of rules.values()) {
     if (entry.color !== undefined && entry.color === entry.background) {
       findings.push({ class: 'unlisted-construct', detail: 'a text colour equal to its background in one rule' });
+    } else if (entry.color === '#ffffff' && entry.background === undefined) {
+      findings.push({ class: 'unlisted-construct', detail: 'white text without a background in the same rule on the white shell' });
     }
   }
   return findings;
@@ -677,7 +680,15 @@ function valueRules(declaration: Declaration): string[] {
     }
     if (call.name === 'calc' && !CALC_ALLOWED.has(declaration.property)) refused.push('calc() outside a width or height');
   }
-  if (SIZES.has(declaration.property) && declaration.numbers.some((number) => Number.parseFloat(number) === 0)) refused.push('a zero size');
+  if (SIZES.has(declaration.property)) {
+    if (declaration.numbers.some((number) => Number.parseFloat(number) === 0)) refused.push('a zero size');
+    // Only direct sizes. A fractional term in calc() need not imply a fractional result.
+    // SVG accepts bare user units. In CSS only line-height takes a unitless multiplier.
+    const token = declaration.value.trim();
+    const size = Number.parseFloat(token);
+    const pixels = /px$/iu.test(token) || (Number.isFinite(Number(token)) && declaration.property !== 'line-height');
+    if (pixels && size > 0 && size < 1) refused.push('a subpixel size');
+  }
   if (TRACKS.has(declaration.property)) {
     const zeros = declaration.numbers.filter((number) => Number.parseFloat(number) === 0).length;
     const minima = declaration.calls.filter((call) => call.name === 'minmax' && Number.parseFloat(call.arguments.split(',')[0]!.trim()) === 0).length;
@@ -722,7 +733,7 @@ export function judgeStylesheet(bytes: Uint8Array, list: ConstructList, writer: 
     }
   }
   judgeDeclarations(use, list.css, list.shellOnly.css, writer, findings);
-  findings.push(...equalColours(use.declarations));
+  findings.push(...textColours(use.declarations));
   return findings;
 }
 

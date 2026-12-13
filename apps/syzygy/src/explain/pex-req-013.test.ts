@@ -15,7 +15,7 @@ import { filesUnder, sha256Hex } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
 import { page, readHtml, readText, runWithCandidate, walk, type PublishedRun } from './publication-fixtures.testkit.js';
 import {
-  browserForRows, focusRingPixels, launchBrowser, nextNavigation, openCaptured, prepareOffline, styleExpression, type Browser, type BrowserPage,
+  browserForRows, focusRingPixels, inkPixels, launchBrowser, nextNavigation, openCaptured, prepareOffline, styleExpression, type Browser, type BrowserPage,
 } from './site-browser.testkit.js';
 
 const FIGURE = (name: string, ref: string): string => [
@@ -78,7 +78,10 @@ describe('PEX-REQ-013: the capability\'s own offline and keyboard checks', () =>
       ['keyboard', 'evidence.html#pex-ref-2', 'passed'],
       ['keyboard', 'evidence.html#pex-ref-3', 'passed'],
     ]);
-    expect((run.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures']).toEqual([]);
+    const clean = (run.record['candidates'] as Record<string, unknown>[])[0]!;
+    expect(clean['renderedVisibility']).toEqual({ unknown: expect.stringMatching(/static/u) });
+    expect((run.record['checks'] as Record<string, unknown>[]).some((check) => check['result'] === 'not-run')).toBe(false);
+    expect(clean['trustFailures']).toEqual([]);
   });
 
   it('records a page that loads a stylesheet the site lacks as a failed offline check and a trust failure naming the resource', async () => {
@@ -187,6 +190,38 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
       expect(await tab.evaluate(`document.querySelector('td a').getAttribute('href')`)).toMatch(/^\.\.\/evidence\.html#pex-ref-/u);
     });
   }, 60_000);
+
+  it('refuses white text on the shell and collapsed equivalents, keeping visible text and static results separate', async () => {
+    const candidate = await runWithCandidate({
+      ...FILES,
+      'look.css': FILES['look.css'] + 'figure { background-color: #ffffff; } figure p { color: #ffffff; }',
+      'tiny.html': FILES['b-detail.html'].replace('look.css', 'tiny.css'),
+      'tiny.css': 'figure p { font-size: 0.001px; }',
+    });
+    const record = (candidate.record['candidates'] as Record<string, unknown>[])[0]!;
+    const failures = record['trustFailures'] as Record<string, unknown>[];
+    expect(failures.filter((failure) => failure['class'] === 'refused-page').map((failure) => failure['subject']))
+      .toEqual(['pages/a-opening.html', 'pages/b-detail.html', 'pages/tiny.html']);
+    await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(join(run.site, 'pages/a-opening.html')).href + '#pex-text-1');
+      const box = await tab.evaluate<{ x: number; y: number; width: number; height: number }>(`(() => {
+        const text = document.querySelector('[data-pex-text-equivalent] p');
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const rect = range.getBoundingClientRect();
+        return { x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height };
+      })()`);
+      expect(await inkPixels(tab, box)).toBeGreaterThan(0);
+      // Negative control for the browser oracle, independent of the admission result.
+      await tab.evaluate("document.querySelector('[data-pex-text-equivalent] p').style.color = 'white'");
+      expect(await inkPixels(tab, box)).toBe(0);
+      expect(await tab.evaluate(`(() => {
+        const text = document.querySelector('[data-pex-text-equivalent] p');
+        text.style.cssText = 'font-size: 0.001px';
+        return text.getBoundingClientRect().height;
+      })()`)).toBe(0);
+    });
+  });
 
   it('loads every published page offline with no failed load and no request outside the site', async () => {
     const pages = htmlFiles(run.site);

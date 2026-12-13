@@ -30,12 +30,12 @@
 //   capability cannot run a browser, so these checks are static. They stand in for the browser's behaviour as far as admission
 //   narrows what a page can do: no load from elsewhere, no script, no authored tabindex, no hiding property (display:none, visibility,
 //   opacity, overflow, position), no author focus style, and the core's value rules (no transparent or translucent colour, no
-//   zero font size, width, height, line height or grid track, no negative value, no reversed direction, no background in the
+//   zero sizes or tracks, no subpixel lengths for sizes or unpaired white text, no negative value, no reversed direction, no background in the
 //   text's own colour; on an SVG presentation attribute, read decoded as a browser reads it, the same rules, and no transform
 //   that flattens, no viewBox of no width or height and no `fill="none"` on text). They are not proof. What still passes them
 //   (#1203 review S3; a rule whose text colour equals its own background is refused since #1205 review S3): a text colour equal
-//   to a background set by another rule or on another element; a size tiny but not zero
-//   (`font-size: 0.001px`, `max-width: 0.0001px`); a one-pixel box whose content overflows onto its neighbours (`height: 1px`);
+//   to a background set by another rule or on another element; a small relative size
+//   (`font-size: 0.001em`); a one-pixel box whose content overflows onto its neighbours (`height: 1px`);
 //   a calc() width that comes to zero; `fill: none` set on text by a stylesheet rule; an SVG transform or position that moves
 //   text outside its drawing; a neighbour's background painted over the white inner band of the focus ring where it meets the
 //   ring's outline colour; an authored block moved off the page (a large margin), which takes the shell's marks inside it along
@@ -48,7 +48,7 @@
 //   an authored alignment is at the start or `safe`, and a vertical-align a keyword, so no overflow and no mark lands before
 //   the page's start or far from its line (#1205 second recheck). The
 //   conformance test's browser sweep (PEX-REQ-013) is the oracle for loads and focus, and compares the
-//   ring's pixels on the outline's own colour; no browser row checks the other residuals.
+//   ring's pixels on the outline's own colour; the browser rows also probe white-on-white text. The run records uninspected visibility separately.
 //
 // Evidence, links and kinds (PEX-REQ-020 to 022, 033, 034; syzygy-x0j4.4.4):
 // - Every evidence reference is resolved against the source the run admitted at the pinned commit (`evidence.ts`), never a
@@ -98,7 +98,7 @@ export interface RefusedFile {
   readonly classes: readonly RefusalClass[];
   /** What was found, one line each; never the refused content itself. */
   readonly found: readonly string[];
-  /** Where the notice stands in the site, or null when no notice can be published. */
+  /** Path of a replacement page, or null for a contents-only refusal or a withheld notice. */
   readonly notice: string | null;
 }
 
@@ -1020,7 +1020,7 @@ export function publish(input: PublicationInput): Publication {
     } else if (READS_AS_PAGE.test(path)) {
       // A page refused for its name has no place in the site to hold a notice: the contents name it, and it is a refused page all
       // the same (syzygy-x0j4.18). Its subject is the authored path, since it is published nowhere.
-      into.trustFailures.push({ class: 'refused-page', foundBy: 'check:publication', subject: path, detail: `the page was refused for its name, which publication does not admit, so no notice stands in its place: ${classes.join(', ')}` });
+      into.trustFailures.push({ class: 'refused-page', foundBy: 'check:publication', subject: path, detail: `the page was refused for its name, so its notice belongs in the contents: ${classes.join(', ')}` });
     }
   };
   const refuse = (path: string, findings: readonly Finding[], page: boolean): void => refuseIn(classified, path, findings, page);
