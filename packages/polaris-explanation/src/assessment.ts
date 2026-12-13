@@ -106,7 +106,7 @@ export type AssessmentRecord = ValidAssessment | InvalidAssessment;
 export type ReturnedAssessment =
   | { readonly bytes: Uint8Array }
   /** Withheld whole by screening as generated text (PEX-REQ-002), with the whole file's digest. */
-  | { readonly withheld: string; readonly sha256: string }
+  | { readonly withheld: string; readonly sha256: string | Unknown }
   /** Not read: absent, not a regular file, or past the bound; with why. */
   | { readonly unread: string };
 

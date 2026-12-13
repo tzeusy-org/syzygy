@@ -339,7 +339,7 @@ function validateTrackedSymlinks(
  * strictly relative, matching its pinned git blob on disk byte for byte, and resolving step by step inside the pinned tree and
  * outside `.git` to a tracked file or tracked directory without dangling, leaving the tree even transiently, or cycling; and a
  * walk of the working tree, `.git` left out, must find exactly the pinned tree's files and tracked symbolic links, each matching
- * its blob at the pinned commit, and nothing else: no untracked or ignored file, no changed or missing entry, no untracked
+ * its blob and Git mode at the pinned commit, and nothing else: no untracked or ignored file, no changed or missing entry, no untracked
  * symbolic link or other entry, and a submodule's directory empty. The walk reads the files and links themselves, never git's
  * index, so neither an index flag (assume-unchanged, skip-worktree), a filter nor an fsmonitor can hide a change. Git only names
  * the pin, lists its tree and reads pinned symlink blobs, as `readPinnedTree` runs it; nothing in the clone is written or run
@@ -365,6 +365,7 @@ export async function viewOfClone(clone: string, commit: string): Promise<CloneV
   const listing = await runGit(clone, ['ls-tree', '-r', '-z', '--full-tree', commit]);
   if (listing.code !== 0) return { fault: `the tree of ${commit} cannot be read`, detail: listing.stderr };
   const blobs = new Map<string, string>();
+  const executable = new Set<string>();
   const symlinks = new Map<string, string>();
   const submodules = new Set<string>();
   for (const entry of parseTree(listing.stdout)) {
@@ -372,9 +373,19 @@ export async function viewOfClone(clone: string, commit: string): Promise<CloneV
     const key = entry.pathBytes.toString('latin1');
     if (entry.type === 'commit') submodules.add(key);
     else if (entry.type === 'blob' && entry.mode === '120000') symlinks.set(key, entry.oid);
-    else if (entry.type === 'blob' && (entry.mode === '100644' || entry.mode === '100755')) blobs.set(key, entry.oid);
-    else return { fault: `the tree of ${commit} holds an entry that is neither a file, a symbolic link nor a submodule` };
+    else if (entry.type === 'blob' && (entry.mode === '100644' || entry.mode === '100755')) {
+      blobs.set(key, entry.oid);
+      if (entry.mode === '100755') executable.add(key);
+    } else return { fault: `the tree of ${commit} holds an entry that is neither a file, a symbolic link nor a submodule` };
   }
+  const trackedDirs = new Set<string>();
+  const addParents = (key: string): void => {
+    const parts = key.split('/');
+    if (parts.includes('.git')) return;
+    for (let i = 1; i < parts.length; i++) trackedDirs.add(parts.slice(0, i).join('/'));
+  };
+  for (const key of blobs.keys()) addParents(key);
+  for (const key of symlinks.keys()) addParents(key);
   const symlinkTargets = new Map<string, Buffer>();
   let resolvedSymlinks: ReadonlyMap<string, ResolvedSymlink> = new Map();
   if (symlinks.size > 0) {
@@ -389,18 +400,12 @@ export async function viewOfClone(clone: string, commit: string): Promise<CloneV
       }
       symlinkTargets.set(key, bytes);
     }
-    const trackedDirs = new Set<string>();
-    const addParents = (key: string): void => {
-      const parts = key.split('/');
-      if (parts.includes('.git')) return;
-      for (let i = 1; i < parts.length; i++) trackedDirs.add(parts.slice(0, i).join('/'));
-    };
-    for (const key of blobs.keys()) addParents(key);
-    for (const key of symlinks.keys()) addParents(key);
     const validated = validateTrackedSymlinks(blobs, symlinks, symlinkTargets, trackedDirs);
     if ('fault' in validated) return validated;
     resolvedSymlinks = validated.resolved;
   }
+  // A gitlink needs its parent directories on disk, but grants no additional symbolic link targets.
+  for (const key of submodules) addParents(key);
   const seen = new Set<string>();
   const seenSymlinks = new Set<string>();
   const walk = async (relative: Buffer | undefined): Promise<string | undefined> => {
@@ -416,11 +421,14 @@ export async function viewOfClone(clone: string, commit: string): Promise<CloneV
           if ((await readdir(full)).length > 0) return "a submodule's directory in the working tree is not empty";
           continue;
         }
+        if (!trackedDirs.has(key)) return 'the working tree holds a directory the pinned commit does not track (untracked or ignored)';
         const found = await walk(entry);
         if (found !== undefined) return found;
       } else if (stats.isFile()) {
         const oid = blobs.get(key);
         if (oid === undefined) return 'the working tree holds a file the pinned commit does not track (untracked or ignored)';
+        // Git tracks the owner's execute bit, even when core.fileMode hides a change from the index.
+        if (((stats.mode & 0o100) !== 0) !== executable.has(key)) return 'a tracked file has a different executable bit from the pinned commit';
         if (blobId(await readFile(full), oid) !== oid) return 'a tracked file in the working tree differs from its blob at the pinned commit';
         seen.add(key);
       } else if (stats.isSymbolicLink()) {

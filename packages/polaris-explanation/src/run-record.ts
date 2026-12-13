@@ -17,12 +17,12 @@ import type { Declaration } from './declaration.js';
 import { usageTotals, type UsageTotals } from './loop.js';
 import { relationshipRecords, type RelationshipRecord } from './relationships.js';
 import type { LoopRecord, RoundRecord } from './rounds.js';
-import type { CheckResult, EvidenceReference, RefusedFile, RouteStop, TrustFailure } from './publication.js';
+import type { CheckResult, EvidenceReference, RefusedFile, RouteStop, TrustFailure, WithheldItem } from './publication.js';
 import { discloseRawRead, type Disclosure } from './disclosure.js';
 import type { SendRecord, Withdrawal } from './egress.js';
 import type { AttemptRecord, StepRole } from './session.js';
 import type { AdmittedFile, ExcludedFile } from './source-preparation.js';
-import { isUnknown, unknownBecause, type StopReason, type Unknown, type UnreadReason } from './vocabulary.js';
+import { isUnknown, unknownBecause, type StopReason, type Unknown } from './vocabulary.js';
 
 export const RUN_RECORD_FORMAT = 'polaris-explanation/run-record/1';
 
@@ -42,20 +42,7 @@ export interface RunConfiguration {
 
 /** A generated item withheld whole: a file's body (kept as the withheld marker alone, where it stood) or its name (the file not
  * kept), from what a session handed back or the run built to hand over (PEX-REQ-002). No span is redacted. */
-export interface GeneratedRedaction {
-  readonly attempt: string;
-  /** Where the item stood: the file's path under the attempt's directory, or the withheld marker when the name is the item. */
-  readonly file: string;
-  readonly item: 'body' | 'name';
-  readonly class: 'excluded-artifact' | 'unclassifiable-excluded';
-  /** The whole file's content digest, never a digest of a matched part or of a name alone. */
-  readonly sha256: string;
-  /** The ids of the declared policy's detectors that matched the item (the policy's `matchAction.retainedFields` keeps
-   * `detectorId`); empty when the item was withheld because it could not be screened. Never the matched text or its place. */
-  readonly detectors: readonly string[];
-  /** Present when the item was withheld without being read (x0j4.16): why. Its digest is then '' (no byte of it was read). */
-  readonly unread?: UnreadReason;
-}
+export type GeneratedRedaction = WithheldItem & { readonly attempt: string };
 
 /** Where a published candidate's result came from (task 1.17): a stand-in's recorded result, or a session started on the
  * installed agent tool. */

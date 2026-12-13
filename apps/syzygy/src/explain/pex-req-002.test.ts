@@ -305,6 +305,13 @@ describe("PEX-REQ-002: the subject's own policy file is data, never policy", () 
 describe('PEX-REQ-002: a missing or unusable policy stops the run before it reads source', () => {
   it.each([
     ['removed', (scratch: string) => join(scratch, 'removed-policy.json'), 'cannot be read (ENOENT)'],
+    ['with non-list classification rules', (scratch: string) => {
+      const policy = JSON.parse(policyFileBytes().toString('utf8')) as { publicSourceScope: { contentClassification: { rules: unknown } } };
+      policy.publicSourceScope.contentClassification.rules = { invalid: PLANTED_ASSIGNMENT };
+      const file = join(scratch, 'bad-rules.json');
+      writeFileSync(file, JSON.stringify(policy));
+      return file;
+    }, 'cannot be used'],
     ['declared with no detector', (scratch: string) => {
       const emptied = JSON.parse(policyFileBytes().toString('utf8')) as { detectors: unknown[]; publicSourceScope: { scopeDetectors: { detectors: unknown[] } } };
       emptied.detectors = [];
@@ -312,7 +319,7 @@ describe('PEX-REQ-002: a missing or unusable policy stops the run before it read
       const file = join(scratch, 'emptied-policy.json');
       writeFileSync(file, JSON.stringify(emptied));
       return file;
-    }, 'cannot be used: the policy detectors do not compile: secret policy declares no detectors'],
+    }, 'cannot be used'],
   ])('policy %s: stopped evidence or access blocked, with no commit resolved and no source admitted', async (_case, policyAt, why) => {
     const { scratch, args } = scratchWith(SUBJECT);
     const out = join(scratch, 'out');
@@ -320,7 +327,10 @@ describe('PEX-REQ-002: a missing or unusable policy stops the run before it read
     const result = await runExplain(args(out), declaredDependencies(undefined, file));
     expect(result.status).toBe(0);
     const record = readJson(join(out, 'run-record.json'));
-    expect(record['screeningPolicy']).toEqual({ identity: { unknown: `the declared policy ${file} ${why}` } });
+    const identity = existsSync(file) ? sha256Hex(readFileSync(file)) : { unknown: `the declared policy ${file} ${why}` };
+    expect(record['screeningPolicy']).toEqual({ identity });
+    expect(record['classificationPolicy']).toEqual({ identity });
+    expect((record['stop'] as { detail: string }).detail).toContain(why);
     expect((record['stop'] as { reason: string }).reason).toBe('evidence or access blocked');
     const notReached = { unknown: 'not reached: the run stopped first (evidence or access blocked)' };
     expect((record['subject'] as { commit: unknown }).commit).toEqual(notReached);
@@ -540,7 +550,7 @@ describe('PEX-REQ-002: an item of a result that intake does not read is withheld
     };
     expect((await runExplain(args(out), declaredDependencies(sessions))).status).toBe(0);
     expect(readJson(join(out, 'run-record.json'))['redactions']).toEqual([
-      { attempt: 'author-1', file: 'n1000.txt', item: 'body', class: 'unclassifiable-excluded', sha256: '', detectors: [], unread: 'past-the-file-limit' },
+      { attempt: 'author-1', file: 'n1000.txt', item: 'body', class: 'unclassifiable-excluded', sha256: { unknown: 'past-the-file-limit' }, detectors: [], unread: 'past-the-file-limit' },
     ]);
     expect(existsSync(join(out, 'candidates/author-1/n1000.txt'))).toBe(false);
   });
@@ -567,7 +577,7 @@ describe('PEX-REQ-002: an item of a result that intake does not read is withheld
     expect(result.status).toBe(0);
     const record = readJson(join(out, 'run-record.json'));
     expect(record['redactions']).toEqual([
-      { attempt: 'author-1', file: 'big.html', item: 'body', class: 'unclassifiable-excluded', sha256: '', detectors: [], unread: 'past-the-byte-limit' },
+      { attempt: 'author-1', file: 'big.html', item: 'body', class: 'unclassifiable-excluded', sha256: { unknown: 'past-the-byte-limit' }, detectors: [], unread: 'past-the-byte-limit' },
     ]);
     const candidate = (record['candidates'] as Record<string, unknown>[])[0]!;
     const failures = candidate['trustFailures'] as { class: string; foundBy: string; subject: string; detail: string }[];

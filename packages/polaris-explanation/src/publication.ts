@@ -104,18 +104,17 @@ export interface RefusedFile {
 
 /** An item of the candidate's author result that the run's secret screening withheld before publication (the run record's
  * redaction entry for it): a file's body, which stands as the withholding marker, or a file's name, whose file was not kept. */
-export interface WithheldItem {
+export type WithheldItem = {
   readonly item: 'body' | 'name';
   /** The authored path for a body; for a name, the marker, since the name itself is withheld. */
   readonly file: string;
   readonly class: WithholdingClass;
-  /** The whole item's digest, as the run record names it. */
-  readonly sha256: string;
-  /** The ids of the detectors that matched; empty when the item could not be screened. */
+  /** The ids of the detectors that matched, never matched text or its place. */
   readonly detectors: readonly string[];
-  /** Why the item was withheld without being read, when it was not read: then its digest is ''. */
-  readonly unread?: UnreadReason;
-}
+} & (
+  | { readonly sha256: string; readonly unread?: never }
+  | { readonly sha256: Unknown; readonly unread: UnreadReason }
+);
 
 /** An authored file publication found withheld by screening, and where its notice stands (null when no notice can be published). */
 export interface WithheldFile {
@@ -830,10 +829,13 @@ function withheldNotice(name: string, item: WithheldItem, disclosure: Disclosure
   const where = item.class === 'excluded-artifact'
     ? ' Where in the page it matched is Unknown: for an item withheld whole the declared policy keeps the detector ids and no position, so no line is recorded.'
     : '';
+  const digest = item.unread === undefined
+    ? `The author's page had the digest <code>${wrappingText(item.sha256)}</code>.`
+    : 'The page digest is Unknown because the file was not read.';
   return shellPage(`Withheld by screening: ${name}`, `../${SHELL_STYLESHEET}`, [
     `<main ${SHELL_ATTRIBUTE}="withheld">`,
     '<h1>This page was withheld by secret screening</h1>',
-    `<p>The page <code>${wrappingText(name)}</code> that the author wrote was withheld whole before publication, because ${wrappingText(withheldBecause(item))}. Nothing of it is published or kept, and it was not judged or refused by publication. The author's page had the digest <code>${wrappingText(item.sha256)}</code>.${detectors} The run record names the page, its digest and the detectors; the matched text is recorded nowhere.${where}</p>`,
+    `<p>The page <code>${wrappingText(name)}</code> that the author wrote was withheld whole before publication, because ${wrappingText(withheldBecause(item))}. Nothing of it is published or kept, and it was not judged or refused by publication. ${digest}${detectors} The run record names the page, its digest and the detectors; the matched text is recorded nowhere.${where}</p>`,
     `<p><a href="../${ENTRY_PAGE}">Contents of this explanation</a></p>`,
     '</main>',
   ].join('\n'), disclosure, authorship);

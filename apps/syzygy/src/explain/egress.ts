@@ -425,8 +425,9 @@ export function openPreparedRun(state: RunState): PreparedRun {
           const read = unread === undefined ? await readBounded(path.join(returned, ...entry.path.split('/')), left, seen.get(entry.path)) : undefined;
           const bytes = read instanceof Uint8Array ? read : undefined;
           if (bytes === undefined) {
+            const reason = unread ?? (read === 'not-a-file' ? 'not-a-regular-file' : 'past-the-byte-limit');
             redactions.push({
-              attempt, file: recordedName(entry.path), item: 'body', class: 'unclassifiable-excluded', sha256: '', detectors: [], unread: unread ?? (read === 'not-a-file' ? 'not-a-regular-file' : 'past-the-byte-limit'),
+              attempt, file: recordedName(entry.path), item: 'body', class: 'unclassifiable-excluded', sha256: { unknown: reason }, detectors: [], unread: reason,
             });
             continue;
           }

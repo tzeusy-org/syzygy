@@ -242,7 +242,7 @@ describe.each(ARMS)('each reader that walks passes what it saw, so a directory s
     expect(swapped.done()).toBe(true);
     expect(filesUnder(join(out, 'candidates/author-1'))).toEqual(['index.html']);
     expect(readJson(join(out, 'run-record.json'))['redactions']).toEqual([
-      { attempt: 'author-1', file: 'd/page.html', item: 'body', class: 'unclassifiable-excluded', sha256: '', detectors: [], unread: 'not-a-regular-file' },
+      { attempt: 'author-1', file: 'd/page.html', item: 'body', class: 'unclassifiable-excluded', sha256: { unknown: 'not-a-regular-file' }, detectors: [], unread: 'not-a-regular-file' },
     ]);
     expect(holdersOf(out, OUTSIDE)).toEqual([]);
   });
@@ -348,7 +348,7 @@ describe('a walk holds each directory where it saw it, so one swapped for a link
     const record = readJson(join(run.out, 'run-record.json'));
     expect((record['attempts'] as Record<string, unknown>[]).map((entry) => entry['end'])).toEqual(['completed']);
     expect(record['redactions']).toEqual([
-      { attempt: 'author-1', file: 'd', item: 'body', class: 'unclassifiable-excluded', sha256: '', detectors: [], unread: 'not-a-regular-file' },
+      { attempt: 'author-1', file: 'd', item: 'body', class: 'unclassifiable-excluded', sha256: { unknown: 'not-a-regular-file' }, detectors: [], unread: 'not-a-regular-file' },
     ]);
     expect(holdersOf(run.out, OUTSIDE)).toEqual([]);
   });
@@ -392,7 +392,7 @@ describe('a walk holds each directory where it saw it, so one swapped for a link
     expect(swapped.done()).toBe(true);
     expect(filesUnder(join(run.out, 'candidates/author-1'))).toEqual(['index.html']);
     expect(readJson(join(run.out, 'run-record.json'))['redactions']).toEqual([
-      { attempt: 'author-1', file: 'd', item: 'body', class: 'unclassifiable-excluded', sha256: '', detectors: [], unread: 'not-a-regular-file' },
+      { attempt: 'author-1', file: 'd', item: 'body', class: 'unclassifiable-excluded', sha256: { unknown: 'not-a-regular-file' }, detectors: [], unread: 'not-a-regular-file' },
     ]);
     expect(holdersOf(run.out, OUTSIDE)).toEqual([]);
   });

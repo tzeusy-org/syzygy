@@ -23,10 +23,25 @@ describe('the author\'s view is given only on a clone whose working tree is the 
     expect(await viewOfClone(clone, pin)).toEqual({ view: realpathSync(clone) });
   });
 
-  it('accepts an empty directory, which holds no file', async () => {
+  it('refuses an empty untracked directory even below a tracked one', async () => {
     const { clone, pin } = clean();
-    mkdirSync(join(clone, 'empty'));
-    expect(await viewOfClone(clone, pin)).toEqual({ view: realpathSync(clone) });
+    mkdirSync(join(clone, 'docs', 'empty'));
+    expect(await viewOfClone(clone, pin)).toEqual({ fault: 'the working tree holds a directory the pinned commit does not track (untracked or ignored)' });
+  });
+
+  it('checks the executable bit in both directions even when Git ignores mode changes', async () => {
+    const { clone, pin } = clean();
+    checkerGit(clone, 'config', 'core.fileMode', 'false');
+    const file = join(clone, 'src', 'main.py');
+    const changed = { fault: 'a tracked file has a different executable bit from the pinned commit' };
+    chmodSync(file, 0o755);
+    expect(await viewOfClone(clone, pin)).toEqual(changed);
+    checkerGit(clone, 'update-index', '--chmod=+x', 'src/main.py');
+    checkerGit(clone, 'commit', '-q', '-m', 'executable');
+    const next = checkerGit(clone, 'rev-parse', 'HEAD');
+    expect(await viewOfClone(clone, next)).toEqual({ view: realpathSync(clone) });
+    chmodSync(file, 0o644);
+    expect(await viewOfClone(clone, next)).toEqual(changed);
   });
 
   it('reads a file name that is not UTF-8 by its bytes', async () => {
@@ -48,7 +63,7 @@ describe('the author\'s view is given only on a clone whose working tree is the 
     ['an untracked file in an untracked directory', (clone: string) => {
       mkdirSync(join(clone, 'build'));
       writeFileSync(join(clone, 'build', 'out.bin'), 'built\n');
-    }, 'the working tree holds a file the pinned commit does not track (untracked or ignored)'],
+    }, 'the working tree holds a directory the pinned commit does not track (untracked or ignored)'],
     ['a changed tracked file', (clone: string) => writeFileSync(join(clone, 'src', 'main.py'), "print('changed')\n"),
       'a tracked file in the working tree differs from its blob at the pinned commit'],
     ['a changed tracked file git is told to assume unchanged', (clone: string) => {
@@ -59,7 +74,7 @@ describe('the author\'s view is given only on a clone whose working tree is the 
     ['a git directory below the top, as a nested clone leaves', (clone: string) => {
       mkdirSync(join(clone, 'src', '.git'));
       writeFileSync(join(clone, 'src', '.git', 'HEAD'), 'ref: refs/heads/main\n');
-    }, 'the working tree holds a file the pinned commit does not track (untracked or ignored)'],
+    }, 'the working tree holds a directory the pinned commit does not track (untracked or ignored)'],
     ['a missing tracked file', (clone: string) => rmSync(join(clone, 'docs', 'guide.md')),
       'a tracked file of the pinned commit is missing from the working tree'],
     ['an untracked symbolic link', (clone: string) => symlinkSync('/etc/hostname', join(clone, 'link')),

@@ -90,7 +90,7 @@ export interface ExplainIo {
 
 /** A screen for the subject's files and, from the declared policy, the policy itself, which also screens generated text and
  * classifies content; a stand-in screen comes without it, and then no generated text passes and no class is recorded. */
-export type PolicyLoad = { readonly screen: SourceScreen; readonly policy?: DeclaredPolicy } | { readonly unreadable: string };
+export type PolicyLoad = { readonly screen: SourceScreen; readonly policy?: DeclaredPolicy } | { readonly unreadable: string; readonly identity?: string };
 
 /** What a session step answers: blocked, with why; why it leaves nothing to publish; the attempt whose kept result the run
  * publishes, and where that result came from; or nothing. */
@@ -523,8 +523,8 @@ async function prepare(
   // The policy, before any source is read (PEX-REQ-002).
   const policy = await deps.loadScreeningPolicy();
   if ('unreadable' in policy) {
-    const unread = unknownBecause(policy.unreadable);
-    await write({ ...current(), screeningPolicy: { identity: unread }, classificationPolicy: { identity: unread } });
+    const identity = policy.identity ?? unknownBecause(policy.unreadable);
+    await write({ ...current(), screeningPolicy: { identity }, classificationPolicy: { identity } });
     if ('fault' in declaration) return { blocked: declaration.fault, ...recipeRead };
     return { blocked: `the screening policy cannot be read: ${policy.unreadable}`, ...recipeRead };
   }

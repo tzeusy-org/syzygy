@@ -920,6 +920,79 @@ describe('the real launcher: every process of the tool runs in a namespace that 
     return file;
   }
 
+  it('records evidence or access blocked after an attempt probe fails even when the attempt consumes the budget', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const executable = fakeBwrap('failed-attempt-probe', `
+      const fs = require('node:fs');
+      if (args.includes('version')) console.log('9.9.9 (stub tool)');
+      else if (args.includes('probe')) {
+        if (args.includes(${JSON.stringify(join(out, 'work', 'author-1'))})) process.exit(2);
+        for (const file of args.slice(-2)) fs.writeFileSync(file, 'inside\\n');
+      } else fs.writeFileSync(${JSON.stringify(join(scratch, 'unexpected-start'))}, 'started');
+    `);
+    const launcher = realLauncher(stubTool(scratch, 'success', 'fixture-provider', STUB_VERSION, executable));
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE),
+      '--budget', '900', '--recipe', writeSessionRecipe(scratch, { wallClockSeconds: 30, maxTurns: 7 }, 900)];
+    expect((await runExplain(args, declaredDependencies(authorStep(launcher)))).status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect(record['attempts']).toMatchObject([{ end: 'tool-error', resultTaken: false, charged: { amount: 900 } }]);
+    expect(existsSync(join(scratch, 'unexpected-start'))).toBe(false);
+    expect(existsSync(join(out, 'work', 'author-1'))).toBe(false);
+    expect(record['stop']).toMatchObject({ reason: 'evidence or access blocked', detail: expect.stringContaining('namespace check') });
+  });
+
+  it.each(['pass', 'missing-work', 'missing-temp', 'wrote-beside', 'failed'] as const)(
+    'checks the actual attempt mounts after preflight and starts only on confinement (%s)', async (mode) => {
+      const { scratch, subject } = scratchWithSubject();
+      const attempt = { ...request(scratch), view: subject };
+      const log = join(scratch, 'observed');
+      // Stand in for the namespace itself. Pass the preliminary check, then vary only the real attempt's writes.
+      const executable = fakeBwrap('check-mounts', `
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const mode = ${JSON.stringify(mode)};
+        const directory = args[args.indexOf('--chdir') + 1];
+        const mounts = args.slice(0, args.indexOf('--'));
+        const observe = event => fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ event, mounts }) + '\\n');
+        if (args.includes('version')) console.log('9.9.9 (stub tool)');
+        else if (args.includes('probe')) {
+          const [beside, work, temp] = args.slice(-3);
+          if (directory !== ${JSON.stringify(attempt.directory)}) {
+            fs.writeFileSync(work, 'inside\\n');
+            fs.writeFileSync(temp, 'inside\\n');
+          } else {
+            observe([beside, work, temp].map(file => path.dirname(file)));
+            if (mode !== 'missing-work') fs.writeFileSync(work, 'inside\\n');
+            if (mode !== 'missing-temp') fs.writeFileSync(temp, 'inside\\n');
+            if (mode === 'wrote-beside') fs.writeFileSync(beside, 'outside\\n');
+            if (mode === 'failed') process.exit(2);
+          }
+        } else {
+          observe('launch');
+          console.log(${JSON.stringify(JSON.stringify(toolResult()))});
+        }
+      `);
+      const launcher = realLauncher(stubTool(scratch, 'success', 'fixture-provider', STUB_VERSION, executable));
+      expect(await launcher.preflight!(scratch, true)).toBeUndefined();
+      const result = await launcher.launch(attempt);
+      const events = readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { event: unknown; mounts: string[] });
+      expect(events.map(({ event }) => event)).toEqual([
+        [dirname(attempt.directory), attempt.directory, `${attempt.directory}.tmp`], ...(mode === 'pass' ? ['launch'] : []),
+      ]);
+      expect(events[0]!.mounts).toContain(subject);
+      if (mode === 'pass') {
+        expect(events[0]!.mounts).toEqual(events[1]!.mounts);
+        expect(result.report.end).toBe('completed');
+      } else {
+        expect(result.exit).toEqual({ unknown: 'no process was started' });
+        expect(result.report.end).toBe('tool-error');
+      }
+      expect(readdirSync(dirname(attempt.directory))).toEqual(['author-1']);
+      expect(readdirSync(attempt.directory)).toEqual([]);
+    },
+  );
+
   it.each([
     ['is not there', () => '/nonexistent/syzygy-x0j4-28/bwrap',
       (bwrap: string) => `the namespace a session runs in (${bwrap}) cannot be set up: it could not be started (ENOENT): no session was started`],
