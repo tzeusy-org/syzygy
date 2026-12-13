@@ -17,7 +17,7 @@ import {
 } from './fixtures.testkit.js';
 import { declaredDependencies, toolResult, writeSessionRecipe, writeStandIn } from './sessions.testkit.js';
 import { standInLauncher } from './session-runner.js';
-import { CANDIDATE, asText, fixtureRepair, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
+import { CANDIDATE, UNLABELLED, asText, fixtureRepair, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached } from './coach-fixtures.testkit.js';
 
 const RECIPE_IDENTITY = '187bb21a814bdacd3eb29eb641505f4774d3de11c44b25d17c30f0e62725e0b3';
@@ -184,21 +184,8 @@ describe('PEX-REQ-052: every session attempt is recorded with how it was launche
 });
 
 describe('PEX-REQ-052: a check that cannot run is recorded as not run, never passed, and stops the run a recipe defect (syzygy-x0j4.21)', () => {
-  // The case 0.2.7 names: a figure whose drawing has no label a parser reads as text (PEX-REQ-012), on a candidate whose one
-  // assessment is valid, so the stop turns on the check alone.
-  const UNLABELLED = {
-    ...CANDIDATE,
-    'notes.html': CANDIDATE['notes.html']!.replace('</main>', [
-      '<figure data-pex-figure="" data-pex-kind="implementation">',
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="1" y="1" width="20" height="20" data-pex-ref="src/main.py#L1"></rect></svg>',
-      '<div data-pex-text-equivalent=""><p>One box: the script.</p></div>',
-      '</figure>',
-      '</main>',
-    ].join('\n')),
-  };
-
   it('records the label check not run with why, marks it at the figure, and stops recipe defect naming it', async () => {
-    const run = await runCoached({ recipe: 'default', budget: '124000', coach: asText(wellFormed()), candidate: UNLABELLED });
+    const run = await runCoached({ recipe: 'default', budget: '142000', coach: asText(wellFormed()), candidate: UNLABELLED });
     expect(run.result.status).toBe(0);
     const identity = String((run.record['candidates'] as Record<string, unknown>[])[0]!['identity']);
     expect((run.record['assessments'] as { valid: boolean }[]).map((entry) => entry.valid)).toEqual([true]);

@@ -1,6 +1,6 @@
 // PEX-REQ-051 — The controller keeps the better candidate and records one stop reason (syzygy-x0j4.6.2, tasks.md 3.3 and 3.4).
-// Case: nine fixtures with a stand-in author, coach and repair, (a) to (i) as the requirement names them. Observable: the run
-// record's kept candidate, the recorded comparison and the stop reason. Oracle: the first candidate is kept in (a), (b) and (i),
+// Case: eleven fixtures with a stand-in author, coach and repair, (a) to (k) as the requirement names them. Observable: the run
+// record's kept candidate, the recorded comparison and the stop reason. Oracle: the first candidate is kept in (a), (b), (i), (j) and (k),
 // the second in (c) and (e); the stop is plateau in (d), (f), (h) and (i), and recipe defect in (g), where the run ends after one
 // coach attempt with no repair round; each comparison records the step that decided it and the per-class counts it compared.
 // Every expected value is worked out here, from the stand-in inputs, before the run.
@@ -9,8 +9,9 @@
 // commit, so the reference check fails it range-absent and the candidate holds one reference trust failure per such citation.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { CANDIDATE, asText, fixtureRepair, wellFormed } from './assessment-fixtures.testkit.js';
+import * as core from '@syzygy/polaris-explanation';
+import { describe, expect, it, vi } from 'vitest';
+import { CANDIDATE, UNLABELLED, asText, fixtureRepair, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached, standInCapturer, standInDrawingLayout, type CoachedRun } from './coach-fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
 
@@ -59,6 +60,18 @@ const oneRound = (first: Record<string, string>, coach1: string, second: Record<
 
 describe('PEX-REQ-051: the default keeps the draft and applies the usual stop precedence', () => {
   const polish = assessment({ repairs: 1, extra: { scope: ROUTE_SCOPE } });
+  it('includes a failed shell link in the readiness decision', async () => {
+    const check = vi.spyOn(core, 'checkLinks').mockReturnValue([
+      { page: 'source.html', href: 'gone.html', result: 'fails', detail: 'no such file', at: 0 },
+    ]);
+    try {
+      const run = await runCoached({ recipe: 'default', coach: polish });
+      expect(run.record['stop']).toMatchObject({ reason: 'plateau', detail: expect.stringContaining('link on source.html: gone.html') });
+    } finally {
+      check.mockRestore();
+    }
+  });
+
   const missing = wellFormed();
   (missing['dimensions'] as Record<string, unknown>)['visual explanation'] = { score: null, reason: 'unobserved', why: 'no figure' };
   it.each([
@@ -69,7 +82,7 @@ describe('PEX-REQ-051: the default keeps the draft and applies the usual stop pr
     ['an invalid assessment', INVALID, 'recipe defect'],
   ] as const)('with %s and no remaining repair budget', async (_case, coach, reason) => {
     // Exactly the author and coach ceilings. A live repair would receive the clone, but is ineligible.
-    const run = await runCoached({ recipe: 'default', budget: '124000', live: { roles: 'repair,escalation' },
+    const run = await runCoached({ recipe: 'default', budget: '142000', live: { roles: 'repair,escalation' },
       ...(coach === undefined ? {} : { coach }) });
     expect(stopReason(run)).toBe(reason);
     expect(run.record['keptCandidate']).toBe(identities(run)[0]);
@@ -204,6 +217,35 @@ describe('PEX-REQ-051: the ordered comparison keeps the better candidate, and ne
     expect([only!.comparison!.decidedBy, only!.comparison!.laterKept, only!.comparison!.why, only!.comparison!.trust])
       .toEqual(['assessed', false, `the later candidate ${second} has no valid assessment`, null]);
     expect([loopEnd(run), stopReason(run)]).toEqual(['not-kept', 'plateau']);
+  });
+
+  it('(j) rejects a higher-scoring repair with an unrun check before comparing trust', async () => {
+    const run = await oneRound(variant(0), assessment({ repairs: 1 }), UNLABELLED, assessment({ scores: { orientation: 4 } }));
+    const [first, second] = identities(run);
+    expect(run.record['assessments']).toMatchObject([{ valid: true }, { valid: true }]);
+    expect(rounds(run)).toMatchObject([{ candidate: second, comparison: {
+      decidedBy: 'assessed', laterKept: false, trust: null, coverage: null, dimensions: null,
+      why: `the later candidate ${second} has a check recorded as not run: text-equivalent on pages/notes.html#pex-figure-1`,
+    } }]);
+    expect([run.record['keptCandidate'], loopEnd(run), stopReason(run)]).toEqual([first, 'not-kept', 'plateau']);
+  });
+
+  it('(k) counts a coach echo with different detail once, leaving a tie', async () => {
+    const echo = { class: 'reference', subject: 'pages/journey.html#pex-check-1', detail: 'The script ends before line nine.' };
+    // PEX-REQ-040 treats a mention in screened prose as text. It cannot break the tie.
+    const why = 'The coach notes an average 3.2, total 16 of 24.';
+    const dimensions = { ...(wellFormed()['dimensions'] as object), orientation: { score: 3, why } };
+    const run = await oneRound(variant(1), assessment({ repairs: 1 }), variant(1, 'Still a note.'), assessment({ extra: { dimensions, trustFailures: [echo] } }));
+    expect(run.record['assessments']).toMatchObject([{ valid: true }, {
+      valid: true, dimensions: expect.arrayContaining([{ dimension: 'orientation', score: 3, why }]),
+    }]);
+    const comparison = rounds(run)[0]!.comparison;
+    expect(referenceCounts(comparison)).toEqual({
+      kept: { class: 'reference', found: 1, reported: 0, both: 0 },
+      later: { class: 'reference', found: 1, reported: 1, both: 1 },
+    });
+    expect(comparison).toMatchObject({ decidedBy: 'dimensions', laterKept: false });
+    expect([run.record['keptCandidate'], stopReason(run)]).toEqual([identities(run)[0], 'plateau']);
   });
 
   it('gives a clean repair a distinct identity and keeps it on step 2 (trust) when it removes a file whose name was withheld', async () => {

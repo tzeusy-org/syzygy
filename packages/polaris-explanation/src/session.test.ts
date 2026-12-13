@@ -80,7 +80,7 @@ describe('the recipe settings', () => {
       format: 'polaris-explanation/settings/1',
       dimensions: ['orientation', 'explanation and useful depth', 'information structure', 'navigation and evidence access', 'visual explanation', 'accessible use'],
       bounds: { repairRounds: 0, repairsPerRound: 3, escalations: 1 },
-      ceilings: { measure: 'output-tokens', steps: { author: 120000, repair: 60000, coach: 4000, escalation: 4000 } },
+      ceilings: { measure: 'output-tokens', steps: { author: 120000, repair: 60000, coach: 22000, escalation: 4000 } },
       captures: 3,
       sessions: {
         author: { wallClockSeconds: 2400, maxTurns: 80 },

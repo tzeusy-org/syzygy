@@ -11,7 +11,7 @@
   "bounds": { "repairRounds": 0, "repairsPerRound": 3, "escalations": 1 },
   "ceilings": {
     "measure": "output-tokens",
-    "steps": { "author": 120000, "repair": 60000, "coach": 4000, "escalation": 4000 }
+    "steps": { "author": 120000, "repair": 60000, "coach": 22000, "escalation": 4000 }
   },
   "captures": 3,
   "sessions": {
