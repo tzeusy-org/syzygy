@@ -1,12 +1,38 @@
 # Tasks — polaris-explanation
 
-> A-490 authorizes implementation of [version 0.2.14](specs/polaris-explanation/spec.md)
+> Implementation targets [version 0.2.15](specs/polaris-explanation/spec.md)
 > under VIS-4 and CC-SPEC-10. Task numbers are identifiers, not an order: within a
 > milestone, do 1.0 first. Tasks are keyed to requirements and
 > grouped by the five milestones in `design.md`. A milestone ends with
 > what was observed, not with a claim that the capability works. Each
 > milestone carries its acceptance contract, and the last section says
 > what "0.2.0 achieved" means.
+
+## Second audit · 0.2.15 (syzygy-x0j4.54)
+
+[Observed] These are acceptance checks for the amendment. Earlier
+milestone results describe earlier bytes. Apply AC-1 through AC-11
+to the existing conformance suites, including failure mutations.
+
+- [ ] 3.8 Verify screening and launch boundaries (PEX-REQ-002,
+  PEX-REQ-003, PEX-REQ-005). Use a malformed policy, denied reads,
+  an empty mask, extra directories and mode drift. Observe actual
+  mount probes and provider destinations independently on a capable
+  host. A declaration or stand-in alone cannot establish live behavior.
+- [ ] 3.9 Verify PEX-REQ-010, PEX-REQ-012, PEX-REQ-013, PEX-REQ-020,
+  PEX-REQ-022, PEX-REQ-031, PEX-REQ-032 and PEX-REQ-034. Contrast
+  unsafe names with refused bodies and non-pages, early with late
+  refusal, and a failed shell with a refused authored page. Independently
+  decode HTML and reversible excerpts. Try blank equivalents, drawings
+  inside them, sibling row groups, unnamed gaps, duplicate inputs and
+  onward versus return links. Compare static results with visible
+  keyboard focus, hidden stops and clipped text in the offline browser.
+- [ ] 3.10 Verify PEX-REQ-040 and PEX-REQ-050 through PEX-REQ-052.
+  Compare a sum field with screened prose. Cross the step ceiling
+  within budget, then exceed budget with valid and invalid coach
+  results. Check retention, no handoff, trust pair counts, a challenger
+  with a check not run, final shell links, planted files and lineage.
+  Compare the manifest and record with independently digested files.
 
 ## Follow-up to milestone 3 · one assessed draft (0.2.14)
 

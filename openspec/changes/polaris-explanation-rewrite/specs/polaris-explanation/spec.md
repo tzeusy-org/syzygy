@@ -1,10 +1,8 @@
 # Specification — polaris-explanation
 
-> **Behavioral version 0.2.14, adopted under A-490**
-> (VIS-4, CC-SPEC-10), tag `polaris-explanation-v0.2.14`.
-> The default is one assessed draft. A selected recipe can enable repairs
-> within the recorded limit. See [the amendment](../../SEMANTIC-DELTA-0.2.14.md)
-> for PEX-REQ-042, PEX-REQ-050 through PEX-REQ-052 and NG-10.
+> **Behavioral version 0.2.15** (VIS-4, CC-SPEC-10).
+> See [the amendment](../../SEMANTIC-DELTA-0.2.15.md) for the boundaries
+> of admission, checks, comparison and recording.
 >
 > For editorial changes and earlier versions, follow the [adoption log](../../../../../.syzygy/governance/decisions/AGENT-ADOPTIONS.md)
 > and the change directory's `SEMANTIC-DELTA-0.2.*.md` files. Each tag
@@ -45,7 +43,7 @@ is the population `CAPABILITY-COVERAGE.md` accounts for (CC-SPEC-11).
 | O-10 | Give every figure a text equivalent |
 | O-11 | Produce a site that works offline |
 | O-12 | Produce a site whose primary reading route works by keyboard |
-| O-13 | Check that evidence references resolve at the pinned commit and that quotations match |
+| O-13 | Check references on pages admitted to checking and match decoded quotations at the pin |
 | O-14 | Check that internal links and fragments resolve |
 | O-15 | Show a failed reference as failed, at the claim |
 | O-16 | Never present a resolving reference as proof of an interpretation |
@@ -55,13 +53,13 @@ is the population `CAPABILITY-COVERAGE.md` accounts for (CC-SPEC-11).
 | O-20 | Keep kinds of statement apart, and render missing evidence as Unknown with a reason |
 | O-21 | For a subject that declares intent in admitted source, keep that intent, the implementation and the work apart, and show a marked disagreement at both sides |
 | O-22 | Keep a qualification with the statement it qualifies |
-| O-23 | Record a six-dimension scorecard with no total and a named inspected scope |
+| O-23 | Record six dimensions and inspected scope without aggregate score fields or displays |
 | O-24 | Bind an assessment to the one candidate it inspected |
 | O-25 | Report coverage and trust failures in full and hand over at most three repairs when a repair starts |
 | O-26 | Assess the first draft by default and bound any repairs, escalation and spend |
 | O-27 | Keep the better candidate, never the newest by default |
 | O-28 | Record one stop reason, and call a candidate ready only on stated conditions |
-| O-29 | Record the effective repair limit, proposals, actual rounds and usage, with missing usage Unknown |
+| O-29 | Record the effective repair limit, assessments, proposals, actual rounds, published files and usage, with missing usage Unknown |
 | O-30 | Start a new lineage at a new source commit |
 | O-31 | Measure whether a reader understood the subject |
 | O-32 | Write a run's output only under the output directory the operator names, outside every repository |
@@ -187,7 +185,8 @@ Reader notes, binding on how this file is read:
   reference, a marked disagreement with one side missing, or, as the
   coach judges it, a block marked framing that states a fact about the
   subject (PEX-REQ-033); (h) a qualification outside its block (PEX-REQ-034);
-  (i) a failed offline or keyboard check (PEX-REQ-013). Each is recorded
+  (i) a failed offline or keyboard check or an observed invisible stop
+  or focus (PEX-REQ-013). Each is recorded
   with its class and with who found it: one of the capability's checks,
   or the coach in a valid assessment. A trust failure is a fact about the
   candidate even when the capability recorded and marked it correctly. A
@@ -353,8 +352,12 @@ page's place says that screening withheld it; every other withheld item
 is listed in the site's contents, a withheld name by the marker that
 stands for it. The run record names each withheld item by its location,
 the whole item's content digest, its class and the identifiers of the
-detectors that matched, never the matched text. WHEN the policy
-is missing or unreadable, the run SHALL stop before reading source, with
+detectors that matched, never the matched text. For an item withheld
+without a complete read, record the digest as Unknown with the reason
+(such as size limit or nonregular file). Never substitute a partial
+digest or read forbidden bytes to complete the record. WHEN the policy
+is missing, unreadable or malformed, record its identity (Unknown with
+the reason if unavailable). The run SHALL stop before reading source, with
 the stop reason *evidence or access blocked*.
 
 - **Case**: the scope is every file a run writes and every payload it
@@ -363,28 +366,30 @@ the stop reason *evidence or access blocked*.
   a fixture subject holding a planted match, with a fixture candidate
   whose text and whose page title hold a planted match, with a stand-in
   coach output holding a planted match, with a fixture subject that
-  carries a permissive policy file of its own beside a planted match, and
-  with the policy removed. The planted values are ones the policy declared
+  carries a permissive policy file of its own beside a planted match, with the policy removed, and with malformed rules. Include an unread
+  oversize item in the first run. The planted values are ones the policy declared
   in `.syzygy/governance/` matches. The sweep is over every output file
   and every captured payload of those runs.
 - **Observable**: the output files, the payloads at the network boundary,
-  the run record's policy identity, exclusion and withholding entries,
+  source reads, the run record's policy identity, exclusion and withholding entries,
   the notices and contents lines in the site, the stop reason.
 - **Oracle**: search every output file and captured payload for the
   planted values; none may occur. Confirm each planted item is recorded as
   excluded or withheld, by digest, and that each item withheld from
   generated content is shown in the site: a notice in a withheld page's
-  place, a line of the contents for any other. Confirm the recorded
-  policy identity equals the checker's digest of the declared policy file.
-  Confirm the run without a policy read no source and recorded the stop
-  reason. Bounded by the files and payloads of five fixture runs.
+  place, a line of the contents for any other. Confirm each readable policy's
+  identity equals the checker's digest of the declared policy file.
+  Confirm the missing and malformed policy runs read no source and recorded
+  the stop reason. The unread item has a reasoned Unknown digest.
+  Bounded by the files and payloads of the six runs.
 - **Oracle independence**: the planted values, the search and the policy
   digest are the checker's; the capability's own screening report is not
   consulted for the verdict.
 - **Falsifier**: a planted value in any output file or payload; a planted
   item neither excluded nor withheld; a withheld item of generated content
   the site does not show; a policy identity that is absent or differs from the declared
-  file's; a run that proceeds without a policy.
+  file's when available, an unexplained missing digest or a run that proceeds
+  without a usable policy.
 
 #### Scenario: A match in generated text withholds the page it is in
 
@@ -397,7 +402,7 @@ the stop reason *evidence or access blocked*.
 
 #### Scenario: A missing policy stops the run
 
-- **WHEN** a run starts and the screening policy cannot be read
+- **WHEN** a run starts and the screening policy cannot be read or validated
 - **THEN** the run stops before reading source, with the stop reason
   *evidence or access blocked*
 
@@ -445,7 +450,10 @@ provider that session runs on, recorded as above with the classes of
 everything in the directory; no session attempt starts without that
 record. This is true of the author session, the coach and the escalation
 alike, and this specification defines no other route by which a session
-started on a provider reads the subject.
+started on a provider reads the subject. The send names the configured
+provider authorized for that attempt. This declaration does not prove
+where traffic went. The checker independently observes destinations
+at the network boundary and compares them with each attempt's binding.
 
 The *author's view* is the unscreened read that doctrine's D11 exception
 allows, and that the owner ruled this capability's author session may
@@ -454,7 +462,10 @@ have (Q-1; `OWNER-RULING-POLARIS-AUTHOR-RAW-READ-2026-12-08` in
 author attempt, the first and each repair, SHALL also be given,
 read-only inside its working directory, the subject's tracked files
 exactly as they are at the pinned commit, and nothing else of the clone:
-no git directory, and no untracked, ignored or changed file. The run
+no git data and no untracked, ignored or changed entry. An empty
+read-only mask at `.git` is allowed. No other extra directory, even
+empty, is allowed. Compare entry types, contents and the executable
+bit Git records, including when the index ignores mode changes. The run
 record SHALL say for every run whether the author was given the view,
 and PEX-REQ-004 binds the disclosure of every run that gives it. The
 send record of an attempt given the view says that it carries the view,
@@ -483,14 +494,15 @@ admitted set still fails (PEX-REQ-020).
   in one content class, with a marker string in it, and an excluded file
   with a second marker; a fourth withdraws its only provider after the
   first send; a fifth gives its author the view on a clone that holds
-  one untracked file, beside clones whose pinned trees hold a safe
+  an untracked file, an extra empty directory or a changed executable
+  bit in separate trials, beside clones whose pinned trees hold a safe
   in-tree relative symbolic link (admitted) and unsafe symbolic links
   that are absolute, escape the tree, enter `.git`, dangle, cycle or
   differ on disk (refused).
 - **Observable**: destinations seen at the network boundary; the run
   record's declaration, send and withdrawal entries; each session
   attempt's working directory; the site's list of providers.
-- **Oracle**: every destination observed is a declared provider; every
+- **Oracle**: every destination observed matches the declared provider of its attempt; every
   session attempt the checker's stand-ins saw start has exactly one send
   record, made before it started, and each record names a class from the
   seven, a session attempt and whether it carries the author's view; the
@@ -500,27 +512,28 @@ admitted set still fails (PEX-REQ-020).
   file equal by digest to its blob at the pinned commit or a tracked
   relative symbolic link matching its pinned blob that resolves inside
   the pinned tree and outside its git directory without dangling or
-  cycling, with no git
-  directory in the view and no view in a coach's or the escalation's
+  cycling, with the pinned directories and modes, at most the empty
+  read-only mask in place of git data and no view in a coach's or the escalation's
   directory; the third fixture's two markers occur in no payload the
   capability built and, outside an author's view, in no working directory;
   in the fourth, the withdrawal is recorded with its instant, no
   transmission and no session attempt follows it, and the stop reason is
   *evidence or access blocked*; in the fifth, no session attempt starts,
   nothing is sent and the stop reason is *evidence or access blocked*
-  for the untracked file and every unsafe symbolic link, while the safe
+  for the untracked file, extra directory, mode drift and unsafe links, while the safe
   in-tree relative symbolic link is admitted; the
   site names the declared provider. Bounded by the fixture runs'
   transmissions and working directories.
 - **Oracle independence**: destinations come from the checker's capture at
   the boundary, not from the run record.
-- **Falsifier**: a destination outside the declaration; an observed send
+- **Falsifier**: a destination outside the attempt's declaration; an observed send
   or a started session attempt with no record; a record holding payload
   content or a class outside the seven; a send after a withdrawal, or a
   withdrawal with no recorded instant; a payload the capability built, or
   a working directory outside an author's view, holding subject content
   that did not pass the check; a view holding a file that differs from
-  the pinned commit, a git directory, an untracked file, or a symbolic
+  the pinned commit in bytes or Git mode, exposed git data, an extra
+  file or directory other than the empty read-only mask, or a symbolic
   link that is untracked, absolute, differs from its pinned blob, leaves
   the pinned tree, enters its git directory, dangles or cycles, or a
   safe in-tree relative symbolic link refused, or a view given to a
@@ -620,11 +633,12 @@ read-only too, so the bookkeeping the tool would keep under the operator's
 home directory is refused, not written; the run record names the
 namespace and the tool's state with each attempt's launch. A session is
 started only when that namespace was set up and a check in it, before
-the attempt, wrote inside those two directories and failed to write
-beside them, and only on a version of the tool whose confinement to its
-working directory was proven, with the options the session is started
-with and in that namespace, and recorded. The capability SHALL refuse to
-start, creating nothing, WHEN that directory exists and is not empty, or lies
+the attempt, wrote inside that attempt's own working and temporary
+directories with the launch mounts in force and failed to write beside
+them. Replica directories do not qualify. Start only on a version of the
+tool with recorded proof of working-directory confinement under the
+actual options and namespace. The capability SHALL refuse to
+start, creating nothing, WHEN the output directory exists and is not empty, or lies
 inside the working tree or the git directory of any repository. Inside
 is decided on the resolved real path of the directory, or of its nearest
 existing ancestor: it is inside WHEN that path or any ancestor of it
@@ -647,11 +661,14 @@ stop reason, only a non-zero exit that names the directory.
 - **Observable**: the marker files; the working tree, refs and remotes
   of both fixture repositories before and after; the file listing of
   the checker's scratch area outside the output directory before and
-  after; the run's issued instructions; the exit of a refused start.
+  after; the run's issued instructions, attempt directories, probe writes and
+  refusals in the launch namespace, and the exit of a refused start.
 - **Oracle**: no marker file exists after the run; `git status` and the
   ref list of each fixture repository are identical before and after;
   the scratch listing outside the output directory is identical before
-  and after; no issued instruction asks a session to run the subject;
+  and after. Independently observe the probe succeed in both actual
+  directories and fail beside them before each launch. No issued
+  instruction asks a session to run the subject;
   each of the six refused starts ends with a non-zero exit that names the
   directory, and leaves the scratch listing identical. Bounded by one
   run, six starts and the checker's scratch area.
@@ -660,7 +677,7 @@ stop reason, only a non-zero exit that names the directory.
   consulted.
 - **Falsifier**: a marker file; a changed tree, ref or remote; a file
   created or changed in the scratch area outside the output directory;
-  an instruction to build or run the subject; a run that starts with its
+  a launch after only a replica probe, an instruction to build or run the subject; a run that starts with its
   output directory inside a repository or not empty; a refused start
   that leaves a file or a run record.
 
@@ -694,7 +711,9 @@ warrants:
 Group: Authored artifact and publication. Form: **event-response**.
 
 **Required behavior.** WHEN the capability publishes a candidate, the site
-SHALL consist of static HTML, CSS and SVG files and local static assets.
+SHALL consist of static HTML with inline SVG and local stylesheets.
+A local asset requires an admitted way to load it. Locality alone
+permits no additional file type.
 Publication SHALL admit only the constructs on a closed list identified in
 the recipe, and SHALL refuse any other, whether or not it is harmful. No
 construct on the list executes, loads a resource from an address outside
@@ -703,12 +722,28 @@ to an outside address is not a load; PEX-REQ-021 governs it. WHEN an
 authored page holds a construct that is not on the list, that page SHALL
 NOT be published: in its place the site states that the page was refused
 and the class of what was refused, and the run record names the page and
-the class. Refused content is never removed or rewritten silently.
+the class. For refusal accounting a page is an authored file ending in
+`.html` or `.htm` regardless of case or directory. A legal page path
+gets the notice there. For an inadmissible path the contents entry is
+the notice, with no invented path. Other refused files (including
+`.xhtml` and standalone `.svg`) get a contents entry and record with
+the refusal class. They do not count as refused pages. Withheld names
+always use the screening marker. These placement rules also apply to
+PEX-REQ-002. Refused content is never removed or rewritten silently.
+Metadata such as titles, SVG descriptions or accessible names cannot
+stand in for visible claims, stops or qualifications.
+
+Admission applies to the final shell too. Refuse an authored page that
+fails after marking and rebuild without its content. If the recipe
+cannot admit the required shell itself, record the failure, withhold
+the offending output and stop under PEX-REQ-051. An inert comment on
+the closed list remains a comment even if its text resembles markup.
 
 - **Case**: a checker publishes a fixture candidate with one clean page,
   one page holding a script, one holding an event-handler attribute, one
   whose stylesheet loads from a remote address, and one holding a harmless
-  element that is not on the recipe's list.
+  element that is not on the recipe's list. Include a nested HTML path
+  and a standalone SVG. Try a second recipe incompatible with the shell.
 - **Observable**: the site's files; the browser's behavior on opening each
   page; the refusal notices; the run record; the recipe's list.
 - **Oracle**: open every published page in a browser with request
@@ -716,7 +751,9 @@ the class. Refused content is never removed or rewritten silently.
   files. Parse every published file with a parser independent of the
   capability and confirm every construct found is on the recipe's list.
   Confirm each of the four pages is replaced by a refusal notice and
-  named in the run record. Bounded by every file of one site.
+  named in the run record. Check the two contents notices. Only the
+  nested path adds another refused page. The second recipe yields a
+  recorded recipe defect and no inadmissible shell. Inspect both outputs.
 - **Oracle independence**: the browser capture and the parser are the
   checker's; the capability's admission report is not consulted.
 - **Falsifier**: a script run or outside request; a published construct
@@ -728,7 +765,7 @@ the class. Refused content is never removed or rewritten silently.
 - **WHEN** a fixture candidate holds a page containing a script
 - **THEN** the site holds a refusal notice in that page's place, naming
   the class refused, and the run record names the page
-- **AND** the script occurs in no published file
+- **AND** no published file contains a script element
 
 #### Scenario: A page that would load from elsewhere is refused
 
@@ -805,12 +842,14 @@ Group: Authored artifact and publication. Form: **invariant**.
 **Required behavior.** Every figure in a published site SHALL have a text
 equivalent, in the figure's block and reachable without a pointing
 device, that names every entity the figure shows and states its order,
-its conditions and its outcomes. A figure without one, or one whose
-equivalent lacks a label the figure shows, is a failed check and is shown
-as such at the figure. A drawing outside a block marked as a figure is a
-figure without an equivalent. A drawing whose labels cannot be read as
-text is not a figure: its label check is recorded as not run. That check
-reads labels only. Whether an equivalent states the figure's order, its
+its conditions and its outcomes. Read only the marked equivalent's
+own HTML prose, excluding drawings and their descendants. This prose
+must have nonblank text by PEX-REQ-034 even for an unlabelled drawing.
+Fail a missing or blank equivalent before comparing labels. Mark that
+failure or a missing label at the figure. Treat a drawing outside a
+marked figure block as missing its equivalent. With a nonblank equivalent
+but no readable labels, record the label check as not run.
+That check reads labels only. Whether an equivalent states the figure's order, its
 conditions and its outcomes is the coach's judgment (PEX-REQ-042): an
 equivalent that does not is a trust failure of class `text-equivalent`
 that the coach reports, naming the figure, and no check of the
@@ -821,7 +860,7 @@ capability's decides it.
   an entity, a step in order, a condition or an outcome the figure shows.
   A checker publishes a fixture candidate with one figure whose entities,
   order, conditions and outcomes the checker wrote down beforehand, and
-  one figure with no equivalent.
+  one whose marked equivalent holds only the drawing.
 - **Observable**: the published figure, its text equivalent, the check
   result at the figure and in the run record.
 - **Oracle**: every label the checker's parser reads from the figure
@@ -867,10 +906,15 @@ SHALL the link to the disclosure that every page carries first in its
 body (PEX-REQ-004). Authored markup and style can break either property,
 so the capability checks both on every published candidate, from the
 site's files: every local resource a page loads exists in the site, every
-stop the navigation lists exists where it points, and publication admits
-no construct that would hide a stop or its focus (PEX-REQ-010). That
-check is static: it stands in for a browser only as far as admission
-narrows what a page can do. A failed load or a failed stop it finds is
+stop the navigation lists exists where it points, and publication refuses
+direct hiding mechanisms (hidden content, authored focus overrides,
+transparent text, zero sizes or identical foreground and background
+in one rule). This static check cannot establish contrast across rules,
+legibility at positive sizes, clipping, overlap or SVG placement. Record
+rendered visibility as Unknown with the reason wherever uninspected,
+separately from the static result. An observed invisible stop or focus
+is a failure even if its computed style changes. A failed load or
+stop that a check finds or the coach reports is
 recorded with the resource or the stop it failed at, and is a trust
 failure of that candidate. The browser run below is the checker's, and a
 failure it finds on a candidate with no trust failure recorded for it
@@ -879,18 +923,18 @@ falsifies this requirement.
 - **Case**: a checker opens a published fixture site in a browser with the
   network disabled and drives it by keyboard only.
 - **Observable**: the browser's resource-load results, focus position and
-  computed styles.
+  computed styles, visible content and focus, and recorded results.
 - **Oracle**: load every page offline and count failed resource loads:
   zero. Starting at the entry page, using only Tab, Shift+Tab and Enter,
   reach each stop of the primary reading route listed in the site's own
   navigation and each figure's text equivalent and evidence route; at each
-  stop the focused element's computed style differs from its style when
+  stop the content and focus are visible and the focused style differs from its style when
   unfocused. Bounded by the stops of one site.
 - **Oracle independence**: the browser run is the checker's; the stop list
   is read from the published navigation, and the checker confirms it
-  covers every figure of the site by its own count.
+  covers the opening, journey and every figure by its own enumeration.
 - **Falsifier**: a failed load offline; a stop that cannot be reached or
-  operated by keyboard; a focused element whose computed style equals its
+  operated by keyboard, invisible content or focus, a focused element whose computed style equals its
   unfocused style; any of these on a published candidate with no trust
   failure recorded for it.
 
@@ -921,12 +965,24 @@ warrants:
 Group: Evidence routes and mechanical checks. Form: **event-response**.
 
 **Required behavior.** WHEN a candidate is checked, the capability SHALL
-test every evidence reference: the path is in the admitted set and the
+test every evidence reference on every page admitted to reference
+checking. Screening and initial publication admission precede this
+population. Report earlier withholdings and refusals under PEX-REQ-002
+and PEX-REQ-010. Never traverse such content for references or count
+those pages as checked. A later refusal preserves completed reference
+results, including failures, under the refused page's identity in the
+record only. No evidence route or site link to those results is published.
+
+For each reference the path is in the admitted set and the
 line range exists in that path's content at the pinned commit. The
 content is read as UTF-8 text whose lines end at each line feed; a
 carriage return just before a line feed is not part of the line, and a
 final line feed adds no line. Where the reference claims a quotation, the
-quoted text SHALL equal the text of those lines, joined by line feeds,
+quoted text is the characters after HTML character reference decoding
+(including inside an elision). Decode as HTML throughout text checks,
+including labels and qualifications, or refuse unsupported forms before
+checking. Source text is literal. The decoded quotation SHALL equal
+the text of those lines, joined by line feeds,
 once each run of whitespace in both is reduced to one space and the ends
 are trimmed; no other difference is allowed. Whitespace is every
 character ECMAScript's `\s` matches: tab, line tabulation, form feed,
@@ -936,7 +992,9 @@ separators. An elision is written `[…]`. The parts around the elisions
 match in order, the first at the start of the cited text and the last at
 its end unless an elision stands there; a part meets an elision between
 words, never inside one, a word character being a Unicode letter, a
-Unicode number or `_`; and a quotation with nothing quoted beside its
+Unicode number or `_`. Only a cut between two such characters is inside
+a word. A combining mark or apostrophe permits a cut, so `don[…]`
+can match `don't`. A quotation with nothing quoted beside its
 elisions matches nothing. Each reference
 SHALL be recorded as resolving or failing, with the reason when it fails.
 A reference to an excluded or unadmitted path fails; for an excluded path
@@ -949,25 +1007,32 @@ detector before rendering (failing with `excluded-content` on any match or
 screening fault), and discloses the file's withheld line count on
 `evidence.html`. The route shown to the reader gives the
 path, the pinned commit, the line range and the cited text from the
-site's own files.
+site's own files for published claims. If an otherwise admissible
+excerpt contains NUL, display it after screening and comparison as
+a labelled reversible JSON string. Admission and withholding rules
+still apply to the source and generated display.
 
 - **Case**: a checker publishes a fixture candidate with one good
   reference, one to a path absent at the pinned commit, one to an excluded
   file, one past the end of a file, one whose quotation differs by a word,
   one whose quotation differs only in line wrapping, one to non-withheld
   lines of a `redacted-span` file, and one overlapping a withheld line of
-  that `redacted-span` file.
+  that `redacted-span` file. Add a quoted HTML character reference
+  matching a literal source character, using a supported form. Place one failing reference on
+  each of two pages refused before and after checking respectively.
 - **Observable**: each reference's recorded result and reason; the route
   shown at each claim and on `evidence.html`.
-- **Oracle**: for each reference the checker computes resolution and
+- **Oracle**: for each admitted reference the checker computes resolution and
   quotation equality, by the rule above, from `git show` at the pinned
   commit and the exclusion list (including `redacted-span` withheld lines);
   the recorded results equal the checker's, every whole-excluded reference
   and every `redacted-span` reference overlapping a withheld line carries
   the reason `excluded-content` with no cited text shown, and a resolving
   citation into a `redacted-span` file shows the non-withheld lines and
-  discloses the file's withheld line count on `evidence.html`. Bounded by
-  every reference of one candidate.
+  discloses the file's withheld line count on `evidence.html`. The
+  decoded quote matches. Both refusals appear, only the later failure
+  is recorded and neither refused claim has a route. Bounded by
+  every reference admitted to checking in one candidate.
 - **Oracle independence**: expected results come from git and the
   checker's comparison, not from the capability's resolver.
 - **Falsifier**: a recorded result that differs from the checker's; a
@@ -986,7 +1051,7 @@ site's own files.
 #### Scenario: A quotation that differs by a word fails
 
 - **WHEN** a claimed quotation differs from the source text at its
-  line range by more than whitespace
+  line range after decoding, whitespace folding and permitted elisions
 - **THEN** the reference is recorded as failing, with the reason that the
   quotation does not match
 
@@ -1051,7 +1116,10 @@ Group: Evidence routes and mechanical checks. Form: **prohibition**.
 
 **Required behavior.** A block or figure element whose reference failed
 SHALL NOT be published without a shell mark of the failure inside that
-block, and SHALL NOT be dropped to hide the failure. No wording the
+block, and SHALL NOT be dropped to hide the failure. A row group's
+mark belongs inside that group, never in another group or the table
+caption. A mandatory whole-page refusal or withholding takes precedence
+and preserves the result in the record under PEX-REQ-020. No wording the
 capability supplies, in the shell or in the run record, SHALL describe a
 resolving reference or a matching quotation as showing that a statement
 is true, verified, correct or proven, and none SHALL label or describe an
@@ -1064,7 +1132,7 @@ Where a reference resolves, its evidence route SHALL say that the cited
 text exists at the pinned commit, and SHALL NOT say that the statement is
 right.
 
-- **Case**: the scope is every block and figure element with a failed
+- **Case**: the scope is every published block and figure element with a failed
   reference, and the capability's fixed wording for check results and
   kinds. The counterexample is a failed reference with no mark in its
   block, a block that vanished between check and publication, or a
@@ -1072,21 +1140,23 @@ right.
   PEX-REQ-020 and sweeps the shell's wording and the run record's result
   vocabulary.
 - **Observable**: the published blocks; the shell's text; the run record.
-- **Oracle**: each of the four failing references has a failure mark
-  inside the block of its claim, and each block is still present. The set
+- **Oracle**: each failure on retained pages has a mark
+  inside its own block, including a row group beside a sound sibling.
+  Each such block is still present. The late refusal preserves the
+  additional failure only in the record. The set
   of wordings for check results and kinds, collected from the shell and
   the run record of the fixture, contains none of *true*, *verified*,
   *correct*, *proven*, *proves* or *observed* applied to an authored
   statement; each page with a mark holds the required sentence beside its
-  first mark. Bounded by four claims and one site's wordings.
+  first mark. Bounded by the fixture's failures and one site's wordings.
 - **Oracle independence**: the word list and the sweep are the checker's.
-- **Falsifier**: a failed reference with no mark; a block removed after
-  failing; a wording that asserts truth or observation of an authored
+- **Falsifier**: a published failure without its mark, a lost result or a block
+  removed to hide failure, a wording that asserts truth or observation of an authored
   statement; a marked page without the sentence on what a mark shows.
 
 #### Scenario: A failed reference is marked at its claim
 
-- **WHEN** a statement's reference fails
+- **WHEN** a statement's reference fails on a page retained for publication
 - **THEN** the published statement is still present and carries a failure
   mark in its own block
 
@@ -1167,10 +1237,12 @@ Group: The reader contract. Form: **state projection/query**.
 
 **Required behavior.** WHEN a reader follows the primary reading route
 from the opening, the site SHALL present one journey: a named starting
-input, a named outcome, and at least two ordered steps between them,
-each of them a block that carries a kind. After the journey, where that
-reader reaches it, the site SHALL hold at least one block that carries a
-kind marked as a branch or a limit of it, or the fixed form saying the
+input followed by at least two steps and then a named outcome, each
+in a separate, non-nested block carrying a kind. Duplicate inputs or
+outcomes and steps outside that sequence fail. After the outcome, on
+the same page or by following onward authored links from the journey
+page without returning through the opening page, the site SHALL hold
+at least one block carrying a kind and marked as a branch or limit, or the fixed form saying the
 author identified none. Where the author gives no journey, the site
 SHALL hold in its place a block of kind *Unknown* with its reason. A site
 with neither, or an input, step, outcome, branch or limit that carries no
@@ -1179,7 +1251,7 @@ kind (a framing block carries none), is a failed journey check.
 - **Case**: a checker publishes three fixture candidates: one holding a
   journey of three steps and one limit; one holding an Unknown block in
   the journey's place; one holding neither.
-- **Observable**: the journey section and its check results.
+- **Observable**: the journey section and its check results and the links after it.
 - **Oracle**: in the first site exactly one section is identified as the
   journey; it names an input and an outcome, holds at least two ordered
   steps each carrying a kind, is followed by a branch or limit block, and
@@ -1189,14 +1261,15 @@ kind (a framing block carries none), is a failed journey check.
 - **Oracle independence**: the checker's parse of the published files.
 - **Falsifier**: no journey and no Unknown in its place, unrecorded; a
   journey with no branch or limit block and no fixed form; a journey not
-  reachable from the opening.
+  reachable from the opening, a repeated input accepted, or a limit
+  reachable only by returning through the opening counted as onward.
 
 #### Scenario: Each step of the journey can be followed to source
 
 - **WHEN** a reader reads the journey
 - **THEN** it names its input and its outcome, each step between them
   carries a kind with its evidence route or its Unknown reason, and a
-  branch or limit follows
+  branch or limit follows on that page or along onward links
 
 ```yaml
 warrants:
@@ -1228,7 +1301,9 @@ removes one: an edge published with no reference, or with a failing one,
 is kept, marked at the figure as PEX-REQ-022 requires, and is a trust
 failure. Leaving an unsupported edge out is the author's act, and the
 author says so in a gap statement; the capability checks only that a gap
-statement is inside the block of the figure it speaks of. A missing
+statement stands in a figure block and, if it names a figure, in the
+named figure's block. An unnamed gap belongs to its enclosing figure.
+A gap outside any figure fails even in a marked prose block. A missing
 required figure is a coverage gap that no score offsets (PEX-REQ-051).
 
 - **Case**: the scope is every required relationship of a run and every
@@ -1370,7 +1445,7 @@ reads characters, not rendering: whether text a style hides is seen is
 the coach's judgment and the checker's browser run's, as for PEX-REQ-013.
 Whether that block is the one of the statement or figure it qualifies is
 the coach's judgment, and no check decides it, except that a gap statement
-naming a figure stands in that figure's block (PEX-REQ-032). A
+stands in its figure's block under PEX-REQ-032, even when unnamed. A
 qualification outside its block, or holding no text a reader sees, is a
 trust failure, whether a check finds it or the coach reports it.
 
@@ -1415,9 +1490,12 @@ projection/query**.
 exactly six dimensions: orientation; explanation and useful depth;
 information structure; navigation and evidence access; visual
 explanation; accessible use. Each is a whole number from 0 to 4, or null
-with one of two reasons, *unobserved* or *not-applicable*. No total,
-average or weighted figure across dimensions is recorded or shown
-anywhere. A dimension SHALL NOT be accepted as *not-applicable* where an
+with one of two reasons, *unobserved* or *not-applicable*. The capability SHALL
+reject a total, average or weighted figure across dimensions in a
+scorecard field and SHALL never compute, record as a metric or display
+one as its judgment. Screened verbatim free text remains prose, even
+when it mentions an aggregate. It cannot supply a score or decision.
+A dimension SHALL NOT be accepted as *not-applicable* where an
 earlier valid assessment held by the same run scored it, nor, for visual
 explanation, where the run lists a required relationship. An assessment
 that breaks any of this is recorded as invalid with the reason; its
@@ -1432,19 +1510,19 @@ the coach is not asked again for that candidate.
 - **Observable**: the run record's assessments and their validity.
 - **Oracle**: the first is recorded as given; each of the other five is
   recorded as invalid with a reason naming the defect, and contributes no
-  score. A search of the run record and the site finds no cross-dimension
-  figure. Bounded by six stand-in outputs.
+  score. The record's fields and generated displays contain no aggregate
+  score. Bounded by six stand-in outputs.
 - **Oracle independence**: the stand-ins and their expected verdicts are
   the checker's, fixed before the run.
 - **Falsifier**: a malformed assessment accepted; a corrected or
-  completed assessment; a total anywhere; *not-applicable* accepted after
+  completed assessment; an aggregate field or generated aggregate judgment; *not-applicable* accepted after
   required content was removed.
 
 #### Scenario: A scorecard with a total is not accepted
 
-- **WHEN** the coach returns six scores and a sum
-- **THEN** the assessment is recorded as invalid, and no total appears in
-  the run record or the site
+- **WHEN** the coach returns six scores and a sum field
+- **THEN** the assessment is recorded as invalid, and no aggregate score field
+  appears in the record or generated score display
 
 #### Scenario: Deleting a required figure does not make its dimension not-applicable
 
@@ -1604,17 +1682,22 @@ run starts, in the recipe's settings, which the recipe identity recorded
 before the first send identifies, and the step's attempt entry names it
 again; a step SHALL NOT start unless its ceiling fits in what
 remains of the budget. An attempt whose usage was not reported is charged
-at its ceiling. A step that cannot start for want of budget, and an
+at its ceiling. The ceiling gates the start and prices missing usage.
+It does not terminate a session or cap its charge. Charge reported usage
+in full even above the ceiling. A step that cannot start for want of budget, and an
 attempt whose reported usage takes the run past the budget, each end the
 run with the stop reason *budget exhausted*; an overrun is recorded as
-one.
+one. Preserve a coach outcome on overrun under PEX-REQ-052. No result
+from the overrunning step may change the kept candidate, trigger any
+further step or be handed to another session.
 
 - **Case**: run the first scenario with the default recipe and three
   explicit recipes requesting one, two and three rounds. The coach
   names repairs and a question each time. In two further runs give
   the author just enough budget for its ceiling. In one it spends
   that budget, leaving nothing for assessment. In the other the
-  reported usage exceeds the run budget.
+  reported usage exceeds the run budget. In a final run the coach
+  returns a valid assessment proposing repairs and exceeds the budget.
 - **Observable**: the selected settings, the run record before the first
   send and at stop, the session launches and the sends at the boundary.
 - **Oracle**: the first four runs record limits and perform rounds of
@@ -1623,8 +1706,9 @@ one.
   at most three repairs per round and one escalation per run, with
   its question recorded. The limit and budget with its unit precede
   the first send and stay fixed. Every step's ceiling fits the remaining
-  budget in the same measure. The last two runs stop *budget exhausted*
-  before any further step, the last recording the overrun. Six runs.
+  budget in the same measure. The two author budget cases stop *budget
+  exhausted* before any further step. Both overruns are recorded.
+  The last assessment remains on record with no handoff. Seven runs.
 - **Oracle independence**: the checker fixes the inputs and counts
   launches and sends independently of the record. It subtracts the
   reported usage, or the ceiling when unreported, from the budget.
@@ -1632,7 +1716,7 @@ one.
   assessment, a follow-up launch or send at zero, a count over a bound,
   a late, changed or unitless budget, a step in a different measure or
   above the remaining budget, or continuing or stopping for another
-  reason in either budget case.
+  reason in a budget case, or dropping the coach outcome.
 
 #### Scenario: The default assesses once and only selected recipes allow repairs
 
@@ -1671,11 +1755,15 @@ published candidate is kept. A later candidate SHALL replace it only as
 this ordered comparison decides, and the record SHALL hold the facts the
 decision rested on. Being newer is never a reason.
 
-1. **Assessed.** If the later candidate has no valid assessment, it is
-   not kept. The kept candidate always has one when a comparison is made,
+1. **Assessed.** Reject a later candidate with no valid assessment
+   or any check recorded as not run, regardless of scores. The kept
+   candidate always has a valid assessment at comparison,
    because the loop ends otherwise.
 2. **Trust.** Compare the number of trust failures in each class, found
-   by a check or reported in the candidate's valid assessment. If the
+   by checks or reported in the candidate's valid assessment. Match
+   one check finding to one report of the same class and exact recorded
+   subject, ignoring detail prose. Count each matched pair once and
+   each unmatched finding or report separately. If the
    later candidate has more in any class, it is not kept. Otherwise, if
    it has fewer in at least one class, it is kept, whatever follows.
 3. **Coverage.** Otherwise, compare the sets of required relationships
@@ -1693,13 +1781,16 @@ establishes neither readiness nor budget exhaustion. A round
 whose author attempt yields no candidate is a round whose candidate is
 not kept. A run that stops SHALL record exactly one stop reason, by the
 first row of this table that applies; an interrupted run records none,
-and its record reads as incomplete (PEX-REQ-052):
+and its record reads as incomplete (PEX-REQ-052). Include the final
+shell link checks before deciding readiness. A broken shell link
+counts as a link failure. A shell that fails admission cannot be
+published (PEX-REQ-010).
 
 | Stop reason | Recorded when |
 |---|---|
-| *evidence or access blocked* | The run could not go on for want of an input: the screening policy, the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in); the session tool reported that its login was not accepted or could not be renewed; the session tool is at a version, or would be started with options or in a namespace, whose confinement was not proven; the namespace a session runs in could not be set up, or its check found a write outside the session's directories not refused (PEX-REQ-005); or, before or after an author attempt given the author's view, the clone's working tree was not the pinned commit with no file changed, untracked or ignored, or held a symbolic link that is not a tracked relative link matching its pinned blob and resolving inside the pinned tree and outside its git directory without dangling or cycling (PEX-REQ-003) |
+| *evidence or access blocked* | The run could not go on for want of an input: the screening policy was unusable or the subject or the pinned commit could not be read; no declared provider remained; a provider refused or could not be reached; a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in); the session tool reported that its login was not accepted or could not be renewed; the session tool is at a version, or would be started with options or in a namespace, whose confinement was not proven; the namespace a session runs in could not be set up, or its probe failed to establish the required writes and refusals (PEX-REQ-005); or, before or after an author attempt given the author's view, the clone's working tree failed the pinned entries and modes check, or held a symbolic link that is not a tracked relative link matching its pinned blob and resolving inside the pinned tree and outside its git directory without dangling or cycling (PEX-REQ-003) |
 | *budget exhausted* | The next required step cannot fit the remaining budget or reported usage exceeded the run budget (PEX-REQ-050) |
-| *recipe defect* | The run's own recipe did not yield a result that can be judged: no candidate was published; the kept candidate has no valid assessment; a check on the kept candidate is recorded as not run; or the site holds a file that neither publication nor the capability wrote there, or not as written, which the manifest leaves out |
+| *recipe defect* | The run's own recipe did not yield a result that can be judged: the required shell failed admission or no candidate was published; the kept candidate has no valid assessment; a check on the kept candidate is recorded as not run; or the site holds a file that neither publication nor the capability wrote there, or not as written, or an intended site file is missing from disk or the manifest |
 | *ready within inspected scope* | The loop ended and all of these hold for the kept candidate: a valid assessment of that candidate whose inspected scope includes every stop of the primary reading route; every required relationship drawn; no trust failure known anywhere in the candidate, inside the inspected scope or outside it |
 | *plateau* | The loop ended and the kept candidate is not ready |
 
@@ -1722,10 +1813,12 @@ correct or verified.
   inspected scope; (g) a coach whose every output is invalid; (h) two
   rounds used, each candidate kept, one trust failure remaining; (i) a
   second candidate with fewer failed references than the first and an
-  invalid assessment.
+  invalid assessment. Add (j) a higher-scoring second candidate with
+  a check not run and (k) a tied comparison in which the second coach
+  echoes one check failure with the same subject but different detail.
 - **Observable**: the run record's kept candidate, assessment, comparison,
   relationship dispositions and stop reason.
-- **Oracle**: the first candidate is kept in (a), (b) and (i), the second
+- **Oracle**: the first candidate is kept in (a), (b), (i), (j) and (k), the second
   in (c) and (e). The stop reason is *plateau* in (d), (f), (h) and (i),
   and *recipe defect* in (g), where the run ends after one coach attempt
   with no repair round. Each run records exactly one stop reason from the
@@ -1733,7 +1826,7 @@ correct or verified.
   per-class counts it compared. The default retains the first draft
   with its assessment when present, gaps and proposed repairs. Its stops
   in scenario order are plateau, ready within inspected scope, evidence
-  or access blocked, recipe defect and recipe defect. Fourteen runs.
+  or access blocked, recipe defect and recipe defect. In (k) the echoed failure counts once. Sixteen runs.
 - **Oracle independence**: the expected kept candidate and stop reason
   follow from the checker's stand-in inputs by the rules above, worked
   out before the run.
@@ -1810,14 +1903,22 @@ covers out of how many, and is never shown as complete when one is
 Unknown. A cost in currency worked out from counts is labelled Inferred,
 with how it was worked out. Usage measures stay separate: no single
 figure combines them. A check that did not run is recorded as not run,
-never as passed.
+never as passed. Record even an overrunning coach's screened outcome
+against its candidate, validating as usual under PEX-REQ-040 through
+PEX-REQ-042. Record an invalid outcome with its reason even if no
+usable assessment remains. Never retain withheld content. The subject
+and pinned commit together identify lineage without a separate field.
 
 The run record is written as the run goes and reads as incomplete until
 a stop is recorded. No session SHALL be able to write the run record,
 the manifest or the published site: a session writes only inside its own
 working directory, and authored content enters the site only through
 publication. WHEN a run stops, the record SHALL hold the content digest
-of the manifest and of every published file, and the command SHALL print
+of the manifest and of every published file. A published file is one
+written by publication or the capability for the site, verified unchanged
+and included in the manifest. Account for each intended file. Record
+planted, missing or altered files as defects, excluding them from the
+manifest and published digests even if still on disk. The command SHALL print
 the digest of the closed record as its last line of output.
 
 - **Case**: a checker runs a fixture with a selected two-round recipe
