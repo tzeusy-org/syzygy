@@ -53,6 +53,7 @@ describe('the statement reader', () => {
   // #1233 S2: characters that render blank though they are neither whitespace nor format characters. Each alone fails; one
   // ordinary letter beside them passes. Text a style hides is not read here (the coach's, and the checker's browser run's).
   it.each([
+    ['SVG metadata', '<svg xmlns="http://www.w3.org/2000/svg"><title>x</title><desc>y</desc></svg>'],
     ['the Hangul choseong filler U+115F', '\u115F'],
     ['the Hangul jungseong filler U+1160', '\u1160'],
     ['the Hangul filler U+3164', '\u3164'],

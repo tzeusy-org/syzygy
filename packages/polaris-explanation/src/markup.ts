@@ -311,13 +311,13 @@ export function* elementsOf(nodes: readonly Node[]): Generator<ElementNode> {
   }
 }
 
-/** The text an element holds, its references decoded, with runs of whitespace as one space and trimmed. */
+/** Decoded text for claims and stops, excluding SVG metadata and folding whitespace. */
 export function textOf(node: Node | readonly Node[]): string {
   const parts: string[] = [];
   const walk = (items: readonly Node[]): void => {
     for (const item of items) {
       if (item.kind === 'text') parts.push(item.text);
-      else if (item.kind === 'element') walk(item.children);
+      else if (item.kind === 'element' && !(item.namespace === 'svg' && SVG_TEXT_ONLY.has(item.name))) walk(item.children);
     }
   };
   walk(Array.isArray(node) ? node : [node as Node]);

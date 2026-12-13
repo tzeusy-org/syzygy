@@ -757,6 +757,7 @@ async function publishAuthored(
       refused: publication.refused,
       evidenceReferences: publication.evidenceReferences,
       route: publication.route,
+      renderedVisibility: unknownBecause('the static checks inspect files and targets without measuring rendered content or focus at any page or stop'),
       trustFailures: publication.trustFailures,
       // Unassessed until its one assessment is taken in (PEX-REQ-041).
       dimensions: 'fault' in settings ? unknownBecause(`the recipe's settings name no dimensions: ${settings.fault}`) : unobservedDimensions(settings.dimensions, NOT_ASSESSED),

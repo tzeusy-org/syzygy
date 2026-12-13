@@ -33,6 +33,7 @@ interface Parts {
 }
 
 const candidate = (identity: string, found: readonly TrustFailure['class'][] = []): CandidateRecord => ({
+  renderedVisibility: { unknown: 'fixture' },
   identity, origin: 'stand-in', provider: { unknown: 'a stand-in' }, authored: [], refused: [], evidenceReferences: [], route: [],
   trustFailures: found.map((name) => ({ class: name, foundBy: 'check:fixture', subject: 'pages/index.html', detail: `${name} found` })),
   dimensions: [],

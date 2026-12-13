@@ -15,7 +15,7 @@ import { filesUnder, sha256Hex } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
 import { page, readHtml, readText, runWithCandidate, walk, type PublishedRun } from './publication-fixtures.testkit.js';
 import {
-  browserForRows, focusRingPixels, launchBrowser, nextNavigation, openCaptured, prepareOffline, styleExpression, type Browser, type BrowserPage,
+  browserForRows, focusRingPixels, inkPixels, launchBrowser, nextNavigation, openCaptured, prepareOffline, styleExpression, type Browser, type BrowserPage,
 } from './site-browser.testkit.js';
 
 const FIGURE = (name: string, ref: string): string => [
@@ -78,7 +78,10 @@ describe('PEX-REQ-013: the capability\'s own offline and keyboard checks', () =>
       ['keyboard', 'evidence.html#pex-ref-2', 'passed'],
       ['keyboard', 'evidence.html#pex-ref-3', 'passed'],
     ]);
-    expect((run.record['candidates'] as Record<string, unknown>[])[0]!['trustFailures']).toEqual([]);
+    const clean = (run.record['candidates'] as Record<string, unknown>[])[0]!;
+    expect(clean['renderedVisibility']).toEqual({ unknown: expect.stringMatching(/static/u) });
+    expect((run.record['checks'] as Record<string, unknown>[]).some((check) => check['result'] === 'not-run')).toBe(false);
+    expect(clean['trustFailures']).toEqual([]);
   });
 
   it('records a page that loads a stylesheet the site lacks as a failed offline check and a trust failure naming the resource', async () => {
@@ -188,6 +191,61 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
     });
   }, 60_000);
 
+  // Measure the ink of the fixture's first line at the actual landing, excluding links and shell labels.
+  const stopInk = async (tab: BrowserPage): Promise<number> => {
+    const box = await tab.evaluate<{ x: number; y: number; width: number; height: number } | null>(`(() => {
+      const target = document.getElementById(location.hash.slice(1));
+      const text = target.querySelector('pre') || target.closest('[data-pex-text-equivalent]')?.querySelector('p')
+        || target.closest('[data-pex-opening], [data-pex-journey]')?.querySelector('p')
+        || target.closest('figure')?.querySelector('svg text');
+      const range = document.createRange();
+      const words = [...text.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+      range.selectNodeContents(words);
+      range.setStart(words, words.textContent.length - words.textContent.trimStart().length);
+      const rect = range.getClientRects()[0];
+      if (!rect || rect.width <= 0 || rect.height <= 0 || rect.top < 0 || rect.bottom > innerHeight
+        || rect.left < 0 || rect.right > innerWidth) return null;
+      return { x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height };
+    })()`);
+    return box === null ? 0 : inkPixels(tab, box);
+  };
+
+  const focusLink = async (tab: BrowserPage, selector: string, index: number): Promise<number> => {
+    const target = { selector, index };
+    const before = await tab.evaluate<string[]>(styleExpression(target));
+    const ring = await focusRingPixels(tab, target);
+    expect(await tab.evaluate(`document.activeElement === document.querySelectorAll(${JSON.stringify(selector)})[${index}]`)).toBe(true);
+    expect(await tab.evaluate<string[]>(styleExpression('active'))).not.toEqual(before);
+    expect(ring.differing).toBeGreaterThanOrEqual(ring.perimeter);
+    expect(Math.min(...Object.values(ring.sides))).toBeGreaterThan(0);
+    return ring.tabs;
+  };
+
+  it('refuses white text on the shell and collapsed equivalents, keeping visible text and static results separate', async () => {
+    const candidate = await runWithCandidate({
+      ...FILES,
+      'look.css': FILES['look.css'] + 'figure { background-color: #ffffff; } figure p { color: #ffffff; }',
+      'tiny.html': FILES['b-detail.html'].replace('look.css', 'tiny.css'),
+      'tiny.css': 'figure p { font-size: 0.001px; }',
+    });
+    const record = (candidate.record['candidates'] as Record<string, unknown>[])[0]!;
+    const failures = record['trustFailures'] as Record<string, unknown>[];
+    expect(failures.filter((failure) => failure['class'] === 'refused-page').map((failure) => failure['subject']))
+      .toEqual(['pages/a-opening.html', 'pages/b-detail.html', 'pages/tiny.html']);
+    await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(join(run.site, 'pages/a-opening.html')).href + '#pex-text-1');
+      expect(await stopInk(tab)).toBeGreaterThan(0);
+      // Negative control for the browser oracle, independent of the admission result.
+      await tab.evaluate("document.querySelector('[data-pex-text-equivalent] p').style.color = 'white'");
+      expect(await stopInk(tab)).toBe(0);
+      expect(await tab.evaluate(`(() => {
+        const text = document.querySelector('[data-pex-text-equivalent] p');
+        text.style.cssText = 'font-size: 0.001px';
+        return text.getBoundingClientRect().height;
+      })()`)).toBe(0);
+    });
+  });
+
   it('loads every published page offline with no failed load and no request outside the site', async () => {
     const pages = htmlFiles(run.site);
     expect(pages).toEqual(['disclosure.html', 'evidence.html', 'index.html', 'pages/a-opening.html', 'pages/b-detail.html', 'source.html']);
@@ -219,6 +277,11 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
       seen.push([name, ringPixels.differing >= ringPixels.perimeter]);
     }
     expect(seen).toEqual([['b-plain.html', true], ['a-ring.html', true]]);
+    await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(join(ring.site, 'pages/b-plain.html')).href);
+      await tab.evaluate(`document.getElementById('ring-target').style.cssText = 'outline: none; box-shadow: none'`);
+      expect((await focusRingPixels(tab, 'ring-target')).differing).toBe(0);
+    });
   });
 
   it('shows the focus ring on every side of a link a shell mark follows at once (#1205 recheck B1b)', async () => {
@@ -384,6 +447,25 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
     expect(seen).toEqual(pages.map(({ name }) => [name, true, true, 'disclosure.html']));
   }, 60_000);
 
+  it('opens a figure without an equivalent and follows its in-page evidence link by keyboard (x0j4.53)', async () => {
+    const site = await runWithCandidate({
+      'drawing.html': page('Drawing', FIGURE('Reading', 'src/main.py#L1').split('\n').filter((line) => !line.includes('data-pex-text-equivalent')).join('\n')),
+    });
+    const figure = 'pages/drawing.html#pex-figure-1';
+    const evidence = 'evidence.html#pex-ref-1';
+    await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(join(site.site, 'index.html')).href);
+      for (const [selector, destination] of [[ROUTE, figure], ['[data-pex-shell="evidence-route"] a', evidence]] as const) {
+        await focusLink(tab, selector, 0);
+        const navigated = nextNavigation(tab);
+        await tab.press('Enter');
+        await navigated;
+        expect(await tab.evaluate('location.href')).toBe(pathToFileURL(site.site).href + '/' + destination);
+        expect(await stopInk(tab), destination).toBeGreaterThan(0);
+      }
+    });
+  });
+
   it('reaches every stop of the navigation by Tab and Enter alone, with focus visibly different at each, and covers every figure', async () => {
     const entry = join(run.site, 'index.html');
     const stops = await withPage(async (tab) => {
@@ -400,17 +482,11 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
       'evidence.html#pex-ref-3',
     ]);
 
-    const arrivals: { stop: string; tabs: number; focusChanged: boolean; arrived: string; inEquivalent: boolean; inFigure: number }[] = [];
+    const arrivals: { stop: string; tabs: number; arrived: string; inEquivalent: boolean; inFigure: number }[] = [];
     for (const [index, stop] of stops.entries()) {
       arrivals.push(await withPage(async (tab) => {
         await tab.navigate(pathToFileURL(entry).href);
-        const unfocused = await tab.evaluate<string[]>(styleExpression({ selector: ROUTE, index }));
-        let tabs = 0;
-        for (; tabs < 40; tabs += 1) {
-          if (await tab.evaluate<boolean>(`document.activeElement === document.querySelectorAll(${JSON.stringify(ROUTE)})[${index}]`)) break;
-          await tab.press('Tab');
-        }
-        const focused = await tab.evaluate<string[]>(styleExpression('active'));
+        const tabs = await focusLink(tab, ROUTE, index);
         if (index > 0) {
           await tab.press('Tab', { shift: true });
           expect(await tab.evaluate<boolean>(`document.activeElement === document.querySelectorAll(${JSON.stringify(ROUTE)})[${index - 1}]`)).toBe(true);
@@ -428,10 +504,11 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
             inFigure: figure === null ? -1 : [...document.querySelectorAll('figure[data-pex-figure]')].indexOf(figure),
           };
         })()`);
-        return { stop, tabs, focusChanged: JSON.stringify(focused) !== JSON.stringify(unfocused), ...where };
+        expect(await stopInk(tab), stop).toBeGreaterThan(0);
+        return { stop, tabs, ...where };
       }));
     }
-    expect(arrivals.map((arrival) => [arrival.stop, arrival.arrived, arrival.focusChanged])).toEqual(stops.map((stop) => [stop, stop, true]));
+    expect(arrivals.map((arrival) => [arrival.stop, arrival.arrived])).toEqual(stops.map((stop) => [stop, stop]));
     // The page's first focusable is the route to the disclosure page (PEX-REQ-004), then the navigation's stops in order.
     expect(arrivals.map((arrival) => arrival.tabs)).toEqual([2, 3, 4, 5, 6, 7, 8]);
 

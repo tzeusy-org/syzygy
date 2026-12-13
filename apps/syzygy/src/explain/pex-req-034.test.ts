@@ -48,7 +48,7 @@ const FOUR: readonly (readonly [string, string])[] = [
 const HOSTILE_CSS = [
   'main, p, div, figure, span, em { background-color: #1b1b1b; }',
   'p, div, figure, span, em, a { color: #1b1b1b; border-color: #1b1b1b; letter-spacing: 9px; line-height: 0.01; }',
-  'span, em, a { font-size: 0.001px; vertical-align: super; margin-left: 9999px; }',
+  'span, em, a { font-size: 1px; vertical-align: super; margin-left: 9999px; }',
   // A later flex or grid item, or a later block with a wide border, painted over an earlier one's overflowing text (#1205
   // recheck B1b): the grid, the row and the column of COVERED.
   'div.g { display: grid; grid-template-columns: 1px 1px; }',

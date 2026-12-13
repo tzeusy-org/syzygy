@@ -348,7 +348,7 @@ const DRAWING_NAMES: ReadonlySet<string> = new Set(['aria-label', 'aria-labelled
  *   check resolved it;
  * - a quotation (`data-pex-quote`) on an element that carries no evidence reference of its own: the conventions quote on the
  *   element that carries both, and no check would compare the quotation with any source;
- * - an SVG `<title>` or `<desc>` that carries a mark, or that holds text inside a cited element or inside an SVG text: a browser
+ * - an SVG `<title>` or `<desc>` that carries a mark, or that holds text inside a cited element, claim block or SVG text: a browser
  *   does not render it, so the cited statement or label would be claimed and unseen;
  * - a `title` attribute on an element carrying a claim's mark, or on any element inside a statement's block: its words are seen
  *   only on hover (conventions.md, "Qualifications");
@@ -360,7 +360,7 @@ const DRAWING_NAMES: ReadonlySet<string> = new Set(['aria-label', 'aria-labelled
  *   caption and text equivalent;
  * - any mark on an SVG `<defs>` or `<marker>` or inside one, and any SVG text inside one: a browser draws neither where it
  *   stands, so a cited statement or a label there would be claimed and unseen (the #1235 review S1).
- * A plain `<title>` naming a drawing that no reference cites, and a `title` or an announced name outside every claim, are admitted. */
+ * A plain `<title>` naming an uncited figure drawing, and a `title` or an announced name outside every claim, are admitted. */
 function judgeUnseenMarks(element: ElementNode, context: UnseenContext, list: ConstructList, findings: Finding[]): void {
   const where = safeElement(element, list);
   const has = (name: string): boolean => attributeOf(element, name) !== undefined;
@@ -386,8 +386,9 @@ function judgeUnseenMarks(element: ElementNode, context: UnseenContext, list: Co
     const worded = /\S/u.test(textOf(element.children));
     if (pexMarks.length > 0) {
       findings.push({ class: 'unlisted-construct', detail: `${markPhrase} on an SVG ${where}, which a browser does not render` });
-    } else if (worded && (context.cited || context.inSvgText)) {
-      const why = context.cited ? 'inside an element that carries an evidence reference' : 'inside an SVG text, whose label the checks read';
+    } else if (worded && (context.cited || context.inSvgText || context.markedBy === 'block')) {
+      const why = context.cited ? 'inside an element that carries an evidence reference'
+        : context.inSvgText ? 'inside an SVG text, whose label the checks read' : 'inside a claim or qualification';
       findings.push({ class: 'unlisted-construct', detail: `text in an SVG ${where} ${why}: a browser does not render it, so it would be claimed and unseen` });
     }
   }
@@ -603,26 +604,49 @@ function transformRules(value: string): string[] {
 const NAMED_COLOURS: Readonly<Record<string, string>> = {
   black: '#000000', silver: '#c0c0c0', gray: '#808080', grey: '#808080', white: '#ffffff', maroon: '#800000', red: '#ff0000',
   purple: '#800080', fuchsia: '#ff00ff', green: '#008000', lime: '#00ff00', olive: '#808000', yellow: '#ffff00', navy: '#000080',
-  blue: '#0000ff', teal: '#008080', aqua: '#00ffff',
+  blue: '#0000ff', teal: '#008080', aqua: '#00ffff', rebeccapurple: '#663399',
 };
 
-/** A colour value as one spelling: a hex colour, long form; a basic named colour as hex; an rgb() of integers as hex; any other
- * value lowercased with its spaces removed. */
-function colourKey(value: string): string {
-  const v = value.toLowerCase().replace(/\s+/gu, '');
-  const named = own(NAMED_COLOURS, v) ?? v;
-  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/u.exec(named);
-  if (short !== null) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
-  const rgb = /^rgba?\( ?([0-9]{1,3}) ([0-9]{1,3}) ([0-9]{1,3})(?: (?:1|1\.0+|100%))? ?\)$/u.exec(value.toLowerCase().replace(/[\s,/]+/gu, ' '));
-  if (rgb !== null) return `#${[rgb[1], rgb[2], rgb[3]].map((part) => Number(part).toString(16).padStart(2, '0')).join('')}`;
-  return named;
+/** Compare the opaque colours we can resolve as 8-bit sRGB. An unsupported spelling is not evidence of contrast. */
+function colourKey(value: string): string | null {
+  const v = value.trim().toLowerCase();
+  const named = own(NAMED_COLOURS, v);
+  if (named !== undefined) return named;
+  if (/^#[0-9a-f]{6}$/u.test(v)) return v;
+  if (/^#[0-9a-f]{3}$/u.test(v)) return '#' + [...v.slice(1)].map((digit) => digit + digit).join('');
+  const fn = /^(rgb|hsl)a?\(([^()]*)\)$/u.exec(v);
+  if (fn === null) return null;
+  const parts = fn[2]!.trim().split(/[\s,/]+/u);
+  if (parts.length === 4 && OPAQUE.test(parts[3]!)) parts.pop();
+  if (parts.length !== 3) return null;
+  const clamp = (part: number): number => part < 0 ? 0 : part > 1 ? 1 : part;
+  const hex = (channels: number[]): string | null => {
+    const bytes = channels.map((channel) => Number((clamp(channel) * 255).toFixed(0)));
+    return bytes.every(Number.isInteger) ? '#' + bytes.map((byte) => byte.toString(16).padStart(2, '0')).join('') : null;
+  };
+  if (fn[1] === 'rgb') return hex(parts.map((part) => part.endsWith('%') ? Number(part.slice(0, -1)) / 100 : Number(part) / 255));
+  if (!parts[1]!.endsWith('%') || !parts[2]!.endsWith('%')) return null;
+  // HSL hue in degrees, split into six sectors. Other angle units stay uncomparable.
+  const sector = (Number(parts[0]!.replace(/deg$/u, '')) % 360) / 60;
+  const saturation = clamp(Number(parts[1]!.slice(0, -1)) / 100);
+  const lightness = clamp(Number(parts[2]!.slice(0, -1)) / 100);
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const middle = chroma * (1 - Math.abs(sector % 2 - 1));
+  if (!(sector >= 0 && sector < 6)) return null;
+  const channels = sector < 1 ? [chroma, middle, 0]
+    : sector < 2 ? [middle, chroma, 0]
+    : sector < 3 ? [0, chroma, middle]
+    : sector < 4 ? [0, middle, chroma]
+    : sector < 5 ? [middle, 0, chroma]
+    : [chroma, 0, middle];
+  return hex(channels.map((channel) => channel + lightness - chroma / 2));
 }
 
-/** A rule whose text colour equals its own background colour, however each is spelled (#1205 review S3). A colour equal to a
- * background set by another rule or on another element is a residual: it needs the cascade. */
-function equalColours(declarations: readonly Declaration[]): Finding[] {
+/** Refuse same-rule matches and white text without its own background on the white shell.
+ * Other rules and inheritance may still change the contrast. Admission does not compute the cascade. */
+function textColours(declarations: readonly Declaration[]): Finding[] {
   const findings: Finding[] = [];
-  const rules = new Map<number, { color?: string; background?: string }>();
+  const rules = new Map<number, { color?: string | null; background?: string | null }>();
   for (const declaration of declarations) {
     const entry = rules.get(declaration.rule) ?? {};
     if (declaration.property === 'color') entry.color = colourKey(declaration.value);
@@ -630,8 +654,12 @@ function equalColours(declarations: readonly Declaration[]): Finding[] {
     rules.set(declaration.rule, entry);
   }
   for (const entry of rules.values()) {
-    if (entry.color !== undefined && entry.color === entry.background) {
+    if (entry.color !== undefined && entry.background !== undefined && (entry.color === null || entry.background === null)) {
+      findings.push({ class: 'unlisted-construct', detail: 'a text and background colour pair that cannot be compared' });
+    } else if (entry.color !== undefined && entry.color === entry.background) {
       findings.push({ class: 'unlisted-construct', detail: 'a text colour equal to its background in one rule' });
+    } else if (entry.color === '#ffffff' && entry.background === undefined) {
+      findings.push({ class: 'unlisted-construct', detail: 'white text without a background in the same rule on the white shell' });
     }
   }
   return findings;
@@ -677,7 +705,15 @@ function valueRules(declaration: Declaration): string[] {
     }
     if (call.name === 'calc' && !CALC_ALLOWED.has(declaration.property)) refused.push('calc() outside a width or height');
   }
-  if (SIZES.has(declaration.property) && declaration.numbers.some((number) => Number.parseFloat(number) === 0)) refused.push('a zero size');
+  if (SIZES.has(declaration.property)) {
+    if (declaration.numbers.some((number) => Number.parseFloat(number) === 0)) refused.push('a zero size');
+    // Only direct sizes. A fractional term in calc() need not imply a fractional result.
+    // SVG accepts bare user units. In CSS only line-height takes a unitless multiplier.
+    const token = declaration.value.trim();
+    const size = Number.parseFloat(token);
+    const pixels = /px$/iu.test(token) || (Number(token) === size && declaration.property !== 'line-height');
+    if (pixels && size > 0 && size < 1) refused.push('a subpixel size');
+  }
   if (TRACKS.has(declaration.property)) {
     const zeros = declaration.numbers.filter((number) => Number.parseFloat(number) === 0).length;
     const minima = declaration.calls.filter((call) => call.name === 'minmax' && Number.parseFloat(call.arguments.split(',')[0]!.trim()) === 0).length;
@@ -722,7 +758,7 @@ export function judgeStylesheet(bytes: Uint8Array, list: ConstructList, writer: 
     }
   }
   judgeDeclarations(use, list.css, list.shellOnly.css, writer, findings);
-  findings.push(...equalColours(use.declarations));
+  findings.push(...textColours(use.declarations));
   return findings;
 }
 

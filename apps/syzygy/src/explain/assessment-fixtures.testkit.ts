@@ -169,6 +169,7 @@ export function recordWithCandidates(identities: readonly string[]): RunRecord {
   return {
     ...opened,
     candidates: identities.map((identity) => ({
+      renderedVisibility: { unknown: 'fixture' },
       identity,
       origin: 'stand-in',
       provider: { unknown: 'a stand-in' },

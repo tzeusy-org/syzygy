@@ -37,7 +37,8 @@ const MARKERS = {
   escapedMarker: 'example.invalid/pex-fixture-marker.svg',
 };
 
-const CLEAN = page('A clean page', '<main><h1>Clean</h1><p>An admitted page that links <a href="coverage-html.html">another</a>.</p></main>');
+const COMMENT = '<!--[if IE]><script>1</script><![endif]-->';
+const CLEAN = page('A clean page', COMMENT + '<main><h1>Clean</h1><p>An admitted page that links <a href="coverage-html.html">another</a>.</p></main>');
 
 const REFUSED = {
   'script.html': page('Script', `<main><p>Before the script.</p><script>document.title = '${MARKERS.script}';</script></main>`),
@@ -200,6 +201,7 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
   it('admits the clean page and every coverage fixture', () => {
     const admitted = (candidateOf(run)['authored'] as { path: string }[]).map((file) => file.path)
       .filter((path) => !(candidateOf(run)['refused'] as { path: string }[]).some((file) => file.path === path));
+    expect(readText(join(run.site, 'pages/clean.html'))).toContain(COMMENT);
     expect(admitted).toEqual(['clean.html', 'coverage-html.html', 'coverage-svg.html', 'coverage.css']);
   });
 
@@ -462,6 +464,8 @@ const AUDIT = {
   'table-opening.html': page('Table opening', '<main><table data-pex-opening=""><tr data-pex-framing=""><td>The opening, in a table.</td></tr></table></main>'),
   'Upper.HTML': page('Upper', '<main><p data-pex-framing="">A page named in capitals.</p></main>'),
   'short.htm': page('Short', '<main><p data-pex-framing="">A page named .htm.</p></main>'),
+  'y.xhtml': '<html></html>',
+  'z.svg': '<svg></svg>',
   'sub/deep.html': page('Deep', '<main><p data-pex-framing="">A page in a folder.</p></main>'),
 };
 
@@ -480,6 +484,8 @@ describe('PEX-REQ-010: the audit\'s cases are refused, each a refused page (syzy
       ['no-charset.html', ['unparseable: the page does not declare its encoding: no <meta charset="utf-8"> in <head>'], 'pages/no-charset.html'],
       ['short.htm', ['unlisted-file: a file publication does not admit: one flat name ending .html or .css'], null],
       ['sub/deep.html', ['unlisted-file: a file publication does not admit: one flat name ending .html or .css'], null],
+      ['y.xhtml', ['unlisted-file: a file publication does not admit: one flat name ending .html or .css'], null],
+      ['z.svg', ['unlisted-file: a file publication does not admit: one flat name ending .html or .css'], null],
     ]);
     for (const name of ['body-title.html', 'empty-table.html', 'nested-figure.html', 'no-charset.html']) expect(readText(join(run.site, 'pages', name)), name).toContain('<h1>This page was refused at publication</h1>');
     const published = filesUnder(run.site).map((file) => [file, readText(join(run.site, file))] as const);
@@ -487,6 +493,11 @@ describe('PEX-REQ-010: the audit\'s cases are refused, each a refused page (syzy
   });
 
   it('records every refused page as a trust failure, a page refused for its name at its authored path', () => {
+    const contents = readText(join(run.site, 'index.html'));
+    for (const path of ['Upper.HTML', 'short.htm', 'sub/deep.html', 'y.xhtml', 'z.svg']) {
+      expect(contents).toContain(`<code>${path}</code>: <span data-pex-class="unlisted-file">unlisted-file</span>`);
+      expect(filesUnder(run.site)).not.toContain(`pages/${path}`);
+    }
     expect((candidateOf(run)['trustFailures'] as Record<string, unknown>[]).filter((failure) => failure['class'] === 'refused-page').map((failure) => failure['subject'])).toEqual([
       'Upper.HTML', 'short.htm', 'sub/deep.html', 'pages/body-title.html', 'pages/empty-table.html', 'pages/nested-figure.html', 'pages/no-charset.html',
     ]);
