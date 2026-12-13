@@ -98,7 +98,7 @@ export interface RefusedFile {
   readonly classes: readonly RefusalClass[];
   /** What was found, one line each; never the refused content itself. */
   readonly found: readonly string[];
-  /** Where the notice stands in the site, or null for a file that is not a page. */
+  /** Where the notice stands in the site, or null when no notice can be published. */
   readonly notice: string | null;
 }
 
@@ -116,7 +116,7 @@ export type WithheldItem = {
   | { readonly sha256: Unknown; readonly unread: UnreadReason }
 );
 
-/** An authored file publication found withheld by screening, and where its notice stands (null for a file that is not a page). */
+/** An authored file publication found withheld by screening, and where its notice stands (null when no notice can be published). */
 export interface WithheldFile {
   readonly path: string;
   readonly notice: string | null;
@@ -143,7 +143,7 @@ export interface TrustFailure {
 }
 
 export interface EvidenceReference {
-  /** The route's fragment in `evidence.html`. */
+  /** The route's fragment in `evidence.html`, or a record-only id for a page refused after its references were checked. */
   readonly id: string;
   /** The site path of the page that cites it. */
   readonly page: string;
@@ -173,6 +173,8 @@ export interface Publication {
   readonly candidate: string;
   /** Every file of the site this module writes, by path under `site/`. */
   readonly files: Readonly<Record<string, string>>;
+  /** The command's admitted source and disclosure pages, written separately for the coach and at the stop. */
+  readonly commandPages: Readonly<Record<string, string>>;
   readonly authored: readonly { readonly path: string; readonly sha256: string }[];
   readonly refused: readonly RefusedFile[];
   /** The authored files the run's screening withheld, which publication neither judged nor refused. */
@@ -187,6 +189,8 @@ export interface Publication {
 }
 
 export interface PublicationInput {
+  /** The candidate's source and disclosure pages when rendering a command run. */
+  readonly commandPages?: Readonly<Record<typeof SOURCE_PAGE_PATH | typeof DISCLOSURE_PAGE, string>>;
   readonly commit: string;
   /** The recipe's identity, or undefined when the run could not establish it. */
   readonly recipeIdentity: string | undefined;
@@ -254,6 +258,19 @@ export const SHELL_CSS = [
   `[${SHELL_ATTRIBUTE}="failed-check"] { border-left: 4px solid #b3261e !important; padding-left: 0.5rem !important; }`,
   '',
 ].join('\n');
+
+/** Read the HTML prose independently of any drawings inside the equivalent (PEX-REQ-012). */
+function equivalentText(element: ElementNode): string {
+  const prose: Node[] = [];
+  function collect(nodes: readonly Node[]): void {
+    for (const node of nodes) {
+      if (node.kind === 'text') prose.push(node);
+      else if (node.kind === 'element' && node.namespace === 'html') collect(node.children);
+    }
+  }
+  collect(element.children);
+  return textOf(prose);
+}
 
 const WORD = /[\p{L}\p{N}]+/gu;
 
@@ -325,7 +342,7 @@ function parents(nodes: readonly Node[], parent: ElementNode | null, into: Map<E
 
 const childElements = (element: ElementNode): ElementNode[] => element.children.filter((node): node is ElementNode => node.kind === 'element');
 
-/** The cell a table's last row ends with, or its caption when it has one: where a mark goes inside a table. */
+/** The last cell within this table or row group. A table's own caption takes precedence. */
 function tableEnd(table: ElementNode): ElementNode | undefined {
   const caption = childElements(table).find((child) => isHtml(child, 'caption'));
   if (caption !== undefined) return caption;
@@ -336,15 +353,13 @@ function tableEnd(table: ElementNode): ElementNode | undefined {
 
 /** The element inside `element` that holds phrasing at its end: a list's last item, a table's caption or last cell, a row's last
  * cell, or the element itself. */
-function phrasingEnd(element: ElementNode, parentOf: ReadonlyMap<ElementNode, ElementNode | null>): ElementNode {
+function phrasingEnd(element: ElementNode): ElementNode {
   if (element.namespace !== 'html') return element;
   if (['ul', 'ol'].includes(element.name)) return childElements(element).filter((child) => isHtml(child, 'li')).pop() ?? element;
   if (element.name === 'dl') return termsOf(element).pop() ?? element;
   if (element.name === 'tr') return childElements(element).filter((cell) => isHtml(cell, 'td') || isHtml(cell, 'th')).pop() ?? element;
   if (['table', 'thead', 'tbody', 'tfoot'].includes(element.name)) {
-    let table: ElementNode = element;
-    while (!isHtml(table, 'table')) table = parentOf.get(table)!;
-    return tableEnd(table) ?? element;
+    return tableEnd(element) ?? element;
   }
   return element;
 }
@@ -393,7 +408,7 @@ function inlinePlace(element: ElementNode, parentOf: ReadonlyMap<ElementNode, El
     if (isHtml(at, 'a')) outerLink = at;
   }
   if (outerLink !== undefined) return outerLink.close!.end;
-  const holder = phrasingEnd(element, parentOf);
+  const holder = phrasingEnd(element);
   return holder.close === null ? holder.open.end : holder.close.start;
 }
 
@@ -654,7 +669,8 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
     const authoredId = attributeOf(element, 'id');
     figures.push(subject, ...(authoredId === undefined || authoredId === '' ? [] : [`${site}#${authoredId}`]));
     const atEnd: string[] = [];
-    if (equivalent === undefined) {
+    const said = equivalent === undefined ? '' : equivalentText(equivalent);
+    if (equivalent === undefined || said === '') {
       route.push({ kind: 'figure', href: subject, label: `${title} (no text equivalent: check failed)` });
       checks.push({ check: 'text-equivalent', subject, result: 'failed', detail: 'the figure has no text equivalent' });
       atEnd.push(`<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="text-equivalent">Check failed: this figure has no text equivalent.</p>`);
@@ -667,7 +683,6 @@ function publishPage(name: string, text: string, document: MarkupDocument, conte
         checks.push({ check: 'text-equivalent', subject, result: 'not-run', detail: `label check not run: ${why}` });
         atEnd.push(`<p ${SHELL_ATTRIBUTE}="check-not-run" data-pex-check="text-equivalent">Label check not run: ${why}.</p>`);
       } else {
-        const said = textOf(equivalent);
         const missing = labels.filter((label) => !namesLabel(said, label));
         if (missing.length > 0) {
           const list = missing.map((label) => JSON.stringify(label)).join(', ');
@@ -933,13 +948,12 @@ function linkedStylesheets(sitePath: string, document: MarkupDocument): string[]
 
 /** Checks every link of the site (PEX-REQ-021), marks each that does not resolve where it stands and each external one as
  * external, and keeps every link. */
-function markLinks(files: Record<string, string>, notices: ReadonlyMap<string, string>): { readonly checks: CheckResult[]; readonly trustFailures: TrustFailure[] } {
+function markLinks(files: Record<string, string>, notices: ReadonlyMap<string, string>, commandPaths: readonly string[]): { readonly checks: CheckResult[]; readonly trustFailures: TrustFailure[] } {
   const checks: CheckResult[] = [];
   const trustFailures: TrustFailure[] = [];
   const byPage = new Map<string, Insertion[]>();
   let count = 0;
-  // The source page and the disclosure page are the shell's, written when the run stops: every run writes both.
-  for (const link of checkLinks(files, [SOURCE_PAGE_PATH, DISCLOSURE_PAGE])) {
+  for (const link of checkLinks(files, commandPaths)) {
     const subject = `${link.page}: ${link.href}`;
     if (link.result === 'resolves') {
       checks.push({ check: 'link', subject, result: 'passed', detail: link.detail });
@@ -1083,26 +1097,79 @@ export function publish(input: PublicationInput): Publication {
     trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: path, detail: `${where}: ${withheldBecause(item)}; ${digestOf(item)}` });
   }
 
+  // PEX-REQ-010 and PEX-REQ-051: a missing or malformed list cannot admit the shell, even a refusal
+  // notice. Keep the classification and diagnostic for each intended output, without emitting unchecked files.
+  if ('fault' in input.constructs) {
+    const detail = `the recipe states no closed list: ${input.constructs.fault}`;
+    const paths = [ENTRY_PAGE, EVIDENCE_PAGE, SHELL_STYLESHEET, ...notices.keys(), ...Object.keys(input.commandPages ?? {})];
+    return {
+      candidate, files: {}, commandPages: {},
+      authored: authored.map((file) => ({ path: file.path, sha256: sha256(file.bytes) })),
+      refused: refused.map((file) => ({ ...file, notice: null })),
+      withheld: withheld.map((file) => ({ ...file, notice: null })),
+      evidenceReferences: [], route: [], figures: [], trustFailures,
+      checks: paths.sort().map((subject) => constructCheck(subject, [{ class: 'unlisted-construct', detail }])),
+    };
+  }
+
   // The site is assembled from the admitted pages. A page whose published form, with every mark of the shell placed, is not one
   // the list admits is refused in place, and the site is assembled again without it, so no published page holds what admission
-  // refuses (syzygy-x0j4.18). Each round refuses at least one page more, so the rounds end.
+  // refuses (syzygy-x0j4.18). Once authored pages settle, withhold offending shell files and rebuild links and
+  // checks against the remaining files. Each retry removes another page or shell file, so the rounds end.
+  const commandPages: Record<string, string> = {};
+  const commandChecks: CheckResult[] = [];
+  if (input.commandPages !== undefined) {
+    for (const name of [SOURCE_PAGE_PATH, DISCLOSURE_PAGE] as const) {
+      const text = entry(input.commandPages, name);
+      if (list !== undefined) {
+        const check = constructCheck(name, judgePage(encodeUtf8(text), list, 'shell').findings);
+        commandChecks.push(check);
+        if (check.result === 'failed') continue;
+      }
+      put(commandPages, name, text);
+    }
+  }
+  const commandPaths = input.commandPages === undefined ? [SOURCE_PAGE_PATH, DISCLOSURE_PAGE] : Object.keys(commandPages);
+  const rejectedShell = new Map<string, CheckResult>();
   const late = new Map<string, readonly Finding[]>();
+  const refusedReferences: EvidenceReference[] = [];
+  const refusedChecks: CheckResult[] = [];
+  const refusedFailures: TrustFailure[] = [];
   for (;;) {
     const site = assemble(late);
     const marked = list === undefined ? [] : site.published.filter((path) => site.checks.some((check) => check.check === 'shell-constructs' && check.result === 'failed' && check.subject === pagePath(path)));
     if (marked.length === 0) {
+      const failed = site.checks.filter((check) => check.check === 'shell-constructs' && check.result === 'failed');
+      if (failed.length > 0) {
+        for (const check of failed) rejectedShell.set(check.subject, check);
+        continue;
+      }
       return {
         candidate,
         files: site.files,
+        commandPages,
         authored: authored.map((file) => ({ path: file.path, sha256: sha256(file.bytes) })),
         refused: site.refused,
-        withheld,
-        evidenceReferences: site.references,
+        withheld: site.withheld,
+        evidenceReferences: [...site.references, ...refusedReferences],
         route: site.route,
-        checks: site.checks,
-        trustFailures: site.trustFailures,
+        checks: [...site.checks, ...refusedChecks, ...rejectedShell.values(), ...commandChecks],
+        trustFailures: [...site.trustFailures, ...refusedFailures],
         figures: site.figures,
       };
+    }
+    // Preserve results already obtained on admitted bytes. The rebuilt site has no evidence route for the
+    // refused page, so its checks name the notice and a record-only id, never a reused evidence fragment.
+    const notices = new Set(marked.map(pagePath));
+    const bySubject = new Map(site.checks.filter((check) => check.check === 'reference').map((check) => [check.subject, check]));
+    for (const ref of site.references) {
+      if (!notices.has(ref.page)) continue;
+      const id = `pex-ref-refused-${refusedReferences.length + 1}`;
+      const check = bySubject.get(`${EVIDENCE_PAGE}#${ref.id}`)!;
+      refusedReferences.push({ ...ref, id });
+      const detail = `${id} (before publication refused the page): ${check.detail}`;
+      refusedChecks.push({ ...check, subject: ref.page, detail });
+      if (ref.result === 'fails') refusedFailures.push({ class: 'reference', foundBy: 'check:reference', subject: ref.page, detail });
     }
     for (const path of marked) {
       const findings = judgePage(encodeUtf8(own(site.files, pagePath(path))!), list!, 'shell').findings;
@@ -1184,24 +1251,34 @@ export function publish(input: PublicationInput): Publication {
 
     site.refused.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
     withheld.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-    put(site.files, ENTRY_PAGE, entryPage(route, published, site.refused, withheld, input.disclosure, authorship, routeMarks));
+    const retainedNotice = <T extends WithheldFile>(file: T): T =>
+      file.notice !== null && rejectedShell.has(file.notice) ? { ...file, notice: null } : file;
+    const retainedWithheld = withheld.map(retainedNotice);
+    const retainedRefused = site.refused.map(retainedNotice);
+    put(site.files, ENTRY_PAGE, entryPage(route, published, retainedRefused, retainedWithheld, input.disclosure, authorship, routeMarks));
     put(site.files, EVIDENCE_PAGE, evidencePage(input.commit, entries, input.disclosure, authorship));
     put(site.files, SHELL_STYLESHEET, scrollRegions ? SHELL_CSS + SCROLL_CSS : SHELL_CSS);
 
-    const links = markLinks(site.files, site.notices);
+    const retained = Object.fromEntries(Object.entries(site.files).filter(([path]) => !rejectedShell.has(path)));
+    for (const path of rejectedShell.keys()) site.notices.delete(path);
+    const links = markLinks(retained, site.notices, commandPaths);
     checks.push(...links.checks);
     site.trustFailures.push(...links.trustFailures);
-    for (const path of Object.keys(site.files)) {
-      if (path.endsWith('.html')) put(site.files, path, besideFirstMark(own(site.files, path)!));
+    for (const path of Object.keys(retained)) {
+      if (path.endsWith('.html')) put(retained, path, besideFirstMark(own(retained, path)!));
     }
 
     // A stylesheet the run's screening withheld is not in the site; a page that loads it says so (x0j4.16).
-    const whole = checkSite(site.files, route, list, new Set(withheld.filter((file) => file.path.endsWith('.css')).map((file) => pagePath(file.path))));
+    const whole = checkSite(retained, route, list, new Set(withheld.filter((file) => file.path.endsWith('.css')).map((file) => pagePath(file.path))));
     checks.push(...whole.checks);
     site.trustFailures.push(...whole.trustFailures);
-    return { ...site, checks, references, route, published, figures };
+    return { ...site, files: retained, refused: retainedRefused, withheld: retainedWithheld, checks, references, route, published, figures };
   }
 }
+
+const constructCheck = (subject: string, findings: readonly Finding[]): CheckResult => (findings.length === 0
+  ? { check: 'shell-constructs', subject, result: 'passed', detail: 'every construct of the published file is on the recipe\'s list' }
+  : { check: 'shell-constructs', subject, result: 'failed', detail: findings.map((finding) => `${finding.class}: ${finding.detail}`).join('; ') });
 
 /** The checks that read a published site as a whole: every file it publishes is on the recipe's list (the shell's included);
  * every local resource a page loads is a file of the site (offline); every stop of the route exists where the contents' link
@@ -1215,17 +1292,14 @@ export function checkSite(
 ): { readonly checks: CheckResult[]; readonly trustFailures: TrustFailure[] } {
   const checks: CheckResult[] = [];
   const trustFailures: TrustFailure[] = [];
-  const onList = (subject: string, findings: readonly Finding[]): CheckResult => (findings.length === 0
-    ? { check: 'shell-constructs', subject, result: 'passed', detail: 'every construct of the published file is on the recipe\'s list' }
-    : { check: 'shell-constructs', subject, result: 'failed', detail: findings.map((finding) => `${finding.class}: ${finding.detail}`).join('; ') });
   const read = new Map<string, MarkupDocument>();
   for (const [path, text] of Object.entries(files).sort(([left], [right]) => (left < right ? -1 : 1))) {
     if (path.endsWith('.html')) {
       const document = readMarkup(text);
       if (!('fault' in document)) read.set(path, document);
-      if (list !== undefined) checks.push(onList(path, judgePage(encodeUtf8(text), list, 'shell').findings));
+      if (list !== undefined) checks.push(constructCheck(path, judgePage(encodeUtf8(text), list, 'shell').findings));
     } else if (path.endsWith('.css') && list !== undefined) {
-      checks.push(onList(path, judgeStylesheet(encodeUtf8(text), list, 'shell')));
+      checks.push(constructCheck(path, judgeStylesheet(encodeUtf8(text), list, 'shell')));
     }
   }
   for (const [path, document] of read) {

@@ -174,6 +174,10 @@ export function compareCandidates(record: RunRecord, kept: string, later: string
     const which = laterAssessment === undefined || !laterAssessment.valid ? `the later candidate ${later}` : `the kept candidate ${kept}`;
     return decided('assessed', false, `${which} has no valid assessment`, { trust: null, coverage: null, dimensions: null });
   }
+  const unrun = record.checks.find((check) => check.candidate === later && check.result === 'not-run');
+  if (unrun !== undefined) {
+    return decided('assessed', false, `the later candidate ${later} has a check recorded as not run: ${unrun.check} on ${unrun.subject}`, { trust: null, coverage: null, dimensions: null });
+  }
   // 2. Trust, class by class.
   const trust = { kept: classCounts(record, kept), later: classCounts(record, later) };
   const total = (counts: readonly ClassCount[], name: TrustFailureClass): number =>

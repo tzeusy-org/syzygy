@@ -17,13 +17,9 @@ export const SOURCE_PAGE = 'source.html';
 const shownCandidate = (record: RunRecord, identity?: string) =>
   record.candidates.find((entry) => entry.identity === (identity ?? record.keptCandidate));
 
-/** The source page of a run's site, for `candidate` (a staged candidate's site) or else the kept candidate. */
-export function renderSourcePage(record: RunRecord, candidate?: string): string {
-  return sourcePage(record, shownCandidate(record, candidate));
-}
-
-function sourcePage(record: RunRecord, candidate: RunRecord['candidates'][number] | undefined): string {
-  const text = candidate === undefined ? escapeHtml : wrappingText;
+/** Render with the provider of the candidate being assembled, or without one for a run with no candidate. */
+export function renderSourcePage(record: RunRecord, provider?: string | Unknown): string {
+  const text = provider === undefined ? escapeHtml : wrappingText;
   const unknownText = (value: Unknown): string => `Unknown: ${text(value.unknown)}`;
   const commit = record.subject.commit;
   const commitCell = isUnknown(commit) ? `<span data-pex-unknown="">${unknownText(commit)}</span>` : `<code>${text(commit)}</code>`;
@@ -55,12 +51,12 @@ function sourcePage(record: RunRecord, candidate: RunRecord['candidates'][number
     '<head>',
     '<meta charset="utf-8">',
     '<title>The source this explanation reads</title>',
-    ...(candidate === undefined ? [] : [`<link rel="stylesheet" href="${SHELL_STYLESHEET}">`]),
+    ...(provider === undefined ? [] : [`<link rel="stylesheet" href="${SHELL_STYLESHEET}">`]),
     '</head>',
     '<body>',
     disclosureRoute(record.disclosure),
     // A run that published a candidate: this page is one of its site's pages, so it carries the authorship statement too.
-    ...(candidate === undefined ? [] : [authorshipStatement(record.recipe.identity, candidate.provider)]),
+    ...(provider === undefined ? [] : [authorshipStatement(record.recipe.identity, provider)]),
     '<main>',
     '<h1>The source this explanation reads</h1>',
     `<p>Pinned commit: <span data-pex="pinned-commit">${commitCell}</span></p>`,

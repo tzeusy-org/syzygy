@@ -43,8 +43,14 @@ export const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-c
 
 /** A recipe that can publish, judge an assessment and hand a coach its packet: the scorecard recipe, with coach instructions,
  * reader tasks, conventions and a `profile.json` naming the checker's profile by `digest` (its true digest unless given). */
-export function writeCoachRecipe(scratch: string, options: { readonly repairRounds?: number; readonly escalations?: number; readonly captures?: number; readonly profileDigest?: string; readonly profileReference?: string | null; readonly coachModel?: string } = {}): string {
+export function writeCoachRecipe(scratch: string, options: { readonly omitElement?: string; readonly repairRounds?: number; readonly escalations?: number; readonly captures?: number; readonly profileDigest?: string; readonly profileReference?: string | null; readonly coachModel?: string } = {}): string {
   const directory = writeAssessingRecipe(scratch);
+  if (options.omitElement !== undefined) {
+    const path = join(directory, 'constructs.json');
+    const list = readJson(path) as { html: { elements: Record<string, string[]> } };
+    delete list.html.elements[options.omitElement];
+    writeFileSync(path, JSON.stringify(list));
+  }
   writeFileSync(join(directory, 'coach.md'), 'fixture coach instructions\n');
   writeFileSync(join(directory, 'reader-tasks.md'), 'fixture reader tasks\n');
   writeFileSync(join(directory, 'conventions.md'), 'fixture conventions\n');

@@ -54,6 +54,14 @@ export function stopWithoutLoop(
   };
 }
 
+/** A required shell that failed admission is a defect of the recipe, including on a repair the run did not keep. */
+function shellDefect(record: RunRecord): StopDecision | undefined {
+  const failed = record.checks.filter((check) => check.result === 'failed' && check.check === 'shell-constructs');
+  if (failed.length === 0) return undefined;
+  const paths = failed.map((check) => `${check.subject} on candidate ${check.candidate}`);
+  return { reason: 'recipe defect', detail: `shell-constructs failed, so publication withheld ${paths.join(', ')}` };
+}
+
 /** The stop of a run whose loop ended with a kept candidate that has its assessment (rows 3 to 5), its detail opening with why
  * the loop ended (`record.loop`, `rounds.ts`). In order: *recipe defect* when the assessment is invalid, a check on the candidate is recorded
  * as not run, or the shell's own check (shell-constructs) failed; *ready within inspected scope* when no check on the candidate
@@ -73,11 +81,8 @@ export function stopAfterAssessment(record: RunRecord, candidate: string): StopD
   if (notRun.length > 0) {
     return { reason: 'recipe defect', detail: `a check on candidate ${candidate} is recorded as not run: ${notRun.map((check) => `${check.check} on ${check.subject}`).join(', ')}` };
   }
-  // Every published file was built by the shell from admitted pages, so a construct off the recipe's list is the shell's own.
-  const offList = checks.filter((check) => check.result === 'failed' && check.check === 'shell-constructs');
-  if (offList.length > 0) {
-    return { reason: 'recipe defect', detail: `the shell published a construct off the recipe's list on candidate ${candidate}: shell-constructs failed on ${offList.map((check) => check.subject).join(', ')}` };
-  }
+  const defect = shellDefect(record);
+  if (defect !== undefined) return defect;
   const unmet: string[] = [];
   const failed = checks.filter((check) => check.result === 'failed');
   if (failed.length > 0) unmet.push(`${failed.length === 1 ? 'a check on the candidate failed' : `${failed.length} checks on the candidate failed`} (${failed.map((check) => `${check.check} on ${check.subject}`).join(', ')})`);
@@ -131,6 +136,8 @@ export function decideStop(record: RunRecord, inputs: StopInputs): StopDecision 
   if (exhausted !== undefined) return naming({ reason: 'budget exhausted', detail: exhausted });
   // Row 3, and then rows 4 and 5.
   if (foreign.length > 0) return { reason: 'recipe defect', detail: foreignFound(foreign) };
+  const defect = shellDefect(record);
+  if (defect !== undefined) return defect;
   if (kept === undefined) return stopWithoutLoop(undefined, inputs.unpublished === undefined ? undefined : { unpublished: inputs.unpublished });
   if (!record.assessments.some((entry) => entry.candidate === kept)) {
     return stopWithoutLoop(undefined, { candidate: kept, ...(inputs.unassessed === undefined ? {} : { unassessed: inputs.unassessed }) });

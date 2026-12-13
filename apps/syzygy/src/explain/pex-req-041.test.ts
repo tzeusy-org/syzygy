@@ -276,7 +276,7 @@ describe('PEX-REQ-041: the stop is ready only when no check on the candidate fai
   it('stops recipe defect, not ready, when the shell\'s own check failed', () => {
     expect(stopAfterAssessment(assessed([check('shell-constructs', 'failed', 'index.html'), check('text-equivalent', 'passed', 'pages/journey.html#flow')]), ONLY)).toEqual({
       reason: 'recipe defect',
-      detail: `the shell published a construct off the recipe's list on candidate ${ONLY}: shell-constructs failed on index.html`,
+      detail: `shell-constructs failed, so publication withheld index.html on candidate ${ONLY}`,
     });
   });
 

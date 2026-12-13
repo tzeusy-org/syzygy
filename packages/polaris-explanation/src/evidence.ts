@@ -125,6 +125,8 @@ export function resolveReference(reference: string, quotation: string | null, so
       ? { result: 'fails', reason: 'excluded-content', detail: `${parsed.path} was excluded from the admitted source` }
       : { result: 'fails', reason: 'path-absent', detail: `${parsed.path} is not a path at the pinned commit` };
   }
+  // A malformed admitted map cannot turn a NUL body into citable evidence, even outside the requested range.
+  if (bytes.includes(0)) return { result: 'fails', reason: 'excluded-content', detail: `${parsed.path} contains NUL and must be excluded whole` };
   const text = decodeUtf8(bytes);
   if (text === undefined) return { result: 'fails', reason: 'not-text', detail: `${parsed.path} is not UTF-8 text, so it has no lines` };
   const lines = text.split('\n');

@@ -9,13 +9,14 @@
 // Observable: the run record's attempts, sends and stop; what the stub wrote; which processes naming the stub's pid file are still
 // running, by their command lines (a pid the stub writes is its pid inside the namespace, not one the checker can signal); what
 // stands at each path the stub tried to write outside its working directory.
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { connect, createServer, type Server, type Socket } from 'node:net';
 import { homedir, userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
+import { SHIPPED_CONSTRUCTS } from './publication-fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
 import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, authorView, namespaceDigest, realLauncher, shownNamespaceVersion, standInLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
 
@@ -339,8 +340,10 @@ async function run(mode: string, wallClockSeconds = 30, provider?: string, model
   const { scratch, subject } = scratchWithSubject();
   const out = join(scratch, 'out');
   const tool = stubTool(scratch, mode, provider);
+  const recipe = writeSessionRecipe(scratch, { wallClockSeconds, maxTurns: 7, ...(model === undefined ? {} : { model }) }, 900);
+  copyFileSync(SHIPPED_CONSTRUCTS, join(recipe, 'constructs.json'));
   const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000',
-    '--recipe', writeSessionRecipe(scratch, { wallClockSeconds, maxTurns: 7, ...(model === undefined ? {} : { model }) }, 900)];
+    '--recipe', recipe];
   const result = await runExplain(args, declaredDependencies(authorStep(launcher(tool))));
   expect(result.status).toBe(0);
   return { scratch, out, record: readJson(join(out, 'run-record.json')) };

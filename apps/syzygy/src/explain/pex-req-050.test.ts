@@ -25,6 +25,7 @@ import { sha256Hex } from './fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT } from './sessions.testkit.js';
 import { readFileSync } from 'node:fs';
 
+const MARKER = '[withheld: this content matched the secret-detection policy]';
 const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
 
 async function authorRun(result: unknown, files: Readonly<Record<string, string>> = { 'index.html': '<p>partial page</p>\n' }, step = true) {
@@ -132,7 +133,6 @@ describe('PEX-REQ-050: at most one escalation, for one named question, charged a
   // The escalation is asked on the way to a repair round (`design.md`: Decide, Escalate, Repair), so the assessment names a repair
   // and the stand-in records one; it returns the same site, so the round's candidate is the first again and is not kept.
   const asking = (question: string | null = QUESTION): string => asText({ ...wellFormed(), repairs: [fixtureRepair(1)], question });
-  const MARKER = '[withheld: this content matched the secret-detection policy]';
 
   it('sends the question alone, with the site and the source, and records the answer with the assessment that asked it', async () => {
     const run = await runCoached({ coach: asking(), answer: ANSWER, repair: CANDIDATE, keep: ['handover.md'] });
@@ -306,26 +306,72 @@ describe('PEX-REQ-050: the budget is fixed before the first send, and a step sta
     expect(spendOf(run.record)).toEqual({ measure: 'output-tokens', budget: 1100, charged: 1200, chargedAtCeiling: 0, remaining: 0, overrun: 100 });
   });
 
-  it('uses nothing further from a coach attempt that passed the budget, and starts no further step', async () => {
-    const run = await runCoached({ coach: asText({ ...wellFormed(), question: QUESTION }), answer: 'Once per run.\n', budget: '1200', results: { coach: reporting(500) } });
+  it('retains an overrunning coach’s proposals without starting an escalation or repair', async () => {
+    const run = await runCoached({
+      coach: asText({ ...wellFormed(), repairs: [fixtureRepair(1)], question: QUESTION }), answer: 'Once per run.\n',
+      repair: CANDIDATE, budget: '1200', results: { coach: reporting(500) },
+    });
     expect(run.seen.map((seen) => seen.attempt)).toEqual(['author-1', 'coach-1']);
-    expect(run.record['assessments']).toEqual([]);
+    expect(sendsOf(run.record)).toEqual(['author-1', 'coach-1']);
+    expect(run.record['assessments']).toMatchObject([{ valid: true, repairs: [fixtureRepair(1)], question: QUESTION }]);
     expect(run.record['escalations']).toEqual([]);
+    expect(run.record['rounds']).toEqual([]);
+    expect(spendOf(run.record)).toMatchObject({ charged: 1500, overrun: 300 });
     expect(stopOf(run.record)).toEqual({
       reason: 'budget exhausted',
       detail: 'the run passed its budget: 1500 output-tokens charged against a budget of 1200 output-tokens, an overrun of 300, after attempt coach-1',
     });
   });
 
-  it('records nothing from a coach attempt that failed and passed the budget, not even an invalid assessment', async () => {
-    const failed = toolResult({ subtype: 'error_during_execution', is_error: true, usage: { input_tokens: 3, output_tokens: 500, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } });
-    const run = await runCoached({ coach: asText(wellFormed()), budget: '1200', results: { coach: failed } });
-    expect((run.record['attempts'] as { attempt: string; end: string }[]).map(({ attempt, end }) => [attempt, end])).toEqual([['author-1', 'completed'], ['coach-1', 'tool-error']]);
-    expect(run.record['assessments']).toEqual([]);
-    expect(stopOf(run.record)).toEqual({
-      reason: 'budget exhausted',
-      detail: 'the run passed its budget: 1500 output-tokens charged against a budget of 1200 output-tokens, an overrun of 300, after attempt coach-1',
+  it.each([
+    ['failed', asText(wellFormed()), toolResult({ subtype: 'error_during_execution', is_error: true, usage: { input_tokens: 3, output_tokens: 500, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } }), 'tool-error'],
+    ['withheld', asText({ ...wellFormed(), question: PLANTED_ASSIGNMENT }), reporting(500), 'withheld by screening'],
+    ['malformed', '{}', reporting(500), 'no format'],
+  ] as const)('records an invalid %s coach outcome on overrun with its reason', async (kind, coach, result, why) => {
+    const run = await runCoached({ coach, budget: '1200', results: { coach: result } });
+    expect(run.record['assessments']).toMatchObject([{ valid: false, reasons: expect.arrayContaining([expect.stringContaining(why)]) }]);
+    expect(JSON.stringify(run.record)).not.toContain(PLANTED_ASSIGNMENT);
+    const file = join(run.out, 'candidates/coach-1/assessment.json');
+    if (kind === 'failed') expect(existsSync(file)).toBe(false);
+    else expect(readFileSync(file, 'utf8')).toBe(kind === 'withheld' ? MARKER : coach);
+    expect(stopOf(run.record)).toMatchObject({ reason: 'budget exhausted' });
+    expect(spendOf(run.record)).toMatchObject({ charged: 1500, overrun: 300 });
+  });
+
+  it('keeps the higher priority access stop and the invalid outcome when a refused coach overruns', async () => {
+    const refused = toolResult({ is_error: true, api_error_status: 403 });
+    const run = await runCoached({ coach: asText(wellFormed()), budget: '1200', results: { coach: refused } });
+    expect(stopOf(run.record)).toMatchObject({ reason: 'evidence or access blocked' });
+    expect(spendOf(run.record)).toMatchObject({ charged: 1640, overrun: 440 });
+    expect(run.record['assessments']).toMatchObject([{ valid: false, reasons: [expect.stringContaining('provider-refused')] }]);
+  });
+
+  it('charges reported usage above the coach ceiling and within the run budget without stopping for budget', async () => {
+    const run = await runCoached({ coach: asText(wellFormed()), budget: '1500', results: { coach: reporting(500) } });
+    expect(stopOf(run.record)).toMatchObject({ reason: 'plateau' });
+    expect(spendOf(run.record)).toMatchObject({ charged: 1500, remaining: 0, overrun: null });
+  });
+
+  it('does not launch the default coach one token short of its reservation', async () => {
+    const run = await runCoached({ recipe: 'default', budget: '141999', coach: asText(wellFormed()) });
+    expect(sendsOf(run.record)).toEqual(['author-1']);
+    expect(stopOf(run.record)).toMatchObject({ reason: 'budget exhausted', detail: expect.stringContaining('22000 output-tokens') });
+  });
+
+  it('records a better second assessment on overrun without comparing or replacing the draft', async () => {
+    const first = wellFormed();
+    const better = { ...first, dimensions: { ...(first['dimensions'] as object), orientation: { score: 4 } } };
+    const run = await runCoached({
+      coach: asText({ ...first, repairs: [fixtureRepair(1)] }), budget: '1700',
+      repair: { ...CANDIDATE, 'notes.html': CANDIDATE['notes.html']!.replace('These notes', 'The revised notes') },
+      attempts: { 'coach-2/out/assessment.json': asText(better) }, results: { 'coach-2': reporting(101) },
     });
+    const [draft, repair] = (run.record['candidates'] as { identity: string }[]).map((entry) => entry.identity);
+    expect(run.record['assessments']).toMatchObject([{ candidate: draft, valid: true }, { candidate: repair, valid: true }]);
+    expect(run.record['rounds']).toMatchObject([{ candidate: repair, comparison: null }]);
+    expect(run.record['keptCandidate']).toBe(draft);
+    expect(stopOf(run.record)).toMatchObject({ reason: 'budget exhausted' });
+    expect(spendOf(run.record)).toMatchObject({ charged: 1701, overrun: 1 });
   });
 
   it('charges the escalation to the budget: one that does not fit is not started, and the assessment that asked stays recorded', async () => {
@@ -466,7 +512,7 @@ describe('PEX-REQ-050: the default assesses once and a selected recipe can enabl
       expect(record).toMatchObject({ repairLimit: limit, configuration: { budget } });
     }
     // The fixtures report no usage, so every launch costs its ceiling.
-    const costs = requested === 'default' ? [120000, 4000] : [1000, 100, 100, 500, 100, 500, 100];
+    const costs = requested === 'default' ? [120000, 22000] : [1000, 100, 100, 500, 100, 500, 100];
     const charged = costs.slice(0, attempts.length).reduce((sum, cost) => sum + cost, 0);
     expect(run.record['usage']).toMatchObject({ spend: { charged, remaining: budget.limit - charged } });
     expect(run.record['assessments']).toHaveLength(limit + 1);

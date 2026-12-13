@@ -72,6 +72,19 @@ export const CANDIDATE: Readonly<Record<string, string>> = {
   ].join('\n')),
 };
 
+// The case 0.2.7 names: a figure whose drawing has no label a parser reads as text (PEX-REQ-012), on a candidate whose one
+// assessment is valid, so the stop turns on the check alone.
+export const UNLABELLED = {
+  ...CANDIDATE,
+  'notes.html': CANDIDATE['notes.html']!.replace('</main>', [
+    '<figure data-pex-figure="" data-pex-kind="implementation">',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="1" y="1" width="20" height="20" data-pex-ref="src/main.py#L1"></rect></svg>',
+    '<div data-pex-text-equivalent=""><p>One box: the script.</p></div>',
+    '</figure>',
+    '</main>',
+  ].join('\n')),
+};
+
 /** Runs the command on the fixture subject (or `options.subject`, every file admitted but `secrets/planted.env`) with
  * `CANDIDATE` as the stand-in author's result and `coach`, when given, as the stand-in coach's `out/assessment.json`. With `coach`
  * null the stand-in holds a `coach/` directory with an empty `out/`. */

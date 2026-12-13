@@ -1,12 +1,12 @@
 # Generate a Polaris explanation
 
-Recipe v15 gives you one draft and its assessment by default. The coach
+Recipe v16 gives you one draft and its assessment by default. The coach
 can identify gaps and propose repairs. The command stops before spending
 on an escalation or a second draft.
 
 ## Read a wide diagram or table
 
-In v15, use Tab to focus a diagram or table, then the left and right
+As in v15, use Tab to focus a diagram or table, then the left and right
 arrow keys to move across it. On a touch screen, swipe inside the region.
 A narrow window should leave the article in place. The drawing retains
 its authored size and the table retains its cells. A responsive drawing
@@ -41,6 +41,20 @@ The example budgets output tokens. It gives the author only admitted
 files. Omitting `--admitted-only` also gives the author a read-only view
 of the pinned tracked files, including unscreened content. The coach
 receives screened material. An unproven tool version blocks a live run.
+
+The default recipe requires 120,000 output tokens available to start
+the author and 22,000 remaining to start the coach. Budget 142,000 to
+cover both if neither reports usage. These ceilings also price missing
+usage. The command charges reported usage in full, even above a ceiling.
+If the coach takes the run over budget, the record keeps its screened
+assessment or the reason it was invalid. The run stops before comparison,
+repair or escalation.
+
+[Observed] Five coach attempts in the paired v13 trials used 8,646 to
+21,115 output tokens (commit `33cbcddf`, `docs/evidence/syzygy-x0j4/paired-v13/`,
+`pair-1` and `pair-2`, each under `looped/output/run-record.json`).
+[Inferred] Rounding the highest observed count up to 22,000 gives a
+reservation for v16. Future usage can exceed it.
 
 Open `site/index.html` under the output directory if a site was published.
 Follow a branch to its cited lines, then use the citing page link to return

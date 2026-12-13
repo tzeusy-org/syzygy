@@ -126,15 +126,11 @@ export type AuthorOutcome =
   | { readonly kept: readonly string[]; readonly attempt: string }
   | { readonly noCandidate: string };
 
-/** How one attempt of any role ended for its step: blocked (the run cannot go on), no result (with why), or its `out/` as intake
- * kept it, under `candidates/<attempt>/`. */
-export type AttemptOutcome =
-  | { readonly blocked: string }
-  /** The run's budget cannot take the step, which was not started, or the attempt took the run past it: the run ends at once
-   * (PEX-REQ-050), and an overrunning attempt's result, though recorded, is used no further. */
-  | { readonly exhausted: string }
-  | { readonly noResult: string }
-  | { readonly kept: readonly string[] };
+type AttemptResult = { readonly noResult: string } | { readonly kept: readonly string[] };
+
+/** A budget refusal has no result. A coach that started and overran supplies its screened outcome for the record alone. */
+type AttemptStop = { readonly blocked: string } | { readonly exhausted: string };
+export type AttemptOutcome = AttemptResult | AttemptStop | (AttemptStop & { readonly coachEvidence: AttemptResult });
 
 /** One attempt of `role`, on the launcher given, recorded whatever its end: its working directory built from `files` (and
  * `source/`), started only through `send`, recorded as it ended, and its `out/` taken through the screened intake when it
@@ -230,6 +226,8 @@ export async function runAttempt(
     }
   }
   await run.recordAttempt(entry);
+  let result: AttemptResult;
+  let blocked: string | undefined;
   if (!entry.resultTaken || intake === undefined) {
     await run.discard(input.attempt);
     if (changed !== undefined) return { blocked: changed };
@@ -237,11 +235,16 @@ export async function runAttempt(
     // A login the provider did not accept, or the tool could not renew, stops the run and says so: never folded into a generic
     // tool error, so a stale login is told apart from a confinement failure (syzygy-x0j4.28).
     const authentication = ended.report.authentication;
-    if (authentication !== undefined) return { blocked: `${input.noun} to ${provider} ended ${entry.end}: ${authentication}. ${RELOGIN}` };
-    if (entry.end === 'provider-refused') return { blocked: `the provider ${provider} refused ${input.noun}` };
-    return passedBudget(run) ?? { noResult: `${input.noun} ended ${entry.end}${unread === undefined ? '' : ` (${unread})`}, so its result is ${input.noResult}` };
+    if (authentication !== undefined) blocked = `${input.noun} to ${provider} ended ${entry.end}: ${authentication}. ${RELOGIN}`;
+    else if (entry.end === 'provider-refused') blocked = `the provider ${provider} refused ${input.noun}`;
+    result = { noResult: `${input.noun} ended ${entry.end}${unread === undefined ? '' : ` (${unread})`}, so its result is ${input.noResult}` };
+  } else {
+    result = { kept: intake.kept };
   }
-  return passedBudget(run) ?? { kept: intake.kept };
+  const over = passedBudget(run);
+  const stop = blocked === undefined ? over : { blocked };
+  if (stop === undefined) return result;
+  return input.role === 'coach' && over !== undefined ? { ...stop, coachEvidence: result } : stop;
 }
 
 /** Whether a step of `role` may start under the run's budget (PEX-REQ-050): undefined when its ceiling fits in what remains, else
