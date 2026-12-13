@@ -191,6 +191,46 @@ the stability reminder alone explains the gains. Human benefit, visual
 quality and live cost remain unknown. Recipe v15 and the held-out
 procedure are unchanged.
 
+## Does the extracted index add to a stability reminder?
+
+[Observed] We compared plain v15, a 450-byte Python ordering reminder
+and full FD-6 (+774 bytes on Loom, +775 on Harbor, including the reminder).
+Each row gives two first drafts in draw order. Core scores are out of six.
+The other columns count joint passes out of two.
+
+| Workflow | Prompt | Core | Q3 | Partial swap | Exact swap | FD-7 vs plain |
+|---|---|---|---:|---:|---:|---|
+| Loom | Plain | 4, 6 | 1 | 2 | 2 | Baseline |
+| Loom | Reminder | 5, 5 | 2 | 1 | 1 | Blocked |
+| Loom | Full | 5, 6 | 2 | 2 | 2 | Blocked |
+| Harbor | Plain | 6, 5 | 1 | 2 | 0 | Baseline |
+| Harbor | Reminder | 6, 6 | 2 | 2 | 2 | Advance in development |
+| Harbor | Full | 6, 6 | 2 | 2 | 2 | Advance in development |
+
+[Observed] Six first drafts per workflow published without retries.
+Loom passed 809 checks and Harbor passed 983. In each workflow both plain
+pages omitted the full tie rule. Both supplements made it explicit in
+both draws. Neither no-page control earned a point.
+
+[Observed] On Loom, the first plain Q3 reader left the winner open.
+The second inferred it. Both exact readers predicted both winners.
+The first reminder swap readers named the winners but withheld callback
+arguments on both swaps. The second reminder lost Q4. Full lost Q1 on
+draw one against both alternatives. Both graders failed that answer,
+which said D fit without explicitly saying it used exactly ten yards.
+Only plain draw one's Q2 split the graders. We kept the original grades.
+
+[Observed] On Harbor, the first plain Q3 reader inferred N and the second
+offered two possibilities. Both plain exact readers left the winner
+conditional. With either supplement, readers predicted the winners on
+Q3 and both exact orders. Full versus reminder was inconclusive on Harbor
+(two perfect baselines) and blocked on Loom.
+
+[Inferred] Keep v15. Harbor supports testing the shorter reminder further.
+Neither workflow establishes an incremental benefit from extraction.
+These are separate synthetic trials with agent readers. Human benefit
+and live cost remain unknown.
+
 ### Inspect a result
 
 Use `git cat-file tag evidence/polaris-ferry-results` with the desired tag
@@ -210,3 +250,5 @@ with `git show 48372d090:docs/polaris-explanation/README.md`.
 | Marquee | `evidence/polaris-marquee-design`, `evidence/polaris-marquee-results` |
 | Orchard | `evidence/polaris-orchard-design`, `evidence/polaris-orchard-results` |
 | Ferry | `evidence/polaris-ferry-design`, `evidence/polaris-ferry-results` |
+| Loom | `evidence/polaris-loom-design`, `evidence/polaris-loom-results` |
+| Harbor | `evidence/polaris-harbor-design`, `evidence/polaris-harbor-results` |
