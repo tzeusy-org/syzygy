@@ -474,3 +474,67 @@ and independent grades with the following commands.
 git cat-file tag evidence/polaris-spindle-design
 git cat-file tag evidence/polaris-spindle-results
 ```
+
+## Do generated Marquee pages explain both ties?
+
+[Observed] Marquee M1 used a new synthetic film scheduler. Shorter
+eligible films come first. Equal lengths favor higher votes. When both
+match, Python’s stable sort preserves input order. Only the first two
+candidates can be tried. The poster shows up to two cleared films but skips
+the duration check and ranking.
+
+We froze the source, questions, key, author packets and [FD-7 rule](FIRST-DRAFT.md#can-readers-distinguish-the-two-kinds-of-tie)
+before collecting two first drafts per condition. The same two plain
+drafts anchored both comparisons. Each published page had separate
+readers for the core, partial swap and exact swap. Readers saw article
+text and citations without SVG or underlying source.
+
+| Condition | Core /6 by draw | Q3 /2 | Partial /2 | Exact /2 | Added input bytes | Draft bytes |
+|---|---|---|---|---|---|---|
+| Plain | 5, 5 | 0 | 2 | 0 | 0 | 6703, 6281 |
+| FD-6 automatic | 6, 6 | 2 | 2 | 2 | 776 | 7479, 6870 |
+| Supplied rule | 5, 5 | 2 | 2 | 2 | 356 | 6423, 6957 |
+
+[Observed] **Automatic evidence qualified for wider development.**
+Both draws gained Q3 and the exact swap without a loss. Neither baseline
+was perfect, so neither comparison earned retention. The supplied rule
+gained the same passes but lost Q4 twice. One reader named
+`shortlist.py` and `candidates` but could only speculate about the poster.
+The other explained the poster mismatch but could not name the function.
+The two plain pages omitted full ties. One core reader guessed the right
+winner conditional on stability. Both graders withheld credit under the
+frozen key. The independent exact swaps also failed on both plain pages.
+
+The graders agreed on 63/63 binary decisions including the no-page
+controls. Those earned no passes, leaving six eligible core questions
+and both swaps. Q5 location and behavior each passed on 6/6 pages.
+Readers recognized slice availability on 6/6 and correctly copied
+`[:2]` on 3/3 displays. Two other pages cited line 5 directly and one
+cited a range containing it.
+
+[Observed] Plain packets totaled 44,346 UTF-8 bytes each. The extractor
+returned identical bytes twice. All six first submissions published with
+825 checks passed, none failed or unrun, and no refusals. No coach ran.
+The independent audit found the examples and figures consistent with
+the source for fixed films and normally returning, nonmutating callbacks.
+
+[Inferred] We treated two qualifications in the supplied drafts as
+nonmaterial for these examples. More votes lower the negated key even
+when the key is nonnegative. “Booking result” is ambiguous in one source
+summary, but the body and diagram specify that success returns the slug.
+Outside the exercise, a callback can raise or change the slug before the
+second read.
+
+Repeat FD-6 on more varied synthetic subjects before changing v15.
+Two draws on one subject with agent contexts separated by instruction
+cannot establish human benefit, transfer, cost or why the Q4 losses occurred.
+The held-out procedure stays unchanged.
+
+The results tag retains reader inputs, grading maps, audit and both
+`polaris_ties.py` trials and reports. Each entry has a byte count and
+SHA-256. The design tag binds the source, packets and scoring protocol.
+
+```sh
+git cat-file tag evidence/polaris-marquee-design
+git cat-file tag evidence/polaris-marquee-results
+```
