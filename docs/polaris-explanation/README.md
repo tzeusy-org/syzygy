@@ -446,3 +446,31 @@ git cat-file tag evidence/polaris-lantern-l1-design
 git cat-file tag evidence/polaris-lantern-l1-freeze
 git cat-file tag evidence/polaris-lantern-l1-results
 ```
+
+## Can the benchmark distinguish a missing secondary rule from missing stability?
+
+[Observed] Eight fresh readers each saw one [Spindle question](FIRST-DRAFT.md#spindle-calibration)
+and at most one controlled excerpt. The two graders received the answers
+in different orders without the excerpts. They agreed on 8/8 decisions.
+
+| Information supplied | Partial tie | Exact tie |
+|---|---|---|
+| Both rules | Pass | Pass |
+| Higher quality wins at equal delay | Pass | Fail |
+| Equal keys preserve input order | Fail | Pass |
+| No excerpt | Fail | Fail |
+
+[Inferred] The two swaps detected different omissions in this calibration.
+One reader per cell and instruction-based separation limit this result.
+These hand-written excerpts provide no estimate of generated page quality.
+
+[FD-7](FIRST-DRAFT.md#replay-a-comparison) now distinguishes keeping a
+perfect core score from improving an imperfect one in prospective trials.
+Two perfect baselines cannot demonstrate a gain. Lantern L1 retains its
+original verdict. Inspect the frozen questions, grade key, reader answers
+and independent grades with the following commands.
+
+```sh
+git cat-file tag evidence/polaris-spindle-design
+git cat-file tag evidence/polaris-spindle-results
+```

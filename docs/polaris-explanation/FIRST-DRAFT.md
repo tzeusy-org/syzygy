@@ -251,3 +251,37 @@ Expect the complete excerpt to pass both, each one-rule excerpt to pass
 only its own probe, and no-page controls to fail both. Freeze inputs and
 two blind grading orders. Report deviations without retries. This calibrates
 the probes only and cannot qualify a supplement.
+
+### Replay a comparison
+
+Run `python3 scripts/polaris_ties.py trial.json`. This arithmetic check
+trusts the operator to bind the frozen design by SHA-256, match the two
+draws, check source and publication records, and retain FD-5 display
+measurements. It cannot authenticate those inputs. This constructed
+example improves Q3 and the exact swap once and retains one perfect core.
+
+```json
+{
+  "design": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "control": ["000000000", "000000000"],
+  "draws": [
+    {
+      "baseline":  {"published": true, "audit": true, "grades": ["110111110", "110111110"]},
+      "candidate": {"published": true, "audit": true, "grades": ["111111111", "111111111"]}
+    },
+    {
+      "baseline":  {"published": true, "audit": true, "grades": ["111111111", "111111111"]},
+      "candidate": {"published": true, "audit": true, "grades": ["111111111", "111111111"]}
+    }
+  ]
+}
+```
+
+Each grader supplies one binary string per page or combined control in
+order Q1, Q2, Q3, Q4, Q5 location, Q5 behavior, Q6, partial, exact. Only
+joint passes count. Use JSON null for an unknown flag or an incomplete
+grade pair. Set audit true for verified claims, false for a material
+falsehood. Set publication false for a known failure including a missing
+submission. With no published page, leave audit and grades null. A known
+block takes precedence over an inconclusive companion draw. Inspect
+`decision` in the report. Successful calculation alone never implies a gain.
