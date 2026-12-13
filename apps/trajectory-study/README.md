@@ -1,5 +1,7 @@
 # Trajectory · Choosing the next move
 
+Open the [work log](v02/WORK-LOG.md) for per-item model calls, cache usage and tool activity. Try **Provision accounts** in the synthetic May examples.
+
 Open [index.html](index.html) locally in a browser. The file works offline, has no external dependencies and keeps filter choices in browser history for reload. The two Butlers captures are historical. The May examples are synthetic. Start on the strategic atlas. Select work and open the roadmap to follow its prerequisites and dependents. Use the workbench to remove a blocker hypothetically. The comparison follows you back to the atlas and text ledger until you clear it, select different work or change snapshots. Changing snapshots keeps the selected work if its resolved identity recurs. Otherwise the new capture opens at its starting item.
 
 [Explore the v0.2 ontology proposal](v02-proposal/README.md) for identity across captures, board-specific status and outcome exposure. The [persistent atlas](v02/README.md) uses the study subset of v0.2.

@@ -1,3 +1,4 @@
+import { readActivity } from './activity.mjs';
 import { check, fieldsOf } from '../graph.mjs';
 import { w, sy, op, prov, label, bind, digest, ordered } from './input.mjs';
 
@@ -50,6 +51,7 @@ export function project02(rows) {
     root,
     project: legacy ? take(root, label) : source,
     observed,
+    observedAt: legacy ? undefined : at,
     source,
     revision,
     coverage: token(coverage),
@@ -62,7 +64,12 @@ export function project02(rows) {
     edges = [];
   const seen = new Set();
   for (const s of ids) {
-    if (s === root || s === event || is(s, 'Observation', 'Relation', 'Membership')) continue;
+    if (
+      s === root ||
+      s === event ||
+      is(s, 'Observation', 'Relation', 'Membership', 'DevelopmentRun', 'ToolCall', 'ModelCall')
+    )
+      continue;
     check(is(s, 'WorkItem', 'Outcome', 'Milestone', 'Project', 'Actor'), 'unrecognized class');
     const issuer = ref(s, 'issuer'),
       id = take(s, 'nativeId');
@@ -278,6 +285,7 @@ export function project02(rows) {
       }
     }
   }
+  readActivity({ take, subjects, root, at, view });
   check(
     [...nodes.values()].every((fields) => fields.size === 0),
     'extra predicate',
