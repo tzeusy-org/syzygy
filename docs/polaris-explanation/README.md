@@ -212,24 +212,19 @@ Loom passed 809 checks and Harbor passed 983. In each workflow both plain
 pages omitted the full tie rule. Both supplements made it explicit in
 both draws. Neither no-page control earned a point.
 
-[Observed] On Loom, the first plain Q3 reader left the winner open.
-The second inferred it. Both exact readers predicted both winners.
-The first reminder swap readers named the winners but withheld callback
-arguments on both swaps. The second reminder lost Q4. Full lost Q1 on
-draw one against both alternatives. Both graders failed that answer,
-which said D fit without explicitly saying it used exactly ten yards.
-Only plain draw one's Q2 split the graders. We kept the original grades.
+[Observed] Full versus reminder was blocked on Loom and inconclusive
+on Harbor (two perfect baselines). See this guide at commit `7ae35fa21`
+for the disputed grade and conditional answers.
 
-[Observed] On Harbor, the first plain Q3 reader inferred N and the second
-offered two possibilities. Both plain exact readers left the winner
-conditional. With either supplement, readers predicted the winners on
-Q3 and both exact orders. Full versus reminder was inconclusive on Harbor
-(two perfect baselines) and blocked on Loom.
+[Observed] Four blind graders each matched 18/18 frozen examples derived
+from Loom Q1, Q3 and the exact swap. Two used the original rubric and two
+used extra guidance. Saying an order fits leaves exact equality unstated.
+A prediction can include an inference. Leaving two winners unresolved or
+withholding a requested callback argument fails.
 
-[Inferred] Keep v15. Harbor supports testing the shorter reminder further.
-Neither workflow establishes an incremental benefit from extraction.
-These are separate synthetic trials with agent readers. Human benefit
-and live cost remain unknown.
+[Inferred] Keep v15 and the existing rubric. Neither extraction nor extra
+grading guidance showed an incremental gain here. These synthetic trials
+leave human benefit and live cost unknown.
 
 ### Inspect a result
 
@@ -252,3 +247,4 @@ with `git show 48372d090:docs/polaris-explanation/README.md`.
 | Ferry | `evidence/polaris-ferry-design`, `evidence/polaris-ferry-results` |
 | Loom | `evidence/polaris-loom-design`, `evidence/polaris-loom-results` |
 | Harbor | `evidence/polaris-harbor-design`, `evidence/polaris-harbor-results` |
+| Grading calibration | `evidence/polaris-grading-design`, `evidence/polaris-grading-results` |
