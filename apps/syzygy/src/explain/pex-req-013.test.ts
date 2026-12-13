@@ -191,6 +191,36 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
     });
   }, 60_000);
 
+  // Measure the ink of the fixture's first line at the actual landing, excluding links and shell labels.
+  const stopInk = async (tab: BrowserPage): Promise<number> => {
+    const box = await tab.evaluate<{ x: number; y: number; width: number; height: number } | null>(`(() => {
+      const target = document.getElementById(location.hash.slice(1));
+      const text = target.querySelector('pre') || target.closest('[data-pex-text-equivalent]')?.querySelector('p')
+        || target.closest('[data-pex-opening], [data-pex-journey]')?.querySelector('p')
+        || target.closest('figure')?.querySelector('svg text');
+      const range = document.createRange();
+      const words = [...text.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+      range.selectNodeContents(words);
+      range.setStart(words, words.textContent.length - words.textContent.trimStart().length);
+      const rect = range.getClientRects()[0];
+      if (!rect || rect.width <= 0 || rect.height <= 0 || rect.top < 0 || rect.bottom > innerHeight
+        || rect.left < 0 || rect.right > innerWidth) return null;
+      return { x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height };
+    })()`);
+    return box === null ? 0 : inkPixels(tab, box);
+  };
+
+  const focusLink = async (tab: BrowserPage, selector: string, index: number): Promise<number> => {
+    const target = { selector, index };
+    const before = await tab.evaluate<string[]>(styleExpression(target));
+    const ring = await focusRingPixels(tab, target);
+    expect(await tab.evaluate(`document.activeElement === document.querySelectorAll(${JSON.stringify(selector)})[${index}]`)).toBe(true);
+    expect(await tab.evaluate<string[]>(styleExpression('active'))).not.toEqual(before);
+    expect(ring.differing).toBeGreaterThanOrEqual(ring.perimeter);
+    expect(Math.min(...Object.values(ring.sides))).toBeGreaterThan(0);
+    return ring.tabs;
+  };
+
   it('refuses white text on the shell and collapsed equivalents, keeping visible text and static results separate', async () => {
     const candidate = await runWithCandidate({
       ...FILES,
@@ -204,17 +234,10 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
       .toEqual(['pages/a-opening.html', 'pages/b-detail.html', 'pages/tiny.html']);
     await withPage(async (tab) => {
       await tab.navigate(pathToFileURL(join(run.site, 'pages/a-opening.html')).href + '#pex-text-1');
-      const box = await tab.evaluate<{ x: number; y: number; width: number; height: number }>(`(() => {
-        const text = document.querySelector('[data-pex-text-equivalent] p');
-        const range = document.createRange();
-        range.selectNodeContents(text);
-        const rect = range.getBoundingClientRect();
-        return { x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height };
-      })()`);
-      expect(await inkPixels(tab, box)).toBeGreaterThan(0);
+      expect(await stopInk(tab)).toBeGreaterThan(0);
       // Negative control for the browser oracle, independent of the admission result.
       await tab.evaluate("document.querySelector('[data-pex-text-equivalent] p').style.color = 'white'");
-      expect(await inkPixels(tab, box)).toBe(0);
+      expect(await stopInk(tab)).toBe(0);
       expect(await tab.evaluate(`(() => {
         const text = document.querySelector('[data-pex-text-equivalent] p');
         text.style.cssText = 'font-size: 0.001px';
@@ -254,6 +277,11 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
       seen.push([name, ringPixels.differing >= ringPixels.perimeter]);
     }
     expect(seen).toEqual([['b-plain.html', true], ['a-ring.html', true]]);
+    await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(join(ring.site, 'pages/b-plain.html')).href);
+      await tab.evaluate(`document.getElementById('ring-target').style.cssText = 'outline: none; box-shadow: none'`);
+      expect((await focusRingPixels(tab, 'ring-target')).differing).toBe(0);
+    });
   });
 
   it('shows the focus ring on every side of a link a shell mark follows at once (#1205 recheck B1b)', async () => {
@@ -435,17 +463,11 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
       'evidence.html#pex-ref-3',
     ]);
 
-    const arrivals: { stop: string; tabs: number; focusChanged: boolean; arrived: string; inEquivalent: boolean; inFigure: number }[] = [];
+    const arrivals: { stop: string; tabs: number; arrived: string; inEquivalent: boolean; inFigure: number }[] = [];
     for (const [index, stop] of stops.entries()) {
       arrivals.push(await withPage(async (tab) => {
         await tab.navigate(pathToFileURL(entry).href);
-        const unfocused = await tab.evaluate<string[]>(styleExpression({ selector: ROUTE, index }));
-        let tabs = 0;
-        for (; tabs < 40; tabs += 1) {
-          if (await tab.evaluate<boolean>(`document.activeElement === document.querySelectorAll(${JSON.stringify(ROUTE)})[${index}]`)) break;
-          await tab.press('Tab');
-        }
-        const focused = await tab.evaluate<string[]>(styleExpression('active'));
+        const tabs = await focusLink(tab, ROUTE, index);
         if (index > 0) {
           await tab.press('Tab', { shift: true });
           expect(await tab.evaluate<boolean>(`document.activeElement === document.querySelectorAll(${JSON.stringify(ROUTE)})[${index - 1}]`)).toBe(true);
@@ -463,10 +485,11 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
             inFigure: figure === null ? -1 : [...document.querySelectorAll('figure[data-pex-figure]')].indexOf(figure),
           };
         })()`);
-        return { stop, tabs, focusChanged: JSON.stringify(focused) !== JSON.stringify(unfocused), ...where };
+        expect(await stopInk(tab), stop).toBeGreaterThan(0);
+        return { stop, tabs, ...where };
       }));
     }
-    expect(arrivals.map((arrival) => [arrival.stop, arrival.arrived, arrival.focusChanged])).toEqual(stops.map((stop) => [stop, stop, true]));
+    expect(arrivals.map((arrival) => [arrival.stop, arrival.arrived])).toEqual(stops.map((stop) => [stop, stop]));
     // The page's first focusable is the route to the disclosure page (PEX-REQ-004), then the navigation's stops in order.
     expect(arrivals.map((arrival) => arrival.tabs)).toEqual([2, 3, 4, 5, 6, 7, 8]);
 
