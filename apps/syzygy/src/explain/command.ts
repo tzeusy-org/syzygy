@@ -868,7 +868,7 @@ async function finish(
   const keptIdentity = current().keptCandidate;
   const kept = keptIdentity === null ? undefined : staged.get(keptIdentity);
   if (kept !== undefined) await writeSiteFiles(out, site, kept.files);
-  const audited = await auditSite(site, kept?.site ?? {}, SHELL_PAGES);
+  const audited = await auditSite(site, kept?.site ?? {}, kept === undefined ? SHELL_PAGES : Object.keys(kept.commandPages));
   const pages = { ...audited.pages };
   const record = current();
   let checked = record;

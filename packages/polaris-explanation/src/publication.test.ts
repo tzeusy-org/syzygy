@@ -38,7 +38,7 @@ describe('the shipped list reads, and a list that does not read admits nothing',
 
   it('refuses every authored file when the recipe states no list', () => {
     const published = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: undefined, constructs: { fault: 'the recipe holds no constructs.json' }, authored: [{ path: 'a.html', bytes: encode(page('<p>x</p>')) }] });
-    expect(published.refused).toEqual([{ path: 'a.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: 'pages/a.html' }]);
+    expect(published.refused).toEqual([{ path: 'a.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: null }]);
   });
 });
 
@@ -1202,21 +1202,22 @@ describe('refusal notices and refused-page trust failures surface safe structura
     expect(published.checks.filter((check) => check.check === 'shell-constructs' && check.result !== 'passed')).toEqual([]);
   });
 
-  it('surfaces the missing-constructs-list diagnostic in the refusal notice and trust failure, and records nothing refused for clean pages', () => {
+  it('records a malformed-list diagnostic, withholding even the refusal notice, and records nothing refused for clean pages', () => {
     const missingList = publish({
       ...SOURCELESS,
       disclosure: DISCLOSURE,
       commit: 'c',
       recipeIdentity: undefined,
-      constructs: { fault: 'the recipe holds no constructs.json' },
+      constructs: readConstructList(encode('{')),
       authored: [{ path: 'a.html', bytes: encode(page('<p>x</p>')) }],
     });
-    expect(missingList.files['pages/a.html']).toContain('<li>unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json</li>');
+    expect(missingList.files).toEqual({});
+    expect(missingList.commandPages).toEqual({});
     expect(missingList.trustFailures.filter((failure) => failure.class === 'refused-page')).toEqual([{
       class: 'refused-page',
       foundBy: 'check:publication',
       subject: 'pages/a.html',
-      detail: 'the page was refused (unlisted-construct): unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json',
+      detail: 'the page was refused (unlisted-construct): unlisted-construct: the recipe states no closed list: constructs.json is not JSON',
     }]);
 
     const clean = publish({

@@ -15,7 +15,8 @@ import { describe, expect, it } from 'vitest';
 import {
   dependencies, filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, standInPolicy, withholdPlanted, writeDeclaration, writeRecipe,
 } from './fixtures.testkit.js';
-import { declaredDependencies, toolResult, writeSessionRecipe, writeStandIn } from './sessions.testkit.js';
+import { declaredDependencies, toolResult, writeStandIn } from './sessions.testkit.js';
+import { writePublishingRecipe } from './publication-fixtures.testkit.js';
 import { standInLauncher } from './session-runner.js';
 import { CANDIDATE, UNLABELLED, asText, fixtureRepair, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached } from './coach-fixtures.testkit.js';
@@ -125,7 +126,7 @@ describe('PEX-REQ-052: every session attempt is recorded with how it was launche
     const out = join(scratch, 'out');
     const standIn = writeStandIn(scratch, { 'index.html': '<p>fixture page</p>\n' }, result);
     const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE), '--budget', '1000',
-      '--recipe', writeSessionRecipe(scratch), '--stand-in', standIn];
+      '--recipe', writePublishingRecipe(scratch), '--stand-in', standIn];
     const run = await runExplain(args, { ...declaredDependencies(), launcher: (dir) => standInLauncher(dir!) });
     expect(run.status).toBe(0);
     return readJson(join(out, 'run-record.json'));
