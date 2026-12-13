@@ -8,7 +8,7 @@ Open [index.html](index.html) locally in a browser. The file works offline, has 
 
 On December 7, start with **Capability admissions**. Ten items depend on it directly. Choose **Furthest reach** to follow **Database authority** through the chain to twelve distinct items. Select a well to see which outcome links it reaches. **Trace links** opens the immediate neighborhood and **Test a change** opens a local what-if comparison.
 
-- Arrows point from prerequisite to dependent. Depth scales with the square root of the count relative to the largest count on this map. Read the number for an exact comparison. The layout keeps prominent items apart. Distance has no time or effort meaning.
+- Arrows point from prerequisite to dependent. The map looks down on each well. Larger rings indicate more work on the selected measure. Switching measures keeps nodes in place. Read the number for an exact comparison. The layout keeps prominent items apart. Distance has no time or effort meaning.
 - Read across the dependency heat map from work to its prerequisites. The number is the shortest path length. Each downstream item counts once even when paths converge or cycle.
 - Filters dim surrounding work. Counts and paths still use the supplied slice, only 13 of 902 items on December 7. Outcome links show possible exposure. They cannot establish a delivery date.
 - Choose synthetic May 2 for hourly activity. Select a colored hour to find work with recorded calls, then open its work log. Blank hours have no reports. The historical captures lack call evidence.

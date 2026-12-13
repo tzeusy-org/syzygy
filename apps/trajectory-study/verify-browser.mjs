@@ -49,7 +49,9 @@ await withBrowserPage(chrome, async (page) => {
     assert.match(await content('.destinations'), /2 of 2 linked items in reach/);
     assert.equal(await count('[data-lens=calls]'), 0);
     const positions = () =>
-      evaluate("Array.from(document.querySelectorAll('.pin'), p=>p.dataset.pick+'='+p.style.left).sort()");
+      evaluate(
+        "Array.from(document.querySelectorAll('.pin'), p=>p.dataset.pick+'='+p.style.left+','+p.style.top).sort()",
+      );
     const direct = await positions();
     await click('.rank-jump');
     assert.deepEqual(await positions(), direct);
