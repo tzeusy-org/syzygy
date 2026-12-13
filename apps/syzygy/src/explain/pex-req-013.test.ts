@@ -447,6 +447,25 @@ describe.skipIf(executable === undefined)('PEX-REQ-013: the site works offline a
     expect(seen).toEqual(pages.map(({ name }) => [name, true, true, 'disclosure.html']));
   }, 60_000);
 
+  it('opens a figure without an equivalent and follows its in-page evidence link by keyboard (x0j4.53)', async () => {
+    const site = await runWithCandidate({
+      'drawing.html': page('Drawing', FIGURE('Reading', 'src/main.py#L1').split('\n').filter((line) => !line.includes('data-pex-text-equivalent')).join('\n')),
+    });
+    const figure = 'pages/drawing.html#pex-figure-1';
+    const evidence = 'evidence.html#pex-ref-1';
+    await withPage(async (tab) => {
+      await tab.navigate(pathToFileURL(join(site.site, 'index.html')).href);
+      for (const [selector, destination] of [[ROUTE, figure], ['[data-pex-shell="evidence-route"] a', evidence]] as const) {
+        await focusLink(tab, selector, 0);
+        const navigated = nextNavigation(tab);
+        await tab.press('Enter');
+        await navigated;
+        expect(await tab.evaluate('location.href')).toBe(pathToFileURL(site.site).href + '/' + destination);
+        expect(await stopInk(tab), destination).toBeGreaterThan(0);
+      }
+    });
+  });
+
   it('reaches every stop of the navigation by Tab and Enter alone, with focus visibly different at each, and covers every figure', async () => {
     const entry = join(run.site, 'index.html');
     const stops = await withPage(async (tab) => {
