@@ -291,7 +291,7 @@ function judgeTrustFailures(value: unknown, figures: ReadonlySet<string>, judged
       judged.reasons.push(`trust failure ${at + 1} is not on a page in its scope`);
       return;
     }
-    if ((named === 'text-equivalent' || subject.includes('#pex-figure-')) && !figures.has(subject)) {
+    if ((named === 'text-equivalent' || subject.includes('#pex-figure-') || subject.includes('#pex-drawing-')) && !figures.has(subject)) {
       judged.reasons.push(`trust failure ${at + 1} names no figure of this candidate`);
       return;
     }
@@ -457,7 +457,13 @@ function judge(record: RunRecord, intake: AssessmentIntake, settings: RecipeSett
   if ('dimensions' in value) judgeDimensions(value['dimensions'], settings.dimensions, judged);
   const figures = new Set(intake.figures);
   if ('relationships' in value) judgeRelationships(value['relationships'], judged.scope, figures, judged);
-  if ('trustFailures' in value) judgeTrustFailures(value['trustFailures'], figures, judged);
+  if ('trustFailures' in value) {
+    // An unwrapped drawing is a real defect location, never proof of a drawn relationship.
+    const locations = new Set(figures);
+    const route = record.candidates.find((candidate) => candidate.identity === intake.candidate)?.route ?? [];
+    for (const stop of route) if (stop.kind === 'figure') locations.add(stop.href);
+    judgeTrustFailures(value['trustFailures'], locations, judged);
+  }
   const most = settings.bounds.repairsPerRound < MOST_REPAIRS ? settings.bounds.repairsPerRound : MOST_REPAIRS;
   if ('repairs' in value) judgeRepairs(value['repairs'], most, judged.scope, judged);
   if ('question' in value) {

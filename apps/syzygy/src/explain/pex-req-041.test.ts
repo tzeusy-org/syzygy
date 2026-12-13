@@ -84,11 +84,27 @@ describe('PEX-REQ-041: an assessment names what it inspected and belongs to one 
     expect(run.record['assessments']).toMatchObject([{ valid: true, trustFailures: value.trustFailures }]);
   });
 
+  it('accepts a real unwrapped drawing as a defect location but never as a drawn relationship', async () => {
+    const candidate = { ...CANDIDATE, 'notes.html': CANDIDATE['notes.html']!.replace('</main>',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><text x="1" y="15">Step</text></svg></main>') };
+    const figure = 'pages/notes.html#pex-drawing-1';
+    const value = { ...wellFormed(), trustFailures: [{ class: 'text-equivalent', subject: figure, detail: 'Missing equivalent.' }] };
+    const run = await runAssessed(asText(value), { candidate });
+    expect(run.record['assessments']).toMatchObject([{ valid: true, trustFailures: value.trustFailures }]);
+    const claim = { ...value, relationships: [{ relationship: 'one step', disposition: 'drawn', figure }] };
+    expect(reasonsOf((await runAssessed(asText(claim), { candidate })).record)).toEqual([
+      'relationship 1 is marked drawn but names no figure the candidate holds',
+    ]);
+  });
+
   const outside: readonly (readonly [string, (value: Record<string, unknown>) => void, readonly string[]])[] = [
     ['a trust failure outside its scope', (value) => {
       value['scope'] = TWO_PAGES;
       value['trustFailures'] = [{ class: 'reference', subject: 'pages/notes.html', detail: 'Unsupported.' }];
     }, ['trust failure 1 is not on a page in its scope']],
+    ['a fabricated drawing', (value) => {
+      value['trustFailures'] = [{ class: 'reference', subject: 'pages/journey.html#pex-drawing-1', detail: 'Missing edge.' }];
+    }, ['trust failure 1 names no figure of this candidate']],
     ['a fabricated figure reference', (value) => {
       value['trustFailures'] = [{ class: 'reference', subject: 'pages/journey.html#pex-figure-7', detail: 'Unsupported edge.' }];
     }, ['trust failure 1 names no figure of this candidate']],
