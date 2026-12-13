@@ -180,18 +180,15 @@ process.stdin.on('end', () => {
     let index = 0;
     setInterval(() => { index += 1; process.stdout.write(turn('m' + index)); }, 50);
   } else if (mode === 'turns-past-stubborn') {
-    // A tool that ignores the request to stop and goes on printing turns until it is killed; it notes how many bytes it had
-    // printed after each turn.
+    // Give the reader a ninth turn in the same burst. Remain alive even after SIGTERM.
+    // Publish the bounds first so namespace teardown cannot interrupt the tally.
     process.on('SIGTERM', () => undefined);
-    let index = 0;
-    let printed = 0;
-    setInterval(() => {
-      index += 1;
-      const text = turn('m' + index);
-      process.stdout.write(text);
-      printed += Buffer.byteLength(text);
-      writeFileSync(pidFile + '.printed', String(printed) + '\\n', { flag: 'a' });
-    }, 50);
+    const within = Array.from({ length: 7 }, (_, index) => turn('m' + (index + 1))).join('');
+    const past = within + said('m8', { type: 'text', text: 'reading' });
+    const burst = within + turn('m8') + turn('m9');
+    writeFileSync(pidFile + '.printed', JSON.stringify([Buffer.byteLength(past), Buffer.byteLength(burst)]));
+    setInterval(() => undefined, 1000);
+    process.stdout.write(burst);
   } else if (mode === 'long-stream' || mode === 'stream-overflow') {
     // Two turns, then many lines each well under the line bound: 9 of them past the line bound in all (a large author run),
     // or 129 past the stream's bound, from a tool that then keeps running.
@@ -653,12 +650,11 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
     const { scratch, record } = await run('turns-past-stubborn');
     const attempt = (record['attempts'] as Attempt[])[0]!;
     expect([attempt['end'], attempt['turns'], attempt['exit']]).toEqual(['turn-limit', 8, { code: null, signal: 'SIGTERM' }]);
-    // The stub's own tally of what it printed after each turn: it could not go on printing once the command stopped it (its
-    // namespace ended with the outer process, syzygy-x0j4.28), and the command read the eighth turn and nothing it did not print.
-    const printed = readFileSync(join(stubState(scratch), 'grandchild.pid.printed'), 'utf8').trim().split('\n').map(Number);
-    expect(printed.length === 8 || printed.length === 9).toBe(true);
-    expect(attempt['outputBytes']).toBeGreaterThanOrEqual(printed[7]!);
-    expect(attempt['outputBytes']).toBeLessThanOrEqual(printed[printed.length - 1]!);
+    // The reader must see the first event of turn eight. A pipe read can also include the
+    // rest of the burst, but none of those events may advance the turn counter.
+    const [minimum, maximum] = JSON.parse(readFileSync(join(stubState(scratch), 'grandchild.pid.printed'), 'utf8')) as [number, number];
+    expect(attempt['outputBytes']).toBeGreaterThanOrEqual(minimum);
+    expect(attempt['outputBytes']).toBeLessThanOrEqual(maximum);
     expect(await gone(scratch)).toBe(true);
   });
 
