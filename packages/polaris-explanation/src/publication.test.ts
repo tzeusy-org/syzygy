@@ -384,7 +384,11 @@ describe('the #1205 review: what an authored page or stylesheet may not do to th
       'color: red; background-color: hsl(0,100%,50%)',
       'color: rebeccapurple; background-color: #663399',
       'color: papayawhip; background-color: #ffefd5',
+      'color: #ff0; background-color: hsl(60deg 100% 50%)',
+      'color: #0f0; background-color: hsl(120deg 100% 50%)',
       'color: #0ff; background-color: hsl(180deg 100% 50%)',
+      'color: #00f; background-color: hsl(240deg 100% 50%)',
+      'color: #f0f; background-color: hsl(300deg 100% 50%)',
       'color: #fff; background-color: rgb(300,300,300)',
     ]) expect(sheetClasses(`p { ${pair}; }`), pair).toEqual(['unlisted-construct']);
     expect(sheetClasses('p { color: rebeccapurple; background-color: hsl(0,0%,100%); }')).toEqual([]);

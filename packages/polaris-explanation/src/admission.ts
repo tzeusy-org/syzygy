@@ -619,9 +619,11 @@ function colourKey(value: string): string | null {
   const parts = fn[2]!.trim().split(/[\s,/]+/u);
   if (parts.length === 4 && OPAQUE.test(parts[3]!)) parts.pop();
   if (parts.length !== 3) return null;
-  const clamp = (part: number): number => Math.max(0, Math.min(1, part));
-  const hex = (channels: number[]): string | null => channels.every(Number.isFinite)
-    ? '#' + channels.map((n) => Math.round(clamp(n) * 255).toString(16).padStart(2, '0')).join('') : null;
+  const clamp = (part: number): number => part < 0 ? 0 : part > 1 ? 1 : part;
+  const hex = (channels: number[]): string | null => {
+    const bytes = channels.map((channel) => Number((clamp(channel) * 255).toFixed(0)));
+    return bytes.every(Number.isInteger) ? '#' + bytes.map((byte) => byte.toString(16).padStart(2, '0')).join('') : null;
+  };
   if (fn[1] === 'rgb') return hex(parts.map((part) => part.endsWith('%') ? Number(part.slice(0, -1)) / 100 : Number(part) / 255));
   if (!parts[1]!.endsWith('%') || !parts[2]!.endsWith('%')) return null;
   // HSL hue in degrees, split into six sectors. Other angle units stay uncomparable.
@@ -630,9 +632,14 @@ function colourKey(value: string): string | null {
   const lightness = clamp(Number(parts[2]!.slice(0, -1)) / 100);
   const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
   const middle = chroma * (1 - Math.abs(sector % 2 - 1));
-  const channels = [[chroma, middle, 0], [middle, chroma, 0], [0, chroma, middle],
-    [0, middle, chroma], [middle, 0, chroma], [chroma, 0, middle]][Math.floor(sector)];
-  return channels === undefined ? null : hex(channels.map((channel) => channel + lightness - chroma / 2));
+  if (!(sector >= 0 && sector < 6)) return null;
+  const channels = sector < 1 ? [chroma, middle, 0]
+    : sector < 2 ? [middle, chroma, 0]
+    : sector < 3 ? [0, chroma, middle]
+    : sector < 4 ? [0, middle, chroma]
+    : sector < 5 ? [middle, 0, chroma]
+    : [chroma, 0, middle];
+  return hex(channels.map((channel) => channel + lightness - chroma / 2));
 }
 
 /** Refuse same-rule matches and white text without its own background on the white shell.
@@ -704,7 +711,7 @@ function valueRules(declaration: Declaration): string[] {
     // SVG accepts bare user units. In CSS only line-height takes a unitless multiplier.
     const token = declaration.value.trim();
     const size = Number.parseFloat(token);
-    const pixels = /px$/iu.test(token) || (Number.isFinite(Number(token)) && declaration.property !== 'line-height');
+    const pixels = /px$/iu.test(token) || (Number(token) === size && declaration.property !== 'line-height');
     if (pixels && size > 0 && size < 1) refused.push('a subpixel size');
   }
   if (TRACKS.has(declaration.property)) {
