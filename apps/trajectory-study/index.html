@@ -1429,6 +1429,15 @@
           padding: 13px 12px 0;
         }
       }
+      @media (min-width: 936px) {
+        .destinations {
+          grid-column: 2;
+          grid-row: 2;
+        }
+        .exposure {
+          display: none;
+        }
+      }
       @media (max-width: 935px) {
         #gravity {
           grid-template-columns: minmax(0, 1fr);
@@ -2446,16 +2455,23 @@
         </div>
         <div class="insight">
           <div><div class="gravity-row"><span class="eyebrow">Selected work</span>${badge(w)}</div><h2 style="margin-top:9px">${esc(displayName(w))}</h2>${visible.has(selected) ? '' : '<small class="outside">Outside filter</small>'}</div>
-          <div><div class="impact"><strong>${value ?? '?'}</strong><span>${units}${value === 1 ? '' : 's'}</span></div><p class="smaller">${esc(explanation)}</p></div>
+          <div><div class="impact"><strong>${value ?? '?'}</strong><span>${units}${value === 1 ? '' : 's'}</span></div><p class="smaller">${esc(explanation)}</p>${targets.length ? `<p class="exposure smaller">${linked.length} of ${targets.length} outcome links in reach</p>` : ''}</div>
           ${why}
           ${ranks.length ? `<div class="ranking cut"><span class="eyebrow">${lens === 'calls' ? 'Most calls' : 'Most depended on'} · full slice</span>${ranks.map((d) => `<button data-pick="${d.index}" aria-pressed="${d === picked}" title="${esc(displayName(d.item))}"><span>${esc(displayName(d.item))}</span><b>${d[lens]}</b><i style="--amount:${(100 * d[lens]) / max}%"></i></button>`).join('')}</div>` : '<p class="smaller">No outgoing links recorded.</p>'}
           ${jump}<div class="actions">${actions}${pair.length ? '<button data-view="2">Test a change</button>' : '<button data-view="1">Roadmap</button>'}</div>
         </div>
-        <div class="matrix">${matrix(items, picked)}</div>
         <div class="destinations"><h2>Outcome links</h2>${targets.length ? `<p>${linked.length} of ${targets.length} linked items in reach</p>` : '<p>No linked work supplied.</p>'}
          ${targets.map((t) => `<button class="target" data-pick="${snapshot.items.indexOf(byId.get(t))}">${workName(t)}<small>${outcome.targets.includes(t) ? 'Candidate' : 'Required'} · ${relation(t)}</small></button>`).join('')}
          ${sample}<small>Connections alone don’t establish delivery.</small>
-        </div></section>`;
+        </div>
+        <div class="matrix">${matrix(items, picked)}</div></section>`;
+      }
+      function focusSelection() {
+        const pin = document.querySelector('.pin[aria-pressed=true]');
+        if (!pin) return;
+        pin.focus({ preventScroll: true });
+        const bounds = pin.getBoundingClientRect();
+        if (bounds.top < 0 || bounds.bottom > innerHeight) pin.scrollIntoView({ block: 'center' });
       }
       // First the highest fan-out nodes, then their neighbors. Keep the same
       // coordinates through filtering and selection. No force simulation jitter.
@@ -3215,7 +3231,7 @@
           lens = 'reach';
           select(landscape[Number(btn.dataset.reach)].id);
           draw('Furthest downstream reach');
-          document.querySelector('.pin[aria-pressed=true]').focus({ preventScroll: true });
+          focusSelection();
           return;
         }
         if (btn.dataset.lens) {
@@ -3238,10 +3254,7 @@
           const cleared = removed.size && selected !== d.id;
           select(d.id);
           draw('Selected ' + d.item.name + outsideText(d.id) + (cleared ? '. Comparison cleared' : ''));
-          const pin = document.querySelector('.pin[aria-pressed=true]');
-          pin?.focus({ preventScroll: true });
-          if (!btn.classList.contains('pin') && pin && pin.getBoundingClientRect().top < 0)
-            pin.scrollIntoView({ block: 'center' });
+          focusSelection();
           return;
         }
         if (btn.id === 'browse') {

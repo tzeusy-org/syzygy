@@ -267,6 +267,23 @@ await withBrowserPage(chrome, async (page) => {
   assert.deepEqual(await totals(), ['Unknown', 'Unknown', 'Unknown', 'Unknown']);
 
   await page.navigate(app);
+  await page.setViewport(390, 667);
+  assert.match(await content('.exposure'), /2 of 2 outcome links/);
+  assert.ok(
+    await evaluate(
+      "document.querySelector('.destinations').offsetTop < document.querySelector('.matrix').offsetTop",
+    ),
+  );
+  await evaluate(
+    "document.querySelector('.rank-jump').scrollIntoView(); document.querySelector('.rank-jump').focus()",
+  );
+  await page.press('Enter');
+  assert.ok(
+    await evaluate(
+      "document.activeElement.matches('.pin') && document.activeElement.getBoundingClientRect().top >= 0 && document.activeElement.getBoundingClientRect().bottom <= innerHeight",
+    ),
+  );
+  assert.equal(await content('.insight h2'), 'Database authority');
   await choose('#date', 3);
   await click('[data-lens=calls]');
   assert.equal(await content('.impact strong'), '11');
