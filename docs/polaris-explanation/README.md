@@ -582,7 +582,7 @@ grades stand.
 [Observed] Graders agreed on 45/45 binary decisions for Orchard and
 44/45 for Ferry, including controls. Neither set of no-page controls
 earned a pass. Every page passed source navigation, Q5 location and
-behavior, and the callback uncertainty question. All four readers in
+behavior, and the callback uncertainty question. All four core readers in
 each workflow correctly identified whether the slice appeared. Orchard
 readers copied both displayed slices correctly. Ferry pages cited the
 exact line without displaying the slice, so transcription is undefined.
