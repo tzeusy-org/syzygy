@@ -1,0 +1,32 @@
+@prefix w: <https://ontological.tze.how/namespaces/syzygy/work#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Additive study vocabulary. Per-class cardinalities are in WORK-LOG.md.
+w:DevelopmentRun a rdfs:Class ; rdfs:subClassOf prov:Activity ;
+  rdfs:comment "One producer-reported development run on one work item." .
+w:ModelCall a rdfs:Class ; rdfs:subClassOf prov:Activity .
+w:ToolCall a rdfs:Class ; rdfs:subClassOf prov:Activity .
+w:CallOutcome a rdfs:Class .
+w:Succeeded a w:CallOutcome .
+w:Failed a w:CallOutcome .
+w:Cancelled a w:CallOutcome .
+
+w:recordId a rdf:Property ; rdfs:range xsd:string .
+w:startedAt a rdf:Property ; rdfs:range xsd:dateTime .
+w:endedAt a rdf:Property ; rdfs:range xsd:dateTime .
+w:outcome a rdf:Property ; rdfs:range w:CallOutcome .
+w:run a rdf:Property ; rdfs:range w:DevelopmentRun .
+w:parentCall a rdf:Property ; rdfs:domain w:ToolCall ; rdfs:range w:ModelCall .
+w:provider a rdf:Property ; rdfs:domain w:ModelCall ; rdfs:range xsd:string .
+w:model a rdf:Property ; rdfs:domain w:ModelCall ; rdfs:range xsd:string .
+w:tool a rdf:Property ; rdfs:domain w:ToolCall ; rdfs:range xsd:string .
+w:inputTokens a rdf:Property ; rdfs:domain w:ModelCall ; rdfs:range xsd:nonNegativeInteger ;
+  rdfs:comment "Total input, including both cache categories." .
+w:outputTokens a rdf:Property ; rdfs:domain w:ModelCall ; rdfs:range xsd:nonNegativeInteger .
+w:cacheReadTokens a rdf:Property ; rdfs:domain w:ModelCall ; rdfs:range xsd:nonNegativeInteger ;
+  rdfs:comment "Input served from cache on this call." .
+w:cacheWriteTokens a rdf:Property ; rdfs:domain w:ModelCall ; rdfs:range xsd:nonNegativeInteger ;
+  rdfs:comment "Input written to cache on this call." .

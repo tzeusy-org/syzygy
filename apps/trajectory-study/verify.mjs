@@ -47,6 +47,7 @@ test('wrong cardinality, type, authority, withheld values and broken joins fail 
 });
 
 import { bind, resolve, native, migrate, w } from './v02/input.mjs';
+import { history } from './v02/activity.mjs';
 import { project02 } from './v02/project.mjs';
 const catalog = JSON.parse(read('v02/study.json'));
 const published = JSON.parse(
@@ -54,6 +55,7 @@ const published = JSON.parse(
 );
 test('stored captures match source claims, all historical incident IDs, graph digests and projections', () => {
   assert.equal(published.length, 4);
+  const captured = [];
   for (const [i, a] of catalog.entries()) {
     const text = read('v02/' + a.file);
     const input = a.legacy ? migrate(parse(text)) : native(text);
@@ -66,8 +68,11 @@ test('stored captures match source claims, all historical incident IDs, graph di
       .digest('hex');
     assert.equal(view.digest, expected);
     assert.equal(expected, a.digest);
-    if (a.synthetic) view.project = 'Example portfolio · synthetic';
-    assert.deepEqual(published[i], JSON.parse(JSON.stringify(view)));
+    if (a.synthetic) {
+      view.project = 'Example portfolio · synthetic';
+      view.synthetic = true;
+    }
+    captured.push(view);
     if (!a.legacy) continue;
     const legacy = project(parse(text));
     assert.equal(view.items.length, [13, 5][i]);
@@ -87,6 +92,7 @@ test('stored captures match source claims, all historical incident IDs, graph di
     for (const p of ['primary', 'secondary', 'focus']) assert.equal(alias(view[p]), legacy[p]);
     for (const p of ['targets', 'limits']) assert.deepEqual(view[p].map(alias), legacy[p]);
   }
+  assert.deepEqual(published, JSON.parse(JSON.stringify(history(captured))));
 });
 test('the proposed work vectors survive aliases and changed handles without joining two issuers', () => {
   const vectors = JSON.parse(read('v02-proposal/vectors.json'));
@@ -148,7 +154,7 @@ test('refuse unauthorized, ambiguous, wrongly typed and unresolved inputs before
     mutate('ox', 'context', e + 'm1'),
     mutate('ox', 'owner', e + 'p'),
     mutate('ox', 'owner', e + 'missing'),
-    mutate('s2', 'observedAt', '2026-05-01T00:00:00'),
+    mutate('log-s2', 'observedAt', '2026-05-01T00:00:00'),
     mutate('x', 'nativeId', '<script>no</script>'),
     [...profile, [e + 'x', w + 'extra', 'literal', 'unexpected']],
     [...profile, [e + 'x', w + 'nativeId', 'literal', 'other']],
@@ -181,4 +187,94 @@ test('issuer revocation applies to resolved stored rows and local references mus
   );
   assert.throws(() => render([...profile, [e + 'ox', w + 'subject', 'iri', e + 'y']]), /ambiguous reference/);
   assert.throws(() => render(mutate('ox', 'subject', canonical)), /unresolved reference/);
+});
+
+const early = project02(resolve(native(read('v02/before.nt')), catalog[2]).rows);
+const late = render(profile);
+const logOf = (view) => view.items.find((i) => i.id === 'ENG-7' || i.name === 'Provision accounts').runs;
+test('recorded work log follows keys across aliases, never future observations or similarly named items', () => {
+  const [last, first] = history([late, early]);
+  assert.equal(logOf(first).length, 1);
+  assert.equal(logOf(late).length, 2);
+  assert.deepEqual(
+    logOf(last).map((r) => r.id),
+    ['run-1', 'run-2', 'run-3'],
+  );
+  assert.deepEqual(
+    logOf(last).map((r) => r.revision),
+    ['log-1', 'log-2', 'log-2'],
+  );
+  assert.equal(last.items.find((i) => i.name === 'Verify addresses').runs, undefined);
+  assert.ok(
+    published
+      .slice(0, 2)
+      .flatMap((x) => x.items)
+      .every((i) => i.runs === undefined),
+  );
+  const events = logOf(last).flatMap((r) => r.events);
+  const models = events.filter((c) => c.kind === 'model');
+  assert.equal(models.length, 5);
+  assert.equal(events.filter((c) => c.kind === 'tool').length, 6);
+  assert.deepEqual(
+    events.filter((c) => c.outcome === 'failed').map((c) => [c.tool, c.parent]),
+    [['run_tests', 'call-3']],
+  );
+  for (const [key, count, total] of [
+    ['input', 5, 46400],
+    ['output', 5, 5200],
+    ['cacheRead', 5, 25408],
+    ['cacheWrite', 4, 2560],
+  ]) {
+    const reported = models.map((c) => c[key]).filter((n) => n !== undefined);
+    assert.equal(reported.length, count);
+    assert.equal(
+      reported.reduce((n, v) => n + v, 0),
+      total,
+    );
+  }
+  assert.equal(models[0].cacheWrite, 0);
+  assert.equal(models[2].cacheWrite, undefined);
+  assert.equal(logOf(history([late])[0]).length, 2);
+  assert.equal(logOf(history([{ ...early, synthetic: true }, late])[1]).length, 2);
+});
+test('redisclosed records count once and changes to a run or work attribution are refused', () => {
+  const copy = structuredClone(late);
+  const first = structuredClone(logOf(early)[0]);
+  first.revision = 'log-2';
+  logOf(copy).push(first);
+  assert.equal(logOf(history([early, copy])[1]).length, 3);
+  first.events[0].input++;
+  assert.throws(() => history([early, copy]), /conflicting run/);
+  first.events[0].input--;
+  logOf(copy).pop();
+  copy.items.find((i) => i.name === 'Verify addresses').runs = [first];
+  assert.throws(() => history([early, copy]), /conflicting run/);
+});
+test('run metadata is closed, typed, time bounded and joined to one exact item', () => {
+  for (const rows of [
+    mutate('call-3', 'inputTokens', '990'),
+    mutate('call-3', 'inputTokens', '-1'),
+    mutate('call-3', 'outputTokens', '1.2'),
+    mutate('call-3', 'outputTokens', '99999999999999999999'),
+    mutate('call-4', 'cacheWriteTokens', '11000'),
+    mutate('run-3', 'endedAt', '2026-05-03T00:00:01Z'),
+    mutate('tool-6', 'startedAt', '2026-05-01T08:32:00Z'),
+    mutate('tool-6', 'parentCall', e + 'call-3'),
+    mutate('tool-6', 'parentCall', e + 'call-5'),
+    mutate('run-3', 'item', e + 'missing'),
+    mutate('run-3', 'item', e + 'gate'),
+    mutate('run-3', 'recordId', 'run-2'),
+    mutate('tool-6', 'recordId', 'call-4'),
+    mutate('tool-6', 'tool', '<script>'),
+    mutate('run-3', 'outcome', w + 'Ready'),
+    [...profile, [e + 'run-3', w + 'item', 'iri', e + 'y']],
+    ...['prompt', 'arguments', 'result', 'transcript'].map((k) => [
+      ...profile,
+      [e + 'tool-6', w + k, 'literal', 'private'],
+    ]),
+  ])
+    assert.throws(() => render(rows), /Trajectory refused/);
+  assert.throws(() => native(read('v02/after.nt').replace('#nonNegativeInteger>', '#string>')), /datatype/);
+  const missing = render(mutate('call-3', 'inputTokens'));
+  assert.equal(logOf(missing)[0].events[0].input, undefined);
 });

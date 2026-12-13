@@ -778,6 +778,135 @@
           padding: 8px;
         }
       }
+      .workspace:has(#work-log) #view {
+        grid-column: 2/-1;
+      }
+      @media (min-width: 1201px) {
+        .workspace:has(#work-log) #inspector {
+          grid-column: 1/-1;
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      #inspector .log-link {
+        width: 100%;
+        color: var(--blue);
+      }
+      #work-log {
+        overflow-wrap: anywhere;
+        font-variant-numeric: tabular-nums;
+      }
+      #work-log .title {
+        align-items: start;
+      }
+      .token-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin: 8px 0 0;
+      }
+      .token-grid dd {
+        margin: 0;
+        font-weight: 650;
+      }
+      .token-grid small {
+        display: block;
+        font-weight: 450;
+      }
+      .log-totals {
+        background: var(--soft);
+        padding: 12px 16px;
+      }
+      .log-totals dd {
+        font-size: 21px;
+      }
+      .log-totals p {
+        margin-top: 10px;
+      }
+      .log-filter {
+        margin: 14px 16px;
+      }
+      .log-filter label {
+        max-width: 100%;
+        font-weight: 600;
+      }
+      .log-filter select {
+        font-size: 14px;
+        font-weight: 450;
+      }
+      .run {
+        border-top: 1px solid var(--line);
+      }
+      .run > summary {
+        border: 0;
+        border-radius: 0;
+        padding: 12px 16px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .run > summary::after {
+        margin-left: 0;
+        font-size: 18px;
+      }
+      .run[open] > summary::after {
+        transform: rotate(180deg);
+      }
+      .run > summary > span:first-child {
+        flex: 1;
+      }
+      .run > summary small {
+        display: block;
+        font-weight: 450;
+      }
+      .calls {
+        list-style: none;
+        margin: 0 16px 0 24px;
+        padding: 0;
+      }
+      .call {
+        position: relative;
+        padding: 14px 0 14px 20px;
+        border-left: 2px solid var(--line);
+      }
+      .call::before {
+        content: '';
+        position: absolute;
+        top: 19px;
+        left: -7px;
+        width: 12px;
+        height: 12px;
+        background: var(--muted);
+        box-shadow: 0 0 0 4px white;
+      }
+      .call[data-kind='model']::before {
+        border-radius: 50%;
+        background: var(--blue);
+      }
+      .call-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .call + .call {
+        border-top: 1px solid var(--soft);
+      }
+      .run-source {
+        padding: 8px 16px 12px;
+      }
+      @media (max-width: 620px) {
+        .token-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        #modes {
+          gap: 0;
+        }
+        #modes button {
+          padding-inline: 4px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -834,7 +963,7 @@
       <div id="announce" class="sr" role="status"></div>
     </main>
     <!-- prettier-ignore -->
-    <script id="observations" type="application/json">[{"profile":"0.2","root":"https://tze.how/syzygy/butlers/observations/2026-12-07","project":"Butlers","observed":"2026-12-07","source":"Butlers · Beads","revision":"d5kg6scf1t4kui208m0qu9undiag3l6h","coverage":"Partial","digest":"6d7d65296a27fdc8a9c2d7ce0467c1f01bee666b0b3a39d8d2ea5c55ba93b182","items":[{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/f4149a540a406844c15adde85bb3aa77b83baf8df380d36474b8ef536270fc27","id":"bu-6jv4m.6","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Check freshness before delivery","status":"open","priority":"P1","type":"feature","owner":["Owner 2"],"tag":["Tag 02","Tag 06","Tag 11","Tag 20"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/c98a45a8d5a3676efeceee7a9ff40eca7c7fee52b39923c2447fea5f5aaf5c86","id":"bu-7exe4.6","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Route unsolicited notices through the broker","status":"open","priority":"P2","type":"task","owner":["Owner 2"],"tag":["Tag 02","Tag 13"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/f559aadaab17179ecddcbee91c7d51a37fccc2bf4732770c673969e58bd60093","id":"bu-dss7he.6","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Database authority","status":"blocked","priority":"P1","type":"bug","owner":["Owner 1"],"tag":["Tag 02","Tag 14","Tag 15","Tag 23"],"assignee":[],"reviewer":[],"boards":[],"statuses":["blocked"],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/38af766450f5c592d14dcf054dc1c335b5273e8e95d00e05ebf09250f07b5b9a","id":"bu-h40h2b.13","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Steer proactive delivery","status":"open","priority":"P2","type":"feature","owner":["Owner 2"],"tag":["Tag 03","Tag 09","Tag 13","Tag 24"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/d54cc2845bfd60fb406c43440394d1e7929c7a9d44335d5f3647493cf1f64975","id":"bu-i1stnl","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Domain reconciliation","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 08","Tag 09","Tag 18","reconciliation"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/f99762e1f13d290371c37d9f0ae40182451aa69637721f877f2c64a5cf239365","https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627","https://ontological.tze.how/entities/syzygy/WorkItem/6cddf5db73babc9eb14f01cc7782074b6c2b3d7bb07394cb714c4ba66c2a5e1b"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/02fa480960ce1ca34215afe3a8f5edae3a0dd4948130591fbb3cd159d1529a3a","id":"bu-idcqzy","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Pause and resume goals","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 09","Tag 18","backend","safety"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/f99762e1f13d290371c37d9f0ae40182451aa69637721f877f2c64a5cf239365","id":"bu-kfnoah","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Lead policy and guidance","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 18","Tag 19","backend","docs"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/41284faf18fc50ae60bebe1c82183bf1157b5f7257c234fd764756aed9d3a25b","id":"bu-kqme7f.2","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Watch chosen spreadsheets","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 09","Tag 10","Tag 12","Tag 18"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/3b4aabc4cae3bdcbbe9492b916ecd945c64d7aa4c9425a08c5a621ae8d1a1034","id":"bu-kqme7f.3","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Cross-source monitoring","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 02","Tag 05","Tag 09","Tag 16","Tag 18","Tag 25","backend"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/f99762e1f13d290371c37d9f0ae40182451aa69637721f877f2c64a5cf239365","https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627","id":"bu-o9qax4","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Capability admissions","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 18","Tag 19","backend"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/bca6a1bb18cb74950a3884f7daf662001d4176148dc27e01d3156b84260e7f6a"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/af7f47f6d5c77015b81ec8a36a6a34ad0300a49413ed52216d7b45012b674d5c","id":"bu-s11n0s.12","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Offer recurring answers","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 11","Tag 13","Tag 18"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/bca6a1bb18cb74950a3884f7daf662001d4176148dc27e01d3156b84260e7f6a","id":"bu-svqpzo.17","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Finance field origins","status":"blocked","priority":"P2","type":"bug","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 13","finance","security"],"assignee":[],"reviewer":[],"boards":[],"statuses":["blocked"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/f559aadaab17179ecddcbee91c7d51a37fccc2bf4732770c673969e58bd60093"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/6cddf5db73babc9eb14f01cc7782074b6c2b3d7bb07394cb714c4ba66c2a5e1b","id":"bu-vbdug9.2","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Memory consolidation","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 03","Tag 09","Tag 18","backend"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]}],"vision":"Butlers aims to reduce recurring mental work for one owner.","question":"Why is database authority blocked?","aim":"The vision calls for proactive help. These tasks suggest a path through capability controls to monitoring and delivery.","caution":"The link to this outcome is inferred. No Commission or approved plan is established here.","next":"The database task is marked blocked. Its local blocker list is empty.","outcomes":[{"goal":"https://ontological.tze.how/entities/syzygy/Outcome/e407443d33d1db9b2a26f5252efc55a39dcb74e0372f17473941ff8dc6d931d3","title":"Notice useful work before the owner asks","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/d54cc2845bfd60fb406c43440394d1e7929c7a9d44335d5f3647493cf1f64975","https://ontological.tze.how/entities/syzygy/WorkItem/3b4aabc4cae3bdcbbe9492b916ecd945c64d7aa4c9425a08c5a621ae8d1a1034"],"limits":["https://ontological.tze.how/entities/syzygy/WorkItem/f559aadaab17179ecddcbee91c7d51a37fccc2bf4732770c673969e58bd60093"],"required":[],"plans":[]}],"goal":"https://ontological.tze.how/entities/syzygy/Outcome/e407443d33d1db9b2a26f5252efc55a39dcb74e0372f17473941ff8dc6d931d3","title":"Notice useful work before the owner asks","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/d54cc2845bfd60fb406c43440394d1e7929c7a9d44335d5f3647493cf1f64975","https://ontological.tze.how/entities/syzygy/WorkItem/3b4aabc4cae3bdcbbe9492b916ecd945c64d7aa4c9425a08c5a621ae8d1a1034"],"limits":["https://ontological.tze.how/entities/syzygy/WorkItem/f559aadaab17179ecddcbee91c7d51a37fccc2bf4732770c673969e58bd60093"],"required":[],"plans":[],"facetNote":"Owner numbers and unnamed tag numbers are local to this snapshot. Owners are distinct from assignees. Titles are paraphrased.","git":"3b293a52a5f5cca934517107924e06e3dc906137","titleHash":"d9b19723086d7a906f3ec53f0d1ce6b64faa039b8722576d3f47aaf1314c9fbb","visionHash":"f5f6b1933bf3f3dcfeb9ecadc5a76d4da0a3b1b944ed6f15de3b9afb1c602125","cut":"7 Dec · 17:25 UTC","focus":"https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627","primary":"https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627","secondary":"https://ontological.tze.how/entities/syzygy/WorkItem/f99762e1f13d290371c37d9f0ae40182451aa69637721f877f2c64a5cf239365","total":902,"blocked":322},{"profile":"0.2","root":"https://tze.how/syzygy/butlers/observations/2026-12-12","project":"Butlers","observed":"2026-12-12","source":"Butlers · Beads","revision":"kqil3rk8gj99n2bsdu0lf1aqk40g5b3q","coverage":"Partial","digest":"c2fa9432a8037c2a46bdb7fcf30c8e4e2e3358e2d9184aab12cbd1fa5f1037b8","items":[{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/9713e3e790844f54ace1f6d8ebdc62d83a3ac412289e14372f0da8aa91481d9d","id":"bu-7exe4.13","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Safe in-room voice","status":"deferred","priority":"P3","type":"epic","owner":["Owner 1"],"tag":["Tag 03","messenger","openspec","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","id":"bu-7exe4.13.2","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Provider handoff","status":"deferred","priority":"P2","type":"task","owner":["Owner 1"],"tag":["Tag 04","Tag 06","Tag 11","messenger","openspec","privacy","runtime","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160","id":"bu-7exe4.13.3","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Endpoint and presence","status":"deferred","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 04","Tag 12","api","database","frontend","messenger","openspec","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/6d50de488278ce78066471ea69c440d89ec304ecb4928004b869fc109ba672a5","id":"bu-7exe4.13.4","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Voice reply and fallback","status":"deferred","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 04","Tag 09","backend","messenger","openspec","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/3c1b7284afe59d664018c49993bb053509363e13458f054f79e2cb4f2303bba7","id":"bu-7exe4.13.5","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Voice reconciliation","status":"deferred","priority":"P2","type":"task","owner":["Owner 1"],"tag":["Tag 04","messenger","openspec","reconciliation","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160","https://ontological.tze.how/entities/syzygy/WorkItem/6d50de488278ce78066471ea69c440d89ec304ecb4928004b869fc109ba672a5"]}],"vision":"Butlers aims to reduce recurring mental work for one owner.","question":"Should the voice path leave deferral?","sourceNote":"Draft RFC 0034 summary · SHA-256 666d8c21aa027b7ad5284b22ba7beae35348881cf8ef701b18fac39e5e5d55e8","aim":"Draft RFC 0034 proposes local voice replies with fresh evidence of owner presence and quiet-hour suppression.","caution":"The voice route is a draft. The umbrella item has no recorded blocking link to the reply. The tracker connection is inferred. Approval and Commission are unknown.","next":"Provider and presence work both remain deferred, even without listed blockers.","outcomes":[{"goal":"https://ontological.tze.how/entities/syzygy/Outcome/510da61e0f37f3bdd6093000a86572e04c7f55483f20e948bf87aa504997a78d","title":"Reply aloud only when the room is safe","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/9713e3e790844f54ace1f6d8ebdc62d83a3ac412289e14372f0da8aa91481d9d","https://ontological.tze.how/entities/syzygy/WorkItem/3c1b7284afe59d664018c49993bb053509363e13458f054f79e2cb4f2303bba7"],"limits":["https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160"],"required":[],"plans":[]}],"goal":"https://ontological.tze.how/entities/syzygy/Outcome/510da61e0f37f3bdd6093000a86572e04c7f55483f20e948bf87aa504997a78d","title":"Reply aloud only when the room is safe","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/9713e3e790844f54ace1f6d8ebdc62d83a3ac412289e14372f0da8aa91481d9d","https://ontological.tze.how/entities/syzygy/WorkItem/3c1b7284afe59d664018c49993bb053509363e13458f054f79e2cb4f2303bba7"],"limits":["https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160"],"required":[],"plans":[],"facetNote":"Owner numbers and unnamed tag numbers are local to this snapshot. Owners are distinct from assignees. Titles are paraphrased.","git":"e6f6e7100ea95ac6b19cf4f873b0a7c170a76d13","titleHash":"d3f64aa346cdc710b5d2424f9503be942f999b79b054e9275a6dcf8f4f444edc","visionHash":"99c0e5f6c277b89764a4f1037370966c96ddc9a05086c16687b33b0e29f4635b","cut":"11 Dec · 08:36 UTC","focus":"https://ontological.tze.how/entities/syzygy/WorkItem/6d50de488278ce78066471ea69c440d89ec304ecb4928004b869fc109ba672a5","primary":"https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","secondary":"https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160","total":16,"blocked":2},{"profile":"0.2","root":"https://example.org/s1","project":"Example portfolio · synthetic","observed":"2026-05-01","source":"example-portfolio","revision":"1","coverage":"Partial","digest":"a5e253dc4e5c5edfe202c7294de14984c62cf7e5f314ea7ec5034200c50c5993","items":[{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","id":"ENG-7","issuer":"https://example.org/a","name":"Provision accounts","owner":[],"tag":[],"assignee":[],"reviewer":[],"boards":[],"statuses":[],"requires":[]}],"outcomes":[],"goal":"","title":"No outcome supplied","targets":[],"limits":[]},{"profile":"0.2","root":"https://example.org/s2","project":"Example portfolio · synthetic","observed":"2026-05-02","source":"example-portfolio","revision":"2","coverage":"Partial","digest":"556937fe7ac55933a39c75dcd69c180129db0ee978250077ab11df3b58520dbf","items":[{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/d311d99710c15ed52da0c38e4c2448055f9c6ec8eb2d1699b81c59cebf98a6fc","id":"OPS-19","issuer":"https://example.org/b","name":"Verify addresses","owner":[],"tag":[],"assignee":[],"reviewer":[],"boards":[],"statuses":[],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","id":"OPS-19","issuer":"https://example.org/a","name":"Provision accounts","owner":["team-2"],"tag":[],"assignee":[],"reviewer":[],"boards":[{"project":"delivery","status":"Ready","uri":"https://ontological.tze.how/entities/syzygy/Project/0f2da7c549c9c55dec506743000d1d0588fd250267b914f31ab4dfdcb52e57fd","role":"https://example.org/member"},{"project":"review","status":"InReview","uri":"https://ontological.tze.how/entities/syzygy/Project/94f187dbb84a8d386bb93eea1477cabc9ebcbbf36e3e4a6227c7d5cf38baaab4","role":"https://example.org/member"}],"statuses":["Ready","InReview"],"requires":[]}],"outcomes":[{"goal":"https://ontological.tze.how/entities/syzygy/Outcome/fbc8dfe7ca90b3ec8f8353c9eb9a9f67fb835715fb34776040c82eb7bab306f0","title":"Self-service activation","criterion":"An invited user can activate unaided","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/d311d99710c15ed52da0c38e4c2448055f9c6ec8eb2d1699b81c59cebf98a6fc"],"limits":[],"required":[],"plans":[{"work":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","gate":"https://ontological.tze.how/entities/syzygy/Milestone/202b94feceeca6208f94cf997bcfbe5daa1e7cbeac24c081fa616ff54b03e2e9","label":"Launch","finish":"2026-05-18","start":"2026-05-15","days":3}]},{"goal":"https://ontological.tze.how/entities/syzygy/Outcome/05f2108d294bbabea3488d984fb324f7e2fac4901081576016e9803ef95a2b38","title":"Address quality","targets":[],"limits":[],"required":[],"plans":[{"work":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","gate":"https://ontological.tze.how/entities/syzygy/Milestone/264ed2ecf88dcdb9192b94639ec6482a13a04701b2654a76e00c7eca9b796cab","label":"Address review","finish":"2026-05-18","start":"2026-05-14","days":null}]}],"goal":"https://ontological.tze.how/entities/syzygy/Outcome/fbc8dfe7ca90b3ec8f8353c9eb9a9f67fb835715fb34776040c82eb7bab306f0","title":"Self-service activation","criterion":"An invited user can activate unaided","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/d311d99710c15ed52da0c38e4c2448055f9c6ec8eb2d1699b81c59cebf98a6fc"],"limits":[],"required":[],"plans":[{"work":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","gate":"https://ontological.tze.how/entities/syzygy/Milestone/202b94feceeca6208f94cf997bcfbe5daa1e7cbeac24c081fa616ff54b03e2e9","label":"Launch","finish":"2026-05-18","start":"2026-05-15","days":3}]}]</script>
+    <script id="observations" type="application/json">[{"profile":"0.2","root":"https://tze.how/syzygy/butlers/observations/2026-12-07","project":"Butlers","observed":"2026-12-07","source":"Butlers · Beads","revision":"d5kg6scf1t4kui208m0qu9undiag3l6h","coverage":"Partial","digest":"6d7d65296a27fdc8a9c2d7ce0467c1f01bee666b0b3a39d8d2ea5c55ba93b182","items":[{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/f4149a540a406844c15adde85bb3aa77b83baf8df380d36474b8ef536270fc27","id":"bu-6jv4m.6","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Check freshness before delivery","status":"open","priority":"P1","type":"feature","owner":["Owner 2"],"tag":["Tag 02","Tag 06","Tag 11","Tag 20"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/c98a45a8d5a3676efeceee7a9ff40eca7c7fee52b39923c2447fea5f5aaf5c86","id":"bu-7exe4.6","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Route unsolicited notices through the broker","status":"open","priority":"P2","type":"task","owner":["Owner 2"],"tag":["Tag 02","Tag 13"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/f559aadaab17179ecddcbee91c7d51a37fccc2bf4732770c673969e58bd60093","id":"bu-dss7he.6","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Database authority","status":"blocked","priority":"P1","type":"bug","owner":["Owner 1"],"tag":["Tag 02","Tag 14","Tag 15","Tag 23"],"assignee":[],"reviewer":[],"boards":[],"statuses":["blocked"],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/38af766450f5c592d14dcf054dc1c335b5273e8e95d00e05ebf09250f07b5b9a","id":"bu-h40h2b.13","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Steer proactive delivery","status":"open","priority":"P2","type":"feature","owner":["Owner 2"],"tag":["Tag 03","Tag 09","Tag 13","Tag 24"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/d54cc2845bfd60fb406c43440394d1e7929c7a9d44335d5f3647493cf1f64975","id":"bu-i1stnl","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Domain reconciliation","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 08","Tag 09","Tag 18","reconciliation"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/f99762e1f13d290371c37d9f0ae40182451aa69637721f877f2c64a5cf239365","https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627","https://ontological.tze.how/entities/syzygy/WorkItem/6cddf5db73babc9eb14f01cc7782074b6c2b3d7bb07394cb714c4ba66c2a5e1b"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/02fa480960ce1ca34215afe3a8f5edae3a0dd4948130591fbb3cd159d1529a3a","id":"bu-idcqzy","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Pause and resume goals","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 09","Tag 18","backend","safety"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/f99762e1f13d290371c37d9f0ae40182451aa69637721f877f2c64a5cf239365","id":"bu-kfnoah","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Lead policy and guidance","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 18","Tag 19","backend","docs"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/41284faf18fc50ae60bebe1c82183bf1157b5f7257c234fd764756aed9d3a25b","id":"bu-kqme7f.2","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Watch chosen spreadsheets","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 09","Tag 10","Tag 12","Tag 18"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/3b4aabc4cae3bdcbbe9492b916ecd945c64d7aa4c9425a08c5a621ae8d1a1034","id":"bu-kqme7f.3","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Cross-source monitoring","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 02","Tag 05","Tag 09","Tag 16","Tag 18","Tag 25","backend"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/f99762e1f13d290371c37d9f0ae40182451aa69637721f877f2c64a5cf239365","https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627","id":"bu-o9qax4","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Capability admissions","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 18","Tag 19","backend"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/bca6a1bb18cb74950a3884f7daf662001d4176148dc27e01d3156b84260e7f6a"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/af7f47f6d5c77015b81ec8a36a6a34ad0300a49413ed52216d7b45012b674d5c","id":"bu-s11n0s.12","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Offer recurring answers","status":"open","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 02","Tag 09","Tag 11","Tag 13","Tag 18"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/bca6a1bb18cb74950a3884f7daf662001d4176148dc27e01d3156b84260e7f6a","id":"bu-svqpzo.17","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Finance field origins","status":"blocked","priority":"P2","type":"bug","owner":["Owner 1"],"tag":["Tag 03","Tag 05","Tag 13","finance","security"],"assignee":[],"reviewer":[],"boards":[],"statuses":["blocked"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/f559aadaab17179ecddcbee91c7d51a37fccc2bf4732770c673969e58bd60093"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/6cddf5db73babc9eb14f01cc7782074b6c2b3d7bb07394cb714c4ba66c2a5e1b","id":"bu-vbdug9.2","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Memory consolidation","status":"open","priority":"P1","type":"task","owner":["Owner 1"],"tag":["Tag 03","Tag 09","Tag 18","backend"],"assignee":[],"reviewer":[],"boards":[],"statuses":["open"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627"]}],"vision":"Butlers aims to reduce recurring mental work for one owner.","question":"Why is database authority blocked?","aim":"The vision calls for proactive help. These tasks suggest a path through capability controls to monitoring and delivery.","caution":"The link to this outcome is inferred. No Commission or approved plan is established here.","next":"The database task is marked blocked. Its local blocker list is empty.","outcomes":[{"goal":"https://ontological.tze.how/entities/syzygy/Outcome/e407443d33d1db9b2a26f5252efc55a39dcb74e0372f17473941ff8dc6d931d3","title":"Notice useful work before the owner asks","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/d54cc2845bfd60fb406c43440394d1e7929c7a9d44335d5f3647493cf1f64975","https://ontological.tze.how/entities/syzygy/WorkItem/3b4aabc4cae3bdcbbe9492b916ecd945c64d7aa4c9425a08c5a621ae8d1a1034"],"limits":["https://ontological.tze.how/entities/syzygy/WorkItem/f559aadaab17179ecddcbee91c7d51a37fccc2bf4732770c673969e58bd60093"],"required":[],"plans":[]}],"goal":"https://ontological.tze.how/entities/syzygy/Outcome/e407443d33d1db9b2a26f5252efc55a39dcb74e0372f17473941ff8dc6d931d3","title":"Notice useful work before the owner asks","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/d54cc2845bfd60fb406c43440394d1e7929c7a9d44335d5f3647493cf1f64975","https://ontological.tze.how/entities/syzygy/WorkItem/3b4aabc4cae3bdcbbe9492b916ecd945c64d7aa4c9425a08c5a621ae8d1a1034"],"limits":["https://ontological.tze.how/entities/syzygy/WorkItem/f559aadaab17179ecddcbee91c7d51a37fccc2bf4732770c673969e58bd60093"],"required":[],"plans":[],"facetNote":"Owner numbers and unnamed tag numbers are local to this snapshot. Owners are distinct from assignees. Titles are paraphrased.","git":"3b293a52a5f5cca934517107924e06e3dc906137","titleHash":"d9b19723086d7a906f3ec53f0d1ce6b64faa039b8722576d3f47aaf1314c9fbb","visionHash":"f5f6b1933bf3f3dcfeb9ecadc5a76d4da0a3b1b944ed6f15de3b9afb1c602125","cut":"7 Dec · 17:25 UTC","focus":"https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627","primary":"https://ontological.tze.how/entities/syzygy/WorkItem/9ae32dcf58aaa8a9ded2484ba5e2aaa262ecca065379025a8bed258aaf0e7627","secondary":"https://ontological.tze.how/entities/syzygy/WorkItem/f99762e1f13d290371c37d9f0ae40182451aa69637721f877f2c64a5cf239365","total":902,"blocked":322},{"profile":"0.2","root":"https://tze.how/syzygy/butlers/observations/2026-12-12","project":"Butlers","observed":"2026-12-12","source":"Butlers · Beads","revision":"kqil3rk8gj99n2bsdu0lf1aqk40g5b3q","coverage":"Partial","digest":"c2fa9432a8037c2a46bdb7fcf30c8e4e2e3358e2d9184aab12cbd1fa5f1037b8","items":[{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/9713e3e790844f54ace1f6d8ebdc62d83a3ac412289e14372f0da8aa91481d9d","id":"bu-7exe4.13","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Safe in-room voice","status":"deferred","priority":"P3","type":"epic","owner":["Owner 1"],"tag":["Tag 03","messenger","openspec","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","id":"bu-7exe4.13.2","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Provider handoff","status":"deferred","priority":"P2","type":"task","owner":["Owner 1"],"tag":["Tag 04","Tag 06","Tag 11","messenger","openspec","privacy","runtime","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160","id":"bu-7exe4.13.3","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Endpoint and presence","status":"deferred","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 04","Tag 12","api","database","frontend","messenger","openspec","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/6d50de488278ce78066471ea69c440d89ec304ecb4928004b869fc109ba672a5","id":"bu-7exe4.13.4","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Voice reply and fallback","status":"deferred","priority":"P2","type":"feature","owner":["Owner 1"],"tag":["Tag 04","Tag 09","backend","messenger","openspec","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160"]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/3c1b7284afe59d664018c49993bb053509363e13458f054f79e2cb4f2303bba7","id":"bu-7exe4.13.5","issuer":"https://ontological.tze.how/namespaces/syzygy#LegacyIRI","name":"Voice reconciliation","status":"deferred","priority":"P2","type":"task","owner":["Owner 1"],"tag":["Tag 04","messenger","openspec","reconciliation","security","voice"],"assignee":[],"reviewer":[],"boards":[],"statuses":["deferred"],"requires":["https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160","https://ontological.tze.how/entities/syzygy/WorkItem/6d50de488278ce78066471ea69c440d89ec304ecb4928004b869fc109ba672a5"]}],"vision":"Butlers aims to reduce recurring mental work for one owner.","question":"Should the voice path leave deferral?","sourceNote":"Draft RFC 0034 summary · SHA-256 666d8c21aa027b7ad5284b22ba7beae35348881cf8ef701b18fac39e5e5d55e8","aim":"Draft RFC 0034 proposes local voice replies with fresh evidence of owner presence and quiet-hour suppression.","caution":"The voice route is a draft. The umbrella item has no recorded blocking link to the reply. The tracker connection is inferred. Approval and Commission are unknown.","next":"Provider and presence work both remain deferred, even without listed blockers.","outcomes":[{"goal":"https://ontological.tze.how/entities/syzygy/Outcome/510da61e0f37f3bdd6093000a86572e04c7f55483f20e948bf87aa504997a78d","title":"Reply aloud only when the room is safe","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/9713e3e790844f54ace1f6d8ebdc62d83a3ac412289e14372f0da8aa91481d9d","https://ontological.tze.how/entities/syzygy/WorkItem/3c1b7284afe59d664018c49993bb053509363e13458f054f79e2cb4f2303bba7"],"limits":["https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160"],"required":[],"plans":[]}],"goal":"https://ontological.tze.how/entities/syzygy/Outcome/510da61e0f37f3bdd6093000a86572e04c7f55483f20e948bf87aa504997a78d","title":"Reply aloud only when the room is safe","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/9713e3e790844f54ace1f6d8ebdc62d83a3ac412289e14372f0da8aa91481d9d","https://ontological.tze.how/entities/syzygy/WorkItem/3c1b7284afe59d664018c49993bb053509363e13458f054f79e2cb4f2303bba7"],"limits":["https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160"],"required":[],"plans":[],"facetNote":"Owner numbers and unnamed tag numbers are local to this snapshot. Owners are distinct from assignees. Titles are paraphrased.","git":"e6f6e7100ea95ac6b19cf4f873b0a7c170a76d13","titleHash":"d3f64aa346cdc710b5d2424f9503be942f999b79b054e9275a6dcf8f4f444edc","visionHash":"99c0e5f6c277b89764a4f1037370966c96ddc9a05086c16687b33b0e29f4635b","cut":"11 Dec · 08:36 UTC","focus":"https://ontological.tze.how/entities/syzygy/WorkItem/6d50de488278ce78066471ea69c440d89ec304ecb4928004b869fc109ba672a5","primary":"https://ontological.tze.how/entities/syzygy/WorkItem/bd37ea045e5ef576821ce9b03c219eb803fefab092beaa2019129a305a537c2e","secondary":"https://ontological.tze.how/entities/syzygy/WorkItem/80a143df17a61a544005fd06ba0f93956ed8783807a2cf3f9305a03aac757160","total":16,"blocked":2},{"profile":"0.2","root":"https://example.org/log-s1","project":"Example portfolio · synthetic","observed":"2026-05-01","observedAt":"2026-05-01T00:00:00+00:00","source":"example-portfolio","revision":"log-1","coverage":"Partial","digest":"17cf362d5828ca3e527396a8e84b916d964f1f90f81ce7209dd9c617399a94a8","items":[{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","id":"ENG-7","issuer":"https://example.org/a","name":"Provision accounts","owner":[],"tag":[],"assignee":[],"reviewer":[],"boards":[],"statuses":[],"requires":[],"runs":[{"id":"run-1","startedAt":"2026-04-30T15:02:00.000Z","endedAt":"2026-04-30T15:02:34.000Z","outcome":"succeeded","title":"Trace the activation path","source":"example-portfolio","revision":"log-1","events":[{"id":"call-1","startedAt":"2026-04-30T15:02:00.000Z","endedAt":"2026-04-30T15:02:06.000Z","outcome":"succeeded","kind":"model","provider":"Example AI","model":"Atlas Mini","input":3200,"output":420,"cacheRead":1024,"cacheWrite":0},{"id":"tool-1","startedAt":"2026-04-30T15:02:07.000Z","endedAt":"2026-04-30T15:02:09.000Z","outcome":"succeeded","kind":"tool","tool":"search_code","parent":"call-1"},{"id":"tool-2","startedAt":"2026-04-30T15:02:10.000Z","endedAt":"2026-04-30T15:02:13.000Z","outcome":"succeeded","kind":"tool","tool":"read_file","parent":"call-1"},{"id":"call-2","startedAt":"2026-04-30T15:02:14.000Z","endedAt":"2026-04-30T15:02:34.000Z","outcome":"succeeded","kind":"model","provider":"Example AI","model":"Atlas Mini","input":6800,"output":810,"cacheRead":2048,"cacheWrite":512}]}]}],"outcomes":[],"goal":"","title":"No outcome supplied","targets":[],"limits":[],"synthetic":true},{"profile":"0.2","root":"https://example.org/log-s2","project":"Example portfolio · synthetic","observed":"2026-05-02","observedAt":"2026-05-02T00:00:00+00:00","source":"example-portfolio","revision":"log-2","coverage":"Partial","digest":"7cbdd6425a912620b8423e944b8af87d37feb0c057902ce275134c46fd4664aa","items":[{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/d311d99710c15ed52da0c38e4c2448055f9c6ec8eb2d1699b81c59cebf98a6fc","id":"OPS-19","issuer":"https://example.org/b","name":"Verify addresses","owner":[],"tag":[],"assignee":[],"reviewer":[],"boards":[],"statuses":[],"requires":[]},{"uri":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","id":"OPS-19","issuer":"https://example.org/a","name":"Provision accounts","owner":["team-2"],"tag":[],"assignee":[],"reviewer":[],"boards":[{"project":"delivery","status":"Ready","uri":"https://ontological.tze.how/entities/syzygy/Project/0f2da7c549c9c55dec506743000d1d0588fd250267b914f31ab4dfdcb52e57fd","role":"https://example.org/member"},{"project":"review","status":"InReview","uri":"https://ontological.tze.how/entities/syzygy/Project/94f187dbb84a8d386bb93eea1477cabc9ebcbbf36e3e4a6227c7d5cf38baaab4","role":"https://example.org/member"}],"statuses":["Ready","InReview"],"requires":[],"runs":[{"id":"run-1","startedAt":"2026-04-30T15:02:00.000Z","endedAt":"2026-04-30T15:02:34.000Z","outcome":"succeeded","title":"Trace the activation path","source":"example-portfolio","revision":"log-1","events":[{"id":"call-1","startedAt":"2026-04-30T15:02:00.000Z","endedAt":"2026-04-30T15:02:06.000Z","outcome":"succeeded","kind":"model","provider":"Example AI","model":"Atlas Mini","input":3200,"output":420,"cacheRead":1024,"cacheWrite":0},{"id":"tool-1","startedAt":"2026-04-30T15:02:07.000Z","endedAt":"2026-04-30T15:02:09.000Z","outcome":"succeeded","kind":"tool","tool":"search_code","parent":"call-1"},{"id":"tool-2","startedAt":"2026-04-30T15:02:10.000Z","endedAt":"2026-04-30T15:02:13.000Z","outcome":"succeeded","kind":"tool","tool":"read_file","parent":"call-1"},{"id":"call-2","startedAt":"2026-04-30T15:02:14.000Z","endedAt":"2026-04-30T15:02:34.000Z","outcome":"succeeded","kind":"model","provider":"Example AI","model":"Atlas Mini","input":6800,"output":810,"cacheRead":2048,"cacheWrite":512}]},{"id":"run-2","startedAt":"2026-05-01T08:15:00.000Z","endedAt":"2026-05-01T08:16:04.000Z","outcome":"failed","title":"Add a provisioning check","source":"example-portfolio","revision":"log-2","events":[{"id":"call-3","startedAt":"2026-05-01T08:15:00.000Z","endedAt":"2026-05-01T08:15:14.000Z","outcome":"succeeded","kind":"model","provider":"Example AI","model":"Atlas Pro","input":12000,"output":1320,"cacheRead":8000},{"id":"tool-3","startedAt":"2026-05-01T08:15:16.000Z","endedAt":"2026-05-01T08:15:20.000Z","outcome":"succeeded","kind":"tool","tool":"apply_patch","parent":"call-3"},{"id":"tool-4","startedAt":"2026-05-01T08:15:21.000Z","endedAt":"2026-05-01T08:16:04.000Z","outcome":"failed","kind":"tool","tool":"run_tests","parent":"call-3"}]},{"id":"run-3","startedAt":"2026-05-01T09:32:00.000Z","endedAt":"2026-05-01T09:33:15.000Z","outcome":"succeeded","title":"Handle repeat invitations","source":"example-portfolio","revision":"log-2","events":[{"id":"call-4","startedAt":"2026-05-01T09:32:00.000Z","endedAt":"2026-05-01T09:32:14.000Z","outcome":"succeeded","kind":"model","provider":"Example AI","model":"Atlas Pro","input":16400,"output":2100,"cacheRead":10240,"cacheWrite":2048},{"id":"tool-5","startedAt":"2026-05-01T09:32:15.000Z","endedAt":"2026-05-01T09:32:19.000Z","outcome":"succeeded","kind":"tool","tool":"apply_patch","parent":"call-4"},{"id":"tool-6","startedAt":"2026-05-01T09:32:20.000Z","endedAt":"2026-05-01T09:33:06.000Z","outcome":"succeeded","kind":"tool","tool":"run_tests","parent":"call-4"},{"id":"call-5","startedAt":"2026-05-01T09:33:07.000Z","endedAt":"2026-05-01T09:33:15.000Z","outcome":"succeeded","kind":"model","provider":"Example AI","model":"Atlas Mini","input":8000,"output":550,"cacheRead":4096,"cacheWrite":0}]}]}],"outcomes":[{"goal":"https://ontological.tze.how/entities/syzygy/Outcome/fbc8dfe7ca90b3ec8f8353c9eb9a9f67fb835715fb34776040c82eb7bab306f0","title":"Self-service activation","criterion":"An invited user can activate unaided","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/d311d99710c15ed52da0c38e4c2448055f9c6ec8eb2d1699b81c59cebf98a6fc"],"limits":[],"required":[],"plans":[{"work":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","gate":"https://ontological.tze.how/entities/syzygy/Milestone/202b94feceeca6208f94cf997bcfbe5daa1e7cbeac24c081fa616ff54b03e2e9","label":"Launch","finish":"2026-05-18","start":"2026-05-15","days":3}]},{"goal":"https://ontological.tze.how/entities/syzygy/Outcome/05f2108d294bbabea3488d984fb324f7e2fac4901081576016e9803ef95a2b38","title":"Address quality","targets":[],"limits":[],"required":[],"plans":[{"work":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","gate":"https://ontological.tze.how/entities/syzygy/Milestone/264ed2ecf88dcdb9192b94639ec6482a13a04701b2654a76e00c7eca9b796cab","label":"Address review","finish":"2026-05-18","start":"2026-05-14","days":null}]}],"goal":"https://ontological.tze.how/entities/syzygy/Outcome/fbc8dfe7ca90b3ec8f8353c9eb9a9f67fb835715fb34776040c82eb7bab306f0","title":"Self-service activation","criterion":"An invited user can activate unaided","targets":["https://ontological.tze.how/entities/syzygy/WorkItem/d311d99710c15ed52da0c38e4c2448055f9c6ec8eb2d1699b81c59cebf98a6fc"],"limits":[],"required":[],"plans":[{"work":"https://ontological.tze.how/entities/syzygy/WorkItem/df782f1815403c2724ab94562d752320413f1f8813a5b0fec5a4179a8ef9dca2","gate":"https://ontological.tze.how/entities/syzygy/Milestone/202b94feceeca6208f94cf997bcfbe5daa1e7cbeac24c081fa616ff54b03e2e9","label":"Launch","finish":"2026-05-18","start":"2026-05-15","days":3}],"synthetic":true}]</script>
     <script>
       'use strict';
 
@@ -846,7 +975,7 @@
           .replaceAll('<', '&lt;')
           .replaceAll('>', '&gt;')
           .replaceAll('"', '&quot;');
-      const modes = ['Atlas', 'Roadmap', 'Workbench', 'Ledger'];
+      const modes = ['Atlas', 'Roadmap', 'Workbench', 'Ledger', 'Work log'];
       const facets = { owner: 'Owner', tag: 'Tags', status: 'Status', priority: 'Priority', type: 'Type' };
       const filters = new Map(Object.keys(facets).map((k) => [k, new Set()]));
       const values = (w, k) => {
@@ -912,6 +1041,7 @@
       function work(w) {
         return `<button class="work" data-id="${esc(key(w))}" aria-pressed="${selected === key(w)}">${esc(w.name)}
     ${w.issuer ? `<small>${esc(identity(w))}</small>` : ''}
+    ${w.runs?.length ? `<small>Work log · ${countLabel(w.runs.length, 'run')}</small>` : ''}
     <span class="row">${badge(w)} <small>${esc(w.priority)} · ${labels(w, 'owner')}</small></span></button>`;
       }
       function clearFilters() {
@@ -1233,6 +1363,107 @@
       )
       .join('')}</tbody></table></div>`;
       }
+      const measures = [
+        ['input', 'Input tokens'],
+        ['output', 'Output tokens'],
+        ['cacheRead', 'Cache read (in)'],
+        ['cacheWrite', 'Cache write (out)'],
+      ];
+      function tokens(calls) {
+        return `<dl class="token-grid">${measures
+          .map(([field, label]) => {
+            const known = calls.map((c) => c[field]).filter((n) => n != null);
+            const value = known.length
+              ? known.reduce((sum, n) => sum + BigInt(n), 0n).toLocaleString('en-US')
+              : 'Unknown';
+            const coverage =
+              known.length < calls.length && calls.length > 1
+                ? `<small>${known.length ? 'Partial · ' : ''}${known.length} of ${calls.length} calls reported</small>`
+                : '';
+            return `<div><dt>${label}</dt><dd data-measure="${field}">${value}${coverage}</dd></div>`;
+          })
+          .join('')}</dl>`;
+      }
+      function interval({ startedAt, endedAt }) {
+        const date = (iso) => iso.replace('T', ' ').replace(/(?:\.000)?Z$/, '');
+        const start = date(startedAt);
+        const end = date(endedAt);
+        const finish = start.slice(0, 10) === end.slice(0, 10) ? end.slice(11) : end;
+        const elapsed = Date.parse(endedAt) - Date.parse(startedAt);
+        const minutes = Math.floor(elapsed / 60000);
+        const duration = (minutes ? minutes + ' min ' : '') + (elapsed % 60000) / 1000 + ' s';
+        return `<small><time datetime="${esc(startedAt)}">${esc(start)}</time> – <time datetime="${esc(endedAt)}">${esc(finish)}</time> UTC · ${duration}</small>`;
+      }
+      const resultBadge = (result) =>
+        `<span class="badge ${result === 'failed' ? 'blocked' : ''}">${esc(result)}</span>`;
+      const callName = (event) =>
+        event.kind === 'model' ? event.provider + ' / ' + event.model : event.tool;
+      function callRow(event) {
+        const model = event.kind === 'model';
+        return `<li class="call" data-kind="${esc(event.kind)}" data-name="${esc(callName(event))}">
+    <div class="row"><h3>${model ? 'Model' : 'Tool'} · ${esc(callName(event))}</h3>${resultBadge(event.outcome)}</div>
+    <div class="call-meta">${interval(event)}
+    <small>ID · <code>${esc(event.id)}</code>${event.parent ? ` · Model call · <code>${esc(event.parent)}</code>` : ''}</small></div>
+    ${model ? tokens([event]) : ''}</li>`;
+      }
+      function runEntry(run, open) {
+        return `<details class="run" ${open ? 'open' : ''}>
+    <summary><span>${esc(run.title)}${interval(run)}</span>${resultBadge(run.outcome)}</summary>
+    ${run.events.length
+      ? `<ol class="calls" aria-label="Calls in ${esc(run.title)}">${run.events.map(callRow).join('')}</ol>`
+      : '<p class="note">No call details supplied. Token usage is unknown.</p>'}
+    <p class="run-source sub">Run · <code>${esc(run.id)}</code> · Source · ${esc(run.source)} · Revision · <code>${esc(run.revision)}</code></p></details>`;
+      }
+      function callOptions(calls, kind, label) {
+        const names = [...new Set(calls.filter((e) => e.kind === kind).map(callName))].sort();
+        if (!names.length) return '';
+        return `<optgroup label="${label}"><option data-kind="${kind}">All ${kind} calls</option>
+    ${names.map((name) => `<option data-kind="${kind}" data-name="${esc(name)}">${esc(name)}</option>`).join('')}</optgroup>`;
+      }
+      function filterCalls(field) {
+        const { kind, name } = field.selectedOptions[0].dataset;
+        let shown = 0;
+        for (const run of $('work-log').querySelectorAll('.run')) {
+          const before = shown;
+          for (const call of run.querySelectorAll('.call')) {
+            call.hidden = Boolean((kind && kind !== call.dataset.kind) || (name && name !== call.dataset.name));
+            if (!call.hidden) shown++;
+          }
+          run.hidden = Boolean(kind && shown === before);
+          run.open = !run.hidden;
+        }
+        $('call-count').textContent = `${shown} of ${$('work-log').querySelectorAll('.call').length} calls`;
+      }
+      const countLabel = (n, unit) => n + ' ' + unit + (n === 1 ? '' : 's');
+      function workLog(w) {
+        const heading = `<div class="title"><div><div class="eyebrow">Work log</div>
+    <h2>${esc(w.name)}</h2><code>${esc(identity(w))}</code></div>
+    ${snapshot.synthetic ? '<span class="badge">Synthetic example</span>' : ''}</div>`;
+        const runs = w.runs ?? [];
+        if (!runs.length)
+          return `<div id="work-log">${heading}<div class="panel"><h3>Activity · Unknown</h3>
+    <p class="sub">This snapshot supplies no run records for this item. Model calls, tool calls and token usage are unknown.</p></div></div>`;
+        const calls = runs.flatMap((r) => r.events);
+        const models = calls.filter((e) => e.kind === 'model');
+        const reported = runs.filter((r) => r.events.length).length;
+        const counts = [
+          countLabel(runs.length, 'run'),
+          models.length && countLabel(models.length, 'model call'),
+          calls.length > models.length && countLabel(calls.length - models.length, 'tool call'),
+        ].filter(Boolean);
+        let coverage = '';
+        if (!reported) coverage = 'No call details supplied. ';
+        else if (reported < runs.length)
+          coverage = `Call details supplied for ${reported} of ${runs.length} runs. `;
+        return `<div id="work-log">${heading}
+    <div class="log-totals"><h3>Recorded for this item · ${counts.join(' · ')}</h3>
+    ${tokens(models)}
+    <p class="sub">${coverage}${models.length ? 'Input includes cache reads and writes. Filtering keeps item totals unchanged. ' : ''}History is partial. Completion and readiness are unknown.</p></div>
+    ${calls.length ? `<div class="row log-filter"><label>Show <select id="call-filter" aria-label="Show calls by model or tool"><option>All calls</option>
+    ${callOptions(calls, 'model', 'Models')}${callOptions(calls, 'tool', 'Tools')}</select></label>
+    <small id="call-count" role="status">${calls.length} of ${calls.length} calls</small></div>` : ''}
+    ${runs.map((run, i) => runEntry(run, i === runs.length - 1)).join('')}</div>`;
+      }
       function details(w) {
         return `<div class="panel"><div class="row"><span class="eyebrow">Selected work</span>${badge(w)}</div>
     <h2>${esc(w.name)}</h2><code>${esc(identity(w))}</code>
@@ -1250,6 +1481,7 @@
       .map((v) => `<span class="badge">${show(v)}</span>`)
       .join('')}</dd></dl>
     <p class="sub">${esc(snapshot.facetNote ?? 'Missing fields are not supplied by the source.')}</p>
+    ${mode === 4 ? '' : '<button class="log-link" data-view="4">Open work log →</button>'}
     <button class="primary" data-view="${mode === 2 ? 0 : 2}">${mode === 2 ? 'Back to atlas' : 'Test a change →'}</button></div>
     <div class="section"><h3>Evidence boundary</h3><p class="sub">${esc(snapshot.caution ?? 'No approved link established.')}</p>
     ${outcome.limits.length ? '<h3>Open questions involve</h3>' + outcome.limits.map(link).join(' ') : ''}
@@ -1301,7 +1533,9 @@
                 )
               : mode === 2
                 ? workbench()
-                : ledger(matches);
+                : mode === 3
+                  ? ledger(matches)
+                  : workLog(w);
         $('inspector').innerHTML = w ? details(w) : '<div class="panel">No selection</div>';
         $('scenario').innerHTML = removed.size
           ? `<strong>Hypothetical · ${[...removed].map(workName).join(' + ')} removed as blockers · ${effect().affected.length} affected</strong>
@@ -1408,6 +1642,7 @@
         rememberFacets();
       };
       $('view').onchange = (e) => {
+        if (e.target.id === 'call-filter') return filterCalls(e.target);
         const i = e.target.dataset.pair;
         if (i === undefined) return;
         pair[+i] = e.target.value;

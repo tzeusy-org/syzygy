@@ -38,9 +38,10 @@ export function native(text) {
     if (!line.trim() || line.trimStart().startsWith('#')) continue;
     const typed = /\^\^<([^>]+)>[ \t]*\.[ \t]*$/.exec(line);
     const [row] = parse(typed ? line.slice(0, typed.index) + ' .' : line);
-    const datatype =
-      row[1] === w + 'observedAt'
-        ? 'dateTime'
+    const datatype = ['observedAt', 'startedAt', 'endedAt'].some((p) => row[1] === w + p)
+      ? 'dateTime'
+      : ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'].some((p) => row[1] === w + p)
+        ? 'nonNegativeInteger'
         : [w + 'plannedFinish', w + 'targetStart'].includes(row[1])
           ? 'date'
           : null;
@@ -164,7 +165,19 @@ export function resolve(rows, authority) {
   check(!capture.startsWith(prefix) && new Set(names.values()).size === names.size, 'identity conflict');
   // Never rewrite opaque option, calendar, role, scope or issuer IRIs.
   const links = new Set(
-    ['subject', 'context', 'from', 'to', 'item', 'project', 'owner', 'assignee', 'reviewer']
+    [
+      'run',
+      'parentCall',
+      'subject',
+      'context',
+      'from',
+      'to',
+      'item',
+      'project',
+      'owner',
+      'assignee',
+      'reviewer',
+    ]
       .map((p) => w + p)
       .concat([prov + 'wasGeneratedBy', sy + 'primary', sy + 'focus', sy + 'secondary', sy + 'investigate']),
   );
