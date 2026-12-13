@@ -340,10 +340,12 @@ describe('the shipped recipe gives the author and the coach the reading route an
 
   it('says how the opening and the journey are marked, and that a fixed form is written exactly', () => {
     const conventions = read('conventions.md');
-    expect(conventions).toContain('The opening is the first element marked `data-pex-opening`, in page order. Its first block that is not framing is one of two things:');
+    expect(conventions).toContain('The opening is the first element marked `data-pex-opening`, in page order.');
+    expect(conventions).toContain('An unmarked paragraph before the purpose fails the opening check.');
     expect(conventions).toContain('<p data-pex-kind="unknown"><span data-pex-reason="">The subject declares no purpose in the files admitted for this run.</span></p>');
     expect(conventions).toContain('two or more steps: each a block of a kind (never framing) marked `data-pex-step`;');
-    expect(conventions).toContain('Each of them holds text. After the outcome, on the journey\'s page or on a page a reader reaches by links from the opening\'s page, at least one block of a kind (never framing), with text, marked `data-pex-branch` or `data-pex-limit`');
+    expect(conventions).toContain('a page linked onward from it without returning through the opening page');
+    expect(conventions).toContain('one block of a kind with text marked `data-pex-branch` or `data-pex-limit`');
   });
 
   it('says every edge is marked and referenced, never removed, and that an unmarked shape is the coach\'s to judge', () => {
