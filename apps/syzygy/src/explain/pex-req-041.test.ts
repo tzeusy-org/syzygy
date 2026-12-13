@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { stopAfterAssessment, takeInAssessment, type RunRecord } from '@syzygy/polaris-explanation';
-import { CANDIDATE, SETTINGS, asText, fixtureRepair, recordWithCandidates, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
+import { CANDIDATE, SETTINGS, UNLABELLED, asText, fixtureRepair, recordWithCandidates, runAssessed, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached } from './coach-fixtures.testkit.js';
 import { checkerGit, sha256Hex } from './fixtures.testkit.js';
 
@@ -78,7 +78,39 @@ describe('PEX-REQ-041: an assessment names what it inspected and belongs to one 
     ]);
   });
 
+  it('accepts a trust failure naming an inspected figure by its generated identifier', async () => {
+    const value = { ...wellFormed(), trustFailures: [{ class: 'text-equivalent', subject: 'pages/notes.html#pex-figure-1', detail: 'Missing step.' }] };
+    const run = await runAssessed(asText(value), { candidate: UNLABELLED });
+    expect(run.record['assessments']).toMatchObject([{ valid: true, trustFailures: value.trustFailures }]);
+  });
+
+  it('accepts a real unwrapped drawing as a defect location but never as a drawn relationship', async () => {
+    const candidate = { ...CANDIDATE, 'notes.html': CANDIDATE['notes.html']!.replace('</main>',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><text x="1" y="15">Step</text></svg></main>') };
+    const figure = 'pages/notes.html#pex-drawing-1';
+    const value = { ...wellFormed(), trustFailures: [{ class: 'text-equivalent', subject: figure, detail: 'Missing equivalent.' }] };
+    const run = await runAssessed(asText(value), { candidate });
+    expect(run.record['assessments']).toMatchObject([{ valid: true, trustFailures: value.trustFailures }]);
+    const claim = { ...value, relationships: [{ relationship: 'one step', disposition: 'drawn', figure }] };
+    expect(reasonsOf((await runAssessed(asText(claim), { candidate })).record)).toEqual([
+      'relationship 1 is marked drawn but names no figure the candidate holds',
+    ]);
+  });
+
   const outside: readonly (readonly [string, (value: Record<string, unknown>) => void, readonly string[]])[] = [
+    ['a trust failure outside its scope', (value) => {
+      value['scope'] = TWO_PAGES;
+      value['trustFailures'] = [{ class: 'reference', subject: 'pages/notes.html', detail: 'Unsupported.' }];
+    }, ['trust failure 1 is not on a page in its scope']],
+    ['a fabricated drawing', (value) => {
+      value['trustFailures'] = [{ class: 'reference', subject: 'pages/journey.html#pex-drawing-1', detail: 'Missing edge.' }];
+    }, ['trust failure 1 names no figure of this candidate']],
+    ['a fabricated figure reference', (value) => {
+      value['trustFailures'] = [{ class: 'reference', subject: 'pages/journey.html#pex-figure-7', detail: 'Unsupported edge.' }];
+    }, ['trust failure 1 names no figure of this candidate']],
+    ['a missing figure for a text equivalent', (value) => {
+      value['trustFailures'] = [{ class: 'text-equivalent', subject: 'pages/journey.html#missing', detail: 'Missing step.' }];
+    }, ['trust failure 1 names no figure of this candidate']],
     ['a page the candidate does not have', (value) => { value['scope'] = { pages: ['pages/index.html', 'pages/other.html'], captures: [] }; },
       ['its scope\'s page 2 is not a page of the candidate']],
     ['a capture outside its scope', (value) => { value['scope'] = { ...TWO_PAGES, captures: ['pages/notes.html'] }; },

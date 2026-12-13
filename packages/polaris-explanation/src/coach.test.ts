@@ -351,7 +351,7 @@ describe('the shipped recipe gives the author and the coach the reading route an
 
   it('says every edge is marked and referenced, never removed, and that an unmarked shape is the coach\'s to judge', () => {
     expect(read('conventions.md')).toContain('Every SVG element that draws an edge, a condition or a transition (a line, a path, an arrow) carries `data-pex-edge=""`, and an evidence reference (`data-pex-ref`) on itself or on a `<g>` around it inside the drawing.');
-    expect(read('conventions.md')).toContain('A gap statement about a figure names the figure\'s `id` (`data-pex-gap="flow"`) and stands inside that figure\'s block');
+    expect(read('conventions.md')).toContain('An unnamed gap (`data-pex-gap=""`) belongs to its enclosing figure. A named gap (`data-pex-gap="flow"`) must stand inside the figure with that `id`.');
     expect(read('author.md')).toContain('Mark every edge with `data-pex-edge` and its evidence reference; leave out an edge the source does not support, and say so in a gap statement inside the figure.');
     expect(read('coach.md')).toContain('The capability reads as edges only the SVG elements marked `data-pex-edge`: where a shape left unmarked draws an edge, a condition or a transition with no evidence reference, report a trust failure of class `reference`');
     expect(read('coach.md')).toContain('A relationship marked drawn names a figure this candidate holds, by its page and the figure\'s `id` or the shell\'s `pex-figure-` anchor, or the assessment is invalid.');

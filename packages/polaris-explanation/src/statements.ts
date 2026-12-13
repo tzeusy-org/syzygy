@@ -214,7 +214,13 @@ export function readStatements(body: ElementNode, parentOf: ReadonlyMap<ElementN
     }
     // A gap statement that names a figure (PEX-REQ-032) stands inside that figure's block; the mark goes where it stands.
     const gap = attributeOf(element, 'data-pex-gap');
-    if (gap === undefined || gap === '') continue;
+    if (gap === undefined) continue;
+    if (gap === '') {
+      if (SEEN_TEXT.test(textOf(element)) && ![...ancestors(element)].some((at) => isHtml(at) && at.name === 'figure' && has(at, 'data-pex-figure'))) {
+        findings.push({ check: 'qualification', element, after: false, detail: 'the unnamed gap statement stands outside a marked figure' });
+      }
+      continue;
+    }
     const figure = byId.get(gap);
     if (figure === undefined || !isHtml(figure) || figure.name !== 'figure' || !has(figure, 'data-pex-figure')) {
       findings.push({ check: 'qualification', element, after: false, detail: `the gap statement speaks of ${JSON.stringify(gap)}, which is no figure marked data-pex-figure on this page` });

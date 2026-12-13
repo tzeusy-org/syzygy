@@ -13,7 +13,7 @@
 import { existsSync, mkdirSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkerGitBytes, filesUnder, makeRepository, readJson, runExplain, sha256Hex, writeDeclaration, writeRecipe } from './fixtures.testkit.js';
+import { checkerGitBytes, filesUnder, makeRepository, readJson, runExplain, sha256Hex, siteStatement, writeDeclaration, writeRecipe } from './fixtures.testkit.js';
 import { tempDir } from '@syzygy/test-kit';
 import {
   PLANTED_ASSIGNMENT, PLANTED_KEY_HEADER, PLANTED_URL, SYNTHETIC_STEM, declaredDependencies, policyFileBytes, standInStart, toolResult, writeSessionRecipe,
@@ -367,6 +367,10 @@ describe('PEX-REQ-002: a page withheld by screening is said to be withheld, neve
       { attempt: 'stand-in', file: MARKER, item: 'name', class: 'excluded-artifact', sha256: sha256Hex(named), detectors: ['credential-assignment'] },
       { attempt: 'stand-in', file: 'style.css', item: 'body', class: 'excluded-artifact', sha256: sha256Hex(stylesheet), detectors: ['credential-assignment'] },
     ]);
+
+    // PEX-REQ-001 counts source exclusions only, even with generated names and bodies withheld in two classes.
+    expect(record['excluded']).toEqual([]);
+    expect(siteStatement(out).counts).toEqual({ 'excluded-artifact': '0', 'unclassifiable-excluded': '0', 'redacted-span': '0' });
 
     const notice = readFileSync(join(out, 'site/pages/journey.html'), 'utf8');
     expect(joinSoftWraps(notice)).toContain([

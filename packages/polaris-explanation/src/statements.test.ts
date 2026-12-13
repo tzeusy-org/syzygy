@@ -123,8 +123,10 @@ describe('the statement reader', () => {
     expect(qualifications(`${figure}<p data-pex-gap="gone">Left out.</p></figure>`)).toEqual([
       ['p', false, 'the gap statement speaks of "gone", which is no figure marked data-pex-figure on this page'],
     ]);
-    // A gap statement that names no figure keeps the rule of any qualification: inside a block.
-    expect(qualifications(`${figure}</figure><p data-pex-framing=""><span data-pex-gap="">Left out.</span></p>`)).toEqual([]);
+    expect(qualifications(`${figure}<p data-pex-gap="">Left out.</p></figure>`)).toEqual([]);
+    expect(qualifications(`${figure}</figure><p data-pex-framing=""><span data-pex-gap="">Left out.</span></p>`)).toEqual([
+      ['span', false, 'the unnamed gap statement stands outside a marked figure'],
+    ]);
   });
 
   it('reads a complete disagreement pair at both sides', () => {

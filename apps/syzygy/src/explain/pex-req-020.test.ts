@@ -56,6 +56,25 @@ describe('PEX-REQ-020: every evidence reference resolves at the pinned commit, a
     expect(readText(join(checked.site, 'evidence.html'))).not.toContain('PEX_NUL_MARKER');
   });
 
+  it('folds NBSP, BOM and line separator and re-screens even a range the source stand-in admitted', async () => {
+    const subject = { first: { 'doc.txt': `First second third fourth\n${PLANTED_ASSIGNMENT}\n` }, later: { 'doc.txt': 'later' }, withhold: [] };
+    const checked = await runWithCandidate({
+      'claim.html': page('Claim', [
+        '<p data-pex-kind="declares"><q data-pex-ref="doc.txt#L1" data-pex-quote="">First\u00a0second\ufeffthird\u2028fourth</q></p>',
+        '<p data-pex-kind="declares" data-pex-ref="doc.txt#L2">Second line.</p>',
+      ].join('\n')),
+    }, { subject });
+    expect(checked.record['admitted']).toMatchObject([{ path: 'doc.txt' }]);
+    expect(checked.record['excluded']).toEqual([]);
+    expect(checked.record['candidates']).toMatchObject([{ evidenceReferences: [
+      { reference: 'doc.txt#L1', result: 'resolves' },
+      { reference: 'doc.txt#L2', result: 'fails', reason: 'excluded-content' },
+    ] }]);
+    const evidence = readText(join(checked.site, 'evidence.html'));
+    expect(evidence).toContain('First second third fourth');
+    expect(evidence).not.toContain(SYNTHETIC_STEM);
+  });
+
   it('pins the first commit, not the one the clone has checked out', () => {
     expect(run.result.status).toBe(0);
     expect(commit).toBe(checkerGit(run.subject, 'rev-parse', 'HEAD~1'));

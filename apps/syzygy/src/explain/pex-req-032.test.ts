@@ -125,6 +125,21 @@ describe('PEX-REQ-032: a required relationship is drawn or reported missing, and
     expect(marks.map((mark) => [mark.attributes['id'], textUnder(mark)])).toEqual([['pex-check-1', `Check failed: ${detail}.`]]);
   });
 
+  it('keeps an edge with an out-of-range citation, marks its failed route inside the figure and records a trust failure', async () => {
+    const broken = EDGE_1.replace('#L1-L2', '#L1-L9');
+    const candidate = { 'index.html': ENTRY, 'flow.html': flow([broken, EDGE_2], '') };
+    const run = await runAssessed(coach('pages/flow.html#flow'), { candidate, subject: SUBJECT });
+    const figure = figureOf(run);
+    expect(edgesIn(figure).map((edge) => edge.attributes['data-pex-ref'])).toEqual(['src/app.py#L1-L9', undefined]);
+    const detail = 'range-absent: src/app.py has 3 lines, and the reference names line 9';
+    const failed = checksOn(run, 'reference', 'evidence.html').filter((entry) => entry[1] === 'failed');
+    expect(failed).toEqual([['evidence.html#pex-ref-4', 'failed', detail]]);
+    const marks = [...walk(figure)].filter((element) => element.attributes['data-pex-check'] === 'reference');
+    expect(marks.map(textUnder)).toEqual([expect.stringContaining('range-absent')]);
+    expect(failuresOf(run, ['reference'])).toEqual([['reference', 'check:reference', 'pages/flow.html#pex-check-1', detail]]);
+    expect(marks[0]!.attributes['id']).toBe('pex-check-1');
+  });
+
   it('counts a reference on the drawing\'s root as no reference of an edge inside it (falsifier, #1230 X1)', async () => {
     const run = await runAssessed(coach('pages/flow.html#flow'), { candidate: ROOT_REFERENCED, subject: SUBJECT });
     const detail = 'the figure\'s marked edge 3 of 3 carries no evidence reference, on itself or on a group around it';
@@ -159,9 +174,12 @@ describe('PEX-REQ-032: a required relationship is drawn or reported missing, and
     ]);
   });
 
-  it('fails a gap statement about a figure that stands outside the figure\'s block, marked where it stands (falsifier)', async () => {
-    const run = await runAssessed(coach('pages/flow.html#flow'), { candidate: OUTSIDE, subject: SUBJECT });
-    const detail = 'the gap statement speaks of the figure "flow" but stands outside its block';
+  it.each([
+    ['flow', 'the gap statement speaks of the figure "flow" but stands outside its block'],
+    ['', 'the unnamed gap statement stands outside a marked figure'],
+  ] as const)('marks a gap "%s" outside a figure even in marked prose', async (name, detail) => {
+    const candidate = { ...OUTSIDE, 'flow.html': OUTSIDE['flow.html'].replace('data-pex-gap="flow"', `data-pex-gap="${name}"`) };
+    const run = await runAssessed(coach('pages/flow.html#flow'), { candidate, subject: SUBJECT });
     expect(failuresOf(run, ['qualification'])).toEqual([['qualification', 'check:qualification', 'pages/flow.html#pex-check-1', detail]]);
     const gap = [...walk(readHtml(readText(join(run.site, 'pages', 'flow.html'))))].find((element) => element.attributes['id'] === 'gap')!;
     const marks = [...walk(gap)].filter((element) => element.attributes['data-pex-shell'] === 'failed-check');

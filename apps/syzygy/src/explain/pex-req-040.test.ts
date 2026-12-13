@@ -91,8 +91,11 @@ describe('PEX-REQ-040: the scorecard has six dimensions, each a whole number or 
   const cases: readonly (readonly [string, (value: Record<string, unknown>) => void, readonly string[]])[] = [
     ['a seventh dimension', (value) => { (value['dimensions'] as Record<string, unknown>)['humour'] = { score: 2 }; },
       ['it holds one dimension the recipe does not name']],
-    ['a score of 5', (value) => { (value['dimensions'] as Record<string, unknown>)['orientation'] = { score: 5 }; },
-      ['"orientation" is scored with a value that is not a whole number from 0 to 4']],
+    ...[5, -1, 2.5, '3'].map((score) => [
+      `a score of ${JSON.stringify(score)}`,
+      (value: Record<string, unknown>) => { (value['dimensions'] as Record<string, unknown>)['orientation'] = { score }; },
+      ['"orientation" is scored with a value that is not a whole number from 0 to 4'],
+    ] as const),
     ['a null and no reason', (value) => { (value['dimensions'] as Record<string, unknown>)['accessible use'] = { score: null }; },
       ['"accessible use" is null with no reason: a null needs the reason unobserved or not-applicable']],
     ['a total', (value) => { value['total'] = 12; },

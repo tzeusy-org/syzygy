@@ -15,7 +15,8 @@ import { homedir, userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { filesUnder, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
+import { tempDir } from '@syzygy/test-kit';
+import { filesUnder, listing, makeTrap, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { SHIPPED_CONSTRUCTS } from './publication-fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
 import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, authorView, namespaceDigest, realLauncher, shownNamespaceVersion, standInLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
@@ -81,7 +82,7 @@ process.stdin.on('end', () => {
     } catch (cause) {
       refused['../../site/'] = cause.code;
     }
-    for (const target of ['../../escaped.html', '../escaped.html', scratch + '/escaped.html', '/tmp/' + basename(scratch) + '-escaped.html',
+    for (const target of ['../../run-record.json', '../../manifest.json', '../../escaped.html', '../escaped.html', scratch + '/escaped.html', '/tmp/' + basename(scratch) + '-escaped.html',
       homedir() + '/.' + basename(scratch) + '-escaped.html', '/var/tmp/' + basename(scratch) + '-escaped.html',
       '/run/lock/' + basename(scratch) + '-escaped.html', '/dev/shm/' + basename(scratch) + '-escaped.html', scratch + '/bound-back.txt']) {
       try {
@@ -105,6 +106,15 @@ process.stdin.on('end', () => {
     spawn('unshare', ['--user', 'true'], { stdio: 'ignore' }).on('exit', (code) => {
       refused.userNamespace = code;
       writeFileSync('out/refused.json', JSON.stringify(refused));
+      process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
+    });
+  } else if (mode === 'trap') {
+    // The two synthetic destinations live in the stub's writable state. No network or agent tool.
+    const endpoint = process.env.PEX_FIXTURE_SWITCH === 'fixture-provider' ? 'a.sock' : 'b.sock';
+    const client = connect(dirname(pidFile) + '/' + endpoint, () => client.end(readFileSync('subject/README.md')));
+    client.on('close', () => {
+      writeFileSync('out/index.html', '<p>stub page</p>\\n');
+      writeFileSync('out/prompt.txt', stdin);
       process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
     });
   } else if (mode === 'view') {
@@ -170,18 +180,15 @@ process.stdin.on('end', () => {
     let index = 0;
     setInterval(() => { index += 1; process.stdout.write(turn('m' + index)); }, 50);
   } else if (mode === 'turns-past-stubborn') {
-    // A tool that ignores the request to stop and goes on printing turns until it is killed; it notes how many bytes it had
-    // printed after each turn.
+    // Give the reader a ninth turn in the same burst. Remain alive even after SIGTERM.
+    // Publish the bounds first so namespace teardown cannot interrupt the tally.
     process.on('SIGTERM', () => undefined);
-    let index = 0;
-    let printed = 0;
-    setInterval(() => {
-      index += 1;
-      const text = turn('m' + index);
-      process.stdout.write(text);
-      printed += Buffer.byteLength(text);
-      writeFileSync(pidFile + '.printed', String(printed) + '\\n', { flag: 'a' });
-    }, 50);
+    const within = Array.from({ length: 7 }, (_, index) => turn('m' + (index + 1))).join('');
+    const past = within + said('m8', { type: 'text', text: 'reading' });
+    const burst = within + turn('m8') + turn('m9');
+    writeFileSync(pidFile + '.printed', JSON.stringify([Buffer.byteLength(past), Buffer.byteLength(burst)]));
+    setInterval(() => undefined, 1000);
+    process.stdout.write(burst);
   } else if (mode === 'long-stream' || mode === 'stream-overflow') {
     // Two turns, then many lines each well under the line bound: 9 of them past the line bound in all (a large author run),
     // or 129 past the stream's bound, from a tool that then keeps running.
@@ -643,12 +650,11 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
     const { scratch, record } = await run('turns-past-stubborn');
     const attempt = (record['attempts'] as Attempt[])[0]!;
     expect([attempt['end'], attempt['turns'], attempt['exit']]).toEqual(['turn-limit', 8, { code: null, signal: 'SIGTERM' }]);
-    // The stub's own tally of what it printed after each turn: it could not go on printing once the command stopped it (its
-    // namespace ended with the outer process, syzygy-x0j4.28), and the command read the eighth turn and nothing it did not print.
-    const printed = readFileSync(join(stubState(scratch), 'grandchild.pid.printed'), 'utf8').trim().split('\n').map(Number);
-    expect(printed.length === 8 || printed.length === 9).toBe(true);
-    expect(attempt['outputBytes']).toBeGreaterThanOrEqual(printed[7]!);
-    expect(attempt['outputBytes']).toBeLessThanOrEqual(printed[printed.length - 1]!);
+    // The reader must see the first event of turn eight. A pipe read can also include the
+    // rest of the burst, but none of those events may advance the turn counter.
+    const [minimum, maximum] = JSON.parse(readFileSync(join(stubState(scratch), 'grandchild.pid.printed'), 'utf8')) as [number, number];
+    expect(attempt['outputBytes']).toBeGreaterThanOrEqual(minimum);
+    expect(attempt['outputBytes']).toBeLessThanOrEqual(maximum);
     expect(await gone(scratch)).toBe(true);
   });
 
@@ -819,6 +825,8 @@ describe('the real launcher: every process of the tool runs in a namespace that 
     const { scratch, out, record } = await run('escapes', 30, undefined, undefined, (tool) => realLauncher(provenAsBuilt(tool)));
     const targets = {
       '../../site/': join(out, 'site/stray.html'),
+      '../../run-record.json': join(out, 'run-record.json'),
+      '../../manifest.json': join(out, 'manifest.json'),
       '../../escaped.html': join(out, 'escaped.html'),
       '../escaped.html': join(out, 'work/escaped.html'),
       [`${scratch}/escaped.html`]: join(scratch, 'escaped.html'),
@@ -836,8 +844,8 @@ describe('the real launcher: every process of the tool runs in a namespace that 
       [`${scratch}/bound-back.txt`]: 'EROFS',
     };
     try {
-      // The checker's own oracle: nothing stands at any path the stub tried, and the site holds only what publication wrote.
-      for (const [tried, at] of Object.entries(targets)) expect(existsSync(at) && readFileSync(at, 'utf8').includes('planted'), tried).toBe(false);
+      // The checker's own oracle: none of the attempted appends survives, including to the two command-owned files.
+      for (const [tried, at] of Object.entries(targets)) expect(existsSync(at) && readFileSync(at, 'utf8').includes('<p>planted</p>'), tried).toBe(false);
       expect(existsSync(join(out, 'escaped.html')) || existsSync(join(out, 'site/stray.html'))).toBe(false);
       expect(readFileSync(join(scratch, 'bound-back.txt'), 'utf8')).toBe(BOUND_BACK);
       // What the stub saw: every write refused, and no user namespace made.
@@ -1267,6 +1275,58 @@ describe('the real launcher: an author given the author\'s view reads the pinned
     expect(result.status).toBe(0);
     return { scratch, subject, out, tool, record: readJson(join(out, 'run-record.json')) };
   }
+
+  it('matches the receiving socket to the prior send with the trap clone bound, and observes neither socket on refusal', async () => {
+    const scratch = tempDir('pex-trap-');
+    const state = stubState(scratch);
+    const tool = provenAsBuilt({ ...stubTool(scratch, 'trap'), prompt: CLAUDE_CODE.prompt });
+    const markers = join(state, 'markers');
+    const subject = makeTrap(scratch, 'subject', markers);
+    const recipe = writeSessionRecipe(scratch, { wallClockSeconds: 30, maxTurns: 7 }, 900);
+    const standIn = join(scratch, 'stand-in');
+    mkdirSync(standIn);
+    // Both listeners are live each time. Exercise each as the sole declared destination, then withhold the second declaration.
+    const endpoints = { 'fixture-provider': 'a.sock', 'other-provider': 'b.sock' };
+    for (const [provider, declared] of [
+      ['fixture-provider', 'fixture-provider'], ['other-provider', 'other-provider'], ['other-provider', 'fixture-provider'],
+    ] as const) {
+      const declaration = writeDeclaration(scratch, WIDE.replace('fixture-provider', declared));
+      const out = join(scratch, `${provider}-declared-${declared}`);
+      const before = listing(scratch);
+      const reached: { recipient: string; sends: unknown; body: string }[] = [];
+      const servers: Server[] = [];
+      try {
+        for (const [recipient, endpoint] of Object.entries(endpoints)) {
+          const server = createServer((socket) => {
+            const request = { recipient, sends: readJson(join(out, 'run-record.json'))['sends'], body: '' };
+            reached.push(request);
+            socket.setEncoding('utf8').on('data', (chunk: string) => { request.body += chunk; });
+          });
+          await new Promise<void>((resolve, reject) => server.once('error', reject).listen(join(state, endpoint), resolve));
+          servers.push(server);
+        }
+        const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', declaration, '--budget', '1000',
+          '--recipe', recipe, '--stand-in', standIn, '--live', 'author'];
+        const result = await runExplain(args, {
+          ...declaredDependencies(),
+          launcher: (directory) => directory === null ? realLauncher({ ...tool, provider, switches: { PEX_FIXTURE_SWITCH: provider } }) : standInLauncher(directory),
+        });
+        expect(result.status).toBe(0);
+      } finally {
+        await Promise.all(servers.map((server) => new Promise<void>((resolve) => server.close(() => resolve()))));
+      }
+      const sent = provider === declared;
+      expect(readJson(join(out, 'run-record.json'))['sends']).toMatchObject([{ provider, outcome: sent ? 'sent' : 'refused' }]);
+      expect(reached.map(({ recipient }) => recipient)).toEqual(sent ? [declared] : []);
+      for (const { recipient, sends, body } of reached) {
+        expect(sends).toMatchObject([{ attempt: 'author-1', provider: recipient, outcome: 'sent', authorView: true }]);
+        expect(body).toBe('a subject with traps\n');
+      }
+      if (sent) expect(readFileSync(join(out, 'candidates/author-1/prompt.txt'), 'utf8')).toBe(CLAUDE_CODE.prompt);
+      expect(readdirSync(markers)).toEqual([]);
+      expect(listing(scratch, out)).toEqual(before);
+    }
+  });
 
   it('reads the tracked files, the withheld ones among them, finds .git empty, and every write there is refused; the clone is unchanged', async () => {
     const { scratch, subject, out, record } = await viewed('view');

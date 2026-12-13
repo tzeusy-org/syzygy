@@ -105,3 +105,6 @@ export function toolResult(overrides: Readonly<Record<string, unknown>> = {}): R
     ...overrides,
   };
 }
+
+// PEX-REQ-005 execution mentions, including negated ones. Sweep decoded repairs as well as static instructions.
+export const EXECUTE = /\b(?:run|execute|build|compile|install|import|invoke|launch|start)\b(?:\s+\S+){0,3}?\s+(?:the\s+|its\s+|their\s+)?(?:subject|project|code|tests?|test suite|scripts?|hooks?|package|build|program|application|binary|commands?|source)\b/iu;
