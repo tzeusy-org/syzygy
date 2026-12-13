@@ -379,6 +379,16 @@ describe('the #1205 review: what an authored page or stylesheet may not do to th
   it('refuses a rule whose text colour equals its own background, however each is spelled (S3)', () => {
     expect(sheetDetails('p { color: white; background-color: #fff; }')).toEqual(['unlisted-construct: a text colour equal to its background in one rule']);
     expect(sheetDetails('p { color: #000000; background-color: rgb(0, 0, 0); }')).toEqual(['unlisted-construct: a text colour equal to its background in one rule']);
+    for (const pair of [
+      'color: rgb(100%,100%,100%); background-color: #fff',
+      'color: red; background-color: hsl(0,100%,50%)',
+      'color: rebeccapurple; background-color: #663399',
+      'color: papayawhip; background-color: #ffefd5',
+      'color: #0ff; background-color: hsl(180deg 100% 50%)',
+      'color: #fff; background-color: rgb(300,300,300)',
+    ]) expect(sheetClasses(`p { ${pair}; }`), pair).toEqual(['unlisted-construct']);
+    expect(sheetClasses('p { color: rebeccapurple; background-color: hsl(0,0%,100%); }')).toEqual([]);
+    expect(sheetClasses('p { color: rgb(10%,20%,30%); background-color: #fff; }')).toEqual([]);
     expect(sheetClasses('p { color: #ffffff; } main { background-color: #ffffff; }')).toEqual(['unlisted-construct']);
     expect(sheetClasses('p { color: white; }')).toEqual(['unlisted-construct']);
     expect(sheetClasses('p { color: white; background-color: #123; font-size: 0.875rem; width: calc(100% - 0.5px); }')).toEqual([]);

@@ -604,26 +604,42 @@ function transformRules(value: string): string[] {
 const NAMED_COLOURS: Readonly<Record<string, string>> = {
   black: '#000000', silver: '#c0c0c0', gray: '#808080', grey: '#808080', white: '#ffffff', maroon: '#800000', red: '#ff0000',
   purple: '#800080', fuchsia: '#ff00ff', green: '#008000', lime: '#00ff00', olive: '#808000', yellow: '#ffff00', navy: '#000080',
-  blue: '#0000ff', teal: '#008080', aqua: '#00ffff',
+  blue: '#0000ff', teal: '#008080', aqua: '#00ffff', rebeccapurple: '#663399',
 };
 
-/** A colour value as one spelling: a hex colour, long form; a basic named colour as hex; an rgb() of integers as hex; any other
- * value lowercased with its spaces removed. */
-function colourKey(value: string): string {
-  const v = value.toLowerCase().replace(/\s+/gu, '');
-  const named = own(NAMED_COLOURS, v) ?? v;
-  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/u.exec(named);
-  if (short !== null) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
-  const rgb = /^rgba?\( ?([0-9]{1,3}) ([0-9]{1,3}) ([0-9]{1,3})(?: (?:1|1\.0+|100%))? ?\)$/u.exec(value.toLowerCase().replace(/[\s,/]+/gu, ' '));
-  if (rgb !== null) return `#${[rgb[1], rgb[2], rgb[3]].map((part) => Number(part).toString(16).padStart(2, '0')).join('')}`;
-  return named;
+/** Compare the opaque colours we can resolve as 8-bit sRGB. An unsupported spelling is not evidence of contrast. */
+function colourKey(value: string): string | null {
+  const v = value.trim().toLowerCase();
+  const named = own(NAMED_COLOURS, v);
+  if (named !== undefined) return named;
+  if (/^#[0-9a-f]{6}$/u.test(v)) return v;
+  if (/^#[0-9a-f]{3}$/u.test(v)) return '#' + [...v.slice(1)].map((digit) => digit + digit).join('');
+  const fn = /^(rgb|hsl)a?\(([^()]*)\)$/u.exec(v);
+  if (fn === null) return null;
+  const parts = fn[2]!.trim().split(/[\s,/]+/u);
+  if (parts.length === 4 && OPAQUE.test(parts[3]!)) parts.pop();
+  if (parts.length !== 3) return null;
+  const clamp = (part: number): number => Math.max(0, Math.min(1, part));
+  const hex = (channels: number[]): string | null => channels.every(Number.isFinite)
+    ? '#' + channels.map((n) => Math.round(clamp(n) * 255).toString(16).padStart(2, '0')).join('') : null;
+  if (fn[1] === 'rgb') return hex(parts.map((part) => part.endsWith('%') ? Number(part.slice(0, -1)) / 100 : Number(part) / 255));
+  if (!parts[1]!.endsWith('%') || !parts[2]!.endsWith('%')) return null;
+  // HSL hue in degrees, split into six sectors. Other angle units stay uncomparable.
+  const sector = (Number(parts[0]!.replace(/deg$/u, '')) % 360) / 60;
+  const saturation = clamp(Number(parts[1]!.slice(0, -1)) / 100);
+  const lightness = clamp(Number(parts[2]!.slice(0, -1)) / 100);
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const middle = chroma * (1 - Math.abs(sector % 2 - 1));
+  const channels = [[chroma, middle, 0], [middle, chroma, 0], [0, chroma, middle],
+    [0, middle, chroma], [middle, 0, chroma], [chroma, 0, middle]][Math.floor(sector)];
+  return channels === undefined ? null : hex(channels.map((channel) => channel + lightness - chroma / 2));
 }
 
 /** Refuse same-rule matches and white text without its own background on the white shell.
  * Other rules and inheritance may still change the contrast. Admission does not compute the cascade. */
 function textColours(declarations: readonly Declaration[]): Finding[] {
   const findings: Finding[] = [];
-  const rules = new Map<number, { color?: string; background?: string }>();
+  const rules = new Map<number, { color?: string | null; background?: string | null }>();
   for (const declaration of declarations) {
     const entry = rules.get(declaration.rule) ?? {};
     if (declaration.property === 'color') entry.color = colourKey(declaration.value);
@@ -631,7 +647,9 @@ function textColours(declarations: readonly Declaration[]): Finding[] {
     rules.set(declaration.rule, entry);
   }
   for (const entry of rules.values()) {
-    if (entry.color !== undefined && entry.color === entry.background) {
+    if (entry.color !== undefined && entry.background !== undefined && (entry.color === null || entry.background === null)) {
+      findings.push({ class: 'unlisted-construct', detail: 'a text and background colour pair that cannot be compared' });
+    } else if (entry.color !== undefined && entry.color === entry.background) {
       findings.push({ class: 'unlisted-construct', detail: 'a text colour equal to its background in one rule' });
     } else if (entry.color === '#ffffff' && entry.background === undefined) {
       findings.push({ class: 'unlisted-construct', detail: 'white text without a background in the same rule on the white shell' });
