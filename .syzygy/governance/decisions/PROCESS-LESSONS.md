@@ -462,10 +462,10 @@ For an offline copy run
   before the READMEs landed, so naming one of the three was never load-bearing
   and only went stale.
 - Where a file *sits* and whether its work is *finished* are different
-  questions. The general trusted-bootstrap impact ledger classifies everything
-  under `docs/superpowers/` as spent evidence, but
-  `plans/2026-08-24-cap1-runtime-hardening-followups.md` is the open P1 epic
-  `syzygy-u2a`'s approved implementation guidance. Check the `bd` issue.
+  questions. Before deleting a plan or design doc as spent evidence, check
+  its `bd` issue (for example, the August 2026 CAP1 runtime-hardening plan
+  archived at `compact-archive/2026-12-governance` remained active under
+  `syzygy-u2a` until that epic closed on 2026-12-11).
 - **A performed act's digest no longer edit-locks a file** (D10; RFC3-16 as
   amended: "Acts performed before D10, and their digests, are history, not
   locks"). Before D10 a file was frozen if its hash was a row of a performed

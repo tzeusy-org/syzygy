@@ -37,7 +37,8 @@ use `git show evidence-archive/2026-12:docs/evidence/<file>`. Check the
 subject, commit and digest inside the record before relying on its result.
 New local evidence goes under `.syzygy/local/evidence/`.
 
-The August runtime-hardening documents under `superpowers/` are historical
-inputs to the [consent baseline](../openspec/changes/archive/2026-12-11-cap1-trusted-bootstrap-consent/BASELINE.json).
-Check `bd show syzygy-u2a` for disposition. For current build commands use
+The August runtime-hardening documents under `superpowers/` are archived at
+`compact-archive/2026-12-governance` (historical inputs to the
+[consent baseline](../openspec/changes/archive/2026-12-11-cap1-trusted-bootstrap-consent/BASELINE.json);
+`syzygy-u2a` closed on 2026-12-11). For current build commands use
 [CONTRIBUTING.md](../CONTRIBUTING.md).
