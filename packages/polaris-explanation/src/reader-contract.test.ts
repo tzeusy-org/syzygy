@@ -36,6 +36,9 @@ const LIMIT = '<p data-pex-kind="implementation" data-pex-limit="" data-pex-ref=
 
 describe('checkOpening (PEX-REQ-030)', () => {
   it('passes a declared purpose with a resolving reference, past a framing heading, and the fixed form', () => {
+    const inherited = pageOf('pages/index.html', '<main data-pex-framing="">' + OPENING.replace(' data-pex-framing=""', '') + '</main>');
+    expect(inherited.statements.findings).toEqual([]);
+    expect(checkOpening([inherited]).result).toBe('passed');
     expect(result(checkOpening([pageOf('pages/index.html', OPENING)]))).toEqual(['passed', 'the opening\'s first block states what the subject declares, with a reference that resolves at the pinned commit', undefined, undefined]);
     expect(result(checkOpening([pageOf('pages/index.html', '<div data-pex-opening=""><p data-pex-kind="unknown"><span data-pex-reason="">The subject declares   no purpose in the files admitted for this run.</span></p></div>')])))
       .toEqual(['passed', 'the opening\'s first block is the fixed form saying the subject declares no purpose in the admitted set', undefined, undefined]);
@@ -75,7 +78,11 @@ describe('checkJourney (PEX-REQ-031)', () => {
   });
 
   it('passes an Unknown with its reason in the journey\'s place', () => {
-    expect(result(checkJourney([pageOf('pages/index.html', `${OPENING}<div data-pex-journey=""><p data-pex-kind="unknown">No input reaches an outcome: <span data-pex-reason="">the subject has no entry point</span>.</p></div>`)])))
+    const unknown = '<p data-pex-kind="unknown">No input reaches an outcome: <span data-pex-reason="">the subject has no entry point</span>.</p>';
+    const inherited = pageOf('pages/index.html', `${OPENING}<main data-pex-framing=""><div data-pex-journey=""><h2>One run</h2>${unknown}</div></main>`);
+    expect(inherited.statements.findings).toEqual([]);
+    expect(checkJourney([inherited]).result).toBe('passed');
+    expect(result(checkJourney([pageOf('pages/index.html', `${OPENING}<div data-pex-journey="">${unknown}</div>`)])))
       .toEqual(['passed', 'no journey is given: an Unknown with its reason stands in its place', undefined, undefined]);
   });
 

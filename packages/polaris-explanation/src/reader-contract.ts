@@ -64,7 +64,7 @@ function kindOf(element: ElementNode): StatementKind | undefined {
 
 /** Read text where it occurs: an unmarked paragraph before a declaration cannot be skipped, and text after it cannot
  * make the enclosing section come first. Framing owns its text but may contain independently marked blocks. */
-function firstBlock(element: ElementNode, framed = false): ElementNode | undefined {
+function firstBlock(element: ElementNode, framed: boolean): ElementNode | undefined {
   if (element.namespace === 'html' && has(element, 'data-pex-kind')) return element;
   const framing = framed || (element.namespace === 'html' && has(element, 'data-pex-framing'));
   for (const child of element.children) {
@@ -75,6 +75,12 @@ function firstBlock(element: ElementNode, framed = false): ElementNode | undefin
     }
   }
   return undefined;
+}
+
+/** A route stop may start inside a framing block. Each element belongs to its nearest marked owner only. */
+function firstAtStop(statements: Statements, element: ElementNode): ElementNode | undefined {
+  const owner = statements.blocks.find((block) => statements.owns.get(block)?.includes(element));
+  return firstBlock(element, owner !== undefined && has(owner, 'data-pex-framing') && !has(owner, 'data-pex-kind'));
 }
 
 /** Every element marked `name` across the pages, in reading order, with its page. */
@@ -98,7 +104,7 @@ export function checkOpening(pages: readonly ContractPage[]): ContractResult {
     return { check: 'opening', result: 'failed', detail };
   }
   const { page, element } = opening;
-  const first = firstBlock(element);
+  const first = firstAtStop(page.statements, element);
   const failed = (detail: string): ContractResult => ({ check: 'opening', result: 'failed', detail, at: { page: page.site, element: first ?? element } });
   if (first === undefined) return failed('the opening holds no block of a kind, so it states no purpose and does not say that none is declared');
   const kind = kindOf(first);
@@ -148,7 +154,7 @@ export function checkJourney(pages: readonly ContractPage[]): ContractResult {
 
   // No journey given: an Unknown with its reason stands in its place.
   if (inputs.length + steps.length + outcomes.length === 0) {
-    const first = firstBlock(element);
+    const first = firstAtStop(page.statements, element);
     if (first !== undefined && kindOf(first) === 'unknown' && hasReason(page, first)) {
       if (unmet.length > 0) return failed();
       return { check: 'journey', result: 'passed', detail: 'no journey is given: an Unknown with its reason stands in its place' };
