@@ -114,17 +114,19 @@ describe('PEX-REQ-042: at most three repairs are handed over, beside the full li
     // and journey checks (+2); the journey's input, two steps and outcome cite where its one step did, and the notes carry the
     // figure the drawn relationships name (+4 reference, +1 text-equivalent); and those five references and two figure stops add
     // routes, so +5 keyboard and +13 link checks. 73 since the source and disclosure pages' links are checked at the stop (+2,
-    // syzygy-x0j4.21).
-    expect(checks.length).toBe(73);
+    // syzygy-x0j4.21). Both pages now have their constructs checked before staging (+2, x0j4.47).
+    expect(checks.length).toBe(75);
+    expect(checks.filter((check) => check['check'] === 'shell-constructs' && check['result'] === 'passed')
+      .map((check) => check['subject'])).toEqual(expect.arrayContaining(['source.html', 'disclosure.html']));
 
     expect(run.record['stop']).toMatchObject({ reason: 'plateau' });
     expect(run.seen.map(({ attempt }) => attempt)).toEqual(mode === 'default' ? ['author-1', 'coach-1'] : ['author-1', 'coach-1', 'repair-1']);
     if (mode === 'default') return;
-    // The two shell checks are made at the stop, after the hand-over.
+    // The two shell link checks are made at the stop, after the hand-over.
     const before = (run.recordsAtStart[2]!.record['checks'] as Record<string, unknown>[])
       .filter((check) => check['candidate'] === identity)
       .map(({ candidate: _candidate, ...check }) => check);
-    expect(before).toHaveLength(71);
+    expect(before).toHaveLength(73);
     expect(JSON.parse(run.seen[2]!.texts['repairs.json']!)).toEqual({
       format: 'polaris-explanation/repair-hand-over/1',
       candidate: identity,

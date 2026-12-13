@@ -1231,22 +1231,15 @@ describe('refusal notices and refused-page trust failures surface safe structura
     expect(clean.trustFailures.filter((failure) => failure.class === 'refused-page')).toEqual([]);
   });
 
-  it('shows a cited NUL reversibly and only after resolving the reference (x0j4.47)', () => {
-    const line = 'a\u0000b\\u0000<&';
-    const source = { admitted: new Map([['a', encode(line)]]), excluded: new Set<string>() };
-    const authored = [{ path: 'a.html', bytes: encode(page('<p data-pex-kind="declares" data-pex-ref="a#L1">Claim</p>')) }];
-    const input = { ...SOURCELESS, source, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored };
-    const withheld = publish({ ...input, source: { ...source, screenText: (text) => !text.includes('\u0000') } });
-    expect(withheld.evidenceReferences.map((ref) => ref.reason)).toEqual(['excluded-content']);
-    expect(withheld.files['evidence.html']).not.toContain('data-pex="cited-text"');
-    const published = publish(input);
-    expect(published.evidenceReferences.map((ref) => ref.result)).toEqual(['resolves']);
-    const evidence = published.files['evidence.html']!;
-    const document = judgePage(encode(evidence), list, 'shell');
-    expect(document.findings).toEqual([]);
-    expect(evidence).toContain('JSON string');
-    const cited = [...elementsOf(document.document!.children)].find((node) => node.name === 'pre')!;
-    expect(JSON.parse(textOf(cited))).toBe(line);
+  it('rejects every range of a NUL body even if handed as admitted source (x0j4.47)', () => {
+    const source = { admitted: new Map([['a', encode('PEX_MARKER_A\nPEX_MARKER_B\u0000')]]), excluded: new Set<string>() };
+    const claims = [1, 2].map((line) => `<p data-pex-kind="declares" data-pex-ref="a#L${line}">Claim</p>`);
+    const authored = [{ path: 'a.html', bytes: encode(page(claims.join(''))) }];
+    const published = publish({ ...SOURCELESS, source, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored });
+    expect(published.evidenceReferences.map((ref) => ref.reason)).toEqual(['excluded-content', 'excluded-content']);
+    expect(JSON.stringify(published)).not.toContain('PEX_MARKER');
+    expect(published.files['evidence.html']).toContain('excluded-content');
+    expect(published.files['evidence.html']).not.toContain('data-pex="cited-text"');
   });
 
   it('discloses the withheld line count on evidence.html for a redacted-span citation and fails a citation overlapping a withheld line', () => {

@@ -50,6 +50,7 @@ export interface PublishedCandidate {
   /** Every file publication wrote under the staged site, by its path there, with the digest of the bytes it wrote (x0j4.19). */
   readonly site: Readonly<Record<string, string>>;
   readonly files: Readonly<Record<string, string>>;
+  readonly commandPages: Readonly<Record<string, string>>;
   readonly authored: readonly AuthoredFile[];
 }
 

@@ -98,7 +98,7 @@ export interface RefusedFile {
   readonly classes: readonly RefusalClass[];
   /** What was found, one line each; never the refused content itself. */
   readonly found: readonly string[];
-  /** Where the notice stands in the site, or null for a file that is not a page. */
+  /** Where the notice stands in the site, or null when no notice can be published. */
   readonly notice: string | null;
 }
 
@@ -117,7 +117,7 @@ export interface WithheldItem {
   readonly unread?: UnreadReason;
 }
 
-/** An authored file publication found withheld by screening, and where its notice stands (null for a file that is not a page). */
+/** An authored file publication found withheld by screening, and where its notice stands (null when no notice can be published). */
 export interface WithheldFile {
   readonly path: string;
   readonly notice: string | null;
@@ -174,6 +174,8 @@ export interface Publication {
   readonly candidate: string;
   /** Every file of the site this module writes, by path under `site/`. */
   readonly files: Readonly<Record<string, string>>;
+  /** The command's admitted source and disclosure pages, written separately for the coach and at the stop. */
+  readonly commandPages: Readonly<Record<string, string>>;
   readonly authored: readonly { readonly path: string; readonly sha256: string }[];
   readonly refused: readonly RefusedFile[];
   /** The authored files the run's screening withheld, which publication neither judged nor refused. */
@@ -188,6 +190,8 @@ export interface Publication {
 }
 
 export interface PublicationInput {
+  /** The candidate's source and disclosure pages when rendering a command run. */
+  readonly commandPages?: Readonly<Record<typeof SOURCE_PAGE_PATH | typeof DISCLOSURE_PAGE, string>>;
   readonly commit: string;
   /** The recipe's identity, or undefined when the run could not establish it. */
   readonly recipeIdentity: string | undefined;
@@ -901,11 +905,7 @@ function evidencePage(commit: string, entries: readonly ResolvedEntry[], disclos
       const disclosureNote = outcome.redactedLines === undefined
         ? ''
         : `\n<p data-pex="redacted-lines">Note: this file has ${outcome.redactedLines} ${outcome.redactedLines === 1 ? 'line' : 'lines'} withheld by secret screening (outside this cited range).</p>`;
-      // HTML cannot represent NUL, even by character reference. Encode only the display, after screening and comparison.
-      const escaped = outcome.cited.includes('\u0000');
-      const note = escaped ? '<p>This excerpt contains NUL. It is shown as a JSON string so the original text can be recovered.</p>' : '';
-      const display = escaped ? JSON.stringify(outcome.cited) : outcome.cited;
-      result = `<p>The cited text exists at the pinned commit:</p>${disclosureNote}${note}\n<pre data-pex="cited-text">${wrappingText(display)}</pre>`;
+      result = `<p>The cited text exists at the pinned commit:</p>${disclosureNote}\n<pre data-pex="cited-text">${wrappingText(outcome.cited)}</pre>`;
     } else {
       result = `<p ${SHELL_ATTRIBUTE}="failed-check" data-pex-check="reference">Check failed: this reference does not resolve at the pinned commit (${wrappingText(outcome.failure)}).</p>`;
     }
@@ -946,13 +946,12 @@ function linkedStylesheets(sitePath: string, document: MarkupDocument): string[]
 
 /** Checks every link of the site (PEX-REQ-021), marks each that does not resolve where it stands and each external one as
  * external, and keeps every link. */
-function markLinks(files: Record<string, string>, notices: ReadonlyMap<string, string>): { readonly checks: CheckResult[]; readonly trustFailures: TrustFailure[] } {
+function markLinks(files: Record<string, string>, notices: ReadonlyMap<string, string>, commandPaths: readonly string[]): { readonly checks: CheckResult[]; readonly trustFailures: TrustFailure[] } {
   const checks: CheckResult[] = [];
   const trustFailures: TrustFailure[] = [];
   const byPage = new Map<string, Insertion[]>();
   let count = 0;
-  // The source page and the disclosure page are the shell's, written when the run stops: every run writes both.
-  for (const link of checkLinks(files, [SOURCE_PAGE_PATH, DISCLOSURE_PAGE])) {
+  for (const link of checkLinks(files, commandPaths)) {
     const subject = `${link.page}: ${link.href}`;
     if (link.result === 'resolves') {
       checks.push({ check: 'link', subject, result: 'passed', detail: link.detail });
@@ -1098,7 +1097,23 @@ export function publish(input: PublicationInput): Publication {
 
   // The site is assembled from the admitted pages. A page whose published form, with every mark of the shell placed, is not one
   // the list admits is refused in place, and the site is assembled again without it, so no published page holds what admission
-  // refuses (syzygy-x0j4.18). Each round refuses at least one page more, so the rounds end.
+  // refuses (syzygy-x0j4.18). Once authored pages settle, withhold offending shell files and rebuild links and
+  // checks against the remaining files. Each retry removes another page or shell file, so the rounds end.
+  const commandPages: Record<string, string> = {};
+  const commandChecks: CheckResult[] = [];
+  if (input.commandPages !== undefined) {
+    for (const name of [SOURCE_PAGE_PATH, DISCLOSURE_PAGE] as const) {
+      const text = entry(input.commandPages, name);
+      if (list !== undefined) {
+        const check = constructCheck(name, judgePage(encodeUtf8(text), list, 'shell').findings);
+        commandChecks.push(check);
+        if (check.result === 'failed') continue;
+      }
+      put(commandPages, name, text);
+    }
+  }
+  const commandPaths = input.commandPages === undefined ? [SOURCE_PAGE_PATH, DISCLOSURE_PAGE] : Object.keys(commandPages);
+  const rejectedShell = new Map<string, CheckResult>();
   const late = new Map<string, readonly Finding[]>();
   const refusedReferences: EvidenceReference[] = [];
   const refusedChecks: CheckResult[] = [];
@@ -1107,15 +1122,21 @@ export function publish(input: PublicationInput): Publication {
     const site = assemble(late);
     const marked = list === undefined ? [] : site.published.filter((path) => site.checks.some((check) => check.check === 'shell-constructs' && check.result === 'failed' && check.subject === pagePath(path)));
     if (marked.length === 0) {
+      const failed = site.checks.filter((check) => check.check === 'shell-constructs' && check.result === 'failed');
+      if (failed.length > 0) {
+        for (const check of failed) rejectedShell.set(check.subject, check);
+        continue;
+      }
       return {
         candidate,
         files: site.files,
+        commandPages,
         authored: authored.map((file) => ({ path: file.path, sha256: sha256(file.bytes) })),
         refused: site.refused,
-        withheld,
+        withheld: site.withheld,
         evidenceReferences: [...site.references, ...refusedReferences],
         route: site.route,
-        checks: [...site.checks, ...refusedChecks],
+        checks: [...site.checks, ...refusedChecks, ...rejectedShell.values(), ...commandChecks],
         trustFailures: [...site.trustFailures, ...refusedFailures],
         figures: site.figures,
       };
@@ -1213,24 +1234,34 @@ export function publish(input: PublicationInput): Publication {
 
     site.refused.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
     withheld.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-    put(site.files, ENTRY_PAGE, entryPage(route, published, site.refused, withheld, input.disclosure, authorship, routeMarks));
+    const retainedNotice = <T extends WithheldFile>(file: T): T =>
+      file.notice !== null && rejectedShell.has(file.notice) ? { ...file, notice: null } : file;
+    const retainedWithheld = withheld.map(retainedNotice);
+    const retainedRefused = site.refused.map(retainedNotice);
+    put(site.files, ENTRY_PAGE, entryPage(route, published, retainedRefused, retainedWithheld, input.disclosure, authorship, routeMarks));
     put(site.files, EVIDENCE_PAGE, evidencePage(input.commit, entries, input.disclosure, authorship));
     put(site.files, SHELL_STYLESHEET, scrollRegions ? SHELL_CSS + SCROLL_CSS : SHELL_CSS);
 
-    const links = markLinks(site.files, site.notices);
+    const retained = Object.fromEntries(Object.entries(site.files).filter(([path]) => !rejectedShell.has(path)));
+    for (const path of rejectedShell.keys()) site.notices.delete(path);
+    const links = markLinks(retained, site.notices, commandPaths);
     checks.push(...links.checks);
     site.trustFailures.push(...links.trustFailures);
-    for (const path of Object.keys(site.files)) {
-      if (path.endsWith('.html')) put(site.files, path, besideFirstMark(own(site.files, path)!));
+    for (const path of Object.keys(retained)) {
+      if (path.endsWith('.html')) put(retained, path, besideFirstMark(own(retained, path)!));
     }
 
     // A stylesheet the run's screening withheld is not in the site; a page that loads it says so (x0j4.16).
-    const whole = checkSite(site.files, route, list, new Set(withheld.filter((file) => file.path.endsWith('.css')).map((file) => pagePath(file.path))));
+    const whole = checkSite(retained, route, list, new Set(withheld.filter((file) => file.path.endsWith('.css')).map((file) => pagePath(file.path))));
     checks.push(...whole.checks);
     site.trustFailures.push(...whole.trustFailures);
-    return { ...site, checks, references, route, published, figures };
+    return { ...site, files: retained, refused: retainedRefused, withheld: retainedWithheld, checks, references, route, published, figures };
   }
 }
+
+const constructCheck = (subject: string, findings: readonly Finding[]): CheckResult => (findings.length === 0
+  ? { check: 'shell-constructs', subject, result: 'passed', detail: 'every construct of the published file is on the recipe\'s list' }
+  : { check: 'shell-constructs', subject, result: 'failed', detail: findings.map((finding) => `${finding.class}: ${finding.detail}`).join('; ') });
 
 /** The checks that read a published site as a whole: every file it publishes is on the recipe's list (the shell's included);
  * every local resource a page loads is a file of the site (offline); every stop of the route exists where the contents' link
@@ -1244,17 +1275,14 @@ export function checkSite(
 ): { readonly checks: CheckResult[]; readonly trustFailures: TrustFailure[] } {
   const checks: CheckResult[] = [];
   const trustFailures: TrustFailure[] = [];
-  const onList = (subject: string, findings: readonly Finding[]): CheckResult => (findings.length === 0
-    ? { check: 'shell-constructs', subject, result: 'passed', detail: 'every construct of the published file is on the recipe\'s list' }
-    : { check: 'shell-constructs', subject, result: 'failed', detail: findings.map((finding) => `${finding.class}: ${finding.detail}`).join('; ') });
   const read = new Map<string, MarkupDocument>();
   for (const [path, text] of Object.entries(files).sort(([left], [right]) => (left < right ? -1 : 1))) {
     if (path.endsWith('.html')) {
       const document = readMarkup(text);
       if (!('fault' in document)) read.set(path, document);
-      if (list !== undefined) checks.push(onList(path, judgePage(encodeUtf8(text), list, 'shell').findings));
+      if (list !== undefined) checks.push(constructCheck(path, judgePage(encodeUtf8(text), list, 'shell').findings));
     } else if (path.endsWith('.css') && list !== undefined) {
-      checks.push(onList(path, judgeStylesheet(encodeUtf8(text), list, 'shell')));
+      checks.push(constructCheck(path, judgeStylesheet(encodeUtf8(text), list, 'shell')));
     }
   }
   for (const [path, document] of read) {

@@ -47,6 +47,7 @@ import {
   unobservedDimensions,
   unknownBecause,
   type ReturnedAssessment,
+  type Unknown,
   type AdmittedSource,
   DISCLOSURE_PAGE,
   authorshipStatement,
@@ -603,6 +604,9 @@ async function assess(
   write: (next: RunRecord) => Promise<void>,
   current: () => RunRecord,
 ): Promise<{ readonly blocked: string } | { readonly exhausted: string } | { readonly unassessed: string } | { readonly noCoach: string } | Record<string, never>> {
+  // A recipe that cannot publish the required shell leaves no complete site for a coach.
+  const failed = current().checks.filter((check) => check.candidate === published.candidate && check.check === 'shell-constructs' && check.result === 'failed');
+  if (failed.length > 0) return { unassessed: `shell-constructs failed, so publication withheld ${failed.map((check) => check.subject).join(', ')}` };
   if (launcher !== undefined && run !== undefined) {
     if (launcher.recorded !== undefined && !(await launcher.recorded('coach', attempt))) {
       return {
@@ -614,7 +618,7 @@ async function assess(
     // The coach's packet is built from the candidate's staged site: the shell pages go in first, so it holds every page a link
     // points to (x0j4.23). The shell pages' digests join publication's, so a capture is made only from what the two wrote
     // (syzygy-x0j4.31).
-    const shell = await writeShellPages(out, published.directory, current(), published.candidate);
+    const shell = await writeShellPages(out, published.directory, published.commandPages);
     return coachStep({ run, launcher, attempt, out, published: { ...published, site: { ...published.site, ...shell } }, recipe: prepared.recipe, profiles: deps.profiles, capture: deps.capture, write, current });
   }
   // A coach result handed in with --stand-in assesses the first candidate only: a later one has none.
@@ -736,7 +740,7 @@ async function publishAuthored(
   const withheld = current().redactions.filter((entry) => entry.attempt === attempt);
   const publication = await publishCandidate({
     out, commit, recipeIdentity: typeof identity === 'string' ? identity : undefined, constructs, authored, disclosure: current().disclosure, source, provider,
-    withheld, known: [...staged.keys()],
+    commandPages: shellPageTexts(current(), provider), withheld, known: [...staged.keys()],
   });
   // A result the run published already (a repair that changed nothing) is that candidate again: not recorded, staged or assessed a
   // second time (`design.md`, "The loop"; syzygy-x0j4.6.2).
@@ -765,7 +769,7 @@ async function publishAuthored(
   const site: Record<string, string> = {};
   for (const [name, text] of Object.entries(publication.files)) site[name] = digest(Buffer.from(text, 'utf8'));
   const candidate: PublishedCandidate = {
-    candidate: publication.candidate, pages, figures: publication.figures, directory: stagedSite(out, publication.candidate), site, files: publication.files, authored,
+    candidate: publication.candidate, pages, figures: publication.figures, directory: stagedSite(out, publication.candidate), site, files: publication.files, commandPages: publication.commandPages, authored,
   };
   staged.set(publication.candidate, candidate);
   return candidate;
@@ -781,32 +785,23 @@ function providerOfAttempt(sends: RunRecord['sends'], attempt: string): string |
     : `the run records sends of attempt ${attempt} to more than one provider (${providers.join(', ')})`);
 }
 
-/** The two shell pages the command writes beside publication's: the source page and the disclosure page, which every page
- * links. Written at the stop from the closed record, and before a coach's packet is built from the site, so the coach judges
- * the site as it is published, every page a link points to included (syzygy-x0j4.23). A command that faults after that first
- * write and before the stop leaves both pages in `site/` as rendered from the record then still open, beside no manifest: they
- * are not removed, and nothing claims the run complete, since only the stop writes the manifest and closes the record (#1220
- * review N3). Those pages say what the record said when they were written, and the incomplete record says the run did not
- * stop. */
-async function writeShellPages(out: string, site: string, record: RunRecord, shown?: string): Promise<Record<string, string>> {
+/** Write only the command pages admitted for this candidate, using the exact bytes checked by publication. */
+async function writeShellPages(out: string, site: string, pages: Readonly<Record<string, string>>): Promise<Record<string, string>> {
   // The site must be a real directory under the output directory: none is written through a link put in its place (review S1).
   if (!(await realDirectoryUnder(out, site, true))) return {};
   const written: Record<string, string> = {};
-  for (const [name, text] of Object.entries(shellPageTexts(record, shown))) {
+  for (const [name, text] of Object.entries(pages)) {
     if (await writeSitePage(path.join(site, name), text)) written[name] = digest(Buffer.from(text, 'utf8'));
   }
   return written;
 }
 
-/** The two shell pages as rendered from `record`. A run that published a candidate: the disclosure page is one of its site's
- * pages, so it carries the authorship statement. */
-function shellPageTexts(record: RunRecord, shown?: string): Record<string, string> {
-  // A run that published a candidate: the disclosure page is one of its site's pages, so it carries the authorship statement of
-  // the candidate the site is (a staged candidate's, or the kept one's).
-  const candidate = record.candidates.find((entry) => entry.identity === (shown ?? record.keptCandidate));
-  const authorship = candidate === undefined ? undefined : authorshipStatement(record.recipe.identity, candidate.provider);
+/** Candidate pages use the pinned source and disclosure from preparation. A run without a candidate
+ * renders its two diagnostic pages from the closed record, including reasons for unreached inputs. */
+function shellPageTexts(record: RunRecord, provider?: string | Unknown) {
+  const authorship = provider === undefined ? undefined : authorshipStatement(record.recipe.identity, provider);
   return {
-    [SOURCE_PAGE]: renderSourcePage(record, candidate?.identity),
+    [SOURCE_PAGE]: renderSourcePage(record, provider),
     [DISCLOSURE_PAGE]: renderDisclosurePage(record.disclosure, record.declaration, record.screeningPolicy.identity, authorship),
   };
 }
@@ -816,10 +811,9 @@ function shellPageTexts(record: RunRecord, shown?: string): Record<string, strin
  * candidate. Only a page the stop wrote is read. A run that published no candidate has no candidate to record a result under,
  * and its site is the two shell pages alone. A link that does not resolve here is the shell's own defect, written after the
  * stop was decided: its result is recorded failed with why, and the stop's audit names a page that could not be written. */
-function shellLinkChecks(record: RunRecord, shell: Readonly<Record<string, string>>, site: readonly string[]): RecordedCheck[] {
+function shellLinkChecks(record: RunRecord, texts: Readonly<Record<string, string>>, shell: Readonly<Record<string, string>>, site: readonly string[]): RecordedCheck[] {
   const candidate = record.keptCandidate ?? record.candidates[0]?.identity;
   if (candidate === undefined) return [];
-  const texts = shellPageTexts(record);
   const files: Record<string, string> = {};
   for (const name of Object.keys(shell)) if (Object.hasOwn(texts, name)) files[name] = texts[name]!;
   return checkLinks(files, site.filter((name) => !Object.hasOwn(files, name))).map((link) => shellLinkCheck(candidate, link));
@@ -885,9 +879,10 @@ async function finish(
   // The one stop reason: the first row of PEX-REQ-051's table that applies (`decideStop`).
   const final = decideStop(current(), { ...ended, foreign: audited.foreign });
   const closed = closeUnreached(current(), final.reason);
-  const shell = await writeShellPages(out, site, closed);
+  const texts = kept?.commandPages ?? shellPageTexts(closed);
+  const shell = await writeShellPages(out, site, texts);
   const pages: Record<string, string> = { ...audited.pages, ...shell };
-  const linked: RunRecord = { ...closed, checks: [...closed.checks, ...shellLinkChecks(closed, shell, Object.keys(pages))] };
+  const linked: RunRecord = { ...closed, checks: [...closed.checks, ...shellLinkChecks(closed, texts, shell, Object.keys(pages))] };
   await writeWhole(path.join(out, 'manifest.json'), renderManifest(linked, pages));
   const files: Record<string, string> = { 'manifest.json': digest(await readFile(path.join(out, 'manifest.json'))) };
   for (const name of Object.keys(pages)) files[`site/${name}`] = pages[name]!;
