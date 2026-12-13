@@ -268,6 +268,17 @@ await withBrowserPage(chrome, async (page) => {
 
   await page.navigate(app);
   await page.setViewport(390, 667);
+  for (const measure of ['reach', 'direct']) {
+    await click('[data-lens=' + measure + ']');
+    await evaluate("document.querySelector('#terrain').scrollIntoView({block:'center'})");
+    assert.ok(
+      await evaluate(`Array.from(document.querySelectorAll('.pin')).every(pin => {
+      const {x, y, width, height} = pin.getBoundingClientRect();
+      return document.elementFromPoint(x + width/2, y + height/2)?.closest('.pin') === pin;
+    })`),
+      'Every well must remain tappable in ' + measure,
+    );
+  }
   assert.match(await content('.exposure'), /2 of 2 outcome links/);
   assert.ok(
     await evaluate(

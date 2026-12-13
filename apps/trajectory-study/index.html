@@ -1813,8 +1813,11 @@
       #gravity .matrix-grid .heat-label {
         width: 100%;
       }
-      .terrain .pin span {
+      .terrain .pin:not(.quiet):not([aria-pressed='true']) span {
         pointer-events: auto;
+      }
+      .terrain .pin.quiet[aria-pressed='true'] span {
+        display: none;
       }
       .terrain .pin.ghost[aria-pressed='true'] {
         opacity: 1;
@@ -1874,6 +1877,9 @@
       }
       #gravity .terrain .pin.lit span {
         display: block;
+      }
+      #gravity .terrain .pin.quiet[aria-pressed='true'].lit span {
+        display: none;
       }
       #gravity .map-foot .direction {
         margin-left: auto;
@@ -2513,13 +2519,13 @@
                   [0.21, 0.45],
                   [0.77, 0.45],
                   [0.324, 0.16],
-                  [0.65, 0.75],
+                  [0.65, mobile ? 0.81 : 0.75],
                   [0.13, 0.19],
                   [0.52, 0.13],
                   [0.74, 0.17],
                   [0.89, 0.32],
                   [0.88, 0.67],
-                  [0.39, 0.84],
+                  [0.39, mobile ? 0.902 : 0.84],
                   [0.18, 0.78],
                   [0.613, 0.44],
                   [0.11, 0.6],
@@ -2727,10 +2733,6 @@
             return true;
           };
           const upper = d.py > H * 0.83 || d.v < 0.26;
-          if (chosen && mobile && points.length > 6) {
-            pin.classList.toggle('north', d.py > H * 0.43);
-            continue;
-          }
           if (chosen && d.py < H * 0.78 && acceptable(false)) continue;
           if ((!mobile || d.mass || chosen) && acceptable(upper)) pin.classList.toggle('north', upper);
           else if ((!mobile || d.mass || chosen) && acceptable(!upper)) pin.classList.toggle('north', !upper);
