@@ -106,7 +106,7 @@ export function readCss(source: string): CssUse | CssFault {
     if (at >= text.length) break;
     const open = text.indexOf('{', at);
     if (open < 0) return { fault: 'text after the last rule that is not a rule' };
-    const selectors = text.slice(at, open);
+    const selectors = text.slice(at, open).trim();
     if (/[};]/u.test(selectors)) return { fault: 'a selector list that holds "}" or ";"' };
     const close = text.indexOf('}', open + 1);
     if (close < 0) return { fault: 'a rule whose block is not closed' };
@@ -131,7 +131,7 @@ export function readCss(source: string): CssUse | CssFault {
       const valueFault = readValue(value, parts);
       if (valueFault !== undefined) return { fault: `a declaration value: ${valueFault}` };
       for (const call of parts.calls) functions.push(call.name);
-      declarations.push({ property, ...parts, important, value, rule, selectors: selectors.trim() });
+      declarations.push({ property, ...parts, important, value, rule, selectors });
     }
     at = close + 1;
     rule += 1;

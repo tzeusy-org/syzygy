@@ -657,7 +657,7 @@ function textColours(declarations: readonly Declaration[]): Finding[] {
   const simple = (selector: string): string => /^[a-z][a-z0-9-]*$/iu.test(selector) ? selector.toLowerCase() : selector;
   const backgrounds = new Map<string, string>();
   for (const { selectors, background } of rules.values()) {
-    if (background && /^[.#]?[\w-]+$/u.test(selectors)) backgrounds.set(simple(selectors), background);
+    if (background) backgrounds.set(simple(selectors), background);
   }
   for (const entry of rules.values()) {
     if (entry.color !== undefined && entry.background !== undefined && (entry.color === null || entry.background === null)) {
@@ -668,7 +668,7 @@ function textColours(declarations: readonly Declaration[]): Finding[] {
       findings.push({ class: 'unlisted-construct', detail: 'white text without a background in the same rule on the white shell' });
     } else if (entry.color && entry.background === undefined && /^[.\w#>\s-]+$/u.test(entry.selectors)) {
       const path = entry.selectors.split(/[\s>]+/u);
-      const nearest = path.reverse().map((part) => backgrounds.get(simple(part))).find((value) => value !== undefined);
+      const nearest = backgrounds.get(entry.selectors) ?? path.reverse().map((part) => backgrounds.get(simple(part))).find((value) => value !== undefined);
       if (nearest === entry.color) findings.push({ class: 'unlisted-construct', detail: 'a text colour matching a background on its selector path' });
     }
   }

@@ -381,6 +381,8 @@ describe('the #1205 review: what an authored page or stylesheet may not do to th
     expect(sheetClasses(background + 'figure p { color: rgb(238,238,238); }')).toEqual(['unlisted-construct']);
     expect(sheetClasses('figure>p { color: #eee; }' + background)).toEqual(['unlisted-construct']);
     expect(sheetClasses(background + 'figure { color: #eee; }')).toEqual(['unlisted-construct']);
+    expect(sheetClasses(background + 'figure p { background-color: #111; } figure p { color: #eee; }')).toEqual([]);
+    expect(sheetClasses(background + 'figure p { color: #eee; } figure p { background-color: #111; }')).toEqual([]);
     expect(sheetClasses(background + 'aside p { color: #eee; }')).toEqual([]);
     expect(sheetClasses(background + 'figure p { color: #eee; background-color: #111; }')).toEqual([]);
   });
