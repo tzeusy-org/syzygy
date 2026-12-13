@@ -806,14 +806,8 @@ function shellPageTexts(record: RunRecord, provider?: string | Unknown) {
   };
 }
 
-/** The link check of the shell pages as the stop writes them (PEX-REQ-021; syzygy-x0j4.21): publication's check ran before they
- * existed, so their links are checked here, against every file of the site, and each result is recorded under the kept
- * candidate. Only a page the stop wrote is read. A run that published no candidate has no candidate to record a result under,
- * and its site is the two shell pages alone. A link that does not resolve here is the shell's own defect, written after the
- * stop was decided: its result is recorded failed with why, and the stop's audit names a page that could not be written. */
-function shellLinkChecks(record: RunRecord, texts: Readonly<Record<string, string>>, shell: Readonly<Record<string, string>>, site: readonly string[]): RecordedCheck[] {
-  const candidate = record.keptCandidate ?? record.candidates[0]?.identity;
-  if (candidate === undefined) return [];
+/** Check the shell pages the command wrote against the final site before deciding readiness (PEX-REQ-021, PEX-REQ-051). */
+function shellLinkChecks(candidate: string, texts: Readonly<Record<string, string>>, shell: Readonly<Record<string, string>>, site: readonly string[]): RecordedCheck[] {
   const files: Record<string, string> = {};
   for (const name of Object.keys(shell)) if (Object.hasOwn(texts, name)) files[name] = texts[name]!;
   return checkLinks(files, site.filter((name) => !Object.hasOwn(files, name))).map((link) => shellLinkCheck(candidate, link));
@@ -874,19 +868,24 @@ async function finish(
   const keptIdentity = current().keptCandidate;
   const kept = keptIdentity === null ? undefined : staged.get(keptIdentity);
   if (kept !== undefined) await writeSiteFiles(out, site, kept.files);
-  // The shell pages are written from the record closed under the stop, which the audit's findings are an input to.
   const audited = await auditSite(site, kept?.site ?? {}, kept === undefined ? SHELL_PAGES : Object.keys(kept.commandPages));
-  // The one stop reason: the first row of PEX-REQ-051's table that applies (`decideStop`).
-  const final = decideStop(current(), { ...ended, foreign: audited.foreign });
-  const closed = closeUnreached(current(), final.reason);
-  const texts = kept?.commandPages ?? shellPageTexts(closed);
-  const shell = await writeShellPages(out, site, texts);
-  const pages: Record<string, string> = { ...audited.pages, ...shell };
-  const linked: RunRecord = { ...closed, checks: [...closed.checks, ...shellLinkChecks(closed, texts, shell, Object.keys(pages))] };
-  await writeWhole(path.join(out, 'manifest.json'), renderManifest(linked, pages));
+  const pages = { ...audited.pages };
+  const record = current();
+  let checked = record;
+  if (kept !== undefined) {
+    const shell = await writeShellPages(out, site, kept.commandPages);
+    Object.assign(pages, shell);
+    const links = shellLinkChecks(kept.candidate, kept.commandPages, shell, Object.keys(pages));
+    checked = { ...record, checks: [...record.checks, ...links] };
+  }
+  const final = decideStop(checked, { ...ended, foreign: audited.foreign });
+  const closed = closeUnreached(checked, final.reason);
+  // Without a candidate the diagnostic pages need the stop reason, and there is no candidate to check.
+  if (kept === undefined) Object.assign(pages, await writeShellPages(out, site, shellPageTexts(closed)));
+  await writeWhole(path.join(out, 'manifest.json'), renderManifest(closed, pages));
   const files: Record<string, string> = { 'manifest.json': digest(await readFile(path.join(out, 'manifest.json'))) };
   for (const name of Object.keys(pages)) files[`site/${name}`] = pages[name]!;
-  await write(stopRunRecord(linked, { reason: final.reason, detail: final.detail, instant: deps.now() }, files));
+  await write(stopRunRecord(closed, { reason: final.reason, detail: final.detail, instant: deps.now() }, files));
   const recordDigest = digest(await readFile(recordFile));
   io.stdout(`syzygy explain: stopped: ${final.reason}\n${final.detail}\nrun record: ${recordFile}\n${recordDigest}\n`);
   return 0;

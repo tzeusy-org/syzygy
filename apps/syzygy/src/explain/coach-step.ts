@@ -190,11 +190,11 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
   const ended = await runAttempt(input.run, input.launcher, {
     attempt: input.attempt, role: 'coach', files, settings, noun: 'the coach attempt', noResult: 'an invalid assessment',
   });
-  if ('blocked' in ended) return { blocked: ended.blocked };
-  if ('exhausted' in ended) return { exhausted: ended.exhausted };
-  const returned: ReturnedAssessment = 'noResult' in ended
-    ? { unread: ended.noResult }
-    : await keptFile(input, input.attempt, ended.kept, ASSESSMENT_FILE, ASSESSMENT_LIMIT);
+  const result = 'coachEvidence' in ended ? ended.coachEvidence : ended;
+  if ('blocked' in result || 'exhausted' in result) return result;
+  const returned: ReturnedAssessment = 'noResult' in result
+    ? { unread: result.noResult }
+    : await keptFile(input, input.attempt, result.kept, ASSESSMENT_FILE, ASSESSMENT_LIMIT);
   // The captures the coach was handed: those made, less any the screen withheld as the working directory was built.
   const withheld = new Set(input.current().redactions.filter((entry) => entry.attempt === input.attempt).map((entry) => entry.file));
   const handed = 'unknown' in captures.outcomes ? []
@@ -217,7 +217,9 @@ export async function coachStep(input: CoachInput): Promise<CoachOutcome> {
   if ('fault' in taken) throw new Error(taken.fault);
   await input.write(taken.record);
 
-  return {};
+  // Stop before the loop can compare the candidate or hand any proposal to another session.
+  if ('blocked' in ended) return { blocked: ended.blocked };
+  return 'exhausted' in ended ? { exhausted: ended.exhausted } : {};
 }
 
 /** The escalation's answer, for the repair hand-over: its text as kept, when one was. */
