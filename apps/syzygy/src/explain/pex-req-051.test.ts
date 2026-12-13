@@ -46,10 +46,13 @@ type Round = { round: number; attempt: string; candidate: unknown; comparison: C
 const identities = (run: CoachedRun): string[] => (run.record['candidates'] as { identity: string }[]).map((entry) => entry.identity);
 const rounds = (run: CoachedRun): Round[] => run.record['rounds'] as Round[];
 const stopReason = (run: CoachedRun): string => {
-  expect(run.record['stop']).toHaveProperty('reason');
+  expect(run.record).toHaveProperty('stop.reason');
   return (run.record['stop'] as { reason: string }).reason;
 };
-const loopEnd = (run: CoachedRun): string => (run.record['loop'] as { ended: string }).ended;
+const loopEnd = (run: CoachedRun): string => {
+  expect(run.record).toHaveProperty('loop.ended');
+  return (run.record['loop'] as { ended: string }).ended;
+};
 const referenceCounts = (comparison: Comparison | null): unknown =>
   comparison?.trust === null || comparison === null ? null
     : { kept: comparison.trust.kept.find((entry) => entry.class === 'reference'), later: comparison.trust.later.find((entry) => entry.class === 'reference') };
