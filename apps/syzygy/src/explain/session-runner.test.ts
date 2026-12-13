@@ -917,6 +917,28 @@ describe('the real launcher: every process of the tool runs in a namespace that 
     return file;
   }
 
+  it('records evidence or access blocked after an attempt probe fails even when the attempt consumes the budget', async () => {
+    const { scratch, subject } = scratchWithSubject();
+    const out = join(scratch, 'out');
+    const executable = fakeBwrap('failed-attempt-probe', `
+      const fs = require('node:fs');
+      if (args.includes('version')) console.log('9.9.9 (stub tool)');
+      else if (args.includes('probe')) {
+        if (args.includes(${JSON.stringify(join(out, 'work', 'author-1'))})) process.exit(2);
+        for (const file of args.slice(-2)) fs.writeFileSync(file, 'inside\\n');
+      } else fs.writeFileSync(${JSON.stringify(join(scratch, 'unexpected-start'))}, 'started');
+    `);
+    const launcher = realLauncher(stubTool(scratch, 'success', 'fixture-provider', STUB_VERSION, executable));
+    const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', writeDeclaration(scratch, WIDE),
+      '--budget', '900', '--recipe', writeSessionRecipe(scratch, { wallClockSeconds: 30, maxTurns: 7 }, 900)];
+    expect((await runExplain(args, declaredDependencies(authorStep(launcher)))).status).toBe(0);
+    const record = readJson(join(out, 'run-record.json'));
+    expect(record['attempts']).toMatchObject([{ end: 'tool-error', resultTaken: false, charged: { amount: 900 } }]);
+    expect(existsSync(join(scratch, 'unexpected-start'))).toBe(false);
+    expect(existsSync(join(out, 'work', 'author-1'))).toBe(false);
+    expect(record['stop']).toMatchObject({ reason: 'evidence or access blocked', detail: expect.stringContaining('namespace check') });
+  });
+
   it.each(['pass', 'missing-work', 'missing-temp', 'wrote-beside', 'failed'] as const)(
     'checks the actual attempt mounts after preflight and starts only on confinement (%s)', async (mode) => {
       const { scratch, subject } = scratchWithSubject();

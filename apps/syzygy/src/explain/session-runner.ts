@@ -87,6 +87,8 @@ export interface Launched {
   readonly ended: string;
   readonly exit: ProcessExit;
   readonly report: ToolReport;
+  /** The attempt's namespace probe blocked the start after preflight. The run must stop once the attempt is recorded. */
+  readonly confinementFailure?: string;
   /** The bytes the process printed on standard output, as read; absent when no process ran. */
   readonly outputBytes?: number;
 }
@@ -231,6 +233,7 @@ export async function runAttempt(
   if (!entry.resultTaken || intake === undefined) {
     await run.discard(input.attempt);
     if (changed !== undefined) return { blocked: changed };
+    if (ended.confinementFailure !== undefined) return { blocked: ended.confinementFailure };
     // A login the provider did not accept, or the tool could not renew, stops the run and says so: never folded into a generic
     // tool error, so a stale login is told apart from a confinement failure (syzygy-x0j4.28).
     const authentication = ended.report.authentication;
@@ -1020,7 +1023,7 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
         const launchEnvironment = { ...environment, TMPDIR: temporary };
         if (!(await checkAttemptMounts(tool.namespace.command, mounts, places, launchEnvironment).catch(() => false))) {
           const why = 'the namespace check could not confirm writes in both attempt directories and denial beside them: no process was started';
-          return { launch, started, ended: request.now(), exit: unknownBecause('no process was started'), report: unreportedAttempt('tool-error', why) };
+          return { launch, confinementFailure: why, started, ended: request.now(), exit: unknownBecause('no process was started'), report: unreportedAttempt('tool-error', why) };
         }
         ran = await runProcess(tool, [...mounts, tool.command, ...options], request, launchEnvironment);
       } finally {
