@@ -1095,6 +1095,21 @@ export function publish(input: PublicationInput): Publication {
     trustFailures.push({ class: 'redaction', foundBy: 'check:screening', subject: path, detail: `${where}: ${withheldBecause(item)}; ${digestOf(item)}` });
   }
 
+  // PEX-REQ-010 and PEX-REQ-051: a missing or malformed list cannot admit the shell, even a refusal
+  // notice. Keep the classification and diagnostic for each intended output, without emitting unchecked files.
+  if ('fault' in input.constructs) {
+    const detail = `the recipe states no closed list: ${input.constructs.fault}`;
+    const paths = [ENTRY_PAGE, EVIDENCE_PAGE, SHELL_STYLESHEET, ...notices.keys(), ...Object.keys(input.commandPages ?? {})];
+    return {
+      candidate, files: {}, commandPages: {},
+      authored: authored.map((file) => ({ path: file.path, sha256: sha256(file.bytes) })),
+      refused: refused.map((file) => ({ ...file, notice: null })),
+      withheld: withheld.map((file) => ({ ...file, notice: null })),
+      evidenceReferences: [], route: [], figures: [], trustFailures,
+      checks: paths.sort().map((subject) => constructCheck(subject, [{ class: 'unlisted-construct', detail }])),
+    };
+  }
+
   // The site is assembled from the admitted pages. A page whose published form, with every mark of the shell placed, is not one
   // the list admits is refused in place, and the site is assembled again without it, so no published page holds what admission
   // refuses (syzygy-x0j4.18). Once authored pages settle, withhold offending shell files and rebuild links and

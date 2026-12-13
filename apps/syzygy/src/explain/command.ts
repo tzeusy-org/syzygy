@@ -875,7 +875,7 @@ async function finish(
   const kept = keptIdentity === null ? undefined : staged.get(keptIdentity);
   if (kept !== undefined) await writeSiteFiles(out, site, kept.files);
   // The shell pages are written from the record closed under the stop, which the audit's findings are an input to.
-  const audited = await auditSite(site, kept?.site ?? {}, SHELL_PAGES);
+  const audited = await auditSite(site, kept?.site ?? {}, kept === undefined ? SHELL_PAGES : Object.keys(kept.commandPages));
   // The one stop reason: the first row of PEX-REQ-051's table that applies (`decideStop`).
   const final = decideStop(current(), { ...ended, foreign: audited.foreign });
   const closed = closeUnreached(current(), final.reason);

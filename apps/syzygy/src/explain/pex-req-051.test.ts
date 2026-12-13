@@ -7,8 +7,8 @@
 //
 // A failed reference is a statement citing `src/main.py#L9`: the fixture subject's `src/main.py` has one line at the pinned
 // commit, so the reference check fails it range-absent and the candidate holds one reference trust failure per such citation.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CANDIDATE, asText, fixtureRepair, wellFormed } from './assessment-fixtures.testkit.js';
 import { runCoached, standInCapturer, standInDrawingLayout, type CoachedRun } from './coach-fixtures.testkit.js';
@@ -86,6 +86,32 @@ describe('PEX-REQ-051: the default keeps the draft and applies the usual stop pr
 });
 
 describe('PEX-REQ-051: the ordered comparison keeps the better candidate, and newer is never a reason', () => {
+  it('records a required shell failure even on a repair that is not kept (x0j4.47)', async () => {
+    // Only a resolving citation needs a pre element on the evidence page.
+    const first = Object.fromEntries(Object.entries(CANDIDATE).map(([name, text]) => [name, text.replaceAll('#L1"', '#L99"')]));
+    const run = await runCoached({ candidate: first, coach: assessment({ repairs: 1 }), recipe: { omitElement: 'pre' }, repair: CANDIDATE });
+    const [kept, repair] = identities(run);
+    expect(run.record['keptCandidate']).toBe(kept);
+    expect(run.record['checks']).toContainEqual(expect.objectContaining({
+      check: 'shell-constructs', candidate: repair, subject: 'evidence.html', result: 'failed',
+    }));
+    expect(stopReason(run)).toBe('recipe defect');
+    expect((run.record['stop'] as { detail: string }).detail).toContain(repair);
+  });
+
+  it('names a foreign file planted at the path of a withheld shell page (x0j4.47)', async () => {
+    const run = await runCoached({ recipe: { omitElement: 'caption' }, onLaunch: (request) => {
+      const site = join(dirname(dirname(request.directory)), 'site');
+      mkdirSync(site, { recursive: true });
+      writeFileSync(join(site, 'source.html'), 'foreign');
+    } });
+    expect(run.record['checks']).toContainEqual(expect.objectContaining({ check: 'shell-constructs', subject: 'source.html', result: 'failed' }));
+    expect(stopReason(run)).toBe('recipe defect');
+    expect((run.record['stop'] as { detail: string }).detail).toContain('left out of the manifest and the record: source.html');
+    expect(Object.keys(run.record['files'] as object)).not.toContain('site/source.html');
+    expect(readFileSync(join(run.site, 'source.html'), 'utf8')).toBe('foreign');
+  });
+
   it('(a) keeps the first when the second scores higher on two dimensions but introduces a failed reference: the trust step', async () => {
     const run = await oneRound(variant(0), assessment({ repairs: 1 }), variant(1), assessment({ scores: { orientation: 4, 'explanation and useful depth': 3 } }));
     const [first, second] = identities(run);

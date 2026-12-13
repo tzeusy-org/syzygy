@@ -203,14 +203,17 @@ describe('PEX-REQ-010: refusal is visible, in the site and the run record', () =
     expect(admitted).toEqual(['clean.html', 'coverage-html.html', 'coverage-svg.html', 'coverage.css']);
   });
 
-  it('refuses every page, visibly, when the recipe holds no closed list, and says why in the notice and record', async () => {
+  it('records the refused page and withholds the entire shell without a closed list (PEX-REQ-010, PEX-REQ-051)', async () => {
     const bare = await runWithCandidate({ 'clean.html': CLEAN }, { constructs: false });
+    expect(filesUnder(bare.site)).toEqual([]);
     expect(candidateOf(bare)['refused']).toEqual([
-      { path: 'clean.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: 'pages/clean.html' },
+      { path: 'clean.html', classes: ['unlisted-construct'], found: ['unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json'], notice: null },
     ]);
-    const notice = readText(join(bare.site, 'pages', 'clean.html'));
-    expect(notice).toContain('<h1>This page was refused at publication</h1>');
-    expect(notice).toContain('<h2>What was found</h2>\n<ul>\n<li>unlisted-construct: the recipe states no closed list: the recipe holds no constructs.json</li>\n</ul>');
+    expect(bare.record['stop']).toMatchObject({ reason: 'recipe defect' });
+    expect(bare.record['files']).toEqual({ 'manifest.json': expect.any(String) });
+    expect(readJson(join(bare.out, 'manifest.json'))['pages']).toEqual([]);
+    const failed = (bare.record['checks'] as Record<string, unknown>[]).filter((check) => check['check'] === 'shell-constructs' && check['result'] === 'failed');
+    expect(failed.map((check) => check['subject']).sort()).toEqual(['disclosure.html', 'evidence.html', 'index.html', 'pages/clean.html', 'shell.css', 'source.html']);
   });
 
   it('surfaces stylesheet construct refusal diagnostics in refusal notices and trust failures while leaking no refused marker bytes (syzygy-x0j4.43)', async () => {
