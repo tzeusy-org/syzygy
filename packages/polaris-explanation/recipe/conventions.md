@@ -1,4 +1,4 @@
-# Markup conventions — recipe version 16 (publication part)
+# Markup conventions — recipe version 17 (publication part)
 
 The one named place where an authored page says what a block is
 (`design.md`, "The recipe"). Publication and the checks read exactly
@@ -211,11 +211,11 @@ anything a reader must open or hover:
 - a condition that limits a statement: `data-pex-condition=""` on the
   element holding it;
 - an Unknown's reason: `data-pex-reason=""`, as above;
-- a gap statement, saying what a figure or statement leaves out:
-  `data-pex-gap=""` on the element holding it. A gap statement about a
-  figure names the figure's `id` (`data-pex-gap="flow"`) and stands
-  inside that figure's block; one that names a figure and stands
-  anywhere else is a failed check, marked where it stands.
+- a gap statement, saying what a figure leaves out. Put it inside
+  the marked figure. An unnamed gap (`data-pex-gap=""`) belongs to
+  its enclosing figure. A named gap (`data-pex-gap="flow"`) must
+  stand inside the figure with that `id`. A gap in prose outside a
+  figure fails the check.
 
 A qualification with no block around it, or one that holds no character
 but whitespace, format characters, combining marks or blank fillers

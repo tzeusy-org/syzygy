@@ -1,4 +1,4 @@
-# Fixed reader tasks — recipe version 16
+# Fixed reader tasks — recipe version 17
 
 Five questions a newcomer should be able to answer from the site alone,
 without opening the project's files. They are the coach's (`design.md`,

@@ -273,7 +273,7 @@ function judgeRelationships(value: unknown, scope: InspectedScope | undefined, f
   if (judged.reasons.length === before) judged.relationships = listed;
 }
 
-function judgeTrustFailures(value: unknown, judged: Judged): void {
+function judgeTrustFailures(value: unknown, figures: ReadonlySet<string>, judged: Judged): void {
   if (!Array.isArray(value)) {
     judged.reasons.push('its trust failures are not a list');
     return;
@@ -286,7 +286,16 @@ function judgeTrustFailures(value: unknown, judged: Judged): void {
       judged.reasons.push(`trust failure ${at + 1} is not an object of exactly a class (${TRUST_FAILURE_CLASSES.join(', ')}), a subject and a detail`);
       return;
     }
-    listed.push({ class: named, subject: entry['subject'], detail: entry['detail'] });
+    const subject = entry['subject'];
+    if (judged.scope !== undefined && !judged.scope.pages.includes(pageOf(subject))) {
+      judged.reasons.push(`trust failure ${at + 1} is not on a page in its scope`);
+      return;
+    }
+    if ((named === 'text-equivalent' || subject.includes('#pex-figure-')) && !figures.has(subject)) {
+      judged.reasons.push(`trust failure ${at + 1} names no figure of this candidate`);
+      return;
+    }
+    listed.push({ class: named, subject, detail: entry['detail'] });
   });
   if (judged.reasons.length === before) judged.trustFailures = listed;
 }
@@ -446,8 +455,9 @@ function judge(record: RunRecord, intake: AssessmentIntake, settings: RecipeSett
   if ('format' in value && value['format'] !== ASSESSMENT_FORMAT) judged.reasons.push(`its format is not ${ASSESSMENT_FORMAT}`);
   judgeScope(value['scope'], new Set(intake.pages), settings.captures, new Set(intake.captures), judged);
   if ('dimensions' in value) judgeDimensions(value['dimensions'], settings.dimensions, judged);
-  if ('relationships' in value) judgeRelationships(value['relationships'], judged.scope, new Set(intake.figures), judged);
-  if ('trustFailures' in value) judgeTrustFailures(value['trustFailures'], judged);
+  const figures = new Set(intake.figures);
+  if ('relationships' in value) judgeRelationships(value['relationships'], judged.scope, figures, judged);
+  if ('trustFailures' in value) judgeTrustFailures(value['trustFailures'], figures, judged);
   const most = settings.bounds.repairsPerRound < MOST_REPAIRS ? settings.bounds.repairsPerRound : MOST_REPAIRS;
   if ('repairs' in value) judgeRepairs(value['repairs'], most, judged.scope, judged);
   if ('question' in value) {

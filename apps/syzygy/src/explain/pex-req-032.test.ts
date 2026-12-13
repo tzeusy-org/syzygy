@@ -174,9 +174,12 @@ describe('PEX-REQ-032: a required relationship is drawn or reported missing, and
     ]);
   });
 
-  it('fails a gap statement about a figure that stands outside the figure\'s block, marked where it stands (falsifier)', async () => {
-    const run = await runAssessed(coach('pages/flow.html#flow'), { candidate: OUTSIDE, subject: SUBJECT });
-    const detail = 'the gap statement speaks of the figure "flow" but stands outside its block';
+  it.each([
+    ['flow', 'the gap statement speaks of the figure "flow" but stands outside its block'],
+    ['', 'the unnamed gap statement stands outside a marked figure'],
+  ] as const)('marks a gap "%s" outside a figure even in marked prose', async (name, detail) => {
+    const candidate = { ...OUTSIDE, 'flow.html': OUTSIDE['flow.html'].replace('data-pex-gap="flow"', `data-pex-gap="${name}"`) };
+    const run = await runAssessed(coach('pages/flow.html#flow'), { candidate, subject: SUBJECT });
     expect(failuresOf(run, ['qualification'])).toEqual([['qualification', 'check:qualification', 'pages/flow.html#pex-check-1', detail]]);
     const gap = [...walk(readHtml(readText(join(run.site, 'pages', 'flow.html'))))].find((element) => element.attributes['id'] === 'gap')!;
     const marks = [...walk(gap)].filter((element) => element.attributes['data-pex-shell'] === 'failed-check');

@@ -1,6 +1,6 @@
 # Generate a Polaris explanation
 
-Recipe v16 gives you one draft and its assessment by default. The coach
+Recipe v17 gives you one draft and its assessment by default. The coach
 can identify gaps and propose repairs. The command stops before spending
 on an escalation or a second draft.
 
