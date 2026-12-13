@@ -35,6 +35,7 @@ export interface Declaration {
   readonly value: string;
   /** The index of the rule the declaration stands in, counted from 0; -1 for a value read alone. */
   readonly rule: number;
+  readonly selectors?: string;
 }
 
 export interface CssFault {
@@ -130,7 +131,7 @@ export function readCss(source: string): CssUse | CssFault {
       const valueFault = readValue(value, parts);
       if (valueFault !== undefined) return { fault: `a declaration value: ${valueFault}` };
       for (const call of parts.calls) functions.push(call.name);
-      declarations.push({ property, ...parts, important, value, rule });
+      declarations.push({ property, ...parts, important, value, rule, selectors: selectors.trim() });
     }
     at = close + 1;
     rule += 1;
