@@ -20,7 +20,9 @@ tasks 3.1 and 3.2).
   `hr`, `meta`, `link`) is closed by its own end tag; an SVG element may
   close itself with `/>`.
 - Only the constructs `constructs.json` lists are admitted. A page holding
-  anything else is refused whole, never cleaned.
+  anything else is refused whole, never cleaned. Write visible characters
+  directly in UTF-8 and escape a literal ampersand as `&amp;`. Unsupported
+  character references cause a refusal even in text.
 - Words a reader would only hover for, or only hear, are refused: a
   `title` attribute on an element carrying a `data-pex-*` mark other than
   `data-pex-framing`, or on any element inside a block marked
@@ -250,14 +252,17 @@ capability never fetches it.
 ## The reading route
 
 `data-pex-opening` on the element that holds the opening and
-`data-pex-journey` on the element that holds the journey. The contents'
+`data-pex-journey` on the element that holds the journey.
+Put both marks inside the body. The body itself cannot be a stop. The contents'
 navigation lists them, each figure's text equivalent and the evidence
 routes of those, as the primary reading route.
 
 ### The opening
 
 The opening is the first element marked `data-pex-opening`, in page
-order. Its first block that is not framing is one of two things:
+order. Mark introductory framing explicitly. An unmarked paragraph before
+the purpose fails the opening check. The first block outside framing is
+one of two things:
 
 - a block of kind `declares`, with text, carrying an evidence reference
   of its own that resolves: the subject's own statement of what it is
@@ -292,9 +297,11 @@ in this order:
 - the outcome: a block of a kind (never framing) marked
   `data-pex-outcome`.
 
-Each of them holds text. After the outcome, on the journey's page or on a
-page a reader reaches by links from the opening's page, at least one
-block of a kind (never framing), with text, marked `data-pex-branch` or
+Give each part its own block of text. Use exactly one input and one
+outcome. After the outcome, put the following material on the journey
+page or on a page linked onward from it without returning through the
+opening page. Give every branch and limit its own kind. Include at least
+one block of a kind with text marked `data-pex-branch` or
 `data-pex-limit` (what changes under a named condition, or where the
 journey stops), or, where you identified none, a
 block whose text is exactly the fixed form the hand-over gives:

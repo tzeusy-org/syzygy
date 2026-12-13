@@ -1,6 +1,6 @@
 # Polaris explanation rewrite — design boundaries
 
-**Design notes for `polaris-explanation` 0.2.14. Never authority:** the
+**Design notes for `polaris-explanation` 0.2.15. Never authority:** the
 [specification](specs/polaris-explanation/spec.md) states what is
 required, and this page says how the capability is placed and shaped so
 that a builder has no open design question. It separates what doctrine or
@@ -139,9 +139,9 @@ The stop reason is the first row that applies:
 
 | Order | Stop reason | Reached from |
 |---|---|---|
-| 1 | *evidence or access blocked* | Prepare (policy, subject or commit unreadable); any sending state (no declared provider left, a provider refused or unreachable, the session tool's login not accepted or not renewed, the session tool at a version, or with options or in a namespace, whose confinement was not proven, or a namespace that cannot be set up or does not confine a write); Author or Repair, when the clone fails the author's-view check before or after the attempt; Assess, when a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in) |
+| 1 | *evidence or access blocked* | Prepare (policy unusable, subject or commit unreadable); any sending state (no declared provider left, a provider refused or unreachable, the session tool's login not accepted or not renewed, the session tool at a version, or with options or in a namespace, whose confinement was not proven, or a namespace that fails setup or its write probe); Author or Repair, when the clone fails the author's-view check before or after the attempt; Assess, when a candidate was published and the run had no coach to assess it (no session launcher for the coach, and no coach result handed in) |
 | 2 | *budget exhausted* | Any state whose next step does not fit, or whose reported usage passed the budget |
-| 3 | *recipe defect* | Stop, when no candidate was published, the kept one has no valid assessment, a check on it is recorded as not run, or the site holds a file neither publication nor the command wrote there, or not as written |
+| 3 | *recipe defect* | Stop, when the required shell fails admission, no candidate was published, the kept one has no valid assessment, a check on it is recorded as not run, or the site holds a file neither publication nor the command wrote there, or not as written, or an intended file is missing from disk or the manifest |
 | 4 | *ready within inspected scope* | Decide, when the loop ended and the kept candidate meets every condition of PEX-REQ-051 |
 | 5 | *plateau* | Decide, when the loop ended and it does not |
 
@@ -158,12 +158,11 @@ chosen; the command asks both and starts or ends nothing on its own say.
   that does not fit stops the run *budget exhausted* without probing the
   namespace, and never reaches *evidence or access blocked*.
 - An attempt is charged its reported figure in the budget's measure, or
-  its ceiling when that figure is Unknown. When an attempt's charge takes
-  the run past its budget, the run ends at once: the overrun is recorded,
-  the overrunning attempt's charge stays recorded, and what it returned
-  is used no further: never published, assessed or handed on, not even
-  as an invalid assessment. The screened intake copy stays under
-  `candidates/<attempt>/`.
+  its ceiling when that figure is Unknown. A ceiling governs admission
+  and missing usage. The separate wall-clock and turn limits can end a
+  session. On budget overrun retain the full charge. Screen and validate
+  the coach outcome for the record even on overrun. No overrunning result
+  enters comparison, publication, escalation or handoff.
 - A budget whose measure is not one the session tool reports, or not the
   measure of the recipe's ceilings, starts no step: the arithmetic refuses
   to compare two measures.
@@ -214,6 +213,9 @@ A-469).
   comparison decides. Each comparison records the step that decided it,
   why, the per-class trust counts, the relationships each draws, and both
   candidates' dimensions, as far as the comparison went.
+- At step 1 a check recorded as not run disqualifies the challenger.
+  A kept draft with that defect cannot be ready. Uninspected rendering
+  remains Unknown separately from completed static checks.
 - Reading of step 2 ("the number of trust failures in each class, found
   by a check or reported in the candidate's valid assessment"): a class
   counts the failures known from either source, once each. A reported
@@ -232,12 +234,28 @@ A-469).
   candidate's site is written to `site/`, the site is audited against
   that candidate's digests, and the shell pages and manifest are written
   for it. A candidate that was not kept never reaches `site/`.
-- An attempt whose charge passes the budget ends the run at once, as
-  above: a repair's result is not published, and a coach's is not taken
-  in.
+- Check final shell links before closing the record. Count broken links
+  against readiness. Keep unexpected files out of the manifest and
+  published digests and disclose the defect even when a higher-priority
+  stop applies. Read lineage from the subject and pin.
 
 The diagram and tables restate PEX-REQ-050 and PEX-REQ-051 for a builder;
 where they differ, the requirements win.
+
+## What enters a check
+
+Screen before admission. An inadmissible name gets a contents notice.
+A refused page with a legal name gets a notice at that path. Check
+references only after initial admission. Decode authored HTML before
+comparing text, ignoring drawings when extracting equivalent prose.
+Mark a row group inside that group. If marking forces refusal, keep
+its reference results under separate record identities without links
+into the rebuilt site. Do not publish a failing shell.
+
+Follow the single journey in reading order, then its onward links
+without backtracking through the opening. Resolve an unnamed gap to
+its containing figure. Keep the browser observation independent of
+static admission and of the coach's inspected scope.
 
 ## Where an explanation is kept
 
@@ -371,6 +389,12 @@ rests on, not which stops were inspected, and a site with many figures
 can still be *ready within inspected scope*. A candidate has one
 assessment.
 
+**Launch evidence.** The provider recorded before a send is the
+configured destination. Compare it with the checker's observations at
+the network boundary. Probe the actual working and temporary mounts
+before launch. A probe against lookalike directories supplies no evidence
+about those mounts. Retain the separate confinement proof.
+
 **The author's view.** Adopted in 0.2.10 (syzygy-x0j4.10), on the
 owner's ruling and the owner's stated trade-off, quoted exactly: "I'm
 not so fussed about data controls; care a lot more about being able to
@@ -403,7 +427,9 @@ preparation (`docs/evidence/syzygy-x0j4-10/`). How it is built:
   ends with `/`, `.` or `..`), and its on-disk `realpath` and `lstat` confirm the
   expected tracked target strictly inside the clone and outside `.git`;
   and a walk of the working tree, `.git` left out, finds exactly the
-  pinned tree's files and tracked symbolic links, each matching its blob
+  pinned tree's directories, files and tracked symbolic links. Compare
+  Git executable bits, reject extra directories even when empty and
+  require each tracked file and link to match its blob
   at the pinned commit, and nothing else (no untracked, ignored, changed
   or missing file or link, no untracked symbolic link or swapped file/link
   kind, a submodule's directory empty). The walk reads the files and
