@@ -1,6 +1,7 @@
 # Specification — polaris-explanation
 
-> **Behavioral version 0.2.15** (VIS-4, CC-SPEC-10).
+> **Behavioral version 0.2.15, adopted under A-523**
+> (VIS-4, CC-SPEC-10), tag `polaris-explanation-v0.2.15`.
 > See [the amendment](../../SEMANTIC-DELTA-0.2.15.md) for the boundaries
 > of admission, checks, comparison and recording.
 >
@@ -723,8 +724,8 @@ authored page holds a construct that is not on the list, that page SHALL
 NOT be published: in its place the site states that the page was refused
 and the class of what was refused, and the run record names the page and
 the class. For refusal accounting a page is an authored file ending in
-`.html` or `.htm` regardless of case or directory. A legal page path
-gets the notice there. For an inadmissible path the contents entry is
+`.html` or `.htm` regardless of case or directory. A legal page path is one flat filename
+matching `^[a-z0-9][a-z0-9._-]*\.html$`. It gets the notice there. For an inadmissible path the contents entry is
 the notice, with no invented path. Other refused files (including
 `.xhtml` and standalone `.svg`) get a contents entry and record with
 the refusal class. They do not count as refused pages. Withheld names
@@ -860,19 +861,17 @@ capability's decides it.
   an entity, a step in order, a condition or an outcome the figure shows.
   A checker publishes a fixture candidate with one figure whose entities,
   order, conditions and outcomes the checker wrote down beforehand, and
-  one whose marked equivalent holds only the drawing.
+  one whose marked equivalent holds only a labelled drawing.
 - **Observable**: the published figure, its text equivalent, the check
   result at the figure and in the run record.
-- **Oracle**: every label the checker's parser reads from the figure
-  occurs in its equivalent; the equivalent states the fixture's steps in
-  the written order and each written condition and outcome; the second
-  figure carries a failed-check mark and a run-record entry. The
-  denominator is every figure of the site.
+- **Oracle**: check both figures. The first equivalent includes every
+  label the checker reads, the steps in order and each written condition
+  and outcome. The second figure fails for missing equivalent prose,
+  even though its drawing contains labels. Its mark and record agree.
 - **Oracle independence**: the expected content is the checker's written
   key and its own parse of the figure file.
-- **Falsifier**: a figure label absent from the equivalent; steps out of
-  order; a missing condition or outcome; a figure without an equivalent
-  and without a failed-check mark.
+- **Falsifier**: missing content or wrong order in the first equivalent,
+  accepting the second equivalent, or omitting its mark or failure record.
 
 #### Scenario: A sequence figure and its equivalent say the same thing
 
@@ -1007,10 +1006,9 @@ detector before rendering (failing with `excluded-content` on any match or
 screening fault), and discloses the file's withheld line count on
 `evidence.html`. The route shown to the reader gives the
 path, the pinned commit, the line range and the cited text from the
-site's own files for published claims. If an otherwise admissible
-excerpt contains NUL, display it after screening and comparison as
-a labelled reversible JSON string. Admission and withholding rules
-still apply to the source and generated display.
+site's own files for published claims. A NUL anywhere in a source file
+excludes the entire file under PEX-REQ-002, even for a reference
+to another line.
 
 - **Case**: a checker publishes a fixture candidate with one good
   reference, one to a path absent at the pinned commit, one to an excluded
@@ -1018,7 +1016,8 @@ still apply to the source and generated display.
   one whose quotation differs only in line wrapping, one to non-withheld
   lines of a `redacted-span` file, and one overlapping a withheld line of
   that `redacted-span` file. Add a quoted HTML character reference
-  matching a literal source character, using a supported form. Place one failing reference on
+  matching a literal source character, using a supported form. Cite a
+  clean line in a file containing NUL elsewhere. Place one failing reference on
   each of two pages refused before and after checking respectively.
 - **Observable**: each reference's recorded result and reason; the route
   shown at each claim and on `evidence.html`.

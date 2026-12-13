@@ -23,7 +23,7 @@ to the existing conformance suites, including failure mutations.
   PEX-REQ-022, PEX-REQ-031, PEX-REQ-032 and PEX-REQ-034. Contrast
   unsafe names with refused bodies and non-pages, early with late
   refusal, and a failed shell with a refused authored page. Independently
-  decode HTML and reversible excerpts. Try blank equivalents, drawings
+  decode HTML and verify whole-file exclusion on NUL. Try blank equivalents, drawings
   inside them, sibling row groups, unnamed gaps, duplicate inputs and
   onward versus return links. Compare static results with visible
   keyboard focus, hidden stops and clipped text in the offline browser.
