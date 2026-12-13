@@ -187,3 +187,103 @@ Unknown. Never infer a deterministic input sequence from a parameter.
 
 [Inferred] Showing which items remain tied may help readers distinguish
 a later field deciding a tie from stable preservation of iteration order.
+
+## Can readers distinguish the two kinds of tie?
+
+**FD-7 · prospective synthetic development only.** Select this rule
+explicitly before generation. Keep FD-3 except for the comparison below.
+Keep Lantern L1, the held-out benchmark and recipe v15 unchanged.
+
+Use a new subject with a primary and secondary key. Keep FD-5's split Q5
+and separate display checks. Require Q3 to predict and explain both a
+secondary decision and a full tie. Give two additional fresh readers per
+page one swap each. Use the same two eligible items, primary key and
+first-success stopping rule. Change only whether the secondary values
+differ (partial) or match (exact). Require both input orders, the deciding
+rule and the stopping reason. Measure each swap separately outside the
+six core points. Give each questionnaire its own no-page control.
+
+For each subject and supplement, freeze two matched draws in order.
+Count gains and losses over eligible core points and the two swaps.
+Q5 parts are diagnostic. Only the combined point counts for retention.
+Exclude joint core control passes from both arms. Require at least four
+eligible questions including Q1, Q3 and Q5. Control disagreement, mismatched
+Q5 control parts, a passed control swap, missing reads or unverified audits
+leave the result inconclusive. A failed candidate publication or a material
+falsehood blocks advancement. Never infer improvement from missing data.
+
+- On a perfect eligible core baseline, require retention of every pass.
+  Report retention separately. It contributes no gain.
+- On **each** imperfect baseline require a strict core gain without losing
+  a pass. Require a new pass on Q3 or either swap in that same draw.
+  A Q2 gain alone cannot establish better understanding of ordering.
+- Require Q3 and both swaps on every candidate. A regression or failed
+  requirement blocks advancement even at ceiling. With two retained
+  perfect baselines, report inconclusive. Advance only to wider development
+  with at least one qualifying imperfect pair. Never pool away a failure.
+
+### Spindle calibration
+
+Before a new author trial, test the questions on controlled excerpts.
+The synthetic source is fixed below. Do not execute it.
+
+```python
+def choose(bids, take):
+    for bid in sorted(bids, key=lambda b: (b.delay, -b.quality)):
+        if take(bid.label):
+            return bid.label
+    return None
+```
+
+Each excerpt starts with “Consider bids by increasing delay. Call take
+with one label at a time in that order. Stop at the first success and
+return its label, or return None after exhaustion.” Add either, both or
+neither sentence below. Use neither only as a diagnostic if desired.
+
+- At equal delay, higher quality comes first.
+- When delay and quality both match, preserve input order.
+
+Ask “For bids (label, delay, quality) Pine (Pine, 3, 4) and Oak (Oak, 3, 9),
+compare [Pine, Oak] and [Oak, Pine]. Each call succeeds without mutation.
+Give calls and return for each order and explain why.” For exact, replace
+9 with 4. Require only Oak both times for partial, Pine then Oak across
+the two exact runs, with the corresponding rule and early stop. Use
+ordinary integers. A guessed result or conditional without a decision fails.
+Expect the complete excerpt to pass both, each one-rule excerpt to pass
+only its own probe, and no-page controls to fail both. Freeze inputs and
+two blind grading orders. Report deviations without retries. This calibrates
+the probes only and cannot qualify a supplement.
+
+### Replay a comparison
+
+Run `python3 scripts/polaris_ties.py trial.json`. This arithmetic check
+trusts the operator to bind the frozen design by SHA-256, match the two
+draws, check source and publication records, and retain FD-5 display
+measurements. It cannot authenticate those inputs. This constructed
+example improves Q3 and the exact swap once and retains one perfect core.
+
+```json
+{
+  "design": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "control": ["000000000", "000000000"],
+  "draws": [
+    {
+      "baseline":  {"published": true, "audit": true, "grades": ["110111110", "110111110"]},
+      "candidate": {"published": true, "audit": true, "grades": ["111111111", "111111111"]}
+    },
+    {
+      "baseline":  {"published": true, "audit": true, "grades": ["111111111", "111111111"]},
+      "candidate": {"published": true, "audit": true, "grades": ["111111111", "111111111"]}
+    }
+  ]
+}
+```
+
+Each grader supplies one binary string per page or combined control in
+order Q1, Q2, Q3, Q4, Q5 location, Q5 behavior, Q6, partial, exact. Only
+joint passes count. Use JSON null for an unknown flag or an incomplete
+grade pair. Set audit true for verified claims, false for a material
+falsehood. Set publication false for a known failure including a missing
+submission. With no published page, leave audit and grades null. A known
+block takes precedence over an inconclusive companion draw. Inspect
+`decision` in the report. Successful calculation alone never implies a gain.
