@@ -378,3 +378,71 @@ blind grading records and audit. Each entry has a byte count and SHA-256.
 git cat-file tag evidence/polaris-relay-fd3-freeze
 git cat-file tag evidence/polaris-relay-fd3-results
 ```
+
+## Can Polaris find the tie rule on unfamiliar source?
+
+[Observed] In Lantern L1, two synthetic projects differ only in the
+ranking expression. A ranks by descending weight. B adds ascending
+serial. Python's stable sort preserves input order for equal full keys.
+The distinction matters when a successful callback stops the search.
+In the two-request test both callbacks would succeed. Swapping equally
+weighted requests with different serials changes the
+winner in A and leaves the winner unchanged in B.
+
+The opt-in [FD-6 extractor](FIRST-DRAFT.md#explain-the-limits-of-stable-ordering)
+found the fields, directions, filter and source line twice with identical
+bytes per project. It rejected six variants covering shadowing, reverse
+sort, a set, a computed key, a generator and multiple sort sites. This
+tests recognition of a restricted Python form. The automatic supplement
+includes a fixed explanation of stability. The shorter supplied rule
+gives the author the answer for that project.
+
+[Observed] Each project had two fresh first drafts per condition. Plain
+author inputs totaled 44,237 bytes for A and 44,251 for B. Automatic
+evidence added 707 and 771 bytes respectively. The supplied rule added
+347 and 358. These are UTF-8 counts across the input files. Reader
+contexts saw rendered article text and citations without SVG or source.
+Separate readers answered the six core questions and the swap question.
+
+| Condition | A core /6 per draft | B core /6 per draft | Core /24 | Full tie Q3 /4 | Swap Q7 /4 | Draft bytes, A then B |
+|---|---|---|---|---|---|---|
+| Plain | 6, 4 | 4, 5 | 19 | 1 | 3 | 6071, 6172, 6150, 6443 |
+| Automatic | 6, 6 | 6, 6 | 24 | 4 | 4 | 7154, 6688, 6419, 6896 |
+| Supplied | 6, 6 | 6, 6 | 24 | 4 | 4 | 6163, 6797, 6842, 6297 |
+
+[Observed] Each supplement gained the same passes and lost none.
+A’s first plain draft was already at ceiling. A’s second and B’s first
+gained Q2 (whether the request changed) and Q3. B’s second gained Q3.
+Both plain B readers understood that serial breaks a weight tie but
+could not commit to a winner when serial also tied. Both B swap readers
+succeeded because the two serials differed.
+
+Two graders agreed on 112/112 binary decisions, including the same
+no-page controls scored against both keys. Neither control earned a pass.
+Q5 required both location and behavior. The separate display check was
+correct on 12/12 pages. Readers copied `[:3]` on both pages showing it.
+Nine other pages cited line 5 directly and one cited a range containing it.
+
+The 12 first drafts published with 1,659 checks passed, none failed
+or unrun. No coach ran. Independent audits found the examples consistent
+with the questions' assumptions. Some summaries rely on stable names.
+The code reads the name again after the callback, which could change it
+or raise outside this exercise.
+
+[Inferred] Keep FD-6 experimental. Both supplements improved three of
+four matched comparisons. The frozen rule required four strict gains.
+For a future trial, predeclare a separate result for preserving a perfect
+baseline and require gains on imperfect baselines. Keep full ties and
+partial ties separate. A swap alone missed both B failures. These fresh
+agent contexts were separated by instruction. Human benefit, provider
+cost and transfer beyond these synthetic cases remain unknown. Recipe
+v15 and the held-out procedure are unchanged.
+
+The results tag contains byte-counted, SHA-256-bound materials including
+the reader inputs, grader maps, audits, `score.py` and `verify.py`.
+
+```sh
+git cat-file tag evidence/polaris-lantern-l1-design
+git cat-file tag evidence/polaris-lantern-l1-freeze
+git cat-file tag evidence/polaris-lantern-l1-results
+```

@@ -155,3 +155,35 @@ Use a separate fresh reader for the input swap, with no core questions.
 Keep its score separate from the six points. Freeze the decision rule,
 prompts, control keys and reader assignments before collecting drafts.
 This experiment changes neither the held-out protocol nor the recipe.
+
+## Explain the limits of stable ordering
+
+**FD-6.** On FD-1 inputs, `--ordering` requests only the experimental
+`supplements.ordering` string. Use it separately from `--paths`. Preserve
+the original and FD-4 packets byte for byte. Keep the experiment outside
+the shipped recipe and apply FD-3 before considering advancement.
+
+Accept one Python module containing only an undecorated synchronous
+function with plain positional parameters and a single return of
+`sorted(source, key=lambda item: item.field)`. The key may also be a
+nonempty tuple of direct fields in priority order. A single unary minus
+on a field means descending under ordinary order-reversing numeric
+negation. The source must be a parameter or a filtered list comprehension
+yielding its loop variable directly from a parameter. Allow simple filters
+over parameters, the loop variable, direct attributes and literals using
+comparisons, boolean operators and `not`. Other Python modules may
+include unrelated functions and imports. Reject additional visible
+`sorted` or `sort` references, shadowing in the selected module,
+unsupported forms and missing evidence as in FD-1. This syntactic check
+cannot resolve dynamic aliases. Bound Python text to 64 KiB in aggregate,
+keys to 16 fields and encoded evidence to 256,000 bytes.
+
+Give the path, function and source lines for the call, input and ordered
+fields. Explain that if Python's built-in runs successfully on ordinary
+totally ordered values, later fields decide partial ties. Only equal full
+keys preserve the relative iteration order of retained items by stability.
+The actual input order, callers, runtime bindings and outcomes stay
+Unknown. Never infer a deterministic input sequence from a parameter.
+
+[Inferred] Showing which items remain tied may help readers distinguish
+a later field deciding a tie from stable preservation of iteration order.
