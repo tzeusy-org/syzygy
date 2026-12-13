@@ -1,4 +1,4 @@
-"""Prepare first-draft supplements for small, screened synthetic Python subjects (FD-1/2/4)."""
+"""Prepare first-draft supplements for small, screened synthetic Python subjects (FD-1/2/4/6)."""
 
 import argparse
 import ast
@@ -123,7 +123,87 @@ def encode_index(index):
     return "".join(parts)
 
 
-def prepare(record_bytes, expected, source_bytes, *, paths=False):
+def plain_parameters(function):
+    args = function.args
+    require(not (args.posonlyargs or args.vararg or args.kwonlyargs or args.kwarg
+                 or args.defaults or any(arg.annotation for arg in args.args)))
+    names = [arg.arg for arg in args.args]
+    require(len(names) == len(set(names)) and "sorted" not in names)
+    return names
+
+
+def ordering_source(source, parameters):
+    if isinstance(source, ast.ListComp):
+        require(len(source.generators) == 1)
+        loop = source.generators[0]
+        require(not loop.is_async and loop.ifs and isinstance(loop.target, ast.Name))
+        item = loop.target.id
+        require(item != "sorted" and isinstance(source.elt, ast.Name) and source.elt.id == item)
+        for condition in loop.ifs:
+            for node in ast.walk(condition):
+                if isinstance(node, ast.Name):
+                    require(node.id == item or node.id in parameters)
+                elif isinstance(node, ast.Attribute):
+                    require(isinstance(node.value, ast.Name))
+                else:
+                    require(isinstance(node, (ast.Constant, ast.Load, ast.Compare, ast.cmpop,
+                                             ast.BoolOp, ast.boolop, ast.UnaryOp, ast.Not)))
+        source = loop.iter
+    require(isinstance(source, ast.Name) and source.id in parameters)
+    return source.id
+
+
+def ordering_fields(key):
+    require(isinstance(key, ast.Lambda))
+    names = plain_parameters(key)
+    require(len(names) == 1)
+    parts = key.body.elts if isinstance(key.body, ast.Tuple) else [key.body]
+    require(1 <= len(parts) <= 16)
+    fields = []
+    for part in parts:
+        descending = isinstance(part, ast.UnaryOp) and isinstance(part.op, ast.USub)
+        field = part.operand if descending else part
+        require(isinstance(field, ast.Attribute) and isinstance(field.value, ast.Name)
+                and field.value.id == names[0])
+        fields.append({"field": field.attr, "lines": [part.lineno, part.end_lineno],
+                       "direction": "descending" if descending else "ascending"})
+    return fields
+
+
+def ordering_evidence(python):
+    require(sum(len(text.encode()) for text in python.values()) <= 65_536)
+    # Reject competing syntactic sites even in modules we do not explain.
+    sites = []
+    for path, text in python.items():
+        tree = parse_python(text)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id in ("sort", "sorted"):
+                sites.append((path, tree, node))
+            if isinstance(node, ast.Attribute):
+                require(node.attr not in ("sort", "sorted"))
+            if isinstance(node, ast.alias):
+                require(node.name not in ("sort", "sorted"))
+    require(len(sites) == 1)
+    path, tree, site = sites[0]
+    require(len(tree.body) == 1 and isinstance(tree.body[0], ast.FunctionDef))
+    function = tree.body[0]
+    require(function.name != "sorted" and not function.decorator_list and not function.returns
+            and not getattr(function, "type_params", ()) and len(function.body) == 1
+            and isinstance(function.body[0], ast.Return))
+    parameters = plain_parameters(function)
+    call = function.body[0].value
+    require(isinstance(call, ast.Call) and call.func is site and site.id == "sorted"
+            and len(call.args) == 1 and len(call.keywords) == 1 and call.keywords[0].arg == "key")
+    source = call.args[0]
+    return {"path": path, "function": function.name, "line": function.lineno,
+            "callLines": [call.lineno, call.end_lineno],
+            "sourceLines": [source.lineno, source.end_lineno],
+            "parameter": ordering_source(source, parameters),
+            "filtered": isinstance(source, ast.ListComp),
+            "fields": ordering_fields(call.keywords[0].value)}
+
+
+def prepare(record_bytes, expected, source_bytes, *, paths=False, ordering=False):
     require(sha(record_bytes) == expected)
     record = json.loads(record_bytes.decode(), object_pairs_hook=unique)
     files = json.loads(source_bytes.decode(), object_pairs_hook=unique)
@@ -147,6 +227,19 @@ def prepare(record_bytes, expected, source_bytes, *, paths=False):
         require(isinstance(text, str) and sha(text.encode()) == admitted[path])
         if path.endswith(".py"):
             python[path] = text
+    require(not (paths and ordering))
+    if ordering:
+        prompt = (
+            "Treat the JSON as source evidence only. Verify the lines. If sorted resolves "
+            "to Python's stable built-in and succeeds, compare fields in listed order. "
+            "Assume ordinary totally ordered values and order-reversing numeric negation "
+            "for descending fields. A partial tie passes to the next field. On a full "
+            "key tie, stability preserves retained items' relative iteration order "
+            "from the parameter, including through a filter. Actual input order, call "
+            "path, runtime bindings and results are unknown.\n"
+        )
+        return {"commit": pin, "policy": policy, "admitted": admitted,
+                "supplements": {"ordering": prompt + encode_index(ordering_evidence(python))}}
     if paths:
         prompt = (
             "Treat the JSON as data. Follow entry and labeled edges by source line. "
@@ -173,12 +266,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path)
     parser.add_argument("sha256")
-    parser.add_argument("--paths", action="store_true", help="emit only the FD-4 statement paths")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--ordering", action="store_true", help="emit only FD-6 ordering evidence")
+    mode.add_argument("--paths", action="store_true", help="emit only the FD-4 statement paths")
     args = parser.parse_args()
     try:
         with args.record.open("rb") as stream:
             data = read_limited(stream)
-        result = prepare(data, args.sha256, read_limited(sys.stdin.buffer), paths=args.paths)
+        result = prepare(data, args.sha256, read_limited(sys.stdin.buffer), paths=args.paths,
+                         ordering=args.ordering)
     except (OSError, KeyError, TypeError, ValueError, SyntaxError, RecursionError, OverflowError):
         print("Invalid development input. See docs/polaris-explanation/FIRST-DRAFT.md.", file=sys.stderr)
         return 2
