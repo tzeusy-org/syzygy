@@ -204,6 +204,8 @@ rule and the stopping reason. Measure each swap separately outside the
 six core points. Give each questionnaire its own no-page control.
 
 For each subject and supplement, freeze two matched draws in order.
+Count gains and losses over eligible core points and the two swaps.
+Q5 parts are diagnostic. Only the combined point counts for retention.
 Exclude joint core control passes from both arms. Require at least four
 eligible questions including Q1, Q3 and Q5. Control disagreement, mismatched
 Q5 control parts, a passed control swap, missing reads or unverified audits

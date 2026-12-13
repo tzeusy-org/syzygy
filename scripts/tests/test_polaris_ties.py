@@ -66,6 +66,7 @@ class TieTrial(unittest.TestCase):
             ("101111110", FULL, "advance"),        # exact and Q2
             ("100111111", "111011111", "blocked"), # net gain hides Q4 loss
             ("110111111", FULL, "advance"),        # Q3 alone meets both criteria
+            ("110110111", "111100111", "advance"), # Q5 incomplete on both sides
         ]:
             with self.subTest(old=old, new=new):
                 self.trial["draws"][1] = draw(old, new)
