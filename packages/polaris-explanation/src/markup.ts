@@ -32,6 +32,7 @@ export interface ElementNode {
 
 export interface TextNode {
   readonly kind: 'text';
+  /** References decoded once. The offsets still delimit the authored spelling. */
   readonly text: string;
   readonly start: number;
   readonly end: number;
@@ -80,6 +81,14 @@ interface Frame {
   readonly children: Node[];
 }
 
+function appendText(children: Node[], text: string, start: number, end: number): MarkupFault | undefined {
+  if (start < 0 || start === end) return undefined;
+  const decoded = decodeReferences(text.slice(start, end));
+  if (decoded === undefined) return { fault: 'text holds a character reference this reader does not decode', at: start };
+  children.push({ kind: 'text', text: decoded, start, end });
+  return undefined;
+}
+
 /** Reads `text` as an authored page. */
 export function readMarkup(text: string): MarkupDocument | MarkupFault {
   if (text.includes('\u0000')) return { fault: 'the page holds a NUL character', at: text.indexOf('\u0000') };
@@ -89,10 +98,6 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
   let i = 0;
   let textStart = -1;
   const top = (): Frame => stack.at(-1)!;
-  const flushText = (end: number): void => {
-    if (textStart >= 0 && end > textStart) top().children.push({ kind: 'text', text: text.slice(textStart, end), start: textStart, end });
-    textStart = -1;
-  };
   const isFirst = (): boolean => root.length === 0 && stack.length === 1;
 
   while (i < text.length) {
@@ -102,19 +107,8 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
       continue;
     }
     const next = charAt(text, i + 1) ?? '';
-    if (text.startsWith('<!--', i)) {
-      flushText(i);
-      const close = text.indexOf('-->', i + 4);
-      if (close < 0) return { fault: 'a comment is not closed', at: i };
-      const body = text.slice(i + 4, close);
-      if (body.startsWith('>') || body.startsWith('->') || body.includes('--') || body.endsWith('-')) {
-        return { fault: 'a comment is not plain: it holds "--" or starts or ends with "-"', at: i };
-      }
-      top().children.push({ kind: 'comment', start: i, end: close + 3 });
-      i = close + 3;
-      continue;
-    }
-    if (next === '!') {
+    const comment = text.startsWith('<!--', i);
+    if (!comment && next === '!') {
       DOCTYPE.lastIndex = i;
       if (DOCTYPE.test(text) && isFirst() && !doctype && (textStart < 0 || /^[\t\n\f\r ]*$/u.test(text.slice(textStart, i)))) {
         textStart = -1;
@@ -125,8 +119,28 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
       return { fault: 'a markup declaration other than a plain comment or the one leading <!DOCTYPE html>', at: i };
     }
     if (next === '?') return { fault: 'a processing instruction', at: i };
+    if (!comment && next !== '/' && !/[A-Za-z]/u.test(next)) {
+      // A `<` that starts no tag is text, as a browser reads it.
+      if (textStart < 0) textStart = i;
+      i += 1;
+      continue;
+    }
+
+    const textFault = appendText(top().children, text, textStart, i);
+    if (textFault !== undefined) return textFault;
+    textStart = -1;
+    if (comment) {
+      const close = text.indexOf('-->', i + 4);
+      if (close < 0) return { fault: 'a comment is not closed', at: i };
+      const body = text.slice(i + 4, close);
+      if (body.startsWith('>') || body.startsWith('->') || body.includes('--') || body.endsWith('-')) {
+        return { fault: 'a comment is not plain: it holds "--" or starts or ends with "-"', at: i };
+      }
+      top().children.push({ kind: 'comment', start: i, end: close + 3 });
+      i = close + 3;
+      continue;
+    }
     if (next === '/') {
-      flushText(i);
       TAG_NAME.lastIndex = i + 2;
       const match = TAG_NAME.exec(text);
       if (match === null) return { fault: 'an end tag with no name', at: i };
@@ -141,14 +155,7 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
       i = j + 1;
       continue;
     }
-    if (!/[A-Za-z]/u.test(next)) {
-      // A `<` that starts no tag is text, as a browser reads it.
-      if (textStart < 0) textStart = i;
-      i += 1;
-      continue;
-    }
 
-    flushText(i);
     const tag = readStartTag(text, i);
     if ('fault' in tag) return tag;
     const parent = top().element;
@@ -174,7 +181,8 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
       const end = /<\/title[\t\n\f\r />]/iu.exec(text.slice(i));
       if (end === null) return { fault: 'a title is not closed', at: element.open.start };
       const closeStart = i + end.index;
-      if (closeStart > i) element.children.push({ kind: 'text', text: text.slice(i, closeStart), start: i, end: closeStart });
+      const fault = appendText(element.children, text, i, closeStart);
+      if (fault !== undefined) return fault;
       let j = closeStart + '</title'.length;
       while (j < text.length && WHITESPACE.test(charAt(text, j)!)) j += 1;
       if (charAt(text, j) !== '>') return { fault: 'an end tag that holds more than its name', at: closeStart };
@@ -184,7 +192,8 @@ export function readMarkup(text: string): MarkupDocument | MarkupFault {
     }
     stack.push({ element, children: element.children });
   }
-  flushText(text.length);
+  const fault = appendText(top().children, text, textStart, text.length);
+  if (fault !== undefined) return fault;
   if (stack.length > 1) return { fault: 'an unclosed element', at: top().element!.open.start };
   return { doctype, children: root };
 }
@@ -245,7 +254,7 @@ function readStartTag(
 }
 
 const NAMED: Readonly<Record<string, string>> = {
-  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', colon: ':', tab: '\t', newline: '\n',
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', colon: ':', Tab: '\t', NewLine: '\n',
 };
 
 /** `text` with its character references decoded, or undefined when it holds a reference this reader does not decode. A bare `&`
@@ -261,7 +270,8 @@ export function decodeReferences(text: string): string | undefined {
     }
     out += text.slice(i, amp);
     const match = /^&(?:#([0-9]{1,7})|#[xX]([0-9A-Fa-f]{1,6})|([A-Za-z][A-Za-z0-9]{0,31}));?/u.exec(text.slice(amp));
-    if (match === null) {
+    // A single letter without a semicolon (as in R&D) cannot begin a complete HTML reference.
+    if (match === null || (match[3]?.length === 1 && !match[0].endsWith(';'))) {
       out += '&';
       i = amp + 1;
       continue;
@@ -275,6 +285,8 @@ export function decodeReferences(text: string): string | undefined {
     } else {
       const code = match[1] !== undefined ? Number.parseInt(match[1], 10) : Number.parseInt(match[2]!, 16);
       if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return undefined;
+      // HTML remaps numeric references in the C1 range through a legacy table this reader does not implement.
+      if (code >= 0x80 && code <= 0x9f) return undefined;
       out += String.fromCodePoint(code);
     }
     i = amp + match[0].length;
@@ -299,12 +311,12 @@ export function* elementsOf(nodes: readonly Node[]): Generator<ElementNode> {
   }
 }
 
-/** The text an element holds, its references decoded where they can be, with runs of whitespace as one space and trimmed. */
+/** The text an element holds, its references decoded, with runs of whitespace as one space and trimmed. */
 export function textOf(node: Node | readonly Node[]): string {
   const parts: string[] = [];
   const walk = (items: readonly Node[]): void => {
     for (const item of items) {
-      if (item.kind === 'text') parts.push(decodeReferences(item.text) ?? item.text);
+      if (item.kind === 'text') parts.push(item.text);
       else if (item.kind === 'element') walk(item.children);
     }
   };
