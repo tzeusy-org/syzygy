@@ -138,7 +138,7 @@ async function makeCaptures(input: CoachInput, count: number): Promise<{ readonl
 /** The kept copy of `name` from an attempt's `out/`, as intake kept it: its bytes; withheld by the screen, with its digest; or
  * not returned. */
 async function keptFile(input: Pick<CoachInput, 'current' | 'out'>, attempt: string, kept: readonly string[], name: string, limit: number): Promise<
-  { readonly bytes: Uint8Array } | { readonly withheld: string; readonly sha256: string } | { readonly unread: string }
+  { readonly bytes: Uint8Array } | { readonly withheld: string; readonly sha256: string | Unknown } | { readonly unread: string }
 > {
   const redaction = input.current().redactions.find((entry) => entry.attempt === attempt && entry.file === name && entry.item === 'body');
   if (redaction !== undefined) {

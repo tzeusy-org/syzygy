@@ -76,8 +76,10 @@ function text(object: unknown, key: string, where: string): string {
 function classificationRules(scope: Json): ClassificationRules {
   const where = 'publicSourceScope.contentClassification';
   const rules = objectAt(scope, 'contentClassification', 'publicSourceScope');
-  const docs = (rules['rules'] as unknown[] | undefined)?.find((rule) => isObject(rule) && rule['class'] === 'project-documentation');
-  const code = (rules['rules'] as unknown[] | undefined)?.find((rule) => isObject(rule) && rule['class'] === 'code-content');
+  const entries = field(rules, 'rules', where);
+  if (!Array.isArray(entries) || !entries.every(isObject)) throw new PolicyFault(`${where}.rules is not a list of rules`);
+  const docs = entries.find((rule) => rule['class'] === 'project-documentation');
+  const code = entries.find((rule) => rule['class'] === 'code-content');
   if (!isObject(docs) || !isObject(code)) throw new PolicyFault(`${where}.rules lacks the code-content or project-documentation rule`);
   const prefix = objectAt(docs, 'rootStemNumericPrefix', `${where}.project-documentation`);
   const digitCount = field(prefix, 'digitCount', 'rootStemNumericPrefix');
@@ -242,6 +244,7 @@ export async function loadDeclaredPolicy(file: string = DECLARED_POLICY_FILE): P
     return { unreadable: `the declared policy ${file} cannot be read (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
   }
   const policy = readDeclaredPolicy(bytes);
-  if ('fault' in policy) return { unreadable: `the declared policy ${file} cannot be used: ${policy.fault}` };
+  // A compiler diagnostic can quote the policy's own pattern. Only its identity and failure cross into the run.
+  if ('fault' in policy) return { unreadable: `the declared policy ${file} cannot be used`, identity: createHash('sha256').update(bytes).digest('hex') };
   return { screen: sourceScreen(policy), policy };
 }

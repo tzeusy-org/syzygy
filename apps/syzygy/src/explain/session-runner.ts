@@ -29,6 +29,7 @@
 //
 // Every attempt's record carries its working directory as listed at the hand-over and once its process has ended (syzygy-x0j4.14).
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { copyFile, lstat, mkdir, readFile, readdir, rm, rmdir } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import * as path from 'node:path';
@@ -855,6 +856,35 @@ async function checkNamespace(tool: AgentTool, output: string, environment: Reco
   }
 }
 
+/**
+ * The scratch check can safely test the view mask, but cannot establish that this attempt's own mounts work.
+ * Use the launch arguments and TMPDIR, with a fresh name in each writable directory and beside them under output.
+ * Never try a write into the actual clone, even to test a read-only mount. Remove the probes before starting the tool.
+ */
+async function checkAttemptMounts(command: string, mounts: readonly string[], places: NamespacePlaces, environment: Record<string, string>): Promise<boolean> {
+  const name = `.namespace-check-${randomUUID()}`;
+  const beside = path.join(path.dirname(places.directory), name);
+  const inside = [path.join(places.directory, name), path.join(places.temporary, name)];
+  const files = [beside, ...inside];
+  const absent = async (file: string): Promise<boolean> => {
+    try {
+      await lstat(file);
+      return false;
+    } catch (cause) {
+      return (cause as NodeJS.ErrnoException).code === 'ENOENT';
+    }
+  };
+  for (const file of files) if (!(await absent(file))) return false;
+  try {
+    const probe = await runToEnd(command, [...mounts, NAMESPACE_SHELL, '-c', NAMESPACE_PROBE, 'probe', '1', ...files], environment);
+    if (probe.fault !== undefined || probe.code !== 0 || !(await absent(beside))) return false;
+    for (const file of inside) if (!(await lstat(file)).isFile()) return false;
+    return true;
+  } finally {
+    await Promise.all(files.map((file) => rm(file, { force: true })));
+  }
+}
+
 /** What a stop says bwrap printed for its version: the line is the program's own output and is not screened, so only the
  * program's name as the proofs recorded it and the leading number are printed, and a line that does not begin so is named by a
  * fixed text (the #1235 review N7). */
@@ -986,7 +1016,13 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
           }
         }
         const places: NamespacePlaces = { directory: request.directory, temporary, home: placed.home, ...(view === undefined ? {} : { subject: view }) };
-        ran = await runProcess(tool, [...namespaceArguments(tool.namespace, places), tool.command, ...options], request, { ...environment, TMPDIR: temporary });
+        const mounts = namespaceArguments(tool.namespace, places);
+        const launchEnvironment = { ...environment, TMPDIR: temporary };
+        if (!(await checkAttemptMounts(tool.namespace.command, mounts, places, launchEnvironment).catch(() => false))) {
+          const why = 'the namespace check could not confirm writes in both attempt directories and denial beside them: no process was started';
+          return { launch, started, ended: request.now(), exit: unknownBecause('no process was started'), report: unreportedAttempt('tool-error', why) };
+        }
+        ran = await runProcess(tool, [...mounts, tool.command, ...options], request, launchEnvironment);
       } finally {
         await rm(temporary, { recursive: true, force: true });
         // The view's mount point, empty once the namespace has gone, leaves with it, so the working directory at the step's end is

@@ -323,7 +323,7 @@ describe('PEX-REQ-003: the author step gives its attempt only the admitted set, 
     expect(readFileSync(join(out, 'candidates/author-1/index.html'), 'utf8')).toBe('<p>handed back</p>\n');
     // Withheld unread, so unclassifiable (RFC5-17's fail-closed class), with why it was not read and no digest (x0j4.16).
     expect(readJson(join(out, 'run-record.json'))['redactions']).toEqual([
-      { attempt: 'author-1', file: 'link.html', item: 'body', class: 'unclassifiable-excluded', sha256: '', detectors: [], unread: 'not-a-regular-file' },
+      { attempt: 'author-1', file: 'link.html', item: 'body', class: 'unclassifiable-excluded', sha256: { unknown: 'not-a-regular-file' }, detectors: [], unread: 'not-a-regular-file' },
     ]);
     for (const file of filesUnder(out)) expect(readFileSync(join(out, file), 'utf8'), file).not.toContain('PEX_SYNTHETIC_OUTSIDE_7d1f');
   });

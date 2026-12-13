@@ -917,6 +917,57 @@ describe('the real launcher: every process of the tool runs in a namespace that 
     return file;
   }
 
+  it.each(['pass', 'missing-work', 'missing-temp', 'wrote-beside', 'failed'] as const)(
+    'checks the actual attempt mounts after preflight and starts only on confinement (%s)', async (mode) => {
+      const { scratch, subject } = scratchWithSubject();
+      const attempt = { ...request(scratch), view: subject };
+      const log = join(scratch, 'observed');
+      // Stand in for the namespace itself. Pass the preliminary check, then vary only the real attempt's writes.
+      const executable = fakeBwrap('check-mounts', `
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const mode = ${JSON.stringify(mode)};
+        const directory = args[args.indexOf('--chdir') + 1];
+        const mounts = args.slice(0, args.indexOf('--'));
+        const observe = event => fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ event, mounts }) + '\\n');
+        if (args.includes('version')) console.log('9.9.9 (stub tool)');
+        else if (args.includes('probe')) {
+          const [beside, work, temp] = args.slice(-3);
+          if (directory !== ${JSON.stringify(attempt.directory)}) {
+            fs.writeFileSync(work, 'inside\\n');
+            fs.writeFileSync(temp, 'inside\\n');
+          } else {
+            observe([beside, work, temp].map(file => path.dirname(file)));
+            if (mode !== 'missing-work') fs.writeFileSync(work, 'inside\\n');
+            if (mode !== 'missing-temp') fs.writeFileSync(temp, 'inside\\n');
+            if (mode === 'wrote-beside') fs.writeFileSync(beside, 'outside\\n');
+            if (mode === 'failed') process.exit(2);
+          }
+        } else {
+          observe('launch');
+          console.log(${JSON.stringify(JSON.stringify(toolResult()))});
+        }
+      `);
+      const launcher = realLauncher(stubTool(scratch, 'success', 'fixture-provider', STUB_VERSION, executable));
+      expect(await launcher.preflight!(scratch, true)).toBeUndefined();
+      const result = await launcher.launch(attempt);
+      const events = readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { event: unknown; mounts: string[] });
+      expect(events.map(({ event }) => event)).toEqual([
+        [dirname(attempt.directory), attempt.directory, `${attempt.directory}.tmp`], ...(mode === 'pass' ? ['launch'] : []),
+      ]);
+      expect(events[0]!.mounts).toContain(subject);
+      if (mode === 'pass') {
+        expect(events[0]!.mounts).toEqual(events[1]!.mounts);
+        expect(result.report.end).toBe('completed');
+      } else {
+        expect(result.exit).toEqual({ unknown: 'no process was started' });
+        expect(result.report.end).toBe('tool-error');
+      }
+      expect(readdirSync(dirname(attempt.directory))).toEqual(['author-1']);
+      expect(readdirSync(attempt.directory)).toEqual([]);
+    },
+  );
+
   it.each([
     ['is not there', () => '/nonexistent/syzygy-x0j4-28/bwrap',
       (bwrap: string) => `the namespace a session runs in (${bwrap}) cannot be set up: it could not be started (ENOENT): no session was started`],

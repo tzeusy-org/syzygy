@@ -634,8 +634,8 @@ describe('publication', () => {
     expect(publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: one, withheld: [nameReordered] }).candidate).toBe(withName);
     const bodyA = { item: 'body' as const, file: 'a.html', class: 'excluded-artifact' as const, sha256: '1'.repeat(64), detectors: ['d1'] };
     const bodyB = { ...bodyA, sha256: '2'.repeat(64) };
-    const bodyUnread = { item: 'body' as const, file: 'a.html', class: 'unclassifiable-excluded' as const, sha256: '', detectors: [], unread: 'not-a-regular-file' as const };
-    const bodyPastLimit = { ...bodyUnread, unread: 'past-the-byte-limit' as const };
+    const bodyUnread = { item: 'body' as const, file: 'a.html', class: 'unclassifiable-excluded' as const, sha256: { unknown: 'not-a-regular-file' }, detectors: [], unread: 'not-a-regular-file' as const };
+    const bodyPastLimit = { ...bodyUnread, sha256: { unknown: 'past-the-byte-limit' }, unread: 'past-the-byte-limit' as const };
     const idBodyA = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: markerFile, withheld: [bodyA] }).candidate;
     const idBodyB = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: markerFile, withheld: [bodyB] }).candidate;
     const idUnread = publish({ ...SOURCELESS, disclosure: DISCLOSURE, commit: 'c', recipeIdentity: 'r', constructs: list, authored: markerFile, withheld: [bodyUnread] }).candidate;
