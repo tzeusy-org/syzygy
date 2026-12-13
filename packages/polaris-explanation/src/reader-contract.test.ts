@@ -36,6 +36,9 @@ const LIMIT = '<p data-pex-kind="implementation" data-pex-limit="" data-pex-ref=
 
 describe('checkOpening (PEX-REQ-030)', () => {
   it('passes a declared purpose with a resolving reference, past a framing heading, and the fixed form', () => {
+    const inherited = pageOf('pages/index.html', '<main data-pex-framing="">' + OPENING.replace(' data-pex-framing=""', '') + '</main>');
+    expect(inherited.statements.findings).toEqual([]);
+    expect(checkOpening([inherited]).result).toBe('passed');
     expect(result(checkOpening([pageOf('pages/index.html', OPENING)]))).toEqual(['passed', 'the opening\'s first block states what the subject declares, with a reference that resolves at the pinned commit', undefined, undefined]);
     expect(result(checkOpening([pageOf('pages/index.html', '<div data-pex-opening=""><p data-pex-kind="unknown"><span data-pex-reason="">The subject declares   no purpose in the files admitted for this run.</span></p></div>')])))
       .toEqual(['passed', 'the opening\'s first block is the fixed form saying the subject declares no purpose in the admitted set', undefined, undefined]);
@@ -49,6 +52,7 @@ describe('checkOpening (PEX-REQ-030)', () => {
     expect(fails('<p data-pex-opening="" data-pex-kind="unknown"><span data-pex-reason="">No purpose is stated.</span></p>')).toEqual(['failed', 'the opening\'s first block is Unknown but is not the fixed form saying the subject declares no purpose', 'pages/index.html', 'p']);
     expect(fails('<p data-pex-opening="" data-pex-kind="implementation" data-pex-ref="ok/api.py#L1">It sends requests.</p>')).toEqual(['failed', 'the opening\'s first block is of kind implementation, neither what the subject declares with a resolving reference nor the fixed form saying none is declared', 'pages/index.html', 'p']);
     expect(fails('<div data-pex-opening=""><h1 data-pex-framing="">Only a heading</h1></div>')).toEqual(['failed', 'the opening holds no block of a kind, so it states no purpose and does not say that none is declared', 'pages/index.html', 'div']);
+    expect(fails(OPENING.replace('</h1>', '</h1>Unmarked purpose.'))[0]).toBe('failed');
     expect(fails('<p data-pex-framing="">No opening.</p>')).toEqual(['failed', 'the site marks no opening: no element carries data-pex-opening', undefined, undefined]);
   });
 
@@ -65,6 +69,8 @@ describe('checkJourney (PEX-REQ-031)', () => {
   it('passes a journey of steps with a limit after it, on the opening\'s page or one it links to', () => {
     expect(result(checkJourney([pageOf('pages/index.html', `${OPENING}${JOURNEY}${LIMIT}`)])))
       .toEqual(['passed', 'the journey names its input and its outcome, holds 2 steps each of a kind, and is followed by a branch or limit', undefined, undefined]);
+    // The outcome's closing tag and the limit's opening tag share a boundary.
+    expect(checkJourney([pageOf('pages/index.html', OPENING + JOURNEY.replace('</section>', LIMIT + '</section>'))]).result).toBe('passed');
     // The limit on a page the reader reaches through the journey's page (#1230 N1).
     expect(result(checkJourney([pageOf('pages/index.html', OPENING, ['pages/flow.html']), pageOf('pages/flow.html', JOURNEY, ['pages/fail.html']), pageOf('pages/fail.html', LIMIT)]))[0]).toBe('passed');
     expect(result(checkJourney([pageOf('pages/index.html', `${OPENING}${JOURNEY}<p data-pex-framing="">The author identified no branch or limit of this journey.</p>`)])))
@@ -72,7 +78,11 @@ describe('checkJourney (PEX-REQ-031)', () => {
   });
 
   it('passes an Unknown with its reason in the journey\'s place', () => {
-    expect(result(checkJourney([pageOf('pages/index.html', `${OPENING}<div data-pex-journey=""><p data-pex-kind="unknown">No input reaches an outcome: <span data-pex-reason="">the subject has no entry point</span>.</p></div>`)])))
+    const unknown = '<p data-pex-kind="unknown">No input reaches an outcome: <span data-pex-reason="">the subject has no entry point</span>.</p>';
+    const inherited = pageOf('pages/index.html', `${OPENING}<main data-pex-framing=""><div data-pex-journey=""><h2>One run</h2>${unknown}</div></main>`);
+    expect(inherited.statements.findings).toEqual([]);
+    expect(checkJourney([inherited]).result).toBe('passed');
+    expect(result(checkJourney([pageOf('pages/index.html', `${OPENING}<div data-pex-journey="">${unknown}</div>`)])))
       .toEqual(['passed', 'no journey is given: an Unknown with its reason stands in its place', undefined, undefined]);
   });
 
@@ -105,9 +115,42 @@ describe('checkJourney (PEX-REQ-031)', () => {
       .toBe('the journey\'s outcome carries no kind of statement: it is a block of a kind, never framing');
     // An empty step of a kind.
     expect(detail(`${JOURNEY.replace('The session sends it.', '')}${LIMIT}`)).toBe('a step holds no text');
+    // A valid alternative cannot excuse another marked branch or limit without a kind.
+    const framingBranch = '<p data-pex-framing="" data-pex-branch="">Try again.</p>';
+    const unmarkedLimit = '<p data-pex-limit="">Timeout.</p>';
+    const fixed = '<p data-pex-framing="">The author identified no branch or limit of this journey.</p>';
+    const verdict = (after: string): string => checkJourney([pageOf('pages/index.html', OPENING + JOURNEY + after)]).result;
+    expect.soft(verdict(LIMIT + framingBranch)).toBe('failed');
+    expect.soft(verdict(unmarkedLimit + LIMIT)).toBe('failed');
+    expect.soft(verdict(fixed + framingBranch)).toBe('failed');
+    expect.soft(verdict(LIMIT + LIMIT.replace('data-pex-limit', 'data-pex-branch'))).toBe('passed');
     // A framing limit, and an empty limit of a kind.
     expect(detail(`${JOURNEY}<p data-pex-framing="" data-pex-limit="">A timeout ends the call.</p>`)).toBe('no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
     expect(detail(`${JOURNEY}${LIMIT.replace('A timeout ends the call.', '')}`)).toBe('no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
+  });
+
+  it('requires a single input and outcome enclosing a sequence of distinct, non-overlapping steps', () => {
+    const verdict = (journey: string): string => checkJourney([pageOf('pages/index.html', OPENING + journey + LIMIT)]).result;
+    const extra = '<p data-pex-kind="implementation" data-pex-ref="ok/api.py#L1"';
+    expect.soft(verdict(JOURNEY.replace('<ol ', extra + ' data-pex-input="">Another input.</p><ol '))).toBe('failed');
+    expect.soft(verdict(JOURNEY.replace('</section>', extra + ' data-pex-outcome="">Another result.</p></section>'))).toBe('failed');
+    expect.soft(verdict(JOURNEY.replace('<ol ', extra + ' data-pex-outcome="">Early result.</p><ol '))).toBe('failed');
+    expect.soft(verdict(JOURNEY.replace('<p ', '<div ').replace('</p><ol', '<ol').replace('</ol>', '</ol></div>'))).toBe('failed');
+    expect.soft(verdict(JOURNEY.replace('</li><li', '<ul><li').replace('</ol>', '</ul></li></ol>'))).toBe('failed');
+    expect.soft(verdict(JOURNEY.replace('it.</li></ol><p ', 'it.<p ').replace('</p></section>', '</p></li></ol></section>'))).toBe('failed');
+  });
+
+  it('counts only pages reachable after the journey, even with cycles or a different file order', () => {
+    const route = (earlier: string, onward: string[]): string => checkJourney([
+      pageOf('pages/extra.html', LIMIT.replace('data-pex-limit', 'data-pex-branch')),
+      pageOf('pages/index.html', OPENING + earlier, ['pages/flow.html', 'pages/extra.html']),
+      pageOf('pages/flow.html', JOURNEY, onward),
+      pageOf('pages/more.html', '', ['pages/flow.html', 'pages/extra.html']),
+    ]).result;
+    expect.soft(route(LIMIT, ['pages/index.html'])).toBe('failed');
+    expect.soft(route('<p data-pex-framing="">The author identified no branch or limit of this journey.</p>', [])).toBe('failed');
+    expect.soft(route('', [])).toBe('failed');
+    expect.soft(route('', ['pages/more.html'])).toBe('passed');
   });
 
   it('fails a step after the outcome, the fixed form before the journey, and a limit on a page no reader reaches (#1230 S2 X2, X4, N1)', () => {

@@ -80,6 +80,16 @@ describe('PEX-REQ-030: the opening states the supported purpose, or says the sub
     expect(textUnder(withoutShell(purpose))).toBe('It sends one message.');
   });
 
+  it('marks an unmarked first paragraph even when a cited declaration follows', async () => {
+    const run = await runWithCandidate(opening([
+      '<p id="purpose">It sends one message.</p>',
+      '<p data-pex-kind="declares" data-pex-ref="README.md#L1">It sends one message.</p>',
+    ].join('')), { subject: SUBJECT });
+    expect(checksOf(run)[0]?.[1]).toBe('failed');
+    expect(failuresOf(run)).toHaveLength(1);
+    expect(openingMarks(byId(pageTree(run, 'pages/index.html'), 'purpose')!)).toHaveLength(1);
+  });
+
   it('passes the fixed no-declared-purpose form', async () => {
     const run = await runWithCandidate(FIXED, { subject: SUBJECT });
     expect(checksOf(run)).toEqual([
@@ -106,6 +116,9 @@ describe('PEX-REQ-030: the opening states the supported purpose, or says the sub
   });
 
   it('fails a site with no opening, marked in the contents page\'s route section (falsifier)', async () => {
+    const bodyOnly = DECLARED['index.html']!.replace(' data-pex-opening=""', '').replace('<body>', '<body data-pex-opening="">');
+    const bodyRun = await runWithCandidate({ 'index.html': bodyOnly }, { subject: SUBJECT });
+    expect(checksOf(bodyRun)[0]?.slice(0, 2)).toEqual(['index.html#pex-check-opening', 'failed']);
     const run = await runWithCandidate(NONE, { subject: SUBJECT });
     const detail = 'the site marks no opening: no element carries data-pex-opening';
     expect(checksOf(run)).toEqual([['index.html#pex-check-opening', 'failed', detail]]);
