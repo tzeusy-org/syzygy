@@ -1,4 +1,4 @@
-"""Offline first-draft packet boundary tests (FD-1, FD-2 and FD-4)."""
+"""Offline first-draft packet boundary tests (FD-1, FD-2, FD-4 and FD-6)."""
 
 import hashlib
 import json
@@ -228,3 +228,96 @@ def dispatch(jobs, tick, send):
         self.invoke("--paths")
         self.admit({"z" * 2000 + ".py": "def f():\n return 1\n" * 150})
         self.invoke("--paths")
+
+    def test_ordering_filtered_priorities_and_conditional_stability(self):
+        self.admit({"catalog.py": """def rank(books, year):
+    return sorted(
+        [b for b in books if b.year <= year and not b.hidden],
+        key=lambda book: (
+            -book.stars,
+            book.title,
+        ),
+    )
+""", "other.py": "from catalog import rank\ndef total(xs): return len(xs)"})
+        raw = self.invoke("--ordering", expected=0)
+        self.admit(dict(reversed(self.files.items())))
+        self.assertEqual(self.invoke("--ordering", expected=0), raw)
+        supplements = json.loads(raw)["supplements"]
+        self.assertEqual(set(supplements), {"ordering"})
+        prompt, evidence = supplements["ordering"].split("\n")
+        for phrase in ("If sorted resolves", "stable built-in", "totally ordered",
+                       "numeric negation", "partial tie", "full key tie",
+                       "relative iteration order", "Actual input order",
+                       "call path, runtime bindings and results are unknown"):
+            self.assertIn(phrase, prompt)
+        self.assertEqual(json.loads(evidence), {
+            "path": "catalog.py", "function": "rank", "line": 1,
+            "callLines": [2, 8], "sourceLines": [3, 3],
+            "parameter": "books", "filtered": True, "fields": [
+                {"field": "stars", "lines": [5, 5], "direction": "descending"},
+                {"field": "title", "lines": [6, 6], "direction": "ascending"},
+            ],
+        })
+        self.invoke("--ordering", "--paths")
+        self.files["other.py"] += "# private-input"
+        self.invoke("--ordering")
+
+    def test_ordering_direct_parameter_single_field(self):
+        self.admit({"fruit.py": "def f(xs): return sorted(xs, key=lambda x: x.weight)"})
+        supplement = json.loads(self.invoke("--ordering", expected=0))["supplements"]["ordering"]
+        evidence = json.loads(supplement.split("\n")[1])
+        self.assertIs(evidence["filtered"], False)
+        self.assertEqual(evidence["parameter"], "xs")
+        self.assertEqual(evidence["fields"], [
+            {"field": "weight", "lines": [1, 1], "direction": "ascending"},
+        ])
+
+    def test_ordering_refuses_ambiguous_binding_or_extra_site(self):
+        valid = "def f(xs): return sorted(xs, key=lambda x: x.weight)"
+        for bad in (
+            valid.replace("f(xs)", "f(xs, sorted)"),
+            valid.replace("f(xs)", "sorted(xs)"),
+            "from elsewhere import sorted\n" + valid,
+            "@wrap\n" + valid, "async " + valid,
+            valid.replace("f(xs)", "f(xs=other())"),
+            valid.replace("return", "yield"),
+            valid.replace("sorted(", "sort("),
+            "def unrelated(): pass",
+        ):
+            with self.subTest(bad=bad):
+                self.admit({"private-input.py": bad})
+                self.invoke("--ordering")
+        for extra in (valid, "xs.sort()", "builtins.sorted(xs)", "sort(xs)",
+                      "from builtins import sorted as order", "def broken("):
+            with self.subTest(extra=extra):
+                self.admit({"a.py": valid, "private-input.py": extra})
+                self.invoke("--ordering")
+
+    def test_ordering_refuses_unsupported_inputs_and_keys(self):
+        for args in (
+            "set(xs)", "other", "(x for x in xs)", "[x for x in xs]",
+            "[x for x in set(xs) if x]", "[x for x in xs if predicate(x)]",
+            "[y for x in xs if x]", "[x for x in xs for y in x if y]",
+            "[x for x in xs if (sorted := x)]", "[x async for x in xs if x]",
+        ):
+            with self.subTest(args=args):
+                self.admit({"private-input.py":
+                            f"def f(xs): return sorted({args}, key=lambda x: x.weight)"})
+                self.invoke("--ordering")
+        for key in ("cmp_to_key(compare)", "lambda x: y.weight", "lambda x: x.a.b",
+                    "lambda x: x.a()", "lambda x: --x.weight", "lambda x: ()",
+                    "lambda x: (x.a, 1)", "lambda x,y: x.a", "lambda x: x.a, reverse=True"):
+            with self.subTest(key=key):
+                self.admit({"private-input.py": f"def f(xs): return sorted(xs, key={key})"})
+                self.invoke("--ordering")
+
+    def test_ordering_budget_boundaries(self):
+        def example(size):
+            fields = ", ".join(f"x.a{i}" for i in range(size))
+            return f"def f(xs): return sorted(xs, key=lambda x: ({fields}))"
+        self.admit({"x.py": example(16).ljust(65536)})
+        self.invoke("--ordering", expected=0)
+        for files in ({"x.py": example(17)}, {**self.files, "extra.py": " "},
+                      {"x" * 256000 + ".py": example(16)}):
+            self.admit(files)
+            self.invoke("--ordering")
