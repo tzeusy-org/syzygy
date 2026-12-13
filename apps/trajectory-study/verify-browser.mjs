@@ -43,6 +43,26 @@ await withBrowserPage(chrome, async (page) => {
   async function historical(url, migrated) {
     await page.setViewport(1440, 900);
     await page.navigate(url);
+    assert.equal(await count('#terrain .pin'), 13);
+    assert.equal(await content('.impact strong'), '10');
+    assert.equal(await count('.matrix [data-cell]'), 65);
+    assert.match(await content('.destinations'), /2 of 2 linked items in reach/);
+    assert.equal(await count('[data-lens=calls]'), 0);
+    const positions = () =>
+      evaluate("Array.from(document.querySelectorAll('.pin'), p=>p.dataset.pick+'='+p.style.left).sort()");
+    const direct = await positions();
+    await click('.rank-jump');
+    assert.deepEqual(await positions(), direct);
+    assert.equal(await content('.insight h2'), 'Database authority');
+    assert.equal(await content('.impact strong'), '12');
+    await search('Database authority');
+    assert.equal(await count('.pin.ghost'), 12);
+    assert.equal(await content('.impact strong'), '12');
+    await search('');
+    await click('[data-lens=direct]');
+    assert.equal(await content('.impact strong'), '1');
+    await click('.heat-label');
+    await click('.insight .primary');
     const first = await evaluate("JSON.parse(document.querySelector('#observations').textContent)[0]");
     const id = (alias) => (migrated ? first.items.find((item) => item.id === alias).uri : alias);
     if (migrated) assert.equal(first.profile, '0.2');
@@ -98,7 +118,7 @@ await withBrowserPage(chrome, async (page) => {
   async function layout() {
     for (const width of [320, 390, 760, 970, 1201, 1440, 1920]) {
       await page.setViewport(width, 860);
-      for (const view of [0, 1, 2, 3, 4]) {
+      for (const view of [5, 0, 1, 2, 3, 4]) {
         await click(`#modes [data-view="${view}"]`);
         assert.ok(
           await evaluate('document.documentElement.scrollWidth <= innerWidth'),
@@ -172,9 +192,7 @@ await withBrowserPage(chrome, async (page) => {
   await layout();
 
   const totals = () =>
-    evaluate(
-      "Array.from(document.querySelectorAll('.log-totals dd'), d => d.firstChild.textContent)",
-    );
+    evaluate("Array.from(document.querySelectorAll('.log-totals dd'), d => d.firstChild.textContent)");
   const pickCalls = async (label) => {
     const index = await evaluate(
       `Array.from(document.querySelector('#call-filter').options).findIndex(o => o.text === ${JSON.stringify(label)})`,
@@ -233,6 +251,7 @@ await withBrowserPage(chrome, async (page) => {
   const item = sparse.items.find((w) => w.uri === provision);
   item.runs[0].events = [];
   await page.navigate(renderFixture([sparse]));
+  await click('#modes [data-view="0"]');
   await click('.log-link');
   assert.match(await content('.log-totals'), /Call details supplied for 2 of 3 runs/);
   await pickCalls('All tool calls');
@@ -241,12 +260,26 @@ await withBrowserPage(chrome, async (page) => {
   assert.equal(await count('.run:not([hidden])'), 3);
   item.runs = [item.runs[0]];
   await page.navigate(renderFixture([sparse]));
+  await click('#modes [data-view="0"]');
   await click('.log-link');
   assert.match(await content('#work-log'), /No call details supplied/);
   assert.doesNotMatch(await content('#work-log'), /0 (model |tool )?calls/);
   assert.deepEqual(await totals(), ['Unknown', 'Unknown', 'Unknown', 'Unknown']);
 
   await page.navigate(app);
+  await choose('#date', 3);
+  await click('[data-lens=calls]');
+  assert.equal(await content('.impact strong'), '11');
+  assert.equal(
+    await evaluate(
+      "Array.from(document.querySelectorAll('[data-hour]')).reduce((a,b)=>a+Number(b.textContent),0)",
+    ),
+    11,
+  );
+  await click('[data-hour]');
+  assert.match(await content('#hour-items'), /Provision accounts/);
+  await click('.insight .primary');
+  assert.match(await content('#work-log'), /Provision accounts/);
   // A browser-only fixture adds a work edge between the namesakes. An alias
   // join would turn it into a self-loop and remove both ends together.
   const fixture = await evaluate("JSON.parse(document.querySelector('#observations').textContent)[3]");
@@ -266,6 +299,11 @@ await withBrowserPage(chrome, async (page) => {
   assert.equal(await selected(), verify);
   assert.equal(await count(`#before button[data-id="${provision}"]`), 1);
 
+  fixture.items.find((item) => item.uri === provision).requires = [verify];
+  await page.navigate(renderFixture([fixture]));
+  await click('[data-lens=reach]');
+  assert.equal(await content('.impact strong'), '1');
+  fixture.items.find((item) => item.uri === provision).requires = [];
   // Exercise the presentation fallback when even the issuer label repeats.
   for (const item of fixture.items) item.issuer = 'https://example.org/a';
   const plan = fixture.outcomes[0].plans[0];
@@ -278,5 +316,5 @@ await withBrowserPage(chrome, async (page) => {
   assert.match(await content('#work'), /match 2 of 2/);
 });
 console.log(
-  'Both profiles passed browser checks for navigation, filters, scenarios, plan evidence, work logs and layout.',
+  'Both profiles passed browser checks for dependency maps, activity, navigation, filters, scenarios, plan evidence, work logs and layout.',
 );

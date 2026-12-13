@@ -907,6 +907,991 @@
           padding-inline: 4px;
         }
       }
+      /* The overview keeps recorded graph geometry independent of selection. */
+      :root {
+        --nav: #0a1c30;
+        --soft: #f1f5f9;
+        --r: 12px;
+      }
+      header {
+        padding: 10px 2.2vw;
+      }
+      .brand {
+        font-weight: 750;
+      }
+      nav button {
+        padding: 7px 10px;
+      }
+      nav button[aria-pressed='true'] {
+        background: #203d58;
+        color: #f0fbff;
+        box-shadow: inset 0 -2px #67e5d3;
+        border-radius: 4px;
+      }
+      header select {
+        font-size: 14px;
+      }
+      main {
+        padding-inline: 2.2vw;
+      }
+      #intent h1 {
+        font-size: clamp(23px, 2vw, 35px);
+        letter-spacing: -0.035em;
+        line-height: 1.16;
+      }
+      body.big #intent {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 22px 0 18px;
+        flex-wrap: wrap;
+      }
+      body.big #intent .prompt,
+      body.big #intent p,
+      body:not(.big) #scope,
+      body.big .workspace > .list,
+      body.big #inspector {
+        display: none;
+      }
+      body.big #intent .eyebrow {
+        color: #335978;
+        letter-spacing: 0.12em;
+        font-size: 11px;
+      }
+      #scope {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        font-size: 14px;
+      }
+      #scope b {
+        font-variant-numeric: tabular-nums;
+      }
+      #scope .scope-note {
+        color: var(--muted);
+        padding-right: 6px;
+      }
+      #scope button {
+        border: 0;
+        min-height: 32px;
+        font-size: 13px;
+        padding: 5px 9px;
+      }
+      body.big .workspace {
+        display: block;
+      }
+      body.big #view {
+        background: transparent;
+        border: 0;
+        overflow: visible;
+      }
+      body.big .toolbar {
+        margin-bottom: 14px;
+        padding: 7px 10px;
+        background: transparent;
+        border: none;
+        padding-inline: 0;
+      }
+      body.big .toolbar input[type='search'] {
+        flex: 0 1 290px;
+      }
+      #gravity {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(325px, 25vw, 425px);
+        gap: 16px;
+        align-items: stretch;
+        overflow-wrap: anywhere;
+      }
+      #gravity h2 {
+        font-size: 18px;
+        letter-spacing: -0.025em;
+      }
+      #gravity p {
+        margin: 0;
+      }
+      #gravity .sub {
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        color: #f5fbff;
+        background: #091e33;
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      .map-head,
+      .map-foot,
+      .heat-head,
+      .gravity-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .map-head {
+        padding: 17px 20px 2px;
+      }
+      .map-head > div:first-child {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .map-head svg {
+        width: 25px;
+        height: 25px;
+        position: static;
+      }
+      .map-buttons {
+        display: flex;
+        gap: 3px;
+        flex-wrap: wrap;
+      }
+      .map-buttons button {
+        font-size: 13px;
+        background: transparent;
+        color: #b6cfe3;
+        border: 1px solid transparent;
+        min-height: 32px;
+        padding: 5px 10px;
+      }
+      .map-buttons button:hover {
+        color: white;
+        border-color: #4a6989;
+      }
+      .map-buttons button[aria-pressed='true'] {
+        background: #234561;
+        border-color: #43627b;
+        color: white;
+      }
+      .map-foot {
+        padding: 12px 20px 15px;
+        border-top: 1px solid #234158;
+        font-size: 13px;
+        color: #c4dbec;
+      }
+      .map-foot span {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .map-foot i {
+        width: 12px;
+        height: 12px;
+        display: inline-block;
+        border: 2px solid #56dcc8;
+        border-radius: 50%;
+      }
+      .map-foot i.blocked {
+        border-color: #ffbc60;
+        transform: rotate(45deg);
+        border-radius: 2px;
+      }
+      .map-foot i.deferred {
+        border-color: #c5a5ff;
+        border-radius: 2px;
+      }
+      .map-foot i.other {
+        border-color: #d0dff1;
+      }
+      .terrain {
+        position: relative;
+        isolation: isolate;
+        min-height: clamp(395px, 31vw, 580px);
+        flex: 1;
+        overflow: hidden;
+      }
+      .terrain canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+        pointer-events: none;
+      }
+      .terrain .pin {
+        position: absolute;
+        min-height: 30px;
+        min-width: 30px;
+        transform: translate(-50%, -50%);
+        background: none;
+        border: 0;
+        color: #f1f7ff;
+        line-height: 1.18;
+        font-size: 12.5px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        overflow: visible;
+      }
+      .terrain .pin b {
+        display: grid;
+        place-items: center;
+        min-width: 12px;
+        min-height: 12px;
+        padding: 2px;
+        border: 2px solid var(--tone);
+        background: #102b43;
+        border-radius: 50%;
+        color: white;
+        box-shadow:
+          0 0 0 4px #0a1b2abc,
+          0 0 17px var(--tone);
+        font: 700 13px/1.1 system-ui;
+      }
+      .terrain .pin[data-status='blocked'] b {
+        border-radius: 4px;
+        transform: rotate(45deg);
+      }
+      .terrain .pin[data-status='blocked'] em {
+        transform: rotate(-45deg);
+      }
+      .terrain .pin[data-status='deferred'] b {
+        border-radius: 4px;
+      }
+      .pin em {
+        font-style: normal;
+      }
+      .pin span {
+        position: absolute;
+        top: calc(50% + var(--lift));
+        width: max-content;
+        max-width: var(--caption);
+        text-wrap: balance;
+        pointer-events: none;
+        text-shadow:
+          0 1px 3px #00172b,
+          0 0 4px #00172b,
+          0 0 7px #00172b;
+      }
+      .pin.north span {
+        top: auto;
+        bottom: calc(50% + var(--lift));
+      }
+      .pin:hover,
+      .pin:focus-visible,
+      .pin[aria-pressed='true'] {
+        z-index: 4;
+      }
+      .pin[aria-pressed='true'] b {
+        outline: 2px solid white;
+        outline-offset: 5px;
+        background: #1763b4;
+      }
+      .pin:is(:hover, :focus-visible, [aria-pressed='true']) span {
+        display: block;
+        color: white;
+        background: #12375a;
+        border: 1px solid #83bfff;
+        padding: 5px 8px;
+        border-radius: 6px;
+        max-width: var(--caption);
+        text-shadow: none;
+      }
+      .pin:focus-visible {
+        outline: 3px solid #f5c558;
+        outline-offset: 5px;
+      }
+      .pin.ghost {
+        opacity: 0.42;
+      }
+      .pin.ghost:is(:hover, :focus-visible) {
+        opacity: 1;
+      }
+      .pin.quiet span {
+        display: none;
+      }
+      .insight,
+      .matrix,
+      .destinations {
+        min-width: 0;
+        padding: 20px;
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+      }
+      .insight {
+        display: flex;
+        flex-direction: column;
+        gap: 13px;
+      }
+      #gravity .insight h2 {
+        font-size: 22px;
+        line-height: 1.2;
+        margin: 0;
+      }
+      .impact {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .impact strong {
+        font-size: 50px;
+        letter-spacing: -0.06em;
+        line-height: 1.12;
+        font-variant-numeric: tabular-nums;
+        color: var(--blue);
+      }
+      .impact span {
+        font-weight: 600;
+        line-height: 1.3;
+        font-size: 15px;
+      }
+      .insight .eyebrow,
+      .matrix .eyebrow,
+      .destinations .eyebrow {
+        margin: 0;
+        letter-spacing: 0.12em;
+        font-size: 11px;
+      }
+      .insight .smaller {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .insight .actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: auto;
+      }
+      .actions button {
+        flex: 1;
+        font-size: 14px;
+        padding: 8px;
+      }
+      .insight .cut {
+        border-top: 1px solid var(--line);
+        padding-top: 13px;
+      }
+      .ranking {
+        display: grid;
+        gap: 6px;
+      }
+      .ranking button {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 4px 9px;
+        font-weight: 500;
+        border: 0;
+        min-height: 34px;
+        text-align: left;
+        font-size: 14px;
+        padding: 3px 0;
+      }
+      .ranking button:hover,
+      .ranking button[aria-pressed='true'] {
+        color: var(--blue);
+      }
+      .ranking button span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .ranking button i {
+        display: block;
+        grid-column: 1/-1;
+        background: #eaf0f5;
+        height: 6px;
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .ranking button i:after {
+        content: '';
+        display: block;
+        width: var(--amount);
+        height: 100%;
+        background: #457bbb;
+        border-radius: 3px;
+      }
+      .ranking button[aria-pressed='true'] i:after {
+        background: #1256c6;
+      }
+      .heat-head {
+        margin-bottom: 12px;
+      }
+      .heat-head small {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        color: var(--muted);
+      }
+      .heat-head i {
+        width: 16px;
+        height: 12px;
+        border-radius: 2px;
+      }
+      .heat-scroll {
+        overflow-x: auto;
+      }
+      #gravity .matrix-grid {
+        display: grid;
+        align-items: stretch;
+        gap: 4px;
+        min-width: max-content;
+      }
+      .matrix-grid button {
+        border: 0;
+        min-height: 29px;
+        border-radius: 4px;
+        font-size: 13px;
+        padding: 3px;
+        color: #183d5b;
+      }
+      .matrix-grid .heat-label {
+        max-width: 207px;
+        padding-inline: 5px;
+        white-space: nowrap;
+        text-align: left;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background: #fff;
+      }
+      .matrix-grid button[aria-pressed='true'] {
+        color: var(--blue);
+        font-weight: 750;
+      }
+      .matrix-grid button.hot {
+        color: white;
+      }
+      .matrix-grid button:hover,
+      .matrix-grid button:focus-visible {
+        outline: 2px solid #182b47;
+        outline-offset: -2px;
+      }
+      .matrix-grid .activeCell {
+        box-shadow: inset 0 0 0 2px #102b48;
+      }
+      .matrix-grid .heat-number {
+        font: 600 12px/1.2 system-ui;
+        color: var(--muted);
+        text-align: center;
+      }
+      #gravity .heat-note {
+        margin-top: 10px;
+        font-size: 13px;
+        min-height: 21px;
+        color: var(--muted);
+      }
+      .destinations .target {
+        display: block;
+        width: 100%;
+        font-size: 14px;
+        text-align: left;
+        padding: 8px 0;
+        border: 0;
+        border-radius: 0;
+        border-top: 1px solid var(--line);
+        line-height: 1.35;
+      }
+      .target small {
+        display: block;
+        color: var(--muted);
+        font-weight: 450;
+        margin: 3px 0;
+      }
+      .target:hover {
+        color: var(--blue);
+      }
+      .destinations h2 {
+        margin: 0 0 10px;
+      }
+      #gravity .destinations p {
+        font-size: 14px;
+        margin-bottom: 12px;
+      }
+      #gravity button:focus-visible {
+        outline: 3px solid #e68100;
+        outline-offset: 1px;
+      }
+      @media (min-width: 1650px) {
+        .terrain .pin {
+          font-size: 14px;
+        }
+      }
+      @media (max-width: 1110px) {
+        #gravity {
+          grid-template-columns: minmax(0, 1fr) 300px;
+          gap: 12px;
+        }
+        .insight,
+        .matrix,
+        .destinations {
+          padding: 15px;
+        }
+        .map-head {
+          padding: 13px 12px 0;
+        }
+      }
+      @media (max-width: 935px) {
+        #gravity {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .insight {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          align-items: start;
+        }
+        .ranking {
+          grid-column: 2;
+          grid-row: 1/6;
+        }
+        .insight .cut {
+          border-top: 0;
+          padding-top: 0;
+        }
+        .terrain {
+          min-height: 425px;
+        }
+      }
+      @media (max-width: 640px) {
+        .insight {
+          display: flex;
+          gap: 10px;
+        }
+        .terrain {
+          min-height: 355px;
+        }
+        .map-head {
+          padding: 13px 12px 0;
+        }
+        .map-foot {
+          font-size: 12px;
+          padding: 10px 12px;
+        }
+        .map-foot span:last-child {
+          width: 100%;
+        }
+        .matrix-grid .heat-label {
+          max-width: 120px;
+        }
+        .map-buttons button {
+          font-size: 12px;
+          padding-inline: 7px;
+        }
+        body.big #intent {
+          padding: 13px 0 10px;
+          gap: 9px;
+        }
+        body.big #intent h1 {
+          font-size: 21px;
+        }
+        body.big .toolbar input[type='search'] {
+          flex: 1 0 100%;
+        }
+        #scope {
+          gap: 6px;
+        }
+        #scope .scope-note {
+          width: 100%;
+        }
+        header nav {
+          justify-content: flex-start;
+          gap: 1px;
+        }
+      }
+      .ranking button[aria-pressed='true'],
+      .matrix-grid .heat-label[aria-pressed='true'] {
+        background: white;
+        color: var(--blue);
+      }
+      #scope button[aria-pressed='true'] {
+        background: var(--blue);
+        color: white;
+      }
+      #scope button[aria-pressed='false'] {
+        color: var(--ink);
+      }
+      #scope button::first-letter {
+        text-transform: uppercase;
+      }
+      #scope button small {
+        font-size: 12px;
+      }
+      #gravity .insight .cause {
+        padding: 10px 0;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        text-align: left;
+        border: 0;
+        border-block: 1px solid var(--line);
+        border-radius: 0;
+        font-size: 14px;
+        color: var(--ink);
+        width: 100%;
+      }
+      #gravity .insight .cause span {
+        flex: 1;
+      }
+      #gravity .insight .cause small {
+        display: block;
+        font-size: 12px;
+        font-weight: 500;
+      }
+      #gravity .insight .cause:hover {
+        background: var(--wash);
+      }
+      #gravity .insight .cause i {
+        font-size: 19px;
+        color: var(--blue);
+        font-style: normal;
+      }
+      .insight .cause + .ranking.cut {
+        border-top: none;
+        padding-top: 0;
+      }
+      #gravity .matrix-grid .heat-head-name {
+        min-width: 74px;
+        white-space: normal;
+        line-height: 1.25;
+        max-width: 152px;
+        padding: 5px;
+        background: white;
+        font-weight: 650;
+        color: #3c556b;
+      }
+      #gravity .matrix-grid .heat-head-name:hover,
+      #gravity .matrix-grid .heat-head-name[aria-pressed='true'] {
+        color: var(--blue);
+        background: #e5effd;
+      }
+      #gravity .matrix-grid .heat-label {
+        font-weight: 500;
+      }
+      #gravity .matrix-grid .heat-label[aria-pressed='true'] {
+        background: var(--wash);
+        color: var(--blue);
+        font-weight: 700;
+      }
+      #gravity .matrix-grid button {
+        min-height: 27px;
+      }
+      #gravity .matrix-grid .heat-label {
+        max-width: clamp(130px, 20vw, 300px);
+      }
+      #gravity .heat-label small {
+        padding: 0 5px 0 0;
+        font-size: 11px;
+      }
+      #gravity .heat-note {
+        min-height: 38px;
+      }
+      #gravity .heat-head small {
+        gap: 6px;
+      }
+      #gravity .matrix-grid .activeCell {
+        box-shadow: inset 0 0 0 2px #175ec7;
+      }
+      .heat-scroll {
+        max-height: 485px;
+      }
+      .matrix-grid .heat-head-name,
+      .heat-scroll .from {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+      }
+      .heat-scroll .from {
+        color: #496176;
+        align-content: center;
+        font-size: 13px;
+        background: white;
+        left: 0;
+        z-index: 3;
+      }
+      #gravity .sequence {
+        margin: 15px 0;
+        list-style: none;
+        padding-left: 0;
+      }
+      .sequence li {
+        position: relative;
+        display: flex;
+        align-items: start;
+        gap: 14px;
+        padding: 0 0 15px;
+      }
+      .sequence li::before {
+        content: '';
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--blue);
+        margin: 7px 0 0 4px;
+        flex-shrink: 0;
+      }
+      .sequence li:not(:last-child)::after {
+        content: '';
+        width: 2px;
+        position: absolute;
+        left: 8px;
+        top: 19px;
+        bottom: -4px;
+        background: #a5c2eb;
+      }
+      .sequence button {
+        text-align: left;
+        padding: 2px 0;
+        background: transparent;
+        font-size: 14px;
+        min-height: 26px;
+        border: 0;
+      }
+      .sequence li:last-child::before {
+        border-radius: 1px;
+        transform: rotate(45deg);
+        background: #137866;
+      }
+      #gravity .sequence li small {
+        display: block;
+        font-weight: 450;
+      }
+      #filters-toggle {
+        display: none;
+      }
+      #gravity .pulse {
+        border-top: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding-top: 12px;
+      }
+      #gravity .pulse div {
+        flex: 1;
+        text-align: center;
+      }
+      #gravity .pulse div b {
+        display: block;
+        font-size: 20px;
+      }
+      #gravity .pulse div small {
+        font-size: 12px;
+      }
+      #gravity .matrix-grid .heat-number {
+        color: var(--ink);
+      }
+      @media (max-width: 1220px) {
+        body.big .toolbar input[type='search'] {
+          flex-basis: 185px;
+        }
+        header {
+          gap: 10px;
+          padding-inline: 1.6vw;
+        }
+        nav button {
+          padding-inline: 7px;
+          font-size: 13px;
+        }
+        header select {
+          max-width: min(265px, 100%);
+        }
+      }
+      @media (max-width: 935px) {
+        header nav {
+          order: 3;
+          width: 100%;
+          gap: 3px;
+        }
+        header .cluster {
+          margin-left: auto;
+        }
+        .insight .actions {
+          grid-column: 1;
+        }
+        .insight .ranking {
+          grid-row: 1/5;
+        }
+        .insight .actions,
+        .insight > .smaller {
+          grid-column: 1;
+        }
+        .insight > .pulse {
+          grid-row: auto;
+        }
+        body.big #filters-toggle {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--blue);
+          margin-left: auto;
+          border: 1px solid var(--line);
+        }
+        body.big:not(.filter-open) .toolbar {
+          display: none;
+        }
+        body.big #scope {
+          width: 100%;
+        }
+        #scope .scope-note {
+          width: auto;
+        }
+        body.big .toolbar input[type='search'] {
+          flex-basis: 100%;
+        }
+      }
+      @media (max-width: 640px) {
+        header {
+          padding: 9px;
+          gap: 8px;
+        }
+        .brand {
+          font-size: 17px;
+          gap: 5px;
+        }
+        .brand svg {
+          width: 19px;
+        }
+        header .cluster {
+          max-width: 100%;
+          width: auto;
+          flex: 1;
+          justify-content: end;
+          min-width: 0;
+          gap: 3px;
+        }
+        header select {
+          min-width: 0;
+          font-size: 12px;
+          padding: 4px 1px;
+          min-height: 32px;
+          width: auto;
+        }
+        header nav {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 1px;
+        }
+        header nav button {
+          min-height: 32px;
+          padding: 3px;
+        }
+        .terrain .pin span {
+          font-size: 12px;
+        }
+        .terrain .pin[aria-pressed='true'] span {
+          display: block;
+        }
+        #scope {
+          font-size: 12px;
+        }
+        #scope button {
+          font-size: 12px;
+          padding: 4px 5px;
+        }
+        #scope .scope-note {
+          font-size: 12px;
+        }
+        #gravity .matrix-grid .heat-label {
+          max-width: 115px;
+        }
+      }
+      #gravity .matrix-grid {
+        min-width: 0;
+      }
+      #gravity .matrix-grid .heat-head-name {
+        max-width: none;
+      }
+      #gravity .matrix-grid button {
+        min-width: 0;
+      }
+      #gravity .matrix-grid .heat-label {
+        width: 100%;
+      }
+      .terrain .pin span {
+        pointer-events: auto;
+      }
+      .terrain .pin.ghost[aria-pressed='true'] {
+        opacity: 1;
+      }
+      #gravity .insight .outside {
+        background: #fff1d1;
+        color: #804606;
+        padding: 3px 5px;
+        margin: 3px 0;
+        font-weight: 600;
+      }
+      #gravity .insight .rank-jump {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        background: #edf5ff;
+        color: #134498;
+        border: 0;
+        font-size: 13px;
+        font-weight: 500;
+        text-align: left;
+        padding: 8px 12px;
+      }
+      #gravity .rank-jump span {
+        flex: 1;
+      }
+      #gravity .rank-jump:hover {
+        background: #dbeaff;
+      }
+      #gravity .rank-jump b {
+        display: block;
+      }
+      #gravity .heat-scroll:focus-visible {
+        outline: 3px solid #e68100;
+      }
+      #gravity .heat-number {
+        position: sticky;
+        top: 0;
+        background: white;
+      }
+      #gravity .matrix-grid .heat-label:focus-visible,
+      #gravity .matrix-grid button:focus-visible {
+        outline-offset: -3px;
+      }
+      #gravity .matrix-grid button.hot:focus-visible {
+        outline-color: #ffbd62;
+      }
+      #gravity .matrix-grid button.lit {
+        box-shadow: inset 0 0 0 2px #4698fe;
+      }
+      #gravity .pin.lit b {
+        outline: 3px solid #a7d9ff;
+        outline-offset: 4px;
+      }
+      #gravity .pin.lit {
+        opacity: 1;
+      }
+      #gravity .terrain .pin.lit span {
+        display: block;
+      }
+      #gravity .map-foot .direction {
+        margin-left: auto;
+      }
+      #gravity .ranking button:hover {
+        background: #f4f8fc;
+      }
+      @media (min-width: 936px) {
+        body.big .toolbar #reset {
+          padding: 6px 8px;
+          font-size: 14px;
+        }
+        body.big .toolbar #search {
+          min-width: 120px;
+          flex: 1 1 140px;
+          max-width: 320px;
+        }
+      }
+      @media (max-width: 640px) {
+        #gravity .map-foot .direction {
+          margin: 0;
+        }
+        .terrain .pin[aria-pressed='true'] span {
+          max-height: 58px;
+          overflow: hidden;
+        }
+      }
     </style>
   </head>
   <body>
@@ -935,7 +1920,7 @@
     <main>
       <section id="intent"></section>
       <section id="plans" aria-label="Recorded plan comparisons"></section>
-      <section class="surface toolbar" aria-label="Filter work">
+      <section id="filters-panel" class="surface toolbar" aria-label="Filter work">
         <input id="search" type="search" aria-label="Search work" placeholder="Search work or ID" />
         <div id="facets" class="facets"></div>
         <span id="count"></span><button id="reset">Clear filters</button>
@@ -975,7 +1960,7 @@
           .replaceAll('<', '&lt;')
           .replaceAll('>', '&gt;')
           .replaceAll('"', '&quot;');
-      const modes = ['Atlas', 'Roadmap', 'Workbench', 'Ledger', 'Work log'];
+      const modes = ['Atlas', 'Roadmap', 'Workbench', 'Ledger', 'Work log', 'Overview'];
       const facets = { owner: 'Owner', tag: 'Tags', status: 'Status', priority: 'Priority', type: 'Type' };
       const filters = new Map(Object.keys(facets).map((k) => [k, new Set()]));
       const values = (w, k) => {
@@ -990,7 +1975,7 @@
         ambiguous,
         children,
         selected,
-        mode = 0,
+        mode = 5,
         pair = [],
         removed = new Set(),
         matches,
@@ -1121,6 +2106,628 @@
         });
         return direct + plans.join('');
       }
+      let lens = 'direct';
+      const masses = { direct: 'Direct', reach: 'Downstream', calls: 'Activity' };
+      let landscape = [];
+      function pathsFrom(start) {
+        const distances = new Map([[start, 0]]);
+        for (const [id, d] of distances)
+          for (const child of children.get(id)) if (!distances.has(child)) distances.set(child, d + 1);
+        distances.delete(start);
+        return distances;
+      }
+      function analyze() {
+        landscape = snapshot.items.map((item, index) => {
+          const id = key(item),
+            paths = pathsFrom(id);
+          const calls = item.runs?.flatMap((run) => run.events).length;
+          return {
+            item,
+            index,
+            id,
+            paths,
+            direct: children.get(id).length,
+            reach: paths.size,
+            calls: calls || null,
+          };
+        });
+        lens = landscape.some((d) => d.direct)
+          ? 'direct'
+          : landscape.some((d) => d.calls)
+            ? 'calls'
+            : 'direct';
+      }
+      function ranked() {
+        return [...landscape].sort(
+          (a, b) => (b[lens] ?? -1) - (a[lens] ?? -1) || b.direct - a.direct || a.index - b.index,
+        );
+      }
+      function scopeInfo() {
+        const status = optionsForStatus(snapshot.items);
+        const buttons =
+          status.length <= 4
+            ? status
+                .map(
+                  ({ value, count }, i) =>
+                    '<button data-status="' +
+                    i +
+                    '" aria-pressed="' +
+                    filters.get('status').has(value) +
+                    '">' +
+                    show(value) +
+                    ' <b>' +
+                    count +
+                    '</b></button>',
+                )
+                .join('')
+            : '';
+        return (
+          '<span class="scope-note">' +
+          (snapshot.synthetic ? 'Synthetic · ' : '') +
+          '<b>' +
+          landscape.length +
+          '</b> ' +
+          (snapshot.total != null ? 'of ' + snapshot.total + ' items in view' : 'items in slice') +
+          '</span>' +
+          buttons +
+          '<button id="filters-toggle" aria-controls="filters-panel" aria-expanded="' +
+          document.body.classList.contains('filter-open') +
+          '">Filters · ' +
+          matches.length +
+          '</button>'
+        );
+      }
+      function matrix(items, picked) {
+        const palette = ['#edf3f8', '#cce7ed', '#79c6c7', '#207e88', '#10565e'];
+
+        const names = items.map((d) => displayName(d.item));
+        const leader = items.filter((d) => d.direct > 0);
+        if (lens === 'calls' || !leader.length) return activityGrid(items);
+        const levels = ['No link', '4+ steps', '3 steps', '2 steps', 'Direct'];
+        const cols = leader
+          .map(
+            (d) =>
+              '<button class="heat-head-name" data-pick="' +
+              d.index +
+              '" aria-pressed="' +
+              (d === picked) +
+              '">' +
+              esc(displayName(d.item)) +
+              '</button>',
+          )
+          .join('');
+        const row = items
+          .map((end, j) => {
+            const label = names[j];
+            return (
+              '<button class="heat-label" data-pick="' +
+              end.index +
+              '" title="' +
+              esc(label) +
+              '" aria-pressed="' +
+              (end === picked) +
+              '">' +
+              esc(label) +
+              '</button>' +
+              leader
+                .map((d) => {
+                  const dist = d.paths.get(end.id);
+                  const level = dist ? Math.max(1, 5 - dist) : 0;
+                  const message =
+                    displayName(d.item) +
+                    (d === end
+                      ? ' · Same item'
+                      : !dist
+                        ? ' · No recorded path to ' + label
+                        : ' → ' + label + ' · ' + dist + (dist === 1 ? ' step' : ' steps'));
+                  return (
+                    '<button class="' +
+                    (level >= 3 ? 'hot ' : '') +
+                    (end === picked && level ? 'activeCell' : '') +
+                    '" data-cell="' +
+                    esc(message) +
+                    '" aria-label="' +
+                    esc(message) +
+                    '" title="' +
+                    esc(message) +
+                    '" data-pick="' +
+                    end.index +
+                    '" style="background:' +
+                    palette[level] +
+                    '">' +
+                    (d === end ? '—' : dist || '') +
+                    '</button>'
+                  );
+                })
+                .join('')
+            );
+          })
+          .join('');
+        return (
+          '<div class="heat-head"><h2>Dependency heat map</h2><small>Longer path ' +
+          palette
+            .slice(1)
+            .map((c, i) => '<i style="background:' + c + '" title="' + levels[i + 1] + '"></i>')
+            .join('') +
+          ' Direct</small></div><p class="sub">Read across a row to see its prerequisites. Each number counts steps.</p><div class="heat-scroll" tabindex="0" role="region" aria-label="Scrollable heat map"><div class="matrix-grid" style="grid-template-columns:clamp(125px,20vw,285px) repeat(' +
+          leader.length +
+          ',minmax(90px,1fr))"><div class="from">Depends on →</div>' +
+          cols +
+          row +
+          '</div></div><p class="heat-note" id="cell-info">Blank cells have no recorded path. A dash marks the same item.</p>'
+        );
+      }
+      function activityGrid(items) {
+        const hours = new Map();
+        for (const d of items)
+          for (const run of d.item.runs ?? [])
+            for (const event of run.events) {
+              const day = event.startedAt.slice(0, 10),
+                hour = Number(event.startedAt.slice(11, 13));
+              if (!hours.has(day))
+                hours.set(
+                  day,
+                  Array.from({ length: 24 }, () => []),
+                );
+              hours.get(day)[hour].push({ event, d });
+            }
+        if (!hours.size)
+          return '<h2>Recorded activity</h2><p class="sub">No call records supplied. Activity is unknown.</p>';
+        const max = Math.max(...[...hours.values()].flat().map((list) => list.length));
+        const ticks = Array.from(
+          { length: 24 },
+          (_, i) =>
+            '<small class="heat-number">' + (i % 3 === 0 ? String(i).padStart(2, '0') : '') + '</small>',
+        ).join('');
+        return (
+          '<div class="heat-head"><h2>Calls by hour</h2><small>UTC · model and tool calls</small></div><div class="heat-scroll" tabindex="0" role="region" aria-label="Scrollable heat map"><div class="matrix-grid" style="grid-template-columns:105px repeat(24,minmax(25px,1fr))"><small>Date</small>' +
+          ticks +
+          [...hours.keys()]
+            .sort()
+            .map(
+              (day) =>
+                '<small class="heat-label">' +
+                day +
+                '</small>' +
+                hours
+                  .get(day)
+                  .map((list, hour) => {
+                    const n = list.length;
+                    if (!n) return '<span style="background:#eef3f8" title="No records"></span>';
+                    const info =
+                      day +
+                      ' · ' +
+                      hour +
+                      ':00 UTC · ' +
+                      n +
+                      ' calls · ' +
+                      [...new Set(list.map((x) => displayName(x.d.item)))].join(', ');
+                    return (
+                      '<button style="background:' +
+                      (n / max > 0.6 ? '#106571;color:white' : '#98d5d6') +
+                      '" title="' +
+                      esc(info) +
+                      '" aria-label="' +
+                      esc(info) +
+                      '" data-cell="' +
+                      esc(info) +
+                      '" data-hour="' +
+                      day +
+                      'T' +
+                      String(hour).padStart(2, '0') +
+                      '">' +
+                      n +
+                      '</button>'
+                    );
+                  })
+                  .join(''),
+            )
+            .join('') +
+          '</div></div><p class="heat-note" id="cell-info">Blank hours have no reports. Choose a colored hour to see the work.</p><div id="hour-items"></div>'
+        );
+      }
+      function overview(w) {
+        const items = ranked(),
+          picked = items.find((x) => x.item === w),
+          value = picked[lens],
+          hasCalls = items.some((d) => d.calls);
+        const units =
+          lens === 'direct' ? 'direct dependent' : lens === 'reach' ? 'downstream item' : 'recorded call';
+        const max = Math.max(1, ...items.map((d) => d[lens] ?? 0));
+        const ranks = items.filter((d) => d[lens] > 0).slice(0, 4);
+        const furthest = [...landscape].sort((a, b) => b.reach - a.reach || b.direct - a.direct)[0];
+        const jump =
+          lens === 'direct' && furthest.reach > max
+            ? '<button class="rank-jump" data-reach="' +
+              furthest.index +
+              '"><span><b>Furthest reach · ' +
+              furthest.reach +
+              ' items</b>' +
+              esc(displayName(furthest.item)) +
+              '</span> →</button>'
+            : '';
+        const actions =
+          lens === 'calls'
+            ? '<button class="primary" data-view="4">Work log →</button>'
+            : '<button class="primary" data-view="0">Trace links →</button>';
+        const targets = [
+          ...new Set([
+            ...outcome.targets,
+            ...(outcome.required ?? []),
+            ...(outcome.plans ?? []).map((p) => p.work),
+          ]),
+        ];
+        const linked = targets.filter((t) => picked.paths.has(t) || picked.id === t);
+        const relation = (first) =>
+          first === picked.id
+            ? 'Selected work'
+            : picked.paths.has(first)
+              ? picked.paths.get(first) + ' step' + (picked.paths.get(first) === 1 ? '' : 's') + ' downstream'
+              : 'No path from selection';
+        const dependents = children.get(picked.id);
+        const route = [];
+        const cursor = new Map([[picked.id, null]]);
+        for (const [id] of cursor) {
+          if (targets.includes(id)) {
+            for (let a = id; a; a = cursor.get(a)) route.unshift(a);
+            break;
+          }
+          for (const a of children.get(id)) if (!cursor.has(a)) cursor.set(a, id);
+        }
+        const sample =
+          route.length > 1
+            ? '<div class="eyebrow" style="margin-top:16px">Shortest path to linked work</div><ol class="sequence">' +
+              route
+                .map(
+                  (id) =>
+                    '<li><button data-pick="' +
+                    snapshot.items.indexOf(byId.get(id)) +
+                    '">' +
+                    workName(id) +
+                    '</button></li>',
+                )
+                .join('') +
+              '</ol>'
+            : '';
+        const first = w.requires[0];
+        const reported = w.runs?.flatMap((r) => r.events) ?? [];
+        const why =
+          lens === 'calls' && reported.length
+            ? '<div class="pulse">' +
+              ['model', 'tool', 'failed']
+                .map(
+                  (k) =>
+                    '<div><b>' +
+                    reported.filter((e) => (k === 'failed' ? e.outcome === 'failed' : e.kind === k)).length +
+                    '</b><small>' +
+                    (k === 'failed' ? 'Failed' : k === 'model' ? 'Model calls' : 'Tool calls') +
+                    '</small></div>',
+                )
+                .join('') +
+              '</div>'
+            : first
+              ? '<button class="cause" data-pick="' +
+                snapshot.items.indexOf(byId.get(first)) +
+                '"><span><small>Depends on</small>' +
+                workName(first) +
+                (w.requires.length > 1 ? ' + ' + (w.requires.length - 1) : '') +
+                '</span><i>↗</i></button>'
+              : '';
+
+        const explanation =
+          lens === 'calls'
+            ? picked.calls
+              ? w.runs.length + ' recorded run' + (w.runs.length === 1 ? '' : 's') + ' · model and tool calls'
+              : 'No call records supplied'
+            : lens === 'direct'
+              ? picked.reach +
+                ' downstream in total · ' +
+                w.requires.length +
+                ' prerequisite' +
+                (w.requires.length === 1 ? '' : 's')
+              : dependents.length + ' direct · ' + (picked.reach - dependents.length) + ' indirect only';
+        return `<section id="gravity" aria-label="Project overview">
+        <div class="field">
+         <div class="map-head"><div><svg viewBox="0 0 28 28" fill="none" stroke="#7cd7e2" stroke-width="1.45" aria-hidden="true"><ellipse cx="14" cy="12" rx="12" ry="7"/><path d="M2 12Q4 25 14 25T26 12M5 16Q14 24 23 16"/><ellipse cx="14" cy="12" rx="6" ry="3.5"/></svg><h2>${lens === 'calls' ? 'Activity map' : 'Dependency gravity'}</h2></div>
+         <div class="map-buttons" aria-label="Map measure">${Object.keys(masses)
+           .filter((m) => m !== 'calls' || hasCalls)
+           .map(
+             (m) =>
+               '<button data-lens="' + m + '" aria-pressed="' + (lens === m) + '">' + masses[m] + '</button>',
+           )
+           .join('')}</div></div>
+         <div class="terrain" id="terrain" role="group" aria-label="Choose work on the map"><canvas aria-hidden="true"></canvas></div>
+         <div class="map-foot">${['open', 'blocked', 'deferred']
+           .filter((s) => items.some((d) => d.item.status === s))
+           .map((s) => '<span><i class="' + s + '"></i>' + s[0].toUpperCase() + s.slice(1) + '</span>')
+           .join(
+             '',
+           )}${items.some((d) => !['open', 'blocked', 'deferred'].includes(d.item.status)) ? '<span><i class="other"></i>Other or unknown</span>' : ''}${lens !== 'calls' && ranks.length ? '<span class="direction">Prerequisite → dependent</span>' : ''}<span>${ranks.length ? 'Deeper wells · more ' + units + 's' : 'No work dependencies in this slice'}${visible.size !== items.length ? ' · dimmed outside filter' : ''}</span></div>
+        </div>
+        <div class="insight">
+          <div><div class="gravity-row"><span class="eyebrow">Selected work</span>${badge(w)}</div><h2 style="margin-top:9px">${esc(displayName(w))}</h2>${visible.has(selected) ? '' : '<small class="outside">Outside filter</small>'}</div>
+          <div><div class="impact"><strong>${value ?? '?'}</strong><span>${units}${value === 1 ? '' : 's'}</span></div><p class="smaller">${esc(explanation)}</p></div>
+          ${why}
+          ${ranks.length ? `<div class="ranking cut"><span class="eyebrow">${lens === 'calls' ? 'Most calls' : 'Most depended on'} · full slice</span>${ranks.map((d) => `<button data-pick="${d.index}" aria-pressed="${d === picked}" title="${esc(displayName(d.item))}"><span>${esc(displayName(d.item))}</span><b>${d[lens]}</b><i style="--amount:${(100 * d[lens]) / max}%"></i></button>`).join('')}</div>` : '<p class="smaller">No outgoing links recorded.</p>'}
+          ${jump}<div class="actions">${actions}${pair.length ? '<button data-view="2">Test a change</button>' : '<button data-view="1">Roadmap</button>'}</div>
+        </div>
+        <div class="matrix">${matrix(items, picked)}</div>
+        <div class="destinations"><h2>Outcome links</h2>${targets.length ? `<p>${linked.length} of ${targets.length} linked items in reach</p>` : '<p>No linked work supplied.</p>'}
+         ${targets.map((t) => `<button class="target" data-pick="${snapshot.items.indexOf(byId.get(t))}">${workName(t)}<small>${outcome.targets.includes(t) ? 'Candidate' : 'Required'} · ${relation(t)}</small></button>`).join('')}
+         ${sample}<small>Connections alone don’t establish delivery.</small>
+        </div></section>`;
+      }
+      // First the highest fan-out nodes, then their neighbors. Keep the same
+      // coordinates through filtering and selection. No force simulation jitter.
+      function drawField() {
+        const el = $('terrain');
+        if (!el) return;
+        const W = el.clientWidth,
+          H = el.clientHeight;
+        if (!W || !H) return;
+        const canvas = el.firstElementChild,
+          c = canvas.getContext('2d');
+        const scale = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = Math.round(W * scale);
+        canvas.height = Math.round(H * scale);
+        c.scale(scale, scale);
+        const all = [...landscape].sort(
+            (a, b) => b.direct - a.direct || (b.calls ?? 0) - (a.calls ?? 0) || a.index - b.index,
+          ),
+          max = Math.max(1, ...all.map((d) => d[lens] ?? 0));
+        const mobile = W < 590;
+        const stops =
+          all.length < 4
+            ? [
+                [0.36, 0.41],
+                [0.72, 0.43],
+                [0.5, 0.78],
+              ]
+            : all.length < 7
+              ? [
+                  [0.35, 0.4],
+                  [0.69, 0.4],
+                  [0.5, 0.16],
+                  [0.21, 0.78],
+                  [0.79, 0.78],
+                  [0.5, 0.81],
+                ]
+              : [
+                  [0.48, 0.36],
+                  [0.21, 0.45],
+                  [0.77, 0.45],
+                  [0.324, 0.16],
+                  [0.65, 0.75],
+                  [0.13, 0.19],
+                  [0.52, 0.13],
+                  [0.74, 0.17],
+                  [0.89, 0.32],
+                  [0.88, 0.67],
+                  [0.39, 0.84],
+                  [0.18, 0.78],
+                  [0.613, 0.44],
+                  [0.11, 0.6],
+                  [0.56, 0.88],
+                ];
+        const cols = Math.ceil(Math.sqrt(((all.length * W) / H) * 0.75)),
+          rows = Math.ceil(all.length / cols);
+        const points = all.map((d, i) => {
+          const grid = all.length > stops.length;
+          const [u, v] = grid ? [((i % cols) + 0.5) / cols, (Math.floor(i / cols) + 0.35) / rows] : stops[i];
+          const mass = Math.sqrt((d[lens] ?? 0) / max),
+            x = W * u,
+            y = H * v;
+          const radius = grid
+            ? Math.min(W / cols, H / rows) * 0.76
+            : Math.min(W * 0.174, H * 0.38) * (0.34 + mass * 0.73);
+          const depth = mass * (grid ? (H / rows) * 0.22 : H * 0.24);
+          return { ...d, x, y, u, v, radius, depth, mass, py: y + depth };
+        });
+        const tone = (d) =>
+          new Map([
+            ['open', '#4de4c1'],
+            ['blocked', '#ffbb5f'],
+            ['deferred', '#d1adff'],
+          ]).get(d.item.status) ?? '#b8dafa';
+        // A regularly sampled surface bends down toward each local peak. Depth
+        // is proportional to the square root of its value relative to this map.
+        const wells = points.filter((d) => d.mass);
+        const bg = c.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#091e33');
+        bg.addColorStop(0.5, '#102e47');
+        bg.addColorStop(1, '#091e33');
+        c.fillStyle = bg;
+        c.fillRect(0, 0, W, H);
+        const line = (a, b, color, width = 1) => {
+          c.beginPath();
+          c.moveTo(...a);
+          c.lineTo(...b);
+          c.lineWidth = width;
+          c.strokeStyle = color;
+          c.stroke();
+        };
+        const distort = (x, y) => {
+          let bend = 0,
+            heat = 0;
+          for (const p of wells) {
+            const dx = (x - p.x) / p.radius,
+              dy = (y - p.y) / (p.radius * 0.61);
+            const k = Math.exp(-1.35 * (dx * dx + dy * dy));
+            bend += k * p.depth;
+            heat = Math.max(heat, k * p.mass);
+          }
+          return [x, y + bend, heat];
+        };
+        const step = Math.max(13, W / 64),
+          width = Math.ceil(W / step) + 2,
+          height = Math.ceil(H / (step * 0.57)) + 4;
+        let prev = [];
+        for (let j = -4; j <= height; j++) {
+          const row = [];
+          for (let i = -3; i <= width; i++) {
+            const y = j * step * 0.57;
+            const a = distort(i * step + (y / H - 0.5) * (i * step - W / 2) * 0.09, y);
+            const last = row.at(-1),
+              up = prev[row.length];
+            const opacity = 0.135 + 0.48 * a[2];
+            if (last) line(last, a, 'rgba(92,191,223,' + opacity + ')', 0.78);
+            if (up) line(up, a, 'rgba(92,191,223,' + opacity + ')', 0.78);
+            row.push(a);
+          }
+          prev = row;
+        }
+        for (const p of wells) {
+          c.save();
+          const t = tone(p);
+          c.translate(p.x, p.y + p.depth * 0.53);
+          c.scale(1, 0.84);
+          const glow = c.createRadialGradient(0, 0, 0, 0, 0, p.radius * 1.34);
+          glow.addColorStop(0, t + '4a');
+          glow.addColorStop(0.55, t + '19');
+          glow.addColorStop(1, t + '00');
+          c.fillStyle = glow;
+          c.fillRect(-2 * p.radius, -2 * p.radius, p.radius * 4, p.radius * 4);
+          c.restore();
+          for (let j = 20; j >= 2; j--) {
+            const r = (p.radius * j) / 16;
+            const z = p.depth * Math.exp(-1.35 * (r / p.radius) ** 2);
+            c.strokeStyle = t;
+            c.globalAlpha = 0.48 - j * 0.017;
+            c.lineWidth = j % 4 ? 1 : 1.5;
+            c.beginPath();
+            c.ellipse(p.x, p.y + z, r, r * 0.57, 0, 0, Math.PI * 2);
+            c.stroke();
+          }
+          c.globalAlpha = 1;
+        }
+        const lookup = new Map(points.map((p) => [p.id, p]));
+        if (lens !== 'calls')
+          for (const end of points)
+            for (const id of end.item.requires) {
+              const from = lookup.get(id),
+                active = from.id === selected || end.id === selected;
+              if (!active && points.length > 25) continue;
+              const dx = end.x - from.x,
+                dy = end.py - from.py;
+              const xx = (end.x + from.x) / 2 + dy * 0.12,
+                yy = (end.py + from.py) / 2 - dx * 0.12;
+              c.beginPath();
+              c.moveTo(from.x, from.py);
+              c.quadraticCurveTo(xx, yy, end.x, end.py);
+              c.lineWidth = active ? 1.65 : 1;
+              c.strokeStyle = active ? '#b4dcffbf' : '#a6cbe669';
+              c.stroke();
+              if (active) {
+                const t = 0.73,
+                  u = 1 - t;
+                c.save();
+                c.translate(
+                  u * u * from.x + 2 * t * u * xx + t * t * end.x,
+                  u * u * from.py + 2 * t * u * yy + t * t * end.py,
+                );
+                c.rotate(
+                  Math.atan2(u * (yy - from.py) + t * (end.py - yy), u * (xx - from.x) + t * (end.x - xx)),
+                );
+                c.beginPath();
+                c.moveTo(5, 0);
+                c.lineTo(-4, -4);
+                c.lineTo(-4, 4);
+                c.closePath();
+                c.fillStyle = '#d2eaff';
+                c.fill();
+                c.restore();
+              }
+            }
+        const keep = el.querySelector(':focus')?.dataset.pick;
+        el.querySelectorAll('button').forEach((b) => b.remove());
+        const boxes = [];
+        // Label high-impact items first. A small screen reveals the other
+        // names on focus or tap, with the same work in the text ledger.
+        const priority = [...points].sort((a, b) => Number(b.id === selected) - Number(a.id === selected));
+        for (const d of priority) {
+          const value = d[lens],
+            chosen = selected === d.id;
+          const label = displayName(d.item);
+          const size = value ? Math.round(20 + 21 * d.mass) : 12;
+          const width = Math.min(W * 0.39, W < 760 ? 142 : 175, d.x * 2 - 6, (W - d.x) * 2 - 6);
+          const lift = size / 2 + (chosen ? 13 : 6);
+          const pin = document.createElement('button');
+          pin.className = 'pin' + (visible.has(d.id) ? '' : ' ghost');
+          pin.dataset.pick = d.index;
+          pin.dataset.item = d.id;
+          pin.dataset.status = d.item.status ?? 'other';
+          pin.setAttribute('aria-pressed', String(chosen));
+          pin.setAttribute(
+            'aria-label',
+            label +
+              ' · ' +
+              (d.item.status ?? 'Status unknown') +
+              ' · ' +
+              (value ?? 'Unknown') +
+              ' ' +
+              masses[lens] +
+              outsideText(d.id),
+          );
+          pin.title = pin.getAttribute('aria-label');
+          pin.style.cssText =
+            'left:' +
+            d.x +
+            'px;top:' +
+            d.py +
+            'px;--tone:' +
+            tone(d) +
+            ';--lift:' +
+            lift +
+            'px;--caption:' +
+            Math.max(32, width) +
+            'px';
+          pin.innerHTML =
+            '<b style="width:' +
+            size +
+            'px;height:' +
+            size +
+            'px"><em>' +
+            (value || '') +
+            '</em></b><span>' +
+            esc(displayName(d.item)) +
+            '</span>';
+          el.append(pin);
+          const span = pin.lastElementChild;
+          const h = span.offsetHeight + 5,
+            l = d.x - span.offsetWidth / 2 - 3,
+            r = d.x + span.offsetWidth / 2 + 3;
+          const acceptable = (north) => {
+            const y = north ? d.py - lift - h : d.py + lift;
+            if (
+              y < 0 ||
+              y + h > H ||
+              points.some(
+                (q) => q !== d && q.x > l - 14 && q.x < r + 14 && q.py > y - 15 && q.py < y + h + 15,
+              )
+            )
+              return false;
+            if (boxes.some((b) => l < b.r && r > b.l && y < b.y + b.h && y + h > b.y)) return false;
+            boxes.push({ l, r, y, h });
+            return true;
+          };
+          const upper = d.py > H * 0.83 || d.v < 0.26;
+          if (chosen && mobile && points.length > 6) {
+            pin.classList.toggle('north', d.py > H * 0.43);
+            continue;
+          }
+          if (chosen && d.py < H * 0.78 && acceptable(false)) continue;
+          if ((!mobile || d.mass || chosen) && acceptable(upper)) pin.classList.toggle('north', upper);
+          else if ((!mobile || d.mass || chosen) && acceptable(!upper)) pin.classList.toggle('north', !upper);
+          else {
+            pin.classList.toggle('north', d.py > H * 0.6);
+            pin.classList.add('quiet');
+          }
+        }
+        if (keep) el.querySelector('[data-pick="' + keep + '"]')?.focus({ preventScroll: true });
+      }
+      const outsideText = (id) => (visible.has(id) ? '' : ' · Outside filter');
+      const fieldSize = new ResizeObserver(() => drawField());
+
       function load(saved) {
         const prior = snapshot?.profile === '0.2' ? selected : undefined;
         snapshot = snapshots[$('date').selectedIndex];
@@ -1129,11 +2736,17 @@
         children = new Map(snapshot.items.map((w) => [key(w), []]));
         for (const w of snapshot.items) for (const p of w.requires) children.get(p).push(key(w));
         selected = null;
-        mode = 0;
+        analyze();
+        if (mode !== 5) mode = 0;
         clearFilters();
         removed.clear();
         const retained = snapshot.profile === '0.2' && byId.has(prior);
-        select(retained ? prior : (snapshot.focus ?? key(snapshot.items[0])));
+        select(
+          retained
+            ? prior
+            : ((mode === 5 && landscape.some((d) => d[lens]) ? ranked()[0]?.id : snapshot.focus) ??
+                key(snapshot.items[0])),
+        );
         const outcomes = snapshot.outcomes ?? [];
         $('outcome').hidden = outcomes.length < 2;
         $('outcome').innerHTML = outcomes
@@ -1409,9 +3022,11 @@
       function runEntry(run, open) {
         return `<details class="run" ${open ? 'open' : ''}>
     <summary><span>${esc(run.title)}${interval(run)}</span>${resultBadge(run.outcome)}</summary>
-    ${run.events.length
-      ? `<ol class="calls" aria-label="Calls in ${esc(run.title)}">${run.events.map(callRow).join('')}</ol>`
-      : '<p class="note">No call details supplied. Token usage is unknown.</p>'}
+    ${
+      run.events.length
+        ? `<ol class="calls" aria-label="Calls in ${esc(run.title)}">${run.events.map(callRow).join('')}</ol>`
+        : '<p class="note">No call details supplied. Token usage is unknown.</p>'
+    }
     <p class="run-source sub">Run · <code>${esc(run.id)}</code> · Source · ${esc(run.source)} · Revision · <code>${esc(run.revision)}</code></p></details>`;
       }
       function callOptions(calls, kind, label) {
@@ -1426,7 +3041,9 @@
         for (const run of $('work-log').querySelectorAll('.run')) {
           const before = shown;
           for (const call of run.querySelectorAll('.call')) {
-            call.hidden = Boolean((kind && kind !== call.dataset.kind) || (name && name !== call.dataset.name));
+            call.hidden = Boolean(
+              (kind && kind !== call.dataset.kind) || (name && name !== call.dataset.name),
+            );
             if (!call.hidden) shown++;
           }
           run.hidden = Boolean(kind && shown === before);
@@ -1459,9 +3076,13 @@
     <div class="log-totals"><h3>Recorded for this item · ${counts.join(' · ')}</h3>
     ${tokens(models)}
     <p class="sub">${coverage}${models.length ? 'Input includes cache reads and writes. Filtering keeps item totals unchanged. ' : ''}History is partial. Completion and readiness are unknown.</p></div>
-    ${calls.length ? `<div class="row log-filter"><label>Show <select id="call-filter" aria-label="Show calls by model or tool"><option>All calls</option>
+    ${
+      calls.length
+        ? `<div class="row log-filter"><label>Show <select id="call-filter" aria-label="Show calls by model or tool"><option>All calls</option>
     ${callOptions(calls, 'model', 'Models')}${callOptions(calls, 'tool', 'Tools')}</select></label>
-    <small id="call-count" role="status">${calls.length} of ${calls.length} calls</small></div>` : ''}
+    <small id="call-count" role="status">${calls.length} of ${calls.length} calls</small></div>`
+        : ''
+    }
     ${runs.map((run, i) => runEntry(run, i === runs.length - 1)).join('')}</div>`;
       }
       function details(w) {
@@ -1503,9 +3124,13 @@
           select(key(matches[0]));
         }
         const w = byId.get(selected);
+        document.body.classList.toggle('big', mode === 5);
+        $('scope')?.remove();
+        if (mode === 5)
+          $('intent').insertAdjacentHTML('beforeend', '<div id="scope">' + scopeInfo() + '</div>');
         $('plans').innerHTML = planPanel();
-        $('modes').innerHTML = modes
-          .map((s, i) => `<button data-view="${i}" aria-pressed="${i === mode}">${s}</button>`)
+        $('modes').innerHTML = [5, 0, 1, 2, 3, 4]
+          .map((i) => `<button data-view="${i}" aria-pressed="${i === mode}">${modes[i]}</button>`)
           .join('');
         $('range').textContent =
           snapshot.total == null
@@ -1522,20 +3147,22 @@
           ? `<div class="panel"><h2>${snapshot.items.length ? 'No matches' : 'No work supplied'}</h2>
     <p>${snapshot.items.length ? 'Change a filter or clear your search.' : 'The outcome stays visible. Completion is unknown.'}</p>
     ${snapshot.items.length ? '<button id="undo">Clear filters</button>' : ''}</div>`
-          : mode === 0
-            ? flow(w) + pathPanel(key(w))
-            : mode === 1
-              ? flow(w) +
-                ledger(
-                  [...w.requires, key(w), ...children.get(key(w))]
-                    .filter((x, i, a) => a.indexOf(x) === i)
-                    .map((id) => byId.get(id)),
-                )
-              : mode === 2
-                ? workbench()
-                : mode === 3
-                  ? ledger(matches)
-                  : workLog(w);
+          : mode === 5
+            ? overview(w)
+            : mode === 0
+              ? flow(w) + pathPanel(key(w))
+              : mode === 1
+                ? flow(w) +
+                  ledger(
+                    [...w.requires, key(w), ...children.get(key(w))]
+                      .filter((x, i, a) => a.indexOf(x) === i)
+                      .map((id) => byId.get(id)),
+                  )
+                : mode === 2
+                  ? workbench()
+                  : mode === 3
+                    ? ledger(matches)
+                    : workLog(w);
         $('inspector').innerHTML = w ? details(w) : '<div class="panel">No selection</div>';
         $('scenario').innerHTML = removed.size
           ? `<strong>Hypothetical · ${[...removed].map(workName).join(' + ')} removed as blockers · ${effect().affected.length} affected</strong>
@@ -1549,6 +3176,11 @@
         ]
           .filter(Boolean)
           .join('. ');
+        fieldSize.disconnect();
+        if ($('terrain')) {
+          drawField();
+          fieldSize.observe($('terrain'));
+        }
         wires();
       }
       function reset() {
@@ -1573,6 +3205,45 @@
         const btn = e.target.closest('button');
         if (!btn) return;
         const { view, id, remove, index, lane: side, jump, mask } = btn.dataset;
+        if (btn.id === 'filters-toggle') {
+          const open = document.body.classList.toggle('filter-open');
+          btn.setAttribute('aria-expanded', String(open));
+          if (open) $('search').focus();
+          return;
+        }
+        if (btn.dataset.reach !== undefined) {
+          lens = 'reach';
+          select(landscape[Number(btn.dataset.reach)].id);
+          draw('Furthest downstream reach');
+          document.querySelector('.pin[aria-pressed=true]').focus({ preventScroll: true });
+          return;
+        }
+        if (btn.dataset.lens) {
+          lens = btn.dataset.lens;
+          draw('Map measure changed');
+          document.querySelector('[data-lens="' + lens + '"]').focus({ preventScroll: true });
+          return;
+        }
+        if (btn.dataset.hour) {
+          const subset = landscape.filter((d) =>
+            d.item.runs?.some((run) => run.events.some((ev) => ev.startedAt.startsWith(btn.dataset.hour))),
+          );
+          $('hour-items').innerHTML = subset
+            .map((d) => '<button data-pick="' + d.index + '">' + esc(displayName(d.item)) + '</button>')
+            .join('');
+          return;
+        }
+        if (btn.dataset.pick !== undefined) {
+          const d = landscape[Number(btn.dataset.pick)];
+          const cleared = removed.size && selected !== d.id;
+          select(d.id);
+          draw('Selected ' + d.item.name + outsideText(d.id) + (cleared ? '. Comparison cleared' : ''));
+          const pin = document.querySelector('.pin[aria-pressed=true]');
+          pin?.focus({ preventScroll: true });
+          if (!btn.classList.contains('pin') && pin && pin.getBoundingClientRect().top < 0)
+            pin.scrollIntoView({ block: 'center' });
+          return;
+        }
         if (btn.id === 'browse') {
           toggleList(btn.getAttribute('aria-expanded') !== 'true');
           return;
@@ -1584,6 +3255,10 @@
           else set.add(v);
           draw('Status filter updated', true);
           rememberFacets();
+          if (mode === 5)
+            document
+              .querySelector('#scope [data-status="' + btn.dataset.status + '"]')
+              ?.focus({ preventScroll: true });
           return;
         }
         if (view !== undefined) {
@@ -1631,6 +3306,17 @@
           $('evidence').querySelector('summary').focus();
         }
       });
+      for (const event of ['focusin', 'pointerover', 'pointerleave'])
+        $('view').addEventListener(event, (e) => {
+          const pick = event === 'pointerleave' ? null : e.target.closest('[data-pick]')?.dataset.pick;
+          if (mode === 5) {
+            for (const b of document.querySelectorAll('#gravity .lit')) b.classList.remove('lit');
+            if (pick !== undefined && pick !== null)
+              for (const b of document.querySelectorAll('#gravity [data-pick="' + pick + '"]'))
+                b.classList.add('lit');
+          }
+          if (e.target.dataset.cell && $('cell-info')) $('cell-info').textContent = e.target.dataset.cell;
+        });
       $('search').oninput = () => draw('', true);
       $('facets').onchange = (e) => {
         const { key } = e.target.dataset,
