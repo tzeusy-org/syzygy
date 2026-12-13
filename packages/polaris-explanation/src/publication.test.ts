@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { classesOf, judgePage, judgeStylesheet } from './admission.js';
 import { readConstructList, type ConstructList } from './constructs.js';
-import { decodeReferences, elementsOf, readMarkup } from './markup.js';
+import { decodeReferences, elementsOf, readAddress, readMarkup, textOf } from './markup.js';
 import { checkSite, publish, SHELL_CSS, type AuthoredFile } from './publication.js';
 import { disclosureRoute, renderDisclosurePage } from './disclosure.js';
 
@@ -170,10 +170,35 @@ describe('character references decode as a browser decodes them', () => {
   // #1203 review N2: HTML's named references are case-sensitive, so `&Colon;` is U+2237 and never a colon; this reader holds a
   // short table, and a name outside it, in any case, is a reference it does not decode.
   it('decodes a named reference only in the case HTML\'s table holds it', () => {
+    expect(readAddress('a&Tab;b&NewLine;c')).toBe('abc');
+    expect(readAddress('a&tab;b')).toBeUndefined();
+    expect(readAddress('a&newline;b')).toBeUndefined();
     expect(decodeReferences('a&colon;b')).toEqual('a:b');
     expect(decodeReferences('a&Colon;b')).toEqual(undefined);
     expect(decodeReferences('a&AMP;b')).toEqual(undefined);
     expect(decodeReferences('a&constructor;b')).toEqual(undefined);
+  });
+
+  it('refuses undecodable text before comparing quotations, reasons or conditions (syzygy-x0j4.48)', () => {
+    for (const html of [
+      page('<p><q data-pex-ref="a.py#L1" data-pex-quote="">&pound;5 &copy;</q></p>'),
+      page('<p><span data-pex-reason="">&ensp;</span></p>'),
+      page('<p><span data-pex-condition="">&ZeroWidthSpace;&zwj;</span></p>'),
+      page('<svg><text>&hellip;</text></svg>'),
+      page('').replace('<title>t', '<title>&privateName;'),
+      page('') + '&copy',
+      page('<p>&#128;</p>'),
+      page('<p>&#x9f;</p>'),
+    ]) {
+      const findings = judgePage(encode(html), list).findings;
+      expect(classesOf(findings), html).toEqual(['unparseable']);
+      expect(JSON.stringify(findings)).not.toContain('privateName');
+    }
+    const raw = '<p>🐳 R&D &amp;copy; & &#65; &Tab;x</p>';
+    const read = readMarkup(raw);
+    if ('fault' in read) throw new Error(read.fault);
+    expect(textOf(read.children)).toBe('🐳 R&D &copy; & A x');
+    expect(read.children[0]).toMatchObject({ close: { start: raw.indexOf('</p>'), end: raw.length } });
   });
 
   it('refuses an address whose colon is written &Colon;, which a browser does not read as a colon', () => {

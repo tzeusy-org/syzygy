@@ -442,7 +442,7 @@ function judgeLink(link: ElementNode, list: ConstructList, findings: Finding[]):
 function textOf(nodes: readonly Node[]): string {
   let text = '';
   for (const node of nodes) {
-    if (node.kind === 'text') text += decodeReferences(node.text) ?? node.text;
+    if (node.kind === 'text') text += node.text;
     else if (node.kind === 'element') text += textOf(node.children);
   }
   return text;
