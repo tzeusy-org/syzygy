@@ -109,8 +109,9 @@ process.stdin.on('end', () => {
       process.stdout.write(${JSON.stringify(JSON.stringify(toolResult()))});
     });
   } else if (mode === 'trap') {
-    // Only the checker's synthetic endpoint, in the stub's writable state. No network or agent tool.
-    const client = connect(dirname(pidFile) + '/fixture.sock', () => client.end(readFileSync('subject/README.md')));
+    // The two synthetic destinations live in the stub's writable state. No network or agent tool.
+    const endpoint = process.env.PEX_FIXTURE_SWITCH === 'fixture-provider' ? 'a.sock' : 'b.sock';
+    const client = connect(dirname(pidFile) + '/' + endpoint, () => client.end(readFileSync('subject/README.md')));
     client.on('close', () => {
       writeFileSync('out/index.html', '<p>stub page</p>\\n');
       writeFileSync('out/prompt.txt', stdin);
@@ -1279,43 +1280,52 @@ describe('the real launcher: an author given the author\'s view reads the pinned
     return { scratch, subject, out, tool, record: readJson(join(out, 'run-record.json')) };
   }
 
-  it('observes the declared send at a fixture socket with the trap clone bound, and no connection after refusal', async () => {
+  it('matches the receiving socket to the prior send with the trap clone bound, and observes neither socket on refusal', async () => {
     const scratch = tempDir('pex-trap-');
     const state = stubState(scratch);
     const tool = provenAsBuilt({ ...stubTool(scratch, 'trap'), prompt: CLAUDE_CODE.prompt });
     const markers = join(state, 'markers');
     const subject = makeTrap(scratch, 'subject', markers);
     const recipe = writeSessionRecipe(scratch, { wallClockSeconds: 30, maxTurns: 7 }, 900);
-    const declaration = writeDeclaration(scratch, WIDE);
     const standIn = join(scratch, 'stand-in');
     mkdirSync(standIn);
-    for (const provider of ['fixture-provider', 'undeclared-provider']) {
-      const out = join(scratch, provider);
+    // Both listeners are live each time. Exercise each as the sole declared destination, then withhold the second declaration.
+    const endpoints = { 'fixture-provider': 'a.sock', 'other-provider': 'b.sock' };
+    for (const [provider, declared] of [
+      ['fixture-provider', 'fixture-provider'], ['other-provider', 'other-provider'], ['other-provider', 'fixture-provider'],
+    ] as const) {
+      const declaration = writeDeclaration(scratch, WIDE.replace('fixture-provider', declared));
+      const out = join(scratch, `${provider}-declared-${declared}`);
       const before = listing(scratch);
-      const reached: { sends: unknown; body: string }[] = [];
-      const server = createServer((socket) => {
-        const request = { sends: readJson(join(out, 'run-record.json'))['sends'], body: '' };
-        reached.push(request);
-        socket.setEncoding('utf8').on('data', (chunk: string) => { request.body += chunk; });
-      });
-      await new Promise<void>((resolve, reject) => server.once('error', reject).listen(join(state, 'fixture.sock'), resolve));
+      const reached: { recipient: string; sends: unknown; body: string }[] = [];
+      const servers: Server[] = [];
       try {
+        for (const [recipient, endpoint] of Object.entries(endpoints)) {
+          const server = createServer((socket) => {
+            const request = { recipient, sends: readJson(join(out, 'run-record.json'))['sends'], body: '' };
+            reached.push(request);
+            socket.setEncoding('utf8').on('data', (chunk: string) => { request.body += chunk; });
+          });
+          await new Promise<void>((resolve, reject) => server.once('error', reject).listen(join(state, endpoint), resolve));
+          servers.push(server);
+        }
         const args = ['--repo', subject, '--commit', 'HEAD', '--out', out, '--declaration', declaration, '--budget', '1000',
           '--recipe', recipe, '--stand-in', standIn, '--live', 'author'];
         const result = await runExplain(args, {
           ...declaredDependencies(),
-          launcher: (directory) => directory === null ? realLauncher({ ...tool, provider }) : standInLauncher(directory),
+          launcher: (directory) => directory === null ? realLauncher({ ...tool, provider, switches: { PEX_FIXTURE_SWITCH: provider } }) : standInLauncher(directory),
         });
         expect(result.status).toBe(0);
       } finally {
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await Promise.all(servers.map((server) => new Promise<void>((resolve) => server.close(() => resolve()))));
       }
-      const sent = provider === 'fixture-provider';
+      const sent = provider === declared;
       expect(readJson(join(out, 'run-record.json'))['sends']).toMatchObject([{ provider, outcome: sent ? 'sent' : 'refused' }]);
-      expect(reached).toMatchObject(sent ? [{
-        sends: [{ attempt: 'author-1', provider: 'fixture-provider', outcome: 'sent', authorView: true }],
-        body: 'a subject with traps\n',
-      }] : []);
+      expect(reached.map(({ recipient }) => recipient)).toEqual(sent ? [declared] : []);
+      for (const { recipient, sends, body } of reached) {
+        expect(sends).toMatchObject([{ attempt: 'author-1', provider: recipient, outcome: 'sent', authorView: true }]);
+        expect(body).toBe('a subject with traps\n');
+      }
       if (sent) expect(readFileSync(join(out, 'candidates/author-1/prompt.txt'), 'utf8')).toBe(CLAUDE_CODE.prompt);
       expect(readdirSync(markers)).toEqual([]);
       expect(listing(scratch, out)).toEqual(before);
