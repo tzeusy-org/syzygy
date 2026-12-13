@@ -421,7 +421,7 @@ Two graders agreed on 112/112 binary decisions, including the same
 no-page controls scored against both keys. Neither control earned a pass.
 Q5 required both location and behavior. The separate display check was
 correct on 12/12 pages. Readers copied `[:3]` on both pages showing it.
-Nine others cited line 5 directly and one cited a range containing it.
+Nine other pages cited line 5 directly and one cited a range containing it.
 
 The 12 first drafts published with 1,659 checks passed, none failed
 or unrun. No coach ran. Independent audits found the examples consistent
