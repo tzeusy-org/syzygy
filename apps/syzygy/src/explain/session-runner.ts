@@ -867,7 +867,7 @@ async function checkNamespace(tool: AgentTool, output: string, environment: Reco
  * Use the launch arguments and TMPDIR, with a fresh name in each writable directory and beside them under output.
  * Never try a write into the actual clone, even to test a read-only mount. Remove the probes before starting the tool.
  */
-async function checkAttemptMounts(command: string, mounts: readonly string[], places: NamespacePlaces, environment: Record<string, string>): Promise<boolean> {
+async function checkAttemptMounts(command: string, mounts: readonly string[], places: NamespacePlaces, environment: Record<string, string>): Promise<boolean | { startFault: string }> {
   const name = `.namespace-check-${randomUUID()}`;
   const beside = path.join(path.dirname(places.directory), name);
   const inside = [path.join(places.directory, name), path.join(places.temporary, name)];
@@ -883,7 +883,8 @@ async function checkAttemptMounts(command: string, mounts: readonly string[], pl
   for (const file of files) if (!(await absent(file))) return false;
   try {
     const probe = await runToEnd(command, [...mounts, NAMESPACE_SHELL, '-c', NAMESPACE_PROBE, 'probe', '1', ...files], environment);
-    if (probe.fault !== undefined || probe.code !== 0 || !(await absent(beside))) return false;
+    if (probe.fault !== undefined) return { startFault: probe.fault };
+    if (probe.code !== 0 || !(await absent(beside))) return false;
     for (const file of inside) if (!(await lstat(file)).isFile()) return false;
     return true;
   } finally {
@@ -1024,7 +1025,12 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
         const places: NamespacePlaces = { directory: request.directory, temporary, home: placed.home, ...(view === undefined ? {} : { subject: view }) };
         const mounts = namespaceArguments(tool.namespace, places);
         const launchEnvironment = { ...environment, TMPDIR: temporary };
-        if (!(await checkAttemptMounts(tool.namespace.command, mounts, places, launchEnvironment).catch(() => false))) {
+        const checkedMounts = await checkAttemptMounts(tool.namespace.command, mounts, places, launchEnvironment).catch(() => false);
+        if (typeof checkedMounts === 'object') {
+          const why = namespaceStartFault(tool, checkedMounts.startFault);
+          return { launch, confinementFailure: why, started, ended: request.now(), exit: unknownBecause(why), report: unreportedAttempt('tool-error', why) };
+        }
+        if (!checkedMounts) {
           const why = 'the namespace check could not confirm writes in both attempt directories and denial beside them: no process was started';
           return { launch, confinementFailure: why, started, ended: request.now(), exit: unknownBecause('no process was started'), report: unreportedAttempt('tool-error', why) };
         }
@@ -1047,6 +1053,10 @@ export function realLauncher(tool: AgentTool = CLAUDE_CODE): SessionLauncher {
       };
     },
   };
+}
+
+function namespaceStartFault(tool: AgentTool, code: string): string {
+  return `the namespace ${tool.namespace.command} the session tool ${tool.command} runs in could not be started (${code})`;
 }
 
 interface ProcessRun {
@@ -1174,7 +1184,7 @@ function runProcess(tool: AgentTool, args: readonly string[], request: LaunchReq
     }
     timers.push(setTimeout(() => stop('wall-clock-limit'), request.limits.wallClockSeconds * 1000));
     child.on('error', (cause: NodeJS.ErrnoException) => {
-      startFault = `the namespace ${tool.namespace.command} the session tool ${tool.command} runs in could not be started (${cause.code ?? 'unknown-error'})`;
+      startFault = namespaceStartFault(tool, cause.code ?? 'unknown-error');
       // A process that never started has no exit to wait for.
       if (child.pid === undefined) settle();
     });
