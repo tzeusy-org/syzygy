@@ -13,7 +13,7 @@
 //   no-branch-or-limit form. In its place the author may give a block of kind *Unknown* with its reason, and nothing else is
 //   asked of it. The journey stands on the opening's page or on a page the opening's page links to. Anything else, and no
 //   journey at all, is a failed journey check. A framing input, step, outcome, branch or limit fails: each carries a kind
-//   (0.2.5; for a branch or limit, stricter than PEX-REQ-031's words, since a framing one escapes every evidence check).
+//   even when another branch or limit already satisfies the requirement.
 //
 // The fixed forms are the capability's, not the recipe's: the same in every run, handed to the author in its hand-over
 // (`session.ts`), and matched literally once every run of whitespace is one space and the ends are trimmed.
@@ -199,11 +199,14 @@ export function checkJourney(pages: readonly ContractPage[]): ContractResult {
     : reachable.has(candidate.page.site);
   const isBlock = (candidate: { page: ContractPage; element: ElementNode }): boolean =>
     candidate.page.statements.blocks.includes(candidate.element) && kindOf(candidate.element) !== undefined && !empty(candidate.element);
-  const branches = [...marked(pages, 'data-pex-branch'), ...marked(pages, 'data-pex-limit')].filter((candidate) => isBlock(candidate) && after(candidate));
+  const following = [...marked(pages, 'data-pex-branch'), ...marked(pages, 'data-pex-limit')].filter(after);
+  const branches = following.filter(isBlock);
   const fixed = pages.flatMap((one) => one.statements.blocks.map((block) => ({ page: one, element: block })))
     .filter((candidate) => after(candidate) && words(textOf(candidate.element)) === NO_BRANCH_OR_LIMIT);
   if (branches.length === 0 && fixed.length === 0) {
     unmet.push('no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
+  } else if (following.some(({ element }) => kindOf(element) === undefined)) {
+    unmet.push('a branch or limit carries no kind of statement: each is a block of a kind, never framing');
   }
   if (unmet.length > 0) return failed();
   return {

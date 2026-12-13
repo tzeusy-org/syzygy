@@ -115,6 +115,15 @@ describe('checkJourney (PEX-REQ-031)', () => {
       .toBe('the journey\'s outcome carries no kind of statement: it is a block of a kind, never framing');
     // An empty step of a kind.
     expect(detail(`${JOURNEY.replace('The session sends it.', '')}${LIMIT}`)).toBe('a step holds no text');
+    // A valid alternative cannot excuse another marked branch or limit without a kind.
+    const framingBranch = '<p data-pex-framing="" data-pex-branch="">Try again.</p>';
+    const unmarkedLimit = '<p data-pex-limit="">Timeout.</p>';
+    const fixed = '<p data-pex-framing="">The author identified no branch or limit of this journey.</p>';
+    const verdict = (after: string): string => checkJourney([pageOf('pages/index.html', OPENING + JOURNEY + after)]).result;
+    expect.soft(verdict(LIMIT + framingBranch)).toBe('failed');
+    expect.soft(verdict(unmarkedLimit + LIMIT)).toBe('failed');
+    expect.soft(verdict(fixed + framingBranch)).toBe('failed');
+    expect.soft(verdict(LIMIT + LIMIT.replace('data-pex-limit', 'data-pex-branch'))).toBe('passed');
     // A framing limit, and an empty limit of a kind.
     expect(detail(`${JOURNEY}<p data-pex-framing="" data-pex-limit="">A timeout ends the call.</p>`)).toBe('no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
     expect(detail(`${JOURNEY}${LIMIT.replace('A timeout ends the call.', '')}`)).toBe('no block of a kind marked as a branch or a limit follows the journey where a reader reaches it, nor the fixed form saying the author identified none');
