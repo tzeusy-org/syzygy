@@ -51,8 +51,10 @@ assessment or the reason it was invalid. The run stops before comparison,
 repair or escalation.
 
 [Observed] Five coach attempts in the paired v13 trials used 8,646 to
-21,115 output tokens (commit `33cbcddf`, `docs/evidence/syzygy-x0j4/paired-v13/`,
-`pair-1` and `pair-2`, each under `looped/output/run-record.json`).
+21,115 output tokens. The
+[first pair](https://github.com/tzeusy-org/syzygy/blob/33cbcddff302fc26250e5b3072652a24551edbc8/docs/evidence/syzygy-x0j4/paired-v13/pair-1/looped/output/run-record.json)
+and [second pair](https://github.com/tzeusy-org/syzygy/blob/33cbcddff302fc26250e5b3072652a24551edbc8/docs/evidence/syzygy-x0j4/paired-v13/pair-2/looped/output/run-record.json)
+record each attempt’s charge.
 [Inferred] Rounding the highest observed count up to 22,000 gives a
 reservation for v16. Future usage can exceed it.
 
