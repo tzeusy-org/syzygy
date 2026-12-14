@@ -253,6 +253,28 @@ async function main() {
     writeFileSync(mobileFile, mobilePng);
     screenshots.push(mobileFile);
 
+    // Switch mobile to 3D and verify BOTH two-finger pinch-to-zoom AND +/- zoom buttons!
+    await mobilePage.evaluate(`document.querySelector('button[data-surface="3d"]').click()`);
+    await sleep(200);
+    const zBefore = (await mobilePage.evaluate('window.__ORRERY_DEBUG__.getState()')).cameraZoom;
+    await mobilePage.evaluate(`(() => {
+      const c = document.getElementById('city-canvas');
+      const r = c.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      c.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: cx - 30, clientY: cy, bubbles: true }));
+      c.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2, pointerType: 'touch', clientX: cx + 30, clientY: cy, bubbles: true }));
+      c.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'touch', clientX: cx - 60, clientY: cy, bubbles: true }));
+      c.dispatchEvent(new PointerEvent('pointermove', { pointerId: 2, pointerType: 'touch', clientX: cx + 60, clientY: cy, bubbles: true }));
+      c.dispatchEvent(new PointerEvent('pointerup', { pointerId: 2, pointerType: 'touch', clientX: cx + 60, clientY: cy, bubbles: true }));
+      c.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'touch', clientX: cx - 60, clientY: cy, bubbles: true }));
+    })()`);
+    await sleep(100);
+    const zAfterPinch = (await mobilePage.evaluate('window.__ORRERY_DEBUG__.getState()')).cameraZoom;
+    assert.ok(zAfterPinch > zBefore * 1.5, `Pinch-out must zoom in (${zBefore} -> ${zAfterPinch})`);
+    await mobilePage.evaluate(`document.getElementById('btn-zoom-out').click()`);
+    const zAfterBtn = (await mobilePage.evaluate('window.__ORRERY_DEBUG__.getState()')).cameraZoom;
+    assert.ok(zAfterBtn < zAfterPinch, `Zoom-out button must decrease zoom (${zAfterPinch} -> ${zAfterBtn})`);
+
     await mobilePage.close();
 
     assert.equal(consoleErrors.length, 0, `Expected 0 console/runtime errors, got:\n${consoleErrors.join('\n')}`);

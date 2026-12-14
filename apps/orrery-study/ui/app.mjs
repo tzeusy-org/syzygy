@@ -166,6 +166,7 @@ class OrreryStudyApp {
           surfaceMode: this.surfaceMode,
           theme: this.theme,
           cameraMode: this.camera.mode,
+          cameraZoom: this.camera.zoom,
           linkMode: this.linkMode,
           timelapseOpen: this.timelapseOpen,
           timelapseFrame: this.timelapseOpen && this.timelapse ? this.timelapse.frames[this.timelapseIndex]?.day ?? null : null,
@@ -560,38 +561,96 @@ class OrreryStudyApp {
     });
   }
   bindCanvasEvents() {
-    let dragging = false;
+    const activePointers = new Map(); // pointerId -> { x, y }
     let rotateMode = false;
     let moved = false;
+    let hadMultiTouch = false;
     let lastX = 0;
     let lastY = 0;
     let panAnchorWorld = null;
+    let pinchLastDist = 0;
+    let pinchAnchorWorld = null;
+
+    const getPinchMetrics = () => {
+      const pts = [...activePointers.values()];
+      const a = pts[0];
+      const b = pts[1];
+      return {
+        midX: (a.x + b.x) * 0.5,
+        midY: (a.y + b.y) * 0.5,
+        dist: Math.max(8, Math.hypot(b.x - a.x, b.y - a.y))
+      };
+    };
+
     this.canvasEl.addEventListener("contextmenu", (e) => e.preventDefault());
+    // Prevent iOS Safari native page-zoom gesture from hijacking canvas pinch.
+    this.canvasEl.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+    this.canvasEl.addEventListener("gesturechange", (e) => e.preventDefault(), { passive: false });
+    this.canvasEl.addEventListener("touchmove", (e) => {
+      if (e.touches.length >= 2) e.preventDefault();
+    }, { passive: false });
+
     this.canvasEl.addEventListener("pointerdown", (e) => {
-      dragging = true;
-      moved = false;
-      // Civilization camera grammar: Left-drag = 1:1 cursor-locked ground pan;
-      // Right-drag / Middle-drag / Alt+Left-drag = smooth yaw rotation + gentle pitch tilt.
-      rotateMode = e.button === 2 || e.button === 1 || e.altKey;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      panAnchorWorld = !rotateMode ? this.renderer.unprojectToGround(e.clientX, e.clientY, this.camera) : null;
-      this.canvasEl.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try {
+        this.canvasEl.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if synthetic event lacks capture support.
+      }
+      if (activePointers.size === 1) {
+        moved = false;
+        hadMultiTouch = false;
+        // Civilization camera grammar: Left-drag / 1-finger = 1:1 ground pan;
+        // Right-drag / Middle-drag / Alt+Left-drag = smooth yaw rotation + tilt.
+        rotateMode = e.button === 2 || e.button === 1 || e.altKey;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        panAnchorWorld = !rotateMode ? this.renderer.unprojectToGround(e.clientX, e.clientY, this.camera) : null;
+      } else if (activePointers.size === 2) {
+        hadMultiTouch = true;
+        moved = true;
+        rotateMode = false;
+        panAnchorWorld = null;
+        const m = getPinchMetrics();
+        pinchLastDist = m.dist;
+        pinchAnchorWorld = this.renderer.unprojectToGround(m.midX, m.midY, this.camera);
+      }
     });
+
     this.canvasEl.addEventListener("pointermove", (e) => {
-      if (!dragging) {
-        const hit = this.renderer.hitTest(e.clientX, e.clientY);
-        const nextHover = hit.kind === "building" ? hit.id : null;
-        if (nextHover !== this.hoveredBuildingId) {
-          this.hoveredBuildingId = nextHover;
-          this.canvasEl.style.cursor = nextHover ? "pointer" : "grab";
-          this.drawCanvas();
+      if (!activePointers.has(e.pointerId)) {
+        if (activePointers.size === 0 && e.pointerType !== "touch") {
+          const hit = this.renderer.hitTest(e.clientX, e.clientY);
+          const nextHover = hit.kind === "building" ? hit.id : null;
+          if (nextHover !== this.hoveredBuildingId) {
+            this.hoveredBuildingId = nextHover;
+            this.canvasEl.style.cursor = nextHover ? "pointer" : "grab";
+            this.drawCanvas();
+          }
         }
         return;
       }
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      // Multi-touch pinch-to-zoom + midpoint pan (works on iOS & Android!).
+      if (activePointers.size >= 2) {
+        const m = getPinchMetrics();
+        if (pinchLastDist > 0 && pinchAnchorWorld) {
+          const ratio = m.dist / pinchLastDist;
+          this.camera.zoom = Math.max(3.2, Math.min(52, this.camera.zoom * ratio));
+          const nowMidWorld = this.renderer.unprojectToGround(m.midX, m.midY, this.camera);
+          this.camera.targetX += pinchAnchorWorld.x - nowMidWorld.x;
+          this.camera.targetZ += pinchAnchorWorld.z - nowMidWorld.z;
+        }
+        pinchLastDist = m.dist;
+        pinchAnchorWorld = this.renderer.unprojectToGround(m.midX, m.midY, this.camera);
+        this.drawCanvas();
+        return;
+      }
+
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
-      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
       lastX = e.clientX;
       lastY = e.clientY;
       if (rotateMode && this.camera.mode !== "plan") {
@@ -604,28 +663,51 @@ class OrreryStudyApp {
       }
       this.drawCanvas();
     });
-    this.canvasEl.addEventListener("pointerup", (e) => {
-      if (!dragging) return;
-      dragging = false;
-      panAnchorWorld = null;
-      this.canvasEl.releasePointerCapture(e.pointerId);
-      if (!moved && e.button === 0) {
-        const hit = this.renderer.hitTest(e.clientX, e.clientY);
-        if (hit.kind === "building" && hit.id) {
-          this.selectedBuildingId = hit.id;
-          this.selectedDistrictId = null;
-          this.drawerOpen = true;
-          if (this.drawerTab === "legend") this.drawerTab = "inspect";
-          this.renderAll();
-        } else if (hit.kind === "district" && hit.id) {
-          this.selectedDistrictId = hit.id;
-          this.selectedBuildingId = null;
-          this.drawerOpen = true;
-          this.drawerTab = "inspect";
-          this.renderAll();
+
+    const onPointerEnd = (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+      try {
+        this.canvasEl.releasePointerCapture(e.pointerId);
+      } catch {
+      }
+      if (activePointers.size === 1) {
+        // Cleanly re-anchor single-finger pan when lifting the second pinch finger (zero jump!).
+        const rem = [...activePointers.values()][0];
+        lastX = rem.x;
+        lastY = rem.y;
+        rotateMode = false;
+        pinchLastDist = 0;
+        pinchAnchorWorld = null;
+        panAnchorWorld = this.renderer.unprojectToGround(rem.x, rem.y, this.camera);
+        return;
+      }
+      if (activePointers.size === 0) {
+        panAnchorWorld = null;
+        pinchLastDist = 0;
+        pinchAnchorWorld = null;
+        if (!moved && !hadMultiTouch && (e.button === 0 || e.pointerType === "touch")) {
+          const hit = this.renderer.hitTest(e.clientX, e.clientY);
+          if (hit.kind === "building" && hit.id) {
+            this.selectedBuildingId = hit.id;
+            this.selectedDistrictId = null;
+            this.drawerOpen = true;
+            if (this.drawerTab === "legend") this.drawerTab = "inspect";
+            this.renderAll();
+          } else if (hit.kind === "district" && hit.id) {
+            this.selectedDistrictId = hit.id;
+            this.selectedBuildingId = null;
+            this.drawerOpen = true;
+            this.drawerTab = "inspect";
+            this.renderAll();
+          }
         }
       }
-    });
+    };
+
+    this.canvasEl.addEventListener("pointerup", onPointerEnd);
+    this.canvasEl.addEventListener("pointercancel", onPointerEnd);
+
     this.canvasEl.addEventListener(
       "wheel",
       (e) => {
@@ -890,8 +972,20 @@ class OrreryStudyApp {
         <button type="button" data-cam="perspective" aria-pressed="${this.camera.mode === "perspective"}" title="Perspective 3D view">3D</button>
         <button type="button" data-cam="plan" aria-pressed="${this.camera.mode === "plan"}" title="Top-down blueprint">Plan</button>
       </div>
+      <div class="seg" role="group" aria-label="Zoom">
+        <button type="button" id="btn-zoom-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        <button type="button" id="btn-zoom-out" aria-label="Zoom out" title="Zoom out (-)">−</button>
+      </div>
       <button type="button" class="btn" id="btn-cam-reset" title="Reset camera (0)">Reset</button>
     `;
+    this.cameraBarEl.querySelector("#btn-zoom-in").addEventListener("click", () => {
+      this.camera.zoom = Math.min(52, this.camera.zoom * 1.25);
+      this.drawCanvas();
+    });
+    this.cameraBarEl.querySelector("#btn-zoom-out").addEventListener("click", () => {
+      this.camera.zoom = Math.max(3.2, this.camera.zoom * 0.8);
+      this.drawCanvas();
+    });
     this.cameraBarEl.querySelectorAll("button[data-links]").forEach((btn) => {
       btn.addEventListener("click", () => {
         this.linkMode = btn.dataset.links;
