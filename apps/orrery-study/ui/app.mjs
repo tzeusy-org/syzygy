@@ -45,6 +45,20 @@ class OrreryStudyApp {
   timelapseIndex = 0;
   timelapsePlaying = false;
   timelapseTimer = 0;
+  timelapseSpeed = 1; // 0.25x, 0.5x, 1x (default 1200ms), 2x, 4x
+  timelapseCadence = "1"; // "1" | "5" | "15" | "day"
+  timelapseBaselineIndex = null; // null = compare vs prev step; number = pinned Timepoint A
+  timelapseDiffFocus = true; // dim unchanged buildings so diffs pop visually
+  timelapseDiff = null;
+  timelapseSnapCache = new Map();
+  timelapseReplayCursor = null;
+  timelapseUnionSnapshot = null;
+  timelapseBarInitialized = false;
+  tlPopoverVisible = false;
+  tlPopoverHovered = false;
+  tlScrubbing = false;
+  tlPopoverHideTimer = 0;
+  tlHoverIndex = null;
   timelapseGridCache = new Map();
   deltaAddedIds = new Set();
   deltaChangedIds = new Set();
@@ -273,7 +287,13 @@ class OrreryStudyApp {
           linkMode: this.linkMode,
           timelapseOpen: this.timelapseOpen,
           timelapseFrame: this.timelapseOpen && this.timelapse ? this.timelapse.frames[this.timelapseIndex]?.day ?? null : null,
+          timelapseCommitNumber: this.timelapseOpen && this.timelapse ? this.timelapse.frames[this.timelapseIndex]?.commitNumber ?? null : null,
           timelapseTotalFrames: this.timelapse?.frames?.length ?? 0,
+          timelapseSpeed: this.timelapseSpeed,
+          timelapseCadence: this.timelapseCadence,
+          timelapseBaselineIndex: this.timelapseBaselineIndex,
+          timelapseDiffStats: this.timelapseOpen ? this.timelapseDiff?.stats ?? null : null,
+          timelapsePopoverVisible: this.tlPopoverVisible,
           totalBuildings: this.projection.buildings.length,
           districtCount: this.projection.districts.length,
           selectedPath: sel?.path ?? null,
@@ -341,6 +361,17 @@ class OrreryStudyApp {
     this.drawerTabsEl = this.root.querySelector("#drawer-tabs");
     this.drawerBodyEl = this.root.querySelector("#drawer-body");
     this.toastEl = this.root.querySelector("#toast");
+    this.toastEl.addEventListener("mouseenter", () => {
+      window.clearTimeout(this.toastTimer);
+    });
+    this.toastEl.addEventListener("mouseleave", () => {
+      if (this.toastEl.style.display !== "none") {
+        window.clearTimeout(this.toastTimer);
+        this.toastTimer = window.setTimeout(() => {
+          this.toastEl.style.display = "none";
+        }, 1800);
+      }
+    });
     this.timelapseBarEl = this.root.querySelector("#timelapse-bar");
     this.liveRegionEl = this.root.querySelector("#live-region");
     this.renderTopbar();
@@ -359,14 +390,158 @@ class OrreryStudyApp {
     this.announce(msg);
     this.toastTimer = window.setTimeout(() => {
       this.toastEl.style.display = "none";
-    }, 4500);
+    }, 4800);
+  }
+  clearTimelapseCaches() {
+    this.timelapseSnapCache.clear();
+    this.timelapseReplayCursor = null;
+    this.timelapseUnionSnapshot = null;
+    this.timelapseGridCache.clear();
+  }
+  reconstructTimelapseSnapshot(idx) {
+    if (!this.timelapse || !this.timelapse.frames?.length) return this.headSnapshot;
+    const clamped = Math.max(0, Math.min(this.timelapse.frames.length - 1, idx));
+    const frame = this.timelapse.frames[clamped];
+    if (frame.isLatest) return this.headSnapshot;
+    if (this.timelapseSnapCache.has(clamped)) return this.timelapseSnapCache.get(clamped);
+
+    let snap;
+    if (this.timelapse.schemaVersion === "orrery-timelapse/2.0") {
+      // Fast incremental cursor replay across compact sparse-delta frames (<1ms).
+      let cursor = this.timelapseReplayCursor;
+      if (!cursor || cursor.idx > clamped) {
+        cursor = { idx: -1, caps: new Map(), files: new Map() };
+      }
+      for (let i = cursor.idx + 1; i <= clamped; i += 1) {
+        const f = this.timelapse.frames[i];
+        if (f.capsUpsert) {
+          for (const cap of f.capsUpsert) cursor.caps.set(cap.id, cap);
+        }
+        if (f.capsRemove) {
+          for (const cid of f.capsRemove) cursor.caps.delete(cid);
+        }
+        if (f.upserts) {
+          for (const patch of f.upserts) {
+            const prev = cursor.files.get(patch.id);
+            const merged = prev ? { ...prev, ...patch } : { ...patch };
+            if (merged.declaredPlacements === null) delete merged.declaredPlacements;
+            cursor.files.set(patch.id, merged);
+          }
+        }
+        if (f.removes) {
+          for (const rid of f.removes) cursor.files.delete(rid);
+        }
+        cursor.idx = i;
+      }
+      this.timelapseReplayCursor = cursor;
+      const frameEpoch = frame.epoch;
+      const files = [...cursor.files.values()].map((f) => ({
+        ...f,
+        lastCommitDaysAgo: f.lastEpoch !== null && f.lastEpoch !== void 0
+          ? Math.max(0, Math.round((frameEpoch - f.lastEpoch) / 86400))
+          : null
+      })).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+      const capabilities = [...cursor.caps.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      const secretCount = frame.secretCount ?? 0;
+      const rawSnap = {
+        schemaVersion: "orrery-snapshot/1.0",
+        projectId: this.timelapse.projectId,
+        projectName: this.timelapse.projectName,
+        selfObservation: false,
+        evaluation: {
+          snapshotRevision: frame.shortSha,
+          capturedAt: frame.iso,
+          asOfInstant: frame.iso,
+          sourceLabel: `historical commit #${frame.commitNumber} (${frame.day} · Superseded by ${this.timelapse.headRevision})`,
+          freshness: "superseded",
+          gitHistoryFidelity: "first-parent-no-renames"
+        },
+        capabilities,
+        files,
+        secretExclusions: {
+          sealedZoneCount: secretCount >= 3 ? secretCount : 0,
+          minimumAggregationThreshold: 3,
+          suppressedBelowThreshold: secretCount > 0 && secretCount < 3,
+          excludedPathDigests: []
+        }
+      };
+      snap = this.classifierSpec
+        ? applyDeterministicClassifier(rawSnap, this.classifierSpec, { minBar: this.minClassificationBar, enforceBar: false }).snapshot
+        : rawSnap;
+    } else {
+      snap = frame.snapshot;
+    }
+    // Keep cache bounded (~64 snapshots) so scrubbing stays instant without growing memory.
+    if (this.timelapseSnapCache.size > 64) {
+      const oldestKey = this.timelapseSnapCache.keys().next().value;
+      this.timelapseSnapCache.delete(oldestKey);
+    }
+    this.timelapseSnapCache.set(clamped, snap);
+    return snap;
+  }
+  getTimelapseUnionSnapshot() {
+    if (this.timelapseUnionSnapshot) return this.timelapseUnionSnapshot;
+    if (!this.timelapse || !this.timelapse.frames?.length) return this.headSnapshot;
+    if (this.timelapse.schemaVersion !== "orrery-timelapse/2.0") return null;
+    const capById = new Map();
+    const fileById = new Map();
+    for (const f of this.timelapse.frames) {
+      if (f.capsUpsert) {
+        for (const cap of f.capsUpsert) capById.set(cap.id, cap);
+      }
+      if (f.upserts) {
+        for (const patch of f.upserts) {
+          const prev = fileById.get(patch.id);
+          const merged = prev ? { ...prev, ...patch } : { ...patch };
+          if (merged.declaredPlacements === null) delete merged.declaredPlacements;
+          fileById.set(patch.id, merged);
+        }
+      }
+    }
+    // Overlay latest headSnapshot so all HEAD metadata & classifier labels match identically.
+    for (const cap of this.headSnapshot.capabilities) capById.set(cap.id, cap);
+    const headEpoch = this.timelapse.frames[this.timelapse.frames.length - 1]?.epoch ?? 0;
+    const mergedFiles = [...fileById.values()].map((f) => ({
+      ...f,
+      lastCommitDaysAgo: f.lastEpoch !== null && f.lastEpoch !== void 0
+        ? Math.max(0, Math.round((headEpoch - f.lastEpoch) / 86400))
+        : null
+    }));
+    const rawUnion = {
+      ...this.headSnapshot,
+      capabilities: [...capById.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+      files: mergedFiles.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    };
+    const classifiedUnion = this.classifierSpec
+      ? applyDeterministicClassifier(rawUnion, this.classifierSpec, { minBar: this.minClassificationBar, enforceBar: false }).snapshot
+      : rawUnion;
+    // Also merge exact headSnapshot files (e.g. test files if tests toggled on).
+    const finalFileMap = new Map(classifiedUnion.files.map((f) => [f.id, f]));
+    for (const hf of this.headSnapshot.files) finalFileMap.set(hf.id, hf);
+    this.timelapseUnionSnapshot = {
+      ...classifiedUnion,
+      files: [...finalFileMap.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    };
+    return this.timelapseUnionSnapshot;
   }
   getTimelapseFixedGrid() {
     if (!this.timelapse || !this.timelapse.frames?.length) return void 0;
     const key = `${this.viewId}:${this.lensId}:${this.includeDocs}:${this.includeTests}:${this.includeVaults}`;
     if (this.timelapseGridCache.has(key)) return this.timelapseGridCache.get(key);
-    const frameSnapshots = this.timelapse.frames.map((f) => (f.isLatest ? this.headSnapshot : f.snapshot));
-    const lock = captureTimelapseGridLock(frameSnapshots, {
+    let sampleSnapshots;
+    if (this.timelapse.schemaVersion === "orrery-timelapse/2.0") {
+      if (this.viewId === "home-capability" || this.viewId === "directory-anatomy") {
+        sampleSnapshots = [this.getTimelapseUnionSnapshot()];
+      } else {
+        const sampleIdxs = this.timelapse.frames
+          .filter((f) => f.isDayEnd || f.isLatest)
+          .map((f) => f.frameIndex);
+        sampleSnapshots = sampleIdxs.map((i) => this.reconstructTimelapseSnapshot(i));
+      }
+    } else {
+      sampleSnapshots = this.timelapse.frames.map((f) => (f.isLatest ? this.headSnapshot : f.snapshot));
+    }
+    const lock = captureTimelapseGridLock(sampleSnapshots, {
       viewId: this.viewId,
       lensId: this.lensId,
       includeDocs: this.includeDocs,
@@ -375,6 +550,150 @@ class OrreryStudyApp {
     });
     this.timelapseGridCache.set(key, lock);
     return lock;
+  }
+  getTimelapseDayIndices() {
+    if (!this.timelapse?.frames?.length) return [];
+    const list = [];
+    for (let i = 0; i < this.timelapse.frames.length; i += 1) {
+      const f = this.timelapse.frames[i];
+      if (f.isDayEnd || f.isLatest || this.timelapse.schemaVersion !== "orrery-timelapse/2.0") {
+        list.push(i);
+      }
+    }
+    return list;
+  }
+  getNextTimelapseIndex(fromIdx, dir = 1) {
+    if (!this.timelapse?.frames?.length) return 0;
+    const maxIdx = this.timelapse.frames.length - 1;
+    if (this.timelapseCadence === "day") {
+      const days = this.getTimelapseDayIndices();
+      if (dir > 0) {
+        const next = days.find((i) => i > fromIdx);
+        return next !== void 0 ? next : maxIdx;
+      }
+      for (let k = days.length - 1; k >= 0; k -= 1) {
+        if (days[k] < fromIdx) return days[k];
+      }
+      return days[0] ?? 0;
+    }
+    const step = Math.max(1, Number.parseInt(this.timelapseCadence, 10) || 1);
+    return Math.max(0, Math.min(maxIdx, fromIdx + dir * step));
+  }
+  getTimelapseStepDelayMs() {
+    // 1x = 1200ms (calm, readable); 0.25x = 3600ms; 0.5x = 2000ms; 2x = 600ms; 4x = 250ms.
+    const table = { 0.25: 3600, 0.5: 2000, 1: 1200, 2: 600, 4: 250 };
+    const base = table[this.timelapseSpeed] ?? 1200;
+    return prefersReducedMotion() ? Math.max(base, 1200) : base;
+  }
+  computeTimelapseDiff() {
+    if (!this.timelapseOpen || !this.timelapse?.frames?.length || !this.projection) {
+      this.timelapseDiff = null;
+      this.deltaAddedIds = new Set();
+      this.deltaChangedIds = new Set();
+      return;
+    }
+    const curIdx = this.timelapseIndex;
+    const pinnedBase = this.timelapseBaselineIndex;
+    const baseIdx = pinnedBase !== null
+      ? pinnedBase
+      : curIdx > 0 ? this.getNextTimelapseIndex(curIdx, -1) : null;
+
+    const byFileId = new Map();
+    const deletedBuildings = [];
+    let added = 0;
+    let grew = 0;
+    let shrunk = 0;
+    let touched = 0;
+    let deleted = 0;
+    let addedLoc = 0;
+    let removedLoc = 0;
+
+    if (baseIdx === null) {
+      for (const b of this.projection.buildings) {
+        const loc = b.lineCount ?? 0;
+        byFileId.set(b.fileId, { kind: "added", prevHeight: 0, prevLoc: 0, curLoc: b.lineCount, deltaLoc: loc });
+        added += 1;
+        addedLoc += loc;
+      }
+    } else if (baseIdx !== curIdx) {
+      const baseSnap = this.reconstructTimelapseSnapshot(baseIdx);
+      const fixedGrid = this.getTimelapseFixedGrid();
+      const baseProj = projectCity(baseSnap, {
+        viewId: this.viewId,
+        lensId: this.lensId,
+        includeDocs: this.includeDocs,
+        includeTests: this.includeTests,
+        includeVaults: this.includeVaults,
+        fixedGrid
+      });
+      const baseByFileId = new Map(baseProj.buildings.map((b) => [b.fileId, b]));
+      const curIds = new Set();
+      for (const b of this.projection.buildings) {
+        curIds.add(b.fileId);
+        const old = baseByFileId.get(b.fileId);
+        if (!old) {
+          const loc = b.lineCount ?? 0;
+          byFileId.set(b.fileId, { kind: "added", prevHeight: 0, prevLoc: 0, curLoc: b.lineCount, deltaLoc: loc });
+          added += 1;
+          addedLoc += loc;
+        } else {
+          const dLoc = (b.lineCount ?? 0) - (old.lineCount ?? 0);
+          if (dLoc > 0) {
+            byFileId.set(b.fileId, { kind: "grew", prevHeight: old.height, prevLoc: old.lineCount, curLoc: b.lineCount, deltaLoc: dLoc });
+            grew += 1;
+            addedLoc += dLoc;
+          } else if (dLoc < 0) {
+            byFileId.set(b.fileId, { kind: "shrunk", prevHeight: old.height, prevLoc: old.lineCount, curLoc: b.lineCount, deltaLoc: dLoc });
+            shrunk += 1;
+            removedLoc += Math.abs(dLoc);
+          } else if (old.commitCount !== b.commitCount) {
+            byFileId.set(b.fileId, { kind: "touched", prevHeight: old.height, prevLoc: old.lineCount, curLoc: b.lineCount, deltaLoc: 0 });
+            touched += 1;
+          }
+        }
+      }
+      for (const old of baseProj.buildings) {
+        if (!curIds.has(old.fileId)) {
+          deletedBuildings.push({
+            id: old.id,
+            fileId: old.fileId,
+            path: old.path,
+            label: old.label,
+            x: old.x,
+            z: old.z,
+            width: old.width,
+            depth: old.depth,
+            height: old.height,
+            prevLoc: old.lineCount
+          });
+          deleted += 1;
+          removedLoc += old.lineCount ?? 0;
+        }
+      }
+    }
+
+    this.deltaAddedIds = new Set([...byFileId.entries()].filter(([, v]) => v.kind === "added").map(([k]) => k));
+    this.deltaChangedIds = new Set([...byFileId.entries()].filter(([, v]) => v.kind !== "added").map(([k]) => k));
+    const hasAnyDiff = byFileId.size > 0 || deletedBuildings.length > 0;
+    this.timelapseDiff = {
+      focusMode: this.timelapseDiffFocus && hasAnyDiff && baseIdx !== curIdx,
+      baseIdx,
+      targetIdx: curIdx,
+      byFileId,
+      deletedBuildings,
+      stats: {
+        added,
+        grew,
+        shrunk,
+        touched,
+        deleted,
+        addedLoc,
+        removedLoc,
+        netLoc: addedLoc - removedLoc,
+        baseCommit: baseIdx !== null ? this.timelapse.frames[baseIdx]?.commitNumber ?? null : null,
+        targetCommit: this.timelapse.frames[curIdx]?.commitNumber ?? null
+      }
+    };
   }
   recomputeProjection(animate, label) {
     const prev = this.projection;
@@ -402,7 +721,8 @@ class OrreryStudyApp {
             fromPositions.set(b.fileId, { x: b.x, z: b.z, height: 0.1 });
           }
         }
-        this.startMorph(fromPositions, label || `${prev.viewId} -> ${next.viewId}`);
+        // Only show canvas transition ribbon on deliberate topology view switches, never flashing during timelapse!
+        this.startMorph(fromPositions, label || `${prev.viewId} -> ${next.viewId}`, this.viewId !== prev.viewId);
       } else {
         this.morph = null;
       }
@@ -410,6 +730,11 @@ class OrreryStudyApp {
       this.morph = null;
     }
     this.projection = next;
+    if (this.timelapseOpen) {
+      this.computeTimelapseDiff();
+    } else {
+      this.timelapseDiff = null;
+    }
     if (this.activeStoryInput !== null) {
       this.activeStory = compileStory(this.snapshot, this.projection, this.activeStoryInput);
     } else {
@@ -429,25 +754,9 @@ class OrreryStudyApp {
   setTimelapseFrame(idx, animate = true) {
     if (!this.timelapse || !this.timelapse.frames.length) return;
     const clamped = Math.max(0, Math.min(this.timelapse.frames.length - 1, idx));
-    const prevFrame = clamped > 0 ? this.timelapse.frames[clamped - 1] : null;
     const frame = this.timelapse.frames[clamped];
     this.timelapseIndex = clamped;
-    this.snapshot = frame.isLatest ? this.headSnapshot : frame.snapshot;
-
-    // Compute deterministic per-day arrival / modification delta sets.
-    this.deltaAddedIds = new Set();
-    this.deltaChangedIds = new Set();
-    if (prevFrame) {
-      const prevById = new Map(prevFrame.snapshot.files.map((f) => [f.id, f]));
-      for (const f of frame.snapshot.files) {
-        const old = prevById.get(f.id);
-        if (!old) this.deltaAddedIds.add(f.id);
-        else if (old.lineCount !== f.lineCount || old.commitCount !== f.commitCount) this.deltaChangedIds.add(f.id);
-      }
-    } else {
-      for (const f of frame.snapshot.files) this.deltaAddedIds.add(f.id);
-    }
-
+    this.snapshot = this.reconstructTimelapseSnapshot(clamped);
     this.recomputeProjection(animate, `Timelapse: ${frame.day} (#${frame.commitNumber})`);
     this.renderAll();
   }
@@ -459,15 +768,36 @@ class OrreryStudyApp {
     if (this.timelapseOpen) {
       this.stopTimelapsePlayback();
       this.timelapseOpen = false;
+      this.timelapseBaselineIndex = null;
+      this.timelapseDiff = null;
       this.deltaAddedIds = new Set();
       this.deltaChangedIds = new Set();
+      this.tlPopoverVisible = false;
       this.snapshot = this.headSnapshot;
       this.recomputeProjection(true, "Return to Live HEAD");
       this.renderAll();
       return;
     }
     this.timelapseOpen = true;
-    this.setTimelapseFrame(0, true);
+    this.timelapseBaselineIndex = null;
+    this.setTimelapseFrame(0, false);
+  }
+  startTimelapseInterval() {
+    window.clearInterval(this.timelapseTimer);
+    this.timelapseTimer = window.setInterval(() => {
+      if (this.timelapseIndex >= this.timelapse.frames.length - 1) {
+        this.stopTimelapsePlayback();
+        this.renderTimelapseBar();
+        return;
+      }
+      const nextIdx = this.getNextTimelapseIndex(this.timelapseIndex, 1);
+      if (nextIdx === this.timelapseIndex) {
+        this.stopTimelapsePlayback();
+        this.renderTimelapseBar();
+        return;
+      }
+      this.setTimelapseFrame(nextIdx, true);
+    }, this.getTimelapseStepDelayMs());
   }
   toggleTimelapsePlay() {
     if (!this.timelapse || !this.timelapse.frames.length) return;
@@ -481,29 +811,22 @@ class OrreryStudyApp {
     }
     this.timelapsePlaying = true;
     this.renderTimelapseBar();
-    this.timelapseTimer = window.setInterval(() => {
-      if (this.timelapseIndex >= this.timelapse.frames.length - 1) {
-        this.stopTimelapsePlayback();
-        this.renderTimelapseBar();
-        return;
-      }
-      this.setTimelapseFrame(this.timelapseIndex + 1, true);
-    }, prefersReducedMotion() ? 750 : 950);
+    this.startTimelapseInterval();
   }
-  startMorph(fromPositions, label) {
+  startMorph(fromPositions, label, showRibbon = false) {
     window.cancelAnimationFrame(this.morphRaf);
     let start = performance.now();
-    const duration = 420;
+    const duration = showRibbon ? 420 : 280;
     const step = (now) => {
       if (now < start) start = now;
       const progress = Math.max(0, Math.min(1, (now - start) / duration));
-      this.morph = progress < 1 ? { fromPositions, progress, label } : null;
+      this.morph = progress < 1 ? { fromPositions, progress, label, showRibbon } : null;
       this.drawCanvas();
       if (progress < 1) {
         this.morphRaf = window.requestAnimationFrame(step);
       }
     };
-    this.morph = { fromPositions, progress: 0, label };
+    this.morph = { fromPositions, progress: 0, label, showRibbon };
     this.morphRaf = window.requestAnimationFrame(step);
   }
   cancelCameraAnim() {
@@ -953,11 +1276,11 @@ class OrreryStudyApp {
     if (tlRes && tlRes.ok) {
       this.timelapse = await tlRes.json();
       if (this.timelapseOpen && this.timelapse?.frames?.[this.timelapseIndex]) {
-        const f = this.timelapse.frames[this.timelapseIndex];
-        this.snapshot = f.isLatest ? this.headSnapshot : f.snapshot;
+        this.clearTimelapseCaches();
+        this.snapshot = this.reconstructTimelapseSnapshot(this.timelapseIndex);
       }
     }
-    this.timelapseGridCache.clear();
+    this.clearTimelapseCaches();
     this.recomputeProjection(false);
     this.renderAll();
   }
@@ -1025,7 +1348,10 @@ class OrreryStudyApp {
       this.minClassificationBar,
       this.classifierSpec ? { id: this.classifierSpec.id, kind: this.classifierSpec.kind, digest: null } : void 0
     );
-    this.timelapseGridCache.clear();
+    this.clearTimelapseCaches();
+    if (this.timelapseOpen) {
+      this.snapshot = this.reconstructTimelapseSnapshot(this.timelapseIndex);
+    }
     this.recomputeProjection(false);
     this.renderAll();
   }
@@ -1432,12 +1758,12 @@ class OrreryStudyApp {
       }
       if (e.key === "," && this.timelapseOpen) {
         this.stopTimelapsePlayback();
-        this.setTimelapseFrame(this.timelapseIndex - 1, true);
+        this.setTimelapseFrame(this.getNextTimelapseIndex(this.timelapseIndex, -1), true);
         return;
       }
       if (e.key === "." && this.timelapseOpen) {
         this.stopTimelapsePlayback();
-        this.setTimelapseFrame(this.timelapseIndex + 1, true);
+        this.setTimelapseFrame(this.getNextTimelapseIndex(this.timelapseIndex, 1), true);
         return;
       }
       if (this.surfaceMode === "3d") {
@@ -1841,10 +2167,20 @@ class OrreryStudyApp {
       (s) => `<span><span class="swatch ${s.label.includes("Unknown") ? "swatch-hatch" : ""}" style="background:${esc(s.color)}"></span> ${esc(s.label)}</span>`
     ).join("");
     const arrowLegendHtml = this.renderArrowLegendHtml();
+    const diffLegendHtml = this.timelapseOpen ? `
+      <div class="legend-arrows" id="legend-timelapse-diff">
+        <strong>Diff:</strong>
+        <span><span class="swatch" style="background:${this.theme === "dark" ? "#44e6b4" : "#109b72"}"></span> Added</span>
+        <span><span class="swatch" style="background:${this.theme === "dark" ? "#f7bc45" : "#df8b16"}"></span> Grew (+LOC cap)</span>
+        <span><span class="swatch" style="background:transparent;border:1.5px dashed ${this.theme === "dark" ? "#ff6b98" : "#d13a67"}"></span> Shrunk (cut cap)</span>
+        <span><span class="swatch" style="background:transparent;border:1.5px dashed ${this.theme === "dark" ? "#ff5c72" : "#c93245"}"></span> Deleted (ghost)</span>
+      </div>
+    ` : "";
     this.legendMiniEl.innerHTML = `
       <div><strong>Height:</strong> ${esc(hEntry?.title.replace(/^Block height — /u, "") ?? "")}</div>
       <div><strong>Proximity:</strong> ${esc(pEntry?.title.replace(/^Proximity — /u, "") ?? "")}</div>
       <div class="legend-mini-row">${stopsHtml}</div>
+      ${diffLegendHtml}
       ${arrowLegendHtml}
       ${this.projection.isHomeGeography ? `<div style="margin-top:4px;color:var(--muted);font-size:10.5px;">1) Containment inside border \xB7 2) Relatedness across arterial \xB7 3) Residual adjacency = no meaning (RFC9-9(a)).</div>` : ""}
     `;
@@ -2502,48 +2838,330 @@ class OrreryStudyApp {
         </div>` : "";
     this.drawerBodyEl.innerHTML = `${arrowsCard}${cards}${backlogCard}`;
   }
-  renderTimelapseBar() {
-    if (!this.timelapseOpen || !this.timelapse || !this.timelapse.frames.length) {
-      this.timelapseBarEl.style.display = "none";
-      return;
-    }
+  ensureTimelapseBarDom() {
+    if (this.timelapseBarInitialized || !this.timelapse?.frames?.length) return;
+    this.timelapseBarInitialized = true;
     const frames = this.timelapse.frames;
-    const frame = frames[this.timelapseIndex] || frames[frames.length - 1];
-    this.timelapseBarEl.style.display = "flex";
-    const statusBadge = frame.isLatest
-      ? `<span class="badge badge-observed">HEAD · ${esc(frame.snapshot.evaluation.snapshotRevision.slice(0, 7))}</span>`
-      : `<span class="badge badge-inferred">Observed · Superseded by ${esc(frame.supersededBy.slice(0, 7))}</span>`;
+    const maxIdx = Math.max(1, frames.length - 1);
+    const dayTicksHtml = this.getTimelapseDayIndices()
+      .map((idx) => `<span class="timelapse-day-tick" style="left:${((idx / maxIdx) * 100).toFixed(3)}%;" title="${esc(frames[idx].day)} (#${frames[idx].commitNumber})"></span>`)
+      .join("");
+
     this.timelapseBarEl.innerHTML = `
-      <div style="display:flex;align-items:center;gap:5px;">
-        <button type="button" class="btn" id="tl-prev" title="Previous day (,)">\u25C0</button>
-        <button type="button" class="btn btn-primary" id="tl-play">${this.timelapsePlaying ? "Pause" : "Play"}</button>
-        <button type="button" class="btn" id="tl-next" title="Next day (.)">\u25B6</button>
+      <div class="tl-commit-popover" id="tl-commit-popover" role="tooltip"></div>
+      <div class="timelapse-row">
+        <div style="display:flex;align-items:center;gap:4px;">
+          <button type="button" class="btn btn-mini" id="tl-prev" title="Previous step (,)">\u25C0</button>
+          <button type="button" class="btn btn-primary btn-mini" id="tl-play">Play</button>
+          <button type="button" class="btn btn-mini" id="tl-next" title="Next step (.)">\u25B6</button>
+        </div>
+        <select id="tl-cadence" class="timelapse-select" aria-label="Timelapse step granularity" title="Step cadence for Play / Prev / Next">
+          <option value="1">Step: 1 commit</option>
+          <option value="5">Step: 5 commits</option>
+          <option value="15">Step: 15 commits</option>
+          <option value="day">Step: Daily (${this.getTimelapseDayIndices().length})</option>
+        </select>
+        <select id="tl-speed" class="timelapse-select" aria-label="Timelapse playback speed" title="Playback speed">
+          <option value="0.25">0.25\xD7 (3.6s)</option>
+          <option value="0.5">0.5\xD7 (2.0s)</option>
+          <option value="1">1\xD7 (1.2s)</option>
+          <option value="2">2\xD7 (0.6s)</option>
+          <option value="4">4\xD7 (0.25s)</option>
+        </select>
+        <div class="timelapse-track-wrap" id="tl-track-wrap">
+          <div class="timelapse-rail">
+            ${dayTicksHtml}
+            <div class="timelapse-range-fill" id="tl-range-fill" style="display:none;"></div>
+            <div class="timelapse-pin-marker" id="tl-pin-marker" style="display:none;"></div>
+          </div>
+          <input type="range" class="timelapse-slider" id="tl-slider" min="0" max="${frames.length - 1}" value="0" aria-label="Historical commit scrubber" />
+        </div>
+        <button type="button" class="btn btn-mini" id="tl-pin-a" title="Pin current commit as Timepoint A to diff any two points in history">Pin A</button>
+        <button type="button" class="btn btn-mini btn-active" id="tl-diff-focus" title="Dim unchanged buildings so added, grown, shrunk, and deleted files stand out">Diff: Focus</button>
+        <button type="button" class="btn btn-mini" id="tl-exit">Live HEAD</button>
       </div>
-      <input type="range" class="timelapse-slider" id="tl-slider" min="0" max="${frames.length - 1}" value="${this.timelapseIndex}" aria-label="Historical day keyframe" />
-      <div class="timelapse-meta">
-        <strong class="mono">${esc(frame.day)}</strong>
-        <span class="mono">#${frame.commitNumber}/${this.timelapse.totalCommits}</span>
-        <span>${frame.codeFilesCount} code · ${frame.codeLoc.toLocaleString()} LOC · ${frame.snapshot.capabilities.length} specs</span>
-        ${statusBadge}
-        <span class="badge badge-observed">+${this.deltaAddedIds.size} new</span>
-        <span class="badge badge-inferred">\u0394${this.deltaChangedIds.size} mod</span>
-        <button type="button" class="btn" id="tl-exit">Live HEAD</button>
-      </div>
+      <div class="timelapse-row timelapse-meta" id="tl-meta"></div>
     `;
+
+    const sliderEl = this.timelapseBarEl.querySelector("#tl-slider");
+    const trackWrapEl = this.timelapseBarEl.querySelector("#tl-track-wrap");
+    const popoverEl = this.timelapseBarEl.querySelector("#tl-commit-popover");
+
     this.timelapseBarEl.querySelector("#tl-prev").addEventListener("click", () => {
       this.stopTimelapsePlayback();
-      this.setTimelapseFrame(this.timelapseIndex - 1, true);
+      this.setTimelapseFrame(this.getNextTimelapseIndex(this.timelapseIndex, -1), true);
+      this.showCommitPopover(this.timelapseIndex, false);
     });
     this.timelapseBarEl.querySelector("#tl-next").addEventListener("click", () => {
       this.stopTimelapsePlayback();
-      this.setTimelapseFrame(this.timelapseIndex + 1, true);
+      this.setTimelapseFrame(this.getNextTimelapseIndex(this.timelapseIndex, 1), true);
+      this.showCommitPopover(this.timelapseIndex, false);
     });
     this.timelapseBarEl.querySelector("#tl-play").addEventListener("click", () => this.toggleTimelapsePlay());
-    this.timelapseBarEl.querySelector("#tl-slider").addEventListener("input", (e) => {
-      this.stopTimelapsePlayback();
-      this.setTimelapseFrame(Number.parseInt(e.target.value, 10), true);
+    this.timelapseBarEl.querySelector("#tl-cadence").addEventListener("change", (e) => {
+      this.timelapseCadence = e.target.value;
+      if (this.timelapseOpen) {
+        this.computeTimelapseDiff();
+        this.renderStageChrome();
+        this.drawCanvas();
+        this.renderTimelapseBar();
+      }
+    });
+    this.timelapseBarEl.querySelector("#tl-speed").addEventListener("change", (e) => {
+      const sp = Number.parseFloat(e.target.value);
+      if (Number.isFinite(sp)) {
+        this.timelapseSpeed = sp;
+        if (this.timelapsePlaying) this.startTimelapseInterval();
+      }
+    });
+    this.timelapseBarEl.querySelector("#tl-pin-a").addEventListener("click", () => {
+      if (this.timelapseBaselineIndex === null) {
+        this.timelapseBaselineIndex = this.timelapseIndex;
+        const f = this.timelapse.frames[this.timelapseIndex];
+        this.showToast(`Pinned Timepoint A at #${f.commitNumber} (${f.day}) — drag timeline to diff any commit B against A.`);
+      } else {
+        this.timelapseBaselineIndex = null;
+        this.showToast("Cleared Timepoint A — diffing each frame against its previous step.");
+      }
+      this.computeTimelapseDiff();
+      this.renderStageChrome();
+      this.drawCanvas();
+      this.renderTimelapseBar();
+    });
+    this.timelapseBarEl.querySelector("#tl-diff-focus").addEventListener("click", () => {
+      this.timelapseDiffFocus = !this.timelapseDiffFocus;
+      this.computeTimelapseDiff();
+      this.drawCanvas();
+      this.renderTimelapseBar();
     });
     this.timelapseBarEl.querySelector("#tl-exit").addEventListener("click", () => this.toggleTimelapse());
+
+    sliderEl.addEventListener("pointerdown", () => {
+      this.tlScrubbing = true;
+      this.stopTimelapsePlayback();
+      this.showCommitPopover(this.timelapseIndex, true);
+    });
+    window.addEventListener("pointerup", () => {
+      if (!this.tlScrubbing) return;
+      this.tlScrubbing = false;
+      this.scheduleCommitPopoverHide(2200);
+    });
+    sliderEl.addEventListener("input", (e) => {
+      this.stopTimelapsePlayback();
+      const nextIdx = Number.parseInt(e.target.value, 10);
+      this.tlHoverIndex = null;
+      this.setTimelapseFrame(nextIdx, false);
+      this.showCommitPopover(this.timelapseIndex, true);
+    });
+    sliderEl.addEventListener("focus", () => this.showCommitPopover(this.timelapseIndex, false));
+    sliderEl.addEventListener("blur", () => this.scheduleCommitPopoverHide(600));
+
+    trackWrapEl.addEventListener("pointermove", (ev) => {
+      if (this.tlScrubbing) return;
+      const rect = sliderEl.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+      const hoverIdx = Math.round(ratio * (this.timelapse.frames.length - 1));
+      this.tlHoverIndex = hoverIdx;
+      this.showCommitPopover(hoverIdx, false);
+    });
+    trackWrapEl.addEventListener("pointerleave", () => {
+      this.tlHoverIndex = null;
+      if (!this.tlScrubbing) this.scheduleCommitPopoverHide(450);
+    });
+    popoverEl.addEventListener("mouseenter", () => {
+      this.tlPopoverHovered = true;
+      window.clearTimeout(this.tlPopoverHideTimer);
+    });
+    popoverEl.addEventListener("mouseleave", () => {
+      this.tlPopoverHovered = false;
+      if (!this.tlScrubbing) this.scheduleCommitPopoverHide(400);
+    });
+  }
+  scheduleCommitPopoverHide(delayMs = 800) {
+    window.clearTimeout(this.tlPopoverHideTimer);
+    this.tlPopoverHideTimer = window.setTimeout(() => {
+      if (this.tlScrubbing || this.tlPopoverHovered) return;
+      this.tlPopoverVisible = false;
+      const pop = this.timelapseBarEl.querySelector("#tl-commit-popover");
+      if (pop) pop.className = "tl-commit-popover";
+    }, delayMs);
+  }
+  showCommitPopover(frameIdx, pinOpen = false) {
+    if (!this.timelapseOpen || !this.timelapse?.frames?.length) return;
+    const pop = this.timelapseBarEl.querySelector("#tl-commit-popover");
+    const sliderEl = this.timelapseBarEl.querySelector("#tl-slider");
+    if (!pop || !sliderEl) return;
+    window.clearTimeout(this.tlPopoverHideTimer);
+    const frames = this.timelapse.frames;
+    const clamped = Math.max(0, Math.min(frames.length - 1, frameIdx));
+    const f = frames[clamped];
+    const shaFull = f.sha || f.shortSha || f.snapshot?.evaluation?.snapshotRevision || "";
+    const shaShort = shaFull.slice(0, 7);
+    const repoUrl = this.timelapse.repoWebUrl || null;
+    const commitUrl = repoUrl && shaFull ? `${repoUrl}/commit/${encodeURIComponent(shaFull)}` : null;
+    const timeStr = f.iso ? f.iso.replace("T", " ").slice(0, 16) : f.day;
+    const ins = f.insertions ?? null;
+    const del = f.deletions ?? null;
+    const touched = f.filesTouched ?? null;
+    const specCount = f.specCount ?? f.snapshot?.capabilities?.length ?? 0;
+
+    let compareHtml = "";
+    if (this.timelapseBaselineIndex !== null && this.timelapseBaselineIndex !== clamped) {
+      const fA = frames[this.timelapseBaselineIndex];
+      const loIdx = Math.min(this.timelapseBaselineIndex, clamped);
+      const hiIdx = Math.max(this.timelapseBaselineIndex, clamped);
+      const fLo = frames[loIdx];
+      const fHi = frames[hiIdx];
+      const netLoc = (f.codeLoc ?? 0) - (fA.codeLoc ?? 0);
+      const cmpUrl = repoUrl && fLo.sha && fHi.sha ? `${repoUrl}/compare/${encodeURIComponent(fLo.sha.slice(0, 12))}...${encodeURIComponent(fHi.sha.slice(0, 12))}` : null;
+      compareHtml = `
+        <div class="tl-pop-compare">
+          <span><strong>Diff A\u2192B:</strong> #${fA.commitNumber} \u2192 #${f.commitNumber} (${Math.abs(f.commitNumber - fA.commitNumber)} commits · <span class="${netLoc >= 0 ? "loc-plus" : "loc-minus"}">${netLoc >= 0 ? "+" : ""}${netLoc.toLocaleString()} net LOC</span>)</span>
+          ${cmpUrl ? `<a class="tl-pop-sha" href="${esc(cmpUrl)}" target="_blank" rel="noopener noreferrer">Compare \u2197</a>` : ""}
+        </div>
+      `;
+    }
+
+    const shaBadge = commitUrl
+      ? `<a class="tl-pop-sha" href="${esc(commitUrl)}" target="_blank" rel="noopener noreferrer">${esc(shaShort)} \u2197</a>`
+      : `<span class="tl-pop-sha">${esc(shaShort)}</span>`;
+    const isPreview = clamped !== this.timelapseIndex;
+
+    pop.innerHTML = `
+      <div class="tl-pop-head">
+        <span style="display:flex;align-items:center;gap:6px;">
+          <strong class="mono">#${f.commitNumber}/${this.timelapse.totalCommits}</strong>
+          ${shaBadge}
+          ${isPreview ? `<span class="badge badge-inferred">Hover preview</span>` : f.isLatest ? `<span class="badge badge-observed">HEAD</span>` : ""}
+        </span>
+        <span class="mono" style="font-size:10.5px;color:var(--muted);">${esc(timeStr)}</span>
+      </div>
+      <div class="tl-pop-subject">${esc(f.subject || "(no commit message)")}</div>
+      <div class="tl-pop-meta">
+        ${f.author ? `<span>by <strong>${esc(f.author)}</strong></span>` : ""}
+        ${touched !== null ? `<span>${touched} file${touched === 1 ? "" : "s"} touched</span>` : ""}
+        ${ins !== null && del !== null ? `<span class="loc-plus">+${ins.toLocaleString()}</span><span class="loc-minus">\u2212${del.toLocaleString()}</span>` : ""}
+      </div>
+      <div class="tl-pop-stats">
+        <span>Codebase at #${f.commitNumber}: <strong>${f.codeFilesCount}</strong> code files · <strong>${(f.codeLoc ?? 0).toLocaleString()}</strong> LOC · <strong>${specCount}</strong> specs</span>
+      </div>
+      ${compareHtml}
+    `;
+
+    // Position horizontally anchored above the focused commit along the slider, clamped inside the bar!
+    const barRect = this.timelapseBarEl.getBoundingClientRect();
+    const sRect = sliderEl.getBoundingClientRect();
+    if (barRect.width > 0 && sRect.width > 0) {
+      const frac = frames.length > 1 ? clamped / (frames.length - 1) : 0;
+      const thumbX = sRect.left - barRect.left + 8 + frac * Math.max(0, sRect.width - 16);
+      const halfPop = Math.min(195, (barRect.width - 24) / 2);
+      const clampedX = Math.max(halfPop + 10, Math.min(barRect.width - halfPop - 10, thumbX));
+      pop.style.left = `${Math.round(clampedX)}px`;
+    }
+    pop.className = "tl-commit-popover visible";
+    this.tlPopoverVisible = true;
+    if (!pinOpen && !this.tlScrubbing && !this.tlPopoverHovered) {
+      this.scheduleCommitPopoverHide(2600);
+    }
+  }
+  renderTimelapseBar() {
+    if (!this.timelapseOpen || !this.timelapse || !this.timelapse.frames.length) {
+      this.timelapseBarEl.style.display = "none";
+      this.tlPopoverVisible = false;
+      return;
+    }
+    this.ensureTimelapseBarDom();
+    const frames = this.timelapse.frames;
+    const frame = frames[this.timelapseIndex] || frames[frames.length - 1];
+    const maxIdx = Math.max(1, frames.length - 1);
+    this.timelapseBarEl.style.display = "flex";
+
+    const sliderEl = this.timelapseBarEl.querySelector("#tl-slider");
+    if (sliderEl && Number.parseInt(sliderEl.value, 10) !== this.timelapseIndex) {
+      sliderEl.value = String(this.timelapseIndex);
+    }
+    const playBtn = this.timelapseBarEl.querySelector("#tl-play");
+    if (playBtn) playBtn.textContent = this.timelapsePlaying ? "Pause" : "Play";
+    const cadenceSel = this.timelapseBarEl.querySelector("#tl-cadence");
+    if (cadenceSel) cadenceSel.value = this.timelapseCadence;
+    const speedSel = this.timelapseBarEl.querySelector("#tl-speed");
+    if (speedSel) speedSel.value = String(this.timelapseSpeed);
+
+    const pinBtn = this.timelapseBarEl.querySelector("#tl-pin-a");
+    const pinMarker = this.timelapseBarEl.querySelector("#tl-pin-marker");
+    const rangeFill = this.timelapseBarEl.querySelector("#tl-range-fill");
+    if (this.timelapseBaselineIndex !== null) {
+      const fA = frames[this.timelapseBaselineIndex];
+      const pctA = (this.timelapseBaselineIndex / maxIdx) * 100;
+      const pctB = (this.timelapseIndex / maxIdx) * 100;
+      if (pinBtn) {
+        pinBtn.textContent = `A: #${fA.commitNumber} \xD7`;
+        pinBtn.className = "btn btn-mini btn-active";
+      }
+      if (pinMarker) {
+        pinMarker.style.display = "block";
+        pinMarker.style.left = `${pctA.toFixed(3)}%`;
+      }
+      if (rangeFill) {
+        rangeFill.style.display = "block";
+        rangeFill.style.left = `${Math.min(pctA, pctB).toFixed(3)}%`;
+        rangeFill.style.width = `${Math.abs(pctB - pctA).toFixed(3)}%`;
+      }
+    } else {
+      if (pinBtn) {
+        pinBtn.textContent = "Pin A";
+        pinBtn.className = "btn btn-mini";
+      }
+      if (pinMarker) pinMarker.style.display = "none";
+      if (rangeFill) rangeFill.style.display = "none";
+    }
+
+    const focusBtn = this.timelapseBarEl.querySelector("#tl-diff-focus");
+    if (focusBtn) {
+      focusBtn.textContent = this.timelapseDiffFocus ? "Diff: Focus" : "Diff: Full";
+      focusBtn.className = `btn btn-mini ${this.timelapseDiffFocus ? "btn-active" : ""}`;
+    }
+
+    const st = this.timelapseDiff?.stats;
+    const shaFull = frame.sha || frame.shortSha || frame.snapshot?.evaluation?.snapshotRevision || "";
+    const shaShort = shaFull.slice(0, 7);
+    const repoUrl = this.timelapse.repoWebUrl || null;
+    const commitUrl = repoUrl && shaFull ? `${repoUrl}/commit/${encodeURIComponent(shaFull)}` : null;
+    const shaHtml = commitUrl
+      ? `<a class="tl-pop-sha" href="${esc(commitUrl)}" target="_blank" rel="noopener noreferrer">${esc(shaShort)} \u2197</a>`
+      : `<span class="mono">${esc(shaShort)}</span>`;
+    const specCount = frame.specCount ?? frame.snapshot?.capabilities?.length ?? 0;
+    const diffLabel = this.timelapseBaselineIndex !== null
+      ? `vs A #${frames[this.timelapseBaselineIndex].commitNumber}`
+      : st?.baseCommit ? `vs #${st.baseCommit}` : "initial";
+    const statusBadge = frame.isLatest
+      ? `<span class="badge badge-observed">HEAD</span>`
+      : `<span class="badge badge-inferred">Superseded by ${esc((frame.supersededBy || this.timelapse.headRevision || "").slice(0, 7))}</span>`;
+
+    const metaEl = this.timelapseBarEl.querySelector("#tl-meta");
+    if (metaEl) {
+      metaEl.innerHTML = `
+        <strong class="mono">${esc(frame.day)}</strong>
+        <span class="mono">#${frame.commitNumber}/${this.timelapse.totalCommits}</span>
+        ${shaHtml}
+        <span style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);" title="${esc(frame.subject || "")}">${esc(frame.subject || "")}</span>
+        <span style="color:var(--muted);">${frame.codeFilesCount} code · ${(frame.codeLoc ?? 0).toLocaleString()} LOC · ${specCount} specs</span>
+        ${statusBadge}
+        <span style="color:var(--muted);font-size:11px;">(${esc(diffLabel)})</span>
+        ${st ? `
+          ${st.added > 0 ? `<span class="badge badge-added">+${st.added} new</span>` : ""}
+          ${st.grew > 0 ? `<span class="badge badge-grew">\u2191${st.grew} grew</span>` : ""}
+          ${st.shrunk > 0 ? `<span class="badge badge-shrunk">\u2193${st.shrunk} shrunk</span>` : ""}
+          ${st.deleted > 0 ? `<span class="badge badge-deleted">\u2212${st.deleted} del</span>` : ""}
+          ${st.touched > 0 ? `<span class="badge badge-inferred">\u0394${st.touched} mod</span>` : ""}
+          <span class="mono" style="font-size:11px;">(<span class="loc-plus">+${st.addedLoc.toLocaleString()}</span>/<span class="loc-minus">\u2212${st.removedLoc.toLocaleString()}</span>L)</span>
+        ` : ""}
+      `;
+    }
+    if (this.tlPopoverVisible && this.tlHoverIndex === null) {
+      this.showCommitPopover(this.timelapseIndex, this.tlScrubbing);
+    }
   }
   drawCanvas() {
     if (this.surfaceMode !== "3d" || !this.renderer) return;
@@ -2559,6 +3177,7 @@ class OrreryStudyApp {
       pinnedOrigin: this.pinnedOrigin,
       deltaAddedIds: this.timelapseOpen ? this.deltaAddedIds : null,
       deltaChangedIds: this.timelapseOpen ? this.deltaChangedIds : null,
+      timelapseDiff: this.timelapseOpen ? this.timelapseDiff : null,
       activeStory: this.activeStory,
       activeStoryStepIndex: this.activeStoryStepIndex,
       activeProposal: this.activeProposal,

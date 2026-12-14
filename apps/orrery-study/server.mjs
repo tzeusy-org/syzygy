@@ -137,16 +137,18 @@ export function createOrreryStudyServer(options = {}) {
       classificationCoverage = applied.coverage;
       classifierWarnings = [...applied.warnings];
       if (rawTimelapse) {
-        timelapse = {
-          ...rawTimelapse,
-          frames: rawTimelapse.frames.map((frame) => ({
-            ...frame,
-            snapshot: applyDeterministicClassifier(frame.snapshot, activeClassifierSpec, {
-              minBar: minClassificationBar,
-              enforceBar: false,
-            }).snapshot,
-          })),
-        };
+        timelapse = rawTimelapse.schemaVersion === 'orrery-timelapse/2.0'
+          ? rawTimelapse
+          : {
+              ...rawTimelapse,
+              frames: rawTimelapse.frames.map((frame) => ({
+                ...frame,
+                snapshot: applyDeterministicClassifier(frame.snapshot, activeClassifierSpec, {
+                  minBar: minClassificationBar,
+                  enforceBar: false,
+                }).snapshot,
+              })),
+            };
       }
     } else {
       snapshot = rawSnapshot;

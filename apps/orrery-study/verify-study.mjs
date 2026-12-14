@@ -277,7 +277,7 @@ async function main() {
     assert.equal(stHome.viewId, 'home-capability');
     assert.equal(stHome.cameraMode, 'civ');
     assert.equal(stHome.linkMode, 'selected');
-    assert.equal(stHome.timelapseTotalFrames, 16);
+    assert.equal(stHome.timelapseTotalFrames, 692);
     assert.equal(stHome.totalBuildings, 308);
     assert.equal(stHome.surfaceMode, '3d');
     assert.equal(stHome.minClassificationBar, 0.9);
@@ -332,38 +332,64 @@ async function main() {
     assert.equal(insCodeTarget, '382', 'Inspect tab Source Window must highlight jumped line 382');
     await snapShot('09-selected-building-links.png');
 
-    // Test Timelapse scrubber with Fixed Grid Lock (2026-11-21 -> 2026-12-06 -> 2026-12-14):
-    // assert 100% consistent bounds, roadCount, and existing building coordinates across ALL timespans!
+    // Test Full 692-Commit Timelapse scrubber with Fixed Grid Lock, Speed/Cadence controls,
+    // Two-Timepoint Pin A -> B Visual Diff, and Commit Scrubber Popover (with GitHub links)!
     await page.evaluate(`document.getElementById('toggle-timelapse').click()`);
     await sleep(300);
     const stTlDay0 = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.equal(stTlDay0.timelapseCommitNumber, 1);
+
+    // Change speed to 0.5x and step to commit #328 (index 327, 2026-12-06).
     await page.evaluate(`(() => {
+      const sp = document.getElementById('tl-speed');
+      sp.value = '0.5';
+      sp.dispatchEvent(new Event('change', { bubbles: true }));
       const sl = document.getElementById('tl-slider');
-      sl.value = '7';
+      sl.value = '327';
       sl.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
-    await sleep(500);
+    await sleep(450);
     const stTl = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
     assert.equal(stTl.timelapseOpen, true);
     assert.equal(stTl.timelapseFrame, '2026-12-06');
+    assert.equal(stTl.timelapseCommitNumber, 328);
+    assert.equal(stTl.timelapseSpeed, 0.5);
+    assert.equal(stTl.timelapsePopoverVisible, true, 'Commit scrubber popover must open when scrubbing slider');
     assert.ok(stTl.totalBuildings < 308, `Mid-history frame should have fewer buildings than HEAD (${stTl.totalBuildings})`);
-    assert.deepEqual(stTlDay0.bounds, stTl.bounds, 'Fixed timelapse grid bounds must NOT shift between Day 0 and Day 7');
-    assert.equal(stTlDay0.roadCount, stTl.roadCount, 'Fixed timelapse road network must NOT shift between Day 0 and Day 7');
+    assert.deepEqual(stTlDay0.bounds, stTl.bounds, 'Fixed timelapse grid bounds must NOT shift between #1 and #328');
+    assert.equal(stTlDay0.roadCount, stTl.roadCount, 'Fixed timelapse road network must NOT shift between #1 and #328');
     await snapShot('10-timelapse-mid-history.png');
+
+    // Pin Timepoint A at #328 (2026-12-06) and scrub B to #692 (HEAD) to verify Two-Timepoint A -> B Visual Diff + Compare link!
+    await page.evaluate(`document.getElementById('tl-pin-a').click()`);
+    await sleep(150);
     await page.evaluate(`(() => {
       const sl = document.getElementById('tl-slider');
-      sl.value = '15';
+      sl.value = '691';
       sl.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
-    await sleep(500);
+    await sleep(450);
     const stTlLast = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
-    assert.deepEqual(stTl.bounds, stTlLast.bounds, 'Fixed timelapse grid bounds must NOT shift between Day 7 and HEAD');
-    assert.equal(stTl.roadCount, stTlLast.roadCount, 'Fixed timelapse road count must stay locked across all frames');
+    assert.equal(stTlLast.timelapseBaselineIndex, 327, 'Timepoint A must remain pinned at index 327 (#328)');
+    assert.equal(stTlLast.timelapseCommitNumber, 692);
+    assert.ok(stTlLast.timelapseDiffStats.added >= 150, `Expected >=150 added files from #328 -> #692, got ${stTlLast.timelapseDiffStats.added}`);
+    assert.ok(stTlLast.timelapseDiffStats.grew >= 15, `Expected >=15 grown files from #328 -> #692, got ${stTlLast.timelapseDiffStats.grew}`);
+    const popCheck = await page.evaluate(`(() => {
+      const pop = document.getElementById('tl-commit-popover');
+      const links = [...(pop?.querySelectorAll('a') || [])].map((a) => a.href);
+      return { visible: pop?.classList.contains('visible'), text: pop?.textContent || '', links };
+    })()`);
+    assert.equal(popCheck.visible, true, 'Commit scrubber popover must remain visible with commit metadata');
+    assert.ok(popCheck.links.some((u) => u.includes('github.com/tzeusy-org/ontological/commit/')), 'Popover must include GitHub commit link');
+    assert.ok(popCheck.links.some((u) => u.includes('github.com/tzeusy-org/ontological/compare/')), 'Popover must include GitHub A->B compare link');
+    assert.deepEqual(stTl.bounds, stTlLast.bounds, 'Fixed timelapse grid bounds must NOT shift between #328 and HEAD');
+    assert.equal(stTl.roadCount, stTlLast.roadCount, 'Fixed timelapse road count must stay locked across all 692 commits');
     assert.deepEqual(
       [stTl.sampleCoords['core/engine/src/commit.rs'].x, stTl.sampleCoords['core/engine/src/commit.rs'].z],
       [stTlLast.sampleCoords['core/engine/src/commit.rs'].x, stTlLast.sampleCoords['core/engine/src/commit.rs'].z],
       'Existing building (x,z) must NEVER slide during timelapse',
     );
+    await snapShot('17-timelapse-diff-A-to-B.png');
     await page.evaluate(`document.getElementById('tl-exit').click()`);
     await sleep(500);
 

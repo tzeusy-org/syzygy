@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * Deterministic, zero-LLM historical timelapse generator for Orrery Study
- * (SEC-3, SEC-4, VIS-7, RFC9-38, RFC9-41).
+ * Deterministic, zero-LLM full-commit-history timelapse generator for Orrery Study
+ * (`orrery-timelapse/2.0`; SEC-3, SEC-4, VIS-7, RFC9-38, RFC9-41).
  *
- * Uses content-addressed Git blob-OID memoization + a single chronological
- * `git log -m --first-parent --no-renames --reverse --numstat` pass so
- * every unique blob version is read and parsed ONCE across the entire timeline.
+ * Captures EVERY first-parent commit (#1..HEAD, zero downsampling!) using:
+ *   1. Single chronological `git log --first-parent -m --no-renames --reverse --root --raw --numstat -z` pass
+ *   2. Single batched `git cat-file --batch` + content-addressed blob-OID memoization
+ *   3. Compact per-commit delta encoding (`capsUpsert`/`capsRemove`, `upserts`/`removes`)
+ *      so hundreds of commits fit in ~500 KB and reconstruct any frame in < 1 ms.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -40,7 +42,7 @@ function gitBuf(repo, args, input) {
   return execFileSync('git', [...ISOLATED_GIT_ARGS, '-C', repo, ...args], {
     env: SANITIZED_ENV,
     input,
-    maxBuffer: 128 * 1024 * 1024,
+    maxBuffer: 256 * 1024 * 1024,
   });
 }
 
@@ -50,6 +52,25 @@ function gitText(repo, args) {
 
 function sha256(str) {
   return createHash('sha256').update(str, 'utf8').digest('hex');
+}
+
+function deriveRepoWebUrl(repo) {
+  try {
+    const raw = gitText(repo, ['remote', 'get-url', 'origin']).trim();
+    if (!raw) return null;
+    // Strip credentials if any, convert SSH git@host:org/repo(.git) -> https://host/org/repo
+    const sshMatch = /^git@([A-Za-z0-9.-]+):([^/\s]+\/[^\s]+?)(?:\.git)?$/u.exec(raw);
+    if (sshMatch) {
+      return `https://${sshMatch[1]}/${sshMatch[2]}`;
+    }
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    if (u.username || u.password) return null;
+    const cleanPath = u.pathname.replace(/\.git$/u, '').replace(/\/+$/u, '');
+    return `https://${u.host}${cleanPath}`;
+  } catch {
+    return null;
+  }
 }
 
 const SECRET_PATH_RE = [
@@ -179,14 +200,10 @@ function expandRustUseTree(prefix, body) {
   return results;
 }
 
-/**
- * Memoizable per-blob static feature extraction (keyed purely by blob OID!).
- * Runs ONCE per unique content hash across the entire repository history.
- */
-function parseBlobFacts(oid, buf) {
-  if (!buf || buf.includes(0)) return { binaryOrSecret: true };
+function parseBlobFacts(buf) {
+  if (!buf || buf.includes(0)) return { binaryOrSecret: true, sizeBytes: buf?.length ?? 0 };
   const text = buf.toString('utf8');
-  if (hasSecretContent(text)) return { binaryOrSecret: true };
+  if (hasSecretContent(text)) return { binaryOrSecret: true, sizeBytes: buf.length };
 
   const lineCount = countLines(text);
   const lines = text.split(/\r?\n/u);
@@ -195,12 +212,10 @@ function parseBlobFacts(oid, buf) {
   const title = titleMatch ? titleMatch[1].replace(/\s+Specification$/iu, '').trim() : null;
   const headerSpecs = [...new Set([...topLines.matchAll(/openspec\/specs\/([a-z0-9-]+)/gu)].map((m) => m[1]))].sort();
   const allSpecs = [...new Set([...text.matchAll(/openspec\/specs\/([a-z0-9-]+)/gu)].map((m) => m[1]))].sort();
-  const reqCitations = [...new Set([...text.matchAll(/\bREQ-[a-z0-9-]+-\d+\b/gu)].map((m) => m[0]))].slice(0, 8);
   const hasInlineTest = /#\[cfg\(test\)\]/u.test(text);
   const cargoNameMatch = /^\s*name\s*=\s*"([^"]+)"/mu.exec(topLines);
   const cargoName = cargoNameMatch ? cargoNameMatch[1] : null;
 
-  // Raw Rust mod/use stems (resolved against each frame's path set in O(imports)).
   const cleaned = stripRustComments(text);
   const rustMods = [...cleaned.matchAll(/\b(?:pub(?:\([^)]*\))?\s+)?mod\s+([a-zA-Z0-9_]+)\s*;/gu)].map((m) => m[1]);
   const rustUses = [];
@@ -210,59 +225,24 @@ function parseBlobFacts(oid, buf) {
       rustUses.push(item);
     }
   }
-  // Raw crate::mod stems for test-import detection + relative TS/JS import specifiers.
   const testImportMatches = [...text.matchAll(/\b([a-zA-Z0-9_]+)\s*::\s*([a-zA-Z0-9_]+)/gu)].map((m) => `${m[1]}::${m[2]}`);
   const tsSpecifiers = [...new Set([...cleaned.matchAll(/\b(?:import|export)\s+(?:[^'"\n]*?\s+from\s+)?['"](\.[^'"]+)['"]/gu)].map((m) => m[1]))];
 
   return {
     binaryOrSecret: false,
+    sizeBytes: buf.length,
     lineCount,
     title,
     headerSpecs,
     allSpecs,
-    reqCitations,
     hasInlineTest,
     cargoName,
     rustMods,
     rustUses,
     testImportMatches,
     tsSpecifiers,
-    rawText: lines.length <= 200 ? text : null, // Only kept for tiny files like openspec/unbuilt.
+    rawText: lines.length <= 200 ? text : null,
   };
-}
-
-function resolveTsImportsFromFacts(filePath, specifiers, allPathSet) {
-  if (!specifiers || specifiers.length === 0) return [];
-  const baseDir = filePath.includes('/') ? filePath.slice(0, filePath.lastIndexOf('/')) : '';
-  const targets = new Set();
-  for (const spec of specifiers) {
-    const parts = (baseDir ? `${baseDir}/${spec}` : spec).split('/');
-    const norm = [];
-    for (const seg of parts) {
-      if (!seg || seg === '.') continue;
-      if (seg === '..') norm.pop();
-      else norm.push(seg);
-    }
-    const rel = norm.join('/');
-    const stripped = rel.replace(/\.(?:js|mjs|cjs|ts|tsx|jsx)$/u, '');
-    const candidates = [
-      rel,
-      `${stripped}.ts`,
-      `${stripped}.tsx`,
-      `${stripped}.js`,
-      `${stripped}.jsx`,
-      `${stripped}/index.ts`,
-      `${stripped}/index.tsx`,
-      `${stripped}/index.js`,
-    ];
-    for (const cand of candidates) {
-      if (cand !== filePath && allPathSet.has(cand)) {
-        targets.add(cand);
-        break;
-      }
-    }
-  }
-  return [...targets].sort();
 }
 
 function resolveRustImportsFromFacts(filePath, facts, allCodePathSet, crateRootByName) {
@@ -317,28 +297,38 @@ function resolveRustImportsFromFacts(filePath, facts, allCodePathSet, crateRootB
   return [...targets].sort();
 }
 
-function parseLsTree(repo, rev) {
-  const buf = gitBuf(repo, ['ls-tree', '-r', '-z', '-l', rev]);
-  const entries = [];
-  let start = 0;
-  for (let i = 0; i < buf.length; i += 1) {
-    if (buf[i] !== 0) continue;
-    const rec = buf.subarray(start, i).toString('utf8');
-    start = i + 1;
-    if (!rec) continue;
-    const tabIdx = rec.indexOf('\t');
-    if (tabIdx === -1) continue;
-    const meta = rec.slice(0, tabIdx).trim().split(/\s+/u);
-    const path = rec.slice(tabIdx + 1);
-    const mode = meta[0];
-    const type = meta[1];
-    const oid = meta[2];
-    const size = meta[3] === '-' ? 0 : Number.parseInt(meta[3], 10);
-    if (type !== 'blob' || (mode !== '100644' && mode !== '100755')) continue;
-    entries.push({ mode, oid, size, path });
+function resolveTsImportsFromFacts(filePath, specifiers, allPathSet) {
+  if (!specifiers || specifiers.length === 0) return [];
+  const baseDir = filePath.includes('/') ? filePath.slice(0, filePath.lastIndexOf('/')) : '';
+  const targets = new Set();
+  for (const spec of specifiers) {
+    const parts = (baseDir ? `${baseDir}/${spec}` : spec).split('/');
+    const norm = [];
+    for (const seg of parts) {
+      if (!seg || seg === '.') continue;
+      if (seg === '..') norm.pop();
+      else norm.push(seg);
+    }
+    const rel = norm.join('/');
+    const stripped = rel.replace(/\.(?:js|mjs|cjs|ts|tsx|jsx)$/u, '');
+    const candidates = [
+      rel,
+      `${stripped}.ts`,
+      `${stripped}.tsx`,
+      `${stripped}.js`,
+      `${stripped}.jsx`,
+      `${stripped}/index.ts`,
+      `${stripped}/index.tsx`,
+      `${stripped}/index.js`,
+    ];
+    for (const cand of candidates) {
+      if (cand !== filePath && allPathSet.has(cand)) {
+        targets.add(cand);
+        break;
+      }
+    }
   }
-  entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return entries;
+  return [...targets].sort();
 }
 
 function readBlobsByOid(repo, oids) {
@@ -362,115 +352,227 @@ function readBlobsByOid(repo, oids) {
   return map;
 }
 
+function parseLsTreePaths(repo, rev) {
+  const buf = gitBuf(repo, ['ls-tree', '-r', '-z', rev]);
+  const paths = new Set();
+  let start = 0;
+  for (let i = 0; i < buf.length; i += 1) {
+    if (buf[i] !== 0) continue;
+    const rec = buf.subarray(start, i).toString('utf8');
+    start = i + 1;
+    if (!rec) continue;
+    const tabIdx = rec.indexOf('\t');
+    if (tabIdx === -1) continue;
+    const meta = rec.slice(0, tabIdx).trim().split(/\s+/u);
+    const mode = meta[0];
+    const type = meta[1];
+    if (type !== 'blob' || (mode !== '100644' && mode !== '100755')) continue;
+    paths.add(rec.slice(tabIdx + 1));
+  }
+  return paths;
+}
+
+function needsBlobRead(path) {
+  if (isSecretPath(path)) return false;
+  if (vaultGroupForPath(path) !== null) return false;
+  return (
+    classifyRole(path) !== null ||
+    /^core\/[^/]+\/Cargo\.toml$/u.test(path) ||
+    path === 'openspec/unbuilt'
+  );
+}
+
+function shallowEqualArr(a, b) {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function diffFileRecord(prev, cur) {
+  if (!prev) return cur;
+  const patch = { id: cur.id };
+  let changed = false;
+  for (const key of [
+    'path', 'resourceKind', 'language', 'lineCount', 'sizeBytes',
+    'commitCount', 'lastEpoch', 'hasPairedTest', 'testLinkage',
+    'mappingSource', 'crateOrGroup', 'vaultMemberCount', 'vaultCategory',
+  ]) {
+    if (prev[key] !== cur[key]) {
+      patch[key] = cur[key];
+      changed = true;
+    }
+  }
+  if (!shallowEqualArr(prev.imports, cur.imports)) {
+    patch.imports = cur.imports;
+    changed = true;
+  }
+  if (!shallowEqualArr(prev.capabilityIds, cur.capabilityIds)) {
+    patch.capabilityIds = cur.capabilityIds;
+    changed = true;
+  }
+  if (!shallowEqualArr(prev.declaredPlacements, cur.declaredPlacements)) {
+    patch.declaredPlacements = cur.declaredPlacements ?? null;
+    changed = true;
+  }
+  // Carry testFileCount only when another field changed or testFileCount crossed 0 <-> >0.
+  if (changed && prev.testFileCount !== cur.testFileCount) {
+    patch.testFileCount = cur.testFileCount;
+  }
+  return changed ? patch : null;
+}
+
+function capRecordEqual(a, b) {
+  if (!a || !b) return false;
+  return (
+    a.id === b.id &&
+    a.name === b.name &&
+    a.declaredBy === b.declaredBy &&
+    Boolean(a.unbuilt) === Boolean(b.unbuilt) &&
+    shallowEqualArr(a.dependsOn || [], b.dependsOn || [])
+  );
+}
+
 function main() {
   const t0 = Date.now();
   const headFull = gitText(TARGET_REPO, ['rev-parse', 'HEAD']).trim();
   const headShort = headFull.slice(0, 12);
+  const repoWebUrl = deriveRepoWebUrl(TARGET_REPO);
 
-  // 1. Collect all first-parent commits chronologically and pick the last commit of each calendar day.
-  const logHeaderRaw = gitText(TARGET_REPO, [
-    'log', '-m', '--first-parent', '--reverse', '--format=%H\t%ct\t%cI\t%cs\t%s', 'HEAD',
+  // 1. Single chronological pass capturing EVERY first-parent commit's metadata, raw blob OIDs, and numstat +/- counts.
+  const rawBuf = gitBuf(TARGET_REPO, [
+    'log',
+    '--first-parent',
+    '-m',
+    '--no-renames',
+    '--reverse',
+    '--root',
+    '--raw',
+    '--numstat',
+    '--abbrev=40',
+    '-z',
+    '--format=%x1e%H%x00%ct%x00%cI%x00%cs%x00%an%x00%s%x00',
+    'HEAD',
   ]);
-  const commits = logHeaderRaw
-    .split(/\r?\n/u)
-    .filter(Boolean)
-    .map((line, idx) => {
-      const [sha, ct, iso, day, ...rest] = line.split('\t');
-      return {
-        index: idx + 1,
-        sha,
-        shortSha: sha.slice(0, 12),
-        epoch: Number.parseInt(ct, 10),
-        iso,
-        day,
-        subject: rest.join('\t'),
-      };
-    });
-
-  const dayMap = new Map();
-  for (const c of commits) {
-    dayMap.set(c.day, c); // Last commit of each calendar day
-  }
-  const keyframes = [...dayMap.values()].sort((a, b) => a.epoch - b.epoch);
-  const keyframeSet = new Set(keyframes.map((k) => k.sha));
-
-  // 2. Single chronological `--no-renames` git log pass computing exact cumulative history at every keyframe!
-  const histBuf = gitBuf(TARGET_REPO, [
-    'log', '-m', '--first-parent', '--no-renames', '--reverse', '-z', '--numstat', '--format=%x1e%H%x00%ct%x00', 'HEAD',
-  ]);
-  const histChunks = histBuf.toString('utf8').split('\x1e');
-  const runningHistory = new Map(); // path -> { commits, lastEpoch }
-  const historyAtKeyframe = new Map(); // sha -> Map<path, { commits, lastEpoch }>
-  const commitCountsByDay = new Map();
-
-  for (const chunk of histChunks) {
-    if (!chunk) continue;
-    const tokens = chunk.split('\0');
-    const sha = tokens[0].trim();
-    const epoch = Number.parseInt((tokens[1] || '').trim(), 10);
-    if (!sha || !Number.isFinite(epoch)) continue;
-    const seen = new Set();
-    for (let i = 2; i < tokens.length; i += 1) {
-      const tok = tokens[i];
-      if (!tok) continue;
-      const cleaned = tok.replace(/^\r?\n+/u, '');
-      const m = /^(\d+|-)\t(\d+|-)\t(.+)$/u.exec(cleaned);
-      if (!m) continue;
-      const filePath = m[3];
-      if (seen.has(filePath)) continue;
-      seen.add(filePath);
-      const cur = runningHistory.get(filePath);
-      if (cur === undefined) runningHistory.set(filePath, { commits: 1, lastEpoch: epoch });
-      else runningHistory.set(filePath, { commits: cur.commits + 1, lastEpoch: Math.max(cur.lastEpoch, epoch) });
-    }
-    if (keyframeSet.has(sha)) {
-      const snapMap = new Map();
-      for (const [p, v] of runningHistory.entries()) snapMap.set(p, { ...v });
-      historyAtKeyframe.set(sha, snapMap);
-    }
-  }
-
-  for (const c of commits) {
-    commitCountsByDay.set(c.day, (commitCountsByDay.get(c.day) ?? 0) + 1);
-  }
-
-  // 3. List trees for every keyframe & gather the deduplicated set of unique blob OIDs to read/parse ONCE!
-  const frameTrees = new Map();
+  const chunks = rawBuf.toString('utf8').split('\x1e').filter(Boolean);
+  const commits = [];
   const uniqueOidsToRead = new Set();
-  let totalEntries = 0;
 
-  for (const kf of keyframes) {
-    const entries = parseLsTree(TARGET_REPO, kf.sha);
-    frameTrees.set(kf.sha, entries);
-    totalEntries += entries.length;
-    for (const e of entries) {
-      if (isSecretPath(e.path)) continue;
-      if (vaultGroupForPath(e.path) !== null) continue;
-      if (
-        classifyRole(e.path) !== null ||
-        /^core\/[^/]+\/Cargo\.toml$/u.test(e.path) ||
-        e.path === 'openspec/unbuilt'
-      ) {
-        uniqueOidsToRead.add(e.oid);
+  for (let idx = 0; idx < chunks.length; idx += 1) {
+    const toks = chunks[idx].split('\0');
+    const sha = (toks[0] || '').trim();
+    const epoch = Number.parseInt((toks[1] || '').trim(), 10);
+    const iso = (toks[2] || '').trim();
+    const day = (toks[3] || '').trim();
+    const author = (toks[4] || '').trim();
+    const subject = (toks[5] || '').trim();
+    if (!sha || !Number.isFinite(epoch)) continue;
+
+    const rawChanges = [];
+    const numstatPaths = new Set();
+    let insertions = 0;
+    let deletions = 0;
+
+    for (let i = 6; i < toks.length; i += 1) {
+      const tok = toks[i].replace(/^\r?\n+/u, '');
+      if (!tok) continue;
+      if (tok.startsWith(':')) {
+        const m = /^:(\d{6}) (\d{6}) ([0-9a-f]{40}) ([0-9a-f]{40}) ([A-Z]+)$/u.exec(tok);
+        const path = toks[i + 1];
+        i += 1;
+        if (!m || !path) continue;
+        const newMode = m[2];
+        const newOid = m[4];
+        const status = m[5];
+        rawChanges.push({ newMode, newOid, status, path });
+        if (status !== 'D' && (newMode === '100644' || newMode === '100755') && needsBlobRead(path)) {
+          uniqueOidsToRead.add(newOid);
+        }
+      } else {
+        const nm = /^(\d+|-)\t(\d+|-)\t(.+)$/u.exec(tok);
+        if (nm) {
+          const ins = nm[1] === '-' ? 0 : Number.parseInt(nm[1], 10);
+          const del = nm[2] === '-' ? 0 : Number.parseInt(nm[2], 10);
+          insertions += ins;
+          deletions += del;
+          numstatPaths.add(nm[3]);
+        }
       }
     }
+
+    commits.push({
+      index: commits.length + 1,
+      sha,
+      shortSha: sha.slice(0, 12),
+      epoch,
+      iso,
+      day,
+      author,
+      subject,
+      insertions,
+      deletions,
+      filesTouched: Math.max(rawChanges.length, numstatPaths.size),
+      rawChanges,
+      numstatPaths: [...numstatPaths],
+    });
   }
 
-  // 4. Single batched `git cat-file --batch` + content-addressed parse cache!
+  // Mark the last commit of each calendar day so Daily cadence stays 100% deterministic.
+  const lastIdxByDay = new Map();
+  for (let i = 0; i < commits.length; i += 1) {
+    lastIdxByDay.set(commits[i].day, i);
+  }
+  const dayEndIndices = new Set(lastIdxByDay.values());
+
+  // 2. Single batched `git cat-file --batch` + content-addressed blob-OID memoization.
   const uniqueOidList = [...uniqueOidsToRead].sort();
   const blobBuffers = readBlobsByOid(TARGET_REPO, uniqueOidList);
-  const parsedCache = new Map(); // oid -> parsed facts
+  const parsedCache = new Map();
   for (const oid of uniqueOidList) {
-    parsedCache.set(oid, parseBlobFacts(oid, blobBuffers.get(oid)));
+    parsedCache.set(oid, parseBlobFacts(blobBuffers.get(oid)));
   }
 
-  // 5. Assemble each lightweight deterministic keyframe snapshot (code + civic annexes + vaults; tests summarized via linkage).
-  const frames = [];
-  for (let fi = 0; fi < keyframes.length; fi += 1) {
-    const kf = keyframes[fi];
-    const entries = frameTrees.get(kf.sha);
-    const hist = historyAtKeyframe.get(kf.sha) || new Map();
+  // 3. Replay all commits chronologically, tracking live tree + running history + emitting compact deltas.
+  const liveTree = new Map(); // path -> { oid, mode }
+  const runningHistory = new Map(); // path -> { commits, lastEpoch }
+  const prevCapsById = new Map();
+  const prevFilesById = new Map();
+  const idCache = new Map();
+  const fileIdFor = (p) => {
+    let id = idCache.get(p);
+    if (!id) {
+      id = `f:${sha256(p).slice(0, 10)}`;
+      idCache.set(p, id);
+    }
+    return id;
+  };
 
+  const frames = [];
+  let totalUpserts = 0;
+  let totalRemoves = 0;
+
+  for (let ci = 0; ci < commits.length; ci += 1) {
+    const c = commits[ci];
+    const touchedSet = new Set();
+    for (const ch of c.rawChanges) {
+      touchedSet.add(ch.path);
+      if (ch.status === 'D' || (ch.newMode !== '100644' && ch.newMode !== '100755')) {
+        liveTree.delete(ch.path);
+      } else {
+        liveTree.set(ch.path, { oid: ch.newOid, mode: ch.newMode });
+      }
+    }
+    for (const p of c.numstatPaths) touchedSet.add(p);
+    for (const p of touchedSet) {
+      const h = runningHistory.get(p);
+      if (!h) runningHistory.set(p, { commits: 1, lastEpoch: c.epoch });
+      else {
+        h.commits += 1;
+        if (c.epoch > h.lastEpoch) h.lastEpoch = c.epoch;
+      }
+    }
+
+    // Build current commit's capabilities, test-linkage, code/doc files, and vaults.
     const crateRootByName = new Map();
     const unbuiltSlugs = new Set();
     const capSlugs = new Set();
@@ -480,31 +582,22 @@ function main() {
     let frontendTestCount = 0;
     const frontendDirectImportedPaths = new Set();
     const frontendTestStems = new Set();
-    const frontendSrcPathSet = new Set(
-      entries.filter((e) => /^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(e.path)).map((e) => e.path),
-    );
+    const frontendSrcPathSet = new Set();
 
-    for (const e of entries) {
-      const ftm = /^frontend\/test\/(.+)\.(?:ts|tsx|js|jsx|mjs)$/u.exec(e.path);
-      if (ftm) {
-        frontendTestCount += 1;
-        frontendTestStems.add(ftm[1].split('/').pop().replace(/\.test$/u, '').toLowerCase());
-        const f = parsedCache.get(e.oid);
-        if (f && !f.binaryOrSecret) {
-          for (const target of resolveTsImportsFromFacts(e.path, f.tsSpecifiers, frontendSrcPathSet)) {
-            frontendDirectImportedPaths.add(target);
-          }
-        }
-      }
-      const cm = /^core\/([^/]+)\/Cargo\.toml$/u.exec(e.path);
+    for (const path of liveTree.keys()) {
+      if (/^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(path)) frontendSrcPathSet.add(path);
+    }
+
+    for (const [path, meta] of liveTree.entries()) {
+      const cm = /^core\/([^/]+)\/Cargo\.toml$/u.exec(path);
       if (cm) {
-        const f = parsedCache.get(e.oid);
+        const f = parsedCache.get(meta.oid);
         const cname = (f?.cargoName || cm[1]).replaceAll('-', '_');
         crateRootByName.set(cname, `core/${cm[1]}/src`);
         crateRootByName.set(cm[1], `core/${cm[1]}/src`);
       }
-      if (e.path === 'openspec/unbuilt') {
-        const f = parsedCache.get(e.oid);
+      if (path === 'openspec/unbuilt') {
+        const f = parsedCache.get(meta.oid);
         if (f?.rawText) {
           for (const line of f.rawText.split(/\r?\n/u)) {
             const cl = line.trim().replace(/^#.*$/u, '').trim();
@@ -514,10 +607,23 @@ function main() {
           }
         }
       }
-      const sm = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(e.path);
+      const sm = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(path);
       if (sm) capSlugs.add(sm[1]);
 
-      const tm = /^core\/([^/]+)\/tests\/(.+)\.rs$/u.exec(e.path);
+      const ftm = /^frontend\/test\/(.+)\.(?:ts|tsx|js|jsx|mjs)$/u.exec(path);
+      if (ftm) {
+        frontendTestCount += 1;
+        frontendTestStems.add(ftm[1].split('/').pop().replace(/\.test$/u, '').toLowerCase());
+        const f = parsedCache.get(meta.oid);
+        if (f && !f.binaryOrSecret) {
+          for (const target of resolveTsImportsFromFacts(path, f.tsSpecifiers, frontendSrcPathSet)) {
+            frontendDirectImportedPaths.add(target);
+          }
+        }
+        continue;
+      }
+
+      const tm = /^core\/([^/]+)\/tests\/(.+)\.rs$/u.exec(path);
       if (tm) {
         const crate = tm[1];
         const stem = tm[2].split('/').pop();
@@ -525,7 +631,7 @@ function main() {
         if (!testFileStems.has(crate)) testFileStems.set(crate, new Set());
         testFileStems.get(crate).add(stem);
         if (!directTestImportStems.has(crate)) directTestImportStems.set(crate, new Set());
-        const f = parsedCache.get(e.oid);
+        const f = parsedCache.get(meta.oid);
         if (f && !f.binaryOrSecret) {
           const prefix = `${crate.replaceAll('-', '_')}::`;
           for (const imp of f.testImportMatches) {
@@ -535,13 +641,13 @@ function main() {
       }
     }
 
-    const capabilities = [];
+    const curCapsById = new Map();
     for (const slug of [...capSlugs].sort()) {
       const specPath = `openspec/specs/${slug}/spec.md`;
-      const entry = entries.find((x) => x.path === specPath);
-      const f = entry ? parsedCache.get(entry.oid) : null;
+      const meta = liveTree.get(specPath);
+      const f = meta ? parsedCache.get(meta.oid) : null;
       const deps = (f?.allSpecs || []).filter((s) => s !== slug && capSlugs.has(s));
-      capabilities.push({
+      curCapsById.set(slug, {
         id: slug,
         name: f?.title || slug,
         declaredBy: specPath,
@@ -555,49 +661,51 @@ function main() {
     const kept = [];
     let secretCount = 0;
 
-    for (const e of entries) {
-      if (isSecretPath(e.path)) {
+    for (const [path, meta] of liveTree.entries()) {
+      if (isSecretPath(path)) {
         secretCount += 1;
         continue;
       }
-      const vault = vaultGroupForPath(e.path);
+      const vault = vaultGroupForPath(path);
       if (vault !== null) {
-        const h = hist.get(e.path);
+        const h = runningHistory.get(path);
         const cur = vaultBuckets.get(vault.id);
         if (!cur) {
-          vaultBuckets.set(vault.id, { ...vault, count: 1, sizeBytes: e.size, commits: h?.commits ?? 0, lastEpoch: h?.lastEpoch ?? kf.epoch });
+          vaultBuckets.set(vault.id, { ...vault, count: 1, commits: h?.commits ?? 0, lastEpoch: h?.lastEpoch ?? c.epoch });
         } else {
           cur.count += 1;
-          cur.sizeBytes += e.size;
           cur.commits = Math.max(cur.commits, h?.commits ?? 0);
           if (h && h.lastEpoch > cur.lastEpoch) cur.lastEpoch = h.lastEpoch;
         }
         continue;
       }
-      const role = classifyRole(e.path);
-      if (role === null || role === 'test') continue; // Timelapse renders code, civic annexes, and vaults cleanly.
-      const f = parsedCache.get(e.oid);
+      const role = classifyRole(path);
+      if (role === null || role === 'test') continue;
+      const f = parsedCache.get(meta.oid);
       if (!f || f.binaryOrSecret) {
         secretCount += 1;
         continue;
       }
-      kept.push({ entry: e, role, facts: f });
-      if (role === 'code') allCodePathSet.add(e.path);
+      kept.push({ path, role, facts: f });
+      if (role === 'code') allCodePathSet.add(path);
     }
 
-    const files = [];
-    for (const { entry, role, facts } of kept) {
-      const h = hist.get(entry.path);
-      const commitCount = h?.commits ?? null;
-      const lastCommitDaysAgo = h !== undefined ? Math.max(0, Math.round((kf.epoch - h.lastEpoch) / 86400)) : null;
+    const curFilesById = new Map();
+    let codeFilesCount = 0;
+    let codeLoc = 0;
 
-      const ownSpec = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(entry.path);
+    for (const { path, role, facts } of kept) {
+      const h = runningHistory.get(path);
+      const commitCount = h?.commits ?? null;
+      const lastEpoch = h?.lastEpoch ?? null;
+
+      const ownSpec = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(path);
       const capIds = [...new Set([...facts.headerSpecs.filter((s) => capSlugs.has(s)), ...(ownSpec && capSlugs.has(ownSpec[1]) ? [ownSpec[1]] : [])])].sort();
 
       let testLinkage = 'unknown';
       let hasPairedTest = null;
       let testFileCount = null;
-      const coreMatch = /^core\/([^/]+)\/src\/(.+)\.rs$/u.exec(entry.path);
+      const coreMatch = /^core\/([^/]+)\/src\/(.+)\.rs$/u.exec(path);
       if (coreMatch) {
         const crate = coreMatch[1];
         const stem = coreMatch[2].split('/').pop();
@@ -607,9 +715,9 @@ function main() {
         else if (testFileStems.get(crate)?.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = ct; }
         else if (ct > 0) { testLinkage = 'crate-tested'; hasPairedTest = true; testFileCount = ct; }
         else { testLinkage = 'none'; hasPairedTest = false; testFileCount = 0; }
-      } else if (/^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(entry.path)) {
-        const stem = entry.path.split('/').pop().replace(/\.(?:ts|tsx|js|jsx)$/u, '').toLowerCase();
-        if (frontendDirectImportedPaths.has(entry.path)) { testLinkage = 'direct-import'; hasPairedTest = true; testFileCount = frontendTestCount; }
+      } else if (/^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(path)) {
+        const stem = path.split('/').pop().replace(/\.(?:ts|tsx|js|jsx)$/u, '').toLowerCase();
+        if (frontendDirectImportedPaths.has(path)) { testLinkage = 'direct-import'; hasPairedTest = true; testFileCount = frontendTestCount; }
         else if (frontendTestStems.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = frontendTestCount; }
         else if (frontendTestCount > 0) { testLinkage = 'crate-tested'; hasPairedTest = true; testFileCount = frontendTestCount; }
         else { testLinkage = 'none'; hasPairedTest = false; testFileCount = 0; }
@@ -617,33 +725,38 @@ function main() {
         testLinkage = 'none'; hasPairedTest = false; testFileCount = 0;
       }
 
-      const imports = entry.path.endsWith('.rs') && role === 'code'
-        ? resolveRustImportsFromFacts(entry.path, facts, allCodePathSet, crateRootByName)
-        : /\.(?:ts|tsx|js|jsx)$/u.test(entry.path) && role === 'code'
-          ? resolveTsImportsFromFacts(entry.path, facts.tsSpecifiers, allCodePathSet)
+      const imports = path.endsWith('.rs') && role === 'code'
+        ? resolveRustImportsFromFacts(path, facts, allCodePathSet, crateRootByName)
+        : /\.(?:ts|tsx|js|jsx)$/u.test(path) && role === 'code'
+          ? resolveTsImportsFromFacts(path, facts.tsSpecifiers, allCodePathSet)
           : [];
 
       const crateOrGroup = coreMatch
         ? `core/${coreMatch[1]}`
-        : entry.path.startsWith('openspec/') ? 'openspec/specs'
-        : entry.path.startsWith('ontology/') ? 'ontology/notes'
-        : entry.path.includes('/') ? entry.path.split('/')[0] : '(root)';
+        : path.startsWith('openspec/') ? 'openspec/specs'
+        : path.startsWith('ontology/') ? 'ontology/notes'
+        : path.includes('/') ? path.split('/')[0] : '(root)';
 
       let declaredPlacements;
       if (capIds.length > 1) {
         const infraNames = new Set(['lib.rs', 'graph.rs', 'journal.rs', 'store.rs', 'commit.rs', 'engine.rs']);
-        if (infraNames.has(entry.path.split('/').pop())) declaredPlacements = ['shared-infrastructure'];
+        if (infraNames.has(path.split('/').pop())) declaredPlacements = ['shared-infrastructure'];
       }
 
-      files.push({
-        id: `f:${sha256(entry.path).slice(0, 10)}`,
-        path: entry.path,
+      const id = fileIdFor(path);
+      if (role === 'code') {
+        codeFilesCount += 1;
+        codeLoc += facts.lineCount || 0;
+      }
+      curFilesById.set(id, {
+        id,
+        path,
         resourceKind: role,
-        language: languageForPath(entry.path),
+        language: languageForPath(path),
         lineCount: facts.lineCount,
-        sizeBytes: entry.size,
+        sizeBytes: facts.sizeBytes,
         commitCount,
-        lastCommitDaysAgo,
+        lastEpoch,
         hasPairedTest,
         testFileCount,
         testLinkage,
@@ -656,15 +769,15 @@ function main() {
     }
 
     for (const vault of [...vaultBuckets.values()].sort((a, b) => (a.path < b.path ? -1 : 1))) {
-      files.push({
+      curFilesById.set(vault.id, {
         id: vault.id,
         path: vault.path,
         resourceKind: 'vault',
         language: vault.language,
         lineCount: null,
-        sizeBytes: vault.sizeBytes,
+        sizeBytes: 0,
         commitCount: vault.commits,
-        lastCommitDaysAgo: Math.max(0, Math.round((kf.epoch - vault.lastEpoch) / 86400)),
+        lastEpoch: vault.lastEpoch,
         hasPairedTest: null,
         testFileCount: null,
         testLinkage: 'unknown',
@@ -676,76 +789,107 @@ function main() {
         vaultCategory: vault.category,
       });
     }
-    files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
-    const isLatest = fi === keyframes.length - 1;
-    const codeLoc = files.filter((f) => f.resourceKind === 'code').reduce((s, f) => s + (f.lineCount || 0), 0);
-    const codeFilesCount = files.filter((f) => f.resourceKind === 'code').length;
+    // Diff against previous commit to emit minimal exact delta!
+    const capsUpsert = [];
+    const capsRemove = [];
+    for (const [id, cap] of curCapsById.entries()) {
+      if (!capRecordEqual(prevCapsById.get(id), cap)) capsUpsert.push(cap);
+    }
+    for (const id of prevCapsById.keys()) {
+      if (!curCapsById.has(id)) capsRemove.push(id);
+    }
+    prevCapsById.clear();
+    for (const [id, cap] of curCapsById.entries()) prevCapsById.set(id, cap);
 
+    const upserts = [];
+    const removes = [];
+    for (const [id, file] of curFilesById.entries()) {
+      const patch = diffFileRecord(prevFilesById.get(id), file);
+      if (patch !== null) upserts.push(patch);
+    }
+    for (const id of prevFilesById.keys()) {
+      if (!curFilesById.has(id)) removes.push(id);
+    }
+    prevFilesById.clear();
+    for (const [id, file] of curFilesById.entries()) prevFilesById.set(id, file);
+
+    totalUpserts += upserts.length;
+    totalRemoves += removes.length;
+
+    const isLatest = ci === commits.length - 1;
     frames.push({
-      frameIndex: fi,
-      day: kf.day,
-      commitNumber: kf.index,
-      commitsOnDay: commitCountsByDay.get(kf.day) ?? 1,
-      subject: kf.subject,
+      frameIndex: ci,
+      commitNumber: c.index,
+      sha: c.sha,
+      shortSha: c.shortSha,
+      epoch: c.epoch,
+      iso: c.iso,
+      day: c.day,
+      author: c.author,
+      subject: c.subject,
+      insertions: c.insertions,
+      deletions: c.deletions,
+      filesTouched: c.filesTouched,
       codeFilesCount,
       codeLoc,
+      specCount: curCapsById.size,
+      isDayEnd: dayEndIndices.has(ci),
       isLatest,
       supersededBy: isLatest ? null : headShort,
-      snapshot: {
-        schemaVersion: 'orrery-snapshot/1.0',
-        projectId: PROJECT_ID,
-        projectName: PROJECT_NAME,
-        selfObservation: false,
-        evaluation: {
-          snapshotRevision: kf.shortSha,
-          capturedAt: kf.iso,
-          asOfInstant: kf.iso,
-          sourceLabel: isLatest
-            ? `read-only git snapshot (${PROJECT_ID}@${kf.shortSha})`
-            : `historical keyframe (${kf.day} · Superseded by ${headShort})`,
-          freshness: isLatest ? 'fresh' : 'superseded',
-          gitHistoryFidelity: 'first-parent-no-renames',
-        },
-        capabilities,
-        files,
-        secretExclusions: {
-          sealedZoneCount: secretCount >= 3 ? secretCount : 0,
-          minimumAggregationThreshold: 3,
-          suppressedBelowThreshold: secretCount > 0 && secretCount < 3,
-          excludedPathDigests: [],
-        },
-      },
+      ...(secretCount > 0 ? { secretCount } : {}),
+      ...(capsUpsert.length > 0 ? { capsUpsert } : {}),
+      ...(capsRemove.length > 0 ? { capsRemove } : {}),
+      ...(upserts.length > 0 ? { upserts } : {}),
+      ...(removes.length > 0 ? { removes } : {}),
     });
   }
 
+  // Self-verify replayed HEAD tree against independent `git ls-tree HEAD` (Verification Rule #2).
+  const expectedHeadPaths = parseLsTreePaths(TARGET_REPO, 'HEAD');
+  const missingInReplay = [...expectedHeadPaths].filter((p) => !liveTree.has(p));
+  const extraInReplay = [...liveTree.keys()].filter((p) => !expectedHeadPaths.has(p));
+  if (missingInReplay.length > 0 || extraInReplay.length > 0) {
+    throw new Error(
+      `Replay parity check failed at HEAD: missing=${missingInReplay.length} (${missingInReplay.slice(0, 3).join(', ')}), extra=${extraInReplay.length} (${extraInReplay.slice(0, 3).join(', ')})`,
+    );
+  }
+
   const output = {
-    schemaVersion: 'orrery-timelapse/1.0',
+    schemaVersion: 'orrery-timelapse/2.0',
     projectId: PROJECT_ID,
     projectName: PROJECT_NAME,
+    repoWebUrl,
     headRevision: headShort,
     totalCommits: commits.length,
+    dayMilestoneCount: dayEndIndices.size,
     uniqueBlobsParsed: uniqueOidList.length,
-    totalTreeEntries: totalEntries,
+    totalDeltaUpserts: totalUpserts,
+    totalDeltaRemoves: totalRemoves,
     generatedMs: Date.now() - t0,
     frames,
   };
 
   mkdirSync(dirname(OUT_FILE), { recursive: true });
-  writeFileSync(OUT_FILE, JSON.stringify(output), 'utf8');
+  const serialized = JSON.stringify(output);
+  writeFileSync(OUT_FILE, serialized, 'utf8');
 
-  const outBytes = Buffer.byteLength(JSON.stringify(output), 'utf8');
+  const dayFrames = frames.filter((f) => f.isDayEnd);
   console.log(
     JSON.stringify(
       {
         ok: true,
+        schemaVersion: output.schemaVersion,
+        repoWebUrl,
         frames: frames.length,
-        totalCommits: commits.length,
-        totalTreeEntries: totalEntries,
+        dayMilestones: dayFrames.length,
         uniqueBlobsParsed: uniqueOidList.length,
+        totalDeltaUpserts: totalUpserts,
+        totalDeltaRemoves: totalRemoves,
         elapsedMs: output.generatedMs,
-        bytes: outBytes,
-        summary: frames.map((f) => `${f.day} (#${f.commitNumber} ${f.snapshot.evaluation.snapshotRevision.slice(0, 7)}): ${f.codeFilesCount} code, ${f.codeLoc} LOC, ${f.snapshot.capabilities.length} specs`),
+        bytes: Buffer.byteLength(serialized, 'utf8'),
+        treeParityVerified: true,
+        daySummary: dayFrames.map((f) => `${f.day} (#${f.commitNumber} ${f.shortSha.slice(0, 7)}): ${f.codeFilesCount} code, ${f.codeLoc} LOC, ${f.specCount} specs`),
       },
       null,
       2,

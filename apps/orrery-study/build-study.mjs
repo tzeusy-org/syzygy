@@ -77,7 +77,7 @@ async function main() {
   }
   const snapshot = applied.snapshot;
   const timelapse =
-    rawTimelapse && classifierSpec
+    rawTimelapse && classifierSpec && rawTimelapse.schemaVersion !== 'orrery-timelapse/2.0'
       ? {
           ...rawTimelapse,
           frames: rawTimelapse.frames.map((frame) => ({

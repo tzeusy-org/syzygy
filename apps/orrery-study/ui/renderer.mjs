@@ -27,8 +27,14 @@ const LIGHT_THEME = {
   linkIntra: "rgba(95, 112, 128, 0.22)",
   depHonored: "#2a8468",
   depNotHonored: "#c57a1c",
-  deltaAdded: "#1d9b72",
+  deltaAdded: "#109b72",
+  deltaGrew: "#df8b16",
   deltaChanged: "#c48836",
+  deltaShrunk: "#d13a67",
+  deltaShrunkFill: "rgba(209, 58, 103, 0.14)",
+  deltaDeleted: "#c93245",
+  deltaDeletedFill: "rgba(201, 50, 69, 0.11)",
+  deltaDeletedBack: "rgba(201, 50, 69, 0.34)",
   storySolid: "#1f648a",
   storyReverse: "#3d7c68",
   storyInferred: "#b8621b",
@@ -74,8 +80,14 @@ const DARK_THEME = {
   linkIntra: "rgba(140, 176, 184, 0.16)",
   depHonored: "#78e1d1",
   depNotHonored: "#f3c56f",
-  deltaAdded: "#78e1d1",
+  deltaAdded: "#44e6b4",
+  deltaGrew: "#f7bc45",
   deltaChanged: "#f3c56f",
+  deltaShrunk: "#ff6b98",
+  deltaShrunkFill: "rgba(255, 107, 152, 0.16)",
+  deltaDeleted: "#ff5c72",
+  deltaDeletedFill: "rgba(255, 92, 114, 0.13)",
+  deltaDeletedBack: "rgba(255, 92, 114, 0.36)",
   storySolid: "#78e1d1",
   storyReverse: "#88d4a6",
   storyInferred: "#f3c56f",
@@ -472,6 +484,108 @@ export class CityCanvasRenderer {
       ]
     });
   }
+  drawDiffGhostBox(box, camera, stroke, fill, backStroke, isDeleted = false) {
+    const ctx = this.ctx;
+    const b0 = this.projectPoint(box.x, box.baseY, box.z, camera);
+    const b1 = this.projectPoint(box.x + box.width, box.baseY, box.z, camera);
+    const b2 = this.projectPoint(box.x + box.width, box.baseY, box.z + box.depth, camera);
+    const b3 = this.projectPoint(box.x, box.baseY, box.z + box.depth, camera);
+    const t0 = this.projectPoint(box.x, box.topY, box.z, camera);
+    const t1 = this.projectPoint(box.x + box.width, box.topY, box.z, camera);
+    const t2 = this.projectPoint(box.x + box.width, box.topY, box.z + box.depth, camera);
+    const t3 = this.projectPoint(box.x, box.topY, box.z + box.depth, camera);
+    const isFront = (p0, p1, p3) =>
+      (p1.x - p0.x) * (p3.y - p0.y) - (p1.y - p0.y) * (p3.x - p0.x) < -1e-4;
+    const walls = [
+      { pts: [b3, b2, t2, t3], edges: [[b3, b2], [b2, t2], [t2, t3], [t3, b3]] },
+      { pts: [b1, b0, t0, t1], edges: [[b1, b0], [b0, t0], [t0, t1], [t1, b1]] },
+      { pts: [b2, b1, t1, t2], edges: [[b2, b1], [b1, t1], [t1, t2], [t2, b2]] },
+      { pts: [b0, b3, t3, t0], edges: [[b0, b3], [b3, t3], [t3, t0], [t0, b0]] }
+    ];
+    const frontWalls = [];
+    const backWalls = [];
+    for (const w of walls) {
+      if (isFront(w.pts[0], w.pts[1], w.pts[3])) frontWalls.push(w);
+      else backWalls.push(w);
+    }
+    ctx.save();
+    ctx.strokeStyle = backStroke;
+    ctx.lineWidth = 0.9;
+    ctx.setLineDash([2.5, 3]);
+    ctx.beginPath();
+    for (const bw of backWalls) {
+      for (const [pA, pB] of bw.edges) {
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+    for (const fw of frontWalls) this.drawPoly(fw.pts, fill, null);
+    this.drawPoly([t0, t1, t2, t3], fill, null);
+    if (isDeleted && frontWalls.length > 0) {
+      const fw = frontWalls[0];
+      ctx.save();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.0;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(fw.pts[0].x, fw.pts[0].y);
+      ctx.lineTo(fw.pts[2].x, fw.pts[2].y);
+      ctx.moveTo(fw.pts[1].x, fw.pts[1].y);
+      ctx.lineTo(fw.pts[3].x, fw.pts[3].y);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = isDeleted ? 1.8 : 1.6;
+    ctx.setLineDash([4.5, 3]);
+    ctx.beginPath();
+    for (const fw of frontWalls) {
+      for (const [pA, pB] of fw.edges) {
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+      }
+    }
+    ctx.moveTo(t0.x, t0.y);
+    ctx.lineTo(t1.x, t1.y);
+    ctx.lineTo(t2.x, t2.y);
+    ctx.lineTo(t3.x, t3.y);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+  drawSolidSegment(x, z, width, depth, baseY, topY, hexColor, theme, desat, edgeStroke, strokeW, isSideFrontFacing, hatchColor = null) {
+    const b0 = this.projectPoint(x, baseY, z, this._curCam);
+    const b1 = this.projectPoint(x + width, baseY, z, this._curCam);
+    const b2 = this.projectPoint(x + width, baseY, z + depth, this._curCam);
+    const b3 = this.projectPoint(x, baseY, z + depth, this._curCam);
+    const t0 = this.projectPoint(x, topY, z, this._curCam);
+    const t1 = this.projectPoint(x + width, topY, z, this._curCam);
+    const t2 = this.projectPoint(x + width, topY, z + depth, this._curCam);
+    const t3 = this.projectPoint(x, topY, z + depth, this._curCam);
+    const topColor = shadeHex(hexColor, theme === "dark" ? 1.12 : 1.08, desat);
+    const sideSouth = shadeHex(hexColor, theme === "dark" ? 0.90 : 0.93, desat);
+    const sideWest = shadeHex(hexColor, theme === "dark" ? 0.80 : 0.84, desat);
+    const sideEast = shadeHex(hexColor, theme === "dark" ? 0.72 : 0.78, desat);
+    const sideNorth = shadeHex(hexColor, theme === "dark" ? 0.66 : 0.72, desat);
+    const candidateFaces = [
+      { pts: [b3, b2, t2, t3], fill: sideSouth },
+      { pts: [b1, b0, t0, t1], fill: sideNorth },
+      { pts: [b2, b1, t1, t2], fill: sideEast },
+      { pts: [b0, b3, t3, t0], fill: sideWest }
+    ];
+    for (const face of candidateFaces) {
+      if (!isSideFrontFacing(face.pts[0], face.pts[1], face.pts[3])) continue;
+      this.drawPoly(face.pts, face.fill, edgeStroke, strokeW * 0.85);
+      if (hatchColor) this.drawHatchPolygon(face.pts, hatchColor, 5.5);
+    }
+    const roofPts = [t0, t1, t2, t3];
+    this.drawPoly(roofPts, topColor, edgeStroke, strokeW);
+    if (hatchColor) this.drawHatchPolygon(roofPts, hatchColor, 5.5);
+    return { b0, b1, b2, b3, t0, t1, t2, t3 };
+  }
 
   render(state) {
     this.resize();
@@ -706,6 +820,13 @@ export class CityCanvasRenderer {
       const centerDepth = this.projectPoint(x + b.width * 0.5, 0, z + b.depth * 0.5, camera).depth;
       return { kind: "solid", b, x, z, height, centerDepth };
     });
+    const tlDiff = state.timelapseDiff || null;
+    if (tlDiff?.deletedBuildings?.length) {
+      for (const del of tlDiff.deletedBuildings) {
+        const centerDepth = this.projectPoint(del.x + del.width * 0.5, 0, del.z + del.depth * 0.5, camera).depth;
+        renderQueue.push({ kind: "deleted-ghost", del, centerDepth });
+      }
+    }
     for (const hb of standaloneHollows) {
       const centerDepth = this.projectPoint(hb.x + hb.width * 0.5, 0, hb.z + hb.depth * 0.5, camera).depth;
       renderQueue.push({ kind: "hollow", hb, centerDepth });
@@ -713,12 +834,34 @@ export class CityCanvasRenderer {
     renderQueue.sort((a, b) => a.centerDepth - b.centerDepth);
 
     const renderedPosById = new Map();
+    this._curCam = camera;
     // Exact 2D screen-space back-face test for outward-oriented side quads [p0, p1, p2, p3]:
     // works identically across all 360° yaw angles, pitches, and perspective/orthographic cameras.
     const isSideFrontFacing = (p0, p1, p3) =>
       (p1.x - p0.x) * (p3.y - p0.y) - (p1.y - p0.y) * (p3.x - p0.x) < -1e-4;
 
     for (const item of renderQueue) {
+      if (item.kind === "deleted-ghost") {
+        const del = item.del;
+        const topY = Math.max(0.85, del.height) + 0.05;
+        this.drawDiffGhostBox(
+          { x: del.x, z: del.z, width: del.width, depth: del.depth, baseY: 0.05, topY },
+          camera,
+          tokens.deltaDeleted,
+          tokens.deltaDeletedFill,
+          tokens.deltaDeletedBack,
+          true
+        );
+        const pad = 0.22;
+        const fp = [
+          this.projectPoint(del.x - pad, 0.07, del.z - pad, camera),
+          this.projectPoint(del.x + del.width + pad, 0.07, del.z - pad, camera),
+          this.projectPoint(del.x + del.width + pad, 0.07, del.z + del.depth + pad, camera),
+          this.projectPoint(del.x - pad, 0.07, del.z + del.depth + pad, camera)
+        ];
+        this.drawPoly(fp, null, tokens.deltaDeleted, 1.5, [4, 3]);
+        continue;
+      }
       if (item.kind === "hollow") {
         const hb = item.hb;
         renderedPosById.set(hb.id, { x: hb.x, z: hb.z, w: hb.width, d: hb.depth, h: hb.topY, districtId: hb.districtId });
@@ -728,6 +871,7 @@ export class CityCanvasRenderer {
       const { b, x, z, height } = item;
       renderedPosById.set(b.id, { x, z, w: b.width, d: b.depth, h: height, districtId: b.districtId });
 
+      const diffEntry = tlDiff?.byFileId?.get(b.fileId) ?? null;
       const isSelected = state.selectedBuildingId === b.id;
       const isHovered = state.hoveredBuildingId === b.id;
       const isPinned = state.pinnedFileId === b.fileId;
@@ -735,7 +879,8 @@ export class CityCanvasRenderer {
       const isLinkNeighbor = linkConnectedIds.has(b.id);
       const dimmedByStory = activeStory !== null && !isStoryMember && !isSelected && !isPinned;
       const dimmedByLinkFocus = dimUnconnectedSelection && !isLinkNeighbor && !isPinned;
-      const dimmed = dimmedByStory || dimmedByLinkFocus;
+      const dimmedByDiffFocus = Boolean(tlDiff?.focusMode) && diffEntry === null && !isSelected && !isPinned && !isHovered && !isStoryMember;
+      const dimmed = dimmedByStory || dimmedByLinkFocus || dimmedByDiffFocus;
 
       const shPts = [
         this.projectPoint(x + 0.22, 0.05, z + 0.22, camera),
@@ -745,53 +890,67 @@ export class CityCanvasRenderer {
       ];
       this.drawPoly(shPts, tokens.shadow, null);
 
-      const baseHex = dimmed ? tokens.clayDim : b.color;
-      // RFC9-25: stale drops chroma strictly to 0.20x; historical timelapse frames keep moderate chroma + explicit superseded banner.
+      const isUnknownB = b.epistemicLabel === "unknown" || b.heightUnknown || b.colorUnknown;
+      const hatchColor = isUnknownB ? tokens.hatchDark : null;
+      const isDiffAdded = diffEntry?.kind === "added";
+      const isDiffGrew = diffEntry?.kind === "grew";
+      const isDiffShrunk = diffEntry?.kind === "shrunk";
+      const isDiffTouched = diffEntry?.kind === "touched";
+
+      const baseHex = isDiffAdded ? tokens.deltaAdded : dimmed ? tokens.clayDim : b.color;
+      // RFC9-25: stale drops chroma strictly to 0.20x; unchanged files dim softly when Diff Focus is on.
       const desat = b.freshness === "stale" || b.freshness === "broken" ? 0.8
-        : b.freshness === "superseded" ? 0.22
+        : isDiffAdded ? 0
+        : dimmedByDiffFocus ? 0.82
+        : b.freshness === "superseded" ? (diffEntry ? 0.08 : 0.28)
         : dimmed ? 0.72
         : 0;
 
-      const b0 = this.projectPoint(x, 0.05, z, camera);
-      const b1 = this.projectPoint(x + b.width, 0.05, z, camera);
-      const b2 = this.projectPoint(x + b.width, 0.05, z + b.depth, camera);
-      const b3 = this.projectPoint(x, 0.05, z + b.depth, camera);
-      const t0 = this.projectPoint(x, height + 0.05, z, camera);
-      const t1 = this.projectPoint(x + b.width, height + 0.05, z, camera);
-      const t2 = this.projectPoint(x + b.width, height + 0.05, z + b.depth, camera);
-      const t3 = this.projectPoint(x, height + 0.05, z + b.depth, camera);
+      const edgeStroke = isSelected ? tokens.focusRing
+        : isPinned ? tokens.pinRing
+        : isHovered ? tokens.focusRing
+        : isDiffAdded ? shadeHex(tokens.deltaAdded, theme === "dark" ? 1.35 : 0.72, 0)
+        : isDiffGrew ? tokens.deltaGrew
+        : isDiffShrunk ? tokens.deltaShrunk
+        : isDiffTouched ? tokens.deltaChanged
+        : shadeHex(baseHex, theme === "dark" ? 0.52 : 0.62, desat);
+      const strokeW = isSelected || isPinned ? 2.1 : isHovered || diffEntry ? 1.55 : 0.75;
 
-      const topColor = shadeHex(baseHex, theme === "dark" ? 1.12 : 1.08, desat);
-      const sideSouth = shadeHex(baseHex, theme === "dark" ? 0.90 : 0.93, desat); // +Z
-      const sideWest = shadeHex(baseHex, theme === "dark" ? 0.80 : 0.84, desat);  // -X
-      const sideEast = shadeHex(baseHex, theme === "dark" ? 0.72 : 0.78, desat);  // +X
-      const sideNorth = shadeHex(baseHex, theme === "dark" ? 0.66 : 0.72, desat); // -Z
-      const edgeStroke = isSelected ? tokens.focusRing : isPinned ? tokens.pinRing : isHovered ? tokens.focusRing : shadeHex(baseHex, theme === "dark" ? 0.52 : 0.62, desat);
-      const strokeW = isSelected || isPinned ? 2.1 : isHovered ? 1.6 : 0.75;
-
-      // All 4 outward-oriented vertical walls; cull strictly by projected screen-space winding.
-      const candidateFaces = [
-        { pts: [b3, b2, t2, t3], fill: sideSouth }, // +Z
-        { pts: [b1, b0, t0, t1], fill: sideNorth }, // -Z
-        { pts: [b2, b1, t1, t2], fill: sideEast },  // +X
-        { pts: [b0, b3, t3, t0], fill: sideWest }   // -X
-      ];
-      for (const face of candidateFaces) {
-        if (!isSideFrontFacing(face.pts[0], face.pts[1], face.pts[3])) continue;
-        this.drawPoly(face.pts, face.fill, edgeStroke, strokeW * 0.85);
-        if (b.epistemicLabel === "unknown" || b.heightUnknown || b.colorUnknown) {
-          this.drawHatchPolygon(face.pts, tokens.hatchDark, 5.5);
-        }
+      let corners;
+      if (isDiffGrew && diffEntry.prevHeight > 0.05 && height > 0.55) {
+        // Two-tone split tower: calm unchanged base + vivid amber growth cap showing +LOC delta!
+        const minCap = Math.min(height * 0.44, 0.52);
+        const splitH = Math.max(0.28, Math.min(diffEntry.prevHeight, height - minCap));
+        const baseDesat = tlDiff?.focusMode ? 0.68 : Math.min(0.45, desat + 0.18);
+        const basePartHex = tlDiff?.focusMode ? tokens.clayDim : b.color;
+        const baseStroke = shadeHex(basePartHex, theme === "dark" ? 0.55 : 0.65, baseDesat);
+        const lower = this.drawSolidSegment(x, z, b.width, b.depth, 0.05, splitH + 0.05, basePartHex, theme, baseDesat, baseStroke, 0.8, isSideFrontFacing, hatchColor);
+        const capStroke = isSelected || isPinned ? edgeStroke : shadeHex(tokens.deltaGrew, theme === "dark" ? 1.3 : 0.72, 0);
+        const upper = this.drawSolidSegment(x, z, b.width, b.depth, splitH + 0.05, height + 0.05, tokens.deltaGrew, theme, 0, capStroke, Math.max(strokeW, 1.35), isSideFrontFacing, null);
+        // Crisp horizontal growth seam collar at splitH
+        this.drawPoly([lower.t0, lower.t1, lower.t2, lower.t3], null, tokens.deltaGrew, 1.6);
+        corners = { b0: lower.b0, b1: lower.b1, b2: lower.b2, b3: lower.b3, t0: upper.t0, t1: upper.t1, t2: upper.t2, t3: upper.t3 };
+      } else {
+        corners = this.drawSolidSegment(x, z, b.width, b.depth, 0.05, height + 0.05, baseHex, theme, desat, edgeStroke, strokeW, isSideFrontFacing, hatchColor);
       }
+      const { b0, b1, b2, b3, t0, t1, t2, t3 } = corners;
 
-      const roofPts = [t0, t1, t2, t3];
-      this.drawPoly(roofPts, topColor, edgeStroke, strokeW);
-      if (b.epistemicLabel === "unknown" || b.heightUnknown || b.colorUnknown) {
-        this.drawHatchPolygon(roofPts, tokens.hatchDark, 5.5);
+      // Shrunk file: render dashed rose/crimson ghost cap showing the removed height above current roof!
+      if (isDiffShrunk && diffEntry.prevHeight > 0.1) {
+        const ghostTop = Math.max(diffEntry.prevHeight, height + 0.55) + 0.05;
+        this.drawDiffGhostBox(
+          { x, z, width: b.width, depth: b.depth, baseY: height + 0.05, topY: ghostTop },
+          camera,
+          tokens.deltaShrunk,
+          tokens.deltaShrunkFill,
+          tokens.deltaDeletedBack,
+          false
+        );
       }
 
       const isCivic = b.resourceKind === "doc" || b.resourceKind === "spec" || b.resourceKind === "ontology";
       const isVault = b.resourceKind === "vault";
+      const roofHighlightHex = isDiffAdded ? tokens.deltaAdded : isDiffGrew ? tokens.deltaGrew : baseHex;
       if (isCivic || isVault) {
         // Flush architectural inset roof detail (zero floating gap at oblique angles).
         const inset = 0.22;
@@ -799,14 +958,14 @@ export class CityCanvasRenderer {
         const r1 = this.projectPoint(x + b.width - inset, height + 0.055, z + inset, camera);
         const r2 = this.projectPoint(x + b.width - inset, height + 0.055, z + b.depth - inset, camera);
         const r3 = this.projectPoint(x + inset, height + 0.055, z + b.depth - inset, camera);
-        this.drawPoly([r0, r1, r2, r3], shadeHex(baseHex, 1.18, desat), edgeStroke, 0.8);
+        this.drawPoly([r0, r1, r2, r3], shadeHex(roofHighlightHex, 1.18, desat), edgeStroke, 0.8);
       } else if (height >= 4.2 && !b.heightUnknown) {
         const inset = 0.24;
         const c0 = this.projectPoint(x + inset, height + 0.055, z + inset, camera);
         const c1 = this.projectPoint(x + b.width - inset, height + 0.055, z + inset, camera);
         const c2 = this.projectPoint(x + b.width - inset, height + 0.055, z + b.depth - inset, camera);
         const c3 = this.projectPoint(x + inset, height + 0.055, z + b.depth - inset, camera);
-        this.drawPoly([c0, c1, c2, c3], shadeHex(baseHex, 1.16, desat), edgeStroke, 0.7);
+        this.drawPoly([c0, c1, c2, c3], shadeHex(roofHighlightHex, 1.16, isDiffAdded || isDiffGrew ? 0 : desat), edgeStroke, 0.7);
       }
 
       // Draw any attached modify-file hollow outline crown/sleeve cleanly atop this solid building!
@@ -819,11 +978,11 @@ export class CityCanvasRenderer {
         }
       }
 
-      // Base ring for Selected / Pinned / Timelapse Delta (Added or Modified on this day).
-      const isDeltaAdded = state.deltaAddedIds?.has(b.fileId) ?? false;
-      const isDeltaChanged = !isDeltaAdded && (state.deltaChangedIds?.has(b.fileId) ?? false);
+      // Base ring for Selected / Pinned / Timelapse Diff (Added, Grew, Shrunk, Modified).
+      const isDeltaAdded = isDiffAdded || (state.deltaAddedIds?.has(b.fileId) ?? false);
+      const isDeltaChanged = !isDeltaAdded && (Boolean(diffEntry) || (state.deltaChangedIds?.has(b.fileId) ?? false));
       if (isSelected || isPinned || isDeltaAdded || isDeltaChanged) {
-        const ringPad = 0.24;
+        const ringPad = 0.25;
         const hPts = [
           this.projectPoint(x - ringPad, 0.08, z - ringPad, camera),
           this.projectPoint(x + b.width + ringPad, 0.08, z - ringPad, camera),
@@ -833,8 +992,10 @@ export class CityCanvasRenderer {
         const ringCol = isSelected ? tokens.focusRing
           : isPinned ? tokens.pinRing
           : isDeltaAdded ? tokens.deltaAdded
+          : isDiffShrunk ? tokens.deltaShrunk
+          : isDiffGrew ? tokens.deltaGrew
           : tokens.deltaChanged;
-        this.drawPoly(hPts, null, ringCol, isSelected || isPinned ? 2.4 : 1.9);
+        this.drawPoly(hPts, null, ringCol, isSelected || isPinned ? 2.4 : 2.1);
       }
 
       const hull = [b0, b1, b2, b3, t0, t1, t2, t3];
@@ -1132,6 +1293,48 @@ export class CityCanvasRenderer {
       });
     }
 
+    // Priority 2.5: Top timelapse delta callouts (crisp +NEW / +LOC / -LOC / DEL badges on largest changed files).
+    if (tlDiff && activeStory === null) {
+      const callouts = [];
+      for (const b of projection.buildings) {
+        const de = tlDiff.byFileId.get(b.fileId);
+        if (!de) continue;
+        const pos = renderedPosById.get(b.id);
+        if (!pos) continue;
+        const mag = Math.abs(de.deltaLoc || 0) + (de.kind === "added" ? 500 : de.kind === "shrunk" ? 200 : 50);
+        const tag = de.kind === "added"
+          ? `+${b.label}${b.lineCount ? ` (+${b.lineCount}L)` : ""}`
+          : de.kind === "grew"
+            ? `${b.label} +${de.deltaLoc}L`
+            : de.kind === "shrunk"
+              ? `${b.label} ${de.deltaLoc}L`
+              : `${b.label} \u0394`;
+        const border = de.kind === "added" ? tokens.deltaAdded : de.kind === "shrunk" ? tokens.deltaShrunk : tokens.deltaGrew;
+        const topY = de.kind === "shrunk" ? Math.max(de.prevHeight, pos.h + 0.55) : pos.h;
+        callouts.push({ mag, x: pos.x + pos.w * 0.5, y: topY + 0.3, z: pos.z + pos.d * 0.5, tag, border });
+      }
+      for (const del of tlDiff.deletedBuildings || []) {
+        callouts.push({
+          mag: Math.abs(del.prevLoc || 0) + 450,
+          x: del.x + del.width * 0.5,
+          y: Math.max(0.85, del.height) + 0.35,
+          z: del.z + del.depth * 0.5,
+          tag: `\u2212${del.label} (DEL)`,
+          border: tokens.deltaDeleted
+        });
+      }
+      callouts.sort((a, b) => b.mag - a.mag);
+      for (const co of callouts.slice(0, 8)) {
+        const pt = this.projectPoint(co.x, co.y, co.z, camera);
+        drawPill(pt.x, pt.y - 10, co.tag, {
+          bg: tokens.labelBg,
+          fg: tokens.labelFg,
+          border: co.border,
+          font: "600 10px ui-monospace, SFMono-Regular, Menlo, monospace"
+        });
+      }
+    }
+
     // Priority 3: Vault counts + District placards.
     for (const b of projection.buildings) {
       if (b.resourceKind !== "vault" || !b.vaultMemberCount) continue;
@@ -1165,8 +1368,8 @@ export class CityCanvasRenderer {
       });
     }
 
-    // Priority 4: Morph transition disclosure ribbon (RFC9-38: no interpolated frame is a claim).
-    if (state.morph !== null && state.morph.progress < 1) {
+    // Priority 4: Morph transition disclosure ribbon (only for deliberate topology view switches; never flashes during timelapse!).
+    if (state.morph !== null && state.morph.progress < 1 && state.morph.showRibbon === true) {
       drawPill(this.widthCss * 0.5, 22, `${state.morph.label} (transition — not a truth frame)`, {
         bg: tokens.labelBg,
         fg: tokens.labelFg,
