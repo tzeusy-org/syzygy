@@ -197,15 +197,15 @@ function architectureColor(
   file: OrrerySnapshotFile,
   isUnknown: boolean,
 ): { readonly color: string; readonly band: string; readonly unknown: boolean } {
-  if (file.resourceKind === 'vault') return { color: '#697a86', band: 'Collapsed Vault Corpus', unknown: false };
+  if (file.resourceKind === 'vault') return { color: '#697a86', band: 'Collapsed Vaults', unknown: false };
   if (isUnknown) return { color: '#6e747d', band: 'Unknown / Unmapped', unknown: true };
   if (isCivicKind(file.resourceKind)) {
     const label =
       file.resourceKind === 'spec'
-        ? 'Civic Spec (OpenSpec)'
+        ? 'Spec (OpenSpec)'
         : file.resourceKind === 'ontology'
-          ? 'Civic Ontology (TTL)'
-          : 'Civic Docs';
+          ? 'Ontology (TTL)'
+          : 'Docs';
     return { color: '#a88346', band: label, unknown: false };
   }
   if (file.resourceKind === 'test' || file.resourceKind === 'config' || file.language === 'shell') {
@@ -217,13 +217,13 @@ function architectureColor(
 }
 
 function locHeatmapColor(file: OrrerySnapshotFile): { readonly color: string; readonly band: string; readonly unknown: boolean } {
-  if (file.resourceKind === 'vault') return { color: '#697a86', band: 'Collapsed Vault Corpus', unknown: false };
-  if (isCivicKind(file.resourceKind)) return { color: '#a2814c', band: 'Civic Spec / Doc / Ontology', unknown: false };
+  if (file.resourceKind === 'vault') return { color: '#697a86', band: 'Collapsed Vaults', unknown: false };
+  if (isCivicKind(file.resourceKind)) return { color: '#a2814c', band: 'Docs / Specs / Ontologies', unknown: false };
   if (file.lineCount === null) return { color: '#6e747d', band: 'Unmeasured (Unknown)', unknown: true };
-  if (file.lineCount >= 900) return { color: '#bf5a46', band: 'Landmark (900+ LOC)', unknown: false };
-  if (file.lineCount >= 400) return { color: '#c28d38', band: 'High-rise (400–899 LOC)', unknown: false };
-  if (file.lineCount >= 120) return { color: '#4c8b78', band: 'Mid-rise (120–399 LOC)', unknown: false };
-  return { color: '#387c94', band: 'Compact (1–119 LOC)', unknown: false };
+  if (file.lineCount >= 900) return { color: '#bf5a46', band: 'Very Large (900+ LOC)', unknown: false };
+  if (file.lineCount >= 400) return { color: '#c28d38', band: 'Large (400–899 LOC)', unknown: false };
+  if (file.lineCount >= 120) return { color: '#4c8b78', band: 'Medium (120–399 LOC)', unknown: false };
+  return { color: '#387c94', band: 'Small (1–119 LOC)', unknown: false };
 }
 
 function maturityHeatmapColor(
@@ -231,8 +231,8 @@ function maturityHeatmapColor(
   selfObservation: boolean,
 ): { readonly color: string; readonly band: string; readonly unknown: boolean } {
   const band = classifyMaturityBand(file, selfObservation);
-  if (band === 'vault-corpus') return { color: '#697a86', band: 'Collapsed Vault Corpus', unknown: false };
-  if (band === 'civic-docs') return { color: '#9c8055', band: 'Civic Spec / Doc / Ontology', unknown: false };
+  if (band === 'vault-corpus') return { color: '#697a86', band: 'Collapsed Vaults', unknown: false };
+  if (band === 'civic-docs') return { color: '#9c8055', band: 'Docs / Specs / Ontologies', unknown: false };
   if (band === 'verification-absent') {
     return {
       color: '#6e747d',
@@ -459,19 +459,19 @@ function buildHomeDistricts(
   if (docMembers.length > 0) {
     specs.push({
       id: 'district:civic-docs',
-      label: 'Civic Annexes (Docs & Ontologies)',
+      label: 'Docs & Ontologies',
       kind: 'docs',
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'Optional non-code specs, domain ontologies, and documentation parcels (RFC9-11(a)).',
+      placementNote: 'Optional non-code specs, domain ontologies, and documentation files (RFC9-11(a)).',
       members: docMembers,
     });
   }
   if (vaultMembers.length > 0) {
     specs.push({
       id: 'district:vault-corpora',
-      label: 'Collapsed Vault Corpora',
+      label: 'Collapsed Vaults',
       kind: 'vault',
       capabilityId: null,
       annexOf: null,
@@ -483,7 +483,7 @@ function buildHomeDistricts(
   if (unmappedMembers.length > 0) {
     specs.push({
       id: 'district:unmapped',
-      label: 'Unmapped District (Unknown)',
+      label: 'Unmapped (Unknown)',
       kind: 'unmapped',
       capabilityId: null,
       annexOf: null,
@@ -529,67 +529,67 @@ function buildLocDistricts(files: readonly OrrerySnapshotFile[]): readonly Distr
   if (landmarks.length > 0) {
     zones.push({
       id: 'zone:loc:cbd',
-      label: 'Downtown Landmarks (900+ LOC)',
+      label: 'Very Large Files (900+ LOC)',
       kind: 'analytical-zone',
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'CBD center zone: largest observed source skyscrapers (900+ LOC).',
+      placementNote: 'Size tier 1: largest observed source files (900+ LOC).',
       members: sortByLocDesc(landmarks),
     });
   }
   if (highrise.length > 0) {
     zones.push({
       id: 'zone:loc:highrise',
-      label: 'Inner High-Rise Ring (400–899 LOC)',
+      label: 'Large Files (400–899 LOC)',
       kind: 'analytical-zone',
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'Inner beltway: substantial source modules (400–899 LOC).',
+      placementNote: 'Size tier 2: large source modules (400–899 LOC).',
       members: sortByLocDesc(highrise),
     });
   }
   if (midrise.length > 0) {
     zones.push({
       id: 'zone:loc:midrise',
-      label: 'Midtown Modules (120–399 LOC)',
+      label: 'Medium Files (120–399 LOC)',
       kind: 'analytical-zone',
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'Midtown ring: mid-sized source modules (120–399 LOC).',
+      placementNote: 'Size tier 3: medium-sized source modules (120–399 LOC).',
       members: sortByLocDesc(midrise),
     });
   }
   if (compact.length > 0) {
     zones.push({
       id: 'zone:loc:compact',
-      label: 'Outer Suburbs (1–119 LOC)',
+      label: 'Small Files (1–119 LOC)',
       kind: 'analytical-zone',
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'Outer ring: compact utilities and entrypoints (<120 LOC).',
+      placementNote: 'Size tier 4: small utilities and entrypoints (<120 LOC).',
       members: sortByLocDesc(compact),
     });
   }
   if (docs.length > 0) {
     zones.push({
       id: 'zone:loc:docs',
-      label: 'Civic Annex Parkway',
+      label: 'Docs & Ontologies',
       kind: 'docs',
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'Optional non-code specs, ontologies, and docs separated from code towers (RFC9-11(a)).',
+      placementNote: 'Optional non-code specs, ontologies, and docs separated from source code (RFC9-11(a)).',
       members: sortByLocDesc(docs),
     });
   }
   if (vaults.length > 0) {
     zones.push({
       id: 'zone:loc:vaults',
-      label: 'Vault Corpora Quarter',
+      label: 'Collapsed Vaults',
       kind: 'vault',
       capabilityId: null,
       annexOf: null,
@@ -601,7 +601,7 @@ function buildLocDistricts(files: readonly OrrerySnapshotFile[]): readonly Distr
   if (unmeasured.length > 0) {
     zones.push({
       id: 'zone:loc:unknown',
-      label: 'Unmeasured Perimeter Lot (Unknown)',
+      label: 'Unmeasured (Unknown)',
       kind: 'analytical-zone',
       capabilityId: null,
       annexOf: null,
@@ -651,7 +651,7 @@ function buildMaturityDistricts(files: readonly OrrerySnapshotFile[], selfObserv
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'Corridor 1: directly imported or stem-paired by observed tests without high recent churn (structural signal, not executed pass/fail).',
+      placementNote: 'Band 1: directly imported or stem-paired by observed tests without high recent churn (structural signal, not executed pass/fail).',
       members: sortByCommitsDesc(directStable),
     });
   }
@@ -663,19 +663,19 @@ function buildMaturityDistricts(files: readonly OrrerySnapshotFile[], selfObserv
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'Corridor 2: lives in a crate with observed integration tests (reduced-fidelity linkage).',
+      placementNote: 'Band 2: lives in a crate with observed integration tests (reduced-fidelity linkage).',
       members: sortByCommitsDesc(crateStable),
     });
   }
   if (active.length > 0) {
     zones.push({
       id: 'zone:maturity:active',
-      label: 'Active Churn Corridor',
+      label: 'Active Churn',
       kind: 'analytical-zone',
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'Corridor 3: test-linked modules with >=6 commits and activity within 14 days of asOfInstant.',
+      placementNote: 'Band 3: test-linked modules with >=6 commits and activity within 14 days of asOfInstant.',
       members: sortByCommitsDesc(active),
     });
   }
@@ -687,14 +687,14 @@ function buildMaturityDistricts(files: readonly OrrerySnapshotFile[], selfObserv
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'Corridor 4: no test linkage observed (or self-observation withheld) — rendered Unknown, never green (VIS-2).',
+      placementNote: 'Band 4: no test linkage observed (or self-observation withheld) — rendered Unknown, never green (VIS-2).',
       members: sortByCommitsDesc(untested),
     });
   }
   if (docs.length > 0) {
     zones.push({
       id: 'zone:maturity:docs',
-      label: 'Civic Annexes (Specs, Ontologies, Docs)',
+      label: 'Docs & Ontologies',
       kind: 'docs',
       capabilityId: null,
       annexOf: null,
@@ -706,7 +706,7 @@ function buildMaturityDistricts(files: readonly OrrerySnapshotFile[], selfObserv
   if (vaults.length > 0) {
     zones.push({
       id: 'zone:maturity:vaults',
-      label: 'Collapsed Vault Corpora',
+      label: 'Collapsed Vaults',
       kind: 'vault',
       capabilityId: null,
       annexOf: null,
@@ -919,7 +919,7 @@ function buildImportClusterDistricts(
     const overflowFiles = overflow.sort(cmp).map((p) => fileByPath.get(p)!);
     zones.push({
       id: 'zone:cluster:smaller',
-      label: 'Smaller Linked Neighborhoods',
+      label: 'Small Import Groups',
       kind: 'analytical-zone',
       capabilityId: null,
       annexOf: null,
@@ -938,7 +938,7 @@ function buildImportClusterDistricts(
   if (isolated.length > 0) {
     zones.push({
       id: 'zone:cluster:isolated',
-      label: 'Standalone Perimeter Belt',
+      label: 'Isolated Modules (0 Imports)',
       kind: 'analytical-zone',
       capabilityId: null,
       annexOf: null,
@@ -957,12 +957,12 @@ function buildImportClusterDistricts(
   if (docs.length > 0) {
     zones.push({
       id: 'zone:cluster:docs',
-      label: 'Civic Annexes (Specs & Docs)',
+      label: 'Docs & Ontologies',
       kind: 'docs',
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'Optional non-code documentation parcels (RFC9-11(a)).',
+      placementNote: 'Optional non-code documentation files (RFC9-11(a)).',
       members: docs.sort((a, b) => cmp(a.path, b.path)).map((file) => ({
         file,
         placementKind: 'resource-civic' as const,
@@ -976,7 +976,7 @@ function buildImportClusterDistricts(
   if (vaults.length > 0) {
     zones.push({
       id: 'zone:cluster:vaults',
-      label: 'Collapsed Vault Corpora',
+      label: 'Collapsed Vaults',
       kind: 'vault',
       capabilityId: null,
       annexOf: null,
@@ -1037,12 +1037,12 @@ function buildDirectoryAnatomyDistricts(files: readonly OrrerySnapshotFile[]): r
   if (docs.length > 0) {
     zones.push({
       id: 'zone:dir:docs',
-      label: 'Civic Annexes (Specs, Ontologies, Docs)',
+      label: 'Docs & Ontologies',
       kind: 'docs',
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'Optional non-code documentation parcels (RFC9-11(a)).',
+      placementNote: 'Optional non-code documentation files (RFC9-11(a)).',
       members: docs.sort((a, b) => cmp(a.path, b.path)).map((file) => ({
         file,
         placementKind: 'resource-civic' as const,
@@ -1056,7 +1056,7 @@ function buildDirectoryAnatomyDistricts(files: readonly OrrerySnapshotFile[]): r
   if (vaults.length > 0) {
     zones.push({
       id: 'zone:dir:vaults',
-      label: 'Collapsed Vault Corpora',
+      label: 'Collapsed Vaults',
       kind: 'vault',
       capabilityId: null,
       annexOf: null,
@@ -2011,9 +2011,9 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         colorResult = maturityHeatmapColor(member.file, snapshot.selfObservation);
       } else if (channelSpec.colorChannelId === 'color:crate-group') {
         if (isVault) {
-          colorResult = { color: '#697a86', band: 'Collapsed Vault Corpus', unknown: false };
+          colorResult = { color: '#697a86', band: 'Collapsed Vaults', unknown: false };
         } else if (isCivic) {
-          colorResult = { color: '#9c8055', band: 'Civic Spec / Doc / Ontology', unknown: false };
+          colorResult = { color: '#9c8055', band: 'Docs / Specs / Ontologies', unknown: false };
         } else {
           const rank = member.clusterRank ?? 0;
           colorResult = {
@@ -2024,9 +2024,9 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         }
       } else {
         if (isVault) {
-          colorResult = { color: '#697a86', band: 'Collapsed Vault Corpus', unknown: false };
+          colorResult = { color: '#697a86', band: 'Collapsed Vaults', unknown: false };
         } else if (isCivic) {
-          colorResult = { color: '#9c8055', band: 'Civic Spec / Doc / Ontology', unknown: false };
+          colorResult = { color: '#9c8055', band: 'Docs / Specs / Ontologies', unknown: false };
         } else if (member.clusterRank === undefined || member.clusterRank >= 99) {
           colorResult = { color: '#78808a', band: 'Isolated', unknown: false };
         } else {
@@ -2102,9 +2102,9 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
             ? `${pd.spec.label} — matched deterministic rule "${member.file.matchedClassifierRuleId}" (${pd.spec.placementNote})`
             : `${pd.spec.label} — ${pd.spec.placementNote}`,
           resourceKindReason: isVault
-            ? `Collapsed Vault Corpus (${member.file.vaultMemberCount ?? 1} files; RFC9-42/43)`
+            ? `Collapsed Vault (${member.file.vaultMemberCount ?? 1} files; RFC9-42/43)`
             : isCivic
-              ? `Civic Annex (${member.file.resourceKind}; low wide plinth, RFC9-11(a))`
+              ? `Non-code ${member.file.resourceKind} (low wide plinth, RFC9-11(a))`
               : `Executable ${member.file.resourceKind} (${member.file.language})`,
         },
       };

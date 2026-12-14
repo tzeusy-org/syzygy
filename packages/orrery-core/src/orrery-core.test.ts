@@ -348,7 +348,7 @@ describe('@syzygy/orrery-core pure invariants', () => {
     const sessionMaturity = maturity.buildings.find((b) => b.path === 'src/core/session.ts')!;
     const sessionCrate = crates.buildings.find((b) => b.path === 'src/core/session.ts')!;
     expect(sessionHome.districtLabel).toBe('Core Engine');
-    expect(sessionLoc.districtLabel).toBe('Downtown Landmarks (900+ LOC)');
+    expect(sessionLoc.districtLabel).toBe('Very Large Files (900+ LOC)');
     expect(sessionMaturity.districtLabel).toBe('Direct Test-Linked & Stable');
     expect(sessionCrate.districtLabel).toBe('src/core');
 
@@ -375,7 +375,7 @@ describe('@syzygy/orrery-core pure invariants', () => {
     const diff = computeViewTransition(home, loc, 'f-core-session');
     expect(diff.pinnedSummary).not.toBeNull();
     expect(diff.pinnedSummary!.fromDistrictLabel).toBe('Core Engine');
-    expect(diff.pinnedSummary!.toDistrictLabel).toBe('Downtown Landmarks (900+ LOC)');
+    expect(diff.pinnedSummary!.toDistrictLabel).toBe('Very Large Files (900+ LOC)');
 
     // Co-equal 3D/tabular parity (RFC9-46) and clean non-overlapping municipal arterial roads.
     for (const proj of [home, loc, maturity, cluster, crates]) {

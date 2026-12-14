@@ -407,7 +407,7 @@ async function main() {
     const stLoc = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
     assert.equal(stLoc.viewId, 'lines-of-code');
     assert.equal(stLoc.pinnedPath, 'core/engine/src/commit.rs');
-    assert.equal(stLoc.sampleCoords['core/engine/src/commit.rs'].district, 'Downtown Landmarks (900+ LOC)');
+    assert.equal(stLoc.sampleCoords['core/engine/src/commit.rs'].district, 'Very Large Files (900+ LOC)');
     await snapShot('02-lines-of-code-pinned.png');
 
     // Switch to 3: Code Maturity corridors (confirm completely different coordinates & district!).
@@ -415,7 +415,7 @@ async function main() {
     await sleep(600);
     const stMat = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
     assert.equal(stMat.viewId, 'code-maturity');
-    assert.equal(stMat.sampleCoords['core/engine/src/commit.rs'].district, 'Active Churn Corridor');
+    assert.equal(stMat.sampleCoords['core/engine/src/commit.rs'].district, 'Active Churn');
     assert.notDeepEqual(
       [stLoc.sampleCoords['core/engine/src/commit.rs'].x, stLoc.sampleCoords['core/engine/src/commit.rs'].z],
       [stMat.sampleCoords['core/engine/src/commit.rs'].x, stMat.sampleCoords['core/engine/src/commit.rs'].z],

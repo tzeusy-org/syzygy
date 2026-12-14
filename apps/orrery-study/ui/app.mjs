@@ -2259,7 +2259,7 @@ class OrreryStudyApp {
           <dt>As-Of Instant</dt><dd class="mono">${esc(this.snapshot.evaluation.asOfInstant)}</dd>
           <dt>Parcels</dt><dd>${a.totalBuildings} (${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown)</dd>
           <dt>Vacant Specs</dt><dd>${a.vacantCapabilities} unbuilt/unmapped capabilities (RFC9-39)</dd>
-          <dt>Vault Corpora</dt><dd>${a.vaultCollapsedFiles} bulk files collapsed into ${a.vaultBuildings} vaults</dd>
+          <dt>Collapsed Vaults</dt><dd>${a.vaultCollapsedFiles} bulk files collapsed into ${a.vaultBuildings} vaults</dd>
           <dt>Secrets (SEC-5)</dt><dd>${esc(this.projection.secretDisclosure.label)}</dd>
         </dl>
       </div>
@@ -2277,7 +2277,7 @@ class OrreryStudyApp {
         ${!this.classificationCoverage.meetsBar ? `<div style="margin-top:6px;font-size:11.5px;color:var(--err-ink);">Below configured ${Math.round(this.classificationCoverage.minBar * 100)}% bar. Author deterministic path/crate rules via <span class="mono">orrery_submit_domain_classifier</span> rather than ad-hoc LLM classification per commit.</div>` : ""}
       </div>` : ""}
       <div class="section-card">
-        <h3>Largest Code Landmarks</h3>
+        <h3>Largest Code Files</h3>
         <div class="link-list">
           ${topLandmarks.map(
       (m) => `<button type="button" class="link-item" data-select="${esc(m.id)}">${esc(m.path)} \xB7 ${m.lineCount} LOC</button>`
