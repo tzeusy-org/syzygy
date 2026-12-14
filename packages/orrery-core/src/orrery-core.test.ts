@@ -370,11 +370,22 @@ describe('@syzygy/orrery-core pure invariants', () => {
     expect(diff.pinnedSummary!.fromDistrictLabel).toBe('Core Engine');
     expect(diff.pinnedSummary!.toDistrictLabel).toBe('Downtown Landmarks (900+ LOC)');
 
-    // Co-equal 3D/tabular parity (RFC9-46).
+    // Co-equal 3D/tabular parity (RFC9-46) and clean non-overlapping municipal arterial roads.
     for (const proj of [home, loc, maturity, cluster, crates]) {
       expect(proj.tableRows).toHaveLength(proj.buildings.length);
       expect(proj.aggregates.totalBuildings).toBe(proj.buildings.length);
       expect(proj.aggregates.observedBuildings + proj.aggregates.unknownBuildings).toBe(proj.buildings.length);
+      for (const road of proj.roads) {
+        if (road.kind !== 'arterial') continue;
+        for (const d of proj.districts) {
+          const overlaps =
+            road.x + 0.1 < d.x + d.width &&
+            road.x + road.width - 0.1 > d.x &&
+            road.z + 0.1 < d.z + d.depth &&
+            road.z + road.depth - 0.1 > d.z;
+          expect(overlaps, `${proj.viewId} ${road.id} must not slice through ${d.id}`).toBe(false);
+        }
+      }
     }
   });
 

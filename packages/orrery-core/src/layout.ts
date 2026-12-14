@@ -84,18 +84,25 @@ function gridExtent(count: number): number {
 }
 
 function gridColsFor(count: number): number {
-  if (count <= 1) return 1;
   if (count <= 4) return 2;
   const raw = Math.ceil(Math.sqrt(count * 1.2));
-  return raw % 2 === 1 && raw > 2 ? raw + 1 : raw;
+  return raw % 2 === 1 ? raw + 1 : raw;
+}
+
+const UNIT_BLOCK_W = round3(gridExtent(2) + DISTRICT_PAD * 2);
+const UNIT_STRIDE = round3(UNIT_BLOCK_W + AVENUE_GAP);
+
+function snapMunicipalWidth(rawWidth: number): number {
+  const blocks = Math.max(1, Math.ceil((rawWidth + AVENUE_GAP - 0.001) / UNIT_STRIDE));
+  return round3(blocks * UNIT_STRIDE - AVENUE_GAP);
 }
 
 function districtFootprintFor(count: number, headroom: boolean): { cols: number; rows: number; width: number; depth: number } {
   if (count === 0) {
     return {
-      cols: 1,
+      cols: 2,
       rows: 1,
-      width: round3(gridExtent(1) + DISTRICT_PAD * 2),
+      width: UNIT_BLOCK_W,
       depth: round3(gridExtent(1) + DISTRICT_PAD * 2),
     };
   }
@@ -103,10 +110,11 @@ function districtFootprintFor(count: number, headroom: boolean): { cols: number;
   const targetSlots = headroom ? Math.max(count, Math.ceil(count * 1.25)) : count;
   const cols = gridColsFor(targetSlots);
   const rows = Math.max(1, Math.ceil(targetSlots / cols));
+  const rawWidth = round3(gridExtent(cols) + DISTRICT_PAD * 2);
   return {
     cols,
     rows,
-    width: round3(gridExtent(cols) + DISTRICT_PAD * 2),
+    width: snapMunicipalWidth(rawWidth),
     depth: round3(gridExtent(rows) + DISTRICT_PAD * 2),
   };
 }
@@ -1210,8 +1218,8 @@ function placeHomeDistricts(
     const orderedCaps = orderCapabilitiesByDependency(capSpecs, capabilities);
     const placedCaps = packShelfDistricts(orderedCaps, true, 0);
     const capMaxZ = placedCaps.reduce((m, d) => Math.max(m, d.z + d.depth), 0);
-    const capMaxX = Math.max(24, placedCaps.reduce((m, d) => Math.max(m, d.x + d.width), 0));
-    const perimeterStartZ = placedCaps.length > 0 ? round3(capMaxZ + AVENUE_GAP * 1.4) : 0;
+    const capMaxX = Math.max(UNIT_STRIDE * 3, placedCaps.reduce((m, d) => Math.max(m, d.x + d.width), 0));
+    const perimeterStartZ = placedCaps.length > 0 ? round3(capMaxZ + AVENUE_GAP) : 0;
     const placedPerimeter = packShelfDistricts(perimeterSpecs, true, perimeterStartZ, capMaxX);
     return [...placedCaps, ...placedPerimeter];
   }
@@ -1756,28 +1764,80 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
     maxZ = 10;
   }
 
-  // Arterial boulevards between distinct district strips.
-  const rowTops = [...new Set(placedDistricts.map((d) => d.z))].sort((a, b) => a - b);
-  for (let i = 1; i < rowTops.length; i += 1) {
-    roads.push({
-      id: `road:arterial:h:${i}`,
-      kind: 'arterial',
-      x: round3(minX - 1.5),
-      z: round3(rowTops[i]! - AVENUE_GAP + 0.35),
-      width: round3(maxX - minX + 3.0),
-      depth: round3(AVENUE_GAP - 0.7),
-    });
+  // Clean municipal road network: outer perimeter ring + horizontal boulevards between shelves +
+  // vertical avenues strictly within each shelf row (never slicing underneath districts on other rows).
+  const roadW = round3(AVENUE_GAP - 0.7);
+  const roadInset = 0.35;
+  const overlapsAnyDistrict = (rx: number, rz: number, rw: number, rd: number): boolean =>
+    placedDistricts.some(
+      (d) => rx + 0.05 < d.x + d.width && rx + rw - 0.05 > d.x && rz + 0.05 < d.z + d.depth && rz + rd - 0.05 > d.z,
+    );
+
+  // Outer perimeter ring boulevards (N, S, W, E).
+  const ringLeft = round3(minX - AVENUE_GAP + roadInset);
+  const ringRight = round3(maxX + roadInset);
+  const ringTop = round3(minZ - AVENUE_GAP + roadInset);
+  const ringBottom = round3(maxZ + roadInset);
+  const ringSpanW = round3(ringRight + roadW - ringLeft);
+  const ringSpanD = round3(ringBottom + roadW - ringTop);
+
+  roads.push(
+    { id: 'road:arterial:ring:n', kind: 'arterial', x: ringLeft, z: ringTop, width: ringSpanW, depth: roadW },
+    { id: 'road:arterial:ring:s', kind: 'arterial', x: ringLeft, z: ringBottom, width: ringSpanW, depth: roadW },
+    { id: 'road:arterial:ring:w', kind: 'arterial', x: ringLeft, z: ringTop, width: roadW, depth: ringSpanD },
+    { id: 'road:arterial:ring:e', kind: 'arterial', x: ringRight, z: ringTop, width: roadW, depth: ringSpanD },
+  );
+
+  // Group districts into horizontal shelf rows by z coordinate.
+  const shelves = new Map<number, PlacedDistrict[]>();
+  for (const d of placedDistricts) {
+    const key = round3(d.z);
+    const list = shelves.get(key);
+    if (list !== undefined) list.push(d);
+    else shelves.set(key, [d]);
   }
-  const colLefts = [...new Set(placedDistricts.map((d) => d.x))].sort((a, b) => a - b);
-  for (let i = 1; i < colLefts.length; i += 1) {
-    roads.push({
-      id: `road:arterial:v:${i}`,
-      kind: 'arterial',
-      x: round3(colLefts[i]! - AVENUE_GAP + 0.35),
-      z: round3(minZ - 1.5),
-      width: round3(AVENUE_GAP - 0.7),
-      depth: round3(maxZ - minZ + 3.0),
-    });
+  const sortedShelfZs = [...shelves.keys()].sort((a, b) => a - b);
+
+  for (let i = 0; i < sortedShelfZs.length; i += 1) {
+    const sz = sortedShelfZs[i]!;
+    const row = shelves.get(sz)!.sort((a, b) => a.x - b.x);
+    const rowMaxBottom = Math.max(...row.map((d) => d.z + d.depth));
+
+    // Horizontal boulevard above this shelf (connecting West ring to East ring where clear of all districts).
+    if (i > 0) {
+      const hz = round3(sz - AVENUE_GAP + roadInset);
+      if (!overlapsAnyDistrict(ringLeft + roadW, hz, ringSpanW - roadW * 2, roadW)) {
+        roads.push({
+          id: `road:arterial:h:${i}`,
+          kind: 'arterial',
+          x: round3(ringLeft + roadW),
+          z: hz,
+          width: round3(ringSpanW - roadW * 2),
+          depth: roadW,
+        });
+      }
+    }
+
+    // Vertical avenues strictly between adjacent districts on THIS shelf row (never crossing other rows).
+    for (let j = 1; j < row.length; j += 1) {
+      const prev = row[j - 1]!;
+      const cur = row[j]!;
+      const gap = cur.x - (prev.x + prev.width);
+      if (gap < roadW * 0.5) continue;
+      const vx = round3(prev.x + prev.width + (gap - roadW) * 0.5);
+      const vz = round3(sz - roadInset);
+      const vd = round3(rowMaxBottom - sz + roadInset * 2);
+      if (!overlapsAnyDistrict(vx, sz, roadW, rowMaxBottom - sz)) {
+        roads.push({
+          id: `road:arterial:v:${i}:${j}`,
+          kind: 'arterial',
+          x: vx,
+          z: vz,
+          width: roadW,
+          depth: vd,
+        });
+      }
+    }
   }
 
   // Compute declared-dependency edges & exact RFC9-15(b)(4) backlog via dry-run regeneration oracle (V3).

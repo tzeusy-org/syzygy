@@ -165,7 +165,19 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 
 .camera-bar {
-  position: absolute; top: 10px; right: 10px; z-index: 10; display: flex; gap: 4px;
+  position: absolute; top: 10px; right: 10px; z-index: 10; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+}
+
+.timelapse-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0;
+  padding: 6px 12px; background: var(--surface); border-top: 1px solid var(--border-strong);
+  font-size: 12px; z-index: 16;
+}
+.timelapse-slider {
+  flex: 1 1 180px; min-width: 140px; accent-color: var(--accent); cursor: pointer;
+}
+.timelapse-meta {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px;
 }
 
 .toast {

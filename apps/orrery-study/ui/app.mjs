@@ -1,4 +1,5 @@
 import {
+  captureLayoutBaseline,
   compileStory,
   computeViewTransition,
   parseStoryShorthand,
@@ -24,7 +25,17 @@ function prefersReducedMotion() {
 }
 class OrreryStudyApp {
   mode;
+  headSnapshot;
+  headHomeBaseline = null;
   snapshot;
+  timelapse = null;
+  timelapseOpen = false;
+  timelapseIndex = 0;
+  timelapsePlaying = false;
+  timelapseTimer = 0;
+  deltaAddedIds = new Set();
+  deltaChangedIds = new Set();
+  linkMode = "selected";
   projection;
   viewId = "home-capability";
   lensId = "architecture";
@@ -77,6 +88,7 @@ class OrreryStudyApp {
   drawerTabsEl;
   drawerBodyEl;
   toastEl;
+  timelapseBarEl;
   liveRegionEl;
   jumpInputEl;
   constructor(root) {
@@ -87,15 +99,21 @@ class OrreryStudyApp {
   }
   async init() {
     if (this.mode === "live") {
-      const [snapRes, storiesRes] = await Promise.all([
+      const [snapRes, storiesRes, tlRes] = await Promise.all([
         fetch(`${this.basePath}/api/snapshot`),
-        fetch(`${this.basePath}/api/stories`)
+        fetch(`${this.basePath}/api/stories`),
+        fetch(`${this.basePath}/api/timelapse`).catch(() => null)
       ]);
-      this.snapshot = await snapRes.json();
+      this.headSnapshot = await snapRes.json();
+      this.snapshot = this.headSnapshot;
       const storiesPayload = await storiesRes.json();
       this.stories = storiesPayload.stories.map((s) => s.input);
       if (storiesPayload.activeStoryId) {
         this.activeStoryInput = this.stories.find((s) => s.id === storiesPayload.activeStoryId) ?? null;
+      }
+      if (tlRes && tlRes.ok) {
+        this.timelapse = await tlRes.json();
+        this.timelapseIndex = Math.max(0, (this.timelapse?.frames?.length ?? 1) - 1);
       }
     } else {
       let boot = window.__ORRERY_BOOTSTRAP__;
@@ -106,12 +124,20 @@ class OrreryStudyApp {
         }
       }
       if (!boot?.snapshot) throw new Error("Missing offline snapshot bootstrap");
-      this.snapshot = boot.snapshot;
+      this.headSnapshot = boot.snapshot;
+      this.snapshot = this.headSnapshot;
       this.stories = [...boot.presets ?? []];
+      if (boot.timelapse) {
+        this.timelapse = boot.timelapse;
+        this.timelapseIndex = Math.max(0, (this.timelapse?.frames?.length ?? 1) - 1);
+      }
     }
+    this.headHomeBaseline = captureLayoutBaseline(
+      projectCity(this.headSnapshot, { viewId: "home-capability", includeDocs: true, includeVaults: true, includeTests: false })
+    );
     this.buildShellDom();
     this.recomputeProjection(false);
-    this.camera = createDefaultCamera(this.projection, "iso");
+    this.camera = createDefaultCamera(this.projection, "civ");
     this.homeCamera = { ...this.camera };
     this.renderer = new CityCanvasRenderer(this.canvasEl);
     this.bindCanvasEvents();
@@ -140,6 +166,10 @@ class OrreryStudyApp {
           surfaceMode: this.surfaceMode,
           theme: this.theme,
           cameraMode: this.camera.mode,
+          linkMode: this.linkMode,
+          timelapseOpen: this.timelapseOpen,
+          timelapseFrame: this.timelapseOpen && this.timelapse ? this.timelapse.frames[this.timelapseIndex]?.day ?? null : null,
+          timelapseTotalFrames: this.timelapse?.frames?.length ?? 0,
           totalBuildings: this.projection.buildings.length,
           districtCount: this.projection.districts.length,
           selectedPath: sel?.path ?? null,
@@ -178,6 +208,7 @@ class OrreryStudyApp {
             <div class="drawer-body" id="drawer-body"></div>
           </aside>
         </div>
+        <div class="timelapse-bar" id="timelapse-bar" style="display:none;" role="region" aria-label="Historical timelapse scrubber"></div>
         <div class="sr-only" id="live-region" aria-live="polite"></div>
       </div>
     `;
@@ -194,6 +225,7 @@ class OrreryStudyApp {
     this.drawerTabsEl = this.root.querySelector("#drawer-tabs");
     this.drawerBodyEl = this.root.querySelector("#drawer-body");
     this.toastEl = this.root.querySelector("#toast");
+    this.timelapseBarEl = this.root.querySelector("#timelapse-bar");
     this.liveRegionEl = this.root.querySelector("#live-region");
     this.renderTopbar();
   }
@@ -215,21 +247,30 @@ class OrreryStudyApp {
   }
   recomputeProjection(animate, label) {
     const prev = this.projection;
+    const useBaseline = this.timelapseOpen && this.viewId === "home-capability" ? this.headHomeBaseline : void 0;
     const next = projectCity(this.snapshot, {
       viewId: this.viewId,
       lensId: this.lensId,
       includeDocs: this.includeDocs,
       includeTests: this.includeTests,
-      includeVaults: this.includeVaults
+      includeVaults: this.includeVaults,
+      layoutBaseline: useBaseline ?? void 0
     });
-    if (prev && animate && this.viewId !== prev.viewId) {
-      this.lastTransition = computeViewTransition(prev, next, this.pinnedFileId);
-      if (this.pinnedFileId !== null) {
-        const oldPinned = prev.buildings.find((b) => b.fileId === this.pinnedFileId);
-        if (oldPinned) this.pinnedOrigin = { x: oldPinned.x, z: oldPinned.z };
+    if (prev && animate && (this.viewId !== prev.viewId || prev.evaluation.snapshotRevision !== next.evaluation.snapshotRevision)) {
+      if (this.viewId !== prev.viewId) {
+        this.lastTransition = computeViewTransition(prev, next, this.pinnedFileId);
+        if (this.pinnedFileId !== null) {
+          const oldPinned = prev.buildings.find((b) => b.fileId === this.pinnedFileId);
+          if (oldPinned) this.pinnedOrigin = { x: oldPinned.x, z: oldPinned.z };
+        }
       }
       if (!prefersReducedMotion() && this.surfaceMode === "3d") {
         const fromPositions = new Map(prev.buildings.map((b) => [b.fileId, { x: b.x, z: b.z, height: b.height }]));
+        for (const b of next.buildings) {
+          if (!fromPositions.has(b.fileId)) {
+            fromPositions.set(b.fileId, { x: b.x, z: b.z, height: 0.1 });
+          }
+        }
         this.startMorph(fromPositions, label || `${prev.viewId} -> ${next.viewId}`);
       } else {
         this.morph = null;
@@ -243,6 +284,75 @@ class OrreryStudyApp {
     } else {
       this.activeStory = null;
     }
+  }
+  stopTimelapsePlayback() {
+    this.timelapsePlaying = false;
+    window.clearInterval(this.timelapseTimer);
+    this.timelapseTimer = 0;
+  }
+  setTimelapseFrame(idx, animate = true) {
+    if (!this.timelapse || !this.timelapse.frames.length) return;
+    const clamped = Math.max(0, Math.min(this.timelapse.frames.length - 1, idx));
+    const prevFrame = clamped > 0 ? this.timelapse.frames[clamped - 1] : null;
+    const frame = this.timelapse.frames[clamped];
+    this.timelapseIndex = clamped;
+    this.snapshot = frame.isLatest ? this.headSnapshot : frame.snapshot;
+
+    // Compute deterministic per-day arrival / modification delta sets.
+    this.deltaAddedIds = new Set();
+    this.deltaChangedIds = new Set();
+    if (prevFrame) {
+      const prevById = new Map(prevFrame.snapshot.files.map((f) => [f.id, f]));
+      for (const f of frame.snapshot.files) {
+        const old = prevById.get(f.id);
+        if (!old) this.deltaAddedIds.add(f.id);
+        else if (old.lineCount !== f.lineCount || old.commitCount !== f.commitCount) this.deltaChangedIds.add(f.id);
+      }
+    } else {
+      for (const f of frame.snapshot.files) this.deltaAddedIds.add(f.id);
+    }
+
+    this.recomputeProjection(animate, `Timelapse: ${frame.day} (#${frame.commitNumber})`);
+    this.renderAll();
+  }
+  toggleTimelapse() {
+    if (!this.timelapse || !this.timelapse.frames.length) {
+      this.showToast("Timelapse dataset unavailable.", true);
+      return;
+    }
+    if (this.timelapseOpen) {
+      this.stopTimelapsePlayback();
+      this.timelapseOpen = false;
+      this.deltaAddedIds = new Set();
+      this.deltaChangedIds = new Set();
+      this.snapshot = this.headSnapshot;
+      this.recomputeProjection(true, "Return to Live HEAD");
+      this.renderAll();
+      return;
+    }
+    this.timelapseOpen = true;
+    this.setTimelapseFrame(0, true);
+  }
+  toggleTimelapsePlay() {
+    if (!this.timelapse || !this.timelapse.frames.length) return;
+    if (this.timelapsePlaying) {
+      this.stopTimelapsePlayback();
+      this.renderTimelapseBar();
+      return;
+    }
+    if (this.timelapseIndex >= this.timelapse.frames.length - 1) {
+      this.setTimelapseFrame(0, false);
+    }
+    this.timelapsePlaying = true;
+    this.renderTimelapseBar();
+    this.timelapseTimer = window.setInterval(() => {
+      if (this.timelapseIndex >= this.timelapse.frames.length - 1) {
+        this.stopTimelapsePlayback();
+        this.renderTimelapseBar();
+        return;
+      }
+      this.setTimelapseFrame(this.timelapseIndex + 1, true);
+    }, prefersReducedMotion() ? 750 : 950);
   }
   startMorph(fromPositions, label) {
     window.cancelAnimationFrame(this.morphRaf);
@@ -451,17 +561,21 @@ class OrreryStudyApp {
   }
   bindCanvasEvents() {
     let dragging = false;
-    let panMode = false;
+    let rotateMode = false;
     let moved = false;
     let lastX = 0;
     let lastY = 0;
+    let panAnchorWorld = null;
     this.canvasEl.addEventListener("contextmenu", (e) => e.preventDefault());
     this.canvasEl.addEventListener("pointerdown", (e) => {
       dragging = true;
       moved = false;
-      panMode = e.button === 2 || e.shiftKey;
+      // Civilization camera grammar: Left-drag = 1:1 cursor-locked ground pan;
+      // Right-drag / Middle-drag / Alt+Left-drag = smooth yaw rotation + gentle pitch tilt.
+      rotateMode = e.button === 2 || e.button === 1 || e.altKey;
       lastX = e.clientX;
       lastY = e.clientY;
+      panAnchorWorld = !rotateMode ? this.renderer.unprojectToGround(e.clientX, e.clientY, this.camera) : null;
       this.canvasEl.setPointerCapture(e.pointerId);
     });
     this.canvasEl.addEventListener("pointermove", (e) => {
@@ -480,25 +594,22 @@ class OrreryStudyApp {
       if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
       lastX = e.clientX;
       lastY = e.clientY;
-      if (panMode || this.camera.mode === "plan") {
-        const scale = 1 / Math.max(2, this.camera.zoom);
-        const cosY = Math.cos(this.camera.yaw);
-        const sinY = Math.sin(this.camera.yaw);
-        const worldDx = (-dx * cosY - dy * sinY) * scale;
-        const worldDz = (dx * sinY - dy * cosY) * scale;
-        this.camera.targetX += worldDx;
-        this.camera.targetZ += worldDz;
-      } else {
-        this.camera.yaw += dx * 8e-3;
-        this.camera.pitch = Math.max(0.26, Math.min(1.48, this.camera.pitch + dy * 7e-3));
+      if (rotateMode && this.camera.mode !== "plan") {
+        this.camera.yaw += dx * 6.5e-3;
+        this.camera.pitch = Math.max(0.42, Math.min(1.42, this.camera.pitch + dy * 5e-3));
+      } else if (panAnchorWorld) {
+        const nowWorld = this.renderer.unprojectToGround(e.clientX, e.clientY, this.camera);
+        this.camera.targetX += panAnchorWorld.x - nowWorld.x;
+        this.camera.targetZ += panAnchorWorld.z - nowWorld.z;
       }
       this.drawCanvas();
     });
     this.canvasEl.addEventListener("pointerup", (e) => {
       if (!dragging) return;
       dragging = false;
+      panAnchorWorld = null;
       this.canvasEl.releasePointerCapture(e.pointerId);
-      if (!moved) {
+      if (!moved && e.button === 0) {
         const hit = this.renderer.hitTest(e.clientX, e.clientY);
         if (hit.kind === "building" && hit.id) {
           this.selectedBuildingId = hit.id;
@@ -519,8 +630,13 @@ class OrreryStudyApp {
       "wheel",
       (e) => {
         e.preventDefault();
-        const factor = e.deltaY > 0 ? 0.9 : 1.11;
-        this.camera.zoom = Math.max(3.2, Math.min(48, this.camera.zoom * factor));
+        // Civ / Maps zoom-to-cursor: keep exact ground point under pointer stationary!
+        const before = this.renderer.unprojectToGround(e.clientX, e.clientY, this.camera);
+        const factor = e.deltaY > 0 ? 0.89 : 1.12;
+        this.camera.zoom = Math.max(3.2, Math.min(52, this.camera.zoom * factor));
+        const after = this.renderer.unprojectToGround(e.clientX, e.clientY, this.camera);
+        this.camera.targetX += before.x - after.x;
+        this.camera.targetZ += before.z - after.z;
         this.drawCanvas();
       },
       { passive: false }
@@ -619,19 +735,36 @@ class OrreryStudyApp {
         this.selectStoryStep(cur >= this.activeStory.steps.length ? 1 : cur + 1);
         return;
       }
+      if (e.key === "," && this.timelapseOpen) {
+        this.stopTimelapsePlayback();
+        this.setTimelapseFrame(this.timelapseIndex - 1, true);
+        return;
+      }
+      if (e.key === "." && this.timelapseOpen) {
+        this.stopTimelapsePlayback();
+        this.setTimelapseFrame(this.timelapseIndex + 1, true);
+        return;
+      }
       if (this.surfaceMode === "3d") {
-        const step = e.shiftKey ? 8 : 3.2;
+        // Screen-aligned Civ ground pan (respects current camera yaw).
+        const step = e.shiftKey ? 9 : 3.6;
+        const cosY = Math.cos(this.camera.yaw);
+        const sinY = Math.sin(this.camera.yaw);
         if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
-          this.camera.targetZ -= step;
+          this.camera.targetX -= sinY * step;
+          this.camera.targetZ -= cosY * step;
           this.drawCanvas();
         } else if (e.key === "ArrowDown") {
-          this.camera.targetZ += step;
+          this.camera.targetX += sinY * step;
+          this.camera.targetZ += cosY * step;
           this.drawCanvas();
         } else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
-          this.camera.targetX -= step;
+          this.camera.targetX -= cosY * step;
+          this.camera.targetZ += sinY * step;
           this.drawCanvas();
         } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
-          this.camera.targetX += step;
+          this.camera.targetX += cosY * step;
+          this.camera.targetZ -= sinY * step;
           this.drawCanvas();
         } else if (e.key === "q" || e.key === "Q") {
           this.camera.yaw -= Math.PI * 0.25;
@@ -640,7 +773,7 @@ class OrreryStudyApp {
           this.camera.yaw += Math.PI * 0.25;
           this.drawCanvas();
         } else if (e.key === "+" || e.key === "=") {
-          this.camera.zoom = Math.min(48, this.camera.zoom * 1.18);
+          this.camera.zoom = Math.min(52, this.camera.zoom * 1.18);
           this.drawCanvas();
         } else if (e.key === "-") {
           this.camera.zoom = Math.max(3.2, this.camera.zoom * 0.85);
@@ -676,6 +809,7 @@ class OrreryStudyApp {
         <button type="button" class="btn ${this.includeDocs ? "btn-active" : ""}" id="toggle-docs" aria-pressed="${this.includeDocs}">Docs</button>
         <button type="button" class="btn ${this.includeVaults ? "btn-active" : ""}" id="toggle-vaults" aria-pressed="${this.includeVaults}">Vaults</button>
         <button type="button" class="btn ${this.includeTests ? "btn-active" : ""}" id="toggle-tests" aria-pressed="${this.includeTests}">Tests</button>
+        ${this.timelapse ? `<button type="button" class="btn ${this.timelapseOpen ? "btn-primary" : ""}" id="toggle-timelapse" aria-pressed="${this.timelapseOpen}">Timelapse</button>` : ""}
         <div class="seg" role="group" aria-label="Surface mode">
           <button type="button" data-surface="3d" aria-pressed="${this.surfaceMode === "3d"}" title="Press T">3D</button>
           <button type="button" data-surface="table" aria-pressed="${this.surfaceMode === "table"}" title="Press T">Table</button>
@@ -710,6 +844,9 @@ class OrreryStudyApp {
       this.recomputeProjection(false);
       this.renderAll();
     });
+    this.topbarEl.querySelector("#toggle-timelapse")?.addEventListener("click", () => {
+      this.toggleTimelapse();
+    });
     this.topbarEl.querySelectorAll("button[data-surface]").forEach((btn) => {
       btn.addEventListener("click", () => {
         this.surfaceMode = btn.dataset.surface;
@@ -740,13 +877,28 @@ class OrreryStudyApp {
   }
   renderStageChrome() {
     this.cameraBarEl.innerHTML = `
+      <div class="seg" role="group" aria-label="Building links">
+        <button type="button" data-links="selected" aria-pressed="${this.linkMode === "selected"}" title="Imports/importers of selected or hovered building">Links: Sel</button>
+        <button type="button" data-links="cross" aria-pressed="${this.linkMode === "cross"}" title="Cross-district static imports">Cross</button>
+        <button type="button" data-links="all" aria-pressed="${this.linkMode === "all"}" title="All observed static imports">All</button>
+        <button type="button" data-links="deps" aria-pressed="${this.linkMode === "deps"}" title="Home capability declared dependencies (honored vs not-honored)">Deps</button>
+        <button type="button" data-links="off" aria-pressed="${this.linkMode === "off"}">Off</button>
+      </div>
       <div class="seg" role="group" aria-label="Camera projection">
-        <button type="button" data-cam="iso" aria-pressed="${this.camera.mode === "iso"}">ISO</button>
-        <button type="button" data-cam="perspective" aria-pressed="${this.camera.mode === "perspective"}">3D</button>
-        <button type="button" data-cam="plan" aria-pressed="${this.camera.mode === "plan"}">Plan</button>
+        <button type="button" data-cam="civ" aria-pressed="${this.camera.mode === "civ"}" title="Orthogonal Civilization-style grid view">Civ</button>
+        <button type="button" data-cam="iso" aria-pressed="${this.camera.mode === "iso"}" title="45-degree isometric view">ISO</button>
+        <button type="button" data-cam="perspective" aria-pressed="${this.camera.mode === "perspective"}" title="Perspective 3D view">3D</button>
+        <button type="button" data-cam="plan" aria-pressed="${this.camera.mode === "plan"}" title="Top-down blueprint">Plan</button>
       </div>
       <button type="button" class="btn" id="btn-cam-reset" title="Reset camera (0)">Reset</button>
     `;
+    this.cameraBarEl.querySelectorAll("button[data-links]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.linkMode = btn.dataset.links;
+        this.drawCanvas();
+        this.renderStageChrome();
+      });
+    });
     this.cameraBarEl.querySelectorAll("button[data-cam]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const mode = btn.dataset.cam;
@@ -1189,17 +1341,63 @@ class OrreryStudyApp {
         </div>` : "";
     this.drawerBodyEl.innerHTML = `${cards}${backlogCard}`;
   }
+  renderTimelapseBar() {
+    if (!this.timelapseOpen || !this.timelapse || !this.timelapse.frames.length) {
+      this.timelapseBarEl.style.display = "none";
+      return;
+    }
+    const frames = this.timelapse.frames;
+    const frame = frames[this.timelapseIndex] || frames[frames.length - 1];
+    this.timelapseBarEl.style.display = "flex";
+    const statusBadge = frame.isLatest
+      ? `<span class="badge badge-observed">HEAD · ${esc(frame.snapshot.evaluation.snapshotRevision.slice(0, 7))}</span>`
+      : `<span class="badge badge-inferred">Observed · Superseded by ${esc(frame.supersededBy.slice(0, 7))}</span>`;
+    this.timelapseBarEl.innerHTML = `
+      <div style="display:flex;align-items:center;gap:5px;">
+        <button type="button" class="btn" id="tl-prev" title="Previous day (,)">\u25C0</button>
+        <button type="button" class="btn btn-primary" id="tl-play">${this.timelapsePlaying ? "Pause" : "Play"}</button>
+        <button type="button" class="btn" id="tl-next" title="Next day (.)">\u25B6</button>
+      </div>
+      <input type="range" class="timelapse-slider" id="tl-slider" min="0" max="${frames.length - 1}" value="${this.timelapseIndex}" aria-label="Historical day keyframe" />
+      <div class="timelapse-meta">
+        <strong class="mono">${esc(frame.day)}</strong>
+        <span class="mono">#${frame.commitNumber}/${this.timelapse.totalCommits}</span>
+        <span>${frame.codeFilesCount} code · ${frame.codeLoc.toLocaleString()} LOC · ${frame.snapshot.capabilities.length} specs</span>
+        ${statusBadge}
+        <span class="badge badge-observed">+${this.deltaAddedIds.size} new</span>
+        <span class="badge badge-inferred">\u0394${this.deltaChangedIds.size} mod</span>
+        <button type="button" class="btn" id="tl-exit">Live HEAD</button>
+      </div>
+    `;
+    this.timelapseBarEl.querySelector("#tl-prev").addEventListener("click", () => {
+      this.stopTimelapsePlayback();
+      this.setTimelapseFrame(this.timelapseIndex - 1, true);
+    });
+    this.timelapseBarEl.querySelector("#tl-next").addEventListener("click", () => {
+      this.stopTimelapsePlayback();
+      this.setTimelapseFrame(this.timelapseIndex + 1, true);
+    });
+    this.timelapseBarEl.querySelector("#tl-play").addEventListener("click", () => this.toggleTimelapsePlay());
+    this.timelapseBarEl.querySelector("#tl-slider").addEventListener("input", (e) => {
+      this.stopTimelapsePlayback();
+      this.setTimelapseFrame(Number.parseInt(e.target.value, 10), true);
+    });
+    this.timelapseBarEl.querySelector("#tl-exit").addEventListener("click", () => this.toggleTimelapse());
+  }
   drawCanvas() {
     if (this.surfaceMode !== "3d" || !this.renderer) return;
     this.renderer.render({
       projection: this.projection,
       camera: this.camera,
       theme: this.theme,
+      linkMode: this.linkMode,
       selectedBuildingId: this.selectedBuildingId,
       hoveredBuildingId: this.hoveredBuildingId,
       selectedDistrictId: this.selectedDistrictId,
       pinnedFileId: this.pinnedFileId,
       pinnedOrigin: this.pinnedOrigin,
+      deltaAddedIds: this.timelapseOpen ? this.deltaAddedIds : null,
+      deltaChangedIds: this.timelapseOpen ? this.deltaChangedIds : null,
       activeStory: this.activeStory,
       activeStoryStepIndex: this.activeStoryStepIndex,
       morph: this.morph
@@ -1208,6 +1406,7 @@ class OrreryStudyApp {
   renderAll() {
     this.renderTopbar();
     this.renderContextStrip();
+    this.renderTimelapseBar();
     this.stage3dEl.style.display = this.surfaceMode === "3d" ? "block" : "none";
     this.stageTableEl.style.display = this.surfaceMode === "table" ? "block" : "none";
     if (this.surfaceMode === "3d") {

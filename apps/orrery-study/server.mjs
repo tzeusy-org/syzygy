@@ -97,11 +97,13 @@ function parseBoolParam(val, fallback) {
 
 export function createOrreryStudyServer(options = {}) {
   const snapshotPath = options.snapshotPath || resolve(__dirname, 'snapshots/ontological.json');
+  const timelapsePath = options.timelapsePath || resolve(__dirname, 'snapshots/ontological-timelapse.json');
   const distDir = options.distDir || resolve(__dirname, 'dist');
   const tailnetHost = (options.tailnetHost ?? process.env.ORRERY_TAILNET_HOST ?? '').trim().toLowerCase();
   const rawBase = (options.basePath ?? process.env.ORRERY_BASE_PATH ?? '').trim().replace(/\/+$/u, '');
   const basePath = rawBase && rawBase !== '/' ? (rawBase.startsWith('/') ? rawBase : `/${rawBase}`) : '';
   const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+  const timelapse = existsSync(timelapsePath) ? JSON.parse(readFileSync(timelapsePath, 'utf8')) : null;
 
   const presetIds = new Set(ONTOLOGICAL_PRESET_STORIES.map((s) => s.id));
   const storiesById = new Map();
@@ -220,6 +222,15 @@ export function createOrreryStudyServer(options = {}) {
 
       if (method === 'GET' && pathname === '/api/snapshot') {
         sendJson(res, 200, snapshot);
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/timelapse') {
+        if (!timelapse) {
+          sendJson(res, 404, { error: 'Timelapse dataset not built. Run: node apps/orrery-study/observe-timelapse.mjs' });
+          return;
+        }
+        sendJson(res, 200, timelapse);
         return;
       }
 

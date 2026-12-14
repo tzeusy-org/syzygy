@@ -102,11 +102,40 @@ async function main() {
 
     const stHome = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
     assert.equal(stHome.viewId, 'home-capability');
+    assert.equal(stHome.cameraMode, 'civ');
+    assert.equal(stHome.linkMode, 'selected');
+    assert.equal(stHome.timelapseTotalFrames, 14);
     assert.equal(stHome.totalBuildings, 158);
     assert.equal(stHome.surfaceMode, '3d');
     await snapShot('01-home-light-iso.png');
 
-    // Jump directly to core/engine/src/commit.rs:328 and pin it.
+    // Jump directly to core/engine/src/commit.rs:328 (shows live outgoing + incoming import arcs!) and pin it.
+    await page.evaluate(`(() => {
+      const inp = document.getElementById('jump-input');
+      inp.value = 'core/engine/src/commit.rs:328';
+      document.getElementById('jump-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    })()`);
+    await sleep(300);
+    await snapShot('09-selected-building-links.png');
+
+    // Test Timelapse scrubber (2026-11-21 -> 2026-12-06 -> exit back to Live HEAD).
+    await page.evaluate(`document.getElementById('toggle-timelapse').click()`);
+    await sleep(300);
+    await page.evaluate(`(() => {
+      const sl = document.getElementById('tl-slider');
+      sl.value = '7';
+      sl.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(500);
+    const stTl = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.equal(stTl.timelapseOpen, true);
+    assert.equal(stTl.timelapseFrame, '2026-12-06');
+    assert.ok(stTl.totalBuildings < 158, `Mid-history frame should have fewer buildings than HEAD (${stTl.totalBuildings})`);
+    await snapShot('10-timelapse-mid-history.png');
+    await page.evaluate(`document.getElementById('tl-exit').click()`);
+    await sleep(500);
+
+    // Re-jump commit.rs and pin it for topology comparison checks.
     await page.evaluate(`(() => {
       const inp = document.getElementById('jump-input');
       inp.value = 'core/engine/src/commit.rs:328';

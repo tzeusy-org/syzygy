@@ -1,8 +1,9 @@
 const LIGHT_THEME = {
   ground: "#f2efe9",
-  gridLine: "rgba(130, 118, 100, 0.14)",
+  gridLine: "rgba(130, 118, 100, 0.13)",
   arterial: "#dcd5c8",
-  arterialStripe: "rgba(255, 252, 245, 0.72)",
+  arterialCurb: "#c7beb0",
+  arterialStripe: "rgba(255, 252, 245, 0.78)",
   collector: "#e5dfd4",
   apronFill: "#eae4d8",
   apronStroke: "#c4baaa",
@@ -20,6 +21,14 @@ const LIGHT_THEME = {
   labelBorder: "rgba(120, 112, 98, 0.45)",
   focusRing: "#6d3be6",
   pinRing: "#d9532f",
+  linkOut: "#1f6fa8",
+  linkIn: "#c7741a",
+  linkCross: "rgba(31, 111, 168, 0.34)",
+  linkIntra: "rgba(95, 112, 128, 0.22)",
+  depHonored: "#2a8468",
+  depNotHonored: "#c57a1c",
+  deltaAdded: "#1d9b72",
+  deltaChanged: "#c48836",
   storySolid: "#1f648a",
   storyReverse: "#3d7c68",
   storyInferred: "#b8621b",
@@ -27,11 +36,13 @@ const LIGHT_THEME = {
   hatchLight: "rgba(255, 255, 255, 0.34)",
   hatchDark: "rgba(30, 36, 42, 0.34)"
 };
+
 const DARK_THEME = {
   ground: "#071012",
-  gridLine: "rgba(120, 165, 175, 0.10)",
+  gridLine: "rgba(120, 165, 175, 0.09)",
   arterial: "#0e1d22",
-  arterialStripe: "rgba(140, 176, 184, 0.25)",
+  arterialCurb: "#1c333b",
+  arterialStripe: "rgba(140, 176, 184, 0.28)",
   collector: "#0b171b",
   apronFill: "#102126",
   apronStroke: "#294248",
@@ -49,6 +60,14 @@ const DARK_THEME = {
   labelBorder: "rgba(62, 102, 112, 0.65)",
   focusRing: "#b98eff",
   pinRing: "#f3c56f",
+  linkOut: "#78e1d1",
+  linkIn: "#f3c56f",
+  linkCross: "rgba(120, 225, 209, 0.30)",
+  linkIntra: "rgba(140, 176, 184, 0.16)",
+  depHonored: "#78e1d1",
+  depNotHonored: "#f3c56f",
+  deltaAdded: "#78e1d1",
+  deltaChanged: "#f3c56f",
   storySolid: "#78e1d1",
   storyReverse: "#88d4a6",
   storyInferred: "#f3c56f",
@@ -56,11 +75,13 @@ const DARK_THEME = {
   hatchLight: "rgba(255, 255, 255, 0.24)",
   hatchDark: "rgba(7, 16, 18, 0.55)"
 };
+
 function parseHex(hex) {
   const clean = hex.replace("#", "");
   const n = Number.parseInt(clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean, 16);
   return [n >> 16 & 255, n >> 8 & 255, n & 255];
 }
+
 function shadeHex(hex, factor, desaturate = 0) {
   let [r, g, b] = parseHex(hex);
   if (desaturate > 0) {
@@ -72,6 +93,7 @@ function shadeHex(hex, factor, desaturate = 0) {
   const clamp = (v) => Math.max(0, Math.min(255, Math.round(v * factor)));
   return `rgb(${clamp(r)}, ${clamp(g)}, ${clamp(b)})`;
 }
+
 function pointInPolygon(px, py, pts) {
   let inside = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -84,31 +106,39 @@ function pointInPolygon(px, py, pts) {
   }
   return inside;
 }
+
 function easeOutCubic(t) {
   const clamped = Math.max(0, Math.min(1, t));
   return 1 - (1 - clamped) ** 3;
 }
-function createDefaultCamera(projection, mode = "iso") {
+
+/**
+ * Default camera uses Civilization-style orthogonal tactical framing (`civ`):
+ * crisp north-south / east-west municipal avenues with a comfortable ~46° tilt.
+ */
+export function createDefaultCamera(projection, mode = "civ") {
   const cx = (projection.bounds.minX + projection.bounds.maxX) / 2;
   const cz = (projection.bounds.minZ + projection.bounds.maxZ) / 2;
   const spanX = Math.max(12, projection.bounds.maxX - projection.bounds.minX);
   const spanZ = Math.max(12, projection.bounds.maxZ - projection.bounds.minZ);
   const span = Math.max(spanX, spanZ);
   return {
-    yaw: mode === "plan" ? 0 : -Math.PI * 0.25,
-    pitch: mode === "plan" ? Math.PI * 0.495 : mode === "perspective" ? 0.6 : 0.62,
-    zoom: Math.max(5.5, Math.min(28, 820 / (span * 1.32))),
+    yaw: mode === "civ" || mode === "plan" ? 0 : mode === "perspective" ? -Math.PI * 0.20 : -Math.PI * 0.25,
+    pitch: mode === "plan" ? Math.PI * 0.495 : mode === "civ" ? 0.80 : mode === "perspective" ? 0.56 : 0.62,
+    zoom: Math.max(5.5, Math.min(28, 860 / (span * 1.24))),
     targetX: cx,
     targetZ: cz,
     mode
   };
 }
-class CityCanvasRenderer {
+
+export class CityCanvasRenderer {
   canvas;
   ctx;
   hitPolys = [];
   widthCss = 1;
   heightCss = 1;
+
   constructor(canvas) {
     this.canvas = canvas;
     const ctx = canvas.getContext("2d");
@@ -117,6 +147,7 @@ class CityCanvasRenderer {
     }
     this.ctx = ctx;
   }
+
   resize() {
     const rect = this.canvas.getBoundingClientRect();
     const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
@@ -130,6 +161,7 @@ class CityCanvasRenderer {
     }
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
+
   hitTest(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     const px = clientX - rect.left;
@@ -142,6 +174,7 @@ class CityCanvasRenderer {
     }
     return { kind: "none", id: null };
   }
+
   projectPoint(wx, wy, wz, camera) {
     const dx = wx - camera.targetX;
     const dz = wz - camera.targetZ;
@@ -165,6 +198,43 @@ class CityCanvasRenderer {
       depth
     };
   }
+
+  /**
+   * Exact inverse projection from CSS client coordinates onto the y=0 ground
+   * plane so Civ-style left-drag panning and wheel zoom-to-cursor stay 1:1
+   * glued to the exact map spot under the pointer.
+   */
+  unprojectToGround(clientX, clientY, camera) {
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const sinP = Math.max(0.18, Math.sin(camera.pitch));
+    const cosP = Math.cos(camera.pitch);
+    const cosY = Math.cos(camera.yaw);
+    const sinY = Math.sin(camera.yaw);
+
+    // Orthographic exact inverse (also seeds perspective iteration).
+    let rx = (sx - this.widthCss * 0.5) / camera.zoom;
+    let rz = (sy - this.heightCss * 0.52) / (camera.zoom * sinP);
+
+    if (camera.mode === "perspective") {
+      const camDist = 115;
+      for (let iter = 0; iter < 4; iter += 1) {
+        const depth = rz * cosP;
+        const scale = camera.zoom * camDist / Math.max(18, camDist - depth);
+        rx = (sx - this.widthCss * 0.5) / scale;
+        rz = (sy - this.heightCss * 0.52) / (scale * sinP);
+      }
+    }
+
+    const dx = rx * cosY + rz * sinY;
+    const dz = -rx * sinY + rz * cosY;
+    return {
+      x: camera.targetX + dx,
+      z: camera.targetZ + dz
+    };
+  }
+
   drawHatchPolygon(pts, strokeColor, spacing = 6) {
     const ctx = this.ctx;
     let minX = Number.POSITIVE_INFINITY;
@@ -195,6 +265,7 @@ class CityCanvasRenderer {
     ctx.stroke();
     ctx.restore();
   }
+
   drawPoly(pts, fill, stroke, lineWidth = 1, dash) {
     const ctx = this.ctx;
     ctx.beginPath();
@@ -214,12 +285,58 @@ class CityCanvasRenderer {
       ctx.restore();
     }
   }
+
+  drawElevatedArc(fromPos, toPos, camera, opts) {
+    const ctx = this.ctx;
+    const pStart = this.projectPoint(fromPos.x + fromPos.w * 0.5, fromPos.h + 0.32, fromPos.z + fromPos.d * 0.5, camera);
+    const pEnd = this.projectPoint(toPos.x + toPos.w * 0.5, toPos.h + 0.32, toPos.z + toPos.d * 0.5, camera);
+    const span = Math.hypot(toPos.x - fromPos.x, toPos.z - fromPos.z);
+    const liftH = Math.max(fromPos.h, toPos.h) + Math.min(9.5, (opts.liftBase ?? 2.4) + span * 0.14);
+    const pMid = this.projectPoint(
+      (fromPos.x + toPos.x + fromPos.w) * 0.5,
+      liftH,
+      (fromPos.z + toPos.z + fromPos.d) * 0.5,
+      camera
+    );
+
+    ctx.save();
+    ctx.strokeStyle = opts.color;
+    ctx.lineWidth = opts.width;
+    if (opts.dash && opts.dash.length > 0) ctx.setLineDash(opts.dash);
+    ctx.beginPath();
+    ctx.moveTo(pStart.x, pStart.y);
+    ctx.quadraticCurveTo(pMid.x, pMid.y, pEnd.x, pEnd.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (opts.chevron) {
+      const t = 0.56;
+      const cx = (1 - t) * (1 - t) * pStart.x + 2 * (1 - t) * t * pMid.x + t * t * pEnd.x;
+      const cy = (1 - t) * (1 - t) * pStart.y + 2 * (1 - t) * t * pMid.y + t * t * pEnd.y;
+      const tx = 2 * (1 - t) * (pMid.x - pStart.x) + 2 * t * (pEnd.x - pMid.x);
+      const ty = 2 * (1 - t) * (pMid.y - pStart.y) + 2 * t * (pEnd.y - pMid.y);
+      const ang = Math.atan2(ty, tx);
+      const sz = opts.chevronSize ?? 6.5;
+      ctx.fillStyle = opts.color;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * sz, cy + Math.sin(ang) * sz);
+      ctx.lineTo(cx + Math.cos(ang + 2.45) * sz, cy + Math.sin(ang + 2.45) * sz);
+      ctx.lineTo(cx + Math.cos(ang - 2.45) * sz, cy + Math.sin(ang - 2.45) * sz);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   render(state) {
     this.resize();
     const ctx = this.ctx;
     const { projection, camera, theme, activeStory } = state;
+    const linkMode = state.linkMode || "selected";
     const tokens = theme === "dark" ? DARK_THEME : LIGHT_THEME;
     this.hitPolys = [];
+
+    // 1. Drafting ground plane.
     ctx.fillStyle = tokens.ground;
     ctx.fillRect(0, 0, this.widthCss, this.heightCss);
     const pad = 16;
@@ -243,33 +360,56 @@ class CityCanvasRenderer {
       ctx.lineTo(b.x, b.y);
     }
     ctx.stroke();
-    for (const road of projection.roads) {
-      if (road.kind !== "arterial") continue;
+
+    // 2. Clean two-pass municipal arterial road network (asphalt first, then centerlines so intersections stay crisp).
+    const arterials = projection.roads.filter((r) => r.kind === "arterial");
+    for (const road of arterials) {
       const pts = [
         this.projectPoint(road.x, 0.01, road.z, camera),
         this.projectPoint(road.x + road.width, 0.01, road.z, camera),
         this.projectPoint(road.x + road.width, 0.01, road.z + road.depth, camera),
         this.projectPoint(road.x, 0.01, road.z + road.depth, camera)
       ];
-      this.drawPoly(pts, tokens.arterial, null);
-      const isHoriz = road.width >= road.depth;
-      const m1 = isHoriz ? this.projectPoint(road.x + 0.8, 0.02, road.z + road.depth * 0.5, camera) : this.projectPoint(road.x + road.width * 0.5, 0.02, road.z + 0.8, camera);
-      const m2 = isHoriz ? this.projectPoint(road.x + road.width - 0.8, 0.02, road.z + road.depth * 0.5, camera) : this.projectPoint(road.x + road.width * 0.5, 0.02, road.z + road.depth - 0.8, camera);
-      ctx.save();
-      ctx.strokeStyle = tokens.arterialStripe;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath();
-      ctx.moveTo(m1.x, m1.y);
-      ctx.lineTo(m2.x, m2.y);
-      ctx.stroke();
-      ctx.restore();
+      this.drawPoly(pts, tokens.arterial, tokens.arterialCurb, 0.6);
     }
+    // Draw crisp dashed centerlines cleanly inset from intersection ends.
+    for (const road of arterials) {
+      const isHoriz = road.width >= road.depth;
+      const inset = 1.2;
+      if (isHoriz && road.width > inset * 2.5) {
+        const m1 = this.projectPoint(road.x + inset, 0.02, road.z + road.depth * 0.5, camera);
+        const m2 = this.projectPoint(road.x + road.width - inset, 0.02, road.z + road.depth * 0.5, camera);
+        ctx.save();
+        ctx.strokeStyle = tokens.arterialStripe;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(m1.x, m1.y);
+        ctx.lineTo(m2.x, m2.y);
+        ctx.stroke();
+        ctx.restore();
+      } else if (!isHoriz && road.depth > inset * 2.5) {
+        const m1 = this.projectPoint(road.x + road.width * 0.5, 0.02, road.z + inset, camera);
+        const m2 = this.projectPoint(road.x + road.width * 0.5, 0.02, road.z + road.depth - inset, camera);
+        ctx.save();
+        ctx.strokeStyle = tokens.arterialStripe;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(m1.x, m1.y);
+        ctx.lineTo(m2.x, m2.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 3. District aprons / zoning pads.
     const sortedDistricts = [...projection.districts].sort((a, b) => {
       const da = this.projectPoint(a.x + a.width * 0.5, 0, a.z + a.depth * 0.5, camera).depth;
       const db = this.projectPoint(b.x + b.width * 0.5, 0, b.z + b.depth * 0.5, camera).depth;
       return da - db;
     });
+
     for (const d of sortedDistricts) {
       const pts = [
         this.projectPoint(d.x, 0.03, d.z, camera),
@@ -278,27 +418,49 @@ class CityCanvasRenderer {
         this.projectPoint(d.x, 0.03, d.z + d.depth, camera)
       ];
       const isSelected = state.selectedDistrictId === d.id;
-      const fill = d.kind === "unmapped" ? tokens.apronUnmappedFill : d.kind === "docs" ? tokens.apronDocFill : d.kind === "vault" ? tokens.apronVaultFill : d.kind === "shared" ? tokens.apronSharedFill : tokens.apronFill;
+      const fill = d.kind === "unmapped" ? tokens.apronUnmappedFill
+        : d.kind === "docs" ? tokens.apronDocFill
+        : d.kind === "vault" ? tokens.apronVaultFill
+        : d.kind === "shared" ? tokens.apronSharedFill
+        : tokens.apronFill;
       const stroke = isSelected ? tokens.focusRing : d.kind === "unmapped" ? tokens.apronUnmappedStroke : tokens.apronStroke;
       const dash = d.kind === "unmapped" || d.annexOf !== null ? [6, 4] : void 0;
       this.drawPoly(pts, fill, stroke, isSelected ? 2.2 : d.kind === "unmapped" ? 1.8 : 1.1, dash);
       this.hitPolys.push({ kind: "district", id: d.id, pts });
+
+      // RFC9-39: Vacant unbuilt capabilities render an explicit hatched foundation pad
+      // placed in the NEXT FREE parcel slot so it never sits underneath spec.md/README.md!
       if (d.vacantSpec) {
-        const padV = Math.min(0.9, d.width * 0.16);
-        const vx = d.x + padV;
-        const vz = d.z + padV;
-        const vw = Math.max(1.2, d.width - padV * 2);
-        const vd = Math.max(1.2, d.depth - padV * 2);
+        let vx, vz, vw, vd;
+        if (d.buildingCount === 0) {
+          const padV = Math.min(1.0, d.width * 0.18);
+          vx = d.x + padV;
+          vz = d.z + padV;
+          vw = Math.max(1.5, d.width - padV * 2);
+          vd = Math.max(1.4, d.depth - padV * 2);
+        } else {
+          // Place beside existing civic spec parcel (next parcel column in 2-col block).
+          const slotCol = Math.min(d.cols - 1, d.buildingCount % d.cols);
+          const slotRow = Math.floor(d.buildingCount / d.cols);
+          const ox = slotCol * (1.6 + 0.45) + Math.floor(slotCol / 2) * (1.05 - 0.45);
+          const oz = slotRow * (1.6 + 0.45) + Math.floor(slotRow / 2) * (1.05 - 0.45);
+          vx = Math.min(d.x + d.width - 1.9, d.x + 1.25 + ox);
+          vz = Math.min(d.z + d.depth - 1.9, d.z + 1.25 + oz);
+          vw = 1.54;
+          vd = 1.54;
+        }
         const vPts = [
-          this.projectPoint(vx, 0.12, vz, camera),
-          this.projectPoint(vx + vw, 0.12, vz, camera),
-          this.projectPoint(vx + vw, 0.12, vz + vd, camera),
-          this.projectPoint(vx, 0.12, vz + vd, camera)
+          this.projectPoint(vx, 0.10, vz, camera),
+          this.projectPoint(vx + vw, 0.10, vz, camera),
+          this.projectPoint(vx + vw, 0.10, vz + vd, camera),
+          this.projectPoint(vx, 0.10, vz + vd, camera)
         ];
         this.drawPoly(vPts, tokens.vacantFill, tokens.vacantStroke, 1.3, [4, 3]);
-        this.drawHatchPolygon(vPts, tokens.hatchDark, 7);
+        this.drawHatchPolygon(vPts, tokens.hatchDark, 6.5);
       }
     }
+
+    // 4. Collector streets inside 2x2 urban blocks.
     for (const road of projection.roads) {
       if (road.kind !== "collector") continue;
       const pts = [
@@ -309,8 +471,10 @@ class CityCanvasRenderer {
       ];
       this.drawPoly(pts, tokens.collector, null);
     }
-    const storyBuildingIds = /* @__PURE__ */ new Set();
-    const storyStepsByBuilding = /* @__PURE__ */ new Map();
+
+    // 5. Compute Spotlight sets (Story Spotlight OR Selected-Building Link Spotlight).
+    const storyBuildingIds = new Set();
+    const storyStepsByBuilding = new Map();
     if (activeStory !== null) {
       for (const step of activeStory.steps) {
         if (step.resolution.status === "resolved" && step.resolution.buildingId !== null) {
@@ -321,6 +485,34 @@ class CityCanvasRenderer {
         }
       }
     }
+
+    // Active building link focus set when no story is running and linkMode === "selected".
+    const linkFocusId = activeStory === null && linkMode === "selected"
+      ? (state.selectedBuildingId || state.hoveredBuildingId)
+      : null;
+    const linkConnectedIds = new Set();
+    const focusedOutEdges = [];
+    const focusedInEdges = [];
+    if (linkFocusId !== null) {
+      linkConnectedIds.add(linkFocusId);
+      for (const e of projection.edges) {
+        if (e.relation !== "observed-import") continue;
+        if (e.fromId === linkFocusId) {
+          focusedOutEdges.push(e);
+          linkConnectedIds.add(e.toId);
+        } else if (e.toId === linkFocusId) {
+          focusedInEdges.push(e);
+          linkConnectedIds.add(e.fromId);
+        }
+      }
+    }
+    const dimUnconnectedSelection =
+      activeStory === null &&
+      linkMode === "selected" &&
+      state.selectedBuildingId !== null &&
+      linkConnectedIds.size > 1;
+
+    // 6. Interpolate building coordinates during labelled topology/timelapse morph.
     const morphT = state.morph ? easeOutCubic(state.morph.progress) : 1;
     const resolvedBuildings = projection.buildings.map((b) => {
       const prev = state.morph?.fromPositions.get(b.fileId);
@@ -331,17 +523,24 @@ class CityCanvasRenderer {
       return { b, x, z, height, centerDepth };
     });
     resolvedBuildings.sort((a, b) => a.centerDepth - b.centerDepth);
-    const renderedPosById = /* @__PURE__ */ new Map();
+
+    const renderedPosById = new Map();
     const camDirX = -Math.sin(camera.yaw);
     const camDirZ = Math.cos(camera.yaw);
+
     for (const item of resolvedBuildings) {
       const { b, x, z, height } = item;
-      renderedPosById.set(b.id, { x, z, w: b.width, d: b.depth, h: height });
+      renderedPosById.set(b.id, { x, z, w: b.width, d: b.depth, h: height, districtId: b.districtId });
+
       const isSelected = state.selectedBuildingId === b.id;
       const isHovered = state.hoveredBuildingId === b.id;
       const isPinned = state.pinnedFileId === b.fileId;
       const isStoryMember = storyBuildingIds.has(b.id);
+      const isLinkNeighbor = linkConnectedIds.has(b.id);
       const dimmedByStory = activeStory !== null && !isStoryMember && !isSelected && !isPinned;
+      const dimmedByLinkFocus = dimUnconnectedSelection && !isLinkNeighbor && !isPinned;
+      const dimmed = dimmedByStory || dimmedByLinkFocus;
+
       const shPts = [
         this.projectPoint(x + 0.22, 0.05, z + 0.22, camera),
         this.projectPoint(x + b.width + 0.22, 0.05, z + 0.22, camera),
@@ -349,8 +548,14 @@ class CityCanvasRenderer {
         this.projectPoint(x + 0.22, 0.05, z + b.depth + 0.22, camera)
       ];
       this.drawPoly(shPts, tokens.shadow, null);
-      const baseHex = dimmedByStory ? tokens.clayDim : b.color;
-      const desat = b.freshness === "stale" || b.freshness === "broken" ? 0.8 : dimmedByStory ? 0.72 : 0;
+
+      const baseHex = dimmed ? tokens.clayDim : b.color;
+      // RFC9-25: stale drops chroma strictly to 0.20x; historical timelapse frames keep moderate chroma + explicit superseded banner.
+      const desat = b.freshness === "stale" || b.freshness === "broken" ? 0.8
+        : b.freshness === "superseded" ? 0.22
+        : dimmed ? 0.72
+        : 0;
+
       const b0 = this.projectPoint(x, 0.05, z, camera);
       const b1 = this.projectPoint(x + b.width, 0.05, z, camera);
       const b2 = this.projectPoint(x + b.width, 0.05, z + b.depth, camera);
@@ -359,27 +564,32 @@ class CityCanvasRenderer {
       const t1 = this.projectPoint(x + b.width, height + 0.05, z, camera);
       const t2 = this.projectPoint(x + b.width, height + 0.05, z + b.depth, camera);
       const t3 = this.projectPoint(x, height + 0.05, z + b.depth, camera);
+
       const topColor = shadeHex(baseHex, theme === "dark" ? 1.12 : 1.08, desat);
-      const sunlitSide = shadeHex(baseHex, theme === "dark" ? 0.88 : 0.9, desat);
+      const sunlitSide = shadeHex(baseHex, theme === "dark" ? 0.88 : 0.90, desat);
       const shadedSide = shadeHex(baseHex, theme === "dark" ? 0.68 : 0.74, desat);
       const edgeStroke = isSelected ? tokens.focusRing : isPinned ? tokens.pinRing : isHovered ? tokens.focusRing : shadeHex(baseHex, theme === "dark" ? 0.52 : 0.62, desat);
       const strokeW = isSelected || isPinned ? 2.1 : isHovered ? 1.6 : 0.75;
+
       const faces = [];
       if (camDirZ >= 0) faces.push({ pts: [b3, b2, t2, t3], fill: sunlitSide });
       else faces.push({ pts: [b0, b1, t1, t0], fill: sunlitSide });
       if (camDirX >= 0) faces.push({ pts: [b1, b2, t2, t1], fill: shadedSide });
       else faces.push({ pts: [b0, b3, t3, t0], fill: shadedSide });
+
       for (const face of faces) {
         this.drawPoly(face.pts, face.fill, edgeStroke, strokeW * 0.85);
         if (b.epistemicLabel === "unknown" || b.heightUnknown || b.colorUnknown) {
           this.drawHatchPolygon(face.pts, tokens.hatchDark, 5.5);
         }
       }
+
       const roofPts = [t0, t1, t2, t3];
       this.drawPoly(roofPts, topColor, edgeStroke, strokeW);
       if (b.epistemicLabel === "unknown" || b.heightUnknown || b.colorUnknown) {
         this.drawHatchPolygon(roofPts, tokens.hatchDark, 5.5);
       }
+
       const isCivic = b.resourceKind === "doc" || b.resourceKind === "spec" || b.resourceKind === "ontology";
       const isVault = b.resourceKind === "vault";
       if (isCivic || isVault) {
@@ -397,7 +607,11 @@ class CityCanvasRenderer {
         const c3 = this.projectPoint(x + inset, height + 0.28, z + b.depth - inset, camera);
         this.drawPoly([c0, c1, c2, c3], shadeHex(baseHex, 1.16, desat), edgeStroke, 0.7);
       }
-      if (isSelected || isPinned) {
+
+      // Base ring for Selected / Pinned / Timelapse Delta (Added or Modified on this day).
+      const isDeltaAdded = state.deltaAddedIds?.has(b.fileId) ?? false;
+      const isDeltaChanged = !isDeltaAdded && (state.deltaChangedIds?.has(b.fileId) ?? false);
+      if (isSelected || isPinned || isDeltaAdded || isDeltaChanged) {
         const ringPad = 0.24;
         const hPts = [
           this.projectPoint(x - ringPad, 0.08, z - ringPad, camera),
@@ -405,8 +619,13 @@ class CityCanvasRenderer {
           this.projectPoint(x + b.width + ringPad, 0.08, z + b.depth + ringPad, camera),
           this.projectPoint(x - ringPad, 0.08, z + b.depth + ringPad, camera)
         ];
-        this.drawPoly(hPts, null, isSelected ? tokens.focusRing : tokens.pinRing, 2.4);
+        const ringCol = isSelected ? tokens.focusRing
+          : isPinned ? tokens.pinRing
+          : isDeltaAdded ? tokens.deltaAdded
+          : tokens.deltaChanged;
+        this.drawPoly(hPts, null, ringCol, isSelected || isPinned ? 2.4 : 1.9);
       }
+
       const hull = [b0, b1, b2, b3, t0, t1, t2, t3];
       const minPx = Math.min(...hull.map((p) => p.x));
       const maxPx = Math.max(...hull.map((p) => p.x));
@@ -423,6 +642,8 @@ class CityCanvasRenderer {
         ]
       });
     }
+
+    // 7. Pinned-building ghost origin trail across topology switch.
     if (state.pinnedFileId !== null && state.pinnedOrigin !== null) {
       const pinnedB = projection.buildings.find((b) => b.fileId === state.pinnedFileId);
       if (pinnedB !== void 0) {
@@ -449,6 +670,78 @@ class CityCanvasRenderer {
         }
       }
     }
+
+    // 8. Interactive Building-to-Building Links (when no story is overriding).
+    if (activeStory === null && linkMode !== "off") {
+      if (linkMode === "selected" && linkFocusId !== null) {
+        for (const e of focusedOutEdges) {
+          const fromPos = renderedPosById.get(e.fromId);
+          const toPos = renderedPosById.get(e.toId);
+          if (fromPos && toPos) {
+            this.drawElevatedArc(fromPos, toPos, camera, {
+              color: tokens.linkOut,
+              width: 2.3,
+              chevron: true,
+              chevronSize: 6.5,
+              liftBase: 2.3
+            });
+          }
+        }
+        for (const e of focusedInEdges) {
+          const fromPos = renderedPosById.get(e.fromId);
+          const toPos = renderedPosById.get(e.toId);
+          if (fromPos && toPos) {
+            this.drawElevatedArc(fromPos, toPos, camera, {
+              color: tokens.linkIn,
+              width: 2.2,
+              dash: [6, 3],
+              chevron: true,
+              chevronSize: 6.2,
+              liftBase: 2.9
+            });
+          }
+        }
+      } else if (linkMode === "cross" || linkMode === "all") {
+        for (const e of projection.edges) {
+          if (e.relation !== "observed-import") continue;
+          const fromPos = renderedPosById.get(e.fromId);
+          const toPos = renderedPosById.get(e.toId);
+          if (!fromPos || !toPos) continue;
+          const crossDistrict = fromPos.districtId !== toPos.districtId;
+          if (linkMode === "cross" && !crossDistrict) continue;
+          this.drawElevatedArc(fromPos, toPos, camera, {
+            color: crossDistrict ? tokens.linkCross : tokens.linkIntra,
+            width: crossDistrict ? 1.45 : 0.9,
+            chevron: false,
+            liftBase: crossDistrict ? 2.6 : 1.5
+          });
+        }
+      } else if (linkMode === "deps") {
+        const distById = new Map(projection.districts.map((d) => [d.id, d]));
+        for (const e of projection.edges) {
+          if (e.relation !== "declared-dependency") continue;
+          const fd = distById.get(e.fromId);
+          const td = distById.get(e.toId);
+          if (!fd || !td) continue;
+          const honored = e.positionalState === "honored";
+          this.drawElevatedArc(
+            { x: fd.x, z: fd.z, w: fd.width, d: fd.depth, h: 0.6 },
+            { x: td.x, z: td.z, w: td.width, d: td.depth, h: 0.6 },
+            camera,
+            {
+              color: honored ? tokens.depHonored : tokens.depNotHonored,
+              width: honored ? 2.4 : 1.6,
+              dash: honored ? void 0 : [6, 5],
+              chevron: true,
+              chevronSize: 5.5,
+              liftBase: honored ? 1.8 : 3.2
+            }
+          );
+        }
+      }
+    }
+
+    // 9. Elevated 3D LLM Story Sky-Bridges & Vertical Line Pins (RFC9-54).
     if (activeStory !== null) {
       const stepByIndex = new Map(activeStory.steps.map((s) => [s.index, s]));
       for (const edge of activeStory.edges) {
@@ -475,49 +768,23 @@ class CityCanvasRenderer {
           ctx.restore();
           continue;
         }
-        const pStart = this.projectPoint(fromPos.x + fromPos.w * 0.5, fromPos.h + 0.35, fromPos.z + fromPos.d * 0.5, camera);
-        const pEnd = this.projectPoint(toPos.x + toPos.w * 0.5, toPos.h + 0.35, toPos.z + toPos.d * 0.5, camera);
-        const span = Math.hypot(toPos.x - fromPos.x, toPos.z - fromPos.z);
-        const liftH = Math.max(fromPos.h, toPos.h) + Math.min(9.5, 2.6 + span * 0.16);
-        const pMid = this.projectPoint(
-          (fromPos.x + toPos.x + fromPos.w) * 0.5,
-          liftH,
-          (fromPos.z + toPos.z + fromPos.d) * 0.5,
-          camera
-        );
-        const strokeColor = edge.basis === "observed-file-import" ? tokens.storySolid : edge.basis === "observed-reverse-import" ? tokens.storyReverse : tokens.storyInferred;
-        ctx.save();
-        ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = isFocusedEdge ? 3.6 : 2.5;
-        if (edge.epistemicLabel === "inferred") {
-          ctx.setLineDash([8, 5]);
-        }
-        ctx.beginPath();
-        ctx.moveTo(pStart.x, pStart.y);
-        ctx.quadraticCurveTo(pMid.x, pMid.y, pEnd.x, pEnd.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        const t = 0.55;
-        const cx = (1 - t) * (1 - t) * pStart.x + 2 * (1 - t) * t * pMid.x + t * t * pEnd.x;
-        const cy = (1 - t) * (1 - t) * pStart.y + 2 * (1 - t) * t * pMid.y + t * t * pEnd.y;
-        const tx = 2 * (1 - t) * (pMid.x - pStart.x) + 2 * t * (pEnd.x - pMid.x);
-        const ty = 2 * (1 - t) * (pMid.y - pStart.y) + 2 * t * (pEnd.y - pMid.y);
-        const ang = Math.atan2(ty, tx);
-        const sz = isFocusedEdge ? 8 : 6.5;
-        ctx.fillStyle = strokeColor;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(ang) * sz, cy + Math.sin(ang) * sz);
-        ctx.lineTo(cx + Math.cos(ang + 2.45) * sz, cy + Math.sin(ang + 2.45) * sz);
-        ctx.lineTo(cx + Math.cos(ang - 2.45) * sz, cy + Math.sin(ang - 2.45) * sz);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
+        const strokeColor = edge.basis === "observed-file-import" ? tokens.storySolid
+          : edge.basis === "observed-reverse-import" ? tokens.storyReverse
+          : tokens.storyInferred;
+        this.drawElevatedArc(fromPos, toPos, camera, {
+          color: strokeColor,
+          width: isFocusedEdge ? 3.6 : 2.5,
+          dash: edge.epistemicLabel === "inferred" ? [8, 5] : void 0,
+          chevron: true,
+          chevronSize: isFocusedEdge ? 8 : 6.5,
+          liftBase: 2.6
+        });
       }
     }
+
+    // 10. Priority-ranked 2D screen-space labels with greedy AABB collision avoidance.
     const placedBoxes = [];
-    const collides = (box) => placedBoxes.some(
-      (o) => box.x < o.x + o.w + 4 && box.x + box.w + 4 > o.x && box.y < o.y + o.h + 3 && box.y + box.h + 3 > o.y
-    );
+    const collides = (box) => placedBoxes.some((o) => box.x < o.x + o.w + 4 && box.x + box.w + 4 > o.x && box.y < o.y + o.h + 3 && box.y + box.h + 3 > o.y);
     const drawPill = (cx, cy, text, opts) => {
       ctx.font = opts.font || "600 11px ui-sans-serif, system-ui, -apple-system, sans-serif";
       const tw = ctx.measureText(text).width;
@@ -554,6 +821,8 @@ class CityCanvasRenderer {
       ctx.restore();
       return true;
     };
+
+    // Priority 1: Active Story Beacons.
     if (activeStory !== null) {
       for (const [bId, steps] of storyStepsByBuilding.entries()) {
         const pos = renderedPosById.get(bId);
@@ -562,8 +831,7 @@ class CityCanvasRenderer {
         const top = this.projectPoint(pos.x + pos.w * 0.5, pos.h + 2.4, pos.z + pos.d * 0.5, camera);
         const isCurrent = steps.some((s) => s.index === state.activeStoryStepIndex);
         const nums = steps.map((s) => s.index).join(",");
-        const sample = steps[0];
-        const tag = `${nums} \xB7 ${sample.label}`;
+        const tag = `${nums} · ${steps[0].label}`;
         drawPill(top.x, top.y - 6, tag, {
           bg: isCurrent ? tokens.focusRing : tokens.storySolid,
           fg: theme === "dark" ? "#071012" : "#ffffff",
@@ -574,22 +842,28 @@ class CityCanvasRenderer {
         });
       }
     }
+
+    // Priority 2: Selected / Pinned / Hovered building + direct link neighbors.
     for (const b of projection.buildings) {
       if (storyBuildingIds.has(b.id)) continue;
-      if (b.id !== state.selectedBuildingId && b.fileId !== state.pinnedFileId && b.id !== state.hoveredBuildingId) continue;
+      const isPrimary = b.id === state.selectedBuildingId || b.fileId === state.pinnedFileId || b.id === state.hoveredBuildingId;
+      const isConnectedNeighbor = dimUnconnectedSelection && linkConnectedIds.has(b.id);
+      if (!isPrimary && !isConnectedNeighbor) continue;
       const pos = renderedPosById.get(b.id);
       if (!pos) continue;
       const roof = this.projectPoint(pos.x + pos.w * 0.5, pos.h + 0.2, pos.z + pos.d * 0.5, camera);
-      const prefix = b.fileId === state.pinnedFileId ? "PIN \xB7 " : "";
+      const prefix = b.fileId === state.pinnedFileId ? "PIN · " : "";
       const suffix = b.resourceKind === "vault" && b.vaultMemberCount ? ` (x${b.vaultMemberCount})` : "";
-      drawPill(roof.x, roof.y - 22, `${prefix}${b.label}${suffix}`, {
+      drawPill(roof.x, roof.y - (isPrimary ? 22 : 14), `${prefix}${b.label}${suffix}`, {
         bg: b.id === state.selectedBuildingId ? tokens.focusRing : tokens.labelBg,
-        fg: b.id === state.selectedBuildingId ? "#ffffff" : tokens.labelFg,
-        border: b.fileId === state.pinnedFileId ? tokens.pinRing : tokens.focusRing,
+        fg: b.id === state.selectedBuildingId ? (theme === "dark" ? "#071012" : "#ffffff") : tokens.labelFg,
+        border: b.fileId === state.pinnedFileId ? tokens.pinRing : isPrimary ? tokens.focusRing : tokens.linkOut,
         force: b.id === state.selectedBuildingId,
         pinTo: roof
       });
     }
+
+    // Priority 3: Vault counts + District placards.
     for (const b of projection.buildings) {
       if (b.resourceKind !== "vault" || !b.vaultMemberCount) continue;
       const pos = renderedPosById.get(b.id);
@@ -602,13 +876,16 @@ class CityCanvasRenderer {
         font: "600 10px ui-monospace, SFMono-Regular, Menlo, monospace"
       });
     }
+
     const districtLabelOrder = [...projection.districts].sort((a, b) => {
-      const score = (d) => d.kind === "unmapped" ? 1e3 : d.vacantSpec ? 10 : d.buildingCount;
+      const score = (d) => d.kind === "unmapped" ? 1000 : d.vacantSpec ? 10 : d.buildingCount;
       return score(b) - score(a);
     });
     for (const d of districtLabelOrder) {
       const anchor = this.projectPoint(d.x + d.width * 0.5, 0.2, d.z + d.depth + 0.35, camera);
-      const labelText = d.vacantSpec ? `${d.label} \xB7 ? 0 code` : d.kind === "unmapped" ? `Unmapped (${d.buildingCount}) \xB7 ? Unknown` : `${d.label} (${d.buildingCount})`;
+      const labelText = d.vacantSpec ? `${d.label} · ? 0 code`
+        : d.kind === "unmapped" ? `Unmapped (${d.buildingCount}) · ? Unknown`
+        : `${d.label} (${d.buildingCount})`;
       drawPill(anchor.x, anchor.y, labelText, {
         bg: tokens.labelBg,
         fg: tokens.labelFg,
@@ -616,8 +893,10 @@ class CityCanvasRenderer {
         font: "600 10.5px ui-sans-serif, system-ui, -apple-system, sans-serif"
       });
     }
+
+    // Priority 4: Morph transition disclosure ribbon (RFC9-38: no interpolated frame is a claim).
     if (state.morph !== null && state.morph.progress < 1) {
-      drawPill(this.widthCss * 0.5, 22, `${state.morph.label} (transition \u2014 not a truth frame)`, {
+      drawPill(this.widthCss * 0.5, 22, `${state.morph.label} (transition — not a truth frame)`, {
         bg: tokens.labelBg,
         fg: tokens.labelFg,
         border: tokens.focusRing,
@@ -626,7 +905,3 @@ class CityCanvasRenderer {
     }
   }
 }
-export {
-  CityCanvasRenderer,
-  createDefaultCamera
-};

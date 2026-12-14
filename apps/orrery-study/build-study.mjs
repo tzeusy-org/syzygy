@@ -5,7 +5,7 @@
  *   2. apps/orrery-study/dist/live.html  (strict CSP `script-src 'self'` live shell)
  *   3. apps/orrery-study/index.html      (standalone offline single-file HTML < 2 MiB)
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
@@ -14,6 +14,7 @@ import { ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const distDir = resolve(__dirname, 'dist');
 const snapshotPath = resolve(__dirname, 'snapshots/ontological.json');
+const timelapsePath = resolve(__dirname, 'snapshots/ontological-timelapse.json');
 
 function safeJsonForHtml(obj) {
   return JSON.stringify(obj).replaceAll('<', '\\u003c').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
@@ -63,9 +64,11 @@ async function main() {
   writeFileSync(resolve(distDir, 'live.html'), liveHtml, 'utf8');
 
   const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+  const timelapse = existsSync(timelapsePath) ? JSON.parse(readFileSync(timelapsePath, 'utf8')) : null;
   const bootstrapJson = safeJsonForHtml({
     mode: 'offline',
     snapshot,
+    timelapse,
     presets: ONTOLOGICAL_PRESET_STORIES,
   });
 
