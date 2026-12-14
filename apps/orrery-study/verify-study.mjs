@@ -109,6 +109,32 @@ async function main() {
     assert.equal(stHome.surfaceMode, '3d');
     await snapShot('01-home-light-iso.png');
 
+    // Verify Left-click drag pans ground 1:1 and Middle-click drag rotates yaw cleanly (autoscroll suppressed).
+    const camBefore = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    await page.evaluate(`(() => {
+      const c = document.getElementById('city-canvas');
+      const r = c.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      c.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 10, pointerType: 'mouse', button: 0, clientX: cx, clientY: cy, bubbles: true }));
+      c.dispatchEvent(new PointerEvent('pointermove', { pointerId: 10, pointerType: 'mouse', button: 0, clientX: cx + 80, clientY: cy + 40, bubbles: true }));
+      c.dispatchEvent(new PointerEvent('pointerup', { pointerId: 10, pointerType: 'mouse', button: 0, clientX: cx + 80, clientY: cy + 40, bubbles: true }));
+    })()`);
+    const camAfterPan = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.ok(Math.abs(camAfterPan.cameraTargetX - camBefore.cameraTargetX) > 2, 'Left-drag must pan targetX');
+    assert.equal(camAfterPan.cameraYaw, camBefore.cameraYaw, 'Left-drag must not rotate yaw');
+
+    await page.evaluate(`(() => {
+      const c = document.getElementById('city-canvas');
+      const r = c.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      c.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 11, pointerType: 'mouse', button: 1, clientX: cx, clientY: cy, bubbles: true }));
+      c.dispatchEvent(new PointerEvent('pointermove', { pointerId: 11, pointerType: 'mouse', button: 1, clientX: cx + 100, clientY: cy - 30, bubbles: true }));
+      c.dispatchEvent(new PointerEvent('pointerup', { pointerId: 11, pointerType: 'mouse', button: 1, clientX: cx + 100, clientY: cy - 30, bubbles: true }));
+    })()`);
+    const camAfterMid = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.ok(Math.abs(camAfterMid.cameraYaw - camAfterPan.cameraYaw) > 0.3, 'Middle-drag must rotate camera yaw');
+    await page.evaluate(`document.getElementById('btn-cam-reset').click()`);
+
     // Jump directly to core/engine/src/commit.rs:328 (shows live outgoing + incoming import arcs!) and pin it.
     await page.evaluate(`(() => {
       const inp = document.getElementById('jump-input');

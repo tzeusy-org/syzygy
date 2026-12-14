@@ -167,6 +167,9 @@ class OrreryStudyApp {
           theme: this.theme,
           cameraMode: this.camera.mode,
           cameraZoom: this.camera.zoom,
+          cameraYaw: this.camera.yaw,
+          cameraTargetX: this.camera.targetX,
+          cameraTargetZ: this.camera.targetZ,
           linkMode: this.linkMode,
           timelapseOpen: this.timelapseOpen,
           timelapseFrame: this.timelapseOpen && this.timelapse ? this.timelapse.frames[this.timelapseIndex]?.day ?? null : null,
@@ -583,6 +586,13 @@ class OrreryStudyApp {
     };
 
     this.canvasEl.addEventListener("contextmenu", (e) => e.preventDefault());
+    // Prevent browser native middle-click autoscroll / auxclick paste so middle-drag rotates cleanly.
+    this.canvasEl.addEventListener("mousedown", (e) => {
+      if (e.button === 1) e.preventDefault();
+    });
+    this.canvasEl.addEventListener("auxclick", (e) => {
+      if (e.button === 1) e.preventDefault();
+    });
     // Prevent iOS Safari native page-zoom gesture from hijacking canvas pinch.
     this.canvasEl.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
     this.canvasEl.addEventListener("gesturechange", (e) => e.preventDefault(), { passive: false });
@@ -591,6 +601,7 @@ class OrreryStudyApp {
     }, { passive: false });
 
     this.canvasEl.addEventListener("pointerdown", (e) => {
+      if (e.button === 1) e.preventDefault();
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try {
         this.canvasEl.setPointerCapture(e.pointerId);
@@ -600,12 +611,12 @@ class OrreryStudyApp {
       if (activePointers.size === 1) {
         moved = false;
         hadMultiTouch = false;
-        // Civilization camera grammar: Left-drag / 1-finger = 1:1 ground pan;
-        // Right-drag / Middle-drag / Alt+Left-drag = smooth yaw rotation + tilt.
-        rotateMode = e.button === 2 || e.button === 1 || e.altKey;
+        // Left-click / 1-finger = 1:1 ground pan; Middle-click (or Right/Alt-drag) = rotate.
+        rotateMode = e.button === 1 || e.button === 2 || e.altKey;
         lastX = e.clientX;
         lastY = e.clientY;
         panAnchorWorld = !rotateMode ? this.renderer.unprojectToGround(e.clientX, e.clientY, this.camera) : null;
+        this.canvasEl.style.cursor = rotateMode ? "move" : "grabbing";
       } else if (activePointers.size === 2) {
         hadMultiTouch = true;
         moved = true;
@@ -653,9 +664,11 @@ class OrreryStudyApp {
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
       lastX = e.clientX;
       lastY = e.clientY;
-      if (rotateMode && this.camera.mode !== "plan") {
+      if (rotateMode) {
         this.camera.yaw += dx * 6.5e-3;
-        this.camera.pitch = Math.max(0.42, Math.min(1.42, this.camera.pitch + dy * 5e-3));
+        if (this.camera.mode !== "plan") {
+          this.camera.pitch = Math.max(0.42, Math.min(1.42, this.camera.pitch + dy * 5e-3));
+        }
       } else if (panAnchorWorld) {
         const nowWorld = this.renderer.unprojectToGround(e.clientX, e.clientY, this.camera);
         this.camera.targetX += panAnchorWorld.x - nowWorld.x;
@@ -686,6 +699,7 @@ class OrreryStudyApp {
         panAnchorWorld = null;
         pinchLastDist = 0;
         pinchAnchorWorld = null;
+        this.canvasEl.style.cursor = "grab";
         if (!moved && !hadMultiTouch && (e.button === 0 || e.pointerType === "touch")) {
           const hit = this.renderer.hitTest(e.clientX, e.clientY);
           if (hit.kind === "building" && hit.id) {
