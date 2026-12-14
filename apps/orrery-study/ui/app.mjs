@@ -22,7 +22,8 @@ const VIEW_LIST = [
   { id: "lines-of-code", key: "2", label: "LOC" },
   { id: "code-maturity", key: "3", label: "Maturity" },
   { id: "dependency-cluster", key: "4", label: "Imports" },
-  { id: "directory-anatomy", key: "5", label: "Crates" }
+  { id: "directory-anatomy", key: "5", label: "Crates" },
+  { id: "component-architecture", key: "6", label: "Components" }
 ];
 function esc(value) {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -1692,6 +1693,7 @@ class OrreryStudyApp {
       if (e.key === "3") return this.switchView("code-maturity");
       if (e.key === "4") return this.switchView("dependency-cluster");
       if (e.key === "5") return this.switchView("directory-anatomy");
+      if (e.key === "6") return this.switchView("component-architecture");
       if (e.key === "h" || e.key === "H") return this.switchView("home-capability");
       if (e.key === "t" || e.key === "T") {
         this.surfaceMode = this.surfaceMode === "3d" ? "table" : "3d";
@@ -1903,10 +1905,13 @@ class OrreryStudyApp {
       </select>
       ${this.defaultClassifierSpec ? `<button type="button" class="btn ${this.classifierSpec ? "btn-active" : ""}" id="btn-toggle-classifier" style="padding:2px 6px;font-size:11px;" title="Compare checked-in deterministic rules vs raw header citations">${this.classifierSpec ? "Rules" : "Raw headers"}</button>` : ""}
     ` : "";
+    const hiddenBannerHtml = p.hiddenItems && p.hiddenItems.hiddenCount > 0 && p.hiddenItems.persistentBanner
+      ? `<span class="badge badge-warn" id="hidden-items-banner" title="Personal filter active (RFC9-13)">${esc(p.hiddenItems.persistentBanner)}</span>`
+      : "";
     this.contextStripEl.className = p.isHomeGeography ? "context-strip" : "context-strip analytical";
     const left = p.isHomeGeography ? `<strong>${esc(p.viewTitle)}</strong>
          <span>as-of <span class="mono">${esc(p.evaluation.asOfInstant.slice(0, 10))}</span></span>
-         <span>${a.totalBuildings} parcels \xB7 ${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown${a.vacantCapabilities > 0 ? ` \xB7 ${a.vacantCapabilities} vacant specs` : ""}${a.vaultCollapsedFiles > 0 ? ` \xB7 ${a.vaultCollapsedFiles} in ${a.vaultBuildings} vaults` : ""}</span>` : `<strong>${esc(p.analyticalMarker)}</strong>`;
+         <span>${a.totalBuildings} parcels \xB7 ${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown${a.vacantCapabilities > 0 ? ` \xB7 ${a.vacantCapabilities} vacant specs` : ""}${a.vaultCollapsedFiles > 0 ? ` \xB7 ${a.vaultCollapsedFiles} in ${a.vaultBuildings} vaults` : ""}</span>${hiddenBannerHtml}` : `<strong>${esc(p.analyticalMarker)}</strong>${hiddenBannerHtml}`;
     const right = p.isHomeGeography ? `${covBadgeHtml}<span class="mono">${esc(p.layoutVersion)} \xB7 ${this.mode === "live" ? "SSE live" : "offline"}</span>` : `<span>${a.totalBuildings} parcels (${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown)</span>
          <button type="button" class="btn btn-primary" id="btn-return-home">Return to Home (H)</button>`;
     this.contextStripEl.innerHTML = `<div class="context-left">${left}</div><div class="context-right">${right}</div>`;

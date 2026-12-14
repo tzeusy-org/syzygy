@@ -1,3 +1,19 @@
+import type {
+  ChainState as Cap1ChainState,
+  ExplanationFactSet as Cap1ExplanationFactSet,
+  RenderingTier as Cap1RenderingTier,
+  UnknownReason as Cap1UnknownReason,
+} from '@syzygy/cap1-core';
+
+export type { Cap1ChainState, Cap1ExplanationFactSet, Cap1RenderingTier };
+
+/** Literal non-codename API/schema identifiers (RFC9-1, REQ-orrery-map-surface-001). */
+export const MAP_SURFACE_API_NAME = 'map' as const;
+export const MAP_SNAPSHOT_SCHEMA = 'map-snapshot/1.0' as const;
+export const MAP_CLASSIFIER_SCHEMA = 'map-classifier-rules/1.0' as const;
+export const MAP_TIMELAPSE_SCHEMA = 'map-timelapse/2.0' as const;
+export const MAP_PORTFOLIO_SCHEMA = 'map-portfolio/1.0' as const;
+
 export type ResourceKind = 'code' | 'doc' | 'spec' | 'ontology' | 'config' | 'test' | 'vault';
 
 export type EpistemicLabel = 'observed' | 'inferred' | 'unknown';
@@ -5,29 +21,18 @@ export type EpistemicLabel = 'observed' | 'inferred' | 'unknown';
 export type FreshnessState = 'fresh' | 'stale' | 'broken' | 'superseded';
 
 /**
- * Canonical twelve Unknown reasons from RFC2-24 (closed at twelve; mirrored
- * verbatim from packages/cap1-core/src/vocabulary.ts).
+ * Canonical twelve Unknown reasons from RFC2-24 (closed at twelve; compile-time
+ * locked to @syzygy/cap1-core's UnknownReason).
  */
-export type UnknownReason =
-  | 'missing-declaration'
-  | 'missing-evidence'
-  | 'no-currency-bound-declared'
-  | 'stale-beyond-currency-bound'
-  | 'mapping-coverage-absent'
-  | 'unconsented-source-or-provider'
-  | 'excluded-content'
-  | 'contradicted-pending-adjudication'
-  | 'challenge-suspended'
-  | 'source-uncaptured-or-unreachable'
-  | 'reference-unresolvable'
-  | 'execution-blocked';
+export type UnknownReason = Cap1UnknownReason;
 
 export type ViewId =
   | 'home-capability'
   | 'lines-of-code'
   | 'code-maturity'
   | 'dependency-cluster'
-  | 'directory-anatomy';
+  | 'directory-anatomy'
+  | 'component-architecture';
 
 export type HomeLensId = 'architecture' | 'maturity';
 
@@ -40,9 +45,17 @@ export type PlacementKind =
   | 'resource-civic'
   | 'vault-corpus'
   | 'vacant-capability-lot'
-  | 'analytical-cluster';
+  | 'analytical-cluster'
+  | 'unadopted-draft'
+  | 'retired-ghost';
 
-export type MappingSourceKind = 'declared-map' | 'deterministic-classifier' | 'header-citation' | 'llm-draft' | 'unmapped';
+export type MappingSourceKind =
+  | 'declared-map'
+  | 'declared-only'
+  | 'deterministic-classifier'
+  | 'header-citation'
+  | 'llm-draft'
+  | 'unmapped';
 
 export type TestLinkageKind = 'inline' | 'direct-import' | 'stem-paired' | 'crate-tested' | 'none' | 'unknown';
 
@@ -55,6 +68,16 @@ export interface OrreryEvaluation {
   readonly gitHistoryFidelity?: 'full' | 'first-parent-no-renames' | 'shallow' | 'absent';
 }
 
+export interface ComponentBlockDeclaration {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface InferredCapabilityHint {
+  readonly capabilityId: string;
+  readonly provenance: string;
+}
+
 export interface OrreryCapability {
   readonly id: string;
   readonly name: string;
@@ -62,6 +85,15 @@ export interface OrreryCapability {
   readonly declaredBy: string;
   readonly dependsOn?: readonly string[];
   readonly unbuilt?: boolean;
+  /** VIS-4 adoption status: unadopted drafts render proposed + "unadopted" plate and anchor nothing (RFC9-5). */
+  readonly adoptionState?: 'adopted' | 'unadopted-draft';
+  readonly adoptionRef?: string;
+  /** RFC9-6 identity lifecycle: retired capabilities ghost while preserving RFC6-11 resolution. */
+  readonly lifecycle?: 'active' | 'retired';
+  /** RFC9-6 split/merge predecessor IDs emitting explicit `succeeds` edges. */
+  readonly succeeds?: readonly string[];
+  /** Semantic component blocks between capability district and plot/building (RFC9-4). */
+  readonly componentBlocks?: readonly ComponentBlockDeclaration[];
 }
 
 export interface OrrerySnapshotFile {
@@ -78,7 +110,17 @@ export interface OrrerySnapshotFile {
   readonly testFileCount: number | null;
   readonly testLinkage?: TestLinkageKind;
   readonly imports: readonly string[];
+  /** Observed non-import structural relations (edge channel only; never influences home position, RFC9-9). */
+  readonly structurallyRelatedTo?: readonly string[];
+  /** Execution work->work dependencies (edge channel only; never influences home position, RFC9-9). */
+  readonly executionDependsOn?: readonly string[];
   readonly capabilityIds: readonly string[];
+  /** Semantic component block ID inside the capability district (RFC9-4). */
+  readonly componentBlockId?: string;
+  /** Repository identity for multi-repo toggleable overlay (RFC9-22). */
+  readonly repositoryId?: string;
+  /** Non-anchoring inferred mapping hints annotated hatched with provenance (RFC9-5). */
+  readonly inferredCapabilityHints?: readonly InferredCapabilityHint[];
   /** Explicit placement declaration for multi-capability files (RFC9-20). */
   readonly declaredPlacements?: readonly string[];
   /** Provenance of capability membership (V5 4-tier ladder). */
@@ -94,6 +136,33 @@ export interface OrrerySnapshotFile {
   readonly vaultCategory?: string;
 }
 
+export interface RepositoryBoundaryInput {
+  readonly id: string;
+  readonly label: string;
+  readonly availability: 'available' | 'unavailable' | 'unconsented';
+  readonly resolutionRoute?: string;
+}
+
+export interface AuthorityOverlayInput {
+  readonly governanceRoot: string;
+  readonly directWriteNamespaces?: readonly string[];
+  readonly adapters: readonly {
+    readonly id: string;
+    readonly kind: string;
+    readonly authorizationState: 'authorized' | 'unconsented' | 'revoked' | 'unknown';
+  }[];
+  readonly declaredEgressProviders: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly declaredBy: string;
+  }[];
+  readonly executionProfiles: readonly {
+    readonly id: string;
+    readonly mode: 'daemon-never-executes' | 'sandboxed-agent' | 'attended-owner';
+    readonly isolationClass: string;
+  }[];
+}
+
 export interface SecretExclusionSummary {
   /** Aggregate sealed count only when >= minimumAggregationThreshold (SEC-5, RFC9-29). */
   readonly sealedZoneCount: number;
@@ -106,7 +175,9 @@ export interface SecretExclusionSummary {
 }
 
 export interface OrrerySnapshot {
-  readonly schemaVersion: 'orrery-snapshot/1.0';
+  /** Literal non-codename `map-snapshot/1.0` preferred (RFC9-1); `orrery-snapshot/1.0` accepted for study compatibility. */
+  readonly schemaVersion: 'map-snapshot/1.0' | 'orrery-snapshot/1.0';
+  readonly surfaceName?: 'map';
   readonly projectId: string;
   readonly projectName: string;
   /** True when observing Syzygy itself — never certifies Syzygy's own alignment (trust-and-evidence.md). */
@@ -115,6 +186,8 @@ export interface OrrerySnapshot {
   readonly capabilities: readonly OrreryCapability[];
   readonly files: readonly OrrerySnapshotFile[];
   readonly secretExclusions: SecretExclusionSummary;
+  readonly repositories?: readonly RepositoryBoundaryInput[];
+  readonly authorityBoundaries?: AuthorityOverlayInput;
 }
 
 export interface LayoutBaselineEntry {
@@ -130,6 +203,9 @@ export interface LayoutBaselineEntry {
 
 export interface LayoutBaseline {
   readonly layoutVersion: string;
+  readonly baselineDigest?: string;
+  readonly declarationsDigest?: string;
+  readonly adoptionRef?: string;
   readonly districts: readonly LayoutBaselineEntry[];
   readonly retiredDistrictIds?: readonly string[];
   readonly frontierNextX?: number;
@@ -169,6 +245,18 @@ export interface FixedGridLock {
   readonly lockBuildingSlots: boolean;
 }
 
+export interface ActiveFilterOptions {
+  readonly excludeResourceKinds?: readonly ResourceKind[];
+  readonly excludeDistrictIds?: readonly string[];
+  /** Personal filter matching path prefixes (RFC9-13; never hides RFC9-44 unmapped district by default). */
+  readonly excludePathPrefixes?: readonly string[];
+}
+
+export interface OverlayToggleOptions {
+  readonly repositoryMembership?: boolean;
+  readonly authorityBoundaries?: boolean;
+}
+
 export interface ProjectionOptions {
   readonly viewId: ViewId;
   readonly lensId?: HomeLensId;
@@ -178,6 +266,12 @@ export interface ProjectionOptions {
   readonly layoutBaseline?: LayoutBaseline;
   readonly fixedGrid?: FixedGridLock;
   readonly layoutVersion?: string;
+  /** Explicit lawful non-narrowing suppression of declared-dependency edge channel for named regions (RFC9-9(a)). */
+  readonly suppressDeclaredDependencyRegions?: readonly string[];
+  /** Personal filters producing a persistent hidden-item count disclosure (RFC9-13). */
+  readonly activeFilters?: ActiveFilterOptions;
+  /** Toggleable repository-membership and trust-authority overlays (RFC9-22, RFC9-23). */
+  readonly overlays?: OverlayToggleOptions;
 }
 
 export interface ChannelRegistryEntry {
@@ -201,27 +295,56 @@ export interface GeneratedLegend {
   readonly entries: readonly ChannelRegistryEntry[];
 }
 
+export interface DistrictComponentBlock {
+  readonly id: string;
+  readonly name: string;
+  readonly buildingIds: readonly string[];
+}
+
 export interface CityDistrict {
   readonly id: string;
   readonly label: string;
-  readonly kind: 'capability' | 'shared' | 'unmapped' | 'docs' | 'vault' | 'analytical-zone';
+  readonly kind:
+    | 'capability'
+    | 'shared'
+    | 'placement-undeclared'
+    | 'contradiction'
+    | 'unadopted-draft'
+    | 'retired-ghost'
+    | 'unmapped'
+    | 'docs'
+    | 'vault'
+    | 'analytical-zone';
   readonly capabilityId: string | null;
   readonly annexOf: string | null;
   readonly vacantSpec: boolean;
   /** True during fixed-grid historical timelapse for districts that do not yet exist at this frame's revision. */
   readonly reservedFuture?: boolean;
+  /** True when the capability is an unadopted draft rendering proposed + "unadopted" plate anchoring nothing (RFC9-5). */
+  readonly unadopted?: boolean;
+  /** True when the capability is retired and ghosted as a rendered event (RFC9-6). */
+  readonly retired?: boolean;
+  /** True when housing competing placement contradictions (RFC9-20). */
+  readonly conflictMarker?: boolean;
+  readonly adjudicationRoute?: string | null;
+  readonly componentBlocks?: readonly DistrictComponentBlock[];
   readonly x: number;
   readonly z: number;
   readonly width: number;
   readonly depth: number;
   readonly cols: number;
+  /** Physically housed buildings inside this district rectangle. */
   readonly buildingCount: number;
+  /** RFC9-21 total distinct member identities belonging to this capability (unique housed + shared contributors). */
+  readonly memberCount: number;
   readonly observedCount: number;
   readonly unknownCount: number;
   readonly docCount: number;
   readonly vaultCount: number;
-  /** RFC9-21: full count of multi-capability files contributing to this capability (even if homed in shared-infrastructure). */
+  /** RFC9-21: full count of valid multi-capability files contributing to this capability (excludes Contradictions). */
   readonly sharedContributionCount: number;
+  /** RFC9-21 disclosure string when sharedContributionCount > 0 (e.g. "2 shared, counted once at project scope"). */
+  readonly sharedDisclosure: string | null;
   readonly placementNote: string;
 }
 
@@ -244,6 +367,13 @@ export interface EncodingExplanation {
   readonly resourceKindReason: string;
 }
 
+export interface PresenceLinkMarker {
+  readonly capabilityId: string;
+  readonly districtId: string;
+  readonly kernelSelectionId: string;
+  readonly nonClone: true;
+}
+
 export interface CityBuilding {
   readonly id: string;
   readonly fileId: string;
@@ -251,6 +381,8 @@ export interface CityBuilding {
   readonly label: string;
   readonly districtId: string;
   readonly districtLabel: string;
+  readonly componentBlockId?: string | null;
+  readonly repositoryId?: string | null;
   readonly resourceKind: ResourceKind;
   readonly language: string;
   readonly placementKind: PlacementKind;
@@ -258,6 +390,11 @@ export interface CityBuilding {
   readonly capabilityIds: readonly string[];
   readonly specCitations: readonly string[];
   readonly crateOrGroup: string;
+  readonly inferredHints?: readonly (InferredCapabilityHint & { readonly hatched: true })[];
+  readonly presenceLinks?: readonly PresenceLinkMarker[];
+  readonly conflictMarker?: boolean;
+  readonly adjudicationRoute?: string | null;
+  readonly resolutionRoute?: string | null;
   readonly x: number;
   readonly z: number;
   readonly width: number;
@@ -286,10 +423,23 @@ export interface CityEdge {
   readonly id: string;
   readonly fromId: string;
   readonly toId: string;
-  readonly relation: 'declared-dependency' | 'observed-import';
+  readonly relation:
+    | 'declared-dependency'
+    | 'observed-import'
+    | 'structurally-related'
+    | 'execution-depends-on'
+    | 'succeeds'
+    | 'multi-capability-presence'
+    | 'profile-depends-on'
+    | 'profile-subproject-of'
+    | 'profile-contains-project';
   readonly epistemicLabel: EpistemicLabel;
   readonly positionalState?: 'honored' | 'not-honored' | 'unknown';
   readonly backlogCategory?: 'refresh-clearable' | 'structurally-unhonorable' | null;
+  readonly unknownReason?: UnknownReason | null;
+  readonly evidencePaths?: readonly string[];
+  readonly confirmationState?: 'declared' | 'unconfirmed-asymmetric';
+  readonly nonPositionalOnly?: boolean;
 }
 
 export interface CityTableRow {
@@ -330,7 +480,61 @@ export interface CityAggregates {
   };
 }
 
+export interface HiddenItemsDisclosure {
+  readonly hiddenCount: number;
+  readonly byFilter: Readonly<Record<string, number>>;
+  readonly persistentBanner: string | null;
+}
+
+export interface RepositoryOverlayZone {
+  readonly repositoryId: string;
+  readonly label: string;
+  readonly availability: 'available' | 'unavailable' | 'unconsented';
+  readonly walledUnknownZone: boolean;
+  readonly epistemicLabel: EpistemicLabel;
+  readonly unknownReason: UnknownReason | null;
+  readonly policyState: 'policy-zone' | 'available';
+  readonly resolutionRoute: string | null;
+  readonly memberBuildingIds: readonly string[];
+  readonly splitsCapabilities: false;
+}
+
+export interface AuthorityOverlayProjection {
+  readonly governanceRoot: {
+    readonly path: string;
+    readonly directWriteNamespaces: readonly string[];
+    readonly soleDirectProjectContentWriteRoot: true;
+  };
+  readonly adapters: readonly {
+    readonly id: string;
+    readonly kind: string;
+    readonly authorizationState: 'authorized' | 'unconsented' | 'revoked' | 'unknown';
+  }[];
+  readonly declaredEgressProviders: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly declaredBy: string;
+  }[];
+  readonly executionProfiles: readonly {
+    readonly id: string;
+    readonly mode: 'daemon-never-executes' | 'sandboxed-agent' | 'attended-owner';
+    readonly isolationClass: string;
+  }[];
+  readonly secretZones: {
+    readonly sealedMarker: boolean;
+    readonly minimumAggregationThreshold: number;
+    readonly disclosedCount: number | null;
+    readonly disclosureLabel: string;
+  };
+}
+
+export interface ProjectionOverlays {
+  readonly repositoryMembership?: readonly RepositoryOverlayZone[];
+  readonly authorityBoundaries?: AuthorityOverlayProjection;
+}
+
 export interface CityProjection {
+  readonly surfaceName: 'map';
   readonly viewId: ViewId;
   readonly viewTitle: string;
   readonly lensId: HomeLensId | null;
@@ -348,6 +552,9 @@ export interface CityProjection {
   readonly legend: GeneratedLegend;
   readonly aggregates: CityAggregates;
   readonly tableRows: readonly CityTableRow[];
+  readonly hiddenItems: HiddenItemsDisclosure;
+  readonly suppressedDeclaredDependencyRegions: readonly string[];
+  readonly overlays?: ProjectionOverlays;
   readonly secretDisclosure: {
     readonly present: boolean;
     readonly label: string;

@@ -1,33 +1,41 @@
 import { sha256Hex } from './hash.js';
+import { buildAuthorityOverlay, buildRepositoryOverlay } from './overlays.js';
 import { generateLegend, requireRegisteredChannel, resolveViewChannels } from './registry.js';
-import type {
-  BuildingTransition,
-  CityAggregates,
-  CityBuilding,
-  CityDistrict,
-  CityEdge,
-  CityProjection,
-  CityRoad,
-  CityTableRow,
-  CohortDispersionBucket,
-  EpistemicLabel,
-  FixedGridBuildingSlot,
-  FixedGridDistrictSlot,
-  FixedGridLock,
-  HomeLensId,
-  LayoutBaseline,
-  LayoutBaselineEntry,
-  MappingSourceKind,
-  OrreryCapability,
-  OrrerySnapshot,
-  OrrerySnapshotFile,
-  PlacementKind,
-  ProjectionOptions,
-  ResourceKind,
-  TestLinkageKind,
-  UnknownReason,
-  ViewId,
-  ViewTransitionSummary,
+import {
+  MAP_SURFACE_API_NAME,
+  type ActiveFilterOptions,
+  type BuildingTransition,
+  type CityAggregates,
+  type CityBuilding,
+  type CityDistrict,
+  type CityEdge,
+  type CityProjection,
+  type CityRoad,
+  type CityTableRow,
+  type CohortDispersionBucket,
+  type DistrictComponentBlock,
+  type EpistemicLabel,
+  type FixedGridBuildingSlot,
+  type FixedGridDistrictSlot,
+  type FixedGridLock,
+  type HiddenItemsDisclosure,
+  type HomeLensId,
+  type InferredCapabilityHint,
+  type LayoutBaseline,
+  type LayoutBaselineEntry,
+  type MappingSourceKind,
+  type OrreryCapability,
+  type OrrerySnapshot,
+  type OrrerySnapshotFile,
+  type PlacementKind,
+  type PresenceLinkMarker,
+  type ProjectionOptions,
+  type ProjectionOverlays,
+  type ResourceKind,
+  type TestLinkageKind,
+  type UnknownReason,
+  type ViewId,
+  type ViewTransitionSummary,
 } from './types.js';
 
 const PARCEL_SIZE = 1.6;
@@ -254,6 +262,11 @@ interface DistrictMember {
   readonly epistemicLabel: EpistemicLabel;
   readonly unknownReason: UnknownReason | null;
   readonly clusterRank?: number;
+  readonly inferredHints?: readonly (InferredCapabilityHint & { readonly hatched: true })[];
+  readonly presenceLinks?: readonly PresenceLinkMarker[];
+  readonly conflictMarker?: boolean;
+  readonly adjudicationRoute?: string | null;
+  readonly resolutionRoute?: string | null;
 }
 
 interface DistrictSpec {
@@ -263,11 +276,16 @@ interface DistrictSpec {
   readonly capabilityId: string | null;
   readonly annexOf: string | null;
   readonly vacantSpec: boolean;
+  readonly unadopted?: boolean;
+  readonly retired?: boolean;
+  readonly conflictMarker?: boolean;
+  readonly adjudicationRoute?: string | null;
+  readonly componentBlockDecls?: readonly { readonly id: string; readonly name: string }[];
   readonly placementNote: string;
   readonly members: readonly DistrictMember[];
 }
 
-function filterFiles(
+function selectStructuralFiles(
   snapshot: OrrerySnapshot,
   includeDocs: boolean,
   includeTests: boolean,
@@ -281,6 +299,78 @@ function filterFiles(
       return true;
     })
     .sort((a, b) => cmp(a.path, b.path) || cmp(a.id, b.id));
+}
+
+function applyPersonalFilters(
+  files: readonly OrrerySnapshotFile[],
+  activeFilters?: ActiveFilterOptions,
+): { readonly files: readonly OrrerySnapshotFile[]; readonly hiddenItems: HiddenItemsDisclosure } {
+  if (!activeFilters) {
+    return {
+      files,
+      hiddenItems: { hiddenCount: 0, byFilter: {}, persistentBanner: null },
+    };
+  }
+  const excludedKinds = new Set(activeFilters.excludeResourceKinds ?? []);
+  const excludedDistricts = new Set(activeFilters.excludeDistrictIds ?? []);
+  const excludedPrefixes = [...(activeFilters.excludePathPrefixes ?? [])].filter((p) => p.length > 0).sort(cmp);
+
+  if (excludedKinds.size === 0 && excludedDistricts.size === 0 && excludedPrefixes.length === 0) {
+    return {
+      files,
+      hiddenItems: { hiddenCount: 0, byFilter: {}, persistentBanner: null },
+    };
+  }
+
+  const visible: OrrerySnapshotFile[] = [];
+  const byFilter: Record<string, number> = {};
+  let hiddenCount = 0;
+
+  for (const file of files) {
+    let hidden = false;
+    if (excludedKinds.has(file.resourceKind)) {
+      const key = `resourceKind:${file.resourceKind}`;
+      byFilter[key] = (byFilter[key] ?? 0) + 1;
+      hidden = true;
+    }
+    if (excludedDistricts.size > 0) {
+      const capDistricts =
+        file.capabilityIds.length > 0 ? file.capabilityIds.map((id) => `district:cap:${id}`) : ['district:unmapped'];
+      for (const did of capDistricts) {
+        if (excludedDistricts.has(did)) {
+          const key = `district:${did}`;
+          byFilter[key] = (byFilter[key] ?? 0) + 1;
+          hidden = true;
+          break;
+        }
+      }
+    }
+    for (const prefix of excludedPrefixes) {
+      if (file.path.startsWith(prefix)) {
+        const key = `pathPrefix:${prefix}`;
+        byFilter[key] = (byFilter[key] ?? 0) + 1;
+        hidden = true;
+        break;
+      }
+    }
+    if (hidden) {
+      hiddenCount += 1;
+    } else {
+      visible.push(file);
+    }
+  }
+
+  return {
+    files: visible,
+    hiddenItems: {
+      hiddenCount,
+      byFilter,
+      persistentBanner:
+        hiddenCount > 0
+          ? `${hiddenCount} hidden by active personal filter(s) (RFC9-13 — truth encodings unchanged)`
+          : null,
+    },
+  };
 }
 
 function buildImportDegreeMaps(files: readonly OrrerySnapshotFile[]): {
@@ -312,22 +402,46 @@ function buildImportDegreeMaps(files: readonly OrrerySnapshotFile[]): {
 function buildHomeDistricts(
   capabilities: readonly OrreryCapability[],
   files: readonly OrrerySnapshotFile[],
-): { readonly specs: readonly DistrictSpec[]; readonly sharedContributionByCap: ReadonlyMap<string, number> } {
+): {
+  readonly specs: readonly DistrictSpec[];
+  readonly distinctMembersByCap: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly sharedContributionByCap: ReadonlyMap<string, number>;
+} {
   const sortedCaps = [...capabilities].sort((a, b) => cmp(a.id, b.id));
-  const capById = new Map(sortedCaps.map((c) => [c.id, c]));
+  const activeAdoptedCaps = sortedCaps.filter(
+    (c) => c.adoptionState !== 'unadopted-draft' && c.lifecycle !== 'retired',
+  );
+  const unadoptedCaps = sortedCaps.filter((c) => c.adoptionState === 'unadopted-draft');
+  const retiredCaps = sortedCaps.filter((c) => c.adoptionState !== 'unadopted-draft' && c.lifecycle === 'retired');
+
+  const activeCapById = new Map(activeAdoptedCaps.map((c) => [c.id, c]));
+  const unadoptedCapIds = new Set(unadoptedCaps.map((c) => c.id));
   const buckets = new Map<string, DistrictMember[]>();
-  const sharedContributionByCap = new Map<string, number>();
-  for (const cap of sortedCaps) {
+  const distinctMembersByCap = new Map<string, Set<string>>();
+  const sharedMembersByCap = new Map<string, Set<string>>();
+  for (const cap of activeAdoptedCaps) {
     buckets.set(`district:cap:${cap.id}`, []);
-    sharedContributionByCap.set(cap.id, 0);
+    distinctMembersByCap.set(cap.id, new Set());
+    sharedMembersByCap.set(cap.id, new Set());
   }
 
   const sharedMembers: DistrictMember[] = [];
+  const placementUndeclaredMembers: DistrictMember[] = [];
+  const contradictionMembers: DistrictMember[] = [];
   const unmappedMembers: DistrictMember[] = [];
   const docMembers: DistrictMember[] = [];
   const vaultMembers: DistrictMember[] = [];
 
-  for (const file of files) {
+  // Sort by stable file.id (not file.path) so mapping-preserving refactors never reorder Home Geography parcels (RFC9-14/15/17).
+  const homeOrderedFiles = [...files].sort((a, b) => cmp(a.id, b.id));
+
+  for (const file of homeOrderedFiles) {
+    const baseHints: readonly (InferredCapabilityHint & { readonly hatched: true })[] = [
+      ...(file.inferredCapabilityHints ?? []),
+    ]
+      .sort((a, b) => cmp(a.capabilityId, b.capabilityId) || cmp(a.provenance, b.provenance))
+      .map((h) => ({ ...h, hatched: true as const }));
+
     if (file.resourceKind === 'vault') {
       vaultMembers.push({
         file,
@@ -335,14 +449,45 @@ function buildHomeDistricts(
         mappingSource: file.mappingSource ?? 'unmapped',
         epistemicLabel: 'observed',
         unknownReason: null,
+        ...(baseHints.length > 0 ? { inferredHints: baseHints } : {}),
       });
       continue;
     }
 
-    const declaredCaps = [...new Set(file.capabilityIds)].filter((id) => capById.has(id)).sort(cmp);
+    // RFC9-5: LLM-inferred draft mappings NEVER anchor placement; annotate hatched with provenance in unmapped.
+    if (file.mappingSource === 'llm-draft') {
+      const llmHints: (InferredCapabilityHint & { readonly hatched: true })[] = [
+        ...baseHints,
+        ...[...new Set(file.capabilityIds)]
+          .sort(cmp)
+          .map((cid) => ({ capabilityId: cid, provenance: 'llm-draft (non-anchoring; RFC9-5)', hatched: true as const })),
+      ];
+      unmappedMembers.push({
+        file,
+        placementKind: 'unmapped-path-derived',
+        mappingSource: 'llm-draft',
+        epistemicLabel: 'unknown',
+        unknownReason: 'missing-declaration',
+        ...(llmHints.length > 0 ? { inferredHints: llmHints } : {}),
+        resolutionRoute: `adopt:mapping:${file.id}`,
+      });
+      continue;
+    }
+
+    const declaredCaps = [...new Set(file.capabilityIds)].filter((id) => activeCapById.has(id)).sort(cmp);
+    const unadoptedRefs = [...new Set(file.capabilityIds)].filter((id) => unadoptedCapIds.has(id)).sort(cmp);
     const placements = [...new Set(file.declaredPlacements ?? [])].sort(cmp);
     const mappingSource: MappingSourceKind =
       file.mappingSource ?? (declaredCaps.length > 0 ? 'declared-map' : 'unmapped');
+
+    const combinedHints: readonly (InferredCapabilityHint & { readonly hatched: true })[] = [
+      ...baseHints,
+      ...unadoptedRefs.map((cid) => ({
+        capabilityId: cid,
+        provenance: 'unadopted-draft capability (non-anchoring until VIS-4 adoption; RFC9-5)',
+        hatched: true as const,
+      })),
+    ];
 
     if (declaredCaps.length === 0) {
       if (isCivicKind(file.resourceKind)) {
@@ -352,6 +497,7 @@ function buildHomeDistricts(
           mappingSource,
           epistemicLabel: 'observed',
           unknownReason: null,
+          ...(combinedHints.length > 0 ? { inferredHints: combinedHints } : {}),
         });
       } else {
         unmappedMembers.push({
@@ -360,75 +506,119 @@ function buildHomeDistricts(
           mappingSource: 'unmapped',
           epistemicLabel: 'unknown',
           unknownReason: 'missing-declaration',
+          ...(combinedHints.length > 0 ? { inferredHints: combinedHints } : {}),
+          resolutionRoute: `declare:mapping:${file.id}`,
         });
       }
       continue;
     }
 
+    // RFC9-5: `declared-only` anchors home address while keeping unverified satisfaction marked Unknown.
+    const isDeclaredOnly = mappingSource === 'declared-only';
+    const anchoredEpistemic: EpistemicLabel = isDeclaredOnly ? 'unknown' : 'observed';
+    const anchoredReason: UnknownReason | null = isDeclaredOnly ? 'missing-evidence' : null;
+
     if (declaredCaps.length === 1) {
       const capId = declaredCaps[0]!;
+      distinctMembersByCap.get(capId)!.add(file.id);
       buckets.get(`district:cap:${capId}`)!.push({
         file,
         placementKind: isCivicKind(file.resourceKind) ? 'resource-civic' : 'capability-home',
         mappingSource,
-        epistemicLabel: 'observed',
-        unknownReason: null,
+        epistemicLabel: anchoredEpistemic,
+        unknownReason: anchoredReason,
+        ...(combinedHints.length > 0 ? { inferredHints: combinedHints } : {}),
+        ...(isDeclaredOnly ? { resolutionRoute: `verify:declared-only:${file.id}` } : {}),
       });
       continue;
     }
 
-    // Multi-capability component (RFC9-19, RFC9-20, RFC9-21): count contribution in every referenced capability.
-    for (const capId of declaredCaps) {
-      sharedContributionByCap.set(capId, (sharedContributionByCap.get(capId) ?? 0) + 1);
-    }
-
-    if (placements.length === 0) {
-      sharedMembers.push({
-        file,
-        placementKind: 'placement-undeclared',
-        mappingSource,
-        epistemicLabel: 'unknown',
-        unknownReason: 'missing-declaration',
-      });
-    } else if (placements.length > 1) {
-      sharedMembers.push({
+    // RFC9-20: Competing `placed_in` declarations render as Contradiction (Unknown-placed)
+    // and are counted in NEITHER candidate district!
+    if (placements.length > 1) {
+      contradictionMembers.push({
         file,
         placementKind: 'unknown-placed-contradiction',
         mappingSource,
         epistemicLabel: 'unknown',
         unknownReason: 'contradicted-pending-adjudication',
+        conflictMarker: true,
+        adjudicationRoute: `adjudicate:placement:${file.id}`,
+        resolutionRoute: `adjudicate:placement:${file.id}`,
+        ...(combinedHints.length > 0 ? { inferredHints: combinedHints } : {}),
+      });
+      continue;
+    }
+
+    // Valid multi-capability membership (RFC9-19, RFC9-21): record distinct contribution in every participating capability.
+    for (const capId of declaredCaps) {
+      distinctMembersByCap.get(capId)!.add(file.id);
+      sharedMembersByCap.get(capId)!.add(file.id);
+    }
+
+    if (placements.length === 0) {
+      placementUndeclaredMembers.push({
+        file,
+        placementKind: 'placement-undeclared',
+        mappingSource,
+        epistemicLabel: 'unknown',
+        unknownReason: 'missing-declaration',
+        resolutionRoute: `declare:placement:${file.id}`,
+        ...(combinedHints.length > 0 ? { inferredHints: combinedHints } : {}),
       });
     } else if (placements[0] === 'shared-infrastructure') {
       sharedMembers.push({
         file,
         placementKind: 'shared-infrastructure',
         mappingSource,
-        epistemicLabel: 'observed',
-        unknownReason: null,
+        epistemicLabel: anchoredEpistemic,
+        unknownReason: anchoredReason,
+        ...(combinedHints.length > 0 ? { inferredHints: combinedHints } : {}),
       });
-    } else if (capById.has(placements[0]!)) {
-      buckets.get(`district:cap:${placements[0]!}`)!.push({
+    } else if (activeCapById.has(placements[0]!)) {
+      const primaryCapId = placements[0]!;
+      const presenceLinks: PresenceLinkMarker[] = declaredCaps
+        .filter((cid) => cid !== primaryCapId)
+        .map((cid) => ({
+          capabilityId: cid,
+          districtId: `district:cap:${cid}`,
+          kernelSelectionId: `bldg:${file.id}`,
+          nonClone: true as const,
+        }));
+      buckets.get(`district:cap:${primaryCapId}`)!.push({
         file,
         placementKind: isCivicKind(file.resourceKind) ? 'resource-civic' : 'capability-home',
         mappingSource,
-        epistemicLabel: 'observed',
-        unknownReason: null,
+        epistemicLabel: anchoredEpistemic,
+        unknownReason: anchoredReason,
+        presenceLinks,
+        ...(combinedHints.length > 0 ? { inferredHints: combinedHints } : {}),
       });
     } else {
-      sharedMembers.push({
+      placementUndeclaredMembers.push({
         file,
         placementKind: 'placement-undeclared',
         mappingSource,
         epistemicLabel: 'unknown',
         unknownReason: 'missing-declaration',
+        resolutionRoute: `declare:placement:${file.id}`,
+        ...(combinedHints.length > 0 ? { inferredHints: combinedHints } : {}),
       });
     }
   }
 
   const specs: DistrictSpec[] = [];
-  for (const cap of sortedCaps) {
+  for (const cap of activeAdoptedCaps) {
     const id = `district:cap:${cap.id}`;
-    const members = buckets.get(id)!;
+    const rawMembers = buckets.get(id)!;
+    // Order by declared componentBlock order (RFC9-4) then stable file.id.
+    const blockOrder = new Map((cap.componentBlocks ?? []).map((blk, i) => [blk.id, i]));
+    const members = [...rawMembers].sort((a, b) => {
+      const ba = a.file.componentBlockId ? (blockOrder.get(a.file.componentBlockId) ?? Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+      const bb = b.file.componentBlockId ? (blockOrder.get(b.file.componentBlockId) ?? Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+      if (ba !== bb) return ba - bb;
+      return cmp(a.file.id, b.file.id);
+    });
     const codeMemberCount = members.filter((m) => m.file.resourceKind === 'code').length;
     const vacantSpec = codeMemberCount === 0;
     specs.push({
@@ -438,10 +628,37 @@ function buildHomeDistricts(
       capabilityId: cap.id,
       annexOf: null,
       vacantSpec,
+      ...(cap.componentBlocks ? { componentBlockDecls: cap.componentBlocks } : {}),
       placementNote: vacantSpec
         ? `Declared capability with zero mapped code modules (${cap.declaredBy}) — marked Unknown vacancy (mapping-coverage-absent, RFC9-27/39).`
         : `Declared capability district (${cap.declaredBy}).`,
       members,
+    });
+  }
+  for (const cap of retiredCaps) {
+    specs.push({
+      id: `district:cap:${cap.id}`,
+      label: `${cap.name} (Retired)`,
+      kind: 'retired-ghost',
+      capabilityId: cap.id,
+      annexOf: null,
+      vacantSpec: false,
+      retired: true,
+      placementNote: `Retired capability ghost (${cap.declaredBy}; RFC9-6 / RFC6-11).`,
+      members: [],
+    });
+  }
+  for (const cap of unadoptedCaps) {
+    specs.push({
+      id: `district:unadopted:${cap.id}`,
+      label: `${cap.name} (unadopted)`,
+      kind: 'unadopted-draft',
+      capabilityId: cap.id,
+      annexOf: null,
+      vacantSpec: false,
+      unadopted: true,
+      placementNote: `Unadopted capability draft (${cap.declaredBy}) — renders proposed with "unadopted" plate and anchors nothing until VIS-4 adoption (RFC9-5).`,
+      members: [],
     });
   }
   if (sharedMembers.length > 0) {
@@ -452,8 +669,34 @@ function buildHomeDistricts(
       capabilityId: null,
       annexOf: null,
       vacantSpec: false,
-      placementNote: 'Multi-capability components (RFC9-19/20/21); undeclared or competing placements disclose Unknown.',
+      placementNote: 'Multi-capability components explicitly declared in shared-infrastructure (RFC9-19/21).',
       members: sharedMembers,
+    });
+  }
+  if (placementUndeclaredMembers.length > 0) {
+    specs.push({
+      id: 'district:placement-undeclared',
+      label: 'Placement Undeclared (Unknown)',
+      kind: 'placement-undeclared',
+      capabilityId: null,
+      annexOf: null,
+      vacantSpec: false,
+      placementNote: 'Multi-capability components lacking an explicit placement declaration (missing-declaration, no heuristic tie-break; RFC9-20).',
+      members: placementUndeclaredMembers,
+    });
+  }
+  if (contradictionMembers.length > 0) {
+    specs.push({
+      id: 'district:unknown-placed-contradictions',
+      label: 'Contradictions (Unknown-Placed)',
+      kind: 'contradiction',
+      capabilityId: null,
+      annexOf: null,
+      vacantSpec: false,
+      conflictMarker: true,
+      adjudicationRoute: 'adjudicate:placement-contradictions',
+      placementNote: 'Multi-capability components with competing placed_in declarations — Unknown-placed Contradiction counted in neither candidate district (RFC9-20).',
+      members: contradictionMembers,
     });
   }
   if (docMembers.length > 0) {
@@ -492,7 +735,11 @@ function buildHomeDistricts(
       members: unmappedMembers,
     });
   }
-  return { specs, sharedContributionByCap };
+  const sharedContributionByCap = new Map<string, number>();
+  for (const [capId, set] of sharedMembersByCap.entries()) {
+    sharedContributionByCap.set(capId, set.size);
+  }
+  return { specs, distinctMembersByCap, sharedContributionByCap };
 }
 
 function buildLocDistricts(files: readonly OrrerySnapshotFile[]): readonly DistrictSpec[] {
@@ -1075,6 +1322,162 @@ function buildDirectoryAnatomyDistricts(files: readonly OrrerySnapshotFile[]): r
   return zones;
 }
 
+/**
+ * RFC9-19(a): Component / architecture analytical plane projecting every
+ * multi-capability component with full multi-capability edges to all
+ * participating capabilities, distinct from Home Geography.
+ */
+function buildComponentArchitectureDistricts(
+  capabilities: readonly OrreryCapability[],
+  files: readonly OrrerySnapshotFile[],
+): readonly DistrictSpec[] {
+  const activeCaps = [...capabilities]
+    .filter((c) => c.adoptionState !== 'unadopted-draft' && c.lifecycle !== 'retired')
+    .sort((a, b) => cmp(a.id, b.id));
+  const capById = new Map(activeCaps.map((c) => [c.id, c]));
+  const buckets = new Map<string, DistrictMember[]>();
+  for (const cap of activeCaps) {
+    buckets.set(`district:cap:${cap.id}`, []);
+  }
+
+  const multiCapMembers: DistrictMember[] = [];
+  const unmapped: DistrictMember[] = [];
+  const docs: DistrictMember[] = [];
+  const vaults: DistrictMember[] = [];
+
+  for (const file of files) {
+    if (file.resourceKind === 'vault') {
+      vaults.push({
+        file,
+        placementKind: 'vault-corpus',
+        mappingSource: file.mappingSource ?? 'unmapped',
+        epistemicLabel: 'observed',
+        unknownReason: null,
+      });
+      continue;
+    }
+    const caps = [...new Set(file.capabilityIds)].filter((id) => capById.has(id)).sort(cmp);
+    const placements = [...new Set(file.declaredPlacements ?? [])].sort(cmp);
+    const mappingSource = file.mappingSource ?? (caps.length > 0 ? 'declared-map' : 'unmapped');
+
+    if (caps.length > 1) {
+      const isConflict = placements.length > 1;
+      const isUndeclared = placements.length === 0;
+      multiCapMembers.push({
+        file,
+        placementKind: isConflict
+          ? 'unknown-placed-contradiction'
+          : isUndeclared
+            ? 'placement-undeclared'
+            : 'analytical-cluster',
+        mappingSource,
+        epistemicLabel: isConflict || isUndeclared ? 'unknown' : 'observed',
+        unknownReason: isConflict
+          ? 'contradicted-pending-adjudication'
+          : isUndeclared
+            ? 'missing-declaration'
+            : null,
+        conflictMarker: isConflict,
+        adjudicationRoute: isConflict ? `adjudicate:placement:${file.id}` : null,
+      });
+      continue;
+    }
+
+    if (caps.length === 1) {
+      buckets.get(`district:cap:${caps[0]!}`)!.push({
+        file,
+        placementKind: 'analytical-cluster',
+        mappingSource,
+        epistemicLabel: mappingSource === 'declared-only' ? 'unknown' : 'observed',
+        unknownReason: mappingSource === 'declared-only' ? 'missing-evidence' : null,
+      });
+      continue;
+    }
+
+    if (isCivicKind(file.resourceKind)) {
+      docs.push({
+        file,
+        placementKind: 'resource-civic',
+        mappingSource,
+        epistemicLabel: 'observed',
+        unknownReason: null,
+      });
+    } else {
+      unmapped.push({
+        file,
+        placementKind: 'unmapped-path-derived',
+        mappingSource: 'unmapped',
+        epistemicLabel: 'unknown',
+        unknownReason: 'missing-declaration',
+      });
+    }
+  }
+
+  const zones: DistrictSpec[] = [];
+  if (multiCapMembers.length > 0) {
+    zones.push({
+      id: 'zone:component:multi-capability',
+      label: 'Multi-Capability Components',
+      kind: 'analytical-zone',
+      capabilityId: null,
+      annexOf: null,
+      vacantSpec: false,
+      placementNote: 'Analytical plane (RFC9-19(a)): all multi-capability components with explicit edges to every participating capability.',
+      members: multiCapMembers.sort((a, b) => cmp(a.file.id, b.file.id)),
+    });
+  }
+  for (const cap of activeCaps) {
+    const members = buckets.get(`district:cap:${cap.id}`)!;
+    zones.push({
+      id: `district:cap:${cap.id}`,
+      label: cap.name,
+      kind: 'capability',
+      capabilityId: cap.id,
+      annexOf: null,
+      vacantSpec: members.filter((m) => m.file.resourceKind === 'code').length === 0,
+      placementNote: `Component/architecture analytical plane capability group (${cap.declaredBy}).`,
+      members: members.sort((a, b) => cmp(a.file.id, b.file.id)),
+    });
+  }
+  if (docs.length > 0) {
+    zones.push({
+      id: 'zone:component:docs',
+      label: 'Docs & Ontologies',
+      kind: 'docs',
+      capabilityId: null,
+      annexOf: null,
+      vacantSpec: false,
+      placementNote: 'Optional non-code documentation files (RFC9-11(a)).',
+      members: docs,
+    });
+  }
+  if (vaults.length > 0) {
+    zones.push({
+      id: 'zone:component:vaults',
+      label: 'Collapsed Vaults',
+      kind: 'vault',
+      capabilityId: null,
+      annexOf: null,
+      vacantSpec: false,
+      placementNote: 'Bulk fixtures and datasets collapsed with exact counts (RFC9-42/43).',
+      members: vaults,
+    });
+  }
+  if (unmapped.length > 0) {
+    zones.push({
+      id: 'zone:component:unmapped',
+      label: 'Unmapped (Unknown)',
+      kind: 'unmapped',
+      capabilityId: null,
+      annexOf: null,
+      vacantSpec: false,
+      placementNote: 'Code modules lacking a declared capability (RFC9-44).',
+      members: unmapped,
+    });
+  }
+  return zones;
+}
+
 interface PlacedDistrict {
   readonly spec: DistrictSpec;
   readonly cols: number;
@@ -1215,14 +1618,24 @@ function packShelfDistricts(
  *   deterministic outer-frontier Annex Blocks (`districtId#annex-1`), and newly added
  *   districts append on the outer frontier without ever shifting a single existing coordinate.
  */
+function capacityForPinnedEntry(entry: LayoutBaselineEntry): { readonly fitRows: number; readonly capacity: number } {
+  let fitRows = 1;
+  while (round3(gridExtent(fitRows + 1) + DISTRICT_PAD * 2) <= entry.reservedDepth + 0.001) {
+    fitRows += 1;
+  }
+  return { fitRows, capacity: Math.max(1, entry.cols * fitRows) };
+}
+
+const ANNEX_MAX_PARCELS = 24;
+
 function placeHomeDistricts(
   specs: readonly DistrictSpec[],
   capabilities: readonly OrreryCapability[],
   baseline?: LayoutBaseline,
 ): readonly PlacedDistrict[] {
   if (baseline === undefined) {
-    const capSpecs = specs.filter((s) => s.kind === 'capability');
-    const perimeterSpecs = specs.filter((s) => s.kind !== 'capability');
+    const capSpecs = specs.filter((s) => s.kind === 'capability' || s.kind === 'retired-ghost');
+    const perimeterSpecs = specs.filter((s) => s.kind !== 'capability' && s.kind !== 'retired-ghost');
     const orderedCaps = orderCapabilitiesByDependency(capSpecs, capabilities);
     const placedCaps = packShelfDistricts(orderedCaps, true, 0);
     const capMaxZ = placedCaps.reduce((m, d) => Math.max(m, d.z + d.depth), 0);
@@ -1236,6 +1649,22 @@ function placeHomeDistricts(
   const placed: PlacedDistrict[] = [];
   const frontierQueue: DistrictSpec[] = [];
 
+  // Index existing baseline annexes per parent district (`districtId#annex-N`) so multi-round appends stay pinned.
+  const annexesByParent = new Map<string, { readonly index: number; readonly entry: LayoutBaselineEntry }[]>();
+  for (const entry of baseline.districts) {
+    const m = /^(.+)#annex-(\d+)$/u.exec(entry.districtId);
+    if (m) {
+      const parentId = m[1]!;
+      const idx = Number.parseInt(m[2]!, 10);
+      const list = annexesByParent.get(parentId) ?? [];
+      list.push({ index: idx, entry });
+      annexesByParent.set(parentId, list);
+    }
+  }
+  for (const list of annexesByParent.values()) {
+    list.sort((a, b) => a.index - b.index);
+  }
+
   // Compute safe outer-frontier baseline below every pinned/retired district.
   const maxPinnedZ = baseline.districts.reduce((m, e) => Math.max(m, e.z + e.reservedDepth), 0);
   const maxPinnedX = Math.max(24, baseline.districts.reduce((m, e) => Math.max(m, e.x + e.reservedWidth), 0));
@@ -1247,51 +1676,105 @@ function placeHomeDistricts(
       continue;
     }
 
-    // Preserve exact parcel order for baseline files; append new files strictly after them (RFC9-15).
+    const existingAnnexes = annexesByParent.get(spec.id) ?? [];
     const memberById = new Map(spec.members.map((m) => [m.file.id, m]));
-    const ordered: DistrictMember[] = [];
     const used = new Set<string>();
+
+    // First, place baseline-pinned files into their exact pinned main district & existing pinned annexes.
+    const mainCap = capacityForPinnedEntry(pinned);
+    const mainOrdered: DistrictMember[] = [];
     for (const fid of pinned.parcelOrder) {
       const m = memberById.get(fid);
       if (m !== undefined) {
-        ordered.push(m);
+        mainOrdered.push(m);
         used.add(fid);
       }
     }
-    const added = spec.members.filter((m) => !used.has(m.file.id)).sort((a, b) => cmp(a.file.path, b.file.path));
-    ordered.push(...added);
 
-    // Calculate max slots that fit strictly inside pinned reservedDepth without moving any neighbor.
-    let fitRows = 1;
-    while (round3(gridExtent(fitRows + 1) + DISTRICT_PAD * 2) <= pinned.reservedDepth + 0.001) {
-      fitRows += 1;
+    const annexOrderedList: { readonly index: number; readonly entry: LayoutBaselineEntry; readonly members: DistrictMember[]; readonly fitRows: number; readonly capacity: number }[] = [];
+    for (const ax of existingAnnexes) {
+      const axCap = capacityForPinnedEntry(ax.entry);
+      const axMembers: DistrictMember[] = [];
+      for (const fid of ax.entry.parcelOrder) {
+        const m = memberById.get(fid);
+        if (m !== undefined && !used.has(fid)) {
+          axMembers.push(m);
+          used.add(fid);
+        }
+      }
+      annexOrderedList.push({
+        index: ax.index,
+        entry: ax.entry,
+        members: axMembers,
+        fitRows: axCap.fitRows,
+        capacity: axCap.capacity,
+      });
     }
-    const capacity = Math.max(1, pinned.cols * fitRows);
-    const inside = ordered.slice(0, capacity);
-    const overflow = ordered.slice(capacity);
+
+    // Newly added files sort strictly by stable file.id (refactor-proof; RFC9-15/17).
+    const added = spec.members.filter((m) => !used.has(m.file.id)).sort((a, b) => cmp(a.file.id, b.file.id));
+    let remaining = [...added];
+
+    // Fill free slots in the pinned main district, then existing pinned annexes.
+    const mainFree = Math.max(0, mainCap.capacity - mainOrdered.length);
+    if (mainFree > 0 && remaining.length > 0) {
+      mainOrdered.push(...remaining.slice(0, mainFree));
+      remaining = remaining.slice(mainFree);
+    }
 
     placed.push({
-      spec: { ...spec, members: inside },
+      spec: { ...spec, members: mainOrdered },
       cols: pinned.cols,
-      rows: fitRows,
+      rows: mainCap.fitRows,
       width: pinned.reservedWidth,
       depth: pinned.reservedDepth,
       x: pinned.x,
       z: pinned.z,
-      orderedMembers: inside,
+      orderedMembers: mainOrdered,
     });
 
-    if (overflow.length > 0) {
+    for (const ax of annexOrderedList) {
+      const free = Math.max(0, ax.capacity - ax.members.length);
+      if (free > 0 && remaining.length > 0) {
+        ax.members.push(...remaining.slice(0, free));
+        remaining = remaining.slice(free);
+      }
+      placed.push({
+        spec: {
+          ...spec,
+          id: ax.entry.districtId,
+          label: `${spec.label} (Annex ${ax.index})`,
+          annexOf: spec.id,
+          vacantSpec: false,
+          placementNote: `Outer-frontier Annex Block ${ax.index} for ${spec.label} (RFC9-17): preserves existing neighbor coordinates within layout version.`,
+          members: ax.members,
+        },
+        cols: ax.entry.cols,
+        rows: ax.fitRows,
+        width: ax.entry.reservedWidth,
+        depth: ax.entry.reservedDepth,
+        x: ax.entry.x,
+        z: ax.entry.z,
+        orderedMembers: ax.members,
+      });
+    }
+
+    // Spawn unbounded outer-frontier Annex Blocks (#annex-N) for any remaining overflow (RFC9-17).
+    let nextAnnexIndex = existingAnnexes.length > 0 ? existingAnnexes[existingAnnexes.length - 1]!.index + 1 : 1;
+    while (remaining.length > 0) {
+      const chunk = remaining.slice(0, ANNEX_MAX_PARCELS);
+      remaining = remaining.slice(ANNEX_MAX_PARCELS);
       frontierQueue.push({
-        id: `${spec.id}#annex-1`,
-        label: `${spec.label} (Annex 1)`,
+        id: `${spec.id}#annex-${nextAnnexIndex}`,
+        label: `${spec.label} (Annex ${nextAnnexIndex})`,
         kind: spec.kind,
         capabilityId: spec.capabilityId,
         annexOf: spec.id,
         vacantSpec: false,
-        placementNote: `Outer-frontier Annex Block for ${spec.label} (RFC9-17): preserves existing neighbor coordinates within layout version.`,
-        members: overflow,
+        placementNote: `Outer-frontier Annex Block ${nextAnnexIndex} for ${spec.label} (RFC9-17): preserves existing neighbor coordinates within layout version.`,
+        members: chunk,
       });
+      nextAnnexIndex += 1;
     }
   }
 
@@ -1708,7 +2191,10 @@ function buildMunicipalRoads(placedDistricts: readonly PlacedDistrict[]): CityRo
   return roads;
 }
 
-export function captureLayoutBaseline(projection: CityProjection): LayoutBaseline {
+export function captureLayoutBaseline(
+  projection: CityProjection,
+  meta?: { readonly adoptionRef?: string },
+): LayoutBaseline {
   if (!projection.isHomeGeography) {
     throw new Error('RFC9-14(a): layout baselines may only be captured from home geography');
   }
@@ -1721,7 +2207,9 @@ export function captureLayoutBaseline(projection: CityProjection): LayoutBaselin
   const districts: LayoutBaselineEntry[] = [...projection.districts]
     .sort((a, b) => cmp(a.id, b.id))
     .map((d) => {
-      const members = (buildingsByDistrict.get(d.id) ?? []).sort((a, b) => a.z - b.z || a.x - b.x || cmp(a.path, b.path));
+      const members = (buildingsByDistrict.get(d.id) ?? []).sort(
+        (a, b) => a.z - b.z || a.x - b.x || cmp(a.fileId, b.fileId),
+      );
       return {
         districtId: d.id,
         x: d.x,
@@ -1732,10 +2220,27 @@ export function captureLayoutBaseline(projection: CityProjection): LayoutBaselin
         parcelOrder: members.map((m) => m.fileId),
       };
     });
+  const retiredDistrictIds = projection.districts
+    .filter((d) => d.retired === true)
+    .map((d) => d.id)
+    .sort(cmp);
   const frontierNextZ = round3(projection.districts.reduce((m, d) => Math.max(m, d.z + d.depth), 0) + AVENUE_GAP * 1.4);
+  const baselineDigest = sha256Hex(JSON.stringify({ layoutVersion: projection.layoutVersion, districts }));
+  const declarationsDigest = sha256Hex(
+    JSON.stringify(
+      projection.districts
+        .filter((d) => d.capabilityId !== null && d.annexOf === null)
+        .map((d) => d.capabilityId)
+        .sort(),
+    ),
+  );
   return {
     layoutVersion: projection.layoutVersion,
+    baselineDigest,
+    declarationsDigest,
+    ...(meta?.adoptionRef ? { adoptionRef: meta.adoptionRef } : {}),
     districts,
+    ...(retiredDistrictIds.length > 0 ? { retiredDistrictIds } : {}),
     frontierNextZ,
   };
 }
@@ -1824,21 +2329,28 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
   const includeTests = options.includeTests ?? false;
   const includeVaults = options.includeVaults ?? true;
   const layoutVersion = options.layoutVersion ?? 'orrery-grid-v2';
+  const suppressedDeclaredDependencyRegions = [...new Set(options.suppressDeclaredDependencyRegions ?? [])].sort(cmp);
 
   const channelSpec = resolveViewChannels(viewId, lensId ?? 'architecture');
   const heightEntry = requireRegisteredChannel(channelSpec.heightChannelId);
   const colorEntry = requireRegisteredChannel(channelSpec.colorChannelId);
   const proximityEntry = requireRegisteredChannel(channelSpec.proximityChannelId);
-  const legend = generateLegend(viewId, lensId, includeDocs || includeVaults);
+  const legend = generateLegend(viewId, lensId, includeDocs || includeVaults, {
+    suppressDeclaredDependencyRegions: suppressedDeclaredDependencyRegions,
+  });
 
-  const files = filterFiles(snapshot, includeDocs, includeTests, includeVaults);
-  const { outCount, inCount, adjacency } = buildImportDegreeMaps(files);
+  const structuralFiles = selectStructuralFiles(snapshot, includeDocs, includeTests, includeVaults);
+  // RFC9-13: compute import degrees before personal filters so active personal filters never alter visible truth encodings.
+  const { outCount, inCount, adjacency } = buildImportDegreeMaps(structuralFiles);
+  const { files, hiddenItems } = applyPersonalFilters(structuralFiles, options.activeFilters);
 
+  let distinctMembersByCap: ReadonlyMap<string, ReadonlySet<string>> = new Map();
   let sharedContributionByCap: ReadonlyMap<string, number> = new Map();
   let districtSpecs: readonly DistrictSpec[];
   if (viewId === 'home-capability') {
     const home = buildHomeDistricts(snapshot.capabilities, files);
     districtSpecs = home.specs;
+    distinctMembersByCap = home.distinctMembersByCap;
     sharedContributionByCap = home.sharedContributionByCap;
   } else if (viewId === 'lines-of-code') {
     districtSpecs = buildLocDistricts(files);
@@ -1846,6 +2358,8 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
     districtSpecs = buildMaturityDistricts(files, snapshot.selfObservation);
   } else if (viewId === 'directory-anatomy') {
     districtSpecs = buildDirectoryAnatomyDistricts(files);
+  } else if (viewId === 'component-architecture') {
+    districtSpecs = buildComponentArchitectureDistricts(snapshot.capabilities, files);
   } else {
     districtSpecs = buildImportClusterDistricts(files, adjacency);
   }
@@ -2056,6 +2570,8 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         label: shortLabel(member.file.path),
         districtId: pd.spec.id,
         districtLabel: pd.spec.label,
+        ...(member.file.componentBlockId !== undefined ? { componentBlockId: member.file.componentBlockId } : {}),
+        ...(member.file.repositoryId !== undefined ? { repositoryId: member.file.repositoryId } : {}),
         resourceKind: member.file.resourceKind,
         language: member.file.language,
         placementKind: member.placementKind,
@@ -2063,6 +2579,11 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         capabilityIds: [...new Set(member.file.capabilityIds)].sort(cmp),
         specCitations: [...new Set(member.file.specCitations ?? [])].sort(cmp),
         crateOrGroup: deriveCrateOrGroup(member.file),
+        ...(member.inferredHints && member.inferredHints.length > 0 ? { inferredHints: member.inferredHints } : {}),
+        ...(member.presenceLinks && member.presenceLinks.length > 0 ? { presenceLinks: member.presenceLinks } : {}),
+        ...(member.conflictMarker === true ? { conflictMarker: true } : {}),
+        ...(member.adjudicationRoute !== undefined ? { adjudicationRoute: member.adjudicationRoute } : {}),
+        ...(member.resolutionRoute !== undefined ? { resolutionRoute: member.resolutionRoute } : {}),
         x: bx,
         z: bz,
         width: bw,
@@ -2116,6 +2637,24 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
       pd.spec.capabilityId !== null && pd.spec.annexOf === null
         ? (sharedContributionByCap.get(pd.spec.capabilityId) ?? 0)
         : 0;
+    const capDistinctCount =
+      pd.spec.capabilityId !== null && pd.spec.annexOf === null && distinctMembersByCap.has(pd.spec.capabilityId)
+        ? distinctMembersByCap.get(pd.spec.capabilityId)!.size
+        : pd.orderedMembers.length;
+    const sharedDisclosure =
+      capSharedCount > 0 ? `${capSharedCount} shared, counted once at project scope` : null;
+
+    // Build semantic component blocks inside this capability district (RFC9-4).
+    let componentBlocks: DistrictComponentBlock[] | undefined;
+    if (pd.spec.componentBlockDecls && pd.spec.componentBlockDecls.length > 0) {
+      componentBlocks = pd.spec.componentBlockDecls.map((decl) => ({
+        id: decl.id,
+        name: decl.name,
+        buildingIds: pd.orderedMembers
+          .filter((m) => m.file.componentBlockId === decl.id)
+          .map((m) => `bldg:${m.file.id}`),
+      }));
+    }
 
     districts.push({
       id: pd.spec.id,
@@ -2125,17 +2664,24 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
       annexOf: pd.spec.annexOf,
       vacantSpec: pd.spec.vacantSpec,
       ...(pd.reservedFuture === true ? { reservedFuture: true } : {}),
+      ...(pd.spec.unadopted === true ? { unadopted: true } : {}),
+      ...(pd.spec.retired === true ? { retired: true } : {}),
+      ...(pd.spec.conflictMarker === true ? { conflictMarker: true } : {}),
+      ...(pd.spec.adjudicationRoute !== undefined ? { adjudicationRoute: pd.spec.adjudicationRoute } : {}),
+      ...(componentBlocks !== undefined ? { componentBlocks } : {}),
       x: pd.x,
       z: pd.z,
       width: pd.width,
       depth: pd.depth,
       cols: pd.cols,
       buildingCount: pd.orderedMembers.length,
+      memberCount: capDistinctCount,
       observedCount,
       unknownCount: pd.spec.vacantSpec ? 1 : unknownCount,
       docCount,
       vaultCount,
       sharedContributionCount: capSharedCount,
+      sharedDisclosure,
       placementNote: pd.spec.placementNote,
     });
   }
@@ -2152,23 +2698,28 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
       ? activeFixedGrid.roads.map((r) => ({ ...r }))
       : buildMunicipalRoads(placedDistricts);
 
-  // Compute declared-dependency edges & exact RFC9-15(b)(4) backlog via dry-run regeneration oracle (V3).
+  // Compute declared-dependency edges, succeeds identity edges, multi-capability presence edges,
+  // and non-positional observed/execution edges (RFC9-6, RFC9-9, RFC9-9(b), RFC9-15(b)(4), RFC9-19(a)).
   const edges: CityEdge[] = [];
   let depHonored = 0;
   let depRefreshClearable = 0;
   let depStructurallyUnhonorable = 0;
   let depUnknown = 0;
+  const baselineRefLabel = options.layoutBaseline?.baselineDigest
+    ? `layout:${layoutVersion}:${options.layoutBaseline.baselineDigest.slice(0, 12)}`
+    : `layout:${layoutVersion}:fresh`;
 
   if (viewId === 'home-capability') {
     const primaryDistrictByCap = new Map(
-      placedDistricts.filter((d) => d.spec.capabilityId !== null && d.spec.annexOf === null).map((d) => [d.spec.capabilityId!, d]),
+      placedDistricts
+        .filter((d) => d.spec.capabilityId !== null && d.spec.annexOf === null && d.spec.kind === 'capability')
+        .map((d) => [d.spec.capabilityId!, d]),
     );
-    // Dry-run oracle runs only when a baseline is supplied; on fresh layout, any unhonored edge is already structurally unhonorable under this packer.
     const dryRunDistrictByCap =
       options.layoutBaseline !== undefined
         ? new Map(
             placeHomeDistricts(districtSpecs, snapshot.capabilities, undefined)
-              .filter((d) => d.spec.capabilityId !== null && d.spec.annexOf === null)
+              .filter((d) => d.spec.capabilityId !== null && d.spec.annexOf === null && d.spec.kind === 'capability')
               .map((d) => [d.spec.capabilityId!, d]),
           )
         : primaryDistrictByCap;
@@ -2187,6 +2738,8 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
             epistemicLabel: 'unknown',
             positionalState: 'unknown',
             backlogCategory: null,
+            unknownReason: 'missing-declaration',
+            evidencePaths: [cap.declaredBy, baselineRefLabel],
           });
           continue;
         }
@@ -2201,6 +2754,7 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
             epistemicLabel: 'observed',
             positionalState: 'honored',
             backlogCategory: null,
+            evidencePaths: [cap.declaredBy, baselineRefLabel],
           });
         } else {
           const dryFrom = dryRunDistrictByCap.get(cap.id);
@@ -2216,6 +2770,58 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
             epistemicLabel: 'observed',
             positionalState: 'not-honored',
             backlogCategory: clearableOnRefresh ? 'refresh-clearable' : 'structurally-unhonorable',
+            evidencePaths: [cap.declaredBy, baselineRefLabel],
+          });
+        }
+      }
+    }
+
+    // RFC9-6: Split and merge predecessor -> successor `succeeds` edges.
+    for (const cap of [...snapshot.capabilities].sort((a, b) => cmp(a.id, b.id))) {
+      for (const predId of [...new Set(cap.succeeds ?? [])].sort(cmp)) {
+        edges.push({
+          id: `edge:succeeds:${cap.id}->${predId}`,
+          fromId: `district:cap:${cap.id}`,
+          toId: `district:cap:${predId}`,
+          relation: 'succeeds',
+          epistemicLabel: 'observed',
+          evidencePaths: [cap.declaredBy],
+          nonPositionalOnly: true,
+        });
+      }
+    }
+
+    // RFC9-19: Non-clone presence links from primary-capability shared components to other participating districts.
+    for (const b of buildings) {
+      for (const link of b.presenceLinks ?? []) {
+        edges.push({
+          id: `edge:presence:${b.id}->${link.districtId}`,
+          fromId: b.id,
+          toId: link.districtId,
+          relation: 'multi-capability-presence',
+          epistemicLabel: 'observed',
+          nonPositionalOnly: true,
+        });
+      }
+    }
+  }
+
+  // RFC9-19(a): Component / architecture analytical plane emits full multi-capability edges for ALL multi-capability components.
+  if (viewId === 'component-architecture') {
+    const capDistrictIds = new Set(districts.filter((d) => d.capabilityId !== null).map((d) => d.id));
+    for (const b of buildings) {
+      if (b.capabilityIds.length > 1) {
+        for (const capId of b.capabilityIds) {
+          const targetDistrictId = `district:cap:${capId}`;
+          if (!capDistrictIds.has(targetDistrictId)) continue;
+          edges.push({
+            id: `edge:component-cap:${b.id}->${targetDistrictId}`,
+            fromId: b.id,
+            toId: targetDistrictId,
+            relation: 'multi-capability-presence',
+            epistemicLabel: b.epistemicLabel === 'unknown' ? 'unknown' : 'observed',
+            ...(b.unknownReason ? { unknownReason: b.unknownReason } : {}),
+            nonPositionalOnly: true,
           });
         }
       }
@@ -2235,8 +2841,46 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         toId: toB.id,
         relation: 'observed-import',
         epistemicLabel: 'observed',
+        nonPositionalOnly: true,
       });
     }
+    for (const targetPath of [...new Set(file.structurallyRelatedTo ?? [])].sort(cmp)) {
+      if (targetPath === file.path) continue;
+      const toB = buildingByPath.get(targetPath);
+      if (toB === undefined) continue;
+      edges.push({
+        id: `edge:struct:${fromB.id}->${toB.id}`,
+        fromId: fromB.id,
+        toId: toB.id,
+        relation: 'structurally-related',
+        epistemicLabel: 'observed',
+        nonPositionalOnly: true,
+      });
+    }
+    for (const targetPath of [...new Set(file.executionDependsOn ?? [])].sort(cmp)) {
+      if (targetPath === file.path) continue;
+      const toB = buildingByPath.get(targetPath);
+      if (toB === undefined) continue;
+      edges.push({
+        id: `edge:exec:${fromB.id}->${toB.id}`,
+        fromId: fromB.id,
+        toId: toB.id,
+        relation: 'execution-depends-on',
+        epistemicLabel: 'observed',
+        nonPositionalOnly: true,
+      });
+    }
+  }
+
+  // Optional RFC9-22 repository membership & RFC9-23 trust-authority overlays (never split capabilities).
+  let overlays: ProjectionOverlays | undefined;
+  if (options.overlays?.repositoryMembership || options.overlays?.authorityBoundaries) {
+    overlays = {
+      ...(options.overlays.repositoryMembership
+        ? { repositoryMembership: buildRepositoryOverlay(snapshot, buildings) }
+        : {}),
+      ...(options.overlays.authorityBoundaries ? { authorityBoundaries: buildAuthorityOverlay(snapshot) } : {}),
+    };
   }
 
   // Co-equal tabular rows (RFC9-46) & exact aggregates.
@@ -2306,6 +2950,7 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
       : { present: false, label: 'No secret-excluded artifacts reported in this snapshot.' };
 
   const projectionCore = {
+    surfaceName: MAP_SURFACE_API_NAME,
     viewId,
     viewTitle: channelSpec.viewTitle,
     lensId,
@@ -2322,6 +2967,9 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
     legend,
     aggregates,
     tableRows,
+    hiddenItems,
+    suppressedDeclaredDependencyRegions,
+    ...(overlays !== undefined ? { overlays } : {}),
     secretDisclosure,
   };
 

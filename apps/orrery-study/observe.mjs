@@ -401,6 +401,25 @@ function main() {
     crateRootByName.set(m[1], `core/${m[1]}/src`);
   }
 
+  // Optional refactor-stable adapter identity map (`.syzygy/map/file-identities.json`) so path renames preserve file.id (RFC9-17).
+  const stableIdByPath = new Map();
+  const idMapBuf = blobMap.get('.syzygy/map/file-identities.json');
+  if (idMapBuf) {
+    try {
+      const parsed = JSON.parse(idMapBuf.toString('utf8'));
+      const entries = parsed && typeof parsed === 'object' ? (parsed.byPath ?? parsed) : null;
+      if (entries && typeof entries === 'object') {
+        for (const [p, fid] of Object.entries(entries)) {
+          if (typeof p === 'string' && typeof fid === 'string' && fid.trim()) {
+            stableIdByPath.set(p, fid.trim());
+          }
+        }
+      }
+    } catch {
+      // Malformed optional identity map falls back cleanly to path-hash IDs.
+    }
+  }
+
   // Read openspec/unbuilt list if present.
   const unbuiltSlugs = new Set();
   const unbuiltBuf = blobMap.get('openspec/unbuilt');
@@ -660,7 +679,7 @@ function main() {
     }
 
     files.push({
-      id: `f:${sha256(entry.path).slice(0, 10)}`,
+      id: stableIdByPath.get(entry.path) ?? `f:${sha256(entry.path).slice(0, 10)}`,
       path: entry.path,
       resourceKind: role,
       language: languageForPath(entry.path),
@@ -710,7 +729,8 @@ function main() {
   const salt = `orrery-eval-${shortRev}`;
 
   const snapshot = {
-    schemaVersion: 'orrery-snapshot/1.0',
+    schemaVersion: 'map-snapshot/1.0',
+    surfaceName: 'map',
     projectId: PROJECT_ID,
     projectName: PROJECT_NAME,
     selfObservation: false,

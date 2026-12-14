@@ -146,10 +146,21 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Proximity — Capability home geography (3-line legend)',
     sourceMetric: 'declared.capabilityMembership + declared.dependency',
     unit: 'append-stable urban district grid (RFC9-14/15)',
-    legendSummary: '1) Declared containment (within district boundary). 2) Declared relatedness (rectangular arterial contact, rendered honored/not-honored). 3) Residual adjacency — carries no meaning (RFC9-9(a)).',
+    legendSummary: '1) Declared containment (within district boundary). 2) Declared relatedness, best-effort (rectangular arterial contact, rendered honored/not-honored). 3) Residual adjacency — carries no meaning (RFC9-9(a)).',
     unknownBehavior: 'Unmapped files sit in the dashed Unmapped District (path-derived placement, may move on refactor; RFC9-44)',
     freshnessBehavior: 'Fixed within a layout version (RFC9-15(b)); overflow spawns outer-frontier annex blocks (RFC9-17)',
     evidencePath: 'openspec/ + .syzygy/map/ layout baseline',
+  },
+  'proximity:component-architecture': {
+    id: 'proximity:component-architecture',
+    channel: 'proximity',
+    title: 'Proximity — Component / architecture multi-capability plane',
+    sourceMetric: 'declared.capabilityMembership + multi-capability-presence',
+    unit: 'component/architecture blocks with full multi-capability edges (analytical plane)',
+    legendSummary: 'Renders every multi-capability component with explicit edges to all participating capabilities (RFC9-19(a)). Analytical plane — not Home Geography.',
+    unknownBehavior: 'Unmapped, placement-undeclared, and contradicted components retain explicit Unknown badges',
+    freshnessBehavior: 'Recomputed per evaluation; no cross-evaluation stability promise (RFC9-10)',
+    evidencePath: 'openspec/ + .syzygy/map/ + observed-import-graph',
   },
   'proximity:loc-tiers': {
     id: 'proximity:loc-tiers',
@@ -293,6 +304,17 @@ export function resolveViewChannels(viewId: ViewId, lensId: HomeLensId = 'archit
       proximityChannelId: 'proximity:directory-anatomy',
     };
   }
+  if (viewId === 'component-architecture') {
+    return {
+      viewId,
+      viewTitle: 'Analytical View — Component / Architecture Multi-Capability Plane',
+      isHomeGeography: false,
+      analyticalMarker: 'Analytical plane (not Home Geography): component/architecture view with full multi-capability edges (RFC9-19(a)) — press H for capability Home.',
+      heightChannelId: 'height:coupling-degree',
+      colorChannelId: 'color:architecture-role',
+      proximityChannelId: 'proximity:component-architecture',
+    };
+  }
   return {
     viewId: 'dependency-cluster',
     viewTitle: 'Analytical View — Louvain Import Clusters',
@@ -308,6 +330,7 @@ export function generateLegend(
   viewId: ViewId,
   lensId: HomeLensId | null,
   includeDocs: boolean,
+  options?: { readonly suppressDeclaredDependencyRegions?: readonly string[] },
 ): GeneratedLegend {
   const spec = resolveViewChannels(viewId, lensId ?? 'architecture');
   const ids = [
@@ -317,11 +340,23 @@ export function generateLegend(
     ...(includeDocs ? ['resource-kind:civic-docs'] : []),
     'unknown:first-class',
   ];
+  const suppressedRegions = [...new Set(options?.suppressDeclaredDependencyRegions ?? [])].sort();
+  const entries = ids.map((id) => {
+    const entry = requireRegisteredChannel(id);
+    if (id === 'proximity:capability-home' && suppressedRegions.length > 0) {
+      return {
+        ...entry,
+        legendSummary:
+          `1) Declared containment (within district boundary). 2) Declared relatedness, best-effort (edge channel suppressed for ${suppressedRegions.join(', ')}). 3) Residual adjacency — undecidable at this fidelity (RFC9-9(a)).`,
+      };
+    }
+    return entry;
+  });
   return {
     viewId: spec.viewId,
     lensId: spec.isHomeGeography ? (lensId ?? 'architecture') : null,
     isHomeGeography: spec.isHomeGeography,
     analyticalMarker: spec.analyticalMarker,
-    entries: ids.map(requireRegisteredChannel),
+    entries,
   };
 }

@@ -1043,7 +1043,91 @@ export class CityCanvasRenderer {
       }
     }
 
-    // 8. Interactive Building-to-Building Links (when no story is overriding).
+    // 8a. RFC9-9(a): Home Geography ALWAYS preserves the declared-dependency edge channel
+    // (honored vs not-honored) unless explicitly suppressed for that region, plus RFC9-6
+    // `succeeds` edges and RFC9-19/19(a) `multi-capability-presence` links.
+    const distById = new Map(projection.districts.map((d) => [d.id, d]));
+    const suppressedRegions = new Set(projection.suppressedDeclaredDependencyRegions ?? []);
+    if (projection.isHomeGeography) {
+      const depProminent = linkMode === "deps";
+      for (const e of projection.edges) {
+        if (e.relation === "declared-dependency") {
+          if (suppressedRegions.has(e.fromId) || suppressedRegions.has(e.toId) || suppressedRegions.has("*")) continue;
+          const fd = distById.get(e.fromId);
+          const td = distById.get(e.toId);
+          if (!fd || !td) continue;
+          const honored = e.positionalState === "honored";
+          this.drawElevatedArc(
+            { x: fd.x, z: fd.z, w: fd.width, d: fd.depth, h: 0.6 },
+            { x: td.x, z: td.z, w: td.width, d: td.depth, h: 0.6 },
+            camera,
+            {
+              color: honored ? tokens.depHonored : tokens.depNotHonored,
+              width: depProminent ? (honored ? 2.4 : 1.7) : (honored ? 1.5 : 1.1),
+              dash: honored ? void 0 : [6, 5],
+              chevron: true,
+              chevronSize: depProminent ? 5.5 : 4.2,
+              liftBase: honored ? 1.8 : 3.0
+            }
+          );
+        } else if (e.relation === "succeeds") {
+          const fd = distById.get(e.fromId);
+          const td = distById.get(e.toId);
+          if (!fd || !td) continue;
+          this.drawElevatedArc(
+            { x: fd.x, z: fd.z, w: fd.width, d: fd.depth, h: 0.8 },
+            { x: td.x, z: td.z, w: td.width, d: td.depth, h: 0.8 },
+            camera,
+            {
+              color: tokens.pinRing,
+              width: 1.8,
+              dash: [4, 4],
+              chevron: true,
+              chevronSize: 5.0,
+              liftBase: 2.2
+            }
+          );
+        } else if (e.relation === "multi-capability-presence") {
+          const fromPos = renderedPosById.get(e.fromId);
+          const td = distById.get(e.toId);
+          if (!fromPos || !td) continue;
+          this.drawElevatedArc(
+            fromPos,
+            { x: td.x, z: td.z, w: td.width, d: td.depth, h: 0.6 },
+            camera,
+            {
+              color: tokens.linkCross,
+              width: 1.35,
+              dash: [5, 4],
+              chevron: false,
+              liftBase: 2.2
+            }
+          );
+        }
+      }
+    } else if (projection.viewId === "component-architecture") {
+      for (const e of projection.edges) {
+        if (e.relation !== "multi-capability-presence") continue;
+        const fromPos = renderedPosById.get(e.fromId);
+        const td = distById.get(e.toId);
+        if (!fromPos || !td) continue;
+        this.drawElevatedArc(
+          fromPos,
+          { x: td.x, z: td.z, w: td.width, d: td.depth, h: 0.6 },
+          camera,
+          {
+            color: e.epistemicLabel === "unknown" ? tokens.depNotHonored : tokens.linkCross,
+            width: 1.5,
+            dash: e.epistemicLabel === "unknown" ? [5, 4] : void 0,
+            chevron: true,
+            chevronSize: 4.5,
+            liftBase: 2.4
+          }
+        );
+      }
+    }
+
+    // 8b. Interactive Building-to-Building Links (when no story is overriding).
     if (activeStory === null && linkMode !== "off") {
       if (linkMode === "selected" && linkFocusId !== null) {
         for (const e of focusedOutEdges) {
@@ -1088,8 +1172,7 @@ export class CityCanvasRenderer {
             liftBase: crossDistrict ? 2.6 : 1.5
           });
         }
-      } else if (linkMode === "deps") {
-        const distById = new Map(projection.districts.map((d) => [d.id, d]));
+      } else if (linkMode === "deps" && !projection.isHomeGeography) {
         for (const e of projection.edges) {
           if (e.relation !== "declared-dependency") continue;
           const fd = distById.get(e.fromId);

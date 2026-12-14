@@ -352,9 +352,11 @@ describe('@syzygy/orrery-core pure invariants', () => {
     expect(sessionMaturity.districtLabel).toBe('Direct Test-Linked & Stable');
     expect(sessionCrate.districtLabel).toBe('src/core');
 
-    // RFC9-21: cap-auth has 3 shared multi-cap files (logger, format, conflict) even though all 3 sit in shared-infrastructure.
+    // RFC9-20 / RFC9-21: cap-auth has 2 valid shared multi-cap files (logger, format); conflict is a Contradiction counted in NEITHER candidate district.
     const authDistrict = home.districts.find((d) => d.capabilityId === 'cap-auth')!;
-    expect(authDistrict.sharedContributionCount).toBe(3);
+    expect(authDistrict.sharedContributionCount).toBe(2);
+    expect(authDistrict.memberCount).toBe(3);
+    expect(authDistrict.sharedDisclosure).toBe('2 shared, counted once at project scope');
 
     // RFC9-39: vacant unbuilt capability renders as marked vacancy (mapping-coverage-absent).
     const vacantDistrict = home.districts.find((d) => d.capabilityId === 'cap-vacant')!;
