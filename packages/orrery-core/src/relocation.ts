@@ -80,7 +80,7 @@ export interface CameraRestoreResult {
   readonly savedBaselineDigest: string;
   readonly currentBaselineDigest: string;
   readonly reorganisationEventRef: string | null;
-  readonly resolvedEntityAnchor: { readonly entityId: string; readonly x: number; readonly z: number } | null;
+  readonly resolvedEntityAnchor: { readonly entityId: string; readonly x: number; readonly z: number; readonly retired?: boolean } | null;
   readonly appliedCoordinates: CameraCoordinates | null;
   readonly rawCoordinatesApplied: boolean;
   readonly reason: string;
@@ -91,6 +91,13 @@ export interface CameraRestoreResult {
  * as Unknown unless backed by a recorded VIS-4 adoption.
  */
 export function validateLayoutRegistryEntry(entry: LayoutVersionRegistryEntry): LayoutRegistryValidationResult {
+  if (!entry.layoutVersion.trim() || !entry.baselineDigest.trim()) {
+    return {
+      valid: false,
+      epistemicLabel: 'unknown',
+      reason: 'RFC9-18 fail-closed: layout registry entry requires non-empty layoutVersion and baselineDigest.',
+    };
+  }
   if (entry.storageNamespace !== '.syzygy/map/**') {
     return {
       valid: false,
@@ -119,6 +126,14 @@ export function validateLayoutRegistryEntry(entry: LayoutVersionRegistryEntry): 
  */
 export function requestLayoutRegeneration(req: LayoutRegenerationRequest): LayoutRegenerationResult {
   if (req.trigger === 'declared-placement-change') {
+    if (req.oldVersion !== req.newVersion) {
+      return {
+        ok: false,
+        status: 'refused-fail-closed',
+        reason: 'RFC9-16(c)/RFC9-16(d) fail-closed: declared placement changes cannot alter layoutVersion without a governed version upgrade.',
+        event: null,
+      };
+    }
     if (!req.governingLink || !req.governingLink.trim()) {
       return {
         ok: false,
@@ -131,6 +146,15 @@ export function requestLayoutRegeneration(req: LayoutRegenerationRequest): Layou
       ok: true,
       status: 'relocated-by-declaration',
       reason: `Declared placement change admitted with governing link ${req.governingLink} (RFC9-16(c)).`,
+      event: null,
+    };
+  }
+
+  if (!req.oldVersion.trim() || !req.newVersion.trim() || req.oldVersion === req.newVersion) {
+    return {
+      ok: false,
+      status: 'refused-fail-closed',
+      reason: 'RFC9-15(b) fail-closed: layout-version-change requires distinct non-empty oldVersion and newVersion.',
       event: null,
     };
   }
@@ -204,6 +228,16 @@ export function requestLayoutRegeneration(req: LayoutRegenerationRequest): Layou
   };
 }
 
+function computeBaselineDigestFallback(projection: CityProjection, baseline?: LayoutBaseline): string {
+  if (baseline?.baselineDigest && baseline.baselineDigest.trim()) {
+    return baseline.baselineDigest;
+  }
+  if (baseline) {
+    return sha256Hex(JSON.stringify({ layoutVersion: baseline.layoutVersion, districts: baseline.districts }));
+  }
+  return sha256Hex(JSON.stringify({ layoutVersion: projection.layoutVersion, districts: [] }));
+}
+
 /**
  * RFC9-13(a): Stamp coordinate-bearing personal state in `.syzygy/local/` with
  * layout version, baseline digest, and entity identity.
@@ -219,8 +253,7 @@ export function stampCameraBookmark(input: {
   if (!input.projection.isHomeGeography) {
     throw new Error('RFC9-11 fail-closed: saved spatial-memory camera homes attach to Home Geography only.');
   }
-  const baselineDigest =
-    input.baseline?.baselineDigest ?? sha256Hex(JSON.stringify(input.baseline ?? { layoutVersion: input.projection.layoutVersion }));
+  const baselineDigest = computeBaselineDigestFallback(input.projection, input.baseline);
   return {
     bookmarkId: input.bookmarkId,
     storageNamespace: '.syzygy/local/',
@@ -234,9 +267,9 @@ export function stampCameraBookmark(input: {
 
 /**
  * RFC9-13(a): Restore stamped personal camera bookmark by re-resolving entity identity;
- * on layout version/baseline mismatch, refuse silent raw-coordinate restoration, mark
- * `stale-layout`, name old/current versions, link the reorganisation event, and apply
- * raw coordinates ONLY on explicit user confirmation.
+ * on layout version/baseline mismatch (or non-Home plane), refuse silent raw-coordinate
+ * restoration, mark `stale-layout`, name old/current versions, link the reorganisation
+ * event, and apply raw coordinates ONLY on explicit user confirmation in Home Geography.
  */
 export function restoreCameraBookmark(
   bookmark: StampedCameraBookmark,
@@ -247,20 +280,34 @@ export function restoreCameraBookmark(
     readonly explicitUserConfirmation?: boolean;
   } = {},
 ): CameraRestoreResult {
-  const currentBaselineDigest =
-    options.currentBaseline?.baselineDigest ??
-    sha256Hex(JSON.stringify(options.currentBaseline ?? { layoutVersion: currentProjection.layoutVersion }));
+  const currentBaselineDigest = computeBaselineDigestFallback(currentProjection, options.currentBaseline);
 
-  let resolvedEntityAnchor: { readonly entityId: string; readonly x: number; readonly z: number } | null = null;
+  if (!currentProjection.isHomeGeography) {
+    return {
+      status: 'stale-layout-refused',
+      savedVersion: bookmark.layoutVersion,
+      currentVersion: currentProjection.layoutVersion,
+      savedBaselineDigest: bookmark.baselineDigest,
+      currentBaselineDigest,
+      reorganisationEventRef: options.reorganisationEventRef ?? null,
+      resolvedEntityAnchor: null,
+      appliedCoordinates: null,
+      rawCoordinatesApplied: false,
+      reason: `RFC9-11 fail-closed: saved spatial-memory camera bookmarks attach to Home Geography only (active view "${currentProjection.viewId}" is an analytical plane).`,
+    };
+  }
+
+  let resolvedEntityAnchor: { readonly entityId: string; readonly x: number; readonly z: number; readonly retired?: boolean } | null = null;
   if (bookmark.entityId) {
     const dist = currentProjection.districts.find(
-      (d) => d.id === bookmark.entityId || d.capabilityId === bookmark.entityId,
+      (d) => d.id === bookmark.entityId || (d.capabilityId === bookmark.entityId && d.annexOf === null),
     );
     if (dist) {
       resolvedEntityAnchor = {
         entityId: bookmark.entityId,
         x: dist.x + dist.width / 2,
         z: dist.z + dist.depth / 2,
+        ...(dist.retired === true ? { retired: true } : {}),
       };
     } else {
       const b = currentProjection.buildings.find((item) => item.id === bookmark.entityId || item.fileId === bookmark.entityId);

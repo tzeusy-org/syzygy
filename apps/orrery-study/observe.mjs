@@ -402,21 +402,30 @@ function main() {
   }
 
   // Optional refactor-stable adapter identity map (`.syzygy/map/file-identities.json`) so path renames preserve file.id (RFC9-17).
+  // SEC-5: fail closed on NUL/binary bytes, secret content, secret paths, or duplicate IDs across paths.
   const stableIdByPath = new Map();
   const idMapBuf = blobMap.get('.syzygy/map/file-identities.json');
-  if (idMapBuf) {
-    try {
-      const parsed = JSON.parse(idMapBuf.toString('utf8'));
-      const entries = parsed && typeof parsed === 'object' ? (parsed.byPath ?? parsed) : null;
-      if (entries && typeof entries === 'object') {
-        for (const [p, fid] of Object.entries(entries)) {
-          if (typeof p === 'string' && typeof fid === 'string' && fid.trim()) {
-            stableIdByPath.set(p, fid.trim());
+  if (idMapBuf && !idMapBuf.includes(0)) {
+    const rawIdText = idMapBuf.toString('utf8');
+    if (!hasSecretContent(rawIdText)) {
+      try {
+        const parsed = JSON.parse(rawIdText);
+        const entries = parsed && typeof parsed === 'object' ? (parsed.byPath ?? parsed) : null;
+        if (entries && typeof entries === 'object') {
+          const seenIds = new Set();
+          const candidatePairs = Object.entries(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+          for (const [p, fid] of candidatePairs) {
+            if (typeof p !== 'string' || typeof fid !== 'string') continue;
+            const trimmedId = fid.trim();
+            if (!trimmedId || isSecretPath(p) || hasSecretContent(p) || hasSecretContent(trimmedId)) continue;
+            if (seenIds.has(trimmedId)) continue;
+            seenIds.add(trimmedId);
+            stableIdByPath.set(p, trimmedId);
           }
         }
+      } catch {
+        // Malformed optional identity map falls back cleanly to path-hash IDs.
       }
-    } catch {
-      // Malformed optional identity map falls back cleanly to path-hash IDs.
     }
   }
 

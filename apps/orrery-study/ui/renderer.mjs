@@ -678,18 +678,30 @@ export class CityCanvasRenderer {
       ];
       const isSelected = state.selectedDistrictId === d.id;
       const isFuture = d.reservedFuture === true;
-      const fill = isFuture ? tokens.reservedFutureFill
-        : d.kind === "unmapped" ? tokens.apronUnmappedFill
+      const isGhost = d.kind === "retired-ghost";
+      const isUnadopted = d.kind === "unadopted-draft";
+      const isConflict = d.kind === "contradiction";
+      const isPlacementUndeclared = d.kind === "placement-undeclared";
+      const fill = isFuture || isGhost ? tokens.reservedFutureFill
+        : isUnadopted ? "rgba(0,0,0,0)"
+        : d.kind === "unmapped" || isPlacementUndeclared ? tokens.apronUnmappedFill
+        : isConflict ? "rgba(191, 90, 70, 0.12)"
         : d.kind === "docs" ? tokens.apronDocFill
         : d.kind === "vault" ? tokens.apronVaultFill
         : d.kind === "shared" ? tokens.apronSharedFill
         : tokens.apronFill;
       const stroke = isSelected ? tokens.focusRing
-        : isFuture ? tokens.reservedFutureStroke
-        : d.kind === "unmapped" ? tokens.apronUnmappedStroke
+        : isFuture || isGhost ? tokens.reservedFutureStroke
+        : isUnadopted ? tokens.propProposedStroke
+        : isConflict ? tokens.deltaDeleted
+        : d.kind === "unmapped" || isPlacementUndeclared ? tokens.apronUnmappedStroke
         : tokens.apronStroke;
-      const dash = isFuture ? [5, 5] : d.kind === "unmapped" || d.annexOf !== null ? [6, 4] : void 0;
-      this.drawPoly(pts, fill, stroke, isSelected ? 2.2 : isFuture ? 0.9 : d.kind === "unmapped" ? 1.8 : 1.1, dash);
+      const dash = isFuture || isGhost ? [5, 5]
+        : isUnadopted ? [4, 4]
+        : isConflict ? [8, 3]
+        : d.kind === "unmapped" || isPlacementUndeclared || d.annexOf !== null ? [6, 4]
+        : void 0;
+      this.drawPoly(pts, fill, stroke, isSelected ? 2.2 : isFuture || isGhost ? 1.0 : d.kind === "unmapped" || isConflict || isPlacementUndeclared ? 1.8 : 1.1, dash);
       if (!isFuture) {
         this.hitPolys.push({ kind: "district", id: d.id, pts });
       }
@@ -1043,31 +1055,37 @@ export class CityCanvasRenderer {
       }
     }
 
-    // 8a. RFC9-9(a): Home Geography ALWAYS preserves the declared-dependency edge channel
-    // (honored vs not-honored) unless explicitly suppressed for that region, plus RFC9-6
+    // 8a. RFC9-9(a) / RFC9-9(b): Home Geography ALWAYS preserves the declared-dependency edge channel
+    // (honored vs not-honored vs unknown) unless explicitly suppressed for that region, plus RFC9-6
     // `succeeds` edges and RFC9-19/19(a) `multi-capability-presence` links.
     const distById = new Map(projection.districts.map((d) => [d.id, d]));
     const suppressedRegions = new Set(projection.suppressedDeclaredDependencyRegions ?? []);
+    const isSuppressedEndpoint = (endpointId) => {
+      if (suppressedRegions.has("*") || suppressedRegions.has(endpointId)) return true;
+      const bareCap = endpointId.replace(/^district:cap:/u, "");
+      return suppressedRegions.has(bareCap);
+    };
     if (projection.isHomeGeography) {
       const depProminent = linkMode === "deps";
       for (const e of projection.edges) {
         if (e.relation === "declared-dependency") {
-          if (suppressedRegions.has(e.fromId) || suppressedRegions.has(e.toId) || suppressedRegions.has("*")) continue;
+          if (isSuppressedEndpoint(e.fromId) || isSuppressedEndpoint(e.toId)) continue;
           const fd = distById.get(e.fromId);
           const td = distById.get(e.toId);
           if (!fd || !td) continue;
-          const honored = e.positionalState === "honored";
+          const isHonored = e.positionalState === "honored";
+          const isUnknown = e.positionalState === "unknown";
           this.drawElevatedArc(
             { x: fd.x, z: fd.z, w: fd.width, d: fd.depth, h: 0.6 },
             { x: td.x, z: td.z, w: td.width, d: td.depth, h: 0.6 },
             camera,
             {
-              color: honored ? tokens.depHonored : tokens.depNotHonored,
-              width: depProminent ? (honored ? 2.4 : 1.7) : (honored ? 1.5 : 1.1),
-              dash: honored ? void 0 : [6, 5],
-              chevron: true,
+              color: isHonored ? tokens.depHonored : isUnknown ? "#6e747d" : tokens.depNotHonored,
+              width: depProminent ? (isHonored ? 2.4 : 1.7) : (isHonored ? 1.5 : 1.1),
+              dash: isHonored ? void 0 : isUnknown ? [2, 4] : [6, 5],
+              chevron: !isUnknown,
               chevronSize: depProminent ? 5.5 : 4.2,
-              liftBase: honored ? 1.8 : 3.0
+              liftBase: isHonored ? 1.8 : 3.0
             }
           );
         } else if (e.relation === "succeeds") {
@@ -1171,27 +1189,6 @@ export class CityCanvasRenderer {
             chevron: false,
             liftBase: crossDistrict ? 2.6 : 1.5
           });
-        }
-      } else if (linkMode === "deps" && !projection.isHomeGeography) {
-        for (const e of projection.edges) {
-          if (e.relation !== "declared-dependency") continue;
-          const fd = distById.get(e.fromId);
-          const td = distById.get(e.toId);
-          if (!fd || !td) continue;
-          const honored = e.positionalState === "honored";
-          this.drawElevatedArc(
-            { x: fd.x, z: fd.z, w: fd.width, d: fd.depth, h: 0.6 },
-            { x: td.x, z: td.z, w: td.width, d: td.depth, h: 0.6 },
-            camera,
-            {
-              color: honored ? tokens.depHonored : tokens.depNotHonored,
-              width: honored ? 2.4 : 1.6,
-              dash: honored ? void 0 : [6, 5],
-              chevron: true,
-              chevronSize: 5.5,
-              liftBase: honored ? 1.8 : 3.2
-            }
-          );
         }
       }
     }
@@ -1440,13 +1437,22 @@ export class CityCanvasRenderer {
       });
     for (const d of districtLabelOrder) {
       const anchor = this.projectPoint(d.x + d.width * 0.5, 0.2, d.z + d.depth + 0.35, camera);
+      const countShown = d.capabilityId !== null && typeof d.memberCount === "number" ? d.memberCount : d.buildingCount;
+      const sharedSuffix = d.sharedContributionCount > 0 ? ` · ${d.sharedContributionCount} shared` : "";
       const labelText = d.vacantSpec ? `${d.label} · ? 0 code`
+        : d.kind === "unadopted-draft" ? `${d.label}`
+        : d.kind === "retired-ghost" ? `${d.label}`
+        : d.kind === "contradiction" ? `${d.label} (${d.buildingCount}) · ! Conflict`
+        : d.kind === "placement-undeclared" ? `${d.label} (${d.buildingCount}) · ? Unknown`
         : d.kind === "unmapped" ? `Unmapped (${d.buildingCount}) · ? Unknown`
-        : `${d.label} (${d.buildingCount})`;
+        : `${d.label} (${countShown}${sharedSuffix})`;
       drawPill(anchor.x, anchor.y, labelText, {
         bg: tokens.labelBg,
         fg: tokens.labelFg,
-        border: d.kind === "unmapped" ? tokens.apronUnmappedStroke : tokens.labelBorder,
+        border: d.kind === "unmapped" || d.kind === "placement-undeclared" ? tokens.apronUnmappedStroke
+          : d.kind === "contradiction" ? tokens.deltaDeleted
+          : d.kind === "unadopted-draft" ? tokens.propProposedStroke
+          : tokens.labelBorder,
         font: "600 10.5px ui-sans-serif, system-ui, -apple-system, sans-serif"
       });
     }

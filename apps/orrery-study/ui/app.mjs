@@ -407,7 +407,7 @@ class OrreryStudyApp {
     if (this.timelapseSnapCache.has(clamped)) return this.timelapseSnapCache.get(clamped);
 
     let snap;
-    if (this.timelapse.schemaVersion === "orrery-timelapse/2.0") {
+    if (this.timelapse.schemaVersion === "map-timelapse/2.0" || this.timelapse.schemaVersion === "orrery-timelapse/2.0") {
       // Fast incremental cursor replay across compact sparse-delta frames (<1ms).
       let cursor = this.timelapseReplayCursor;
       if (!cursor || cursor.idx > clamped) {
@@ -445,7 +445,8 @@ class OrreryStudyApp {
       const capabilities = [...cursor.caps.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
       const secretCount = frame.secretCount ?? 0;
       const rawSnap = {
-        schemaVersion: "orrery-snapshot/1.0",
+        schemaVersion: "map-snapshot/1.0",
+        surfaceName: "map",
         projectId: this.timelapse.projectId,
         projectName: this.timelapse.projectName,
         selfObservation: false,
@@ -530,7 +531,7 @@ class OrreryStudyApp {
     const key = `${this.viewId}:${this.lensId}:${this.includeDocs}:${this.includeTests}:${this.includeVaults}`;
     if (this.timelapseGridCache.has(key)) return this.timelapseGridCache.get(key);
     let sampleSnapshots;
-    if (this.timelapse.schemaVersion === "orrery-timelapse/2.0") {
+    if (this.timelapse.schemaVersion === "map-timelapse/2.0" || this.timelapse.schemaVersion === "orrery-timelapse/2.0") {
       if (this.viewId === "home-capability" || this.viewId === "directory-anatomy") {
         sampleSnapshots = [this.getTimelapseUnionSnapshot()];
       } else {

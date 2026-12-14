@@ -216,7 +216,14 @@ describe('@syzygy/orrery-core pure invariants', () => {
     const homeLegend = generateLegend('home-capability', 'architecture', true);
     expect(homeLegend.isHomeGeography).toBe(true);
     expect(homeLegend.analyticalMarker).toBeNull();
-    expect(homeLegend.entries.map((e) => e.channel)).toEqual(['height', 'color', 'proximity', 'resource-kind', 'unknown']);
+    expect(homeLegend.entries.map((e) => e.channel)).toEqual([
+      'height',
+      'color',
+      'proximity',
+      'edge-positional-state',
+      'resource-kind',
+      'unknown',
+    ]);
 
     const locLegend = generateLegend('lines-of-code', null, false);
     expect(locLegend.isHomeGeography).toBe(false);

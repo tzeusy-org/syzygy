@@ -206,6 +206,22 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     freshnessBehavior: 'Recomputed per evaluation; moves on refactor (not Home Geography, RFC9-11)',
     evidencePath: 'evaluation.snapshotRevision -> repo-directory-tree',
   },
+  'edge:declared-dependency-state': {
+    id: 'edge:declared-dependency-state',
+    channel: 'edge-positional-state',
+    title: 'Edge positional state — Declared dependency (RFC9-9(b))',
+    sourceMetric: 'declared.dependency.positionalState',
+    unit: 'closed categorical domain {honored, not-honored, unknown}',
+    legendSummary: 'Expresses whether each declared-dependency edge is honored by arterial adjacency, not-honored (partitioned into refresh-clearable vs structurally-unhonorable backlog), or unknown (missing-declaration; excluded from backlog).',
+    unknownBehavior: 'Dotted neutral slate edge marked unknown (missing-declaration); excluded from backlog counts',
+    freshnessBehavior: 'Evaluated deterministically from declared dependency and pinned layout version/baseline',
+    evidencePath: 'openspec/ + .syzygy/map/ layout baseline',
+    paletteStops: [
+      { label: 'Honored (arterial contact)', color: '#2b6cb0' },
+      { label: 'Not-honored (backlog)', color: '#b7791f' },
+      { label: 'Unknown (missing-declaration)', color: '#6e747d' },
+    ],
+  },
   'resource-kind:civic-docs': {
     id: 'resource-kind:civic-docs',
     channel: 'resource-kind',
@@ -337,6 +353,7 @@ export function generateLegend(
     spec.heightChannelId,
     spec.colorChannelId,
     spec.proximityChannelId,
+    ...(spec.isHomeGeography ? ['edge:declared-dependency-state'] : []),
     ...(includeDocs ? ['resource-kind:civic-docs'] : []),
     'unknown:first-class',
   ];

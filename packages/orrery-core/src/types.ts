@@ -276,7 +276,7 @@ export interface ProjectionOptions {
 
 export interface ChannelRegistryEntry {
   readonly id: string;
-  readonly channel: 'height' | 'color' | 'proximity' | 'resource-kind' | 'freshness' | 'unknown';
+  readonly channel: 'height' | 'color' | 'proximity' | 'edge-positional-state' | 'resource-kind' | 'freshness' | 'unknown';
   readonly title: string;
   readonly sourceMetric: string;
   readonly unit: string;

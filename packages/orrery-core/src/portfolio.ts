@@ -149,7 +149,18 @@ export function projectPortfolio(
 ): PortfolioProjection {
   const registry: Readonly<Record<string, ProfileRelationRegistryEntry>> =
     customRegistry ?? PORTFOLIO_PROFILE_RELATION_REGISTRY;
-  const baselineById = new Map((workspace.baseline ?? []).map((e) => [e.projectId, e]));
+  // RFC9-8(a): Refuse to read layout baselines from workspace-manifest, .syzygy/local/, or an unadopted/absent governance store.
+  const store = workspace.workspaceGovernanceStore;
+  const baselineAuthorized =
+    store === undefined
+      ? false
+      : store !== null &&
+        store.storeLocation === 'workspace-governance-store' &&
+        store.adopted === true &&
+        typeof store.adoptionRef === 'string' &&
+        store.adoptionRef.trim().length > 0;
+  const effectiveBaseline = baselineAuthorized ? (workspace.baseline ?? []) : [];
+  const baselineById = new Map(effectiveBaseline.map((e) => [e.projectId, e]));
   const groupRank = new Map(workspace.manifestGroups.map((g, idx) => [g, idx]));
 
   const sortedProjects = [...workspace.projects].sort((a, b) => {
@@ -165,7 +176,7 @@ export function projectPortfolio(
   const PROJECT_W = 18;
   const PROJECT_D = 14;
   const GAP = 6;
-  const maxBaselineZ = (workspace.baseline ?? []).reduce((m, e) => Math.max(m, e.z + e.depth), 0);
+  const maxBaselineZ = effectiveBaseline.reduce((m, e) => Math.max(m, e.z + e.depth), 0);
   const placed: PlacedPortfolioProject[] = [];
   const appended: PortfolioProjectEntry[] = [];
 
@@ -187,7 +198,7 @@ export function projectPortfolio(
   }
 
   // Deterministic append-stable placement for newly added projects; inferred edges never influence placement.
-  const startZ = workspace.baseline && workspace.baseline.length > 0 ? maxBaselineZ + GAP : 0;
+  const startZ = effectiveBaseline.length > 0 ? maxBaselineZ + GAP : 0;
   const cols = Math.max(1, Math.ceil(Math.sqrt(Math.max(1, appended.length))));
   appended.forEach((proj, idx) => {
     const col = idx % cols;
@@ -222,28 +233,31 @@ export function projectPortfolio(
       continue;
     }
     const entry = Object.prototype.hasOwnProperty.call(registry, rel.relation) ? registry[rel.relation] : undefined;
-    if (entry === undefined || !entry.adoptionRef) {
-      rejectedProfileRelations.push({
-        fromProjectId: rel.fromProjectId,
-        toProjectId: rel.toProjectId,
-        relation: rel.relation,
-        reason: `RFC9-9/RFC9-26 fail-closed: unregistered or unadopted profile relation "${rel.relation}" does not render`,
-      });
-      continue;
-    }
-    usedLegendKeys.add(rel.relation);
     const edgeRelation =
       rel.relation === 'depends-on'
         ? 'profile-depends-on'
         : rel.relation === 'subproject-of'
           ? 'profile-subproject-of'
-          : 'profile-contains-project';
+          : rel.relation === 'contains-project'
+            ? 'profile-contains-project'
+            : null;
+    if (entry === undefined || !entry.adoptionRef || !entry.adoptionRef.trim() || edgeRelation === null) {
+      rejectedProfileRelations.push({
+        fromProjectId: rel.fromProjectId,
+        toProjectId: rel.toProjectId,
+        relation: rel.relation,
+        reason: `RFC9-9/RFC9-26 fail-closed: unregistered, unsupported, or unadopted profile relation "${rel.relation}" does not render`,
+      });
+      continue;
+    }
+    usedLegendKeys.add(rel.relation);
     edges.push({
       id: `edge:portfolio:${rel.relation}:${rel.fromProjectId}->${rel.toProjectId}`,
       fromId: `project:${rel.fromProjectId}`,
       toId: `project:${rel.toProjectId}`,
       relation: edgeRelation,
       epistemicLabel: rel.origin === 'declared-mutual' ? 'observed' : 'unknown',
+      ...(rel.origin === 'declared-one-sided' ? { unknownReason: 'missing-declaration' as const } : {}),
       confirmationState: rel.origin === 'declared-mutual' ? 'declared' : 'unconfirmed-asymmetric',
       nonPositionalOnly: true,
       evidencePaths: [entry.authority],
@@ -300,18 +314,18 @@ export function requestPortfolioRelay(
       coordinatesChanged: false,
     };
   }
-  if (!store.adopted || !store.adoptionRef || !adoptionRef) {
+  if (!store.adopted || !store.adoptionRef?.trim() || !adoptionRef?.trim()) {
     return {
       ok: false,
       status: 'refused-fail-closed',
-      reason: 'RFC9-8(a)/RFC9-16(d) fail-closed: portfolio re-lay requires an adopted workspace governance store and VIS-4 adoptionRef.',
+      reason: 'RFC9-8(a)/RFC9-16(d) fail-closed: portfolio re-lay requires an adopted workspace governance store and non-empty VIS-4 adoptionRef.',
       coordinatesChanged: false,
     };
   }
   return {
     ok: true,
     status: 'admitted',
-    reason: `Portfolio re-lay admitted under adopted workspace governance store (${store.adoptionRef}) and adoption ${adoptionRef}.`,
+    reason: `Portfolio re-lay admitted under adopted workspace governance store (${store.adoptionRef.trim()}) and adoption ${adoptionRef.trim()}.`,
     coordinatesChanged: true,
   };
 }
@@ -326,14 +340,31 @@ export function resolveEntityReference(
   selectionId: string,
   baseline?: LayoutBaseline,
 ): EntityReferenceResolution {
-  const capId = selectionId.startsWith('district:cap:') ? selectionId.slice('district:cap:'.length) : selectionId;
-  const cap = snapshot.capabilities.find((c) => c.id === capId);
+  const normalizedCapSelection = selectionId
+    .replace(/^district:cap:/u, '')
+    .replace(/^district:unadopted:/u, '')
+    .replace(/#annex-\d+$/u, '');
+  const cap = snapshot.capabilities.find((c) => c.id === normalizedCapSelection);
   const successors = snapshot.capabilities
-    .filter((c) => (c.succeeds ?? []).includes(capId))
+    .filter((c) => (c.succeeds ?? []).includes(normalizedCapSelection))
     .map((c) => c.id)
     .sort(cmp);
 
   if (cap !== undefined) {
+    if (cap.adoptionState === 'unadopted-draft') {
+      return {
+        selectionId,
+        outcome: 'resolved',
+        httpStatus: 200,
+        autoRedirected: false,
+        entityKind: 'capability',
+        label: `${cap.name} (unadopted)`,
+        districtId: `district:unadopted:${cap.id}`,
+        ghosted: false,
+        successorIds: successors,
+        detail: `Unadopted capability draft "${cap.id}" (${cap.name}) — renders proposed with "unadopted" plate and anchors nothing until VIS-4 adoption (RFC9-5).`,
+      };
+    }
     if (cap.lifecycle === 'retired') {
       return {
         selectionId,
@@ -365,23 +396,26 @@ export function resolveEntityReference(
     };
   }
 
-  const retiredDistrictId = `district:cap:${capId}`;
-  if ((baseline?.retiredDistrictIds ?? []).includes(retiredDistrictId) || (baseline?.retiredDistrictIds ?? []).includes(capId)) {
+  const retiredDistrictId = `district:cap:${normalizedCapSelection}`;
+  if (
+    (baseline?.retiredDistrictIds ?? []).includes(retiredDistrictId) ||
+    (baseline?.retiredDistrictIds ?? []).includes(normalizedCapSelection)
+  ) {
     return {
       selectionId,
       outcome: 'retired',
       httpStatus: 200,
       autoRedirected: false,
       entityKind: 'capability',
-      label: capId,
+      label: normalizedCapSelection,
       districtId: retiredDistrictId,
       ghosted: true,
       successorIds: successors,
-      detail: `Capability "${capId}" is recorded retired in baseline ${baseline?.layoutVersion ?? 'unknown'} (RFC6-11 — preserved without 404 or auto-redirect).`,
+      detail: `Capability "${normalizedCapSelection}" is recorded retired in baseline ${baseline?.layoutVersion ?? 'unknown'} (RFC6-11 — preserved without 404 or auto-redirect).`,
     };
   }
 
-  const file = snapshot.files.find((f) => f.id === selectionId || `b:${f.id}` === selectionId);
+  const file = snapshot.files.find((f) => f.id === selectionId || `bldg:${f.id}` === selectionId);
   if (file !== undefined) {
     return {
       selectionId,

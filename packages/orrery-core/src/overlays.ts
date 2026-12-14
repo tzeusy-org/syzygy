@@ -30,10 +30,20 @@ export function buildRepositoryOverlay(
   const declaredRepos = snapshot.repositories ?? [
     { id: snapshot.projectId, label: snapshot.projectName, availability: 'available' as const },
   ];
+  // Deduplicate duplicate repo IDs deterministically, preserving strictest fail-closed policy state.
+  const policyRank = (a: 'available' | 'unavailable' | 'unconsented'): number =>
+    a === 'unconsented' ? 2 : a === 'unavailable' ? 1 : 0;
+  const dedupedRepos = new Map<string, (typeof declaredRepos)[number]>();
+  for (const repo of declaredRepos) {
+    const prev = dedupedRepos.get(repo.id);
+    if (!prev || policyRank(repo.availability) > policyRank(prev.availability)) {
+      dedupedRepos.set(repo.id, repo);
+    }
+  }
   const seen = new Set<string>();
   const zones: RepositoryOverlayZone[] = [];
 
-  for (const repo of [...declaredRepos].sort((a, b) => cmp(a.id, b.id))) {
+  for (const repo of [...dedupedRepos.values()].sort((a, b) => cmp(a.id, b.id))) {
     seen.add(repo.id);
     const members = (byRepo.get(repo.id) ?? []).sort(cmp);
     if (repo.availability === 'available') {
@@ -97,21 +107,29 @@ export function buildRepositoryOverlay(
  * execution-profile boundaries, and SEC-5 sealed secret zones strictly at
  * declared minimum aggregation.
  */
+/** Closed VIS-5 direct project-content write namespace set (never widenable by config). */
+const VIS5_CLOSED_DIRECT_WRITE_NAMESPACES = ['.syzygy/**', 'openspec/**'] as const;
+
 export function buildAuthorityOverlay(snapshot: OrrerySnapshot): AuthorityOverlayProjection {
   const input = snapshot.authorityBoundaries;
   const sec = snapshot.secretExclusions;
-  const sealedMarker = sec.sealedZoneCount > 0 || sec.suppressedBelowThreshold;
-  const disclosedCount = sec.suppressedBelowThreshold ? null : sec.sealedZoneCount;
-  const disclosureLabel = sec.suppressedBelowThreshold
-    ? `Sealed secret zone present (count withheld below minimum aggregation threshold ${sec.minimumAggregationThreshold}; SEC-5 / RFC9-29).`
+  const minThreshold = Math.max(
+    2,
+    Number.isFinite(sec.minimumAggregationThreshold) ? Math.floor(sec.minimumAggregationThreshold) : 3,
+  );
+  const belowThreshold = sec.suppressedBelowThreshold || (sec.sealedZoneCount > 0 && sec.sealedZoneCount < minThreshold);
+  const sealedMarker = sec.sealedZoneCount > 0 || belowThreshold;
+  const disclosedCount = belowThreshold ? null : sec.sealedZoneCount;
+  const disclosureLabel = belowThreshold
+    ? `Sealed secret zone present (count withheld below minimum aggregation threshold ${minThreshold}; SEC-5 / RFC9-29).`
     : sec.sealedZoneCount > 0
-      ? `${sec.sealedZoneCount} sealed secret-excluded zone(s) at minimum aggregation >= ${sec.minimumAggregationThreshold} (SEC-5 / RFC9-29).`
+      ? `${sec.sealedZoneCount} sealed secret-excluded zone(s) at minimum aggregation >= ${minThreshold} (SEC-5 / RFC9-29).`
       : 'No sealed secret-excluded zones recorded in this evaluation.';
 
   return {
     governanceRoot: {
       path: input?.governanceRoot ?? '.syzygy/',
-      directWriteNamespaces: input?.directWriteNamespaces ?? ['.syzygy/**', 'openspec/**'],
+      directWriteNamespaces: [...VIS5_CLOSED_DIRECT_WRITE_NAMESPACES],
       soleDirectProjectContentWriteRoot: true,
     },
     adapters: [...(input?.adapters ?? [])].sort((a, b) => cmp(a.id, b.id)),
@@ -128,7 +146,7 @@ export function buildAuthorityOverlay(snapshot: OrrerySnapshot): AuthorityOverla
           ],
     secretZones: {
       sealedMarker,
-      minimumAggregationThreshold: sec.minimumAggregationThreshold,
+      minimumAggregationThreshold: minThreshold,
       disclosedCount,
       disclosureLabel,
     },
