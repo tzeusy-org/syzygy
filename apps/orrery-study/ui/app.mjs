@@ -119,11 +119,11 @@ class OrreryStudyApp {
   cameraAnimRaf = 0;
   cameraGoal = null;
   composerDraft = [
-    "1. core/engine/src/engine.rs:584 # Engine::commit acquires inner lock",
-    "2. core/engine/src/commit.rs:328 # Inner::attempt_inner constructs Event",
-    "3. core/engine/src/journal.rs:234 # Event::digest computes SHA-256",
+    "1. core/engine/src/engine.rs:651 # Engine::commit acquires inner lock",
+    "2. core/engine/src/commit.rs:382 # Inner::attempt_inner constructs Event",
+    "3. core/engine/src/journal.rs:353 # Event::digest computes SHA-256",
     "4. core/engine/src/outbox.rs:348 # forward_events publishes EventStream",
-    "5. core/projection/src/projection.rs:660 # decoupled consumer (Inferred hop)"
+    "5. core/projection/src/projection.rs:698 # decoupled consumer (Inferred hop)"
   ].join("\n");
   composerTitle = "Custom file:line_number trace";
   tableFilter = "";
@@ -1500,7 +1500,7 @@ class OrreryStudyApp {
       ${homeLensHtml}
       <form class="jump-form" id="jump-form">
         <label class="sr-only" for="jump-input">Jump to file:line_number or capability</label>
-        <input class="jump-input" id="jump-input" type="text" placeholder="/ file:line_number (e.g. core/engine/src/commit.rs:328)" />
+        <input class="jump-input" id="jump-input" type="text" placeholder="/ file:line_number (e.g. core/engine/src/commit.rs:382)" />
         <button class="btn" type="submit">Go</button>
       </form>
       <div class="toolbar-group">
@@ -2287,7 +2287,7 @@ class OrreryStudyApp {
       <div class="section-card">
         <h3>Quick Start Stories (file:line_number)</h3>
         <div class="link-list">
-          ${this.stories.slice(0, 3).map((s) => `<button type="button" class="link-item" data-run-story="${esc(s.id ?? s.title)}">\u25B6 ${esc(s.title)}</button>`).join("")}
+          ${this.stories.slice(0, 4).map((s) => `<button type="button" class="link-item" data-run-story="${esc(s.id ?? s.title)}">\u25B6 ${esc(s.title)}</button>`).join("")}
         </div>
       </div>
     `;

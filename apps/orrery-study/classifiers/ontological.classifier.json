@@ -1,47 +1,65 @@
 {
   "schemaVersion": "orrery-domain-classifier/1.0",
-  "id": "ontological-deterministic-v1",
-  "name": "Ontological Deterministic Crate & Module Classifier",
+  "id": "ontological-deterministic-v2",
+  "name": "Ontological Deterministic Crate, Frontend & Module Classifier",
   "kind": "deterministic-rules",
   "author": "repo-deterministic-rules",
   "sourceFile": "apps/orrery-study/classifiers/ontological.classifier.json",
   "minClassificationBar": 0.9,
   "rules": [
     {
-      "id": "projection-provenance",
-      "description": "Provenance query and request modules inside core/projection",
-      "pathPrefix": "core/projection/src/provenance",
-      "capabilityIds": ["provenance"]
+      "id": "frontend-browser-app",
+      "description": "TypeScript/TSX reader, workbench, views, and browser client modules",
+      "pathGlob": "frontend/src/**/*",
+      "capabilityIds": ["frontend-browser"]
     },
     {
-      "id": "projection-crate",
-      "description": "Remaining read-side projection, checkpoint, history, and snapshot modules",
-      "pathGlob": "core/projection/src/**/*.rs",
-      "capabilityIds": ["read-projection"]
+      "id": "encoding-crate",
+      "description": "Canonical JSON and SHA-256 support crate",
+      "pathGlob": "core/encoding/src/**/*.rs",
+      "capabilityIds": ["identity-and-support"]
     },
     {
-      "id": "valuefunctions-crate",
-      "description": "Unicode normalization, casefolding, and value-function tables",
-      "pathGlob": "core/valuefunctions/src/**/*.rs",
-      "capabilityIds": ["value-functions"]
-    },
-    {
-      "id": "runfile-crate",
-      "description": "Run-file parser, argument binder, and local run execution modules",
-      "pathGlob": "core/runfile/src/**/*.rs",
-      "capabilityIds": ["run-files"]
-    },
-    {
-      "id": "mapper-crate",
-      "description": "Declared mapping compiler, JSONPath, IRI, Turtle, and profile validators",
-      "pathGlob": "core/mapper/src/**/*.rs",
-      "capabilityIds": ["declared-mappings"]
+      "id": "engine-activation-submodules",
+      "description": "Composed activation, key fold, limit, review, and tightening submodules",
+      "pathGlob": "core/engine/src/activation/**/*.rs",
+      "capabilityIds": ["bundle-activation"]
     },
     {
       "id": "engine-composition",
-      "description": "Package composition planner inside core/engine",
-      "pathGlob": "core/engine/src/composition.rs",
+      "description": "Package composition planner and offline source modules inside core/engine",
+      "pathRegex": "^core/engine/src/composition(?:\\.rs|/.*\\.rs)$",
       "capabilityIds": ["package-composition"]
+    },
+    {
+      "id": "engine-closed-entities",
+      "description": "Compiled closure permissions and tightening validation inside core/engine",
+      "pathRegex": "^core/engine/src/(?:closure|document/tightening)\\.rs$",
+      "capabilityIds": ["closed-entities"]
+    },
+    {
+      "id": "engine-live-notifications",
+      "description": "Resumable live journal notification modules inside core/engine",
+      "pathRegex": "^core/engine/src/notifications(?:\\.rs|/.*\\.rs)$",
+      "capabilityIds": ["live-notifications"]
+    },
+    {
+      "id": "engine-ontology-service",
+      "description": "Immutable bundle discovery and owner-side publication inside core/engine",
+      "pathRegex": "^core/engine/src/(?:discovery|discovery_errors|publication)(?:\\.rs|/.*\\.rs)$",
+      "capabilityIds": ["ontology-service"]
+    },
+    {
+      "id": "engine-document-extended",
+      "description": "Extended standalone object-form presentations (C24) inside core/engine",
+      "pathPrefix": "core/engine/src/document/extended",
+      "capabilityIds": ["entity-view"]
+    },
+    {
+      "id": "engine-command-preview",
+      "description": "Command admission preview evaluation on a primary cut inside core/engine",
+      "pathPrefix": "core/engine/src/preview",
+      "capabilityIds": ["command-admission"]
     },
     {
       "id": "engine-identity-support",
@@ -57,6 +75,78 @@
       "placement": "shared-infrastructure"
     },
     {
+      "id": "projection-hybrid-retrieval",
+      "description": "Disposable text/vector index and retrieval generation modules inside core/projection",
+      "pathRegex": "^core/projection/src/retrieval(?:\\.rs|/.*\\.rs)$",
+      "capabilityIds": ["hybrid-retrieval"]
+    },
+    {
+      "id": "projection-provenance",
+      "description": "Provenance query, request, and audit modules inside core/projection",
+      "pathRegex": "^core/projection/src/(?:provenance|audit)(?:\\.rs|/.*\\.rs)$",
+      "capabilityIds": ["provenance"]
+    },
+    {
+      "id": "projection-entity-view",
+      "description": "Arranged entity views and extended placement modules inside core/projection",
+      "pathRegex": "^core/projection/src/view(?:\\.rs|/.*\\.rs)$",
+      "capabilityIds": ["entity-view"]
+    },
+    {
+      "id": "projection-crate",
+      "description": "Remaining read-side projection, SPARQL query, checkpoint, history, and snapshot modules",
+      "pathGlob": "core/projection/src/**/*.rs",
+      "capabilityIds": ["read-projection"]
+    },
+    {
+      "id": "runfile-public-interface",
+      "description": "Transport-independent public API and MCP entrypoints inside core/runfile",
+      "pathRegex": "^core/runfile/src/public(?:\\.rs|/.*\\.rs)$",
+      "capabilityIds": ["public-interface"]
+    },
+    {
+      "id": "runfile-service-host",
+      "description": "Single-writer C11 service host, listener, and HTTP/2 live server inside core/runfile",
+      "pathRegex": "^core/runfile/src/(?:service|host)(?:\\.rs|/.*\\.rs)$",
+      "capabilityIds": ["service-host"]
+    },
+    {
+      "id": "runfile-graph-access",
+      "description": "Principal authentication, identity resolver, and access grants inside core/runfile",
+      "pathRegex": "^core/runfile/src/(?:access|identity)(?:\\.rs|/.*\\.rs)$",
+      "capabilityIds": ["graph-access"]
+    },
+    {
+      "id": "runfile-ontology-service",
+      "description": "Local publication catalog, owner review, and comparison modules inside core/runfile",
+      "pathRegex": "^core/runfile/src/(?:catalog|publication|review|compare)\\.rs$",
+      "capabilityIds": ["ontology-service"]
+    },
+    {
+      "id": "runfile-crate",
+      "description": "Run-file parser, argument binder, and local run execution modules",
+      "pathGlob": "core/runfile/src/**/*.rs",
+      "capabilityIds": ["run-files"]
+    },
+    {
+      "id": "stage-crate",
+      "description": "Single-process staged demo host and browser transport inside core/stage",
+      "pathGlob": "core/stage/src/**/*.rs",
+      "capabilityIds": ["run-files"]
+    },
+    {
+      "id": "valuefunctions-crate",
+      "description": "Unicode normalization, casefolding, and value-function tables",
+      "pathGlob": "core/valuefunctions/src/**/*.rs",
+      "capabilityIds": ["value-functions"]
+    },
+    {
+      "id": "mapper-crate",
+      "description": "Declared mapping compiler, JSONPath, IRI, Turtle, and profile validators",
+      "pathGlob": "core/mapper/src/**/*.rs",
+      "capabilityIds": ["declared-mappings"]
+    },
+    {
       "id": "sqlitestore-crate",
       "description": "SQLite Store implementation backing durable graph commits and reads",
       "pathGlob": "core/sqlitestore/src/**/*.rs",
@@ -69,6 +159,18 @@
       "pathGlob": "core/teststore/src/**/*.rs",
       "capabilityIds": ["graph-commit", "graph-reads"],
       "placement": "shared-infrastructure"
+    },
+    {
+      "id": "benchmark-report-tools",
+      "description": "Format-1 benchmark accounting, reporting, and G5 workload scripts",
+      "pathRegex": "^tools/(?:benchmark_|g5_).+\\.py$",
+      "capabilityIds": ["benchmark-reports"]
+    },
+    {
+      "id": "release-evidence-tool",
+      "description": "Independent v1 release-evidence verification script",
+      "pathPrefix": "tools/release_evidence",
+      "capabilityIds": ["release-evidence"]
     }
   ]
 }

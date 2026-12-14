@@ -22,7 +22,7 @@ async function verifyApi(baseUrl) {
   const health = await (await fetch(`${baseUrl}/api/health`)).json();
   assert.equal(health.ok, true);
   assert.equal(health.projectId, 'ontological');
-  assert.equal(health.snapshotRevision, 'cc3ff462ac90');
+  assert.equal(health.snapshotRevision, '2c6711f2a7b8');
 
   // Verify all 5 view projections serve cleanly via HTTP.
   const coordsByView = {};
@@ -38,13 +38,13 @@ async function verifyApi(baseUrl) {
   assert.notDeepEqual(coordsByView['home-capability'], coordsByView['lines-of-code'], 'Home vs LOC must differ');
 
   // Verify RFC9-53 file:line_number resolver across all statuses.
-  const okRes = await (await fetch(`${baseUrl}/api/resolve?ref=core/engine/src/commit.rs:328`)).json();
+  const okRes = await (await fetch(`${baseUrl}/api/resolve?ref=core/engine/src/commit.rs:382`)).json();
   assert.equal(okRes.resolution.status, 'resolved');
   assert.equal(okRes.resolution.districtLabel, 'Shared Infrastructure');
 
-  const oorRes = await (await fetch(`${baseUrl}/api/resolve?ref=core/projection/src/projection.rs:912`)).json();
+  const oorRes = await (await fetch(`${baseUrl}/api/resolve?ref=core/projection/src/projection.rs:995`)).json();
   assert.equal(oorRes.resolution.status, 'unresolved-line-out-of-range');
-  assert.equal(oorRes.resolution.lineCount, 838);
+  assert.equal(oorRes.resolution.lineCount, 918);
 
   const missingRes = await (await fetch(`${baseUrl}/api/resolve?ref=engine/src/commit.rs:10`)).json();
   assert.equal(missingRes.resolution.status, 'unresolved-path');
@@ -54,13 +54,13 @@ async function verifyApi(baseUrl) {
   assert.equal(secretRes.resolution.status, 'secret-excluded');
 
   // Verify SEC-5 / RFC9-29 screened source-excerpt endpoint + enclosing function detection.
-  const srcRes = await fetch(`${baseUrl}/api/source?path=core/engine/src/commit.rs&line=328`);
+  const srcRes = await fetch(`${baseUrl}/api/source?path=core/engine/src/commit.rs&line=382`);
   assert.equal(srcRes.status, 200);
   const srcJson = await srcRes.json();
   assert.equal(srcJson.language, 'rust');
-  assert.equal(srcJson.highlightLine, 328);
+  assert.equal(srcJson.highlightLine, 382);
   assert.equal(srcJson.enclosingSymbol, 'attempt_inner');
-  assert.ok(srcJson.fnStartLine <= 328 && srcJson.fnEndLine >= 328, 'Enclosing function must cover target line 328');
+  assert.ok(srcJson.fnStartLine <= 382 && srcJson.fnEndLine >= 382, 'Enclosing function must cover target line 382');
   assert.ok(srcJson.lines.length >= 30, 'Scrollable snippet should contain generous surrounding function lines');
 
   const secSrcRes = await fetch(`${baseUrl}/api/source?path=.env&line=1`);
@@ -70,11 +70,11 @@ async function verifyApi(baseUrl) {
   const annPost = await fetch(`${baseUrl}/api/annotations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ref: 'core/engine/src/commit.rs:328', text: 'Constructs Event before WAL append.', author: 'verify-bot' }),
+    body: JSON.stringify({ ref: 'core/engine/src/commit.rs:382', text: 'Constructs Event before WAL append.', author: 'verify-bot' }),
   });
   assert.equal(annPost.status, 201);
   const annGet = await (await fetch(`${baseUrl}/api/annotations`)).json();
-  assert.equal(annGet.annotations['core/engine/src/commit.rs:328']?.length, 1);
+  assert.equal(annGet.annotations['core/engine/src/commit.rs:382']?.length, 1);
 
   // Verify MCP tool schema endpoint, Classification Bar Gate, & Proposal REST API.
   const mcpManifest = await (await fetch(`${baseUrl}/api/mcp/tools`)).json();
@@ -277,8 +277,8 @@ async function main() {
     assert.equal(stHome.viewId, 'home-capability');
     assert.equal(stHome.cameraMode, 'civ');
     assert.equal(stHome.linkMode, 'selected');
-    assert.equal(stHome.timelapseTotalFrames, 14);
-    assert.equal(stHome.totalBuildings, 158);
+    assert.equal(stHome.timelapseTotalFrames, 16);
+    assert.equal(stHome.totalBuildings, 308);
     assert.equal(stHome.surfaceMode, '3d');
     assert.equal(stHome.minClassificationBar, 0.9);
     assert.equal(stHome.classificationCoverage.meetsBar, true);
@@ -321,18 +321,18 @@ async function main() {
     await page.evaluate(`document.querySelector('button[data-cam="civ"]').click(); document.getElementById('btn-cam-reset').click();`);
     await sleep(150);
 
-    // Jump directly to core/engine/src/commit.rs:328 (shows live outgoing + incoming import arcs + Inspect Source Window!) and pin it.
+    // Jump directly to core/engine/src/commit.rs:382 (shows live outgoing + incoming import arcs + Inspect Source Window!) and pin it.
     await page.evaluate(`(() => {
       const inp = document.getElementById('jump-input');
-      inp.value = 'core/engine/src/commit.rs:328';
+      inp.value = 'core/engine/src/commit.rs:382';
       document.getElementById('jump-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     })()`);
     await sleep(450);
     const insCodeTarget = await page.evaluate(`document.querySelector('#drawer-body .code-line.is-target')?.dataset.line || null`);
-    assert.equal(insCodeTarget, '328', 'Inspect tab Source Window must highlight jumped line 328');
+    assert.equal(insCodeTarget, '382', 'Inspect tab Source Window must highlight jumped line 382');
     await snapShot('09-selected-building-links.png');
 
-    // Test Timelapse scrubber with Fixed Grid Lock (2026-11-21 -> 2026-12-06 -> 2026-12-12):
+    // Test Timelapse scrubber with Fixed Grid Lock (2026-11-21 -> 2026-12-06 -> 2026-12-14):
     // assert 100% consistent bounds, roadCount, and existing building coordinates across ALL timespans!
     await page.evaluate(`document.getElementById('toggle-timelapse').click()`);
     await sleep(300);
@@ -346,13 +346,13 @@ async function main() {
     const stTl = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
     assert.equal(stTl.timelapseOpen, true);
     assert.equal(stTl.timelapseFrame, '2026-12-06');
-    assert.ok(stTl.totalBuildings < 158, `Mid-history frame should have fewer buildings than HEAD (${stTl.totalBuildings})`);
+    assert.ok(stTl.totalBuildings < 308, `Mid-history frame should have fewer buildings than HEAD (${stTl.totalBuildings})`);
     assert.deepEqual(stTlDay0.bounds, stTl.bounds, 'Fixed timelapse grid bounds must NOT shift between Day 0 and Day 7');
     assert.equal(stTlDay0.roadCount, stTl.roadCount, 'Fixed timelapse road network must NOT shift between Day 0 and Day 7');
     await snapShot('10-timelapse-mid-history.png');
     await page.evaluate(`(() => {
       const sl = document.getElementById('tl-slider');
-      sl.value = '13';
+      sl.value = '15';
       sl.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
     await sleep(500);
@@ -374,16 +374,16 @@ async function main() {
     assert.equal(stMcpProp.activeProposalTitle, 'MCP Stdio Live Hollow Estimate');
     assert.equal(stMcpProp.activeProposalHollowCount, 2);
 
-    // Activate Preset 1 (In-Progress Provenance + commit.rs/journal.rs hollow crowns) in ISO for crystal-clear 3D hollow inspection!
+    // Activate Preset 1 (In-Progress Event Reads + commit.rs/journal.rs hollow crowns) in ISO for crystal-clear 3D hollow inspection!
     await page.evaluate(`document.querySelector('button[data-cam="iso"]').click()`);
-    await page.evaluate(`document.querySelector('button[data-prop-id="preset:prop:provenance-in-progress"]').click()`);
+    await page.evaluate(`document.querySelector('button[data-prop-id="preset:prop:event-reads-in-progress"]').click()`);
     await sleep(350);
     const stProp1 = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
     assert.equal(stProp1.activeProposalHollowCount, 4);
     await snapShot('14-proposed-hollow-light.png');
 
     await page.evaluate(`document.getElementById('toggle-theme').click()`);
-    await page.evaluate(`document.querySelector('button[data-prop-id="preset:prop:hybrid-retrieval-and-wal"]').click()`);
+    await page.evaluate(`document.querySelector('button[data-prop-id="preset:prop:mapping-authoring-and-wal"]').click()`);
     await sleep(350);
     await snapShot('15-proposed-hollow-dark.png');
 
@@ -394,7 +394,7 @@ async function main() {
     // Re-jump commit.rs and pin it for topology comparison checks.
     await page.evaluate(`(() => {
       const inp = document.getElementById('jump-input');
-      inp.value = 'core/engine/src/commit.rs:328';
+      inp.value = 'core/engine/src/commit.rs:382';
       document.getElementById('jump-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     })()`);
     await sleep(250);
@@ -510,12 +510,12 @@ async function main() {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
       body: [
-        '1. core/engine/src/engine.rs:567 # Engine::submit admits command',
-        '2. core/engine/src/commit.rs:264 # Inner::commit settles holds',
-        '3. core/engine/src/journal.rs:238 # Event::write appends outbox',
+        '1. core/engine/src/engine.rs:621 # Engine::submit admits command',
+        '2. core/engine/src/commit.rs:319 # Inner::commit settles holds',
+        '3. core/engine/src/journal.rs:357 # Event::write appends outbox',
         '4. core/engine/src/outbox.rs:348 # forward_events publishes EventStream',
-        '5. core/projection/src/projection.rs:660 # decoupled consumer (Inferred hop)',
-        '6. core/projection/src/projection.rs:912 # out-of-range line (912 > 838)',
+        '5. core/projection/src/projection.rs:698 # decoupled consumer (Inferred hop)',
+        '6. core/projection/src/projection.rs:995 # out-of-range line (995 > 918)',
       ].join('\n'),
     });
     assert.equal(ssePost.status, 201);
@@ -536,7 +536,7 @@ async function main() {
     await page.evaluate(`document.querySelector('button[data-surface="table"]').click()`);
     await sleep(250);
     const tableRowCount = await page.evaluate(`document.querySelectorAll('.data-table tbody tr').length`);
-    assert.equal(tableRowCount, 158, 'RFC9-46 table row count must equal 3D building count');
+    assert.equal(tableRowCount, 308, 'RFC9-46 table row count must equal 3D building count');
     await snapShot('07-accessible-table-surface.png');
 
     // Test prefers-reduced-motion: reduce (RFC9-48, RFC9-50).
@@ -563,7 +563,7 @@ async function main() {
     await sleep(500);
 
     const stMobile = await mobilePage.evaluate('window.__ORRERY_DEBUG__.getState()');
-    assert.equal(stMobile.totalBuildings, 158);
+    assert.equal(stMobile.totalBuildings, 308);
     assert.equal(stMobile.surfaceMode, 'table', 'Narrow <=520px viewport defaults cleanly to Table surface');
     const mobilePng = await mobilePage.screenshot({ x: 0, y: 0, width: 412, height: 892 });
     const mobileFile = resolve(SCREENSHOT_DIR, '08-offline-mobile-table.png');

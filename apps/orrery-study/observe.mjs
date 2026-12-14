@@ -178,6 +178,9 @@ function languageForPath(path) {
 }
 
 function vaultGroupForPath(path) {
+  if (path.startsWith('core/registry/')) {
+    return { id: 'vault:cargo-registry', path: 'core/registry', category: 'Vendored Cargo registry crates & index', language: 'text', crateOrGroup: 'core/registry' };
+  }
   if (path.startsWith('core/mapper/conformance/')) {
     return { id: 'vault:w3c-turtle-conformance', path: 'core/mapper/conformance', category: 'W3C Turtle / N-Triples conformance fixtures', language: 'turtle', crateOrGroup: 'core/mapper' };
   }
@@ -201,6 +204,7 @@ function classifyRole(path) {
   if (/^core\/[^/]+\/(?:tests|benches)\/.+\.rs$/u.test(path)) return 'test';
   if (/^tests\/.+\.sh$/u.test(path)) return 'test';
   if (/^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(path)) return 'code';
+  if (/^frontend\/test\/.+\.(?:ts|tsx|js|jsx|mjs)$/u.test(path)) return 'test';
   if (/^tools\/[^/]+$/u.test(path) && !path.endsWith('.md')) return 'code';
   if (
     path === 'README.md' ||
@@ -332,6 +336,48 @@ function extractRustImports(filePath, src, allPathSet, crateRootByName) {
   return [...targets].sort();
 }
 
+function extractTsRelativeSpecifiers(src) {
+  const cleaned = stripRustComments(src);
+  const specs = new Set();
+  for (const m of cleaned.matchAll(/\b(?:import|export)\s+(?:[^'"\n]*?\s+from\s+)?['"](\.[^'"]+)['"]/gu)) {
+    specs.add(m[1]);
+  }
+  return [...specs];
+}
+
+function resolveTsRelativeImports(filePath, specifiers, allPathSet) {
+  const baseDir = filePath.includes('/') ? filePath.slice(0, filePath.lastIndexOf('/')) : '';
+  const targets = new Set();
+  for (const spec of specifiers) {
+    const parts = (baseDir ? `${baseDir}/${spec}` : spec).split('/');
+    const norm = [];
+    for (const seg of parts) {
+      if (!seg || seg === '.') continue;
+      if (seg === '..') norm.pop();
+      else norm.push(seg);
+    }
+    const rel = norm.join('/');
+    const stripped = rel.replace(/\.(?:js|mjs|cjs|ts|tsx|jsx)$/u, '');
+    const candidates = [
+      rel,
+      `${stripped}.ts`,
+      `${stripped}.tsx`,
+      `${stripped}.js`,
+      `${stripped}.jsx`,
+      `${stripped}/index.ts`,
+      `${stripped}/index.tsx`,
+      `${stripped}/index.js`,
+    ];
+    for (const cand of candidates) {
+      if (cand !== filePath && allPathSet.has(cand)) {
+        targets.add(cand);
+        break;
+      }
+    }
+  }
+  return [...targets].sort();
+}
+
 function main() {
   const t0 = Date.now();
   const fullRev = gitText(TARGET_REPO, ['rev-parse', 'HEAD']).trim();
@@ -394,11 +440,31 @@ function main() {
     });
   }
 
-  // Build test linkage index across core/<crate>/tests/**/*.rs (V1 multi-level static test linkage).
+  // Build test linkage index across core/<crate>/tests/**/*.rs and frontend/test/** (V1 multi-level static test linkage).
   const crateTestCount = new Map();
   const directTestImportStems = new Map(); // crate -> Set<moduleStem>
   const testFileStems = new Map(); // crate -> Set<stem>
+  let frontendTestCount = 0;
+  const frontendDirectImportedPaths = new Set();
+  const frontendTestStems = new Set();
+  const frontendSrcPathSet = new Set(
+    treeEntries.filter((e) => /^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(e.path)).map((e) => e.path),
+  );
   for (const entry of treeEntries) {
+    const ftm = /^frontend\/test\/(.+)\.(?:ts|tsx|js|jsx|mjs)$/u.exec(entry.path);
+    if (ftm) {
+      frontendTestCount += 1;
+      const stem = ftm[1].split('/').pop().replace(/\.test$/u, '').toLowerCase();
+      frontendTestStems.add(stem);
+      const buf = blobMap.get(entry.path);
+      if (buf && !buf.includes(0)) {
+        const specs = extractTsRelativeSpecifiers(buf.toString('utf8'));
+        for (const target of resolveTsRelativeImports(entry.path, specs, frontendSrcPathSet)) {
+          frontendDirectImportedPaths.add(target);
+        }
+      }
+      continue;
+    }
     const tm = /^core\/([^/]+)\/tests\/(.+)\.rs$/u.exec(entry.path);
     if (!tm) continue;
     const crate = tm[1];
@@ -540,17 +606,38 @@ function main() {
         hasPairedTest = false;
         testFileCount = 0;
       }
+    } else if (/^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(entry.path)) {
+      const stem = entry.path.split('/').pop().replace(/\.(?:ts|tsx|js|jsx)$/u, '').toLowerCase();
+      if (frontendDirectImportedPaths.has(entry.path)) {
+        testLinkage = 'direct-import';
+        hasPairedTest = true;
+        testFileCount = frontendTestCount;
+      } else if (frontendTestStems.has(stem)) {
+        testLinkage = 'stem-paired';
+        hasPairedTest = true;
+        testFileCount = frontendTestCount;
+      } else if (frontendTestCount > 0) {
+        testLinkage = 'crate-tested';
+        hasPairedTest = true;
+        testFileCount = frontendTestCount;
+      } else {
+        testLinkage = 'none';
+        hasPairedTest = false;
+        testFileCount = 0;
+      }
     } else if (role === 'code') {
       testLinkage = 'none';
       hasPairedTest = false;
       testFileCount = 0;
     }
 
-    // Static Rust imports.
+    // Static Rust and TypeScript/JS imports.
     const imports =
       entry.path.endsWith('.rs') && role === 'code'
         ? extractRustImports(entry.path, text, allCodePathSet, crateRootByName)
-        : [];
+        : /\.(?:ts|tsx|js|jsx)$/u.test(entry.path) && role === 'code'
+          ? resolveTsRelativeImports(entry.path, extractTsRelativeSpecifiers(text), allCodePathSet)
+          : [];
 
     const crateOrGroup = coreMatch
       ? `core/${coreMatch[1]}`
