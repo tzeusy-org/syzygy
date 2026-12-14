@@ -392,6 +392,11 @@ city.
   LLMs can render guided **stories** directly inside the city — for example,
   highlighting how a function call propagates between functions in imported
   modules by emitting a chain of `file:line_number` references.
+  - **Spatial mapping vs interaction coordinates:** the spatial surface stays
+    mapped by capability (architecture.md), while the interaction and story
+    interface accepts `file:line_number` coordinates directly and resolves
+    them onto the city — because an agent working on a codebase cannot be
+    expected to know Syzygy's capability IDs or inferred capabilities.
   - A story is a presentation overlay, not a status claim (VIS-6;
     trust-and-evidence.md): emitted references resolve against the identified
     source snapshot (VIS-7; unresolved references surface honestly), and
