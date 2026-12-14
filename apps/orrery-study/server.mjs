@@ -18,16 +18,22 @@ import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  applyDeclaredNarrowingToProjection,
   applyDeterministicClassifier,
   buildClassifierTabularRows,
+  buildDeclaredHistoryScope,
+  buildHistoricalLayoutBaseline,
+  buildScreenedCommitProvenance,
   buildSecAuditRecord,
   compileProposedWork,
   compileStory,
   composeProposalScenario,
+  computeHistoricalDiff,
   constantTimeEquals,
   DEFAULT_MIN_CLASSIFICATION_BAR,
   DETERMINISTIC_CLASSIFIER_GUIDANCE,
   evaluateClassificationCoverage,
+  evaluateHistoryRetentionAndSupersededDrawer,
   evaluateSec1RequestBoundary,
   evaluateSec2EgressBoundary,
   evaluateSec4WriteBoundary,
@@ -37,6 +43,7 @@ import {
   normalizeRepoPath,
   parseStoryShorthand,
   projectCity,
+  projectWithHistoricalBaseline,
   resolveSourceCoordinate,
   safeBoundaryEcho,
   screenTextFailClosed,
@@ -1111,12 +1118,188 @@ export function createOrreryStudyServer(options = {}) {
         return;
       }
 
+      const findTimelapseFrame = (refStr) => {
+        if (!timelapse || !Array.isArray(timelapse.frames)) return null;
+        const clean = String(refStr || '').trim();
+        if (!clean) return null;
+        if (/^\d+$/u.test(clean)) {
+          const num = Number.parseInt(clean, 10);
+          return timelapse.frames.find((fr) => fr.commitNumber === num) ?? null;
+        }
+        return timelapse.frames.find((fr) => fr.sha === clean || fr.shortSha === clean || fr.sha?.startsWith(clean)) ?? null;
+      };
+
       if (method === 'GET' && pathname === '/api/timelapse') {
         if (!timelapse) {
           sendJson(res, 404, { error: 'Timelapse dataset not built. Run: node apps/orrery-study/observe-timelapse.mjs' });
           return;
         }
-        sendJson(res, 200, timelapse);
+        const total = Array.isArray(timelapse.frames) ? timelapse.frames.length : 0;
+        const rawFrom = url.searchParams.get('fromCommit');
+        const rawTo = url.searchParams.get('toCommit');
+        const rawStride = url.searchParams.get('stride');
+        const rawChangedOnly = url.searchParams.get('changedOnly');
+        const hasScopeParams = rawFrom !== null || rawTo !== null || rawStride !== null || rawChangedOnly !== null;
+        const scopeRes = buildDeclaredHistoryScope(total, {
+          ...(rawFrom !== null ? { fromCommit: Number.parseInt(rawFrom, 10) } : {}),
+          ...(rawTo !== null ? { toCommit: Number.parseInt(rawTo, 10) } : {}),
+          ...(rawStride !== null ? { stride: Number.parseInt(rawStride, 10) } : {}),
+          ...(rawChangedOnly !== null ? { changedOnly: parseBoolParam(rawChangedOnly, false) } : {}),
+        });
+        if (!scopeRes.ok) {
+          sendJson(res, 400, { ok: false, code: scopeRes.code, error: scopeRes.error });
+          return;
+        }
+        if (!hasScopeParams) {
+          sendJson(res, 200, { ...timelapse, declaredScope: scopeRes.scope });
+          return;
+        }
+        const selectedSet = new Set(scopeRes.scope.selectedCommitIndices);
+        const selectedFrames = timelapse.frames
+          .filter((fr) => selectedSet.has(fr.commitNumber))
+          .map((fr) => ({
+            frameIndex: fr.frameIndex,
+            commitNumber: fr.commitNumber,
+            sha: fr.sha,
+            shortSha: fr.shortSha,
+            iso: fr.iso,
+            day: fr.day,
+            codeFilesCount: fr.codeFilesCount,
+            codeLoc: fr.codeLoc,
+            specCount: fr.specCount,
+            isDayEnd: fr.isDayEnd,
+            isLatest: fr.isLatest,
+            supersededBy: fr.supersededBy ?? null,
+            provenance: buildScreenedCommitProvenance(fr, {
+              repoWebUrl: timelapse.repoWebUrl ?? null,
+              headRevision: timelapse.headRevision ?? null,
+            }),
+          }));
+        sendJson(res, 200, {
+          schemaVersion: timelapse.schemaVersion,
+          surfaceName: 'map',
+          projectId: timelapse.projectId,
+          projectName: timelapse.projectName,
+          repoWebUrl: timelapse.repoWebUrl ?? null,
+          headRevision: timelapse.headRevision,
+          totalCommits: total,
+          declaredScope: scopeRes.scope,
+          selectedFrames,
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/timelapse/diff') {
+        if (!timelapse || !Array.isArray(timelapse.frames) || timelapse.frames.length === 0) {
+          sendJson(res, 404, { error: 'Timelapse dataset unavailable.' });
+          return;
+        }
+        const refA = url.searchParams.get('a') || '';
+        const refB = url.searchParams.get('b') || '';
+        const frameA = findTimelapseFrame(refA);
+        const frameB = findTimelapseFrame(refB);
+        if (!frameA || !frameB) {
+          sendJson(res, 404, { error: 'Commit A or B not found in declared timelapse history (refusing silent HEAD fallback).' });
+          return;
+        }
+        const viewId = url.searchParams.get('view') || 'home-capability';
+        if (!VALID_VIEWS.has(viewId)) {
+          sendJson(res, 400, { error: `Unknown view "${safeBoundaryEcho(viewId)}"` });
+          return;
+        }
+        const lensRaw = url.searchParams.get('lens') || 'architecture';
+        const lensId = VALID_LENSES.has(lensRaw) ? lensRaw : 'architecture';
+        const includeDocs = parseBoolParam(url.searchParams.get('docs'), true);
+        const includeTests = parseBoolParam(url.searchParams.get('tests'), false);
+        const includeVaults = parseBoolParam(url.searchParams.get('vaults'), true);
+
+        const snapA = resolveSnapshotForRequest(frameA.shortSha || frameA.sha);
+        const snapB = resolveSnapshotForRequest(frameB.shortSha || frameB.sha);
+        if (!snapA || !snapB) {
+          sendJson(res, 404, { error: 'Historical snapshots for commits A/B could not be reconstructed.' });
+          return;
+        }
+        const projOpts = { viewId, lensId, includeDocs, includeTests, includeVaults };
+        const historicalBaseline = buildHistoricalLayoutBaseline([snapA, snapB], projOpts);
+        const projA = projectWithHistoricalBaseline(snapA, projOpts, historicalBaseline);
+        const projB = projectWithHistoricalBaseline(snapB, projOpts, historicalBaseline);
+        const diff = computeHistoricalDiff(projA, projB, {
+          baseCommitNumber: frameA.commitNumber,
+          targetCommitNumber: frameB.commitNumber,
+          supersededBy: frameB.isLatest ? null : (frameB.supersededBy ?? timelapse.headRevision ?? null),
+        });
+        const provenanceA = buildScreenedCommitProvenance(frameA, {
+          repoWebUrl: timelapse.repoWebUrl ?? null,
+          headRevision: timelapse.headRevision ?? null,
+        });
+        const provenanceB = buildScreenedCommitProvenance(frameB, {
+          repoWebUrl: timelapse.repoWebUrl ?? null,
+          compareBaseSha: frameA.sha,
+          headRevision: timelapse.headRevision ?? null,
+        });
+        const retentionDays = Number.parseInt(url.searchParams.get('retentionDays') || '365', 10);
+        const drawerAccessA = evaluateHistoryRetentionAndSupersededDrawer({
+          evaluationRevision: snapA.evaluation.snapshotRevision,
+          evaluationCapturedAt: snapA.evaluation.capturedAt,
+          freshness: snapA.evaluation.freshness,
+          supersededBy: frameA.isLatest ? null : (frameA.supersededBy ?? timelapse.headRevision ?? null),
+          retentionPolicy: {
+            retentionWindowDays: Number.isFinite(retentionDays) && retentionDays > 0 ? retentionDays : 365,
+            asOfInstant: snapshot.evaluation.asOfInstant,
+            policyRef: 'RFC9-41/default-retention',
+          },
+        });
+        sendJson(res, 200, {
+          ok: true,
+          viewId,
+          lensId,
+          historicalBaseline: {
+            kind: historicalBaseline.kind,
+            rangeStartRevision: historicalBaseline.rangeStartRevision,
+            rangeEndRevision: historicalBaseline.rangeEndRevision,
+            altersGovernedHomeBaseline: historicalBaseline.altersGovernedHomeBaseline,
+            altersSingleSnapshotRecord: historicalBaseline.altersSingleSnapshotRecord,
+            altersHomeLayoutVersion: historicalBaseline.altersHomeLayoutVersion,
+          },
+          diff,
+          provenanceA,
+          provenanceB,
+          drawerAccessA,
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/timelapse/provenance') {
+        if (!timelapse || !Array.isArray(timelapse.frames)) {
+          sendJson(res, 404, { error: 'Timelapse dataset unavailable.' });
+          return;
+        }
+        const revParam = url.searchParams.get('rev') || '';
+        const baseRevParam = url.searchParams.get('baseRev') || '';
+        const frame = findTimelapseFrame(revParam);
+        if (!frame) {
+          sendJson(res, 404, { error: 'Requested commit not found in timelapse history.' });
+          return;
+        }
+        const baseFrame = baseRevParam ? findTimelapseFrame(baseRevParam) : null;
+        const retentionDays = Number.parseInt(url.searchParams.get('retentionDays') || '365', 10);
+        const provenance = buildScreenedCommitProvenance(frame, {
+          repoWebUrl: timelapse.repoWebUrl ?? null,
+          compareBaseSha: baseFrame?.sha ?? null,
+          headRevision: timelapse.headRevision ?? null,
+        });
+        const drawerAccess = evaluateHistoryRetentionAndSupersededDrawer({
+          evaluationRevision: frame.shortSha,
+          evaluationCapturedAt: frame.iso,
+          freshness: frame.isLatest ? 'fresh' : 'superseded',
+          supersededBy: frame.isLatest ? null : (frame.supersededBy ?? timelapse.headRevision ?? null),
+          retentionPolicy: {
+            retentionWindowDays: Number.isFinite(retentionDays) && retentionDays > 0 ? retentionDays : 365,
+            asOfInstant: snapshot.evaluation.asOfInstant,
+            policyRef: 'RFC9-41/default-retention',
+          },
+        });
+        sendJson(res, 200, { ok: true, provenance, drawerAccess });
         return;
       }
 
@@ -1205,6 +1388,34 @@ export function createOrreryStudyServer(options = {}) {
           return;
         }
         const projection = currentProjection({ viewId, lensId, includeDocs, includeTests, includeVaults }, boundSnap);
+        const narrowingKind = url.searchParams.get('narrowingKind');
+        if (narrowingKind) {
+          const capIdsParam = url.searchParams.get('capabilityIds');
+          const resKindsParam = url.searchParams.get('resourceKinds');
+          const maxDepthParam = url.searchParams.get('maxDepth');
+          const topKParam = url.searchParams.get('topK');
+          const sceneClass = url.searchParams.get('sceneClass') || (projection.isHomeGeography ? 'home-geography' : 'multi-topology-analytical');
+          const narrowed = applyDeclaredNarrowingToProjection(projection, {
+            sceneClass,
+            narrowingKind,
+            ...(capIdsParam ? { capabilityIds: capIdsParam.split(',').map((s) => s.trim()).filter(Boolean) } : {}),
+            ...(resKindsParam ? { resourceKinds: resKindsParam.split(',').map((s) => s.trim()).filter(Boolean) } : {}),
+            ...(maxDepthParam ? { maxDepth: Number.parseInt(maxDepthParam, 10) } : {}),
+            ...(topKParam ? { topK: Number.parseInt(topKParam, 10) } : {}),
+            deviceImprovised: parseBoolParam(url.searchParams.get('deviceImprovised'), false),
+            silentDecimation: parseBoolParam(url.searchParams.get('silentDecimation'), false),
+          });
+          if (!narrowed.ok) {
+            sendJson(res, 400, { ok: false, code: narrowed.code, error: narrowed.reason });
+            return;
+          }
+          sendJson(res, 200, {
+            ...narrowed.projection,
+            declaredNarrowing: narrowed.envelope,
+            remainderAggregate: narrowed.remainderAggregate,
+          });
+          return;
+        }
         sendJson(res, 200, projection);
         return;
       }

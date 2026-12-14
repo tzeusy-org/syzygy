@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "map-benchmark-u2/1.0",
+  "epistemicStatus": "Observed",
+  "purpose": "Retained 10,000-file hardware latency baseline for U-2 / CC-PERF-3 owner decision (REQ-orrery-map-surface-014, RFC9-49).",
+  "recordedAt": "2026-12-14T19:19:28.628Z",
+  "runtime": {
+    "nodeVersion": "v24.6.0",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "fixture": {
+    "filesA": 10000,
+    "filesB": 10005,
+    "capabilities": 25,
+    "zeroObservedCodeExecution": true
+  },
+  "timingsMs": {
+    "homeGeographyFull10kMs": 530.34,
+    "homeGeographySecondRev10kMs": 462.72,
+    "analyticalLoc10kMs": 399.27,
+    "narrowedHomeSubsetMs": 3.11,
+    "narrowedAnalyticalTop250Ms": 3.76,
+    "historicalDiffAB10kMs": 9.04,
+    "personalHighlightSearch10kMs": 8.24
+  },
+  "outputs": {
+    "fullHomeBuildings": 10000,
+    "fullHomeDistricts": 26,
+    "fullHomeEdges": 1434,
+    "narrowedHomeRetained": 1700,
+    "narrowedHomeOmitted": 8300,
+    "narrowedAnalyticalRemainderCount": 9750,
+    "diffStats": {
+      "added": 25,
+      "grew": 200,
+      "shrunk": 67,
+      "deleted": 20,
+      "touched": 0,
+      "unchanged": 9713,
+      "addedLoc": 12500,
+      "removedLoc": 10415,
+      "netLoc": 2085,
+      "baseCommit": 1,
+      "targetCommit": 2
+    },
+    "searchHits": 10
+  }
+}

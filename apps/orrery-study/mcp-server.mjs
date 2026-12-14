@@ -288,6 +288,31 @@ async function callTool(name, args = {}) {
     };
   }
 
+  if (name === 'orrery_get_timelapse_scope') {
+    const qs = new URLSearchParams();
+    if (args.fromCommit !== undefined) qs.set('fromCommit', String(args.fromCommit));
+    if (args.toCommit !== undefined) qs.set('toCommit', String(args.toCommit));
+    if (args.stride !== undefined) qs.set('stride', String(args.stride));
+    if (args.changedOnly !== undefined) qs.set('changedOnly', String(Boolean(args.changedOnly)));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await httpJson(`/api/timelapse${suffix}`);
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+    }
+    return { content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+  }
+
+  if (name === 'orrery_get_timelapse_diff') {
+    const qs = new URLSearchParams({ a: String(args.a || ''), b: String(args.b || '') });
+    if (args.view) qs.set('view', String(args.view));
+    if (args.lens) qs.set('lens', String(args.lens));
+    const res = await httpJson(`/api/timelapse/diff?${qs.toString()}`);
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+    }
+    return { content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+  }
+
   return { isError: true, content: [{ type: 'text', text: `Unknown tool "${name}"` }] };
 }
 

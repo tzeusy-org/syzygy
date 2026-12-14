@@ -77,7 +77,10 @@ async function main() {
   }
   const snapshot = applied.snapshot;
   const timelapse =
-    rawTimelapse && classifierSpec && rawTimelapse.schemaVersion !== 'orrery-timelapse/2.0'
+    rawTimelapse &&
+    classifierSpec &&
+    rawTimelapse.schemaVersion !== 'orrery-timelapse/2.0' &&
+    rawTimelapse.schemaVersion !== 'map-timelapse/2.0'
       ? {
           ...rawTimelapse,
           frames: rawTimelapse.frames.map((frame) => ({
@@ -103,10 +106,11 @@ async function main() {
       if (res.ok) sourceExcerpts[key] = res.excerpt;
     }
   }
+  // Embed rawSnapshot + deterministic classifierSpec once (ui/app.mjs derives classified snapshot in <1ms)
+  // so offline bundle stays well within PWB_RESOURCE_LIMITS.maxHumanResponseBytes without dropping any commit or test file!
   const bootstrapJson = safeJsonForHtml({
     mode: 'offline',
     rawSnapshot,
-    snapshot,
     timelapse,
     classifierSpec,
     minClassificationBar: DEFAULT_MIN_CLASSIFICATION_BAR,

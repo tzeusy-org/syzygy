@@ -686,7 +686,7 @@ function main() {
         continue;
       }
       const role = classifyRole(path);
-      if (role === null || role === 'test') continue;
+      if (role === null) continue;
       const f = parsedCache.get(meta.oid);
       if (!f || f.binaryOrSecret) {
         secretCount += 1;
@@ -867,7 +867,8 @@ function main() {
   }
 
   const output = {
-    schemaVersion: 'orrery-timelapse/2.0',
+    schemaVersion: 'map-timelapse/2.0',
+    surfaceName: 'map',
     projectId: PROJECT_ID,
     projectName: PROJECT_NAME,
     repoWebUrl,

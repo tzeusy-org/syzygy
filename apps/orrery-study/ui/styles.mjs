@@ -506,6 +506,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .badge-inferred { background: var(--inf-bg); color: var(--inf-ink); }
 .badge-unknown { background: var(--unk-bg); color: var(--unk-ink); }
 .badge-error { background: var(--err-bg); color: var(--err-ink); }
+.badge-superseded {
+  background: transparent;
+  color: var(--muted);
+  border: 1px dashed var(--border-strong);
+  font-style: italic;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 
 .story-step-btn {
   width: 100%; text-align: left; padding: 7px 8px; border-radius: 5px;
@@ -546,7 +556,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .drawer {
     width: 100%; max-width: 100%; min-width: 0; height: 42vh; border-left: 0; border-top: 1px solid var(--border);
   }
-  .stage-bottom-left { display: none; }
+  /* RFC9-49: NEVER hide 3D epistemic legend on narrow viewports (device-improvised carrier stripping forbidden); render compactly instead. */
+  .stage-bottom-left { max-width: calc(100% - 16px); left: 8px; bottom: 8px; }
+  .legend-mini { font-size: 10.5px; padding: 6px 8px; max-width: 100%; }
   .story-transport { max-width: calc(100% - 20px); }
   .brand { border-right: 0; padding-right: 0; }
 }

@@ -1,13 +1,16 @@
 import {
   applyDeterministicClassifier,
   buildClassifierTabularRows,
+  buildScreenedCommitProvenance,
   captureLayoutBaseline,
   captureTimelapseGridLock,
   compileProposedWork,
   compileStory,
+  computeHistoricalDiff,
   computeViewTransition,
   DEFAULT_MIN_CLASSIFICATION_BAR,
   evaluateClassificationCoverage,
+  evaluatePersonalHighlightState,
   evaluateVis4CoverageBarUpdate,
   parseStoryShorthand,
   projectCity,
@@ -63,6 +66,10 @@ class OrreryStudyApp {
   tlPopoverHovered = false;
   tlScrubbing = false;
   tlPopoverHideTimer = 0;
+  lastFocusTriggerEl = null;
+  pendingConfirmation = null;
+  crossSurfaceHighlights = [];
+  personalHighlightState = null;
   tlHoverIndex = null;
   timelapseGridCache = new Map();
   deltaAddedIds = new Set();
@@ -275,13 +282,20 @@ class OrreryStudyApp {
           boot = JSON.parse(el.textContent);
         }
       }
-      if (!boot?.snapshot) throw new Error("Missing offline snapshot bootstrap");
-      this.rawSnapshot = boot.rawSnapshot ?? boot.snapshot;
-      this.headSnapshot = boot.snapshot;
-      this.snapshot = this.headSnapshot;
+      if (!boot?.snapshot && !boot?.rawSnapshot) throw new Error("Missing offline snapshot bootstrap");
       this.classifierSpec = boot.classifierSpec ?? null;
       this.defaultClassifierSpec = boot.classifierSpec ?? null;
       this.minClassificationBar = boot.minClassificationBar ?? DEFAULT_MIN_CLASSIFICATION_BAR;
+      this.rawSnapshot = boot.rawSnapshot ?? boot.snapshot;
+      this.headSnapshot = boot.snapshot ?? (
+        this.classifierSpec
+          ? applyDeterministicClassifier(this.rawSnapshot, this.classifierSpec, {
+              minBar: this.minClassificationBar,
+              enforceBar: false,
+            }).snapshot
+          : this.rawSnapshot
+      );
+      this.snapshot = this.headSnapshot;
       this.classificationCoverage = evaluateClassificationCoverage(
         this.headSnapshot,
         this.minClassificationBar,
@@ -589,10 +603,24 @@ class OrreryStudyApp {
       if (this.viewId === "home-capability" || this.viewId === "directory-anatomy") {
         sampleSnapshots = [this.getTimelapseUnionSnapshot()];
       } else {
-        const sampleIdxs = this.timelapse.frames
-          .filter((f) => f.isDayEnd || f.isLatest)
-          .map((f) => f.frameIndex);
-        sampleSnapshots = sampleIdxs.map((i) => this.reconstructTimelapseSnapshot(i));
+        // REQ-013: include union snapshot + day-end + peak intra-day commits so analytical grid lock never shifts on intra-day spikes!
+        const peakByDay = new Map();
+        for (const f of this.timelapse.frames) {
+          const cur = peakByDay.get(f.day);
+          if (!cur || (f.codeFilesCount ?? 0) > (cur.codeFilesCount ?? 0)) {
+            peakByDay.set(f.day, f);
+          }
+        }
+        const sampleIdxSet = new Set();
+        for (const f of this.timelapse.frames) {
+          if (f.isDayEnd || f.isLatest) sampleIdxSet.add(f.frameIndex);
+        }
+        for (const f of peakByDay.values()) sampleIdxSet.add(f.frameIndex);
+        const sampleIdxs = [...sampleIdxSet].sort((a, b) => a - b);
+        sampleSnapshots = [
+          this.getTimelapseUnionSnapshot(),
+          ...sampleIdxs.map((i) => this.reconstructTimelapseSnapshot(i)),
+        ];
       }
     } else {
       sampleSnapshots = this.timelapse.frames.map((f) => (f.isLatest ? this.headSnapshot : f.snapshot));
@@ -641,6 +669,24 @@ class OrreryStudyApp {
     const base = table[this.timelapseSpeed] ?? 1200;
     return prefersReducedMotion() ? Math.max(base, 1200) : base;
   }
+  restoreFocusToTrigger() {
+    if (this.lastFocusTriggerEl && typeof this.lastFocusTriggerEl.focus === "function" && document.contains(this.lastFocusTriggerEl)) {
+      this.lastFocusTriggerEl.focus();
+    }
+    this.lastFocusTriggerEl = null;
+  }
+  applyCrossSurfaceHighlights(highlights) {
+    // RFC6-3 / RFC9-51: strictly non-truth-bearing personal interaction highlight synchronized across surfaces.
+    this.crossSurfaceHighlights = Array.isArray(highlights) ? highlights : [];
+    if (this.projection) {
+      this.personalHighlightState = evaluatePersonalHighlightState(this.projection, {
+        selectedEntityIds: [this.selectedBuildingId, this.selectedDistrictId].filter(Boolean),
+        searchQuery: this.tableFilter,
+        crossSurfaceHighlights: this.crossSurfaceHighlights,
+      });
+    }
+    this.renderAll();
+  }
   computeTimelapseDiff() {
     if (!this.timelapseOpen || !this.timelapse?.frames?.length || !this.projection) {
       this.timelapseDiff = null;
@@ -653,28 +699,14 @@ class OrreryStudyApp {
     const baseIdx = pinnedBase !== null
       ? pinnedBase
       : curIdx > 0 ? this.getNextTimelapseIndex(curIdx, -1) : null;
+    const curFrame = this.timelapse.frames[curIdx];
+    const baseFrame = baseIdx !== null ? this.timelapse.frames[baseIdx] : null;
 
-    const byFileId = new Map();
-    const deletedBuildings = [];
-    let added = 0;
-    let grew = 0;
-    let shrunk = 0;
-    let touched = 0;
-    let deleted = 0;
-    let addedLoc = 0;
-    let removedLoc = 0;
-
-    if (baseIdx === null) {
-      for (const b of this.projection.buildings) {
-        const loc = b.lineCount ?? 0;
-        byFileId.set(b.fileId, { kind: "added", prevHeight: 0, prevLoc: 0, curLoc: b.lineCount, deltaLoc: loc });
-        added += 1;
-        addedLoc += loc;
-      }
-    } else if (baseIdx !== curIdx) {
+    let baseProj = null;
+    if (baseIdx !== null && baseIdx !== curIdx) {
       const baseSnap = this.reconstructTimelapseSnapshot(baseIdx);
       const fixedGrid = this.getTimelapseFixedGrid();
-      const baseProj = projectCity(baseSnap, {
+      baseProj = projectCity(baseSnap, {
         viewId: this.viewId,
         lensId: this.lensId,
         includeDocs: this.includeDocs,
@@ -682,73 +714,36 @@ class OrreryStudyApp {
         includeVaults: this.includeVaults,
         fixedGrid
       });
-      const baseByFileId = new Map(baseProj.buildings.map((b) => [b.fileId, b]));
-      const curIds = new Set();
-      for (const b of this.projection.buildings) {
-        curIds.add(b.fileId);
-        const old = baseByFileId.get(b.fileId);
-        if (!old) {
-          const loc = b.lineCount ?? 0;
-          byFileId.set(b.fileId, { kind: "added", prevHeight: 0, prevLoc: 0, curLoc: b.lineCount, deltaLoc: loc });
-          added += 1;
-          addedLoc += loc;
-        } else {
-          const dLoc = (b.lineCount ?? 0) - (old.lineCount ?? 0);
-          if (dLoc > 0) {
-            byFileId.set(b.fileId, { kind: "grew", prevHeight: old.height, prevLoc: old.lineCount, curLoc: b.lineCount, deltaLoc: dLoc });
-            grew += 1;
-            addedLoc += dLoc;
-          } else if (dLoc < 0) {
-            byFileId.set(b.fileId, { kind: "shrunk", prevHeight: old.height, prevLoc: old.lineCount, curLoc: b.lineCount, deltaLoc: dLoc });
-            shrunk += 1;
-            removedLoc += Math.abs(dLoc);
-          } else if (old.commitCount !== b.commitCount) {
-            byFileId.set(b.fileId, { kind: "touched", prevHeight: old.height, prevLoc: old.lineCount, curLoc: b.lineCount, deltaLoc: 0 });
-            touched += 1;
-          }
-        }
-      }
-      for (const old of baseProj.buildings) {
-        if (!curIds.has(old.fileId)) {
-          deletedBuildings.push({
-            id: old.id,
-            fileId: old.fileId,
-            path: old.path,
-            label: old.label,
-            x: old.x,
-            z: old.z,
-            width: old.width,
-            depth: old.depth,
-            height: old.height,
-            prevLoc: old.lineCount
-          });
-          deleted += 1;
-          removedLoc += old.lineCount ?? 0;
-        }
-      }
+    } else if (baseIdx === curIdx) {
+      baseProj = this.projection;
     }
 
-    this.deltaAddedIds = new Set([...byFileId.entries()].filter(([, v]) => v.kind === "added").map(([k]) => k));
-    this.deltaChangedIds = new Set([...byFileId.entries()].filter(([, v]) => v.kind !== "added").map(([k]) => k));
-    const hasAnyDiff = byFileId.size > 0 || deletedBuildings.length > 0;
+    const coreDiff = computeHistoricalDiff(baseProj, this.projection, {
+      baseCommitNumber: baseFrame?.commitNumber ?? null,
+      targetCommitNumber: curFrame?.commitNumber ?? null,
+      supersededBy: curFrame?.isLatest ? null : (curFrame?.supersededBy ?? this.timelapse.headRevision ?? null),
+    });
+    const byFileId = new Map(Object.entries(coreDiff.byFileId));
+    const deletedBuildings = coreDiff.deletedBuildings.map((old) => ({ ...old, prevLoc: old.lineCount }));
+    this.deltaAddedIds = new Set(coreDiff.entries.filter((e) => e.kind === "added").map((e) => e.fileId));
+    this.deltaChangedIds = new Set(coreDiff.entries.filter((e) => e.kind !== "added" && e.kind !== "deleted").map((e) => e.fileId));
+    const hasAnyDiff = coreDiff.entries.length > 0;
     this.timelapseDiff = {
       focusMode: this.timelapseDiffFocus && hasAnyDiff && baseIdx !== curIdx,
       baseIdx,
       targetIdx: curIdx,
       byFileId,
       deletedBuildings,
-      stats: {
-        added,
-        grew,
-        shrunk,
-        touched,
-        deleted,
-        addedLoc,
-        removedLoc,
-        netLoc: addedLoc - removedLoc,
-        baseCommit: baseIdx !== null ? this.timelapse.frames[baseIdx]?.commitNumber ?? null : null,
-        targetCommit: this.timelapse.frames[curIdx]?.commitNumber ?? null
-      }
+      tabularRows: coreDiff.tabularRows,
+      visualAntiConflation: coreDiff.visualAntiConflation,
+      stats: coreDiff.stats,
+      provenanceTarget: curFrame
+        ? buildScreenedCommitProvenance(curFrame, {
+            repoWebUrl: this.timelapse.repoWebUrl ?? null,
+            compareBaseSha: baseFrame?.sha ?? null,
+            headRevision: this.timelapse.headRevision ?? null,
+          })
+        : null,
     };
   }
   recomputeProjection(animate, label) {
@@ -761,6 +756,24 @@ class OrreryStudyApp {
       includeTests: this.includeTests,
       includeVaults: this.includeVaults,
       fixedGrid
+    });
+    // REQ-014 S1 (RFC9-48): automatically cancel any pending governed-write confirmation when evaluation or layout version changes!
+    if (this.pendingConfirmation) {
+      const nextEvalId = `${next.evaluation.snapshotRevision}@${next.evaluation.asOfInstant}`;
+      const nextLayoutVer = next.layoutVersion ?? "v1";
+      if (
+        this.pendingConfirmation.evaluationId !== nextEvalId ||
+        this.pendingConfirmation.layoutVersion !== nextLayoutVer
+      ) {
+        const cancelledLabel = this.pendingConfirmation.label;
+        this.pendingConfirmation = null;
+        this.announce(`Cancelled pending confirmation (${cancelledLabel}) because evaluation or layout version changed.`);
+      }
+    }
+    this.personalHighlightState = evaluatePersonalHighlightState(next, {
+      selectedEntityIds: [this.selectedBuildingId, this.selectedDistrictId].filter(Boolean),
+      searchQuery: this.tableFilter,
+      crossSurfaceHighlights: this.crossSurfaceHighlights,
     });
     if (prev && animate && (this.viewId !== prev.viewId || prev.evaluation.snapshotRevision !== next.evaluation.snapshotRevision)) {
       if (this.viewId !== prev.viewId) {
@@ -1752,16 +1765,26 @@ class OrreryStudyApp {
         }
         if (this.activeStory !== null) {
           this.clearStory();
+          this.restoreFocusToTrigger();
           return;
         }
         if (this.activeProposal !== null) {
           this.clearProposal();
+          this.restoreFocusToTrigger();
+          return;
+        }
+        if (this.tlPopoverVisible) {
+          this.tlPopoverVisible = false;
+          const pop = this.timelapseBarEl.querySelector("#tl-commit-popover");
+          if (pop) pop.className = "tl-commit-popover";
+          this.restoreFocusToTrigger();
           return;
         }
         if (this.selectedBuildingId !== null || this.selectedDistrictId !== null) {
           this.selectedBuildingId = null;
           this.selectedDistrictId = null;
           this.renderAll();
+          this.restoreFocusToTrigger();
         }
         return;
       }
@@ -1770,6 +1793,15 @@ class OrreryStudyApp {
         e.preventDefault();
         this.jumpInputEl?.focus();
         this.jumpInputEl?.select();
+        return;
+      }
+      if (e.key === "e" || e.key === "E") {
+        // RFC9-3 / RFC9-48: 'E' opens surface-local "Explain this encoding" (Legend / Inspect encoding panel)!
+        this.lastFocusTriggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        this.drawerOpen = true;
+        this.drawerTab = this.selectedBuildingId ? "inspect" : "legend";
+        this.announce("Explain this encoding opened (RFC9-3).");
+        this.renderAll();
         return;
       }
       if (e.key === "1") return this.switchView("home-capability");
@@ -1880,7 +1912,7 @@ class OrreryStudyApp {
         } else if (e.key === "q" || e.key === "Q") {
           const curYaw = this.cameraGoal?.yaw ?? this.camera.yaw;
           this.animateCameraTo({ yaw: curYaw - Math.PI * 0.25 }, 180);
-        } else if (e.key === "e" || e.key === "E") {
+        } else if (e.key === "r" || e.key === "R") {
           const curYaw = this.cameraGoal?.yaw ?? this.camera.yaw;
           this.animateCameraTo({ yaw: curYaw + Math.PI * 0.25 }, 180);
         } else if (e.key === "+" || e.key === "=") {
@@ -2186,7 +2218,8 @@ class OrreryStudyApp {
     if (this.activeStory !== null && curStoryStep) {
       const cardEl = this.pinOverlayEl.querySelector("#story-overlay-card");
       cardEl?.addEventListener("pointerdown", (e) => e.stopPropagation());
-      this.pinOverlayEl.querySelector("#so-expand")?.addEventListener("click", () => {
+      this.pinOverlayEl.querySelector("#so-expand")?.addEventListener("click", (ev) => {
+        this.lastFocusTriggerEl = ev.currentTarget instanceof HTMLElement ? ev.currentTarget : null;
         this.storyOverlayMinimized = false;
         this.renderStageChrome();
         if (this.drawerOpen && this.drawerTab === "stories") this.renderStoriesTab();
@@ -2195,6 +2228,9 @@ class OrreryStudyApp {
         this.storyOverlayMinimized = true;
         this.renderStageChrome();
         if (this.drawerOpen && this.drawerTab === "stories") this.renderStoriesTab();
+        const expBtn = this.pinOverlayEl.querySelector("#so-expand");
+        if (expBtn instanceof HTMLElement) expBtn.focus();
+        else this.restoreFocusToTrigger();
       });
       this.pinOverlayEl.querySelector("#so-prev")?.addEventListener("click", () => {
         this.selectStoryStep(curStoryStep.index <= 1 ? this.activeStory.steps.length : curStoryStep.index - 1);
@@ -2305,10 +2341,31 @@ class OrreryStudyApp {
     }
   }
   renderTableSurface() {
+    // RFC9-48: preserve #table-filter focus & caret position across re-renders!
+    const prevFilter = this.stageTableEl.querySelector("#table-filter");
+    const restoreFilterFocus = prevFilter !== null && document.activeElement === prevFilter;
+    const prevSelStart = restoreFilterFocus ? prevFilter.selectionStart : null;
+    const prevSelEnd = restoreFilterFocus ? prevFilter.selectionEnd : null;
+
+    this.personalHighlightState = evaluatePersonalHighlightState(this.projection, {
+      selectedEntityIds: [this.selectedBuildingId, this.selectedDistrictId].filter(Boolean),
+      searchQuery: this.tableFilter,
+      crossSurfaceHighlights: this.crossSurfaceHighlights,
+    });
+    const hlSet = new Set(this.personalHighlightState.highlightedBuildingIds);
+    const bldgById = new Map(this.projection.buildings.map((b) => [b.id, b]));
+    const fileByPath = new Map(this.snapshot.files.map((f) => [f.path, f]));
+
     const q = this.tableFilter.trim().toLowerCase();
     const rows = [...this.projection.tableRows].filter((r) => {
       if (!q) return true;
-      return r.path.toLowerCase().includes(q) || r.districtLabel.toLowerCase().includes(q) || r.epistemicLabel.toLowerCase().includes(q) || r.colorBand.toLowerCase().includes(q);
+      return (
+        r.path.toLowerCase().includes(q) ||
+        r.districtLabel.toLowerCase().includes(q) ||
+        r.epistemicLabel.toLowerCase().includes(q) ||
+        r.colorBand.toLowerCase().includes(q) ||
+        (r.unknownReason || "").toLowerCase().includes(q)
+      );
     });
     const sortDir = this.tableSortAsc ? 1 : -1;
     rows.sort((a, b) => {
@@ -2317,19 +2374,33 @@ class OrreryStudyApp {
       if (aPin !== bPin) return bPin - aPin;
       if (this.tableSortKey === "lineCount") return ((a.lineCount ?? -1) - (b.lineCount ?? -1)) * sortDir;
       if (this.tableSortKey === "commitCount") return ((a.commitCount ?? -1) - (b.commitCount ?? -1)) * sortDir;
-      const av = String(a[this.tableSortKey]);
-      const bv = String(b[this.tableSortKey]);
+      const av = String(a[this.tableSortKey] ?? "");
+      const bv = String(b[this.tableSortKey] ?? "");
       return (av < bv ? -1 : av > bv ? 1 : 0) * sortDir;
     });
     const trs = rows.map((r) => {
+      const b = bldgById.get(r.buildingId);
+      const snapFile = fileByPath.get(r.path);
       const isSel = r.buildingId === this.selectedBuildingId;
       const isPin = this.pinnedFileId !== null && r.buildingId === `bldg:${this.pinnedFileId}`;
-      const badgeCls = r.epistemicLabel === "observed" ? "badge-observed" : "badge-unknown";
-      return `<tr data-bid="${esc(r.buildingId)}" class="${isSel ? "selected-row" : ""} ${isPin ? "pinned-row" : ""}" tabindex="0">
+      const isHl = hlSet.has(r.buildingId);
+      const badgeCls = r.epistemicLabel === "observed" ? "badge-observed" : r.epistemicLabel === "inferred" ? "badge-inferred" : "badge-unknown";
+      const freshness = r.freshness ?? b?.freshness ?? this.projection.evaluation.freshness;
+      const freshnessBadgeCls = freshness === "superseded" ? "badge-superseded" : freshness === "fresh" ? "badge-observed" : "badge-unknown";
+      const tier = b?.renderingTier ?? (r.epistemicLabel === "unknown" ? "declared-only" : "report-fact");
+      const route = b?.resolutionRoute ?? b?.declarationDraftingRoute ?? b?.adjudicationRoute ?? "—";
+      const ws = snapFile?.workState
+        ? `${snapFile.workState.normalizedWorkState} / ${snapFile.workState.reconciliationChainState}`
+        : "—";
+      return `<tr data-bid="${esc(r.buildingId)}" class="${isSel ? "selected-row" : ""} ${isPin ? "pinned-row" : ""} ${isHl ? "highlighted-row" : ""}" tabindex="0">
           <td class="mono">${isPin ? "PIN \xB7 " : ""}${esc(r.path)}</td>
           <td>${esc(r.districtLabel)}</td>
           <td>${esc(r.resourceKind)}${r.vaultMemberCount ? ` (x${r.vaultMemberCount})` : ""}</td>
           <td><span class="badge ${badgeCls}">${esc(r.epistemicLabel)}${r.unknownReason ? ` \xB7 ${esc(r.unknownReason)}` : ""}</span></td>
+          <td class="mono">${esc(tier)}</td>
+          <td><span class="badge ${freshnessBadgeCls}">${esc(freshness)}</span></td>
+          <td class="mono">${esc(route)}</td>
+          <td class="mono">${esc(ws)}</td>
           <td class="mono">${r.lineCount ?? "Unknown"}</td>
           <td class="mono">${r.commitCount ?? "Unknown"}</td>
           <td>${esc(r.testLinkage)}</td>
@@ -2410,12 +2481,62 @@ class OrreryStudyApp {
           </table>
         </section>`
       : "";
+    const declaredDepEdges = this.projection.edges.filter((e) => e.relation === "declared-dependency");
+    const backlogPartition = this.projection.proximityBacklog ?? null;
+    const edgesBacklogSectionHtml = `<section class="parity-section" aria-label="Edges and Declared-Dependency Backlog Partition">
+        <h4>Edges &amp; RFC9-9(b) / RFC9-15(b) Backlog Partition</h4>
+        <p class="muted">
+          Total edges: <strong>${this.projection.edges.length}</strong> · Declared-dependency edges: <strong>${declaredDepEdges.length}</strong> ·
+          Backlog partition: ${backlogPartition
+            ? `refresh-clearable: <strong>${backlogPartition.refreshClearableCount}</strong>, structurally-unhonorable: <strong>${backlogPartition.structurallyUnhonorableCount}</strong>`
+            : `<strong>unrecorded</strong> (never fabricated as 0; RFC9-15(b))`}
+        </p>
+        ${declaredDepEdges.length > 0
+          ? `<table class="parity-table"><thead><tr><th>From</th><th>To</th><th>Positional State (RFC9-9(b))</th><th>Backlog Partition</th><th>Evidence Paths</th></tr></thead><tbody>${declaredDepEdges.slice(0, 40).map((ed) => `<tr>
+              <td class="mono">${esc(ed.fromId)}</td>
+              <td class="mono">${esc(ed.toId)}</td>
+              <td>${esc(ed.positionalState ?? "unknown")}</td>
+              <td>${esc(ed.backlogCategory ?? "—")}</td>
+              <td class="mono">${esc((ed.evidencePaths || []).join("; "))}</td>
+            </tr>`).join("")}</tbody></table>`
+          : `<p class="muted">No declared-dependency edges in current projection.</p>`}
+      </section>`;
+    const diffSectionHtml = this.timelapseOpen && this.timelapseDiff
+      ? `<section class="parity-section" aria-label="Historical A to B Diff and External Forge Provenance">
+          <h4>Historical A \u2192 B Visual Diff &amp; Provenance (RFC9-57 / RFC9-46)</h4>
+          ${this.timelapseDiff.provenanceTarget ? `<p class="muted">
+            Commit <strong>#${this.timelapseDiff.provenanceTarget.commitNumber}</strong>
+            (<span class="mono">${esc(this.timelapseDiff.provenanceTarget.shortSha)}</span> · ${esc(this.timelapseDiff.provenanceTarget.day)}) ·
+            <span class="badge ${this.timelapseDiff.provenanceTarget.freshness === "superseded" ? "badge-superseded" : "badge-observed"}">${esc(this.timelapseDiff.provenanceTarget.epistemicLabel)} · ${esc(this.timelapseDiff.provenanceTarget.freshness)}${this.timelapseDiff.provenanceTarget.supersededBy ? ` by ${esc(this.timelapseDiff.provenanceTarget.supersededBy.slice(0, 7))}` : ""}</span>
+            ${this.timelapseDiff.provenanceTarget.commitLink ? ` · <a href="${esc(this.timelapseDiff.provenanceTarget.commitLink.url)}" target="_blank" rel="noopener noreferrer" title="External forge URL (unreachability never falsifies internal graph)">External forge commit \u2197</a>` : ""}
+            ${this.timelapseDiff.provenanceTarget.compareLink ? ` · <a href="${esc(this.timelapseDiff.provenanceTarget.compareLink.url)}" target="_blank" rel="noopener noreferrer" title="External forge compare URL (unreachability never falsifies internal graph)">External forge A..B compare \u2197</a>` : ""}
+          </p>` : ""}
+          <p class="muted">
+            +${this.timelapseDiff.stats.added} added · \u2191${this.timelapseDiff.stats.grew} grew · \u2193${this.timelapseDiff.stats.shrunk} shrunk · \u2212${this.timelapseDiff.stats.deleted} deleted · \u0394${this.timelapseDiff.stats.touched} touched
+          </p>
+          ${(this.timelapseDiff.tabularRows || []).length > 0
+            ? `<table class="parity-table"><thead><tr><th>Path</th><th>District</th><th>Diff Kind</th><th>Prev LOC</th><th>Cur LOC</th><th>Delta</th><th>Visual Channel</th></tr></thead><tbody>${(this.timelapseDiff.tabularRows || []).slice(0, 80).map((dr) => `<tr>
+                <td class="mono">${esc(dr.path)}</td>
+                <td>${esc(dr.districtLabel)}</td>
+                <td>${esc(dr.diffKind)}</td>
+                <td class="mono">${dr.prevLoc ?? "—"}</td>
+                <td class="mono">${dr.curLoc ?? "—"}</td>
+                <td class="mono">${dr.deltaLoc > 0 ? `+${dr.deltaLoc}` : dr.deltaLoc}</td>
+                <td class="mono">${esc(dr.visualTreatment)}</td>
+              </tr>`).join("")}</tbody></table>`
+            : `<p class="muted">Zero file-level geometry differences between pinned timepoints.</p>`}
+        </section>`
+      : "";
+    const personalHighlightBannerHtml = this.personalHighlightState && (this.personalHighlightState.highlightedBuildingIds.length > 0 || this.personalHighlightState.crossSurfaceHighlights.length > 0)
+      ? `<div class="muted" style="font-size:11.5px;padding:4px 0;">${esc(this.personalHighlightState.legendLabel)} · ${this.personalHighlightState.highlightedBuildingIds.length} highlighted parcel(s) (alters zero epistemic labels, freshness, or counts).</div>`
+      : "";
     const providersSectionHtml = `<section class="parity-section" aria-label="SEC-2 Declared Egress Providers">
         <h4>SEC-2 Declared Egress Providers (RFC5-14 / RFC5-15)</h4>
         ${this.declaredProviders.length > 0
           ? `<table class="parity-table"><thead><tr><th>Provider ID</th><th>Label</th><th>Declared By</th></tr></thead><tbody>${this.declaredProviders.map((pr) => `<tr><td class="mono">${esc(pr.id)}</td><td>${esc(pr.label)}</td><td class="mono">${esc(pr.declaredBy)}</td></tr>`).join("")}</tbody></table>`
           : `<p class="muted">No declared egress providers configured — LLM inference degrades fail-closed to Unknown (<code>unconsented-source-or-provider</code>).</p>`}
       </section>`;
+    const sortAria = (key) => (this.tableSortKey === key ? (this.tableSortAsc ? "ascending" : "descending") : "none");
     this.stageTableEl.innerHTML = `
       <div class="table-controls">
         <label class="sr-only" for="table-filter">Filter table rows</label>
@@ -2423,27 +2544,44 @@ class OrreryStudyApp {
         <span>Showing <strong>${rows.length}</strong> / ${this.projection.tableRows.length} parcels (1:1 parity with 3D; RFC9-46)</span>
         <button type="button" class="btn" id="btn-back-3d">Switch to 3D (T)</button>
       </div>
+      ${personalHighlightBannerHtml}
       <table class="data-table">
         <thead>
           <tr>
-            <th data-sort="path">Path</th>
-            <th data-sort="districtLabel">District / Zone</th>
+            <th data-sort="path" tabindex="0" role="button" aria-sort="${sortAria("path")}">Path</th>
+            <th data-sort="districtLabel" tabindex="0" role="button" aria-sort="${sortAria("districtLabel")}">District / Zone</th>
             <th>Kind</th>
-            <th data-sort="epistemicLabel">Epistemic</th>
-            <th data-sort="lineCount">LOC</th>
-            <th data-sort="commitCount">Commits</th>
+            <th data-sort="epistemicLabel" tabindex="0" role="button" aria-sort="${sortAria("epistemicLabel")}">Epistemic</th>
+            <th>Tier</th>
+            <th>Freshness</th>
+            <th>Resolution Route</th>
+            <th>Work State</th>
+            <th data-sort="lineCount" tabindex="0" role="button" aria-sort="${sortAria("lineCount")}">LOC</th>
+            <th data-sort="commitCount" tabindex="0" role="button" aria-sort="${sortAria("commitCount")}">Commits</th>
             <th>Test Linkage</th>
             <th>Color Band</th>
           </tr>
         </thead>
         <tbody>${trs}</tbody>
       </table>
+      ${edgesBacklogSectionHtml}
+      ${diffSectionHtml}
       ${storySectionHtml}
       ${proposalSectionHtml}
       ${classifierSectionHtml}
       ${providersSectionHtml}
     `;
     const filterInput = this.stageTableEl.querySelector("#table-filter");
+    if (restoreFilterFocus && filterInput instanceof HTMLInputElement) {
+      filterInput.focus();
+      if (prevSelStart !== null && prevSelEnd !== null) {
+        try {
+          filterInput.setSelectionRange(prevSelStart, prevSelEnd);
+        } catch {
+          // Ignore selection range errors on unsupported input types.
+        }
+      }
+    }
     filterInput.addEventListener("input", () => {
       this.tableFilter = filterInput.value;
       this.renderTableSurface();
@@ -2453,7 +2591,7 @@ class OrreryStudyApp {
       this.renderAll();
     });
     this.stageTableEl.querySelectorAll("th[data-sort]").forEach((th) => {
-      th.addEventListener("click", () => {
+      const toggleSort = () => {
         const key = th.dataset.sort;
         if (this.tableSortKey === key) this.tableSortAsc = !this.tableSortAsc;
         else {
@@ -2461,6 +2599,13 @@ class OrreryStudyApp {
           this.tableSortAsc = key === "path" || key === "districtLabel";
         }
         this.renderTableSurface();
+      };
+      th.addEventListener("click", toggleSort);
+      th.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleSort();
+        }
       });
     });
     // Scope strictly to `.data-table tbody tr` so parity sections have dedicated keyboard handlers (RFC9-48)!
@@ -3226,13 +3371,13 @@ class OrreryStudyApp {
       compareHtml = `
         <div class="tl-pop-compare">
           <span><strong>Diff A\u2192B:</strong> #${fA.commitNumber} \u2192 #${f.commitNumber} (${Math.abs(f.commitNumber - fA.commitNumber)} commits · <span class="${netLoc >= 0 ? "loc-plus" : "loc-minus"}">${netLoc >= 0 ? "+" : ""}${netLoc.toLocaleString()} net LOC</span>)</span>
-          ${cmpUrl ? `<a class="tl-pop-sha" href="${esc(cmpUrl)}" target="_blank" rel="noopener noreferrer">Compare \u2197</a>` : ""}
+          ${cmpUrl ? `<a class="tl-pop-sha" href="${esc(cmpUrl)}" target="_blank" rel="noopener noreferrer" title="External forge compare URL (unreachability never falsifies internal project graph)">External forge compare \u2197</a>` : ""}
         </div>
       `;
     }
 
     const shaBadge = commitUrl
-      ? `<a class="tl-pop-sha" href="${esc(commitUrl)}" target="_blank" rel="noopener noreferrer">${esc(shaShort)} \u2197</a>`
+      ? `<a class="tl-pop-sha" href="${esc(commitUrl)}" target="_blank" rel="noopener noreferrer" title="External forge commit URL (unreachability never falsifies internal project graph)">${esc(shaShort)} (external) \u2197</a>`
       : `<span class="tl-pop-sha">${esc(shaShort)}</span>`;
     const isPreview = clamped !== this.timelapseIndex;
 
@@ -3344,8 +3489,8 @@ class OrreryStudyApp {
       ? `vs A #${frames[this.timelapseBaselineIndex].commitNumber}`
       : st?.baseCommit ? `vs #${st.baseCommit}` : "initial";
     const statusBadge = frame.isLatest
-      ? `<span class="badge badge-observed">HEAD</span>`
-      : `<span class="badge badge-inferred">Superseded by ${esc((frame.supersededBy || this.timelapse.headRevision || "").slice(0, 7))}</span>`;
+      ? `<span class="badge badge-observed">Observed \xB7 HEAD</span>`
+      : `<span class="badge badge-superseded">Observed \xB7 Superseded by ${esc((frame.supersededBy || this.timelapse.headRevision || "").slice(0, 7))}</span>`;
 
     const metaEl = this.timelapseBarEl.querySelector("#tl-meta");
     if (metaEl) {

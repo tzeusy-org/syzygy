@@ -19,3 +19,6 @@ export * from './resolver.js';
 export * from './story.js';
 export * from './proposals.js';
 export * from './classifier.js';
+export * from './history-diff.js';
+export * from './narrowing.js';
+export * from './release-gates.js';

@@ -419,6 +419,20 @@ async function main() {
     await sleep(150);
     await page.evaluate(`(() => {
       const sl = document.getElementById('tl-slider');
+      sl.value = '327';
+      sl.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(250);
+    const supersededBadgeCheck = await page.evaluate(`(() => {
+      const meta = document.getElementById('tl-meta');
+      return {
+        hasSupersededBadge: Boolean(meta?.querySelector('.badge-superseded')),
+        text: meta?.textContent || '',
+      };
+    })()`);
+    assert.equal(supersededBadgeCheck.hasSupersededBadge, true, 'Superseded historical frame must render distinct .badge-superseded (never .badge-inferred)');
+    await page.evaluate(`(() => {
+      const sl = document.getElementById('tl-slider');
       sl.value = '691';
       sl.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
@@ -620,6 +634,28 @@ async function main() {
     await sleep(250);
     const tableRowCount = await page.evaluate(`document.querySelectorAll('.data-table tbody tr').length`);
     assert.equal(tableRowCount, 308, 'RFC9-46 table row count must equal 3D building count');
+    // RFC9-48: verify #table-filter focus/caret preservation across typing + keyboard th[data-sort] + E explain shortcut!
+    const filterFocusPreserved = await page.evaluate(`(() => {
+      const inp = document.getElementById('table-filter');
+      inp.focus();
+      inp.value = 'commit';
+      inp.setSelectionRange(6, 6);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      const after = document.getElementById('table-filter');
+      const ok = document.activeElement === after && after.value === 'commit' && after.selectionStart === 6;
+      after.value = '';
+      after.dispatchEvent(new Event('input', { bubbles: true }));
+      return ok;
+    })()`);
+    assert.equal(filterFocusPreserved, true, 'RFC9-48 #table-filter must preserve focus and caret position across re-renders');
+    const sortKeyboardOk = await page.evaluate(`(() => {
+      const th = document.querySelector('th[data-sort="path"]');
+      const before = th.getAttribute('aria-sort');
+      th.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      const after = document.querySelector('th[data-sort="path"]').getAttribute('aria-sort');
+      return th.getAttribute('tabindex') === '0' && before !== after;
+    })()`);
+    assert.equal(sortKeyboardOk, true, 'RFC9-48 th[data-sort] must be keyboard-sortable with aria-sort');
     await snapShot('07-accessible-table-surface.png');
 
     // Test prefers-reduced-motion: reduce (RFC9-48, RFC9-50).
@@ -653,9 +689,11 @@ async function main() {
     writeFileSync(mobileFile, mobilePng);
     screenshots.push(mobileFile);
 
-    // Switch mobile to 3D and verify BOTH two-finger pinch-to-zoom AND +/- zoom buttons!
+    // Switch mobile to 3D and verify BOTH two-finger pinch-to-zoom AND +/- zoom buttons AND RFC9-49 legend never hidden!
     await mobilePage.evaluate(`document.querySelector('button[data-surface="3d"]').click()`);
     await sleep(200);
+    const mobileLegendVisible = await mobilePage.evaluate(`getComputedStyle(document.querySelector('.stage-bottom-left')).display !== 'none'`);
+    assert.equal(mobileLegendVisible, true, 'RFC9-49: 3D epistemic legend must NOT be hidden on narrow <=780px viewports');
     const zBefore = (await mobilePage.evaluate('window.__ORRERY_DEBUG__.getState()')).cameraZoom;
     await mobilePage.evaluate(`(() => {
       const c = document.getElementById('city-canvas');

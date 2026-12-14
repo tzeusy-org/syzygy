@@ -100,6 +100,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'packages/cap1-daemon/src/routes-machine.test.ts',
   'packages/cap1-daemon/src/server.test.ts',
   'packages/orrery-core/src/orrery-m3-server.test.ts',
+  'packages/orrery-core/src/orrery-m4-server.test.ts',
   'packages/test-kit/src/git-repo.test.ts',
   'packages/three-surface-poc-core/src/code-structure.test.ts',
   'packages/three-surface-poc-core/src/model-observations.test.ts',

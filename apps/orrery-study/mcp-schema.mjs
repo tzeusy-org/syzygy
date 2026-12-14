@@ -243,6 +243,38 @@ export const ORRERY_MCP_TOOLS = [
       },
     },
   },
+  {
+    name: 'orrery_get_timelapse_scope',
+    description:
+      'Inspect historical commit timeline under an explicitly declared commit range or stride (RFC6-16, RFC9-49, RFC9-57; zero silent downsampling; SEC-5-screened provenance & external forge URLs).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        fromCommit: { type: 'integer', minimum: 1, description: '1-based start commit index in declared range.' },
+        toCommit: { type: 'integer', minimum: 1, description: '1-based end commit index in declared range.' },
+        stride: { type: 'integer', minimum: 1, description: 'Declared commit stride (1 = every commit; never silently downsampled).' },
+        changedOnly: { type: 'boolean', description: 'Optional declared diff-changed-only focus flag.' },
+      },
+    },
+  },
+  {
+    name: 'orrery_get_timelapse_diff',
+    description:
+      'Compute deterministic A -> B historical visual diff & tabular parity rows between two commits using a range-scoped historical layout baseline without altering governed home baselines (REQ-013, RFC9-57).',
+    inputSchema: {
+      type: 'object',
+      required: ['a', 'b'],
+      properties: {
+        a: { type: 'string', description: 'Base commit A (commit number or SHA).' },
+        b: { type: 'string', description: 'Target commit B (commit number or SHA).' },
+        view: {
+          type: 'string',
+          enum: ['home-capability', 'lines-of-code', 'code-maturity', 'dependency-cluster', 'directory-anatomy', 'component-architecture'],
+        },
+        lens: { type: 'string', enum: ['architecture', 'verification', 'maturity'] },
+      },
+    },
+  },
 ];
 
 export const ORRERY_MCP_RESOURCES = [
