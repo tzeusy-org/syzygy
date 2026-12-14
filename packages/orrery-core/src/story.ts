@@ -1,5 +1,6 @@
 import { sha256Hex } from './hash.js';
 import { resolveSourceCoordinate } from './resolver.js';
+import { SEC5_WITHHELD_PLACEHOLDER, screenTextFailClosed } from './sec5-screen.js';
 import type {
   CityProjection,
   OrrerySnapshot,
@@ -90,23 +91,52 @@ export function compileStory(
   const steps: RenderedStoryStep[] = normalizedSteps.map((step, index) => {
     const stepId = step.id?.trim() || `s${index + 1}`;
     const resolution = resolveSourceCoordinate(snapshot, projection, step.ref);
-    const note = step.note?.trim() ? step.note.trim() : null;
-    const symbol = step.symbol?.trim() ? step.symbol.trim() : null;
-    const defaultLabel =
-      resolution.ref !== null
+    const isSecretStep = resolution.status === 'secret-excluded';
+    const rawNote = step.note?.trim() ? step.note.trim() : null;
+    const screenedNote =
+      isSecretStep || rawNote === null
+        ? null
+        : (() => {
+            const r = screenTextFailClosed(rawNote);
+            return r.ok ? r.text : SEC5_WITHHELD_PLACEHOLDER;
+          })();
+    const rawSymbol = step.symbol?.trim() ? step.symbol.trim() : null;
+    const screenedSymbol =
+      isSecretStep || rawSymbol === null
+        ? null
+        : (() => {
+            const r = screenTextFailClosed(rawSymbol);
+            return r.ok ? r.text : SEC5_WITHHELD_PLACEHOLDER;
+          })();
+    const safeRawRef = isSecretStep
+      ? SEC5_WITHHELD_PLACEHOLDER
+      : (() => {
+          const r = screenTextFailClosed(step.ref);
+          return r.ok ? r.text : SEC5_WITHHELD_PLACEHOLDER;
+        })();
+    const defaultLabel = isSecretStep
+      ? 'Sealed secret-excluded step'
+      : resolution.ref !== null
         ? `${resolution.ref.path.split('/').pop() ?? resolution.ref.path}${resolution.ref.line !== null ? `:${resolution.ref.line}` : ''}`
-        : step.ref;
+        : safeRawRef;
+    const customLabel =
+      !isSecretStep && step.label?.trim()
+        ? (() => {
+            const r = screenTextFailClosed(step.label.trim());
+            return r.ok ? r.text : SEC5_WITHHELD_PLACEHOLDER;
+          })()
+        : null;
     return {
       index: index + 1,
       stepId,
       parentStepId: step.parent?.trim() || null,
-      rawRef: step.ref,
-      symbol,
-      label: step.label?.trim() || defaultLabel,
-      note,
+      rawRef: safeRawRef,
+      symbol: screenedSymbol,
+      label: customLabel || defaultLabel,
+      note: screenedNote,
       resolution,
       anchorEpistemic: resolution.status === 'resolved' ? 'observed' : 'unknown',
-      commentaryEpistemic: note !== null ? 'inferred' : null,
+      commentaryEpistemic: screenedNote !== null ? 'inferred' : null,
     };
   });
 
@@ -253,10 +283,13 @@ export function compileStory(
       }),
     ).slice(0, 12)}`;
 
+  const screenedTitleRes = screenTextFailClosed(input.title);
+  const screenedSummaryRes = input.summary?.trim() ? screenTextFailClosed(input.summary.trim()) : null;
+
   return {
     id,
-    title: input.title,
-    summary: input.summary?.trim() ? input.summary.trim() : null,
+    title: screenedTitleRes.ok ? screenedTitleRes.text : SEC5_WITHHELD_PLACEHOLDER,
+    summary: screenedSummaryRes ? (screenedSummaryRes.ok ? screenedSummaryRes.text : SEC5_WITHHELD_PLACEHOLDER) : null,
     provenance: {
       author: input.author?.trim() || 'llm-agent',
       model: input.model?.trim() ? input.model.trim() : null,

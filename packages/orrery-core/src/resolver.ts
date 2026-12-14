@@ -1,12 +1,6 @@
 import { sha256Hex } from './hash.js';
+import { SECRET_PATH_PATTERNS, detectUnclassifiableContent, screenTextFailClosed } from './sec5-screen.js';
 import type { CityProjection, CoordinateResolution, OrrerySnapshot, ParsedSourceRef } from './types.js';
-
-const SECRET_PATH_PATTERNS: readonly RegExp[] = [
-  /(?:^|\/)\.env(?:\.[^/]+)?$/iu,
-  /(?:^|\/)id_(?:rsa|ed25519|ecdsa|dsa)(?:\.pub)?$/iu,
-  /\.(?:pem|key|p12|pfx|jks|kdbx)$/iu,
-  /(?:^|\/)(?:secrets?|credentials?)\.(?:json|ya?ml|toml|txt|env)$/iu,
-];
 
 function constantTimeEquals(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -136,10 +130,11 @@ export function resolveSourceCoordinate(
   projection: CityProjection,
   rawRef: string,
 ): CoordinateResolution {
-  const parsed = parseSourceRef(rawRef);
-  if (parsed === null) {
+  // SEC-5 fail-closed check on unclassifiable bytes or secret content before parsing/echoing rawRef.
+  const unclass = detectUnclassifiableContent(rawRef);
+  if (unclass.unclassifiable) {
     return {
-      status: 'invalid-reference',
+      status: 'secret-excluded',
       ref: null,
       buildingId: null,
       districtId: null,
@@ -150,15 +145,35 @@ export function resolveSourceCoordinate(
       coordinates: null,
       lineCount: null,
       lineRatio: null,
-      detail: `Malformed source reference "${rawRef.trim()}". Expected path/to/file.ext:line_number.`,
+      detail: 'Sealed secret-excluded or unclassifiable reference (SEC-5 / RFC9-29): content withheld.',
+    };
+  }
+  const parsed = parseSourceRef(rawRef);
+  if (parsed === null) {
+    const screened = screenTextFailClosed(rawRef.trim());
+    return {
+      status: screened.ok ? 'invalid-reference' : 'secret-excluded',
+      ref: null,
+      buildingId: null,
+      districtId: null,
+      districtLabel: null,
+      resourceKind: null,
+      placementKind: null,
+      capabilityIds: [],
+      coordinates: null,
+      lineCount: null,
+      lineRatio: null,
+      detail: screened.ok
+        ? `Malformed source reference "${screened.text}". Expected path/to/file.ext:line_number.`
+        : 'Sealed secret-excluded reference (SEC-5 / RFC9-29): content withheld.',
     };
   }
 
-  // SEC-5 / RFC9-29 fail-closed check before looking up snapshot contents.
-  if (isSecretExcludedPath(parsed.path, snapshot)) {
+  // SEC-5 / RFC9-29 fail-closed check before looking up snapshot contents — NEVER echo secret path in `ref`!
+  if (isSecretExcludedPath(parsed.path, snapshot) || !screenTextFailClosed(parsed.path).ok) {
     return {
       status: 'secret-excluded',
-      ref: parsed,
+      ref: null,
       buildingId: null,
       districtId: null,
       districtLabel: null,

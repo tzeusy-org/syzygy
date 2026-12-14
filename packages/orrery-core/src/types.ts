@@ -34,7 +34,35 @@ export type ViewId =
   | 'directory-anatomy'
   | 'component-architecture';
 
-export type HomeLensId = 'architecture' | 'maturity';
+export type HomeLensId = 'architecture' | 'verification' | 'maturity';
+
+export type NormalizedWorkState = 'in-progress' | 'merged' | 'closed-unmerged' | 'state-undetermined';
+
+export type SiblingSurfaceState = 'dismissed-by-decision' | 'unadopted-draft' | 'editorial-draft';
+
+export interface MappingCoverageRecord {
+  readonly executed: boolean;
+  readonly emptyConfirmed: boolean;
+  readonly recordRef: string;
+}
+
+export interface VerificationEvidenceRecord {
+  readonly executed: boolean;
+  readonly status: 'passed' | 'failed' | 'unknown';
+  readonly evidenceRef: string;
+}
+
+export interface ChallengeRecord {
+  readonly challengeId: string;
+  readonly lifecycle: 'submitted' | 'admitted';
+  readonly deterministicBasis: string;
+}
+
+export interface FileWorkStateRecord {
+  readonly workId: string;
+  readonly normalizedWorkState: NormalizedWorkState;
+  readonly reconciliationChainState: Cap1ChainState;
+}
 
 export type PlacementKind =
   | 'capability-home'
@@ -94,6 +122,8 @@ export interface OrreryCapability {
   readonly succeeds?: readonly string[];
   /** Semantic component blocks between capability district and plot/building (RFC9-4). */
   readonly componentBlocks?: readonly ComponentBlockDeclaration[];
+  /** Executed RFC4-27 mapping coverage record required for earned emptiness (RFC9-27 / REQ-005 S2). */
+  readonly mappingCoverageRecord?: MappingCoverageRecord;
 }
 
 export interface OrrerySnapshotFile {
@@ -134,6 +164,14 @@ export interface OrrerySnapshotFile {
   /** For collapsed vault parcels (RFC9-42/43): exact member file count inside this vault. */
   readonly vaultMemberCount?: number;
   readonly vaultCategory?: string;
+  /** Optional executed verification evidence for the V0 Verification lens (RFC9-32). */
+  readonly verificationRecord?: VerificationEvidenceRecord;
+  /** Optional open challenges (admitted challenges suspend to challenge-suspended / suspended tier, RFC2-13). */
+  readonly challenges?: readonly ChallengeRecord[];
+  /** Optional secondary Unknown reasons (disclosed separately from primary reason, RFC6-17/22). */
+  readonly secondaryUnknownReasons?: readonly UnknownReason[];
+  /** Optional RFC 0008 / RFC2-18 Execution work state fields (verbatim, never conflated with estimates). */
+  readonly workState?: FileWorkStateRecord;
 }
 
 export interface RepositoryBoundaryInput {
@@ -276,10 +314,14 @@ export interface ProjectionOptions {
 
 export interface ChannelRegistryEntry {
   readonly id: string;
-  readonly channel: 'height' | 'color' | 'proximity' | 'edge-positional-state' | 'resource-kind' | 'freshness' | 'unknown';
+  readonly channel: 'height' | 'color' | 'proximity' | 'edge-positional-state' | 'resource-kind' | 'freshness' | 'unknown' | 'inert';
   readonly title: string;
   readonly sourceMetric: string;
   readonly unit: string;
+  readonly adoptionRef: string;
+  readonly inert?: boolean;
+  readonly windowRequired?: boolean;
+  readonly window?: string;
   readonly legendSummary: string;
   readonly unknownBehavior: string;
   readonly freshnessBehavior: string;
@@ -318,6 +360,9 @@ export interface CityDistrict {
   readonly capabilityId: string | null;
   readonly annexOf: string | null;
   readonly vacantSpec: boolean;
+  /** True ONLY when backed by an executed negative RFC4-27 mapping coverage record (REQ-005 S2). */
+  readonly earnedEmpty?: boolean;
+  readonly mappingCoverageRef?: string | null;
   /** True during fixed-grid historical timelapse for districts that do not yet exist at this frame's revision. */
   readonly reservedFuture?: boolean;
   /** True when the capability is an unadopted draft rendering proposed + "unadopted" plate anchoring nothing (RFC9-5). */
@@ -406,6 +451,18 @@ export interface CityBuilding {
   readonly colorUnknown: boolean;
   readonly epistemicLabel: EpistemicLabel;
   readonly unknownReason: UnknownReason | null;
+  /** Explicit `"Unknown"` text label required on every Unknown entity (REQ-006 S1, RFC9-27). */
+  readonly unknownLabel?: 'Unknown' | null;
+  /** Explicit rendering tier when suspended by admitted challenge or verified (RFC2-13/25). */
+  readonly renderingTier?: Cap1RenderingTier;
+  readonly deterministicBasis?: string | null;
+  /** Disclosed when a non-code resource has no declared capability (REQ-004 S2). */
+  readonly unmappedResource?: boolean;
+  /** Explicit disclaimer on unmapped code parcels (RFC9-14, RFC9-44, REQ-009 S2). */
+  readonly pathDerivedPlacementDisclaimer?: string | null;
+  readonly declarationDraftingRoute?: string | null;
+  readonly mappingRuleRoute?: string | null;
+  readonly verificationRecord?: VerificationEvidenceRecord;
   readonly freshness: FreshnessState;
   readonly lineCount: number | null;
   readonly sizeBytes: number;
@@ -450,6 +507,18 @@ export interface CityTableRow {
   readonly placementKind: PlacementKind;
   readonly epistemicLabel: EpistemicLabel;
   readonly unknownReason: UnknownReason | null;
+  /** Explicit `"Unknown"` text label required on every Unknown entity (REQ-006 S1, RFC9-27). */
+  readonly unknownLabel?: 'Unknown' | null;
+  /** Explicit rendering tier when suspended by admitted challenge or verified (RFC2-13/25). */
+  readonly renderingTier?: Cap1RenderingTier;
+  readonly deterministicBasis?: string | null;
+  /** Disclosed when a non-code resource has no declared capability (REQ-004 S2). */
+  readonly unmappedResource?: boolean;
+  /** Explicit disclaimer on unmapped code parcels (RFC9-14, RFC9-44, REQ-009 S2). */
+  readonly pathDerivedPlacementDisclaimer?: string | null;
+  readonly declarationDraftingRoute?: string | null;
+  readonly mappingRuleRoute?: string | null;
+  readonly verificationRecord?: VerificationEvidenceRecord;
   readonly freshness: FreshnessState;
   readonly lineCount: number | null;
   readonly commitCount: number | null;
@@ -468,6 +537,7 @@ export interface CityAggregates {
   readonly vaultBuildings: number;
   readonly vaultCollapsedFiles: number;
   readonly unmappedBuildings: number;
+  readonly unmappedNonCodeResources: number;
   readonly sharedBuildings: number;
   readonly contradictedBuildings: number;
   readonly vacantCapabilities: number;
@@ -586,6 +656,8 @@ export interface CohortDispersionBucket {
 export interface ViewTransitionSummary {
   readonly fromViewId: ViewId;
   readonly toViewId: ViewId;
+  readonly switchKind: 'home-lens-switch' | 'analytical-plane-switch' | 'scenario-switch';
+  readonly transitionLabel: string;
   readonly transitions: readonly BuildingTransition[];
   readonly movedCount: number;
   readonly pinnedSummary: {
@@ -824,7 +896,10 @@ export interface RenderedProposal {
     readonly modifiedFiles: number;
     readonly newCapabilities: number;
     readonly totalEstimatedAddedLines: number;
-    readonly secretExcludedCount: number;
+    /** SEC-5 / RFC6-27: disclosed strictly at >= minimum aggregation threshold; null when suppressed below threshold. */
+    readonly secretExcludedCount: number | null;
+    readonly secretExcludedSealed: boolean;
+    readonly sealedSecretDisclosure: string;
     readonly unresolvedCount: number;
   };
 }

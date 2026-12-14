@@ -1,4 +1,6 @@
 import { sha256Hex } from './hash.js';
+import { isSecretExcludedPath } from './resolver.js';
+import { screenTextFailClosed } from './sec5-screen.js';
 import type {
   ClassificationCoverageReport,
   ClassifierApplicationResult,
@@ -227,10 +229,16 @@ export function evaluateClassificationCoverage(
     if (validCaps.length > 0) {
       classifiedCodeFiles += 1;
     } else {
-      const grp = groupForFile(file);
-      const list = gapsByGroup.get(grp);
+      // SEC-5 / REQ-006 S2: NEVER leak secret-matched or unclassifiable paths/groups into classifier diagnostics!
+      if (isSecretExcludedPath(file.path, snapshot) || !screenTextFailClosed(file.path).ok) {
+        continue;
+      }
+      const rawGrp = groupForFile(file);
+      const screenedGrp = screenTextFailClosed(rawGrp);
+      if (!screenedGrp.ok) continue;
+      const list = gapsByGroup.get(screenedGrp.text);
       if (list) list.push(file.path);
-      else gapsByGroup.set(grp, [file.path]);
+      else gapsByGroup.set(screenedGrp.text, [file.path]);
     }
   }
 
@@ -274,12 +282,15 @@ export function evaluateClassificationCoverage(
 export function suggestStarterRulesForGaps(
   coverage: ClassificationCoverageReport,
 ): readonly DomainClassifierRule[] {
-  return coverage.unclassifiedByGroup.slice(0, 8).map((gap) => ({
-    id: `classify-${gap.group.replace(/[^a-z0-9]+/giu, '-').toLowerCase()}`,
-    description: `Map ${gap.count} unclassified code file(s) in ${gap.group} to a declared capability`,
-    pathPrefix: gap.group.endsWith('/') ? gap.group : `${gap.group}/`,
-    capabilityIds: ['<choose-declared-capability-id>'],
-  }));
+  return coverage.unclassifiedByGroup
+    .filter((gap) => screenTextFailClosed(gap.group).ok)
+    .slice(0, 8)
+    .map((gap) => ({
+      id: `classify-${gap.group.replace(/[^a-z0-9]+/giu, '-').toLowerCase()}`,
+      description: `Map ${gap.count} unclassified code file(s) in ${gap.group} to a declared capability`,
+      pathPrefix: gap.group.endsWith('/') ? gap.group : `${gap.group}/`,
+      capabilityIds: ['<choose-declared-capability-id>'],
+    }));
 }
 
 /**

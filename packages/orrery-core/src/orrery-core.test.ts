@@ -626,7 +626,10 @@ describe('@syzygy/orrery-core pure invariants', () => {
     const rendered = compileProposedWork(snap, home, checked.input);
     expect(home.projectionDigest).toBe(digestBefore); // Never mutates observed city!
     expect(rendered.provenance.epistemicLabel).toBe('inferred');
-    expect(rendered.summaryStats.secretExcludedCount).toBe(1);
+    // SEC-5 / RFC6-27: single excluded item is below minimum aggregation threshold (3) -> sealed without leaking exact count 1!
+    expect(rendered.summaryStats.secretExcludedSealed).toBe(true);
+    expect(rendered.summaryStats.secretExcludedCount).toBeNull();
+    expect(rendered.summaryStats.sealedSecretDisclosure).toContain('withheld below minimum aggregation threshold');
     expect(rendered.summaryStats.modifiedFiles).toBe(1);
     expect(rendered.summaryStats.newCapabilities).toBe(2);
 

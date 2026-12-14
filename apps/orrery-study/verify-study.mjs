@@ -551,7 +551,7 @@ async function main() {
     assert.equal(stSse.activeStoryResolved, 5);
     assert.equal(stSse.activeStoryUnresolved, 1);
 
-    // Toggle Dark Blueprint theme so we can visually inspect both Daylight Maquette and Dark Blueprint!
+    // Toggle Dark palette so we can visually inspect both Light and Dark themes.
     await page.evaluate(`document.getElementById('toggle-theme').click()`);
     await sleep(300);
     await snapShot('06-live-sse-story-dark-theme.png');

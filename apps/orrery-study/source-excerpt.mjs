@@ -155,7 +155,14 @@ export class SourceExcerptProvider {
         this.fileCache.set(key, null);
         return null;
       }
-      const text = buf.toString('utf8');
+      // SEC-5 fail-closed: fatal UTF-8 decoder catches unclassifiable byte sequences.
+      let text;
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+      } catch {
+        this.fileCache.set(key, null);
+        return null;
+      }
       if (SECRET_CONTENT_RE.some((re) => re.test(text))) {
         this.fileCache.set(key, null);
         return null;
@@ -186,7 +193,8 @@ export class SourceExcerptProvider {
 
     const lines = this.readFileLines(rev, normalized);
     if (!lines) {
-      return { ok: false, status: 404, error: `Source unavailable or withheld for ${normalized} at ${rev}.` };
+      // SEC-5: never echo potentially secret-matched or unclassifiable path on failure.
+      return { ok: false, status: 404, error: `Source unavailable or withheld at revision ${rev}.` };
     }
 
     const totalLines = lines.length;

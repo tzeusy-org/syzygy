@@ -1,6 +1,7 @@
 import { sha256Hex } from './hash.js';
 import { scaleLocHeightValue } from './layout.js';
 import { isSecretExcludedPath, normalizeRepoPath } from './resolver.js';
+import { SEC5_WITHHELD_PLACEHOLDER, formatSealedSecretDisclosure, screenTextFailClosed } from './sec5-screen.js';
 import type {
   CityBuilding,
   CityDistrict,
@@ -265,14 +266,22 @@ export function compileProposedWork(
   let secretExcludedCount = 0;
   let unresolvedCount = 0;
 
+  const screenOpt = (raw: string | undefined): string | null => {
+    if (!raw || !raw.trim()) return null;
+    const r = screenTextFailClosed(raw.trim());
+    return r.ok ? r.text : SEC5_WITHHELD_PLACEHOLDER;
+  };
+
   input.items.forEach((item, idx) => {
     const itemId = item.id ?? `item-${idx + 1}`;
     const workState: ProposalWorkState = item.workState ?? defaultWorkState;
     const confidence: ProposalConfidence = item.confidence ?? 'medium';
+    const safeRationale = screenOpt(item.rationale);
+    const safeCustomLabel = screenOpt(item.label);
 
     if (item.kind === 'modify-file') {
       const normPath = normalizeRepoPath(item.path ?? '');
-      if (!normPath || isSecretExcludedPath(normPath, snapshot)) {
+      if (!normPath || isSecretExcludedPath(normPath, snapshot) || !screenTextFailClosed(normPath).ok) {
         secretExcludedCount += 1;
         hollowBuildings.push({
           id: `hollow:${id}:${itemId}`,
@@ -281,11 +290,11 @@ export function compileProposedWork(
           workState,
           status: 'secret-excluded',
           detail: 'Sealed secret-excluded path (SEC-5 / RFC9-29): proposed outline withheld.',
-          path: item.path ?? '',
-          label: item.label ?? shortLabel(item.path ?? itemId),
+          path: SEC5_WITHHELD_PLACEHOLDER,
+          label: 'Sealed secret-excluded item',
           districtId: null,
           districtLabel: null,
-          capabilityId: item.capabilityId ?? null,
+          capabilityId: null,
           targetBuildingId: null,
           x: 0,
           z: 0,
@@ -294,12 +303,12 @@ export function compileProposedWork(
           baseY: 0,
           topY: 0,
           observedLines: null,
-          estimatedLines: item.estimatedLines ?? null,
-          estimatedDeltaLines: item.estimatedDeltaLines ?? null,
+          estimatedLines: null,
+          estimatedDeltaLines: null,
           direction: 'expand',
-          language: inferLanguage(item.path ?? '', item.language),
+          language: 'unknown',
           confidence,
-          rationale: item.rationale ?? null,
+          rationale: null,
           epistemicLabel: 'inferred',
         });
         return;
@@ -315,7 +324,7 @@ export function compileProposedWork(
           status: 'unresolved-target',
           detail: `Target building "${normPath}" not present in active view (${projection.viewId}).`,
           path: normPath,
-          label: item.label ?? shortLabel(normPath),
+          label: safeCustomLabel ?? shortLabel(normPath),
           districtId: null,
           districtLabel: null,
           capabilityId: item.capabilityId ?? null,
@@ -332,7 +341,7 @@ export function compileProposedWork(
           direction: 'expand',
           language: inferLanguage(normPath, item.language),
           confidence,
-          rationale: item.rationale ?? null,
+          rationale: safeRationale,
           epistemicLabel: 'inferred',
         });
         return;
@@ -374,7 +383,7 @@ export function compileProposedWork(
         status: 'placed',
         detail: `${delta >= 0 ? `+${delta}` : String(delta)} estimated LOC on ${normPath} (${workState}, Inferred).`,
         path: normPath,
-        label: item.label ?? `${target.label} (${delta >= 0 ? `+${delta}` : delta}L)`,
+        label: safeCustomLabel ?? `${target.label} (${delta >= 0 ? `+${delta}` : delta}L)`,
         districtId: target.districtId,
         districtLabel: target.districtLabel,
         capabilityId: target.capabilityIds[0] ?? item.capabilityId ?? null,
@@ -391,7 +400,7 @@ export function compileProposedWork(
         direction,
         language: target.language,
         confidence,
-        rationale: item.rationale ?? null,
+        rationale: safeRationale,
         epistemicLabel: 'inferred',
       });
       return;
@@ -399,7 +408,7 @@ export function compileProposedWork(
 
     if (item.kind === 'new-file') {
       const normPath = normalizeRepoPath(item.path ?? '');
-      if (!normPath || isSecretExcludedPath(normPath, snapshot)) {
+      if (!normPath || isSecretExcludedPath(normPath, snapshot) || !screenTextFailClosed(normPath).ok) {
         secretExcludedCount += 1;
         hollowBuildings.push({
           id: `hollow:${id}:${itemId}`,
@@ -408,11 +417,11 @@ export function compileProposedWork(
           workState,
           status: 'secret-excluded',
           detail: 'Sealed secret-excluded path (SEC-5 / RFC9-29): proposed outline withheld.',
-          path: item.path ?? '',
-          label: item.label ?? shortLabel(item.path ?? itemId),
+          path: SEC5_WITHHELD_PLACEHOLDER,
+          label: 'Sealed secret-excluded item',
           districtId: null,
           districtLabel: null,
-          capabilityId: item.capabilityId ?? null,
+          capabilityId: null,
           targetBuildingId: null,
           x: 0,
           z: 0,
@@ -421,12 +430,12 @@ export function compileProposedWork(
           baseY: 0,
           topY: 0,
           observedLines: null,
-          estimatedLines: item.estimatedLines ?? null,
-          estimatedDeltaLines: item.estimatedLines ?? null,
+          estimatedLines: null,
+          estimatedDeltaLines: null,
           direction: 'new',
-          language: inferLanguage(item.path ?? '', item.language),
+          language: 'unknown',
           confidence,
-          rationale: item.rationale ?? null,
+          rationale: null,
           epistemicLabel: 'inferred',
         });
         return;
@@ -447,7 +456,7 @@ export function compileProposedWork(
           status: 'placed',
           detail: `Proposed new module ${normPath} (~${estLines} estimated LOC) in ${targetDist.label} (Inferred).`,
           path: normPath,
-          label: item.label ?? shortLabel(normPath),
+          label: safeCustomLabel ?? shortLabel(normPath),
           districtId: targetDist.id,
           districtLabel: targetDist.label,
           capabilityId: targetDist.capabilityId ?? item.capabilityId ?? null,
@@ -464,7 +473,7 @@ export function compileProposedWork(
           direction: 'new',
           language: inferLanguage(normPath, item.language),
           confidence,
-          rationale: item.rationale ?? null,
+          rationale: safeRationale,
           epistemicLabel: 'inferred',
         });
       } else {
@@ -474,15 +483,15 @@ export function compileProposedWork(
           normPath,
           workState,
           estLines,
-          label: item.label ?? shortLabel(normPath),
+          label: safeCustomLabel ?? shortLabel(normPath),
         });
       }
       return;
     }
 
     // kind === 'new-capability': either populates an existing vacant spec district OR creates a frontier wireframe district.
-    const capSlug = slugify(item.capabilityId ?? item.label ?? `cap-${idx + 1}`);
-    const capLabel = item.label ?? item.capabilityId ?? `Proposed ${capSlug}`;
+    const capSlug = slugify(item.capabilityId ?? safeCustomLabel ?? `cap-${idx + 1}`);
+    const capLabel = safeCustomLabel ?? item.capabilityId ?? `Proposed ${capSlug}`;
     const fileCount = Math.max(1, Math.min(8, item.estimatedFiles ?? 3));
     const totalLines = item.estimatedLines ?? fileCount * 240;
     const perFileLines = Math.max(40, Math.round(totalLines / fileCount));
@@ -540,7 +549,7 @@ export function compileProposedWork(
             direction: 'new',
             language: inferLanguage(modPath, item.language),
             confidence,
-            rationale: item.rationale ?? null,
+            rationale: safeRationale,
             epistemicLabel: 'inferred',
           });
         } else {
@@ -612,7 +621,7 @@ export function compileProposedWork(
         direction: 'new',
         language: inferLanguage(modPath, item.language),
         confidence,
-        rationale: item.rationale ?? null,
+        rationale: safeRationale,
         epistemicLabel: 'inferred',
       });
     }
@@ -672,7 +681,7 @@ export function compileProposedWork(
         direction: 'new',
         language: inferLanguage(entry.normPath, entry.item.language),
         confidence: entry.item.confidence ?? 'medium',
-        rationale: entry.item.rationale ?? null,
+        rationale: screenOpt(entry.item.rationale),
         epistemicLabel: 'inferred',
       });
     });
@@ -715,15 +724,22 @@ export function compileProposedWork(
       ? `Proposal was estimated against revision ${input.baseRevision}, while active snapshot is ${snapshot.evaluation.snapshotRevision}.`
       : null;
 
+  const sealedSecret = formatSealedSecretDisclosure(
+    secretExcludedCount,
+    snapshot.secretExclusions.minimumAggregationThreshold,
+  );
+  const safeTitle = screenOpt(input.title) ?? SEC5_WITHHELD_PLACEHOLDER;
+  const safeSummary = screenOpt(input.summary);
+
   return {
     id,
-    title: input.title,
-    summary: input.summary ?? null,
+    title: safeTitle,
+    summary: safeSummary,
     workState: defaultWorkState,
     exclusivityGroup: input.exclusivityGroup ?? null,
     provenance: {
-      author: input.author ?? 'llm-estimator',
-      model: input.model ?? null,
+      author: screenOpt(input.author) ?? 'llm-estimator',
+      model: screenOpt(input.model),
       epistemicLabel: 'inferred',
       overlayClass: 'non-authoritative-proposed-work-overlay',
       baseRevision,
@@ -743,7 +759,9 @@ export function compileProposedWork(
       modifiedFiles,
       newCapabilities,
       totalEstimatedAddedLines,
-      secretExcludedCount,
+      secretExcludedCount: sealedSecret.disclosedCount,
+      secretExcludedSealed: sealedSecret.present,
+      sealedSecretDisclosure: sealedSecret.label,
       unresolvedCount,
     },
   };

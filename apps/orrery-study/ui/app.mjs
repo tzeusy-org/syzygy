@@ -443,7 +443,8 @@ class OrreryStudyApp {
           : null
       })).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
       const capabilities = [...cursor.caps.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-      const secretCount = frame.secretCount ?? 0;
+      const sealedCount = frame.sealedSecretCount ?? (frame.secretCount >= 3 ? frame.secretCount : 0);
+      const sealedPresent = frame.sealedSecretPresent === true || (frame.secretCount ?? 0) > 0;
       const rawSnap = {
         schemaVersion: "map-snapshot/1.0",
         surfaceName: "map",
@@ -461,9 +462,9 @@ class OrreryStudyApp {
         capabilities,
         files,
         secretExclusions: {
-          sealedZoneCount: secretCount >= 3 ? secretCount : 0,
+          sealedZoneCount: sealedCount >= 3 ? sealedCount : 0,
           minimumAggregationThreshold: 3,
-          suppressedBelowThreshold: secretCount > 0 && secretCount < 3,
+          suppressedBelowThreshold: sealedPresent && sealedCount < 3,
           excludedPathDigests: []
         }
       };
@@ -1818,6 +1819,7 @@ class OrreryStudyApp {
     ).join("");
     const homeLensHtml = this.viewId === "home-capability" ? `<div class="seg" role="group" aria-label="Home lens">
             <button type="button" data-lens="architecture" aria-pressed="${this.lensId === "architecture"}">Arch</button>
+            <button type="button" data-lens="verification" aria-pressed="${this.lensId === "verification"}">Verify</button>
             <button type="button" data-lens="maturity" aria-pressed="${this.lensId === "maturity"}">Maturity</button>
           </div>` : "";
     this.topbarEl.innerHTML = `
@@ -1841,7 +1843,7 @@ class OrreryStudyApp {
           <button type="button" data-surface="3d" aria-pressed="${this.surfaceMode === "3d"}" title="Press T">3D</button>
           <button type="button" data-surface="table" aria-pressed="${this.surfaceMode === "table"}" title="Press T">Table</button>
         </div>
-        <button type="button" class="btn" id="toggle-theme" title="Toggle Daylight Maquette / Dark Blueprint">${this.theme === "light" ? "Dark" : "Light"}</button>
+        <button type="button" class="btn" id="toggle-theme" title="Toggle Light / Dark Palette">${this.theme === "light" ? "Dark" : "Light"}</button>
         <button type="button" class="btn" id="toggle-drawer">${this.drawerOpen ? "Hide Panel" : "Panel"}</button>
       </div>
     `;

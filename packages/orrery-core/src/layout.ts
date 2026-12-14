@@ -1,10 +1,12 @@
 import { sha256Hex } from './hash.js';
 import { buildAuthorityOverlay, buildRepositoryOverlay } from './overlays.js';
 import { generateLegend, requireRegisteredChannel, resolveViewChannels } from './registry.js';
+import { formatSnapshotSecretDisclosure } from './sec5-screen.js';
 import {
   MAP_SURFACE_API_NAME,
   type ActiveFilterOptions,
   type BuildingTransition,
+  type Cap1RenderingTier,
   type CityAggregates,
   type CityBuilding,
   type CityDistrict,
@@ -253,6 +255,34 @@ function maturityHeatmapColor(
   return { color: '#53829e', band: 'Crate test-linked & stable', unknown: false };
 }
 
+function scaleVerificationHeight(
+  file: OrrerySnapshotFile,
+  selfObservation: boolean,
+): { readonly height: number; readonly unknown: boolean } {
+  if (file.resourceKind === 'vault' || isCivicKind(file.resourceKind)) {
+    return scaleLocHeight(file);
+  }
+  if (selfObservation || !file.verificationRecord?.executed || file.verificationRecord.status === 'unknown') {
+    return { height: UNKNOWN_STUB_HEIGHT, unknown: true };
+  }
+  return { height: file.verificationRecord.status === 'passed' ? 4.2 : 3.2, unknown: false };
+}
+
+function verificationStatusColor(
+  file: OrrerySnapshotFile,
+  selfObservation: boolean,
+): { readonly color: string; readonly band: string; readonly unknown: boolean } {
+  if (file.resourceKind === 'vault') return { color: '#697a86', band: 'Collapsed Vaults', unknown: false };
+  if (isCivicKind(file.resourceKind)) return { color: '#a2814c', band: 'Docs / Specs / Ontologies', unknown: false };
+  if (selfObservation || !file.verificationRecord?.executed || file.verificationRecord.status === 'unknown') {
+    return { color: '#6e747d', band: 'Verification evidence absent (Unknown)', unknown: true };
+  }
+  if (file.verificationRecord.status === 'passed') {
+    return { color: '#3a7d5c', band: 'Executed verification passed', unknown: false };
+  }
+  return { color: '#bf5a46', band: 'Executed verification failed', unknown: false };
+}
+
 const CLUSTER_COLORS = ['#34789c', '#b55d47', '#4b8568', '#8366a8', '#ba8439', '#3f8a8c', '#a35f78', '#688547'] as const;
 
 interface DistrictMember {
@@ -267,6 +297,7 @@ interface DistrictMember {
   readonly conflictMarker?: boolean;
   readonly adjudicationRoute?: string | null;
   readonly resolutionRoute?: string | null;
+  readonly unmappedResource?: boolean;
 }
 
 interface DistrictSpec {
@@ -276,6 +307,8 @@ interface DistrictSpec {
   readonly capabilityId: string | null;
   readonly annexOf: string | null;
   readonly vacantSpec: boolean;
+  readonly earnedEmpty?: boolean;
+  readonly mappingCoverageRef?: string | null;
   readonly unadopted?: boolean;
   readonly retired?: boolean;
   readonly conflictMarker?: boolean;
@@ -515,9 +548,10 @@ function buildHomeDistricts(
         docMembers.push({
           file,
           placementKind: 'resource-civic',
-          mappingSource,
+          mappingSource: 'unmapped',
           epistemicLabel: 'observed',
           unknownReason: null,
+          unmappedResource: true,
           ...(combinedHints.length > 0 ? { inferredHints: combinedHints } : {}),
         });
       } else {
@@ -630,7 +664,12 @@ function buildHomeDistricts(
     });
     // Include all valid mapped code contributors (housed + shared) so shared-only capabilities are not falsely vacant.
     const codeMemberCount = codeMembersByCap.get(cap.id)?.size ?? 0;
-    const vacantSpec = codeMemberCount === 0;
+    // RFC4-27 / REQ-005 S2: empty capability renders earnedEmpty ONLY with an executed negative mapping coverage record.
+    const earnedEmpty =
+      codeMemberCount === 0 &&
+      cap.mappingCoverageRecord?.executed === true &&
+      cap.mappingCoverageRecord.emptyConfirmed === true;
+    const vacantSpec = codeMemberCount === 0 && !earnedEmpty;
     specs.push({
       id,
       label: cap.name,
@@ -638,10 +677,14 @@ function buildHomeDistricts(
       capabilityId: cap.id,
       annexOf: null,
       vacantSpec,
+      ...(earnedEmpty ? { earnedEmpty: true } : {}),
+      ...(cap.mappingCoverageRecord ? { mappingCoverageRef: cap.mappingCoverageRecord.recordRef } : {}),
       ...(cap.componentBlocks ? { componentBlockDecls: cap.componentBlocks } : {}),
-      placementNote: vacantSpec
-        ? `Declared capability with zero mapped code modules (${cap.declaredBy}) — marked Unknown vacancy (mapping-coverage-absent, RFC9-27/39).`
-        : `Declared capability district (${cap.declaredBy}).`,
+      placementNote: earnedEmpty
+        ? `Declared capability confirmed empty by executed RFC4-27 mapping coverage (${cap.mappingCoverageRecord!.recordRef}).`
+        : vacantSpec
+          ? `Declared capability with zero mapped code modules (${cap.declaredBy}) — marked Unknown vacancy (mapping-coverage-absent, RFC9-27/39).`
+          : `Declared capability district (${cap.declaredBy}).`,
       members,
     });
   }
@@ -785,7 +828,7 @@ function buildLocDistricts(files: readonly OrrerySnapshotFile[]): readonly Distr
   const zones: DistrictSpec[] = [];
   if (landmarks.length > 0) {
     zones.push({
-      id: 'zone:loc:cbd',
+      id: 'zone:loc:very-large',
       label: 'Very Large Files (900+ LOC)',
       kind: 'analytical-zone',
       capabilityId: null,
@@ -797,7 +840,7 @@ function buildLocDistricts(files: readonly OrrerySnapshotFile[]): readonly Distr
   }
   if (highrise.length > 0) {
     zones.push({
-      id: 'zone:loc:highrise',
+      id: 'zone:loc:large',
       label: 'Large Files (400–899 LOC)',
       kind: 'analytical-zone',
       capabilityId: null,
@@ -809,7 +852,7 @@ function buildLocDistricts(files: readonly OrrerySnapshotFile[]): readonly Distr
   }
   if (midrise.length > 0) {
     zones.push({
-      id: 'zone:loc:midrise',
+      id: 'zone:loc:medium',
       label: 'Medium Files (120–399 LOC)',
       kind: 'analytical-zone',
       capabilityId: null,
@@ -821,7 +864,7 @@ function buildLocDistricts(files: readonly OrrerySnapshotFile[]): readonly Distr
   }
   if (compact.length > 0) {
     zones.push({
-      id: 'zone:loc:compact',
+      id: 'zone:loc:small',
       label: 'Small Files (1–119 LOC)',
       kind: 'analytical-zone',
       capabilityId: null,
@@ -1922,7 +1965,7 @@ function placeHomeDistricts(
 }
 
 /**
- * Distinct analytical morphology 1: Concentric CBD-to-Suburb Skyline for Lines of Code (V3).
+ * Concentric size-tier grid placement for the Lines of Code analytical plane.
  */
 function placeConcentricLocDistricts(specs: readonly DistrictSpec[]): readonly PlacedDistrict[] {
   const byId = new Map(specs.map((s) => [s.id, s]));
@@ -1932,55 +1975,54 @@ function placeConcentricLocDistricts(specs: readonly DistrictSpec[]): readonly P
     return { spec, cols: fp.cols, rows: fp.rows, width: fp.width, depth: fp.depth, x: round3(x), z: round3(z), orderedMembers: spec.members };
   };
 
-  // Place CBD Landmark downtown at center (0, 0).
-  const cbd = byId.get('zone:loc:cbd');
+  // Place Very Large tier at origin (0, 0).
+  const veryLarge = byId.get('zone:loc:very-large');
   let coreW = 0;
   let coreD = 0;
-  if (cbd !== undefined) {
-    const p = make(cbd, 0, 0);
+  if (veryLarge !== undefined) {
+    const p = make(veryLarge, 0, 0);
     placed.push(p);
     coreW = p.width;
     coreD = p.depth;
   }
 
-  // Ring 1: High-rise right beside CBD to the East; Midtown directly South of CBD.
-  const highrise = byId.get('zone:loc:highrise');
+  // Ring 1: Large tier east of Very Large; Medium tier south of Very Large.
+  const large = byId.get('zone:loc:large');
   let eastX = coreW > 0 ? round3(coreW + AVENUE_GAP) : 0;
   let topBandMaxD = coreD;
-  if (highrise !== undefined) {
-    const p = make(highrise, eastX, 0);
+  if (large !== undefined) {
+    const p = make(large, eastX, 0);
     placed.push(p);
     eastX = round3(p.x + p.width + AVENUE_GAP);
     topBandMaxD = Math.max(topBandMaxD, p.depth);
   }
 
-  const midrise = byId.get('zone:loc:midrise');
+  const medium = byId.get('zone:loc:medium');
   let southZ = topBandMaxD > 0 ? round3(topBandMaxD + AVENUE_GAP) : 0;
   let midRowMaxD = 0;
   let midRowX = 0;
-  if (midrise !== undefined) {
-    const p = make(midrise, 0, southZ);
+  if (medium !== undefined) {
+    const p = make(medium, 0, southZ);
     placed.push(p);
     midRowX = round3(p.width + AVENUE_GAP);
     midRowMaxD = Math.max(midRowMaxD, p.depth);
   }
 
-  const compact = byId.get('zone:loc:compact');
-  if (compact !== undefined) {
-    const p = make(compact, midRowX, southZ);
+  const small = byId.get('zone:loc:small');
+  if (small !== undefined) {
+    const p = make(small, midRowX, southZ);
     placed.push(p);
     midRowMaxD = Math.max(midRowMaxD, p.depth);
   }
 
-  // East Parkway for Civic Docs & Vaults; West/South perimeter for Unmeasured Unknown Lot.
-  const parkwayX = Math.max(eastX, midRowX + (compact ? districtFootprintFor(compact.members.length, false).width + AVENUE_GAP : 0));
-  let parkwayZ = 0;
+  const sideX = Math.max(eastX, midRowX + (small ? districtFootprintFor(small.members.length, false).width + AVENUE_GAP : 0));
+  let sideZ = 0;
   for (const id of ['zone:loc:docs', 'zone:loc:vaults']) {
     const spec = byId.get(id);
     if (spec !== undefined) {
-      const p = make(spec, parkwayX, parkwayZ);
+      const p = make(spec, sideX, sideZ);
       placed.push(p);
-      parkwayZ = round3(p.z + p.depth + AVENUE_GAP);
+      sideZ = round3(p.z + p.depth + AVENUE_GAP);
     }
   }
   const unknown = byId.get('zone:loc:unknown');
@@ -2483,9 +2525,25 @@ export function computeViewTransition(
     }
   }
 
+  const switchKind: ViewTransitionSummary['switchKind'] =
+    from.isHomeGeography && to.isHomeGeography
+      ? from.evaluation.snapshotRevision !== to.evaluation.snapshotRevision ||
+        from.evaluation.asOfInstant !== to.evaluation.asOfInstant
+        ? 'scenario-switch'
+        : 'home-lens-switch'
+      : 'analytical-plane-switch';
+  const transitionLabel =
+    switchKind === 'home-lens-switch'
+      ? `Home lens switch (${from.lensId ?? 'architecture'} -> ${to.lensId ?? 'architecture'}; coordinates preserved)`
+      : switchKind === 'scenario-switch'
+        ? `Scenario switch (${from.evaluation.snapshotRevision} -> ${to.evaluation.snapshotRevision})`
+        : `Analytical-plane switch (${from.viewId} -> ${to.viewId}; coordinates recomputed, not Home Geography)`;
+
   return {
     fromViewId: from.viewId,
     toViewId: to.viewId,
+    switchKind,
+    transitionLabel,
     transitions,
     movedCount,
     pinnedSummary,
@@ -2500,8 +2558,12 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
   const includeVaults = options.includeVaults ?? true;
   const layoutVersion = options.layoutVersion ?? 'orrery-grid-v2';
   const suppressedDeclaredDependencyRegions = [...new Set(options.suppressDeclaredDependencyRegions ?? [])].sort(cmp);
+  const evalStamp = {
+    snapshotRevision: snapshot.evaluation.snapshotRevision,
+    asOfInstant: snapshot.evaluation.asOfInstant,
+  };
 
-  const channelSpec = resolveViewChannels(viewId, lensId ?? 'architecture');
+  const channelSpec = resolveViewChannels(viewId, lensId ?? 'architecture', evalStamp);
   const heightEntry = requireRegisteredChannel(channelSpec.heightChannelId);
   const colorEntry = requireRegisteredChannel(channelSpec.colorChannelId);
   const proximityEntry = requireRegisteredChannel(channelSpec.proximityChannelId);
@@ -2511,6 +2573,7 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
   }
   const legend = generateLegend(viewId, lensId, includeDocs || includeVaults, {
     suppressDeclaredDependencyRegions: suppressedDeclaredDependencyRegions,
+    evalStamp,
   });
 
   // RFC9-13 / RFC9-17: compute layout, coordinates, and district truth counts from unfiltered
@@ -2680,9 +2743,11 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
       const heightResult =
         channelSpec.heightChannelId === 'height:loc'
           ? scaleLocHeight(member.file)
-          : channelSpec.heightChannelId === 'height:maturity-depth'
-            ? scaleMaturityHeight(member.file, snapshot.selfObservation)
-            : scaleCouplingHeight(degree, member.file);
+          : channelSpec.heightChannelId === 'height:verification-evidence'
+            ? scaleVerificationHeight(member.file, snapshot.selfObservation)
+            : channelSpec.heightChannelId === 'height:maturity-depth'
+              ? scaleMaturityHeight(member.file, snapshot.selfObservation)
+              : scaleCouplingHeight(degree, member.file);
 
       let epistemicLabel: EpistemicLabel = member.epistemicLabel;
       let unknownReason: UnknownReason | null = member.unknownReason;
@@ -2694,6 +2759,8 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
       let colorResult: { readonly color: string; readonly band: string; readonly unknown: boolean };
       if (channelSpec.colorChannelId === 'color:architecture-role') {
         colorResult = architectureColor(member.file, epistemicLabel === 'unknown');
+      } else if (channelSpec.colorChannelId === 'color:verification-status') {
+        colorResult = verificationStatusColor(member.file, snapshot.selfObservation);
       } else if (channelSpec.colorChannelId === 'color:loc-heatmap') {
         colorResult = locHeatmapColor(member.file);
       } else if (channelSpec.colorChannelId === 'color:maturity-heatmap') {
@@ -2732,6 +2799,37 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         unknownReason = 'missing-evidence';
       }
 
+      // RFC2-13 / REQ-005 S2: An admitted challenge suspends the claim to Unknown (`challenge-suspended`, `suspended` tier)
+      // while keeping its deterministic basis visible.
+      const admittedChallenge = (member.file.challenges ?? []).find((c) => c.lifecycle === 'admitted');
+      let renderingTier: Cap1RenderingTier | undefined;
+      let deterministicBasis: string | null | undefined;
+      if (admittedChallenge !== undefined) {
+        epistemicLabel = 'unknown';
+        unknownReason = 'challenge-suspended';
+        renderingTier = 'suspended';
+        deterministicBasis = admittedChallenge.deterministicBasis;
+        colorResult = { color: '#6e747d', band: 'Challenge suspended (Unknown)', unknown: true };
+      } else if (member.file.verificationRecord?.executed) {
+        renderingTier = 'gate-backed';
+      } else if (member.mappingSource === 'declared-only') {
+        renderingTier = 'declared-only';
+      } else if (member.mappingSource === 'llm-draft') {
+        renderingTier = 'asserted-by-worker';
+      }
+
+      const isUnmappedCode =
+        !isCivic &&
+        !isVault &&
+        (member.placementKind === 'unmapped-path-derived' ||
+          member.mappingSource === 'llm-draft' ||
+          member.file.capabilityIds.length === 0);
+      const isUnmappedNonCode = isCivic && (member.unmappedResource === true || member.file.capabilityIds.length === 0);
+      const effectiveResolutionRoute =
+        member.resolutionRoute ??
+        member.adjudicationRoute ??
+        (epistemicLabel === 'unknown' ? `verify:evidence:${member.file.id}` : null);
+
       if (epistemicLabel === 'unknown') unknownCount += 1;
       else observedCount += 1;
       if (isCivic) docCount += 1;
@@ -2758,7 +2856,7 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         ...(member.presenceLinks && member.presenceLinks.length > 0 ? { presenceLinks: member.presenceLinks } : {}),
         ...(member.conflictMarker === true ? { conflictMarker: true } : {}),
         ...(member.adjudicationRoute !== undefined ? { adjudicationRoute: member.adjudicationRoute } : {}),
-        ...(member.resolutionRoute !== undefined ? { resolutionRoute: member.resolutionRoute } : {}),
+        ...(effectiveResolutionRoute !== null ? { resolutionRoute: effectiveResolutionRoute } : {}),
         x: bx,
         z: bz,
         width: bw,
@@ -2770,6 +2868,18 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         colorUnknown: colorResult.unknown,
         epistemicLabel,
         unknownReason,
+        unknownLabel: epistemicLabel === 'unknown' ? 'Unknown' : null,
+        ...(renderingTier !== undefined ? { renderingTier } : {}),
+        ...(deterministicBasis !== undefined ? { deterministicBasis } : {}),
+        ...(isUnmappedNonCode ? { unmappedResource: true } : {}),
+        ...(isUnmappedCode
+          ? {
+              pathDerivedPlacementDisclaimer: 'path-derived placement (may move on refactor)',
+              declarationDraftingRoute: `draft:declaration:${member.file.id}`,
+              mappingRuleRoute: `author:mapping-rule:${member.file.id}`,
+            }
+          : {}),
+        ...(member.file.verificationRecord !== undefined ? { verificationRecord: member.file.verificationRecord } : {}),
         freshness: snapshot.evaluation.freshness,
         lineCount: member.file.lineCount,
         sizeBytes: member.file.sizeBytes,
@@ -2788,15 +2898,19 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
               ? `${heightEntry.title}: ${heightEntry.unknownBehavior}`
               : channelSpec.heightChannelId === 'height:loc'
                 ? `${member.file.lineCount} observed lines -> ${heightResult.height}u`
-                : channelSpec.heightChannelId === 'height:maturity-depth'
-                  ? `${member.file.commitCount ?? 0} commits, linkage=${testLinkage} -> ${heightResult.height}u`
-                  : `${degree} static import edges -> ${heightResult.height}u`,
+                : channelSpec.heightChannelId === 'height:verification-evidence'
+                  ? `Executed verification (${member.file.verificationRecord?.status ?? 'unknown'}) -> ${heightResult.height}u`
+                  : channelSpec.heightChannelId === 'height:maturity-depth'
+                    ? `${member.file.commitCount ?? 0} commits, linkage=${testLinkage} -> ${heightResult.height}u`
+                    : `${degree} static import edges -> ${heightResult.height}u`,
           colorChannelId: colorEntry.id,
           colorReason: `${colorEntry.title}: ${colorResult.band}`,
           proximityChannelId: proximityEntry.id,
-          proximityReason: member.file.matchedClassifierRuleId
-            ? `${pd.spec.label} — matched deterministic rule "${member.file.matchedClassifierRuleId}" (${pd.spec.placementNote})`
-            : `${pd.spec.label} — ${pd.spec.placementNote}`,
+          proximityReason: isUnmappedNonCode
+            ? `${pd.spec.label} — Unmapped non-code resource (disclosed; no declared capability)`
+            : member.file.matchedClassifierRuleId
+              ? `${pd.spec.label} — matched deterministic rule "${member.file.matchedClassifierRuleId}" (${pd.spec.placementNote})`
+              : `${pd.spec.label} — ${pd.spec.placementNote}`,
           resourceKindReason: isVault
             ? `Collapsed Vault (${member.file.vaultMemberCount ?? 1} files; RFC9-42/43)`
             : isCivic
@@ -2842,6 +2956,8 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
       capabilityId: pd.spec.capabilityId,
       annexOf: pd.spec.annexOf,
       vacantSpec: pd.spec.vacantSpec,
+      ...(pd.spec.earnedEmpty === true ? { earnedEmpty: true } : {}),
+      ...(pd.spec.mappingCoverageRef !== undefined ? { mappingCoverageRef: pd.spec.mappingCoverageRef } : {}),
       ...(pd.reservedFuture === true ? { reservedFuture: true } : {}),
       ...(pd.spec.unadopted === true ? { unadopted: true } : {}),
       ...(pd.spec.retired === true ? { retired: true } : {}),
@@ -3106,6 +3222,7 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
     vaultBuildings: visibleBuildings.filter((b) => b.resourceKind === 'vault').length,
     vaultCollapsedFiles: visibleBuildings.reduce((sum, b) => sum + (b.vaultMemberCount ?? 0), 0),
     unmappedBuildings: visibleBuildings.filter((b) => b.placementKind === 'unmapped-path-derived').length,
+    unmappedNonCodeResources: visibleBuildings.filter((b) => b.unmappedResource === true).length,
     sharedBuildings: visibleBuildings.filter(
       (b) => b.placementKind === 'shared-infrastructure' || b.placementKind === 'placement-undeclared',
     ).length,
@@ -3138,23 +3255,8 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
     colorBand: b.colorBand,
   }));
 
-  const sec = snapshot.secretExclusions;
-  const minThreshold = Math.max(
-    2,
-    Number.isFinite(sec.minimumAggregationThreshold) ? Math.floor(sec.minimumAggregationThreshold) : 3,
-  );
-  const belowThreshold = sec.suppressedBelowThreshold || (sec.sealedZoneCount > 0 && sec.sealedZoneCount < minThreshold);
-  const secretDisclosure = belowThreshold
-    ? {
-        present: true,
-        label: `Sealed secret-excluded zone(s) present (count suppressed below threshold ${minThreshold}; SEC-5 / RFC9-29).`,
-      }
-    : sec.sealedZoneCount > 0
-      ? {
-          present: true,
-          label: `${sec.sealedZoneCount} sealed secret-excluded artifact(s) withheld (SEC-5 / RFC9-29).`,
-        }
-      : { present: false, label: 'No secret-excluded artifacts reported in this snapshot.' };
+  const secretInfo = formatSnapshotSecretDisclosure(snapshot.secretExclusions);
+  const secretDisclosure = { present: secretInfo.present, label: secretInfo.label };
 
   const projectionCore = {
     surfaceName: MAP_SURFACE_API_NAME,

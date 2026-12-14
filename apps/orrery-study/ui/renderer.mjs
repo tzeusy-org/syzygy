@@ -910,13 +910,9 @@ export class CityCanvasRenderer {
       const isDiffTouched = diffEntry?.kind === "touched";
 
       const baseHex = isDiffAdded ? tokens.deltaAdded : dimmed ? tokens.clayDim : b.color;
-      // RFC9-25: stale drops chroma strictly to 0.20x; unchanged files dim softly when Diff Focus is on.
-      const desat = b.freshness === "stale" || b.freshness === "broken" ? 0.8
-        : isDiffAdded ? 0
-        : dimmedByDiffFocus ? 0.82
-        : b.freshness === "superseded" ? (diffEntry ? 0.08 : 0.28)
-        : dimmed ? 0.72
-        : 0;
+      // RFC9-25: saturation/chroma drop (`desat = 0.8`) is reserved EXCLUSIVELY for `stale` freshness;
+      // selection/diff focus dimming uses neutral clayDim fill and outline contrast instead of stealing saturation.
+      const desat = b.freshness === "stale" ? 0.8 : 0;
 
       const edgeStroke = isSelected ? tokens.focusRing
         : isPinned ? tokens.pinRing

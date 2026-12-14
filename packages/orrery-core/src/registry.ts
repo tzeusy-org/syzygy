@@ -18,10 +18,23 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Block height — Lines of code',
     sourceMetric: 'observed.file.lineCount',
     unit: 'lines (log-scaled blocks)',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: 'Height encodes observed non-empty file lines. Missing line counts render as hatched Unknown stubs, never height 0.',
     unknownBehavior: 'Marked hatched stub (1.15 units, never zero; RFC9-27)',
     freshnessBehavior: 'Inherited from evaluation freshness; stale drops chroma to 0.20x (RFC9-25)',
     evidencePath: 'evaluation.snapshotRevision -> git-blob-line-count',
+  },
+  'height:verification-evidence': {
+    id: 'height:verification-evidence',
+    channel: 'height',
+    title: 'Block height — Executed verification evidence depth',
+    sourceMetric: 'observed.file.verificationRecord',
+    unit: 'executed verification evidence tier (V0 Verification lens; RFC9-32)',
+    adoptionRef: 'RFC-0009/A-521',
+    legendSummary: 'Height reflects executed verification evidence when present; missing verification evidence renders as a hatched Unknown stub with RFC2-24 reason, never pass/fail or height 0.',
+    unknownBehavior: 'Marked hatched stub (1.15 units, missing-evidence; RFC9-27)',
+    freshnessBehavior: 'Inherited from evaluation freshness; stale drops chroma to 0.20x (RFC9-25)',
+    evidencePath: 'evaluation.snapshotRevision -> executed-verification-records',
   },
   'height:maturity-depth': {
     id: 'height:maturity-depth',
@@ -29,6 +42,9 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Block height — Commit & test-linkage depth',
     sourceMetric: 'observed.file.commitCount + observed.file.testLinkage',
     unit: 'first-parent commits + static test linkage (reduced-fidelity)',
+    adoptionRef: 'RFC-0009/A-521',
+    windowRequired: true,
+    window: 'first-parent-to-asOfInstant',
     legendSummary: 'Height encodes observed git commit depth (--no-renames) and static test linkage. Missing test linkage renders as a hatched Unknown stub, never height 0.',
     unknownBehavior: 'Marked hatched stub (1.15 units, missing-evidence; RFC9-27)',
     freshnessBehavior: 'Inherited from evaluation freshness; stale drops chroma to 0.20x',
@@ -40,6 +56,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Block height — Static import degree',
     sourceMetric: 'observed.file.imports.length + importedByCount',
     unit: 'static intra-snapshot import edges',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: 'Height encodes total observed static import + importer degree within the pinned snapshot.',
     unknownBehavior: 'Marked hatched stub when static import parsing is unavailable',
     freshnessBehavior: 'Inherited from evaluation freshness',
@@ -51,6 +68,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Color — Language & resource role',
     sourceMetric: 'observed.file.language / resourceKind',
     unit: 'constant-chroma OKLCH categorical role (RFC9-25)',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: 'Hue separates Rust, TypeScript, Python, Shell/Config, Docs/Specs/Ontologies, and Collapsed Vaults at constant chroma; Unknown stays hatched neutral slate.',
     unknownBehavior: 'Hatched achromatic slate (#6e747d) with RFC2-24 reason',
     freshnessBehavior: 'Chroma drops to 0.20x exclusively for stale evaluations (RFC9-25)',
@@ -65,12 +83,31 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
       { label: 'Unknown / Unmapped', color: '#6e747d' },
     ],
   },
+  'color:verification-status': {
+    id: 'color:verification-status',
+    channel: 'color',
+    title: 'Color — Executed verification status (V0 Verification lens)',
+    sourceMetric: 'observed.file.verificationRecord.status',
+    unit: 'executed verification outcome (never synthesized; RFC9-32)',
+    adoptionRef: 'RFC-0009/A-521',
+    legendSummary: 'Encodes executed verification records only: passed (gate-backed), failed, or Unknown (missing-evidence) when no executed verification record exists — never infers pass/fail.',
+    unknownBehavior: 'Hatched achromatic slate (#6e747d) with missing-evidence reason',
+    freshnessBehavior: 'Chroma drops to 0.20x exclusively for stale evaluations (RFC9-25)',
+    evidencePath: 'evaluation.snapshotRevision -> executed-verification-records',
+    paletteStops: [
+      { label: 'Executed verification passed', color: '#3a7d5c' },
+      { label: 'Executed verification failed', color: '#bf5a46' },
+      { label: 'Docs / Specs / Vaults', color: '#a2814c' },
+      { label: 'Verification evidence absent (Unknown)', color: '#6e747d' },
+    ],
+  },
   'color:loc-heatmap': {
     id: 'color:loc-heatmap',
     channel: 'color',
     title: 'Color — Lines of code bands',
     sourceMetric: 'observed.file.lineCount',
     unit: 'fixed LOC tiers (CVD-safe constant chroma)',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: 'Fixed LOC bands step from Small (<120) through Medium (120–399) and Large (400–899) to Very Large (900+). Unmeasured stays hatched Unknown slate, never cool.',
     unknownBehavior: 'Hatched achromatic slate (#6e747d), never cool blue',
     freshnessBehavior: 'Chroma drops exclusively for stale evaluations (RFC9-25)',
@@ -90,7 +127,10 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Color — Structural maturity (non-green; not executed verification)',
     sourceMetric: 'observed.file.testLinkage + commitCount + lastCommitDaysAgo',
     unit: 'structural maturity band (reduced-fidelity; VIS-2)',
-    legendSummary: 'Cobalt/steel-blue marks static test-linked stable code; warm ochre marks active churn; missing test linkage or uncertified self-observation renders hatched Unknown slate — never green (VIS-2, RFC9-32).',
+    adoptionRef: 'RFC-0009/A-521',
+    windowRequired: true,
+    window: '14d-from-asOfInstant',
+    legendSummary: 'Cobalt/steel-blue marks static test-linked stable code; warm ochre marks active churn (14d window from asOfInstant); missing test linkage or uncertified self-observation renders hatched Unknown slate — never green (VIS-2, RFC9-32).',
     unknownBehavior: 'Hatched achromatic slate (#6e747d) with missing-evidence reason',
     freshnessBehavior: 'Chroma drops exclusively for stale evaluations (RFC9-25)',
     evidencePath: 'evaluation.snapshotRevision -> git-log-no-renames + static-test-linkage',
@@ -108,6 +148,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Color — Louvain import cluster',
     sourceMetric: 'observed.staticImportGraph.louvainCommunity',
     unit: 'deterministic Louvain community ID',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: 'Color distinguishes deterministic Louvain static-import clusters; isolated modules with 0 imports sit in neutral grey.',
     unknownBehavior: 'Hatched achromatic slate (#6e747d)',
     freshnessBehavior: 'Chroma drops exclusively for stale evaluations (RFC9-25)',
@@ -127,6 +168,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Color — Crate / top-level package',
     sourceMetric: 'observed.file.crateOrGroup',
     unit: 'physical directory/crate partition',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: 'Color separates physical crates and top-level directories (analytical plane — moves on refactor, never Home Geography).',
     unknownBehavior: 'Hatched achromatic slate (#6e747d)',
     freshnessBehavior: 'Chroma drops exclusively for stale evaluations (RFC9-25)',
@@ -146,6 +188,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Proximity — Capability home geography (3-line legend)',
     sourceMetric: 'declared.capabilityMembership + declared.dependency',
     unit: 'append-stable urban district grid (RFC9-14/15)',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: '1) Declared containment (within district boundary). 2) Declared relatedness, best-effort (rectangular arterial contact, rendered honored/not-honored). 3) Residual adjacency — carries no meaning (RFC9-9(a)).',
     unknownBehavior: 'Unmapped files sit in the dashed Unmapped District (path-derived placement, may move on refactor; RFC9-44)',
     freshnessBehavior: 'Fixed within a layout version (RFC9-15(b)); overflow spawns outer-frontier annex blocks (RFC9-17)',
@@ -157,6 +200,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Proximity — Component / architecture multi-capability plane',
     sourceMetric: 'declared.capabilityMembership + multi-capability-presence',
     unit: 'component/architecture blocks with full multi-capability edges (analytical plane)',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: 'Renders every multi-capability component with explicit edges to all participating capabilities (RFC9-19(a)). Analytical plane — not Home Geography.',
     unknownBehavior: 'Unmapped, placement-undeclared, and contradicted components retain explicit Unknown badges',
     freshnessBehavior: 'Recomputed per evaluation; no cross-evaluation stability promise (RFC9-10)',
@@ -168,6 +212,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Proximity — Lines of code size bands',
     sourceMetric: 'observed.file.lineCount fixed band',
     unit: 'concentric LOC tier blocks (analytical plane)',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: 'Very Large files (900+ LOC) group at center surrounded by Large (400–899), Medium (120–399), and Small (<120) tiers; Docs & Ontologies and Collapsed Vaults sit separately.',
     unknownBehavior: 'Unmeasured files group in an explicit Unmeasured (Unknown) block',
     freshnessBehavior: 'Recomputed per evaluation; no cross-evaluation stability promise (RFC9-10)',
@@ -179,6 +224,9 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Proximity — Area-proportional maturity bands',
     sourceMetric: 'observed.structuralMaturityBand',
     unit: 'parallel horizontal maturity bands (analytical plane)',
+    adoptionRef: 'RFC-0009/A-521',
+    windowRequired: true,
+    window: '14d-from-asOfInstant',
     legendSummary: 'Parallel horizontal bands of equal width make each maturity tier depth proportional to its share of the codebase.',
     unknownBehavior: 'Modules lacking test linkage cluster in the explicit Verification / Test Linkage Absent (Unknown) band',
     freshnessBehavior: 'Recomputed per evaluation; no cross-evaluation stability promise (RFC9-10)',
@@ -190,6 +238,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Proximity — Deterministic Louvain import clusters',
     sourceMetric: 'observed.staticImportGraph.louvainCommunity + RCM ordering',
     unit: 'modular import cluster blocks (analytical plane)',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: 'Deterministic Louvain splits dense import graphs into tightly coupled clusters; Reverse Cuthill-McKee orders directly importing files beside each other.',
     unknownBehavior: 'Isolated or unparsed files sit in the explicit Isolated Modules (0 Imports) block',
     freshnessBehavior: 'Recomputed per evaluation; no cross-evaluation stability promise (RFC9-10)',
@@ -201,6 +250,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Proximity — Physical crate / directory anatomy',
     sourceMetric: 'observed.file.crateOrGroup',
     unit: 'physical directory blocks (analytical plane — moves on refactor)',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: 'Groups modules by physical crate/package directory so you can directly contrast physical layout against capability Home Geography.',
     unknownBehavior: 'Root-level files sit in a dedicated root block',
     freshnessBehavior: 'Recomputed per evaluation; moves on refactor (not Home Geography, RFC9-11)',
@@ -212,6 +262,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Edge positional state — Declared dependency (RFC9-9(b))',
     sourceMetric: 'declared.dependency.positionalState',
     unit: 'closed categorical domain {honored, not-honored, unknown}',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: 'Expresses whether each declared-dependency edge is honored by arterial adjacency, not-honored (partitioned into refresh-clearable vs structurally-unhonorable backlog), or unknown (missing-declaration; excluded from backlog).',
     unknownBehavior: 'Dotted neutral slate edge marked unknown (missing-declaration); excluded from backlog counts',
     freshnessBehavior: 'Evaluated deterministically from declared dependency and pinned layout version/baseline',
@@ -228,7 +279,8 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Resource kind — Code modules vs Docs & Collapsed Vaults',
     sourceMetric: 'observed.file.resourceKind',
     unit: 'block silhouette + roof marker',
-    legendSummary: 'Executable code renders as stepped towers; specs, ontologies, and docs render as low wide-plinth blocks (SPEC/TTL/DOC); bulk fixture corpora collapse into labelled Vaults (xN, RFC9-42/43).',
+    adoptionRef: 'RFC-0009/A-521',
+    legendSummary: 'Executable code renders as code blocks; specs, ontologies, and docs render as low wide-plinth blocks (SPEC/TTL/DOC); bulk fixture corpora collapse into labelled Vaults (xN, RFC9-42/43).',
     unknownBehavior: 'Unclassified artifacts carry explicit Unknown badge',
     freshnessBehavior: 'Inherited from evaluation freshness',
     evidencePath: 'evaluation.snapshotRevision -> resource-role-classifier',
@@ -239,19 +291,54 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     title: 'Unknown — First-class state (VIS-2, RFC9-27)',
     sourceMetric: 'epistemic.label === unknown',
     unit: '45° hatched slate + ? roof plate + RFC2-24 reason',
+    adoptionRef: 'RFC-0009/A-521',
     legendSummary: 'Missing declarations, unbuilt capabilities, or absent verification evidence render as 45° hatched neutral slate stubs with canonical RFC2-24 reasons — never green, never zero.',
     unknownBehavior: 'Self-defining reserved treatment across every zoom and table row',
     freshnessBehavior: 'Always preserved at every zoom and aggregate level (RFC9-42)',
     evidencePath: 'trust-and-evidence.md / RFC2-24',
   },
+  'inert:unassigned-slot': {
+    id: 'inert:unassigned-slot',
+    channel: 'inert',
+    title: 'Inert channel — Unassigned',
+    sourceMetric: 'none (declared inert)',
+    unit: 'inert',
+    adoptionRef: 'RFC-0009/A-521',
+    inert: true,
+    legendSummary: 'Declared inert channel — carries no measurement and renders nothing (RFC9-26).',
+    unknownBehavior: 'Inert — not applicable',
+    freshnessBehavior: 'Inert — not applicable',
+    evidencePath: '.syzygy/map/channel-registry.json',
+  },
 };
 
-export function requireRegisteredChannel(channelId: string): ChannelRegistryEntry {
-  const entry = CHANNEL_REGISTRY[channelId];
+export function requireRegisteredChannel(
+  channelId: string,
+  options?: {
+    readonly registry?: Readonly<Record<string, ChannelRegistryEntry>>;
+    readonly windowOverride?: string | null;
+  },
+): ChannelRegistryEntry {
+  const reg = options?.registry ?? CHANNEL_REGISTRY;
+  const entry = Object.prototype.hasOwnProperty.call(reg, channelId) ? reg[channelId] : undefined;
   if (entry === undefined) {
     throw new Error(`RFC9-26 fail-closed: unregistered visual channel "${channelId}" cannot render`);
   }
+  if (!entry.adoptionRef || !entry.adoptionRef.trim()) {
+    throw new Error(`RFC9-26 fail-closed: visual channel "${channelId}" lacks VIS-4 adoptionRef and cannot render`);
+  }
+  if (entry.windowRequired === true) {
+    const effectiveWindow = options?.windowOverride !== undefined ? options.windowOverride : entry.window;
+    if (!effectiveWindow || !effectiveWindow.trim()) {
+      throw new Error(`RFC9-26 fail-closed: windowed visual channel "${channelId}" omits its required measurement window`);
+    }
+    return { ...entry, window: effectiveWindow.trim() };
+  }
   return entry;
+}
+
+export function isInertChannel(entry: ChannelRegistryEntry): boolean {
+  return entry.inert === true || entry.channel === 'inert';
 }
 
 export interface ViewChannelSpec {
@@ -264,8 +351,28 @@ export interface ViewChannelSpec {
   readonly proximityChannelId: string;
 }
 
-export function resolveViewChannels(viewId: ViewId, lensId: HomeLensId = 'architecture'): ViewChannelSpec {
+export function resolveViewChannels(
+  viewId: ViewId,
+  lensId: HomeLensId = 'architecture',
+  evalStamp?: { readonly snapshotRevision: string; readonly asOfInstant: string },
+): ViewChannelSpec {
+  const stampSuffix = evalStamp
+    ? ` · eval ${evalStamp.snapshotRevision} @ ${evalStamp.asOfInstant}`
+    : '';
+  const noStability = 'no append-stability across evaluations (RFC9-10) — press H to return to Home.';
+
   if (viewId === 'home-capability') {
+    if (lensId === 'verification') {
+      return {
+        viewId,
+        viewTitle: 'Home Geography (Capabilities · Verification Lens)',
+        isHomeGeography: true,
+        analyticalMarker: null,
+        heightChannelId: 'height:verification-evidence',
+        colorChannelId: 'color:verification-status',
+        proximityChannelId: 'proximity:capability-home',
+      };
+    }
     if (lensId === 'maturity') {
       return {
         viewId,
@@ -292,7 +399,7 @@ export function resolveViewChannels(viewId: ViewId, lensId: HomeLensId = 'archit
       viewId,
       viewTitle: 'Analytical View — Lines of Code',
       isHomeGeography: false,
-      analyticalMarker: 'Analytical plane (not Home Geography): lines-of-code size bands — press H to return to capability Home.',
+      analyticalMarker: `Analytical plane (not Home Geography): lines-of-code size bands${stampSuffix}; ${noStability}`,
       heightChannelId: 'height:loc',
       colorChannelId: 'color:loc-heatmap',
       proximityChannelId: 'proximity:loc-tiers',
@@ -303,7 +410,7 @@ export function resolveViewChannels(viewId: ViewId, lensId: HomeLensId = 'archit
       viewId,
       viewTitle: 'Analytical View — Structural Code Maturity',
       isHomeGeography: false,
-      analyticalMarker: 'Analytical plane (not Home Geography): area-proportional maturity bands (static test linkage, not executed pass/fail) — press H for Home.',
+      analyticalMarker: `Analytical plane (not Home Geography): area-proportional maturity bands (static test linkage, not executed pass/fail)${stampSuffix}; ${noStability}`,
       heightChannelId: 'height:maturity-depth',
       colorChannelId: 'color:maturity-heatmap',
       proximityChannelId: 'proximity:maturity-bands',
@@ -314,7 +421,7 @@ export function resolveViewChannels(viewId: ViewId, lensId: HomeLensId = 'archit
       viewId,
       viewTitle: 'Analytical View — Physical Crate / Directory Anatomy',
       isHomeGeography: false,
-      analyticalMarker: 'Analytical plane (not Home Geography): physical directory/crate layout (moves on refactor) — press H for capability Home.',
+      analyticalMarker: `Analytical plane (not Home Geography): physical directory/crate layout (moves on refactor)${stampSuffix}; ${noStability}`,
       heightChannelId: 'height:loc',
       colorChannelId: 'color:crate-group',
       proximityChannelId: 'proximity:directory-anatomy',
@@ -325,7 +432,7 @@ export function resolveViewChannels(viewId: ViewId, lensId: HomeLensId = 'archit
       viewId,
       viewTitle: 'Analytical View — Component / Architecture Multi-Capability Plane',
       isHomeGeography: false,
-      analyticalMarker: 'Analytical plane (not Home Geography): component/architecture view with full multi-capability edges (RFC9-19(a)) — press H for capability Home.',
+      analyticalMarker: `Analytical plane (not Home Geography): component/architecture view with full multi-capability edges (RFC9-19(a))${stampSuffix}; ${noStability}`,
       heightChannelId: 'height:coupling-degree',
       colorChannelId: 'color:architecture-role',
       proximityChannelId: 'proximity:component-architecture',
@@ -335,7 +442,7 @@ export function resolveViewChannels(viewId: ViewId, lensId: HomeLensId = 'archit
     viewId: 'dependency-cluster',
     viewTitle: 'Analytical View — Louvain Import Clusters',
     isHomeGeography: false,
-    analyticalMarker: 'Analytical plane (not Home Geography): deterministic Louvain import clusters — press H for capability Home.',
+    analyticalMarker: `Analytical plane (not Home Geography): deterministic Louvain import clusters${stampSuffix}; ${noStability}`,
     heightChannelId: 'height:coupling-degree',
     colorChannelId: 'color:cluster-group',
     proximityChannelId: 'proximity:import-clusters',
@@ -346,9 +453,12 @@ export function generateLegend(
   viewId: ViewId,
   lensId: HomeLensId | null,
   includeDocs: boolean,
-  options?: { readonly suppressDeclaredDependencyRegions?: readonly string[] },
+  options?: {
+    readonly suppressDeclaredDependencyRegions?: readonly string[];
+    readonly evalStamp?: { readonly snapshotRevision: string; readonly asOfInstant: string };
+  },
 ): GeneratedLegend {
-  const spec = resolveViewChannels(viewId, lensId ?? 'architecture');
+  const spec = resolveViewChannels(viewId, lensId ?? 'architecture', options?.evalStamp);
   const ids = [
     spec.heightChannelId,
     spec.colorChannelId,

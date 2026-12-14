@@ -464,8 +464,18 @@ function main() {
     const epoch = Number.parseInt((toks[1] || '').trim(), 10);
     const iso = (toks[2] || '').trim();
     const day = (toks[3] || '').trim();
-    const author = (toks[4] || '').trim();
-    const subject = (toks[5] || '').trim();
+    const rawAuthor = (toks[4] || '').trim();
+    const rawSubject = (toks[5] || '').trim();
+    // SEC-5 / REQ-006 S2: screen commit author & subject headers fail-closed against secrets and unclassifiable characters.
+    const screenCommitHeader = (val) => {
+      if (!val) return '';
+      if (val.includes('\uFFFD') || val.includes('\0') || hasSecretContent(val) || isSecretPath(val)) {
+        return '[SEC-5 withheld]';
+      }
+      return val;
+    };
+    const author = screenCommitHeader(rawAuthor);
+    const subject = screenCommitHeader(rawSubject);
     if (!sha || !Number.isFinite(epoch)) continue;
 
     const rawChanges = [];
@@ -837,7 +847,12 @@ function main() {
       isDayEnd: dayEndIndices.has(ci),
       isLatest,
       supersededBy: isLatest ? null : headShort,
-      ...(secretCount > 0 ? { secretCount } : {}),
+      // SEC-5 / RFC6-27: never emit per-commit sub-threshold secret counts (1 or 2); emit sealed marker below threshold 3.
+      ...(secretCount >= 3
+        ? { sealedSecretCount: secretCount, sealedSecretPresent: true }
+        : secretCount > 0
+          ? { sealedSecretPresent: true }
+          : {}),
       ...(capsUpsert.length > 0 ? { capsUpsert } : {}),
       ...(capsRemove.length > 0 ? { capsRemove } : {}),
       ...(upserts.length > 0 ? { upserts } : {}),
