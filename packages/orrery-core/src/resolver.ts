@@ -104,6 +104,8 @@ function suggestNonSecretPaths(snapshot: OrrerySnapshot, missingPath: string): r
   const scored: { path: string; score: number }[] = [];
   for (const file of snapshot.files) {
     if (file.resourceKind === 'vault') continue;
+    // SEC-5 / RFC9-29: NEVER suggest secret-excluded or unclassifiable paths!
+    if (isSecretExcludedPath(file.path, snapshot) || !screenTextFailClosed(file.path).ok) continue;
     const cand = file.path.toLowerCase();
     const candBase = cand.split('/').pop() ?? cand;
     let score = 0;
@@ -150,9 +152,13 @@ export function resolveSourceCoordinate(
   }
   const parsed = parseSourceRef(rawRef);
   if (parsed === null) {
-    const screened = screenTextFailClosed(rawRef.trim());
+    const trimmedRef = rawRef.trim().replace(/^`|`$/gu, '').trim();
+    const candidateBase = trimmedRef.split(/[:#]/u)[0] ?? '';
+    const isDigestSecret = candidateBase !== '' && isSecretExcludedPath(candidateBase, snapshot);
+    const screened = screenTextFailClosed(trimmedRef);
+    const withheld = isDigestSecret || !screened.ok;
     return {
-      status: screened.ok ? 'invalid-reference' : 'secret-excluded',
+      status: withheld ? 'secret-excluded' : 'invalid-reference',
       ref: null,
       buildingId: null,
       districtId: null,
@@ -163,9 +169,9 @@ export function resolveSourceCoordinate(
       coordinates: null,
       lineCount: null,
       lineRatio: null,
-      detail: screened.ok
-        ? `Malformed source reference "${screened.text}". Expected path/to/file.ext:line_number.`
-        : 'Sealed secret-excluded reference (SEC-5 / RFC9-29): content withheld.',
+      detail: withheld
+        ? 'Sealed secret-excluded reference (SEC-5 / RFC9-29): content withheld.'
+        : `Malformed source reference "${screened.text}". Expected path/to/file.ext:line_number.`,
     };
   }
 

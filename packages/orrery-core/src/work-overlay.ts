@@ -165,15 +165,18 @@ export const RFC2_18_CHAIN_VISUAL_SPECS: Readonly<Record<ChainStateCategory, Cha
 export function classifyChainState(state: Cap1ChainState): ChainStateCategory {
   if (state === 'merged') return 'merged';
   if (state === 'reconciliation-pending') return 'reconciliation-pending';
-  if (state.startsWith('reconciled@')) return 'reconciled';
+  // RFC2-16 / RFC2-18: `reconciled@E` requires a non-empty evaluation identity E.
+  if (/^reconciled@\S+$/u.test(state)) return 'reconciled';
   if (state === 'unsatisfied') return 'unsatisfied';
   if (state === 'contradiction-raised') return 'contradiction-raised';
   return 'unknown';
 }
 
-export function auditChainVisualSpecs(): { readonly ok: boolean; readonly violations: readonly string[] } {
+export function auditChainVisualSpecs(
+  specsMap: Readonly<Record<ChainStateCategory, ChainVisualSpec>> = RFC2_18_CHAIN_VISUAL_SPECS,
+): { readonly ok: boolean; readonly violations: readonly string[] } {
   const violations: string[] = [];
-  const specs = Object.values(RFC2_18_CHAIN_VISUAL_SPECS);
+  const specs = Object.values(specsMap);
   const marks = new Set<string>();
   const colors = new Set<string>();
   const labels = new Set<string>();
@@ -207,6 +210,8 @@ export interface RenderedWorkOverlayItem {
   readonly chainVisual: ChainVisualSpec;
   /** True ONLY while work is live (`in-progress`); removed on completion (`merged`, `closed-unmerged`). */
   readonly scaffoldingVisible: boolean;
+  /** Trinary scaffolding posture separating active scaffolding, absent scaffolding, and state-local absence (`state-undetermined`). */
+  readonly scaffoldingState: 'active' | 'absent' | 'state-undetermined';
   /** Distinct state-local absence indicator (`state-undetermined` !== Unknown && !== absent scaffolding). */
   readonly workStateAbsenceMarker: 'state-undetermined' | null;
   /** Work completion NEVER turns any building green (VIS-2, RFC9-32). */
@@ -263,6 +268,12 @@ export function buildWorkConstructionOverlay(
       chainCategory,
       chainVisual,
       scaffoldingVisible: rec.normalizedWorkState === 'in-progress',
+      scaffoldingState:
+        rec.normalizedWorkState === 'in-progress'
+          ? 'active'
+          : rec.normalizedWorkState === 'state-undetermined'
+            ? 'state-undetermined'
+            : 'absent',
       workStateAbsenceMarker: rec.normalizedWorkState === 'state-undetermined' ? 'state-undetermined' : null,
       turnsBuildingGreen: false,
       consumesMeasuredChannel: false,

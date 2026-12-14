@@ -58,18 +58,34 @@ export interface SurfaceLocalEncodingExplanation {
   };
 }
 
-function inferRenderingTier(building: CityBuilding, hasAdmittedChallenge: boolean): Cap1RenderingTier {
-  if (hasAdmittedChallenge) return 'suspended';
-  if (building.mappingSource === 'declared-only') return 'declared-only';
-  if (building.verificationRecord?.executed) return 'gate-backed';
-  if (building.mappingSource === 'llm-draft') return 'asserted-by-worker';
-  if (building.testLinkage === 'crate-tested' || building.testLinkage === 'stem-paired') return 'reduced-fidelity';
-  return 'report-fact';
+function inferRenderingTier(
+  building: CityBuilding,
+  effectiveLabel: 'Observed' | 'Inferred' | 'Unknown',
+  hasAdmittedChallenge: boolean,
+): Cap1RenderingTier | undefined {
+  // RFC2-25: enforce strict parent-label -> allowed rendering-tier mapping; untiered Unknown omits tier.
+  if (effectiveLabel === 'Observed') {
+    if (building.verificationRecord?.executed) return 'gate-backed';
+    if (building.testLinkage === 'crate-tested' || building.testLinkage === 'stem-paired') return 'reduced-fidelity';
+    return 'report-fact';
+  }
+  if (effectiveLabel === 'Inferred') {
+    return 'asserted-by-worker';
+  }
+  if (hasAdmittedChallenge || building.placementKind === 'unknown-placed-contradiction') {
+    return 'suspended';
+  }
+  if (building.mappingSource === 'declared-only') {
+    return 'declared-only';
+  }
+  return undefined;
 }
 
 /**
  * Builds the shared RFC6-18 `"Why this answer?"` fact set for a selected entity.
- * Contains ONLY closed RFC6-19 classes (zero lens/height/color/x/z fields).
+ * Contains ONLY closed RFC6-19 classes (zero lens/height/color/x/z fields),
+ * resolves districts/vacant/earned-empty/retired selections honestly without
+ * fabricating aggregate epistemic labels (RFC6-14), and locks tiers to RFC2-25.
  */
 export function buildWhyThisAnswerDrawer(
   snapshot: OrrerySnapshot,
@@ -78,30 +94,120 @@ export function buildWhyThisAnswerDrawer(
   scenarioContext: ClosedScenarioContext = 'base',
 ): WhyThisAnswerDrawerResponse {
   const building = projection.buildings.find((b) => b.id === selectionId || b.fileId === selectionId);
-  const capId = selectionId.replace(/^district:cap:/u, '').replace(/^district:unadopted:/u, '');
+  const normalizedCapId = selectionId
+    .replace(/^district:cap:/u, '')
+    .replace(/^district:unadopted:/u, '')
+    .replace(/#annex-\d+$/u, '');
+  const district =
+    building === undefined
+      ? projection.districts.find(
+          (d) => d.id === selectionId || (d.capabilityId !== null && d.capabilityId === normalizedCapId && d.annexOf === null),
+        )
+      : undefined;
   const capability = snapshot.capabilities.find(
-    (c) => c.id === capId || (building !== undefined && building.capabilityIds.includes(c.id)),
+    (c) =>
+      c.id === normalizedCapId ||
+      (district?.capabilityId !== null && district?.capabilityId === c.id) ||
+      (building !== undefined && building.capabilityIds.includes(c.id)),
   );
-  const file = building ? snapshot.files.find((f) => f.id === building.fileId) : undefined;
+  const evaluation = {
+    snapshot: snapshot.evaluation.snapshotRevision,
+    asOf: snapshot.evaluation.asOfInstant,
+  };
+  const freshness = snapshot.evaluation.freshness;
 
+  // District / capability selection path (RFC6-14: populated aggregates carry no aggregate epistemic state of their own).
+  if (building === undefined && (district !== undefined || capability !== undefined)) {
+    const isVacant = district?.vacantSpec === true;
+    const isEarnedEmpty = district?.earnedEmpty === true;
+    const isRetired = district?.retired === true || capability?.lifecycle === 'retired';
+    const isUnadopted = district?.unadopted === true || capability?.adoptionState === 'unadopted-draft';
+
+    const statePlane =
+      isRetired || scenarioContext === 'historical'
+        ? ('historical' as const)
+        : isUnadopted || scenarioContext === 'proposed'
+          ? ('proposed' as const)
+          : ('desired' as const);
+
+    const vacantReasons = isVacant
+      ? { primary: 'mapping-coverage-absent' as const, secondary: [] as UnknownReason[] }
+      : undefined;
+
+    const factSet: Cap1ExplanationFactSet = {
+      selection: selectionId,
+      evaluation,
+      scenarioContext,
+      ...(capability !== undefined
+        ? {
+            owningAuthority: {
+              authority: capability.declaredBy,
+              governingRevision: capability.adoptionRef ?? snapshot.evaluation.snapshotRevision,
+            },
+          }
+        : {}),
+      sourceRevision: snapshot.evaluation.snapshotRevision,
+      statePlane,
+      ...(isVacant
+        ? {
+            evidenceClassification: {
+              label: 'Unknown' as const,
+              reasons: vacantReasons!,
+              freshness,
+            },
+            unknownReasons: vacantReasons!,
+          }
+        : isEarnedEmpty
+          ? {
+              evidenceClassification: {
+                label: 'Observed' as const,
+                tier: 'report-fact' as const,
+                freshness,
+              },
+            }
+          : {}),
+      freshness,
+    };
+    return { drawerName: WHY_THIS_ANSWER_LABEL, factSet };
+  }
+
+  // Unresolvable selection -> Unknown (`reference-unresolvable`), untiered per RFC2-25.
+  if (building === undefined) {
+    const unresReasons = { primary: 'reference-unresolvable' as const, secondary: [] as UnknownReason[] };
+    const factSet: Cap1ExplanationFactSet = {
+      selection: selectionId,
+      evaluation,
+      scenarioContext,
+      sourceRevision: snapshot.evaluation.snapshotRevision,
+      statePlane: scenarioContext === 'historical' ? 'historical' : scenarioContext === 'proposed' ? 'proposed' : 'observed',
+      evidenceClassification: {
+        label: 'Unknown' as const,
+        reasons: unresReasons,
+        freshness,
+      },
+      freshness,
+      unknownReasons: unresReasons,
+    };
+    return { drawerName: WHY_THIS_ANSWER_LABEL, factSet };
+  }
+
+  const file = snapshot.files.find((f) => f.id === building.fileId);
   const challenges = file?.challenges ?? [];
   const admittedChallenge = challenges.some((c) => c.lifecycle === 'admitted');
   const effectiveLabel: 'Observed' | 'Inferred' | 'Unknown' = admittedChallenge
     ? 'Unknown'
-    : building
-      ? building.epistemicLabel === 'observed'
-        ? 'Observed'
-        : building.epistemicLabel === 'inferred'
-          ? 'Inferred'
-          : 'Unknown'
-      : 'Unknown';
+    : building.epistemicLabel === 'observed'
+      ? 'Observed'
+      : building.epistemicLabel === 'inferred'
+        ? 'Inferred'
+        : 'Unknown';
 
   const primaryReason: UnknownReason | null = admittedChallenge
     ? 'challenge-suspended'
-    : building?.unknownReason ?? (building === undefined ? 'reference-unresolvable' : null);
-  const secondaryReasons: UnknownReason[] = [...(file?.secondaryUnknownReasons ?? [])].filter(
-    (r) => r !== primaryReason,
-  );
+    : building.unknownReason;
+  const secondaryReasons: UnknownReason[] = [
+    ...new Set((file?.secondaryUnknownReasons ?? []).filter((r) => r !== primaryReason)),
+  ];
   const unknownReasonSet =
     effectiveLabel === 'Unknown'
       ? {
@@ -110,20 +216,19 @@ export function buildWhyThisAnswerDrawer(
         }
       : undefined;
 
-  const tier: Cap1RenderingTier = building ? inferRenderingTier(building, admittedChallenge) : 'declared-only';
-  const freshness = snapshot.evaluation.freshness;
+  const tier = inferRenderingTier(building, effectiveLabel, admittedChallenge);
 
   const evidenceClassification =
     effectiveLabel === 'Unknown'
       ? {
           label: 'Unknown' as const,
           reasons: unknownReasonSet!,
-          tier,
+          ...(tier !== undefined ? { tier } : {}),
           freshness,
         }
       : {
           label: effectiveLabel,
-          tier,
+          ...(tier !== undefined ? { tier } : {}),
           freshness,
         };
 
@@ -150,10 +255,7 @@ export function buildWhyThisAnswerDrawer(
 
   const factSet: Cap1ExplanationFactSet = {
     selection: selectionId,
-    evaluation: {
-      snapshot: snapshot.evaluation.snapshotRevision,
-      asOf: snapshot.evaluation.asOfInstant,
-    },
+    evaluation,
     scenarioContext,
     ...(capability !== undefined
       ? {
@@ -176,7 +278,7 @@ export function buildWhyThisAnswerDrawer(
           })),
         }
       : {}),
-    ...(building?.placementKind === 'unknown-placed-contradiction'
+    ...(building.placementKind === 'unknown-placed-contradiction'
       ? {
           contradictionState: [
             {

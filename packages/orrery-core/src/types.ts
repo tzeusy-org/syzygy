@@ -518,6 +518,8 @@ export interface CityTableRow {
   readonly pathDerivedPlacementDisclaimer?: string | null;
   readonly declarationDraftingRoute?: string | null;
   readonly mappingRuleRoute?: string | null;
+  readonly resolutionRoute?: string | null;
+  readonly adjudicationRoute?: string | null;
   readonly verificationRecord?: VerificationEvidenceRecord;
   readonly freshness: FreshnessState;
   readonly lineCount: number | null;

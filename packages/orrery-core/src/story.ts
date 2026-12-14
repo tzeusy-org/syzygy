@@ -88,8 +88,21 @@ export function compileStory(
     typeof step === 'string' ? { ref: step } : step,
   );
 
+  const rawToSafeStepId = new Map<string, string>();
+  const safeStepIds = normalizedSteps.map((step, index) => {
+    const rawId = step.id?.trim();
+    const fallbackId = `s${index + 1}`;
+    const safeId = rawId && screenTextFailClosed(rawId).ok ? rawId : fallbackId;
+    if (rawId) rawToSafeStepId.set(rawId, safeId);
+    return safeId;
+  });
+
   const steps: RenderedStoryStep[] = normalizedSteps.map((step, index) => {
-    const stepId = step.id?.trim() || `s${index + 1}`;
+    const stepId = safeStepIds[index]!;
+    const rawParent = step.parent?.trim();
+    const safeParentStepId = rawParent
+      ? rawToSafeStepId.get(rawParent) ?? (screenTextFailClosed(rawParent).ok ? rawParent : null)
+      : null;
     const resolution = resolveSourceCoordinate(snapshot, projection, step.ref);
     const isSecretStep = resolution.status === 'secret-excluded';
     const rawNote = step.note?.trim() ? step.note.trim() : null;
@@ -129,7 +142,7 @@ export function compileStory(
     return {
       index: index + 1,
       stepId,
-      parentStepId: step.parent?.trim() || null,
+      parentStepId: safeParentStepId,
       rawRef: safeRawRef,
       symbol: screenedSymbol,
       label: customLabel || defaultLabel,
@@ -150,8 +163,8 @@ export function compileStory(
   const pairs: { from: RenderedStoryStep; to: RenderedStoryStep }[] = [];
   if (input.edges !== undefined && input.edges.length > 0) {
     for (const edge of input.edges) {
-      const from = stepById.get(edge.from);
-      const to = stepById.get(edge.to);
+      const from = stepById.get(rawToSafeStepId.get(edge.from) ?? edge.from);
+      const to = stepById.get(rawToSafeStepId.get(edge.to) ?? edge.to);
       if (from !== undefined && to !== undefined) pairs.push({ from, to });
     }
   } else {
@@ -266,33 +279,52 @@ export function compileStory(
   const unresolvedEdgeCount = edges.filter((e) => e.epistemicLabel === 'unknown').length;
 
   const baseRev = input.baseRevision?.trim();
+  const safeBaseRev = baseRev
+    ? screenTextFailClosed(baseRev).ok
+      ? baseRev
+      : SEC5_WITHHELD_PLACEHOLDER
+    : undefined;
   const revisionSkewWarning =
     baseRev !== undefined && baseRev !== '' && baseRev !== snapshot.evaluation.snapshotRevision
-      ? `Story baseRevision (${baseRev}) differs from active snapshot (${snapshot.evaluation.snapshotRevision}); lines are anchored strictly to ${snapshot.evaluation.snapshotRevision} (VIS-7).`
+      ? `Story baseRevision (${safeBaseRev}) differs from active snapshot (${snapshot.evaluation.snapshotRevision}); lines are anchored strictly to ${snapshot.evaluation.snapshotRevision} (VIS-7).`
       : null;
 
   // V4 fix: hash full normalized story content so note/edge edits produce distinct IDs.
-  const id =
-    input.id?.trim() ||
-    `story:${sha256Hex(
-      JSON.stringify({
-        title: input.title,
-        summary: input.summary ?? null,
-        steps: normalizedSteps,
-        edges: input.edges ?? null,
-      }),
-    ).slice(0, 12)}`;
+  const fallbackStoryId = `story:${sha256Hex(
+    JSON.stringify({
+      title: input.title,
+      summary: input.summary ?? null,
+      steps: normalizedSteps,
+      edges: input.edges ?? null,
+    }),
+  ).slice(0, 12)}`;
+  const rawInputId = input.id?.trim();
+  const id = rawInputId && screenTextFailClosed(rawInputId).ok ? rawInputId : fallbackStoryId;
 
   const screenedTitleRes = screenTextFailClosed(input.title);
   const screenedSummaryRes = input.summary?.trim() ? screenTextFailClosed(input.summary.trim()) : null;
+  const rawAuthor = input.author?.trim();
+  const screenedAuthor = rawAuthor
+    ? (() => {
+        const r = screenTextFailClosed(rawAuthor);
+        return r.ok ? r.text : SEC5_WITHHELD_PLACEHOLDER;
+      })()
+    : 'llm-agent';
+  const rawModel = input.model?.trim();
+  const screenedModel = rawModel
+    ? (() => {
+        const r = screenTextFailClosed(rawModel);
+        return r.ok ? r.text : SEC5_WITHHELD_PLACEHOLDER;
+      })()
+    : null;
 
   return {
     id,
     title: screenedTitleRes.ok ? screenedTitleRes.text : SEC5_WITHHELD_PLACEHOLDER,
     summary: screenedSummaryRes ? (screenedSummaryRes.ok ? screenedSummaryRes.text : SEC5_WITHHELD_PLACEHOLDER) : null,
     provenance: {
-      author: input.author?.trim() || 'llm-agent',
-      model: input.model?.trim() ? input.model.trim() : null,
+      author: screenedAuthor,
+      model: screenedModel,
       overlayClass: 'non-authoritative-story-overlay',
       epistemicNote:
         'Non-authoritative presentation overlay (VIS-6, RFC9-54): never modifies status or coordinates; LLM prose and unbacked hops are Inferred.',

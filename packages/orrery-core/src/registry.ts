@@ -76,7 +76,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     paletteStops: [
       { label: 'Rust', color: '#b55d47' },
       { label: 'TypeScript / JS', color: '#34789c' },
-      { label: 'Python', color: '#4b8568' },
+      { label: 'Python', color: '#b06584' },
       { label: 'Shell / Test / Config', color: '#7b6aa1' },
       { label: 'Docs / Specs / Ontologies', color: '#a88346' },
       { label: 'Collapsed Vaults', color: '#697a86' },
@@ -114,7 +114,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     evidencePath: 'evaluation.snapshotRevision -> git-blob-line-count',
     paletteStops: [
       { label: 'Small (1–119 LOC)', color: '#387c94' },
-      { label: 'Medium (120–399 LOC)', color: '#4c8b78' },
+      { label: 'Medium (120–399 LOC)', color: '#6973a6' },
       { label: 'Large (400–899 LOC)', color: '#c28d38' },
       { label: 'Very Large (900+ LOC)', color: '#bf5a46' },
       { label: 'Docs / Specs / Vaults', color: '#a2814c' },
@@ -156,7 +156,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     paletteStops: [
       { label: 'Community 1 (largest)', color: '#34789c' },
       { label: 'Community 2', color: '#b55d47' },
-      { label: 'Community 3', color: '#4b8568' },
+      { label: 'Community 3', color: '#b06584' },
       { label: 'Community 4', color: '#8366a8' },
       { label: 'Community 5+', color: '#ba8439' },
       { label: 'Isolated / Docs', color: '#78808a' },
@@ -176,7 +176,7 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     paletteStops: [
       { label: 'Crate / Package A', color: '#34789c' },
       { label: 'Crate / Package B', color: '#b55d47' },
-      { label: 'Crate / Package C', color: '#4b8568' },
+      { label: 'Crate / Package C', color: '#b06584' },
       { label: 'Crate / Package D', color: '#8366a8' },
       { label: 'Crate / Package E+', color: '#ba8439' },
       { label: 'Docs / Vaults', color: '#9c8055' },

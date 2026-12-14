@@ -44,7 +44,14 @@ function shortLabel(path: string): string {
 }
 
 function inferLanguage(path: string, explicit?: string): string {
-  if (explicit && explicit.trim() !== '') return explicit.trim().toLowerCase();
+  if (explicit && explicit.trim() !== '') {
+    const clean = explicit.trim().toLowerCase();
+    const screened = screenTextFailClosed(clean);
+    if (screened.ok && /^[a-z0-9_+#.-]{1,32}$/u.test(screened.text)) {
+      return screened.text;
+    }
+    return 'unknown';
+  }
   if (path.endsWith('.rs')) return 'rust';
   if (path.endsWith('.ts') || path.endsWith('.tsx')) return 'typescript';
   if (path.endsWith('.js') || path.endsWith('.mjs') || path.endsWith('.cjs')) return 'javascript';
@@ -173,9 +180,11 @@ export function compileProposedWork(
   input: ProposedWorkInput,
 ): RenderedProposal {
   const defaultWorkState: ProposalWorkState = input.workState ?? 'proposed';
+  const fallbackId = `prop:${sha256Hex(JSON.stringify({ title: input.title, baseRevision: input.baseRevision ?? snapshot.evaluation.snapshotRevision, items: input.items })).slice(0, 12)}`;
   const id =
-    input.id ??
-    `prop:${sha256Hex(JSON.stringify({ title: input.title, baseRevision: input.baseRevision ?? snapshot.evaluation.snapshotRevision, items: input.items })).slice(0, 12)}`;
+    input.id !== undefined && input.id.trim() !== '' && screenTextFailClosed(input.id.trim()).ok
+      ? input.id.trim()
+      : fallbackId;
 
   const buildingByPath = new Map<string, CityBuilding>(projection.buildings.map((b) => [b.path, b]));
   const districtById = new Map<string, CityDistrict>(projection.districts.map((d) => [d.id, d]));
@@ -271,46 +280,36 @@ export function compileProposedWork(
     const r = screenTextFailClosed(raw.trim());
     return r.ok ? r.text : SEC5_WITHHELD_PLACEHOLDER;
   };
+  const screenSafeId = (raw: string | undefined, fallback: string): string => {
+    if (!raw || !raw.trim()) return fallback;
+    const r = screenTextFailClosed(raw.trim());
+    return r.ok ? r.text : fallback;
+  };
+  const screenCapIdOpt = (raw: string | undefined): string | null => {
+    if (!raw || !raw.trim()) return null;
+    const trimmed = raw.trim();
+    if (isSecretExcludedPath(trimmed, snapshot) || !screenTextFailClosed(trimmed).ok) {
+      return null;
+    }
+    return trimmed;
+  };
+
+  const resolvedItemIds = input.items.map((item, idx) => screenSafeId(item.id, `item-${idx + 1}`));
 
   input.items.forEach((item, idx) => {
-    const itemId = item.id ?? `item-${idx + 1}`;
+    const itemId = resolvedItemIds[idx]!;
     const workState: ProposalWorkState = item.workState ?? defaultWorkState;
     const confidence: ProposalConfidence = item.confidence ?? 'medium';
     const safeRationale = screenOpt(item.rationale);
     const safeCustomLabel = screenOpt(item.label);
+    const safeCapId = screenCapIdOpt(item.capabilityId);
 
     if (item.kind === 'modify-file') {
       const normPath = normalizeRepoPath(item.path ?? '');
       if (!normPath || isSecretExcludedPath(normPath, snapshot) || !screenTextFailClosed(normPath).ok) {
+        // SEC-5 / RFC9-29: withhold per-element secret-excluded records from hollowBuildings so
+        // sub-threshold counts (1 or 2) are NEVER exposed via array length or itemId!
         secretExcludedCount += 1;
-        hollowBuildings.push({
-          id: `hollow:${id}:${itemId}`,
-          itemId,
-          kind: 'modify-file',
-          workState,
-          status: 'secret-excluded',
-          detail: 'Sealed secret-excluded path (SEC-5 / RFC9-29): proposed outline withheld.',
-          path: SEC5_WITHHELD_PLACEHOLDER,
-          label: 'Sealed secret-excluded item',
-          districtId: null,
-          districtLabel: null,
-          capabilityId: null,
-          targetBuildingId: null,
-          x: 0,
-          z: 0,
-          width: bw,
-          depth: bd,
-          baseY: 0,
-          topY: 0,
-          observedLines: null,
-          estimatedLines: null,
-          estimatedDeltaLines: null,
-          direction: 'expand',
-          language: 'unknown',
-          confidence,
-          rationale: null,
-          epistemicLabel: 'inferred',
-        });
         return;
       }
       const target = buildingByPath.get(normPath);
@@ -327,7 +326,7 @@ export function compileProposedWork(
           label: safeCustomLabel ?? shortLabel(normPath),
           districtId: null,
           districtLabel: null,
-          capabilityId: item.capabilityId ?? null,
+          capabilityId: safeCapId,
           targetBuildingId: null,
           x: 0,
           z: 0,
@@ -386,7 +385,7 @@ export function compileProposedWork(
         label: safeCustomLabel ?? `${target.label} (${delta >= 0 ? `+${delta}` : delta}L)`,
         districtId: target.districtId,
         districtLabel: target.districtLabel,
-        capabilityId: target.capabilityIds[0] ?? item.capabilityId ?? null,
+        capabilityId: target.capabilityIds[0] ?? safeCapId,
         targetBuildingId: target.id,
         x: target.x,
         z: target.z,
@@ -409,35 +408,8 @@ export function compileProposedWork(
     if (item.kind === 'new-file') {
       const normPath = normalizeRepoPath(item.path ?? '');
       if (!normPath || isSecretExcludedPath(normPath, snapshot) || !screenTextFailClosed(normPath).ok) {
+        // SEC-5 / RFC9-29: withhold per-element secret-excluded records from hollowBuildings.
         secretExcludedCount += 1;
-        hollowBuildings.push({
-          id: `hollow:${id}:${itemId}`,
-          itemId,
-          kind: 'new-file',
-          workState,
-          status: 'secret-excluded',
-          detail: 'Sealed secret-excluded path (SEC-5 / RFC9-29): proposed outline withheld.',
-          path: SEC5_WITHHELD_PLACEHOLDER,
-          label: 'Sealed secret-excluded item',
-          districtId: null,
-          districtLabel: null,
-          capabilityId: null,
-          targetBuildingId: null,
-          x: 0,
-          z: 0,
-          width: bw,
-          depth: bd,
-          baseY: 0,
-          topY: 0,
-          observedLines: null,
-          estimatedLines: null,
-          estimatedDeltaLines: null,
-          direction: 'new',
-          language: 'unknown',
-          confidence,
-          rationale: null,
-          epistemicLabel: 'inferred',
-        });
         return;
       }
 
@@ -459,7 +431,7 @@ export function compileProposedWork(
           label: safeCustomLabel ?? shortLabel(normPath),
           districtId: targetDist.id,
           districtLabel: targetDist.label,
-          capabilityId: targetDist.capabilityId ?? item.capabilityId ?? null,
+          capabilityId: targetDist.capabilityId ?? safeCapId,
           targetBuildingId: null,
           x: slot.x,
           z: slot.z,
@@ -478,7 +450,7 @@ export function compileProposedWork(
         });
       } else {
         pendingFrontierNewFiles.push({
-          item,
+          item: { ...item, ...(safeCapId !== null ? { capabilityId: safeCapId } : { capabilityId: undefined }) },
           itemId,
           normPath,
           workState,
@@ -489,9 +461,26 @@ export function compileProposedWork(
       return;
     }
 
-    // kind === 'new-capability': either populates an existing vacant spec district OR creates a frontier wireframe district.
-    const capSlug = slugify(item.capabilityId ?? safeCustomLabel ?? `cap-${idx + 1}`);
-    const capLabel = safeCustomLabel ?? item.capabilityId ?? `Proposed ${capSlug}`;
+    // kind === 'new-capability': SEC-5 screen path, capabilityId, and label fail-closed BEFORE emitting districts/scaffolds!
+    const rawNewCapPath = item.path?.trim();
+    if (rawNewCapPath) {
+      const normNewCapPath = normalizeRepoPath(rawNewCapPath);
+      if (!normNewCapPath || isSecretExcludedPath(normNewCapPath, snapshot) || !screenTextFailClosed(rawNewCapPath).ok) {
+        secretExcludedCount += 1;
+        return;
+      }
+    }
+    if (item.capabilityId && (isSecretExcludedPath(item.capabilityId, snapshot) || !screenTextFailClosed(item.capabilityId).ok)) {
+      secretExcludedCount += 1;
+      return;
+    }
+    if (item.label && !screenTextFailClosed(item.label).ok) {
+      secretExcludedCount += 1;
+      return;
+    }
+    const safeNewCapPath = rawNewCapPath ? normalizeRepoPath(rawNewCapPath) : null;
+    const capSlug = slugify(safeCapId ?? safeCustomLabel ?? `cap-${idx + 1}`);
+    const capLabel = safeCustomLabel ?? safeCapId ?? `Proposed ${capSlug}`;
     const fileCount = Math.max(1, Math.min(8, item.estimatedFiles ?? 3));
     const totalLines = item.estimatedLines ?? fileCount * 240;
     const perFileLines = Math.max(40, Math.round(totalLines / fileCount));
@@ -517,8 +506,8 @@ export function compileProposedWork(
       }
       for (let fIdx = 0; fIdx < fileCount; fIdx += 1) {
         const subSlot = allocateFreeSlotInDistrict(existingDist);
-        const modPath = item.path
-          ? `${normalizeRepoPath(item.path) ?? capSlug}/mod_${fIdx + 1}.rs`
+        const modPath = safeNewCapPath
+          ? `${safeNewCapPath}/mod_${fIdx + 1}.rs`
           : `proposed/${capSlug}/module_${fIdx + 1}.rs`;
         const subLines = Math.max(40, Math.round(perFileLines * (1 + ((fileCount - 1 - fIdx) - (fileCount - 1) / 2) * 0.18)));
         if (subSlot) {
@@ -667,7 +656,7 @@ export function compileProposedWork(
         label: entry.label,
         districtId: wfId,
         districtLabel: 'Proposed Frontier Lot',
-        capabilityId: entry.item.capabilityId ?? null,
+        capabilityId: screenCapIdOpt(entry.item.capabilityId),
         targetBuildingId: null,
         x: round3(dx + DISTRICT_PAD + parcelOffset(c)),
         z: round3(dz + DISTRICT_PAD + parcelOffset(r)),
@@ -694,12 +683,12 @@ export function compileProposedWork(
 
   input.items.forEach((item, idx) => {
     if (!item.estimatedImports || item.estimatedImports.length === 0) return;
-    const itemId = item.id ?? `item-${idx + 1}`;
+    const itemId = resolvedItemIds[idx]!;
     const srcHollow = hollowByItemId.get(itemId);
     if (!srcHollow) return;
     for (const rawImp of item.estimatedImports) {
       const normImp = normalizeRepoPath(rawImp);
-      if (!normImp || isSecretExcludedPath(normImp, snapshot)) continue;
+      if (!normImp || isSecretExcludedPath(normImp, snapshot) || !screenTextFailClosed(normImp).ok) continue;
       const obsTarget = buildingByPath.get(normImp);
       const holTarget = hollowByPath.get(normImp);
       const toId = obsTarget?.id ?? holTarget?.id ?? null;
@@ -715,13 +704,18 @@ export function compileProposedWork(
     }
   });
 
-  const baseRevision = input.baseRevision ?? snapshot.evaluation.snapshotRevision;
+  const rawBaseRev = input.baseRevision?.trim();
+  const safeBaseRev = rawBaseRev
+    ? screenTextFailClosed(rawBaseRev).ok
+      ? rawBaseRev
+      : SEC5_WITHHELD_PLACEHOLDER
+    : snapshot.evaluation.snapshotRevision;
   const revisionSkewWarning =
-    input.baseRevision !== undefined &&
-    input.baseRevision.trim() !== '' &&
-    !snapshot.evaluation.snapshotRevision.startsWith(input.baseRevision.trim()) &&
-    !input.baseRevision.trim().startsWith(snapshot.evaluation.snapshotRevision)
-      ? `Proposal was estimated against revision ${input.baseRevision}, while active snapshot is ${snapshot.evaluation.snapshotRevision}.`
+    rawBaseRev !== undefined &&
+    rawBaseRev !== '' &&
+    !snapshot.evaluation.snapshotRevision.startsWith(rawBaseRev) &&
+    !rawBaseRev.startsWith(snapshot.evaluation.snapshotRevision)
+      ? `Proposal was estimated against revision ${safeBaseRev}, while active snapshot is ${snapshot.evaluation.snapshotRevision}.`
       : null;
 
   const sealedSecret = formatSealedSecretDisclosure(
@@ -730,19 +724,23 @@ export function compileProposedWork(
   );
   const safeTitle = screenOpt(input.title) ?? SEC5_WITHHELD_PLACEHOLDER;
   const safeSummary = screenOpt(input.summary);
+  const safeExclusivityGroup = screenOpt(input.exclusivityGroup);
+  const disclosedTotalItems = sealedSecret.suppressedBelowThreshold
+    ? input.items.length - secretExcludedCount
+    : input.items.length;
 
   return {
     id,
     title: safeTitle,
     summary: safeSummary,
     workState: defaultWorkState,
-    exclusivityGroup: input.exclusivityGroup ?? null,
+    exclusivityGroup: safeExclusivityGroup,
     provenance: {
       author: screenOpt(input.author) ?? 'llm-estimator',
       model: screenOpt(input.model),
       epistemicLabel: 'inferred',
       overlayClass: 'non-authoritative-proposed-work-overlay',
-      baseRevision,
+      baseRevision: safeBaseRev,
       snapshotRevision: snapshot.evaluation.snapshotRevision,
       revisionSkewWarning,
       epistemicNote:
@@ -753,7 +751,7 @@ export function compileProposedWork(
     hollowBuildings,
     estimatedLinks,
     summaryStats: {
-      totalItems: input.items.length,
+      totalItems: disclosedTotalItems,
       placedHollowBuildings: hollowBuildings.filter((h) => h.status === 'placed').length,
       newFiles,
       modifiedFiles,

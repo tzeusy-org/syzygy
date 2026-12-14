@@ -1,3 +1,5 @@
+import { isInertChannel } from './registry.js';
+import { auditLensChromaInvariance } from './role-encodings.js';
 import type { ChannelRegistryEntry, GeneratedLegend } from './types.js';
 
 /**
@@ -86,23 +88,49 @@ export function promoteGovernedLens(req: GovernedLensPromotionRequest): Governed
   if (!req.channels || req.channels.length === 0) {
     missing.push('RFC9-26 channel declarations');
   } else {
+    const channelMap: Record<string, ChannelRegistryEntry> = {};
     for (const ch of req.channels) {
+      channelMap[ch.id] = ch;
       if (!ch.adoptionRef || !ch.adoptionRef.trim()) {
         missing.push(`channel "${ch.id}" VIS-4 adoptionRef`);
       }
-      if (!ch.unknownBehavior || !ch.unknownBehavior.trim()) {
-        missing.push(`channel "${ch.id}" Unknown behavior`);
+      if (!isInertChannel(ch)) {
+        if (!ch.unknownBehavior || !ch.unknownBehavior.trim()) {
+          missing.push(`channel "${ch.id}" Unknown behavior`);
+        }
+        if (!ch.unit || !ch.unit.trim()) {
+          missing.push(`channel "${ch.id}" measurement unit`);
+        }
+        if (!ch.legendSummary || !ch.legendSummary.trim()) {
+          missing.push(`channel "${ch.id}" legendSummary`);
+        }
+        if (!ch.freshnessBehavior || !ch.freshnessBehavior.trim()) {
+          missing.push(`channel "${ch.id}" freshnessBehavior`);
+        }
+        if (!ch.evidencePath || !ch.evidencePath.trim()) {
+          missing.push(`channel "${ch.id}" evidencePath`);
+        }
+        if (ch.windowRequired && (!ch.window || !ch.window.trim())) {
+          missing.push(`channel "${ch.id}" measurement window`);
+        }
       }
-      if (!ch.unit || !ch.unit.trim()) {
-        missing.push(`channel "${ch.id}" measurement unit`);
-      }
-      if (ch.windowRequired && (!ch.window || !ch.window.trim())) {
-        missing.push(`channel "${ch.id}" measurement window`);
+    }
+    const chromaAudit = auditLensChromaInvariance(channelMap);
+    if (!chromaAudit.ok) {
+      for (const v of chromaAudit.violations) {
+        missing.push(`RFC9-25 palette violation: ${v}`);
       }
     }
   }
   if (!req.generatedLegend || req.generatedLegend.entries.length === 0) {
     missing.push('RFC9-26 generated legend');
+  } else if (req.channels && req.channels.length > 0) {
+    const legendIds = new Set(req.generatedLegend.entries.map((e) => e.id));
+    for (const ch of req.channels) {
+      if (!isInertChannel(ch) && !legendIds.has(ch.id)) {
+        missing.push(`generated legend entry for channel "${ch.id}"`);
+      }
+    }
   }
   if (
     !req.tabularEquivalent ||

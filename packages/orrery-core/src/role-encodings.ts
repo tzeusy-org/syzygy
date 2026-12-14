@@ -186,6 +186,9 @@ export function auditRoleEncodingTable(
   const seenLabels = new Map<string, string>();
 
   for (const row of table) {
+    if (seenRoles.has(row.role)) {
+      violations.push(`Duplicate role entry "${row.role}" in role-encoding table.`);
+    }
     seenRoles.add(row.role);
     if (row.allowedGreen !== false) {
       violations.push(`Role "${row.role}" must never allow green.`);
@@ -281,6 +284,11 @@ export function auditLensChromaInvariance(
     const measuredChromas: number[] = [];
 
     for (const stop of entry.paletteStops) {
+      const rgb = hexToRgb(stop.color);
+      if (!rgb) {
+        violations.push(`Channel "${entry.id}" stop "${stop.label}" has malformed hex color "${stop.color}".`);
+        continue;
+      }
       const isNeutralStop = /unknown|unmapped|isolated|docs|vaults|unmeasured|absent/iu.test(stop.label);
       const lowerHex = stop.color.toLowerCase();
       if (!isNeutralStop && lowerHex === RESERVED_UNKNOWN_HEX) {
@@ -288,11 +296,11 @@ export function auditLensChromaInvariance(
       }
       if (!isNeutralStop) {
         measuredChromas.push(hexChromaRange(lowerHex));
-      }
-      if (entry.id === 'color:maturity-heatmap' && !isNeutralStop) {
-        const rgb = hexToRgb(lowerHex);
-        if (rgb && rgb.g > rgb.r + 0.12 && rgb.g > rgb.b + 0.08) {
-          violations.push(`Structural maturity channel "${entry.id}" stop "${stop.label}" uses reserved verification green (${lowerHex}).`);
+        // VIS-2 / RFC9-24 / RFC9-25: Verification green is reserved EXCLUSIVELY for `color:verification-status`!
+        if (entry.id !== 'color:verification-status' && rgb.g > rgb.r + 0.08 && rgb.g > rgb.b + 0.05) {
+          violations.push(
+            `Non-verification channel "${entry.id}" stop "${stop.label}" uses reserved verification-green hue (${lowerHex}).`,
+          );
         }
       }
     }

@@ -86,8 +86,8 @@ export function matchesSecretPathText(text: string): boolean {
   const cleaned = text.trim().replaceAll('\\', '/');
   if (!cleaned) return false;
   if (SECRET_PATH_PATTERNS.some((re) => re.test(cleaned))) return true;
-  // Also catch secret path tokens embedded inside free text (e.g. ".env.production", "id_rsa", "secrets.yaml").
-  return /(?:^|[\s"'`(])(?:\.?\/)?(?:[^\s"'`)]*\/)?(?:\.env(?:\.[A-Za-z0-9_-]+)?|id_(?:rsa|ed25519|ecdsa|dsa)(?:\.pub)?|(?:secrets?|credentials?)\.(?:json|ya?ml|toml|txt|env)|[^\s"'`)]+\.(?:pem|key|p12|pfx|jks|kdbx))(?=$|[\s"'`),:;!?])/iu.test(
+  // Also catch secret path tokens embedded inside free text (e.g. ".env.production", "id_rsa", "secrets.yaml", ".npmrc", ".netrc").
+  return /(?:^|[\s"'`(])(?:\.?\/)?(?:[^\s"'`)]*\/)?(?:\.env(?:\.[A-Za-z0-9_-]+)?|\.npmrc|\.netrc|id_(?:rsa|ed25519|ecdsa|dsa)(?:\.pub)?|(?:secrets?|credentials?)\.(?:json|ya?ml|toml|txt|env)|[^\s"'`)]+\.(?:pem|key|p12|pfx|jks|kdbx))(?=$|[\s"'`),:;!?])/iu.test(
     cleaned,
   );
 }

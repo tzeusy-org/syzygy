@@ -222,7 +222,7 @@ function architectureColor(
     return { color: '#7b6aa1', band: 'Shell / Test / Config', unknown: false };
   }
   if (file.language === 'rust') return { color: '#b55d47', band: 'Rust', unknown: false };
-  if (file.language === 'python') return { color: '#4b8568', band: 'Python', unknown: false };
+  if (file.language === 'python') return { color: '#b06584', band: 'Python', unknown: false };
   return { color: '#34789c', band: 'TypeScript / JS', unknown: false };
 }
 
@@ -232,7 +232,7 @@ function locHeatmapColor(file: OrrerySnapshotFile): { readonly color: string; re
   if (file.lineCount === null) return { color: '#6e747d', band: 'Unmeasured (Unknown)', unknown: true };
   if (file.lineCount >= 900) return { color: '#bf5a46', band: 'Very Large (900+ LOC)', unknown: false };
   if (file.lineCount >= 400) return { color: '#c28d38', band: 'Large (400–899 LOC)', unknown: false };
-  if (file.lineCount >= 120) return { color: '#4c8b78', band: 'Medium (120–399 LOC)', unknown: false };
+  if (file.lineCount >= 120) return { color: '#6973a6', band: 'Medium (120–399 LOC)', unknown: false };
   return { color: '#387c94', band: 'Small (1–119 LOC)', unknown: false };
 }
 
@@ -283,7 +283,7 @@ function verificationStatusColor(
   return { color: '#bf5a46', band: 'Executed verification failed', unknown: false };
 }
 
-const CLUSTER_COLORS = ['#34789c', '#b55d47', '#4b8568', '#8366a8', '#ba8439', '#3f8a8c', '#a35f78', '#688547'] as const;
+const CLUSTER_COLORS = ['#34789c', '#b55d47', '#b06584', '#8366a8', '#ba8439', '#3f8a8c', '#a35f78', '#9c6e54'] as const;
 
 interface DistrictMember {
   readonly file: OrrerySnapshotFile;
@@ -795,7 +795,155 @@ function buildHomeDistricts(
   return { specs, distinctMembersByCap, sharedContributionByCap };
 }
 
-function buildLocDistricts(files: readonly OrrerySnapshotFile[]): readonly DistrictSpec[] {
+function buildAnalyticalMember(
+  file: OrrerySnapshotFile,
+  activeCapIds: ReadonlySet<string>,
+  opts: {
+    readonly defaultPlacementKind: PlacementKind;
+    readonly channelUnknownReason?: UnknownReason | null;
+    readonly clusterRank?: number;
+  },
+): DistrictMember {
+  const baseHints: readonly (InferredCapabilityHint & { readonly hatched: true })[] = [
+    ...(file.inferredCapabilityHints ?? []),
+  ]
+    .sort((a, b) => cmp(a.capabilityId, b.capabilityId) || cmp(a.provenance, b.provenance))
+    .map((h) => ({ ...h, hatched: true as const }));
+  const ms: MappingSourceKind = file.mappingSource ?? (file.capabilityIds.some((id) => activeCapIds.has(id)) ? 'declared-map' : 'unmapped');
+
+  if (file.resourceKind === 'vault') {
+    return {
+      file,
+      placementKind: 'vault-corpus',
+      mappingSource: ms,
+      epistemicLabel: 'observed',
+      unknownReason: null,
+      ...(opts.clusterRank !== undefined ? { clusterRank: opts.clusterRank } : {}),
+      ...(baseHints.length > 0 ? { inferredHints: baseHints } : {}),
+    };
+  }
+
+  const activeCaps = [...new Set(file.capabilityIds)].filter((id) => activeCapIds.has(id)).sort(cmp);
+  const placements = [...new Set(file.declaredPlacements ?? [])].sort(cmp);
+
+  if (isCivicKind(file.resourceKind)) {
+    return {
+      file,
+      placementKind: 'resource-civic',
+      mappingSource: ms,
+      epistemicLabel: 'observed',
+      unknownReason: null,
+      ...(activeCaps.length === 0 ? { unmappedResource: true } : {}),
+      ...(opts.clusterRank !== undefined ? { clusterRank: opts.clusterRank } : {}),
+      ...(baseHints.length > 0 ? { inferredHints: baseHints } : {}),
+    };
+  }
+
+  // RFC9-5 / VIS-2: Preserve llm-draft, competing-placement contradictions, unmapped, and declared-only Unknown states across ALL analytical planes!
+  if (file.mappingSource === 'llm-draft') {
+    const llmHints: (InferredCapabilityHint & { readonly hatched: true })[] = [
+      ...baseHints,
+      ...[...new Set(file.capabilityIds)]
+        .sort(cmp)
+        .map((cid) => ({ capabilityId: cid, provenance: 'llm-draft (non-anchoring; RFC9-5)', hatched: true as const })),
+    ];
+    return {
+      file,
+      placementKind: 'unmapped-path-derived',
+      mappingSource: 'llm-draft',
+      epistemicLabel: 'unknown',
+      unknownReason: 'missing-declaration',
+      resolutionRoute: `adopt:mapping:${file.id}`,
+      ...(opts.clusterRank !== undefined ? { clusterRank: opts.clusterRank } : {}),
+      ...(llmHints.length > 0 ? { inferredHints: llmHints } : {}),
+    };
+  }
+
+  if (placements.length > 1) {
+    return {
+      file,
+      placementKind: 'unknown-placed-contradiction',
+      mappingSource: ms,
+      epistemicLabel: 'unknown',
+      unknownReason: 'contradicted-pending-adjudication',
+      conflictMarker: true,
+      adjudicationRoute: `adjudicate:placement:${file.id}`,
+      resolutionRoute: `adjudicate:placement:${file.id}`,
+      ...(opts.clusterRank !== undefined ? { clusterRank: opts.clusterRank } : {}),
+      ...(baseHints.length > 0 ? { inferredHints: baseHints } : {}),
+    };
+  }
+
+  if (activeCaps.length === 0) {
+    return {
+      file,
+      placementKind: 'unmapped-path-derived',
+      mappingSource: 'unmapped',
+      epistemicLabel: 'unknown',
+      unknownReason: 'missing-declaration',
+      resolutionRoute: `declare:mapping:${file.id}`,
+      ...(opts.clusterRank !== undefined ? { clusterRank: opts.clusterRank } : {}),
+      ...(baseHints.length > 0 ? { inferredHints: baseHints } : {}),
+    };
+  }
+
+  if (activeCaps.length > 1) {
+    const hasValidPlacement =
+      placements.length === 1 && (placements[0] === 'shared-infrastructure' || activeCaps.includes(placements[0]!));
+    if (!hasValidPlacement) {
+      return {
+        file,
+        placementKind: 'placement-undeclared',
+        mappingSource: ms,
+        epistemicLabel: 'unknown',
+        unknownReason: 'missing-declaration',
+        resolutionRoute: `declare:placement:${file.id}`,
+        ...(opts.clusterRank !== undefined ? { clusterRank: opts.clusterRank } : {}),
+        ...(baseHints.length > 0 ? { inferredHints: baseHints } : {}),
+      };
+    }
+  }
+
+  if (ms === 'declared-only') {
+    return {
+      file,
+      placementKind: opts.defaultPlacementKind,
+      mappingSource: ms,
+      epistemicLabel: 'unknown',
+      unknownReason: 'missing-evidence',
+      resolutionRoute: `verify:declared-only:${file.id}`,
+      ...(opts.clusterRank !== undefined ? { clusterRank: opts.clusterRank } : {}),
+      ...(baseHints.length > 0 ? { inferredHints: baseHints } : {}),
+    };
+  }
+
+  if (opts.channelUnknownReason) {
+    return {
+      file,
+      placementKind: opts.defaultPlacementKind,
+      mappingSource: ms,
+      epistemicLabel: 'unknown',
+      unknownReason: opts.channelUnknownReason,
+      ...(opts.clusterRank !== undefined ? { clusterRank: opts.clusterRank } : {}),
+      ...(baseHints.length > 0 ? { inferredHints: baseHints } : {}),
+    };
+  }
+
+  return {
+    file,
+    placementKind: opts.defaultPlacementKind,
+    mappingSource: ms,
+    epistemicLabel: 'observed',
+    unknownReason: null,
+    ...(opts.clusterRank !== undefined ? { clusterRank: opts.clusterRank } : {}),
+    ...(baseHints.length > 0 ? { inferredHints: baseHints } : {}),
+  };
+}
+
+function buildLocDistricts(
+  files: readonly OrrerySnapshotFile[],
+  activeCapIds: ReadonlySet<string>,
+): readonly DistrictSpec[] {
   const landmarks: DistrictMember[] = [];
   const highrise: DistrictMember[] = [];
   const midrise: DistrictMember[] = [];
@@ -806,19 +954,19 @@ function buildLocDistricts(files: readonly OrrerySnapshotFile[]): readonly Distr
 
   for (const file of files) {
     if (file.resourceKind === 'vault') {
-      vaults.push({ file, placementKind: 'vault-corpus', mappingSource: file.mappingSource ?? 'unmapped', epistemicLabel: 'observed', unknownReason: null });
+      vaults.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'vault-corpus' }));
     } else if (isCivicKind(file.resourceKind)) {
-      docs.push({ file, placementKind: 'resource-civic', mappingSource: file.mappingSource ?? 'unmapped', epistemicLabel: 'observed', unknownReason: null });
+      docs.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'resource-civic' }));
     } else if (file.lineCount === null) {
-      unmeasured.push({ file, placementKind: 'analytical-cluster', mappingSource: file.mappingSource ?? 'unmapped', epistemicLabel: 'unknown', unknownReason: 'missing-evidence' });
+      unmeasured.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster', channelUnknownReason: 'missing-evidence' }));
     } else if (file.lineCount >= 900) {
-      landmarks.push({ file, placementKind: 'analytical-cluster', mappingSource: file.mappingSource ?? 'unmapped', epistemicLabel: 'observed', unknownReason: null });
+      landmarks.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster' }));
     } else if (file.lineCount >= 400) {
-      highrise.push({ file, placementKind: 'analytical-cluster', mappingSource: file.mappingSource ?? 'unmapped', epistemicLabel: 'observed', unknownReason: null });
+      highrise.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster' }));
     } else if (file.lineCount >= 120) {
-      midrise.push({ file, placementKind: 'analytical-cluster', mappingSource: file.mappingSource ?? 'unmapped', epistemicLabel: 'observed', unknownReason: null });
+      midrise.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster' }));
     } else {
-      compact.push({ file, placementKind: 'analytical-cluster', mappingSource: file.mappingSource ?? 'unmapped', epistemicLabel: 'observed', unknownReason: null });
+      compact.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster' }));
     }
   }
 
@@ -913,7 +1061,11 @@ function buildLocDistricts(files: readonly OrrerySnapshotFile[]): readonly Distr
   return zones;
 }
 
-function buildMaturityDistricts(files: readonly OrrerySnapshotFile[], selfObservation: boolean): readonly DistrictSpec[] {
+function buildMaturityDistricts(
+  files: readonly OrrerySnapshotFile[],
+  selfObservation: boolean,
+  activeCapIds: ReadonlySet<string>,
+): readonly DistrictSpec[] {
   const directStable: DistrictMember[] = [];
   const crateStable: DistrictMember[] = [];
   const active: DistrictMember[] = [];
@@ -923,19 +1075,18 @@ function buildMaturityDistricts(files: readonly OrrerySnapshotFile[], selfObserv
 
   for (const file of files) {
     const band = classifyMaturityBand(file, selfObservation);
-    const ms = file.mappingSource ?? 'unmapped';
     if (band === 'vault-corpus') {
-      vaults.push({ file, placementKind: 'vault-corpus', mappingSource: ms, epistemicLabel: 'observed', unknownReason: null });
+      vaults.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'vault-corpus' }));
     } else if (band === 'civic-docs') {
-      docs.push({ file, placementKind: 'resource-civic', mappingSource: ms, epistemicLabel: 'observed', unknownReason: null });
+      docs.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'resource-civic' }));
     } else if (band === 'direct-stable') {
-      directStable.push({ file, placementKind: 'analytical-cluster', mappingSource: ms, epistemicLabel: 'observed', unknownReason: null });
+      directStable.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster' }));
     } else if (band === 'crate-stable') {
-      crateStable.push({ file, placementKind: 'analytical-cluster', mappingSource: ms, epistemicLabel: 'observed', unknownReason: null });
+      crateStable.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster' }));
     } else if (band === 'active-churn') {
-      active.push({ file, placementKind: 'analytical-cluster', mappingSource: ms, epistemicLabel: 'observed', unknownReason: null });
+      active.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster' }));
     } else {
-      untested.push({ file, placementKind: 'analytical-cluster', mappingSource: ms, epistemicLabel: 'unknown', unknownReason: 'missing-evidence' });
+      untested.push(buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster', channelUnknownReason: 'missing-evidence' }));
     }
   }
 
@@ -1148,6 +1299,7 @@ function commonClusterName(files: readonly OrrerySnapshotFile[], rank: number): 
 function buildImportClusterDistricts(
   files: readonly OrrerySnapshotFile[],
   adjacency: ReadonlyMap<string, ReadonlySet<string>>,
+  activeCapIds: ReadonlySet<string>,
 ): readonly DistrictSpec[] {
   const fileByPath = new Map(files.map((f) => [f.path, f]));
   const docs: OrrerySnapshotFile[] = [];
@@ -1201,14 +1353,9 @@ function buildImportClusterDistricts(
         annexOf: null,
         vacantSpec: false,
         placementNote: `Deterministic Louvain community #${idx + 1}: ${compFiles.length} modules ordered by Reverse Cuthill-McKee.`,
-        members: compFiles.map((file) => ({
-          file,
-          placementKind: 'analytical-cluster' as const,
-          mappingSource: file.mappingSource ?? 'unmapped',
-          epistemicLabel: 'observed' as const,
-          unknownReason: null,
-          clusterRank: idx,
-        })),
+        members: compFiles.map((file) =>
+          buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster', clusterRank: idx }),
+        ),
       });
     } else {
       overflow.push(...commPaths);
@@ -1225,14 +1372,9 @@ function buildImportClusterDistricts(
       annexOf: null,
       vacantSpec: false,
       placementNote: 'Smaller connected import pairs and triads.',
-      members: overflowFiles.map((file) => ({
-        file,
-        placementKind: 'analytical-cluster' as const,
-        mappingSource: file.mappingSource ?? 'unmapped',
-        epistemicLabel: 'observed' as const,
-        unknownReason: null,
-        clusterRank: MAX_NAMED_CLUSTERS,
-      })),
+      members: overflowFiles.map((file) =>
+        buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster', clusterRank: MAX_NAMED_CLUSTERS }),
+      ),
     });
   }
   if (isolated.length > 0) {
@@ -1244,14 +1386,9 @@ function buildImportClusterDistricts(
       annexOf: null,
       vacantSpec: false,
       placementNote: 'Modules with zero observed intra-snapshot static import links.',
-      members: isolated.sort((a, b) => cmp(a.path, b.path)).map((file) => ({
-        file,
-        placementKind: 'analytical-cluster' as const,
-        mappingSource: file.mappingSource ?? 'unmapped',
-        epistemicLabel: 'observed' as const,
-        unknownReason: null,
-        clusterRank: 99,
-      })),
+      members: isolated.sort((a, b) => cmp(a.path, b.path)).map((file) =>
+        buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster', clusterRank: 99 }),
+      ),
     });
   }
   if (docs.length > 0) {
@@ -1263,14 +1400,9 @@ function buildImportClusterDistricts(
       annexOf: null,
       vacantSpec: false,
       placementNote: 'Optional non-code documentation files (RFC9-11(a)).',
-      members: docs.sort((a, b) => cmp(a.path, b.path)).map((file) => ({
-        file,
-        placementKind: 'resource-civic' as const,
-        mappingSource: file.mappingSource ?? 'unmapped',
-        epistemicLabel: 'observed' as const,
-        unknownReason: null,
-        clusterRank: 99,
-      })),
+      members: docs.sort((a, b) => cmp(a.path, b.path)).map((file) =>
+        buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'resource-civic', clusterRank: 99 }),
+      ),
     });
   }
   if (vaults.length > 0) {
@@ -1295,7 +1427,10 @@ function buildImportClusterDistricts(
   return zones;
 }
 
-function buildDirectoryAnatomyDistricts(files: readonly OrrerySnapshotFile[]): readonly DistrictSpec[] {
+function buildDirectoryAnatomyDistricts(
+  files: readonly OrrerySnapshotFile[],
+  activeCapIds: ReadonlySet<string>,
+): readonly DistrictSpec[] {
   const byGroup = new Map<string, OrrerySnapshotFile[]>();
   const docs: OrrerySnapshotFile[] = [];
   const vaults: OrrerySnapshotFile[] = [];
@@ -1324,14 +1459,9 @@ function buildDirectoryAnatomyDistricts(files: readonly OrrerySnapshotFile[]): r
     placementNote: `Physical directory/crate group "${group}" (${members.length} modules; moves on refactor, not Home Geography).`,
     members: members
       .sort((a, b) => (b.lineCount ?? -1) - (a.lineCount ?? -1) || cmp(a.path, b.path))
-      .map((file) => ({
-        file,
-        placementKind: 'analytical-cluster' as const,
-        mappingSource: file.mappingSource ?? 'unmapped',
-        epistemicLabel: 'observed' as const,
-        unknownReason: null,
-        clusterRank: idx,
-      })),
+      .map((file) =>
+        buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'analytical-cluster', clusterRank: idx }),
+      ),
   }));
 
   if (docs.length > 0) {
@@ -1343,14 +1473,9 @@ function buildDirectoryAnatomyDistricts(files: readonly OrrerySnapshotFile[]): r
       annexOf: null,
       vacantSpec: false,
       placementNote: 'Optional non-code documentation files (RFC9-11(a)).',
-      members: docs.sort((a, b) => cmp(a.path, b.path)).map((file) => ({
-        file,
-        placementKind: 'resource-civic' as const,
-        mappingSource: file.mappingSource ?? 'unmapped',
-        epistemicLabel: 'observed' as const,
-        unknownReason: null,
-        clusterRank: 99,
-      })),
+      members: docs.sort((a, b) => cmp(a.path, b.path)).map((file) =>
+        buildAnalyticalMember(file, activeCapIds, { defaultPlacementKind: 'resource-civic', clusterRank: 99 }),
+      ),
     });
   }
   if (vaults.length > 0) {
@@ -2581,6 +2706,11 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
   const files = selectStructuralFiles(snapshot, includeDocs, includeTests, includeVaults);
   const { outCount, inCount, adjacency } = buildImportDegreeMaps(files);
 
+  const activeCapIds = new Set(
+    snapshot.capabilities
+      .filter((c) => c.adoptionState !== 'unadopted-draft' && c.lifecycle !== 'retired')
+      .map((c) => c.id),
+  );
   let distinctMembersByCap: ReadonlyMap<string, ReadonlySet<string>> = new Map();
   let sharedContributionByCap: ReadonlyMap<string, number> = new Map();
   let districtSpecs: readonly DistrictSpec[];
@@ -2590,15 +2720,15 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
     distinctMembersByCap = home.distinctMembersByCap;
     sharedContributionByCap = home.sharedContributionByCap;
   } else if (viewId === 'lines-of-code') {
-    districtSpecs = buildLocDistricts(files);
+    districtSpecs = buildLocDistricts(files, activeCapIds);
   } else if (viewId === 'code-maturity') {
-    districtSpecs = buildMaturityDistricts(files, snapshot.selfObservation);
+    districtSpecs = buildMaturityDistricts(files, snapshot.selfObservation, activeCapIds);
   } else if (viewId === 'directory-anatomy') {
-    districtSpecs = buildDirectoryAnatomyDistricts(files);
+    districtSpecs = buildDirectoryAnatomyDistricts(files, activeCapIds);
   } else if (viewId === 'component-architecture') {
     districtSpecs = buildComponentArchitectureDistricts(snapshot.capabilities, files);
   } else {
-    districtSpecs = buildImportClusterDistricts(files, adjacency);
+    districtSpecs = buildImportClusterDistricts(files, adjacency, activeCapIds);
   }
 
   const activeFixedGrid = options.fixedGrid !== undefined && options.fixedGrid.viewId === viewId ? options.fixedGrid : undefined;
@@ -2740,7 +2870,7 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
 
       const degree = (outCount.get(member.file.path) ?? 0) + (inCount.get(member.file.path) ?? 0);
 
-      const heightResult =
+      let heightResult =
         channelSpec.heightChannelId === 'height:loc'
           ? scaleLocHeight(member.file)
           : channelSpec.heightChannelId === 'height:verification-evidence'
@@ -2799,8 +2929,8 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         unknownReason = 'missing-evidence';
       }
 
-      // RFC2-13 / REQ-005 S2: An admitted challenge suspends the claim to Unknown (`challenge-suspended`, `suspended` tier)
-      // while keeping its deterministic basis visible.
+      // RFC2-13 / RFC2-25 / REQ-005 S2: An admitted challenge suspends the claim to Unknown (`challenge-suspended`, `suspended` tier)
+      // — suspending BOTH color AND height to Unknown stub — while keeping its deterministic basis visible.
       const admittedChallenge = (member.file.challenges ?? []).find((c) => c.lifecycle === 'admitted');
       let renderingTier: Cap1RenderingTier | undefined;
       let deterministicBasis: string | null | undefined;
@@ -2809,26 +2939,41 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         unknownReason = 'challenge-suspended';
         renderingTier = 'suspended';
         deterministicBasis = admittedChallenge.deterministicBasis;
+        heightResult = { height: UNKNOWN_STUB_HEIGHT, unknown: true };
         colorResult = { color: '#6e747d', band: 'Challenge suspended (Unknown)', unknown: true };
+      } else if (epistemicLabel === 'unknown') {
+        // RFC2-25 parent-label lock: Unknown claims may carry ONLY `suspended`, `declared-only`, or untiered (`undefined`).
+        if (member.placementKind === 'unknown-placed-contradiction' || unknownReason === 'contradicted-pending-adjudication') {
+          renderingTier = 'suspended';
+        } else if (member.mappingSource === 'declared-only') {
+          renderingTier = 'declared-only';
+        } else {
+          renderingTier = undefined;
+        }
+      } else if (epistemicLabel === 'inferred') {
+        renderingTier = 'asserted-by-worker';
       } else if (member.file.verificationRecord?.executed) {
         renderingTier = 'gate-backed';
-      } else if (member.mappingSource === 'declared-only') {
-        renderingTier = 'declared-only';
-      } else if (member.mappingSource === 'llm-draft') {
-        renderingTier = 'asserted-by-worker';
+      } else if (channelSpec.heightChannelId === 'height:maturity-depth' || channelSpec.colorChannelId === 'color:maturity-heatmap') {
+        renderingTier = 'reduced-fidelity';
+      } else {
+        renderingTier = 'report-fact';
       }
 
+      const activeMemberCaps = member.file.capabilityIds.filter((cid) => activeCapIds.has(cid));
       const isUnmappedCode =
         !isCivic &&
         !isVault &&
         (member.placementKind === 'unmapped-path-derived' ||
           member.mappingSource === 'llm-draft' ||
-          member.file.capabilityIds.length === 0);
-      const isUnmappedNonCode = isCivic && (member.unmappedResource === true || member.file.capabilityIds.length === 0);
+          activeMemberCaps.length === 0);
+      const isUnmappedNonCode = isCivic && (member.unmappedResource === true || activeMemberCaps.length === 0);
       const effectiveResolutionRoute =
-        member.resolutionRoute ??
-        member.adjudicationRoute ??
-        (epistemicLabel === 'unknown' ? `verify:evidence:${member.file.id}` : null);
+        admittedChallenge !== undefined
+          ? `resolve:challenge:${admittedChallenge.challengeId}`
+          : member.resolutionRoute ??
+            member.adjudicationRoute ??
+            (epistemicLabel === 'unknown' ? `verify:evidence:${member.file.id}` : null);
 
       if (epistemicLabel === 'unknown') unknownCount += 1;
       else observedCount += 1;
@@ -3245,6 +3390,18 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
     placementKind: b.placementKind,
     epistemicLabel: b.epistemicLabel,
     unknownReason: b.unknownReason,
+    unknownLabel: b.unknownLabel ?? (b.epistemicLabel === 'unknown' ? 'Unknown' : null),
+    ...(b.renderingTier !== undefined ? { renderingTier: b.renderingTier } : {}),
+    ...(b.deterministicBasis !== undefined ? { deterministicBasis: b.deterministicBasis } : {}),
+    ...(b.unmappedResource !== undefined ? { unmappedResource: b.unmappedResource } : {}),
+    ...(b.pathDerivedPlacementDisclaimer !== undefined
+      ? { pathDerivedPlacementDisclaimer: b.pathDerivedPlacementDisclaimer }
+      : {}),
+    ...(b.declarationDraftingRoute !== undefined ? { declarationDraftingRoute: b.declarationDraftingRoute } : {}),
+    ...(b.mappingRuleRoute !== undefined ? { mappingRuleRoute: b.mappingRuleRoute } : {}),
+    ...(b.resolutionRoute !== undefined ? { resolutionRoute: b.resolutionRoute } : {}),
+    ...(b.adjudicationRoute !== undefined ? { adjudicationRoute: b.adjudicationRoute } : {}),
+    ...(b.verificationRecord !== undefined ? { verificationRecord: b.verificationRecord } : {}),
     freshness: b.freshness,
     lineCount: b.lineCount,
     commitCount: b.commitCount,

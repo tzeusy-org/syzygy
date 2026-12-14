@@ -1,6 +1,6 @@
 import { sha256Hex } from './hash.js';
 import { isSecretExcludedPath } from './resolver.js';
-import { screenTextFailClosed } from './sec5-screen.js';
+import { SEC5_WITHHELD_PLACEHOLDER, screenTextFailClosed } from './sec5-screen.js';
 import type {
   ClassificationCoverageReport,
   ClassifierApplicationResult,
@@ -132,10 +132,12 @@ export function validateDomainClassifierSpec(
     const crateOrGroup = typeof r.crateOrGroup === 'string' && r.crateOrGroup.trim() !== '' ? r.crateOrGroup.trim() : undefined;
     const language = typeof r.language === 'string' && r.language.trim() !== '' ? r.language.trim() : undefined;
 
+    const safeRuleId = screenTextFailClosed(ruleId).ok ? ruleId : SEC5_WITHHELD_PLACEHOLDER;
+
     if (!pathGlob && !pathPrefix && !pathRegex && !crateOrGroup && !language) {
       return {
         ok: false,
-        error: `rules[${i}] ("${ruleId}") must declare at least one deterministic matcher: pathGlob, pathPrefix, pathRegex, crateOrGroup, or language.`,
+        error: `rules[${i}] ("${safeRuleId}") must declare at least one deterministic matcher: pathGlob, pathPrefix, pathRegex, crateOrGroup, or language.`,
       };
     }
     if (pathRegex !== undefined) {
@@ -144,8 +146,9 @@ export function validateDomainClassifierSpec(
       }
       try {
         new RegExp(pathRegex, 'u');
-      } catch (err) {
-        return { ok: false, error: `rules[${i}].pathRegex is invalid: ${err instanceof Error ? err.message : String(err)}` };
+      } catch {
+        // SEC-5: never echo raw pathRegex or JS RegExp error message containing raw regex text!
+        return { ok: false, error: `rules[${i}].pathRegex is invalid regular expression syntax.` };
       }
     }
 
@@ -153,7 +156,7 @@ export function validateDomainClassifierSpec(
       ? [...new Set(r.capabilityIds.filter((c): c is string => typeof c === 'string' && c.trim() !== '').map((c) => c.trim()))]
       : [];
     if (capIds.length === 0) {
-      return { ok: false, error: `rules[${i}] ("${ruleId}") requires a non-empty "capabilityIds" array.` };
+      return { ok: false, error: `rules[${i}] ("${safeRuleId}") requires a non-empty "capabilityIds" array.` };
     }
 
     // Heuristic check: detect LLM-generated 1-to-1 hardcoded file path lists pretending to be deterministic rules.
@@ -219,7 +222,11 @@ export function evaluateClassificationCoverage(
 ): ClassificationCoverageReport {
   const effectiveMinBar = normalizeMinClassificationBar(minBar);
   const declaredCaps = new Set(snapshot.capabilities.map((c) => c.id));
-  const codeFiles = snapshot.files.filter((f) => f.resourceKind === 'code');
+  // SEC-5 / REQ-006 S2: exclude secret-excluded and unclassifiable files BEFORE counting totals or groups
+  // so `unclassifiedCodeFiles - sum(unclassifiedByGroup.count)` never leaks sub-threshold secret counts!
+  const codeFiles = snapshot.files.filter(
+    (f) => f.resourceKind === 'code' && !isSecretExcludedPath(f.path, snapshot) && screenTextFailClosed(f.path).ok,
+  );
 
   let classifiedCodeFiles = 0;
   const gapsByGroup = new Map<string, string[]>();
@@ -229,10 +236,6 @@ export function evaluateClassificationCoverage(
     if (validCaps.length > 0) {
       classifiedCodeFiles += 1;
     } else {
-      // SEC-5 / REQ-006 S2: NEVER leak secret-matched or unclassifiable paths/groups into classifier diagnostics!
-      if (isSecretExcludedPath(file.path, snapshot) || !screenTextFailClosed(file.path).ok) {
-        continue;
-      }
       const rawGrp = groupForFile(file);
       const screenedGrp = screenTextFailClosed(rawGrp);
       if (!screenedGrp.ok) continue;
@@ -260,6 +263,13 @@ export function evaluateClassificationCoverage(
     classifierMeta?.kind ??
     (hasAnyDeterministic ? 'deterministic-rules' : hasAnyHeader ? 'header-citation-only' : 'none');
 
+  const safeClassifierId =
+    classifierMeta?.id !== undefined && classifierMeta.id !== null
+      ? screenTextFailClosed(classifierMeta.id).ok
+        ? classifierMeta.id
+        : SEC5_WITHHELD_PLACEHOLDER
+      : null;
+
   return {
     totalCodeFiles,
     classifiedCodeFiles,
@@ -268,7 +278,7 @@ export function evaluateClassificationCoverage(
     minBar: effectiveMinBar,
     meetsBar,
     unclassifiedByGroup,
-    classifierId: classifierMeta?.id ?? null,
+    classifierId: safeClassifierId,
     classifierKind: inferredKind,
     classifierDigest: classifierMeta?.digest ?? null,
   };
@@ -315,17 +325,21 @@ export function applyDeterministicClassifier(
     warnings.push(`Ad-hoc per-commit classification submitted; ${DETERMINISTIC_CLASSIFIER_GUIDANCE}`);
   }
 
-  // Flag any rule targeting an unknown capability slug immediately.
+  // Flag any rule targeting an unknown capability slug immediately (SEC-5 screened).
   for (const rule of spec.rules) {
+    const safeRuleId = screenTextFailClosed(rule.id).ok ? rule.id : SEC5_WITHHELD_PLACEHOLDER;
     for (const cid of rule.capabilityIds) {
       if (!declaredCaps.has(cid)) {
-        warnings.push(`Rule "${rule.id}" references undeclared capability "${cid}" (ignored until declared in snapshot.capabilities).`);
+        const safeCid = screenTextFailClosed(cid).ok ? cid : SEC5_WITHHELD_PLACEHOLDER;
+        warnings.push(`Rule "${safeRuleId}" references undeclared capability "${safeCid}" (ignored until declared in snapshot.capabilities).`);
       }
     }
   }
 
   const nextFiles: OrrerySnapshotFile[] = snapshot.files.map((file) => {
-    if (file.resourceKind !== 'code') return file;
+    if (file.resourceKind !== 'code' || isSecretExcludedPath(file.path, snapshot) || !screenTextFailClosed(file.path).ok) {
+      return file;
+    }
     const existingValidCaps = file.capabilityIds.filter((id) => declaredCaps.has(id));
     for (const rule of spec.rules) {
       if (existingValidCaps.length > 0 && rule.overrideExisting !== true) {

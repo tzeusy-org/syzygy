@@ -14,6 +14,13 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  SEC5_WITHHELD_PLACEHOLDER,
+  detectUnclassifiableContent,
+  hasSecretContent as coreHasSecretContent,
+  isSecretExcludedPath,
+  screenTextFailClosed,
+} from '../../packages/orrery-core/dist/index.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TARGET_REPO = process.argv[2] || '/home/orca/orca/projects/ontological/ontological';
@@ -73,26 +80,12 @@ function deriveRepoWebUrl(repo) {
   }
 }
 
-const SECRET_PATH_RE = [
-  /(?:^|\/)\.env(?:\.[^/]+)?$/iu,
-  /(?:^|\/)id_(?:rsa|ed25519|ecdsa|dsa)(?:\.pub)?$/iu,
-  /\.(?:pem|key|p12|pfx|jks|kdbx)$/iu,
-  /(?:^|\/)(?:secrets?|credentials?)\.(?:json|ya?ml|toml|txt|env)$/iu,
-];
-
-const SECRET_CONTENT_RE = [
-  /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/u,
-  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b/u,
-  /\bAKIA[0-9A-Z]{16}\b/u,
-  /\bsk-(?:live|proj|ant-api)[A-Za-z0-9_-]{20,}\b/u,
-];
-
 function isSecretPath(path) {
-  return SECRET_PATH_RE.some((re) => re.test(path));
+  return isSecretExcludedPath(path) || !screenTextFailClosed(path).ok;
 }
 
 function hasSecretContent(text) {
-  return SECRET_CONTENT_RE.some((re) => re.test(text));
+  return detectUnclassifiableContent(text).unclassifiable || coreHasSecretContent(text);
 }
 
 function countLines(text) {
@@ -202,7 +195,12 @@ function expandRustUseTree(prefix, body) {
 
 function parseBlobFacts(buf) {
   if (!buf || buf.includes(0)) return { binaryOrSecret: true, sizeBytes: buf?.length ?? 0 };
-  const text = buf.toString('utf8');
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch {
+    return { binaryOrSecret: true, sizeBytes: buf.length };
+  }
   if (hasSecretContent(text)) return { binaryOrSecret: true, sizeBytes: buf.length };
 
   const lineCount = countLines(text);
@@ -466,13 +464,11 @@ function main() {
     const day = (toks[3] || '').trim();
     const rawAuthor = (toks[4] || '').trim();
     const rawSubject = (toks[5] || '').trim();
-    // SEC-5 / REQ-006 S2: screen commit author & subject headers fail-closed against secrets and unclassifiable characters.
+    // SEC-5 / REQ-006 S2: screen commit author & subject headers fail-closed against secrets, embedded secret paths, and unclassifiable characters.
     const screenCommitHeader = (val) => {
       if (!val) return '';
-      if (val.includes('\uFFFD') || val.includes('\0') || hasSecretContent(val) || isSecretPath(val)) {
-        return '[SEC-5 withheld]';
-      }
-      return val;
+      const screened = screenTextFailClosed(val);
+      return screened.ok ? screened.text : SEC5_WITHHELD_PLACEHOLDER;
     };
     const author = screenCommitHeader(rawAuthor);
     const subject = screenCommitHeader(rawSubject);

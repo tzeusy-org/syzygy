@@ -7,6 +7,7 @@ import {
   RESERVED_ROLE_ENCODINGS,
   RFC2_18_CHAIN_VISUAL_SPECS,
   SEC5_WITHHELD_PLACEHOLDER,
+  applyDeterministicClassifier,
   auditChainVisualSpecs,
   auditLensChromaInvariance,
   auditProjectionLabels,
@@ -18,10 +19,12 @@ import {
   buildWhyThisAnswerDrawer,
   buildWorkConstructionOverlay,
   checkMonotonicEvaluationTransition,
+  classifyChainState,
   compareProposalsSideBySide,
   compileProposedWork,
   compileStory,
   composeProposalScenario,
+  computeExcludedPathDigest,
   computeViewTransition,
   detectUnclassifiableContent,
   evaluateClassificationCoverage,
@@ -39,8 +42,10 @@ import {
   suggestStarterRulesForGaps,
   truncateLabelMarked,
   validateActiveLensSelection,
+  validateDomainClassifierSpec,
   validateWalkthroughReleaseGate,
   verifyGreyMapLegibility,
+  wcagContrastRatio,
   type Cap1ChainState,
   type Cap1RenderingTier,
   type ChannelRegistryEntry,
@@ -727,7 +732,7 @@ describe('REQ-orrery-map-surface-009: Semantic zoom/LOD invariance, full RFC6-22
         { building: bUnv, renderingTier: 'declared-only', secondaryUnknownAnnotations: ['no-currency-bound-declared'], siblingState: 'unadopted-draft', challengePending: true, normalizedWorkState: 'merged', reconciliationChainState: 'reconciliation-pending' },
         { building: bChal, renderingTier: 'asserted-by-worker', secondaryUnknownAnnotations: ['stale-beyond-currency-bound'], siblingState: 'editorial-draft', admittedChallenge: true, normalizedWorkState: 'state-undetermined', reconciliationChainState: 'Unknown(missing-evidence)' },
         { building: { ...bDoc, freshness: 'stale' }, renderingTier: 'reduced-fidelity' },
-        { building: bVer, renderingTier: 'report-fact' },
+        { building: { ...bVer, id: 'bldg:f-core-report-fact', fileId: 'f-core-report-fact' }, renderingTier: 'report-fact' },
       ],
       'city',
       prop,
@@ -887,5 +892,268 @@ describe('REQ-orrery-map-surface-009: Semantic zoom/LOD invariance, full RFC6-22
       },
     });
     expect(clearedWithPolicy).toMatchObject({ ok: true, gateCleared: true, authorizesRelease: true });
+  });
+
+  it('Verification Rule #6 mutation & M2 adversarial-review regression suite (MF #1..10 & Notes #1..6)', () => {
+    const snap = makeM2Snapshot();
+    const home = projectCity(snap, { viewId: 'home-capability', lensId: 'verification' });
+
+    // MF #1: proposals.ts screens new-capability, input/item metadata & withholds sub-threshold secret-excluded items from hollowBuildings.
+    const secretProp = compileProposedWork(snap, home, {
+      id: 'prop-ghp_1234567890abcdefghijklmnop',
+      title: 'Feature Plan',
+      exclusivityGroup: 'postgres://admin:secret@db.internal:5432/prod',
+      baseRevision: 'rev-sk-live-secret1234567890123456',
+      items: [
+        { kind: 'new-file', id: 'item-AKIA1234567890ABCDEF', path: 'config/.env.production', estimatedLines: 50 },
+        { kind: 'new-capability', capabilityId: 'ghp_1234567890abcdefghijklmnop', path: 'secrets/.env', estimatedFiles: 2 },
+        { kind: 'new-file', path: 'src/core/clean.ts', capabilityId: 'cap-core', language: 'postgres://u:p@h/db', estimatedLines: 100 },
+      ],
+    });
+    const secretPropJson = JSON.stringify(secretProp);
+    expect(secretPropJson).not.toContain('ghp_1234567890');
+    expect(secretPropJson).not.toContain('postgres://admin:secret');
+    expect(secretPropJson).not.toContain('sk-live-secret');
+    expect(secretPropJson).not.toContain('AKIA1234567890');
+    expect(secretPropJson).not.toContain('.env.production');
+    expect(secretProp.hollowBuildings.filter((h) => h.status === 'secret-excluded')).toHaveLength(0);
+    expect(secretProp.summaryStats.secretExcludedSealed).toBe(true);
+    expect(secretProp.summaryStats.secretExcludedCount).toBeNull();
+    // Sub-threshold totalItems must not leak exact secret count (2 secret + 1 clean -> totalItems === 1).
+    expect(secretProp.summaryStats.totalItems).toBe(1);
+
+    // MF #2: story.ts, resolver.ts, classifier.ts, sec5-screen.ts (.npmrc/.netrc).
+    expect(screenTextFailClosed('../.npmrc:1').ok).toBe(false);
+    expect(screenTextFailClosed('read .netrc for token').ok).toBe(false);
+    const secretStory = compileStory(snap, home, {
+      id: 'story-ghp_1234567890abcdefghijklmnop',
+      title: 'Safe Title',
+      author: 'AKIA1234567890ABCDEF',
+      model: 'postgres://u:p@h/db',
+      baseRevision: 'rev-ghp_1234567890abcdefghijklmnop',
+      steps: [{ id: 'step-ghp_1234567890abcdefghijklmnop', ref: 'src/core/verified.ts:10' }],
+    });
+    expect(JSON.stringify(secretStory)).not.toContain('ghp_1234567890');
+    expect(JSON.stringify(secretStory)).not.toContain('AKIA1234567890');
+    expect(JSON.stringify(secretStory)).not.toContain('postgres://u:p');
+
+    const secretSnap: OrrerySnapshot = {
+      ...snap,
+      files: [
+        ...snap.files,
+        {
+          id: 'f-leaked-env',
+          path: 'config/.env.production',
+          resourceKind: 'code',
+          language: 'shell',
+          lineCount: 10,
+          sizeBytes: 200,
+          commitCount: 1,
+          lastCommitDaysAgo: 1,
+          hasPairedTest: false,
+          testFileCount: 0,
+          imports: [],
+          capabilityIds: [],
+        },
+      ],
+      secretExclusions: {
+        ...snap.secretExclusions,
+        excludedPathDigests: [computeExcludedPathDigest('custom/secret.txt')],
+      },
+    };
+    const secretHome = projectCity(secretSnap, { viewId: 'home-capability' });
+    const unresolvedSuggest = resolveSourceCoordinate(secretSnap, secretHome, 'config/production');
+    expect(JSON.stringify(unresolvedSuggest)).not.toContain('.env.production');
+    const malformedDigest = resolveSourceCoordinate(secretSnap, secretHome, 'custom/secret.txt:0');
+    expect(malformedDigest.status).toBe('secret-excluded');
+    expect(malformedDigest.detail).not.toContain('custom/secret.txt');
+
+    const cov = evaluateClassificationCoverage(secretSnap);
+    const sumGaps = cov.unclassifiedByGroup.reduce((acc, g) => acc + g.count, 0);
+    expect(cov.unclassifiedCodeFiles).toBe(sumGaps);
+    const badRegexRes = validateDomainClassifierSpec({
+      id: 'cls-1',
+      rules: [{ id: 'r-AKIA1234567890ABCDEF', pathRegex: '[ghp_1234567890abcdefghijklmnop', capabilityIds: ['cap-core'] }],
+    });
+    expect(badRegexRes.ok).toBe(false);
+    if (!badRegexRes.ok) {
+      expect(badRegexRes.error).not.toContain('ghp_1234567890');
+    }
+    const clsApplied = applyDeterministicClassifier(secretSnap, {
+      schemaVersion: 'orrery-domain-classifier/1.0',
+      id: 'cls-ghp_1234567890abcdefghijklmnop',
+      name: 'Test',
+      kind: 'deterministic-rules',
+      rules: [{ id: 'r-ghp_1234567890abcdefghijklmnop', pathPrefix: 'config/', capabilityIds: ['cap-AKIA1234567890ABCDEF'] }],
+    }, { enforceBar: false });
+    expect(JSON.stringify(clsApplied.warnings)).not.toContain('ghp_1234567890');
+    expect(JSON.stringify(clsApplied.warnings)).not.toContain('AKIA1234567890');
+    expect(clsApplied.coverage.classifierId).toBe(SEC5_WITHHELD_PLACEHOLDER);
+
+    // MF #4: drawer-bridge.ts resolves districts & vacant/earned-empty without bogus reference-unresolvable, and locks RFC2-25 tiers.
+    const vacantDrawer = buildWhyThisAnswerDrawer(snap, home, 'district:cap:cap-uncovered-empty');
+    expect(vacantDrawer.factSet.unknownReasons?.primary).toBe('mapping-coverage-absent');
+    const coreDistDrawer = buildWhyThisAnswerDrawer(snap, home, 'district:cap:cap-core');
+    expect(coreDistDrawer.factSet.unknownReasons?.primary).not.toBe('reference-unresolvable');
+    expect(coreDistDrawer.factSet.evidenceClassification).toBeUndefined();
+    const unmappedDrawer = buildWhyThisAnswerDrawer(snap, home, 'bldg:f-unmapped-code');
+    expect(unmappedDrawer.factSet.evidenceClassification?.label).toBe('Unknown');
+    expect(unmappedDrawer.factSet.evidenceClassification?.tier).toBeUndefined();
+
+    // MF #5: layout.ts tabular parity, analytical plane Unknown preservation & admitted challenge height suspension + Note #6 route.
+    const chalBldg = home.buildings.find((b) => b.fileId === 'f-core-challenged')!;
+    expect(chalBldg.height).toBe(1.15);
+    expect(chalBldg.heightUnknown).toBe(true);
+    expect(chalBldg.resolutionRoute).toBe('resolve:challenge:ch-01');
+    const chalRow = home.tableRows.find((r) => r.buildingId === chalBldg.id)!;
+    expect(chalRow.unknownLabel).toBe('Unknown');
+    expect(chalRow.renderingTier).toBe('suspended');
+    expect(chalRow.deterministicBasis).toBe('static-ast-hash-mismatch@rev-m2-001');
+    expect(chalRow.resolutionRoute).toBe('resolve:challenge:ch-01');
+    const locProj = projectCity(snap, { viewId: 'lines-of-code' });
+    const unmappedLoc = locProj.buildings.find((b) => b.fileId === 'f-unmapped-code')!;
+    expect(unmappedLoc.epistemicLabel).toBe('unknown');
+    expect(unmappedLoc.unknownReason).toBe('missing-declaration');
+
+    // MF #6 + Mutation Rule #6: verifyGreyMapLegibility & validateWalkthroughReleaseGate mutations MUST FAIL.
+    expect(wcagContrastRatio('invalid-hex', '#f5f2eb')).toBe(0);
+    const mutatedGreenProj = {
+      ...home,
+      buildings: home.buildings.map((b) =>
+        b.epistemicLabel === 'unknown'
+          ? { ...b, color: '#3a7d5c', heightUnknown: false, colorUnknown: false, renderingTier: undefined }
+          : b,
+      ),
+    };
+    expect(verifyGreyMapLegibility(mutatedGreenProj).ok).toBe(false);
+    const baseRec = {
+      recordId: 'rec-wt-m6',
+      artifactPath: 'records/wt.json',
+      producer: 'kernel-recorded' as const,
+      evaluatedSnapshotRevision: 'rev-m2-001',
+      unknownFraction: 0.9,
+      readerFalseBeliefsSupportedByMap: [] as string[],
+      recordedAt: '2026-12-15T12:00:00Z',
+    };
+    const baseDec = {
+      judgmentId: 'dec-wt-m6',
+      artifactPath: 'decisions/wt.md',
+      verdict: 'pass' as const,
+      attributedJudge: 'owner:tze',
+      rationale: 'Clear grey map.',
+      executionRecordRef: 'rec-wt-m6',
+      renderedAsProjectObservedEvidence: false as const,
+    };
+    // Path traversal, non-owner judge without policy, self-supersession & superseded judgment MUST fail closed!
+    expect(validateWalkthroughReleaseGate({ executionRecord: { ...baseRec, artifactPath: 'records/../decisions/evil.json' }, judgment: baseDec }).status).toBe('verdict-unlawful');
+    expect(validateWalkthroughReleaseGate({ executionRecord: { ...baseRec, artifactPath: 'records/' }, judgment: baseDec }).status).toBe('verdict-unlawful');
+    expect(validateWalkthroughReleaseGate({ executionRecord: baseRec, judgment: { ...baseDec, attributedJudge: 'agent:bot' } }).status).toBe('verdict-unlawful');
+    expect(
+      validateWalkthroughReleaseGate({
+        executionRecord: baseRec,
+        judgment: { ...baseDec, attributedJudge: 'agent:bot' },
+        releasePolicy: {
+          policyId: 'pol-del',
+          artifactPath: 'policies/del.md',
+          ownerAuthorizedRelease: false,
+          ownerAdoptionRef: 'OWNER-DEL-01',
+          eligibleJudges: ['agent:bot'],
+        },
+      }).status,
+    ).toBe('gate-cleared');
+    expect(validateWalkthroughReleaseGate({ executionRecord: baseRec, judgment: { ...baseDec, supersedesJudgmentId: 'dec-wt-m6' } }).status).toBe('verdict-unlawful');
+    expect(validateWalkthroughReleaseGate({ executionRecord: baseRec, judgment: baseDec, supersededJudgmentIds: ['dec-wt-m6'] }).status).toBe('verdict-unlawful');
+
+    // MF #7: scenarios.ts backwards asOfInstant, newly established claims, duplicate/skewed proposals, intended-and-absent Unknown label.
+    const backwards = checkMonotonicEvaluationTransition(
+      { ...snap.evaluation, asOfInstant: '2026-12-15T12:00:00Z' },
+      { ...snap.evaluation, asOfInstant: '2026-12-15T10:00:00Z' },
+      [],
+      [],
+    );
+    expect(backwards.ok).toBe(false);
+    const newlyEstablished = checkMonotonicEvaluationTransition(
+      { ...snap.evaluation, asOfInstant: '2026-12-15T10:00:00Z' },
+      { ...snap.evaluation, asOfInstant: '2026-12-15T12:00:00Z' },
+      [],
+      [{ entityId: 'bldg:new', epistemicLabel: 'observed', freshness: 'fresh' }],
+    );
+    expect(newlyEstablished.ok).toBe(false);
+    const propSingle = compileProposedWork(snap, home, {
+      id: 'prop-dup',
+      title: 'Dup',
+      items: [{ kind: 'new-file', path: 'src/core/dup.ts', capabilityId: 'cap-core', estimatedLines: 100 }],
+    });
+    expect(
+      composeProposalScenario(snap, [
+        { proposal: propSingle, compatibleWith: ['prop-dup'] },
+        { proposal: propSingle, compatibleWith: ['prop-dup'] },
+      ]).ok,
+    ).toBe(false);
+    const intentAbs = projectApprovedIntentStates([{ id: 'i-abs', label: 'Planned Cap', state: 'intended-and-absent' }])[0]!;
+    expect(intentAbs.label).toContain('Unknown');
+    expect(intentAbs.unknownLabel).toBe('Unknown');
+
+    // MF #8: aggregates.ts vacant capability collapse preserves Unknown & work-overlay.ts rejects bare `reconciled@`.
+    const vacantDist = home.districts.find((d) => d.id === 'district:cap:cap-uncovered-empty')!;
+    const vacantAgg = buildSemanticZoomAggregate(vacantDist, [], 'city');
+    expect(vacantAgg.epistemicCounts.unknown).toBe(1);
+    expect(vacantAgg.unknownByPrimaryReason['mapping-coverage-absent']).toBe(1);
+    expect(vacantAgg.unknownFractionOnMeasuredChannels).toBe(1);
+    expect(vacantAgg.collapsedGeometryKind).toBe('unknown-aggregate-plate');
+    expect(vacantAgg.collapsedLabel).toBe('Unknown ×1');
+    expect(classifyChainState('reconciled@')).toBe('unknown');
+    expect(classifyChainState('reconciled@   ')).toBe('unknown');
+    expect(
+      buildWorkConstructionOverlay([
+        {
+          workId: 'w-u',
+          targetId: 'bldg:f-core-verified',
+          districtId: 'district:cap:cap-core',
+          normalizedWorkState: 'state-undetermined',
+          reconciliationChainState: 'Unknown(missing-evidence)',
+        },
+      ]).items[0]!.scaffoldingState,
+    ).toBe('state-undetermined');
+
+    // MF #9 & #10 + Mutation Rule #6: role-encodings, label-audit, work-overlay, lens-promotion mutations MUST FAIL!
+    const mutatedGreenReg = {
+      ...CHANNEL_REGISTRY,
+      'color:architecture-role': {
+        ...CHANNEL_REGISTRY['color:architecture-role']!,
+        paletteStops: [{ label: 'Python', color: '#4b8568' }],
+      },
+    };
+    expect(auditLensChromaInvariance(mutatedGreenReg).ok).toBe(false);
+    expect(auditRoleEncodingTable([...RESERVED_ROLE_ENCODINGS, RESERVED_ROLE_ENCODINGS[0]!]).ok).toBe(false);
+    const dupChain = {
+      ...RFC2_18_CHAIN_VISUAL_SPECS,
+      unsatisfied: { ...RFC2_18_CHAIN_VISUAL_SPECS.merged, chainCategory: 'unsatisfied' as const },
+    };
+    expect(auditChainVisualSpecs(dupChain).ok).toBe(false);
+    const figurativeProj = {
+      ...home,
+      buildings: home.buildings.map((b, i) => (i === 0 ? { ...b, label: 'Magic Engine' } : b)),
+    };
+    expect(auditProjectionLabels(figurativeProj, snap).ok).toBe(false);
+    // Surrogate-pair safe truncation (no lone surrogate -> still passes SEC-5!).
+    const emojiTrunc = truncateLabelMarked('🚀🔥🎯✨💡', 4);
+    expect(detectUnclassifiableContent(emojiTrunc.display).unclassifiable).toBe(false);
+    // Lens promotion fails when legend omits a declared channel!
+    const badPromo = promoteGovernedLens({
+      lensId: 'lens-bad',
+      name: 'Incomplete Legend Lens',
+      adoptionRef: 'A-999',
+      channels: [CHANNEL_REGISTRY['height:loc']!, CHANNEL_REGISTRY['color:architecture-role']!],
+      generatedLegend: {
+        viewId: 'home-capability',
+        lensId: 'architecture',
+        isHomeGeography: true,
+        analyticalMarker: null,
+        entries: [CHANNEL_REGISTRY['height:loc']!],
+      },
+      tabularEquivalent: { columns: ['buildingId', 'epistemicLabel'], preservesEpistemicAndUnknown: true },
+    });
+    expect(badPromo.ok).toBe(false);
   });
 });

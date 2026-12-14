@@ -1,3 +1,4 @@
+import { CHANNEL_REGISTRY } from './registry.js';
 import { screenTextFailClosed } from './sec5-screen.js';
 import type { CityProjection, OrrerySnapshot } from './types.js';
 
@@ -28,16 +29,18 @@ export interface TruncatedLabel {
 }
 
 /**
- * Truncates long literal identifiers with an explicit `…` marker while keeping
- * the full untruncated literal text inspectable in detail and tabular views.
+ * Truncates long literal identifiers by Unicode code points (never bisecting
+ * UTF-16 surrogate pairs) with an explicit `…` marker while keeping the full
+ * untruncated literal text inspectable in detail and tabular views.
  */
 export function truncateLabelMarked(literal: string, maxChars: number): TruncatedLabel {
   const safeMax = Math.max(4, Math.floor(maxChars));
-  if (literal.length <= safeMax) {
+  const codePoints = Array.from(literal);
+  if (codePoints.length <= safeMax) {
     return { display: literal, full: literal, truncated: false, marker: null };
   }
   return {
-    display: `${literal.slice(0, safeMax - 1)}…`,
+    display: `${codePoints.slice(0, safeMax - 1).join('')}…`,
     full: literal,
     truncated: true,
     marker: '…',
@@ -99,6 +102,12 @@ export function auditProjectionLabels(
   }
 
   for (const entry of projection.legend.entries) {
+    const regEntry = Object.prototype.hasOwnProperty.call(CHANNEL_REGISTRY, entry.id)
+      ? CHANNEL_REGISTRY[entry.id]
+      : undefined;
+    if (!regEntry || !regEntry.adoptionRef.trim()) {
+      findings.push({ location: `legend:${entry.id}`, value: entry.id, reason: 'untraceable-label' });
+    }
     checkSurfaceString(`legend:${entry.id}:title`, entry.title);
     checkSurfaceString(`legend:${entry.id}:legendSummary`, entry.legendSummary);
     checkSurfaceString(`legend:${entry.id}:unknownBehavior`, entry.unknownBehavior);
@@ -120,6 +129,21 @@ export function auditProjectionLabels(
         findings.push({ location: `district:${d.id}:label`, value: d.label, reason: 'untraceable-label' });
       }
     }
+    if (d.kind === 'unadopted-draft' && d.capabilityId !== null) {
+      const cap = snapshot.capabilities.find((c) => c.id === d.capabilityId);
+      if (!cap || d.label !== `${cap.name} (unadopted)`) {
+        findings.push({ location: `district:${d.id}:label`, value: d.label, reason: 'untraceable-label' });
+      }
+    }
+    if (d.kind === 'retired-ghost' && d.capabilityId !== null) {
+      const cap = snapshot.capabilities.find((c) => c.id === d.capabilityId);
+      if (!cap || d.label !== `${cap.name} (Retired)`) {
+        findings.push({ location: `district:${d.id}:label`, value: d.label, reason: 'untraceable-label' });
+      }
+    }
+    for (const blk of d.componentBlocks ?? []) {
+      checkSurfaceString(`district:${d.id}:block:${blk.id}`, blk.name);
+    }
   }
 
   for (const b of projection.buildings) {
@@ -133,15 +157,41 @@ export function auditProjectionLabels(
     checkSurfaceString(`building:${b.id}:resourceKindReason`, b.explanation.resourceKindReason);
     if (!filePaths.has(b.path)) {
       findings.push({ location: `building:${b.id}:path`, value: b.path, reason: 'untraceable-label' });
-    }
-    if (b.epistemicLabel === 'unknown') {
-      const hasExplicitUnknownText =
-        b.unknownLabel === 'Unknown' ||
-        /unknown/iu.test(b.colorBand) ||
-        /unknown/iu.test(b.explanation.heightReason);
-      if (!hasExplicitUnknownText) {
-        findings.push({ location: `building:${b.id}:unknownLabel`, value: b.label, reason: 'missing-unknown-label' });
+    } else {
+      const basename = b.path.split('/').pop() ?? b.path;
+      const labelMatchesPath =
+        b.label === basename ||
+        b.label === b.path ||
+        (b.label.endsWith('…') && basename.startsWith(b.label.slice(0, -1)));
+      if (!labelMatchesPath) {
+        findings.push({ location: `building:${b.id}:label`, value: b.label, reason: 'untraceable-label' });
       }
+    }
+    if (b.epistemicLabel === 'unknown' && b.unknownLabel !== 'Unknown') {
+      findings.push({ location: `building:${b.id}:unknownLabel`, value: b.label, reason: 'missing-unknown-label' });
+    }
+    for (const hint of b.inferredHints ?? []) {
+      checkSurfaceString(`building:${b.id}:hint:${hint.capabilityId}`, hint.provenance);
+    }
+  }
+
+  for (const e of projection.edges) {
+    checkSurfaceString(`edge:${e.id}:relation`, e.relation);
+    for (const ep of e.evidencePaths ?? []) {
+      checkSurfaceString(`edge:${e.id}:evidence`, ep);
+    }
+  }
+
+  if (projection.overlays?.repositoryMembership) {
+    for (const rz of projection.overlays.repositoryMembership) {
+      checkSurfaceString(`overlay:repo:${rz.repositoryId}:label`, rz.label);
+    }
+  }
+  if (projection.overlays?.authorityBoundaries) {
+    const auth = projection.overlays.authorityBoundaries;
+    checkSurfaceString('overlay:authority:secretDisclosure', auth.secretZones.disclosureLabel);
+    for (const p of auth.declaredEgressProviders) {
+      checkSurfaceString(`overlay:authority:egress:${p.id}`, p.label);
     }
   }
 
@@ -150,6 +200,9 @@ export function auditProjectionLabels(
     checkSurfaceString(`table:${row.buildingId}:districtLabel`, row.districtLabel);
     checkSurfaceString(`table:${row.buildingId}:colorBand`, row.colorBand);
     checkSurfaceString(`table:${row.buildingId}:heightMetric`, row.heightMetric);
+    if (row.epistemicLabel === 'unknown' && row.unknownLabel !== 'Unknown') {
+      findings.push({ location: `table:${row.buildingId}:unknownLabel`, value: row.path, reason: 'missing-unknown-label' });
+    }
   }
 
   return {

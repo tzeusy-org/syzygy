@@ -103,23 +103,67 @@ export function checkMonotonicEvaluationTransition(
   const sameSnapshot = prevEval.snapshotRevision === nextEval.snapshotRevision;
   const prevMs = Date.parse(prevEval.asOfInstant);
   const nextMs = Date.parse(nextEval.asOfInstant);
-  const isLaterInstant = Number.isFinite(prevMs) && Number.isFinite(nextMs) && nextMs >= prevMs;
   const violations: string[] = [];
 
-  if (sameSnapshot && isLaterInstant) {
-    const prevById = new Map(prevClaims.map((c) => [c.entityId, c]));
-    for (const next of nextClaims) {
-      const prev = prevById.get(next.entityId);
-      if (!prev) continue;
-      if (EPISTEMIC_RANK[next.epistemicLabel] > EPISTEMIC_RANK[prev.epistemicLabel]) {
+  if (!Number.isFinite(prevMs) || !Number.isFinite(nextMs)) {
+    violations.push('RFC2-4 fail-closed: invalid or unparseable evaluation asOfInstant timestamp.');
+  } else if (sameSnapshot) {
+    if (nextMs < prevMs) {
+      violations.push(
+        `RFC2-4 fail-closed: backwards asOfInstant (${prevEval.asOfInstant} -> ${nextEval.asOfInstant}) on unchanged snapshot ${nextEval.snapshotRevision}.`,
+      );
+    } else if (nextMs === prevMs) {
+      // RFC2-3 / VIS-7: identical (snapshotRevision, asOfInstant) must produce identical evaluation & claims.
+      if (nextEval.freshness !== prevEval.freshness) {
         violations.push(
-          `RFC2-4 monotonicity violation on "${next.entityId}": epistemic label upgraded ${prev.epistemicLabel} -> ${next.epistemicLabel} on unchanged snapshot ${nextEval.snapshotRevision}.`,
+          `RFC2-3 determinism violation: evaluation freshness changed (${prevEval.freshness} -> ${nextEval.freshness}) at identical (snapshot, asOfInstant).`,
         );
       }
-      if (FRESHNESS_RANK[next.freshness] > FRESHNESS_RANK[prev.freshness]) {
+      const prevById = new Map(prevClaims.map((c) => [c.entityId, c]));
+      const nextById = new Map(nextClaims.map((c) => [c.entityId, c]));
+      for (const next of nextClaims) {
+        const prev = prevById.get(next.entityId);
+        if (!prev || prev.epistemicLabel !== next.epistemicLabel || prev.freshness !== next.freshness) {
+          violations.push(
+            `RFC2-3 determinism violation on "${next.entityId}": claim changed at identical (snapshot, asOfInstant).`,
+          );
+        }
+      }
+      for (const prev of prevClaims) {
+        if (!nextById.has(prev.entityId)) {
+          violations.push(
+            `RFC2-3 determinism violation on "${prev.entityId}": claim disappeared at identical (snapshot, asOfInstant).`,
+          );
+        }
+      }
+    } else {
+      // nextMs > prevMs on unchanged snapshot: may only degrade claims monotonically, never establish or improve!
+      if (FRESHNESS_RANK[nextEval.freshness] > FRESHNESS_RANK[prevEval.freshness]) {
         violations.push(
-          `RFC2-4 monotonicity violation on "${next.entityId}": freshness upgraded ${prev.freshness} -> ${next.freshness} on unchanged snapshot ${nextEval.snapshotRevision}.`,
+          `RFC2-4 monotonicity violation: evaluation freshness upgraded ${prevEval.freshness} -> ${nextEval.freshness} on unchanged snapshot ${nextEval.snapshotRevision}.`,
         );
+      }
+      const prevById = new Map(prevClaims.map((c) => [c.entityId, c]));
+      for (const next of nextClaims) {
+        const prev = prevById.get(next.entityId);
+        if (!prev) {
+          if (next.epistemicLabel !== 'unknown') {
+            violations.push(
+              `RFC2-4 monotonicity violation on "${next.entityId}": newly established ${next.epistemicLabel} claim on unchanged snapshot ${nextEval.snapshotRevision}.`,
+            );
+          }
+          continue;
+        }
+        if (EPISTEMIC_RANK[next.epistemicLabel] > EPISTEMIC_RANK[prev.epistemicLabel]) {
+          violations.push(
+            `RFC2-4 monotonicity violation on "${next.entityId}": epistemic label upgraded ${prev.epistemicLabel} -> ${next.epistemicLabel} on unchanged snapshot ${nextEval.snapshotRevision}.`,
+          );
+        }
+        if (FRESHNESS_RANK[next.freshness] > FRESHNESS_RANK[prev.freshness]) {
+          violations.push(
+            `RFC2-4 monotonicity violation on "${next.entityId}": freshness upgraded ${prev.freshness} -> ${next.freshness} on unchanged snapshot ${nextEval.snapshotRevision}.`,
+          );
+        }
       }
     }
   }
@@ -157,6 +201,7 @@ export interface RenderedApprovedIntentItem {
   readonly capabilityId: string | null;
   readonly epistemicLabel: EpistemicLabel;
   readonly unknownReason: UnknownReason | null;
+  readonly unknownLabel: 'Unknown' | null;
   readonly renderingTreatment:
     | 'solid-declared-intended'
     | 'solid-unintended-badge'
@@ -181,6 +226,7 @@ export function projectApprovedIntentStates(
         capabilityId: item.capabilityId ?? null,
         epistemicLabel: 'observed',
         unknownReason: null,
+        unknownLabel: null,
         renderingTreatment: 'solid-declared-intended',
         rendersEmptyGround: false,
         expandable: true,
@@ -197,6 +243,7 @@ export function projectApprovedIntentStates(
         capabilityId: item.capabilityId ?? null,
         epistemicLabel: 'observed',
         unknownReason: null,
+        unknownLabel: null,
         renderingTreatment: 'solid-unintended-badge',
         rendersEmptyGround: false,
         expandable: true,
@@ -207,12 +254,13 @@ export function projectApprovedIntentStates(
     if (item.state === 'intended-and-absent') {
       return {
         id: item.id,
-        label: `${item.label} (Vacant — Intended & Absent)`,
+        label: `${item.label} (Vacant — Intended & Absent — Unknown)`,
         scenarioContext: 'base',
         state: item.state,
         capabilityId: item.capabilityId ?? null,
         epistemicLabel: 'unknown',
         unknownReason: item.unknownReason ?? 'mapping-coverage-absent',
+        unknownLabel: 'Unknown',
         renderingTreatment: 'marked-expandable-vacancy',
         rendersEmptyGround: false,
         expandable: true,
@@ -228,6 +276,7 @@ export function projectApprovedIntentStates(
       capabilityId: item.capabilityId ?? null,
       epistemicLabel: 'unknown',
       unknownReason: 'contradicted-pending-adjudication',
+      unknownLabel: 'Unknown',
       renderingTreatment: 'contradicted-unknown-conflict',
       rendersEmptyGround: false,
       expandable: true,
@@ -290,8 +339,55 @@ export function composeProposalScenario(
       proposalIds: [],
       mergedWireframeDistricts: [],
       mergedHollowBuildings: [],
-      mergeDigest: sha256Hex('empty-proposal-merge'),
+      mergeDigest: sha256Hex(JSON.stringify({ baseStamp, proposalIds: [] })),
     };
+  }
+
+  const dedupedFutures = () => {
+    const seen = new Set<string>();
+    const out: {
+      readonly proposalId: string;
+      readonly title: string;
+      readonly exclusivityGroup: string | null;
+      readonly selectableOneAtATime: true;
+    }[] = [];
+    for (const c of candidates) {
+      if (seen.has(c.proposal.id)) continue;
+      seen.add(c.proposal.id);
+      out.push({
+        proposalId: c.proposal.id,
+        title: c.proposal.title,
+        exclusivityGroup: c.proposal.exclusivityGroup,
+        selectableOneAtATime: true as const,
+      });
+    }
+    return out;
+  };
+
+  // Reject duplicate proposal IDs and base-snapshot skew fail-closed (RFC9-40).
+  const seenProposalIds = new Set<string>();
+  for (const c of candidates) {
+    if (c.proposal.provenance.snapshotRevision !== snapshot.evaluation.snapshotRevision) {
+      return {
+        ok: false,
+        errorCode: 'incompatible-scenario',
+        scenarioContext: 'proposed',
+        reason: `RFC9-40 fail-closed: proposal "${c.proposal.id}" targets snapshot "${c.proposal.provenance.snapshotRevision}", not active snapshot "${snapshot.evaluation.snapshotRevision}".`,
+        candidateFutures: dedupedFutures(),
+        mergedProposal: null,
+      };
+    }
+    if (seenProposalIds.has(c.proposal.id)) {
+      return {
+        ok: false,
+        errorCode: 'incompatible-scenario',
+        scenarioContext: 'proposed',
+        reason: `RFC9-40 fail-closed: duplicate proposal ID "${c.proposal.id}" cannot be merged with itself.`,
+        candidateFutures: dedupedFutures(),
+        mergedProposal: null,
+      };
+    }
+    seenProposalIds.add(c.proposal.id);
   }
 
   if (candidates.length > 1) {
@@ -315,12 +411,7 @@ export function composeProposalScenario(
             reason: sameGroup
               ? `RFC9-40 fail-closed: proposals "${a.proposal.id}" and "${b.proposal.id}" share exclusivityGroup "${a.proposal.exclusivityGroup}"; refusing union — select one of ${candidates.length} candidate futures.`
               : `RFC9-40 fail-closed: proposals "${a.proposal.id}" and "${b.proposal.id}" lack declared mutual compatibility; refusing union — select one of ${candidates.length} candidate futures.`,
-            candidateFutures: candidates.map((c) => ({
-              proposalId: c.proposal.id,
-              title: c.proposal.title,
-              exclusivityGroup: c.proposal.exclusivityGroup,
-              selectableOneAtATime: true as const,
-            })),
+            candidateFutures: dedupedFutures(),
             mergedProposal: null,
           };
         }

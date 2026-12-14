@@ -7,7 +7,13 @@
  * refusing any secret-excluded or binary path).
  */
 import { execFileSync } from 'node:child_process';
-import { isSecretExcludedPath, normalizeRepoPath } from '../../packages/orrery-core/dist/index.js';
+import {
+  detectUnclassifiableContent,
+  hasSecretContent,
+  isSecretExcludedPath,
+  normalizeRepoPath,
+  screenTextFailClosed,
+} from '../../packages/orrery-core/dist/index.js';
 
 const ISOLATED_GIT_ARGS = [
   '-c', 'core.fsmonitor=false',
@@ -25,13 +31,6 @@ const SANITIZED_ENV = {
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_TERMINAL_PROMPT: '0',
 };
-
-const SECRET_CONTENT_RE = [
-  /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/u,
-  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b/u,
-  /\bAKIA[0-9A-Z]{16}\b/u,
-  /\bsk-(?:live|proj|ant-api)[A-Za-z0-9_-]{20,}\b/u,
-];
 
 function languageForPath(path) {
   if (path.endsWith('.rs')) return 'rust';
@@ -163,7 +162,7 @@ export class SourceExcerptProvider {
         this.fileCache.set(key, null);
         return null;
       }
-      if (SECRET_CONTENT_RE.some((re) => re.test(text))) {
+      if (detectUnclassifiableContent(text).unclassifiable || hasSecretContent(text)) {
         this.fileCache.set(key, null);
         return null;
       }
@@ -183,7 +182,7 @@ export class SourceExcerptProvider {
       return { ok: false, status: 400, error: 'Invalid repository path.' };
     }
     // Fail-closed SEC-5 / RFC9-29 check before ever touching git objects.
-    if (isSecretExcludedPath(normalized, this.snapshot)) {
+    if (isSecretExcludedPath(normalized, this.snapshot) || !screenTextFailClosed(normalized).ok) {
       return { ok: false, status: 403, error: 'Sealed secret-excluded path (SEC-5 / RFC9-29): source content withheld.' };
     }
     const rev = (revOverride || this.snapshot.evaluation.snapshotRevision).trim();

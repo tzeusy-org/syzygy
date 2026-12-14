@@ -47,6 +47,7 @@ export interface SemanticZoomAggregate {
   readonly expandableMemberIds: readonly string[];
   readonly proposedCount: number;
   readonly proposedWireframeLabel: string | null;
+  readonly sharedDisclosure: string | null;
   /** RFC6-22 / RFC9-43 complete composition tuple: */
   readonly epistemicCounts: {
     readonly observed: number;
@@ -117,12 +118,24 @@ export function buildSemanticZoomAggregate(
     unknown: 0,
   };
 
+  // Deduplicate members by building ID so repeated inputs never inflate counts (RFC6-22).
+  const seenBuildingIds = new Set<string>();
+  const uniqueMembers: MemberAggregateInput[] = [];
+  for (const m of members) {
+    if (seenBuildingIds.has(m.building.id)) continue;
+    seenBuildingIds.add(m.building.id);
+    uniqueMembers.push(m);
+  }
+
   let challengePendingCount = 0;
   let admittedChallengeCount = 0;
   let measuredUnknownCount = 0;
 
-  for (const m of members) {
-    const isSuspended = m.admittedChallenge === true;
+  for (const m of uniqueMembers) {
+    const isSuspended =
+      m.admittedChallenge === true ||
+      m.building.unknownReason === 'challenge-suspended' ||
+      m.building.renderingTier === 'suspended';
     const effectiveEpistemic = isSuspended ? 'unknown' : m.building.epistemicLabel;
     epistemicCounts[effectiveEpistemic] += 1;
 
@@ -131,9 +144,13 @@ export function buildSemanticZoomAggregate(
         ? 'challenge-suspended'
         : m.building.unknownReason ?? 'missing-evidence';
       unknownByPrimaryReason[primary] = (unknownByPrimaryReason[primary] ?? 0) + 1;
-    }
-    for (const sec of m.secondaryUnknownAnnotations ?? []) {
-      secondaryUnknownAnnotations[sec] = (secondaryUnknownAnnotations[sec] ?? 0) + 1;
+      // RFC6-22 / RFC6-23: only record deduplicated secondary reasons excluding `primary` on Unknown members.
+      const seenSec = new Set<UnknownReason>();
+      for (const sec of m.secondaryUnknownAnnotations ?? []) {
+        if (sec === primary || seenSec.has(sec)) continue;
+        seenSec.add(sec);
+        secondaryUnknownAnnotations[sec] = (secondaryUnknownAnnotations[sec] ?? 0) + 1;
+      }
     }
 
     const effectiveTier: Cap1RenderingTier = isSuspended ? 'suspended' : m.renderingTier;
@@ -145,7 +162,7 @@ export function buildSemanticZoomAggregate(
     byFreshness[m.building.freshness] += 1;
 
     if (m.challengePending) challengePendingCount += 1;
-    if (m.admittedChallenge) admittedChallengeCount += 1;
+    if (isSuspended) admittedChallengeCount += 1;
     if (m.normalizedWorkState) memberNormalizedWorkCounts[m.normalizedWorkState] += 1;
     if (m.reconciliationChainState) {
       const cat = classifyChainState(m.reconciliationChainState);
@@ -157,28 +174,42 @@ export function buildSemanticZoomAggregate(
     }
   }
 
+  // RFC9-27 / RFC9-42: Preserve Unknown vacancy when collapsing an uncovered vacant capability district!
+  const isVacantUnknown = district.vacantSpec === true && uniqueMembers.length === 0;
+  if (isVacantUnknown) {
+    epistemicCounts.unknown = 1;
+    unknownByPrimaryReason['mapping-coverage-absent'] = 1;
+    measuredUnknownCount = 1;
+  }
+
   const proposedInDistrict = (activeProposal?.hollowBuildings ?? []).filter(
     (h) => h.status === 'placed' && h.districtId === district.id,
   );
   const proposedCount = proposedInDistrict.length;
-  const totalMembers = members.length;
-  const unknownFraction = totalMembers === 0 ? 0 : Math.round((measuredUnknownCount / totalMembers) * 10000) / 10000;
+  const totalMembers = uniqueMembers.length;
+  const unknownDenominator = isVacantUnknown ? 1 : totalMembers;
+  const unknownFraction =
+    unknownDenominator === 0 ? 0 : Math.round((measuredUnknownCount / unknownDenominator) * 10000) / 10000;
+  const proposedSuffix = proposedCount > 0 ? ` · Proposed wireframe ×${proposedCount}` : '';
 
   let collapsedGeometryKind: SemanticZoomAggregate['collapsedGeometryKind'] = 'expanded-members';
   let collapsedLabel: string | null = null;
   if (collapsed) {
-    if (totalMembers === 0 && proposedCount > 0) {
+    if (isVacantUnknown) {
+      collapsedGeometryKind = 'unknown-aggregate-plate';
+      collapsedLabel = `Unknown ×1${proposedSuffix}`;
+    } else if (totalMembers === 0 && proposedCount > 0) {
       collapsedGeometryKind = 'wireframe-proposed-aggregate';
       collapsedLabel = `Proposed wireframe ×${proposedCount}`;
     } else if (totalMembers > 0 && epistemicCounts.unknown === totalMembers) {
       collapsedGeometryKind = 'unknown-aggregate-plate';
-      collapsedLabel = `Unknown ×${epistemicCounts.unknown}`;
+      collapsedLabel = `Unknown ×${epistemicCounts.unknown}${proposedSuffix}`;
     } else if (epistemicCounts.unknown > 0) {
       collapsedGeometryKind = 'mixed-aggregate-plate';
-      collapsedLabel = `${district.label} (${totalMembers} · Unknown ×${epistemicCounts.unknown})`;
+      collapsedLabel = `${district.label} (${totalMembers} · Unknown ×${epistemicCounts.unknown}${proposedSuffix})`;
     } else {
       collapsedGeometryKind = 'mixed-aggregate-plate';
-      collapsedLabel = `${district.label} (${totalMembers})`;
+      collapsedLabel = `${district.label} (${totalMembers}${proposedSuffix})`;
     }
   }
 
@@ -192,9 +223,10 @@ export function buildSemanticZoomAggregate(
     rendersSolidForUnknownOrProposed: false,
     fabricatesUncapturedInteriors: false,
     totalMembers,
-    expandableMemberIds: members.map((m) => m.building.id),
+    expandableMemberIds: uniqueMembers.map((m) => m.building.id),
     proposedCount,
     proposedWireframeLabel: proposedCount > 0 ? `Proposed wireframe ×${proposedCount}` : null,
+    sharedDisclosure: district.sharedContributionCount > 0 ? district.sharedDisclosure : null,
     epistemicCounts,
     unknownByPrimaryReason,
     secondaryUnknownAnnotations,
@@ -206,7 +238,7 @@ export function buildSemanticZoomAggregate(
     memberNormalizedWorkCounts,
     memberChainStateCounts,
     unknownFractionOnMeasuredChannels: unknownFraction,
-    unknownFractionLegend: `${Math.round(unknownFraction * 100)}% Unknown on measured channels (${measuredUnknownCount}/${totalMembers}) at zoom=${zoomLevel}`,
+    unknownFractionLegend: `${Math.round(unknownFraction * 100)}% Unknown on measured channels (${measuredUnknownCount}/${unknownDenominator}) at zoom=${zoomLevel}`,
     sceneScopeFieldsExcluded: true,
   };
 }
