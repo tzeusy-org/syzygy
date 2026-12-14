@@ -3,8 +3,8 @@ id: RFC-0009
 title: Orrery (Map Surface) — non-3D equivalence, release gates, performance, motion, phase boundary
 status_source: owner-act-record
 module: interaction-parity-and-release
-clauses: RFC9-46..RFC9-52 (sub-clause RFC9-47(a); no gaps, no retirements)
-governs: [non-3d-equivalence, accessibility-parity, release-gate, gate-registry-maintenance, performance-budget, declared-scope-narrowing, motion, illumination, openspec-phase-boundary]
+clauses: RFC9-46..RFC9-54 (sub-clause RFC9-47(a); no gaps, no retirements)
+governs: [non-3d-equivalence, accessibility-parity, release-gate, gate-registry-maintenance, performance-budget, declared-scope-narrowing, motion, illumination, openspec-phase-boundary, source-coordinate-interaction, llm-story-backend]
 applies_to: [orrery, machine-clients]
 depends_on: [RFC-0001, RFC-0002, RFC-0003, RFC-0006, RFC-0007, RFC-0008]
 tags: [surface, equivalence, accessibility, release-gate, sdr-26, sdr-27, vis-1, vis-7]
@@ -23,9 +23,9 @@ nothing.
 rule: `README.md`. Rationale, amendment history, alternatives, and answered §8
 questions: `.syzygy/governance/contracts/candidates/history/RFC-0009-history.md`.
 
-**Serves:** VIS-1, VIS-7 (trust floor); architecture.md (exact 2D/tabular
-equivalents); v1.md (keyboard navigation in V0 scope; comprehension test);
-SDR-26, SDR-27; vision.md (Performance).
+**Serves:** VIS-1, VIS-2, VIS-6, VIS-7 (trust floor); vision.md (Performance,
+D15); architecture.md (exact 2D/tabular equivalents, D16); v1.md (keyboard
+navigation in V0 scope; comprehension test; D16); SDR-26, SDR-27.
 
 ---
 
@@ -50,6 +50,9 @@ purchased with frame rate** (RFC9-49).
 - **Motion (§3, RFC9-50..RFC9-51).** Motion and illumination.
 - **Phase boundary (§4, RFC9-52).** The binding phase rule that stops this RFC
   being read as an implementable behavioral spec.
+- **Source-coordinate interaction and LLM story backend (§4a, RFC9-53..RFC9-54).**
+  Direct `file:line_number` resolution onto the capability-mapped city and the
+  LLM-friendly guided story overlay contract.
 - **Elsewhere in the package.**
   - Position, anchoring, layout determinism and counting:
     `semantic-geography.md` (RFC9-1..RFC9-23).
@@ -241,6 +244,32 @@ reach the failure.
 - a pass may clear release only through the adopted release policy, never
   because a verdict is stored.
 
+**And: multi-topology grid views, source-coordinate interaction, and LLM story
+overlays** (routed here per RFC9-47(a) part 1 for RFC9-11(a), RFC9-53, and
+RFC9-54):
+
+- **Multi-topology view fidelity and optional resources** (RFC9-11(a)): switching
+  between distinct quantitative analytical views (e.g. *Code Maturity* vs
+  *Lines of code*) preserves determinism per `(view definition, evaluation)`,
+  generated legends for every bound Height/Color/Proximity channel, Unknown
+  rendering (never zero or green), legended separation of optional non-code
+  resources (such as docs) from executable code, and RFC9-11's non-masquerade
+  analytical-plane marker.
+- **Source-coordinate resolution parity** (RFC9-53): `file:line_number` inputs
+  resolve deterministically against the captured source snapshot to the exact
+  city anchor (capability-mapped plot/building, shared component, unmapped
+  district, or optional resource) identically across 3D, non-3D, and machine
+  views; out-of-snapshot coordinates disclose as unresolved (never silently
+  dropped or snapped); secret-excluded paths disclose only the sealed exclusion
+  within RFC9-29's granularity bound.
+- **LLM story-overlay honesty and parity** (RFC9-54): rendered `file:line_number`
+  stories never mutate status claims, counts, or home coordinates; LLM-supplied
+  commentary and unverified transition hops render visually and textually marked
+  **Inferred** (never conflated with Observed edges or runtime traces);
+  unresolved steps remain visible in the step list; and an equivalent
+  keyboard-navigable step sequence renders in non-3D views with reduced-motion
+  support.
+
 [Inferred — the checkable form of the trust floor for this surface; the gates'
 place in the release process is craft-and-care material. **This list is what
 craft-and-care consumes, so an obligation absent from it is tested nowhere** —
@@ -413,12 +442,73 @@ flowchart TD
 
 ---
 
+## 4a. Source-coordinate interaction and LLM story backend (D15, D16)
+
+**RFC9-53 — Source-coordinate interaction interface (`file:line_number`).**
+Although home geography stays anchored to declared capability identities
+(RFC9-4), Orrery's human and machine interaction interfaces MUST accept source
+coordinates directly as **`file:line_number`** (as well as file paths and line
+ranges for code and optional non-code resources such as documentation) — never
+requiring a calling agent or LLM to know or guess Syzygy's capability IDs or
+inferred capabilities [Observed: architecture.md D16, v1.md D16].
+
+- **Deterministic resolution (VIS-7):** for an identified `(evaluation, view)`,
+  each `file:line_number` coordinate resolves deterministically against that
+  evaluation's captured source snapshot to its rendered city anchor: a
+  capability-mapped plot or building (RFC9-4), a shared component (RFC9-19), an
+  unmapped-district building (RFC9-44), or an optional non-code resource parcel
+  (RFC9-11(a)).
+- **Fail-honest on unresolved or secret-excluded inputs:** a path or line outside
+  the captured snapshot resolves as an explicit unresolved-reference disclosure
+  and is never silently dropped or snapped to a neighbouring building; a
+  secret-excluded path (SEC-5, RFC9-29) returns only the sealed exclusion
+  disclosure without leaking content or per-file match counts.
+- **Cross-surface parity (RFC9-46, RFC9-48):** source-coordinate resolution
+  returns the same target entity anchor and resolution outcome identically in
+  3D, 2D, tabular, and machine-query views. [Inferred — operational contract of
+  D16.]
+
+**RFC9-54 — LLM-friendly story-rendering backend.** Orrery exposes a
+machine- and LLM-addressable story backend that accepts an ordered story
+specification — for example, a chain of `file:line_number` references showing
+how a function call propagates across functions in imported modules, with
+optional step labels or commentary — and renders it as a guided **story
+overlay** inside the active city view [Observed: vision.md D15, D16].
+
+- **Presentation overlay, never status (VIS-6; trust-and-evidence.md):** a
+  rendered story is non-authoritative presentation state. It highlights
+  referenced city blocks/buildings and selected propagation paths under
+  RFC9-50's selected-flow and RFC9-51's interaction-highlight rules, and NEVER
+  alters home coordinates, capability anchoring, status claims, counts, or
+  convergence state.
+- **Epistemic separation (VIS-1, VIS-2, RFC9-30):**
+  - Each step's `file:line_number` anchor resolves via RFC9-53 against the
+    identified source snapshot; unresolved steps stay visibly marked unresolved
+    in the story sequence rather than vanishing silently.
+  - LLM-authored commentary and any call-propagation edge supplied solely by an
+    LLM (without deterministic snapshot/static-analysis or captured-trace
+    backing) MUST render visibly and textually marked **Inferred** with
+    inference provenance — never indistinguishable from Observed dependency
+    edges (RFC9-9, RFC1-25) or captured runtime flows (RFC9-33, RFC9-37).
+- **Non-3D and accessibility parity (RFC9-46, RFC9-48):** every active story
+  renders as an equivalent ordered, keyboard-navigable step-by-step sequence in
+  2D/tabular views carrying full textual epistemic labels, step resolution
+  state, and reduced-motion support. [Inferred — operational contract of D15
+  and D16.]
+
+---
+
 ## 5. Violation cases (module-owned)
 
 11. *(RFC9-46/49)* Scene and table disagree on a freshness state or count; the 3D
     view silently narrows scope while the table stays full-scope.
+12. *(RFC9-53/54)* The interaction or story backend requires Syzygy capability
+    IDs instead of accepting `file:line_number` coordinates; an out-of-snapshot
+    line silently drops or snaps to an unrelated building; an LLM-supplied call
+    chain renders as an Observed runtime or dependency edge without Inferred
+    provenance; or a story overlay alters a district's status or coordinates.
 
-*(Cases 1–5 and 3a belong to `semantic-geography.md`; cases 6–10 to
+*(Cases 1–5, 3a, and 3b belong to `semantic-geography.md`; cases 6–10 to
 `visual-grammar-and-lenses.md`.)*
 
 ---
@@ -480,8 +570,8 @@ by the rev10 RFC-0001 compaction — is owned by `semantic-geography.md` §10.)*
 
 ---
 
-*End of module 3. Clauses RFC9-46 … RFC9-52, plus lettered sub-clause
+*End of module 3. Clauses RFC9-46 … RFC9-54, plus lettered sub-clause
 RFC9-47(a); no gaps, no retired or merged numbers in this range. This is the end
-of the RFC 0009 clause range: RFC9-52 is the highest number in use, and a new
-clause anywhere in the package takes the next free integer (53 onward).
+of the RFC 0009 clause range: RFC9-54 is the highest number in use, and a new
+clause anywhere in the package takes the next free integer (55 onward).
 Amend in place, add lettered sub-clauses, never renumber.*

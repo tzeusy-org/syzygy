@@ -24,9 +24,9 @@ rule: `README.md`. Rationale, amendment history, alternatives, and answered §8
 questions: `.syzygy/governance/contracts/candidates/history/RFC-0009-history.md`.
 
 **Serves:** VIS-1, VIS-2, VIS-3, VIS-7 (trust floor: legend fidelity, link
-rule); SEC-2, SEC-3, SEC-5; v1.md (3D V0 mandate, predominantly-Unknown maps);
-SDR §2, SDR-6, SDR-19, SDR-20, SDR-24, SDR-25, SDR-26, SDR-33; doctrine
-amendment D1 (map historical scope, adopted).
+rule); SEC-2, SEC-3, SEC-5; vision.md (D15); architecture.md (D16); v1.md (3D
+V0 mandate, predominantly-Unknown maps); SDR §2, SDR-6, SDR-19, SDR-20, SDR-24,
+SDR-25, SDR-26, SDR-33; doctrine amendment D1 (map historical scope, adopted).
 
 ---
 
@@ -57,8 +57,9 @@ output, not a defect (RFC9-45).
 - **Elsewhere in the package.**
   - Position, proximity, layout stability and counting rules:
     `semantic-geography.md` (RFC9-1..RFC9-23).
-  - Equivalence, release gates, performance, motion and the OpenSpec
-    boundary: `interaction-parity-and-release.md` (RFC9-46..RFC9-52).
+  - Equivalence, release gates, performance, motion, source-coordinate
+    interaction, LLM story backend, and the OpenSpec boundary:
+    `interaction-parity-and-release.md` (RFC9-46..RFC9-54).
 
 ---
 
@@ -334,12 +335,18 @@ q4 and q9 with one rule.)*
 
 ### 3.1 Scene profiles: City V0, Factory later (SDR-19)
 
-**RFC9-36.** **City is the required V0 scene profile.** **Factory is a named
+**RFC9-36.** **City is the required V0 scene profile.** Under doctrine
+amendments D15 and D16, the City profile projects codebases — and optional
+non-code resources such as documentation — onto a navigable, grid-like 3D city
+(in the spirit of *Cities: Skylines*) supporting capability-anchored home
+geography, view-dependent multi-topology analytical planes (RFC9-11(a)), and
+LLM-driven story overlays addressed by `file:line_number` coordinates (RFC9-53,
+RFC9-54). **Factory is a named
 later profile over the same graph and the same truth** — a second emphasis
 (dynamics at the same addresses, so spatial memory transfers), never a second
 semantic model. All invariants here — geography, palette, legend, evidence paths,
 equivalence, counting — bind every profile identically. Factory remains named and
-sequenced so it cannot be quietly dropped. [Observed: SDR-19.]
+sequenced so it cannot be quietly dropped. [Observed: SDR-19, D15, D16.]
 
 **RFC9-37.** Factory's specific honesty obligations, bound now so its later
 contract cannot relax them: the capture window renders at all times; motion stops

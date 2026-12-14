@@ -3,8 +3,8 @@ id: RFC-0009
 title: Orrery (Map Surface) — semantic geography, anchoring, and layout determinism
 status_source: owner-act-record
 module: semantic-geography
-clauses: RFC9-1..RFC9-23 (sub-clauses RFC9-8(a), RFC9-9(a), RFC9-9(b), RFC9-13(a), RFC9-14(a), RFC9-15(b), RFC9-16(d); no gaps, no retirements. RFC9-15(b) has no lettered sibling before it — no earlier letter was ever minted for RFC9-15, and none is retired — and it is defined after RFC9-16(d) in file order: both are deliberate. The "no gaps" claim is over the integer range; sub-clause letters are minted as needed and are not a series)
-governs: [map-surface-identity, home-geography, analytical-plane, anchoring, layout-version, layout-baseline, append-stability, relocation-trigger, placement, shared-component, identity-counting, repository-overlay, authority-overlay, portfolio-layout-governance]
+clauses: RFC9-1..RFC9-23 (sub-clauses RFC9-8(a), RFC9-9(a), RFC9-9(b), RFC9-11(a), RFC9-13(a), RFC9-14(a), RFC9-15(b), RFC9-16(d); no gaps, no retirements. RFC9-15(b) has no lettered sibling before it — no earlier letter was ever minted for RFC9-15, and none is retired — and it is defined after RFC9-16(d) in file order: both are deliberate. The "no gaps" claim is over the integer range; sub-clause letters are minted as needed and are not a series)
+governs: [map-surface-identity, home-geography, analytical-plane, multi-topology-grid, optional-resources, anchoring, layout-version, layout-baseline, append-stability, relocation-trigger, placement, shared-component, identity-counting, repository-overlay, authority-overlay, portfolio-layout-governance]
 applies_to: [orrery, machine-clients]
 depends_on: [RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006]
 tags: [surface, spatial, determinism, sdr-21, sdr-22, sdr-23, vis-7, sec-2, sec-3, sec-5]
@@ -24,8 +24,8 @@ amendment history, alternatives, answered §8 questions:
 `.syzygy/governance/contracts/candidates/history/RFC-0009-history.md`.
 
 **Serves:** VIS-1, VIS-2, VIS-3, VIS-7; SEC-2, SEC-3, SEC-5; architecture.md
-(constitutional spatial requirement); v1.md; SDR-3, SDR-21, SDR-22, SDR-23,
-SDR-29, SDR-30. Package-level `Serves`: `README.md`.
+(constitutional spatial requirement; D16); vision.md (D15); v1.md; SDR-3,
+SDR-21, SDR-22, SDR-23, SDR-29, SDR-30. Package-level `Serves`: `README.md`.
 
 ---
 
@@ -55,6 +55,8 @@ this count?*
     workspace-scope machinery its re-lay needs.
 - **Home geography versus analytical planes** (§3, RFC9-9..RFC9-13(a)).
   - The three legend lines of nearness and the honored / not-honored channel.
+  - Analytical planes, grid-like multi-topology views, and optional non-code
+    resources (RFC9-10, RFC9-11(a)).
   - The mode boundary, lens switching, and personal presentation state.
 - **Layout determinism and stability** (§4, RFC9-14..RFC9-18).
   - The layout input tuple, append-stability, and the closed
@@ -66,8 +68,9 @@ this count?*
 - **Elsewhere in the package.**
   - Colour, height, edges, lenses, scenes and aggregates:
     `visual-grammar-and-lenses.md` (RFC9-24..RFC9-45).
-  - Equivalence, release gates, performance, motion and the OpenSpec
-    boundary: `interaction-parity-and-release.md` (RFC9-46..RFC9-52).
+  - Equivalence, release gates, performance, motion, source-coordinate
+    interaction, LLM story backend, and the OpenSpec boundary:
+    `interaction-parity-and-release.md` (RFC9-46..RFC9-54).
 
 ---
 
@@ -113,7 +116,11 @@ coarse per v1.md: project → **capability district** (the anchor level,
 RFC1-13/14) → **component block** (declared topology entry) → **plot/building**
 (code element placed by a declared implementation mapping, SDR-4/RFC1-16 class
 (i)). Interior detail below source/test evidence renders as evidence listings,
-not modelled geometry — V0 owes no symbol-level layout contract. [Inferred —
+not modelled geometry — V0 owes no symbol-level layout contract; line-level
+source coordinates (`file:line_number`) are accepted at the interaction and
+story-rendering interface (RFC9-53, RFC9-54) and resolve deterministically onto
+these buildings and evidence listings without turning file paths or line numbers
+into home-geography anchors. [Inferred —
 hierarchy composition; anchor level Observed per architecture.md and RFC1-13.]
 
 *Diagram (non-normative; the clauses govern):* the home-geography spatial
@@ -499,6 +506,37 @@ continuity) attach to home only. A view that binds position to a metric without
 the analytical-plane marker is a violation identical in class to an unlegended
 channel (VIS-7). [Inferred]
 
+**RFC9-11(a) — Grid-like multi-topology views and optional non-code resources.**
+Under doctrine amendments D15 and D16, both home geography and analytical planes
+project onto a navigable, **grid-like 3D city** of districts, blocks, and
+parcels (in the spirit of *Cities: Skylines*; semantics only per RFC9-2 — no
+graphics engine or packing algorithm is bound here). Within an analytical plane
+(RFC9-10), a view may independently bind all three primary quantitative channels
+to declared measures, yielding a distinct building topology for the same
+codebase and snapshot (for example, *Code Maturity* versus *Lines of code*):
+
+1. **Three quantitative visual channels per view:**
+   - **Height** — height of city blocks (RFC9-28);
+   - **Color** — heatmaps and quantitative or categorical fills (respecting the
+     reserved freshness saturation channel and state palette, RFC9-24/25);
+   - **Proximity** — grid clustering of buildings grouped for similar purposes
+     or declared quantitative similarity.
+2. **Per-view topology determinism and honesty:** switching views may change the
+   building topology completely, provided each view is deterministic for its
+   `(view definition, evaluation)` pair (VIS-7), generates legends for every
+   bound Height, Color, and Proximity channel from the fail-closed channel
+   registry (RFC9-26), renders missing measures as Unknown rather than zero or
+   green (RFC9-27), carries RFC9-11's non-dismissible analytical-plane marker,
+   and keeps RFC9-10(c)'s return-to-home affordance available.
+3. **Optional non-code resources (e.g. documentation):** a project or view may
+   optionally project declared non-code resources — such as documentation — as
+   city parcels or buildings alongside code elements under the same snapshot,
+   evidence, link-resolution (VIS-7), and secret-exclusion (SEC-5, RFC9-29)
+   rules. Optional resources MUST carry a legended resource-kind distinction so
+   documentation or other non-code artifacts never masquerade as executable
+   code, and absent capability mappings keep them honestly disclosed (RFC9-44).
+   [Observed: vision.md D15, architecture.md D16; obligations Inferred.]
+
 **RFC9-12.** Lens switching within home geography re-skins and never moves
 anything: same camera, same selection, same geography, visible legend swap. Any
 view change that moves entities is by definition an analytical-plane or scenario
@@ -868,6 +906,11 @@ Each is recognizable, not rhetorical:
    as an Unknown, or as nothing at all, rather than as **not-honored**; the
    not-honored backlog is not surfaced, leaving the owner no signal that a
    refresh is due.
+3b. *(RFC9-11(a))* A multi-topology analytical view (such as *Code Maturity* or
+   *Lines of code*) changes proximity clustering or height/color bindings
+   without a generated legend or analytical-plane marker, collapses unmeasured
+   buildings to zero height or cold heatmap color, or projects optional
+   documentation parcels indistinguishable from executable code.
 4. *(RFC9-20/21)* A renderer tie-breaks an undeclared shared component into a
    district; a precedence rule resolves two co-unsatisfiable declared placements
    instead of rendering the Contradiction; district totals silently double-count,
@@ -876,7 +919,7 @@ Each is recognizable, not rhetorical:
 5. *(RFC9-22)* Geography partitioned by repository; an unconsented repository
    rendered as empty ground.
 
-*(Cases 6–10 and 11 belong to modules 2 and 3.)*
+*(Cases 6–10 and 11–12 belong to modules 2 and 3.)*
 
 ---
 
@@ -987,7 +1030,7 @@ Recorded for the open-question triage; see history §8.
 ---
 
 *End of module 1. Clauses RFC9-1 … RFC9-23, plus sub-clauses RFC9-8(a),
-RFC9-9(a), RFC9-9(b), RFC9-13(a), RFC9-14(a), RFC9-15(b) and RFC9-16(d); no gaps,
+RFC9-9(a), RFC9-9(b), RFC9-11(a), RFC9-13(a), RFC9-14(a), RFC9-15(b) and RFC9-16(d); no gaps,
 no retired or merged numbers — the claim is over the integer range. **RFC9-15(b)
 has no lettered sibling before it**: no earlier letter was ever minted for
 RFC9-15 and none is retired, and RFC9-15(b) is defined after RFC9-16(d) in

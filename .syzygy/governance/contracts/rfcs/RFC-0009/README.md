@@ -4,11 +4,11 @@ title: Orrery (Map Surface) — contract package index
 status_source: owner-act-record
 package: RFC-0009
 modules: [semantic-geography, visual-grammar-and-lenses, interaction-parity-and-release]
-clauses: RFC9-1..RFC9-52 (sub-clauses RFC9-8(a), RFC9-9(a), RFC9-9(b), RFC9-13(a), RFC9-14(a), RFC9-15(b), RFC9-16(d), RFC9-47(a); no gaps, no retired numbers, no merges)
+clauses: RFC9-1..RFC9-54 (sub-clauses RFC9-8(a), RFC9-9(a), RFC9-9(b), RFC9-11(a), RFC9-13(a), RFC9-14(a), RFC9-15(b), RFC9-16(d), RFC9-47(a); no gaps, no retired numbers, no merges)
 implementation_boundary:
   kind: requires-openspec
   clause: RFC9-52
-governs: [map-surface, home-geography, analytical-planes, layout-determinism, placement, portfolio-layout-governance, identity-counting, reserved-palette, channel-registry, lenses, scene-profiles, scenarios, aggregation, unmapped-code, non-3d-equivalence, release-gates, motion]
+governs: [map-surface, home-geography, analytical-planes, multi-topology-grid, optional-resources, layout-determinism, placement, portfolio-layout-governance, identity-counting, reserved-palette, channel-registry, lenses, scene-profiles, scenarios, aggregation, unmapped-code, non-3d-equivalence, release-gates, motion, source-coordinate-interaction, llm-story-backend]
 applies_to: [orrery, machine-clients]
 depends_on: [RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0007, RFC-0008]
 tags: [surface, spatial, legend-fidelity, unknown, determinism, sdr-19, sdr-20, sdr-21, sdr-22, sdr-23, sdr-24, sdr-25, sdr-26, sdr-27, vis-1, vis-7, sec-2, sec-3, sec-5]
@@ -29,10 +29,11 @@ package at rev10 under **owner direction OD-R10-6**, which reversed the rev9
 the foundation-defect trail, and answered §8 questions:**
 `.syzygy/governance/contracts/candidates/history/RFC-0009-history.md` (non-normative).
 
-**Serves:** VIS-1, VIS-2, VIS-3, VIS-7 (trust floor: legend fidelity, link
-rule); SEC-2, SEC-3, SEC-5; architecture.md (constitutional spatial requirement;
-exact 2D/tabular equivalents); v1.md (3D V0 mandate, coarse granularity,
-predominantly-Unknown maps); SDR §2 (Orrery charter and anti-thesis); SDR-3,
+**Serves:** VIS-1, VIS-2, VIS-3, VIS-6, VIS-7 (trust floor: legend fidelity,
+link rule); SEC-2, SEC-3, SEC-5; vision.md (D15, D16); architecture.md
+(constitutional spatial requirement; exact 2D/tabular equivalents; D16); v1.md
+(3D V0 mandate, coarse granularity, predominantly-Unknown maps, D16); SDR §2
+(Orrery charter and anti-thesis); SDR-3,
 SDR-19, SDR-20, SDR-21, SDR-22, SDR-23, SDR-24, SDR-25, SDR-26, SDR-27; resolves
 the map-surface portion of SDR §5 question 10. Historical state is in `map/`'s
 constitutional scope by **adopted** doctrine amendment D1 (owner-ratified
@@ -59,9 +60,9 @@ with its parent.
 
 | Module | File | Clauses |
 |---|---|---|
-| 1 — semantic geography | `semantic-geography.md` | RFC9-1..RFC9-23, incl. RFC9-8(a), RFC9-9(a), RFC9-9(b), RFC9-13(a), RFC9-14(a), RFC9-15(b), RFC9-16(d) |
+| 1 — semantic geography | `semantic-geography.md` | RFC9-1..RFC9-23, incl. RFC9-8(a), RFC9-9(a), RFC9-9(b), RFC9-11(a), RFC9-13(a), RFC9-14(a), RFC9-15(b), RFC9-16(d) |
 | 2 — visual grammar and lenses | `visual-grammar-and-lenses.md` | RFC9-24..RFC9-45 |
-| 3 — interaction parity and release | `interaction-parity-and-release.md` | RFC9-46..RFC9-52, incl. RFC9-47(a) |
+| 3 — interaction parity and release | `interaction-parity-and-release.md` | RFC9-46..RFC9-54, incl. RFC9-47(a) |
 
 Module sizes are deliberately **not stated here**.
 
@@ -76,7 +77,7 @@ Module sizes are deliberately **not stated here**.
 integer and take the row whose stated range contains it.
 
 - The three ranges are **contiguous and disjoint** and exhaustive over
-  RFC9-1…RFC9-52, so the rule never needs a search.
+  RFC9-1…RFC9-54, so the rule never needs a search.
 - A lettered sub-clause lives with its parent integer — `RFC9-9(a)`/`RFC9-9(b)`
   with RFC9-9 in module 1, `RFC9-47(a)` with RFC9-47 in module 3.
 - Lettered *limbs* cited inside a parent clause (RFC9-10(c), RFC9-19(b)) are
@@ -92,7 +93,7 @@ flowchart LR
     C["Citation RFC9-n<br/>(drop any letter)"] --> N{"n as an integer"}
     N -->|"1..23"| M1["module 1<br/>semantic-geography.md"]
     N -->|"24..45"| M2["module 2<br/>visual-grammar-and-lenses.md"]
-    N -->|"46..52"| M3["module 3<br/>interaction-parity-and-release.md"]
+    N -->|"46..54"| M3["module 3<br/>interaction-parity-and-release.md"]
 ```
 
 **Reading order for a cold reader:** module 1 → 2 → 3.
@@ -100,9 +101,9 @@ flowchart LR
 - Module 1 fixes the address space every other clause encodes onto.
 - Modules 2 and 3 are independently readable given it.
 
-**The range is closed at RFC9-52.**
+**The range is closed at RFC9-54.**
 
-- A new clause anywhere in the package takes the next free integer after 52.
+- A new clause anywhere in the package takes the next free integer after 54.
 - Amend in place, add lettered sub-clauses, never renumber; retired numbers
   are never reused.
 
@@ -125,8 +126,16 @@ The load-bearing clauses, by module:
 
 - **Home geography is anchored to capability identity, not file paths** —
   refactoring never moves the map.
-  - Projections where position encodes a metric are explicitly selected,
-    legended **analytical planes** (module 1, RFC9-4/10/11).
+  - Projections where position/proximity, height, and color encode quantitative
+    measures across distinct building topologies (*Code Maturity* vs *Lines of
+    code*) and optional non-code resources (such as docs) are explicitly
+    selected, legended grid-like **analytical planes** (module 1,
+    RFC9-4/10/11/11(a)).
+- **Source-coordinate interaction and LLM stories** — while the spatial surface
+  stays mapped by capability, the interaction interface accepts
+  `file:line_number` coordinates directly and resolves them onto the city so
+  LLMs can render guided propagation stories as non-authoritative overlays with
+  Inferred provenance (module 3, RFC9-53/54).
 - **Layout is a pure function of three inputs** — declaration set, layout
   baseline, layout version — insertion order never among them.
   - Within a version positions are fixed.
@@ -243,12 +252,10 @@ with RFC 0001–RFC 0008 bound.
 ## Violation cases — distribution
 
 The violation cases keep their stable package numbering and go to the module
-owning the violated clause. **No case spans modules.** Cases 1, 2, 3, 3a, 4, 5 →
-module 1 §7; cases 6–10 → module 2 §5; case 11 → module 3 §5. No count is
-stated: the routing sentence carries the information, and a self-count in
-contract prose goes stale the moment a case is added (this one did — 3a is a
-separately-headed case, so the enumeration above is twelve items under eleven
-integers).
+owning the violated clause. **No case spans modules.** Cases 1, 2, 3, 3a, 3b, 4,
+5 → module 1 §7; cases 6–10 → module 2 §5; cases 11–12 → module 3 §5. No count
+is stated: the routing sentence carries the information, and a self-count in
+contract prose goes stale the moment a case is added.
 
 ## Foundation defects (§5) — all discharged or resolved
 
@@ -315,8 +322,8 @@ inside act 1's digest set, in two consecutive rounds (reviews RC-10 and RC-11).
 
 ---
 
-*End of RFC 0009 package index. Clauses RFC9-1 … RFC9-52, with sub-clauses
-RFC9-8(a), RFC9-9(a), RFC9-9(b), RFC9-13(a), RFC9-14(a), RFC9-15(b), RFC9-16(d)
-and RFC9-47(a), distributed across three modules. The three ranges are contiguous
-and disjoint; no retired numbers, no merged numbers, no gaps, and no clause
-identity in more than one module.*
+*End of RFC 0009 package index. Clauses RFC9-1 … RFC9-54, with sub-clauses
+RFC9-8(a), RFC9-9(a), RFC9-9(b), RFC9-11(a), RFC9-13(a), RFC9-14(a), RFC9-15(b),
+RFC9-16(d) and RFC9-47(a), distributed across three modules. The three ranges
+are contiguous and disjoint; no retired numbers, no merged numbers, no gaps,
+and no clause identity in more than one module.*

@@ -438,6 +438,8 @@ requirement's oracle observes it, and none needs to.
 | RFC9-50 | The map surface. The capability renders no map (NG-4) |
 | RFC9-51 | The map surface. The capability renders no map (NG-4) |
 | RFC9-52 | Phase rule of a contract none of whose other clauses is applicable |
+| RFC9-53 | The map surface. The capability renders no map (NG-4) |
+| RFC9-54 | The map surface. The capability renders no map (NG-4) |
 | RFC9-1 | The map surface. The capability renders no map (NG-4) |
 | RFC9-2 | The map surface. The capability renders no map (NG-4) |
 | RFC9-3 | The map surface. The capability renders no map (NG-4) |
@@ -452,6 +454,7 @@ requirement's oracle observes it, and none needs to.
 | RFC9-9(b) | The map surface. The capability renders no map (NG-4) |
 | RFC9-10 | The map surface. The capability renders no map (NG-4) |
 | RFC9-11 | The map surface. The capability renders no map (NG-4) |
+| RFC9-11(a) | The map surface. The capability renders no map (NG-4) |
 | RFC9-12 | The map surface. The capability renders no map (NG-4) |
 | RFC9-13 | The map surface. The capability renders no map (NG-4) |
 | RFC9-13(a) | The map surface. The capability renders no map (NG-4) |
