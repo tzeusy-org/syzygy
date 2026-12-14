@@ -36,6 +36,21 @@ curl -s -X POST "http://127.0.0.1:4173/api/annotations" \
   -d '{"ref":"core/engine/src/commit.rs:328","author":"reviewer","text":"Check lock boundary before WAL write."}'
 ```
 
+### Render Hollow Outlines for Proposed / In-Progress Work via MCP (`RFC9-40`, `RFC9-42`)
+Run the zero-dependency stdio MCP server (`apps/orrery-study/mcp-server.mjs`) against the live loopback server (`ORRERY_SERVER_URL=http://127.0.0.1:4173`):
+```json
+{
+  "mcpServers": {
+    "syzygy-orrery": {
+      "command": "node",
+      "args": ["apps/orrery-study/mcp-server.mjs"],
+      "env": { "ORRERY_SERVER_URL": "http://127.0.0.1:4173" }
+    }
+  }
+}
+```
+Exposed MCP tools (`GET /api/mcp/tools`): `orrery_render_proposed_work`, `orrery_list_proposals`, `orrery_activate_proposal`, `orrery_clear_proposed_work`, `orrery_resolve_ref`, and `orrery_render_story`. Hollow wireframe outlines always render strictly `Inferred` (never solid, never green) and push live over SSE (`POST /api/proposals`).
+
 Re-capture the read-only snapshot from any local Git repository (`SEC-3`, `SEC-4` read-only):
 ```bash
 node apps/orrery-study/observe.mjs /path/to/repo apps/orrery-study/snapshots/custom.json proj-id "Project Name"

@@ -1,0 +1,146 @@
+/**
+ * Canonical MCP Tool & Resource schema definitions for Orrery.
+ * Shared verbatim between the stdio MCP server (`mcp-server.mjs`) and the
+ * loopback HTTP discovery endpoint (`GET /api/mcp/tools`).
+ */
+export const ORRERY_MCP_SERVER_INFO = {
+  name: 'syzygy-orrery',
+  version: '0.1.0',
+  protocolVersion: '2024-11-05',
+};
+
+export const ORRERY_MCP_TOOLS = [
+  {
+    name: 'orrery_render_proposed_work',
+    description:
+      'Render hollow 3D wireframe outlines on the live Orrery city for proposed or in-progress work based on LLM-provided estimations (RFC9-40, RFC9-42, VIS-2). Never modifies observed coordinates or turns anything green; always renders as Inferred dashed wireframe outlines and pushes live to connected browsers via SSE.',
+    inputSchema: {
+      type: 'object',
+      required: ['title', 'items'],
+      properties: {
+        id: { type: 'string', description: 'Optional stable proposal ID (replaces existing proposal with same ID).' },
+        title: { type: 'string', description: 'Short human-readable title for the proposed or in-progress work.' },
+        summary: { type: 'string', description: 'Optional summary explaining the estimation scope and assumptions.' },
+        workState: {
+          type: 'string',
+          enum: ['proposed', 'in-progress'],
+          default: 'proposed',
+          description: 'Default visual state: proposed (cyan blueprint wireframe) or in-progress (amber construction wireframe).',
+        },
+        exclusivityGroup: {
+          type: 'string',
+          description: 'Optional RFC9-40 candidate-future exclusivity group (proposals in the same group are selectable one at a time, never silently unioned).',
+        },
+        author: { type: 'string', description: 'Originating agent or user identifier.' },
+        model: { type: 'string', description: 'Model identifier providing the estimations (recorded as Inferred provenance).' },
+        baseRevision: { type: 'string', description: 'Git revision the estimations were made against (triggers skew notice if mismatched).' },
+        items: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 60,
+          description: 'List of estimated proposed/in-progress modules, modifications, or capabilities to render as hollow outlines.',
+          items: {
+            type: 'object',
+            required: ['kind'],
+            properties: {
+              id: { type: 'string', description: 'Optional item ID.' },
+              kind: {
+                type: 'string',
+                enum: ['new-file', 'modify-file', 'new-capability'],
+                description: 'new-file = full hollow cuboid; modify-file = hollow extension crown/sleeve on an existing building; new-capability = hollow scaffolds filling a vacant spec or outer-frontier wireframe district.',
+              },
+              path: { type: 'string', description: 'Repo-relative file path (required for new-file and modify-file).' },
+              capabilityId: { type: 'string', description: 'Target capability slug (required for new-capability; optional placement hint for new-file).' },
+              label: { type: 'string', description: 'Optional display label.' },
+              nearPath: { type: 'string', description: 'Optional existing file path to co-locate a new-file when capabilityId is omitted.' },
+              workState: { type: 'string', enum: ['proposed', 'in-progress'], description: 'Optional per-item workState override.' },
+              estimatedLines: { type: 'number', minimum: 1, description: 'Estimated total lines of code (drives hollow height on the same scale as observed buildings).' },
+              estimatedDeltaLines: { type: 'number', description: 'Estimated line delta for modify-file (positive = hollow extension crown atop building; negative = shrink target sleeve).' },
+              estimatedFiles: { type: 'integer', minimum: 1, maximum: 8, description: 'Estimated module count for new-capability (default 3).' },
+              language: { type: 'string', description: 'Optional language hint (rust, typescript, python, etc.).' },
+              confidence: { type: 'string', enum: ['low', 'medium', 'high'], default: 'medium' },
+              rationale: { type: 'string', description: 'Brief estimation rationale shown when the user clicks the hollow outline.' },
+              estimatedImports: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Optional estimated static import paths (existing or proposed) rendered as dashed blueprint arcs.',
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'orrery_list_proposals',
+    description: 'List all registered proposed/in-progress work overlays, their exclusivity groups, and which proposal is currently active on the Orrery canvas.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'orrery_activate_proposal',
+    description: 'Activate an existing candidate proposal by ID (switching candidate futures cleanly per RFC9-40).',
+    inputSchema: {
+      type: 'object',
+      required: ['id'],
+      properties: {
+        id: { type: 'string', description: 'Proposal ID to activate.' },
+      },
+    },
+  },
+  {
+    name: 'orrery_clear_proposed_work',
+    description: 'Clear the active hollow outline overlay from the live Orrery city (or delete a specific proposal ID).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Optional proposal ID to clear; omit or pass "active" to clear the active overlay.' },
+      },
+    },
+  },
+  {
+    name: 'orrery_resolve_ref',
+    description: 'Resolve a repo-relative file or file:line_number coordinate against the active Orrery city snapshot (zero capability IDs required; SEC-5 fail-closed).',
+    inputSchema: {
+      type: 'object',
+      required: ['ref'],
+      properties: {
+        ref: { type: 'string', description: 'Coordinate such as core/engine/src/commit.rs:328.' },
+        view: {
+          type: 'string',
+          enum: ['home-capability', 'lines-of-code', 'code-maturity', 'dependency-cluster', 'directory-anatomy'],
+        },
+      },
+    },
+  },
+  {
+    name: 'orrery_render_story',
+    description: 'Push an ordered file:line_number call-propagation story overlay onto the live Orrery city over SSE (RFC9-53 / RFC9-54).',
+    inputSchema: {
+      type: 'object',
+      required: ['title', 'shorthand'],
+      properties: {
+        title: { type: 'string', description: 'Story title.' },
+        shorthand: { type: 'string', description: 'Newline-separated "file:line_number # optional note" steps.' },
+        model: { type: 'string', description: 'Optional model provenance.' },
+      },
+    },
+  },
+];
+
+export const ORRERY_MCP_RESOURCES = [
+  {
+    uri: 'orrery://snapshot/summary',
+    name: 'Active Orrery Snapshot Summary',
+    description: 'Pinned revision, capabilities (including vacant unbuilt specs), and parcel counts for estimation grounding.',
+    mimeType: 'application/json',
+  },
+  {
+    uri: 'orrery://proposals/active',
+    name: 'Active Proposed Work Outlines',
+    description: 'Currently rendered hollow outline overlay and all registered candidate proposals.',
+    mimeType: 'application/json',
+  },
+];

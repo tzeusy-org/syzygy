@@ -11,12 +11,15 @@ import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  compileProposedWork,
   compileStory,
   parseStoryShorthand,
   projectCity,
   resolveSourceCoordinate,
+  validateProposedWorkInput,
 } from '../../packages/orrery-core/dist/index.js';
-import { ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
+import { ONTOLOGICAL_PRESET_PROPOSALS, ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
+import { ORRERY_MCP_RESOURCES, ORRERY_MCP_SERVER_INFO, ORRERY_MCP_TOOLS } from './mcp-schema.mjs';
 import { SourceExcerptProvider } from './source-excerpt.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -114,7 +117,13 @@ export function createOrreryStudyServer(options = {}) {
   for (const preset of ONTOLOGICAL_PRESET_STORIES) {
     storiesById.set(preset.id, preset);
   }
+  const presetProposalIds = new Set(ONTOLOGICAL_PRESET_PROPOSALS.map((p) => p.id));
+  const proposalsById = new Map();
+  for (const preset of ONTOLOGICAL_PRESET_PROPOSALS) {
+    proposalsById.set(preset.id, preset);
+  }
   let activeStoryId = null;
+  let activeProposalId = null;
   let activeView = { viewId: 'home-capability', lensId: 'architecture', includeDocs: true, includeTests: false, includeVaults: true };
   const sseClients = new Set();
 
@@ -218,7 +227,9 @@ export function createOrreryStudyServer(options = {}) {
           asOfInstant: snapshot.evaluation.asOfInstant,
           activeView,
           activeStoryId,
+          activeProposalId,
           storyCount: storiesById.size,
+          proposalCount: proposalsById.size,
           sseClients: sseClients.size,
         });
         return;
@@ -459,6 +470,103 @@ export function createOrreryStudyServer(options = {}) {
         return;
       }
 
+      if (method === 'GET' && pathname === '/api/mcp/tools') {
+        sendJson(res, 200, {
+          server: ORRERY_MCP_SERVER_INFO,
+          stdioCommand: ['node', 'apps/orrery-study/mcp-server.mjs'],
+          tools: ORRERY_MCP_TOOLS,
+          resources: ORRERY_MCP_RESOURCES,
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/proposals') {
+        const proj = currentProjection();
+        const compiled = [...proposalsById.values()].map((input) => ({
+          preset: presetProposalIds.has(input.id),
+          input,
+          rendered: compileProposedWork(snapshot, proj, input),
+        }));
+        sendJson(res, 200, {
+          activeProposalId,
+          snapshotRevision: snapshot.evaluation.snapshotRevision,
+          proposals: compiled,
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/proposals') {
+        const rawBody = await readBodyBounded(req, MAX_BODY_BYTES);
+        let parsed;
+        try {
+          parsed = JSON.parse(rawBody || '{}');
+        } catch {
+          sendJson(res, 400, { error: 'Invalid JSON payload' });
+          return;
+        }
+        const checked = validateProposedWorkInput(parsed);
+        if (!checked.ok) {
+          sendJson(res, 400, { error: checked.error });
+          return;
+        }
+        const proj = currentProjection();
+        const rendered = compileProposedWork(snapshot, proj, checked.input);
+        const storedInput = { ...checked.input, id: rendered.id };
+        proposalsById.set(rendered.id, storedInput);
+        // RFC9-40: activating a proposal selects it cleanly as the single active future (never unions exclusive futures).
+        activeProposalId = rendered.id;
+        broadcastSse('proposal', {
+          activeProposalId,
+          input: storedInput,
+          rendered,
+        });
+        sendJson(res, 201, {
+          ok: true,
+          activeProposalId,
+          rendered,
+        });
+        return;
+      }
+
+      const activatePropMatch = /^\/api\/proposals\/([^/]+)\/activate$/u.exec(pathname);
+      if (method === 'POST' && activatePropMatch) {
+        const id = decodeURIComponent(activatePropMatch[1]);
+        const input = proposalsById.get(id);
+        if (!input) {
+          sendJson(res, 404, { error: `Proposal "${id}" not found` });
+          return;
+        }
+        activeProposalId = id;
+        const rendered = compileProposedWork(snapshot, currentProjection(), input);
+        broadcastSse('proposal', { activeProposalId, input, rendered });
+        sendJson(res, 200, { ok: true, activeProposalId, rendered });
+        return;
+      }
+
+      const deletePropMatch = /^\/api\/proposals\/([^/]+)$/u.exec(pathname);
+      if (method === 'DELETE' && deletePropMatch) {
+        const id = decodeURIComponent(deletePropMatch[1]);
+        if (id === 'active') {
+          activeProposalId = null;
+          broadcastSse('proposal-cleared', { activeProposalId: null });
+          sendJson(res, 200, { ok: true, activeProposalId: null });
+          return;
+        }
+        if (!proposalsById.has(id)) {
+          sendJson(res, 404, { error: `Proposal "${id}" not found` });
+          return;
+        }
+        if (!presetProposalIds.has(id)) {
+          proposalsById.delete(id);
+        }
+        if (activeProposalId === id) {
+          activeProposalId = null;
+        }
+        broadcastSse('proposal-cleared', { activeProposalId, deletedId: id });
+        sendJson(res, 200, { ok: true, activeProposalId, deletedId: id });
+        return;
+      }
+
       if (method === 'POST' && pathname === '/api/view') {
         const rawBody = await readBodyBounded(req, 8 * 1024);
         const parsed = JSON.parse(rawBody || '{}');
@@ -489,12 +597,16 @@ export function createOrreryStudyServer(options = {}) {
         sseClients.add(res);
         const proj = currentProjection();
         const activeInput = activeStoryId ? storiesById.get(activeStoryId) : null;
+        const activePropInput = activeProposalId ? proposalsById.get(activeProposalId) : null;
         res.write(
           `event: state-sync\ndata: ${JSON.stringify({
             activeStoryId,
+            activeProposalId,
             activeView,
             stories: [...storiesById.values()],
+            proposals: [...proposalsById.values()],
             activeRendered: activeInput ? compileStory(snapshot, proj, activeInput) : null,
+            activeProposalRendered: activePropInput ? compileProposedWork(snapshot, proj, activePropInput) : null,
           })}\n\n`,
         );
         req.on('close', () => {

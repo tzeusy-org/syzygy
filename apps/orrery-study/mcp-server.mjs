@@ -1,0 +1,338 @@
+#!/usr/bin/env node
+/**
+ * Zero-dependency Model Context Protocol (MCP) JSON-RPC 2.0 stdio server for Orrery.
+ *
+ * Allows any MCP-capable LLM (Claude, Gemini, Codex, Cursor, etc.) to:
+ *   - Emit estimated proposed / in-progress work as 3D hollow wireframe outlines
+ *     (`orrery_render_proposed_work`) rendered live via SSE
+ *   - Switch candidate futures or clear overlays (`orrery_list_proposals`,
+ *     `orrery_activate_proposal`, `orrery_clear_proposed_work`)
+ *   - Ground estimations against live capabilities / vacant specs / file:line coords
+ *     (`orrery_resolve_ref`, `orrery://snapshot/summary`)
+ *   - Push file:line_number stories (`orrery_render_story`)
+ *
+ * Connects strictly to the loopback Orrery server (ORRERY_SERVER_URL, default
+ * http://127.0.0.1:4173 — SEC-1 loopback boundary).
+ */
+import { ORRERY_MCP_RESOURCES, ORRERY_MCP_SERVER_INFO, ORRERY_MCP_TOOLS } from './mcp-schema.mjs';
+
+const SERVER_URL = (process.env.ORRERY_SERVER_URL || 'http://127.0.0.1:4173').replace(/\/+$/u, '');
+
+async function httpJson(path, init = {}) {
+  const res = await fetch(`${SERVER_URL}${path}`, init);
+  const text = await res.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = { raw: text };
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+async function callTool(name, args = {}) {
+  if (name === 'orrery_render_proposed_work') {
+    const res = await httpJson('/api/proposals', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+    if (!res.ok) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: `Error (${res.status}): ${res.data?.error || JSON.stringify(res.data)}` }],
+      };
+    }
+    const r = res.data.rendered;
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(
+            {
+              ok: true,
+              proposalId: r.id,
+              title: r.title,
+              workState: r.workState,
+              exclusivityGroup: r.exclusivityGroup,
+              baseRevision: r.provenance.baseRevision,
+              epistemicLabel: r.provenance.epistemicLabel,
+              summaryStats: r.summaryStats,
+              placedItems: r.hollowBuildings.map((h) => ({
+                id: h.id,
+                kind: h.kind,
+                status: h.status,
+                path: h.path,
+                districtLabel: h.districtLabel,
+                estimatedLines: h.estimatedLines,
+                estimatedDeltaLines: h.estimatedDeltaLines,
+                detail: h.detail,
+              })),
+            },
+            null,
+            2,
+          ),
+        },
+      ],
+    };
+  }
+
+  if (name === 'orrery_list_proposals') {
+    const res = await httpJson('/api/proposals');
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: `Error (${res.status}): ${res.data?.error}` }] };
+    }
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(
+            {
+              activeProposalId: res.data.activeProposalId,
+              snapshotRevision: res.data.snapshotRevision,
+              proposals: res.data.proposals.map((p) => ({
+                id: p.rendered.id,
+                preset: p.preset,
+                title: p.rendered.title,
+                workState: p.rendered.workState,
+                exclusivityGroup: p.rendered.exclusivityGroup,
+                summaryStats: p.rendered.summaryStats,
+              })),
+            },
+            null,
+            2,
+          ),
+        },
+      ],
+    };
+  }
+
+  if (name === 'orrery_activate_proposal') {
+    const id = encodeURIComponent(String(args.id || ''));
+    const res = await httpJson(`/api/proposals/${id}/activate`, { method: 'POST' });
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: `Error (${res.status}): ${res.data?.error}` }] };
+    }
+    return {
+      content: [{ type: 'text', text: JSON.stringify({ ok: true, activeProposalId: res.data.activeProposalId, title: res.data.rendered.title }, null, 2) }],
+    };
+  }
+
+  if (name === 'orrery_clear_proposed_work') {
+    const id = encodeURIComponent(String(args.id || 'active'));
+    const res = await httpJson(`/api/proposals/${id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: `Error (${res.status}): ${res.data?.error}` }] };
+    }
+    return {
+      content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }],
+    };
+  }
+
+  if (name === 'orrery_resolve_ref') {
+    const qs = new URLSearchParams({ ref: String(args.ref || '') });
+    if (args.view) qs.set('view', String(args.view));
+    const res = await httpJson(`/api/resolve?${qs.toString()}`);
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: `Error (${res.status}): ${res.data?.error}` }] };
+    }
+    return { content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+  }
+
+  if (name === 'orrery_render_story') {
+    const res = await httpJson('/api/stories/shorthand', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: String(args.title || 'MCP Story'),
+        text: String(args.shorthand || ''),
+        author: 'mcp-agent',
+        model: args.model ? String(args.model) : undefined,
+      }),
+    });
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: `Error (${res.status}): ${res.data?.error}` }] };
+    }
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(
+            {
+              ok: true,
+              storyId: res.data.rendered.id,
+              resolvedStepCount: res.data.rendered.resolvedStepCount,
+              unresolvedStepCount: res.data.rendered.unresolvedStepCount,
+            },
+            null,
+            2,
+          ),
+        },
+      ],
+    };
+  }
+
+  return { isError: true, content: [{ type: 'text', text: `Unknown tool "${name}"` }] };
+}
+
+async function readResource(uri) {
+  if (uri === 'orrery://snapshot/summary') {
+    const [snapRes, viewRes] = await Promise.all([
+      httpJson('/api/snapshot'),
+      httpJson('/api/views/home-capability'),
+    ]);
+    if (!snapRes.ok || !viewRes.ok) {
+      throw new Error('Failed to fetch snapshot summary from Orrery server');
+    }
+    const snap = snapRes.data;
+    const view = viewRes.data;
+    const payload = {
+      projectId: snap.projectId,
+      projectName: snap.projectName,
+      snapshotRevision: snap.evaluation.snapshotRevision,
+      asOfInstant: snap.evaluation.asOfInstant,
+      aggregates: view.aggregates,
+      capabilities: snap.capabilities.map((c) => {
+        const dist = view.districts.find((d) => d.capabilityId === c.id);
+        return {
+          id: c.id,
+          name: c.name,
+          vacantSpec: dist?.vacantSpec ?? true,
+          buildingCount: dist?.buildingCount ?? 0,
+        };
+      }),
+    };
+    return {
+      contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(payload, null, 2) }],
+    };
+  }
+  if (uri === 'orrery://proposals/active') {
+    const res = await httpJson('/api/proposals');
+    if (!res.ok) throw new Error('Failed to fetch active proposals from Orrery server');
+    return {
+      contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(res.data, null, 2) }],
+    };
+  }
+  throw new Error(`Unknown resource URI: ${uri}`);
+}
+
+export async function handleMcpMessage(msg) {
+  const { id, method, params } = msg || {};
+  if (!method) return null;
+
+  if (method === 'notifications/initialized' || method === 'notifications/cancelled') {
+    return null; // Notifications expect no response.
+  }
+
+  try {
+    if (method === 'initialize') {
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          protocolVersion: params?.protocolVersion || ORRERY_MCP_SERVER_INFO.protocolVersion,
+          capabilities: {
+            tools: { listChanged: false },
+            resources: { subscribe: false, listChanged: false },
+          },
+          serverInfo: {
+            name: ORRERY_MCP_SERVER_INFO.name,
+            version: ORRERY_MCP_SERVER_INFO.version,
+          },
+        },
+      };
+    }
+    if (method === 'ping') {
+      return { jsonrpc: '2.0', id, result: {} };
+    }
+    if (method === 'tools/list') {
+      return { jsonrpc: '2.0', id, result: { tools: ORRERY_MCP_TOOLS } };
+    }
+    if (method === 'tools/call') {
+      const result = await callTool(params?.name, params?.arguments || {});
+      return { jsonrpc: '2.0', id, result };
+    }
+    if (method === 'resources/list') {
+      return { jsonrpc: '2.0', id, result: { resources: ORRERY_MCP_RESOURCES } };
+    }
+    if (method === 'resources/read') {
+      const result = await readResource(String(params?.uri || ''));
+      return { jsonrpc: '2.0', id, result };
+    }
+    return {
+      jsonrpc: '2.0',
+      id,
+      error: { code: -32601, message: `Method not found: ${method}` },
+    };
+  } catch (err) {
+    return {
+      jsonrpc: '2.0',
+      id,
+      error: { code: -32000, message: err instanceof Error ? err.message : String(err) },
+    };
+  }
+}
+
+// Dual-framing stdio runner (supports both newline-delimited JSON-RPC and Content-Length framed MCP).
+const isMain = process.argv[1] && new URL(import.meta.url).pathname.endsWith(process.argv[1].replace(/^.*\//u, ''));
+if (isMain) {
+  let buf = Buffer.alloc(0);
+  let useContentLength = false;
+
+  const writeResponse = (resp) => {
+    if (!resp) return;
+    const json = JSON.stringify(resp);
+    if (useContentLength) {
+      const byteLen = Buffer.byteLength(json, 'utf8');
+      process.stdout.write(`Content-Length: ${byteLen}\r\n\r\n${json}`);
+    } else {
+      process.stdout.write(`${json}\n`);
+    }
+  };
+
+  const drainBuffer = async () => {
+    while (buf.length > 0) {
+      const headStr = buf.slice(0, Math.min(buf.length, 64)).toString('utf8');
+      if (/^Content-Length:\s*\d+/iu.test(headStr)) {
+        useContentLength = true;
+        const sepIdx = buf.indexOf('\r\n\r\n');
+        if (sepIdx < 0) return;
+        const header = buf.slice(0, sepIdx).toString('utf8');
+        const m = /Content-Length:\s*(\d+)/iu.exec(header);
+        if (!m) {
+          buf = buf.slice(sepIdx + 4);
+          continue;
+        }
+        const len = Number.parseInt(m[1], 10);
+        const bodyStart = sepIdx + 4;
+        if (buf.length < bodyStart + len) return;
+        const bodyText = buf.slice(bodyStart, bodyStart + len).toString('utf8');
+        buf = buf.slice(bodyStart + len);
+        try {
+          const msg = JSON.parse(bodyText);
+          writeResponse(await handleMcpMessage(msg));
+        } catch (err) {
+          writeResponse({ jsonrpc: '2.0', id: null, error: { code: -32700, message: String(err) } });
+        }
+      } else {
+        const nlIdx = buf.indexOf(0x0a);
+        if (nlIdx < 0) return;
+        const line = buf.slice(0, nlIdx).toString('utf8').trim();
+        buf = buf.slice(nlIdx + 1);
+        if (!line) continue;
+        try {
+          const msg = JSON.parse(line);
+          writeResponse(await handleMcpMessage(msg));
+        } catch (err) {
+          writeResponse({ jsonrpc: '2.0', id: null, error: { code: -32700, message: String(err) } });
+        }
+      }
+    }
+  };
+
+  let chain = Promise.resolve();
+  process.stdin.on('data', (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    chain = chain.then(drainBuffer);
+  });
+}

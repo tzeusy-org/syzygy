@@ -1,10 +1,13 @@
 import {
   captureLayoutBaseline,
+  captureTimelapseGridLock,
+  compileProposedWork,
   compileStory,
   computeViewTransition,
   parseStoryShorthand,
   projectCity,
-  resolveSourceCoordinate
+  resolveSourceCoordinate,
+  validateProposedWorkInput
 } from "../../../packages/orrery-core/dist/index.js";
 import {
   CityCanvasRenderer,
@@ -34,6 +37,7 @@ class OrreryStudyApp {
   timelapseIndex = 0;
   timelapsePlaying = false;
   timelapseTimer = 0;
+  timelapseGridCache = new Map();
   deltaAddedIds = new Set();
   deltaChangedIds = new Set();
   linkMode = "selected";
@@ -60,6 +64,39 @@ class OrreryStudyApp {
   activeStoryInput = null;
   activeStory = null;
   activeStoryStepIndex = null;
+  proposals = [];
+  activeProposalInput = null;
+  activeProposal = null;
+  selectedProposalItemId = null;
+  proposalComposerDraft = JSON.stringify(
+    {
+      title: "Estimated: Cache & WAL Compaction",
+      workState: "proposed",
+      exclusivityGroup: "storage-options",
+      author: "interactive-estimator",
+      model: "mcp-or-manual",
+      items: [
+        {
+          kind: "new-file",
+          path: "core/sqlitestore/src/wal_compactor.rs",
+          nearPath: "core/sqlitestore/src/db.rs",
+          estimatedLines: 360,
+          confidence: "medium",
+          rationale: "Background WAL checkpoint coordinator (Inferred estimate).",
+          estimatedImports: ["core/sqlitestore/src/db.rs"]
+        },
+        {
+          kind: "modify-file",
+          path: "core/engine/src/commit.rs",
+          estimatedDeltaLines: 175,
+          confidence: "high",
+          rationale: "Emit compaction hints after durable commit."
+        }
+      ]
+    },
+    null,
+    2
+  );
   inspectedLine = 1;
   sourceCache = new Map();
   inFlightExcerpts = new Set();
@@ -108,11 +145,12 @@ class OrreryStudyApp {
   }
   async init() {
     if (this.mode === "live") {
-      const [snapRes, storiesRes, tlRes, annRes] = await Promise.all([
+      const [snapRes, storiesRes, tlRes, annRes, propRes] = await Promise.all([
         fetch(`${this.basePath}/api/snapshot`),
         fetch(`${this.basePath}/api/stories`),
         fetch(`${this.basePath}/api/timelapse`).catch(() => null),
-        fetch(`${this.basePath}/api/annotations`).catch(() => null)
+        fetch(`${this.basePath}/api/annotations`).catch(() => null),
+        fetch(`${this.basePath}/api/proposals`).catch(() => null)
       ]);
       this.headSnapshot = await snapRes.json();
       this.snapshot = this.headSnapshot;
@@ -131,6 +169,13 @@ class OrreryStudyApp {
           if (Array.isArray(list)) this.annotationsByRef.set(k, list);
         }
       }
+      if (propRes && propRes.ok) {
+        const propPayload = await propRes.json();
+        this.proposals = (propPayload.proposals || []).map((p) => p.input);
+        if (propPayload.activeProposalId) {
+          this.activeProposalInput = this.proposals.find((p) => p.id === propPayload.activeProposalId) ?? null;
+        }
+      }
     } else {
       let boot = window.__ORRERY_BOOTSTRAP__;
       if (!boot) {
@@ -143,6 +188,7 @@ class OrreryStudyApp {
       this.headSnapshot = boot.snapshot;
       this.snapshot = this.headSnapshot;
       this.stories = [...boot.presets ?? []];
+      this.proposals = [...boot.presetProposals ?? []];
       if (boot.timelapse) {
         this.timelapse = boot.timelapse;
         this.timelapseIndex = Math.max(0, (this.timelapse?.frames?.length ?? 1) - 1);
@@ -205,6 +251,11 @@ class OrreryStudyApp {
           activeStoryResolved: this.activeStory?.resolvedStepCount ?? 0,
           activeStoryUnresolved: this.activeStory?.unresolvedStepCount ?? 0,
           storyOverlayVisible: this.activeStory !== null && !this.storyOverlayMinimized,
+          activeProposalTitle: this.activeProposal?.title ?? null,
+          activeProposalHollowCount: this.activeProposal?.summaryStats?.placedHollowBuildings ?? 0,
+          activeProposalWireframeDistricts: this.activeProposal?.wireframeDistricts?.length ?? 0,
+          bounds: this.projection.bounds,
+          roadCount: this.projection.roads.length,
           showAnnotations: this.showAnnotations,
           annotationCount: [...this.annotationsByRef.values()].reduce((acc, list) => acc + list.length, 0),
           sourceCacheSize: this.sourceCache.size,
@@ -276,16 +327,31 @@ class OrreryStudyApp {
       this.toastEl.style.display = "none";
     }, 4500);
   }
+  getTimelapseFixedGrid() {
+    if (!this.timelapse || !this.timelapse.frames?.length) return void 0;
+    const key = `${this.viewId}:${this.lensId}:${this.includeDocs}:${this.includeTests}:${this.includeVaults}`;
+    if (this.timelapseGridCache.has(key)) return this.timelapseGridCache.get(key);
+    const frameSnapshots = this.timelapse.frames.map((f) => (f.isLatest ? this.headSnapshot : f.snapshot));
+    const lock = captureTimelapseGridLock(frameSnapshots, {
+      viewId: this.viewId,
+      lensId: this.lensId,
+      includeDocs: this.includeDocs,
+      includeTests: this.includeTests,
+      includeVaults: this.includeVaults
+    });
+    this.timelapseGridCache.set(key, lock);
+    return lock;
+  }
   recomputeProjection(animate, label) {
     const prev = this.projection;
-    const useBaseline = this.timelapseOpen && this.viewId === "home-capability" ? this.headHomeBaseline : void 0;
+    const fixedGrid = this.timelapseOpen ? this.getTimelapseFixedGrid() : void 0;
     const next = projectCity(this.snapshot, {
       viewId: this.viewId,
       lensId: this.lensId,
       includeDocs: this.includeDocs,
       includeTests: this.includeTests,
       includeVaults: this.includeVaults,
-      layoutBaseline: useBaseline ?? void 0
+      fixedGrid
     });
     if (prev && animate && (this.viewId !== prev.viewId || prev.evaluation.snapshotRevision !== next.evaluation.snapshotRevision)) {
       if (this.viewId !== prev.viewId) {
@@ -314,6 +380,11 @@ class OrreryStudyApp {
       this.activeStory = compileStory(this.snapshot, this.projection, this.activeStoryInput);
     } else {
       this.activeStory = null;
+    }
+    if (this.activeProposalInput !== null) {
+      this.activeProposal = compileProposedWork(this.snapshot, this.projection, this.activeProposalInput);
+    } else {
+      this.activeProposal = null;
     }
   }
   stopTimelapsePlayback() {
@@ -564,8 +635,8 @@ class OrreryStudyApp {
       if (b) {
         this.inspectedLine = res.ref?.line ?? 1;
         this.ensureSourceExcerpt(b.path, this.inspectedLine);
-        this.focusBuilding(b, true);
         this.drawerTab = "inspect";
+        this.focusBuilding(b, true);
         this.showToast(res.detail, false);
         return;
       }
@@ -732,6 +803,113 @@ class OrreryStudyApp {
       } catch {
       }
     });
+    es.addEventListener("proposal", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (data?.input) {
+          const idx = this.proposals.findIndex((p) => p.id === data.input.id);
+          if (idx >= 0) this.proposals[idx] = data.input;
+          else this.proposals.unshift(data.input);
+          this.activateProposal(data.input, true);
+        }
+      } catch {
+      }
+    });
+    es.addEventListener("proposal-cleared", () => {
+      this.activeProposalInput = null;
+      this.activeProposal = null;
+      this.selectedProposalItemId = null;
+      this.renderAll();
+    });
+  }
+  activateProposal(input, announceToast = true) {
+    this.activeProposalInput = input;
+    this.activeProposal = compileProposedWork(this.snapshot, this.projection, input);
+    this.selectedBuildingId = null;
+    this.selectedDistrictId = null;
+    const placed = this.activeProposal.hollowBuildings.filter((h) => h.status === "placed");
+    this.selectedProposalItemId = placed[0]?.id ?? null;
+    if (placed.length > 0) {
+      const minX = Math.min(...placed.map((h) => h.x));
+      const maxX = Math.max(...placed.map((h) => h.x + h.width));
+      const minZ = Math.min(...placed.map((h) => h.z));
+      const maxZ = Math.max(...placed.map((h) => h.z + h.depth));
+      const span = Math.max(16, maxX - minX, maxZ - minZ);
+      this.camera.targetX = (minX + maxX) * 0.5;
+      this.camera.targetZ = (minZ + maxZ) * 0.5;
+      this.camera.zoom = Math.max(6.0, Math.min(16, 560 / (span * 1.35)));
+    }
+    this.drawerOpen = true;
+    this.drawerTab = "proposed";
+    if (announceToast) {
+      const st = this.activeProposal.summaryStats;
+      this.showToast(
+        `Hollow outline active (${this.activeProposal.workState}, Inferred): "${this.activeProposal.title}" — ${st.placedHollowBuildings} outline(s), +${st.totalEstimatedAddedLines} est. LOC`
+      );
+    }
+    this.renderAll();
+  }
+  clearProposal() {
+    this.activeProposalInput = null;
+    this.activeProposal = null;
+    this.selectedProposalItemId = null;
+    if (this.mode === "live") {
+      void fetch(`${this.basePath}/api/proposals/active`, { method: "DELETE" }).catch(() => {
+      });
+    }
+    this.renderAll();
+  }
+  focusProposalItem(itemId) {
+    if (!this.activeProposal) return;
+    const item = this.activeProposal.hollowBuildings.find((h) => h.id === itemId);
+    if (!item || item.status !== "placed") return;
+    this.selectedProposalItemId = item.id;
+    this.selectedBuildingId = null;
+    this.selectedDistrictId = null;
+    this.camera.targetX = item.x + item.width * 0.5;
+    this.camera.targetZ = item.z + item.depth * 0.5;
+    this.camera.zoom = Math.max(this.camera.zoom, 13.0);
+    this.drawerOpen = true;
+    this.drawerTab = "proposed";
+    this.renderAll();
+  }
+  async submitProposalJson() {
+    let parsed;
+    try {
+      parsed = JSON.parse(this.proposalComposerDraft || "{}");
+    } catch (err) {
+      this.showToast(`Invalid JSON: ${err instanceof Error ? err.message : String(err)}`, true);
+      return;
+    }
+    const checked = validateProposedWorkInput(parsed);
+    if (!checked.ok) {
+      this.showToast(checked.error, true);
+      return;
+    }
+    if (this.mode === "live") {
+      const res = await fetch(`${this.basePath}/api/proposals`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(checked.input)
+      });
+      const payload = await res.json();
+      if (!res.ok || !payload.rendered) {
+        this.showToast(payload.error || "Failed to render proposed work", true);
+        return;
+      }
+      const stored = { ...checked.input, id: payload.rendered.id };
+      const idx = this.proposals.findIndex((p) => p.id === stored.id);
+      if (idx >= 0) this.proposals[idx] = stored;
+      else this.proposals.unshift(stored);
+      this.activateProposal(stored, true);
+      return;
+    }
+    const compiled = compileProposedWork(this.snapshot, this.projection, checked.input);
+    const stored = { ...checked.input, id: compiled.id };
+    const idx = this.proposals.findIndex((p) => p.id === stored.id);
+    if (idx >= 0) this.proposals[idx] = stored;
+    else this.proposals.unshift(stored);
+    this.activateProposal(stored, true);
   }
   bindCanvasEvents() {
     const activePointers = new Map(); // pointerId -> { x, y }
@@ -872,7 +1050,15 @@ class OrreryStudyApp {
         this.canvasEl.style.cursor = "grab";
         if (!moved && !hadMultiTouch && (e.button === 0 || e.pointerType === "touch")) {
           const hit = this.renderer.hitTest(e.clientX, e.clientY);
-          if (hit.kind === "building" && hit.id) {
+          if (hit.kind === "proposal-item" && hit.id) {
+            this.selectedProposalItemId = hit.id;
+            this.selectedBuildingId = null;
+            this.selectedDistrictId = null;
+            this.drawerOpen = true;
+            this.drawerTab = "proposed";
+            this.renderAll();
+          } else if (hit.kind === "building" && hit.id) {
+            this.selectedProposalItemId = null;
             if (this.activeStory) {
               const matchedStep = this.activeStory.steps.find(
                 (s) => s.resolution.status === "resolved" && s.resolution.buildingId === hit.id
@@ -893,9 +1079,10 @@ class OrreryStudyApp {
               this.ensureSourceExcerpt(b.path, 1);
             }
             this.drawerOpen = true;
-            if (this.drawerTab === "legend") this.drawerTab = "inspect";
+            if (this.drawerTab === "legend" || this.drawerTab === "proposed") this.drawerTab = "inspect";
             this.renderAll();
           } else if (hit.kind === "district" && hit.id) {
+            this.selectedProposalItemId = null;
             this.selectedDistrictId = hit.id;
             this.selectedBuildingId = null;
             this.drawerOpen = true;
@@ -941,6 +1128,10 @@ class OrreryStudyApp {
           this.clearStory();
           return;
         }
+        if (this.activeProposal !== null) {
+          this.clearProposal();
+          return;
+        }
         if (this.selectedBuildingId !== null || this.selectedDistrictId !== null) {
           this.selectedBuildingId = null;
           this.selectedDistrictId = null;
@@ -984,6 +1175,12 @@ class OrreryStudyApp {
       if (e.key === "l" || e.key === "L") {
         this.drawerOpen = true;
         this.drawerTab = "legend";
+        this.renderAll();
+        return;
+      }
+      if (e.key === "o" || e.key === "O") {
+        this.drawerOpen = true;
+        this.drawerTab = "proposed";
         this.renderAll();
         return;
       }
@@ -1297,7 +1494,19 @@ class OrreryStudyApp {
       }
     }
 
-    this.pinOverlayEl.innerHTML = `${pinHtml}${overlayHtml}`;
+    const propPillHtml = this.activeProposal !== null ? `
+        <div class="pin-pill" id="proposal-stage-pill" style="max-width:390px;flex-wrap:wrap;border-style:dashed;border-color:${this.activeProposal.workState === "in-progress" ? "#c77416" : "#0d84a6"};">
+          <span class="badge badge-inferred">${this.activeProposal.workState === "in-progress" ? "In-Progress" : "Proposed"} \xB7 Hollow</span>
+          <strong style="font-size:11.5px;">${esc(this.activeProposal.title)}</strong>
+          <span class="mono">+${this.activeProposal.summaryStats.totalEstimatedAddedLines}L \xB7 @${esc(this.activeProposal.provenance.baseRevision.slice(0, 7))}</span>
+          <button type="button" class="btn" id="btn-prop-clear">Clear</button>
+        </div>
+      ` : "";
+
+    this.pinOverlayEl.innerHTML = `${pinHtml}${propPillHtml}${overlayHtml}`;
+    if (this.activeProposal !== null) {
+      this.pinOverlayEl.querySelector("#btn-prop-clear")?.addEventListener("click", () => this.clearProposal());
+    }
     if (pinnedB) {
       this.pinOverlayEl.querySelector("#btn-pin-focus").addEventListener("click", () => this.focusBuilding(pinnedB, false));
       this.pinOverlayEl.querySelector("#btn-pin-clear").addEventListener("click", () => {
@@ -1481,6 +1690,7 @@ class OrreryStudyApp {
     const tabs = [
       { id: "inspect", label: "Inspect (I)" },
       { id: "stories", label: `Stories (S)${this.activeStory ? " \xB7 1" : ""}` },
+      { id: "proposed", label: `Proposed (O)${this.activeProposal ? " \xB7 1" : ""}` },
       { id: "legend", label: "Legend (L)" }
     ];
     this.drawerTabsEl.innerHTML = tabs.map(
@@ -1494,7 +1704,118 @@ class OrreryStudyApp {
     });
     if (this.drawerTab === "inspect") this.renderInspectTab();
     else if (this.drawerTab === "stories") this.renderStoriesTab();
+    else if (this.drawerTab === "proposed") this.renderProposedTab();
     else this.renderLegendTab();
+  }
+  renderProposedTab() {
+    const presetButtons = this.proposals.map((p) => {
+      const active = this.activeProposal?.id === p.id;
+      const ws = p.workState === "in-progress" ? "In-Progress" : "Proposed";
+      const grp = p.exclusivityGroup ? ` \xB7 group:${p.exclusivityGroup}` : "";
+      return `<button type="button" class="btn btn-wrap ${active ? "btn-primary" : ""}" style="width:100%;" data-prop-id="${esc(p.id ?? p.title)}">
+        ${active ? "\u25CF " : "\u25B6 "}${esc(p.title)}
+        <div style="font-size:10.5px;opacity:0.85;margin-top:2px;">${esc(ws)}${esc(grp)} \xB7 ${p.items.length} item(s)</div>
+      </button>`;
+    }).join("");
+
+    let activePropHtml = "";
+    if (this.activeProposal) {
+      const pr = this.activeProposal;
+      const st = pr.summaryStats;
+      const itemCards = pr.hollowBuildings.map((hb) => {
+        const isSel = this.selectedProposalItemId === hb.id;
+        const isErr = hb.status !== "placed";
+        const kindLabel = hb.kind === "modify-file" ? "modify" : hb.kind === "new-capability" ? "capability" : "new";
+        const sizeStr = hb.kind === "modify-file"
+          ? `${hb.estimatedDeltaLines !== null && hb.estimatedDeltaLines >= 0 ? "+" : ""}${hb.estimatedDeltaLines ?? "?"}L (obs ${hb.observedLines ?? "?"}L)`
+          : `~${hb.estimatedLines ?? "?"}L`;
+        return `
+          <button type="button" class="story-step-btn ${isSel ? "active" : ""} ${isErr ? "unresolved" : ""}" data-prop-item="${esc(hb.id)}"${isSel ? ' aria-current="true"' : ""}>
+            <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap;">
+              <span class="mono"><strong>${esc(hb.label)}</strong></span>
+              <span style="display:flex;gap:4px;">
+                <span class="badge badge-inferred">${esc(kindLabel)} \xB7 ${esc(hb.workState)}</span>
+                <span class="badge ${isErr ? "badge-error" : "badge-unknown"}">${esc(sizeStr)}</span>
+              </span>
+            </div>
+            <div class="mono" style="font-size:11px;color:var(--muted);word-break:break-all;">${esc(hb.path)}</div>
+            ${isErr ? `<div style="font-size:11.5px;color:var(--err-ink);">${esc(hb.detail)}</div>` : `<div style="font-size:11px;color:var(--muted);">${esc(hb.districtLabel)} \xB7 confidence: ${esc(hb.confidence)}</div>`}
+            ${hb.rationale ? `<div style="font-size:11.5px;">${esc(hb.rationale)}</div>` : ""}
+          </button>
+        `;
+      }).join("");
+
+      activePropHtml = `
+        <div class="section-card">
+          <h3>
+            <span>${esc(pr.title)}</span>
+            <button type="button" class="btn" id="btn-clear-proposal">Clear</button>
+          </h3>
+          ${pr.summary ? `<p style="margin:0 0 6px 0;font-size:12px;">${esc(pr.summary)}</p>` : ""}
+          ${pr.provenance.revisionSkewWarning ? `<div class="badge badge-error" style="white-space:normal;margin-bottom:6px;">${esc(pr.provenance.revisionSkewWarning)}</div>` : ""}
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+            <span class="badge badge-inferred">Inferred \xB7 Hollow Estimate</span>
+            <span class="badge badge-unknown">+${st.totalEstimatedAddedLines} est. LOC</span>
+            <span class="badge badge-unknown">${st.newFiles} new \xB7 ${st.modifiedFiles} mod</span>
+            ${pr.exclusivityGroup ? `<span class="badge badge-unknown">future: ${esc(pr.exclusivityGroup)}</span>` : ""}
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">${esc(pr.provenance.epistemicNote)} Base @ <span class="mono">${esc(pr.provenance.baseRevision.slice(0, 7))}</span>.</div>
+          <div style="display:flex;flex-direction:column;gap:5px;">${itemCards}</div>
+        </div>
+      `;
+    }
+
+    const mcpSnippet = JSON.stringify(
+      {
+        mcpServers: {
+          "syzygy-orrery": {
+            command: "node",
+            args: ["apps/orrery-study/mcp-server.mjs"],
+            env: { ORRERY_SERVER_URL: this.mode === "live" ? `${window.location.origin}${this.basePath}` : "http://127.0.0.1:4173" }
+          }
+        }
+      },
+      null,
+      2
+    );
+
+    this.drawerBodyEl.innerHTML = `
+      <div class="section-card">
+        <h3>Candidate Futures & In-Progress Work (RFC9-40)</h3>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">Hollow wireframe outlines render estimated work without modifying Observed coordinates or status (selectable one candidate future at a time).</div>
+        <div style="display:flex;flex-direction:column;gap:5px;">${presetButtons}</div>
+      </div>
+      ${activePropHtml}
+      <div class="section-card">
+        <h3>Push Estimated Hollow Outlines (MCP / JSON)</h3>
+        <textarea id="proposal-json-input" class="code-area" style="min-height:140px;" aria-label="Proposed work estimation JSON">${esc(this.proposalComposerDraft)}</textarea>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <button type="button" class="btn btn-primary" id="btn-render-proposal">Render Hollow Outlines</button>
+        </div>
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-size:11.5px;color:var(--muted);">MCP stdio server config (<code>orrery_render_proposed_work</code>)</summary>
+          <pre class="mono" style="white-space:pre-wrap;font-size:10.5px;background:var(--surface);padding:6px;border-radius:4px;border:1px solid var(--border);margin:6px 0 0 0;">${esc(mcpSnippet)}</pre>
+        </details>
+      </div>
+    `;
+
+    this.drawerBodyEl.querySelectorAll("button[data-prop-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const found = this.proposals.find((p) => (p.id ?? p.title) === btn.dataset.propId);
+        if (found) this.activateProposal(found, true);
+      });
+    });
+    this.drawerBodyEl.querySelector("#btn-clear-proposal")?.addEventListener("click", () => this.clearProposal());
+    this.drawerBodyEl.querySelectorAll("button[data-prop-item]").forEach((btn) => {
+      btn.addEventListener("click", () => this.focusProposalItem(btn.dataset.propItem));
+    });
+    const jsonArea = this.drawerBodyEl.querySelector("#proposal-json-input");
+    jsonArea.addEventListener("input", () => {
+      this.proposalComposerDraft = jsonArea.value;
+    });
+    this.drawerBodyEl.querySelector("#btn-render-proposal").addEventListener("click", () => {
+      void this.submitProposalJson();
+    });
   }
   renderInspectTab() {
     const b = this.projection.buildings.find((x) => x.id === this.selectedBuildingId);
@@ -1893,6 +2214,8 @@ class OrreryStudyApp {
       deltaChangedIds: this.timelapseOpen ? this.deltaChangedIds : null,
       activeStory: this.activeStory,
       activeStoryStepIndex: this.activeStoryStepIndex,
+      activeProposal: this.activeProposal,
+      selectedProposalItemId: this.selectedProposalItemId,
       morph: this.morph
     });
   }

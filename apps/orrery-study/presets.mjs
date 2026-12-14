@@ -59,3 +59,108 @@ export const ONTOLOGICAL_PRESET_STORIES = [
     ],
   },
 ];
+
+/**
+ * Sample LLM-provided work estimations for rendering hollow wireframe outlines
+ * (RFC9-40, RFC9-42, VIS-2: strictly Inferred presentation overlays, never solid, never green).
+ */
+export const ONTOLOGICAL_PRESET_PROPOSALS = [
+  {
+    id: 'preset:prop:provenance-in-progress',
+    title: 'In-Progress: Provenance Audit & Commit Tracing',
+    summary: 'Fills the currently vacant Provenance capability with 3 estimated hollow modules and extends commit.rs / journal.rs with provenance receipt emission.',
+    workState: 'in-progress',
+    exclusivityGroup: 'next-milestone',
+    author: 'llm-estimator-demo',
+    model: 'claude-or-gemini-mcp',
+    baseRevision: 'cc3ff462ac90',
+    items: [
+      {
+        id: 'prov-chain',
+        kind: 'new-file',
+        path: 'core/engine/src/provenance_chain.rs',
+        capabilityId: 'provenance',
+        estimatedLines: 380,
+        confidence: 'medium',
+        rationale: 'Builds deterministic lineage receipt chain across commits and projection reads.',
+        estimatedImports: ['core/engine/src/journal.rs', 'core/engine/src/commit.rs'],
+      },
+      {
+        id: 'prov-query',
+        kind: 'new-file',
+        path: 'core/projection/src/provenance_query.rs',
+        capabilityId: 'provenance',
+        estimatedLines: 290,
+        confidence: 'medium',
+        rationale: 'Read-side provenance trace API honoring REQ-provenance-* requirements.',
+        estimatedImports: ['core/projection/src/projection.rs', 'core/engine/src/provenance_chain.rs'],
+      },
+      {
+        id: 'commit-ext',
+        kind: 'modify-file',
+        path: 'core/engine/src/commit.rs',
+        estimatedDeltaLines: 190,
+        confidence: 'high',
+        rationale: 'Emits immutable provenance envelope during Inner::attempt_inner.',
+      },
+      {
+        id: 'journal-ext',
+        kind: 'modify-file',
+        path: 'core/engine/src/journal.rs',
+        estimatedDeltaLines: 115,
+        confidence: 'high',
+        rationale: 'Persists provenance hash pointers alongside canonical Event digests.',
+      },
+    ],
+  },
+  {
+    id: 'preset:prop:hybrid-retrieval-and-wal',
+    title: 'Proposed: Hybrid Retrieval & WAL Compaction',
+    summary: 'Alternative candidate future (same exclusivity group per RFC9-40): scaffolds the vacant Hybrid Retrieval capability, proposes a new WAL compactor, and expands SQLite storage.',
+    workState: 'proposed',
+    exclusivityGroup: 'next-milestone',
+    author: 'llm-estimator-demo',
+    model: 'claude-or-gemini-mcp',
+    baseRevision: 'cc3ff462ac90',
+    items: [
+      {
+        id: 'hybrid-cap',
+        kind: 'new-capability',
+        capabilityId: 'hybrid-retrieval',
+        label: 'Hybrid retrieval',
+        estimatedFiles: 3,
+        estimatedLines: 840,
+        confidence: 'low',
+        rationale: 'Estimated lexical + vector fusion index modules filling vacant Hybrid Retrieval spec.',
+      },
+      {
+        id: 'wal-compactor',
+        kind: 'new-file',
+        path: 'core/sqlitestore/src/wal_compactor.rs',
+        nearPath: 'core/sqlitestore/src/db.rs',
+        estimatedLines: 340,
+        confidence: 'medium',
+        rationale: 'Background checkpoint/compaction coordinator for long-lived SQLite stores.',
+        estimatedImports: ['core/sqlitestore/src/db.rs', 'core/sqlitestore/src/records.rs'],
+      },
+      {
+        id: 'db-ext',
+        kind: 'modify-file',
+        path: 'core/sqlitestore/src/db.rs',
+        estimatedDeltaLines: 220,
+        confidence: 'medium',
+        rationale: 'Adds bounded WAL checkpoint hooks and busy-timeout telemetry.',
+      },
+      {
+        id: 'telemetry-cap',
+        kind: 'new-capability',
+        capabilityId: 'query-planner',
+        label: 'Query planner',
+        estimatedFiles: 2,
+        estimatedLines: 460,
+        confidence: 'low',
+        rationale: 'Proposed new outer-frontier capability for cost-based hybrid retrieval planning.',
+      },
+    ],
+  },
+];

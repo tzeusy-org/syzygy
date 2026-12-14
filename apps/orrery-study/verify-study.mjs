@@ -4,6 +4,7 @@
  * for Orrery Study (both live loopback server and standalone offline HTML).
  */
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -75,11 +76,102 @@ async function verifyApi(baseUrl) {
   const annGet = await (await fetch(`${baseUrl}/api/annotations`)).json();
   assert.equal(annGet.annotations['core/engine/src/commit.rs:328']?.length, 1);
 
+  // Verify MCP tool schema endpoint & Proposal REST API.
+  const mcpManifest = await (await fetch(`${baseUrl}/api/mcp/tools`)).json();
+  assert.equal(mcpManifest.server.name, 'syzygy-orrery');
+  assert.ok(mcpManifest.tools.some((t) => t.name === 'orrery_render_proposed_work'));
+  const propList = await (await fetch(`${baseUrl}/api/proposals`)).json();
+  assert.ok(propList.proposals.length >= 2, 'Expected 2 preset proposals');
+
   // Verify SEC-1 cross-origin rejection.
   const badOrigin = await fetch(`${baseUrl}/api/health`, { headers: { Origin: 'https://evil.example' } });
   assert.equal(badOrigin.status, 403);
 
   return coordsByView;
+}
+
+/**
+ * End-to-end stdio JSON-RPC 2.0 test against apps/orrery-study/mcp-server.mjs.
+ */
+async function verifyMcpStdio(baseUrl) {
+  const child = spawn(process.execPath, [resolve(__dirname, 'mcp-server.mjs')], {
+    env: { ...process.env, ORRERY_SERVER_URL: baseUrl },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let buf = '';
+  const pending = new Map();
+  child.stdout.on('data', (chunk) => {
+    buf += chunk.toString('utf8');
+    let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line) continue;
+      const msg = JSON.parse(line);
+      const cb = pending.get(msg.id);
+      if (cb) {
+        pending.delete(msg.id);
+        cb(msg);
+      }
+    }
+  });
+  let nextId = 1;
+  const rpc = (method, params) =>
+    new Promise((resolvePromise, rejectPromise) => {
+      const id = nextId++;
+      const timer = setTimeout(() => rejectPromise(new Error(`MCP RPC timeout: ${method}`)), 5000);
+      pending.set(id, (msg) => {
+        clearTimeout(timer);
+        resolvePromise(msg);
+      });
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    });
+
+  try {
+    const init = await rpc('initialize', { protocolVersion: '2024-11-05', clientInfo: { name: 'verify-study', version: '1.0' } });
+    assert.equal(init.result.serverInfo.name, 'syzygy-orrery');
+    const tools = await rpc('tools/list', {});
+    assert.ok(tools.result.tools.some((t) => t.name === 'orrery_render_proposed_work'));
+    const summary = await rpc('resources/read', { uri: 'orrery://snapshot/summary' });
+    const parsedSummary = JSON.parse(summary.result.contents[0].text);
+    assert.equal(parsedSummary.projectId, 'ontological');
+
+    const rendered = await rpc('tools/call', {
+      name: 'orrery_render_proposed_work',
+      arguments: {
+        title: 'MCP Stdio Live Hollow Estimate',
+        workState: 'in-progress',
+        exclusivityGroup: 'mcp-test',
+        model: 'mcp-verify-client',
+        items: [
+          {
+            kind: 'new-file',
+            path: 'core/engine/src/mcp_cache.rs',
+            capabilityId: 'provenance',
+            estimatedLines: 310,
+            confidence: 'medium',
+            rationale: 'Pushed directly via stdio MCP orrery_render_proposed_work.',
+            estimatedImports: ['core/engine/src/commit.rs'],
+          },
+          {
+            kind: 'modify-file',
+            path: 'core/engine/src/commit.rs',
+            estimatedDeltaLines: 165,
+            confidence: 'high',
+            rationale: 'Hook MCP estimated cache write.',
+          },
+        ],
+      },
+    });
+    assert.equal(rendered.result.isError, undefined);
+    const body = JSON.parse(rendered.result.content[0].text);
+    assert.equal(body.ok, true);
+    assert.equal(body.epistemicLabel, 'inferred');
+    assert.equal(body.summaryStats.placedHollowBuildings, 2);
+    return body;
+  } finally {
+    child.kill();
+  }
 }
 
 async function main() {
@@ -158,6 +250,15 @@ async function main() {
     assert.ok(Math.abs(camAfterMid.cameraYaw - camAfterPan.cameraYaw) > 0.3, 'Middle-drag must rotate camera yaw');
     await page.evaluate(`document.getElementById('btn-cam-reset').click()`);
 
+    // Verify Solid Cuboid Back-Face Culling at ISO oblique angle (-pi/4) zoomed into city blocks (no empty/transparent walls!).
+    await page.evaluate(`document.querySelector('button[data-cam="iso"]').click()`);
+    await sleep(200);
+    await page.evaluate(`document.getElementById('btn-zoom-in').click(); document.getElementById('btn-zoom-in').click();`);
+    await sleep(200);
+    await snapShot('13-solid-cuboids-iso-check.png');
+    await page.evaluate(`document.querySelector('button[data-cam="civ"]').click(); document.getElementById('btn-cam-reset').click();`);
+    await sleep(150);
+
     // Jump directly to core/engine/src/commit.rs:328 (shows live outgoing + incoming import arcs + Inspect Source Window!) and pin it.
     await page.evaluate(`(() => {
       const inp = document.getElementById('jump-input');
@@ -169,9 +270,11 @@ async function main() {
     assert.equal(insCodeTarget, '328', 'Inspect tab Source Window must highlight jumped line 328');
     await snapShot('09-selected-building-links.png');
 
-    // Test Timelapse scrubber (2026-11-21 -> 2026-12-06 -> exit back to Live HEAD).
+    // Test Timelapse scrubber with Fixed Grid Lock (2026-11-21 -> 2026-12-06 -> 2026-12-12):
+    // assert 100% consistent bounds, roadCount, and existing building coordinates across ALL timespans!
     await page.evaluate(`document.getElementById('toggle-timelapse').click()`);
     await sleep(300);
+    const stTlDay0 = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
     await page.evaluate(`(() => {
       const sl = document.getElementById('tl-slider');
       sl.value = '7';
@@ -182,9 +285,49 @@ async function main() {
     assert.equal(stTl.timelapseOpen, true);
     assert.equal(stTl.timelapseFrame, '2026-12-06');
     assert.ok(stTl.totalBuildings < 158, `Mid-history frame should have fewer buildings than HEAD (${stTl.totalBuildings})`);
+    assert.deepEqual(stTlDay0.bounds, stTl.bounds, 'Fixed timelapse grid bounds must NOT shift between Day 0 and Day 7');
+    assert.equal(stTlDay0.roadCount, stTl.roadCount, 'Fixed timelapse road network must NOT shift between Day 0 and Day 7');
     await snapShot('10-timelapse-mid-history.png');
+    await page.evaluate(`(() => {
+      const sl = document.getElementById('tl-slider');
+      sl.value = '13';
+      sl.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(500);
+    const stTlLast = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.deepEqual(stTl.bounds, stTlLast.bounds, 'Fixed timelapse grid bounds must NOT shift between Day 7 and HEAD');
+    assert.equal(stTl.roadCount, stTlLast.roadCount, 'Fixed timelapse road count must stay locked across all frames');
+    assert.deepEqual(
+      [stTl.sampleCoords['core/engine/src/commit.rs'].x, stTl.sampleCoords['core/engine/src/commit.rs'].z],
+      [stTlLast.sampleCoords['core/engine/src/commit.rs'].x, stTlLast.sampleCoords['core/engine/src/commit.rs'].z],
+      'Existing building (x,z) must NEVER slide during timelapse',
+    );
     await page.evaluate(`document.getElementById('tl-exit').click()`);
     await sleep(500);
+
+    // Test MCP Stdio -> Live SSE Hollow Wireframe Outlines Push + Preset Hollow Outlines (Light & Dark)!
+    const mcpRes = await verifyMcpStdio(baseUrl);
+    await sleep(450);
+    const stMcpProp = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.equal(stMcpProp.activeProposalTitle, 'MCP Stdio Live Hollow Estimate');
+    assert.equal(stMcpProp.activeProposalHollowCount, 2);
+
+    // Activate Preset 1 (In-Progress Provenance + commit.rs/journal.rs hollow crowns) in ISO for crystal-clear 3D hollow inspection!
+    await page.evaluate(`document.querySelector('button[data-cam="iso"]').click()`);
+    await page.evaluate(`document.querySelector('button[data-prop-id="preset:prop:provenance-in-progress"]').click()`);
+    await sleep(350);
+    const stProp1 = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.equal(stProp1.activeProposalHollowCount, 4);
+    await snapShot('14-proposed-hollow-light.png');
+
+    await page.evaluate(`document.getElementById('toggle-theme').click()`);
+    await page.evaluate(`document.querySelector('button[data-prop-id="preset:prop:hybrid-retrieval-and-wal"]').click()`);
+    await sleep(350);
+    await snapShot('15-proposed-hollow-dark.png');
+
+    // Clear proposal & restore light Civ view for remaining checks.
+    await page.evaluate(`document.getElementById('btn-prop-clear').click(); document.getElementById('toggle-theme').click(); document.querySelector('button[data-cam="civ"]').click();`);
+    await sleep(250);
 
     // Re-jump commit.rs and pin it for topology comparison checks.
     await page.evaluate(`(() => {

@@ -34,7 +34,15 @@ const LIGHT_THEME = {
   storyInferred: "#b8621b",
   storySameFile: "#6d3be6",
   hatchLight: "rgba(255, 255, 255, 0.34)",
-  hatchDark: "rgba(30, 36, 42, 0.34)"
+  hatchDark: "rgba(30, 36, 42, 0.34)",
+  reservedFutureFill: "rgba(222, 215, 202, 0.34)",
+  reservedFutureStroke: "rgba(155, 145, 128, 0.42)",
+  propProposedStroke: "#0d84a6",
+  propProposedFill: "rgba(13, 132, 166, 0.085)",
+  propProposedBack: "rgba(13, 132, 166, 0.30)",
+  propProgressStroke: "#c77416",
+  propProgressFill: "rgba(199, 116, 22, 0.095)",
+  propProgressBack: "rgba(199, 116, 22, 0.32)"
 };
 
 const DARK_THEME = {
@@ -73,7 +81,15 @@ const DARK_THEME = {
   storyInferred: "#f3c56f",
   storySameFile: "#b98eff",
   hatchLight: "rgba(255, 255, 255, 0.24)",
-  hatchDark: "rgba(7, 16, 18, 0.55)"
+  hatchDark: "rgba(7, 16, 18, 0.55)",
+  reservedFutureFill: "rgba(16, 33, 38, 0.34)",
+  reservedFutureStroke: "rgba(56, 88, 96, 0.42)",
+  propProposedStroke: "#5de2f5",
+  propProposedFill: "rgba(93, 226, 245, 0.085)",
+  propProposedBack: "rgba(93, 226, 245, 0.28)",
+  propProgressStroke: "#f5bc5b",
+  propProgressFill: "rgba(245, 188, 91, 0.095)",
+  propProgressBack: "rgba(245, 188, 91, 0.30)"
 };
 
 function parseHex(hex) {
@@ -328,10 +344,139 @@ export class CityCanvasRenderer {
     ctx.restore();
   }
 
+  /**
+   * Renders an unmistakable hollow 3D wireframe cuboid for proposed or
+   * in-progress estimated work (RFC9-40, RFC9-42, VIS-2): back edges faint
+   * dashed for see-through depth, ultra-light glass tint on front panes,
+   * crisp dashed front wireframe + CAD vertex nodes — never solid, never green.
+   */
+  drawHollowBox(hb, camera, tokens, isSelected) {
+    const ctx = this.ctx;
+    const isProg = hb.workState === "in-progress";
+    const stroke = isSelected ? tokens.focusRing : isProg ? tokens.propProgressStroke : tokens.propProposedStroke;
+    const fill = isProg ? tokens.propProgressFill : tokens.propProposedFill;
+    const backStroke = isProg ? tokens.propProgressBack : tokens.propProposedBack;
+    const dash = isProg ? [4, 2.5] : [6, 3.5];
+
+    const b0 = this.projectPoint(hb.x, hb.baseY, hb.z, camera);
+    const b1 = this.projectPoint(hb.x + hb.width, hb.baseY, hb.z, camera);
+    const b2 = this.projectPoint(hb.x + hb.width, hb.baseY, hb.z + hb.depth, camera);
+    const b3 = this.projectPoint(hb.x, hb.baseY, hb.z + hb.depth, camera);
+    const t0 = this.projectPoint(hb.x, hb.topY, hb.z, camera);
+    const t1 = this.projectPoint(hb.x + hb.width, hb.topY, hb.z, camera);
+    const t2 = this.projectPoint(hb.x + hb.width, hb.topY, hb.z + hb.depth, camera);
+    const t3 = this.projectPoint(hb.x, hb.topY, hb.z + hb.depth, camera);
+
+    const isFront = (p0, p1, p3) =>
+      (p1.x - p0.x) * (p3.y - p0.y) - (p1.y - p0.y) * (p3.x - p0.x) < -1e-4;
+
+    const walls = [
+      { pts: [b3, b2, t2, t3], edges: [[b3, b2], [b2, t2], [t2, t3], [t3, b3]] }, // +Z
+      { pts: [b1, b0, t0, t1], edges: [[b1, b0], [b0, t0], [t0, t1], [t1, b1]] }, // -Z
+      { pts: [b2, b1, t1, t2], edges: [[b2, b1], [b1, t1], [t1, t2], [t2, b2]] }, // +X
+      { pts: [b0, b3, t3, t0], edges: [[b0, b3], [b3, t3], [t3, t0], [t0, b0]] }  // -X
+    ];
+    const frontWalls = [];
+    const backWalls = [];
+    for (const w of walls) {
+      if (isFront(w.pts[0], w.pts[1], w.pts[3])) frontWalls.push(w);
+      else backWalls.push(w);
+    }
+
+    // 1. Back hidden wireframe edges (faint dashed interior ribs).
+    ctx.save();
+    ctx.strokeStyle = backStroke;
+    ctx.lineWidth = 1.0;
+    ctx.setLineDash([3, 3.5]);
+    ctx.beginPath();
+    for (const bw of backWalls) {
+      for (const [pA, pB] of bw.edges) {
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. Ultra-light translucent glass tint on front panes + roof (always clearly hollow!).
+    for (const fw of frontWalls) {
+      this.drawPoly(fw.pts, fill, null);
+    }
+    this.drawPoly([t0, t1, t2, t3], fill, null);
+
+    // 3. Subtle diagonal blueprint construction X-hairline on the largest front wall.
+    if (frontWalls.length > 0 && hb.topY - hb.baseY >= 0.8) {
+      const fw = frontWalls[0];
+      ctx.save();
+      ctx.strokeStyle = backStroke;
+      ctx.lineWidth = 0.8;
+      ctx.setLineDash([2, 3]);
+      ctx.beginPath();
+      ctx.moveTo(fw.pts[0].x, fw.pts[0].y);
+      ctx.lineTo(fw.pts[2].x, fw.pts[2].y);
+      ctx.moveTo(fw.pts[1].x, fw.pts[1].y);
+      ctx.lineTo(fw.pts[3].x, fw.pts[3].y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Crisp dashed front wireframe edges + roof outline + transition collar seam.
+    ctx.save();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = isSelected ? 2.6 : 1.75;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    for (const fw of frontWalls) {
+      for (const [pA, pB] of fw.edges) {
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+      }
+    }
+    // Roof wireframe perimeter
+    ctx.moveTo(t0.x, t0.y);
+    ctx.lineTo(t1.x, t1.y);
+    ctx.lineTo(t2.x, t2.y);
+    ctx.lineTo(t3.x, t3.y);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    // Collar ring at baseY for modify-file extensions separating Observed solid below from Estimated hollow above.
+    if (hb.kind === "modify-file") {
+      this.drawPoly([b0, b1, b2, b3], null, stroke, isSelected ? 2.4 : 1.6);
+    }
+
+    // CAD wireframe vertex nodes at the 4 top corners.
+    ctx.save();
+    ctx.fillStyle = stroke;
+    for (const corner of [t0, t1, t2, t3]) {
+      ctx.beginPath();
+      ctx.arc(corner.x, corner.y, isSelected ? 2.8 : 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    const hull = [b0, b1, b2, b3, t0, t1, t2, t3];
+    const minPx = Math.min(...hull.map((p) => p.x));
+    const maxPx = Math.max(...hull.map((p) => p.x));
+    const minPy = Math.min(...hull.map((p) => p.y));
+    const maxPy = Math.max(...hull.map((p) => p.y));
+    this.hitPolys.push({
+      kind: "proposal-item",
+      id: hb.id,
+      pts: [
+        { x: minPx, y: minPy },
+        { x: maxPx, y: minPy },
+        { x: maxPx, y: maxPy },
+        { x: minPx, y: maxPy }
+      ]
+    });
+  }
+
   render(state) {
     this.resize();
     const ctx = this.ctx;
-    const { projection, camera, theme, activeStory } = state;
+    const { projection, camera, theme, activeStory, activeProposal = null } = state;
     const linkMode = state.linkMode || "selected";
     const tokens = theme === "dark" ? DARK_THEME : LIGHT_THEME;
     this.hitPolys = [];
@@ -418,15 +563,22 @@ export class CityCanvasRenderer {
         this.projectPoint(d.x, 0.03, d.z + d.depth, camera)
       ];
       const isSelected = state.selectedDistrictId === d.id;
-      const fill = d.kind === "unmapped" ? tokens.apronUnmappedFill
+      const isFuture = d.reservedFuture === true;
+      const fill = isFuture ? tokens.reservedFutureFill
+        : d.kind === "unmapped" ? tokens.apronUnmappedFill
         : d.kind === "docs" ? tokens.apronDocFill
         : d.kind === "vault" ? tokens.apronVaultFill
         : d.kind === "shared" ? tokens.apronSharedFill
         : tokens.apronFill;
-      const stroke = isSelected ? tokens.focusRing : d.kind === "unmapped" ? tokens.apronUnmappedStroke : tokens.apronStroke;
-      const dash = d.kind === "unmapped" || d.annexOf !== null ? [6, 4] : void 0;
-      this.drawPoly(pts, fill, stroke, isSelected ? 2.2 : d.kind === "unmapped" ? 1.8 : 1.1, dash);
-      this.hitPolys.push({ kind: "district", id: d.id, pts });
+      const stroke = isSelected ? tokens.focusRing
+        : isFuture ? tokens.reservedFutureStroke
+        : d.kind === "unmapped" ? tokens.apronUnmappedStroke
+        : tokens.apronStroke;
+      const dash = isFuture ? [5, 5] : d.kind === "unmapped" || d.annexOf !== null ? [6, 4] : void 0;
+      this.drawPoly(pts, fill, stroke, isSelected ? 2.2 : isFuture ? 0.9 : d.kind === "unmapped" ? 1.8 : 1.1, dash);
+      if (!isFuture) {
+        this.hitPolys.push({ kind: "district", id: d.id, pts });
+      }
 
       // RFC9-39: Vacant unbuilt capabilities render an explicit hatched foundation pad
       // placed in the NEXT FREE parcel slot so it never sits underneath spec.md/README.md!
@@ -472,6 +624,22 @@ export class CityCanvasRenderer {
       this.drawPoly(pts, tokens.collector, null);
     }
 
+    // 4b. Proposed / In-Progress Wireframe District Pads (RFC9-40, RFC9-42).
+    if (activeProposal !== null && activeProposal.wireframeDistricts.length > 0) {
+      for (const wf of activeProposal.wireframeDistricts) {
+        const isProg = wf.workState === "in-progress";
+        const wfStroke = isProg ? tokens.propProgressStroke : tokens.propProposedStroke;
+        const wfFill = isProg ? tokens.propProgressFill : tokens.propProposedFill;
+        const pts = [
+          this.projectPoint(wf.x, 0.045, wf.z, camera),
+          this.projectPoint(wf.x + wf.width, 0.045, wf.z, camera),
+          this.projectPoint(wf.x + wf.width, 0.045, wf.z + wf.depth, camera),
+          this.projectPoint(wf.x, 0.045, wf.z + wf.depth, camera)
+        ];
+        this.drawPoly(pts, wfFill, wfStroke, 1.9, isProg ? [5, 3] : [7, 4]);
+      }
+    }
+
     // 5. Compute Spotlight sets (Story Spotlight OR Selected-Building Link Spotlight).
     const storyBuildingIds = new Set();
     const storyStepsByBuilding = new Map();
@@ -512,23 +680,51 @@ export class CityCanvasRenderer {
       state.selectedBuildingId !== null &&
       linkConnectedIds.size > 1;
 
-    // 6. Interpolate building coordinates during labelled topology/timelapse morph.
+    // 6. Interpolate building coordinates during labelled topology/timelapse morph,
+    // and merge standalone hollow proposed outlines into unified painter's depth order!
     const morphT = state.morph ? easeOutCubic(state.morph.progress) : 1;
-    const resolvedBuildings = projection.buildings.map((b) => {
+    const crownsByTargetId = new Map();
+    const standaloneHollows = [];
+    if (activeProposal !== null) {
+      for (const hb of activeProposal.hollowBuildings) {
+        if (hb.status !== "placed") continue;
+        if (hb.kind === "modify-file" && hb.targetBuildingId) {
+          const list = crownsByTargetId.get(hb.targetBuildingId);
+          if (list) list.push(hb);
+          else crownsByTargetId.set(hb.targetBuildingId, [hb]);
+        } else {
+          standaloneHollows.push(hb);
+        }
+      }
+    }
+
+    const renderQueue = projection.buildings.map((b) => {
       const prev = state.morph?.fromPositions.get(b.fileId);
       const x = prev ? prev.x + (b.x - prev.x) * morphT : b.x;
       const z = prev ? prev.z + (b.z - prev.z) * morphT : b.z;
       const height = prev ? prev.height + (b.height - prev.height) * morphT : b.height;
       const centerDepth = this.projectPoint(x + b.width * 0.5, 0, z + b.depth * 0.5, camera).depth;
-      return { b, x, z, height, centerDepth };
+      return { kind: "solid", b, x, z, height, centerDepth };
     });
-    resolvedBuildings.sort((a, b) => a.centerDepth - b.centerDepth);
+    for (const hb of standaloneHollows) {
+      const centerDepth = this.projectPoint(hb.x + hb.width * 0.5, 0, hb.z + hb.depth * 0.5, camera).depth;
+      renderQueue.push({ kind: "hollow", hb, centerDepth });
+    }
+    renderQueue.sort((a, b) => a.centerDepth - b.centerDepth);
 
     const renderedPosById = new Map();
-    const camDirX = -Math.sin(camera.yaw);
-    const camDirZ = Math.cos(camera.yaw);
+    // Exact 2D screen-space back-face test for outward-oriented side quads [p0, p1, p2, p3]:
+    // works identically across all 360° yaw angles, pitches, and perspective/orthographic cameras.
+    const isSideFrontFacing = (p0, p1, p3) =>
+      (p1.x - p0.x) * (p3.y - p0.y) - (p1.y - p0.y) * (p3.x - p0.x) < -1e-4;
 
-    for (const item of resolvedBuildings) {
+    for (const item of renderQueue) {
+      if (item.kind === "hollow") {
+        const hb = item.hb;
+        renderedPosById.set(hb.id, { x: hb.x, z: hb.z, w: hb.width, d: hb.depth, h: hb.topY, districtId: hb.districtId });
+        this.drawHollowBox(hb, camera, tokens, state.selectedProposalItemId === hb.id);
+        continue;
+      }
       const { b, x, z, height } = item;
       renderedPosById.set(b.id, { x, z, w: b.width, d: b.depth, h: height, districtId: b.districtId });
 
@@ -566,18 +762,22 @@ export class CityCanvasRenderer {
       const t3 = this.projectPoint(x, height + 0.05, z + b.depth, camera);
 
       const topColor = shadeHex(baseHex, theme === "dark" ? 1.12 : 1.08, desat);
-      const sunlitSide = shadeHex(baseHex, theme === "dark" ? 0.88 : 0.90, desat);
-      const shadedSide = shadeHex(baseHex, theme === "dark" ? 0.68 : 0.74, desat);
+      const sideSouth = shadeHex(baseHex, theme === "dark" ? 0.90 : 0.93, desat); // +Z
+      const sideWest = shadeHex(baseHex, theme === "dark" ? 0.80 : 0.84, desat);  // -X
+      const sideEast = shadeHex(baseHex, theme === "dark" ? 0.72 : 0.78, desat);  // +X
+      const sideNorth = shadeHex(baseHex, theme === "dark" ? 0.66 : 0.72, desat); // -Z
       const edgeStroke = isSelected ? tokens.focusRing : isPinned ? tokens.pinRing : isHovered ? tokens.focusRing : shadeHex(baseHex, theme === "dark" ? 0.52 : 0.62, desat);
       const strokeW = isSelected || isPinned ? 2.1 : isHovered ? 1.6 : 0.75;
 
-      const faces = [];
-      if (camDirZ >= 0) faces.push({ pts: [b3, b2, t2, t3], fill: sunlitSide });
-      else faces.push({ pts: [b0, b1, t1, t0], fill: sunlitSide });
-      if (camDirX >= 0) faces.push({ pts: [b1, b2, t2, t1], fill: shadedSide });
-      else faces.push({ pts: [b0, b3, t3, t0], fill: shadedSide });
-
-      for (const face of faces) {
+      // All 4 outward-oriented vertical walls; cull strictly by projected screen-space winding.
+      const candidateFaces = [
+        { pts: [b3, b2, t2, t3], fill: sideSouth }, // +Z
+        { pts: [b1, b0, t0, t1], fill: sideNorth }, // -Z
+        { pts: [b2, b1, t1, t2], fill: sideEast },  // +X
+        { pts: [b0, b3, t3, t0], fill: sideWest }   // -X
+      ];
+      for (const face of candidateFaces) {
+        if (!isSideFrontFacing(face.pts[0], face.pts[1], face.pts[3])) continue;
         this.drawPoly(face.pts, face.fill, edgeStroke, strokeW * 0.85);
         if (b.epistemicLabel === "unknown" || b.heightUnknown || b.colorUnknown) {
           this.drawHatchPolygon(face.pts, tokens.hatchDark, 5.5);
@@ -593,19 +793,30 @@ export class CityCanvasRenderer {
       const isCivic = b.resourceKind === "doc" || b.resourceKind === "spec" || b.resourceKind === "ontology";
       const isVault = b.resourceKind === "vault";
       if (isCivic || isVault) {
-        const inset = 0.2;
-        const r0 = this.projectPoint(x + inset, height + 0.16, z + inset, camera);
-        const r1 = this.projectPoint(x + b.width - inset, height + 0.16, z + inset, camera);
-        const r2 = this.projectPoint(x + b.width - inset, height + 0.16, z + b.depth - inset, camera);
-        const r3 = this.projectPoint(x + inset, height + 0.16, z + b.depth - inset, camera);
-        this.drawPoly([r0, r1, r2, r3], shadeHex(baseHex, 1.18, desat), edgeStroke, 0.85);
+        // Flush architectural inset roof detail (zero floating gap at oblique angles).
+        const inset = 0.22;
+        const r0 = this.projectPoint(x + inset, height + 0.055, z + inset, camera);
+        const r1 = this.projectPoint(x + b.width - inset, height + 0.055, z + inset, camera);
+        const r2 = this.projectPoint(x + b.width - inset, height + 0.055, z + b.depth - inset, camera);
+        const r3 = this.projectPoint(x + inset, height + 0.055, z + b.depth - inset, camera);
+        this.drawPoly([r0, r1, r2, r3], shadeHex(baseHex, 1.18, desat), edgeStroke, 0.8);
       } else if (height >= 4.2 && !b.heightUnknown) {
         const inset = 0.24;
-        const c0 = this.projectPoint(x + inset, height + 0.28, z + inset, camera);
-        const c1 = this.projectPoint(x + b.width - inset, height + 0.28, z + inset, camera);
-        const c2 = this.projectPoint(x + b.width - inset, height + 0.28, z + b.depth - inset, camera);
-        const c3 = this.projectPoint(x + inset, height + 0.28, z + b.depth - inset, camera);
+        const c0 = this.projectPoint(x + inset, height + 0.055, z + inset, camera);
+        const c1 = this.projectPoint(x + b.width - inset, height + 0.055, z + inset, camera);
+        const c2 = this.projectPoint(x + b.width - inset, height + 0.055, z + b.depth - inset, camera);
+        const c3 = this.projectPoint(x + inset, height + 0.055, z + b.depth - inset, camera);
         this.drawPoly([c0, c1, c2, c3], shadeHex(baseHex, 1.16, desat), edgeStroke, 0.7);
+      }
+
+      // Draw any attached modify-file hollow outline crown/sleeve cleanly atop this solid building!
+      const attachedCrowns = crownsByTargetId.get(b.id);
+      if (attachedCrowns) {
+        for (const crown of attachedCrowns) {
+          const syncedCrown = { ...crown, x, z, width: b.width, depth: b.depth };
+          renderedPosById.set(crown.id, { x, z, w: b.width, d: b.depth, h: syncedCrown.topY, districtId: b.districtId });
+          this.drawHollowBox(syncedCrown, camera, tokens, state.selectedProposalItemId === crown.id);
+        }
       }
 
       // Base ring for Selected / Pinned / Timelapse Delta (Added or Modified on this day).
@@ -782,6 +993,24 @@ export class CityCanvasRenderer {
       }
     }
 
+    // 9b. Estimated Blueprint Dependency Arcs for Proposed / In-Progress Work (Inferred).
+    if (activeProposal !== null && activeProposal.estimatedLinks.length > 0) {
+      const linkColor = activeProposal.workState === "in-progress" ? tokens.propProgressStroke : tokens.propProposedStroke;
+      for (const link of activeProposal.estimatedLinks) {
+        const fromPos = renderedPosById.get(link.fromId);
+        const toPos = renderedPosById.get(link.toId);
+        if (!fromPos || !toPos) continue;
+        this.drawElevatedArc(fromPos, toPos, camera, {
+          color: linkColor,
+          width: 1.7,
+          dash: [5, 4],
+          chevron: true,
+          chevronSize: 5.5,
+          liftBase: 2.2
+        });
+      }
+    }
+
     // 10. Priority-ranked 2D screen-space labels with greedy AABB collision avoidance.
     const placedBoxes = [];
     const collides = (box) => placedBoxes.some((o) => box.x < o.x + o.w + 4 && box.x + box.w + 4 > o.x && box.y < o.y + o.h + 3 && box.y + box.h + 3 > o.y);
@@ -809,11 +1038,13 @@ export class CityCanvasRenderer {
       ctx.save();
       ctx.fillStyle = opts.bg;
       ctx.strokeStyle = opts.border;
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = opts.dash ? 1.5 : 1.25;
+      if (opts.dash) ctx.setLineDash(opts.dash);
       ctx.beginPath();
       ctx.roundRect(box.x, box.y, box.w, box.h, 5);
       ctx.fill();
       ctx.stroke();
+      ctx.setLineDash([]);
       ctx.fillStyle = opts.fg;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -821,6 +1052,44 @@ export class CityCanvasRenderer {
       ctx.restore();
       return true;
     };
+
+    // Priority 1b: Active Proposed / In-Progress Hollow Work Labels (RFC9-40).
+    if (activeProposal !== null) {
+      for (const hb of activeProposal.hollowBuildings) {
+        if (hb.status !== "placed") continue;
+        const pos = renderedPosById.get(hb.id);
+        if (!pos) continue;
+        const isSelProp = state.selectedProposalItemId === hb.id;
+        const isProg = hb.workState === "in-progress";
+        const accent = isSelProp ? tokens.focusRing : isProg ? tokens.propProgressStroke : tokens.propProposedStroke;
+        const top = this.projectPoint(pos.x + pos.w * 0.5, hb.topY + 0.4, pos.z + pos.d * 0.5, camera);
+        const tag = hb.kind === "modify-file"
+          ? `${hb.label} (est)`
+          : `~${hb.estimatedLines ?? "?"}L · ${hb.label}`;
+        drawPill(top.x, top.y - 12, tag, {
+          bg: tokens.labelBg,
+          fg: accent,
+          border: accent,
+          dash: [4, 2.5],
+          font: "700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace",
+          force: isSelProp,
+          pinTo: top
+        });
+      }
+      for (const wf of activeProposal.wireframeDistricts) {
+        if (wf.isExistingVacant) continue;
+        const isProg = wf.workState === "in-progress";
+        const accent = isProg ? tokens.propProgressStroke : tokens.propProposedStroke;
+        const anchor = this.projectPoint(wf.x + wf.width * 0.5, 0.2, wf.z + wf.depth + 0.35, camera);
+        drawPill(anchor.x, anchor.y, wf.label, {
+          bg: tokens.labelBg,
+          fg: accent,
+          border: accent,
+          dash: [5, 3],
+          font: "700 10.5px ui-sans-serif, system-ui, -apple-system, sans-serif"
+        });
+      }
+    }
 
     // Priority 1: Active Story Beacons.
     if (activeStory !== null) {
@@ -877,10 +1146,12 @@ export class CityCanvasRenderer {
       });
     }
 
-    const districtLabelOrder = [...projection.districts].sort((a, b) => {
-      const score = (d) => d.kind === "unmapped" ? 1000 : d.vacantSpec ? 10 : d.buildingCount;
-      return score(b) - score(a);
-    });
+    const districtLabelOrder = [...projection.districts]
+      .filter((d) => d.reservedFuture !== true)
+      .sort((a, b) => {
+        const score = (d) => d.kind === "unmapped" ? 1000 : d.vacantSpec ? 10 : d.buildingCount;
+        return score(b) - score(a);
+      });
     for (const d of districtLabelOrder) {
       const anchor = this.projectPoint(d.x + d.width * 0.5, 0.2, d.z + d.depth + 0.35, camera);
       const labelText = d.vacantSpec ? `${d.label} · ? 0 code`

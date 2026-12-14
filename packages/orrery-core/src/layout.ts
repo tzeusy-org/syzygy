@@ -11,6 +11,9 @@ import type {
   CityTableRow,
   CohortDispersionBucket,
   EpistemicLabel,
+  FixedGridBuildingSlot,
+  FixedGridDistrictSlot,
+  FixedGridLock,
   HomeLensId,
   LayoutBaseline,
   LayoutBaselineEntry,
@@ -119,6 +122,12 @@ function districtFootprintFor(count: number, headroom: boolean): { cols: number;
   };
 }
 
+export function scaleLocHeightValue(lineCount: number): number {
+  const safe = Math.max(0, Number.isFinite(lineCount) ? lineCount : 0);
+  const normalized = Math.log1p(safe) / Math.log1p(1200);
+  return round3(1.0 + Math.min(1.35, normalized) * 7.8);
+}
+
 function scaleLocHeight(file: OrrerySnapshotFile): { readonly height: number; readonly unknown: boolean } {
   if (file.resourceKind === 'vault') {
     const members = Math.max(1, file.vaultMemberCount ?? 1);
@@ -132,9 +141,7 @@ function scaleLocHeight(file: OrrerySnapshotFile): { readonly height: number; re
     return { height: round3(h), unknown: false };
   }
   // Log-linear tower heights: 30 LOC ~1.5u, 250 LOC ~4.0u, 1200+ LOC ~9.0u.
-  const normalized = Math.log1p(file.lineCount) / Math.log1p(1200);
-  const h = 1.0 + Math.min(1.35, normalized) * 7.8;
-  return { height: round3(h), unknown: false };
+  return { height: scaleLocHeightValue(file.lineCount), unknown: false };
 }
 
 function scaleMaturityHeight(
@@ -1077,6 +1084,7 @@ interface PlacedDistrict {
   readonly x: number;
   readonly z: number;
   readonly orderedMembers: readonly DistrictMember[];
+  readonly reservedFuture?: boolean;
 }
 
 function rectsHaveArterialContact(
@@ -1398,6 +1406,308 @@ function placeCorridorMaturityDistricts(specs: readonly DistrictSpec[]): readonl
   return placed;
 }
 
+export function captureFixedGridLock(
+  projection: CityProjection,
+  options?: { readonly lockBuildingSlots?: boolean },
+): FixedGridLock {
+  const lockBuildingSlots =
+    options?.lockBuildingSlots ?? (projection.viewId === 'home-capability' || projection.viewId === 'directory-anatomy');
+  const districts: FixedGridDistrictSlot[] = projection.districts.map((d) => {
+    let rows = 1;
+    while (round3(gridExtent(rows + 1) + DISTRICT_PAD * 2) <= d.depth + 0.001) {
+      rows += 1;
+    }
+    return {
+      id: d.id,
+      label: d.label,
+      kind: d.kind,
+      capabilityId: d.capabilityId,
+      annexOf: d.annexOf,
+      x: d.x,
+      z: d.z,
+      width: d.width,
+      depth: d.depth,
+      cols: d.cols,
+      rows,
+      placementNote: d.placementNote,
+    };
+  });
+  const buildingSlots: FixedGridBuildingSlot[] = lockBuildingSlots
+    ? projection.buildings.map((b) => ({
+        fileId: b.fileId,
+        districtId: b.districtId,
+        x: b.x,
+        z: b.z,
+        width: b.width,
+        depth: b.depth,
+      }))
+    : [];
+  return {
+    viewId: projection.viewId,
+    bounds: { ...projection.bounds },
+    districts,
+    roads: projection.roads.map((r) => ({ ...r })),
+    buildingSlots,
+    lockBuildingSlots,
+  };
+}
+
+/**
+ * Computes a single consistent fixed grid lock across an entire historical
+ * timelapse sequence so municipal roads, bounds, district parcels, and (for
+ * Home & Directory views) building lots NEVER shift while scrubbing across time.
+ */
+export function captureTimelapseGridLock(
+  snapshots: readonly OrrerySnapshot[],
+  options: Omit<ProjectionOptions, 'fixedGrid'>,
+): FixedGridLock {
+  if (snapshots.length === 0) {
+    throw new Error('captureTimelapseGridLock requires at least one snapshot');
+  }
+  const latest = snapshots[snapshots.length - 1]!;
+  const viewId = options.viewId;
+
+  if (viewId === 'home-capability' || viewId === 'directory-anatomy') {
+    // Union all capabilities and files ever present across the timespan (latest metadata wins)
+    // so every district and every file reserves one permanent non-shifting lot.
+    const capById = new Map<string, OrreryCapability>();
+    const fileById = new Map<string, OrrerySnapshotFile>();
+    for (const snap of snapshots) {
+      for (const cap of snap.capabilities) capById.set(cap.id, cap);
+      for (const file of snap.files) fileById.set(file.id, file);
+    }
+    const unionSnapshot: OrrerySnapshot = {
+      ...latest,
+      capabilities: [...capById.values()].sort((a, b) => cmp(a.id, b.id)),
+      files: [...fileById.values()].sort((a, b) => cmp(a.path, b.path) || cmp(a.id, b.id)),
+    };
+    const unionProj = projectCity(unionSnapshot, options);
+    return captureFixedGridLock(unionProj, { lockBuildingSlots: true });
+  }
+
+  // Analytical views (LOC, Maturity, Imports): buildings legitimately migrate across bands
+  // over time, so lock the district boxes, roads, and bounds to the max-population envelope.
+  const latestProj = projectCity(latest, options);
+  const peakCountByDistrict = new Map<string, number>();
+  const sampleDistrictById = new Map<string, CityDistrict>();
+  for (const d of latestProj.districts) {
+    peakCountByDistrict.set(d.id, d.buildingCount);
+    sampleDistrictById.set(d.id, d);
+  }
+  for (let i = 0; i < snapshots.length - 1; i += 1) {
+    const p = projectCity(snapshots[i]!, options);
+    for (const d of p.districts) {
+      const prev = peakCountByDistrict.get(d.id) ?? 0;
+      if (d.buildingCount > prev) peakCountByDistrict.set(d.id, d.buildingCount);
+      if (!sampleDistrictById.has(d.id)) sampleDistrictById.set(d.id, d);
+    }
+  }
+
+  // Re-pack analytical zones once using peak per-district capacities so boxes never resize or overflow.
+  const orderedIds = [
+    ...latestProj.districts.map((d) => d.id),
+    ...[...sampleDistrictById.keys()].filter((id) => !latestProj.districts.some((d) => d.id === id)).sort(cmp),
+  ];
+  const dummyMember = (idx: number): DistrictMember => ({
+    file: {
+      id: `slot:${idx}`,
+      path: `slot/${idx}`,
+      resourceKind: 'code',
+      language: 'text',
+      lineCount: 1,
+      sizeBytes: 1,
+      commitCount: 0,
+      lastCommitDaysAgo: 0,
+      hasPairedTest: null,
+      testFileCount: null,
+      imports: [],
+      capabilityIds: [],
+    },
+    placementKind: 'analytical-cluster',
+    mappingSource: 'unmapped',
+    epistemicLabel: 'observed',
+    unknownReason: null,
+  });
+  const envelopeSpecs: DistrictSpec[] = orderedIds.map((id) => {
+    const sample = sampleDistrictById.get(id)!;
+    const peak = Math.max(1, peakCountByDistrict.get(id) ?? 1);
+    const members: DistrictMember[] = [];
+    for (let k = 0; k < peak; k += 1) members.push(dummyMember(k));
+    return {
+      id: sample.id,
+      label: sample.label,
+      kind: sample.kind,
+      capabilityId: sample.capabilityId,
+      annexOf: sample.annexOf,
+      vacantSpec: false,
+      placementNote: sample.placementNote,
+      members,
+    };
+  });
+  const placedEnv: readonly PlacedDistrict[] =
+    viewId === 'lines-of-code'
+      ? placeConcentricLocDistricts(envelopeSpecs)
+      : viewId === 'code-maturity'
+        ? placeCorridorMaturityDistricts(envelopeSpecs)
+        : packShelfDistricts(envelopeSpecs, false, 0);
+
+  const envRoads = buildMunicipalRoads(placedEnv);
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let minZ = Number.POSITIVE_INFINITY;
+  let maxZ = Number.NEGATIVE_INFINITY;
+  for (const pd of placedEnv) {
+    minX = Math.min(minX, pd.x);
+    maxX = Math.max(maxX, pd.x + pd.width);
+    minZ = Math.min(minZ, pd.z);
+    maxZ = Math.max(maxZ, pd.z + pd.depth);
+  }
+  if (!Number.isFinite(minX)) {
+    minX = 0;
+    maxX = 10;
+    minZ = 0;
+    maxZ = 10;
+  }
+  return {
+    viewId,
+    bounds: { minX: round3(minX), maxX: round3(maxX), minZ: round3(minZ), maxZ: round3(maxZ) },
+    districts: placedEnv.map((pd) => ({
+      id: pd.spec.id,
+      label: pd.spec.label,
+      kind: pd.spec.kind,
+      capabilityId: pd.spec.capabilityId,
+      annexOf: pd.spec.annexOf,
+      x: pd.x,
+      z: pd.z,
+      width: pd.width,
+      depth: pd.depth,
+      cols: pd.cols,
+      rows: pd.rows,
+      placementNote: pd.spec.placementNote,
+    })),
+    roads: envRoads,
+    buildingSlots: [],
+    lockBuildingSlots: false,
+  };
+}
+
+function buildMunicipalRoads(placedDistricts: readonly PlacedDistrict[]): CityRoad[] {
+  const roads: CityRoad[] = [];
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let minZ = Number.POSITIVE_INFINITY;
+  let maxZ = Number.NEGATIVE_INFINITY;
+
+  for (const pd of placedDistricts) {
+    minX = Math.min(minX, pd.x);
+    maxX = Math.max(maxX, pd.x + pd.width);
+    minZ = Math.min(minZ, pd.z);
+    maxZ = Math.max(maxZ, pd.z + pd.depth);
+
+    for (let c = BLOCK_PARCELS; c < pd.cols; c += BLOCK_PARCELS) {
+      const roadX = round3(pd.x + DISTRICT_PAD + parcelOffset(c) - COLLECTOR_GAP + 0.12);
+      roads.push({
+        id: `road:${pd.spec.id}:col:${c}`,
+        kind: 'collector',
+        x: roadX,
+        z: round3(pd.z + 0.4),
+        width: round3(COLLECTOR_GAP - 0.24),
+        depth: round3(pd.depth - 0.8),
+      });
+    }
+    for (let r = BLOCK_PARCELS; r < pd.rows; r += BLOCK_PARCELS) {
+      const roadZ = round3(pd.z + DISTRICT_PAD + parcelOffset(r) - COLLECTOR_GAP + 0.12);
+      roads.push({
+        id: `road:${pd.spec.id}:row:${r}`,
+        kind: 'collector',
+        x: round3(pd.x + 0.4),
+        z: roadZ,
+        width: round3(pd.width - 0.8),
+        depth: round3(COLLECTOR_GAP - 0.24),
+      });
+    }
+  }
+
+  if (!Number.isFinite(minX)) {
+    minX = 0;
+    maxX = 10;
+    minZ = 0;
+    maxZ = 10;
+  }
+
+  const roadW = round3(AVENUE_GAP - 0.7);
+  const roadInset = 0.35;
+  const overlapsAnyDistrict = (rx: number, rz: number, rw: number, rd: number): boolean =>
+    placedDistricts.some(
+      (d) => rx + 0.05 < d.x + d.width && rx + rw - 0.05 > d.x && rz + 0.05 < d.z + d.depth && rz + rd - 0.05 > d.z,
+    );
+
+  const ringLeft = round3(minX - AVENUE_GAP + roadInset);
+  const ringRight = round3(maxX + roadInset);
+  const ringTop = round3(minZ - AVENUE_GAP + roadInset);
+  const ringBottom = round3(maxZ + roadInset);
+  const ringSpanW = round3(ringRight + roadW - ringLeft);
+  const ringSpanD = round3(ringBottom + roadW - ringTop);
+
+  roads.push(
+    { id: 'road:arterial:ring:n', kind: 'arterial', x: ringLeft, z: ringTop, width: ringSpanW, depth: roadW },
+    { id: 'road:arterial:ring:s', kind: 'arterial', x: ringLeft, z: ringBottom, width: ringSpanW, depth: roadW },
+    { id: 'road:arterial:ring:w', kind: 'arterial', x: ringLeft, z: ringTop, width: roadW, depth: ringSpanD },
+    { id: 'road:arterial:ring:e', kind: 'arterial', x: ringRight, z: ringTop, width: roadW, depth: ringSpanD },
+  );
+
+  const shelves = new Map<number, PlacedDistrict[]>();
+  for (const d of placedDistricts) {
+    const key = round3(d.z);
+    const list = shelves.get(key);
+    if (list !== undefined) list.push(d);
+    else shelves.set(key, [d]);
+  }
+  const sortedShelfZs = [...shelves.keys()].sort((a, b) => a - b);
+
+  for (let i = 0; i < sortedShelfZs.length; i += 1) {
+    const sz = sortedShelfZs[i]!;
+    const row = shelves.get(sz)!.sort((a, b) => a.x - b.x);
+    const rowMaxBottom = Math.max(...row.map((d) => d.z + d.depth));
+
+    if (i > 0) {
+      const hz = round3(sz - AVENUE_GAP + roadInset);
+      if (!overlapsAnyDistrict(ringLeft + roadW, hz, ringSpanW - roadW * 2, roadW)) {
+        roads.push({
+          id: `road:arterial:h:${i}`,
+          kind: 'arterial',
+          x: round3(ringLeft + roadW),
+          z: hz,
+          width: round3(ringSpanW - roadW * 2),
+          depth: roadW,
+        });
+      }
+    }
+
+    for (let j = 1; j < row.length; j += 1) {
+      const prev = row[j - 1]!;
+      const cur = row[j]!;
+      const gap = cur.x - (prev.x + prev.width);
+      if (gap < roadW * 0.5) continue;
+      const vx = round3(prev.x + prev.width + (gap - roadW) * 0.5);
+      const vz = round3(sz - roadInset);
+      const vd = round3(rowMaxBottom - sz + roadInset * 2);
+      if (!overlapsAnyDistrict(vx, sz, roadW, rowMaxBottom - sz)) {
+        roads.push({
+          id: `road:arterial:v:${i}:${j}`,
+          kind: 'arterial',
+          x: vx,
+          z: vz,
+          width: roadW,
+          depth: vd,
+        });
+      }
+    }
+  }
+
+  return roads;
+}
+
 export function captureLayoutBaseline(projection: CityProjection): LayoutBaseline {
   if (!projection.isHomeGeography) {
     throw new Error('RFC9-14(a): layout baselines may only be captured from home geography');
@@ -1540,24 +1850,81 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
     districtSpecs = buildImportClusterDistricts(files, adjacency);
   }
 
-  const placedDistricts: readonly PlacedDistrict[] =
-    viewId === 'home-capability'
-      ? placeHomeDistricts(districtSpecs, snapshot.capabilities, options.layoutBaseline)
-      : viewId === 'lines-of-code'
-        ? placeConcentricLocDistricts(districtSpecs)
-        : viewId === 'code-maturity'
-          ? placeCorridorMaturityDistricts(districtSpecs)
-          : packShelfDistricts(districtSpecs, false, 0);
+  const activeFixedGrid = options.fixedGrid !== undefined && options.fixedGrid.viewId === viewId ? options.fixedGrid : undefined;
+  let placedDistricts: readonly PlacedDistrict[];
+  if (activeFixedGrid !== undefined) {
+    const specById = new Map(districtSpecs.map((s) => [s.id, s]));
+    const lockedPlaced: PlacedDistrict[] = [];
+    const consumedIds = new Set<string>();
+    for (const slot of activeFixedGrid.districts) {
+      const spec = specById.get(slot.id);
+      if (spec !== undefined) {
+        consumedIds.add(slot.id);
+        lockedPlaced.push({
+          spec,
+          cols: slot.cols,
+          rows: slot.rows,
+          width: slot.width,
+          depth: slot.depth,
+          x: slot.x,
+          z: slot.z,
+          orderedMembers: spec.members,
+        });
+      } else {
+        // Reserve future/unborn district footprint so roads and neighbors never shift across timelapse frames.
+        lockedPlaced.push({
+          spec: {
+            id: slot.id,
+            label: slot.label,
+            kind: slot.kind,
+            capabilityId: slot.capabilityId,
+            annexOf: slot.annexOf,
+            vacantSpec: false,
+            placementNote: `Reserved parcel — not yet created at revision ${snapshot.evaluation.snapshotRevision}.`,
+            members: [],
+          },
+          cols: slot.cols,
+          rows: slot.rows,
+          width: slot.width,
+          depth: slot.depth,
+          x: slot.x,
+          z: slot.z,
+          orderedMembers: [],
+          reservedFuture: true,
+        });
+      }
+    }
+    const extraSpecs = districtSpecs.filter((s) => !consumedIds.has(s.id));
+    if (extraSpecs.length > 0) {
+      const startZ = round3(activeFixedGrid.bounds.maxZ + AVENUE_GAP);
+      const targetW = Math.max(24, round3(activeFixedGrid.bounds.maxX - activeFixedGrid.bounds.minX));
+      lockedPlaced.push(...packShelfDistricts(extraSpecs, false, startZ, targetW));
+    }
+    placedDistricts = lockedPlaced;
+  } else {
+    placedDistricts =
+      viewId === 'home-capability'
+        ? placeHomeDistricts(districtSpecs, snapshot.capabilities, options.layoutBaseline)
+        : viewId === 'lines-of-code'
+          ? placeConcentricLocDistricts(districtSpecs)
+          : viewId === 'code-maturity'
+            ? placeCorridorMaturityDistricts(districtSpecs)
+            : packShelfDistricts(districtSpecs, false, 0);
+  }
+
+  const lockedSlotByFileId =
+    activeFixedGrid !== undefined && activeFixedGrid.lockBuildingSlots
+      ? new Map(activeFixedGrid.buildingSlots.map((s) => [s.fileId, s]))
+      : null;
 
   const buildings: CityBuilding[] = [];
   const districts: CityDistrict[] = [];
-  const roads: CityRoad[] = [];
   const buildingByPath = new Map<string, CityBuilding>();
 
-  let minX = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let minZ = Number.POSITIVE_INFINITY;
-  let maxZ = Number.NEGATIVE_INFINITY;
+  let minX = activeFixedGrid !== undefined ? activeFixedGrid.bounds.minX : Number.POSITIVE_INFINITY;
+  let maxX = activeFixedGrid !== undefined ? activeFixedGrid.bounds.maxX : Number.NEGATIVE_INFINITY;
+  let minZ = activeFixedGrid !== undefined ? activeFixedGrid.bounds.minZ : Number.POSITIVE_INFINITY;
+  let maxZ = activeFixedGrid !== undefined ? activeFixedGrid.bounds.maxZ : Number.NEGATIVE_INFINITY;
 
   for (const pd of placedDistricts) {
     minX = Math.min(minX, pd.x);
@@ -1570,17 +1937,54 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
     let docCount = 0;
     let vaultCount = 0;
 
+    // Pre-mark locked building slot positions inside this district so fallback placements never collide.
+    const occupiedCoords = new Set<string>();
+    if (lockedSlotByFileId !== null) {
+      for (const m of pd.orderedMembers) {
+        const slot = lockedSlotByFileId.get(m.file.id);
+        if (slot !== undefined && slot.districtId === pd.spec.id) {
+          occupiedCoords.add(`${slot.x}:${slot.z}`);
+        }
+      }
+    }
+    let fallbackCursor = 0;
+
     pd.orderedMembers.forEach((member, index) => {
-      const row = Math.floor(index / pd.cols);
-      // RCM snake row reversal in import clusters keeps consecutive coupled neighbors adjacent across rows.
-      const rawCol = index % pd.cols;
-      const col = viewId === 'dependency-cluster' && row % 2 === 1 ? pd.cols - 1 - rawCol : rawCol;
       const isCivic = isCivicKind(member.file.resourceKind);
       const isVault = member.file.resourceKind === 'vault';
-      const bx = round3(pd.x + DISTRICT_PAD + parcelOffset(col));
-      const bz = round3(pd.z + DISTRICT_PAD + parcelOffset(row));
-      const bw = isCivic || isVault ? round3(PARCEL_SIZE * 0.96) : round3(PARCEL_SIZE * 0.86);
-      const bd = isCivic || isVault ? round3(PARCEL_SIZE * 0.96) : round3(PARCEL_SIZE * 0.86);
+      let bx: number;
+      let bz: number;
+      let bw: number;
+      let bd: number;
+
+      const lockedSlot = lockedSlotByFileId?.get(member.file.id);
+      if (lockedSlot !== undefined && lockedSlot.districtId === pd.spec.id) {
+        bx = lockedSlot.x;
+        bz = lockedSlot.z;
+        bw = lockedSlot.width;
+        bd = lockedSlot.depth;
+      } else {
+        let cellIdx = lockedSlotByFileId !== null ? fallbackCursor : index;
+        let candX = 0;
+        let candZ = 0;
+        while (true) {
+          const row = Math.floor(cellIdx / pd.cols);
+          const rawCol = cellIdx % pd.cols;
+          const col = viewId === 'dependency-cluster' && row % 2 === 1 ? pd.cols - 1 - rawCol : rawCol;
+          candX = round3(pd.x + DISTRICT_PAD + parcelOffset(col));
+          candZ = round3(pd.z + DISTRICT_PAD + parcelOffset(row));
+          cellIdx += 1;
+          if (!occupiedCoords.has(`${candX}:${candZ}`)) break;
+        }
+        if (lockedSlotByFileId !== null) {
+          fallbackCursor = cellIdx;
+          occupiedCoords.add(`${candX}:${candZ}`);
+        }
+        bx = candX;
+        bz = candZ;
+        bw = isCivic || isVault ? round3(PARCEL_SIZE * 0.96) : round3(PARCEL_SIZE * 0.86);
+        bd = isCivic || isVault ? round3(PARCEL_SIZE * 0.96) : round3(PARCEL_SIZE * 0.86);
+      }
 
       const degree = (outCount.get(member.file.path) ?? 0) + (inCount.get(member.file.path) ?? 0);
 
@@ -1706,30 +2110,6 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
       buildingByPath.set(building.path, building);
     });
 
-    // Collector streets inside each 2x2 urban city block.
-    for (let c = BLOCK_PARCELS; c < pd.cols; c += BLOCK_PARCELS) {
-      const roadX = round3(pd.x + DISTRICT_PAD + parcelOffset(c) - COLLECTOR_GAP + 0.12);
-      roads.push({
-        id: `road:${pd.spec.id}:col:${c}`,
-        kind: 'collector',
-        x: roadX,
-        z: round3(pd.z + 0.4),
-        width: round3(COLLECTOR_GAP - 0.24),
-        depth: round3(pd.depth - 0.8),
-      });
-    }
-    for (let r = BLOCK_PARCELS; r < pd.rows; r += BLOCK_PARCELS) {
-      const roadZ = round3(pd.z + DISTRICT_PAD + parcelOffset(r) - COLLECTOR_GAP + 0.12);
-      roads.push({
-        id: `road:${pd.spec.id}:row:${r}`,
-        kind: 'collector',
-        x: round3(pd.x + 0.4),
-        z: roadZ,
-        width: round3(pd.width - 0.8),
-        depth: round3(COLLECTOR_GAP - 0.24),
-      });
-    }
-
     const capSharedCount =
       pd.spec.capabilityId !== null && pd.spec.annexOf === null
         ? (sharedContributionByCap.get(pd.spec.capabilityId) ?? 0)
@@ -1742,6 +2122,7 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
       capabilityId: pd.spec.capabilityId,
       annexOf: pd.spec.annexOf,
       vacantSpec: pd.spec.vacantSpec,
+      ...(pd.reservedFuture === true ? { reservedFuture: true } : {}),
       x: pd.x,
       z: pd.z,
       width: pd.width,
@@ -1764,81 +2145,10 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
     maxZ = 10;
   }
 
-  // Clean municipal road network: outer perimeter ring + horizontal boulevards between shelves +
-  // vertical avenues strictly within each shelf row (never slicing underneath districts on other rows).
-  const roadW = round3(AVENUE_GAP - 0.7);
-  const roadInset = 0.35;
-  const overlapsAnyDistrict = (rx: number, rz: number, rw: number, rd: number): boolean =>
-    placedDistricts.some(
-      (d) => rx + 0.05 < d.x + d.width && rx + rw - 0.05 > d.x && rz + 0.05 < d.z + d.depth && rz + rd - 0.05 > d.z,
-    );
-
-  // Outer perimeter ring boulevards (N, S, W, E).
-  const ringLeft = round3(minX - AVENUE_GAP + roadInset);
-  const ringRight = round3(maxX + roadInset);
-  const ringTop = round3(minZ - AVENUE_GAP + roadInset);
-  const ringBottom = round3(maxZ + roadInset);
-  const ringSpanW = round3(ringRight + roadW - ringLeft);
-  const ringSpanD = round3(ringBottom + roadW - ringTop);
-
-  roads.push(
-    { id: 'road:arterial:ring:n', kind: 'arterial', x: ringLeft, z: ringTop, width: ringSpanW, depth: roadW },
-    { id: 'road:arterial:ring:s', kind: 'arterial', x: ringLeft, z: ringBottom, width: ringSpanW, depth: roadW },
-    { id: 'road:arterial:ring:w', kind: 'arterial', x: ringLeft, z: ringTop, width: roadW, depth: ringSpanD },
-    { id: 'road:arterial:ring:e', kind: 'arterial', x: ringRight, z: ringTop, width: roadW, depth: ringSpanD },
-  );
-
-  // Group districts into horizontal shelf rows by z coordinate.
-  const shelves = new Map<number, PlacedDistrict[]>();
-  for (const d of placedDistricts) {
-    const key = round3(d.z);
-    const list = shelves.get(key);
-    if (list !== undefined) list.push(d);
-    else shelves.set(key, [d]);
-  }
-  const sortedShelfZs = [...shelves.keys()].sort((a, b) => a - b);
-
-  for (let i = 0; i < sortedShelfZs.length; i += 1) {
-    const sz = sortedShelfZs[i]!;
-    const row = shelves.get(sz)!.sort((a, b) => a.x - b.x);
-    const rowMaxBottom = Math.max(...row.map((d) => d.z + d.depth));
-
-    // Horizontal boulevard above this shelf (connecting West ring to East ring where clear of all districts).
-    if (i > 0) {
-      const hz = round3(sz - AVENUE_GAP + roadInset);
-      if (!overlapsAnyDistrict(ringLeft + roadW, hz, ringSpanW - roadW * 2, roadW)) {
-        roads.push({
-          id: `road:arterial:h:${i}`,
-          kind: 'arterial',
-          x: round3(ringLeft + roadW),
-          z: hz,
-          width: round3(ringSpanW - roadW * 2),
-          depth: roadW,
-        });
-      }
-    }
-
-    // Vertical avenues strictly between adjacent districts on THIS shelf row (never crossing other rows).
-    for (let j = 1; j < row.length; j += 1) {
-      const prev = row[j - 1]!;
-      const cur = row[j]!;
-      const gap = cur.x - (prev.x + prev.width);
-      if (gap < roadW * 0.5) continue;
-      const vx = round3(prev.x + prev.width + (gap - roadW) * 0.5);
-      const vz = round3(sz - roadInset);
-      const vd = round3(rowMaxBottom - sz + roadInset * 2);
-      if (!overlapsAnyDistrict(vx, sz, roadW, rowMaxBottom - sz)) {
-        roads.push({
-          id: `road:arterial:v:${i}:${j}`,
-          kind: 'arterial',
-          x: vx,
-          z: vz,
-          width: roadW,
-          depth: vd,
-        });
-      }
-    }
-  }
+  const roads: CityRoad[] =
+    activeFixedGrid !== undefined && placedDistricts.length === activeFixedGrid.districts.length
+      ? activeFixedGrid.roads.map((r) => ({ ...r }))
+      : buildMunicipalRoads(placedDistricts);
 
   // Compute declared-dependency edges & exact RFC9-15(b)(4) backlog via dry-run regeneration oracle (V3).
   const edges: CityEdge[] = [];

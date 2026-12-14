@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   captureLayoutBaseline,
+  captureTimelapseGridLock,
+  compileProposedWork,
   compileStory,
   computeExcludedPathDigest,
   computeViewTransition,
@@ -12,6 +14,7 @@ import {
   requireRegisteredChannel,
   resolveSourceCoordinate,
   sha256Hex,
+  validateProposedWorkInput,
   type OrrerySnapshot,
 } from './index.js';
 
@@ -517,5 +520,132 @@ describe('@syzygy/orrery-core pure invariants', () => {
       [5, 6, 'unresolved-endpoint', 'unknown'],
     ]);
     expect(story.unresolvedEdgeCount).toBe(1);
+  });
+
+  it('locks timelapse bounds, roads, district envelopes, and Home building lots across all timespans with zero shift', () => {
+    const fullSnap = makeSnapshot();
+    const earlySnap = makeSnapshot({
+      evaluation: { ...fullSnap.evaluation, snapshotRevision: 'early01', asOfInstant: '2026-11-22T00:00:00Z' },
+      capabilities: fullSnap.capabilities.slice(0, 2), // cap-billing & cap-vacant do not exist yet
+      files: fullSnap.files.filter((f) => f.id === 'f-auth-login' || f.id === 'f-core-session'),
+    });
+
+    // Home Geography: bounds, roads, districts, AND existing building (x,z) stay bit-for-bit identical.
+    const homeLock = captureTimelapseGridLock([earlySnap, fullSnap], { viewId: 'home-capability' });
+    const homeEarly = projectCity(earlySnap, { viewId: 'home-capability', fixedGrid: homeLock });
+    const homeFull = projectCity(fullSnap, { viewId: 'home-capability', fixedGrid: homeLock });
+
+    expect(homeEarly.bounds).toEqual(homeFull.bounds);
+    expect(homeEarly.roads).toEqual(homeFull.roads);
+    expect(homeEarly.districts.map((d) => [d.id, d.x, d.z, d.width, d.depth])).toEqual(
+      homeFull.districts.map((d) => [d.id, d.x, d.z, d.width, d.depth]),
+    );
+    expect(homeEarly.districts.some((d) => d.reservedFuture === true)).toBe(true);
+    for (const bEarly of homeEarly.buildings) {
+      const bFull = homeFull.buildings.find((b) => b.fileId === bEarly.fileId)!;
+      expect([bEarly.x, bEarly.z]).toEqual([bFull.x, bFull.z]);
+    }
+
+    // Analytical LOC view: bounds, roads, and zone boxes stay bit-for-bit identical across frames.
+    const locLock = captureTimelapseGridLock([earlySnap, fullSnap], { viewId: 'lines-of-code' });
+    const locEarly = projectCity(earlySnap, { viewId: 'lines-of-code', fixedGrid: locLock });
+    const locFull = projectCity(fullSnap, { viewId: 'lines-of-code', fixedGrid: locLock });
+    expect(locEarly.bounds).toEqual(locFull.bounds);
+    expect(locEarly.roads).toEqual(locFull.roads);
+    expect(locEarly.districts.map((d) => [d.id, d.x, d.z, d.width, d.depth])).toEqual(
+      locFull.districts.map((d) => [d.id, d.x, d.z, d.width, d.depth]),
+    );
+  });
+
+  it('compiles proposed/in-progress hollow work outlines (new-file, modify-file, new-capability) with SEC-5 refusal and zero observed overlap (RFC9-40, RFC9-42)', () => {
+    const snap = makeSnapshot();
+    const home = projectCity(snap, { viewId: 'home-capability' });
+    const digestBefore = home.projectionDigest;
+
+    const checked = validateProposedWorkInput({
+      title: 'MCP Estimated Milestone',
+      workState: 'in-progress',
+      exclusivityGroup: 'milestone-a',
+      model: 'claude-mcp',
+      items: [
+        {
+          id: 'mod-login',
+          kind: 'modify-file',
+          path: 'src/auth/login.ts',
+          estimatedDeltaLines: 210,
+          confidence: 'high',
+          rationale: 'Add WebAuthn assertion path',
+        },
+        {
+          id: 'new-auth',
+          kind: 'new-file',
+          path: 'src/auth/webauthn.ts',
+          capabilityId: 'cap-auth',
+          estimatedLines: 320,
+          estimatedImports: ['src/auth/login.ts'],
+        },
+        {
+          id: 'fill-vacant',
+          kind: 'new-capability',
+          capabilityId: 'cap-vacant',
+          estimatedFiles: 2,
+          estimatedLines: 500,
+        },
+        {
+          id: 'brand-new-cap',
+          kind: 'new-capability',
+          capabilityId: 'cap-audit',
+          label: 'Audit Stream',
+          estimatedFiles: 2,
+          estimatedLines: 400,
+        },
+        {
+          id: 'secret-attempt',
+          kind: 'new-file',
+          path: '.env',
+          estimatedLines: 40,
+        },
+      ],
+    });
+    expect(checked.ok).toBe(true);
+    if (!checked.ok) return;
+
+    const rendered = compileProposedWork(snap, home, checked.input);
+    expect(home.projectionDigest).toBe(digestBefore); // Never mutates observed city!
+    expect(rendered.provenance.epistemicLabel).toBe('inferred');
+    expect(rendered.summaryStats.secretExcludedCount).toBe(1);
+    expect(rendered.summaryStats.modifiedFiles).toBe(1);
+    expect(rendered.summaryStats.newCapabilities).toBe(2);
+
+    // modify-file sits directly atop observed src/auth/login.ts
+    const loginObs = home.buildings.find((b) => b.path === 'src/auth/login.ts')!;
+    const loginCrown = rendered.hollowBuildings.find((h) => h.itemId === 'mod-login')!;
+    expect(loginCrown.status).toBe('placed');
+    expect(loginCrown.x).toBe(loginObs.x);
+    expect(loginCrown.z).toBe(loginObs.z);
+    expect(loginCrown.baseY).toBeCloseTo(loginObs.height + 0.05, 3);
+    expect(loginCrown.topY).toBeGreaterThan(loginCrown.baseY);
+
+    // Standalone new hollow buildings never overlap any observed building on the ground
+    const standalone = rendered.hollowBuildings.filter((h) => h.status === 'placed' && h.kind !== 'modify-file');
+    expect(standalone.length).toBeGreaterThanOrEqual(5);
+    for (const hb of standalone) {
+      for (const ob of home.buildings) {
+        const overlaps =
+          hb.x + 0.08 < ob.x + ob.width &&
+          hb.x + hb.width - 0.08 > ob.x &&
+          hb.z + 0.08 < ob.z + ob.depth &&
+          hb.z + hb.depth - 0.08 > ob.z;
+        expect(overlaps, `${hb.id} must not overlap observed ${ob.path}`).toBe(false);
+      }
+    }
+
+    // Estimated blueprint links resolve cleanly
+    expect(rendered.estimatedLinks).toHaveLength(1);
+    expect(rendered.estimatedLinks[0]!.epistemicLabel).toBe('inferred');
+    // Outer-frontier wireframe district created for brand-new capability
+    expect(rendered.wireframeDistricts.some((w) => w.capabilityId === 'cap-audit' && !w.isExistingVacant)).toBe(true);
+    // Existing vacant capability wrapped in wireframe district
+    expect(rendered.wireframeDistricts.some((w) => w.capabilityId === 'cap-vacant' && w.isExistingVacant)).toBe(true);
   });
 });

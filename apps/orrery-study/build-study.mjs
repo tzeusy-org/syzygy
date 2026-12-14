@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
-import { ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
+import { ONTOLOGICAL_PRESET_PROPOSALS, ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
 import { SourceExcerptProvider } from './source-excerpt.mjs';
 import { parseSourceRef } from '../../packages/orrery-core/dist/index.js';
 
@@ -87,6 +87,7 @@ async function main() {
     timelapse,
     sourceExcerpts,
     presets: ONTOLOGICAL_PRESET_STORIES,
+    presetProposals: ONTOLOGICAL_PRESET_PROPOSALS,
   });
 
   const offlineHtml = `<!doctype html>

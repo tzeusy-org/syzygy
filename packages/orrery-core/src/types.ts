@@ -134,6 +134,39 @@ export interface LayoutBaseline {
   readonly frontierNextZ?: number;
 }
 
+export interface FixedGridDistrictSlot {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: CityDistrict['kind'];
+  readonly capabilityId: string | null;
+  readonly annexOf: string | null;
+  readonly x: number;
+  readonly z: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly cols: number;
+  readonly rows: number;
+  readonly placementNote: string;
+}
+
+export interface FixedGridBuildingSlot {
+  readonly fileId: string;
+  readonly districtId: string;
+  readonly x: number;
+  readonly z: number;
+  readonly width: number;
+  readonly depth: number;
+}
+
+export interface FixedGridLock {
+  readonly viewId: ViewId;
+  readonly bounds: { readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number };
+  readonly districts: readonly FixedGridDistrictSlot[];
+  readonly roads: readonly CityRoad[];
+  readonly buildingSlots: readonly FixedGridBuildingSlot[];
+  readonly lockBuildingSlots: boolean;
+}
+
 export interface ProjectionOptions {
   readonly viewId: ViewId;
   readonly lensId?: HomeLensId;
@@ -141,6 +174,7 @@ export interface ProjectionOptions {
   readonly includeTests?: boolean;
   readonly includeVaults?: boolean;
   readonly layoutBaseline?: LayoutBaseline;
+  readonly fixedGrid?: FixedGridLock;
   readonly layoutVersion?: string;
 }
 
@@ -172,6 +206,8 @@ export interface CityDistrict {
   readonly capabilityId: string | null;
   readonly annexOf: string | null;
   readonly vacantSpec: boolean;
+  /** True during fixed-grid historical timelapse for districts that do not yet exist at this frame's revision. */
+  readonly reservedFuture?: boolean;
   readonly x: number;
   readonly z: number;
   readonly width: number;
@@ -466,4 +502,120 @@ export interface RenderedStory {
   readonly observedEdgeCount: number;
   readonly inferredEdgeCount: number;
   readonly unresolvedEdgeCount: number;
+}
+
+export type ProposalWorkState = 'proposed' | 'in-progress';
+export type ProposalItemKind = 'new-file' | 'modify-file' | 'new-capability';
+export type ProposalConfidence = 'low' | 'medium' | 'high';
+
+export interface ProposedWorkItemInput {
+  readonly id?: string;
+  readonly kind: ProposalItemKind;
+  readonly path?: string;
+  readonly capabilityId?: string;
+  readonly label?: string;
+  readonly nearPath?: string;
+  readonly workState?: ProposalWorkState;
+  readonly estimatedLines?: number;
+  readonly estimatedDeltaLines?: number;
+  readonly estimatedFiles?: number;
+  readonly language?: string;
+  readonly confidence?: ProposalConfidence;
+  readonly rationale?: string;
+  readonly estimatedImports?: readonly string[];
+}
+
+export interface ProposedWorkInput {
+  readonly id?: string;
+  readonly title: string;
+  readonly summary?: string;
+  readonly workState?: ProposalWorkState;
+  readonly exclusivityGroup?: string;
+  readonly author?: string;
+  readonly model?: string;
+  readonly baseRevision?: string;
+  readonly items: readonly ProposedWorkItemInput[];
+}
+
+export interface ProposedWireframeDistrict {
+  readonly id: string;
+  readonly label: string;
+  readonly capabilityId: string | null;
+  readonly workState: ProposalWorkState;
+  readonly x: number;
+  readonly z: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly isExistingVacant: boolean;
+  readonly epistemicLabel: 'inferred';
+}
+
+export interface ProposedHollowBuilding {
+  readonly id: string;
+  readonly itemId: string;
+  readonly kind: ProposalItemKind;
+  readonly workState: ProposalWorkState;
+  readonly status: 'placed' | 'secret-excluded' | 'unresolved-target';
+  readonly detail: string;
+  readonly path: string;
+  readonly label: string;
+  readonly districtId: string | null;
+  readonly districtLabel: string | null;
+  readonly capabilityId: string | null;
+  readonly targetBuildingId: string | null;
+  readonly x: number;
+  readonly z: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly baseY: number;
+  readonly topY: number;
+  readonly observedLines: number | null;
+  readonly estimatedLines: number | null;
+  readonly estimatedDeltaLines: number | null;
+  readonly direction: 'new' | 'expand' | 'shrink';
+  readonly language: string;
+  readonly confidence: ProposalConfidence;
+  readonly rationale: string | null;
+  readonly epistemicLabel: 'inferred';
+}
+
+export interface ProposedEstimatedLink {
+  readonly id: string;
+  readonly fromId: string;
+  readonly toId: string;
+  readonly fromPath: string;
+  readonly toPath: string;
+  readonly epistemicLabel: 'inferred';
+}
+
+export interface RenderedProposal {
+  readonly id: string;
+  readonly title: string;
+  readonly summary: string | null;
+  readonly workState: ProposalWorkState;
+  readonly exclusivityGroup: string | null;
+  readonly provenance: {
+    readonly author: string;
+    readonly model: string | null;
+    readonly epistemicLabel: 'inferred';
+    readonly overlayClass: 'non-authoritative-proposed-work-overlay';
+    readonly baseRevision: string;
+    readonly snapshotRevision: string;
+    readonly revisionSkewWarning: string | null;
+    readonly epistemicNote: string;
+  };
+  readonly viewId: ViewId;
+  readonly wireframeDistricts: readonly ProposedWireframeDistrict[];
+  readonly hollowBuildings: readonly ProposedHollowBuilding[];
+  readonly estimatedLinks: readonly ProposedEstimatedLink[];
+  readonly summaryStats: {
+    readonly totalItems: number;
+    readonly placedHollowBuildings: number;
+    readonly newFiles: number;
+    readonly modifiedFiles: number;
+    readonly newCapabilities: number;
+    readonly totalEstimatedAddedLines: number;
+    readonly secretExcludedCount: number;
+    readonly unresolvedCount: number;
+  };
 }
