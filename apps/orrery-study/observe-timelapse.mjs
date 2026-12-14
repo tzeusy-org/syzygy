@@ -475,9 +475,8 @@ function main() {
     if (!sha || !Number.isFinite(epoch)) continue;
 
     const rawChanges = [];
+    const numstatEntries = [];
     const numstatPaths = new Set();
-    let insertions = 0;
-    let deletions = 0;
 
     for (let i = 6; i < toks.length; i += 1) {
       const tok = toks[i].replace(/^\r?\n+/u, '');
@@ -499,9 +498,9 @@ function main() {
         if (nm) {
           const ins = nm[1] === '-' ? 0 : Number.parseInt(nm[1], 10);
           const del = nm[2] === '-' ? 0 : Number.parseInt(nm[2], 10);
-          insertions += ins;
-          deletions += del;
-          numstatPaths.add(nm[3]);
+          const p = nm[3];
+          numstatEntries.push({ path: p, ins, del });
+          numstatPaths.add(p);
         }
       }
     }
@@ -515,10 +514,8 @@ function main() {
       day,
       author,
       subject,
-      insertions,
-      deletions,
-      filesTouched: Math.max(rawChanges.length, numstatPaths.size),
       rawChanges,
+      numstatEntries,
       numstatPaths: [...numstatPaths],
     });
   }
@@ -824,6 +821,27 @@ function main() {
     totalRemoves += removes.length;
 
     const isLatest = ci === commits.length - 1;
+    // SEC-5 / RFC9-29: compute commit insertions/deletions/filesTouched strictly over non-secret, screened paths!
+    const safeTouched = new Set();
+    const oidByChangedPath = new Map();
+    for (const ch of c.rawChanges) {
+      oidByChangedPath.set(ch.path, ch.newOid);
+      if (isSecretPath(ch.path)) continue;
+      const bf = ch.newOid ? parsedCache.get(ch.newOid) : null;
+      if (bf && bf.binaryOrSecret) continue;
+      safeTouched.add(ch.path);
+    }
+    let screenedInsertions = 0;
+    let screenedDeletions = 0;
+    for (const ne of c.numstatEntries || []) {
+      if (isSecretPath(ne.path)) continue;
+      const oid = oidByChangedPath.get(ne.path) ?? liveTree.get(ne.path)?.oid;
+      const bf = oid ? parsedCache.get(oid) : null;
+      if (bf && bf.binaryOrSecret) continue;
+      screenedInsertions += ne.ins;
+      screenedDeletions += ne.del;
+      safeTouched.add(ne.path);
+    }
     frames.push({
       frameIndex: ci,
       commitNumber: c.index,
@@ -834,21 +852,17 @@ function main() {
       day: c.day,
       author: c.author,
       subject: c.subject,
-      insertions: c.insertions,
-      deletions: c.deletions,
-      filesTouched: c.filesTouched,
+      insertions: screenedInsertions,
+      deletions: screenedDeletions,
+      filesTouched: safeTouched.size,
       codeFilesCount,
       codeLoc,
       specCount: curCapsById.size,
       isDayEnd: dayEndIndices.has(ci),
       isLatest,
       supersededBy: isLatest ? null : headShort,
-      // SEC-5 / RFC6-27: never emit per-commit sub-threshold secret counts (1 or 2); emit sealed marker below threshold 3.
-      ...(secretCount >= 3
-        ? { sealedSecretCount: secretCount, sealedSecretPresent: true }
-        : secretCount > 0
-          ? { sealedSecretPresent: true }
-          : {}),
+      // SEC-5 / RFC6-27 / RFC9-29: emit ONLY aggregate count when >= 3; emit ZERO per-commit presence oracle below threshold 3!
+      ...(secretCount >= 3 ? { sealedSecretCount: secretCount } : {}),
       ...(capsUpsert.length > 0 ? { capsUpsert } : {}),
       ...(capsRemove.length > 0 ? { capsRemove } : {}),
       ...(upserts.length > 0 ? { upserts } : {}),

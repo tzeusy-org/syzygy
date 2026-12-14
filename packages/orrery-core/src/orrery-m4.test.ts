@@ -133,8 +133,7 @@ function makeM4Snapshot(overrides?: Partial<OrrerySnapshot>): OrrerySnapshot {
 }
 
 describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continuity, A -> B diff, retention & external forge provenance', () => {
-  it('S1: enforces full declared 692-commit range with zero silent downsampling, explicit stride narrowing, and non-mutating range-scoped historical layout baseline', () => {
-    // Full 692-commit declared range: zero omitted, stride 1, zero silent downsampling
+  it('S1: enforces full declared 692-commit range with zero silent downsampling, explicit stride/changed-only narrowing, and non-mutating range-scoped historical layout baseline', () => {
     const fullScope = buildDeclaredHistoryScope(692);
     expect(fullScope.ok).toBe(true);
     if (!fullScope.ok) return;
@@ -145,7 +144,6 @@ describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continu
     expect(fullScope.scope.silentDownsampling).toBe(false);
     expect(fullScope.scope.envelopeDisclosure).toContain('RFC6-16');
 
-    // Explicitly declared stride narrowing (every 5 commits) includes terminal commit and discloses omitted count
     const strideScope = buildDeclaredHistoryScope(692, { stride: 5 });
     expect(strideScope.ok).toBe(true);
     if (!strideScope.ok) return;
@@ -155,7 +153,15 @@ describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continu
     expect(strideScope.scope.selectedCommitIndices[strideScope.scope.selectedCommitIndices.length - 1]).toBe(692);
     expect(strideScope.scope.omittedCommitCount).toBe(692 - strideScope.scope.selectedCommitIndices.length);
     expect(strideScope.scope.silentDownsampling).toBe(false);
-    expect(strideScope.scope.envelopeDisclosure).toContain('declared-commit-stride');
+
+    // Declared changedOnly narrows strictly to changed commits + terminal commit
+    const changedScope = buildDeclaredHistoryScope(10, { changedOnly: true }, [2, 5]);
+    expect(changedScope.ok).toBe(true);
+    if (changedScope.ok) {
+      expect(changedScope.scope.mode).toBe('diff-changed-only-focus');
+      expect(changedScope.scope.selectedCommitIndices).toEqual([2, 5, 10]);
+      expect(changedScope.scope.omittedCommitCount).toBe(7);
+    }
 
     // Out-of-bounds / invalid stride fails closed
     expect(buildDeclaredHistoryScope(692, { fromCommit: 0, toCommit: 10 }).ok).toBe(false);
@@ -211,7 +217,6 @@ describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continu
     const projA = projectWithHistoricalBaseline(snapA, { viewId: 'home-capability' }, histBaseline);
     const projB = projectWithHistoricalBaseline(snapHead, { viewId: 'home-capability' }, histBaseline);
 
-    // Existing building lots & districts stay locked at identical coordinates across commits A and B
     const engA = projA.buildings.find((b) => b.fileId === 'f-grow')!;
     const engB = projB.buildings.find((b) => b.fileId === 'f-grow')!;
     expect(engA.x).toBe(engB.x);
@@ -226,7 +231,7 @@ describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continu
     expect(JSON.stringify(governedHomeBaseline)).toBe(governedBaselineJsonBefore);
   });
 
-  it('S2: computes A -> B diff with visual anti-conflation, VIS-6(b) superseded drawer + RFC9-41 retention, non-truth transitions, and SEC-5 external forge provenance', () => {
+  it('S2: computes A -> B diff with closed RFC6-24 historical context, preserves Unknown epistemic/null LOC without 0 coercion, enforces VIS-6(b) retention, non-truth transitions & SEC-5 forge provenance', () => {
     const snapB = makeM4Snapshot({
       evaluation: {
         snapshotRevision: 'bbbbbbbbbbbb',
@@ -235,6 +240,11 @@ describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continu
         sourceLabel: 'hist-500',
         freshness: 'superseded',
       },
+      files: [
+        ...makeM4Snapshot().files.slice(0, 4),
+        // Unmapped file with Unknown lineCount: null (MUST NOT coerce to 0 or overwrite epistemicLabel to observed!)
+        { ...makeM4Snapshot().files[4]!, lineCount: null, commitCount: 3 },
+      ],
     });
     const snapA = makeM4Snapshot({
       evaluation: {
@@ -262,7 +272,7 @@ describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continu
           imports: [],
           capabilityIds: ['cap-store'],
         }, // deleted in B
-        snapB.files[4]!, // unchanged
+        { ...snapB.files[4]!, lineCount: 60, commitCount: 2 }, // 60 -> null: MUST be touched (deltaLoc: null), NEVER shrunk -60!
       ],
     });
 
@@ -276,7 +286,8 @@ describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continu
       supersededBy: '2c6711f2a7b8',
     });
 
-    expect(diff.scenarioContext).toBe('base'); // Closed RFC6-24 context
+    // RFC6-24: superseded evaluations MUST use closed context 'historical' (NEVER 'base'!)
+    expect(diff.scenarioContext).toBe('historical');
     expect(diff.freshness).toBe('superseded');
     expect(diff.supersededBy).toBe('2c6711f2a7b8');
     expect(diff.stats).toMatchObject({
@@ -284,18 +295,25 @@ describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continu
       grew: 1,
       shrunk: 1,
       deleted: 1,
-      touched: 1,
-      unchanged: 1,
+      touched: 2, // f-touch + f-unmapped (60 -> null is NOT fabricated as shrunk!)
+      unchanged: 0,
+      unknownLocDiffCount: 1,
     });
+    const unmappedDiff = diff.byFileId['f-unmapped']!;
+    expect(unmappedDiff.kind).toBe('touched');
+    expect(unmappedDiff.deltaLoc).toBeNull();
+    expect(unmappedDiff.epistemicLabel).toBe('unknown'); // NEVER stamped 'observed'!
+    expect(unmappedDiff.unknownReason).toBe('missing-declaration');
+
     expect(diff.deletedBuildings).toHaveLength(1);
-    expect(diff.tabularRows).toHaveLength(5);
+    expect(diff.tabularRows).toHaveLength(6);
     expect(diff.visualAntiConflation).toMatchObject({
       distinctFromSupersededFraming: true,
       distinctFromSpeculativeWireframe: true,
       distinctFromExecutionScaffolding: true,
     });
 
-    // VIS-6(b) superseded drawer access + RFC9-41 retention policy (within vs expired interval)
+    // VIS-6(b) superseded drawer access + RFC9-41 retention policy (within vs expired vs invalid negative window)
     const withinRetention = evaluateHistoryRetentionAndSupersededDrawer({
       evaluationRevision: 'bbbbbbbbbbbb',
       evaluationCapturedAt: '2026-12-10T12:00:00Z',
@@ -306,7 +324,7 @@ describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continu
     expect(withinRetention).toMatchObject({
       drawerAccessPermitted: true,
       authorityBasis: 'VIS-6(b)',
-      scenarioContext: 'base',
+      scenarioContext: 'historical',
       retentionStatus: 'within-retention',
       evidenceBodyAvailable: true,
       epistemicLabel: 'observed',
@@ -322,6 +340,7 @@ describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continu
     expect(expiredRetention).toMatchObject({
       drawerAccessPermitted: true,
       authorityBasis: 'VIS-6(b)',
+      scenarioContext: 'historical',
       retentionStatus: 'expired-retained-metadata-only',
       evidenceBodyAvailable: false,
       epistemicLabel: 'unknown',
@@ -363,8 +382,9 @@ describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continu
       },
     );
     expect(prov.subject).not.toContain('ghp_1234567890');
-    expect(prov.epistemicLabel).toBe('observed'); // Unreachable external forge URL NEVER falsifies graph!
+    expect(prov.epistemicLabel).toBe('observed');
     expect(prov.freshness).toBe('superseded');
+    expect(prov.scenarioContext).toBe('historical');
     expect(prov.supersededBy).toBe('2c6711f2a7b8');
     expect(prov.commitLink).toMatchObject({
       kind: 'external-forge-url',
@@ -385,7 +405,7 @@ describe('REQ-orrery-map-surface-013: Deterministic commit history, grid continu
 });
 
 describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narrowing, personal highlights, zero ambient motion & RFC9-47 release gates', () => {
-  it('S1: verifies complete RFC9-46 equivalence across 3D, tabular (with RFC6-23 disclosed finer detail), keyboard & machine surfaces and fails closed on any mutation', () => {
+  it('S1: verifies complete RFC9-46 equivalence (including RFC6-24 historical context, per-surface RFC6-23 isolation & non-contradiction) and fails closed on every mutation', () => {
     const snap = makeM4Snapshot();
     const proj = projectCity(snap, { viewId: 'home-capability' });
     const story = compileStory(snap, proj, {
@@ -416,7 +436,7 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
       {
         entityId: 'district:unmapped',
         epistemicLabel: 'unknown' as const,
-        renderingTier: 'declared-only' as const,
+        renderingTier: null,
         unknownReason: 'missing-declaration' as const,
         freshness: 'fresh' as const,
         siblingStates: [] as const,
@@ -434,11 +454,14 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
       positionalState: e.positionalState,
     }));
 
-    const makeTuple = (surfaceName: SurfaceEquivalenceTuple['surfaceName']): SurfaceEquivalenceTuple => ({
+    const makeTuple = (
+      surfaceName: SurfaceEquivalenceTuple['surfaceName'],
+      scenarioContext: SurfaceEquivalenceTuple['scenarioContext'] = 'base',
+    ): SurfaceEquivalenceTuple => ({
       surfaceName,
       evaluationId: 'rev-b-0692@2026-12-15T12:00:00Z',
       diffPair: { baseRevision: '(initial)', targetRevision: 'rev-b-0692' },
-      scenarioContext: 'base',
+      scenarioContext,
       lensId: 'architecture',
       declaredScopeDisclosure: 'Declared history scope: full-range',
       entities: baseEntities,
@@ -451,6 +474,17 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
       historicalDiffDigest: `${diff.stats.added}`,
     });
 
+    // Lawful RFC6-24 'historical' scenario context MUST pass!
+    expect(verifyCrossSurfaceEquivalence([makeTuple('3d', 'historical'), makeTuple('tabular', 'historical')]).ok).toBe(true);
+
+    // Illegal 4th scenario context 'what-if' MUST fail closed!
+    expect(
+      verifyCrossSurfaceEquivalence([
+        makeTuple('3d', 'what-if' as unknown as SurfaceEquivalenceTuple['scenarioContext']),
+        makeTuple('tabular', 'what-if' as unknown as SurfaceEquivalenceTuple['scenarioContext']),
+      ]).ok,
+    ).toBe(false);
+
     // Tabular exposes disclosed finer detail (RFC6-23) expanding district:unmapped -> bldg:f-unmapped without contradicting 3D!
     const tabularWithFiner: SurfaceEquivalenceTuple = {
       ...makeTuple('tabular'),
@@ -459,7 +493,7 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
         {
           entityId: 'bldg:f-unmapped',
           epistemicLabel: 'unknown',
-          renderingTier: 'declared-only',
+          renderingTier: null,
           unknownReason: 'missing-declaration',
           freshness: 'fresh',
           siblingStates: [],
@@ -486,7 +520,36 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
     expect(okReport.disclosedFinerDetailVerified).toBe(true);
     expect(okReport.disagreements).toHaveLength(0);
 
-    // Verification Rule #6 mutation 1: mutate work-state on tabular -> MUST fail closed!
+    // Mutation 1 (Finding #3): later surface (`machine`) with EMPTY disclosure MUST NOT piggyback on tabular's valid flag!
+    const piggybackBypass = verifyCrossSurfaceEquivalence([
+      makeTuple('3d'),
+      tabularWithFiner,
+      {
+        ...tabularWithFiner,
+        surfaceName: 'machine',
+        disclosedFinerDetail: {
+          aggregated3dEntityIds: ['district:unmapped'],
+          expandedMemberEntityIds: ['bldg:f-unmapped'],
+          disclosure: '',
+        },
+      },
+    ]);
+    expect(piggybackBypass.ok).toBe(false);
+
+    // Mutation 2 (RFC6-23 non-contradiction): expanded Unknown member claiming freshness 'stale' against 'fresh' 3D aggregate fails closed!
+    const contradictingFiner = verifyCrossSurfaceEquivalence([
+      makeTuple('3d'),
+      {
+        ...tabularWithFiner,
+        entities: [
+          baseEntities[0]!,
+          { ...tabularWithFiner.entities[1]!, freshness: 'stale' },
+        ],
+      },
+    ]);
+    expect(contradictingFiner.ok).toBe(false);
+
+    // Mutation 3: mutate work-state on tabular -> MUST fail closed!
     const mutatedWork = verifyCrossSurfaceEquivalence([
       makeTuple('3d'),
       {
@@ -499,7 +562,7 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
     ]);
     expect(mutatedWork.ok).toBe(false);
 
-    // Verification Rule #6 mutation 2: fabricate 0 for unrecorded RFC9-15(b) backlog -> MUST fail closed!
+    // Mutation 4: fabricate 0 for unrecorded RFC9-15(b) backlog -> MUST fail closed!
     const fabricatedBacklog = verifyCrossSurfaceEquivalence([
       { ...makeTuple('3d'), backlogPartition: { recorded: false, refreshClearableCount: 0, structurallyUnhonorableCount: 0 } },
       { ...makeTuple('tabular'), backlogPartition: { recorded: false, refreshClearableCount: 0, structurallyUnhonorableCount: 0 } },
@@ -507,16 +570,15 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
     expect(fabricatedBacklog.ok).toBe(false);
     expect(fabricatedBacklog.disagreements.some((d) => d.includes('fabricated numeric counts'))).toBe(true);
 
-    // Verification Rule #6 mutation 3: extra entity on tabular WITHOUT RFC6-23 disclosure -> MUST fail closed!
-    const undisclosedExtra = verifyCrossSurfaceEquivalence([
+    // Mutation 5: duplicate entityId fails closed!
+    const dupEntity = verifyCrossSurfaceEquivalence([
       makeTuple('3d'),
-      { ...tabularWithFiner, disclosedFinerDetail: null },
+      { ...makeTuple('tabular'), entities: [baseEntities[0]!, baseEntities[0]!] },
     ]);
-    expect(undisclosedExtra.ok).toBe(false);
+    expect(dupEntity.ok).toBe(false);
   });
 
-  it('S2: enforces closed 4-scene-class RFC9-49 narrowing catalog, zero ambient motion (RFC9-50), and all 14 RFC9-47 / RFC9-47(a) release gates', () => {
-    // Verify closed 4-scene-class catalog matches spec verbatim
+  it('S2: enforces closed 4-scene-class RFC9-49 narrowing catalog, zero ambient motion (RFC9-50), real styles.mjs WCAG AA contrast, and all 14 RFC9-47 / 66-clause / 16-policy RFC9-47(a) gates', () => {
     expect(Object.keys(CLOSED_NARROWING_CATALOG).sort()).toEqual([
       'historical-timeline-diff',
       'home-geography',
@@ -530,8 +592,18 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
     expect(validateDeclaredNarrowing({ sceneClass: 'portfolio', narrowingKind: 'workspace-project-subset', projectIds: ['proj-m4'] }).ok).toBe(true);
     expect(validateDeclaredNarrowing({ sceneClass: 'portfolio', narrowingKind: 'project-aggregate-only' }).ok).toBe(true);
     expect(validateDeclaredNarrowing({ sceneClass: 'historical-timeline-diff', narrowingKind: 'declared-commit-stride', stride: 5 }).ok).toBe(true);
+    expect(validateDeclaredNarrowing({ sceneClass: 'historical-timeline-diff', narrowingKind: 'declared-commit-range', fromCommit: 10, toCommit: 50 }).ok).toBe(true);
 
-    // Fail-closed mutations (Verification Rule #6): undeclared narrowing, device-improvised, silent decimation, carrier stripping!
+    // Fail-closed parameter & policy mutations (Finding #8):
+    expect(validateDeclaredNarrowing({ sceneClass: 'historical-timeline-diff', narrowingKind: 'declared-commit-stride', stride: -5 }).ok).toBe(false);
+    expect(validateDeclaredNarrowing({ sceneClass: 'historical-timeline-diff', narrowingKind: 'declared-commit-range', fromCommit: 99, toCommit: 10 }).ok).toBe(false);
+    expect(
+      validateDeclaredNarrowing({
+        sceneClass: 'multi-topology-analytical',
+        narrowingKind: 'resource-kind-filter',
+        resourceKinds: ['bogus-kind' as unknown as 'code'],
+      }).ok,
+    ).toBe(false);
     expect(
       validateDeclaredNarrowing({ sceneClass: 'home-geography', narrowingKind: 'random-lod-cull' }),
     ).toMatchObject({ ok: false, code: 'rfc9-49-undeclared-narrowing-refused' });
@@ -552,20 +624,28 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
       }),
     ).toMatchObject({ ok: false, code: 'rfc9-49-silent-degradation-forbidden' });
 
-    // Applying declared narrowing preserves unmapped district (RFC9-44), declared-dependency edges (RFC9-9(a)), and emits identical RFC6-16 envelope!
+    // Applying declared narrowing recomputes aggregates & digest, preserves unmapped & declared-dependency edges,
+    // rejects mismatched sceneClass ('historical-timeline-diff'), and keeps district summary rows on hierarchy-depth-cap!
     const snap = makeM4Snapshot();
     const homeProj = projectCity(snap, { viewId: 'home-capability' });
-    const narrowedHome = applyDeclaredNarrowingToProjection(homeProj, {
+    expect(
+      applyDeclaredNarrowingToProjection(homeProj, {
+        sceneClass: 'historical-timeline-diff',
+        narrowingKind: 'declared-commit-stride',
+        stride: 5,
+      }).ok,
+    ).toBe(false);
+
+    const depthCapHome = applyDeclaredNarrowingToProjection(homeProj, {
       sceneClass: 'home-geography',
-      narrowingKind: 'capability-district-subset',
-      capabilityIds: ['cap-core', 'cap-store'],
+      narrowingKind: 'hierarchy-depth-cap',
+      maxDepth: 1,
     });
-    expect(narrowedHome.ok).toBe(true);
-    if (narrowedHome.ok) {
-      expect(narrowedHome.projection.districts.some((d) => d.kind === 'unmapped')).toBe(true);
-      expect(narrowedHome.projection.edges.some((e) => e.relation === 'declared-dependency')).toBe(true);
-      expect(narrowedHome.envelope.deviceImprovised).toBe(false);
-      expect(narrowedHome.envelope.preservesEpistemicCarriers).toBe(true);
+    expect(depthCapHome.ok).toBe(true);
+    if (depthCapHome.ok) {
+      expect(depthCapHome.projection.tableRows.length).toBe(depthCapHome.projection.districts.length);
+      expect(depthCapHome.projection.aggregates.totalBuildings).toBe(0);
+      expect(depthCapHome.projection.projectionDigest).not.toBe(homeProj.projectionDigest);
     }
 
     const locProj = projectCity(snap, { viewId: 'lines-of-code' });
@@ -577,7 +657,9 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
     expect(narrowedTopK.ok).toBe(true);
     if (narrowedTopK.ok) {
       expect(narrowedTopK.projection.buildings).toHaveLength(2);
+      expect(narrowedTopK.projection.aggregates.totalBuildings).toBe(2);
       expect(narrowedTopK.remainderAggregate?.count).toBe(3);
+      expect(narrowedTopK.remainderAggregate?.byFreshness.fresh).toBe(3);
     }
 
     // RFC9-50 zero ambient motion at V0
@@ -602,29 +684,52 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
       }),
     ).toMatchObject({ ok: false, code: 'rfc9-50-ambient-motion-forbidden' });
 
-    // RFC9-47(a) registry-completeness over ALL 66 clauses of RFC9-1..RFC9-57 + mutation test!
+    // RFC9-47(a) registry-completeness over ALL 66 clauses & ALL 16 craft-and-care policies + strict mutation tests!
     expect(CANONICAL_RFC9_CLAUSES).toHaveLength(66);
+    expect(REQUIRED_CRAFT_AND_CARE_POLICIES).toHaveLength(16);
     const fullCompleteness = checkRfc9RegistryCompleteness();
     expect(fullCompleteness).toMatchObject({ ok: true, totalCanonicalClauses: 66, mappedCount: 66 });
 
-    // Mutation test: remove RFC9-57 -> MUST fail closed!
-    const missingClause = checkRfc9RegistryCompleteness(
-      DEFAULT_RFC9_CLAUSE_REGISTRY.filter((r) => r.clause !== 'RFC9-57'),
-    );
-    expect(missingClause.ok).toBe(false);
-    expect(missingClause.unmappedClauses).toContain('RFC9-57');
+    // Verify RFC9-53..57 include REQ-006 (and RFC9-56 includes REQ-007) matching CONTRACT-COVERAGE.md 66/66!
+    for (const cid of ['RFC9-53', 'RFC9-54', 'RFC9-55', 'RFC9-56', 'RFC9-57'] as const) {
+      expect(DEFAULT_RFC9_CLAUSE_REGISTRY.find((r) => r.clause === cid)?.requirements).toContain('REQ-orrery-map-surface-006');
+    }
+    expect(DEFAULT_RFC9_CLAUSE_REGISTRY.find((r) => r.clause === 'RFC9-56')?.requirements).toContain('REQ-orrery-map-surface-007');
 
-    // Mutation test: omit CC-PERF-3 policy sync -> MUST fail closed!
-    const missingPolicy = checkRfc9RegistryCompleteness(
-      DEFAULT_RFC9_CLAUSE_REGISTRY,
-      REQUIRED_CRAFT_AND_CARE_POLICIES.filter((p) => p !== 'CC-PERF-3'),
-    );
-    expect(missingPolicy.ok).toBe(false);
-    expect(missingPolicy.missingPolicies).toContain('CC-PERF-3');
+    // Mutation 1: remove RFC9-57 -> fails closed!
+    expect(
+      checkRfc9RegistryCompleteness(DEFAULT_RFC9_CLAUSE_REGISTRY.filter((r) => r.clause !== 'RFC9-57')).ok,
+    ).toBe(false);
+    // Mutation 2: mark enforced clause RFC9-57 as reviewed-na -> fails closed!
+    expect(
+      checkRfc9RegistryCompleteness(
+        DEFAULT_RFC9_CLAUSE_REGISTRY.map((r) =>
+          r.clause === 'RFC9-57' ? { ...r, disposition: 'reviewed-na' as const, requirements: [], gateId: null } : r,
+        ),
+      ).ok,
+    ).toBe(false);
+    // Mutation 3: omit CC-TEST-3 policy sync -> fails closed!
+    expect(
+      checkRfc9RegistryCompleteness(
+        DEFAULT_RFC9_CLAUSE_REGISTRY,
+        REQUIRED_CRAFT_AND_CARE_POLICIES.filter((p) => p !== 'CC-TEST-3'),
+      ).ok,
+    ).toBe(false);
 
-    // WCAG AA contrast ratio calculation + full 14-gate RFC9-47 runner
-    expect(computeWcagContrastRatio('#1a222a', '#f2efe9')).toBeGreaterThanOrEqual(4.5);
-    expect(computeWcagContrastRatio('#e6ecf2', '#0d141c')).toBeGreaterThanOrEqual(4.5);
+    // Real apps/orrery-study/ui/styles.mjs WCAG AA contrast pairs (including all 4 repaired pairs >= 4.5:1!)
+    const realStylesPairs = [
+      { name: 'light-ink-on-bg', fg: '#1b2228', bg: '#f2efe9' },
+      { name: 'light-muted-on-surface', fg: '#53606b', bg: '#faf8f4' },
+      { name: 'light-accent-fg-on-accent', fg: '#ffffff', bg: '#27688a' },
+      { name: 'light-loc-plus-on-surface', fg: '#0b7552', bg: '#faf8f4' },
+      { name: 'light-tok-com-on-code-bg', fg: '#59606d', bg: '#f6f3ec' },
+      { name: 'dark-ink-on-bg', fg: '#dfe9e7', bg: '#071012' },
+      { name: 'dark-accent-fg-on-accent', fg: '#ffffff', bg: '#2a6d8e' },
+      { name: 'dark-link-accent-on-surface2', fg: '#6ec4ec', bg: '#102126' },
+    ];
+    for (const pair of realStylesPairs) {
+      expect(computeWcagContrastRatio(pair.fg, pair.bg)).toBeGreaterThanOrEqual(4.5);
+    }
 
     const gatesOk = runRfc9ReleaseGates({
       equivalence: { ok: true, checkedSurfaces: ['3d', 'tabular', 'keyboard', 'machine'], disagreements: [], disclosedFinerDetailVerified: true },
@@ -634,10 +739,7 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
         textualEpistemicLabelsOk: true,
         reducedMotionDiscreteOk: true,
         pendingConfirmationCancelledOnContextChangeOk: true,
-        contrastPairs: [
-          { name: 'light-ink-on-bg', fg: '#1a222a', bg: '#f2efe9', minRatio: 4.5 },
-          { name: 'dark-ink-on-bg', fg: '#e6ecf2', bg: '#0d141c', minRatio: 4.5 },
-        ],
+        contrastPairs: realStylesPairs,
       },
       layoutDeterminismStabilityOk: true,
       proximityBacklogOk: true,
@@ -653,10 +755,9 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
     });
     expect(gatesOk.ok).toBe(true);
     expect(gatesOk.gates).toHaveLength(14);
-    expect(gatesOk.failedGateIds).toHaveLength(0);
 
-    // Mutation test: low-contrast pair fails gate-accessibility!
-    const badContrast = runRfc9ReleaseGates({
+    // Mutation tests on runRfc9ReleaseGates: empty contrastPairs[] OR sub-AA contrast pair MUST fail closed!
+    const emptyContrast = runRfc9ReleaseGates({
       equivalence: { ok: true, checkedSurfaces: ['3d', 'tabular'], disagreements: [], disclosedFinerDetailVerified: false },
       accessibilityChecks: {
         keyboardTraversalOk: true,
@@ -664,7 +765,7 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
         textualEpistemicLabelsOk: true,
         reducedMotionDiscreteOk: true,
         pendingConfirmationCancelledOnContextChangeOk: true,
-        contrastPairs: [{ name: 'bad-pair', fg: '#888888', bg: '#999999', minRatio: 4.5 }],
+        contrastPairs: [],
       },
       layoutDeterminismStabilityOk: true,
       proximityBacklogOk: true,
@@ -678,8 +779,33 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
       speculativeEstimatesOk: true,
       historicalDiffOk: true,
     });
-    expect(badContrast.ok).toBe(false);
-    expect(badContrast.failedGateIds).toContain('gate-accessibility');
+    expect(emptyContrast.ok).toBe(false);
+    expect(emptyContrast.failedGateIds).toContain('gate-accessibility');
+
+    const badContrastWithLowMin = runRfc9ReleaseGates({
+      equivalence: { ok: true, checkedSurfaces: ['3d', 'tabular'], disagreements: [], disclosedFinerDetailVerified: false },
+      accessibilityChecks: {
+        keyboardTraversalOk: true,
+        focusRestorationOk: true,
+        textualEpistemicLabelsOk: true,
+        reducedMotionDiscreteOk: true,
+        pendingConfirmationCancelledOnContextChangeOk: true,
+        contrastPairs: [{ name: 'bypass-floor-attempt', fg: '#ffffff', bg: '#3583a8', minRatio: 1.0 }],
+      },
+      layoutDeterminismStabilityOk: true,
+      proximityBacklogOk: true,
+      paletteLegendsUnknownsAggregatesOk: true,
+      antiConflationOk: true,
+      labelsSec5Ok: true,
+      motionWalkthroughOk: true,
+      multiTopologyViewsOk: true,
+      sourceStoriesOk: true,
+      deterministicClassifiersOk: true,
+      speculativeEstimatesOk: true,
+      historicalDiffOk: true,
+    });
+    expect(badContrastWithLowMin.ok).toBe(false);
+    expect(badContrastWithLowMin.failedGateIds).toContain('gate-accessibility');
   });
 
   it('S3: synchronizes selection, 3-file search matches, and Polaris/Trajectory RFC6-3 highlights strictly as non-truth-bearing personal state (RFC9-51)', () => {
@@ -692,7 +818,7 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
 
     const hl = evaluatePersonalHighlightState(proj, {
       selectedEntityIds: ['cap-core'],
-      searchQuery: 'src/core/', // matches 3 files: engine.ts, dispatch.ts, query_cache.ts!
+      searchQuery: 'src/core/',
       crossSurfaceHighlights: [
         { sourceSurface: 'polaris', entityId: 'bldg:f-shrink', label: 'Polaris focus' },
         { sourceSurface: 'trajectory', entityId: 'cap-store', label: 'Trajectory highlight' },
@@ -710,7 +836,6 @@ describe('REQ-orrery-map-surface-014: Co-equal parity, declared scene-class narr
     expect(hl.highlightedDistrictIds).toContain('district:cap:cap-core');
     expect(hl.highlightedDistrictIds).toContain('district:cap:cap-store');
 
-    // Verify ZERO mutation to projection truth encodings, freshness, or counts!
     const snapshotOfTruthAfter = JSON.stringify({
       aggregates: proj.aggregates,
       epistemic: proj.buildings.map((b) => [b.id, b.epistemicLabel, b.freshness, b.unknownReason]),

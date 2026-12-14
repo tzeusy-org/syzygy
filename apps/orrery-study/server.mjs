@@ -112,6 +112,15 @@ function parseBoolParam(val, fallback) {
   return fallback;
 }
 
+function parseStrictIntParam(raw) {
+  if (raw === null) return { present: false, ok: true, value: undefined };
+  const s = String(raw).trim();
+  if (!/^-?\d+$/u.test(s)) return { present: true, ok: false, value: Number.NaN };
+  const n = Number.parseInt(s, 10);
+  if (!Number.isSafeInteger(n)) return { present: true, ok: false, value: Number.NaN };
+  return { present: true, ok: true, value: n };
+}
+
 function isLoopbackRemoteAddress(addr) {
   if (!addr) return false;
   const clean = String(addr).trim().toLowerCase();
@@ -470,7 +479,13 @@ export function createOrreryStudyServer(options = {}) {
       },
       capabilities: [...caps.values()],
       files: [...files.values()],
-      secretExclusions: snapshot.secretExclusions,
+      // Frame-specific SEC-5 exclusion summary (never copying HEAD's exclusions onto historical snapshots!).
+      secretExclusions: {
+        sealedZoneCount: typeof fr.sealedSecretCount === 'number' && fr.sealedSecretCount >= 3 ? fr.sealedSecretCount : 0,
+        minimumAggregationThreshold: 3,
+        suppressedBelowThreshold: false,
+        excludedPathDigests: [],
+      },
     };
     return activeClassifierSpec
       ? applyDeterministicClassifier(baseSnap, activeClassifierSpec, { minBar: minClassificationBar, enforceBar: false }).snapshot
@@ -1135,23 +1150,49 @@ export function createOrreryStudyServer(options = {}) {
           return;
         }
         const total = Array.isArray(timelapse.frames) ? timelapse.frames.length : 0;
-        const rawFrom = url.searchParams.get('fromCommit');
-        const rawTo = url.searchParams.get('toCommit');
-        const rawStride = url.searchParams.get('stride');
+        const fromParsed = parseStrictIntParam(url.searchParams.get('fromCommit'));
+        const toParsed = parseStrictIntParam(url.searchParams.get('toCommit'));
+        const strideParsed = parseStrictIntParam(url.searchParams.get('stride'));
+        if (!fromParsed.ok || !toParsed.ok || !strideParsed.ok) {
+          sendJson(res, 400, { ok: false, code: 'invalid-history-scope', error: 'fromCommit, toCommit, and stride must be exact base-10 integers.' });
+          return;
+        }
         const rawChangedOnly = url.searchParams.get('changedOnly');
-        const hasScopeParams = rawFrom !== null || rawTo !== null || rawStride !== null || rawChangedOnly !== null;
-        const scopeRes = buildDeclaredHistoryScope(total, {
-          ...(rawFrom !== null ? { fromCommit: Number.parseInt(rawFrom, 10) } : {}),
-          ...(rawTo !== null ? { toCommit: Number.parseInt(rawTo, 10) } : {}),
-          ...(rawStride !== null ? { stride: Number.parseInt(rawStride, 10) } : {}),
-          ...(rawChangedOnly !== null ? { changedOnly: parseBoolParam(rawChangedOnly, false) } : {}),
-        });
+        const changedOnly = rawChangedOnly !== null ? parseBoolParam(rawChangedOnly, false) : false;
+        const hasScopeParams = fromParsed.present || toParsed.present || strideParsed.present || rawChangedOnly !== null;
+        const changedCommitNumbers = changedOnly
+          ? timelapse.frames
+              .filter((fr) => (fr.upserts?.length || 0) + (fr.removes?.length || 0) > 0 || fr.isLatest)
+              .map((fr) => fr.commitNumber)
+          : undefined;
+        const scopeRes = buildDeclaredHistoryScope(
+          total,
+          {
+            ...(fromParsed.present ? { fromCommit: fromParsed.value } : {}),
+            ...(toParsed.present ? { toCommit: toParsed.value } : {}),
+            ...(strideParsed.present ? { stride: strideParsed.value } : {}),
+            ...(rawChangedOnly !== null ? { changedOnly } : {}),
+          },
+          changedCommitNumbers,
+        );
         if (!scopeRes.ok) {
           sendJson(res, 400, { ok: false, code: scopeRes.code, error: scopeRes.error });
           return;
         }
+        // SEC-5 / RFC9-29: screen every frame's author/subject & URL provenance even on default full-range responses!
         if (!hasScopeParams) {
-          sendJson(res, 200, { ...timelapse, declaredScope: scopeRes.scope });
+          const screenedFrames = timelapse.frames.map((fr) => {
+            const prov = buildScreenedCommitProvenance(fr, {
+              repoWebUrl: timelapse.repoWebUrl ?? null,
+              headRevision: timelapse.headRevision ?? null,
+            });
+            return {
+              ...fr,
+              author: prov.author,
+              subject: prov.subject,
+            };
+          });
+          sendJson(res, 200, { ...timelapse, frames: screenedFrames, declaredScope: scopeRes.scope });
           return;
         }
         const selectedSet = new Set(scopeRes.scope.selectedCommitIndices);
@@ -1237,14 +1278,19 @@ export function createOrreryStudyServer(options = {}) {
           compareBaseSha: frameA.sha,
           headRevision: timelapse.headRevision ?? null,
         });
-        const retentionDays = Number.parseInt(url.searchParams.get('retentionDays') || '365', 10);
+        const retParsed = parseStrictIntParam(url.searchParams.get('retentionDays'));
+        if (!retParsed.ok || (retParsed.present && retParsed.value < 0)) {
+          sendJson(res, 400, { ok: false, error: 'retentionDays must be a non-negative integer.' });
+          return;
+        }
+        const retentionDays = retParsed.present ? retParsed.value : 365;
         const drawerAccessA = evaluateHistoryRetentionAndSupersededDrawer({
           evaluationRevision: snapA.evaluation.snapshotRevision,
           evaluationCapturedAt: snapA.evaluation.capturedAt,
           freshness: snapA.evaluation.freshness,
           supersededBy: frameA.isLatest ? null : (frameA.supersededBy ?? timelapse.headRevision ?? null),
           retentionPolicy: {
-            retentionWindowDays: Number.isFinite(retentionDays) && retentionDays > 0 ? retentionDays : 365,
+            retentionWindowDays: retentionDays,
             asOfInstant: snapshot.evaluation.asOfInstant,
             policyRef: 'RFC9-41/default-retention',
           },
@@ -1282,7 +1328,12 @@ export function createOrreryStudyServer(options = {}) {
           return;
         }
         const baseFrame = baseRevParam ? findTimelapseFrame(baseRevParam) : null;
-        const retentionDays = Number.parseInt(url.searchParams.get('retentionDays') || '365', 10);
+        const retParsed = parseStrictIntParam(url.searchParams.get('retentionDays'));
+        if (!retParsed.ok || (retParsed.present && retParsed.value < 0)) {
+          sendJson(res, 400, { ok: false, error: 'retentionDays must be a non-negative integer.' });
+          return;
+        }
+        const retentionDays = retParsed.present ? retParsed.value : 365;
         const provenance = buildScreenedCommitProvenance(frame, {
           repoWebUrl: timelapse.repoWebUrl ?? null,
           compareBaseSha: baseFrame?.sha ?? null,
@@ -1294,7 +1345,7 @@ export function createOrreryStudyServer(options = {}) {
           freshness: frame.isLatest ? 'fresh' : 'superseded',
           supersededBy: frame.isLatest ? null : (frame.supersededBy ?? timelapse.headRevision ?? null),
           retentionPolicy: {
-            retentionWindowDays: Number.isFinite(retentionDays) && retentionDays > 0 ? retentionDays : 365,
+            retentionWindowDays: retentionDays,
             asOfInstant: snapshot.evaluation.asOfInstant,
             policyRef: 'RFC9-41/default-retention',
           },
@@ -1392,18 +1443,24 @@ export function createOrreryStudyServer(options = {}) {
         if (narrowingKind) {
           const capIdsParam = url.searchParams.get('capabilityIds');
           const resKindsParam = url.searchParams.get('resourceKinds');
-          const maxDepthParam = url.searchParams.get('maxDepth');
-          const topKParam = url.searchParams.get('topK');
+          const maxDepthParsed = parseStrictIntParam(url.searchParams.get('maxDepth'));
+          const topKParsed = parseStrictIntParam(url.searchParams.get('topK'));
+          if (!maxDepthParsed.ok || !topKParsed.ok) {
+            sendJson(res, 400, { ok: false, code: 'rfc9-49-invalid-narrowing-params', error: 'maxDepth and topK must be exact base-10 integers.' });
+            return;
+          }
           const sceneClass = url.searchParams.get('sceneClass') || (projection.isHomeGeography ? 'home-geography' : 'multi-topology-analytical');
           const narrowed = applyDeclaredNarrowingToProjection(projection, {
             sceneClass,
             narrowingKind,
             ...(capIdsParam ? { capabilityIds: capIdsParam.split(',').map((s) => s.trim()).filter(Boolean) } : {}),
             ...(resKindsParam ? { resourceKinds: resKindsParam.split(',').map((s) => s.trim()).filter(Boolean) } : {}),
-            ...(maxDepthParam ? { maxDepth: Number.parseInt(maxDepthParam, 10) } : {}),
-            ...(topKParam ? { topK: Number.parseInt(topKParam, 10) } : {}),
+            ...(maxDepthParsed.present ? { maxDepth: maxDepthParsed.value } : {}),
+            ...(topKParsed.present ? { topK: topKParsed.value } : {}),
             deviceImprovised: parseBoolParam(url.searchParams.get('deviceImprovised'), false),
             silentDecimation: parseBoolParam(url.searchParams.get('silentDecimation'), false),
+            silentCommitDownsampling: parseBoolParam(url.searchParams.get('silentCommitDownsampling'), false),
+            stripEpistemicCarriers: parseBoolParam(url.searchParams.get('stripEpistemicCarriers'), false),
           });
           if (!narrowed.ok) {
             sendJson(res, 400, { ok: false, code: narrowed.code, error: narrowed.reason });

@@ -887,6 +887,11 @@ export class CityCanvasRenderer {
       const isSelected = state.selectedBuildingId === b.id;
       const isHovered = state.hoveredBuildingId === b.id;
       const isPinned = state.pinnedFileId === b.fileId;
+      const isPersonalHighlight =
+        !isSelected &&
+        !isPinned &&
+        Boolean(state.personalHighlightState?.highlightedBuildingIds?.includes(b.id));
+      const isSuperseded = b.freshness === "superseded";
       const isStoryMember = storyBuildingIds.has(b.id);
       const isLinkNeighbor = linkConnectedIds.has(b.id);
       const dimmedByStory = activeStory !== null && !isStoryMember && !isSelected && !isPinned;
@@ -924,12 +929,19 @@ export class CityCanvasRenderer {
         : shadeHex(baseHex, theme === "dark" ? 0.52 : 0.62, desat);
       const strokeW = isSelected || isPinned ? 2.1 : isHovered || diffEntry ? 1.55 : 0.75;
 
+      // RFC9-24 / RFC9-41: Superseded evaluations render visibly ghosted (translucent 0.78 alpha + dashed roof collar),
+      // pairwise distinct from stale desaturation, RFC9-56 wireframes, RFC9-32 scaffolding, and A -> B diff caps!
+      if (isSuperseded) {
+        this.ctx.save();
+        this.ctx.globalAlpha = 0.78;
+      }
+
       let corners;
       if (isDiffGrew && diffEntry.prevHeight > 0.05 && height > 0.55) {
-        // Two-tone split tower: calm unchanged base + vivid amber growth cap showing +LOC delta!
+        // Two-tone split tower: unchanged lower mass (keeping RFC9-25 freshness-owned saturation!) + vivid amber growth cap showing +LOC delta!
         const minCap = Math.min(height * 0.44, 0.52);
         const splitH = Math.max(0.28, Math.min(diffEntry.prevHeight, height - minCap));
-        const baseDesat = tlDiff?.focusMode ? 0.68 : Math.min(0.45, desat + 0.18);
+        const baseDesat = desat;
         const basePartHex = tlDiff?.focusMode ? tokens.clayDim : b.color;
         const baseStroke = shadeHex(basePartHex, theme === "dark" ? 0.55 : 0.65, baseDesat);
         const lower = this.drawSolidSegment(x, z, b.width, b.depth, 0.05, splitH + 0.05, basePartHex, theme, baseDesat, baseStroke, 0.8, isSideFrontFacing, hatchColor);
@@ -942,6 +954,21 @@ export class CityCanvasRenderer {
         corners = this.drawSolidSegment(x, z, b.width, b.depth, 0.05, height + 0.05, baseHex, theme, desat, edgeStroke, strokeW, isSideFrontFacing, hatchColor);
       }
       const { b0, b1, b2, b3, t0, t1, t2, t3 } = corners;
+      if (isSuperseded) {
+        this.ctx.restore();
+        this.drawPoly([t0, t1, t2, t3], null, tokens.labelBorder, 1.15, [4, 3]);
+      }
+      if (isPersonalHighlight) {
+        // RFC9-51 / RFC6-3: non-truth-bearing personal interaction highlight ring around search/cross-surface hit
+        const hp = 0.24;
+        const hPts = [
+          this.projectPoint(x - hp, 0.08, z - hp, camera),
+          this.projectPoint(x + b.width + hp, 0.08, z - hp, camera),
+          this.projectPoint(x + b.width + hp, 0.08, z + b.depth + hp, camera),
+          this.projectPoint(x - hp, 0.08, z + b.depth + hp, camera)
+        ];
+        this.drawPoly(hPts, null, tokens.focusRing, 1.7, [3, 3]);
+      }
 
       // Shrunk file: render dashed rose/crimson ghost cap showing the removed height above current roof!
       if (isDiffShrunk && diffEntry.prevHeight > 0.1) {
@@ -1453,9 +1480,9 @@ export class CityCanvasRenderer {
       });
     }
 
-    // Priority 4: Morph transition disclosure ribbon (only for deliberate topology view switches; never flashes during timelapse!).
-    if (state.morph !== null && state.morph.progress < 1 && state.morph.showRibbon === true) {
-      drawPill(this.widthCss * 0.5, 22, `${state.morph.label} (transition — not a truth frame)`, {
+    // Priority 4: RFC9-38 transition disclosure ribbon (EVERY interpolated transition frame is explicitly labelled as not a truth claim!).
+    if (state.morph !== null && state.morph.progress < 1) {
+      drawPill(this.widthCss * 0.5, 22, state.morph.label, {
         bg: tokens.labelBg,
         fg: tokens.labelFg,
         border: tokens.focusRing,

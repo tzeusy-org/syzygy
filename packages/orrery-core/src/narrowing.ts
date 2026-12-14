@@ -1,7 +1,11 @@
+import { sha256Hex } from './hash.js';
 import type {
+  CityAggregates,
   CityBuilding,
   CityDistrict,
   CityProjection,
+  CityTableRow,
+  FreshnessState,
   ResourceKind,
 } from './types.js';
 
@@ -30,6 +34,8 @@ export const CLOSED_NARROWING_CATALOG = {
 
 export type SceneClassId = keyof typeof CLOSED_NARROWING_CATALOG;
 export type DeclaredNarrowingKind = (typeof CLOSED_NARROWING_CATALOG)[SceneClassId][number];
+
+const VALID_RESOURCE_KINDS = new Set<string>(['code', 'doc', 'spec', 'ontology', 'config', 'test', 'vault']);
 
 export interface NarrowingRequest {
   readonly sceneClass: SceneClassId;
@@ -77,8 +83,9 @@ export type NarrowingValidationResult =
 
 /**
  * Validates that any responsiveness narrowing belongs strictly to the closed
- * 4-scene-class RFC9-49 catalog and never uses device-improvised degradation,
- * silent geometry decimation, silent commit downsampling, or carrier stripping.
+ * 4-scene-class RFC9-49 catalog, carries valid parameters for every narrowing kind,
+ * and never uses device-improvised degradation, silent geometry decimation,
+ * silent commit downsampling, or carrier stripping.
  */
 export function validateDeclaredNarrowing(request: NarrowingRequest): NarrowingValidationResult {
   if (!(request.sceneClass in CLOSED_NARROWING_CATALOG)) {
@@ -137,12 +144,18 @@ export function validateDeclaredNarrowing(request: NarrowingRequest): NarrowingV
       reason: 'top-k-ranked-parcels-with-remainder-aggregate requires an integer topK >= 1.',
     };
   }
-  if (kind === 'resource-kind-filter' && (!Array.isArray(request.resourceKinds) || request.resourceKinds.length === 0)) {
-    return {
-      ok: false,
-      code: 'rfc9-49-invalid-narrowing-params',
-      reason: 'resource-kind-filter requires a non-empty resourceKinds[] list.',
-    };
+  if (kind === 'resource-kind-filter') {
+    if (
+      !Array.isArray(request.resourceKinds) ||
+      request.resourceKinds.length === 0 ||
+      request.resourceKinds.some((k) => !VALID_RESOURCE_KINDS.has(k))
+    ) {
+      return {
+        ok: false,
+        code: 'rfc9-49-invalid-narrowing-params',
+        reason: 'resource-kind-filter requires a non-empty resourceKinds[] list of valid ResourceKind values.',
+      };
+    }
   }
   if (kind === 'workspace-project-subset' && (!Array.isArray(request.projectIds) || request.projectIds.length === 0)) {
     return {
@@ -151,32 +164,113 @@ export function validateDeclaredNarrowing(request: NarrowingRequest): NarrowingV
       reason: 'workspace-project-subset requires a non-empty projectIds[] list.',
     };
   }
+  if (kind === 'declared-commit-range') {
+    const from = request.fromCommit;
+    const to = request.toCommit;
+    if (!Number.isInteger(from) || !Number.isInteger(to) || (from ?? 0) < 1 || (to ?? 0) < (from ?? 1)) {
+      return {
+        ok: false,
+        code: 'rfc9-49-invalid-narrowing-params',
+        reason: 'declared-commit-range requires integer fromCommit >= 1 and toCommit >= fromCommit.',
+      };
+    }
+  }
+  if (kind === 'declared-commit-stride') {
+    if (!Number.isInteger(request.stride) || (request.stride ?? 0) < 1) {
+      return {
+        ok: false,
+        code: 'rfc9-49-invalid-narrowing-params',
+        reason: 'declared-commit-stride requires integer stride >= 1.',
+      };
+    }
+  }
 
   return { ok: true, sceneClass: request.sceneClass, narrowingKind: kind };
+}
+
+export interface RemainderAggregateSummary {
+  readonly count: number;
+  readonly observedCount: number;
+  readonly inferredCount: number;
+  readonly unknownCount: number;
+  readonly byRenderingTier: Readonly<Record<string, number>>;
+  readonly primaryUnknownReasons: Readonly<Record<string, number>>;
+  readonly byFreshness: Readonly<Record<FreshnessState, number>>;
+  readonly challengePendingCount: number;
+  readonly memberBuildingIds: readonly string[];
 }
 
 export interface NarrowedProjectionResult {
   readonly ok: true;
   readonly projection: CityProjection;
   readonly envelope: DeclaredNarrowingEnvelope;
-  readonly remainderAggregate: {
-    readonly count: number;
-    readonly observedCount: number;
-    readonly inferredCount: number;
-    readonly unknownCount: number;
-    readonly memberBuildingIds: readonly string[];
-  } | null;
+  readonly remainderAggregate: RemainderAggregateSummary | null;
 }
 
 export type ApplyNarrowingResult =
   | NarrowedProjectionResult
   | { readonly ok: false; readonly code: string; readonly reason: string };
 
+function recomputeNarrowedAggregates(
+  base: CityAggregates,
+  districts: readonly CityDistrict[],
+  buildings: readonly CityBuilding[],
+): CityAggregates {
+  let observedBuildings = 0;
+  let unknownBuildings = 0;
+  let docBuildings = 0;
+  let vaultBuildings = 0;
+  let vaultCollapsedFiles = 0;
+  let unmappedBuildings = 0;
+  let unmappedNonCodeResources = 0;
+  let sharedBuildings = 0;
+  let contradictedBuildings = 0;
+  const unknownByPrimaryReason: Record<string, number> = {};
+
+  for (const b of buildings) {
+    if (b.epistemicLabel === 'observed') observedBuildings += 1;
+    else if (b.epistemicLabel === 'unknown') {
+      unknownBuildings += 1;
+      if (b.unknownReason) {
+        unknownByPrimaryReason[b.unknownReason] = (unknownByPrimaryReason[b.unknownReason] ?? 0) + 1;
+      }
+    }
+    if (b.resourceKind === 'doc' || b.resourceKind === 'spec' || b.resourceKind === 'ontology') {
+      docBuildings += 1;
+      if (b.unmappedResource) unmappedNonCodeResources += 1;
+    }
+    if (b.resourceKind === 'vault') {
+      vaultBuildings += 1;
+      vaultCollapsedFiles += b.vaultMemberCount ?? 0;
+    }
+    if (b.placementKind === 'unmapped-path-derived') unmappedBuildings += 1;
+    if (b.placementKind === 'shared-infrastructure') sharedBuildings += 1;
+    if (b.placementKind === 'unknown-placed-contradiction') contradictedBuildings += 1;
+  }
+  const vacantCapabilities = districts.filter((d) => d.vacantSpec).length;
+  return {
+    ...base,
+    totalBuildings: buildings.length,
+    observedBuildings,
+    unknownBuildings,
+    docBuildings,
+    vaultBuildings,
+    vaultCollapsedFiles,
+    unmappedBuildings,
+    unmappedNonCodeResources,
+    sharedBuildings,
+    contradictedBuildings,
+    vacantCapabilities,
+    unknownByPrimaryReason,
+  };
+}
+
 /**
  * Applies a validated declared RFC9-49 narrowing scope to a `CityProjection`,
  * emitting an identical narrowed projection + `RFC6-16` envelope for 3D, tabular,
  * and machine views while preserving `declared-dependency` edges (RFC9-9(a)),
- * epistemic carriers (RFC9-49), and the unmapped district (RFC9-44).
+ * epistemic carriers (RFC9-49), and the unmapped district (RFC9-44), and
+ * recomputing aggregates & digest so internal counts never contradict rendered parcels.
  */
 export function applyDeclaredNarrowingToProjection(
   projection: CityProjection,
@@ -188,7 +282,7 @@ export function applyDeclaredNarrowingToProjection(
   const expectedSceneClass: SceneClassId = projection.isHomeGeography
     ? 'home-geography'
     : 'multi-topology-analytical';
-  if (checked.sceneClass !== expectedSceneClass && checked.sceneClass !== 'historical-timeline-diff') {
+  if (checked.sceneClass !== expectedSceneClass) {
     return {
       ok: false,
       code: 'rfc9-49-undeclared-narrowing-refused',
@@ -198,7 +292,8 @@ export function applyDeclaredNarrowingToProjection(
 
   let keptDistricts: readonly CityDistrict[] = projection.districts;
   let keptBuildings: readonly CityBuilding[] = projection.buildings;
-  let remainderAggregate: NarrowedProjectionResult['remainderAggregate'] = null;
+  let remainderAggregate: RemainderAggregateSummary | null = null;
+  let districtSummaryRows: CityTableRow[] | null = null;
   const params: Record<string, unknown> = {};
 
   if (checked.narrowingKind === 'capability-district-subset') {
@@ -215,9 +310,36 @@ export function applyDeclaredNarrowingToProjection(
   } else if (checked.narrowingKind === 'hierarchy-depth-cap') {
     const maxDepth = request.maxDepth!;
     params.maxDepth = maxDepth;
-    // Depth 1 caps to district-level summary (omitting sub-parcel geometry while retaining full district aggregates & edges).
+    // Depth 1 caps to district-level summary while preserving co-equal district summary rows in tabular view (RFC9-46)!
     if (maxDepth === 1) {
       keptBuildings = [];
+      districtSummaryRows = keptDistricts.map((d) => {
+        const isUnknownDistrict =
+          d.kind === 'unmapped' ||
+          d.kind === 'placement-undeclared' ||
+          d.kind === 'contradiction' ||
+          (d.vacantSpec && !d.earnedEmpty) ||
+          (d.buildingCount > 0 && d.observedCount === 0 && d.unknownCount > 0);
+        return {
+          buildingId: d.id,
+          path: d.label,
+          districtLabel: d.label,
+          resourceKind: 'spec',
+          placementKind: d.kind === 'unmapped' ? 'unmapped-path-derived' : d.vacantSpec ? 'vacant-capability-lot' : 'capability-home',
+          mappingSource: d.kind === 'unmapped' ? 'unmapped' : 'declared-map',
+          epistemicLabel: isUnknownDistrict ? 'unknown' : 'observed',
+          unknownReason: isUnknownDistrict ? (d.vacantSpec && !d.earnedEmpty ? 'mapping-coverage-absent' : 'missing-declaration') : null,
+          unknownLabel: isUnknownDistrict ? 'Unknown' : null,
+          freshness: projection.evaluation.freshness,
+          lineCount: null,
+          commitCount: null,
+          hasPairedTest: null,
+          testLinkage: 'unknown',
+          vaultMemberCount: d.buildingCount,
+          heightMetric: `District aggregate (${d.buildingCount} parcels)`,
+          colorBand: `District aggregate (${d.buildingCount} parcels)`,
+        };
+      });
     }
   } else if (checked.narrowingKind === 'top-k-ranked-parcels-with-remainder-aggregate') {
     const topK = request.topK!;
@@ -228,11 +350,29 @@ export function applyDeclaredNarrowingToProjection(
     keptBuildings = ranked.slice(0, topK);
     const remainder = ranked.slice(topK);
     if (remainder.length > 0) {
+      const byRenderingTier: Record<string, number> = {};
+      const primaryUnknownReasons: Record<string, number> = {};
+      const byFreshness: Record<FreshnessState, number> = { fresh: 0, stale: 0, broken: 0, superseded: 0 };
+      let challengePendingCount = 0;
+      for (const b of remainder) {
+        if (b.renderingTier) {
+          byRenderingTier[b.renderingTier] = (byRenderingTier[b.renderingTier] ?? 0) + 1;
+        }
+        if (b.unknownReason) {
+          primaryUnknownReasons[b.unknownReason] = (primaryUnknownReasons[b.unknownReason] ?? 0) + 1;
+        }
+        byFreshness[b.freshness] = (byFreshness[b.freshness] ?? 0) + 1;
+        if (b.renderingTier === 'suspended') challengePendingCount += 1;
+      }
       remainderAggregate = {
         count: remainder.length,
         observedCount: remainder.filter((b) => b.epistemicLabel === 'observed').length,
         inferredCount: remainder.filter((b) => b.epistemicLabel === 'inferred').length,
         unknownCount: remainder.filter((b) => b.epistemicLabel === 'unknown').length,
+        byRenderingTier,
+        primaryUnknownReasons,
+        byFreshness,
+        challengePendingCount,
         memberBuildingIds: remainder.map((b) => b.id),
       };
     }
@@ -260,7 +400,8 @@ export function applyDeclaredNarrowingToProjection(
       (keptBuildingIds.has(e.toId) || keptDistrictIds.has(e.toId))
     );
   });
-  const keptTableRows = projection.tableRows.filter((r) => keptBuildingIds.has(r.buildingId));
+  const keptTableRows: readonly CityTableRow[] =
+    districtSummaryRows ?? projection.tableRows.filter((r) => keptBuildingIds.has(r.buildingId));
 
   const omittedCount = Math.max(0, projection.buildings.length - keptBuildings.length);
   const retainedCount = keptBuildings.length;
@@ -277,6 +418,16 @@ export function applyDeclaredNarrowingToProjection(
     deviceImprovised: false,
   };
 
+  const nextAggregates = recomputeNarrowedAggregates(projection.aggregates, keptDistricts, keptBuildings);
+  const nextDigest = sha256Hex(
+    JSON.stringify({
+      baseDigest: projection.projectionDigest,
+      narrowing: envelope,
+      buildingIds: keptBuildings.map((b) => b.id),
+      districtIds: keptDistricts.map((d) => d.id),
+    }),
+  );
+
   return {
     ok: true,
     projection: {
@@ -285,6 +436,8 @@ export function applyDeclaredNarrowingToProjection(
       buildings: keptBuildings,
       edges: keptEdges,
       tableRows: keptTableRows,
+      aggregates: nextAggregates,
+      projectionDigest: nextDigest,
     },
     envelope,
     remainderAggregate,

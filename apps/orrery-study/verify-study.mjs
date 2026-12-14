@@ -651,11 +651,33 @@ async function main() {
     const sortKeyboardOk = await page.evaluate(`(() => {
       const th = document.querySelector('th[data-sort="path"]');
       const before = th.getAttribute('aria-sort');
+      th.focus();
       th.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      const after = document.querySelector('th[data-sort="path"]').getAttribute('aria-sort');
-      return th.getAttribute('tabindex') === '0' && before !== after;
+      const nextTh = document.querySelector('th[data-sort="path"]');
+      const after = nextTh.getAttribute('aria-sort');
+      return nextTh.getAttribute('tabindex') === '0' && before !== after && document.activeElement === nextTh;
     })()`);
-    assert.equal(sortKeyboardOk, true, 'RFC9-48 th[data-sort] must be keyboard-sortable with aria-sort');
+    assert.equal(sortKeyboardOk, true, 'RFC9-48 th[data-sort] must be keyboard-sortable, toggle aria-sort, and restore focus to th');
+    // RFC9-46 / RFC9-15(b): verify recorded backlog partition appears on table (never falsely 'unrecorded')!
+    const backlogTableText = await page.evaluate(`document.querySelector('[aria-label="Edges and Declared-Dependency Backlog Partition"]')?.textContent || ''`);
+    assert.ok(backlogTableText.includes('refresh-clearable:'), 'RFC9-46 table must show recorded RFC9-15(b) backlog partition matching 3D Legend');
+    assert.ok(!backlogTableText.includes('Backlog partition: unrecorded'), 'Table must not report unrecorded when declaredDependencyBacklog exists');
+    // RFC9-48: verify E opens explain-this-encoding & Escape closes drawer, and pendingConfirmation auto-cancels on evaluation change!
+    await page.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }))`);
+    await sleep(100);
+    assert.equal((await page.evaluate('window.__ORRERY_DEBUG__.getState()')).drawerOpen, true, 'E shortcut must open Explain this encoding');
+    // Verify RFC9-51 / RFC6-3 live cross-surface highlight synchronizes without altering building counts!
+    await page.evaluate(`window.__ORRERY_DEBUG__.applyCrossSurfaceHighlights([{ sourceSurface: 'polaris', entityId: 'bldg:' + Object.keys(window.__ORRERY_DEBUG__.getState().sampleCoords)[0] }])`);
+    await sleep(100);
+    assert.equal(await page.evaluate(`document.querySelectorAll('.data-table tbody tr').length`), 308);
+    // Verify REQ-014 S1 live pendingConfirmation auto-cancellation when evaluation changes!
+    await page.evaluate(`window.__ORRERY_DEBUG__.setPendingConfirmation({ kind: 'coverage-bar-update', label: 'test', evaluationId: 'stale-rev@2000-01-01', layoutVersion: 'v1', requestedMinBar: 0.95 })`);
+    assert.ok((await page.evaluate('window.__ORRERY_DEBUG__.getState()')).pendingConfirmation !== null);
+    await page.evaluate(`document.querySelector('button[data-view="lines-of-code"]').click()`);
+    await sleep(120);
+    assert.equal((await page.evaluate('window.__ORRERY_DEBUG__.getState()')).pendingConfirmation, null, 'REQ-014 S1 pendingConfirmation must auto-cancel when evaluation/layout changes');
+    await page.evaluate(`document.querySelector('button[data-view="home-capability"]').click()`);
+    await sleep(120);
     await snapShot('07-accessible-table-surface.png');
 
     // Test prefers-reduced-motion: reduce (RFC9-48, RFC9-50).

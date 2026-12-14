@@ -2,6 +2,7 @@ import {
   applyDeterministicClassifier,
   buildClassifierTabularRows,
   buildScreenedCommitProvenance,
+  buildTransitionFrameDisclosure,
   captureLayoutBaseline,
   captureTimelapseGridLock,
   compileProposedWork,
@@ -382,8 +383,17 @@ class OrreryStudyApp {
           annotationCount: [...this.annotationsByRef.values()].reduce((acc, list) => acc + list.length, 0),
           sourceCacheSize: this.sourceCache.size,
           projectionDigest: this.projection.projectionDigest,
+          pendingConfirmation: this.pendingConfirmation ? { ...this.pendingConfirmation } : null,
+          personalHighlightCount: this.personalHighlightState?.highlightedBuildingIds?.length ?? 0,
+          drawerOpen: this.drawerOpen,
+          drawerTab: this.drawerTab,
           sampleCoords
         };
+      },
+      applyCrossSurfaceHighlights: (hl) => this.applyCrossSurfaceHighlights(hl),
+      setPendingConfirmation: (conf) => {
+        this.pendingConfirmation = conf;
+        this.renderContextStrip();
       }
     };
     this.renderAll();
@@ -603,19 +613,21 @@ class OrreryStudyApp {
       if (this.viewId === "home-capability" || this.viewId === "directory-anatomy") {
         sampleSnapshots = [this.getTimelapseUnionSnapshot()];
       } else {
-        // REQ-013: include union snapshot + day-end + peak intra-day commits so analytical grid lock never shifts on intra-day spikes!
-        const peakByDay = new Map();
+        // REQ-013: include union snapshot + day-end + peak-file-count + peak-LOC intra-day commits so analytical grid lock covers intra-day spikes!
+        const peakFilesByDay = new Map();
+        const peakLocByDay = new Map();
         for (const f of this.timelapse.frames) {
-          const cur = peakByDay.get(f.day);
-          if (!cur || (f.codeFilesCount ?? 0) > (cur.codeFilesCount ?? 0)) {
-            peakByDay.set(f.day, f);
-          }
+          const curF = peakFilesByDay.get(f.day);
+          if (!curF || (f.codeFilesCount ?? 0) > (curF.codeFilesCount ?? 0)) peakFilesByDay.set(f.day, f);
+          const curL = peakLocByDay.get(f.day);
+          if (!curL || (f.codeLoc ?? 0) > (curL.codeLoc ?? 0)) peakLocByDay.set(f.day, f);
         }
         const sampleIdxSet = new Set();
         for (const f of this.timelapse.frames) {
           if (f.isDayEnd || f.isLatest) sampleIdxSet.add(f.frameIndex);
         }
-        for (const f of peakByDay.values()) sampleIdxSet.add(f.frameIndex);
+        for (const f of peakFilesByDay.values()) sampleIdxSet.add(f.frameIndex);
+        for (const f of peakLocByDay.values()) sampleIdxSet.add(f.frameIndex);
         const sampleIdxs = [...sampleIdxSet].sort((a, b) => a - b);
         sampleSnapshots = [
           this.getTimelapseUnionSnapshot(),
@@ -790,8 +802,15 @@ class OrreryStudyApp {
             fromPositions.set(b.fileId, { x: b.x, z: b.z, height: 0.1 });
           }
         }
-        // Only show canvas transition ribbon on deliberate topology view switches, never flashing during timelapse!
-        this.startMorph(fromPositions, label || `${prev.viewId} -> ${next.viewId}`, this.viewId !== prev.viewId);
+        // RFC9-38 / RFC9-50: every interpolated transition frame carries a canonical non-truth disclosure label!
+        const transLabel = this.timelapseOpen && this.timelapse?.frames?.length
+          ? buildTransitionFrameDisclosure(
+              this.timelapseDiff?.stats?.baseCommit ?? this.timelapseIndex,
+              this.timelapse.frames[this.timelapseIndex]?.commitNumber ?? this.timelapseIndex + 1,
+              false,
+            ).label
+          : `${label || `${prev.viewId} -> ${next.viewId}`} (transition — not a truth claim; RFC9-38)`;
+        this.startMorph(fromPositions, transLabel, true);
       } else {
         this.morph = null;
       }
@@ -1773,6 +1792,13 @@ class OrreryStudyApp {
           this.restoreFocusToTrigger();
           return;
         }
+        if (this.pendingConfirmation !== null) {
+          this.pendingConfirmation = null;
+          this.announce("Cancelled pending governed-write confirmation.");
+          this.renderContextStrip();
+          this.restoreFocusToTrigger();
+          return;
+        }
         if (this.tlPopoverVisible) {
           this.tlPopoverVisible = false;
           const pop = this.timelapseBarEl.querySelector("#tl-commit-popover");
@@ -1783,6 +1809,12 @@ class OrreryStudyApp {
         if (this.selectedBuildingId !== null || this.selectedDistrictId !== null) {
           this.selectedBuildingId = null;
           this.selectedDistrictId = null;
+          this.renderAll();
+          this.restoreFocusToTrigger();
+          return;
+        }
+        if (this.drawerOpen) {
+          this.drawerOpen = false;
           this.renderAll();
           this.restoreFocusToTrigger();
         }
@@ -2001,9 +2033,13 @@ class OrreryStudyApp {
       document.documentElement.setAttribute("data-theme", this.theme);
       this.renderAll();
     });
-    this.topbarEl.querySelector("#toggle-drawer").addEventListener("click", () => {
+    this.topbarEl.querySelector("#toggle-drawer").addEventListener("click", (ev) => {
+      if (!this.drawerOpen) {
+        this.lastFocusTriggerEl = ev.currentTarget instanceof HTMLElement ? ev.currentTarget : null;
+      }
       this.drawerOpen = !this.drawerOpen;
       this.renderAll();
+      if (!this.drawerOpen) this.restoreFocusToTrigger();
     });
   }
   renderContextStrip() {
@@ -2032,16 +2068,47 @@ class OrreryStudyApp {
     const providerBadgeHtml = this.declaredProviders.length > 0
       ? `<span class="badge badge-observed" title="SEC-2 / RFC5-14 declared egress providers">Providers: ${esc(this.declaredProviders.map((pr) => `${pr.label} (${pr.declaredBy})`).join(", "))}</span>`
       : `<span class="badge badge-unknown" title="SEC-2 / RFC5-14: no declared egress provider — LLM inference degrades to Unknown (unconsented-source-or-provider)">Egress: none declared (Unknown)</span>`;
-    const right = p.isHomeGeography ? `${covBadgeHtml}${providerBadgeHtml}<span class="mono">${esc(p.layoutVersion)} \xB7 ${this.mode === "live" ? "SSE live" : "offline"}</span>` : `<span>${a.totalBuildings} parcels (${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown)</span>
+    const pendingConfHtml = this.pendingConfirmation
+      ? `<form id="pending-conf-form" class="badge badge-warn" style="display:inline-flex;align-items:center;gap:5px;" role="alert">
+           <span>Confirm ${esc(this.pendingConfirmation.label)} (VIS-4):</span>
+           <label class="sr-only" for="pending-conf-ref">Recorded VIS-4 adoptionRef</label>
+           <input id="pending-conf-ref" type="text" placeholder="A-522" style="width:76px;padding:1px 4px;font-size:11px;" />
+           <button type="submit" class="btn btn-primary btn-mini">Confirm</button>
+           <button type="button" class="btn btn-mini" id="pending-conf-cancel">Cancel</button>
+         </form>`
+      : "";
+    const right = p.isHomeGeography ? `${pendingConfHtml}${covBadgeHtml}${providerBadgeHtml}<span class="mono">${esc(p.layoutVersion)} \xB7 ${this.mode === "live" ? "SSE live" : "offline"}</span>` : `${pendingConfHtml}<span>${a.totalBuildings} parcels (${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown)</span>
          <button type="button" class="btn btn-primary" id="btn-return-home">Return to Home (H)</button>`;
     this.contextStripEl.innerHTML = `<div class="context-left">${left}</div><div class="context-right">${right}</div>`;
     this.contextStripEl.querySelector("#btn-return-home")?.addEventListener("click", () => this.switchView("home-capability"));
     this.contextStripEl.querySelector("#min-bar-select")?.addEventListener("change", (e) => {
       const val = Number.parseFloat(e.target.value);
       if (Number.isFinite(val)) {
-        const ref = typeof window !== "undefined" ? window.prompt("Enter recorded VIS-4 adoptionRef (e.g. A-522) to change coverage bar:", "") || "" : "";
-        void this.updateMinClassificationBar(val, ref);
+        this.lastFocusTriggerEl = e.target instanceof HTMLElement ? e.target : null;
+        this.pendingConfirmation = {
+          kind: "coverage-bar-update",
+          label: `coverage bar -> ${Math.round(val * 100)}%`,
+          evaluationId: `${this.projection.evaluation.snapshotRevision}@${this.projection.evaluation.asOfInstant}`,
+          layoutVersion: this.projection.layoutVersion ?? "v1",
+          requestedMinBar: val,
+        };
+        this.renderContextStrip();
+        this.contextStripEl.querySelector("#pending-conf-ref")?.focus();
       }
+    });
+    this.contextStripEl.querySelector("#pending-conf-form")?.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const conf = this.pendingConfirmation;
+      const refInput = this.contextStripEl.querySelector("#pending-conf-ref");
+      const ref = refInput instanceof HTMLInputElement ? refInput.value.trim() : "";
+      this.pendingConfirmation = null;
+      if (conf) void this.updateMinClassificationBar(conf.requestedMinBar, ref);
+      this.restoreFocusToTrigger();
+    });
+    this.contextStripEl.querySelector("#pending-conf-cancel")?.addEventListener("click", () => {
+      this.pendingConfirmation = null;
+      this.renderContextStrip();
+      this.restoreFocusToTrigger();
     });
     this.contextStripEl.querySelector("#btn-toggle-classifier")?.addEventListener("click", () => {
       void this.toggleClassifierMode(this.classifierSpec ? "header-only" : "default-rules");
@@ -2308,12 +2375,16 @@ class OrreryStudyApp {
         <span><span class="swatch" style="background:transparent;border:1.5px dashed ${this.theme === "dark" ? "#ff5c72" : "#c93245"}"></span> Deleted (ghost)</span>
       </div>
     ` : "";
+    const hlLegendHtml = this.personalHighlightState && (this.personalHighlightState.highlightedBuildingIds.length > 0 || this.personalHighlightState.crossSurfaceHighlights.length > 0)
+      ? `<div style="margin-top:4px;color:var(--muted);font-size:10.5px;">${esc(this.personalHighlightState.legendLabel)} (${this.personalHighlightState.highlightedBuildingIds.length} highlighted)</div>`
+      : "";
     this.legendMiniEl.innerHTML = `
       <div><strong>Height:</strong> ${esc(hEntry?.title.replace(/^Block height — /u, "") ?? "")}</div>
       <div><strong>Proximity:</strong> ${esc(pEntry?.title.replace(/^Proximity — /u, "") ?? "")}</div>
       <div class="legend-mini-row">${stopsHtml}</div>
       ${diffLegendHtml}
       ${arrowLegendHtml}
+      ${hlLegendHtml}
       ${this.projection.isHomeGeography ? `<div style="margin-top:4px;color:var(--muted);font-size:10.5px;">1) Containment inside border \xB7 2) Relatedness across arterial \xB7 3) Residual adjacency = no meaning (RFC9-9(a)).</div>` : ""}
     `;
     if (this.activeStory !== null) {
@@ -2387,10 +2458,19 @@ class OrreryStudyApp {
       const badgeCls = r.epistemicLabel === "observed" ? "badge-observed" : r.epistemicLabel === "inferred" ? "badge-inferred" : "badge-unknown";
       const freshness = r.freshness ?? b?.freshness ?? this.projection.evaluation.freshness;
       const freshnessBadgeCls = freshness === "superseded" ? "badge-superseded" : freshness === "fresh" ? "badge-observed" : "badge-unknown";
-      const tier = b?.renderingTier ?? (r.epistemicLabel === "unknown" ? "declared-only" : "report-fact");
-      const route = b?.resolutionRoute ?? b?.declarationDraftingRoute ?? b?.adjudicationRoute ?? "—";
+      // RFC2-25: NEVER fabricate renderingTier for untiered Unknown/Inferred parcels!
+      const tier = b?.renderingTier ?? "—";
+      const challengeStr = b?.renderingTier === "suspended" ? "challenge-pending" : "—";
+      const siblingStr = b?.placementKind === "unadopted-draft" ? "unadopted-draft" : "—";
+      const evidenceLinks = [
+        ...(b?.specCitations || []),
+        ...(b?.resolutionRoute ? [b.resolutionRoute] : []),
+        ...(b?.declarationDraftingRoute ? [b.declarationDraftingRoute] : []),
+        ...(b?.adjudicationRoute ? [b.adjudicationRoute] : []),
+      ];
+      const evidenceStr = evidenceLinks.length > 0 ? evidenceLinks.join(", ") : "—";
       const ws = snapFile?.workState
-        ? `${snapFile.workState.normalizedWorkState} / ${snapFile.workState.reconciliationChainState}`
+        ? `${snapFile.workState.normalizedWorkState ?? "state-undetermined"} / ${snapFile.workState.reconciliationChainState ?? "unrecorded"}`
         : "—";
       return `<tr data-bid="${esc(r.buildingId)}" class="${isSel ? "selected-row" : ""} ${isPin ? "pinned-row" : ""} ${isHl ? "highlighted-row" : ""}" tabindex="0">
           <td class="mono">${isPin ? "PIN \xB7 " : ""}${esc(r.path)}</td>
@@ -2399,7 +2479,9 @@ class OrreryStudyApp {
           <td><span class="badge ${badgeCls}">${esc(r.epistemicLabel)}${r.unknownReason ? ` \xB7 ${esc(r.unknownReason)}` : ""}</span></td>
           <td class="mono">${esc(tier)}</td>
           <td><span class="badge ${freshnessBadgeCls}">${esc(freshness)}</span></td>
-          <td class="mono">${esc(route)}</td>
+          <td class="mono">${esc(challengeStr)}</td>
+          <td class="mono">${esc(siblingStr)}</td>
+          <td class="mono">${esc(evidenceStr)}</td>
           <td class="mono">${esc(ws)}</td>
           <td class="mono">${r.lineCount ?? "Unknown"}</td>
           <td class="mono">${r.commitCount ?? "Unknown"}</td>
@@ -2481,18 +2563,31 @@ class OrreryStudyApp {
           </table>
         </section>`
       : "";
+    const activeScenarioCtx = this.activeProposal
+      ? "proposed"
+      : this.projection.evaluation.freshness === "superseded"
+        ? "historical"
+        : "base";
     const declaredDepEdges = this.projection.edges.filter((e) => e.relation === "declared-dependency");
-    const backlogPartition = this.projection.proximityBacklog ?? null;
+    const nonDepEdgeCounts = new Map();
+    for (const e of this.projection.edges) {
+      if (e.relation !== "declared-dependency") {
+        nonDepEdgeCounts.set(e.relation, (nonDepEdgeCounts.get(e.relation) ?? 0) + 1);
+      }
+    }
+    const nonDepSummary = [...nonDepEdgeCounts.entries()].map(([rel, cnt]) => `${rel}: ${cnt}`).join(", ");
+    // RFC9-46 / RFC9-15(b): read exact recorded backlog partition from projection.aggregates.declaredDependencyBacklog (matching 3D Legend tab)!
+    const backlogPartition = this.projection.aggregates?.declaredDependencyBacklog ?? null;
     const edgesBacklogSectionHtml = `<section class="parity-section" aria-label="Edges and Declared-Dependency Backlog Partition">
-        <h4>Edges &amp; RFC9-9(b) / RFC9-15(b) Backlog Partition</h4>
+        <h4>Edges &amp; RFC9-9(b) / RFC9-15(b) Backlog Partition (Scenario Context: ${esc(activeScenarioCtx)})</h4>
         <p class="muted">
-          Total edges: <strong>${this.projection.edges.length}</strong> · Declared-dependency edges: <strong>${declaredDepEdges.length}</strong> ·
+          Total edges: <strong>${this.projection.edges.length}</strong> · Declared-dependency edges: <strong>${declaredDepEdges.length}</strong>${nonDepSummary ? ` · Other edges: ${esc(nonDepSummary)}` : ""} ·
           Backlog partition: ${backlogPartition
-            ? `refresh-clearable: <strong>${backlogPartition.refreshClearableCount}</strong>, structurally-unhonorable: <strong>${backlogPartition.structurallyUnhonorableCount}</strong>`
+            ? `honored: <strong>${backlogPartition.honored}</strong>, refresh-clearable: <strong>${backlogPartition.refreshClearable}</strong>, structurally-unhonorable: <strong>${backlogPartition.structurallyUnhonorable}</strong>, unknown: <strong>${backlogPartition.unknown}</strong>`
             : `<strong>unrecorded</strong> (never fabricated as 0; RFC9-15(b))`}
         </p>
         ${declaredDepEdges.length > 0
-          ? `<table class="parity-table"><thead><tr><th>From</th><th>To</th><th>Positional State (RFC9-9(b))</th><th>Backlog Partition</th><th>Evidence Paths</th></tr></thead><tbody>${declaredDepEdges.slice(0, 40).map((ed) => `<tr>
+          ? `<table class="parity-table"><thead><tr><th>From</th><th>To</th><th>Positional State (RFC9-9(b))</th><th>Backlog Partition</th><th>Evidence Paths</th></tr></thead><tbody>${declaredDepEdges.map((ed) => `<tr>
               <td class="mono">${esc(ed.fromId)}</td>
               <td class="mono">${esc(ed.toId)}</td>
               <td>${esc(ed.positionalState ?? "unknown")}</td>
@@ -2512,16 +2607,17 @@ class OrreryStudyApp {
             ${this.timelapseDiff.provenanceTarget.compareLink ? ` · <a href="${esc(this.timelapseDiff.provenanceTarget.compareLink.url)}" target="_blank" rel="noopener noreferrer" title="External forge compare URL (unreachability never falsifies internal graph)">External forge A..B compare \u2197</a>` : ""}
           </p>` : ""}
           <p class="muted">
-            +${this.timelapseDiff.stats.added} added · \u2191${this.timelapseDiff.stats.grew} grew · \u2193${this.timelapseDiff.stats.shrunk} shrunk · \u2212${this.timelapseDiff.stats.deleted} deleted · \u0394${this.timelapseDiff.stats.touched} touched
+            +${this.timelapseDiff.stats.added} added · \u2191${this.timelapseDiff.stats.grew} grew · \u2193${this.timelapseDiff.stats.shrunk} shrunk · \u2212${this.timelapseDiff.stats.deleted} deleted · \u0394${this.timelapseDiff.stats.touched} touched (${(this.timelapseDiff.tabularRows || []).length} total rows)
           </p>
           ${(this.timelapseDiff.tabularRows || []).length > 0
-            ? `<table class="parity-table"><thead><tr><th>Path</th><th>District</th><th>Diff Kind</th><th>Prev LOC</th><th>Cur LOC</th><th>Delta</th><th>Visual Channel</th></tr></thead><tbody>${(this.timelapseDiff.tabularRows || []).slice(0, 80).map((dr) => `<tr>
+            ? `<table class="parity-table"><thead><tr><th>Path</th><th>District</th><th>Epistemic</th><th>Diff Kind</th><th>Prev LOC</th><th>Cur LOC</th><th>Delta</th><th>Visual Channel</th></tr></thead><tbody>${(this.timelapseDiff.tabularRows || []).map((dr) => `<tr>
                 <td class="mono">${esc(dr.path)}</td>
                 <td>${esc(dr.districtLabel)}</td>
+                <td>${esc(dr.epistemicLabel)}${dr.unknownReason ? ` \xB7 ${esc(dr.unknownReason)}` : ""}</td>
                 <td>${esc(dr.diffKind)}</td>
-                <td class="mono">${dr.prevLoc ?? "—"}</td>
-                <td class="mono">${dr.curLoc ?? "—"}</td>
-                <td class="mono">${dr.deltaLoc > 0 ? `+${dr.deltaLoc}` : dr.deltaLoc}</td>
+                <td class="mono">${dr.prevLoc ?? "Unknown"}</td>
+                <td class="mono">${dr.curLoc ?? "Unknown"}</td>
+                <td class="mono">${dr.deltaLoc === null ? "Unknown" : dr.deltaLoc > 0 ? `+${dr.deltaLoc}` : dr.deltaLoc}</td>
                 <td class="mono">${esc(dr.visualTreatment)}</td>
               </tr>`).join("")}</tbody></table>`
             : `<p class="muted">Zero file-level geometry differences between pinned timepoints.</p>`}
@@ -2554,7 +2650,9 @@ class OrreryStudyApp {
             <th data-sort="epistemicLabel" tabindex="0" role="button" aria-sort="${sortAria("epistemicLabel")}">Epistemic</th>
             <th>Tier</th>
             <th>Freshness</th>
-            <th>Resolution Route</th>
+            <th>Challenge</th>
+            <th>Sibling</th>
+            <th>Evidence / Route</th>
             <th>Work State</th>
             <th data-sort="lineCount" tabindex="0" role="button" aria-sort="${sortAria("lineCount")}">LOC</th>
             <th data-sort="commitCount" tabindex="0" role="button" aria-sort="${sortAria("commitCount")}">Commits</th>
@@ -2591,7 +2689,7 @@ class OrreryStudyApp {
       this.renderAll();
     });
     this.stageTableEl.querySelectorAll("th[data-sort]").forEach((th) => {
-      const toggleSort = () => {
+      const toggleSort = (restoreFocus) => {
         const key = th.dataset.sort;
         if (this.tableSortKey === key) this.tableSortAsc = !this.tableSortAsc;
         else {
@@ -2599,12 +2697,16 @@ class OrreryStudyApp {
           this.tableSortAsc = key === "path" || key === "districtLabel";
         }
         this.renderTableSurface();
+        if (restoreFocus) {
+          const nextTh = this.stageTableEl.querySelector(`th[data-sort="${key}"]`);
+          if (nextTh instanceof HTMLElement) nextTh.focus();
+        }
       };
-      th.addEventListener("click", toggleSort);
+      th.addEventListener("click", () => toggleSort(false));
       th.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          toggleSort();
+          toggleSort(true);
         }
       });
     });
@@ -3349,55 +3451,61 @@ class OrreryStudyApp {
     const frames = this.timelapse.frames;
     const clamped = Math.max(0, Math.min(frames.length - 1, frameIdx));
     const f = frames[clamped];
-    const shaFull = f.sha || f.shortSha || f.snapshot?.evaluation?.snapshotRevision || "";
-    const shaShort = shaFull.slice(0, 7);
-    const repoUrl = this.timelapse.repoWebUrl || null;
-    const commitUrl = repoUrl && shaFull ? `${repoUrl}/commit/${encodeURIComponent(shaFull)}` : null;
+    const baseFrame =
+      this.timelapseBaselineIndex !== null && this.timelapseBaselineIndex !== clamped
+        ? frames[this.timelapseBaselineIndex]
+        : null;
+    // Route strictly through core buildScreenedCommitProvenance (SEC-5 screening + sanitized external forge URLs + 40-char compare parity!).
+    const prov = buildScreenedCommitProvenance(f, {
+      repoWebUrl: this.timelapse.repoWebUrl ?? null,
+      compareBaseSha: baseFrame?.sha ?? null,
+      headRevision: this.timelapse.headRevision ?? null,
+    });
+    const shaShort = prov.shortSha.slice(0, 7);
     const timeStr = f.iso ? f.iso.replace("T", " ").slice(0, 16) : f.day;
-    const ins = f.insertions ?? null;
-    const del = f.deletions ?? null;
-    const touched = f.filesTouched ?? null;
+    const ins = prov.insertions;
+    const del = prov.deletions;
+    const touched = prov.filesTouched;
     const specCount = f.specCount ?? f.snapshot?.capabilities?.length ?? 0;
 
     let compareHtml = "";
-    if (this.timelapseBaselineIndex !== null && this.timelapseBaselineIndex !== clamped) {
-      const fA = frames[this.timelapseBaselineIndex];
-      const loIdx = Math.min(this.timelapseBaselineIndex, clamped);
-      const hiIdx = Math.max(this.timelapseBaselineIndex, clamped);
-      const fLo = frames[loIdx];
-      const fHi = frames[hiIdx];
-      const netLoc = (f.codeLoc ?? 0) - (fA.codeLoc ?? 0);
-      const cmpUrl = repoUrl && fLo.sha && fHi.sha ? `${repoUrl}/compare/${encodeURIComponent(fLo.sha.slice(0, 12))}...${encodeURIComponent(fHi.sha.slice(0, 12))}` : null;
+    if (baseFrame) {
+      const netLoc = (f.codeLoc ?? 0) - (baseFrame.codeLoc ?? 0);
+      const cmpUrl = prov.compareLink?.url ?? null;
       compareHtml = `
         <div class="tl-pop-compare">
-          <span><strong>Diff A\u2192B:</strong> #${fA.commitNumber} \u2192 #${f.commitNumber} (${Math.abs(f.commitNumber - fA.commitNumber)} commits · <span class="${netLoc >= 0 ? "loc-plus" : "loc-minus"}">${netLoc >= 0 ? "+" : ""}${netLoc.toLocaleString()} net LOC</span>)</span>
+          <span><strong>Diff A\u2192B:</strong> #${baseFrame.commitNumber} \u2192 #${f.commitNumber} (${Math.abs(f.commitNumber - baseFrame.commitNumber)} commits · <span class="${netLoc >= 0 ? "loc-plus" : "loc-minus"}">${netLoc >= 0 ? "+" : ""}${netLoc.toLocaleString()} net LOC</span>)</span>
           ${cmpUrl ? `<a class="tl-pop-sha" href="${esc(cmpUrl)}" target="_blank" rel="noopener noreferrer" title="External forge compare URL (unreachability never falsifies internal project graph)">External forge compare \u2197</a>` : ""}
         </div>
       `;
     }
 
-    const shaBadge = commitUrl
-      ? `<a class="tl-pop-sha" href="${esc(commitUrl)}" target="_blank" rel="noopener noreferrer" title="External forge commit URL (unreachability never falsifies internal project graph)">${esc(shaShort)} (external) \u2197</a>`
+    const shaBadge = prov.commitLink
+      ? `<a class="tl-pop-sha" href="${esc(prov.commitLink.url)}" target="_blank" rel="noopener noreferrer" title="External forge commit URL (unreachability never falsifies internal project graph)">${esc(shaShort)} (external) \u2197</a>`
       : `<span class="tl-pop-sha">${esc(shaShort)}</span>`;
     const isPreview = clamped !== this.timelapseIndex;
+    const freshnessBadge = prov.freshness === "superseded"
+      ? `<span class="badge badge-superseded">Observed \xB7 Superseded by ${esc((prov.supersededBy || "").slice(0, 7))}</span>`
+      : `<span class="badge badge-observed">Observed \xB7 HEAD</span>`;
 
     pop.innerHTML = `
       <div class="tl-pop-head">
-        <span style="display:flex;align-items:center;gap:6px;">
-          <strong class="mono">#${f.commitNumber}/${this.timelapse.totalCommits}</strong>
+        <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <strong class="mono">#${prov.commitNumber}/${this.timelapse.totalCommits}</strong>
           ${shaBadge}
-          ${isPreview ? `<span class="badge badge-inferred">Hover preview</span>` : f.isLatest ? `<span class="badge badge-observed">HEAD</span>` : ""}
+          ${freshnessBadge}
+          ${isPreview ? `<span class="badge badge-neutral">Hover preview</span>` : ""}
         </span>
         <span class="mono" style="font-size:10.5px;color:var(--muted);">${esc(timeStr)}</span>
       </div>
-      <div class="tl-pop-subject">${esc(f.subject || "(no commit message)")}</div>
+      <div class="tl-pop-subject">${esc(prov.subject || "(no commit message)")}</div>
       <div class="tl-pop-meta">
-        ${f.author ? `<span>by <strong>${esc(f.author)}</strong></span>` : ""}
-        ${touched !== null ? `<span>${touched} file${touched === 1 ? "" : "s"} touched</span>` : ""}
-        ${ins !== null && del !== null ? `<span class="loc-plus">+${ins.toLocaleString()}</span><span class="loc-minus">\u2212${del.toLocaleString()}</span>` : ""}
+        ${prov.author ? `<span>by <strong>${esc(prov.author)}</strong></span>` : ""}
+        <span>${touched} file${touched === 1 ? "" : "s"} touched</span>
+        <span class="loc-plus">+${ins.toLocaleString()}</span><span class="loc-minus">\u2212${del.toLocaleString()}</span>
       </div>
       <div class="tl-pop-stats">
-        <span>Codebase at #${f.commitNumber}: <strong>${f.codeFilesCount}</strong> code files · <strong>${(f.codeLoc ?? 0).toLocaleString()}</strong> LOC · <strong>${specCount}</strong> specs</span>
+        <span>Codebase at #${prov.commitNumber}: <strong>${f.codeFilesCount}</strong> code files · <strong>${(f.codeLoc ?? 0).toLocaleString()}</strong> LOC · <strong>${specCount}</strong> specs</span>
       </div>
       ${compareHtml}
     `;
@@ -3477,28 +3585,29 @@ class OrreryStudyApp {
     }
 
     const st = this.timelapseDiff?.stats;
-    const shaFull = frame.sha || frame.shortSha || frame.snapshot?.evaluation?.snapshotRevision || "";
-    const shaShort = shaFull.slice(0, 7);
-    const repoUrl = this.timelapse.repoWebUrl || null;
-    const commitUrl = repoUrl && shaFull ? `${repoUrl}/commit/${encodeURIComponent(shaFull)}` : null;
-    const shaHtml = commitUrl
-      ? `<a class="tl-pop-sha" href="${esc(commitUrl)}" target="_blank" rel="noopener noreferrer">${esc(shaShort)} \u2197</a>`
+    const barProv = buildScreenedCommitProvenance(frame, {
+      repoWebUrl: this.timelapse.repoWebUrl ?? null,
+      headRevision: this.timelapse.headRevision ?? null,
+    });
+    const shaShort = barProv.shortSha.slice(0, 7);
+    const shaHtml = barProv.commitLink
+      ? `<a class="tl-pop-sha" href="${esc(barProv.commitLink.url)}" target="_blank" rel="noopener noreferrer" title="External forge commit URL (unreachability never falsifies internal project graph)">${esc(shaShort)} (external) \u2197</a>`
       : `<span class="mono">${esc(shaShort)}</span>`;
     const specCount = frame.specCount ?? frame.snapshot?.capabilities?.length ?? 0;
     const diffLabel = this.timelapseBaselineIndex !== null
       ? `vs A #${frames[this.timelapseBaselineIndex].commitNumber}`
       : st?.baseCommit ? `vs #${st.baseCommit}` : "initial";
-    const statusBadge = frame.isLatest
+    const statusBadge = barProv.freshness === "fresh"
       ? `<span class="badge badge-observed">Observed \xB7 HEAD</span>`
-      : `<span class="badge badge-superseded">Observed \xB7 Superseded by ${esc((frame.supersededBy || this.timelapse.headRevision || "").slice(0, 7))}</span>`;
+      : `<span class="badge badge-superseded">Observed \xB7 Superseded by ${esc((barProv.supersededBy || "").slice(0, 7))}</span>`;
 
     const metaEl = this.timelapseBarEl.querySelector("#tl-meta");
     if (metaEl) {
       metaEl.innerHTML = `
-        <strong class="mono">${esc(frame.day)}</strong>
-        <span class="mono">#${frame.commitNumber}/${this.timelapse.totalCommits}</span>
+        <strong class="mono">${esc(barProv.day)}</strong>
+        <span class="mono">#${barProv.commitNumber}/${this.timelapse.totalCommits}</span>
         ${shaHtml}
-        <span style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);" title="${esc(frame.subject || "")}">${esc(frame.subject || "")}</span>
+        <span style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);" title="${esc(barProv.subject || "")}">${esc(barProv.subject || "")}</span>
         <span style="color:var(--muted);">${frame.codeFilesCount} code · ${(frame.codeLoc ?? 0).toLocaleString()} LOC · ${specCount} specs</span>
         ${statusBadge}
         <span style="color:var(--muted);font-size:11px;">(${esc(diffLabel)})</span>
@@ -3507,7 +3616,7 @@ class OrreryStudyApp {
           ${st.grew > 0 ? `<span class="badge badge-grew">\u2191${st.grew} grew</span>` : ""}
           ${st.shrunk > 0 ? `<span class="badge badge-shrunk">\u2193${st.shrunk} shrunk</span>` : ""}
           ${st.deleted > 0 ? `<span class="badge badge-deleted">\u2212${st.deleted} del</span>` : ""}
-          ${st.touched > 0 ? `<span class="badge badge-inferred">\u0394${st.touched} mod</span>` : ""}
+          ${st.touched > 0 ? `<span class="badge badge-neutral">\u0394${st.touched} mod</span>` : ""}
           <span class="mono" style="font-size:11px;">(<span class="loc-plus">+${st.addedLoc.toLocaleString()}</span>/<span class="loc-minus">\u2212${st.removedLoc.toLocaleString()}</span>L)</span>
         ` : ""}
       `;
@@ -3535,6 +3644,7 @@ class OrreryStudyApp {
       activeStoryStepIndex: this.activeStoryStepIndex,
       activeProposal: this.activeProposal,
       selectedProposalItemId: this.selectedProposalItemId,
+      personalHighlightState: this.personalHighlightState,
       morph: this.morph
     });
   }

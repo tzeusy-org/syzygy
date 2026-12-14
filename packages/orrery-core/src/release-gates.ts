@@ -20,7 +20,7 @@ import type {
 export interface SurfaceEntitySnapshot {
   readonly entityId: string;
   readonly epistemicLabel: EpistemicLabel;
-  readonly renderingTier: Cap1RenderingTier;
+  readonly renderingTier: Cap1RenderingTier | null;
   readonly unknownReason: UnknownReason | null;
   readonly freshness: FreshnessState;
   readonly siblingStates: readonly SiblingSurfaceState[];
@@ -64,7 +64,7 @@ export interface SurfaceEquivalenceTuple {
   readonly classifierCoverageDigest?: string | null;
   readonly speculativeEstimateDigest?: string | null;
   readonly historicalDiffDigest?: string | null;
-  /** RFC6-23: non-3D surface may expose finer member detail over an aggregated 3D district when explicitly disclosed. */
+  /** RFC6-23: non-3D surface may expose finer member detail over an aggregated 3D district when explicitly disclosed without contradicting 3D. */
   readonly disclosedFinerDetail?: {
     readonly aggregated3dEntityIds: readonly string[];
     readonly expandedMemberEntityIds: readonly string[];
@@ -79,16 +79,30 @@ export interface CrossSurfaceEquivalenceReport {
   readonly disclosedFinerDetailVerified: boolean;
 }
 
-const VALID_SCENARIO_CONTEXTS = new Set<string>(['base', 'proposed', 'what-if']);
+/** RFC6-24 closed three-value scenario context set: base | proposed | historical (NEVER a 4th context!). */
+const VALID_SCENARIO_CONTEXTS = new Set<string>(['base', 'proposed', 'historical']);
 
 function stableJson(val: unknown): string {
   return JSON.stringify(val);
 }
 
+function canonicalEntity(e: SurfaceEntitySnapshot): SurfaceEntitySnapshot {
+  return {
+    ...e,
+    siblingStates: [...e.siblingStates].sort(),
+    evidenceLinks: [...e.evidenceLinks].sort(),
+  };
+}
+
 /**
  * Verifies exact 1:1 semantic equivalence across 3D, tabular, keyboard, and machine
  * projections over the complete `RFC9-46` tuple (REQ-orrery-map-surface-014 S1).
- * Fails closed on any mismatch or fabricated unrecorded backlog partition (`0` when `recorded: false`).
+ * Fails closed on:
+ * - Any illegal scenario context outside closed RFC6-24 set (`base | proposed | historical`)
+ * - Fabricated `0` counts on an unrecorded `RFC9-15(b)` backlog partition
+ * - Duplicate entity IDs or internal `counts` vs `entities` discrepancies
+ * - Per-surface `RFC6-23` disclosed finer detail lacking explicit disclosure, missing 3D target,
+ *   or contradicting the 3D aggregate's epistemic label or freshness!
  */
 export function verifyCrossSurfaceEquivalence(
   surfaces: readonly SurfaceEquivalenceTuple[],
@@ -104,11 +118,46 @@ export function verifyCrossSurfaceEquivalence(
   }
 
   const ref = surfaces.find((s) => s.surfaceName === '3d') ?? surfaces[0]!;
-  let disclosedFinerDetailVerified = false;
+  let anyFinerVerified = false;
+
+  const indexEntities = (s: SurfaceEquivalenceTuple): Map<string, SurfaceEntitySnapshot> => {
+    const map = new Map<string, SurfaceEntitySnapshot>();
+    let obs = 0;
+    let inf = 0;
+    let unk = 0;
+    for (const ent of s.entities) {
+      if (map.has(ent.entityId)) {
+        disagreements.push(`${s.surfaceName}: duplicate entityId "${ent.entityId}".`);
+      }
+      map.set(ent.entityId, canonicalEntity(ent));
+      if (ent.epistemicLabel === 'observed') obs += 1;
+      else if (ent.epistemicLabel === 'inferred') inf += 1;
+      else unk += 1;
+    }
+    const usesFinerExpansion = Boolean(
+      s.disclosedFinerDetail &&
+        s.disclosedFinerDetail.disclosure.trim().length > 0 &&
+        s.disclosedFinerDetail.expandedMemberEntityIds.length > 0,
+    );
+    if (
+      !usesFinerExpansion &&
+      (s.counts.total !== s.entities.length ||
+        s.counts.observed !== obs ||
+        s.counts.inferred !== inf ||
+        s.counts.unknown !== unk)
+    ) {
+      disagreements.push(
+        `${s.surfaceName}: internal counts mismatch against entities (declared ${stableJson(s.counts)} vs actual {total:${s.entities.length},observed:${obs},inferred:${inf},unknown:${unk}}).`,
+      );
+    }
+    return map;
+  };
 
   for (const s of surfaces) {
     if (!VALID_SCENARIO_CONTEXTS.has(s.scenarioContext)) {
-      disagreements.push(`${s.surfaceName}: illegal scenarioContext "${String(s.scenarioContext)}" (RFC6-24 closed set: base|proposed|what-if).`);
+      disagreements.push(
+        `${s.surfaceName}: illegal scenarioContext "${String(s.scenarioContext)}" (RFC6-24 closed set: base|proposed|historical).`,
+      );
     }
     // RFC9-15(b): unrecorded backlog partitions must NEVER be fabricated as 0!
     if (
@@ -122,7 +171,7 @@ export function verifyCrossSurfaceEquivalence(
   const sortEdges = (edges: readonly SurfaceEdgeSnapshot[]) =>
     [...edges].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const refEdgesJson = stableJson(sortEdges(ref.edges));
-  const refEntityById = new Map(ref.entities.map((e) => [e.entityId, e]));
+  const refEntityById = indexEntities(ref);
 
   for (const cand of surfaces) {
     if (cand === ref) continue;
@@ -162,18 +211,49 @@ export function verifyCrossSurfaceEquivalence(
       }
     }
 
-    const candEntityById = new Map(cand.entities.map((e) => [e.entityId, e]));
+    const candEntityById = indexEntities(cand);
+    // Scoped STRICTLY per candidate surface — never hoisted across loop iterations!
     const finer = cand.disclosedFinerDetail;
     const expandedMemberSet = new Set(finer?.expandedMemberEntityIds ?? []);
     const aggregated3dSet = new Set(finer?.aggregated3dEntityIds ?? []);
-    if (finer && finer.disclosure.trim().length > 0 && expandedMemberSet.size > 0 && aggregated3dSet.size > 0) {
-      disclosedFinerDetailVerified = true;
+    const candFinerValid = Boolean(
+      finer &&
+        finer.disclosure.trim().length > 0 &&
+        expandedMemberSet.size > 0 &&
+        aggregated3dSet.size > 0 &&
+        [...aggregated3dSet].every((aggId) => refEntityById.has(aggId)),
+    );
+
+    if (finer && !candFinerValid) {
+      disagreements.push(`${tag}: invalid or empty RFC6-23 disclosedFinerDetail on ${cand.surfaceName}.`);
+    }
+    if (candFinerValid) {
+      // RFC6-23 non-contradiction check: expanded member entities cannot contradict aggregated 3D entities' freshness or epistemic floor!
+      const aggEntities = [...aggregated3dSet].map((id) => refEntityById.get(id)!);
+      const memberEntities = [...expandedMemberSet]
+        .map((id) => candEntityById.get(id))
+        .filter((e): e is SurfaceEntitySnapshot => e !== undefined);
+      if (memberEntities.length !== expandedMemberSet.size) {
+        disagreements.push(`${tag}: RFC6-23 disclosedFinerDetail names expandedMemberEntityIds absent from ${cand.surfaceName}.`);
+      } else {
+        const aggFreshnesses = new Set(aggEntities.map((a) => a.freshness));
+        const aggLabels = new Set(aggEntities.map((a) => a.epistemicLabel));
+        for (const m of memberEntities) {
+          if (!aggFreshnesses.has(m.freshness)) {
+            disagreements.push(`${tag}: RFC6-23 contradiction — expanded member "${m.entityId}" freshness "${m.freshness}" contradicts 3D aggregate.`);
+          }
+          if (aggLabels.size === 1 && aggLabels.has('observed') && m.epistemicLabel === 'unknown') {
+            disagreements.push(`${tag}: RFC6-23 contradiction — expanded Unknown member "${m.entityId}" hidden inside Observed-only 3D aggregate.`);
+          }
+        }
+        anyFinerVerified = true;
+      }
     }
 
     for (const [eid, refEnt] of refEntityById.entries()) {
       const candEnt = candEntityById.get(eid);
       if (!candEnt) {
-        if (aggregated3dSet.has(eid) && disclosedFinerDetailVerified) continue;
+        if (aggregated3dSet.has(eid) && candFinerValid) continue;
         disagreements.push(`${tag}: entity "${eid}" missing on ${cand.surfaceName}.`);
         continue;
       }
@@ -183,8 +263,8 @@ export function verifyCrossSurfaceEquivalence(
     }
     for (const eid of candEntityById.keys()) {
       if (!refEntityById.has(eid)) {
-        if (expandedMemberSet.has(eid) && disclosedFinerDetailVerified) continue;
-        disagreements.push(`${tag}: unexpected entity "${eid}" on ${cand.surfaceName} without RFC6-23 disclosed finer detail.`);
+        if (expandedMemberSet.has(eid) && candFinerValid) continue;
+        disagreements.push(`${tag}: unexpected entity "${eid}" on ${cand.surfaceName} without valid RFC6-23 disclosed finer detail.`);
       }
     }
   }
@@ -193,7 +273,7 @@ export function verifyCrossSurfaceEquivalence(
     ok: disagreements.length === 0,
     checkedSurfaces: surfaces.map((s) => s.surfaceName),
     disagreements,
-    disclosedFinerDetailVerified,
+    disclosedFinerDetailVerified: anyFinerVerified,
   };
 }
 
@@ -245,17 +325,25 @@ export const CANONICAL_RFC9_CLAUSES = [
 
 export type Rfc9ClauseId = (typeof CANONICAL_RFC9_CLAUSES)[number];
 
+/** Only these two adopted meta-boundary clauses may carry disposition 'reviewed-na' (CONTRACT-COVERAGE.md / A-522). */
+const ALLOWED_REVIEWED_NA_CLAUSES = new Set<string>(['RFC9-2', 'RFC9-52']);
+
+/** Complete 16 craft-and-care policies warranted by openspec/changes/orrery-map-surface/GOVERNING-DEPENDENCIES.md. */
 export const REQUIRED_CRAFT_AND_CARE_POLICIES = [
   'CC-BAR-4',
+  'CC-BAR-5',
   'CC-PERF-1',
+  'CC-PERF-2',
   'CC-PERF-3',
   'CC-SEC-1',
   'CC-SEC-2',
   'CC-SEC-3',
   'CC-SEC-4',
   'CC-SEC-5',
+  'CC-TEST-3',
   'CC-VIZ-1',
   'CC-VIZ-2',
+  'CC-VIZ-3',
   'CC-VIZ-4',
   'CC-VIZ-5',
 ] as const;
@@ -283,7 +371,7 @@ export interface Rfc9ClauseMapping {
   readonly gateId: Rfc9ReleaseGateId | null;
 }
 
-/** Complete default RFC-0009 clause-to-requirement-to-gate registry synced with CONTRACT-COVERAGE.md. */
+/** Complete 66-clause RFC-0009 registry synced 1:1 with CONTRACT-COVERAGE.md & spec.md warrants.contracts[]. */
 export const DEFAULT_RFC9_CLAUSE_REGISTRY: readonly Rfc9ClauseMapping[] = [
   { clause: 'RFC9-1', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-001', 'REQ-orrery-map-surface-013'], gateId: 'gate-layout-determinism-stability' },
   { clause: 'RFC9-2', disposition: 'reviewed-na', requirements: [], gateId: null },
@@ -346,11 +434,11 @@ export const DEFAULT_RFC9_CLAUSE_REGISTRY: readonly Rfc9ClauseMapping[] = [
   { clause: 'RFC9-50', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-010', 'REQ-orrery-map-surface-013', 'REQ-orrery-map-surface-014'], gateId: 'gate-motion-walkthrough' },
   { clause: 'RFC9-51', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-010', 'REQ-orrery-map-surface-014'], gateId: 'gate-motion-walkthrough' },
   { clause: 'RFC9-52', disposition: 'reviewed-na', requirements: [], gateId: null },
-  { clause: 'RFC9-53', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-010'], gateId: 'gate-source-stories' },
-  { clause: 'RFC9-54', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-010', 'REQ-orrery-map-surface-015'], gateId: 'gate-source-stories' },
-  { clause: 'RFC9-55', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-011'], gateId: 'gate-deterministic-classifiers' },
-  { clause: 'RFC9-56', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-012'], gateId: 'gate-speculative-estimates' },
-  { clause: 'RFC9-57', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-013'], gateId: 'gate-historical-diff' },
+  { clause: 'RFC9-53', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-006', 'REQ-orrery-map-surface-010'], gateId: 'gate-source-stories' },
+  { clause: 'RFC9-54', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-006', 'REQ-orrery-map-surface-010', 'REQ-orrery-map-surface-015'], gateId: 'gate-source-stories' },
+  { clause: 'RFC9-55', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-006', 'REQ-orrery-map-surface-011'], gateId: 'gate-deterministic-classifiers' },
+  { clause: 'RFC9-56', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-006', 'REQ-orrery-map-surface-007', 'REQ-orrery-map-surface-012'], gateId: 'gate-speculative-estimates' },
+  { clause: 'RFC9-57', disposition: 'enforced', requirements: ['REQ-orrery-map-surface-006', 'REQ-orrery-map-surface-013'], gateId: 'gate-historical-diff' },
 ];
 
 export interface RegistryCompletenessReport {
@@ -364,21 +452,31 @@ export interface RegistryCompletenessReport {
 
 /**
  * RFC9-47(a) registry-completeness check over all 66 clauses of `RFC9-1..RFC9-57`
- * plus craft-and-care policy synchronization. Fails closed on ANY unmapped obligation.
+ * plus all 16 craft-and-care policies. Fails closed on ANY unmapped obligation,
+ * unknown clause ID, or unlawful `reviewed-na` outside adopted `{RFC9-2, RFC9-52}`.
  */
 export function checkRfc9RegistryCompleteness(
   registry: readonly Rfc9ClauseMapping[] = DEFAULT_RFC9_CLAUSE_REGISTRY,
   syncedPolicies: readonly string[] = REQUIRED_CRAFT_AND_CARE_POLICIES,
 ): RegistryCompletenessReport {
+  const canonicalSet = new Set<string>(CANONICAL_RFC9_CLAUSES);
   const byClause = new Map<string, Rfc9ClauseMapping>();
   const invalidEntries: string[] = [];
 
   for (const row of registry) {
+    if (!canonicalSet.has(row.clause)) {
+      invalidEntries.push(`Unknown clause outside CANONICAL_RFC9_CLAUSES: ${row.clause}`);
+      continue;
+    }
     if (byClause.has(row.clause)) {
       invalidEntries.push(`Duplicate clause entry: ${row.clause}`);
     }
     byClause.set(row.clause, row);
-    if (row.disposition !== 'reviewed-na' && (row.requirements.length === 0 || row.gateId === null)) {
+    if (row.disposition === 'reviewed-na') {
+      if (!ALLOWED_REVIEWED_NA_CLAUSES.has(row.clause)) {
+        invalidEntries.push(`Clause ${row.clause} is NOT an adopted reviewed-na meta-clause (only RFC9-2 and RFC9-52 permitted).`);
+      }
+    } else if (row.requirements.length === 0 || row.gateId === null) {
       invalidEntries.push(`Enforced/post-v1 clause ${row.clause} missing requirement or release-gate binding.`);
     }
   }
@@ -403,6 +501,14 @@ export function checkRfc9RegistryCompleteness(
   };
 }
 
+export interface ContrastPairCheck {
+  readonly name: string;
+  readonly fg: string;
+  readonly bg: string;
+  readonly minRatio?: number;
+  readonly isLargeOrUi?: boolean;
+}
+
 export interface Rfc9ReleaseGateInput {
   readonly equivalence: CrossSurfaceEquivalenceReport;
   readonly accessibilityChecks: {
@@ -411,7 +517,7 @@ export interface Rfc9ReleaseGateInput {
     readonly textualEpistemicLabelsOk: boolean;
     readonly reducedMotionDiscreteOk: boolean;
     readonly pendingConfirmationCancelledOnContextChangeOk: boolean;
-    readonly contrastPairs: readonly { readonly name: string; readonly fg: string; readonly bg: string; readonly minRatio: number }[];
+    readonly contrastPairs: readonly ContrastPairCheck[];
   };
   readonly layoutDeterminismStabilityOk: boolean;
   readonly proximityBacklogOk: boolean;
@@ -437,14 +543,19 @@ export interface Rfc9ReleaseGateResult {
 
 /**
  * Runs every release-blocking `RFC9-47` & `RFC9-47(a)` gate and fails closed on
- * any single disagreement, contrast failure, or unmapped `RFC9-1..RFC9-57` clause.
+ * any single disagreement, empty/sub-AA contrast pairs, or unmapped `RFC9-1..RFC9-57` clause.
  */
 export function runRfc9ReleaseGates(input: Rfc9ReleaseGateInput): Rfc9ReleaseGateResult {
   const contrastFailures: string[] = [];
+  if (input.accessibilityChecks.contrastPairs.length === 0) {
+    contrastFailures.push('contrastPairs must be non-empty (RFC9-48 WCAG AA floor)');
+  }
   for (const pair of input.accessibilityChecks.contrastPairs) {
+    const wcagFloor = pair.isLargeOrUi === true ? 3.0 : 4.5;
+    const requiredRatio = Math.max(wcagFloor, pair.minRatio ?? wcagFloor);
     const ratio = computeWcagContrastRatio(pair.fg, pair.bg);
-    if (ratio < pair.minRatio) {
-      contrastFailures.push(`${pair.name} (${ratio}:1 < ${pair.minRatio}:1)`);
+    if (ratio < requiredRatio) {
+      contrastFailures.push(`${pair.name} (${ratio}:1 < ${requiredRatio}:1)`);
     }
   }
   const accessibilityOk =
@@ -485,7 +596,7 @@ export function runRfc9ReleaseGates(input: Rfc9ReleaseGateInput): Rfc9ReleaseGat
       id: 'gate-registry-completeness',
       ok: registryCompleteness.ok,
       detail: registryCompleteness.ok
-        ? `RFC9-47(a) complete: ${registryCompleteness.mappedCount}/${registryCompleteness.totalCanonicalClauses} clauses mapped & craft-and-care synced.`
+        ? `RFC9-47(a) complete: ${registryCompleteness.mappedCount}/${registryCompleteness.totalCanonicalClauses} clauses mapped & 16/16 craft-and-care policies synced.`
         : `Unmapped clauses: [${registryCompleteness.unmappedClauses.join(', ')}]; missing policies: [${registryCompleteness.missingPolicies.join(', ')}]; invalid: [${registryCompleteness.invalidEntries.join(', ')}]`,
     },
   ];

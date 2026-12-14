@@ -1,3 +1,4 @@
+import type { ClosedScenarioContext } from './drawer-bridge.js';
 import { captureTimelapseGridLock, projectCity } from './layout.js';
 import { SEC5_WITHHELD_PLACEHOLDER, screenTextFailClosed } from './sec5-screen.js';
 import type {
@@ -16,7 +17,7 @@ import type {
  * Deterministic historical commit playback, range-scoped layout continuity,
  * `A -> B` visual diff, evidence retention / VIS-6(b) superseded drawer access,
  * and SEC-5-screened external forge provenance (REQ-orrery-map-surface-013;
- * RFC9-14(a), RFC9-16(d), RFC9-38, RFC9-41, RFC9-50, RFC9-57).
+ * RFC6-24, RFC9-14(a), RFC9-16(d), RFC9-27, RFC9-38, RFC9-41, RFC9-50, RFC9-57).
  *
  * 100% browser-pure; zero observed code execution (SEC-3).
  */
@@ -75,6 +76,7 @@ export type DeclaredHistoryScopeResult =
 export function buildDeclaredHistoryScope(
   totalCommitsInBranch: number,
   query?: DeclaredHistoryScopeQuery,
+  changedCommitNumbers?: readonly number[],
 ): DeclaredHistoryScopeResult {
   if (!Number.isInteger(totalCommitsInBranch) || totalCommitsInBranch < 1) {
     return { ok: false, code: 'invalid-history-scope', error: 'Branch history must contain at least 1 commit.' };
@@ -99,12 +101,16 @@ export function buildDeclaredHistoryScope(
     };
   }
 
-  const selected: number[] = [];
+  let selected: number[] = [];
   for (let c = from; c <= to; c += stride) {
     selected.push(c);
   }
   if (selected[selected.length - 1] !== to) {
     selected.push(to);
+  }
+  if (changedOnly && Array.isArray(changedCommitNumbers)) {
+    const changedSet = new Set(changedCommitNumbers);
+    selected = selected.filter((c) => changedSet.has(c) || c === to);
   }
 
   let mode: HistoryScopeMode = 'full-range';
@@ -210,8 +216,11 @@ export interface VisualDiffEntry {
   readonly curHeight: number;
   readonly prevLoc: number | null;
   readonly curLoc: number | null;
-  readonly deltaLoc: number;
-  readonly epistemicLabel: 'observed';
+  /** RFC9-27: null when either endpoint's lineCount is Unknown (null) — NEVER coerced to 0! */
+  readonly deltaLoc: number | null;
+  /** RFC6-14 / RFC9-27: preserves real building epistemic label (Observed/Inferred/Unknown), NEVER overwrites Unknown to Observed! */
+  readonly epistemicLabel: EpistemicLabel;
+  readonly unknownReason: UnknownReason | null;
   readonly visualChannel: VisualDiffChannel;
 }
 
@@ -222,8 +231,9 @@ export interface VisualDiffTabularRow {
   readonly diffKind: VisualDiffKind;
   readonly prevLoc: number | null;
   readonly curLoc: number | null;
-  readonly deltaLoc: number;
-  readonly epistemicLabel: 'observed';
+  readonly deltaLoc: number | null;
+  readonly epistemicLabel: EpistemicLabel;
+  readonly unknownReason: UnknownReason | null;
   readonly visualTreatment: VisualDiffChannel;
   readonly baseRevision: string;
   readonly targetRevision: string;
@@ -249,8 +259,8 @@ export interface HistoricalDiffResult {
   readonly targetRevision: string;
   readonly targetAsOfInstant: string;
   readonly targetCommitNumber: number | null;
-  /** RFC6-24 closed scenario context: historical evaluations remain inside 'base' with freshness 'superseded'. */
-  readonly scenarioContext: 'base';
+  /** RFC6-24 closed scenario context: 'historical' when viewing superseded evaluations; 'base' only on current fresh evaluation without superseded selection. */
+  readonly scenarioContext: ClosedScenarioContext;
   readonly freshness: FreshnessState;
   readonly supersededBy: string | null;
   readonly visualAntiConflation: VisualDiffAntiConflationContract;
@@ -264,6 +274,7 @@ export interface HistoricalDiffResult {
     readonly addedLoc: number;
     readonly removedLoc: number;
     readonly netLoc: number;
+    readonly unknownLocDiffCount: number;
     readonly baseCommit: number | null;
     readonly targetCommit: number | null;
   };
@@ -292,6 +303,9 @@ function cmp(a: string, b: string): number {
 /**
  * Pure deterministic `A -> B` historical diff engine (REQ-orrery-map-surface-013, RFC9-57).
  * Shared verbatim across 3D canvas, tabular parity view, HTTP `/api/timelapse/diff`, and MCP.
+ * - Preserves each parcel's true `epistemicLabel` and `unknownReason` (`RFC6-14`, `RFC9-27`)
+ * - Never coerces `lineCount: null` (Unknown LOC) to `0` (`RFC9-27`)
+ * - Emits closed `RFC6-24` scenario context `'historical'` whenever a superseded evaluation is selected.
  */
 export function computeHistoricalDiff(
   baseProjection: CityProjection | null,
@@ -314,13 +328,14 @@ export function computeHistoricalDiff(
   let unchanged = 0;
   let addedLoc = 0;
   let removedLoc = 0;
+  let unknownLocDiffCount = 0;
 
   const baseRev = baseProjection?.evaluation.snapshotRevision ?? null;
   const targetRev = targetProjection.evaluation.snapshotRevision;
 
   if (baseProjection === null) {
     for (const b of targetProjection.buildings) {
-      const loc = b.lineCount ?? 0;
+      const hasKnownLoc = b.lineCount !== null;
       const entry: VisualDiffEntry = {
         fileId: b.fileId,
         buildingId: b.id,
@@ -330,16 +345,18 @@ export function computeHistoricalDiff(
         kind: 'added',
         prevHeight: 0,
         curHeight: b.height,
-        prevLoc: 0,
+        prevLoc: null,
         curLoc: b.lineCount,
-        deltaLoc: loc,
-        epistemicLabel: 'observed',
+        deltaLoc: hasKnownLoc ? b.lineCount : null,
+        epistemicLabel: b.epistemicLabel,
+        unknownReason: b.unknownReason,
         visualChannel: 'diff-added-ring',
       };
       entries.push(entry);
       byFileId[b.fileId] = entry;
       added += 1;
-      addedLoc += loc;
+      if (hasKnownLoc) addedLoc += b.lineCount!;
+      else unknownLocDiffCount += 1;
     }
   } else {
     const baseByFileId = new Map(baseProjection.buildings.map((b) => [b.fileId, b]));
@@ -349,7 +366,7 @@ export function computeHistoricalDiff(
       targetIds.add(b.fileId);
       const old = baseByFileId.get(b.fileId);
       if (!old) {
-        const loc = b.lineCount ?? 0;
+        const hasKnownLoc = b.lineCount !== null;
         const entry: VisualDiffEntry = {
           fileId: b.fileId,
           buildingId: b.id,
@@ -359,18 +376,47 @@ export function computeHistoricalDiff(
           kind: 'added',
           prevHeight: 0,
           curHeight: b.height,
-          prevLoc: 0,
+          prevLoc: null,
           curLoc: b.lineCount,
-          deltaLoc: loc,
-          epistemicLabel: 'observed',
+          deltaLoc: hasKnownLoc ? b.lineCount : null,
+          epistemicLabel: b.epistemicLabel,
+          unknownReason: b.unknownReason,
           visualChannel: 'diff-added-ring',
         };
         entries.push(entry);
         byFileId[b.fileId] = entry;
         added += 1;
-        addedLoc += loc;
+        if (hasKnownLoc) addedLoc += b.lineCount!;
+        else unknownLocDiffCount += 1;
+      } else if (old.lineCount === null || b.lineCount === null) {
+        // RFC9-27: NEVER coerce Unknown (null) lineCount to 0 -> never fabricate grew/shrunk!
+        const statusChanged = old.lineCount !== b.lineCount || old.commitCount !== b.commitCount;
+        if (statusChanged) {
+          const entry: VisualDiffEntry = {
+            fileId: b.fileId,
+            buildingId: b.id,
+            path: b.path,
+            districtId: b.districtId,
+            districtLabel: b.districtLabel,
+            kind: 'touched',
+            prevHeight: old.height,
+            curHeight: b.height,
+            prevLoc: old.lineCount,
+            curLoc: b.lineCount,
+            deltaLoc: null,
+            epistemicLabel: b.epistemicLabel,
+            unknownReason: b.unknownReason,
+            visualChannel: 'diff-touched-ring',
+          };
+          entries.push(entry);
+          byFileId[b.fileId] = entry;
+          touched += 1;
+          unknownLocDiffCount += 1;
+        } else {
+          unchanged += 1;
+        }
       } else {
-        const dLoc = (b.lineCount ?? 0) - (old.lineCount ?? 0);
+        const dLoc = b.lineCount - old.lineCount;
         if (dLoc > 0) {
           const entry: VisualDiffEntry = {
             fileId: b.fileId,
@@ -384,7 +430,8 @@ export function computeHistoricalDiff(
             prevLoc: old.lineCount,
             curLoc: b.lineCount,
             deltaLoc: dLoc,
-            epistemicLabel: 'observed',
+            epistemicLabel: b.epistemicLabel,
+            unknownReason: b.unknownReason,
             visualChannel: 'diff-grown-cap',
           };
           entries.push(entry);
@@ -404,7 +451,8 @@ export function computeHistoricalDiff(
             prevLoc: old.lineCount,
             curLoc: b.lineCount,
             deltaLoc: dLoc,
-            epistemicLabel: 'observed',
+            epistemicLabel: b.epistemicLabel,
+            unknownReason: b.unknownReason,
             visualChannel: 'diff-shrunk-cap',
           };
           entries.push(entry);
@@ -424,7 +472,8 @@ export function computeHistoricalDiff(
             prevLoc: old.lineCount,
             curLoc: b.lineCount,
             deltaLoc: 0,
-            epistemicLabel: 'observed',
+            epistemicLabel: b.epistemicLabel,
+            unknownReason: b.unknownReason,
             visualChannel: 'diff-touched-ring',
           };
           entries.push(entry);
@@ -438,7 +487,7 @@ export function computeHistoricalDiff(
 
     for (const old of baseProjection.buildings) {
       if (!targetIds.has(old.fileId)) {
-        const loc = old.lineCount ?? 0;
+        const hasKnownLoc = old.lineCount !== null;
         const entry: VisualDiffEntry = {
           fileId: old.fileId,
           buildingId: old.id,
@@ -449,16 +498,18 @@ export function computeHistoricalDiff(
           prevHeight: old.height,
           curHeight: 0,
           prevLoc: old.lineCount,
-          curLoc: 0,
-          deltaLoc: -loc,
-          epistemicLabel: 'observed',
+          curLoc: null,
+          deltaLoc: hasKnownLoc ? -old.lineCount! : null,
+          epistemicLabel: old.epistemicLabel,
+          unknownReason: old.unknownReason,
           visualChannel: 'diff-deleted-ghost',
         };
         entries.push(entry);
         byFileId[old.fileId] = entry;
         deletedBuildings.push(old);
         deleted += 1;
-        removedLoc += loc;
+        if (hasKnownLoc) removedLoc += old.lineCount!;
+        else unknownLocDiffCount += 1;
       }
     }
   }
@@ -475,10 +526,15 @@ export function computeHistoricalDiff(
     curLoc: e.curLoc,
     deltaLoc: e.deltaLoc,
     epistemicLabel: e.epistemicLabel,
+    unknownReason: e.unknownReason,
     visualTreatment: e.visualChannel,
     baseRevision: baseRev ?? '(initial)',
     targetRevision: targetRev,
   }));
+
+  const isHistorical =
+    targetProjection.evaluation.freshness === 'superseded' ||
+    baseProjection?.evaluation.freshness === 'superseded';
 
   return {
     baseRevision: baseRev,
@@ -487,7 +543,7 @@ export function computeHistoricalDiff(
     targetRevision: targetRev,
     targetAsOfInstant: targetProjection.evaluation.asOfInstant,
     targetCommitNumber: meta?.targetCommitNumber ?? null,
-    scenarioContext: 'base',
+    scenarioContext: isHistorical ? 'historical' : 'base',
     freshness: targetProjection.evaluation.freshness,
     supersededBy: meta?.supersededBy ?? null,
     visualAntiConflation: ANTI_CONFLATION_CONTRACT,
@@ -501,6 +557,7 @@ export function computeHistoricalDiff(
       addedLoc,
       removedLoc,
       netLoc: addedLoc - removedLoc,
+      unknownLocDiffCount,
       baseCommit: meta?.baseCommitNumber ?? null,
       targetCommit: meta?.targetCommitNumber ?? null,
     },
@@ -534,6 +591,7 @@ export interface ScreenedCommitProvenance {
   readonly filesTouched: number;
   readonly epistemicLabel: 'observed';
   readonly freshness: FreshnessState;
+  readonly scenarioContext: ClosedScenarioContext;
   readonly supersededBy: string | null;
   readonly commitLink: ExternalForgeLink | null;
   readonly compareLink: ExternalForgeLink | null;
@@ -546,6 +604,7 @@ export interface ScreenedCommitProvenance {
     readonly deltaSummary: string;
     readonly epistemicLabel: 'observed';
     readonly freshness: FreshnessState;
+    readonly scenarioContext: ClosedScenarioContext;
     readonly supersededBy: string | null;
     readonly externalCommitUrl: string | null;
     readonly externalCompareUrl: string | null;
@@ -586,6 +645,7 @@ export function buildScreenedCommitProvenance(
 
   const isLatest = commit.isLatest === true || (options?.headRevision !== undefined && options.headRevision === commit.shortSha);
   const freshness: FreshnessState = isLatest ? 'fresh' : 'superseded';
+  const scenarioContext: ClosedScenarioContext = isLatest ? 'base' : 'historical';
   const supersededBy = isLatest ? null : (commit.supersededBy ?? options?.headRevision ?? null);
 
   const safeBaseUrl = sanitizeExternalForgeBaseUrl(options?.repoWebUrl);
@@ -633,6 +693,7 @@ export function buildScreenedCommitProvenance(
     filesTouched: commit.filesTouched,
     epistemicLabel: 'observed',
     freshness,
+    scenarioContext,
     supersededBy,
     commitLink,
     compareLink,
@@ -645,6 +706,7 @@ export function buildScreenedCommitProvenance(
       deltaSummary,
       epistemicLabel: 'observed',
       freshness,
+      scenarioContext,
       supersededBy,
       externalCommitUrl: commitLink?.url ?? null,
       externalCompareUrl: compareLink?.url ?? null,
@@ -699,7 +761,8 @@ export interface HistoryRetentionPolicy {
 export interface SupersededDrawerAccessResult {
   readonly drawerAccessPermitted: true;
   readonly authorityBasis: 'VIS-6(b)';
-  readonly scenarioContext: 'base';
+  /** RFC6-24 closed scenario context: 'historical' when superseded, 'base' when fresh. */
+  readonly scenarioContext: ClosedScenarioContext;
   readonly evaluationRevision: string;
   readonly freshness: FreshnessState;
   readonly supersededBy: string | null;
@@ -712,10 +775,10 @@ export interface SupersededDrawerAccessResult {
 
 /**
  * Enforces RFC9-41 evidence retention policy AND VIS-6(b) superseded drawer/query access:
- * - Superseded evaluations always permit read-only drawer & query access within closed context 'base',
- *   explicitly naming the superseding evaluation.
- * - Expired retention intervals disclose missing evidence bodies via canonical RFC2-24 `'missing-evidence'`
- *   instead of fabricating metrics or silently claiming complete historical evidence.
+ * - Superseded evaluations always permit read-only drawer & query access within closed context `'historical'`
+ *   (`RFC6-24`), explicitly naming the superseding evaluation.
+ * - Expired or invalid retention intervals fail closed to `'expired-retained-metadata-only'` + canonical
+ *   RFC2-24 `'missing-evidence'` without fabricating metrics.
  */
 export function evaluateHistoryRetentionAndSupersededDrawer(input: {
   readonly evaluationRevision: string;
@@ -724,19 +787,23 @@ export function evaluateHistoryRetentionAndSupersededDrawer(input: {
   readonly supersededBy: string | null;
   readonly retentionPolicy: HistoryRetentionPolicy;
 }): SupersededDrawerAccessResult {
+  const scenarioContext: ClosedScenarioContext = input.freshness === 'superseded' ? 'historical' : 'base';
+  const windowDays = input.retentionPolicy.retentionWindowDays;
   const capturedMs = Date.parse(input.evaluationCapturedAt);
   const asOfMs = Date.parse(input.retentionPolicy.asOfInstant);
+  const validPolicy = Number.isFinite(windowDays) && windowDays >= 0;
   const ageDays =
     Number.isFinite(capturedMs) && Number.isFinite(asOfMs)
       ? Math.max(0, (asOfMs - capturedMs) / 86_400_000)
       : Number.POSITIVE_INFINITY;
-  const expired = ageDays > input.retentionPolicy.retentionWindowDays;
+  const expired = !validPolicy || ageDays > windowDays;
+  const supersedingName = input.supersededBy?.trim() || 'unrecorded-superseding-evaluation';
 
   if (expired) {
     return {
       drawerAccessPermitted: true,
       authorityBasis: 'VIS-6(b)',
-      scenarioContext: 'base',
+      scenarioContext,
       evaluationRevision: input.evaluationRevision,
       freshness: input.freshness,
       supersededBy: input.supersededBy,
@@ -744,14 +811,14 @@ export function evaluateHistoryRetentionAndSupersededDrawer(input: {
       evidenceBodyAvailable: false,
       epistemicLabel: 'unknown',
       unknownReason: 'missing-evidence',
-      disclosure: `VIS-6(b) superseded drawer access permitted (superseded by ${input.supersededBy ?? 'later evaluation'}); detailed evidence logs expired past ${input.retentionPolicy.retentionWindowDays}d retention policy (${input.retentionPolicy.policyRef}) -> Unknown (missing-evidence).`,
+      disclosure: `VIS-6(b) superseded drawer access permitted in closed context '${scenarioContext}' (superseded by ${supersedingName}); detailed evidence logs expired past ${validPolicy ? `${windowDays}d` : 'invalid'} retention policy (${input.retentionPolicy.policyRef}) -> Unknown (missing-evidence).`,
     };
   }
 
   return {
     drawerAccessPermitted: true,
     authorityBasis: 'VIS-6(b)',
-    scenarioContext: 'base',
+    scenarioContext,
     evaluationRevision: input.evaluationRevision,
     freshness: input.freshness,
     supersededBy: input.supersededBy,
@@ -761,7 +828,7 @@ export function evaluateHistoryRetentionAndSupersededDrawer(input: {
     unknownReason: null,
     disclosure:
       input.freshness === 'superseded'
-        ? `VIS-6(b) superseded drawer access permitted within ${input.retentionPolicy.retentionWindowDays}d retention policy (Observed · superseded by ${input.supersededBy ?? 'later evaluation'}).`
-        : `Evaluation within ${input.retentionPolicy.retentionWindowDays}d retention policy (${input.retentionPolicy.policyRef}).`,
+        ? `VIS-6(b) superseded drawer access permitted within ${windowDays}d retention policy in closed context 'historical' (Observed · superseded by ${supersedingName}).`
+        : `Evaluation within ${windowDays}d retention policy (${input.retentionPolicy.policyRef}).`,
   };
 }
