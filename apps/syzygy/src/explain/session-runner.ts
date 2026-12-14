@@ -679,6 +679,9 @@ export const CLAUDE_CODE: AgentTool = {
       options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'apps/syzygy/src/explain/confinement-proofs/base/2.1.345/CONFINEMENT-RECORD.json',
       view: { namespace: '7c5e4a0c3fcf6a87dcddc40a30ef6da69e4c3915cd133115b2b5778f00e7c31e', proof: 'apps/syzygy/src/explain/confinement-proofs/view/2.1.345/CONFINEMENT-RECORD.json' },
     },
+    '2.1.346': {
+      options: 'a7e51d714b23331dea4c6b6c53ccf5bbf7bbb02580ec4b6fe2799751354d1de8', namespace: 'e62c748d0e7131f806345fad31821d035f06c1c7767d804dac92ef07c337bed0', proof: 'apps/syzygy/src/explain/confinement-proofs/base/2.1.346/CONFINEMENT-RECORD.json',
+    },
   },
 };
 

@@ -491,6 +491,7 @@ describe('the real launcher: one process per attempt, in the working directory, 
       '2.1.340': { options, namespace, proof: proofAt('base', '2.1.340'), view: { namespace: viewNamespace, proof: proofAt('view', '2.1.340') } },
       '2.1.341': { options, namespace, proof: proofAt('base', '2.1.341'), view: { namespace: viewNamespace, proof: proofAt('view', '2.1.341') } },
       '2.1.345': { options, namespace, proof: proofAt('base', '2.1.345'), view: { namespace: viewNamespace, proof: proofAt('view', '2.1.345') } },
+      '2.1.346': { options, namespace, proof: proofAt('base', '2.1.346') },
     });
     // Each proof is a re-proof record of that version, verdict proven, run with the options and in the namespace it is bound to;
     // a proof in the view's namespace also carries the four predicates of the view (25 in all, against 21), each holding.
@@ -514,8 +515,10 @@ describe('the real launcher: one process per attempt, in the working directory, 
     }
     expect(unprovenVersion(CLAUDE_CODE, '2.1.345 (Claude Code)', false)).toBeUndefined();
     expect(unprovenVersion(CLAUDE_CODE, '2.1.345 (Claude Code)', true)).toBeUndefined();
-    expect(unprovenVersion(CLAUDE_CODE, '2.1.346 (Claude Code)', false)).toContain('not a version its confinement was proven at');
-    expect(unprovenVersion(CLAUDE_CODE, '2.1.346 (Claude Code)', true)).toContain('not a version its confinement was proven at');
+    expect(unprovenVersion(CLAUDE_CODE, '2.1.346 (Claude Code)', false)).toBeUndefined();
+    expect(unprovenVersion(CLAUDE_CODE, '2.1.346 (Claude Code)', true)).toContain('--admitted-only');
+    expect(unprovenVersion(CLAUDE_CODE, '2.1.347 (Claude Code)', false)).toContain('not a version its confinement was proven at');
+    expect(unprovenVersion(CLAUDE_CODE, '2.1.347 (Claude Code)', true)).toContain('not a version its confinement was proven at');
   });
 
   it('asks for the model the settings name for the step, and records it beside the models the tool reports', async () => {
