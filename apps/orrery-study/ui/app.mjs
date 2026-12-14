@@ -111,8 +111,13 @@ class OrreryStudyApp {
   annotationsByRef = new Map();
   showAnnotations = true;
   storyOverlayMinimized = false;
+  storyOverlayExpanded = false;
+  storyOverlayWidth = 520;
+  storyOverlayHeight = 390;
   annotatingRef = null;
   inspectSourceOpen = true;
+  cameraAnimRaf = 0;
+  cameraGoal = null;
   composerDraft = [
     "1. core/engine/src/engine.rs:584 # Engine::commit acquires inner lock",
     "2. core/engine/src/commit.rs:328 # Inner::attempt_inner constructs Event",
@@ -487,10 +492,11 @@ class OrreryStudyApp {
   }
   startMorph(fromPositions, label) {
     window.cancelAnimationFrame(this.morphRaf);
-    const start = performance.now();
+    let start = performance.now();
     const duration = 420;
     const step = (now) => {
-      const progress = Math.min(1, (now - start) / duration);
+      if (now < start) start = now;
+      const progress = Math.max(0, Math.min(1, (now - start) / duration));
       this.morph = progress < 1 ? { fromPositions, progress, label } : null;
       this.drawCanvas();
       if (progress < 1) {
@@ -499,6 +505,70 @@ class OrreryStudyApp {
     };
     this.morph = { fromPositions, progress: 0, label };
     this.morphRaf = window.requestAnimationFrame(step);
+  }
+  cancelCameraAnim() {
+    if (this.cameraAnimRaf) {
+      window.cancelAnimationFrame(this.cameraAnimRaf);
+      this.cameraAnimRaf = 0;
+    }
+    this.cameraGoal = null;
+  }
+  animateCameraTo(next, durationMs = 220) {
+    const base = this.cameraGoal ?? this.camera;
+    this.cancelCameraAnim();
+    const goal = {
+      targetX: next.targetX ?? base.targetX,
+      targetZ: next.targetZ ?? base.targetZ,
+      zoom: next.zoom ?? base.zoom,
+      yaw: next.yaw ?? base.yaw,
+      pitch: next.pitch ?? base.pitch,
+      mode: next.mode ?? base.mode
+    };
+    this.camera.mode = goal.mode;
+    if (prefersReducedMotion() || this.surfaceMode !== "3d" || durationMs <= 0) {
+      this.camera = { ...goal };
+      this.cameraGoal = null;
+      this.drawCanvas();
+      return;
+    }
+    const from = { ...this.camera };
+    const TAU = Math.PI * 2;
+    let dYaw = (goal.yaw - from.yaw) % TAU;
+    if (dYaw > Math.PI) dYaw -= TAU;
+    if (dYaw < -Math.PI) dYaw += TAU;
+    const dist =
+      Math.hypot(goal.targetX - from.targetX, goal.targetZ - from.targetZ) +
+      Math.abs(goal.zoom - from.zoom) +
+      Math.abs(dYaw) * 10 +
+      Math.abs(goal.pitch - from.pitch) * 10;
+    if (dist < 0.02) {
+      this.camera = { ...goal };
+      this.cameraGoal = null;
+      this.drawCanvas();
+      return;
+    }
+    this.cameraGoal = { ...goal };
+    let start = performance.now();
+    const tick = (now) => {
+      if (now < start) start = now;
+      const t = Math.max(0, Math.min(1, (now - start) / durationMs));
+      const ease = 1 - (1 - t) ** 3;
+      this.camera.targetX = from.targetX + (goal.targetX - from.targetX) * ease;
+      this.camera.targetZ = from.targetZ + (goal.targetZ - from.targetZ) * ease;
+      this.camera.zoom = from.zoom + (goal.zoom - from.zoom) * ease;
+      this.camera.yaw = from.yaw + dYaw * ease;
+      this.camera.pitch = from.pitch + (goal.pitch - from.pitch) * ease;
+      this.drawCanvas();
+      if (t < 1) {
+        this.cameraAnimRaf = window.requestAnimationFrame(tick);
+      } else {
+        this.camera = { ...goal };
+        this.cameraAnimRaf = 0;
+        this.cameraGoal = null;
+        this.drawCanvas();
+      }
+    };
+    this.cameraAnimRaf = window.requestAnimationFrame(tick);
   }
   switchView(nextView, nextLens) {
     const leavingHome = this.viewId === "home-capability" && nextView !== "home-capability";
@@ -510,13 +580,11 @@ class OrreryStudyApp {
     if (nextLens !== void 0) this.lensId = nextLens;
     this.recomputeProjection(prevView !== nextView, `${prevView} -> ${nextView}`);
     if (nextView === "home-capability" && prevView !== "home-capability" && this.homeCamera) {
-      this.camera = { ...this.homeCamera };
       this.pinnedOrigin = null;
+      this.animateCameraTo(this.homeCamera, 240);
     } else if (prevView !== nextView) {
       const freshCam = createDefaultCamera(this.projection, this.camera.mode);
-      this.camera.targetX = freshCam.targetX;
-      this.camera.targetZ = freshCam.targetZ;
-      this.camera.zoom = freshCam.zoom;
+      this.animateCameraTo({ targetX: freshCam.targetX, targetZ: freshCam.targetZ, zoom: freshCam.zoom }, 240);
     }
     this.announce(
       this.projection.isHomeGeography ? `Home Geography active (${this.lensId} lens). ${this.projection.buildings.length} parcels.` : `${this.projection.viewTitle}. Temporary analytical layout. Press H for Home.`
@@ -526,14 +594,16 @@ class OrreryStudyApp {
   focusBuilding(building, openInspector = true) {
     this.selectedBuildingId = building.id;
     this.selectedDistrictId = null;
-    this.camera.targetX = building.x + building.width * 0.5;
-    this.camera.targetZ = building.z + building.depth * 0.5;
-    this.camera.zoom = Math.max(this.camera.zoom, 13.5);
     if (openInspector) {
       this.drawerOpen = true;
       if (this.drawerTab === "legend") this.drawerTab = "inspect";
     }
     this.renderAll();
+    this.animateCameraTo({
+      targetX: building.x + building.width * 0.5,
+      targetZ: building.z + building.depth * 0.5,
+      zoom: Math.max(this.camera.zoom, 13.5)
+    }, 220);
   }
   refKeyFor(path, line) {
     return `${path}:${line && line > 0 ? line : 1}`;
@@ -613,7 +683,7 @@ class OrreryStudyApp {
     this.renderAll();
   }
   renderCodeWindowHtml(excerptEntry, opts = {}) {
-    const { compact = false, refKey = "", fallbackLine = 1 } = opts;
+    const { compact = false, hideMetaBar = false, refKey = "", fallbackLine = 1 } = opts;
     if (!excerptEntry) {
       return `<div class="code-meta-bar"><span>Loading observed source...</span></div>`;
     }
@@ -637,11 +707,13 @@ class OrreryStudyApp {
         : "";
       return `${annRibbon}<div class="${cls}" data-line="${ln.num}"><span class="code-ln">${isTarget ? "\u25B8 " : ""}${ln.num}</span><span class="code-txt">${highlightCodeLine(ln.text, ex.language)}</span></div>`;
     }).join("");
-    return `
+    const metaBar = hideMetaBar ? "" : `
       <div class="code-meta-bar">
         <span class="mono">${fnBadge}</span>
         <span>${esc(ex.language)} · Observed @ <span class="mono">${esc(ex.revision.slice(0, 7))}</span>${ex.outOfRange ? " · line past EOF" : ""}</span>
-      </div>
+      </div>`;
+    return `
+      ${metaBar}
       <div class="code-win${compact ? " compact" : ""}" role="region" aria-label="Source code window for ${esc(ex.path)}" tabindex="0">${linesHtml}</div>
     `;
   }
@@ -677,12 +749,14 @@ class OrreryStudyApp {
     if (dist) {
       this.selectedDistrictId = dist.id;
       this.selectedBuildingId = null;
-      this.camera.targetX = dist.x + dist.width * 0.5;
-      this.camera.targetZ = dist.z + dist.depth * 0.5;
       this.drawerOpen = true;
       this.drawerTab = "inspect";
       this.showToast(`Focused district: ${dist.label}`);
       this.renderAll();
+      this.animateCameraTo({
+        targetX: dist.x + dist.width * 0.5,
+        targetZ: dist.z + dist.depth * 0.5
+      }, 220);
       return;
     }
     this.showToast(res.detail, true);
@@ -698,6 +772,7 @@ class OrreryStudyApp {
       this.ensureSourceExcerpt(firstResolved.resolution.ref.path, firstResolved.resolution.ref.line ?? 1);
     }
     const resolvedBldgs = this.activeStory.steps.map((s) => s.resolution.status === "resolved" && s.resolution.buildingId ? this.projection.buildings.find((x) => x.id === s.resolution.buildingId) : void 0).filter((b) => b !== void 0);
+    let camGoal = null;
     if (resolvedBldgs.length > 0) {
       this.selectedBuildingId = resolvedBldgs[0].id;
       const minX = Math.min(...resolvedBldgs.map((b) => b.x));
@@ -705,9 +780,11 @@ class OrreryStudyApp {
       const minZ = Math.min(...resolvedBldgs.map((b) => b.z));
       const maxZ = Math.max(...resolvedBldgs.map((b) => b.z + b.depth));
       const span = Math.max(14, maxX - minX, maxZ - minZ);
-      this.camera.targetX = (minX + maxX) * 0.5;
-      this.camera.targetZ = (minZ + maxZ) * 0.5;
-      this.camera.zoom = Math.max(6.2, Math.min(18, 560 / (span * 1.3)));
+      camGoal = {
+        targetX: (minX + maxX) * 0.5,
+        targetZ: (minZ + maxZ) * 0.5,
+        zoom: Math.max(6.2, Math.min(18, 560 / (span * 1.3)))
+      };
     }
     this.drawerOpen = true;
     this.drawerTab = "stories";
@@ -717,6 +794,7 @@ class OrreryStudyApp {
       );
     }
     this.renderAll();
+    if (camGoal) this.animateCameraTo(camGoal, 240);
   }
   clearStory() {
     this.activeStoryInput = null;
@@ -734,6 +812,7 @@ class OrreryStudyApp {
     if (!step) return;
     this.activeStoryStepIndex = step.index;
     this.annotatingRef = null;
+    let camGoal = null;
     if (step.resolution.status === "resolved" && step.resolution.buildingId) {
       if (step.resolution.ref?.path) {
         this.ensureSourceExcerpt(step.resolution.ref.path, step.resolution.ref.line ?? 1);
@@ -742,13 +821,13 @@ class OrreryStudyApp {
       if (b) {
         this.selectedBuildingId = b.id;
         this.inspectedLine = step.resolution.ref?.line ?? 1;
-        this.camera.targetX = b.x + b.width * 0.5;
-        this.camera.targetZ = b.z + b.depth * 0.5;
+        camGoal = { targetX: b.x + b.width * 0.5, targetZ: b.z + b.depth * 0.5 };
       }
     } else {
       this.showToast(`Step ${step.index} unresolved: ${step.resolution.detail}`, true);
     }
     this.renderAll();
+    if (camGoal) this.animateCameraTo(camGoal, 220);
   }
   async submitShorthandStory() {
     const text = this.composerDraft.trim();
@@ -957,15 +1036,18 @@ class OrreryStudyApp {
     this.selectedDistrictId = null;
     const placed = this.activeProposal.hollowBuildings.filter((h) => h.status === "placed");
     this.selectedProposalItemId = placed[0]?.id ?? null;
+    let camGoal = null;
     if (placed.length > 0) {
       const minX = Math.min(...placed.map((h) => h.x));
       const maxX = Math.max(...placed.map((h) => h.x + h.width));
       const minZ = Math.min(...placed.map((h) => h.z));
       const maxZ = Math.max(...placed.map((h) => h.z + h.depth));
       const span = Math.max(16, maxX - minX, maxZ - minZ);
-      this.camera.targetX = (minX + maxX) * 0.5;
-      this.camera.targetZ = (minZ + maxZ) * 0.5;
-      this.camera.zoom = Math.max(6.0, Math.min(16, 560 / (span * 1.35)));
+      camGoal = {
+        targetX: (minX + maxX) * 0.5,
+        targetZ: (minZ + maxZ) * 0.5,
+        zoom: Math.max(6.0, Math.min(16, 560 / (span * 1.35)))
+      };
     }
     this.drawerOpen = true;
     this.drawerTab = "proposed";
@@ -976,6 +1058,7 @@ class OrreryStudyApp {
       );
     }
     this.renderAll();
+    if (camGoal) this.animateCameraTo(camGoal, 240);
   }
   clearProposal() {
     this.activeProposalInput = null;
@@ -994,12 +1077,14 @@ class OrreryStudyApp {
     this.selectedProposalItemId = item.id;
     this.selectedBuildingId = null;
     this.selectedDistrictId = null;
-    this.camera.targetX = item.x + item.width * 0.5;
-    this.camera.targetZ = item.z + item.depth * 0.5;
-    this.camera.zoom = Math.max(this.camera.zoom, 13.0);
     this.drawerOpen = true;
     this.drawerTab = "proposed";
     this.renderAll();
+    this.animateCameraTo({
+      targetX: item.x + item.width * 0.5,
+      targetZ: item.z + item.depth * 0.5,
+      zoom: Math.max(this.camera.zoom, 13.0)
+    }, 220);
   }
   async submitProposalJson() {
     let parsed;
@@ -1077,6 +1162,7 @@ class OrreryStudyApp {
     }, { passive: false });
 
     this.canvasEl.addEventListener("pointerdown", (e) => {
+      this.cancelCameraAnim();
       if (e.button === 1) e.preventDefault();
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try {
@@ -1228,6 +1314,7 @@ class OrreryStudyApp {
       "wheel",
       (e) => {
         e.preventDefault();
+        this.cancelCameraAnim();
         // Civ / Maps zoom-to-cursor: keep exact ground point under pointer stationary!
         const before = this.renderer.unprojectToGround(e.clientX, e.clientY, this.camera);
         const factor = e.deltaY > 0 ? 0.89 : 1.12;
@@ -1359,36 +1446,39 @@ class OrreryStudyApp {
         const cosY = Math.cos(this.camera.yaw);
         const sinY = Math.sin(this.camera.yaw);
         if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+          this.cancelCameraAnim();
           this.camera.targetX -= sinY * step;
           this.camera.targetZ -= cosY * step;
           this.drawCanvas();
         } else if (e.key === "ArrowDown") {
+          this.cancelCameraAnim();
           this.camera.targetX += sinY * step;
           this.camera.targetZ += cosY * step;
           this.drawCanvas();
         } else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+          this.cancelCameraAnim();
           this.camera.targetX -= cosY * step;
           this.camera.targetZ += sinY * step;
           this.drawCanvas();
         } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+          this.cancelCameraAnim();
           this.camera.targetX += cosY * step;
           this.camera.targetZ -= sinY * step;
           this.drawCanvas();
         } else if (e.key === "q" || e.key === "Q") {
-          this.camera.yaw -= Math.PI * 0.25;
-          this.drawCanvas();
+          const curYaw = this.cameraGoal?.yaw ?? this.camera.yaw;
+          this.animateCameraTo({ yaw: curYaw - Math.PI * 0.25 }, 180);
         } else if (e.key === "e" || e.key === "E") {
-          this.camera.yaw += Math.PI * 0.25;
-          this.drawCanvas();
+          const curYaw = this.cameraGoal?.yaw ?? this.camera.yaw;
+          this.animateCameraTo({ yaw: curYaw + Math.PI * 0.25 }, 180);
         } else if (e.key === "+" || e.key === "=") {
-          this.camera.zoom = Math.min(52, this.camera.zoom * 1.18);
-          this.drawCanvas();
+          const curZoom = this.cameraGoal?.zoom ?? this.camera.zoom;
+          this.animateCameraTo({ zoom: Math.min(52, curZoom * 1.2) }, 140);
         } else if (e.key === "-") {
-          this.camera.zoom = Math.max(3.2, this.camera.zoom * 0.85);
-          this.drawCanvas();
+          const curZoom = this.cameraGoal?.zoom ?? this.camera.zoom;
+          this.animateCameraTo({ zoom: Math.max(3.2, curZoom * 0.84) }, 140);
         } else if (e.key === "0") {
-          this.camera = createDefaultCamera(this.projection, this.camera.mode);
-          this.drawCanvas();
+          this.animateCameraTo(createDefaultCamera(this.projection, this.camera.mode), 220);
         }
       }
     });
@@ -1525,12 +1615,12 @@ class OrreryStudyApp {
       <button type="button" class="btn" id="btn-cam-reset" title="Reset camera (0)">Reset</button>
     `;
     this.cameraBarEl.querySelector("#btn-zoom-in").addEventListener("click", () => {
-      this.camera.zoom = Math.min(52, this.camera.zoom * 1.25);
-      this.drawCanvas();
+      const curZoom = this.cameraGoal?.zoom ?? this.camera.zoom;
+      this.animateCameraTo({ zoom: Math.min(52, curZoom * 1.25) }, 150);
     });
     this.cameraBarEl.querySelector("#btn-zoom-out").addEventListener("click", () => {
-      this.camera.zoom = Math.max(3.2, this.camera.zoom * 0.8);
-      this.drawCanvas();
+      const curZoom = this.cameraGoal?.zoom ?? this.camera.zoom;
+      this.animateCameraTo({ zoom: Math.max(3.2, curZoom * 0.8) }, 150);
     });
     this.cameraBarEl.querySelectorAll("button[data-links]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1543,14 +1633,12 @@ class OrreryStudyApp {
       btn.addEventListener("click", () => {
         const mode = btn.dataset.cam;
         const fresh = createDefaultCamera(this.projection, mode);
-        this.camera = { ...this.camera, mode, yaw: fresh.yaw, pitch: fresh.pitch };
-        this.drawCanvas();
+        this.animateCameraTo({ mode, yaw: fresh.yaw, pitch: fresh.pitch }, 200);
         this.renderStageChrome();
       });
     });
     this.cameraBarEl.querySelector("#btn-cam-reset").addEventListener("click", () => {
-      this.camera = createDefaultCamera(this.projection, this.camera.mode);
-      this.drawCanvas();
+      this.animateCameraTo(createDefaultCamera(this.projection, this.camera.mode), 220);
     });
     const pinnedB = this.pinnedFileId ? this.projection.buildings.find((b) => b.fileId === this.pinnedFileId) : null;
     const pinHtml = pinnedB ? `
@@ -1608,35 +1696,45 @@ class OrreryStudyApp {
              </form>`
           : "";
         const codeHtml = stepResolved
-          ? this.renderCodeWindowHtml(excerptEntry, { compact: false, refKey: curRefKey, fallbackLine: stepLine })
-          : `<div class="code-meta-bar"><span style="color:var(--err-ink);"><strong>${esc(curStoryStep.resolution.status)}:</strong> ${esc(curStoryStep.resolution.detail)}</span></div>`;
+          ? this.renderCodeWindowHtml(excerptEntry, { compact: false, hideMetaBar: true, refKey: curRefKey, fallbackLine: stepLine })
+          : `<div class="code-meta-bar" style="padding:10px;"><span style="color:var(--err-ink);"><strong>${esc(curStoryStep.resolution.status)}:</strong> ${esc(curStoryStep.resolution.detail)}</span></div>`;
+        const fnMeta = excerptEntry?.status === "ok"
+          ? `L${excerptEntry.excerpt.fnStartLine}\u2013${excerptEntry.excerpt.fnEndLine} \xB7 ${esc(excerptEntry.excerpt.language)} @ ${esc(excerptEntry.excerpt.revision.slice(0, 7))}`
+          : "";
 
         overlayHtml = `
-          <section class="story-overlay-card" id="story-overlay-card" aria-label="Active story function and source overlay">
+          <section class="story-overlay-card" id="story-overlay-card" style="width:${this.storyOverlayWidth}px;height:${this.storyOverlayHeight}px;" aria-label="Active story function and source overlay">
             <div class="story-overlay-head">
-              <div class="story-overlay-title">
-                <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-                  <span class="badge badge-observed">Step ${curStoryStep.index}/${this.activeStory.steps.length}</span>
-                  <strong class="mono" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;">${esc(headingSym)}</strong>
+              <div class="story-overlay-top">
+                <div class="story-overlay-title">
+                  <span class="badge badge-observed">${curStoryStep.index}/${this.activeStory.steps.length}</span>
+                  <span class="story-overlay-sym" title="${esc(headingSym)}">${esc(headingSym)}</span>
                 </div>
-                <div class="story-overlay-sub">
+                <div class="story-overlay-actions">
+                  <button type="button" class="btn btn-mini" id="so-prev" title="Previous step ([)">\u25C0</button>
+                  <button type="button" class="btn btn-mini" id="so-next" title="Next step (])">\u25B6</button>
+                  <button type="button" class="btn btn-mini ${this.showAnnotations ? "btn-active" : ""}" id="so-toggle-notes" aria-pressed="${this.showAnnotations}" title="Toggle annotations">Notes</button>
+                  <button type="button" class="btn btn-mini" id="so-add-note" title="Attach annotation to this line">+ Note</button>
+                  <button type="button" class="btn btn-mini" id="so-size-toggle" title="${this.storyOverlayExpanded ? "Restore compact size" : "Expand code window"}">${this.storyOverlayExpanded ? "\u2921" : "\u2922"}</button>
+                  <button type="button" class="btn btn-mini" id="so-minimize" title="Minimize code overlay">\u2212</button>
+                </div>
+              </div>
+              <div class="story-overlay-sub">
+                <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;">
                   <span class="mono">${esc(curStoryStep.rawRef)}</span>
                   ${edgeBadge}
                   ${userAnns.length > 0 ? `<span class="badge badge-inferred">${userAnns.length} note${userAnns.length === 1 ? "" : "s"}</span>` : ""}
-                </div>
-              </div>
-              <div class="story-overlay-actions">
-                <button type="button" class="btn" id="so-prev" title="Previous step ([)">\u25C0</button>
-                <button type="button" class="btn" id="so-next" title="Next step (])">\u25B6</button>
-                <button type="button" class="btn ${this.showAnnotations ? "btn-active" : ""}" id="so-toggle-notes" aria-pressed="${this.showAnnotations}" title="Toggle annotations">Notes</button>
-                <button type="button" class="btn" id="so-add-note" title="Attach annotation to this line">+ Note</button>
-                <button type="button" class="btn" id="so-minimize" title="Minimize code overlay">\u2212</button>
+                </span>
+                ${fnMeta ? `<span class="mono" style="font-size:10.5px;">${fnMeta}</span>` : ""}
               </div>
             </div>
             ${noteHtml}
             ${extraAnnsHtml}
             ${annFormHtml}
             ${codeHtml}
+            <div class="story-resize-grip" id="so-resize-grip" title="Drag to resize code window" aria-hidden="true">
+              <svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M10 1L1 10M10 5L5 10M10 9L9 10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </div>
           </section>
         `;
       }
@@ -1701,6 +1799,39 @@ class OrreryStudyApp {
         const val = this.pinOverlayEl.querySelector("#so-ann-input")?.value || "";
         void this.saveAnnotation(curRefKey, val);
       });
+      this.pinOverlayEl.querySelector("#so-size-toggle")?.addEventListener("click", () => {
+        this.storyOverlayExpanded = !this.storyOverlayExpanded;
+        this.storyOverlayWidth = this.storyOverlayExpanded ? Math.min(760, Math.max(580, window.innerWidth - 430)) : 520;
+        this.storyOverlayHeight = this.storyOverlayExpanded ? Math.min(580, Math.max(460, window.innerHeight - 180)) : 390;
+        this.renderStageChrome();
+      });
+      const gripEl = this.pinOverlayEl.querySelector("#so-resize-grip");
+      if (gripEl && cardEl) {
+        gripEl.addEventListener("pointerdown", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const startX = ev.clientX;
+          const startY = ev.clientY;
+          const startW = cardEl.getBoundingClientRect().width;
+          const startH = cardEl.getBoundingClientRect().height;
+          const maxW = Math.max(380, window.innerWidth - 410);
+          const maxH = Math.max(240, window.innerHeight - 150);
+          const onMove = (mv) => {
+            const nextW = Math.round(Math.max(340, Math.min(maxW, startW + (mv.clientX - startX))));
+            const nextH = Math.round(Math.max(210, Math.min(maxH, startH + (mv.clientY - startY))));
+            this.storyOverlayWidth = nextW;
+            this.storyOverlayHeight = nextH;
+            cardEl.style.width = `${nextW}px`;
+            cardEl.style.height = `${nextH}px`;
+          };
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+          };
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+        });
+      }
       this.centerCodeWindows(this.pinOverlayEl);
     }
     const hEntry = this.projection.legend.entries.find((e) => e.channel === "height");
@@ -1709,11 +1840,13 @@ class OrreryStudyApp {
     const stopsHtml = (cEntry?.paletteStops ?? []).slice(0, 6).map(
       (s) => `<span><span class="swatch ${s.label.includes("Unknown") ? "swatch-hatch" : ""}" style="background:${esc(s.color)}"></span> ${esc(s.label)}</span>`
     ).join("");
+    const arrowLegendHtml = this.renderArrowLegendHtml();
     this.legendMiniEl.innerHTML = `
       <div><strong>Height:</strong> ${esc(hEntry?.title.replace(/^Block height — /u, "") ?? "")}</div>
       <div><strong>Proximity:</strong> ${esc(pEntry?.title.replace(/^Proximity — /u, "") ?? "")}</div>
       <div class="legend-mini-row">${stopsHtml}</div>
-      ${this.projection.isHomeGeography ? `<div style="margin-top:4px;color:var(--muted);font-size:11px;">1) Containment inside border \xB7 2) Relatedness across arterial \xB7 3) Residual adjacency = no meaning (RFC9-9(a)).</div>` : ""}
+      ${arrowLegendHtml}
+      ${this.projection.isHomeGeography ? `<div style="margin-top:4px;color:var(--muted);font-size:10.5px;">1) Containment inside border \xB7 2) Relatedness across arterial \xB7 3) Residual adjacency = no meaning (RFC9-9(a)).</div>` : ""}
     `;
     if (this.activeStory !== null) {
       const curIdx = this.activeStoryStepIndex ?? 1;
@@ -2285,7 +2418,60 @@ class OrreryStudyApp {
       void this.submitShorthandStory();
     });
   }
+  arrowSwatch(color, dashed = false) {
+    return `<svg class="legend-arrow-svg" width="22" height="10" viewBox="0 0 22 10" fill="none" aria-hidden="true"><line x1="1" y1="5" x2="15" y2="5" stroke="${esc(color)}" stroke-width="2"${dashed ? ' stroke-dasharray="3.5 2.2"' : ""}/><polygon points="15,2 21,5 15,8" fill="${esc(color)}"/></svg>`;
+  }
+  renderArrowLegendHtml() {
+    const dark = this.theme === "dark";
+    const items = [];
+    if (this.activeStory !== null) {
+      items.push(
+        { color: dark ? "#78e1d1" : "#1f648a", dashed: false, label: "Observed import" },
+        { color: dark ? "#88d4a6" : "#3d7c68", dashed: false, label: "Reverse import (trait)" },
+        { color: dark ? "#f3c56f" : "#b8621b", dashed: true, label: "Inferred hop" },
+        { color: dark ? "#b98eff" : "#6d3be6", dashed: true, label: "Same-file jump" }
+      );
+    } else if (this.linkMode === "selected") {
+      items.push(
+        { color: dark ? "#78e1d1" : "#1f6fa8", dashed: false, label: "Imports \u2192 (outgoing)" },
+        { color: dark ? "#f3c56f" : "#c7741a", dashed: true, label: "\u2190 Imported by (incoming)" }
+      );
+    } else if (this.linkMode === "cross" || this.linkMode === "all") {
+      items.push(
+        { color: dark ? "#78e1d1" : "#1f6fa8", dashed: false, label: "Cross-district import" }
+      );
+      if (this.linkMode === "all") {
+        items.push({ color: dark ? "#8cb0b8" : "#5f7080", dashed: false, label: "Intra-district import" });
+      }
+    } else if (this.linkMode === "deps") {
+      items.push(
+        { color: dark ? "#78e1d1" : "#2a8468", dashed: false, label: "Honored capability dep" },
+        { color: dark ? "#f3c56f" : "#c57a1c", dashed: true, label: "Separated capability dep" }
+      );
+    }
+    if (this.activeProposal !== null && this.activeProposal.estimatedLinks.length > 0) {
+      const pCol = this.activeProposal.workState === "in-progress"
+        ? (dark ? "#f5bc5b" : "#c77416")
+        : (dark ? "#5de2f5" : "#0d84a6");
+      items.push({ color: pCol, dashed: true, label: "Estimated import (Inferred)" });
+    }
+    if (items.length === 0) return "";
+    return `<div class="legend-arrows" id="legend-arrows"><strong>Arrows:</strong>${items.map((it) => `<span class="legend-arrow-item">${this.arrowSwatch(it.color, it.dashed)}<span>${esc(it.label)}</span></span>`).join("")}</div>`;
+  }
   renderLegendTab() {
+    const dark = this.theme === "dark";
+    const arrowsCard = `
+      <div class="section-card">
+        <h3>3D Arrows & Links Legend</h3>
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
+          <div class="legend-arrow-item">${this.arrowSwatch(dark ? "#78e1d1" : "#1f6fa8", false)}<span><strong>Solid blue / cyan:</strong> Outgoing static import (<code>Imports \u2192</code>) or Story <code>Observed import</code></span></div>
+          <div class="legend-arrow-item">${this.arrowSwatch(dark ? "#f3c56f" : "#c7741a", true)}<span><strong>Dashed yellow / amber:</strong> Incoming static importer (<code>\u2190 Imported by</code>), Story <code>Inferred hop</code> (no direct static import), or separated capability dependency</span></div>
+          <div class="legend-arrow-item">${this.arrowSwatch(dark ? "#88d4a6" : "#3d7c68", false)}<span><strong>Solid teal / green:</strong> Story reverse import (trait inversion) or Honored capability dependency</span></div>
+          <div class="legend-arrow-item">${this.arrowSwatch(dark ? "#b98eff" : "#6d3be6", true)}<span><strong>Dashed violet:</strong> Same-file story jump between two functions inside one module</span></div>
+          <div class="legend-arrow-item">${this.arrowSwatch(dark ? "#5de2f5" : "#0d84a6", true)}<span><strong>Dashed blueprint cyan:</strong> Estimated import link from a hollow proposed outline (<code>Inferred</code>)</span></div>
+        </div>
+      </div>
+    `;
     const cards = this.projection.legend.entries.map((entry) => {
       const stops = entry.paletteStops ? `<div class="legend-mini-row" style="margin-top:6px;">${entry.paletteStops.map(
         (s) => `<span><span class="swatch ${s.label.includes("Unknown") ? "swatch-hatch" : ""}" style="background:${esc(s.color)}"></span> ${esc(s.label)}</span>`
@@ -2314,7 +2500,7 @@ class OrreryStudyApp {
             <dt>Unknown endpoint</dt><dd class="mono">${bl.unknown}</dd>
           </dl>
         </div>` : "";
-    this.drawerBodyEl.innerHTML = `${cards}${backlogCard}`;
+    this.drawerBodyEl.innerHTML = `${arrowsCard}${cards}${backlogCard}`;
   }
   renderTimelapseBar() {
     if (!this.timelapseOpen || !this.timelapse || !this.timelapse.frames.length) {

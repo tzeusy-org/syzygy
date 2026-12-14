@@ -471,6 +471,17 @@ async function main() {
     assert.ok(overlayCheck.tokCount >= 8, `Expected syntax-highlighted tokens, got ${overlayCheck.tokCount}`);
     assert.equal(overlayCheck.hasNote, true, 'Story step annotation banner must be visible by default');
 
+    // Verify contextual arrow legend renders and story card resize button & corner drag grip persist cleanly.
+    const arrowLegendCount = await page.evaluate(`document.querySelectorAll('#legend-arrows .legend-arrow-item').length`);
+    assert.ok(arrowLegendCount >= 2, `Expected contextual arrow legend items, got ${arrowLegendCount}`);
+    const wBefore = await page.evaluate(`document.getElementById('story-overlay-card').getBoundingClientRect().width`);
+    await page.evaluate(`document.getElementById('so-size-toggle').click()`);
+    await sleep(100);
+    const wExpanded = await page.evaluate(`document.getElementById('story-overlay-card').getBoundingClientRect().width`);
+    assert.ok(wExpanded > wBefore + 60, `Expand button must widen story overlay card (${wBefore} -> ${wExpanded})`);
+    await page.evaluate(`document.getElementById('so-size-toggle').click()`);
+    await sleep(100);
+
     // Verify optional annotations toggle off -> on, plus adding a live inline annotation!
     await page.evaluate(`document.getElementById('so-toggle-notes').click()`);
     await sleep(100);
@@ -578,6 +589,9 @@ async function main() {
     const zAfterPinch = (await mobilePage.evaluate('window.__ORRERY_DEBUG__.getState()')).cameraZoom;
     assert.ok(zAfterPinch > zBefore * 1.5, `Pinch-out must zoom in (${zBefore} -> ${zAfterPinch})`);
     await mobilePage.evaluate(`document.getElementById('btn-zoom-out').click()`);
+    const zMidBtn = (await mobilePage.evaluate('window.__ORRERY_DEBUG__.getState()')).cameraZoom;
+    assert.ok(zMidBtn <= zAfterPinch + 1e-6, `Zoom-out animation must never kick upwards (${zAfterPinch} -> ${zMidBtn})`);
+    await sleep(240);
     const zAfterBtn = (await mobilePage.evaluate('window.__ORRERY_DEBUG__.getState()')).cameraZoom;
     assert.ok(zAfterBtn < zAfterPinch, `Zoom-out button must decrease zoom (${zAfterPinch} -> ${zAfterBtn})`);
 
