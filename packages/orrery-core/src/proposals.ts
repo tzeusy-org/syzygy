@@ -109,6 +109,9 @@ export function validateProposedWorkInput(raw: unknown): { ok: true; input: Prop
   }
 
   const rawTopState = obj.statusTag ?? obj.workState;
+  if (rawTopState !== undefined && rawTopState !== 'proposed' && rawTopState !== 'in-progress') {
+    return { ok: false, error: 'Proposed work statusTag/workState must be "proposed" or "in-progress".' };
+  }
   const defaultWorkState: ProposalWorkState = rawTopState === 'in-progress' ? 'in-progress' : 'proposed';
   const items: ProposedWorkItemInput[] = [];
   for (let i = 0; i < obj.items.length; i += 1) {
@@ -131,6 +134,9 @@ export function validateProposedWorkInput(raw: unknown): { ok: true; input: Prop
     const conf: ProposalConfidence =
       it.confidence === 'high' || it.confidence === 'low' || it.confidence === 'medium' ? it.confidence : 'medium';
     const rawItemState = it.statusTag ?? it.workState;
+    if (rawItemState !== undefined && rawItemState !== 'proposed' && rawItemState !== 'in-progress') {
+      return { ok: false, error: `items[${i}] statusTag/workState must be "proposed" or "in-progress".` };
+    }
     const workState: ProposalWorkState =
       rawItemState === 'in-progress' || rawItemState === 'proposed' ? rawItemState : defaultWorkState;
     items.push({
@@ -181,6 +187,7 @@ export function compileProposedWork(
   snapshot: OrrerySnapshot,
   projection: CityProjection,
   input: ProposedWorkInput,
+  options?: { readonly storageScope?: 'session-local' | 'governed-map' },
 ): RenderedProposal {
   const defaultWorkState: ProposalWorkState = input.statusTag ?? input.workState ?? 'proposed';
   const fallbackId = `prop:${sha256Hex(JSON.stringify({ title: input.title, baseRevision: input.baseRevision ?? snapshot.evaluation.snapshotRevision, items: input.items })).slice(0, 12)}`;
@@ -297,10 +304,12 @@ export function compileProposedWork(
     return trimmed;
   };
 
-  const resolvedItemIds = input.items.map((item, idx) => screenSafeId(item.id, `item-${idx + 1}`));
+  // Assign sequential item IDs ONLY to non-secret items (after SEC-5 exclusion) so withholding
+  // a secret item NEVER leaves an ID gap (`item-2`) leaking sub-threshold count/position (RFC9-29)!
+  let visibleItemSeq = 0;
+  const resolvedItemIds: (string | null)[] = new Array(input.items.length).fill(null);
 
   input.items.forEach((item, idx) => {
-    const itemId = resolvedItemIds[idx]!;
     const workState: ProposalWorkState = item.statusTag ?? item.workState ?? defaultWorkState;
     const confidence: ProposalConfidence = item.confidence ?? 'medium';
     const safeRationale = screenOpt(item.rationale);
@@ -315,6 +324,9 @@ export function compileProposedWork(
         secretExcludedCount += 1;
         return;
       }
+      visibleItemSeq += 1;
+      const itemId = screenSafeId(item.id, `item-${visibleItemSeq}`);
+      resolvedItemIds[idx] = itemId;
       const target = buildingByPath.get(normPath);
       if (!target) {
         unresolvedCount += 1;
@@ -415,6 +427,9 @@ export function compileProposedWork(
         secretExcludedCount += 1;
         return;
       }
+      visibleItemSeq += 1;
+      const itemId = screenSafeId(item.id, `item-${visibleItemSeq}`);
+      resolvedItemIds[idx] = itemId;
 
       const estLines = item.estimatedLines ?? Math.max(40, item.estimatedDeltaLines ?? 220);
       const targetDist = findTargetDistrictForNewFile(item, normPath);
@@ -481,8 +496,11 @@ export function compileProposedWork(
       secretExcludedCount += 1;
       return;
     }
+    visibleItemSeq += 1;
+    const itemId = screenSafeId(item.id, `item-${visibleItemSeq}`);
+    resolvedItemIds[idx] = itemId;
     const safeNewCapPath = rawNewCapPath ? normalizeRepoPath(rawNewCapPath) : null;
-    const capSlug = slugify(safeCapId ?? safeCustomLabel ?? `cap-${idx + 1}`);
+    const capSlug = slugify(safeCapId ?? safeCustomLabel ?? `cap-${visibleItemSeq}`);
     const capLabel = safeCustomLabel ?? safeCapId ?? `Proposed ${capSlug}`;
     const fileCount = Math.max(1, Math.min(8, item.estimatedFiles ?? 3));
     const totalLines = item.estimatedLines ?? fileCount * 240;
@@ -686,7 +704,8 @@ export function compileProposedWork(
 
   input.items.forEach((item, idx) => {
     if (!item.estimatedImports || item.estimatedImports.length === 0) return;
-    const itemId = resolvedItemIds[idx]!;
+    const itemId = resolvedItemIds[idx];
+    if (!itemId) return;
     const srcHollow = hollowByItemId.get(itemId);
     if (!srcHollow) return;
     for (const rawImp of item.estimatedImports) {
@@ -735,6 +754,7 @@ export function compileProposedWork(
   const baseEvaluationId = `${snapshot.evaluation.snapshotRevision}@${snapshot.evaluation.asOfInstant}`;
   const author = screenOpt(input.author) ?? 'llm-estimator';
   const model = screenOpt(input.model);
+  const effectiveStorageScope: 'session-local' | 'governed-map' = options?.storageScope ?? 'session-local';
 
   // Co-equal non-solid Inferred tabular rows (REQ-orrery-map-surface-012 S1, RFC9-46).
   const tabularRows: ProposalTabularRow[] = [
@@ -745,6 +765,8 @@ export function compileProposedWork(
       pathOrCapability: wf.capabilityId ?? wf.id,
       label: wf.label,
       statusTag: wf.workState,
+      exclusivityGroup: safeExclusivityGroup,
+      storageScope: effectiveStorageScope,
       placementStatus: 'wireframe-district',
       epistemicLabel: 'inferred',
       rendersSolid: false,
@@ -764,6 +786,8 @@ export function compileProposedWork(
         pathOrCapability: h.path,
         label: h.label,
         statusTag: h.workState,
+        exclusivityGroup: safeExclusivityGroup,
+        storageScope: effectiveStorageScope,
         placementStatus: h.status === 'placed' ? 'placed' : 'unresolved-target',
         epistemicLabel: 'inferred',
         rendersSolid: false,

@@ -8,9 +8,12 @@ import {
   computeViewTransition,
   DEFAULT_MIN_CLASSIFICATION_BAR,
   evaluateClassificationCoverage,
+  evaluateVis4CoverageBarUpdate,
   parseStoryShorthand,
   projectCity,
   resolveSourceCoordinate,
+  screenTextFailClosed,
+  SEC5_WITHHELD_PLACEHOLDER,
   validateProposedWorkInput
 } from "../../../packages/orrery-core/dist/index.js";
 import {
@@ -88,6 +91,7 @@ class OrreryStudyApp {
   activeStoryInput = null;
   activeStory = null;
   activeStoryStepIndex = null;
+  declaredProviders = [];
   proposals = [];
   activeProposalInput = null;
   activeProposal = null;
@@ -98,7 +102,6 @@ class OrreryStudyApp {
       workState: "proposed",
       exclusivityGroup: "storage-options",
       author: "interactive-estimator",
-      model: "mcp-or-manual",
       items: [
         {
           kind: "new-file",
@@ -171,23 +174,66 @@ class OrreryStudyApp {
     const domMode = document.documentElement.dataset.orreryMode;
     this.mode = domMode === "live" || window.__ORRERY_BOOTSTRAP__?.mode === "live" ? "live" : "offline";
     this.basePath = (document.documentElement.dataset.orreryBase || "").replace(/\/+$/u, "");
-    this.csrfToken = document.querySelector('meta[name="orrery-csrf"]')?.getAttribute("content") || "";
+    this.csrfToken = "";
   }
   apiFetch(path, init = {}) {
     const headers = { ...(init.headers || {}) };
     if (this.csrfToken) headers["X-Orrery-Csrf"] = this.csrfToken;
-    return fetch(`${this.basePath}${path}`, { ...init, headers });
+    return fetch(`${this.basePath}${path}`, { credentials: "same-origin", ...init, headers });
+  }
+  renderAuthBootstrapGate(errMsg = "") {
+    this.root.innerHTML = `
+      <main style="max-width:460px;margin:80px auto;padding:24px;border:1px solid var(--border,#ccc);border-radius:10px;background:var(--surface,#fff);font-family:system-ui,sans-serif;">
+        <h2 style="margin:0 0 8px;">Owner Session Required (SEC-1 / RFC5-4)</h2>
+        <p style="margin:0 0 14px;font-size:13px;opacity:0.85;">Enter the owner-attended bootstrap token printed at daemon startup (or open the startup launch URL) to establish an HttpOnly browser session.</p>
+        ${errMsg ? `<p role="alert" style="color:#b5382a;font-size:12.5px;margin:0 0 10px;">${esc(errMsg)}</p>` : ""}
+        <form id="auth-bootstrap-form" style="display:flex;gap:8px;">
+          <input id="auth-bootstrap-input" type="password" autocomplete="off" placeholder="Bootstrap token" style="flex:1;padding:8px;" required />
+          <button type="submit" class="btn btn-primary">Establish Session</button>
+        </form>
+      </main>
+    `;
+    this.root.querySelector("#auth-bootstrap-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const tok = this.root.querySelector("#auth-bootstrap-input")?.value?.trim() || "";
+      const res = await fetch(`${this.basePath}/api/auth/session`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bootstrapToken: tok })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        this.renderAuthBootstrapGate(data.error || "Invalid bootstrap token.");
+        return;
+      }
+      this.csrfToken = data.csrfToken || "";
+      await this.init();
+    });
   }
   async init() {
     if (this.mode === "live") {
-      const [snapRes, storiesRes, tlRes, annRes, propRes, clsRes] = await Promise.all([
+      // RFC5-4: verify established HttpOnly browser session & fetch per-session CSRF token before reading data!
+      const sessRes = await this.apiFetch("/api/auth/session");
+      if (!sessRes.ok) {
+        this.renderAuthBootstrapGate();
+        return;
+      }
+      const sessData = await sessRes.json().catch(() => ({}));
+      this.csrfToken = sessData.csrfToken || this.csrfToken;
+      const [snapRes, storiesRes, tlRes, annRes, propRes, clsRes, authRes] = await Promise.all([
         this.apiFetch("/api/snapshot"),
         this.apiFetch("/api/stories"),
         this.apiFetch("/api/timelapse").catch(() => null),
         this.apiFetch("/api/annotations").catch(() => null),
         this.apiFetch("/api/proposals").catch(() => null),
-        this.apiFetch("/api/classifier").catch(() => null)
+        this.apiFetch("/api/classifier").catch(() => null),
+        this.apiFetch("/api/authority").catch(() => null)
       ]);
+      if (authRes && authRes.ok) {
+        const authPayload = await authRes.json().catch(() => ({}));
+        this.declaredProviders = Array.isArray(authPayload?.declaredProviders) ? authPayload.declaredProviders : [];
+      }
       this.headSnapshot = await snapRes.json();
       this.snapshot = this.headSnapshot;
       const storiesPayload = await storiesRes.json();
@@ -492,7 +538,7 @@ class OrreryStudyApp {
   getTimelapseUnionSnapshot() {
     if (this.timelapseUnionSnapshot) return this.timelapseUnionSnapshot;
     if (!this.timelapse || !this.timelapse.frames?.length) return this.headSnapshot;
-    if (this.timelapse.schemaVersion !== "orrery-timelapse/2.0") return null;
+    if (this.timelapse.schemaVersion !== "map-timelapse/2.0" && this.timelapse.schemaVersion !== "orrery-timelapse/2.0") return null;
     const capById = new Map();
     const fileById = new Map();
     for (const f of this.timelapse.frames) {
@@ -566,7 +612,7 @@ class OrreryStudyApp {
     const list = [];
     for (let i = 0; i < this.timelapse.frames.length; i += 1) {
       const f = this.timelapse.frames[i];
-      if (f.isDayEnd || f.isLatest || this.timelapse.schemaVersion !== "orrery-timelapse/2.0") {
+      if (f.isDayEnd || f.isLatest || (this.timelapse.schemaVersion !== "map-timelapse/2.0" && this.timelapse.schemaVersion !== "orrery-timelapse/2.0")) {
         list.push(i);
       }
     }
@@ -952,10 +998,11 @@ class OrreryStudyApp {
     }
     return null;
   }
-  ensureSourceExcerpt(path, line) {
+  ensureSourceExcerpt(path, line, endLine = null) {
     if (!path) return;
     const rev = this.snapshot.evaluation.snapshotRevision;
     const normLine = line && line > 0 ? line : 1;
+    const normEnd = endLine && endLine >= normLine ? endLine : null;
     const cacheKey = `${rev}:${path}:${normLine}`;
     if (this.sourceCache.has(cacheKey) || this.inFlightExcerpts.has(cacheKey)) return;
     if (this.mode !== "live") {
@@ -967,6 +1014,7 @@ class OrreryStudyApp {
     }
     this.inFlightExcerpts.add(cacheKey);
     const qs = new URLSearchParams({ path, line: String(normLine), rev });
+    if (normEnd !== null) qs.set("endLine", String(normEnd));
     void this.apiFetch(`/api/source?${qs.toString()}`)
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
@@ -982,6 +1030,7 @@ class OrreryStudyApp {
       .finally(() => {
         this.inFlightExcerpts.delete(cacheKey);
         if (this.surfaceMode === "3d") this.renderStageChrome();
+        else this.renderTableSurface();
         if (this.drawerOpen && this.drawerTab === "inspect") this.renderInspectTab();
       });
   }
@@ -1006,8 +1055,20 @@ class OrreryStudyApp {
         return;
       }
     } else {
+      // SEC-5: screen offline annotations fail-closed too!
+      if (!screenTextFailClosed(refKey).ok) {
+        this.showToast("Sealed secret-excluded path (SEC-5): annotation refused.", true);
+        return;
+      }
+      const screenedText = screenTextFailClosed(text);
       const list = [...(this.annotationsByRef.get(refKey) || [])];
-      list.push({ id: `ann:${Date.now().toString(36)}`, ref: refKey, author: "reviewer", text, createdAt: new Date().toISOString() });
+      list.push({
+        id: `ann:${Date.now().toString(36)}`,
+        ref: refKey,
+        author: "reviewer",
+        text: screenedText.ok ? screenedText.text : SEC5_WITHHELD_PLACEHOLDER,
+        createdAt: new Date().toISOString()
+      });
       this.annotationsByRef.set(refKey, list);
     }
     this.annotatingRef = null;
@@ -1024,14 +1085,18 @@ class OrreryStudyApp {
       return `<div class="code-meta-bar"><span style="color:var(--err-ink);">${esc(excerptEntry.error)}</span></div>`;
     }
     const ex = excerptEntry.excerpt;
+    if (ex.outOfRange) {
+      return `<div class="code-meta-bar"><span style="color:var(--err-ink);">${esc(ex.detail || `Line ${ex.requestedLine} exceeds observed line count (${ex.totalLines}) at ${ex.revision}.`)}</span></div>`;
+    }
     const userAnns = refKey ? this.annotationsByRef.get(refKey) || [] : [];
     const targetNum = ex.highlightLine ?? fallbackLine;
+    const targetEnd = ex.highlightEndLine ?? targetNum;
     const fnBadge = ex.enclosingSymbol
       ? `<strong>${esc(ex.enclosingSymbol)}</strong> · L${ex.fnStartLine}–${ex.fnEndLine}`
       : `L${ex.startLine}–${ex.endLine}`;
     const linesHtml = ex.lines.map((ln) => {
-      const inFn = ln.num >= ex.fnStartLine && ln.num <= ex.fnEndLine;
-      const isTarget = ex.highlightLine !== null && ln.num === ex.highlightLine;
+      const inFn = ex.fnStartLine !== null && ex.fnEndLine !== null && ln.num >= ex.fnStartLine && ln.num <= ex.fnEndLine;
+      const isTarget = ex.highlightLine !== null && ln.num >= ex.highlightLine && ln.num <= targetEnd;
       const cls = `code-line${inFn ? " in-fn" : ""}${isTarget ? " is-target" : ""}`;
       const annRibbon = this.showAnnotations && ln.num === targetNum && userAnns.length > 0
         ? userAnns.map(
@@ -1068,7 +1133,7 @@ class OrreryStudyApp {
       const b = this.projection.buildings.find((x) => x.id === res.buildingId);
       if (b) {
         this.inspectedLine = res.ref?.line ?? 1;
-        this.ensureSourceExcerpt(b.path, this.inspectedLine);
+        this.ensureSourceExcerpt(b.path, this.inspectedLine, res.ref?.endLine ?? null);
         this.drawerTab = "inspect";
         this.focusBuilding(b, true);
         this.showToast(res.detail, false);
@@ -1148,7 +1213,7 @@ class OrreryStudyApp {
     let camGoal = null;
     if (step.resolution.status === "resolved" && step.resolution.buildingId) {
       if (step.resolution.ref?.path) {
-        this.ensureSourceExcerpt(step.resolution.ref.path, step.resolution.ref.line ?? 1);
+        this.ensureSourceExcerpt(step.resolution.ref.path, step.resolution.ref.line ?? 1, step.resolution.ref.endLine ?? null);
       }
       const b = this.projection.buildings.find((x) => x.id === step.resolution.buildingId);
       if (b) {
@@ -1175,8 +1240,7 @@ class OrreryStudyApp {
         body: JSON.stringify({
           title: this.composerTitle.trim() || "Live LLM Story",
           text,
-          author: "interactive-composer",
-          model: "manual-or-llm"
+          author: "interactive-composer"
         })
       });
       const payload = await res.json();
@@ -1294,7 +1358,7 @@ class OrreryStudyApp {
     this.recomputeProjection(false);
     this.renderAll();
   }
-  async updateMinClassificationBar(nextBar, adoptionRef = "VIS-4-UI-SESSION") {
+  async updateMinClassificationBar(nextBar, adoptionRef = "") {
     if (this.mode === "live") {
       const res = await this.apiFetch("/api/settings/classification-bar", {
         method: "PUT",
@@ -1303,7 +1367,8 @@ class OrreryStudyApp {
       });
       const data = await res.json();
       if (!res.ok) {
-        this.showToast(data.error || "Failed to update minimum classification bar", true);
+        this.showToast(data.error || "VIS-4 adoption required to change minimum classification bar", true);
+        this.renderAll();
         return;
       }
       this.minClassificationBar = data.minClassificationBar;
@@ -1311,7 +1376,17 @@ class OrreryStudyApp {
       this.renderAll();
       return;
     }
-    this.minClassificationBar = nextBar;
+    const barCheck = evaluateVis4CoverageBarUpdate({
+      currentMinBar: this.minClassificationBar,
+      requestedMinBar: nextBar,
+      adoptionRef
+    });
+    if (!barCheck.ok) {
+      this.showToast(barCheck.reason, true);
+      this.renderAll();
+      return;
+    }
+    this.minClassificationBar = barCheck.nextMinBar;
     this.classificationCoverage = evaluateClassificationCoverage(
       this.headSnapshot,
       this.minClassificationBar,
@@ -1922,13 +1997,19 @@ class OrreryStudyApp {
     const left = p.isHomeGeography ? `<strong>${esc(p.viewTitle)}</strong>
          <span>as-of <span class="mono">${esc(p.evaluation.asOfInstant.slice(0, 10))}</span></span>
          <span>${a.totalBuildings} parcels \xB7 ${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown${a.vacantCapabilities > 0 ? ` \xB7 ${a.vacantCapabilities} vacant specs` : ""}${a.vaultCollapsedFiles > 0 ? ` \xB7 ${a.vaultCollapsedFiles} in ${a.vaultBuildings} vaults` : ""}</span>${hiddenBannerHtml}` : `<strong>${esc(p.analyticalMarker)}</strong>${hiddenBannerHtml}`;
-    const right = p.isHomeGeography ? `${covBadgeHtml}<span class="mono">${esc(p.layoutVersion)} \xB7 ${this.mode === "live" ? "SSE live" : "offline"}</span>` : `<span>${a.totalBuildings} parcels (${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown)</span>
+    const providerBadgeHtml = this.declaredProviders.length > 0
+      ? `<span class="badge badge-observed" title="SEC-2 / RFC5-14 declared egress providers">Providers: ${esc(this.declaredProviders.map((pr) => `${pr.label} (${pr.declaredBy})`).join(", "))}</span>`
+      : `<span class="badge badge-unknown" title="SEC-2 / RFC5-14: no declared egress provider — LLM inference degrades to Unknown (unconsented-source-or-provider)">Egress: none declared (Unknown)</span>`;
+    const right = p.isHomeGeography ? `${covBadgeHtml}${providerBadgeHtml}<span class="mono">${esc(p.layoutVersion)} \xB7 ${this.mode === "live" ? "SSE live" : "offline"}</span>` : `<span>${a.totalBuildings} parcels (${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown)</span>
          <button type="button" class="btn btn-primary" id="btn-return-home">Return to Home (H)</button>`;
     this.contextStripEl.innerHTML = `<div class="context-left">${left}</div><div class="context-right">${right}</div>`;
     this.contextStripEl.querySelector("#btn-return-home")?.addEventListener("click", () => this.switchView("home-capability"));
     this.contextStripEl.querySelector("#min-bar-select")?.addEventListener("change", (e) => {
       const val = Number.parseFloat(e.target.value);
-      if (Number.isFinite(val)) void this.updateMinClassificationBar(val);
+      if (Number.isFinite(val)) {
+        const ref = typeof window !== "undefined" ? window.prompt("Enter recorded VIS-4 adoptionRef (e.g. A-522) to change coverage bar:", "") || "" : "";
+        void this.updateMinClassificationBar(val, ref);
+      }
     });
     this.contextStripEl.querySelector("#btn-toggle-classifier")?.addEventListener("click", () => {
       void this.toggleClassifierMode(this.classifierSpec ? "header-only" : "default-rules");
@@ -2259,17 +2340,36 @@ class OrreryStudyApp {
       ? `<section class="parity-section" aria-label="Active Story Tabular Parity">
           <h4>Active Story: ${esc(this.activeStory.title)} (${esc(this.activeStory.baseEvaluationId)})</h4>
           <p class="muted">${esc(this.activeStory.personalHighlightLegend)}</p>
-          <table class="parity-table">
-            <thead><tr><th>#</th><th>Ref</th><th>Status</th><th>Anchor Epistemic</th><th>Incoming Hop</th><th>Runtime Flow</th><th>Note (Inferred)</th></tr></thead>
-            <tbody>${(this.activeStory.tabularRows || []).map((sr) => `<tr>
-              <td class="mono">${sr.stepIndex}</td>
-              <td class="mono">${esc(sr.ref)}</td>
-              <td>${esc(sr.resolutionStatus)}</td>
-              <td>${esc(sr.anchorEpistemic)}</td>
-              <td>${esc(sr.incomingEdgeBasis ?? "start")}${sr.incomingEdgeEpistemic ? ` (${esc(sr.incomingEdgeEpistemic)})` : ""}</td>
-              <td>${esc(sr.runtimeFlowStatus ?? "unmeasured-runtime-flow")}</td>
-              <td>${esc(sr.note ?? "")}</td>
-            </tr>`).join("")}</tbody>
+          <table class="parity-table story-parity-table">
+            <thead><tr><th>#</th><th>Ref</th><th>Status</th><th>Anchor Epistemic</th><th>Incoming Hop(s)</th><th>Runtime Flow</th><th>Screened Source Context</th><th>Note (Inferred)</th></tr></thead>
+            <tbody>${(this.activeStory.tabularRows || []).map((sr) => {
+              const stepObj = this.activeStory.steps.find((st) => st.index === sr.stepIndex);
+              let snippetSummary = "—";
+              if (stepObj?.resolution?.status === "resolved" && stepObj.resolution.ref?.path) {
+                const ln = stepObj.resolution.ref.line ?? 1;
+                const exEntry = this.getCachedExcerpt(stepObj.resolution.ref.path, ln);
+                if (!exEntry) this.ensureSourceExcerpt(stepObj.resolution.ref.path, ln, stepObj.resolution.ref.endLine ?? null);
+                if (exEntry?.status === "ok" && exEntry.excerpt?.lines?.length) {
+                  const targetLineObj = exEntry.excerpt.lines.find((l) => l.num === ln) ?? exEntry.excerpt.lines[0];
+                  snippetSummary = `${exEntry.excerpt.enclosingSymbol ? `${exEntry.excerpt.enclosingSymbol}: ` : ""}${targetLineObj.text.trim().slice(0, 96)}`;
+                } else if (exEntry?.status === "error") {
+                  snippetSummary = exEntry.error;
+                }
+              }
+              const hopsText = (sr.incomingEdges && sr.incomingEdges.length > 0)
+                ? sr.incomingEdges.map((e) => `${e.fromStepId}->${sr.stepId}: ${e.basis} (${e.epistemicLabel})`).join("; ")
+                : "start";
+              return `<tr data-story-step="${sr.stepIndex}" tabindex="0">
+                <td class="mono">${sr.stepIndex}</td>
+                <td class="mono">${esc(sr.ref)}</td>
+                <td>${esc(sr.resolutionStatus)}</td>
+                <td>${esc(sr.anchorEpistemic)}</td>
+                <td>${esc(hopsText)}</td>
+                <td>${esc(sr.runtimeFlowStatus ?? "unmeasured-runtime-flow")}</td>
+                <td class="mono">${esc(snippetSummary)}</td>
+                <td>${esc(sr.note ?? "")}</td>
+              </tr>`;
+            }).join("")}</tbody>
           </table>
         </section>`
       : "";
@@ -2295,12 +2395,14 @@ class OrreryStudyApp {
       ? `<section class="parity-section" aria-label="Speculative Work Estimates Tabular Parity">
           <h4>Speculative Work Overlay (Non-Solid Inferred · Context: ${esc(this.activeProposal.scenarioContext)} · Base: ${esc(this.activeProposal.baseEvaluationId)})</h4>
           <p class="muted">${esc(this.activeProposal.provenance.epistemicNote)} · Author: ${esc(this.activeProposal.provenance.author)}${this.activeProposal.provenance.model ? ` (${esc(this.activeProposal.provenance.model)})` : ""}</p>
-          <table class="parity-table">
-            <thead><tr><th>Kind</th><th>Target</th><th>Tag</th><th>Epistemic</th><th>Est. LOC / Delta</th><th>Detail</th></tr></thead>
-            <tbody>${(this.activeProposal.tabularRows || []).map((pr) => `<tr>
+          <table class="parity-table proposal-parity-table">
+            <thead><tr><th>Kind</th><th>Target</th><th>Tag</th><th>Exclusivity Group</th><th>VIS-6 Storage</th><th>Epistemic</th><th>Est. LOC / Delta</th><th>Detail</th></tr></thead>
+            <tbody>${(this.activeProposal.tabularRows || []).map((pr) => `<tr data-prop-row="${esc(pr.id)}" tabindex="0">
               <td>${esc(pr.itemKind)}</td>
               <td class="mono">${esc(pr.pathOrCapability)}</td>
               <td>${esc(pr.statusTag)}</td>
+              <td class="mono">${esc(pr.exclusivityGroup ?? "—")}</td>
+              <td class="mono">${esc(pr.storageScope === "governed-map" ? ".syzygy/map/**" : ".syzygy/local/")}</td>
               <td>${esc(pr.epistemicLabel)} (non-solid)</td>
               <td class="mono">${pr.estimatedLines ?? "-"} / ${pr.estimatedDeltaLines ?? "-"}</td>
               <td>${esc(pr.detail)}</td>
@@ -2308,6 +2410,12 @@ class OrreryStudyApp {
           </table>
         </section>`
       : "";
+    const providersSectionHtml = `<section class="parity-section" aria-label="SEC-2 Declared Egress Providers">
+        <h4>SEC-2 Declared Egress Providers (RFC5-14 / RFC5-15)</h4>
+        ${this.declaredProviders.length > 0
+          ? `<table class="parity-table"><thead><tr><th>Provider ID</th><th>Label</th><th>Declared By</th></tr></thead><tbody>${this.declaredProviders.map((pr) => `<tr><td class="mono">${esc(pr.id)}</td><td>${esc(pr.label)}</td><td class="mono">${esc(pr.declaredBy)}</td></tr>`).join("")}</tbody></table>`
+          : `<p class="muted">No declared egress providers configured — LLM inference degrades fail-closed to Unknown (<code>unconsented-source-or-provider</code>).</p>`}
+      </section>`;
     this.stageTableEl.innerHTML = `
       <div class="table-controls">
         <label class="sr-only" for="table-filter">Filter table rows</label>
@@ -2333,6 +2441,7 @@ class OrreryStudyApp {
       ${storySectionHtml}
       ${proposalSectionHtml}
       ${classifierSectionHtml}
+      ${providersSectionHtml}
     `;
     const filterInput = this.stageTableEl.querySelector("#table-filter");
     filterInput.addEventListener("input", () => {
@@ -2354,7 +2463,8 @@ class OrreryStudyApp {
         this.renderTableSurface();
       });
     });
-    this.stageTableEl.querySelectorAll("tbody tr").forEach((tr) => {
+    // Scope strictly to `.data-table tbody tr` so parity sections have dedicated keyboard handlers (RFC9-48)!
+    this.stageTableEl.querySelectorAll(".data-table tbody tr").forEach((tr) => {
       const selectRow = () => {
         this.selectedBuildingId = tr.dataset.bid || null;
         this.selectedDistrictId = null;
@@ -2368,6 +2478,32 @@ class OrreryStudyApp {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           selectRow();
+        }
+      });
+    });
+    this.stageTableEl.querySelectorAll(".story-parity-table tbody tr[data-story-step]").forEach((tr) => {
+      const activateStep = () => {
+        const stepIdx = Number.parseInt(tr.dataset.storyStep || "", 10);
+        if (Number.isFinite(stepIdx)) this.selectStoryStep(stepIdx);
+      };
+      tr.addEventListener("click", activateStep);
+      tr.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          activateStep();
+        }
+      });
+    });
+    this.stageTableEl.querySelectorAll(".proposal-parity-table tbody tr[data-prop-row]").forEach((tr) => {
+      const focusItem = () => {
+        const pid = tr.dataset.propRow;
+        if (pid) this.focusProposalItem(pid);
+      };
+      tr.addEventListener("click", focusItem);
+      tr.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          focusItem();
         }
       });
     });
@@ -2400,9 +2536,10 @@ class OrreryStudyApp {
       const active = this.activeProposal?.id === p.id;
       const ws = p.workState === "in-progress" ? "In-Progress" : "Proposed";
       const grp = p.exclusivityGroup ? ` \xB7 group:${p.exclusivityGroup}` : "";
+      const itemCount = active && this.activeProposal ? this.activeProposal.summaryStats.totalItems : (p.items?.length ?? 0);
       return `<button type="button" class="btn btn-wrap ${active ? "btn-primary" : ""}" style="width:100%;" data-prop-id="${esc(p.id ?? p.title)}">
         ${active ? "\u25CF " : "\u25B6 "}${esc(p.title)}
-        <div style="font-size:10.5px;opacity:0.85;margin-top:2px;">${esc(ws)}${esc(grp)} \xB7 ${p.items.length} item(s)</div>
+        <div style="font-size:10.5px;opacity:0.85;margin-top:2px;">${esc(ws)}${esc(grp)} \xB7 ${itemCount} item(s)</div>
       </button>`;
     }).join("");
 

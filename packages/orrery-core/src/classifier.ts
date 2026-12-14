@@ -65,7 +65,11 @@ export function matchPathGlob(path: string, glob: string): boolean {
   return new RegExp(reStr, 'u').test(path);
 }
 
-function matchesRule(file: OrrerySnapshotFile, rule: DomainClassifierRule): boolean {
+function matchesRule(
+  file: OrrerySnapshotFile,
+  rule: DomainClassifierRule,
+  compiledRegex?: RegExp | null,
+): boolean {
   if (rule.language !== undefined && file.language.toLowerCase() !== rule.language.toLowerCase()) {
     return false;
   }
@@ -80,10 +84,13 @@ function matchesRule(file: OrrerySnapshotFile, rule: DomainClassifierRule): bool
     return false;
   }
   if (rule.pathRegex !== undefined) {
-    if (!new RegExp(rule.pathRegex, 'u').test(file.path)) return false;
+    const re = compiledRegex ?? new RegExp(rule.pathRegex, 'u');
+    if (!re.test(file.path)) return false;
   }
   return true;
 }
+
+const REDOS_NESTED_QUANTIFIER_RE = /\([^)]*[+*?][^)]*\)\s*(?:[+*]|\{\d+,)/u;
 
 export function normalizeMinClassificationBar(raw: unknown, fallback = DEFAULT_MIN_CLASSIFICATION_BAR): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
@@ -111,10 +118,10 @@ export function validateDomainClassifierSpec(
     return { ok: false, error: 'Domain classifier exceeds maximum of 250 rules (use pathGlob/pathPrefix/crateOrGroup rules instead of per-file lists).' };
   }
 
-  if (obj.kind === 'ad-hoc-per-commit') {
+  if (obj.kind !== undefined && obj.kind !== 'deterministic-rules') {
     return {
       ok: false,
-      error: `RFC9-55 fail-closed: kind "ad-hoc-per-commit" is refused. ${DETERMINISTIC_CLASSIFIER_GUIDANCE}`,
+      error: `RFC9-55 fail-closed: only kind "deterministic-rules" is accepted (ad-hoc-per-commit and unrecognized kinds are refused). ${DETERMINISTIC_CLASSIFIER_GUIDANCE}`,
     };
   }
   const kind: DomainClassifierSpec['kind'] = 'deterministic-rules';
@@ -139,11 +146,35 @@ export function validateDomainClassifierSpec(
       return { ok: false, error: `rules[${i}] must be an object.` };
     }
     const ruleId = typeof r.id === 'string' && r.id.trim() !== '' ? r.id.trim() : `rule-${i + 1}`;
+    const description = typeof r.description === 'string' && r.description.trim() !== '' ? r.description.trim().slice(0, 300) : undefined;
     const pathGlob = typeof r.pathGlob === 'string' && r.pathGlob.trim() !== '' ? r.pathGlob.trim() : undefined;
     const pathPrefix = typeof r.pathPrefix === 'string' && r.pathPrefix.trim() !== '' ? r.pathPrefix.trim() : undefined;
     const pathRegex = typeof r.pathRegex === 'string' && r.pathRegex.trim() !== '' ? r.pathRegex.trim() : undefined;
     const crateOrGroup = typeof r.crateOrGroup === 'string' && r.crateOrGroup.trim() !== '' ? r.crateOrGroup.trim() : undefined;
     const language = typeof r.language === 'string' && r.language.trim() !== '' ? r.language.trim() : undefined;
+    const placement = typeof r.placement === 'string' && r.placement.trim() !== '' ? r.placement.trim() : undefined;
+
+    const capIds = Array.isArray(r.capabilityIds)
+      ? [...new Set(r.capabilityIds.filter((c): c is string => typeof c === 'string' && c.trim() !== '').map((c) => c.trim()))]
+      : [];
+
+    // SEC-5 / RFC5-16: screen EVERY rule field at ingest before admitting or broadcasting the classifier!
+    const ruleFieldsToScreen = [
+      ruleId,
+      description,
+      pathGlob,
+      pathPrefix,
+      pathRegex,
+      crateOrGroup,
+      language,
+      placement,
+      ...capIds,
+    ];
+    for (const field of ruleFieldsToScreen) {
+      if (field !== undefined && !screenTextFailClosed(field).ok) {
+        return { ok: false, error: `SEC-5 fail-closed: rules[${i}] contains secret or unclassifiable text.` };
+      }
+    }
 
     const safeRuleId = screenTextFailClosed(ruleId).ok ? ruleId : SEC5_WITHHELD_PLACEHOLDER;
 
@@ -157,6 +188,9 @@ export function validateDomainClassifierSpec(
       if (pathRegex.length > 200) {
         return { ok: false, error: `rules[${i}].pathRegex exceeds 200-char safety cap.` };
       }
+      if (REDOS_NESTED_QUANTIFIER_RE.test(pathRegex)) {
+        return { ok: false, error: `rules[${i}].pathRegex contains disallowed nested quantifiers (ReDoS guard).` };
+      }
       try {
         new RegExp(pathRegex, 'u');
       } catch {
@@ -165,9 +199,6 @@ export function validateDomainClassifierSpec(
       }
     }
 
-    const capIds = Array.isArray(r.capabilityIds)
-      ? [...new Set(r.capabilityIds.filter((c): c is string => typeof c === 'string' && c.trim() !== '').map((c) => c.trim()))]
-      : [];
     if (capIds.length === 0) {
       return { ok: false, error: `rules[${i}] ("${safeRuleId}") requires a non-empty "capabilityIds" array.` };
     }
@@ -183,14 +214,14 @@ export function validateDomainClassifierSpec(
 
     rules.push({
       id: ruleId,
-      ...(typeof r.description === 'string' && r.description.trim() !== '' ? { description: r.description.trim().slice(0, 300) } : {}),
+      ...(description !== undefined ? { description } : {}),
       ...(pathGlob !== undefined ? { pathGlob } : {}),
       ...(pathPrefix !== undefined ? { pathPrefix } : {}),
       ...(pathRegex !== undefined ? { pathRegex } : {}),
       ...(crateOrGroup !== undefined ? { crateOrGroup } : {}),
       ...(language !== undefined ? { language } : {}),
       capabilityIds: capIds,
-      ...(typeof r.placement === 'string' && r.placement.trim() !== '' ? { placement: r.placement.trim() } : {}),
+      ...(placement !== undefined ? { placement } : {}),
       ...(r.overrideExisting === true ? { overrideExisting: true } : {}),
     });
   }
@@ -237,10 +268,14 @@ export function evaluateClassificationCoverage(
 ): ClassificationCoverageReport {
   const effectiveMinBar = normalizeMinClassificationBar(minBar);
   const declaredCaps = new Set(snapshot.capabilities.map((c) => c.id));
-  // SEC-5 / REQ-006 S2: exclude secret-excluded and unclassifiable files BEFORE counting totals or groups
-  // so `unclassifiedCodeFiles - sum(unclassifiedByGroup.count)` never leaks sub-threshold secret counts!
+  // SEC-5 / REQ-006 S2: exclude secret-excluded and unclassifiable files (both path AND group) BEFORE
+  // counting totals so `unclassifiedCodeFiles - sum(unclassifiedByGroup.count)` NEVER leaks sub-threshold secret counts!
   const codeFiles = snapshot.files.filter(
-    (f) => f.resourceKind === 'code' && !isSecretExcludedPath(f.path, snapshot) && screenTextFailClosed(f.path).ok,
+    (f) =>
+      f.resourceKind === 'code' &&
+      !isSecretExcludedPath(f.path, snapshot) &&
+      screenTextFailClosed(f.path).ok &&
+      screenTextFailClosed(groupForFile(f)).ok,
   );
 
   let classifiedCodeFiles = 0;
@@ -360,18 +395,33 @@ export function applyDeterministicClassifier(
     }
   }
 
+  const compiledRules = spec.rules.map((rule) => {
+    let re: RegExp | null = null;
+    if (rule.pathRegex !== undefined) {
+      if (rule.pathRegex.length <= 200 && !REDOS_NESTED_QUANTIFIER_RE.test(rule.pathRegex)) {
+        try {
+          re = new RegExp(rule.pathRegex, 'u');
+        } catch {
+          re = null;
+        }
+      }
+    }
+    return { rule, re };
+  });
+
   const nextFiles: OrrerySnapshotFile[] = snapshot.files
     .filter((file) => !isSecretExcludedPath(file.path, snapshot) && screenTextFailClosed(file.path).ok)
     .map((file) => {
       if (file.resourceKind !== 'code') {
         return file;
       }
-    const existingValidCaps = file.capabilityIds.filter((id) => declaredCaps.has(id));
-    for (const rule of spec.rules) {
-      if (existingValidCaps.length > 0 && rule.overrideExisting !== true) {
-        continue;
-      }
-      if (!matchesRule(file, rule)) continue;
+      const existingValidCaps = file.capabilityIds.filter((id) => declaredCaps.has(id));
+      for (const { rule, re } of compiledRules) {
+        if (existingValidCaps.length > 0 && rule.overrideExisting !== true) {
+          continue;
+        }
+        if (rule.pathRegex !== undefined && re === null) continue;
+        if (!matchesRule(file, rule, re)) continue;
       const validRuleCaps = rule.capabilityIds.filter((id) => declaredCaps.has(id));
       if (validRuleCaps.length === 0) continue;
 

@@ -256,10 +256,11 @@ export function compileStory(
         fromBuildingId: from.resolution.buildingId,
         toBuildingId: to.resolution.buildingId,
         basis: 'observed-reverse-import',
-        epistemicLabel: 'observed',
+        // Reverse static import B->A is observed (fileImportObserved: true), while forward A->B call hop is Inferred.
+        epistemicLabel: 'inferred',
         fileImportObserved: true,
         runtimeFlowStatus: 'unmeasured-runtime-flow',
-        legendNote: 'Reverse static import Observed (e.g., Rust trait impl or callback; runtime flow unmeasured, RFC9-33/54).',
+        legendNote: 'Reverse static import Observed (B imports A); forward A -> B call hop is Inferred and runtime flow unmeasured (RFC9-33/54).',
       });
     } else {
       edges.push({
@@ -324,12 +325,15 @@ export function compileStory(
       })()
     : null;
 
-  const incomingByStepId = new Map<string, RenderedStoryEdge>();
+  const incomingAllByStepId = new Map<string, RenderedStoryEdge[]>();
   for (const e of edges) {
-    if (!incomingByStepId.has(e.toStepId)) incomingByStepId.set(e.toStepId, e);
+    const list = incomingAllByStepId.get(e.toStepId);
+    if (list) list.push(e);
+    else incomingAllByStepId.set(e.toStepId, [e]);
   }
   const tabularRows: StoryTabularRow[] = steps.map((s) => {
-    const incoming = incomingByStepId.get(s.stepId) ?? null;
+    const incomingList = incomingAllByStepId.get(s.stepId) ?? [];
+    const firstIncoming = incomingList[0] ?? null;
     return {
       stepIndex: s.index,
       stepId: s.stepId,
@@ -339,9 +343,15 @@ export function compileStory(
       buildingId: s.resolution.buildingId,
       districtLabel: s.resolution.districtLabel,
       anchorEpistemic: s.anchorEpistemic,
-      incomingEdgeBasis: incoming?.basis ?? null,
-      incomingEdgeEpistemic: incoming?.epistemicLabel ?? null,
-      runtimeFlowStatus: incoming?.runtimeFlowStatus ?? null,
+      incomingEdgeBasis: firstIncoming?.basis ?? null,
+      incomingEdgeEpistemic: firstIncoming?.epistemicLabel ?? null,
+      incomingEdges: incomingList.map((e) => ({
+        fromStepId: e.fromStepId,
+        basis: e.basis,
+        epistemicLabel: e.epistemicLabel,
+        runtimeFlowStatus: e.runtimeFlowStatus,
+      })),
+      runtimeFlowStatus: firstIncoming?.runtimeFlowStatus ?? null,
       note: s.note,
       commentaryEpistemic: s.commentaryEpistemic,
     };

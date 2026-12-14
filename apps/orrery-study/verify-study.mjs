@@ -23,7 +23,16 @@ async function verifyApi(baseUrl, authToken) {
   const authedFetch = (path, init = {}) =>
     fetch(`${baseUrl}${path}`, { ...init, headers: { ...authHeaders, ...(init.headers || {}) } });
 
-  // Verify SEC-1 unauthenticated machine refusal (RFC5-4/5) & cross-origin rejection BEFORE authenticated checks!
+  // Verify SEC-1 closed unauthenticated surface, header-spoof refusal (RFC5-3..5) & cross-origin rejection!
+  const liveness = await (await fetch(`${baseUrl}/api/liveness`)).json();
+  assert.equal(liveness.ok, true);
+  assert.equal(liveness.projectId, undefined, 'Unauthenticated liveness must expose zero portfolio data');
+  const shellHtml = await (await fetch(`${baseUrl}/`)).text();
+  assert.ok(!shellHtml.includes('orrery-csrf'), 'Unauthenticated GET / must never embed live CSRF token');
+  const spoofedRead = await fetch(`${baseUrl}/api/snapshot`, {
+    headers: { 'Sec-Fetch-Site': 'same-origin', Origin: baseUrl, Referer: `${baseUrl}/` },
+  });
+  assert.equal(spoofedRead.status, 401, 'Spoofed browser headers without session/Bearer must fail closed (401)');
   const unauthResolve = await fetch(`${baseUrl}/api/resolve?ref=core/engine/src/commit.rs:382`);
   assert.equal(unauthResolve.status, 401, 'Unauthenticated machine/MCP request must fail closed with 401');
   const unauthMutate = await fetch(`${baseUrl}/api/stories/shorthand`, { method: 'POST', body: 'core/engine/src/commit.rs:1' });
@@ -239,6 +248,7 @@ async function verifyMcpStdio(baseUrl, authToken) {
         title: 'MCP Stdio Live Hollow Estimate',
         workState: 'in-progress',
         exclusivityGroup: 'mcp-test',
+        providerId: 'study-declared-llm',
         model: 'mcp-verify-client',
         items: [
           {
@@ -273,7 +283,11 @@ async function verifyMcpStdio(baseUrl, authToken) {
 
 async function main() {
   mkdirSync(SCREENSHOT_DIR, { recursive: true });
-  const server = createOrreryStudyServer();
+  const server = createOrreryStudyServer({
+    declaredProviders: [
+      { id: 'study-declared-llm', label: 'Study Declared LLM', declaredBy: 'decisions/EGRESS.md', allowedOrigin: 'https://api.anthropic.com' },
+    ],
+  });
   await new Promise((res) => server.listen(0, '127.0.0.1', res));
   const addr = server.address();
   const baseUrl = `http://127.0.0.1:${addr.port}`;
@@ -302,8 +316,9 @@ async function main() {
     });
 
     await page.setViewport(1440, 900);
-    await page.navigate(`${baseUrl}/`);
-    await sleep(600);
+    // Establish authenticated HttpOnly browser session via owner-attended launch URL (RFC5-4)!
+    await page.navigate(`${baseUrl}/?bootstrap=${server.bootstrapToken}`);
+    await sleep(700);
 
     const snapShot = async (name, width = 1440, height = 900) => {
       const png = await page.screenshot({ x: 0, y: 0, width, height });
@@ -570,8 +585,8 @@ async function main() {
     await page.evaluate(`document.getElementById('toggle-theme').click()`);
     await sleep(200);
 
-    // LIVE LLM SSE PUSH TEST: External curl/agent POSTs Flow 3 shorthand to loopback server with Bearer auth; browser updates live!
-    const ssePost = await fetch(`${baseUrl}/api/stories/shorthand?title=Live+SSE+Agent+Story&model=claude-agent`, {
+    // LIVE LLM SSE PUSH TEST: External curl/agent POSTs Flow 3 shorthand to loopback server with Bearer auth + declared SEC-2 provider; browser updates live!
+    const ssePost = await fetch(`${baseUrl}/api/stories/shorthand?title=Live+SSE+Agent+Story&model=claude-agent&providerId=study-declared-llm`, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain',

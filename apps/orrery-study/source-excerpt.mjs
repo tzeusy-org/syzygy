@@ -176,16 +176,17 @@ export class SourceExcerptProvider {
     }
   }
 
-  getExcerpt(rawPath, lineInput, revOverride, endLineInput) {
+  getExcerpt(rawPath, lineInput, revOverride, endLineInput, snapshotOverride) {
+    const activeSnap = snapshotOverride || this.snapshot;
     const normalized = normalizeRepoPath(rawPath || '');
     if (!normalized) {
       return { ok: false, status: 400, error: 'Invalid repository path.' };
     }
-    // Fail-closed SEC-5 / RFC9-29 check before ever touching git objects.
-    if (isSecretExcludedPath(normalized, this.snapshot) || !screenTextFailClosed(normalized).ok) {
+    // Fail-closed SEC-5 / RFC9-29 check against the active/selected snapshot before touching git objects.
+    if (isSecretExcludedPath(normalized, activeSnap) || !screenTextFailClosed(normalized).ok) {
       return { ok: false, status: 403, error: 'Sealed secret-excluded path (SEC-5 / RFC9-29): source content withheld.' };
     }
-    const rev = (revOverride || this.snapshot.evaluation.snapshotRevision).trim();
+    const rev = (revOverride || activeSnap.evaluation.snapshotRevision).trim();
     if (!/^[0-9a-f]{7,40}$/iu.test(rev)) {
       return { ok: false, status: 400, error: 'Invalid pinned revision.' };
     }
@@ -207,18 +208,44 @@ export class SourceExcerptProvider {
     }
     const effectiveEnd = requestedEndLine ?? requestedLine;
     const outOfRange = requestedLine > totalLines || effectiveEnd > totalLines;
-    const highlightLine = outOfRange ? null : requestedLine;
-    const highlightEndLine = outOfRange ? null : effectiveEnd;
-    const anchorLine = outOfRange ? totalLines : requestedLine;
     const language = languageForPath(normalized);
-    const { fnStartLine, fnEndLine, enclosingSymbol } = detectEnclosingFunction(lines, anchorLine, language);
+
+    // REQ-orrery-map-surface-010 S1 (RFC9-53): NEVER snap out-of-range lines to HEAD or trailing lines/functions!
+    if (outOfRange) {
+      return {
+        ok: true,
+        status: 200,
+        excerpt: {
+          path: normalized,
+          revision: rev,
+          language,
+          totalLines,
+          requestedLine,
+          requestedEndLine,
+          highlightLine: null,
+          highlightEndLine: null,
+          outOfRange: true,
+          fnStartLine: null,
+          fnEndLine: null,
+          enclosingSymbol: null,
+          startLine: null,
+          endLine: null,
+          lines: [],
+          detail: `Line ${effectiveEnd} exceeds observed line count (${totalLines}) for ${normalized} at ${rev}; refusing to snap to HEAD or neighboring lines (RFC9-53).`,
+        },
+      };
+    }
+
+    const highlightLine = requestedLine;
+    const highlightEndLine = effectiveEnd;
+    const { fnStartLine, fnEndLine, enclosingSymbol } = detectEnclosingFunction(lines, highlightLine, language);
 
     // Return a generous scrollable window (~120 lines max) centered around the enclosing function & target line/range.
     const MAX_WINDOW = 120;
-    let startLine = Math.max(1, Math.min(fnStartLine - 4, anchorLine - 20));
-    let endLine = Math.min(totalLines, Math.max(fnEndLine + 4, (highlightEndLine ?? anchorLine) + 28));
+    let startLine = Math.max(1, Math.min(fnStartLine - 4, highlightLine - 20));
+    let endLine = Math.min(totalLines, Math.max(fnEndLine + 4, highlightEndLine + 28));
     if (endLine - startLine + 1 > MAX_WINDOW) {
-      startLine = Math.max(1, anchorLine - 36);
+      startLine = Math.max(1, highlightLine - 36);
       endLine = Math.min(totalLines, startLine + MAX_WINDOW - 1);
     }
 
@@ -239,7 +266,7 @@ export class SourceExcerptProvider {
         requestedEndLine,
         highlightLine,
         highlightEndLine,
-        outOfRange,
+        outOfRange: false,
         fnStartLine,
         fnEndLine,
         enclosingSymbol,

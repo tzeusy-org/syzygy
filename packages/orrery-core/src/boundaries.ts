@@ -1,22 +1,57 @@
+import { sha256Hex } from './hash.js';
 import { normalizeRepoPath } from './resolver.js';
-import { screenTextFailClosed } from './sec5-screen.js';
+import { SEC5_WITHHELD_PLACEHOLDER, screenTextFailClosed } from './sec5-screen.js';
 import type { UnknownReason } from './types.js';
 
 /**
- * Browser-pure SEC-1, SEC-2, SEC-4, VIS-4, and VIS-6 boundary evaluators
- * (REQ-orrery-map-surface-010, 011, 012; RFC5-4..15, RFC5-25).
+ * Browser-pure SEC-1, SEC-2, SEC-4, SEC-5, VIS-4, and VIS-6 boundary evaluators
+ * (REQ-orrery-map-surface-010, 011, 012; RFC5-3..5, RFC5-8..17, RFC5-25).
  *
  * Shared verbatim between `@syzygy/orrery-core` tests and `apps/orrery-study/`
  * HTTP/MCP endpoints so there is one fail-closed single source of truth.
  */
 
-function constantTimeEquals(a: string, b: string): boolean {
+export function constantTimeEquals(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i += 1) {
     diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   }
   return diff === 0;
+}
+
+export function safeBoundaryEcho(value: string): string {
+  const s = screenTextFailClosed(value);
+  return s.ok ? s.text : SEC5_WITHHELD_PLACEHOLDER;
+}
+
+export interface SecAuditRecord {
+  readonly eventClass:
+    | 'auth-admission'
+    | 'auth-denial'
+    | 'session-mint'
+    | 'session-revoke'
+    | 'egress-allow'
+    | 'egress-denial'
+    | 'write-allow'
+    | 'write-denial';
+  readonly outcome: 'allowed' | 'denied';
+  readonly code: string;
+  readonly actor: string;
+  readonly projectId?: string | null;
+  readonly providerId?: string | null;
+  readonly contentClass?: string | null;
+  readonly targetPathDigest?: string | null;
+  readonly payloadDigest?: string | null;
+  readonly recordedAt: string;
+}
+
+export function buildSecAuditRecord(input: Omit<SecAuditRecord, 'recordedAt'> & { readonly recordedAt?: string }): SecAuditRecord {
+  return {
+    ...input,
+    actor: safeBoundaryEcho(input.actor),
+    recordedAt: input.recordedAt ?? new Date().toISOString(),
+  };
 }
 
 function normalizeHostValue(raw: string): string {
@@ -32,8 +67,20 @@ function stripPort(host: string): string {
   return lower.replace(/:\d+$/u, '');
 }
 
+function canonicalHostWithImplicitPort(host: string, protocol: 'http:' | 'https:'): string {
+  const norm = normalizeHostValue(host);
+  if (protocol === 'https:' && norm.endsWith(':443')) return norm.slice(0, -4);
+  if (protocol === 'http:' && norm.endsWith(':80')) return norm.slice(0, -3);
+  return norm;
+}
+
 function isLoopbackBareHost(bareHost: string): boolean {
   return bareHost === '127.0.0.1' || bareHost === 'localhost' || bareHost === '[::1]';
+}
+
+export function isTailnetHostname(hostname: string): boolean {
+  const clean = normalizeHostValue(hostname);
+  return /^[a-z0-9.-]+$/u.test(clean) && (clean.endsWith('.ts.net') || clean.endsWith('.tailscale.net'));
 }
 
 function isAllowedHostHeader(
@@ -48,7 +95,7 @@ function isAllowedHostHeader(
     return { ok: true, isLoopback: true, normalized: norm };
   }
   const cleanTailnet = tailnetHost ? normalizeHostValue(tailnetHost) : '';
-  if (cleanTailnet && /^[a-z0-9.-]+$/u.test(cleanTailnet)) {
+  if (cleanTailnet && isTailnetHostname(cleanTailnet)) {
     const bare = stripPort(norm);
     if (bare === cleanTailnet && /^[a-z0-9.-]+(?::\d{1,5})?$/u.test(norm)) {
       return { ok: true, isLoopback: false, normalized: norm };
@@ -69,35 +116,63 @@ function parseOriginMatchesHost(
   } catch {
     return false;
   }
-  const originHost = normalizeHostValue(parsed.host);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  const originHost = canonicalHostWithImplicitPort(parsed.host, parsed.protocol);
+  const expectedCanonical = canonicalHostWithImplicitPort(expectedHostNormalized, parsed.protocol);
   const originBare = stripPort(originHost);
   if (isLoopbackHost) {
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
     if (!isLoopbackBareHost(originBare)) return false;
-    // Require exact host:port match so another local port cannot CSRF this server.
-    return originHost === expectedHostNormalized;
+    return originHost === expectedCanonical;
   }
   const cleanTailnet = tailnetHost ? normalizeHostValue(tailnetHost) : '';
-  // RFC5-8..10: Tailnet access MUST use HTTPS TLS and exact configured tailnet host!
+  // RFC5-8..10: Tailnet access MUST use HTTPS TLS and exact configured tailnet host+port!
   if (parsed.protocol !== 'https:') return false;
-  if (!cleanTailnet || originBare !== cleanTailnet) return false;
-  return originHost === expectedHostNormalized || originBare === stripPort(expectedHostNormalized);
+  if (!cleanTailnet || !isTailnetHostname(cleanTailnet) || originBare !== cleanTailnet) return false;
+  return originHost === expectedCanonical;
 }
 
-function parseRefererMatchesHost(
-  refererHeader: string | undefined,
-  expectedHostNormalized: string,
-  isLoopbackHost: boolean,
-  tailnetHost?: string,
-): boolean {
-  if (!refererHeader || !refererHeader.trim()) return false;
-  let parsed: URL;
-  try {
-    parsed = new URL(refererHeader.trim());
-  } catch {
-    return false;
+export interface BrowserSessionRecord {
+  readonly sessionId: string;
+  readonly csrfToken: string;
+  readonly issuedAtMs: number;
+  readonly expiresAtMs: number;
+  readonly revoked: boolean;
+  readonly ownerAttendedRef: string;
+}
+
+export function extractSessionIdFromCookie(cookieHeader: string | undefined, cookieName = 'orrery_session'): string | null {
+  if (!cookieHeader || !cookieHeader.trim()) return null;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    if (k === cookieName) {
+      const val = part.slice(idx + 1).trim();
+      return val.length > 0 ? val : null;
+    }
   }
-  return parseOriginMatchesHost(parsed.origin, expectedHostNormalized, isLoopbackHost, tailnetHost);
+  return null;
+}
+
+export function validateBrowserSession(
+  cookieHeader: string | undefined,
+  sessions: ReadonlyMap<string, BrowserSessionRecord>,
+  nowMs = Date.now(),
+): BrowserSessionRecord | null {
+  const sid = extractSessionIdFromCookie(cookieHeader);
+  if (!sid) return null;
+  // Constant-time scan over active session IDs avoids timing oracle.
+  let matched: BrowserSessionRecord | null = null;
+  for (const [key, rec] of sessions.entries()) {
+    if (constantTimeEquals(key, sid)) {
+      matched = rec;
+    }
+  }
+  if (!matched) return null;
+  if (matched.revoked || nowMs >= matched.expiresAtMs || nowMs < matched.issuedAtMs) {
+    return null;
+  }
+  return matched;
 }
 
 export interface Sec1RequestBoundaryInput {
@@ -105,21 +180,22 @@ export interface Sec1RequestBoundaryInput {
   readonly pathname: string;
   readonly hostHeader?: string;
   readonly originHeader?: string;
-  readonly refererHeader?: string;
   readonly secFetchSiteHeader?: string;
+  readonly secFetchModeHeader?: string;
   readonly authorizationHeader?: string;
   readonly csrfTokenHeader?: string;
   readonly configuredMachineToken?: string;
-  readonly configuredBrowserCsrfToken?: string;
+  /** Validated non-expired, non-revoked browser session from HttpOnly SameSite=Strict cookie (RFC5-4). */
+  readonly authenticatedSession?: BrowserSessionRecord | null;
   readonly tailnetHost?: string;
-  /** True when arriving via verified TLS proxy or loopback. */
+  /** MUST be explicitly true on non-loopback tailnet requests (fail-closed on undefined/false). */
   readonly isTlsTerminated?: boolean;
 }
 
 export type Sec1RequestBoundaryDecision =
   | {
       readonly ok: true;
-      readonly callerClass: 'public-shell' | 'browser-same-origin' | 'machine-authenticated';
+      readonly callerClass: 'unauthenticated-closed-surface' | 'browser-session' | 'machine-authenticated';
     }
   | {
       readonly ok: false;
@@ -129,21 +205,22 @@ export type Sec1RequestBoundaryDecision =
         | 'sec1-tailnet-tls-required'
         | 'sec1-cross-origin-refused'
         | 'sec1-invalid-machine-credential'
-        | 'sec1-auth-or-origin-required';
+        | 'sec1-auth-or-session-required';
       readonly reason: string;
     };
 
-const PUBLIC_SHELL_PATHS = new Set(['/', '/index.html', '/app.js', '/favicon.ico']);
+/** RFC5-5 closed unauthenticated surface: static bootstrap shell (zero tokens/data), liveness, and auth bootstrap only. */
+const UNAUTH_SHELL_GET_PATHS = new Set(['/', '/index.html', '/app.js', '/favicon.ico', '/api/liveness']);
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'DELETE', 'PATCH']);
 
 /**
- * SEC-1 single request admission gate (`RFC5-4`, `RFC5-5`, `RFC5-8..10`):
+ * SEC-1 single request admission gate (`RFC5-3`, `RFC5-4`, `RFC5-5`, `RFC5-8..10`):
+ * - Classifies every caller strictly by presented credential, NEVER by network location or spoofable headers (`RFC5-3`)
  * - Rejects DNS-rebinding / disallowed `Host` headers
- * - Requires TLS for any non-loopback tailnet host
- * - Rejects cross-origin `Origin` and `Sec-Fetch-Site: cross-site` requests
- * - NEVER treats a missing `Origin` header as trusted browser consent (`RFC5-4`)
- * - Authenticates machine/MCP callers via constant-time `Authorization: Bearer <token>` (`RFC5-5`)
- * - Authenticates browser `/api/*` requests via strict same-origin proof (`Origin` matching `Host` + session `X-Orrery-Csrf` or `Sec-Fetch-Site: same-origin`)
+ * - Fails closed when non-loopback tailnet request does not prove `isTlsTerminated === true`
+ * - Rejects cross-origin `Origin` and cross-site API requests (while allowing top-level navigate to `/`)
+ * - NEVER treats missing `Origin` or spoofed `Sec-Fetch-Site`/`Referer` as browser consent (`RFC5-4`)
+ * - Requires valid machine Bearer credential (`RFC5-5`) OR established non-expired/non-revoked browser session cookie (`RFC5-4`, + matching Origin + per-session CSRF token on every mutation).
  */
 export function evaluateSec1RequestBoundary(input: Sec1RequestBoundaryInput): Sec1RequestBoundaryDecision {
   const method = input.method.trim().toUpperCase();
@@ -153,21 +230,27 @@ export function evaluateSec1RequestBoundary(input: Sec1RequestBoundaryInput): Se
       ok: false,
       status: 403,
       code: 'sec1-forbidden-host',
-      reason: 'SEC-1 / RFC5-4 fail-closed: forbidden Host header (loopback or configured tailnet host only).',
+      reason: 'SEC-1 / RFC5-4 fail-closed: forbidden Host header (loopback or configured .ts.net tailnet host only).',
     };
   }
 
-  if (!hostCheck.isLoopback && input.isTlsTerminated === false) {
+  // RFC5-8..10: Fail closed when tailnet request lacks explicit verified TLS (`!== true`!).
+  if (!hostCheck.isLoopback && input.isTlsTerminated !== true) {
     return {
       ok: false,
       status: 403,
       code: 'sec1-tailnet-tls-required',
-      reason: 'SEC-1 / RFC5-8..10 fail-closed: tailnet exposure requires authenticated TLS.',
+      reason: 'SEC-1 / RFC5-8..10 fail-closed: tailnet exposure requires verified TLS termination.',
     };
   }
 
   const secFetchSite = input.secFetchSiteHeader?.trim().toLowerCase() ?? '';
-  if (secFetchSite === 'cross-site') {
+  const secFetchMode = input.secFetchModeHeader?.trim().toLowerCase() ?? '';
+  const isClosedShellGet = method === 'GET' && UNAUTH_SHELL_GET_PATHS.has(input.pathname);
+  const isAuthBootstrapPost = method === 'POST' && input.pathname === '/api/auth/session';
+
+  // Reject cross-site fetches everywhere except top-level browser document navigation to the unauthenticated shell.
+  if (secFetchSite === 'cross-site' && !(isClosedShellGet && secFetchMode === 'navigate')) {
     return {
       ok: false,
       status: 403,
@@ -175,10 +258,20 @@ export function evaluateSec1RequestBoundary(input: Sec1RequestBoundaryInput): Se
       reason: 'SEC-1 / RFC5-4 fail-closed: cross-site browser request refused.',
     };
   }
+  if (secFetchSite === 'same-site' && !isClosedShellGet) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'sec1-cross-origin-refused',
+      reason: 'SEC-1 / RFC5-4 fail-closed: sibling-host/cross-port same-site API request refused.',
+    };
+  }
 
-  if (input.originHeader !== undefined && input.originHeader.trim() !== '') {
+  // Whenever Origin is present, it MUST strictly match Host (and HTTPS on tailnet).
+  const hasOrigin = input.originHeader !== undefined && input.originHeader.trim() !== '';
+  if (hasOrigin) {
     const originOk = parseOriginMatchesHost(
-      input.originHeader,
+      input.originHeader!,
       hostCheck.normalized,
       hostCheck.isLoopback,
       input.tailnetHost,
@@ -188,17 +281,17 @@ export function evaluateSec1RequestBoundary(input: Sec1RequestBoundaryInput): Se
         ok: false,
         status: 403,
         code: 'sec1-cross-origin-refused',
-        reason: 'SEC-1 / RFC5-4 fail-closed: cross-origin or mismatched-port Origin refused.',
+        reason: 'SEC-1 / RFC5-4 fail-closed: cross-origin or cross-port Origin refused.',
       };
     }
   }
 
-  // Browser shell bootstrap GET routes (HTML/JS/favicon) on allowed Host.
-  if (method === 'GET' && PUBLIC_SHELL_PATHS.has(input.pathname)) {
-    return { ok: true, callerClass: 'public-shell' };
+  // RFC5-5 closed unauthenticated endpoints (zero portfolio data, zero embedded CSRF tokens).
+  if (isClosedShellGet || isAuthBootstrapPost) {
+    return { ok: true, callerClass: 'unauthenticated-closed-surface' };
   }
 
-  // Machine / MCP Bearer token authentication (RFC5-5).
+  // Client class 1: Machine / MCP Bearer token authentication (RFC5-3, RFC5-5).
   const authHeader = input.authorizationHeader?.trim() ?? '';
   if (authHeader.length > 0) {
     const bearerMatch = /^Bearer\s+(\S+)$/iu.exec(authHeader);
@@ -214,58 +307,42 @@ export function evaluateSec1RequestBoundary(input: Sec1RequestBoundaryInput): Se
     return { ok: true, callerClass: 'machine-authenticated' };
   }
 
-  // Browser same-origin session admission (RFC5-4):
-  // NEVER treat missing Origin as trusted browser consent!
-  const csrfHeader = input.csrfTokenHeader?.trim() ?? '';
-  const configuredCsrf = input.configuredBrowserCsrfToken?.trim() ?? '';
-  const hasValidCsrf = configuredCsrf.length > 0 && csrfHeader.length > 0 && constantTimeEquals(csrfHeader, configuredCsrf);
-  const hasValidOrigin =
-    input.originHeader !== undefined &&
-    input.originHeader.trim() !== '' &&
-    parseOriginMatchesHost(input.originHeader, hostCheck.normalized, hostCheck.isLoopback, input.tailnetHost);
-  const hasSameOriginReferer = parseRefererMatchesHost(
-    input.refererHeader,
-    hostCheck.normalized,
-    hostCheck.isLoopback,
-    input.tailnetHost,
-  );
-  const isSameOriginFetch = secFetchSite === 'same-origin';
+  // Client class 2: Established authenticated browser session (RFC5-3, RFC5-4).
+  // Spoofable headers (`Sec-Fetch-Site`, `Origin`, `Referer`) NEVER admit without a valid session!
+  const session = input.authenticatedSession ?? null;
+  if (!session || session.revoked) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'sec1-auth-or-session-required',
+      reason:
+        'SEC-1 / RFC5-3..5 fail-closed: authenticated browser session or machine Bearer credential required (header heuristics never admit).',
+    };
+  }
 
   if (MUTATING_METHODS.has(method)) {
-    // Mutating browser call MUST present a valid matching Origin (missing Origin is REFUSED per RFC5-4!)
-    // AND either valid session CSRF token (when configured) or explicit same-origin fetch proof.
-    if (!hasValidOrigin) {
-      return {
-        ok: false,
-        status: 401,
-        code: 'sec1-auth-or-origin-required',
-        reason:
-          'SEC-1 / RFC5-4/5 fail-closed: mutating endpoint refuses missing Origin as browser consent; supply same-origin Origin+CSRF or machine Bearer credential.',
-      };
-    }
-    if (configuredCsrf.length > 0 && !hasValidCsrf) {
+    // RFC5-4: Mutating browser call MUST present a valid matching Origin (missing Origin is REFUSED!)
+    // AND the session's bound per-session anti-forgery CSRF proof (fails closed if missing).
+    if (!hasOrigin) {
       return {
         ok: false,
         status: 403,
         code: 'sec1-cross-origin-refused',
-        reason: 'SEC-1 / RFC5-4 fail-closed: missing or invalid browser CSRF token on mutating request.',
+        reason: 'SEC-1 / RFC5-4 fail-closed: mutating browser request requires same-origin Origin header (missing Origin is never trusted consent).',
       };
     }
-    return { ok: true, callerClass: 'browser-same-origin' };
+    const csrfHeader = input.csrfTokenHeader?.trim() ?? '';
+    if (!session.csrfToken || !csrfHeader || !constantTimeEquals(csrfHeader, session.csrfToken)) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'sec1-cross-origin-refused',
+        reason: 'SEC-1 / RFC5-4 fail-closed: missing or invalid per-session anti-forgery CSRF proof.',
+      };
+    }
   }
 
-  // Read API / SSE call without machine Bearer credential: requires explicit same-origin browser proof.
-  if (hasValidCsrf || hasValidOrigin || isSameOriginFetch || hasSameOriginReferer) {
-    return { ok: true, callerClass: 'browser-same-origin' };
-  }
-
-  return {
-    ok: false,
-    status: 401,
-    code: 'sec1-auth-or-origin-required',
-    reason:
-      'SEC-1 / RFC5-4/5 fail-closed: unauthenticated machine/MCP request refused; provide Authorization: Bearer token or same-origin browser session.',
-  };
+  return { ok: true, callerClass: 'browser-session' };
 }
 
 export interface NetworkExposureConfig {
@@ -273,6 +350,7 @@ export interface NetworkExposureConfig {
   readonly tailnetHost?: string | null;
   readonly tailnetTlsVerified?: boolean;
   readonly authenticatedTailnet?: boolean;
+  readonly tailnetOwnerActRef?: string | null;
   readonly machineAuthToken?: string | null;
 }
 
@@ -283,8 +361,9 @@ export type NetworkExposureDecision =
 /**
  * SEC-1 / RFC5-8..10 network exposure policy check:
  * - Defaults strictly to loopback-only (`127.0.0.1` / `localhost` / `::1`)
- * - Refuses wildcard (`0.0.0.0`, `::`) or unauthenticated LAN/public bindings
- * - Permits tailnet exposure ONLY over verified authenticated tailnet TLS with machine auth configured.
+ * - Refuses wildcard (`0.0.0.0`, `::`) or non-tailnet hosts fail-closed
+ * - Permits tailnet exposure ONLY with verified TLS, authenticated tailnet posture,
+ *   a recorded RFC5-8 owner act ref, and a configured machine auth token.
  */
 export function validateNetworkExposurePolicy(config: NetworkExposureConfig): NetworkExposureDecision {
   const bind = config.bindHost.trim().toLowerCase();
@@ -293,122 +372,232 @@ export function validateNetworkExposurePolicy(config: NetworkExposureConfig): Ne
     return {
       ok: false,
       code: 'sec1-exposure-refused',
-      reason: `SEC-1 / RFC5-8 fail-closed: bindHost "${config.bindHost}" is not loopback; daemon must bind loopback (127.0.0.1) only.`,
+      reason: `SEC-1 / RFC5-8 fail-closed: bindHost "${safeBoundaryEcho(config.bindHost)}" is not loopback; daemon must bind loopback (127.0.0.1) only.`,
     };
   }
   const tailnet = config.tailnetHost?.trim().toLowerCase() ?? '';
   if (!tailnet) {
     return { ok: true, mode: 'loopback-only', bindHost: bind };
   }
-  if (!tailnet.endsWith('.ts.net') && !tailnet.endsWith('.tailscale.net')) {
+  if (!isTailnetHostname(tailnet)) {
     return {
       ok: false,
       code: 'sec1-exposure-refused',
-      reason: `SEC-1 / RFC5-9 fail-closed: host "${tailnet}" is outside the tailnet (.ts.net) and cannot be exposed without VIS-4 Owner-Class 4 authorization.`,
+      reason: `SEC-1 / RFC5-9 fail-closed: host "${safeBoundaryEcho(tailnet)}" is outside the tailnet (.ts.net) and cannot be exposed without VIS-4 Owner-Class 4 authorization.`,
     };
   }
   if (
     config.tailnetTlsVerified !== true ||
     config.authenticatedTailnet !== true ||
+    !config.tailnetOwnerActRef?.trim() ||
     !config.machineAuthToken?.trim()
   ) {
     return {
       ok: false,
       code: 'sec1-tailnet-auth-tls-required',
-      reason: 'SEC-1 / RFC5-8..10 fail-closed: tailnet exposure requires verified TLS, authenticated tailnet posture, and a configured machine auth token.',
+      reason:
+        'SEC-1 / RFC5-8..10 fail-closed: tailnet exposure requires verified TLS, authenticated tailnet posture, a recorded RFC5-8 owner act reference, and a configured machine auth token.',
     };
   }
   return { ok: true, mode: 'authenticated-tailnet-tls', bindHost: bind };
 }
+
+export const CLOSED_EGRESS_CONTENT_CLASSES = [
+  'source-excerpt',
+  'projection-metadata',
+  'story-prompt',
+  'estimate-prompt',
+  'classifier-rules',
+] as const;
+
+export type EgressContentClass = (typeof CLOSED_EGRESS_CONTENT_CLASSES)[number];
 
 export interface DeclaredEgressProvider {
   readonly id: string;
   readonly label: string;
   readonly declaredBy: string;
   readonly allowedOrigin?: string;
+  readonly allowedContentClasses?: readonly EgressContentClass[];
 }
 
 export type Sec2EgressDecision =
   | {
       readonly ok: true;
       readonly provider: DeclaredEgressProvider;
+      readonly contentClass: EgressContentClass;
       readonly onSurfaceDisclosure: string;
+      readonly auditRecord: SecAuditRecord;
     }
   | {
       readonly ok: false;
       readonly status: 403;
-      readonly code: 'sec2-undeclared-provider-refused' | 'unconsented-source-or-provider';
+      readonly code:
+        | 'sec2-undeclared-provider-refused'
+        | 'unconsented-source-or-provider'
+        | 'sec2-undeterminable-content-class'
+        | 'sec5-egress-secret-blocked';
       readonly epistemicLabel: 'unknown';
       readonly unknownReason: UnknownReason;
       readonly reason: string;
+      readonly auditRecord: SecAuditRecord;
     };
 
 /**
- * SEC-2 single egress choke point (`RFC5-14`, `RFC5-15`):
- * - Refuses any egress targeting an undeclared provider or mismatched origin
- * - Degrades cleanly to Unknown (`unconsented-source-or-provider`) when no provider is declared.
+ * SEC-2 single egress choke point (`RFC5-14`, `RFC5-15`, `RFC5-25`):
+ * - Refuses any egress targeting an undeclared provider or mismatched/undeclared origin
+ * - Enforces closed RFC5-14 content classes (fails closed on undeterminable/disallowed classes)
+ * - Screens outbound payload text via SEC-5 before any transmission
+ * - Degrades cleanly to Unknown (`unconsented-source-or-provider`) when no provider is declared
+ * - Emits a digest-only RFC5-25 audit record on every allow or deny.
  */
 export function evaluateSec2EgressBoundary(
   request: {
     readonly providerId?: string | null;
     readonly endpointUrl?: string | null;
     readonly purpose: string;
+    readonly contentClass?: string | null;
+    readonly payloadText?: string | null;
+    readonly projectId?: string | null;
+    readonly actor?: string;
   },
   declaredProviders: readonly DeclaredEgressProvider[],
 ): Sec2EgressDecision {
+  const actor = safeBoundaryEcho(request.actor || 'egress-caller');
+  const safePurpose = safeBoundaryEcho(request.purpose);
+  const payloadDigest = request.payloadText ? sha256Hex(request.payloadText) : null;
   const providerId = request.providerId?.trim() ?? '';
-  if (declaredProviders.length === 0 || !providerId) {
-    return {
-      ok: false,
-      status: 403,
-      code: 'unconsented-source-or-provider',
-      epistemicLabel: 'unknown',
-      unknownReason: 'unconsented-source-or-provider',
-      reason: `SEC-2 / RFC5-14 fail-closed: no declared provider authorized for "${request.purpose}"; degrading to Unknown (unconsented-source-or-provider).`,
-    };
+  const safeProviderId = providerId ? safeBoundaryEcho(providerId) : null;
+
+  const deny = (
+    code:
+      | 'sec2-undeclared-provider-refused'
+      | 'unconsented-source-or-provider'
+      | 'sec2-undeterminable-content-class'
+      | 'sec5-egress-secret-blocked',
+    unknownReason: UnknownReason,
+    reason: string,
+  ): Sec2EgressDecision => ({
+    ok: false,
+    status: 403,
+    code,
+    epistemicLabel: 'unknown',
+    unknownReason,
+    reason,
+    auditRecord: buildSecAuditRecord({
+      eventClass: 'egress-denial',
+      outcome: 'denied',
+      code,
+      actor,
+      projectId: request.projectId ?? null,
+      providerId: safeProviderId,
+      contentClass: request.contentClass ? safeBoundaryEcho(request.contentClass) : null,
+      payloadDigest,
+    }),
+  });
+
+  if (declaredProviders.length === 0) {
+    return deny(
+      'unconsented-source-or-provider',
+      'unconsented-source-or-provider',
+      `SEC-2 / RFC5-14 fail-closed: no declared provider authorized for "${safePurpose}"; degrading to Unknown (unconsented-source-or-provider).`,
+    );
+  }
+  if (!providerId) {
+    return deny(
+      'unconsented-source-or-provider',
+      'unconsented-source-or-provider',
+      `SEC-2 / RFC5-14 fail-closed: missing declared providerId for "${safePurpose}"; degrading to Unknown (unconsented-source-or-provider).`,
+    );
   }
   const match = declaredProviders.find((p) => p.id === providerId);
   if (!match) {
-    const safeId = screenTextFailClosed(providerId).ok ? providerId : '[SEC-5 withheld]';
-    return {
-      ok: false,
-      status: 403,
-      code: 'sec2-undeclared-provider-refused',
-      epistemicLabel: 'unknown',
-      unknownReason: 'unconsented-source-or-provider',
-      reason: `SEC-2 / RFC5-14/15 fail-closed: provider "${safeId}" is not in declared egress providers; egress refused at single choke point.`,
-    };
+    return deny(
+      'sec2-undeclared-provider-refused',
+      'unconsented-source-or-provider',
+      `SEC-2 / RFC5-14/15 fail-closed: provider "${safeProviderId}" is not in declared egress providers; egress refused at single choke point.`,
+    );
   }
-  if (request.endpointUrl && match.allowedOrigin) {
+
+  // RFC5-15 content-class check: fail closed on undeterminable or disallowed content class.
+  const rawClass = request.contentClass?.trim() ?? '';
+  if (!CLOSED_EGRESS_CONTENT_CLASSES.includes(rawClass as EgressContentClass)) {
+    return deny(
+      'sec2-undeterminable-content-class',
+      'unconsented-source-or-provider',
+      `SEC-2 / RFC5-15 fail-closed: undeterminable or invalid egress contentClass for provider "${match.id}".`,
+    );
+  }
+  const contentClass = rawClass as EgressContentClass;
+  if (match.allowedContentClasses && !match.allowedContentClasses.includes(contentClass)) {
+    return deny(
+      'sec2-undeclared-provider-refused',
+      'unconsented-source-or-provider',
+      `SEC-2 / RFC5-15 fail-closed: provider "${match.id}" is not authorized for content class "${contentClass}".`,
+    );
+  }
+
+  // RFC5-15 mandatory SEC-5 screen before egress.
+  if (request.payloadText !== undefined && request.payloadText !== null && !screenTextFailClosed(request.payloadText).ok) {
+    return deny(
+      'sec5-egress-secret-blocked',
+      'excluded-content',
+      `SEC-5 / RFC5-15 fail-closed: outbound payload failed secret/unclassifiable screening; transmission refused (digest-only audit recorded).`,
+    );
+  }
+
+  // Verify endpointUrl origin against declared allowedOrigin (fail closed if endpointUrl supplied without allowedOrigin).
+  if (request.endpointUrl) {
+    if (!match.allowedOrigin) {
+      return deny(
+        'sec2-undeclared-provider-refused',
+        'unconsented-source-or-provider',
+        `SEC-2 / RFC5-15 fail-closed: provider "${match.id}" declares no allowedOrigin for network URL egress.`,
+      );
+    }
     try {
       const reqOrigin = new URL(request.endpointUrl).origin.toLowerCase();
       const allowed = new URL(match.allowedOrigin).origin.toLowerCase();
       if (reqOrigin !== allowed) {
-        return {
-          ok: false,
-          status: 403,
-          code: 'sec2-undeclared-provider-refused',
-          epistemicLabel: 'unknown',
-          unknownReason: 'unconsented-source-or-provider',
-          reason: `SEC-2 / RFC5-15 fail-closed: egress URL origin for provider "${match.id}" does not match declared allowedOrigin.`,
-        };
+        return deny(
+          'sec2-undeclared-provider-refused',
+          'unconsented-source-or-provider',
+          `SEC-2 / RFC5-15 fail-closed: egress URL origin for provider "${match.id}" does not match declared allowedOrigin.`,
+        );
       }
     } catch {
-      return {
-        ok: false,
-        status: 403,
-        code: 'sec2-undeclared-provider-refused',
-        epistemicLabel: 'unknown',
-        unknownReason: 'unconsented-source-or-provider',
-        reason: `SEC-2 / RFC5-15 fail-closed: malformed egress URL for provider "${match.id}".`,
-      };
+      return deny(
+        'sec2-undeclared-provider-refused',
+        'unconsented-source-or-provider',
+        `SEC-2 / RFC5-15 fail-closed: malformed egress URL for provider "${match.id}".`,
+      );
     }
   }
+
   return {
     ok: true,
     provider: match,
+    contentClass,
     onSurfaceDisclosure: `Declared egress provider: ${match.label} (${match.declaredBy})`,
+    auditRecord: buildSecAuditRecord({
+      eventClass: 'egress-allow',
+      outcome: 'allowed',
+      code: 'sec2-egress-authorized',
+      actor,
+      projectId: request.projectId ?? null,
+      providerId: match.id,
+      contentClass,
+      payloadDigest,
+    }),
   };
+}
+
+export interface OwnerWriteConsentRecord {
+  readonly consentId: string;
+  readonly targetRepoId: string;
+  readonly scope: 'governed-map-write' | 'session-local-write' | 'any-syzygy-write';
+  readonly grantedBy: 'owner';
+  readonly grantedAt: string;
+  readonly revoked: boolean;
 }
 
 export interface Sec4WriteBoundaryInput {
@@ -418,11 +607,15 @@ export interface Sec4WriteBoundaryInput {
   readonly storageScope: 'session-local' | 'governed-map';
   readonly actor: string;
   readonly ownerConsentRef?: string | null;
+  /** Server-held registry of recorded RFC5-12 owner write consent records (never self-asserted!). */
+  readonly recordedOwnerConsents?: readonly OwnerWriteConsentRecord[];
   readonly adoptionRef?: string | null;
+  /** Optional server-held registry of recorded VIS-4 adoption refs. */
+  readonly recordedAdoptionRefs?: readonly string[];
   /** Expected digest of existing target file (null if expecting a brand-new file). */
-  readonly expectedExistingDigest?: string | null;
-  /** Actual digest currently on disk (null if file does not yet exist). */
-  readonly actualExistingDigest?: string | null;
+  readonly expectedExistingDigest: string | null;
+  /** Actual digest currently on disk (REQUIRED — null if file does not yet exist). */
+  readonly actualExistingDigest: string | null;
 }
 
 export type Sec4WriteBoundaryDecision =
@@ -432,6 +625,7 @@ export type Sec4WriteBoundaryDecision =
       readonly normalizedPath: string;
       readonly storageNamespace: '.syzygy/local/' | '.syzygy/map/';
       readonly attribution: string;
+      readonly auditRecord: SecAuditRecord;
     }
   | {
       readonly ok: false;
@@ -445,91 +639,113 @@ export type Sec4WriteBoundaryDecision =
       readonly targetUnchanged: true;
       readonly attribution: string;
       readonly reason: string;
+      readonly auditRecord: SecAuditRecord;
     };
+
+const VALID_ADOPTION_REF_RE = /^(?:A-\d+|OWNER-[A-Z0-9-]+)$/u;
 
 /**
  * SEC-4 / VIS-5 / VIS-6 write & persistence boundary evaluator (`RFC5-12`, `RFC5-25`):
- * - Enforces `.syzygy/local/` (`VIS-6(a)`) vs `.syzygy/map/**` (`VIS-5`, requiring `VIS-4` adoptionRef)
+ * - Enforces `.syzygy/local/` (`VIS-6(a)`) vs `.syzygy/map/**` (`VIS-5`, requiring verified `VIS-4` adoptionRef)
  * - Refuses writes outside Syzygy namespaces (never mutates observed source trees)
- * - Refuses writes to unowned repositories absent explicit recorded owner consent (`SEC-4`)
- * - Refuses silent overwrites when target digest disagrees with expected digest (`RFC5-25`).
+ * - Verifies unowned-repo write consent against server-held non-revoked `recordedOwnerConsents` (`RFC5-12`)
+ * - Refuses silent overwrites unconditionally whenever `actualExistingDigest !== null` and digests disagree (`RFC5-25`)
+ * - Emits structured RFC5-25 audit record on every allow/deny.
  */
 export function evaluateSec4WriteBoundary(input: Sec4WriteBoundaryInput): Sec4WriteBoundaryDecision {
-  const actor = input.actor.trim() || 'unknown-actor';
+  const actor = safeBoundaryEcho(input.actor.trim() || 'unknown-actor');
+  const safeRepo = safeBoundaryEcho(input.targetRepoId);
   const rawPath = input.targetPath.trim();
+  const pathDigest = sha256Hex(rawPath);
+
+  const deny = (
+    status: 400 | 403 | 409,
+    code:
+      | 'sec4-invalid-path'
+      | 'vis6-storage-boundary-violation'
+      | 'vis4-adoption-required'
+      | 'sec4-unowned-repo-refused'
+      | 'sec4-conflict-no-silent-overwrite',
+    reason: string,
+  ): Sec4WriteBoundaryDecision => ({
+    ok: false,
+    status,
+    code,
+    targetUnchanged: true,
+    attribution: actor,
+    reason,
+    auditRecord: buildSecAuditRecord({
+      eventClass: 'write-denial',
+      outcome: 'denied',
+      code,
+      actor,
+      projectId: safeRepo,
+      targetPathDigest: pathDigest,
+    }),
+  });
+
   if (!rawPath || rawPath.includes('\\') || rawPath.includes('..') || rawPath.startsWith('/')) {
-    return {
-      ok: false,
-      status: 400,
-      code: 'sec4-invalid-path',
-      targetUnchanged: true,
-      attribution: actor,
-      reason: 'SEC-4 fail-closed: invalid or traversing target path.',
-    };
+    return deny(400, 'sec4-invalid-path', 'SEC-4 fail-closed: invalid or traversing target path.');
   }
   const normalizedPath = normalizeRepoPath(rawPath);
-  if (!normalizedPath) {
-    return {
-      ok: false,
-      status: 400,
-      code: 'sec4-invalid-path',
-      targetUnchanged: true,
-      attribution: actor,
-      reason: 'SEC-4 fail-closed: target path could not be normalized.',
-    };
+  if (!normalizedPath || !screenTextFailClosed(normalizedPath).ok) {
+    return deny(400, 'sec4-invalid-path', 'SEC-4/SEC-5 fail-closed: target path could not be normalized or failed secret screening.');
   }
 
   const requiredPrefix: '.syzygy/local/' | '.syzygy/map/' =
     input.storageScope === 'session-local' ? '.syzygy/local/' : '.syzygy/map/';
   if (!normalizedPath.startsWith(requiredPrefix) || normalizedPath.length <= requiredPrefix.length) {
-    return {
-      ok: false,
-      status: 403,
-      code: 'vis6-storage-boundary-violation',
-      targetUnchanged: true,
-      attribution: actor,
-      reason: `VIS-5/VIS-6 fail-closed: ${input.storageScope} writes must reside strictly under ${requiredPrefix} (never mutating observed source trees).`,
-    };
+    return deny(
+      403,
+      'vis6-storage-boundary-violation',
+      `VIS-5/VIS-6 fail-closed: ${input.storageScope} writes must reside strictly under ${requiredPrefix} (never mutating observed source trees).`,
+    );
   }
 
   const isOwned = input.ownedRepositories.includes(input.targetRepoId);
-  if (!isOwned && (!input.ownerConsentRef || !input.ownerConsentRef.trim())) {
-    return {
-      ok: false,
-      status: 403,
-      code: 'sec4-unowned-repo-refused',
-      targetUnchanged: true,
-      attribution: actor,
-      reason: `SEC-4 / RFC5-12 fail-closed: repository "${input.targetRepoId}" is unowned; write refused without recorded owner consent.`,
-    };
+  if (!isOwned) {
+    const consentRef = input.ownerConsentRef?.trim() ?? '';
+    const consents = input.recordedOwnerConsents ?? [];
+    const matchingConsent = consents.find(
+      (c) =>
+        c.consentId === consentRef &&
+        c.targetRepoId === input.targetRepoId &&
+        c.grantedBy === 'owner' &&
+        !c.revoked &&
+        (c.scope === 'any-syzygy-write' ||
+          (input.storageScope === 'governed-map' && c.scope === 'governed-map-write') ||
+          (input.storageScope === 'session-local' && c.scope === 'session-local-write')),
+    );
+    if (!consentRef || !matchingConsent) {
+      return deny(
+        403,
+        'sec4-unowned-repo-refused',
+        `SEC-4 / RFC5-12 fail-closed: repository "${safeRepo}" is unowned; write refused absent a verified, non-revoked owner consent record.`,
+      );
+    }
   }
 
-  if (input.storageScope === 'governed-map' && (!input.adoptionRef || !input.adoptionRef.trim())) {
-    return {
-      ok: false,
-      status: 403,
-      code: 'vis4-adoption-required',
-      targetUnchanged: true,
-      attribution: actor,
-      reason: 'VIS-4 / VIS-5 fail-closed: governed .syzygy/map/** persistence requires a recorded adoptionRef.',
-    };
+  if (input.storageScope === 'governed-map') {
+    const adoption = input.adoptionRef?.trim() ?? '';
+    const validFormat = VALID_ADOPTION_REF_RE.test(adoption);
+    const inRegistry =
+      input.recordedAdoptionRefs === undefined || input.recordedAdoptionRefs.includes(adoption);
+    if (!adoption || !validFormat || !inRegistry) {
+      return deny(
+        403,
+        'vis4-adoption-required',
+        'VIS-4 / VIS-5 fail-closed: governed .syzygy/map/** persistence requires a verified recorded adoptionRef.',
+      );
+    }
   }
 
   // Atomic conflict / no-silent-overwrite check (RFC5-25):
-  // If file already exists on disk and caller did not supply matching expectedExistingDigest -> REFUSE!
-  if (
-    input.actualExistingDigest !== undefined &&
-    input.actualExistingDigest !== null &&
-    input.expectedExistingDigest !== input.actualExistingDigest
-  ) {
-    return {
-      ok: false,
-      status: 409,
-      code: 'sec4-conflict-no-silent-overwrite',
-      targetUnchanged: true,
-      attribution: actor,
-      reason: `SEC-4 / RFC5-25 fail-closed: conflicting target file "${normalizedPath}" already exists (expected digest ${input.expectedExistingDigest ?? 'none'}, actual ${input.actualExistingDigest}); refusing silent overwrite.`,
-    };
+  if (input.actualExistingDigest !== null && input.expectedExistingDigest !== input.actualExistingDigest) {
+    return deny(
+      409,
+      'sec4-conflict-no-silent-overwrite',
+      `SEC-4 / RFC5-25 fail-closed: conflicting target file "${normalizedPath}" already exists; refusing silent overwrite.`,
+    );
   }
 
   return {
@@ -538,6 +754,14 @@ export function evaluateSec4WriteBoundary(input: Sec4WriteBoundaryInput): Sec4Wr
     normalizedPath,
     storageNamespace: requiredPrefix,
     attribution: actor,
+    auditRecord: buildSecAuditRecord({
+      eventClass: 'write-allow',
+      outcome: 'allowed',
+      code: 'sec4-write-authorized',
+      actor,
+      projectId: safeRepo,
+      targetPathDigest: sha256Hex(normalizedPath),
+    }),
   };
 }
 
@@ -553,12 +777,14 @@ export type Vis4CoverageBarUpdateDecision =
 
 /**
  * REQ-orrery-map-surface-011 S3: Changing the configured classifier coverage bar
- * requires a recorded VIS-4 adoption; unadopted changes fail closed retaining the last adopted bar.
+ * requires a verified recorded VIS-4 adoption (matching A-\d+ / OWNER-* and server
+ * recordedAdoptionRefs when supplied); unadopted changes fail closed retaining the last adopted bar.
  */
 export function evaluateVis4CoverageBarUpdate(input: {
   readonly currentMinBar: number;
   readonly requestedMinBar: unknown;
   readonly adoptionRef?: string | null;
+  readonly recordedAdoptionRefs?: readonly string[];
 }): Vis4CoverageBarUpdateDecision {
   if (
     typeof input.requestedMinBar !== 'number' ||
@@ -575,18 +801,22 @@ export function evaluateVis4CoverageBarUpdate(input: {
     };
   }
   const adoptionRef = input.adoptionRef?.trim() ?? '';
-  if (!adoptionRef) {
+  const validFormat = VALID_ADOPTION_REF_RE.test(adoptionRef);
+  const inRegistry =
+    input.recordedAdoptionRefs === undefined || input.recordedAdoptionRefs.includes(adoptionRef);
+  if (!adoptionRef || !validFormat || !inRegistry) {
     return {
       ok: false,
       status: 403,
       code: 'vis4-adoption-required',
       retainedMinBar: input.currentMinBar,
-      reason: `VIS-4 fail-closed: updating the classifier coverage bar requires a recorded adoptionRef; retaining adopted bar ${Math.round(input.currentMinBar * 100)}%.`,
+      reason: `VIS-4 fail-closed: updating the classifier coverage bar requires a verified recorded adoptionRef; retaining adopted bar ${Math.round(input.currentMinBar * 100)}%.`,
     };
   }
-  const ratio = input.requestedMinBar > 1 && input.requestedMinBar <= 100
-    ? input.requestedMinBar / 100
-    : input.requestedMinBar;
+  const ratio =
+    input.requestedMinBar > 1 && input.requestedMinBar <= 100
+      ? input.requestedMinBar / 100
+      : input.requestedMinBar;
   const nextMinBar = Math.max(0, Math.min(1, Math.round(ratio * 10000) / 10000));
   return { ok: true, status: 200, nextMinBar, adoptionRef };
 }

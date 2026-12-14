@@ -780,6 +780,12 @@ export interface StoryTabularRow {
   readonly anchorEpistemic: EpistemicLabel;
   readonly incomingEdgeBasis: StoryEdgeBasis | null;
   readonly incomingEdgeEpistemic: EpistemicLabel | null;
+  readonly incomingEdges: readonly {
+    readonly fromStepId: string;
+    readonly basis: StoryEdgeBasis;
+    readonly epistemicLabel: EpistemicLabel;
+    readonly runtimeFlowStatus: 'unmeasured-runtime-flow';
+  }[];
   readonly runtimeFlowStatus: 'unmeasured-runtime-flow' | null;
   readonly note: string | null;
   readonly commentaryEpistemic: 'inferred' | null;
@@ -906,6 +912,8 @@ export interface ProposalTabularRow {
   readonly pathOrCapability: string;
   readonly label: string;
   readonly statusTag: ProposalWorkState;
+  readonly exclusivityGroup: string | null;
+  readonly storageScope: 'session-local' | 'governed-map';
   readonly placementStatus: 'placed' | 'unresolved-target' | 'wireframe-district';
   readonly epistemicLabel: 'inferred';
   readonly rendersSolid: false;

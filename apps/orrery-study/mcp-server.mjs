@@ -14,12 +14,32 @@
  * Connects strictly to the loopback Orrery server (ORRERY_SERVER_URL, default
  * http://127.0.0.1:4173 — SEC-1 loopback boundary).
  */
+import { isTailnetHostname } from '../../packages/orrery-core/dist/index.js';
 import { ORRERY_MCP_RESOURCES, ORRERY_MCP_SERVER_INFO, ORRERY_MCP_TOOLS } from './mcp-schema.mjs';
 
 const SERVER_URL = (process.env.ORRERY_SERVER_URL || 'http://127.0.0.1:4173').replace(/\/+$/u, '');
 const AUTH_TOKEN = (process.env.ORRERY_AUTH_TOKEN || '').trim();
 
+function isAllowedMcpServerUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    const host = u.hostname.toLowerCase();
+    if ((u.protocol === 'http:' || u.protocol === 'https:') && (host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]')) {
+      return true;
+    }
+    if (u.protocol === 'https:' && isTailnetHostname(host)) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 async function httpJson(path, init = {}) {
+  if (!isAllowedMcpServerUrl(SERVER_URL)) {
+    throw new Error('SEC-1 fail-closed: ORRERY_SERVER_URL must be loopback or authenticated https://*.ts.net tailnet origin.');
+  }
   const headers = { ...(init.headers || {}) };
   if (AUTH_TOKEN) {
     headers.Authorization = `Bearer ${AUTH_TOKEN}`;
@@ -122,11 +142,21 @@ async function callTool(name, args = {}) {
               ok: true,
               proposalId: r.id,
               title: r.title,
+              scenarioContext: r.scenarioContext,
+              baseEvaluationId: r.baseEvaluationId,
               workState: r.workState,
               exclusivityGroup: r.exclusivityGroup,
+              rendersSolid: r.rendersSolid,
+              allowedGreen: r.allowedGreen,
+              altersObservedTruth: r.altersObservedTruth,
+              anchorsHomeGeography: r.anchorsHomeGeography,
+              mutatesExecutionState: r.mutatesExecutionState,
               baseRevision: r.provenance.baseRevision,
               epistemicLabel: r.provenance.epistemicLabel,
               summaryStats: r.summaryStats,
+              wireframeDistricts: r.wireframeDistricts,
+              tabularRows: r.tabularRows,
+              ...(res.data.persisted ? { persisted: res.data.persisted } : {}),
               placedItems: r.hollowBuildings.map((h) => ({
                 id: h.id,
                 kind: h.kind,
@@ -297,8 +327,17 @@ async function readResource(uri) {
   if (uri === 'orrery://proposals/active') {
     const res = await httpJson('/api/proposals');
     if (!res.ok) throw new Error('Failed to fetch active proposals from Orrery server');
+    // SEC-5: expose ONLY screened rendered proposal objects, never raw unscreened inputs!
+    const safePayload = {
+      activeProposalId: res.data.activeProposalId,
+      snapshotRevision: res.data.snapshotRevision,
+      proposals: (res.data.proposals || []).map((p) => ({
+        preset: p.preset,
+        rendered: p.rendered,
+      })),
+    };
     return {
-      contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(res.data, null, 2) }],
+      contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(safePayload, null, 2) }],
     };
   }
   throw new Error(`Unknown resource URI: ${uri}`);

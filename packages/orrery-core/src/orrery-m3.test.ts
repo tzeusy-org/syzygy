@@ -15,12 +15,14 @@ import {
   evaluateSec4WriteBoundary,
   evaluateVis4CoverageBarUpdate,
   projectCity,
-  resolveSourceCoordinate,
   resolveSourceCoordinateAtEvaluation,
+  validateBrowserSession,
   validateDomainClassifierSpec,
   validateNetworkExposurePolicy,
   validateProposedWorkInput,
+  type BrowserSessionRecord,
   type OrrerySnapshot,
+  type OwnerWriteConsentRecord,
 } from './index.js';
 
 function makeM3Snapshot(overrides?: Partial<OrrerySnapshot>): OrrerySnapshot {
@@ -125,6 +127,19 @@ function makeM3Snapshot(overrides?: Partial<OrrerySnapshot>): OrrerySnapshot {
   };
 }
 
+function makeBrowserSession(overrides?: Partial<BrowserSessionRecord>): BrowserSessionRecord {
+  const now = Date.now();
+  return {
+    sessionId: 'sess-active-1234567890',
+    csrfToken: 'csrf-session-token-87654321',
+    issuedAtMs: now - 10_000,
+    expiresAtMs: now + 600_000,
+    revoked: false,
+    ownerAttendedRef: 'owner-bootstrap',
+    ...overrides,
+  };
+}
+
 describe('REQ-orrery-map-surface-010: Source-coordinate resolution, LLM stories & SEC-1/SEC-2 boundaries', () => {
   it('S1: resolves file:line, bare paths, file:start-end ranges, docs, historical out-of-range without HEAD fallback, and SEC-5 exclusions', () => {
     const headSnap = makeM3Snapshot();
@@ -188,7 +203,7 @@ describe('REQ-orrery-map-surface-010: Source-coordinate resolution, LLM stories 
     expect(rSecret.detail).not.toContain('custom-key.txt');
   });
 
-  it('S2: compiles LLM story separating Observed static imports, Inferred unbacked hops, unmeasured runtime flows, and tabular parity without mutating truth', () => {
+  it('S2: compiles LLM story separating Observed static imports, Inferred reverse-imports & unbacked hops, multi-parent DAG edges, unmeasured runtime flows, and tabular parity without mutating truth', () => {
     const snap = makeM3Snapshot();
     const homeBefore = projectCity(snap, { viewId: 'home-capability' });
     const story = compileStory(snap, homeBefore, {
@@ -196,56 +211,75 @@ describe('REQ-orrery-map-surface-010: Source-coordinate resolution, LLM stories 
       author: 'llm-agent',
       model: 'gemini-test',
       steps: [
-        { ref: 'src/engine/commit.ts:42', note: 'Starts commit transaction' },
-        { ref: 'src/storage/wal.ts:15-30', note: 'Appends WAL record' },
-        { ref: 'src/unmapped/helper.ts:20', note: 'Decoupled downstream helper (no static import)' },
-        { ref: 'src/engine/commit.ts:999', note: 'Out-of-range line stays visible in sequence' },
+        { id: 's1', ref: 'src/engine/commit.ts:42', note: 'Starts commit transaction' },
+        { id: 's2', ref: 'src/storage/wal.ts:15-30', note: 'Appends WAL record' },
+        { id: 's3', ref: 'src/engine/commit.ts:110', note: 'Return hop (reverse static import -> Inferred)' },
+        { id: 's4', ref: 'src/unmapped/helper.ts:20', note: 'Decoupled downstream helper (no static import)' },
+        { id: 's5', ref: 'src/engine/commit.ts:999', note: 'Out-of-range line stays visible in sequence' },
+      ],
+      edges: [
+        { from: 's1', to: 's2' },
+        { from: 's2', to: 's3' },
+        { from: 's2', to: 's4' },
+        { from: 's1', to: 's4' },
+        { from: 's4', to: 's5' },
       ],
     });
 
     expect(story.altersObservedTruth).toBe(false);
     expect(story.personalHighlightLegend).toContain('non-truth-bearing');
     expect(story.baseEvaluationId).toBe('rev-head-200@2026-12-15T12:00:00Z');
-    expect(story.steps).toHaveLength(4);
-    expect(story.resolvedStepCount).toBe(3);
+    expect(story.steps).toHaveLength(5);
+    expect(story.resolvedStepCount).toBe(4);
     expect(story.unresolvedStepCount).toBe(1);
 
-    // Edge 1: commit.ts -> wal.ts (static import Observed, runtime flow explicitly unmeasured)
-    expect(story.edges[0]).toMatchObject({
+    // Edge s1->s2: commit.ts -> wal.ts (static import Observed, runtime flow explicitly unmeasured)
+    expect(story.edges.find((e) => e.fromStepId === 's1' && e.toStepId === 's2')).toMatchObject({
       basis: 'observed-file-import',
       epistemicLabel: 'observed',
       fileImportObserved: true,
       runtimeFlowStatus: 'unmeasured-runtime-flow',
     });
-    // Edge 2: wal.ts -> helper.ts (unbacked hop Inferred, runtime flow unmeasured)
-    expect(story.edges[1]).toMatchObject({
+    // Edge s2->s3: wal.ts -> commit.ts (reverse import ONLY -> honest Inferred epistemicLabel!)
+    expect(story.edges.find((e) => e.fromStepId === 's2' && e.toStepId === 's3')).toMatchObject({
+      basis: 'observed-reverse-import',
+      epistemicLabel: 'inferred',
+      fileImportObserved: true,
+      runtimeFlowStatus: 'unmeasured-runtime-flow',
+    });
+    // Edge s2->s4: wal.ts -> helper.ts (unbacked hop Inferred, runtime flow unmeasured)
+    expect(story.edges.find((e) => e.fromStepId === 's2' && e.toStepId === 's4')).toMatchObject({
       basis: 'inferred',
       epistemicLabel: 'inferred',
       fileImportObserved: false,
       runtimeFlowStatus: 'unmeasured-runtime-flow',
     });
-    // Edge 3: unresolved endpoint stays visible
-    expect(story.edges[2]).toMatchObject({
+    // Edge s4->s5: unresolved endpoint stays visible
+    expect(story.edges.find((e) => e.fromStepId === 's4' && e.toStepId === 's5')).toMatchObject({
       basis: 'unresolved-endpoint',
       epistemicLabel: 'unknown',
       runtimeFlowStatus: 'unmeasured-runtime-flow',
     });
 
+    // Multi-parent DAG parity: s4 has BOTH s2->s4 and s1->s4 in tabularRows[3].incomingEdges!
+    const s4Row = story.tabularRows.find((r) => r.stepId === 's4')!;
+    expect(s4Row.incomingEdges).toHaveLength(2);
+    expect(s4Row.incomingEdges.map((e) => e.fromStepId).sort()).toEqual(['s1', 's2']);
+
     // Commentary is strictly Inferred; tabularRows match steps 1:1
     expect(story.steps[0]!.commentaryEpistemic).toBe('inferred');
-    expect(story.tabularRows).toHaveLength(4);
+    expect(story.tabularRows).toHaveLength(5);
     expect(story.tabularRows[1]!.incomingEdgeBasis).toBe('observed-file-import');
     expect(story.tabularRows[1]!.runtimeFlowStatus).toBe('unmeasured-runtime-flow');
-    expect(story.tabularRows[2]!.incomingEdgeEpistemic).toBe('inferred');
 
     // Compiling a story never alters home coordinates or observed counts
     const homeAfter = projectCity(snap, { viewId: 'home-capability' });
     expect(homeAfter.projectionDigest).toBe(homeBefore.projectionDigest);
   });
 
-  it('S3: enforces SEC-1 loopback origin/CSRF, machine Bearer auth, tailnet TLS exposure policy, and SEC-2 single egress choke point', () => {
+  it('S3: enforces RFC5-3..5 credential-only SEC-1 auth (no header-only spoofing), strict tailnet TLS + owner act, and RFC5-14/15/25 SEC-2 single egress choke point', () => {
     const machineToken = 'tok-machine-secret-12345678';
-    const csrfToken = 'csrf-session-token-87654321';
+    const session = makeBrowserSession();
 
     // Cross-origin & DNS-rebinding rejected (403)
     expect(
@@ -257,53 +291,130 @@ describe('REQ-orrery-map-surface-010: Source-coordinate resolution, LLM stories 
       }),
     ).toMatchObject({ ok: false, status: 403, code: 'sec1-forbidden-host' });
 
+    // Spoofed Sec-Fetch-Site / Origin WITHOUT established browser session or Bearer MUST fail closed (401)!
     expect(
       evaluateSec1RequestBoundary({
-        method: 'POST',
-        pathname: '/api/stories',
+        method: 'GET',
+        pathname: '/api/snapshot',
         hostHeader: '127.0.0.1:4173',
-        originHeader: 'https://evil.example',
+        originHeader: 'http://127.0.0.1:4173',
+        secFetchSiteHeader: 'same-origin',
         configuredMachineToken: machineToken,
-        configuredBrowserCsrfToken: csrfToken,
+        authenticatedSession: null,
+      }),
+    ).toMatchObject({ ok: false, status: 401, code: 'sec1-auth-or-session-required' });
+
+    // Spoofed Sec-Fetch-Site on SSE /api/events without session/Bearer MUST fail closed (401)!
+    expect(
+      evaluateSec1RequestBoundary({
+        method: 'GET',
+        pathname: '/api/events',
+        hostHeader: '127.0.0.1:4173',
+        secFetchSiteHeader: 'same-origin',
+        configuredMachineToken: machineToken,
+        authenticatedSession: null,
+      }),
+    ).toMatchObject({ ok: false, status: 401, code: 'sec1-auth-or-session-required' });
+
+    // Cross-site top-level navigation to GET / allowed (closed unauthenticated shell), while cross-site API call refused (403)
+    expect(
+      evaluateSec1RequestBoundary({
+        method: 'GET',
+        pathname: '/',
+        hostHeader: '127.0.0.1:4173',
+        secFetchSiteHeader: 'cross-site',
+        secFetchModeHeader: 'navigate',
+        configuredMachineToken: machineToken,
+      }),
+    ).toEqual({ ok: true, callerClass: 'unauthenticated-closed-surface' });
+
+    expect(
+      evaluateSec1RequestBoundary({
+        method: 'GET',
+        pathname: '/api/resolve',
+        hostHeader: '127.0.0.1:4173',
+        secFetchSiteHeader: 'same-site',
+        authenticatedSession: session,
+        configuredMachineToken: machineToken,
       }),
     ).toMatchObject({ ok: false, status: 403, code: 'sec1-cross-origin-refused' });
 
-    // Cross-port loopback Origin rejected (403)
+    // Cross-port loopback Origin rejected (403) even with valid session + CSRF
     expect(
       evaluateSec1RequestBoundary({
         method: 'POST',
         pathname: '/api/stories',
         hostHeader: '127.0.0.1:4173',
         originHeader: 'http://127.0.0.1:9999',
-        csrfTokenHeader: csrfToken,
+        csrfTokenHeader: session.csrfToken,
+        authenticatedSession: session,
         configuredMachineToken: machineToken,
-        configuredBrowserCsrfToken: csrfToken,
       }),
     ).toMatchObject({ ok: false, status: 403, code: 'sec1-cross-origin-refused' });
 
-    // Missing Origin is NEVER treated as trusted browser consent (RFC5-4 -> 401)
+    // Missing Origin on mutating browser session request is NEVER trusted consent (403)
     expect(
       evaluateSec1RequestBoundary({
         method: 'POST',
         pathname: '/api/stories',
         hostHeader: '127.0.0.1:4173',
+        csrfTokenHeader: session.csrfToken,
+        authenticatedSession: session,
         configuredMachineToken: machineToken,
-        configuredBrowserCsrfToken: csrfToken,
       }),
-    ).toMatchObject({ ok: false, status: 401, code: 'sec1-auth-or-origin-required' });
+    ).toMatchObject({ ok: false, status: 403, code: 'sec1-cross-origin-refused' });
 
-    // Unauthenticated machine/MCP read call refused (RFC5-5 -> 401)
+    // Missing or wrong CSRF token on mutating browser session request fails closed (403)
+    expect(
+      evaluateSec1RequestBoundary({
+        method: 'POST',
+        pathname: '/api/stories',
+        hostHeader: '127.0.0.1:4173',
+        originHeader: 'http://127.0.0.1:4173',
+        csrfTokenHeader: 'wrong-csrf-token',
+        authenticatedSession: session,
+        configuredMachineToken: machineToken,
+      }),
+    ).toMatchObject({ ok: false, status: 403, code: 'sec1-cross-origin-refused' });
+
+    // Revoked or expired browser session fails closed (401)
+    const sessionsMap = new Map<string, BrowserSessionRecord>([
+      [session.sessionId, session],
+      ['sess-revoked', makeBrowserSession({ sessionId: 'sess-revoked', revoked: true })],
+      ['sess-expired', makeBrowserSession({ sessionId: 'sess-expired', expiresAtMs: Date.now() - 1000 })],
+    ]);
+    expect(validateBrowserSession(`orrery_session=${session.sessionId}`, sessionsMap)).not.toBeNull();
+    expect(validateBrowserSession('orrery_session=sess-revoked', sessionsMap)).toBeNull();
+    expect(validateBrowserSession('orrery_session=sess-expired', sessionsMap)).toBeNull();
+
+    // Non-loopback tailnet request with undefined/false isTlsTerminated fails closed (403)
     expect(
       evaluateSec1RequestBoundary({
         method: 'GET',
-        pathname: '/api/resolve',
-        hostHeader: '127.0.0.1:4173',
+        pathname: '/api/health',
+        hostHeader: 'box.tail.ts.net',
+        tailnetHost: 'box.tail.ts.net',
+        authorizationHeader: `Bearer ${machineToken}`,
         configuredMachineToken: machineToken,
-        configuredBrowserCsrfToken: csrfToken,
       }),
-    ).toMatchObject({ ok: false, status: 401, code: 'sec1-auth-or-origin-required' });
+    ).toMatchObject({ ok: false, status: 403, code: 'sec1-tailnet-tls-required' });
 
-    // Valid Bearer machine auth succeeds; valid same-origin browser + CSRF succeeds
+    // Tailnet cross-port Origin fails closed (403)
+    expect(
+      evaluateSec1RequestBoundary({
+        method: 'POST',
+        pathname: '/api/stories',
+        hostHeader: 'box.tail.ts.net',
+        tailnetHost: 'box.tail.ts.net',
+        isTlsTerminated: true,
+        originHeader: 'https://box.tail.ts.net:8443',
+        csrfTokenHeader: session.csrfToken,
+        authenticatedSession: session,
+        configuredMachineToken: machineToken,
+      }),
+    ).toMatchObject({ ok: false, status: 403, code: 'sec1-cross-origin-refused' });
+
+    // Valid Bearer machine auth succeeds; valid browser session + matching Origin + per-session CSRF succeeds
     expect(
       evaluateSec1RequestBoundary({
         method: 'POST',
@@ -320,13 +431,13 @@ describe('REQ-orrery-map-surface-010: Source-coordinate resolution, LLM stories 
         pathname: '/api/stories',
         hostHeader: '127.0.0.1:4173',
         originHeader: 'http://127.0.0.1:4173',
-        csrfTokenHeader: csrfToken,
+        csrfTokenHeader: session.csrfToken,
+        authenticatedSession: session,
         configuredMachineToken: machineToken,
-        configuredBrowserCsrfToken: csrfToken,
       }),
-    ).toEqual({ ok: true, callerClass: 'browser-same-origin' });
+    ).toEqual({ ok: true, callerClass: 'browser-session' });
 
-    // Network exposure policy (RFC5-8..10)
+    // Network exposure policy (RFC5-8..10): requires loopback bind, .ts.net host, verified TLS, authenticated tailnet, owner act ref, and machine token
     expect(validateNetworkExposurePolicy({ bindHost: '127.0.0.1' })).toMatchObject({ ok: true, mode: 'loopback-only' });
     expect(validateNetworkExposurePolicy({ bindHost: '0.0.0.0' })).toMatchObject({ ok: false, code: 'sec1-exposure-refused' });
     expect(
@@ -335,6 +446,7 @@ describe('REQ-orrery-map-surface-010: Source-coordinate resolution, LLM stories 
         tailnetHost: 'public.example.com',
         tailnetTlsVerified: true,
         authenticatedTailnet: true,
+        tailnetOwnerActRef: 'OWNER-TAILNET-1',
         machineAuthToken: machineToken,
       }),
     ).toMatchObject({ ok: false, code: 'sec1-exposure-refused' });
@@ -342,7 +454,7 @@ describe('REQ-orrery-map-surface-010: Source-coordinate resolution, LLM stories 
       validateNetworkExposurePolicy({
         bindHost: '127.0.0.1',
         tailnetHost: 'box.tail.ts.net',
-        tailnetTlsVerified: false,
+        tailnetTlsVerified: true,
         authenticatedTailnet: true,
         machineAuthToken: machineToken,
       }),
@@ -353,41 +465,96 @@ describe('REQ-orrery-map-surface-010: Source-coordinate resolution, LLM stories 
         tailnetHost: 'box.tail.ts.net',
         tailnetTlsVerified: true,
         authenticatedTailnet: true,
+        tailnetOwnerActRef: 'OWNER-TAILNET-1',
         machineAuthToken: machineToken,
       }),
     ).toMatchObject({ ok: true, mode: 'authenticated-tailnet-tls' });
 
-    // SEC-2 single egress choke point (RFC5-14/15)
+    // SEC-2 single egress choke point (RFC5-14/15/25)
     const declared = [
       { id: 'anthropic-main', label: 'Anthropic API', declaredBy: 'decisions/EGRESS.md', allowedOrigin: 'https://api.anthropic.com' },
+      { id: 'local-no-origin', label: 'Local Provider Without Origin', declaredBy: 'decisions/EGRESS.md' },
     ];
-    expect(evaluateSec2EgressBoundary({ providerId: 'rogue-llm', purpose: 'story' }, declared)).toMatchObject({
+    expect(
+      evaluateSec2EgressBoundary({ providerId: 'rogue-llm', purpose: 'story', contentClass: 'story-prompt' }, declared),
+    ).toMatchObject({
       ok: false,
       code: 'sec2-undeclared-provider-refused',
       epistemicLabel: 'unknown',
       unknownReason: 'unconsented-source-or-provider',
     });
-    expect(evaluateSec2EgressBoundary({ providerId: null, purpose: 'story' }, [])).toMatchObject({
+    expect(
+      evaluateSec2EgressBoundary({ providerId: null, purpose: 'story', contentClass: 'story-prompt' }, []),
+    ).toMatchObject({
       ok: false,
       code: 'unconsented-source-or-provider',
       epistemicLabel: 'unknown',
       unknownReason: 'unconsented-source-or-provider',
     });
+    // Undeterminable contentClass fails closed (RFC5-15)
+    expect(
+      evaluateSec2EgressBoundary({ providerId: 'anthropic-main', purpose: 'story', contentClass: 'unrecognized-class' }, declared),
+    ).toMatchObject({
+      ok: false,
+      code: 'sec2-undeterminable-content-class',
+      epistemicLabel: 'unknown',
+      unknownReason: 'unconsented-source-or-provider',
+    });
+    // Outbound secret in payloadText fails closed via SEC-5 -> canonical RFC2-24 excluded-content!
+    const secretEgress = evaluateSec2EgressBoundary(
+      {
+        providerId: 'anthropic-main',
+        purpose: 'story',
+        contentClass: 'story-prompt',
+        payloadText: 'token=ghp_1234567890abcdefghijklmnopqrstuvwxyz1234',
+      },
+      declared,
+    );
+    expect(secretEgress).toMatchObject({
+      ok: false,
+      code: 'sec5-egress-secret-blocked',
+      epistemicLabel: 'unknown',
+      unknownReason: 'excluded-content',
+    });
+    expect(JSON.stringify(secretEgress)).not.toContain('ghp_1234567890');
+    expect(secretEgress.auditRecord.eventClass).toBe('egress-denial');
+    expect(secretEgress.auditRecord.payloadDigest).toMatch(/^[a-f0-9]{64}$/u);
+    // endpointUrl supplied when provider declares no allowedOrigin or mismatched origin fails closed!
     expect(
       evaluateSec2EgressBoundary(
-        { providerId: 'anthropic-main', endpointUrl: 'https://api.anthropic.com/v1/messages', purpose: 'story' },
+        { providerId: 'local-no-origin', endpointUrl: 'https://evil.example/v1', purpose: 'story', contentClass: 'story-prompt' },
         declared,
       ),
-    ).toMatchObject({
+    ).toMatchObject({ ok: false, code: 'sec2-undeclared-provider-refused' });
+    expect(
+      evaluateSec2EgressBoundary(
+        { providerId: 'anthropic-main', endpointUrl: 'https://evil.example/v1', purpose: 'story', contentClass: 'story-prompt' },
+        declared,
+      ),
+    ).toMatchObject({ ok: false, code: 'sec2-undeclared-provider-refused' });
+
+    const okEgress = evaluateSec2EgressBoundary(
+      {
+        providerId: 'anthropic-main',
+        endpointUrl: 'https://api.anthropic.com/v1/messages',
+        purpose: 'story',
+        contentClass: 'story-prompt',
+        payloadText: 'Summarize commit propagation',
+      },
+      declared,
+    );
+    expect(okEgress).toMatchObject({
       ok: true,
+      contentClass: 'story-prompt',
       onSurfaceDisclosure: 'Declared egress provider: Anthropic API (decisions/EGRESS.md)',
     });
+    expect(okEgress.auditRecord.eventClass).toBe('egress-allow');
   });
 });
 
 describe('REQ-orrery-map-surface-011: Deterministic classifier rule packages, partial-repo observability, SEC-4 & VIS-4 gates', () => {
-  it('S1 & S2: fails closed below 90% and on ad-hoc-per-commit, preserves multi-cap placement-undeclared, and never blocks partial repos', () => {
-    // 11 in-scope non-secret code files + 1 secret-matched unmapped code file:
+  it('S1 & S2: fails closed below 90%, rejects unknown kinds & secret/ReDoS rules, screens secret group names before denominator, preserves placement-undeclared, and never blocks partial repos', () => {
+    // 11 in-scope non-secret code files + 1 secret-matched path + 1 secret-group-named file:
     // 9 mapped (9/11 = 81.8% < 90%) -> fails closed with screened diagnostics & zero secret leakage!
     const files = [
       ...Array.from({ length: 9 }, (_, i) => ({
@@ -446,15 +613,57 @@ describe('REQ-orrery-map-surface-011: Deterministic classifier rule packages, pa
         imports: [],
         capabilityIds: [] as string[],
       },
+      {
+        id: 'f-secret-group',
+        path: 'src/ghp_1234567890abcdefghijklmnopqrstuvwxyz1234/leak.ts',
+        crateOrGroup: 'ghp_1234567890abcdefghijklmnopqrstuvwxyz1234',
+        resourceKind: 'code' as const,
+        language: 'typescript',
+        lineCount: 12,
+        sizeBytes: 200,
+        commitCount: 1,
+        lastCommitDaysAgo: 1,
+        hasPairedTest: false,
+        testFileCount: 0,
+        imports: [],
+        capabilityIds: [] as string[],
+      },
     ];
     const snap = makeM3Snapshot({ files });
 
-    // Refuse kind='ad-hoc-per-commit' fail-closed!
+    // Strict kind allowlist: refuse both 'ad-hoc-per-commit' AND unknown kinds like 'llm-assisted'!
     expect(
       validateDomainClassifierSpec({
         id: 'bad-adhoc',
         kind: 'ad-hoc-per-commit',
         rules: [{ id: 'r1', pathPrefix: 'src/', capabilityIds: ['cap-engine'] }],
+      }).ok,
+    ).toBe(false);
+    expect(
+      validateDomainClassifierSpec({
+        id: 'bad-kind',
+        kind: 'llm-assisted',
+        rules: [{ id: 'r1', pathPrefix: 'src/', capabilityIds: ['cap-engine'] }],
+      }).ok,
+    ).toBe(false);
+
+    // SEC-5 screening across ALL rule fields + ReDoS nested quantifier guard!
+    expect(
+      validateDomainClassifierSpec({
+        id: 'secret-rule',
+        rules: [{ id: 'r1', pathPrefix: 'src/', capabilityIds: ['cap-engine'], description: 'AKIAIOSFODNN7EXAMPLE' }],
+      }).ok,
+    ).toBe(false);
+    expect(
+      validateDomainClassifierSpec({
+        id: 'secret-prefix-rule',
+        rules: [{ id: 'r1', pathPrefix: 'src/AKIAIOSFODNN7EXAMPLE/', capabilityIds: ['cap-engine'] }],
+      }).ok,
+    ).toBe(false);
+    expect(
+      validateDomainClassifierSpec({
+        id: 'redos-rule',
+        rules: [{ id: 'r1', pathRegex: '(a+)+$', capabilityIds: ['cap-engine'] }],
       }).ok,
     ).toBe(false);
 
@@ -469,10 +678,11 @@ describe('REQ-orrery-map-surface-011: Deterministic classifier rule packages, pa
     if (!belowSpec.ok) return;
     const belowRes = applyDeterministicClassifier(snap, belowSpec.spec, { minBar: 0.9, enforceBar: true });
     expect(belowRes.ok).toBe(false);
-    expect(belowRes.coverage.totalCodeFiles).toBe(11); // Secret file excluded BEFORE denominator!
+    expect(belowRes.coverage.totalCodeFiles).toBe(11); // Both secret path AND secret group excluded BEFORE denominator!
     expect(belowRes.coverage.classifiedCodeFiles).toBe(9);
     expect(belowRes.coverage.unclassifiedCodeFiles).toBe(2);
     expect(JSON.stringify(belowRes)).not.toContain('.env.secret');
+    expect(JSON.stringify(belowRes)).not.toContain('ghp_1234567890');
     const tabRows = buildClassifierTabularRows(belowRes.coverage, belowSpec.spec);
     expect(tabRows[0]!.totalCodeFiles).toBe(11);
     expect(tabRows[0]!.meetsBar).toBe(false);
@@ -510,18 +720,82 @@ describe('REQ-orrery-map-surface-011: Deterministic classifier rule packages, pa
     expect(partialProj.aggregates.unmappedBuildings).toBe(3);
   });
 
-  it('S3: enforces SEC-4 unowned-repo consent, atomic no-silent-overwrite, .syzygy/map/** namespace, and VIS-4 coverage-bar gate', () => {
-    // Unowned repository without ownerConsentRef refuses (403)
+  it('S3: enforces SEC-4 verified server-held owner consent, atomic no-silent-overwrite, .syzygy/map/** namespace, RFC5-25 audit records, and verified VIS-4 coverage-bar gate', () => {
+    const validConsent: OwnerWriteConsentRecord = {
+      consentId: 'CONSENT-EXT-1',
+      targetRepoId: 'external-unowned-repo',
+      scope: 'governed-map-write',
+      grantedBy: 'owner',
+      grantedAt: '2026-12-15T00:00:00Z',
+      revoked: false,
+    };
+    const revokedConsent: OwnerWriteConsentRecord = {
+      ...validConsent,
+      consentId: 'CONSENT-REVOKED',
+      revoked: true,
+    };
+
+    // Unowned repository with self-asserted ownerConsentRef (NOT in server recordedOwnerConsents) refuses (403)!
+    const selfAsserted = evaluateSec4WriteBoundary({
+      targetRepoId: 'external-unowned-repo',
+      targetPath: '.syzygy/map/classifiers/rules.json',
+      ownedRepositories: ['proj-m3'],
+      storageScope: 'governed-map',
+      ownerConsentRef: 'self-signed-consent',
+      recordedOwnerConsents: [validConsent],
+      adoptionRef: 'A-522',
+      actor: 'agent:worker',
+      expectedExistingDigest: null,
+      actualExistingDigest: null,
+    });
+    expect(selfAsserted).toMatchObject({ ok: false, status: 403, code: 'sec4-unowned-repo-refused', targetUnchanged: true });
+    expect(selfAsserted.auditRecord.eventClass).toBe('write-denial');
+
+    // Revoked server consent refuses (403)
     expect(
       evaluateSec4WriteBoundary({
         targetRepoId: 'external-unowned-repo',
         targetPath: '.syzygy/map/classifiers/rules.json',
         ownedRepositories: ['proj-m3'],
         storageScope: 'governed-map',
+        ownerConsentRef: 'CONSENT-REVOKED',
+        recordedOwnerConsents: [revokedConsent],
         adoptionRef: 'A-522',
         actor: 'agent:worker',
+        expectedExistingDigest: null,
+        actualExistingDigest: null,
       }),
     ).toMatchObject({ ok: false, status: 403, code: 'sec4-unowned-repo-refused', targetUnchanged: true });
+
+    // Verified non-revoked server owner consent succeeds (200)
+    expect(
+      evaluateSec4WriteBoundary({
+        targetRepoId: 'external-unowned-repo',
+        targetPath: '.syzygy/map/classifiers/rules.json',
+        ownedRepositories: ['proj-m3'],
+        storageScope: 'governed-map',
+        ownerConsentRef: 'CONSENT-EXT-1',
+        recordedOwnerConsents: [validConsent],
+        adoptionRef: 'A-522',
+        actor: 'agent:worker',
+        expectedExistingDigest: null,
+        actualExistingDigest: null,
+      }),
+    ).toMatchObject({ ok: true, status: 200, storageNamespace: '.syzygy/map/' });
+
+    // Path traversal refuses (400)
+    expect(
+      evaluateSec4WriteBoundary({
+        targetRepoId: 'proj-m3',
+        targetPath: '.syzygy/map/../src/pwn.ts',
+        ownedRepositories: ['proj-m3'],
+        storageScope: 'governed-map',
+        adoptionRef: 'A-522',
+        actor: 'agent:worker',
+        expectedExistingDigest: null,
+        actualExistingDigest: null,
+      }),
+    ).toMatchObject({ ok: false, status: 400, code: 'sec4-invalid-path', targetUnchanged: true });
 
     // Silent overwrite with digest mismatch refuses atomically (409)
     expect(
@@ -546,28 +820,42 @@ describe('REQ-orrery-map-surface-011: Deterministic classifier rule packages, pa
         storageScope: 'governed-map',
         adoptionRef: 'A-522',
         actor: 'agent:worker',
+        expectedExistingDigest: null,
+        actualExistingDigest: null,
       }),
     ).toMatchObject({ ok: false, status: 403, code: 'vis6-storage-boundary-violation', targetUnchanged: true });
 
-    // VIS-4 coverage bar gate refuses unadopted changes and retains last adopted bar
-    const unadopted = evaluateVis4CoverageBarUpdate({
-      currentMinBar: 0.9,
-      requestedMinBar: 0.75,
-      adoptionRef: '',
-    });
-    expect(unadopted).toMatchObject({ ok: false, status: 403, code: 'vis4-adoption-required', retainedMinBar: 0.9 });
+    // VIS-4 coverage bar gate refuses unadopted or fabricated/unrecorded refs and retains last adopted bar
+    expect(
+      evaluateVis4CoverageBarUpdate({
+        currentMinBar: 0.9,
+        requestedMinBar: 0.75,
+        adoptionRef: '',
+      }),
+    ).toMatchObject({ ok: false, status: 403, code: 'vis4-adoption-required', retainedMinBar: 0.9 });
 
-    const adopted = evaluateVis4CoverageBarUpdate({
-      currentMinBar: 0.9,
-      requestedMinBar: 0.95,
-      adoptionRef: 'A-523',
-    });
-    expect(adopted).toMatchObject({ ok: true, status: 200, nextMinBar: 0.95, adoptionRef: 'A-523' });
+    expect(
+      evaluateVis4CoverageBarUpdate({
+        currentMinBar: 0.9,
+        requestedMinBar: 0.75,
+        adoptionRef: 'VIS-4-UI-SESSION',
+        recordedAdoptionRefs: ['A-522'],
+      }),
+    ).toMatchObject({ ok: false, status: 403, code: 'vis4-adoption-required', retainedMinBar: 0.9 });
+
+    expect(
+      evaluateVis4CoverageBarUpdate({
+        currentMinBar: 0.9,
+        requestedMinBar: 0.95,
+        adoptionRef: 'A-522',
+        recordedAdoptionRefs: ['A-522'],
+      }),
+    ).toMatchObject({ ok: true, status: 200, nextMinBar: 0.95, adoptionRef: 'A-522' });
   });
 });
 
-describe('REQ-orrery-map-surface-012: Typed speculative work estimates, exclusivity refusal & VIS-6 storage boundaries', () => {
-  it('S1 & S2: compiles modify-file, new-file, and non-anchoring new-capability estimates with tabular parity, exclusivity refusal, and VIS-6 boundaries', () => {
+describe('REQ-orrery-map-surface-012: Typed speculative work estimates, exclusivity refusal, sub-threshold SEC-5 silence & VIS-6 storage boundaries', () => {
+  it('S1 & S2: compiles modify-file, new-file, and non-anchoring new-capability estimates, rejects invalid statusTag, closes sub-threshold ID gap, and enforces VIS-6 boundaries', () => {
     const snap = makeM3Snapshot();
     const homeBefore = projectCity(snap, { viewId: 'home-capability' });
     const execOverlayBefore = buildWorkConstructionOverlay([
@@ -579,6 +867,29 @@ describe('REQ-orrery-map-surface-012: Typed speculative work estimates, exclusiv
         reconciliationChainState: 'reconciliation-pending',
       },
     ]);
+
+    // Strict allowlist: invalid statusTag/workState fails closed!
+    expect(
+      validateProposedWorkInput({
+        title: 'Invalid status tag',
+        items: [{ kind: 'new-file', path: 'src/storage/x.ts', statusTag: 'shipped', estimatedLines: 50 }],
+      }).ok,
+    ).toBe(false);
+
+    // Sub-threshold SEC-5 withheld item at index 0 MUST NOT produce an ID gap (visible item gets item-1, not item-2)!
+    const secretFiltered = compileProposedWork(snap, homeBefore, {
+      id: 'prop-sec5-gap',
+      title: 'SEC-5 Gap Test',
+      exclusivityGroup: 'sec5-grp',
+      items: [
+        { kind: 'new-file', path: 'secrets/custom-key.txt', estimatedLines: 40 },
+        { kind: 'new-file', path: 'src/storage/clean.ts', capabilityId: 'cap-storage', estimatedLines: 80 },
+      ],
+    });
+    expect(secretFiltered.hollowBuildings).toHaveLength(1);
+    expect(secretFiltered.hollowBuildings[0]!.itemId).toBe('item-1');
+    expect(secretFiltered.summaryStats.totalItems).toBe(1);
+    expect(JSON.stringify(secretFiltered)).not.toContain('custom-key.txt');
 
     const validated = validateProposedWorkInput({
       id: 'prop-arch-a',
@@ -595,7 +906,7 @@ describe('REQ-orrery-map-surface-012: Typed speculative work estimates, exclusiv
     expect(validated.ok).toBe(true);
     if (!validated.ok) return;
 
-    const propA = compileProposedWork(snap, homeBefore, validated.input);
+    const propA = compileProposedWork(snap, homeBefore, validated.input, { storageScope: 'governed-map' });
     expect(propA.scenarioContext).toBe('proposed'); // Closed RFC6-24 context
     expect(propA.baseEvaluationId).toBe('rev-head-200@2026-12-15T12:00:00Z');
     expect(propA.rendersSolid).toBe(false);
@@ -604,13 +915,22 @@ describe('REQ-orrery-map-surface-012: Typed speculative work estimates, exclusiv
     expect(propA.anchorsHomeGeography).toBe(false);
     expect(propA.mutatesExecutionState).toBe(false);
 
-    // All 3 estimate kinds compile to hollow outlines & co-equal non-solid Inferred tabularRows
+    // All 3 estimate kinds compile to hollow outlines & co-equal non-solid Inferred tabularRows carrying exclusivityGroup & storageScope
     expect(propA.hollowBuildings.some((h) => h.kind === 'modify-file' && h.workState === 'in-progress' && h.estimatedDeltaLines === 120)).toBe(true);
     expect(propA.hollowBuildings.some((h) => h.kind === 'new-file' && h.workState === 'proposed')).toBe(true);
     expect(propA.hollowBuildings.some((h) => h.kind === 'new-capability' && h.workState === 'proposed')).toBe(true);
     expect(propA.wireframeDistricts.some((w) => w.capabilityId === 'cap-sync-draft')).toBe(true);
     expect(propA.tabularRows.length).toBeGreaterThanOrEqual(5);
-    expect(propA.tabularRows.every((r) => r.epistemicLabel === 'inferred' && r.rendersSolid === false && r.baseEvaluationId === propA.baseEvaluationId)).toBe(true);
+    expect(
+      propA.tabularRows.every(
+        (r) =>
+          r.epistemicLabel === 'inferred' &&
+          r.rendersSolid === false &&
+          r.baseEvaluationId === propA.baseEvaluationId &&
+          r.exclusivityGroup === 'cache-strategy' &&
+          r.storageScope === 'governed-map',
+      ),
+    ).toBe(true);
 
     // Zero mutation of observed counts, home geography, or RFC 0008 Execution overlay
     const homeAfter = projectCity(snap, { viewId: 'home-capability' });
@@ -652,6 +972,8 @@ describe('REQ-orrery-map-surface-012: Typed speculative work estimates, exclusiv
         ownedRepositories: ['proj-m3'],
         storageScope: 'session-local',
         actor: 'mcp-agent',
+        expectedExistingDigest: null,
+        actualExistingDigest: null,
       }),
     ).toMatchObject({ ok: true, storageNamespace: '.syzygy/local/' });
 
@@ -661,8 +983,10 @@ describe('REQ-orrery-map-surface-012: Typed speculative work estimates, exclusiv
         targetPath: '.syzygy/map/proposals/prop-arch-a.json',
         ownedRepositories: ['proj-m3'],
         storageScope: 'governed-map',
-        adoptionRef: 'A-524',
+        adoptionRef: 'A-522',
         actor: 'mcp-agent',
+        expectedExistingDigest: null,
+        actualExistingDigest: null,
       }),
     ).toMatchObject({ ok: true, storageNamespace: '.syzygy/map/' });
 
@@ -673,8 +997,10 @@ describe('REQ-orrery-map-surface-012: Typed speculative work estimates, exclusiv
         targetPath: '.syzygy/map/proposals/prop-arch-a.json',
         ownedRepositories: ['proj-m3'],
         storageScope: 'governed-map',
-        adoptionRef: 'A-524',
+        adoptionRef: 'A-522',
         actor: 'mcp-agent',
+        expectedExistingDigest: null,
+        actualExistingDigest: null,
       }),
     ).toMatchObject({ ok: false, status: 403, code: 'sec4-unowned-repo-refused', targetUnchanged: true });
   });
