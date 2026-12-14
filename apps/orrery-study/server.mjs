@@ -30,14 +30,30 @@ const VALID_LENSES = new Set(['architecture', 'maturity']);
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_STEPS = 100;
 
-function isLoopbackHost(hostHeader) {
+function isAllowedHost(hostHeader, tailnetHost) {
   if (!hostHeader) return false;
-  return /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/iu.test(hostHeader.trim());
+  const h = hostHeader.trim().toLowerCase();
+  if (/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(h)) return true;
+  if (tailnetHost) {
+    const bare = h.replace(/:\d+$/u, '');
+    if (bare === tailnetHost) return true;
+  }
+  return false;
 }
 
-function isAllowedOrigin(originHeader) {
+function isAllowedOrigin(originHeader, tailnetHost) {
   if (!originHeader) return true; // Non-browser curl/CLI/MCP calls omit Origin.
-  return /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/iu.test(originHeader.trim());
+  const o = originHeader.trim().toLowerCase();
+  if (/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(o)) return true;
+  if (tailnetHost) {
+    try {
+      const parsed = new URL(o);
+      if (parsed.protocol === 'https:' && parsed.hostname === tailnetHost) return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 function readBodyBounded(req, maxBytes = MAX_BODY_BYTES) {
@@ -82,6 +98,9 @@ function parseBoolParam(val, fallback) {
 export function createOrreryStudyServer(options = {}) {
   const snapshotPath = options.snapshotPath || resolve(__dirname, 'snapshots/ontological.json');
   const distDir = options.distDir || resolve(__dirname, 'dist');
+  const tailnetHost = (options.tailnetHost ?? process.env.ORRERY_TAILNET_HOST ?? '').trim().toLowerCase();
+  const rawBase = (options.basePath ?? process.env.ORRERY_BASE_PATH ?? '').trim().replace(/\/+$/u, '');
+  const basePath = rawBase && rawBase !== '/' ? (rawBase.startsWith('/') ? rawBase : `/${rawBase}`) : '';
   const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
 
   const presetIds = new Set(ONTOLOGICAL_PRESET_STORIES.map((s) => s.id));
@@ -128,18 +147,21 @@ export function createOrreryStudyServer(options = {}) {
 
   const server = createServer(async (req, res) => {
     try {
-      // SEC-1 DNS-rebinding & cross-origin guard.
-      if (!isLoopbackHost(req.headers.host)) {
-        sendJson(res, 403, { error: 'Forbidden host header (SEC-1 loopback only).' });
+      // SEC-1 DNS-rebinding & cross-origin guard (loopback + configured tailnet host only).
+      if (!isAllowedHost(req.headers.host, tailnetHost)) {
+        sendJson(res, 403, { error: 'Forbidden host header (SEC-1 loopback/tailnet only).' });
         return;
       }
-      if (!isAllowedOrigin(req.headers.origin)) {
+      if (!isAllowedOrigin(req.headers.origin, tailnetHost)) {
         sendJson(res, 403, { error: 'Forbidden cross-origin request (SEC-1).' });
         return;
       }
 
       const url = new URL(req.url || '/', `http://${req.headers.host}`);
-      const pathname = url.pathname;
+      let pathname = url.pathname;
+      if (basePath && (pathname === basePath || pathname.startsWith(`${basePath}/`))) {
+        pathname = pathname.slice(basePath.length) || '/';
+      }
       const method = (req.method || 'GET').toUpperCase();
 
       // Static UI shell (built by build-study.mjs).
@@ -149,9 +171,16 @@ export function createOrreryStudyServer(options = {}) {
           sendJson(res, 503, { error: 'Study UI not built yet. Run: node apps/orrery-study/build-study.mjs' });
           return;
         }
+        let html = readFileSync(htmlPath, 'utf8');
+        if (basePath) {
+          html = html
+            .replace('data-orrery-mode="live"', `data-orrery-mode="live" data-orrery-base="${basePath}"`)
+            .replace('href="/favicon.ico"', `href="${basePath}/favicon.ico"`)
+            .replace('src="/app.js"', `src="${basePath}/app.js"`);
+        }
         setSecurityHeaders(res, 'text/html; charset=utf-8');
         res.statusCode = 200;
-        res.end(readFileSync(htmlPath, 'utf8'));
+        res.end(html);
         return;
       }
 

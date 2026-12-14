@@ -83,10 +83,14 @@ class OrreryStudyApp {
     this.root = root;
     const domMode = document.documentElement.dataset.orreryMode;
     this.mode = domMode === "live" || window.__ORRERY_BOOTSTRAP__?.mode === "live" ? "live" : "offline";
+    this.basePath = (document.documentElement.dataset.orreryBase || "").replace(/\/+$/u, "");
   }
   async init() {
     if (this.mode === "live") {
-      const [snapRes, storiesRes] = await Promise.all([fetch("/api/snapshot"), fetch("/api/stories")]);
+      const [snapRes, storiesRes] = await Promise.all([
+        fetch(`${this.basePath}/api/snapshot`),
+        fetch(`${this.basePath}/api/stories`)
+      ]);
       this.snapshot = await snapRes.json();
       const storiesPayload = await storiesRes.json();
       this.stories = storiesPayload.stories.map((s) => s.input);
@@ -351,7 +355,7 @@ class OrreryStudyApp {
     this.activeStory = null;
     this.activeStoryStepIndex = null;
     if (this.mode === "live") {
-      void fetch("/api/stories/active", { method: "DELETE" }).catch(() => {
+      void fetch(`${this.basePath}/api/stories/active`, { method: "DELETE" }).catch(() => {
       });
     }
     this.renderAll();
@@ -380,7 +384,7 @@ class OrreryStudyApp {
       return;
     }
     if (this.mode === "live") {
-      const res = await fetch("/api/stories/shorthand", {
+      const res = await fetch(`${this.basePath}/api/stories/shorthand`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -415,7 +419,7 @@ class OrreryStudyApp {
     this.activateStory(stored, true);
   }
   connectSse() {
-    const es = new EventSource("/api/events");
+    const es = new EventSource(`${this.basePath}/api/events`);
     es.addEventListener("story", (ev) => {
       try {
         const data = JSON.parse(ev.data);
@@ -1109,7 +1113,7 @@ class OrreryStudyApp {
         </div>
       `;
     }
-    const origin = this.mode === "live" ? window.location.origin : "http://127.0.0.1:4173";
+    const origin = this.mode === "live" ? `${window.location.origin}${this.basePath}` : "http://127.0.0.1:4173";
     const curlExample = `curl -s -X POST "${origin}/api/stories/shorthand?title=Agent+Trace" \\
   -H "Content-Type: text/plain" \\
   --data-binary $'core/engine/src/engine.rs:584 # Engine::commit\\ncore/engine/src/commit.rs:328 # Inner::attempt_inner'`;
