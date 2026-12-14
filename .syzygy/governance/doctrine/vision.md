@@ -358,50 +358,59 @@ every roadmap must carry that as a named, sequenced item.
 
 ## Orrery — the 3D city vision
 
-Orrery projects a codebase — plus optional other resources, such as
-documentation — into a navigable, grid-like 3D city (in the spirit of
-*Cities: Skylines*) whose quantitative encodings can change completely per
-view and whose backend lets LLMs render guided stories directly inside the
-city.
+Orrery projects a codebase — plus optional non-code resources such as
+specifications and documentation — into a navigable, grid-like 3D city (in
+the spirit of *Cities: Skylines*) across space, commit history, and
+speculative futures, legended with plain literal engineering labels and
+directly drivable by LLMs.
 
-- **In the owner's words (2026-12-14):** "A visual way of projecting a
-  codebase (+ optional other resources e.g. docs) into a 3 dimensional,
-  navigable city, designed similar to Cities:Skylines. Grid-like. Within this
-  city we have several ways of expressing a quantitative measure: Height (of
-  city blocks), Color (i.e. heatmaps), Proximity (clusters of buildings for
-  similar purposes). These quantitative measures can be *different* for
-  different views, so the same codebase can have a completely different
-  building topology if I'm viewing 'Code Maturity' versus 'Lines of code'. This
-  UI needs to be a fully LLM-friendly backend, so LLMs can render 'stories'
-  inside a city: Highlighting how a particular function call propagates
-  between functions in imported modules by simply emitting a chain of
-  `file:line_number` calls, for example."
-- **Three quantitative visual channels** — every encoding legended under
-  VIS-7, with missing evidence rendered Unknown rather than zero or green
-  (VIS-2):
-  - **Height** — height of city blocks;
-  - **Color** — heatmaps and state or measure fills;
-  - **Proximity** — clusters of buildings grouped for similar purposes.
-- **View-dependent building topology:** the quantitative measures and spatial
-  clustering may differ across views, so the same codebase can take a
-  completely different building topology for *Code Maturity* versus *Lines of
-  code*. Each view remains deterministic for its identified snapshot and view
-  definition (VIS-7), and exact 2D/tabular equivalents stay available
-  (architecture.md).
-- **LLM-friendly story backend:** Orrery exposes an LLM-friendly backend so
-  LLMs can render guided **stories** directly inside the city — for example,
-  highlighting how a function call propagates between functions in imported
-  modules by emitting a chain of `file:line_number` references.
-  - **Spatial mapping vs interaction coordinates:** the spatial surface stays
-    mapped by capability (architecture.md), while the interaction and story
-    interface accepts `file:line_number` coordinates directly and resolves
-    them onto the city — because an agent working on a codebase cannot be
-    expected to know Syzygy's capability IDs or inferred capabilities.
-  - A story is a presentation overlay, not a status claim (VIS-6;
-    trust-and-evidence.md): emitted references resolve against the identified
-    source snapshot (VIS-7; unresolved references surface honestly), and
-    LLM-authored commentary or unverified inferred hops stay visibly marked
-    Inferred rather than Observed (VIS-1, VIS-2).
+- **Three quantitative visual channels, plain-labeled and legended (VIS-1,
+  VIS-2, VIS-3, VIS-7):** Height (block height), Color (heatmaps and state or
+  measure fills), and Proximity (purpose-based clusters). Every encoding and
+  relationship cue is legended using plain literal engineering labels, and
+  missing evidence renders Unknown rather than zero or green.
+- **View-dependent building topology:** quantitative measures and spatial
+  clustering may differ per view, so one codebase can take distinct building
+  topologies across views (for example, *Code Maturity* versus *Lines of
+  code*). Each view is deterministic for its identified evaluation (source
+  snapshot and as-of instant) and view definition (VIS-7), with co-equal
+  2D/tabular equivalents (architecture.md).
+- **Deterministic capability-mapping rules:** authoritative mapping of code
+  (and optional resources) onto a project's declared capabilities belongs to
+  the deterministic observation layer — expressed as reusable declared rules,
+  never ad-hoc LLM inference (inferred suggestions may draft candidate rules
+  or annotate visibly Inferred, never anchor placement) — while unmapped code
+  renders visibly Unknown (VIS-2, VIS-7, v1.md). Any completeness bar for
+  declared mapping rules is a contract or policy concern (VIS-4), never a
+  reason to hide unmapped code or block observation of partially declared
+  projects.
+- **LLM-friendly `file:line_number` stories grounded in source:** the home
+  surface stays mapped by declared capability (architecture.md), while human
+  and agent interfaces accept `file:line_number` coordinates directly and
+  resolve them onto the city. Guided stories highlight call or data
+  propagation, ground resolved steps in SEC-5-screened source context, surface
+  out-of-snapshot or missing references visibly unresolved, and keep LLM
+  commentary and unbacked LLM-supplied (inferred) hops visibly marked Inferred
+  with provenance as presentation overlays, never status claims (VIS-1, VIS-2,
+  VIS-6, VIS-7).
+- **Speculative work overlays:** Orrery exposes a machine-addressable
+  estimation interface so LLMs and tools can project proposed or estimated
+  in-progress work as visibly distinct, non-solid **Inferred** overlays with
+  explicit provenance alongside or atop observed structures. Estimates never
+  render solid or green, never establish status claims, never alter observed
+  counts, never anchor home geography, never substitute for authoritative
+  work-scheduler execution state, and obey VIS-6 (either ephemeral session
+  presentation state under VIS-6(a) or committed governed proposals in
+  `.syzygy/**` under VIS-5 and SEC-4).
+- **Deterministic commit history and timepoint comparison:** historical
+  projections run deterministically (VIS-7), never silently downsample commit
+  history (any scope narrowing is an explicitly declared scope per
+  Performance), maintain spatial continuity across an explicitly declared
+  historical range or layout baseline as an explicit projection input without
+  altering any single-snapshot observation record or violating single-snapshot
+  determinism (architecture.md), mark historical states visibly non-current
+  and superseded (VIS-2; trust-and-evidence.md), surface commit provenance,
+  and visually distinguish changes between timepoints.
 
 ## Success — and what failure would look like
 
