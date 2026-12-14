@@ -691,6 +691,8 @@ export type CoordinateResolutionStatus =
 
 export interface CoordinateResolution {
   readonly status: CoordinateResolutionStatus;
+  readonly snapshotRevision?: string;
+  readonly asOfInstant?: string;
   readonly ref: ParsedSourceRef | null;
   readonly buildingId: string | null;
   readonly districtId: string | null;
@@ -762,7 +764,25 @@ export interface RenderedStoryEdge {
   /** Strict epistemic label for the hop claim (file-import does not fabricate a verified runtime/symbol call). */
   readonly epistemicLabel: EpistemicLabel;
   readonly fileImportObserved: boolean;
+  /** Explicitly separates static/inferred story hops from unmeasured runtime execution traces (REQ-010 S2). */
+  readonly runtimeFlowStatus: 'unmeasured-runtime-flow';
   readonly legendNote: string;
+}
+
+export interface StoryTabularRow {
+  readonly stepIndex: number;
+  readonly stepId: string;
+  readonly ref: string;
+  readonly label: string;
+  readonly resolutionStatus: CoordinateResolutionStatus;
+  readonly buildingId: string | null;
+  readonly districtLabel: string | null;
+  readonly anchorEpistemic: EpistemicLabel;
+  readonly incomingEdgeBasis: StoryEdgeBasis | null;
+  readonly incomingEdgeEpistemic: EpistemicLabel | null;
+  readonly runtimeFlowStatus: 'unmeasured-runtime-flow' | null;
+  readonly note: string | null;
+  readonly commentaryEpistemic: 'inferred' | null;
 }
 
 export interface RenderedStory {
@@ -775,11 +795,15 @@ export interface RenderedStory {
     readonly overlayClass: 'non-authoritative-story-overlay';
     readonly epistemicNote: string;
   };
+  readonly personalHighlightLegend: string;
+  readonly altersObservedTruth: false;
   readonly viewId: ViewId;
   readonly snapshotRevision: string;
+  readonly baseEvaluationId: string;
   readonly revisionSkewWarning: string | null;
   readonly steps: readonly RenderedStoryStep[];
   readonly edges: readonly RenderedStoryEdge[];
+  readonly tabularRows: readonly StoryTabularRow[];
   readonly resolvedStepCount: number;
   readonly unresolvedStepCount: number;
   readonly observedEdgeCount: number;
@@ -799,6 +823,8 @@ export interface ProposedWorkItemInput {
   readonly label?: string;
   readonly nearPath?: string;
   readonly workState?: ProposalWorkState;
+  /** Alias for workState (`"proposed" | "in-progress"`, REQ-orrery-map-surface-012 S1). */
+  readonly statusTag?: ProposalWorkState;
   readonly estimatedLines?: number;
   readonly estimatedDeltaLines?: number;
   readonly estimatedFiles?: number;
@@ -813,6 +839,8 @@ export interface ProposedWorkInput {
   readonly title: string;
   readonly summary?: string;
   readonly workState?: ProposalWorkState;
+  /** Alias for workState (`"proposed" | "in-progress"`, REQ-orrery-map-surface-012 S1). */
+  readonly statusTag?: ProposalWorkState;
   readonly exclusivityGroup?: string;
   readonly author?: string;
   readonly model?: string;
@@ -871,12 +899,37 @@ export interface ProposedEstimatedLink {
   readonly epistemicLabel: 'inferred';
 }
 
+export interface ProposalTabularRow {
+  readonly rowKind: 'hollow-building' | 'wireframe-district';
+  readonly id: string;
+  readonly itemKind: ProposalItemKind | 'wireframe-district';
+  readonly pathOrCapability: string;
+  readonly label: string;
+  readonly statusTag: ProposalWorkState;
+  readonly placementStatus: 'placed' | 'unresolved-target' | 'wireframe-district';
+  readonly epistemicLabel: 'inferred';
+  readonly rendersSolid: false;
+  readonly baseEvaluationId: string;
+  readonly author: string;
+  readonly model: string | null;
+  readonly estimatedLines: number | null;
+  readonly estimatedDeltaLines: number | null;
+  readonly detail: string;
+}
+
 export interface RenderedProposal {
   readonly id: string;
   readonly title: string;
   readonly summary: string | null;
+  readonly scenarioContext: 'proposed';
+  readonly baseEvaluationId: string;
   readonly workState: ProposalWorkState;
   readonly exclusivityGroup: string | null;
+  readonly altersObservedTruth: false;
+  readonly anchorsHomeGeography: false;
+  readonly mutatesExecutionState: false;
+  readonly rendersSolid: false;
+  readonly allowedGreen: false;
   readonly provenance: {
     readonly author: string;
     readonly model: string | null;
@@ -891,6 +944,7 @@ export interface RenderedProposal {
   readonly wireframeDistricts: readonly ProposedWireframeDistrict[];
   readonly hollowBuildings: readonly ProposedHollowBuilding[];
   readonly estimatedLinks: readonly ProposedEstimatedLink[];
+  readonly tabularRows: readonly ProposalTabularRow[];
   readonly summaryStats: {
     readonly totalItems: number;
     readonly placedHollowBuildings: number;
@@ -920,10 +974,12 @@ export interface DomainClassifierRule {
 }
 
 export interface DomainClassifierSpec {
-  readonly schemaVersion: 'orrery-domain-classifier/1.0';
+  readonly schemaVersion: 'orrery-domain-classifier/1.0' | 'map-classifier-rules/1.0';
   readonly id: string;
   readonly name: string;
   readonly kind: 'deterministic-rules' | 'ad-hoc-per-commit';
+  readonly version?: string;
+  readonly adoptionRef?: string;
   readonly author?: string;
   readonly sourceFile?: string;
   readonly minClassificationBar?: number;

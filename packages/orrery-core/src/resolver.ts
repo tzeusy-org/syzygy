@@ -132,11 +132,16 @@ export function resolveSourceCoordinate(
   projection: CityProjection,
   rawRef: string,
 ): CoordinateResolution {
+  const evalMeta = {
+    snapshotRevision: snapshot.evaluation.snapshotRevision,
+    asOfInstant: snapshot.evaluation.asOfInstant,
+  };
   // SEC-5 fail-closed check on unclassifiable bytes or secret content before parsing/echoing rawRef.
   const unclass = detectUnclassifiableContent(rawRef);
   if (unclass.unclassifiable) {
     return {
       status: 'secret-excluded',
+      ...evalMeta,
       ref: null,
       buildingId: null,
       districtId: null,
@@ -159,6 +164,7 @@ export function resolveSourceCoordinate(
     const withheld = isDigestSecret || !screened.ok;
     return {
       status: withheld ? 'secret-excluded' : 'invalid-reference',
+      ...evalMeta,
       ref: null,
       buildingId: null,
       districtId: null,
@@ -179,6 +185,7 @@ export function resolveSourceCoordinate(
   if (isSecretExcludedPath(parsed.path, snapshot) || !screenTextFailClosed(parsed.path).ok) {
     return {
       status: 'secret-excluded',
+      ...evalMeta,
       ref: null,
       buildingId: null,
       districtId: null,
@@ -198,6 +205,7 @@ export function resolveSourceCoordinate(
     const suggestions = suggestNonSecretPaths(snapshot, parsed.path);
     return {
       status: 'unresolved-path',
+      ...evalMeta,
       ref: parsed,
       buildingId: null,
       districtId: null,
@@ -221,6 +229,7 @@ export function resolveSourceCoordinate(
       // V4 fix: never let unmeasured lineCount pass line-range validation silently (VIS-2).
       return {
         status: 'unresolved-line-unmeasured',
+        ...evalMeta,
         ref: parsed,
         buildingId: null,
         districtId: null,
@@ -238,6 +247,7 @@ export function resolveSourceCoordinate(
     if (maxLine > file.lineCount) {
       return {
         status: 'unresolved-line-out-of-range',
+        ...evalMeta,
         ref: parsed,
         buildingId: null,
         districtId: null,
@@ -263,6 +273,7 @@ export function resolveSourceCoordinate(
           : 'includeDocs';
     return {
       status: 'excluded-by-filter',
+      ...evalMeta,
       ref: parsed,
       buildingId: null,
       districtId: null,
@@ -284,6 +295,7 @@ export function resolveSourceCoordinate(
 
   return {
     status: 'resolved',
+    ...evalMeta,
     ref: parsed,
     buildingId: building.id,
     districtId: building.districtId,
@@ -294,6 +306,40 @@ export function resolveSourceCoordinate(
     coordinates: { x: building.x, z: building.z, height: building.height },
     lineCount: file.lineCount,
     lineRatio,
-    detail: `Resolved ${parsed.path}${parsed.line !== null ? `:${parsed.line}` : ''} -> ${building.districtLabel} (${building.placementKind}).`,
+    detail: `Resolved ${parsed.path}${parsed.line !== null ? `:${parsed.line}${parsed.endLine !== null ? `-${parsed.endLine}` : ''}` : ''} -> ${building.districtLabel} (${building.placementKind}) at ${snapshot.evaluation.snapshotRevision}.`,
   };
+}
+
+/**
+ * Snapshot-bound historical evaluation lookup (REQ-orrery-map-surface-010 S1):
+ * resolves coordinates strictly against the explicitly selected evaluation's
+ * snapshot and NEVER silently snaps to HEAD or a neighboring revision.
+ */
+export function resolveSourceCoordinateAtEvaluation(
+  snapshotsByRevision: ReadonlyMap<string, OrrerySnapshot>,
+  targetRevision: string,
+  projectForSnapshot: (snap: OrrerySnapshot) => CityProjection,
+  rawRef: string,
+): CoordinateResolution {
+  const snap = snapshotsByRevision.get(targetRevision);
+  if (!snap) {
+    const safeRev = screenTextFailClosed(targetRevision).ok ? targetRevision : '[SEC-5 withheld]';
+    return {
+      status: 'unresolved-path',
+      snapshotRevision: safeRev,
+      ref: null,
+      buildingId: null,
+      districtId: null,
+      districtLabel: null,
+      resourceKind: null,
+      placementKind: null,
+      capabilityIds: [],
+      coordinates: null,
+      lineCount: null,
+      lineRatio: null,
+      detail: `Selected evaluation snapshot "${safeRev}" not found; refusing silent fallback to HEAD (RFC9-53).`,
+    };
+  }
+  const proj = projectForSnapshot(snap);
+  return resolveSourceCoordinate(snap, proj, rawRef);
 }

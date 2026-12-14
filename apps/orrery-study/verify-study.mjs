@@ -18,8 +18,20 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-async function verifyApi(baseUrl) {
-  const health = await (await fetch(`${baseUrl}/api/health`)).json();
+async function verifyApi(baseUrl, authToken) {
+  const authHeaders = { Authorization: `Bearer ${authToken}` };
+  const authedFetch = (path, init = {}) =>
+    fetch(`${baseUrl}${path}`, { ...init, headers: { ...authHeaders, ...(init.headers || {}) } });
+
+  // Verify SEC-1 unauthenticated machine refusal (RFC5-4/5) & cross-origin rejection BEFORE authenticated checks!
+  const unauthResolve = await fetch(`${baseUrl}/api/resolve?ref=core/engine/src/commit.rs:382`);
+  assert.equal(unauthResolve.status, 401, 'Unauthenticated machine/MCP request must fail closed with 401');
+  const unauthMutate = await fetch(`${baseUrl}/api/stories/shorthand`, { method: 'POST', body: 'core/engine/src/commit.rs:1' });
+  assert.equal(unauthMutate.status, 401, 'Missing-Origin mutating request without auth must fail closed with 401');
+  const badOrigin = await fetch(`${baseUrl}/api/health`, { headers: { Origin: 'https://evil.example' } });
+  assert.equal(badOrigin.status, 403, 'Cross-origin request must fail closed with 403');
+
+  const health = await (await authedFetch('/api/health')).json();
   assert.equal(health.ok, true);
   assert.equal(health.projectId, 'ontological');
   assert.equal(health.snapshotRevision, '2c6711f2a7b8');
@@ -27,7 +39,7 @@ async function verifyApi(baseUrl) {
   // Verify all 5 view projections serve cleanly via HTTP.
   const coordsByView = {};
   for (const viewId of ['home-capability', 'lines-of-code', 'code-maturity', 'dependency-cluster', 'directory-anatomy']) {
-    const proj = await (await fetch(`${baseUrl}/api/views/${viewId}`)).json();
+    const proj = await (await authedFetch(`/api/views/${viewId}`)).json();
     assert.equal(proj.viewId, viewId);
     assert.equal(proj.buildings.length, proj.tableRows.length, `RFC9-46 parity on ${viewId}`);
     const commitB = proj.buildings.find((b) => b.path === 'core/engine/src/commit.rs');
@@ -37,60 +49,65 @@ async function verifyApi(baseUrl) {
   assert.notDeepEqual(coordsByView['lines-of-code'], coordsByView['code-maturity'], 'LOC vs Maturity must differ');
   assert.notDeepEqual(coordsByView['home-capability'], coordsByView['lines-of-code'], 'Home vs LOC must differ');
 
-  // Verify RFC9-53 file:line_number resolver across all statuses.
-  const okRes = await (await fetch(`${baseUrl}/api/resolve?ref=core/engine/src/commit.rs:382`)).json();
+  // Verify RFC9-53 file:line_number & file:start-end resolver across all statuses.
+  const okRes = await (await authedFetch('/api/resolve?ref=core/engine/src/commit.rs:382')).json();
   assert.equal(okRes.resolution.status, 'resolved');
   assert.equal(okRes.resolution.districtLabel, 'Shared Infrastructure');
 
-  const oorRes = await (await fetch(`${baseUrl}/api/resolve?ref=core/projection/src/projection.rs:995`)).json();
+  const rangeRes = await (await authedFetch('/api/resolve?ref=core/engine/src/commit.rs:380-390')).json();
+  assert.equal(rangeRes.resolution.status, 'resolved');
+  assert.equal(rangeRes.resolution.ref.endLine, 390);
+
+  const oorRes = await (await authedFetch('/api/resolve?ref=core/projection/src/projection.rs:995')).json();
   assert.equal(oorRes.resolution.status, 'unresolved-line-out-of-range');
   assert.equal(oorRes.resolution.lineCount, 918);
 
-  const missingRes = await (await fetch(`${baseUrl}/api/resolve?ref=engine/src/commit.rs:10`)).json();
+  const missingRes = await (await authedFetch('/api/resolve?ref=engine/src/commit.rs:10')).json();
   assert.equal(missingRes.resolution.status, 'unresolved-path');
   assert.ok(missingRes.resolution.suggestions?.includes('core/engine/src/commit.rs'));
 
-  const secretRes = await (await fetch(`${baseUrl}/api/resolve?ref=.env:1`)).json();
+  const secretRes = await (await authedFetch('/api/resolve?ref=.env:1')).json();
   assert.equal(secretRes.resolution.status, 'secret-excluded');
 
-  // Verify SEC-5 / RFC9-29 screened source-excerpt endpoint + enclosing function detection.
-  const srcRes = await fetch(`${baseUrl}/api/source?path=core/engine/src/commit.rs&line=382`);
+  // Verify SEC-5 / RFC9-29 screened source-excerpt endpoint + enclosing function detection + line range.
+  const srcRes = await authedFetch('/api/source?path=core/engine/src/commit.rs&line=382&endLine=388');
   assert.equal(srcRes.status, 200);
   const srcJson = await srcRes.json();
   assert.equal(srcJson.language, 'rust');
   assert.equal(srcJson.highlightLine, 382);
+  assert.equal(srcJson.highlightEndLine, 388);
   assert.equal(srcJson.enclosingSymbol, 'attempt_inner');
   assert.ok(srcJson.fnStartLine <= 382 && srcJson.fnEndLine >= 382, 'Enclosing function must cover target line 382');
   assert.ok(srcJson.lines.length >= 30, 'Scrollable snippet should contain generous surrounding function lines');
 
-  const secSrcRes = await fetch(`${baseUrl}/api/source?path=.env&line=1`);
+  const secSrcRes = await authedFetch('/api/source?path=.env&line=1');
   assert.equal(secSrcRes.status, 403, 'SEC-5 secret-excluded path must fail closed with 403');
 
   // Verify persistent annotations endpoint.
-  const annPost = await fetch(`${baseUrl}/api/annotations`, {
+  const annPost = await authedFetch('/api/annotations', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ref: 'core/engine/src/commit.rs:382', text: 'Constructs Event before WAL append.', author: 'verify-bot' }),
   });
   assert.equal(annPost.status, 201);
-  const annGet = await (await fetch(`${baseUrl}/api/annotations`)).json();
+  const annGet = await (await authedFetch('/api/annotations')).json();
   assert.equal(annGet.annotations['core/engine/src/commit.rs:382']?.length, 1);
 
   // Verify MCP tool schema endpoint, Classification Bar Gate, & Proposal REST API.
-  const mcpManifest = await (await fetch(`${baseUrl}/api/mcp/tools`)).json();
+  const mcpManifest = await (await authedFetch('/api/mcp/tools')).json();
   assert.equal(mcpManifest.server.name, 'syzygy-orrery');
   assert.ok(mcpManifest.tools.some((t) => t.name === 'orrery_render_proposed_work'));
   assert.ok(mcpManifest.tools.some((t) => t.name === 'orrery_submit_domain_classifier'));
-  const propList = await (await fetch(`${baseUrl}/api/proposals`)).json();
+  const propList = await (await authedFetch('/api/proposals')).json();
   assert.ok(propList.proposals.length >= 2, 'Expected 2 preset proposals');
 
   // Verify default deterministic classifier passes >= 90% bar (107/112 = 95.5%), and below-bar submissions fail closed (422)!
-  const clsStatus = await (await fetch(`${baseUrl}/api/classifier`)).json();
+  const clsStatus = await (await authedFetch('/api/classifier')).json();
   assert.equal(clsStatus.minClassificationBar, 0.9);
   assert.equal(clsStatus.coverage.meetsBar, true);
   assert.ok(clsStatus.coverage.coverageRatio >= 0.95, `Expected >=95% deterministic coverage, got ${clsStatus.coverage.coverageRatio}`);
 
-  const weakCls = await fetch(`${baseUrl}/api/classifier`, {
+  const weakCls = await authedFetch('/api/classifier', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -106,15 +123,30 @@ async function verifyApi(baseUrl) {
   assert.ok(weakBody.guidance.includes('deterministic rule-based classifier'));
   assert.ok(weakBody.starterRuleSuggestions.length > 0);
 
-  // Verify below-bar snapshot submission fails closed with 422 as well.
-  const weakSnapRes = await fetch(`${baseUrl}/api/snapshots`, {
+  // Verify VIS-4 adoption gate on PUT /api/settings/classification-bar (REQ-011 S3).
+  const unadoptedBar = await authedFetch('/api/settings/classification-bar', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ minBar: 0.75 }),
+  });
+  assert.equal(unadoptedBar.status, 403, 'Unadopted coverage-bar update must fail closed with 403');
+
+  // Verify RFC9-45 / REQ-011 S2: partial/undeclared snapshot WITHOUT classifier observes cleanly (201), never blocked by 422!
+  // Save original RAW (unclassified) snapshot first so subsequent classifier & browser checks see rawSnapshot accurately!
+  await authedFetch('/api/classifier', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'header-only' }),
+  });
+  const origRawSnap = await (await authedFetch('/api/snapshot')).json();
+  const partialSnapRes = await authedFetch('/api/snapshots', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       snapshot: {
-        schemaVersion: 'orrery-snapshot/1.0',
-        projectId: 'weak-proj',
-        projectName: 'Weak Proj',
+        schemaVersion: 'map-snapshot/1.0',
+        projectId: 'partial-proj',
+        projectName: 'Partial Proj',
         selfObservation: false,
         evaluation: { snapshotRevision: 'abc1234', capturedAt: '2026-12-14T00:00:00Z', asOfInstant: '2026-12-14T00:00:00Z', sourceLabel: 'test', freshness: 'fresh' },
         capabilities: [{ id: 'core', name: 'Core', declaredBy: 'spec.md' }],
@@ -126,11 +158,18 @@ async function verifyApi(baseUrl) {
       },
     }),
   });
-  assert.equal(weakSnapRes.status, 422, 'Snapshot with 50% classified code must fail closed below 90% bar');
-
-  // Verify SEC-1 cross-origin rejection.
-  const badOrigin = await fetch(`${baseUrl}/api/health`, { headers: { Origin: 'https://evil.example' } });
-  assert.equal(badOrigin.status, 403);
+  assert.equal(partialSnapRes.status, 201, 'Partial/undeclared snapshot without classifier must observe cleanly (RFC9-45)');
+  // Restore original raw ontological snapshot & default rules for subsequent classifier & browser checks!
+  await authedFetch('/api/snapshots', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ snapshot: origRawSnap }),
+  });
+  await authedFetch('/api/classifier', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'default-rules' }),
+  });
 
   return coordsByView;
 }
@@ -138,9 +177,9 @@ async function verifyApi(baseUrl) {
 /**
  * End-to-end stdio JSON-RPC 2.0 test against apps/orrery-study/mcp-server.mjs.
  */
-async function verifyMcpStdio(baseUrl) {
+async function verifyMcpStdio(baseUrl, authToken) {
   const child = spawn(process.execPath, [resolve(__dirname, 'mcp-server.mjs')], {
-    env: { ...process.env, ORRERY_SERVER_URL: baseUrl },
+    env: { ...process.env, ORRERY_SERVER_URL: baseUrl, ORRERY_AUTH_TOKEN: authToken },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   let buf = '';
@@ -247,7 +286,7 @@ async function main() {
   const screenshots = [];
 
   try {
-    const apiCoords = await verifyApi(baseUrl);
+    const apiCoords = await verifyApi(baseUrl, server.authToken);
 
     // --- 1. Live Desktop Session (1440x900) ---
     const page = await browser.newPage();
@@ -394,7 +433,7 @@ async function main() {
     await sleep(500);
 
     // Test MCP Stdio -> Live SSE Hollow Wireframe Outlines Push + Preset Hollow Outlines (Light & Dark)!
-    const mcpRes = await verifyMcpStdio(baseUrl);
+    const mcpRes = await verifyMcpStdio(baseUrl, server.authToken);
     await sleep(450);
     const stMcpProp = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
     assert.equal(stMcpProp.activeProposalTitle, 'MCP Stdio Live Hollow Estimate');
@@ -531,10 +570,13 @@ async function main() {
     await page.evaluate(`document.getElementById('toggle-theme').click()`);
     await sleep(200);
 
-    // LIVE LLM SSE PUSH TEST: External curl/agent POSTs Flow 3 shorthand to loopback server; browser updates live!
+    // LIVE LLM SSE PUSH TEST: External curl/agent POSTs Flow 3 shorthand to loopback server with Bearer auth; browser updates live!
     const ssePost = await fetch(`${baseUrl}/api/stories/shorthand?title=Live+SSE+Agent+Story&model=claude-agent`, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
+      headers: {
+        'Content-Type': 'text/plain',
+        Authorization: `Bearer ${server.authToken}`,
+      },
       body: [
         '1. core/engine/src/engine.rs:621 # Engine::submit admits command',
         '2. core/engine/src/commit.rs:319 # Inner::commit settles holds',

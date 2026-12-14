@@ -176,7 +176,7 @@ export class SourceExcerptProvider {
     }
   }
 
-  getExcerpt(rawPath, lineInput, revOverride) {
+  getExcerpt(rawPath, lineInput, revOverride, endLineInput) {
     const normalized = normalizeRepoPath(rawPath || '');
     if (!normalized) {
       return { ok: false, status: 400, error: 'Invalid repository path.' };
@@ -198,16 +198,25 @@ export class SourceExcerptProvider {
 
     const totalLines = lines.length;
     const requestedLine = Number.isFinite(lineInput) && lineInput >= 1 ? Math.floor(lineInput) : 1;
-    const outOfRange = requestedLine > totalLines;
+    const requestedEndLine =
+      endLineInput !== undefined && endLineInput !== null && Number.isFinite(endLineInput) && endLineInput >= 1
+        ? Math.floor(endLineInput)
+        : null;
+    if (requestedEndLine !== null && requestedEndLine < requestedLine) {
+      return { ok: false, status: 400, error: 'Invalid line range: endLine must be >= line.' };
+    }
+    const effectiveEnd = requestedEndLine ?? requestedLine;
+    const outOfRange = requestedLine > totalLines || effectiveEnd > totalLines;
     const highlightLine = outOfRange ? null : requestedLine;
+    const highlightEndLine = outOfRange ? null : effectiveEnd;
     const anchorLine = outOfRange ? totalLines : requestedLine;
     const language = languageForPath(normalized);
     const { fnStartLine, fnEndLine, enclosingSymbol } = detectEnclosingFunction(lines, anchorLine, language);
 
-    // Return a generous scrollable window (~120 lines max) centered around the enclosing function & target line.
+    // Return a generous scrollable window (~120 lines max) centered around the enclosing function & target line/range.
     const MAX_WINDOW = 120;
     let startLine = Math.max(1, Math.min(fnStartLine - 4, anchorLine - 20));
-    let endLine = Math.min(totalLines, Math.max(fnEndLine + 4, anchorLine + 28));
+    let endLine = Math.min(totalLines, Math.max(fnEndLine + 4, (highlightEndLine ?? anchorLine) + 28));
     if (endLine - startLine + 1 > MAX_WINDOW) {
       startLine = Math.max(1, anchorLine - 36);
       endLine = Math.min(totalLines, startLine + MAX_WINDOW - 1);
@@ -227,7 +236,9 @@ export class SourceExcerptProvider {
         language,
         totalLines,
         requestedLine,
+        requestedEndLine,
         highlightLine,
+        highlightEndLine,
         outOfRange,
         fnStartLine,
         fnEndLine,

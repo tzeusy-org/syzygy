@@ -111,10 +111,23 @@ export function validateDomainClassifierSpec(
     return { ok: false, error: 'Domain classifier exceeds maximum of 250 rules (use pathGlob/pathPrefix/crateOrGroup rules instead of per-file lists).' };
   }
 
-  const kind: DomainClassifierSpec['kind'] = obj.kind === 'ad-hoc-per-commit' ? 'ad-hoc-per-commit' : 'deterministic-rules';
+  if (obj.kind === 'ad-hoc-per-commit') {
+    return {
+      ok: false,
+      error: `RFC9-55 fail-closed: kind "ad-hoc-per-commit" is refused. ${DETERMINISTIC_CLASSIFIER_GUIDANCE}`,
+    };
+  }
+  const kind: DomainClassifierSpec['kind'] = 'deterministic-rules';
   const warnings: string[] = [];
-  if (kind === 'ad-hoc-per-commit') {
-    warnings.push(`Ad-hoc per-commit classification discouraged: ${DETERMINISTIC_CLASSIFIER_GUIDANCE}`);
+  const version = typeof obj.version === 'string' && obj.version.trim() !== '' ? obj.version.trim() : undefined;
+  const adoptionRef = typeof obj.adoptionRef === 'string' && obj.adoptionRef.trim() !== '' ? obj.adoptionRef.trim() : undefined;
+  const author = typeof obj.author === 'string' && obj.author.trim() !== '' ? obj.author.trim() : undefined;
+  const sourceFile = typeof obj.sourceFile === 'string' && obj.sourceFile.trim() !== '' ? obj.sourceFile.trim() : undefined;
+
+  for (const field of [id, name, version, adoptionRef, author, sourceFile]) {
+    if (field !== undefined && !screenTextFailClosed(field).ok) {
+      return { ok: false, error: 'SEC-5 fail-closed: classifier metadata contains secret or unclassifiable text.' };
+    }
   }
 
   const rules: DomainClassifierRule[] = [];
@@ -194,12 +207,14 @@ export function validateDomainClassifierSpec(
   return {
     ok: true,
     spec: {
-      schemaVersion: 'orrery-domain-classifier/1.0',
+      schemaVersion: obj.schemaVersion === 'map-classifier-rules/1.0' ? 'map-classifier-rules/1.0' : 'orrery-domain-classifier/1.0',
       id,
       name,
       kind,
-      ...(typeof obj.author === 'string' && obj.author.trim() !== '' ? { author: obj.author.trim() } : {}),
-      ...(typeof obj.sourceFile === 'string' && obj.sourceFile.trim() !== '' ? { sourceFile: obj.sourceFile.trim() } : {}),
+      ...(version !== undefined ? { version } : {}),
+      ...(adoptionRef !== undefined ? { adoptionRef } : {}),
+      ...(author !== undefined ? { author } : {}),
+      ...(sourceFile !== undefined ? { sourceFile } : {}),
       ...(minBar !== undefined ? { minClassificationBar: minBar } : {}),
       rules,
     },
@@ -322,7 +337,16 @@ export function applyDeterministicClassifier(
 
   const warnings: string[] = [];
   if (spec.kind === 'ad-hoc-per-commit') {
-    warnings.push(`Ad-hoc per-commit classification submitted; ${DETERMINISTIC_CLASSIFIER_GUIDANCE}`);
+    const baseCoverage = evaluateClassificationCoverage(snapshot, effectiveMinBar);
+    return {
+      ok: false,
+      snapshot,
+      coverage: baseCoverage,
+      warnings: [`RFC9-55 fail-closed: ad-hoc-per-commit refused; ${DETERMINISTIC_CLASSIFIER_GUIDANCE}`],
+      error: `RFC9-55 fail-closed: kind "ad-hoc-per-commit" is refused. ${DETERMINISTIC_CLASSIFIER_GUIDANCE}`,
+      guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
+      starterRuleSuggestions: suggestStarterRulesForGaps(baseCoverage),
+    };
   }
 
   // Flag any rule targeting an unknown capability slug immediately (SEC-5 screened).
@@ -336,10 +360,12 @@ export function applyDeterministicClassifier(
     }
   }
 
-  const nextFiles: OrrerySnapshotFile[] = snapshot.files.map((file) => {
-    if (file.resourceKind !== 'code' || isSecretExcludedPath(file.path, snapshot) || !screenTextFailClosed(file.path).ok) {
-      return file;
-    }
+  const nextFiles: OrrerySnapshotFile[] = snapshot.files
+    .filter((file) => !isSecretExcludedPath(file.path, snapshot) && screenTextFailClosed(file.path).ok)
+    .map((file) => {
+      if (file.resourceKind !== 'code') {
+        return file;
+      }
     const existingValidCaps = file.capabilityIds.filter((id) => declaredCaps.has(id));
     for (const rule of spec.rules) {
       if (existingValidCaps.length > 0 && rule.overrideExisting !== true) {
@@ -353,12 +379,10 @@ export function applyDeterministicClassifier(
         rule.overrideExisting === true
           ? [...new Set(validRuleCaps)].sort(cmp)
           : [...new Set([...existingValidCaps, ...validRuleCaps])].sort(cmp);
+      // RFC9-20: NEVER silently inject 'shared-infrastructure' on multi-cap rules;
+      // without an explicit placement, multi-cap files honestly surface as placement-undeclared!
       const nextPlacements =
-        rule.placement !== undefined
-          ? [rule.placement]
-          : mergedCaps.length > 1
-            ? (file.declaredPlacements ?? ['shared-infrastructure'])
-            : file.declaredPlacements;
+        rule.placement !== undefined ? [rule.placement] : file.declaredPlacements;
 
       return {
         ...file,
@@ -403,4 +427,65 @@ export function applyDeterministicClassifier(
     coverage,
     warnings,
   };
+}
+
+export interface ClassifierDiagnosticTabularRow {
+  readonly rowKind: 'coverage-summary' | 'unclassified-group';
+  readonly group: string;
+  readonly classifiedCodeFiles: number | null;
+  readonly unclassifiedCodeFiles: number;
+  readonly totalCodeFiles: number | null;
+  readonly coverageRatio: number | null;
+  readonly minBar: number;
+  readonly meetsBar: boolean;
+  readonly classifierId: string | null;
+  readonly classifierVersion: string | null;
+  readonly adoptionRef: string | null;
+  readonly samplePaths: readonly string[];
+}
+
+/**
+ * Co-equal tabular/machine rows for classifier coverage & unmapped directory
+ * diagnostics (REQ-orrery-map-surface-011 S1, RFC9-46, SEC-5 screened).
+ */
+export function buildClassifierTabularRows(
+  coverage: ClassificationCoverageReport,
+  spec?: DomainClassifierSpec | null,
+): readonly ClassifierDiagnosticTabularRow[] {
+  const safeVersion = spec?.version && screenTextFailClosed(spec.version).ok ? spec.version : null;
+  const safeAdoption = spec?.adoptionRef && screenTextFailClosed(spec.adoptionRef).ok ? spec.adoptionRef : null;
+  const rows: ClassifierDiagnosticTabularRow[] = [
+    {
+      rowKind: 'coverage-summary',
+      group: '(in-scope code summary)',
+      classifiedCodeFiles: coverage.classifiedCodeFiles,
+      unclassifiedCodeFiles: coverage.unclassifiedCodeFiles,
+      totalCodeFiles: coverage.totalCodeFiles,
+      coverageRatio: coverage.coverageRatio,
+      minBar: coverage.minBar,
+      meetsBar: coverage.meetsBar,
+      classifierId: coverage.classifierId,
+      classifierVersion: safeVersion,
+      adoptionRef: safeAdoption,
+      samplePaths: [],
+    },
+  ];
+  for (const gap of coverage.unclassifiedByGroup) {
+    if (!screenTextFailClosed(gap.group).ok) continue;
+    rows.push({
+      rowKind: 'unclassified-group',
+      group: gap.group,
+      classifiedCodeFiles: null,
+      unclassifiedCodeFiles: gap.count,
+      totalCodeFiles: null,
+      coverageRatio: null,
+      minBar: coverage.minBar,
+      meetsBar: coverage.meetsBar,
+      classifierId: coverage.classifierId,
+      classifierVersion: safeVersion,
+      adoptionRef: safeAdoption,
+      samplePaths: gap.samplePaths.filter((p) => screenTextFailClosed(p).ok),
+    });
+  }
+  return rows;
 }

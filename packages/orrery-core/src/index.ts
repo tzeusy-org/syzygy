@@ -1,6 +1,7 @@
 export * from './types.js';
 export * from './hash.js';
 export * from './sec5-screen.js';
+export * from './boundaries.js';
 export * from './role-encodings.js';
 export * from './label-audit.js';
 export * from './registry.js';

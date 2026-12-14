@@ -6,23 +6,35 @@
  * accepts zero-friction `file:line_number` chains via JSON or `text/plain`
  * shorthand, and pushes live highlights to connected browsers over SSE.
  */
+import { randomBytes } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   applyDeterministicClassifier,
+  buildClassifierTabularRows,
   compileProposedWork,
   compileStory,
+  composeProposalScenario,
   DEFAULT_MIN_CLASSIFICATION_BAR,
   DETERMINISTIC_CLASSIFIER_GUIDANCE,
   evaluateClassificationCoverage,
+  evaluateSec1RequestBoundary,
+  evaluateSec2EgressBoundary,
+  evaluateSec4WriteBoundary,
+  evaluateVis4CoverageBarUpdate,
+  isSecretExcludedPath,
   normalizeMinClassificationBar,
   parseStoryShorthand,
   projectCity,
   resolveSourceCoordinate,
+  screenTextFailClosed,
+  SEC5_WITHHELD_PLACEHOLDER,
+  sha256Hex,
   suggestStarterRulesForGaps,
   validateDomainClassifierSpec,
+  validateNetworkExposurePolicy,
   validateProposedWorkInput,
 } from '../../packages/orrery-core/dist/index.js';
 import { ONTOLOGICAL_PRESET_PROPOSALS, ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
@@ -36,36 +48,11 @@ const VALID_VIEWS = new Set([
   'code-maturity',
   'dependency-cluster',
   'directory-anatomy',
+  'component-architecture',
 ]);
-const VALID_LENSES = new Set(['architecture', 'maturity']);
+const VALID_LENSES = new Set(['architecture', 'verification', 'maturity']);
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_STEPS = 100;
-
-function isAllowedHost(hostHeader, tailnetHost) {
-  if (!hostHeader) return false;
-  const h = hostHeader.trim().toLowerCase();
-  if (/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(h)) return true;
-  if (tailnetHost) {
-    const bare = h.replace(/:\d+$/u, '');
-    if (bare === tailnetHost) return true;
-  }
-  return false;
-}
-
-function isAllowedOrigin(originHeader, tailnetHost) {
-  if (!originHeader) return true; // Non-browser curl/CLI/MCP calls omit Origin.
-  const o = originHeader.trim().toLowerCase();
-  if (/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/u.test(o)) return true;
-  if (tailnetHost) {
-    try {
-      const parsed = new URL(o);
-      if (parsed.protocol === 'https:' && parsed.hostname === tailnetHost) return true;
-    } catch {
-      return false;
-    }
-  }
-  return false;
-}
 
 function readBodyBounded(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolvePromise, rejectPromise) => {
@@ -115,7 +102,24 @@ export function createOrreryStudyServer(options = {}) {
   const tailnetHost = (options.tailnetHost ?? process.env.ORRERY_TAILNET_HOST ?? '').trim().toLowerCase();
   const rawBase = (options.basePath ?? process.env.ORRERY_BASE_PATH ?? '').trim().replace(/\/+$/u, '');
   const basePath = rawBase && rawBase !== '/' ? (rawBase.startsWith('/') ? rawBase : `/${rawBase}`) : '';
+  const machineAuthToken =
+    (options.authToken ?? process.env.ORRERY_AUTH_TOKEN ?? '').trim() || randomBytes(24).toString('hex');
+  const browserCsrfToken =
+    (options.browserCsrfToken ?? '').trim() || randomBytes(24).toString('hex');
+  const declaredProviders = Array.isArray(options.declaredProviders) ? [...options.declaredProviders] : [];
   let rawSnapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+  const ownedRepositories = Array.isArray(options.ownedRepositories)
+    ? [...options.ownedRepositories]
+    : [rawSnapshot.projectId];
+  const persistedArtifacts = new Map(); // `${repoId}:${normalizedPath}` -> { digest, storageScope, adoptionRef, actor, payload }
+  const historicalSnapshotsByRev = new Map();
+  if (Array.isArray(options.historicalSnapshots)) {
+    for (const hs of options.historicalSnapshots) {
+      if (hs?.evaluation?.snapshotRevision) {
+        historicalSnapshotsByRev.set(hs.evaluation.snapshotRevision, hs);
+      }
+    }
+  }
   const rawTimelapse = existsSync(timelapsePath) ? JSON.parse(readFileSync(timelapsePath, 'utf8')) : null;
   const defaultClassifierSpec = existsSync(classifierPath) ? JSON.parse(readFileSync(classifierPath, 'utf8')) : null;
   let minClassificationBar = normalizeMinClassificationBar(
@@ -177,9 +181,85 @@ export function createOrreryStudyServer(options = {}) {
   let activeView = { viewId: 'home-capability', lensId: 'architecture', includeDocs: true, includeTests: false, includeVaults: true };
   const sseClients = new Set();
 
-  function currentProjection(viewOverride) {
+  function reconstructTimelapseRev(targetRev) {
+    if (!timelapse || !Array.isArray(timelapse.frames)) return null;
+    const rev = targetRev.trim();
+    if (timelapse.schemaVersion !== 'orrery-timelapse/2.0') {
+      const f = timelapse.frames.find(
+        (fr) =>
+          fr.snapshot?.evaluation?.snapshotRevision === rev ||
+          fr.sha === rev ||
+          fr.shortSha === rev,
+      );
+      return f?.snapshot ?? null;
+    }
+    const targetIdx = timelapse.frames.findIndex((fr) => fr.sha === rev || fr.shortSha === rev);
+    if (targetIdx < 0) return null;
+    const caps = new Map();
+    const files = new Map();
+    for (let i = 0; i <= targetIdx; i += 1) {
+      const fr = timelapse.frames[i];
+      for (const cid of fr.capsRemove || []) caps.delete(cid);
+      for (const c of fr.capsUpsert || []) caps.set(c.id, c);
+      for (const fid of fr.removes || []) files.delete(fid);
+      for (const patch of fr.upserts || []) {
+        const prev = files.get(patch.id);
+        const merged = prev ? { ...prev, ...patch } : { ...patch };
+        if (merged.declaredPlacements === null) delete merged.declaredPlacements;
+        files.set(patch.id, merged);
+      }
+    }
+    const fr = timelapse.frames[targetIdx];
+    const baseSnap = {
+      schemaVersion: 'orrery-snapshot/1.0',
+      projectId: timelapse.projectId || snapshot.projectId,
+      projectName: timelapse.projectName || snapshot.projectName,
+      selfObservation: false,
+      evaluation: {
+        snapshotRevision: fr.shortSha || fr.sha.slice(0, 12),
+        capturedAt: fr.iso,
+        asOfInstant: fr.iso,
+        sourceLabel: `git-first-parent@${fr.shortSha || fr.sha.slice(0, 12)}`,
+        freshness: targetIdx === timelapse.frames.length - 1 ? 'fresh' : 'superseded',
+        gitHistoryFidelity: 'first-parent-no-renames',
+      },
+      capabilities: [...caps.values()],
+      files: [...files.values()],
+      secretExclusions: snapshot.secretExclusions,
+    };
+    return activeClassifierSpec
+      ? applyDeterministicClassifier(baseSnap, activeClassifierSpec, { minBar: minClassificationBar, enforceBar: false }).snapshot
+      : baseSnap;
+  }
+
+  /**
+   * Snapshot-bound evaluation lookup (REQ-orrery-map-surface-010 S1):
+   * resolves strictly to the requested revision/evaluationId and NEVER silently falls back to HEAD!
+   */
+  function resolveSnapshotForRequest(revParam) {
+    const clean = (revParam || '').trim();
+    if (!clean) return snapshot;
+    const revOnly = clean.includes('@') ? clean.split('@')[0].trim() : clean;
+    if (
+      revOnly === snapshot.evaluation.snapshotRevision ||
+      snapshot.evaluation.snapshotRevision.startsWith(revOnly) && revOnly.length >= 7
+    ) {
+      return snapshot;
+    }
+    if (historicalSnapshotsByRev.has(revOnly)) {
+      return historicalSnapshotsByRev.get(revOnly);
+    }
+    const fromTl = reconstructTimelapseRev(revOnly);
+    if (fromTl) {
+      historicalSnapshotsByRev.set(revOnly, fromTl);
+      return fromTl;
+    }
+    return null;
+  }
+
+  function currentProjection(viewOverride, targetSnap) {
     const cfg = viewOverride || activeView;
-    return projectCity(snapshot, {
+    return projectCity(targetSnap || snapshot, {
       viewId: cfg.viewId,
       lensId: cfg.lensId,
       includeDocs: cfg.includeDocs,
@@ -212,22 +292,36 @@ export function createOrreryStudyServer(options = {}) {
 
   const server = createServer(async (req, res) => {
     try {
-      // SEC-1 DNS-rebinding & cross-origin guard (loopback + configured tailnet host only).
-      if (!isAllowedHost(req.headers.host, tailnetHost)) {
-        sendJson(res, 403, { error: 'Forbidden host header (SEC-1 loopback/tailnet only).' });
-        return;
-      }
-      if (!isAllowedOrigin(req.headers.origin, tailnetHost)) {
-        sendJson(res, 403, { error: 'Forbidden cross-origin request (SEC-1).' });
-        return;
-      }
-
-      const url = new URL(req.url || '/', `http://${req.headers.host}`);
+      const hostRaw = String(req.headers.host || '');
+      const url = new URL(req.url || '/', `http://${hostRaw || '127.0.0.1'}`);
       let pathname = url.pathname;
       if (basePath && (pathname === basePath || pathname.startsWith(`${basePath}/`))) {
         pathname = pathname.slice(basePath.length) || '/';
       }
       const method = (req.method || 'GET').toUpperCase();
+
+      // SEC-1 single admission gate: DNS-rebinding Host, cross-origin Origin/Sec-Fetch-Site,
+      // tailnet TLS, browser CSRF/same-origin (never trusting missing Origin), and machine Bearer auth (RFC5-4/5/8..10).
+      const forwardedProto = String(req.headers['x-forwarded-proto'] || '').trim().toLowerCase();
+      const isTlsTerminated = forwardedProto ? forwardedProto === 'https' : true;
+      const sec1 = evaluateSec1RequestBoundary({
+        method,
+        pathname,
+        hostHeader: req.headers.host,
+        originHeader: typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
+        refererHeader: typeof req.headers.referer === 'string' ? req.headers.referer : undefined,
+        secFetchSiteHeader: typeof req.headers['sec-fetch-site'] === 'string' ? req.headers['sec-fetch-site'] : undefined,
+        authorizationHeader: typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined,
+        csrfTokenHeader: typeof req.headers['x-orrery-csrf'] === 'string' ? req.headers['x-orrery-csrf'] : undefined,
+        configuredMachineToken: machineAuthToken,
+        configuredBrowserCsrfToken: browserCsrfToken,
+        tailnetHost,
+        isTlsTerminated,
+      });
+      if (!sec1.ok) {
+        sendJson(res, sec1.status, { ok: false, code: sec1.code, error: sec1.reason });
+        return;
+      }
 
       // Static UI shell (built by build-study.mjs).
       if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
@@ -237,6 +331,8 @@ export function createOrreryStudyServer(options = {}) {
           return;
         }
         let html = readFileSync(htmlPath, 'utf8');
+        const csrfMeta = `<meta name="orrery-csrf" content="${browserCsrfToken}">`;
+        html = html.includes('</head>') ? html.replace('</head>', `${csrfMeta}</head>`) : `${csrfMeta}${html}`;
         if (basePath) {
           html = html
             .replace('data-orrery-mode="live"', `data-orrery-mode="live" data-orrery-base="${basePath}"`)
@@ -282,7 +378,23 @@ export function createOrreryStudyServer(options = {}) {
           proposalCount: proposalsById.size,
           minClassificationBar,
           classificationCoverage,
+          declaredProviders,
+          ownedRepositories,
           sseClients: sseClients.size,
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/authority') {
+        sendJson(res, 200, {
+          ok: true,
+          exposureMode: tailnetHost ? 'authenticated-tailnet-tls' : 'loopback-only',
+          declaredProviders,
+          ownedRepositories,
+          storageBoundaries: {
+            sessionLocal: '.syzygy/local/',
+            governedMap: '.syzygy/map/',
+          },
         });
         return;
       }
@@ -312,7 +424,7 @@ export function createOrreryStudyServer(options = {}) {
         if (parsed?.classifier) {
           const checked = validateDomainClassifierSpec(parsed.classifier);
           if (!checked.ok) {
-            sendJson(res, 400, { error: checked.error, guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE });
+            sendJson(res, 400, { ok: false, error: checked.error, guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE });
             return;
           }
           const applied = applyDeterministicClassifier(candSnap, checked.spec, {
@@ -325,6 +437,7 @@ export function createOrreryStudyServer(options = {}) {
               error: applied.error,
               guidance: applied.guidance,
               coverage: applied.coverage,
+              tabularRows: buildClassifierTabularRows(applied.coverage, checked.spec),
               warnings: [...checked.warnings, ...applied.warnings],
               starterRuleSuggestions: applied.starterRuleSuggestions,
             });
@@ -333,30 +446,27 @@ export function createOrreryStudyServer(options = {}) {
           effectiveSnap = applied.snapshot;
           candClassifier = checked.spec;
           candWarnings = [...checked.warnings, ...applied.warnings];
-        } else {
-          const cov = evaluateClassificationCoverage(candSnap, minClassificationBar);
-          if (!cov.meetsBar) {
-            const pct = (cov.coverageRatio * 100).toFixed(1);
-            const barPct = (cov.minBar * 100).toFixed(0);
-            sendJson(res, 422, {
-              ok: false,
-              error: `Submitted snapshot classified ${pct}% (${cov.classifiedCodeFiles}/${cov.totalCodeFiles}) of code files, below the required minimum bar of ${barPct}%.`,
-              guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
-              coverage: cov,
-              starterRuleSuggestions: suggestStarterRulesForGaps(cov),
-            });
-            return;
-          }
         }
+        // REQ-orrery-map-surface-011 S2 (RFC9-45): Observing an undeclared or partially mapped
+        // repository without submitting a classifier package MUST succeed cleanly and render its
+        // honest unmapped district (NEVER blocked by 422)!
         rawSnapshot = candSnap;
         activeClassifierSpec = candClassifier;
         snapshot = effectiveSnap;
-        classificationCoverage = evaluateClassificationCoverage(snapshot, minClassificationBar, candClassifier ? { id: candClassifier.id, kind: candClassifier.kind, digest: null } : undefined);
+        if (snapshot.evaluation?.snapshotRevision) {
+          historicalSnapshotsByRev.set(snapshot.evaluation.snapshotRevision, snapshot);
+        }
+        classificationCoverage = evaluateClassificationCoverage(
+          snapshot,
+          minClassificationBar,
+          candClassifier ? { id: candClassifier.id, kind: candClassifier.kind, digest: null } : undefined,
+        );
         classifierWarnings = candWarnings;
         broadcastSse('classifier', {
           minClassificationBar,
           classifier: activeClassifierSpec,
           coverage: classificationCoverage,
+          tabularRows: buildClassifierTabularRows(classificationCoverage, activeClassifierSpec),
           warnings: classifierWarnings,
         });
         sendJson(res, 201, {
@@ -364,6 +474,7 @@ export function createOrreryStudyServer(options = {}) {
           projectId: snapshot.projectId,
           snapshotRevision: snapshot.evaluation?.snapshotRevision,
           coverage: classificationCoverage,
+          tabularRows: buildClassifierTabularRows(classificationCoverage, activeClassifierSpec),
           warnings: classifierWarnings,
         });
         return;
@@ -375,6 +486,7 @@ export function createOrreryStudyServer(options = {}) {
           classifier: activeClassifierSpec,
           hasDefaultClassifier: Boolean(defaultClassifierSpec),
           coverage: classificationCoverage,
+          tabularRows: buildClassifierTabularRows(classificationCoverage, activeClassifierSpec),
           warnings: classifierWarnings,
           guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
           starterRuleSuggestions: classificationCoverage.meetsBar ? [] : suggestStarterRulesForGaps(classificationCoverage),
@@ -392,22 +504,37 @@ export function createOrreryStudyServer(options = {}) {
           return;
         }
         const rawVal = parsed?.minBar ?? parsed?.minClassificationBar;
-        if (typeof rawVal !== 'number' || !Number.isFinite(rawVal) || rawVal < 0 || rawVal > 100) {
-          sendJson(res, 400, { error: 'minBar must be a number in [0, 1] (ratio) or [0, 100] (percentage).' });
+        // REQ-orrery-map-surface-011 S3 (VIS-4): changing the coverage bar requires a recorded adoptionRef!
+        const barCheck = evaluateVis4CoverageBarUpdate({
+          currentMinBar: minClassificationBar,
+          requestedMinBar: rawVal,
+          adoptionRef: typeof parsed?.adoptionRef === 'string' ? parsed.adoptionRef : null,
+        });
+        if (!barCheck.ok) {
+          sendJson(res, barCheck.status, {
+            ok: false,
+            code: barCheck.code,
+            error: barCheck.reason,
+            minClassificationBar: barCheck.retainedMinBar,
+          });
           return;
         }
-        minClassificationBar = normalizeMinClassificationBar(rawVal);
+        minClassificationBar = barCheck.nextMinBar;
         rebuildClassifiedState();
         broadcastSse('classifier', {
           minClassificationBar,
+          adoptionRef: barCheck.adoptionRef,
           classifier: activeClassifierSpec,
           coverage: classificationCoverage,
+          tabularRows: buildClassifierTabularRows(classificationCoverage, activeClassifierSpec),
           warnings: classifierWarnings,
         });
         sendJson(res, 200, {
           ok: true,
           minClassificationBar,
+          adoptionRef: barCheck.adoptionRef,
           coverage: classificationCoverage,
+          tabularRows: buildClassifierTabularRows(classificationCoverage, activeClassifierSpec),
           guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
         });
         return;
@@ -480,10 +607,57 @@ export function createOrreryStudyServer(options = {}) {
             error: applied.error,
             guidance: applied.guidance,
             coverage: applied.coverage,
+            tabularRows: buildClassifierTabularRows(applied.coverage, checked.spec),
             warnings: allWarnings,
             starterRuleSuggestions: applied.starterRuleSuggestions,
           });
           return;
+        }
+        // REQ-orrery-map-surface-011 S3 (SEC-4 / VIS-5): enforce owned-repo consent, .syzygy/map/** namespace,
+        // and atomic no-silent-overwrite conflict check when persisting a governed classifier package!
+        let persistenceReceipt = null;
+        if (parsed?.persist && typeof parsed.persist === 'object') {
+          const p = parsed.persist;
+          const targetRepoId = typeof p.targetRepoId === 'string' && p.targetRepoId.trim() ? p.targetRepoId.trim() : snapshot.projectId;
+          const targetPath = typeof p.targetPath === 'string' ? p.targetPath : `.syzygy/map/classifiers/${checked.spec.id}.json`;
+          const key = `${targetRepoId}:${targetPath.replace(/^\.\//u, '').replace(/^\/+/u, '')}`;
+          const existing = persistedArtifacts.get(key) ?? null;
+          const sec4 = evaluateSec4WriteBoundary({
+            targetRepoId,
+            targetPath,
+            ownedRepositories,
+            storageScope: p.storageScope === 'session-local' ? 'session-local' : 'governed-map',
+            actor: typeof p.actor === 'string' && p.actor.trim() ? p.actor.trim() : (checked.spec.author || 'classifier-submitter'),
+            ownerConsentRef: typeof p.ownerConsentRef === 'string' ? p.ownerConsentRef : null,
+            adoptionRef: typeof p.adoptionRef === 'string' ? p.adoptionRef : (checked.spec.adoptionRef ?? null),
+            expectedExistingDigest: typeof p.expectedExistingDigest === 'string' ? p.expectedExistingDigest : null,
+            actualExistingDigest: existing ? existing.digest : null,
+          });
+          if (!sec4.ok) {
+            sendJson(res, sec4.status, {
+              ok: false,
+              code: sec4.code,
+              targetUnchanged: true,
+              attribution: sec4.attribution,
+              error: sec4.reason,
+            });
+            return;
+          }
+          const nextDigest = sha256Hex(JSON.stringify(checked.spec));
+          persistedArtifacts.set(`${targetRepoId}:${sec4.normalizedPath}`, {
+            digest: nextDigest,
+            storageScope: sec4.storageNamespace,
+            adoptionRef: typeof p.adoptionRef === 'string' ? p.adoptionRef : (checked.spec.adoptionRef ?? null),
+            actor: sec4.attribution,
+            payload: checked.spec,
+          });
+          persistenceReceipt = {
+            targetRepoId,
+            path: sec4.normalizedPath,
+            storageNamespace: sec4.storageNamespace,
+            digest: nextDigest,
+            attribution: sec4.attribution,
+          };
         }
         if (checked.spec.minClassificationBar !== undefined) {
           minClassificationBar = checked.spec.minClassificationBar;
@@ -495,6 +669,7 @@ export function createOrreryStudyServer(options = {}) {
           minClassificationBar,
           classifier: activeClassifierSpec,
           coverage: classificationCoverage,
+          tabularRows: buildClassifierTabularRows(classificationCoverage, activeClassifierSpec),
           warnings: classifierWarnings,
         });
         sendJson(res, 201, {
@@ -502,8 +677,10 @@ export function createOrreryStudyServer(options = {}) {
           minClassificationBar,
           classifier: activeClassifierSpec,
           coverage: classificationCoverage,
+          tabularRows: buildClassifierTabularRows(classificationCoverage, activeClassifierSpec),
           warnings: classifierWarnings,
           guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
+          ...(persistenceReceipt ? { persisted: persistenceReceipt } : {}),
         });
         return;
       }
@@ -520,8 +697,15 @@ export function createOrreryStudyServer(options = {}) {
       if (method === 'GET' && pathname === '/api/source') {
         const rawPath = url.searchParams.get('path') || '';
         const lineParam = Number.parseInt(url.searchParams.get('line') || '1', 10);
-        const revParam = url.searchParams.get('rev') || undefined;
-        const result = sourceProvider.getExcerpt(rawPath, lineParam, revParam);
+        const rawEnd = url.searchParams.get('endLine');
+        const endLineParam = rawEnd !== null && rawEnd !== '' ? Number.parseInt(rawEnd, 10) : undefined;
+        const revParam = url.searchParams.get('rev') || url.searchParams.get('evaluationId') || undefined;
+        const boundSnap = resolveSnapshotForRequest(revParam);
+        if (!boundSnap) {
+          sendJson(res, 404, { error: 'Requested evaluation revision not found; refusing silent fallback to HEAD (RFC9-53).' });
+          return;
+        }
+        const result = sourceProvider.getExcerpt(rawPath, lineParam, boundSnap.evaluation.snapshotRevision, endLineParam);
         if (!result.ok) {
           sendJson(res, result.status, { error: result.error });
           return;
@@ -553,11 +737,18 @@ export function createOrreryStudyServer(options = {}) {
           sendJson(res, 400, { error: 'Annotation requires non-empty ref and text.' });
           return;
         }
+        const refBase = refKey.split(/[:#]/u)[0] || '';
+        if (isSecretExcludedPath(refBase, snapshot) || !screenTextFailClosed(refKey).ok) {
+          sendJson(res, 403, { error: 'Sealed secret-excluded path (SEC-5 / RFC9-29): annotation refused.' });
+          return;
+        }
+        const screenedText = screenTextFailClosed(noteText);
+        const screenedAuthor = screenTextFailClosed(author);
         const entry = {
           id: `ann:${Date.now().toString(36)}`,
           ref: refKey,
-          author,
-          text: noteText,
+          author: screenedAuthor.ok ? screenedAuthor.text : SEC5_WITHHELD_PLACEHOLDER,
+          text: screenedText.ok ? screenedText.text : SEC5_WITHHELD_PLACEHOLDER,
           createdAt: new Date().toISOString(),
         };
         const list = annotationsByRef.get(refKey) || [];
@@ -592,15 +783,22 @@ export function createOrreryStudyServer(options = {}) {
           sendJson(res, 400, { error: `Unknown view "${viewId}"` });
           return;
         }
+        const revParam = url.searchParams.get('rev') || url.searchParams.get('evaluationId') || undefined;
+        const targetSnap = resolveSnapshotForRequest(revParam);
+        if (!targetSnap) {
+          sendJson(res, 404, { error: 'Requested evaluation snapshot not found; refusing silent fallback to HEAD (RFC9-53).' });
+          return;
+        }
         const lensRaw = url.searchParams.get('lens') || activeView.lensId;
         const lensId = VALID_LENSES.has(lensRaw) ? lensRaw : 'architecture';
         const includeDocs = parseBoolParam(url.searchParams.get('docs'), activeView.includeDocs);
         const includeTests = parseBoolParam(url.searchParams.get('tests'), activeView.includeTests);
         const includeVaults = parseBoolParam(url.searchParams.get('vaults'), activeView.includeVaults);
-        const proj = currentProjection({ viewId, lensId, includeDocs, includeTests, includeVaults });
-        const resolution = resolveSourceCoordinate(snapshot, proj, ref);
+        const proj = currentProjection({ viewId, lensId, includeDocs, includeTests, includeVaults }, targetSnap);
+        const resolution = resolveSourceCoordinate(targetSnap, proj, ref);
         sendJson(res, 200, {
-          snapshotRevision: snapshot.evaluation.snapshotRevision,
+          snapshotRevision: targetSnap.evaluation.snapshotRevision,
+          asOfInstant: targetSnap.evaluation.asOfInstant,
           viewId,
           resolution,
         });
@@ -626,10 +824,16 @@ export function createOrreryStudyServer(options = {}) {
         const rawBody = await readBodyBounded(req);
         const contentType = (req.headers['content-type'] || '').toLowerCase();
         let storyInput;
+        let requestedProviderId;
+        let requestedRev = url.searchParams.get('rev') || url.searchParams.get('evaluationId') || undefined;
 
         if (pathname === '/api/stories/shorthand' || contentType.startsWith('text/plain')) {
           if (contentType.includes('application/json')) {
             const parsed = JSON.parse(rawBody || '{}');
+            requestedProviderId = typeof parsed.providerId === 'string' ? parsed.providerId : undefined;
+            if (typeof parsed.evaluationId === 'string' || typeof parsed.rev === 'string') {
+              requestedRev = parsed.evaluationId || parsed.rev;
+            }
             storyInput = parseStoryShorthand(String(parsed.text || ''), {
               title: parsed.title,
               summary: parsed.summary,
@@ -638,6 +842,7 @@ export function createOrreryStudyServer(options = {}) {
               baseRevision: parsed.baseRevision,
             });
           } else {
+            requestedProviderId = url.searchParams.get('providerId') || undefined;
             storyInput = parseStoryShorthand(rawBody, {
               title: url.searchParams.get('title') || undefined,
               summary: url.searchParams.get('summary') || undefined,
@@ -658,6 +863,10 @@ export function createOrreryStudyServer(options = {}) {
             sendJson(res, 400, { error: 'Story JSON must provide a steps[] array of file:line_number entries.' });
             return;
           }
+          requestedProviderId = typeof parsed.providerId === 'string' ? parsed.providerId : undefined;
+          if (typeof parsed.evaluationId === 'string' || typeof parsed.rev === 'string') {
+            requestedRev = parsed.evaluationId || parsed.rev;
+          }
           storyInput = {
             id: typeof parsed.id === 'string' ? parsed.id : undefined,
             title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : 'LLM Source Story',
@@ -670,6 +879,24 @@ export function createOrreryStudyServer(options = {}) {
           };
         }
 
+        // SEC-2 / RFC5-14..15 single egress choke point when a caller invokes an LLM provider.
+        if (requestedProviderId !== undefined) {
+          const sec2 = evaluateSec2EgressBoundary(
+            { providerId: requestedProviderId, purpose: 'story-inference' },
+            declaredProviders,
+          );
+          if (!sec2.ok) {
+            sendJson(res, sec2.status, {
+              ok: false,
+              code: sec2.code,
+              epistemicLabel: sec2.epistemicLabel,
+              unknownReason: sec2.unknownReason,
+              error: sec2.reason,
+            });
+            return;
+          }
+        }
+
         if (!storyInput.steps || storyInput.steps.length === 0) {
           sendJson(res, 400, { error: 'Story contained zero parseable file:line_number steps.' });
           return;
@@ -679,8 +906,13 @@ export function createOrreryStudyServer(options = {}) {
           return;
         }
 
-        const proj = currentProjection();
-        const rendered = compileStory(snapshot, proj, storyInput);
+        const boundSnap = resolveSnapshotForRequest(requestedRev);
+        if (!boundSnap) {
+          sendJson(res, 404, { error: 'Requested evaluation revision not found; refusing silent fallback to HEAD (RFC9-53).' });
+          return;
+        }
+        const proj = currentProjection(undefined, boundSnap);
+        const rendered = compileStory(boundSnap, proj, storyInput);
         const storedInput = { ...storyInput, id: rendered.id };
         storiesById.set(rendered.id, storedInput);
         activeStoryId = rendered.id;
@@ -772,13 +1004,87 @@ export function createOrreryStudyServer(options = {}) {
           sendJson(res, 400, { error: 'Invalid JSON payload' });
           return;
         }
+        // SEC-2 / RFC5-14..15 single egress choke point when proposal names an LLM provider.
+        if (parsed?.providerId !== undefined || parsed?.requireProvider === true) {
+          const sec2 = evaluateSec2EgressBoundary(
+            { providerId: typeof parsed.providerId === 'string' ? parsed.providerId : null, purpose: 'speculative-work-estimation' },
+            declaredProviders,
+          );
+          if (!sec2.ok) {
+            sendJson(res, sec2.status, {
+              ok: false,
+              code: sec2.code,
+              epistemicLabel: sec2.epistemicLabel,
+              unknownReason: sec2.unknownReason,
+              error: sec2.reason,
+            });
+            return;
+          }
+        }
         const checked = validateProposedWorkInput(parsed);
         if (!checked.ok) {
           sendJson(res, 400, { error: checked.error });
           return;
         }
-        const proj = currentProjection();
-        const rendered = compileProposedWork(snapshot, proj, checked.input);
+        const boundSnap = resolveSnapshotForRequest(parsed?.evaluationId || parsed?.rev || undefined);
+        if (!boundSnap) {
+          sendJson(res, 404, { error: 'Requested evaluation revision not found; refusing silent fallback to HEAD.' });
+          return;
+        }
+        const proj = currentProjection(undefined, boundSnap);
+        const rendered = compileProposedWork(boundSnap, proj, checked.input);
+
+        // VIS-6 / SEC-4 storage boundary enforcement (.syzygy/local/ session vs .syzygy/map/** governed).
+        let persistenceReceipt = null;
+        if (parsed?.persist && typeof parsed.persist === 'object') {
+          const p = parsed.persist;
+          const targetRepoId = typeof p.targetRepoId === 'string' && p.targetRepoId.trim() ? p.targetRepoId.trim() : boundSnap.projectId;
+          const storageScope = p.storageScope === 'governed-map' ? 'governed-map' : 'session-local';
+          const defaultPath =
+            storageScope === 'governed-map'
+              ? `.syzygy/map/proposals/${rendered.id.replace(/[^a-z0-9_-]+/giu, '-')}.json`
+              : `.syzygy/local/proposals/${rendered.id.replace(/[^a-z0-9_-]+/giu, '-')}.json`;
+          const targetPath = typeof p.targetPath === 'string' ? p.targetPath : defaultPath;
+          const key = `${targetRepoId}:${targetPath.replace(/^\.\//u, '').replace(/^\/+/u, '')}`;
+          const existing = persistedArtifacts.get(key) ?? null;
+          const sec4 = evaluateSec4WriteBoundary({
+            targetRepoId,
+            targetPath,
+            ownedRepositories,
+            storageScope,
+            actor: typeof p.actor === 'string' && p.actor.trim() ? p.actor.trim() : rendered.provenance.author,
+            ownerConsentRef: typeof p.ownerConsentRef === 'string' ? p.ownerConsentRef : null,
+            adoptionRef: typeof p.adoptionRef === 'string' ? p.adoptionRef : null,
+            expectedExistingDigest: typeof p.expectedExistingDigest === 'string' ? p.expectedExistingDigest : null,
+            actualExistingDigest: existing ? existing.digest : null,
+          });
+          if (!sec4.ok) {
+            sendJson(res, sec4.status, {
+              ok: false,
+              code: sec4.code,
+              targetUnchanged: true,
+              attribution: sec4.attribution,
+              error: sec4.reason,
+            });
+            return;
+          }
+          const nextDigest = sha256Hex(JSON.stringify(rendered));
+          persistedArtifacts.set(`${targetRepoId}:${sec4.normalizedPath}`, {
+            digest: nextDigest,
+            storageScope: sec4.storageNamespace,
+            adoptionRef: typeof p.adoptionRef === 'string' ? p.adoptionRef : null,
+            actor: sec4.attribution,
+            payload: rendered,
+          });
+          persistenceReceipt = {
+            targetRepoId,
+            path: sec4.normalizedPath,
+            storageNamespace: sec4.storageNamespace,
+            digest: nextDigest,
+            attribution: sec4.attribution,
+          };
+        }
+
         const storedInput = { ...checked.input, id: rendered.id };
         proposalsById.set(rendered.id, storedInput);
         // RFC9-40: activating a proposal selects it cleanly as the single active future (never unions exclusive futures).
@@ -792,7 +1098,47 @@ export function createOrreryStudyServer(options = {}) {
           ok: true,
           activeProposalId,
           rendered,
+          ...(persistenceReceipt ? { persisted: persistenceReceipt } : {}),
         });
+        return;
+      }
+
+      // REQ-orrery-map-surface-012 S2 (RFC9-40): multi-proposal composition / exclusivity refusal endpoint.
+      if (method === 'POST' && pathname === '/api/proposals/compose') {
+        const rawBody = await readBodyBounded(req, MAX_BODY_BYTES);
+        let parsed;
+        try {
+          parsed = JSON.parse(rawBody || '{}');
+        } catch {
+          sendJson(res, 400, { error: 'Invalid JSON payload' });
+          return;
+        }
+        const ids = Array.isArray(parsed?.proposalIds)
+          ? parsed.proposalIds.filter((x) => typeof x === 'string' && x.trim() !== '')
+          : [];
+        if (ids.length === 0) {
+          sendJson(res, 400, { error: 'proposalIds[] must contain at least one registered proposal ID.' });
+          return;
+        }
+        const compatMap = parsed?.compatibilityMap && typeof parsed.compatibilityMap === 'object' ? parsed.compatibilityMap : {};
+        const proj = currentProjection();
+        const entries = [];
+        for (const pid of ids) {
+          const inp = proposalsById.get(pid);
+          if (!inp) {
+            sendJson(res, 404, { error: `Proposal "${pid}" not found.` });
+            return;
+          }
+          const rendered = compileProposedWork(snapshot, proj, inp);
+          const compat = Array.isArray(compatMap[pid]) ? compatMap[pid].filter((c) => typeof c === 'string') : [];
+          entries.push({ proposal: rendered, compatibleWith: compat });
+        }
+        const composed = composeProposalScenario(snapshot, entries);
+        if (!composed.ok) {
+          sendJson(res, 409, composed);
+          return;
+        }
+        sendJson(res, 200, composed);
         return;
       }
 
@@ -891,20 +1237,32 @@ export function createOrreryStudyServer(options = {}) {
   });
 
   server.on('close', () => clearInterval(heartbeat));
+  server.authToken = machineAuthToken;
+  server.browserCsrfToken = browserCsrfToken;
   return server;
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
+  const bindHost = (process.env.ORRERY_BIND_HOST || '127.0.0.1').trim();
+  const tailnetHost = (process.env.ORRERY_TAILNET_HOST || '').trim();
+  const authToken = (process.env.ORRERY_AUTH_TOKEN || '').trim() || randomBytes(24).toString('hex');
+  const exposure = validateNetworkExposurePolicy({
+    bindHost,
+    tailnetHost: tailnetHost || null,
+    tailnetTlsVerified: Boolean(tailnetHost),
+    authenticatedTailnet: Boolean(tailnetHost),
+    machineAuthToken: authToken,
+  });
+  if (!exposure.ok) {
+    console.error(exposure.reason);
+    process.exit(1);
+  }
   const port = Number.parseInt(process.env.ORRERY_PORT || '4173', 10);
-  const server = createOrreryStudyServer();
-  server.listen(port, '127.0.0.1', () => {
+  const server = createOrreryStudyServer({ authToken });
+  server.listen(port, exposure.bindHost, () => {
     const addr = server.address();
     const actualPort = typeof addr === 'object' && addr ? addr.port : port;
-    console.log(`Orrery Study loopback server listening on http://127.0.0.1:${actualPort} (SEC-1 loopback only)`);
-    console.log(`Try pushing a live file:line_number story:`);
-    console.log(`  curl -s -X POST "http://127.0.0.1:${actualPort}/api/stories/shorthand?title=Live+Commit+Trace" \\`);
-    console.log(`    -H "Content-Type: text/plain" \\`);
-    console.log(`    --data-binary $'core/engine/src/engine.rs:584 # Engine::commit\\ncore/engine/src/commit.rs:328 # Inner::attempt_inner\\ncore/engine/src/journal.rs:234 # Event::digest'`);
+    console.log(`Orrery Study server listening on http://${exposure.bindHost}:${actualPort} (${exposure.mode}; SEC-1)`);
   });
 }

@@ -709,20 +709,30 @@ describe('@syzygy/orrery-core pure invariants', () => {
     expect(orphan.mappingSource).toBe('deterministic-classifier');
     expect(orphan.matchedClassifierRuleId).toBe('legacy-glob');
 
-    // Anti-ad-hoc-LLM check: warns explicitly when kind is ad-hoc-per-commit or mostly 1-to-1 exact file rules.
-    const adHoc = validateDomainClassifierSpec({
+    // Anti-ad-hoc-LLM check (RFC9-55 / REQ-011): refuses kind='ad-hoc-per-commit' fail-closed
+    // and warns when a deterministic-rules spec consists mostly of 1-to-1 exact file rules.
+    const adHocRefused = validateDomainClassifierSpec({
       id: 'adhoc-v1',
       name: 'Ad-hoc LLM Dump',
       kind: 'ad-hoc-per-commit',
+      rules: [{ id: 'f-0', pathGlob: 'src/file_0.ts', capabilityIds: ['cap-core'] }],
+    });
+    expect(adHocRefused.ok).toBe(false);
+    if (!adHocRefused.ok) {
+      expect(adHocRefused.error).toContain('ad-hoc-per-commit');
+    }
+    const exactFileHeavy = validateDomainClassifierSpec({
+      id: 'exact-heavy-v1',
+      name: 'Exact File List',
+      kind: 'deterministic-rules',
       rules: Array.from({ length: 12 }, (_, i) => ({
         id: `f-${i}`,
         pathGlob: `src/file_${i}.ts`,
         capabilityIds: ['cap-core'],
       })),
     });
-    expect(adHoc.ok).toBe(true);
-    if (!adHoc.ok) return;
-    expect(adHoc.warnings.some((w) => w.includes('Ad-hoc per-commit'))).toBe(true);
-    expect(adHoc.warnings.some((w) => w.includes('exact single-file rules'))).toBe(true);
+    expect(exactFileHeavy.ok).toBe(true);
+    if (!exactFileHeavy.ok) return;
+    expect(exactFileHeavy.warnings.some((w) => w.includes('exact single-file rules'))).toBe(true);
   });
 });

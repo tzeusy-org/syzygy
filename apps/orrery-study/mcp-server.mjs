@@ -17,9 +17,14 @@
 import { ORRERY_MCP_RESOURCES, ORRERY_MCP_SERVER_INFO, ORRERY_MCP_TOOLS } from './mcp-schema.mjs';
 
 const SERVER_URL = (process.env.ORRERY_SERVER_URL || 'http://127.0.0.1:4173').replace(/\/+$/u, '');
+const AUTH_TOKEN = (process.env.ORRERY_AUTH_TOKEN || '').trim();
 
 async function httpJson(path, init = {}) {
-  const res = await fetch(`${SERVER_URL}${path}`, init);
+  const headers = { ...(init.headers || {}) };
+  if (AUTH_TOKEN) {
+    headers.Authorization = `Bearer ${AUTH_TOKEN}`;
+  }
+  const res = await fetch(`${SERVER_URL}${path}`, { ...init, headers });
   const text = await res.text();
   let data;
   try {
@@ -75,7 +80,7 @@ async function callTool(name, args = {}) {
     const res = await httpJson('/api/settings/classification-bar', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ minBar: args.minBar }),
+      body: JSON.stringify({ minBar: args.minBar, adoptionRef: args.adoptionRef }),
     });
     if (!res.ok) {
       return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
@@ -193,9 +198,22 @@ async function callTool(name, args = {}) {
     };
   }
 
+  if (name === 'orrery_compose_proposals') {
+    const res = await httpJson('/api/proposals/compose', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+    }
+    return { content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+  }
+
   if (name === 'orrery_resolve_ref') {
     const qs = new URLSearchParams({ ref: String(args.ref || '') });
     if (args.view) qs.set('view', String(args.view));
+    if (args.rev) qs.set('rev', String(args.rev));
     const res = await httpJson(`/api/resolve?${qs.toString()}`);
     if (!res.ok) {
       return { isError: true, content: [{ type: 'text', text: `Error (${res.status}): ${res.data?.error}` }] };
@@ -211,6 +229,8 @@ async function callTool(name, args = {}) {
         title: String(args.title || 'MCP Story'),
         text: String(args.shorthand || ''),
         author: 'mcp-agent',
+        rev: args.rev ? String(args.rev) : undefined,
+        providerId: args.providerId ? String(args.providerId) : undefined,
         model: args.model ? String(args.model) : undefined,
       }),
     });
@@ -225,8 +245,10 @@ async function callTool(name, args = {}) {
             {
               ok: true,
               storyId: res.data.rendered.id,
+              baseEvaluationId: res.data.rendered.baseEvaluationId,
               resolvedStepCount: res.data.rendered.resolvedStepCount,
               unresolvedStepCount: res.data.rendered.unresolvedStepCount,
+              tabularRows: res.data.rendered.tabularRows,
             },
             null,
             2,

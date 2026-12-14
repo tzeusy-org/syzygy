@@ -1,5 +1,6 @@
 import {
   applyDeterministicClassifier,
+  buildClassifierTabularRows,
   captureLayoutBaseline,
   captureTimelapseGridLock,
   compileProposedWork,
@@ -170,16 +171,22 @@ class OrreryStudyApp {
     const domMode = document.documentElement.dataset.orreryMode;
     this.mode = domMode === "live" || window.__ORRERY_BOOTSTRAP__?.mode === "live" ? "live" : "offline";
     this.basePath = (document.documentElement.dataset.orreryBase || "").replace(/\/+$/u, "");
+    this.csrfToken = document.querySelector('meta[name="orrery-csrf"]')?.getAttribute("content") || "";
+  }
+  apiFetch(path, init = {}) {
+    const headers = { ...(init.headers || {}) };
+    if (this.csrfToken) headers["X-Orrery-Csrf"] = this.csrfToken;
+    return fetch(`${this.basePath}${path}`, { ...init, headers });
   }
   async init() {
     if (this.mode === "live") {
       const [snapRes, storiesRes, tlRes, annRes, propRes, clsRes] = await Promise.all([
-        fetch(`${this.basePath}/api/snapshot`),
-        fetch(`${this.basePath}/api/stories`),
-        fetch(`${this.basePath}/api/timelapse`).catch(() => null),
-        fetch(`${this.basePath}/api/annotations`).catch(() => null),
-        fetch(`${this.basePath}/api/proposals`).catch(() => null),
-        fetch(`${this.basePath}/api/classifier`).catch(() => null)
+        this.apiFetch("/api/snapshot"),
+        this.apiFetch("/api/stories"),
+        this.apiFetch("/api/timelapse").catch(() => null),
+        this.apiFetch("/api/annotations").catch(() => null),
+        this.apiFetch("/api/proposals").catch(() => null),
+        this.apiFetch("/api/classifier").catch(() => null)
       ]);
       this.headSnapshot = await snapRes.json();
       this.snapshot = this.headSnapshot;
@@ -960,7 +967,7 @@ class OrreryStudyApp {
     }
     this.inFlightExcerpts.add(cacheKey);
     const qs = new URLSearchParams({ path, line: String(normLine), rev });
-    void fetch(`${this.basePath}/api/source?${qs.toString()}`)
+    void this.apiFetch(`/api/source?${qs.toString()}`)
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -983,7 +990,7 @@ class OrreryStudyApp {
     if (!refKey || !text) return;
     if (this.mode === "live") {
       try {
-        const res = await fetch(`${this.basePath}/api/annotations`, {
+        const res = await this.apiFetch("/api/annotations", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ref: refKey, text, author: "reviewer" })
@@ -1127,7 +1134,7 @@ class OrreryStudyApp {
     this.activeStory = null;
     this.activeStoryStepIndex = null;
     if (this.mode === "live") {
-      void fetch(`${this.basePath}/api/stories/active`, { method: "DELETE" }).catch(() => {
+      void this.apiFetch("/api/stories/active", { method: "DELETE" }).catch(() => {
       });
     }
     this.renderAll();
@@ -1162,7 +1169,7 @@ class OrreryStudyApp {
       return;
     }
     if (this.mode === "live") {
-      const res = await fetch(`${this.basePath}/api/stories/shorthand`, {
+      const res = await this.apiFetch("/api/stories/shorthand", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1269,8 +1276,8 @@ class OrreryStudyApp {
   async refreshLiveSnapshotsFromClassifier() {
     if (this.mode !== "live") return;
     const [snapRes, tlRes] = await Promise.all([
-      fetch(`${this.basePath}/api/snapshot`),
-      fetch(`${this.basePath}/api/timelapse`).catch(() => null)
+      this.apiFetch("/api/snapshot"),
+      this.apiFetch("/api/timelapse").catch(() => null)
     ]);
     if (snapRes.ok) {
       this.headSnapshot = await snapRes.json();
@@ -1287,12 +1294,12 @@ class OrreryStudyApp {
     this.recomputeProjection(false);
     this.renderAll();
   }
-  async updateMinClassificationBar(nextBar) {
+  async updateMinClassificationBar(nextBar, adoptionRef = "VIS-4-UI-SESSION") {
     if (this.mode === "live") {
-      const res = await fetch(`${this.basePath}/api/settings/classification-bar`, {
+      const res = await this.apiFetch("/api/settings/classification-bar", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ minBar: nextBar })
+        body: JSON.stringify({ minBar: nextBar, adoptionRef })
       });
       const data = await res.json();
       if (!res.ok) {
@@ -1314,7 +1321,7 @@ class OrreryStudyApp {
   }
   async toggleClassifierMode(mode) {
     if (this.mode === "live") {
-      const res = await fetch(`${this.basePath}/api/classifier`, {
+      const res = await this.apiFetch("/api/classifier", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode })
@@ -1394,7 +1401,7 @@ class OrreryStudyApp {
     this.activeProposal = null;
     this.selectedProposalItemId = null;
     if (this.mode === "live") {
-      void fetch(`${this.basePath}/api/proposals/active`, { method: "DELETE" }).catch(() => {
+      void this.apiFetch("/api/proposals/active", { method: "DELETE" }).catch(() => {
       });
     }
     this.renderAll();
@@ -1429,7 +1436,7 @@ class OrreryStudyApp {
       return;
     }
     if (this.mode === "live") {
-      const res = await fetch(`${this.basePath}/api/proposals`, {
+      const res = await this.apiFetch("/api/proposals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(checked.input)
@@ -2248,6 +2255,59 @@ class OrreryStudyApp {
           <td>${esc(r.colorBand)}</td>
         </tr>`;
     }).join("");
+    const storySectionHtml = this.activeStory
+      ? `<section class="parity-section" aria-label="Active Story Tabular Parity">
+          <h4>Active Story: ${esc(this.activeStory.title)} (${esc(this.activeStory.baseEvaluationId)})</h4>
+          <p class="muted">${esc(this.activeStory.personalHighlightLegend)}</p>
+          <table class="parity-table">
+            <thead><tr><th>#</th><th>Ref</th><th>Status</th><th>Anchor Epistemic</th><th>Incoming Hop</th><th>Runtime Flow</th><th>Note (Inferred)</th></tr></thead>
+            <tbody>${(this.activeStory.tabularRows || []).map((sr) => `<tr>
+              <td class="mono">${sr.stepIndex}</td>
+              <td class="mono">${esc(sr.ref)}</td>
+              <td>${esc(sr.resolutionStatus)}</td>
+              <td>${esc(sr.anchorEpistemic)}</td>
+              <td>${esc(sr.incomingEdgeBasis ?? "start")}${sr.incomingEdgeEpistemic ? ` (${esc(sr.incomingEdgeEpistemic)})` : ""}</td>
+              <td>${esc(sr.runtimeFlowStatus ?? "unmeasured-runtime-flow")}</td>
+              <td>${esc(sr.note ?? "")}</td>
+            </tr>`).join("")}</tbody>
+          </table>
+        </section>`
+      : "";
+    const classifierRows = this.classificationCoverage
+      ? buildClassifierTabularRows(this.classificationCoverage, this.classifierSpec)
+      : [];
+    const classifierSectionHtml = classifierRows.length > 0
+      ? `<section class="parity-section" aria-label="Classifier Diagnostics Tabular Parity">
+          <h4>Classifier Coverage &amp; Unmapped Diagnostics (RFC9-55 / RFC9-46)</h4>
+          <table class="parity-table">
+            <thead><tr><th>Group</th><th>Classified / Total</th><th>Unclassified</th><th>Bar Status</th><th>Sample Paths</th></tr></thead>
+            <tbody>${classifierRows.map((cr) => `<tr>
+              <td class="mono">${esc(cr.group)}</td>
+              <td class="mono">${cr.rowKind === "coverage-summary" ? `${cr.classifiedCodeFiles}/${cr.totalCodeFiles} (${((cr.coverageRatio ?? 0) * 100).toFixed(1)}%)` : "-"}</td>
+              <td class="mono">${cr.unclassifiedCodeFiles}</td>
+              <td>${cr.meetsBar ? `Passes >= ${(cr.minBar * 100).toFixed(0)}%` : `Below ${(cr.minBar * 100).toFixed(0)}% bar`}</td>
+              <td class="mono">${esc(cr.samplePaths.join(", "))}</td>
+            </tr>`).join("")}</tbody>
+          </table>
+        </section>`
+      : "";
+    const proposalSectionHtml = this.activeProposal
+      ? `<section class="parity-section" aria-label="Speculative Work Estimates Tabular Parity">
+          <h4>Speculative Work Overlay (Non-Solid Inferred · Context: ${esc(this.activeProposal.scenarioContext)} · Base: ${esc(this.activeProposal.baseEvaluationId)})</h4>
+          <p class="muted">${esc(this.activeProposal.provenance.epistemicNote)} · Author: ${esc(this.activeProposal.provenance.author)}${this.activeProposal.provenance.model ? ` (${esc(this.activeProposal.provenance.model)})` : ""}</p>
+          <table class="parity-table">
+            <thead><tr><th>Kind</th><th>Target</th><th>Tag</th><th>Epistemic</th><th>Est. LOC / Delta</th><th>Detail</th></tr></thead>
+            <tbody>${(this.activeProposal.tabularRows || []).map((pr) => `<tr>
+              <td>${esc(pr.itemKind)}</td>
+              <td class="mono">${esc(pr.pathOrCapability)}</td>
+              <td>${esc(pr.statusTag)}</td>
+              <td>${esc(pr.epistemicLabel)} (non-solid)</td>
+              <td class="mono">${pr.estimatedLines ?? "-"} / ${pr.estimatedDeltaLines ?? "-"}</td>
+              <td>${esc(pr.detail)}</td>
+            </tr>`).join("")}</tbody>
+          </table>
+        </section>`
+      : "";
     this.stageTableEl.innerHTML = `
       <div class="table-controls">
         <label class="sr-only" for="table-filter">Filter table rows</label>
@@ -2270,6 +2330,9 @@ class OrreryStudyApp {
         </thead>
         <tbody>${trs}</tbody>
       </table>
+      ${storySectionHtml}
+      ${proposalSectionHtml}
+      ${classifierSectionHtml}
     `;
     const filterInput = this.stageTableEl.querySelector("#table-filter");
     filterInput.addEventListener("input", () => {

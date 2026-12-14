@@ -8,6 +8,7 @@ import type {
   CityProjection,
   OrrerySnapshot,
   ProposalConfidence,
+  ProposalTabularRow,
   ProposalWorkState,
   ProposedEstimatedLink,
   ProposedHollowBuilding,
@@ -107,7 +108,8 @@ export function validateProposedWorkInput(raw: unknown): { ok: true; input: Prop
     return { ok: false, error: 'Proposed work exceeds maximum of 60 items per proposal.' };
   }
 
-  const defaultWorkState: ProposalWorkState = obj.workState === 'in-progress' ? 'in-progress' : 'proposed';
+  const rawTopState = obj.statusTag ?? obj.workState;
+  const defaultWorkState: ProposalWorkState = rawTopState === 'in-progress' ? 'in-progress' : 'proposed';
   const items: ProposedWorkItemInput[] = [];
   for (let i = 0; i < obj.items.length; i += 1) {
     const it = obj.items[i] as Record<string, unknown> | null;
@@ -128,8 +130,9 @@ export function validateProposedWorkInput(raw: unknown): { ok: true; input: Prop
     }
     const conf: ProposalConfidence =
       it.confidence === 'high' || it.confidence === 'low' || it.confidence === 'medium' ? it.confidence : 'medium';
+    const rawItemState = it.statusTag ?? it.workState;
     const workState: ProposalWorkState =
-      it.workState === 'in-progress' || it.workState === 'proposed' ? it.workState : defaultWorkState;
+      rawItemState === 'in-progress' || rawItemState === 'proposed' ? rawItemState : defaultWorkState;
     items.push({
       ...(typeof it.id === 'string' && it.id.trim() !== '' ? { id: it.id.trim() } : {}),
       kind,
@@ -179,7 +182,7 @@ export function compileProposedWork(
   projection: CityProjection,
   input: ProposedWorkInput,
 ): RenderedProposal {
-  const defaultWorkState: ProposalWorkState = input.workState ?? 'proposed';
+  const defaultWorkState: ProposalWorkState = input.statusTag ?? input.workState ?? 'proposed';
   const fallbackId = `prop:${sha256Hex(JSON.stringify({ title: input.title, baseRevision: input.baseRevision ?? snapshot.evaluation.snapshotRevision, items: input.items })).slice(0, 12)}`;
   const id =
     input.id !== undefined && input.id.trim() !== '' && screenTextFailClosed(input.id.trim()).ok
@@ -298,7 +301,7 @@ export function compileProposedWork(
 
   input.items.forEach((item, idx) => {
     const itemId = resolvedItemIds[idx]!;
-    const workState: ProposalWorkState = item.workState ?? defaultWorkState;
+    const workState: ProposalWorkState = item.statusTag ?? item.workState ?? defaultWorkState;
     const confidence: ProposalConfidence = item.confidence ?? 'medium';
     const safeRationale = screenOpt(item.rationale);
     const safeCustomLabel = screenOpt(item.label);
@@ -729,15 +732,66 @@ export function compileProposedWork(
     ? input.items.length - secretExcludedCount
     : input.items.length;
 
+  const baseEvaluationId = `${snapshot.evaluation.snapshotRevision}@${snapshot.evaluation.asOfInstant}`;
+  const author = screenOpt(input.author) ?? 'llm-estimator';
+  const model = screenOpt(input.model);
+
+  // Co-equal non-solid Inferred tabular rows (REQ-orrery-map-surface-012 S1, RFC9-46).
+  const tabularRows: ProposalTabularRow[] = [
+    ...wireframeDistricts.map((wf): ProposalTabularRow => ({
+      rowKind: 'wireframe-district',
+      id: wf.id,
+      itemKind: 'wireframe-district',
+      pathOrCapability: wf.capabilityId ?? wf.id,
+      label: wf.label,
+      statusTag: wf.workState,
+      placementStatus: 'wireframe-district',
+      epistemicLabel: 'inferred',
+      rendersSolid: false,
+      baseEvaluationId,
+      author,
+      model,
+      estimatedLines: null,
+      estimatedDeltaLines: null,
+      detail: `Non-anchoring wireframe district (${wf.workState}, Inferred; base ${baseEvaluationId}).`,
+    })),
+    ...hollowBuildings
+      .filter((h) => h.status !== 'secret-excluded')
+      .map((h): ProposalTabularRow => ({
+        rowKind: 'hollow-building',
+        id: h.id,
+        itemKind: h.kind,
+        pathOrCapability: h.path,
+        label: h.label,
+        statusTag: h.workState,
+        placementStatus: h.status === 'placed' ? 'placed' : 'unresolved-target',
+        epistemicLabel: 'inferred',
+        rendersSolid: false,
+        baseEvaluationId,
+        author,
+        model,
+        estimatedLines: h.estimatedLines,
+        estimatedDeltaLines: h.estimatedDeltaLines,
+        detail: h.detail,
+      })),
+  ];
+
   return {
     id,
     title: safeTitle,
     summary: safeSummary,
+    scenarioContext: 'proposed',
+    baseEvaluationId,
     workState: defaultWorkState,
     exclusivityGroup: safeExclusivityGroup,
+    altersObservedTruth: false,
+    anchorsHomeGeography: false,
+    mutatesExecutionState: false,
+    rendersSolid: false,
+    allowedGreen: false,
     provenance: {
-      author: screenOpt(input.author) ?? 'llm-estimator',
-      model: screenOpt(input.model),
+      author,
+      model,
       epistemicLabel: 'inferred',
       overlayClass: 'non-authoritative-proposed-work-overlay',
       baseRevision: safeBaseRev,
@@ -750,6 +804,7 @@ export function compileProposedWork(
     wireframeDistricts,
     hollowBuildings,
     estimatedLinks,
+    tabularRows,
     summaryStats: {
       totalItems: disclosedTotalItems,
       placedHollowBuildings: hollowBuildings.filter((h) => h.status === 'placed').length,

@@ -9,6 +9,7 @@ import type {
   RenderedStoryStep,
   StoryInput,
   StoryStepInput,
+  StoryTabularRow,
 } from './types.js';
 
 /**
@@ -201,6 +202,7 @@ export function compileStory(
         basis: 'unresolved-endpoint',
         epistemicLabel: 'unknown',
         fileImportObserved: false,
+        runtimeFlowStatus: 'unmeasured-runtime-flow',
         legendNote: 'Broken hop: one or both file:line endpoints did not resolve in this snapshot (RFC9-53).',
       });
       continue;
@@ -220,7 +222,8 @@ export function compileStory(
         basis: 'same-file-jump',
         epistemicLabel: 'inferred',
         fileImportObserved: true,
-        legendNote: 'Same-file multi-line continuation (same building observed; line-to-line call hop inferred without AST call graph).',
+        runtimeFlowStatus: 'unmeasured-runtime-flow',
+        legendNote: 'Same-file multi-line continuation (same building observed; line-to-line call hop inferred; runtime flow unmeasured).',
       });
       continue;
     }
@@ -241,7 +244,8 @@ export function compileStory(
         basis: 'observed-file-import',
         epistemicLabel: 'observed',
         fileImportObserved: true,
-        legendNote: 'Static file import Observed in snapshot (specific line-to-line call hop is Inferred; not a runtime trace, RFC9-33/54).',
+        runtimeFlowStatus: 'unmeasured-runtime-flow',
+        legendNote: 'Static file import Observed in snapshot (specific call hop Inferred; runtime flow unmeasured, RFC9-33/54).',
       });
     } else if (reverseImport) {
       edges.push({
@@ -254,7 +258,8 @@ export function compileStory(
         basis: 'observed-reverse-import',
         epistemicLabel: 'observed',
         fileImportObserved: true,
-        legendNote: 'Reverse static import Observed (e.g., Rust trait impl or callback; not a runtime trace, RFC9-33/54).',
+        runtimeFlowStatus: 'unmeasured-runtime-flow',
+        legendNote: 'Reverse static import Observed (e.g., Rust trait impl or callback; runtime flow unmeasured, RFC9-33/54).',
       });
     } else {
       edges.push({
@@ -267,7 +272,8 @@ export function compileStory(
         basis: 'inferred',
         epistemicLabel: 'inferred',
         fileImportObserved: false,
-        legendNote: 'Inferred propagation hop supplied by story author — no direct static file import observed (RFC9-54).',
+        runtimeFlowStatus: 'unmeasured-runtime-flow',
+        legendNote: 'Inferred propagation hop supplied by story author — no direct static file import observed and runtime flow unmeasured (RFC9-54).',
       });
     }
   }
@@ -318,6 +324,29 @@ export function compileStory(
       })()
     : null;
 
+  const incomingByStepId = new Map<string, RenderedStoryEdge>();
+  for (const e of edges) {
+    if (!incomingByStepId.has(e.toStepId)) incomingByStepId.set(e.toStepId, e);
+  }
+  const tabularRows: StoryTabularRow[] = steps.map((s) => {
+    const incoming = incomingByStepId.get(s.stepId) ?? null;
+    return {
+      stepIndex: s.index,
+      stepId: s.stepId,
+      ref: s.rawRef,
+      label: s.label,
+      resolutionStatus: s.resolution.status,
+      buildingId: s.resolution.buildingId,
+      districtLabel: s.resolution.districtLabel,
+      anchorEpistemic: s.anchorEpistemic,
+      incomingEdgeBasis: incoming?.basis ?? null,
+      incomingEdgeEpistemic: incoming?.epistemicLabel ?? null,
+      runtimeFlowStatus: incoming?.runtimeFlowStatus ?? null,
+      note: s.note,
+      commentaryEpistemic: s.commentaryEpistemic,
+    };
+  });
+
   return {
     id,
     title: screenedTitleRes.ok ? screenedTitleRes.text : SEC5_WITHHELD_PLACEHOLDER,
@@ -329,11 +358,16 @@ export function compileStory(
       epistemicNote:
         'Non-authoritative presentation overlay (VIS-6, RFC9-54): never modifies status or coordinates; LLM prose and unbacked hops are Inferred.',
     },
+    personalHighlightLegend:
+      'Personal story highlight — non-truth-bearing interaction state (RFC9-50, RFC9-51); does not modify epistemic status or observed counts.',
+    altersObservedTruth: false,
     viewId: projection.viewId,
     snapshotRevision: snapshot.evaluation.snapshotRevision,
+    baseEvaluationId: `${snapshot.evaluation.snapshotRevision}@${snapshot.evaluation.asOfInstant}`,
     revisionSkewWarning,
     steps,
     edges,
+    tabularRows,
     resolvedStepCount,
     unresolvedStepCount,
     observedEdgeCount,

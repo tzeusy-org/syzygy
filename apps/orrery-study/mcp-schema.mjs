@@ -22,10 +22,12 @@ export const ORRERY_MCP_TOOLS = [
         name: { type: 'string', description: 'Human-readable classifier name.' },
         kind: {
           type: 'string',
-          enum: ['deterministic-rules', 'ad-hoc-per-commit'],
+          enum: ['deterministic-rules'],
           default: 'deterministic-rules',
-          description: 'Use "deterministic-rules" (reusable across commits, zero LLM tokens per commit). "ad-hoc-per-commit" is flagged and discouraged.',
+          description: 'MUST be "deterministic-rules" (reusable across commits, zero LLM tokens per commit). "ad-hoc-per-commit" is refused fail-closed (RFC9-55).',
         },
+        version: { type: 'string', description: 'Optional governed classifier rule-package version (e.g. "1.0.0").' },
+        adoptionRef: { type: 'string', description: 'VIS-4 adoption reference when persisting under .syzygy/map/**.' },
         sourceFile: { type: 'string', description: 'Repo path where this deterministic classifier is checked in (e.g. ".syzygy/map/domain-classifier.json").' },
         minClassificationBar: {
           type: 'number',
@@ -70,19 +72,20 @@ export const ORRERY_MCP_TOOLS = [
   {
     name: 'orrery_set_classification_bar',
     description:
-      'Configure the minimum required fraction of classified code files (e.g. 0.90 for 90%, 0.95 for 95%). All snapshot and classifier submissions must meet or exceed this bar.',
+      'Configure the minimum required fraction of classified code files for submitted classifier packages (e.g. 0.90 for 90%). Requires a recorded VIS-4 adoptionRef; unadopted changes fail closed retaining the last adopted bar (REQ-011 S3).',
     inputSchema: {
       type: 'object',
-      required: ['minBar'],
+      required: ['minBar', 'adoptionRef'],
       properties: {
         minBar: { type: 'number', minimum: 0, maximum: 100, description: 'Minimum classified ratio (0..1 such as 0.90, or percentage 0..100 such as 90).' },
+        adoptionRef: { type: 'string', description: 'Recorded VIS-4 adoption reference authorizing the bar change.' },
       },
     },
   },
   {
     name: 'orrery_submit_snapshot',
     description:
-      'Submit a pre-classified OrrerySnapshot (optionally bundled with a deterministic DomainClassifierSpec). Fail-closed: rejects snapshots below the configured minimum classification bar (default >= 90%) and strongly recommends authoring a reusable deterministic classifier rather than spending LLM tokens per commit.',
+      'Submit an OrrerySnapshot (optionally bundled with a deterministic DomainClassifierSpec). Undeclared or partially mapped snapshots without a classifier package observe honestly (RFC9-45); if a classifier package is attached, it must be deterministic-rules and meet the configured minimum classification bar.',
     inputSchema: {
       type: 'object',
       required: ['snapshot'],
@@ -183,16 +186,29 @@ export const ORRERY_MCP_TOOLS = [
     },
   },
   {
+    name: 'orrery_compose_proposals',
+    description: 'Attempt to compose multiple registered proposals; refuses incompatible exclusivity groups or undeclared compatibility fail-closed with incompatible-scenario and selectable candidate futures (RFC9-40, REQ-012 S2).',
+    inputSchema: {
+      type: 'object',
+      required: ['proposalIds'],
+      properties: {
+        proposalIds: { type: 'array', minItems: 1, items: { type: 'string' } },
+        compatibilityMap: { type: 'object', description: 'Optional map of proposalId -> mutually compatible proposal IDs.' },
+      },
+    },
+  },
+  {
     name: 'orrery_resolve_ref',
-    description: 'Resolve a repo-relative file or file:line_number coordinate against the active Orrery city snapshot (zero capability IDs required; SEC-5 fail-closed).',
+    description: 'Resolve a repo-relative file, file:line_number, or file:start-end line range against the pinned Orrery city snapshot (zero capability IDs required; SEC-5 fail-closed, never snaps to HEAD).',
     inputSchema: {
       type: 'object',
       required: ['ref'],
       properties: {
-        ref: { type: 'string', description: 'Coordinate such as core/engine/src/commit.rs:328.' },
+        ref: { type: 'string', description: 'Coordinate such as core/engine/src/commit.rs:328 or core/engine/src/commit.rs:328-350.' },
+        rev: { type: 'string', description: 'Optional historical snapshot revision/evaluationId to resolve against (refuses silent HEAD fallback).' },
         view: {
           type: 'string',
-          enum: ['home-capability', 'lines-of-code', 'code-maturity', 'dependency-cluster', 'directory-anatomy'],
+          enum: ['home-capability', 'lines-of-code', 'code-maturity', 'dependency-cluster', 'directory-anatomy', 'component-architecture'],
         },
       },
     },
@@ -206,6 +222,8 @@ export const ORRERY_MCP_TOOLS = [
       properties: {
         title: { type: 'string', description: 'Story title.' },
         shorthand: { type: 'string', description: 'Newline-separated "file:line_number # optional note" steps.' },
+        rev: { type: 'string', description: 'Optional snapshot revision/evaluationId binding.' },
+        providerId: { type: 'string', description: 'Optional declared SEC-2 provider ID.' },
         model: { type: 'string', description: 'Optional model provenance.' },
       },
     },
