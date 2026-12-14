@@ -1,0 +1,15 @@
+{
+  "name": "@syzygy/orrery-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure isomorphic deterministic core for Orrery (D15, D16, RFC-0009): capability-anchored home geography, multi-topology grid city layouts, fail-closed channel registry, file:line_number source resolution, and LLM story overlay compilation.",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  }
+}

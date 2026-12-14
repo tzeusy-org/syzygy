@@ -1,0 +1,46 @@
+# Orrery Study — 3D *Cities: Skylines* Codebase City POC (`ontological`)
+
+Standalone groundwork proof-of-concept demonstrating Orrery's core vision ([vision.md](../../.syzygy/governance/doctrine/vision.md) `D15`/`D16`, [RFC-0009](../../.syzygy/governance/contracts/rfcs/RFC-0009-orrery-spatial-and-visual-contract.md)) over a real read-only Git snapshot of `/home/orca/orca/projects/ontological/ontological` (`cc3ff462ac90`).
+
+## Quick Start
+
+### Option 1 — Open Standalone Offline Site (Zero Server)
+Open [index.html](index.html) directly in any modern browser. It embeds the screened `ontological@cc3ff46` snapshot, the pure isomorphic [@syzygy/orrery-core](../../packages/orrery-core/src/index.ts) engine, and three verified `file:line_number` call-propagation stories.
+
+### Option 2 — Run Live Loopback Server (`127.0.0.1`, SSE Push for LLMs)
+```bash
+node apps/orrery-study/build-study.mjs
+node apps/orrery-study/server.mjs
+# Open http://127.0.0.1:4173 in your browser
+```
+
+### Push a Live `file:line_number` Story from Any LLM or Terminal
+While `http://127.0.0.1:4173` is open, push any call chain without knowing Syzygy capability IDs (`D16`, `RFC9-53`, `RFC9-54`):
+
+```bash
+curl -s -X POST "http://127.0.0.1:4173/api/stories/shorthand?title=Live+Commit+Trace" \
+  -H "Content-Type: text/plain" \
+  --data-binary $'1. core/engine/src/engine.rs:584 # Engine::commit acquires inner lock\n2. core/engine/src/commit.rs:328 # Inner::attempt_inner builds Event\n3. core/engine/src/journal.rs:234 # Event::digest computes SHA-256\n4. core/engine/src/outbox.rs:348 # forward_events publishes EventStream\n5. core/projection/src/projection.rs:660 # decoupled consumer (Inferred hop)'
+```
+
+Resolve a single coordinate via HTTP:
+```bash
+curl -s "http://127.0.0.1:4173/api/resolve?ref=core/engine/src/commit.rs:328"
+```
+
+Re-capture the read-only snapshot from any local Git repository (`SEC-3`, `SEC-4` read-only):
+```bash
+node apps/orrery-study/observe.mjs /path/to/repo apps/orrery-study/snapshots/custom.json proj-id "Project Name"
+```
+
+## Keyboard Accelerators
+- `1`–`5`: Switch topology (**Home Geography**, **Lines of Code**, **Code Maturity**, **Louvain Import Clusters**, **Crate Anatomy**)
+- `H`: Return immediately to Home Geography and restore Home camera
+- `T`: Toggle co-equal **3D ↔ Tabular** surface (`RFC9-46`)
+- `/`: Jump directly to any `file:line_number` or capability
+- `P` / `F`: Pin selected building across view switches / Center camera on pinned building
+- `[` / `]`: Step through active LLM story (`Esc` clears story/selection)
+- `W A S D` / Arrows / `Q` `E` / `+` `-` / `0`: Pan, 45° orbit snap, zoom, reset camera
+
+## Groundwork Research Base
+See [docs/orrery-groundwork/README.md](../../docs/orrery-groundwork/README.md) for the 6-vertical research reports, technology stack decision matrix, and 5 proposed UX flows.

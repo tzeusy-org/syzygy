@@ -1,0 +1,435 @@
+#!/usr/bin/env node
+/**
+ * Loopback-only LLM-friendly Orrery Story & Projection Server (SEC-1, D15, D16, RFC9-53, RFC9-54).
+ *
+ * Binds strictly to 127.0.0.1 (never 0.0.0.0), enforces Host/Origin allowlists,
+ * accepts zero-friction `file:line_number` chains via JSON or `text/plain`
+ * shorthand, and pushes live highlights to connected browsers over SSE.
+ */
+import { readFileSync, existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  compileStory,
+  parseStoryShorthand,
+  projectCity,
+  resolveSourceCoordinate,
+} from '../../packages/orrery-core/dist/index.js';
+import { ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const VALID_VIEWS = new Set([
+  'home-capability',
+  'lines-of-code',
+  'code-maturity',
+  'dependency-cluster',
+  'directory-anatomy',
+]);
+const VALID_LENSES = new Set(['architecture', 'maturity']);
+const MAX_BODY_BYTES = 64 * 1024;
+const MAX_STEPS = 100;
+
+function isLoopbackHost(hostHeader) {
+  if (!hostHeader) return false;
+  return /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/iu.test(hostHeader.trim());
+}
+
+function isAllowedOrigin(originHeader) {
+  if (!originHeader) return true; // Non-browser curl/CLI/MCP calls omit Origin.
+  return /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/iu.test(originHeader.trim());
+}
+
+function readBodyBounded(req, maxBytes = MAX_BODY_BYTES) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        req.destroy();
+        rejectPromise(Object.assign(new Error(`Request body exceeds ${maxBytes} bytes`), { statusCode: 413 }));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolvePromise(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', rejectPromise);
+  });
+}
+
+function setSecurityHeaders(res, contentType) {
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'");
+}
+
+function sendJson(res, statusCode, payload) {
+  setSecurityHeaders(res, 'application/json; charset=utf-8');
+  res.statusCode = statusCode;
+  res.end(JSON.stringify(payload));
+}
+
+function parseBoolParam(val, fallback) {
+  if (val === null) return fallback;
+  if (val === '1' || val === 'true') return true;
+  if (val === '0' || val === 'false') return false;
+  return fallback;
+}
+
+export function createOrreryStudyServer(options = {}) {
+  const snapshotPath = options.snapshotPath || resolve(__dirname, 'snapshots/ontological.json');
+  const distDir = options.distDir || resolve(__dirname, 'dist');
+  const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+
+  const presetIds = new Set(ONTOLOGICAL_PRESET_STORIES.map((s) => s.id));
+  const storiesById = new Map();
+  for (const preset of ONTOLOGICAL_PRESET_STORIES) {
+    storiesById.set(preset.id, preset);
+  }
+  let activeStoryId = null;
+  let activeView = { viewId: 'home-capability', lensId: 'architecture', includeDocs: true, includeTests: false, includeVaults: true };
+  const sseClients = new Set();
+
+  function currentProjection(viewOverride) {
+    const cfg = viewOverride || activeView;
+    return projectCity(snapshot, {
+      viewId: cfg.viewId,
+      lensId: cfg.lensId,
+      includeDocs: cfg.includeDocs,
+      includeTests: cfg.includeTests,
+      includeVaults: cfg.includeVaults,
+    });
+  }
+
+  function broadcastSse(eventName, data) {
+    const frame = `event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`;
+    for (const res of sseClients) {
+      try {
+        res.write(frame);
+      } catch {
+        sseClients.delete(res);
+      }
+    }
+  }
+
+  const heartbeat = setInterval(() => {
+    for (const res of sseClients) {
+      try {
+        res.write(': heartbeat\n\n');
+      } catch {
+        sseClients.delete(res);
+      }
+    }
+  }, 25_000);
+  heartbeat.unref();
+
+  const server = createServer(async (req, res) => {
+    try {
+      // SEC-1 DNS-rebinding & cross-origin guard.
+      if (!isLoopbackHost(req.headers.host)) {
+        sendJson(res, 403, { error: 'Forbidden host header (SEC-1 loopback only).' });
+        return;
+      }
+      if (!isAllowedOrigin(req.headers.origin)) {
+        sendJson(res, 403, { error: 'Forbidden cross-origin request (SEC-1).' });
+        return;
+      }
+
+      const url = new URL(req.url || '/', `http://${req.headers.host}`);
+      const pathname = url.pathname;
+      const method = (req.method || 'GET').toUpperCase();
+
+      // Static UI shell (built by build-study.mjs).
+      if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+        const htmlPath = resolve(distDir, 'live.html');
+        if (!existsSync(htmlPath)) {
+          sendJson(res, 503, { error: 'Study UI not built yet. Run: node apps/orrery-study/build-study.mjs' });
+          return;
+        }
+        setSecurityHeaders(res, 'text/html; charset=utf-8');
+        res.statusCode = 200;
+        res.end(readFileSync(htmlPath, 'utf8'));
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/favicon.ico') {
+        setSecurityHeaders(res, 'image/svg+xml; charset=utf-8');
+        res.statusCode = 200;
+        res.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#27688a"/><path d="M8 22V12l8-4 8 4v10l-8 4z" fill="#f2efe9"/></svg>`);
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/app.js') {
+        const jsPath = resolve(distDir, 'app.js');
+        if (!existsSync(jsPath)) {
+          sendJson(res, 404, { error: 'app.js not found' });
+          return;
+        }
+        setSecurityHeaders(res, 'application/javascript; charset=utf-8');
+        res.statusCode = 200;
+        res.end(readFileSync(jsPath, 'utf8'));
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/health') {
+        sendJson(res, 200, {
+          ok: true,
+          projectId: snapshot.projectId,
+          projectName: snapshot.projectName,
+          snapshotRevision: snapshot.evaluation.snapshotRevision,
+          asOfInstant: snapshot.evaluation.asOfInstant,
+          activeView,
+          activeStoryId,
+          storyCount: storiesById.size,
+          sseClients: sseClients.size,
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/snapshot') {
+        sendJson(res, 200, snapshot);
+        return;
+      }
+
+      const viewMatch = /^\/api\/views\/([a-z0-9-]+)$/u.exec(pathname);
+      if (method === 'GET' && viewMatch) {
+        const viewId = viewMatch[1];
+        if (!VALID_VIEWS.has(viewId)) {
+          sendJson(res, 400, { error: `Unknown viewId "${viewId}". Expected one of: ${[...VALID_VIEWS].join(', ')}` });
+          return;
+        }
+        const lensRaw = url.searchParams.get('lens') || 'architecture';
+        const lensId = VALID_LENSES.has(lensRaw) ? lensRaw : 'architecture';
+        const includeDocs = parseBoolParam(url.searchParams.get('docs'), true);
+        const includeTests = parseBoolParam(url.searchParams.get('tests'), false);
+        const includeVaults = parseBoolParam(url.searchParams.get('vaults'), true);
+        const projection = currentProjection({ viewId, lensId, includeDocs, includeTests, includeVaults });
+        sendJson(res, 200, projection);
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/resolve') {
+        const ref = url.searchParams.get('ref') || '';
+        const viewId = url.searchParams.get('view') || activeView.viewId;
+        if (!VALID_VIEWS.has(viewId)) {
+          sendJson(res, 400, { error: `Unknown view "${viewId}"` });
+          return;
+        }
+        const lensRaw = url.searchParams.get('lens') || activeView.lensId;
+        const lensId = VALID_LENSES.has(lensRaw) ? lensRaw : 'architecture';
+        const includeDocs = parseBoolParam(url.searchParams.get('docs'), activeView.includeDocs);
+        const includeTests = parseBoolParam(url.searchParams.get('tests'), activeView.includeTests);
+        const includeVaults = parseBoolParam(url.searchParams.get('vaults'), activeView.includeVaults);
+        const proj = currentProjection({ viewId, lensId, includeDocs, includeTests, includeVaults });
+        const resolution = resolveSourceCoordinate(snapshot, proj, ref);
+        sendJson(res, 200, {
+          snapshotRevision: snapshot.evaluation.snapshotRevision,
+          viewId,
+          resolution,
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/stories') {
+        const proj = currentProjection();
+        const compiled = [...storiesById.values()].map((input) => ({
+          preset: presetIds.has(input.id),
+          input,
+          rendered: compileStory(snapshot, proj, input),
+        }));
+        sendJson(res, 200, {
+          activeStoryId,
+          snapshotRevision: snapshot.evaluation.snapshotRevision,
+          stories: compiled,
+        });
+        return;
+      }
+
+      if (method === 'POST' && (pathname === '/api/stories' || pathname === '/api/stories/shorthand')) {
+        const rawBody = await readBodyBounded(req);
+        const contentType = (req.headers['content-type'] || '').toLowerCase();
+        let storyInput;
+
+        if (pathname === '/api/stories/shorthand' || contentType.startsWith('text/plain')) {
+          if (contentType.includes('application/json')) {
+            const parsed = JSON.parse(rawBody || '{}');
+            storyInput = parseStoryShorthand(String(parsed.text || ''), {
+              title: parsed.title,
+              summary: parsed.summary,
+              author: parsed.author,
+              model: parsed.model,
+              baseRevision: parsed.baseRevision,
+            });
+          } else {
+            storyInput = parseStoryShorthand(rawBody, {
+              title: url.searchParams.get('title') || undefined,
+              summary: url.searchParams.get('summary') || undefined,
+              author: url.searchParams.get('author') || undefined,
+              model: url.searchParams.get('model') || undefined,
+              baseRevision: url.searchParams.get('baseRevision') || undefined,
+            });
+          }
+        } else {
+          let parsed;
+          try {
+            parsed = JSON.parse(rawBody || '{}');
+          } catch {
+            sendJson(res, 400, { error: 'Invalid JSON payload' });
+            return;
+          }
+          if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.steps)) {
+            sendJson(res, 400, { error: 'Story JSON must provide a steps[] array of file:line_number entries.' });
+            return;
+          }
+          storyInput = {
+            id: typeof parsed.id === 'string' ? parsed.id : undefined,
+            title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : 'LLM Source Story',
+            summary: typeof parsed.summary === 'string' ? parsed.summary : undefined,
+            author: typeof parsed.author === 'string' ? parsed.author : 'llm-agent',
+            model: typeof parsed.model === 'string' ? parsed.model : undefined,
+            baseRevision: typeof parsed.baseRevision === 'string' ? parsed.baseRevision : undefined,
+            steps: parsed.steps.slice(0, MAX_STEPS),
+            edges: Array.isArray(parsed.edges) ? parsed.edges : undefined,
+          };
+        }
+
+        if (!storyInput.steps || storyInput.steps.length === 0) {
+          sendJson(res, 400, { error: 'Story contained zero parseable file:line_number steps.' });
+          return;
+        }
+        if (storyInput.steps.length > MAX_STEPS) {
+          sendJson(res, 400, { error: `Story exceeds maximum of ${MAX_STEPS} steps.` });
+          return;
+        }
+
+        const proj = currentProjection();
+        const rendered = compileStory(snapshot, proj, storyInput);
+        const storedInput = { ...storyInput, id: rendered.id };
+        storiesById.set(rendered.id, storedInput);
+        activeStoryId = rendered.id;
+
+        broadcastSse('story', {
+          activeStoryId,
+          input: storedInput,
+          rendered,
+        });
+
+        sendJson(res, 201, {
+          ok: true,
+          activeStoryId,
+          rendered,
+        });
+        return;
+      }
+
+      const activateMatch = /^\/api\/stories\/([^/]+)\/activate$/u.exec(pathname);
+      if (method === 'POST' && activateMatch) {
+        const id = decodeURIComponent(activateMatch[1]);
+        const input = storiesById.get(id);
+        if (!input) {
+          sendJson(res, 404, { error: `Story "${id}" not found` });
+          return;
+        }
+        activeStoryId = id;
+        const rendered = compileStory(snapshot, currentProjection(), input);
+        broadcastSse('story', { activeStoryId, input, rendered });
+        sendJson(res, 200, { ok: true, activeStoryId, rendered });
+        return;
+      }
+
+      const deleteMatch = /^\/api\/stories\/([^/]+)$/u.exec(pathname);
+      if (method === 'DELETE' && deleteMatch) {
+        const id = decodeURIComponent(deleteMatch[1]);
+        if (id === 'active') {
+          activeStoryId = null;
+          broadcastSse('story-cleared', { activeStoryId: null });
+          sendJson(res, 200, { ok: true, activeStoryId: null });
+          return;
+        }
+        if (!storiesById.has(id)) {
+          sendJson(res, 404, { error: `Story "${id}" not found` });
+          return;
+        }
+        if (!presetIds.has(id)) {
+          storiesById.delete(id);
+        }
+        if (activeStoryId === id) {
+          activeStoryId = null;
+        }
+        broadcastSse('story-cleared', { activeStoryId, deletedId: id });
+        sendJson(res, 200, { ok: true, activeStoryId, deletedId: id });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/view') {
+        const rawBody = await readBodyBounded(req, 8 * 1024);
+        const parsed = JSON.parse(rawBody || '{}');
+        if (parsed.viewId && !VALID_VIEWS.has(parsed.viewId)) {
+          sendJson(res, 400, { error: `Unknown viewId "${parsed.viewId}"` });
+          return;
+        }
+        activeView = {
+          viewId: parsed.viewId && VALID_VIEWS.has(parsed.viewId) ? parsed.viewId : activeView.viewId,
+          lensId: parsed.lensId && VALID_LENSES.has(parsed.lensId) ? parsed.lensId : activeView.lensId,
+          includeDocs: typeof parsed.includeDocs === 'boolean' ? parsed.includeDocs : activeView.includeDocs,
+          includeTests: typeof parsed.includeTests === 'boolean' ? parsed.includeTests : activeView.includeTests,
+          includeVaults: typeof parsed.includeVaults === 'boolean' ? parsed.includeVaults : activeView.includeVaults,
+        };
+        broadcastSse('view', activeView);
+        sendJson(res, 200, { ok: true, activeView });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/events') {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        sseClients.add(res);
+        const proj = currentProjection();
+        const activeInput = activeStoryId ? storiesById.get(activeStoryId) : null;
+        res.write(
+          `event: state-sync\ndata: ${JSON.stringify({
+            activeStoryId,
+            activeView,
+            stories: [...storiesById.values()],
+            activeRendered: activeInput ? compileStory(snapshot, proj, activeInput) : null,
+          })}\n\n`,
+        );
+        req.on('close', () => {
+          sseClients.delete(res);
+        });
+        return;
+      }
+
+      sendJson(res, 404, { error: `Not found: ${method} ${pathname}` });
+    } catch (err) {
+      const status = err && typeof err.statusCode === 'number' ? err.statusCode : 500;
+      sendJson(res, status, { error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  server.on('close', () => clearInterval(heartbeat));
+  return server;
+}
+
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const port = Number.parseInt(process.env.ORRERY_PORT || '4173', 10);
+  const server = createOrreryStudyServer();
+  server.listen(port, '127.0.0.1', () => {
+    const addr = server.address();
+    const actualPort = typeof addr === 'object' && addr ? addr.port : port;
+    console.log(`Orrery Study loopback server listening on http://127.0.0.1:${actualPort} (SEC-1 loopback only)`);
+    console.log(`Try pushing a live file:line_number story:`);
+    console.log(`  curl -s -X POST "http://127.0.0.1:${actualPort}/api/stories/shorthand?title=Live+Commit+Trace" \\`);
+    console.log(`    -H "Content-Type: text/plain" \\`);
+    console.log(`    --data-binary $'core/engine/src/engine.rs:584 # Engine::commit\\ncore/engine/src/commit.rs:328 # Inner::attempt_inner\\ncore/engine/src/journal.rs:234 # Event::digest'`);
+  });
+}

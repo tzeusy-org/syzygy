@@ -1,0 +1,252 @@
+#!/usr/bin/env node
+/**
+ * End-to-end API, SSE, and real headless Chrome visual + functional verifier
+ * for Orrery Study (both live loopback server and standalone offline HTML).
+ */
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createOrreryStudyServer } from './server.mjs';
+import { findBrowserExecutable, launchBrowser } from '../three-surface-poc/dist/cdp-browser.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const SCREENSHOT_DIR = process.argv[2] || '/home/orca/.gemini/antigravity-cli/brain/36702a77-a452-46c0-badd-2f05ff5d1c7f/scratch/screenshots';
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function verifyApi(baseUrl) {
+  const health = await (await fetch(`${baseUrl}/api/health`)).json();
+  assert.equal(health.ok, true);
+  assert.equal(health.projectId, 'ontological');
+  assert.equal(health.snapshotRevision, 'cc3ff462ac90');
+
+  // Verify all 5 view projections serve cleanly via HTTP.
+  const coordsByView = {};
+  for (const viewId of ['home-capability', 'lines-of-code', 'code-maturity', 'dependency-cluster', 'directory-anatomy']) {
+    const proj = await (await fetch(`${baseUrl}/api/views/${viewId}`)).json();
+    assert.equal(proj.viewId, viewId);
+    assert.equal(proj.buildings.length, proj.tableRows.length, `RFC9-46 parity on ${viewId}`);
+    const commitB = proj.buildings.find((b) => b.path === 'core/engine/src/commit.rs');
+    assert.ok(commitB, `commit.rs present in ${viewId}`);
+    coordsByView[viewId] = { x: commitB.x, z: commitB.z, district: commitB.districtLabel };
+  }
+  assert.notDeepEqual(coordsByView['lines-of-code'], coordsByView['code-maturity'], 'LOC vs Maturity must differ');
+  assert.notDeepEqual(coordsByView['home-capability'], coordsByView['lines-of-code'], 'Home vs LOC must differ');
+
+  // Verify RFC9-53 file:line_number resolver across all statuses.
+  const okRes = await (await fetch(`${baseUrl}/api/resolve?ref=core/engine/src/commit.rs:328`)).json();
+  assert.equal(okRes.resolution.status, 'resolved');
+  assert.equal(okRes.resolution.districtLabel, 'Shared Infrastructure');
+
+  const oorRes = await (await fetch(`${baseUrl}/api/resolve?ref=core/projection/src/projection.rs:912`)).json();
+  assert.equal(oorRes.resolution.status, 'unresolved-line-out-of-range');
+  assert.equal(oorRes.resolution.lineCount, 838);
+
+  const missingRes = await (await fetch(`${baseUrl}/api/resolve?ref=engine/src/commit.rs:10`)).json();
+  assert.equal(missingRes.resolution.status, 'unresolved-path');
+  assert.ok(missingRes.resolution.suggestions?.includes('core/engine/src/commit.rs'));
+
+  const secretRes = await (await fetch(`${baseUrl}/api/resolve?ref=.env:1`)).json();
+  assert.equal(secretRes.resolution.status, 'secret-excluded');
+
+  // Verify SEC-1 cross-origin rejection.
+  const badOrigin = await fetch(`${baseUrl}/api/health`, { headers: { Origin: 'https://evil.example' } });
+  assert.equal(badOrigin.status, 403);
+
+  return coordsByView;
+}
+
+async function main() {
+  mkdirSync(SCREENSHOT_DIR, { recursive: true });
+  const server = createOrreryStudyServer();
+  await new Promise((res) => server.listen(0, '127.0.0.1', res));
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+  const exe = findBrowserExecutable();
+  assert.ok(exe, 'Chrome/Chromium executable must be installed');
+  const browser = await launchBrowser(exe);
+
+  const consoleErrors = [];
+  const screenshots = [];
+
+  try {
+    const apiCoords = await verifyApi(baseUrl);
+
+    // --- 1. Live Desktop Session (1440x900) ---
+    const page = await browser.newPage();
+    await page.send('Runtime.enable');
+    await page.send('Log.enable');
+    page.onEvent((method, params) => {
+      if (method === 'Runtime.exceptionThrown') {
+        consoleErrors.push(`Runtime.exceptionThrown: ${JSON.stringify(params)}`);
+      }
+      if (method === 'Log.entryAdded' && params?.entry?.level === 'error') {
+        consoleErrors.push(`Log.error: ${params.entry.text}`);
+      }
+    });
+
+    await page.setViewport(1440, 900);
+    await page.navigate(`${baseUrl}/`);
+    await sleep(600);
+
+    const snapShot = async (name, width = 1440, height = 900) => {
+      const png = await page.screenshot({ x: 0, y: 0, width, height });
+      const file = resolve(SCREENSHOT_DIR, name);
+      writeFileSync(file, png);
+      screenshots.push(file);
+    };
+
+    const stHome = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.equal(stHome.viewId, 'home-capability');
+    assert.equal(stHome.totalBuildings, 158);
+    assert.equal(stHome.surfaceMode, '3d');
+    await snapShot('01-home-light-iso.png');
+
+    // Jump directly to core/engine/src/commit.rs:328 and pin it.
+    await page.evaluate(`(() => {
+      const inp = document.getElementById('jump-input');
+      inp.value = 'core/engine/src/commit.rs:328';
+      document.getElementById('jump-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    })()`);
+    await sleep(250);
+    await page.evaluate(`document.getElementById('ins-pin').click()`);
+    await sleep(250);
+
+    // Switch to 2: Lines of Code skyline (wait for 420ms morph to complete).
+    await page.evaluate(`document.querySelector('button[data-view="lines-of-code"]').click()`);
+    await sleep(600);
+    const stLoc = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.equal(stLoc.viewId, 'lines-of-code');
+    assert.equal(stLoc.pinnedPath, 'core/engine/src/commit.rs');
+    assert.equal(stLoc.sampleCoords['core/engine/src/commit.rs'].district, 'Downtown Landmarks (900+ LOC)');
+    await snapShot('02-lines-of-code-pinned.png');
+
+    // Switch to 3: Code Maturity corridors (confirm completely different coordinates & district!).
+    await page.evaluate(`document.querySelector('button[data-view="code-maturity"]').click()`);
+    await sleep(600);
+    const stMat = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.equal(stMat.viewId, 'code-maturity');
+    assert.equal(stMat.sampleCoords['core/engine/src/commit.rs'].district, 'Active Churn Corridor');
+    assert.notDeepEqual(
+      [stLoc.sampleCoords['core/engine/src/commit.rs'].x, stLoc.sampleCoords['core/engine/src/commit.rs'].z],
+      [stMat.sampleCoords['core/engine/src/commit.rs'].x, stMat.sampleCoords['core/engine/src/commit.rs'].z],
+    );
+    await snapShot('03-code-maturity-corridors.png');
+
+    // Switch to 4: Louvain Import Clusters.
+    await page.evaluate(`document.querySelector('button[data-view="dependency-cluster"]').click()`);
+    await sleep(600);
+    const stImp = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.equal(stImp.viewId, 'dependency-cluster');
+    assert.ok(stImp.districtCount >= 8, `Expected modular Louvain clusters, got ${stImp.districtCount}`);
+    await snapShot('04-louvain-import-clusters.png');
+
+    // Return to Home, activate Verified Story 1 (Commit -> SQLite), switch to 3D Perspective!
+    await page.evaluate(`document.getElementById('btn-return-home').click()`);
+    await sleep(600);
+    await page.evaluate(`document.querySelector('button[data-tab="stories"]').click()`);
+    await sleep(200);
+    await page.evaluate(`document.querySelector('button[data-story-id="preset:commit-to-sqlite"]').click()`);
+    await sleep(300);
+    await page.evaluate(`document.querySelector('button[data-cam="perspective"]').click()`);
+    await sleep(300);
+    const stStory1 = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.equal(stStory1.activeStoryResolved, 9);
+    assert.equal(stStory1.activeStoryUnresolved, 0);
+    await snapShot('05-story-spotlight-3d.png');
+
+    // LIVE LLM SSE PUSH TEST: External curl/agent POSTs Flow 3 shorthand to loopback server; browser updates live!
+    const ssePost = await fetch(`${baseUrl}/api/stories/shorthand?title=Live+SSE+Agent+Story&model=claude-agent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: [
+        '1. core/engine/src/engine.rs:567 # Engine::submit admits command',
+        '2. core/engine/src/commit.rs:264 # Inner::commit settles holds',
+        '3. core/engine/src/journal.rs:238 # Event::write appends outbox',
+        '4. core/engine/src/outbox.rs:348 # forward_events publishes EventStream',
+        '5. core/projection/src/projection.rs:660 # decoupled consumer (Inferred hop)',
+        '6. core/projection/src/projection.rs:912 # out-of-range line (912 > 838)',
+      ].join('\n'),
+    });
+    assert.equal(ssePost.status, 201);
+    await sleep(500);
+    const stSse = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.equal(stSse.activeStoryTitle, 'Live SSE Agent Story');
+    assert.equal(stSse.activeStoryResolved, 5);
+    assert.equal(stSse.activeStoryUnresolved, 1);
+
+    // Toggle Dark Blueprint theme so we can visually inspect both Daylight Maquette and Dark Blueprint!
+    await page.evaluate(`document.getElementById('toggle-theme').click()`);
+    await sleep(300);
+    await snapShot('06-live-sse-story-dark-theme.png');
+
+    // Switch back to Light & toggle Co-Equal Table Surface (RFC9-46).
+    await page.evaluate(`document.getElementById('toggle-theme').click()`);
+    await sleep(150);
+    await page.evaluate(`document.querySelector('button[data-surface="table"]').click()`);
+    await sleep(250);
+    const tableRowCount = await page.evaluate(`document.querySelectorAll('.data-table tbody tr').length`);
+    assert.equal(tableRowCount, 158, 'RFC9-46 table row count must equal 3D building count');
+    await snapShot('07-accessible-table-surface.png');
+
+    // Test prefers-reduced-motion: reduce (RFC9-48, RFC9-50).
+    await page.emulateMedia('screen', 'light', 'reduce');
+    await page.evaluate(`document.querySelector('button[data-surface="3d"]').click()`);
+    await page.evaluate(`document.querySelector('button[data-view="lines-of-code"]').click()`);
+    await sleep(150);
+    const stReduced = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.equal(stReduced.viewId, 'lines-of-code');
+
+    await page.close();
+
+    // --- 2. Standalone Offline Single-File HTML at Mobile Viewport (412x892) ---
+    const mobilePage = await browser.newPage();
+    await mobilePage.send('Runtime.enable');
+    mobilePage.onEvent((method, params) => {
+      if (method === 'Runtime.exceptionThrown') {
+        consoleErrors.push(`Offline Runtime.exceptionThrown: ${JSON.stringify(params)}`);
+      }
+    });
+    await mobilePage.setViewport(412, 892);
+    const offlineUrl = pathToFileURL(resolve(__dirname, 'index.html')).href;
+    await mobilePage.navigate(offlineUrl);
+    await sleep(500);
+
+    const stMobile = await mobilePage.evaluate('window.__ORRERY_DEBUG__.getState()');
+    assert.equal(stMobile.totalBuildings, 158);
+    assert.equal(stMobile.surfaceMode, 'table', 'Narrow <=520px viewport defaults cleanly to Table surface');
+    const mobilePng = await mobilePage.screenshot({ x: 0, y: 0, width: 412, height: 892 });
+    const mobileFile = resolve(SCREENSHOT_DIR, '08-offline-mobile-table.png');
+    writeFileSync(mobileFile, mobilePng);
+    screenshots.push(mobileFile);
+
+    await mobilePage.close();
+
+    assert.equal(consoleErrors.length, 0, `Expected 0 console/runtime errors, got:\n${consoleErrors.join('\n')}`);
+
+    console.log(
+      JSON.stringify(
+        {
+          ok: true,
+          consoleErrors: consoleErrors.length,
+          apiCoords,
+          screenshots,
+        },
+        null,
+        2,
+      ),
+    );
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

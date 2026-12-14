@@ -12,6 +12,7 @@ for authority.
 | Generate and read an offline Polaris explanation | [Polaris guide](polaris-explanation/README.md) |
 | Compare first drafts or evaluate a repair | [Development experiments](polaris-explanation/FIRST-DRAFT.md) and [benchmark](polaris-explanation/BENCHMARK.md) |
 | Run the local demonstration | [Three-surface POC](THREE-SURFACE-POC.md) |
+| Review Orrery 3D city groundwork, stack matrix & UX flows | [Orrery groundwork](orrery-groundwork/README.md) |
 | Trace the Butlers observer, evidence or walkthrough | [PWB implementation plan](PWB-IMPLEMENTATION-PLAN.md) |
 | Follow the Capability 1 build | [Implementation plan](CAPABILITY-1-IMPLEMENTATION-PLAN.md) |
 | Check the greenfield parity backlog | [Audit](plans/2026-10-21-greenfield-parity-audit.md) and `bd show syzygy-bpyt` |

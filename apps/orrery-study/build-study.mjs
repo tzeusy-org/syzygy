@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+/**
+ * Builds the Orrery Study 3D city UI bundle via esbuild:
+ *   1. apps/orrery-study/dist/app.js     (ES bundle for loopback server.mjs)
+ *   2. apps/orrery-study/dist/live.html  (strict CSP `script-src 'self'` live shell)
+ *   3. apps/orrery-study/index.html      (standalone offline single-file HTML < 2 MiB)
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as esbuild from 'esbuild';
+import { ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const distDir = resolve(__dirname, 'dist');
+const snapshotPath = resolve(__dirname, 'snapshots/ontological.json');
+
+function safeJsonForHtml(obj) {
+  return JSON.stringify(obj).replaceAll('<', '\\u003c').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
+}
+
+async function main() {
+  mkdirSync(distDir, { recursive: true });
+
+  // Extract CSS string cleanly by bundling styles.ts into an inline module or reading via esbuild.
+  const cssBuild = await esbuild.build({
+    entryPoints: [resolve(__dirname, 'ui/styles.mjs')],
+    bundle: true,
+    write: false,
+    format: 'esm',
+  });
+  const cssModUrl = `data:text/javascript;base64,${Buffer.from(cssBuild.outputFiles[0].text).toString('base64')}`;
+  const { STUDY_CSS } = await import(cssModUrl);
+
+  const appBuild = await esbuild.build({
+    entryPoints: [resolve(__dirname, 'ui/app.mjs')],
+    bundle: true,
+    minify: true,
+    format: 'iife',
+    target: ['es2022'],
+    write: false,
+  });
+  const appJs = appBuild.outputFiles[0].text;
+  writeFileSync(resolve(distDir, 'app.js'), appJs, 'utf8');
+
+  const iconLink = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2327688a'/%3E%3Cpath d='M8 22V12l8-4 8 4v10l-8 4z' fill='%23f2efe9'/%3E%3C/svg%3E" />`;
+
+  const liveHtml = `<!doctype html>
+<html lang="en" data-orrery-mode="live" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Orrery Study — 3D Codebase City (Live Loopback)</title>
+  <link rel="icon" href="/favicon.ico" />
+  <style>${STUDY_CSS}</style>
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
+`;
+  writeFileSync(resolve(distDir, 'live.html'), liveHtml, 'utf8');
+
+  const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+  const bootstrapJson = safeJsonForHtml({
+    mode: 'offline',
+    snapshot,
+    presets: ONTOLOGICAL_PRESET_STORIES,
+  });
+
+  const offlineHtml = `<!doctype html>
+<html lang="en" data-orrery-mode="offline" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Orrery Study — Ontological 3D Codebase City (Offline Snapshot)</title>
+  ${iconLink}
+  <style>${STUDY_CSS}</style>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="application/json" id="orrery-bootstrap">${bootstrapJson}</script>
+  <script>${appJs.replaceAll('</script', '<\\/script')}</script>
+</body>
+</html>
+`;
+  const offlinePath = resolve(__dirname, 'index.html');
+  writeFileSync(offlinePath, offlineHtml, 'utf8');
+
+  const appBytes = Buffer.byteLength(appJs, 'utf8');
+  const offlineBytes = Buffer.byteLength(offlineHtml, 'utf8');
+  const MAX_HUMAN_BYTES = 2 * 1024 * 1024;
+  if (offlineBytes > MAX_HUMAN_BYTES) {
+    throw new Error(`Offline bundle (${offlineBytes} B) exceeds PWB_RESOURCE_LIMITS.maxHumanResponseBytes (${MAX_HUMAN_BYTES} B)`);
+  }
+
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        appJsBytes: appBytes,
+        offlineHtmlBytes: offlineBytes,
+        under2MiB: offlineBytes <= MAX_HUMAN_BYTES,
+        outputs: [resolve(distDir, 'app.js'), resolve(distDir, 'live.html'), offlinePath],
+      },
+      null,
+      2,
+    ),
+  );
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

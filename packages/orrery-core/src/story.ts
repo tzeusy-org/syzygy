@@ -1,0 +1,278 @@
+import { sha256Hex } from './hash.js';
+import { resolveSourceCoordinate } from './resolver.js';
+import type {
+  CityProjection,
+  OrrerySnapshot,
+  RenderedStory,
+  RenderedStoryEdge,
+  RenderedStoryStep,
+  StoryInput,
+  StoryStepInput,
+} from './types.js';
+
+/**
+ * Parses zero-friction LLM shorthand into a StoryInput (D16, RFC9-54):
+ *   core/engine/src/engine.rs:584 # Engine::commit
+ *   core/engine/src/commit.rs:328 -> Inner::attempt_inner
+ *   docs/arch.md#L12 # preserves #L anchor (V4 fix)
+ *   @s1 -> core/mapper/src/map.rs:391 # optional DAG parent branch
+ */
+export function parseStoryShorthand(
+  text: string,
+  meta?: {
+    readonly title?: string;
+    readonly summary?: string;
+    readonly author?: string;
+    readonly model?: string;
+    readonly baseRevision?: string;
+  },
+): StoryInput {
+  const steps: StoryStepInput[] = [];
+  for (const rawLine of text.split(/\r?\n/u)) {
+    let line = rawLine.trim();
+    if (line === '' || line.startsWith('//') || line.startsWith('#')) continue;
+    // Strip optional leading list numbering/bullets: "1.", "1)", "-", "*", "├─", "└─"
+    line = line.replace(/^(?:\d+[.)]|[-*]|[├└]─)\s+/u, '').trim();
+    if (line === '') continue;
+
+    // Optional DAG parent prefix: "@s1 -> path:line" or "@1 -> path:line"
+    let parent: string | undefined;
+    const branchMatch = /^@([A-Za-z0-9_-]+)\s*->\s*(.+)$/u.exec(line);
+    if (branchMatch !== null) {
+      parent = branchMatch[1]!;
+      line = branchMatch[2]!.trim();
+    }
+
+    // Split ref (first whitespace-free token, preserving `#L12-L34` anchors!) from optional note.
+    const tokenMatch = /^(\S+)(?:\s+(.*))?$/u.exec(line);
+    if (tokenMatch === null) continue;
+    const ref = tokenMatch[1]!.replace(/^`|`$/gu, '');
+    let rest = (tokenMatch[2] ?? '').trim();
+    rest = rest.replace(/^(?:#|->|—|--|\|)\s*/u, '').trim();
+
+    steps.push({
+      ref,
+      ...(parent !== undefined ? { parent } : {}),
+      ...(rest !== '' ? { note: rest } : {}),
+    });
+  }
+  return {
+    title: meta?.title?.trim() || 'Guided Source Propagation Story',
+    ...(meta?.summary !== undefined ? { summary: meta.summary } : {}),
+    author: meta?.author?.trim() || 'llm-agent',
+    ...(meta?.model !== undefined ? { model: meta.model } : {}),
+    ...(meta?.baseRevision !== undefined ? { baseRevision: meta.baseRevision } : {}),
+    steps,
+  };
+}
+
+/**
+ * Compiles an LLM story into a non-authoritative overlay over the active city
+ * projection (D15, D16, RFC9-54).
+ *
+ * V4 epistemic honesty upgrades:
+ * - Static file imports are never over-claimed as verified runtime/symbol calls
+ *   (`observed-file-import` explicitly discloses "file import Observed; specific call hop Inferred").
+ * - Same-file multi-line hops render as `same-file-jump` (no degenerate self-loop).
+ * - Unresolved endpoints stay visible as `unresolved-endpoint` edges (never silently dropped).
+ * - Optional DAG branching via `step.parent` or explicit `input.edges`.
+ */
+export function compileStory(
+  snapshot: OrrerySnapshot,
+  projection: CityProjection,
+  input: StoryInput,
+): RenderedStory {
+  const fileByPath = new Map(snapshot.files.map((f) => [f.path, f]));
+  const normalizedSteps: StoryStepInput[] = input.steps.map((step) =>
+    typeof step === 'string' ? { ref: step } : step,
+  );
+
+  const steps: RenderedStoryStep[] = normalizedSteps.map((step, index) => {
+    const stepId = step.id?.trim() || `s${index + 1}`;
+    const resolution = resolveSourceCoordinate(snapshot, projection, step.ref);
+    const note = step.note?.trim() ? step.note.trim() : null;
+    const symbol = step.symbol?.trim() ? step.symbol.trim() : null;
+    const defaultLabel =
+      resolution.ref !== null
+        ? `${resolution.ref.path.split('/').pop() ?? resolution.ref.path}${resolution.ref.line !== null ? `:${resolution.ref.line}` : ''}`
+        : step.ref;
+    return {
+      index: index + 1,
+      stepId,
+      parentStepId: step.parent?.trim() || null,
+      rawRef: step.ref,
+      symbol,
+      label: step.label?.trim() || defaultLabel,
+      note,
+      resolution,
+      anchorEpistemic: resolution.status === 'resolved' ? 'observed' : 'unknown',
+      commentaryEpistemic: note !== null ? 'inferred' : null,
+    };
+  });
+
+  const stepById = new Map<string, RenderedStoryStep>();
+  for (const s of steps) {
+    stepById.set(s.stepId, s);
+    stepById.set(String(s.index), s);
+  }
+
+  // Build ordered edge pairs: explicit input.edges > step.parent DAG > linear chain.
+  const pairs: { from: RenderedStoryStep; to: RenderedStoryStep }[] = [];
+  if (input.edges !== undefined && input.edges.length > 0) {
+    for (const edge of input.edges) {
+      const from = stepById.get(edge.from);
+      const to = stepById.get(edge.to);
+      if (from !== undefined && to !== undefined) pairs.push({ from, to });
+    }
+  } else {
+    for (let i = 0; i < steps.length; i += 1) {
+      const cur = steps[i]!;
+      if (cur.parentStepId !== null) {
+        const parent = stepById.get(cur.parentStepId);
+        if (parent !== undefined && parent.stepId !== cur.stepId) {
+          pairs.push({ from: parent, to: cur });
+          continue;
+        }
+      }
+      if (i > 0) {
+        pairs.push({ from: steps[i - 1]!, to: cur });
+      }
+    }
+  }
+
+  const edges: RenderedStoryEdge[] = [];
+  for (const { from, to } of pairs) {
+    if (
+      from.resolution.status !== 'resolved' ||
+      to.resolution.status !== 'resolved' ||
+      from.resolution.buildingId === null ||
+      to.resolution.buildingId === null
+    ) {
+      edges.push({
+        fromStep: from.index,
+        toStep: to.index,
+        fromStepId: from.stepId,
+        toStepId: to.stepId,
+        fromBuildingId: from.resolution.buildingId,
+        toBuildingId: to.resolution.buildingId,
+        basis: 'unresolved-endpoint',
+        epistemicLabel: 'unknown',
+        fileImportObserved: false,
+        legendNote: 'Broken hop: one or both file:line endpoints did not resolve in this snapshot (RFC9-53).',
+      });
+      continue;
+    }
+
+    const fromPath = from.resolution.ref!.path;
+    const toPath = to.resolution.ref!.path;
+
+    if (fromPath === toPath) {
+      edges.push({
+        fromStep: from.index,
+        toStep: to.index,
+        fromStepId: from.stepId,
+        toStepId: to.stepId,
+        fromBuildingId: from.resolution.buildingId,
+        toBuildingId: to.resolution.buildingId,
+        basis: 'same-file-jump',
+        epistemicLabel: 'inferred',
+        fileImportObserved: true,
+        legendNote: 'Same-file multi-line continuation (same building observed; line-to-line call hop inferred without AST call graph).',
+      });
+      continue;
+    }
+
+    const fromFile = fileByPath.get(fromPath);
+    const toFile = fileByPath.get(toPath);
+    const directImport = fromFile?.imports.includes(toPath) ?? false;
+    const reverseImport = toFile?.imports.includes(fromPath) ?? false;
+
+    if (directImport) {
+      edges.push({
+        fromStep: from.index,
+        toStep: to.index,
+        fromStepId: from.stepId,
+        toStepId: to.stepId,
+        fromBuildingId: from.resolution.buildingId,
+        toBuildingId: to.resolution.buildingId,
+        basis: 'observed-file-import',
+        epistemicLabel: 'observed',
+        fileImportObserved: true,
+        legendNote: 'Static file import Observed in snapshot (specific line-to-line call hop is Inferred; not a runtime trace, RFC9-33/54).',
+      });
+    } else if (reverseImport) {
+      edges.push({
+        fromStep: from.index,
+        toStep: to.index,
+        fromStepId: from.stepId,
+        toStepId: to.stepId,
+        fromBuildingId: from.resolution.buildingId,
+        toBuildingId: to.resolution.buildingId,
+        basis: 'observed-reverse-import',
+        epistemicLabel: 'observed',
+        fileImportObserved: true,
+        legendNote: 'Reverse static import Observed (e.g., Rust trait impl or callback; not a runtime trace, RFC9-33/54).',
+      });
+    } else {
+      edges.push({
+        fromStep: from.index,
+        toStep: to.index,
+        fromStepId: from.stepId,
+        toStepId: to.stepId,
+        fromBuildingId: from.resolution.buildingId,
+        toBuildingId: to.resolution.buildingId,
+        basis: 'inferred',
+        epistemicLabel: 'inferred',
+        fileImportObserved: false,
+        legendNote: 'Inferred propagation hop supplied by story author — no direct static file import observed (RFC9-54).',
+      });
+    }
+  }
+
+  const resolvedStepCount = steps.filter((s) => s.resolution.status === 'resolved').length;
+  const unresolvedStepCount = steps.length - resolvedStepCount;
+  const observedEdgeCount = edges.filter((e) => e.epistemicLabel === 'observed').length;
+  const inferredEdgeCount = edges.filter((e) => e.epistemicLabel === 'inferred').length;
+  const unresolvedEdgeCount = edges.filter((e) => e.epistemicLabel === 'unknown').length;
+
+  const baseRev = input.baseRevision?.trim();
+  const revisionSkewWarning =
+    baseRev !== undefined && baseRev !== '' && baseRev !== snapshot.evaluation.snapshotRevision
+      ? `Story baseRevision (${baseRev}) differs from active snapshot (${snapshot.evaluation.snapshotRevision}); lines are anchored strictly to ${snapshot.evaluation.snapshotRevision} (VIS-7).`
+      : null;
+
+  // V4 fix: hash full normalized story content so note/edge edits produce distinct IDs.
+  const id =
+    input.id?.trim() ||
+    `story:${sha256Hex(
+      JSON.stringify({
+        title: input.title,
+        summary: input.summary ?? null,
+        steps: normalizedSteps,
+        edges: input.edges ?? null,
+      }),
+    ).slice(0, 12)}`;
+
+  return {
+    id,
+    title: input.title,
+    summary: input.summary?.trim() ? input.summary.trim() : null,
+    provenance: {
+      author: input.author?.trim() || 'llm-agent',
+      model: input.model?.trim() ? input.model.trim() : null,
+      overlayClass: 'non-authoritative-story-overlay',
+      epistemicNote:
+        'Non-authoritative presentation overlay (VIS-6, RFC9-54): never modifies status or coordinates; LLM prose and unbacked hops are Inferred.',
+    },
+    viewId: projection.viewId,
+    snapshotRevision: snapshot.evaluation.snapshotRevision,
+    revisionSkewWarning,
+    steps,
+    edges,
+    resolvedStepCount,
+    unresolvedStepCount,
+    observedEdgeCount,
+    inferredEdgeCount,
+    unresolvedEdgeCount,
+  };
+}
