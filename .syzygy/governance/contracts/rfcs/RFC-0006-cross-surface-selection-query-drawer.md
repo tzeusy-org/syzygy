@@ -506,9 +506,10 @@ carries exactly one scenario context; absent an explicit one, the context is
   evaluations rests on VIS-6 exception (b) and needs no doctrine change. **Map
   rendering of historical state** rests on adopted doctrine: owner amendment
   **D1** (ratified 2026-08-01) makes historical state part of `map/`'s
-  constitutional scope unconditionally. The *concrete historical interaction
-  design* is a separate deferred candidate-design bundle (RFC9-41; §7); nothing
-  in this clause depends on it.
+  constitutional scope unconditionally, and **D17** (adopted 2026-12-15) with
+  `RFC9-41`/`RFC9-57` (A-521) binds Orrery's deterministic historical
+  interaction and `A → B` comparison surface without minting a fourth scenario
+  context here (nor do `RFC9-56` speculative overlays mint a fourth context).
 
 *Diagram (non-normative; the clauses govern):* how RFC6-24 settles a
 selection's one scenario context.
@@ -692,10 +693,9 @@ store (RFC6-9).
   detail mechanism → surface contracts and craft.
 - Saved-selection collections, cross-project selection, and workspace-level
   URLs → portfolio profile (SDR-29/30).
-- Historical-map mechanics (renderable evaluations, retention) → RFC 0009.
-  Constitutional scope is settled (doctrine amendment D1, adopted); the
-  concrete interaction design remains a non-binding candidate-design bundle
-  under RFC9-41 pending owner approval.
+- Historical-map mechanics (renderable evaluations, retention, timeline
+  scrubber, and `A → B` diff) → RFC 0009 (`RFC9-41`, `RFC9-57`, graduated under
+  D17 and A-521; constitutional scope settled by D1 and D17).
 - Certificate rendering in the drawer → post-V1 certificate RFC.
 
 ---

@@ -20,7 +20,7 @@ what `P-nn`, `RD-nn`, `CG-nn` and the rest mean. This page lists the
 "what kind of thing is this?" and "where does it live?"; neither answers
 "what does it say?", because only the clause does.
 
-**450 identifiers, 7 families**, recomputed from the files named
+**453 identifiers, 7 families**, recomputed from the files named
 in each section every time the generator runs. A family whose files stop
 defining its identifiers renders an empty table rather than a stale one.
 
@@ -76,8 +76,8 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `CC-OBS-5` | Authoritative effects are idempotent | `.syzygy/governance/policies/craft-and-care/observability-and-operations.md`:99 |
 | `CC-OBS-6` | Syzygy's own operations meet the evidence bar it renders | `.syzygy/governance/policies/craft-and-care/observability-and-operations.md`:114 |
 | `CC-PERF-1` | The only legal currency for performance is declared scope | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:14 |
-| `CC-PERF-2` | Derived conveniences are sacrificial; correctness of caches is not optional | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:26 |
-| `CC-PERF-3` | Performance claims carry measurement evidence | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:34 |
+| `CC-PERF-2` | Derived conveniences are sacrificial; correctness of caches is not optional | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:28 |
+| `CC-PERF-3` | Performance claims carry measurement evidence | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:36 |
 | `CC-PROV-1` | Execution records are evidence artifacts | `.syzygy/governance/policies/craft-and-care/agent-provenance-and-execution-evidence.md`:24 |
 | `CC-PROV-2` | Every run leaves a structured summary; the preserved set is closed | `.syzygy/governance/policies/craft-and-care/agent-provenance-and-execution-evidence.md`:45 |
 | `CC-PROV-3` | Transcript retention is bounded; provenance retention is not | `.syzygy/governance/policies/craft-and-care/agent-provenance-and-execution-evidence.md`:71 |
@@ -106,11 +106,11 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `CC-TEST-5` | Verification scope is declared; tests-as-spec is an explicit designation | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:144 |
 | `CC-TEST-6` | Unknown and absence paths are first-class test targets | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:164 |
 | `CC-TEST-7` | Re-check record: canonical bars 9 and 10 admitted without conflict | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:183 |
-| `CC-VIZ-1` | Every encoding declares source, units, legend, Unknown behavior, and freshness | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:44 |
-| `CC-VIZ-2` | No decorative element may silently misstate project truth | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:58 |
-| `CC-VIZ-3` | Unknowns are visible, aggregated honestly, never disappeared | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:68 |
-| `CC-VIZ-4` | Non-3D paths are co-equal and semantically equivalent | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:82 |
-| `CC-VIZ-5` | Layout is reproducible; geography is stable; analytical planes are labelled | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:92 |
+| `CC-VIZ-1` | Every encoding declares source, units, legend, Unknown behavior, and freshness | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:46 |
+| `CC-VIZ-2` | No decorative element may silently misstate project truth | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:64 |
+| `CC-VIZ-3` | Unknowns are visible, aggregated honestly, never disappeared | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:83 |
+| `CC-VIZ-4` | Non-3D paths are co-equal and semantically equivalent | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:105 |
+| `CC-VIZ-5` | Layout is reproducible; geography is stable; analytical planes are labelled | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:118 |
 
 ## Specification-acceptance standard — `CC-SPEC`
 
@@ -192,7 +192,7 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 
 ## Design contract clauses — `RFC-accepted`
 
-**Accepted** — Waves A and B, 2026-08-17 (deferred RFC-0010/0011 archived at `compact-archive/2026-12-governance`; see `.syzygy/governance/contracts/deferred/DEFERRED-WAVE-POSTURE.md`). 328 identifiers, defined across 24 files.
+**Accepted** — Waves A and B, 2026-08-17 (deferred RFC-0010/0011 archived at `compact-archive/2026-12-governance`; see `.syzygy/governance/contracts/deferred/DEFERRED-WAVE-POSTURE.md`). 331 identifiers, defined across 24 files.
 
 | Identifier | Title, as the corpus marks it | Defined at |
 |---|---|---|
@@ -384,10 +384,10 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `RFC6-22` | The equivalence definition | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:455 |
 | `RFC6-23` | Finer detail is allowed; contradiction is not | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:469 |
 | `RFC6-24` | Scenario context is explicit and singular | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:481 |
-| `RFC6-25` | Context travels with the selection | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:527 |
-| `RFC6-26` | Unconsented renders as policy, never as error | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:535 |
-| `RFC6-27` | Excluded is a rendered state | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:544 |
-| `RFC6-28` | This contract schedules nothing | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:552 |
+| `RFC6-25` | Context travels with the selection | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:528 |
+| `RFC6-26` | Unconsented renders as policy, never as error | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:536 |
+| `RFC6-27` | Excluded is a rendered state | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:545 |
+| `RFC6-28` | This contract schedules nothing | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:553 |
 | `RFC7-1` | What Polaris is | `.syzygy/governance/contracts/rfcs/RFC-0007/narrative-contract.md`:80 |
 | `RFC7-2` | Composition, never custody | `.syzygy/governance/contracts/rfcs/RFC-0007/narrative-contract.md`:87 |
 | `RFC7-3` | Nothing cites the rendering | `.syzygy/governance/contracts/rfcs/RFC-0007/narrative-contract.md`:111 |
@@ -461,69 +461,72 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `RFC8-30` | The closure fallacy is forbidden | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:344 |
 | `RFC8-31` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:356 |
 | `RFC8-32` | This contract schedules nothing | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:404 |
-| `RFC9-1` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:29 |
-| `RFC9-2` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:36 |
-| `RFC9-3` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:40 |
-| `RFC9-4` | The anchoring rule | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:51 |
-| `RFC9-5` | What may anchor geography | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:62 |
-| `RFC9-6` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:71 |
-| `RFC9-7` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:77 |
-| `RFC9-8` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:81 |
-| `RFC9-8(a)` | The portfolio carries the machinery its obligation requires | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:90 |
-| `RFC9-9` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:105 |
-| `RFC9-9(a)` | Residual adjacency: the legend has three lines, not two | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:125 |
-| `RFC9-9(b)` | The honored / not-honored state is a channel, and is registered as one | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:144 |
-| `RFC9-10` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:154 |
-| `RFC9-11` | The mode boundary is a contract: an analytical layout may never masquerade as home | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:165 |
-| `RFC9-11(a)` | Grid-like multi-topology views and optional non-code resources | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:172 |
-| `RFC9-12` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:199 |
-| `RFC9-13` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:204 |
-| `RFC9-13(a)` | Coordinate-bearing personal state is stamped with the layout version, and never restores silently across one | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:209 |
-| `RFC9-14` | Two-tier layout contract | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:221 |
-| `RFC9-14(a)` | The three inputs, defined | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:228 |
-| `RFC9-15` | Append-stability | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:235 |
-| `RFC9-15(b)` | Fixed locations, manually refreshed | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:259 |
-| `RFC9-16` | The closed relocation-trigger set | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:240 |
-| `RFC9-16(d)` | Layout version changes are governed adoptions, with one equivalence carve-out | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:250 |
-| `RFC9-17` | Forbidden churn | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:275 |
-| `RFC9-18` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:282 |
-| `RFC9-19` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:290 |
-| `RFC9-20` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:298 |
-| `RFC9-21` | Identity-based counting, never double-counting | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:308 |
-| `RFC9-22` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:317 |
-| `RFC9-23` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:322 |
-| `RFC9-24` | The reserved state palette | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:29 |
-| `RFC9-25` | Reserved channels | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:47 |
-| `RFC9-26` | The channel declaration contract | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:53 |
-| `RFC9-27` | Unknown is never invisible | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:63 |
-| `RFC9-28` | Height (SDR-24) | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:76 |
-| `RFC9-29` | Text is a channel | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:82 |
-| `RFC9-30` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:90 |
-| `RFC9-31` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:100 |
-| `RFC9-32` | V0 ships | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:109 |
-| `RFC9-33` | Staging | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:127 |
-| `RFC9-34` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:133 |
-| `RFC9-35` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:137 |
-| `RFC9-36` | City is the required V0 scene profile | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:146 |
-| `RFC9-37` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:154 |
-| `RFC9-38` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:159 |
-| `RFC9-39` | Base and intended | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:166 |
-| `RFC9-40` | Proposed | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:175 |
-| `RFC9-41` | Historical | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:183 |
-| `RFC9-42` | LOD epistemic invariance | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:193 |
-| `RFC9-43` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:199 |
-| `RFC9-44` | The unmapped district (SDR-25) | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:210 |
+| `RFC9-1` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:30 |
+| `RFC9-2` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:37 |
+| `RFC9-3` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:41 |
+| `RFC9-4` | The anchoring rule | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:52 |
+| `RFC9-5` | What may anchor geography | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:63 |
+| `RFC9-6` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:76 |
+| `RFC9-7` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:82 |
+| `RFC9-8` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:86 |
+| `RFC9-8(a)` | The portfolio carries the machinery its obligation requires | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:95 |
+| `RFC9-9` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:110 |
+| `RFC9-9(a)` | Residual adjacency: the legend has three lines, not two | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:130 |
+| `RFC9-9(b)` | The honored / not-honored state is a channel, and is registered as one | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:149 |
+| `RFC9-10` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:159 |
+| `RFC9-11` | The mode boundary is a contract: an analytical layout may never masquerade as home | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:172 |
+| `RFC9-11(a)` | Grid-like multi-topology views and optional non-code resources | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:179 |
+| `RFC9-12` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:208 |
+| `RFC9-13` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:213 |
+| `RFC9-13(a)` | Coordinate-bearing personal state is stamped with the layout version, and never restores silently across one | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:218 |
+| `RFC9-14` | Two-tier layout contract | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:230 |
+| `RFC9-14(a)` | The three inputs, defined | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:243 |
+| `RFC9-15` | Append-stability | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:255 |
+| `RFC9-15(b)` | Fixed locations, manually refreshed | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:282 |
+| `RFC9-16` | The closed relocation-trigger set | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:260 |
+| `RFC9-16(d)` | Layout version changes are governed adoptions, with one equivalence carve-out | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:270 |
+| `RFC9-17` | Forbidden churn | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:298 |
+| `RFC9-18` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:305 |
+| `RFC9-19` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:313 |
+| `RFC9-20` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:321 |
+| `RFC9-21` | Identity-based counting, never double-counting | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:331 |
+| `RFC9-22` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:340 |
+| `RFC9-23` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/semantic-geography.md`:345 |
+| `RFC9-24` | The reserved state palette | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:30 |
+| `RFC9-25` | Reserved channels | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:55 |
+| `RFC9-26` | The channel declaration contract | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:61 |
+| `RFC9-27` | Unknown is never invisible | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:71 |
+| `RFC9-28` | Height (SDR-24) | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:84 |
+| `RFC9-29` | Text is a channel | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:90 |
+| `RFC9-30` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:103 |
+| `RFC9-31` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:115 |
+| `RFC9-32` | V0 ships | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:128 |
+| `RFC9-33` | Staging | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:148 |
+| `RFC9-34` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:160 |
+| `RFC9-35` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:164 |
+| `RFC9-36` | City is the required V0 scene profile | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:173 |
+| `RFC9-37` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:184 |
+| `RFC9-38` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:189 |
+| `RFC9-39` | Base and intended | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:197 |
+| `RFC9-40` | Proposed | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:206 |
+| `RFC9-41` | Historical | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:217 |
+| `RFC9-42` | LOD epistemic invariance | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:228 |
+| `RFC9-43` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:234 |
+| `RFC9-44` | The unmapped district (SDR-25) | `.syzygy/governance/contracts/rfcs/RFC-0009/visual-grammar-and-lenses.md`:245 |
 | `RFC9-45` | — | `.syzygy/governance/contracts/rfcs/RFC-0007/rendering-and-surface.md`:520 |
-| `RFC9-46` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:30 |
-| `RFC9-47` | The equivalence gate is a release check | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:44 |
-| `RFC9-47(a)` | The registry maintains itself or it is wrong | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:93 |
-| `RFC9-48` | Non-visual parity | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:101 |
-| `RFC9-49` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:109 |
-| `RFC9-50` | No ambient motion at V0 | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:118 |
-| `RFC9-51` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:124 |
-| `RFC9-52` | This contract schedules nothing | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:130 |
-| `RFC9-53` | Source-coordinate interaction interface (file:line_number) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:142 |
-| `RFC9-54` | LLM-friendly story-rendering backend | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:162 |
+| `RFC9-46` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:34 |
+| `RFC9-47` | The equivalence gate is a release check | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:56 |
+| `RFC9-47(a)` | The registry maintains itself or it is wrong | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:133 |
+| `RFC9-48` | Non-visual parity | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:141 |
+| `RFC9-49` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:152 |
+| `RFC9-50` | No ambient motion at V0 | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:162 |
+| `RFC9-51` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:170 |
+| `RFC9-52` | This contract schedules nothing | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:176 |
+| `RFC9-53` | Source-coordinate interaction interface (file:line_number) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:188 |
+| `RFC9-54` | LLM-friendly story-rendering backend | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:210 |
+| `RFC9-55` | Deterministic capability-mapping rules and classifier-package quality bar (D17) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:238 |
+| `RFC9-56` | Speculative work estimation surface (hollow outlines, D17) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:264 |
+| `RFC9-57` | Deterministic commit history, spatial continuity, and two-timepoint diff (A → B, D17) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:292 |
 
 **Cited here, defined elsewhere or nowhere (13).** These appear
 in this family's own files but at no definition site in them:

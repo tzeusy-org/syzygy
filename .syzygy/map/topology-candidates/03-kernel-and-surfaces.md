@@ -1,8 +1,8 @@
 # 03 — One Kernel, Three Surfaces
 
 > **Candidate topology — non-authoritative.** Grounded in adopted doctrine
-> (incl. D1, D10, D15, D16) and accepted RFCs 0001–0009; VIS-4 governs topology
-> updates. Where this diagram and an RFC disagree, the RFC governs.
+> (incl. D1, D10, D15, D16, D17) and accepted RFCs 0001–0009; VIS-4 governs
+> topology updates. Where this diagram and an RFC disagree, the RFC governs.
 
 ## What this shows
 
@@ -25,7 +25,7 @@ flowchart TB
     subgraph SurfacesBox["Projections [target] — independently navigable, never independently authoritative"]
         Polaris["Polaris — intent/<br/>intent & comprehension surface"]
         Trajectory["Trajectory — work/<br/>gaps, work, convergence surface"]
-        Orrery["Orrery — map/<br/>grid-like 3D city twin: capability home,<br/>multi-topology views, file:line_number stories<br/>(D1, D15, D16; RFC-0009)"]
+        Orrery["Orrery — map/<br/>grid-like 3D city twin: capability home,<br/>deterministic rules, multi-topology views,<br/>stories, estimates &amp; A→B history (D1, D15–D17; RFC-0009)"]
         API["Machine query plane —<br/>co-equal, V0-mandatory (v1.md);<br/>agents see what the owner sees"]
     end
 
@@ -71,5 +71,6 @@ and serves presentation only.
 - **[Observed] today:** surface charter and codenames (`SDR §1–2`), `.syzygy/`
   directory layout (`architecture.md`), Orrery's historical scope (`D1`), 3D
   grid city vision + LLM story backend (`D15`), `file:line_number` interaction
-  mandate (`D16`), and extended contract (`RFC-0009`, `A-518`). Historical
-  interaction design remains candidate (`RFC9-41`).
+  mandate (`D16`), deterministic mapping rules, speculative estimation surface,
+  and graduated `A → B` historical timeline/diff (`D17`), and extended contract
+  (`RFC-0009`, `A-518`, `A-521`).

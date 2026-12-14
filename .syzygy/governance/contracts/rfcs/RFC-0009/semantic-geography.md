@@ -4,20 +4,21 @@ title: Orrery (Map Surface) — semantic geography, anchoring, and layout determ
 status_source: owner-act-record
 module: semantic-geography
 clauses: RFC9-1..RFC9-23 (sub-clauses RFC9-8(a), RFC9-9(a), RFC9-9(b), RFC9-11(a), RFC9-13(a), RFC9-14(a), RFC9-15(b), RFC9-16(d); no gaps, no retirements)
-governs: [map-surface-identity, home-geography, analytical-plane, multi-topology-grid, optional-resources, anchoring, layout-version, layout-baseline, append-stability, relocation-trigger, placement, shared-component, identity-counting, repository-overlay, authority-overlay, portfolio-layout-governance]
+governs: [map-surface-identity, home-geography, analytical-plane, multi-topology-grid, optional-resources, anchoring, deterministic-mapping-rules, layout-version, layout-baseline, historical-layout-baseline, append-stability, relocation-trigger, placement, shared-component, identity-counting, repository-overlay, authority-overlay, portfolio-layout-governance]
 applies_to: [orrery, machine-clients]
 depends_on: [RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006]
-tags: [surface, spatial, determinism, sdr-21, sdr-22, sdr-23, vis-7, sec-2, sec-3, sec-5]
+tags: [surface, spatial, determinism, sdr-21, sdr-22, sdr-23, vis-5, vis-7, sec-2, sec-3, sec-4, sec-5]
 ---
 
 # RFC 0009 — Orrery: semantic geography, anchoring, and layout determinism
 
 **Status:** Accepted foundational contract (module 1 of 3; package index:
-[`README.md`](README.md)). Governed under VIS-4; extended for D15/D16 by A-518.
+[`README.md`](README.md)). Governed under VIS-4; extended for D15/D16 by A-518
+and D17 by A-521.
 
-**Serves:** VIS-1, VIS-2, VIS-3, VIS-4, VIS-7; SEC-2, SEC-3, SEC-5;
-`vision.md` (D15), `architecture.md` (D1, D16), `v1.md` (D16); SDR-3,
-SDR-21..23, SDR-29..30.
+**Serves:** VIS-1, VIS-2, VIS-3, VIS-4, VIS-5, VIS-7; SEC-2, SEC-3, SEC-4,
+SEC-5; `vision.md` (D15, D17), `architecture.md` (D1, D16), `v1.md` (D16, D17);
+SDR-3, SDR-21..23, SDR-29..30.
 
 This module governs **where things sit on the map and why**: home position is
 anchored to declared capability identity, analytical planes project legended
@@ -27,8 +28,8 @@ function of its closed input tuple.
 ## 1. Surface identity and scope
 
 **RFC9-1.** `map/` is the semantic/spatial projection of observed, intended,
-proposed, **and historical** system state (`architecture.md`, D1; concrete
-historical interaction design remains non-binding per RFC9-41). Orrery is a UI
+proposed, **and historical** system state (`architecture.md`, D1; historical
+scenes and two-timepoint comparison follow RFC9-41 and RFC9-57). Orrery is a UI
 codename; API and schema names stay literal. Orrery never becomes independently
 authoritative: epistemic vocabulary comes verbatim from RFC 0002
 (`RFC2-24/25`), and selection, drawer, and query semantics come from RFC 0006.
@@ -61,12 +62,16 @@ numbers into home-geography anchors.
 
 **RFC9-5.** **What may anchor geography:** adopted capability identities,
 adopted topology entries and placements, and declared implementation mappings
-(including `declared-only` tier mappings — declaration assigns the address
-while unverified satisfaction renders Unknown). **What may never anchor
-geography:** drafted/unadopted declarations (rendered proposed + "unadopted"),
-inferred mappings (annotate only, hatched with provenance), file paths (confined
-to the unmapped district, RFC9-44), metrics of any kind, proposals (RFC1-22),
-and personal presentation state (VIS-6(a)).
+— including reusable deterministic path/module mapping rules adopted under
+RFC9-55 that assign files onto declared capability identities (including
+`declared-only` tier mappings: declaration assigns the address while unverified
+satisfaction renders Unknown). **What may never anchor geography:**
+drafted/unadopted declarations (rendered proposed + "unadopted"), inferred
+mappings or candidate rule suggestions (may draft candidate rules or annotate
+visibly Inferred with provenance, never anchor placement), raw file paths
+(unmapped paths stay confined to the unmapped district, RFC9-44), metrics of
+any kind, proposals or speculative work estimates (RFC1-22, RFC9-56), and
+personal presentation state (VIS-6(a)).
 
 **RFC9-6.** Capability identity continuity follows RFC 0001: rename changes a
 label and no coordinate (RFC1-10); split/merge mints successors with `succeeds`
@@ -159,8 +164,10 @@ generated legends; (b) carry a persistent, non-dismissible not-home marker;
 (c) be visibly temporary with return to home always available and discoverable
 (interaction cost is craft material, not bound here); (d) name the evaluation
 projected. Layouts are deterministic per `(analytical-plane definition,
-evaluation)` and declare that they carry no append-stability or cross-evaluation
-coordinate promise.
+evaluation)` — or per `(analytical-plane definition, evaluation, declared
+historical layout baseline)` inside an explicitly declared historical range
+(RFC9-14(a), RFC9-57) — and otherwise declare that they carry no
+append-stability or cross-evaluation coordinate promise.
 
 **RFC9-11.** **The mode boundary is a contract: an analytical layout may never
 masquerade as home.** Home geography is the default scene; entering an
@@ -170,13 +177,15 @@ metric without the analytical-plane marker is a VIS-7 violation identical to an
 unlegended channel.
 
 **RFC9-11(a) — Grid-like multi-topology views and optional non-code resources.**
-Under doctrine amendments D15 and D16, both home geography and analytical planes
-project onto a navigable, **grid-like 3D city** of districts, blocks, and
-parcels (in the spirit of *Cities: Skylines*; semantics only per RFC9-2). Within
-an analytical plane (RFC9-10), a view may independently bind all three primary
-quantitative channels to declared measures, producing a distinct building
-topology for the same codebase and snapshot (for example, *Code Maturity* vs
-*Lines of code*):
+Under doctrine amendments D15, D16, and D17, both home geography and analytical
+planes project onto a navigable, **grid-like 3D city** of districts, blocks, and
+parcels (in the spirit of *Cities: Skylines*; semantics only per RFC9-2) whose
+district, block, parcel, channel, and edge labels use **plain literal
+engineering labels** across every view (never figurative or anthropomorphized
+metaphors, RFC9-29). Within an analytical plane (RFC9-10), a view may
+independently bind all three primary quantitative channels to declared measures,
+producing a distinct building topology for the same codebase and snapshot (for
+example, *Code Maturity* vs *Lines of code*):
 
 1. **Three quantitative channels per view:** **Height** (city block height,
    RFC9-28), **Color** (heatmaps and fills respecting reserved freshness
@@ -221,16 +230,27 @@ an explicit user act.
 **RFC9-14.** **Two-tier layout contract.** The **declared-identity base layout**
 is a deterministic function of `(declaration set, layout baseline, layout
 version)` and nothing else; it sits inside the deterministic observation record
-and the VIS-7 identity test (`architecture.md`, RFC2-1 item 7). The
-**path-derived arrangement** inside the unmapped district is deterministic per
-working-tree snapshot and explicitly disclaims cross-snapshot stability.
+and the VIS-7 identity test (`architecture.md`, RFC2-1 item 7). For an
+explicitly declared historical range or comparison (RFC9-41, RFC9-57), spatial
+continuity across commits is governed by an explicitly declared **historical
+layout baseline** passed as a projection input alongside the snapshot
+evaluation — never altering any single-snapshot observation record and
+preserving single-snapshot determinism (`vision.md` D17). The **path-derived
+arrangement** inside the unmapped district is deterministic per working-tree
+snapshot (or per declared historical layout baseline when projected over a
+declared commit range) and otherwise disclaims cross-snapshot stability.
 
 **RFC9-14(a) — The three inputs, defined.** (1) **Declaration set:** declared
-identities, topology entries with `placed_in` edges, and adopted
+identities, topology entries with `placed_in` edges, adopted deterministic
+implementation-mapping rules (RFC9-5, RFC9-55), and adopted
 `declared-dependency` edges (unadopted declarations excluded, RFC1-22).
 (2) **Layout baseline:** immutable governed artifact under `.syzygy/map/**`
 recording the declaration set at the most recent full regeneration (snapshot
-input). (3) **Layout version:** governed placement version (RFC9-18).
+input); for an explicitly selected historical range/comparison (RFC9-57), a
+declared range-scoped historical layout baseline (for example, anchored to the
+declared range's union/head set) acts as an explicit projection input without
+replacing the governed home baseline. (3) **Layout version:** governed
+placement version (RFC9-18).
 
 **RFC9-15.** **Append-stability.** Adding a capability, component, building, or
 (at portfolio scale, RFC9-8) project must not perturb any existing declared
@@ -255,6 +275,9 @@ check** (exercising both versions over a declared input space, distinct from
 RFC2-3's intra-evaluation test) to compute identical coordinates for **all**
 layout input tuples, in which case a recorded note with the check result
 suffices. Asserted equivalence without a recorded check does not qualify.
+Passing an explicit range-scoped historical layout baseline for historical
+comparison (RFC9-14(a), RFC9-57) is a declared projection input, distinct from
+a governed home layout version change.
 
 **RFC9-15(b) — Fixed locations, manually refreshed.** Home coordinates stay
 fixed within a layout version and regenerate only on an explicit manual
@@ -339,15 +362,17 @@ secret-exclusion zones as sealed markers at declared minimum aggregation
    refresh runs; declaration order changes coordinates; unhonorable edge renders
    honored/Unknown/absent; backlog renders unpartitioned.
 3b. *(RFC9-11(a))* Multi-topology view (*Code Maturity* / *Lines of code*)
-   omits generated legends or analytical-plane marker, renders unmeasured values
-   as zero/cold, or projects optional docs indistinguishable from code.
+   omits generated legends or analytical-plane marker, uses figurative or
+   anthropomorphized labels instead of plain literal engineering labels, renders
+   unmeasured values as zero/cold, or projects optional docs indistinguishable
+   from code.
 4. *(RFC9-20/21)* Renderer tie-breaks undeclared or conflicting placement;
    shared component double-counts without disclosure or project total sums
    districts.
 5. *(RFC9-22)* Geography partitioned by repository; unavailable repository
    rendered as empty ground.
 
-*(Cases 6–10 → module 2 §5; cases 11–12 → module 3 §5.)*
+*(Cases 6–10 → module 2 §5; cases 11–15 → module 3 §5.)*
 
 ## 8. Open items (module-owned)
 
