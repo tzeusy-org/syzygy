@@ -43,10 +43,10 @@ Each row names the question's owner; follow the row to it.
 
 One classification rule, in the block below, decides it.
 
-- **Owners:** the eleven phase-rule clauses (RFC1-33, RFC2-26, RFC3-33,
-  RFC4-30, RFC5-27, RFC6-28, RFC7-38, RFC8-32, RFC9-52, RFC10-16, RFC11-12)
-  and the routing matrix's route table (`SURFACE-CLAUSE-ROUTING-MATRIX.md` —
-  the matrix is enumeration, never authority).
+- **Owners:** the phase-rule clauses in accepted RFCs (RFC1-33, RFC2-26,
+  RFC3-33, RFC4-30, RFC5-27, RFC6-28, RFC7-38, RFC8-32, RFC9-52); the
+  pre-acceptance bootstrap routing matrix is archived at tag
+  `compact-archive/2026-12-governance`.
 
 ```text
 load-bearing semantic design                  → RFC (shape)
