@@ -49,7 +49,10 @@ Run the zero-dependency stdio MCP server (`apps/orrery-study/mcp-server.mjs`) ag
   }
 }
 ```
-Exposed MCP tools (`GET /api/mcp/tools`): `orrery_render_proposed_work`, `orrery_list_proposals`, `orrery_activate_proposal`, `orrery_clear_proposed_work`, `orrery_resolve_ref`, and `orrery_render_story`. Hollow wireframe outlines always render strictly `Inferred` (never solid, never green) and push live over SSE (`POST /api/proposals`).
+Exposed MCP tools (`GET /api/mcp/tools`): `orrery_submit_domain_classifier`, `orrery_get_classification_status`, `orrery_set_classification_bar`, `orrery_submit_snapshot`, `orrery_render_proposed_work`, `orrery_list_proposals`, `orrery_activate_proposal`, `orrery_clear_proposed_work`, `orrery_resolve_ref`, and `orrery_render_story`. Hollow wireframe outlines always render strictly `Inferred` (never solid, never green) and push live over SSE (`POST /api/proposals`).
+
+### Deterministic Domain Classification & Minimum Bar (`>= 90%` Default)
+Snapshot and classifier submissions (`POST /api/snapshots`, `POST /api/classifier`, MCP `orrery_submit_domain_classifier`) fail closed (`422`) when classified code coverage falls below the configurable minimum bar (`ORRERY_MIN_CLASSIFICATION_BAR`, default `0.90`, live-adjustable via `PUT /api/settings/classification-bar` or the UI `Bar 90%` selector). Check in reusable deterministic rules (e.g., [ontological.classifier.json](classifiers/ontological.classifier.json), `95.5%` = `107/112` across every commit hash at `0` LLM tokens/commit) rather than classifying files ad-hoc with LLM tokens per commit.
 
 Re-capture the read-only snapshot from any local Git repository (`SEC-3`, `SEC-4` read-only):
 ```bash

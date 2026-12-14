@@ -76,12 +76,57 @@ async function verifyApi(baseUrl) {
   const annGet = await (await fetch(`${baseUrl}/api/annotations`)).json();
   assert.equal(annGet.annotations['core/engine/src/commit.rs:328']?.length, 1);
 
-  // Verify MCP tool schema endpoint & Proposal REST API.
+  // Verify MCP tool schema endpoint, Classification Bar Gate, & Proposal REST API.
   const mcpManifest = await (await fetch(`${baseUrl}/api/mcp/tools`)).json();
   assert.equal(mcpManifest.server.name, 'syzygy-orrery');
   assert.ok(mcpManifest.tools.some((t) => t.name === 'orrery_render_proposed_work'));
+  assert.ok(mcpManifest.tools.some((t) => t.name === 'orrery_submit_domain_classifier'));
   const propList = await (await fetch(`${baseUrl}/api/proposals`)).json();
   assert.ok(propList.proposals.length >= 2, 'Expected 2 preset proposals');
+
+  // Verify default deterministic classifier passes >= 90% bar (107/112 = 95.5%), and below-bar submissions fail closed (422)!
+  const clsStatus = await (await fetch(`${baseUrl}/api/classifier`)).json();
+  assert.equal(clsStatus.minClassificationBar, 0.9);
+  assert.equal(clsStatus.coverage.meetsBar, true);
+  assert.ok(clsStatus.coverage.coverageRatio >= 0.95, `Expected >=95% deterministic coverage, got ${clsStatus.coverage.coverageRatio}`);
+
+  const weakCls = await fetch(`${baseUrl}/api/classifier`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      id: 'weak-below-bar',
+      name: 'Weak Rule',
+      kind: 'deterministic-rules',
+      rules: [{ id: 'only-tools', pathPrefix: 'tools/', capabilityIds: ['identity-and-support'] }],
+    }),
+  });
+  assert.equal(weakCls.status, 422, 'Below-bar classifier submission must fail closed with 422');
+  const weakBody = await weakCls.json();
+  assert.equal(weakBody.ok, false);
+  assert.ok(weakBody.guidance.includes('deterministic rule-based classifier'));
+  assert.ok(weakBody.starterRuleSuggestions.length > 0);
+
+  // Verify below-bar snapshot submission fails closed with 422 as well.
+  const weakSnapRes = await fetch(`${baseUrl}/api/snapshots`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      snapshot: {
+        schemaVersion: 'orrery-snapshot/1.0',
+        projectId: 'weak-proj',
+        projectName: 'Weak Proj',
+        selfObservation: false,
+        evaluation: { snapshotRevision: 'abc1234', capturedAt: '2026-12-14T00:00:00Z', asOfInstant: '2026-12-14T00:00:00Z', sourceLabel: 'test', freshness: 'fresh' },
+        capabilities: [{ id: 'core', name: 'Core', declaredBy: 'spec.md' }],
+        files: [
+          { id: 'f1', path: 'src/a.ts', resourceKind: 'code', language: 'typescript', lineCount: 10, sizeBytes: 100, commitCount: 1, lastCommitDaysAgo: 1, hasPairedTest: false, testFileCount: 0, imports: [], capabilityIds: [] },
+          { id: 'f2', path: 'src/b.ts', resourceKind: 'code', language: 'typescript', lineCount: 10, sizeBytes: 100, commitCount: 1, lastCommitDaysAgo: 1, hasPairedTest: false, testFileCount: 0, imports: [], capabilityIds: ['core'] },
+        ],
+        secretExclusions: { sealedZoneCount: 0, minimumAggregationThreshold: 5, suppressedBelowThreshold: false, excludedPathDigests: [] },
+      },
+    }),
+  });
+  assert.equal(weakSnapRes.status, 422, 'Snapshot with 50% classified code must fail closed below 90% bar');
 
   // Verify SEC-1 cross-origin rejection.
   const badOrigin = await fetch(`${baseUrl}/api/health`, { headers: { Origin: 'https://evil.example' } });
@@ -132,9 +177,22 @@ async function verifyMcpStdio(baseUrl) {
     assert.equal(init.result.serverInfo.name, 'syzygy-orrery');
     const tools = await rpc('tools/list', {});
     assert.ok(tools.result.tools.some((t) => t.name === 'orrery_render_proposed_work'));
+    assert.ok(tools.result.tools.some((t) => t.name === 'orrery_submit_domain_classifier'));
     const summary = await rpc('resources/read', { uri: 'orrery://snapshot/summary' });
     const parsedSummary = JSON.parse(summary.result.contents[0].text);
     assert.equal(parsedSummary.projectId, 'ontological');
+    assert.equal(parsedSummary.classification.coverage.meetsBar, true);
+
+    // Verify MCP orrery_submit_domain_classifier rejects below-bar submissions fail-closed with guidance!
+    const badClsRpc = await rpc('tools/call', {
+      name: 'orrery_submit_domain_classifier',
+      arguments: {
+        id: 'mcp-weak',
+        rules: [{ id: 'tiny', pathPrefix: 'tools/', capabilityIds: ['identity-and-support'] }],
+      },
+    });
+    assert.equal(badClsRpc.result.isError, true, 'MCP classifier below 90% bar must return isError: true');
+    assert.ok(badClsRpc.result.content[0].text.includes('deterministic rule-based classifier'));
 
     const rendered = await rpc('tools/call', {
       name: 'orrery_render_proposed_work',
@@ -222,7 +280,11 @@ async function main() {
     assert.equal(stHome.timelapseTotalFrames, 14);
     assert.equal(stHome.totalBuildings, 158);
     assert.equal(stHome.surfaceMode, '3d');
+    assert.equal(stHome.minClassificationBar, 0.9);
+    assert.equal(stHome.classificationCoverage.meetsBar, true);
+    assert.ok(stHome.classificationCoverage.coverageRatio >= 0.95);
     await snapShot('01-home-light-iso.png');
+    await snapShot('16-classified-city-95pct.png');
 
     // Verify Left-click drag pans ground 1:1 and Middle-click drag rotates yaw cleanly (autoscroll suppressed).
     const camBefore = await page.evaluate('window.__ORRERY_DEBUG__.getState()');

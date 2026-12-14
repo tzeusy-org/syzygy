@@ -11,12 +11,13 @@ import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { ONTOLOGICAL_PRESET_PROPOSALS, ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
 import { SourceExcerptProvider } from './source-excerpt.mjs';
-import { parseSourceRef } from '../../packages/orrery-core/dist/index.js';
+import { applyDeterministicClassifier, DEFAULT_MIN_CLASSIFICATION_BAR, parseSourceRef } from '../../packages/orrery-core/dist/index.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const distDir = resolve(__dirname, 'dist');
 const snapshotPath = resolve(__dirname, 'snapshots/ontological.json');
 const timelapsePath = resolve(__dirname, 'snapshots/ontological-timelapse.json');
+const classifierPath = resolve(__dirname, 'classifiers/ontological.classifier.json');
 
 function safeJsonForHtml(obj) {
   return JSON.stringify(obj).replaceAll('<', '\\u003c').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
@@ -65,8 +66,29 @@ async function main() {
 `;
   writeFileSync(resolve(distDir, 'live.html'), liveHtml, 'utf8');
 
-  const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
-  const timelapse = existsSync(timelapsePath) ? JSON.parse(readFileSync(timelapsePath, 'utf8')) : null;
+  const rawSnapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+  const rawTimelapse = existsSync(timelapsePath) ? JSON.parse(readFileSync(timelapsePath, 'utf8')) : null;
+  const classifierSpec = existsSync(classifierPath) ? JSON.parse(readFileSync(classifierPath, 'utf8')) : null;
+  const applied = classifierSpec
+    ? applyDeterministicClassifier(rawSnapshot, classifierSpec, { minBar: DEFAULT_MIN_CLASSIFICATION_BAR, enforceBar: true })
+    : { ok: true, snapshot: rawSnapshot, coverage: null };
+  if (!applied.ok) {
+    throw new Error(`Bundled deterministic classifier failed minimum bar: ${applied.error}`);
+  }
+  const snapshot = applied.snapshot;
+  const timelapse =
+    rawTimelapse && classifierSpec
+      ? {
+          ...rawTimelapse,
+          frames: rawTimelapse.frames.map((frame) => ({
+            ...frame,
+            snapshot: applyDeterministicClassifier(frame.snapshot, classifierSpec, {
+              minBar: DEFAULT_MIN_CLASSIFICATION_BAR,
+              enforceBar: false,
+            }).snapshot,
+          })),
+        }
+      : rawTimelapse;
   const targetRepo = process.env.ORRERY_TARGET_REPO || '/home/orca/orca/projects/ontological/ontological';
   const sourceProvider = new SourceExcerptProvider(targetRepo, snapshot);
   const sourceExcerpts = {};
@@ -83,8 +105,11 @@ async function main() {
   }
   const bootstrapJson = safeJsonForHtml({
     mode: 'offline',
+    rawSnapshot,
     snapshot,
     timelapse,
+    classifierSpec,
+    minClassificationBar: DEFAULT_MIN_CLASSIFICATION_BAR,
     sourceExcerpts,
     presets: ONTOLOGICAL_PRESET_STORIES,
     presetProposals: ONTOLOGICAL_PRESET_PROPOSALS,

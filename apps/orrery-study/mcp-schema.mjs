@@ -11,6 +11,88 @@ export const ORRERY_MCP_SERVER_INFO = {
 
 export const ORRERY_MCP_TOOLS = [
   {
+    name: 'orrery_submit_domain_classifier',
+    description:
+      'Submit a reusable, deterministic rule-based domain classifier (pathGlob, pathPrefix, crateOrGroup, or pathRegex rules) to classify repository code into capabilities/domains. STRONGLY PREFER writing a concise deterministic classifier checked into the repository (so every commit hash classifies in <1ms with zero LLM tokens) instead of classifying files ad-hoc with LLM tokens per commit. Enforces the configurable minimum classification bar (default >= 90% of code files); below-bar submissions are rejected fail-closed with uncovered directory gaps and deterministic starter rules.',
+    inputSchema: {
+      type: 'object',
+      required: ['id', 'rules'],
+      properties: {
+        id: { type: 'string', description: 'Stable rule-set identifier (e.g. "myrepo-deterministic-v1").' },
+        name: { type: 'string', description: 'Human-readable classifier name.' },
+        kind: {
+          type: 'string',
+          enum: ['deterministic-rules', 'ad-hoc-per-commit'],
+          default: 'deterministic-rules',
+          description: 'Use "deterministic-rules" (reusable across commits, zero LLM tokens per commit). "ad-hoc-per-commit" is flagged and discouraged.',
+        },
+        sourceFile: { type: 'string', description: 'Repo path where this deterministic classifier is checked in (e.g. ".syzygy/map/domain-classifier.json").' },
+        minClassificationBar: {
+          type: 'number',
+          minimum: 0,
+          maximum: 1,
+          description: 'Optional override for minimum fraction of code files classified (e.g. 0.90 = 90%).',
+        },
+        rules: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 250,
+          description: 'Ordered deterministic rules mapping code files to declared capabilityIds.',
+          items: {
+            type: 'object',
+            required: ['id', 'capabilityIds'],
+            properties: {
+              id: { type: 'string' },
+              description: { type: 'string' },
+              pathGlob: { type: 'string', description: 'POSIX glob, e.g. "core/runfile/src/**/*.rs".' },
+              pathPrefix: { type: 'string', description: 'Path prefix, e.g. "core/projection/src/provenance".' },
+              pathRegex: { type: 'string', description: 'Regex matched against repo-relative path.' },
+              crateOrGroup: { type: 'string', description: 'Exact crate/package group name.' },
+              language: { type: 'string' },
+              capabilityIds: { type: 'array', minItems: 1, items: { type: 'string' } },
+              placement: { type: 'string', description: 'Optional placement for multi-capability files (e.g. "shared-infrastructure").' },
+              overrideExisting: { type: 'boolean', default: false },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'orrery_get_classification_status',
+    description:
+      'Inspect the active minimum classification bar (default 90%), current classified code ratio, pass/fail status, active deterministic rule set, and exact uncovered directory gaps so you can write deterministic classifier rules instead of guessing.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'orrery_set_classification_bar',
+    description:
+      'Configure the minimum required fraction of classified code files (e.g. 0.90 for 90%, 0.95 for 95%). All snapshot and classifier submissions must meet or exceed this bar.',
+    inputSchema: {
+      type: 'object',
+      required: ['minBar'],
+      properties: {
+        minBar: { type: 'number', minimum: 0, maximum: 100, description: 'Minimum classified ratio (0..1 such as 0.90, or percentage 0..100 such as 90).' },
+      },
+    },
+  },
+  {
+    name: 'orrery_submit_snapshot',
+    description:
+      'Submit a pre-classified OrrerySnapshot (optionally bundled with a deterministic DomainClassifierSpec). Fail-closed: rejects snapshots below the configured minimum classification bar (default >= 90%) and strongly recommends authoring a reusable deterministic classifier rather than spending LLM tokens per commit.',
+    inputSchema: {
+      type: 'object',
+      required: ['snapshot'],
+      properties: {
+        snapshot: { type: 'object', description: 'OrrerySnapshot JSON payload.' },
+        classifier: { type: 'object', description: 'Optional deterministic DomainClassifierSpec applied before checking the minimum classification bar.' },
+      },
+    },
+  },
+  {
     name: 'orrery_render_proposed_work',
     description:
       'Render hollow 3D wireframe outlines on the live Orrery city for proposed or in-progress work based on LLM-provided estimations (RFC9-40, RFC9-42, VIS-2). Never modifies observed coordinates or turns anything green; always renders as Inferred dashed wireframe outlines and pushes live to connected browsers via SSE.',

@@ -42,7 +42,7 @@ export type PlacementKind =
   | 'vacant-capability-lot'
   | 'analytical-cluster';
 
-export type MappingSourceKind = 'declared-map' | 'header-citation' | 'llm-draft' | 'unmapped';
+export type MappingSourceKind = 'declared-map' | 'deterministic-classifier' | 'header-citation' | 'llm-draft' | 'unmapped';
 
 export type TestLinkageKind = 'inline' | 'direct-import' | 'stem-paired' | 'crate-tested' | 'none' | 'unknown';
 
@@ -83,6 +83,8 @@ export interface OrrerySnapshotFile {
   readonly declaredPlacements?: readonly string[];
   /** Provenance of capability membership (V5 4-tier ladder). */
   readonly mappingSource?: MappingSourceKind;
+  /** Deterministic classifier rule ID that matched this file, if any (RFC9-3 explainability). */
+  readonly matchedClassifierRuleId?: string;
   /** Observed openspec/specs/<slug> or REQ-* citations in source. */
   readonly specCitations?: readonly string[];
   /** Top-level crate/package/directory group for directory-anatomy & unmapped sub-grouping. */
@@ -618,4 +620,57 @@ export interface RenderedProposal {
     readonly secretExcludedCount: number;
     readonly unresolvedCount: number;
   };
+}
+
+export interface DomainClassifierRule {
+  readonly id: string;
+  readonly description?: string;
+  readonly pathGlob?: string;
+  readonly pathPrefix?: string;
+  readonly pathRegex?: string;
+  readonly crateOrGroup?: string;
+  readonly language?: string;
+  readonly capabilityIds: readonly string[];
+  readonly placement?: string;
+  readonly overrideExisting?: boolean;
+}
+
+export interface DomainClassifierSpec {
+  readonly schemaVersion: 'orrery-domain-classifier/1.0';
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'deterministic-rules' | 'ad-hoc-per-commit';
+  readonly author?: string;
+  readonly sourceFile?: string;
+  readonly minClassificationBar?: number;
+  readonly rules: readonly DomainClassifierRule[];
+}
+
+export interface UnclassifiedGroupGap {
+  readonly group: string;
+  readonly count: number;
+  readonly samplePaths: readonly string[];
+}
+
+export interface ClassificationCoverageReport {
+  readonly totalCodeFiles: number;
+  readonly classifiedCodeFiles: number;
+  readonly unclassifiedCodeFiles: number;
+  readonly coverageRatio: number;
+  readonly minBar: number;
+  readonly meetsBar: boolean;
+  readonly unclassifiedByGroup: readonly UnclassifiedGroupGap[];
+  readonly classifierId: string | null;
+  readonly classifierKind: 'deterministic-rules' | 'header-citation-only' | 'ad-hoc-per-commit' | 'none';
+  readonly classifierDigest: string | null;
+}
+
+export interface ClassifierApplicationResult {
+  readonly ok: boolean;
+  readonly snapshot: OrrerySnapshot;
+  readonly coverage: ClassificationCoverageReport;
+  readonly warnings: readonly string[];
+  readonly error?: string;
+  readonly guidance?: string;
+  readonly starterRuleSuggestions?: readonly DomainClassifierRule[];
 }

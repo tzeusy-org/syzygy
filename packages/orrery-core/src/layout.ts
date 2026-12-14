@@ -2098,7 +2098,9 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
           colorChannelId: colorEntry.id,
           colorReason: `${colorEntry.title}: ${colorResult.band}`,
           proximityChannelId: proximityEntry.id,
-          proximityReason: `${pd.spec.label} — ${pd.spec.placementNote}`,
+          proximityReason: member.file.matchedClassifierRuleId
+            ? `${pd.spec.label} — matched deterministic rule "${member.file.matchedClassifierRuleId}" (${pd.spec.placementNote})`
+            : `${pd.spec.label} — ${pd.spec.placementNote}`,
           resourceKindReason: isVault
             ? `Collapsed Vault Corpus (${member.file.vaultMemberCount ?? 1} files; RFC9-42/43)`
             : isCivic

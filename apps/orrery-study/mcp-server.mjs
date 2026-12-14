@@ -31,6 +31,70 @@ async function httpJson(path, init = {}) {
 }
 
 async function callTool(name, args = {}) {
+  if (name === 'orrery_submit_domain_classifier') {
+    const res = await httpJson('/api/classifier', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+    if (!res.ok) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }],
+      };
+    }
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(
+            {
+              ok: true,
+              minClassificationBar: res.data.minClassificationBar,
+              coverage: res.data.coverage,
+              warnings: res.data.warnings,
+              guidance: res.data.guidance,
+            },
+            null,
+            2,
+          ),
+        },
+      ],
+    };
+  }
+
+  if (name === 'orrery_get_classification_status') {
+    const res = await httpJson('/api/classifier');
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: `Error (${res.status}): ${res.data?.error}` }] };
+    }
+    return { content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+  }
+
+  if (name === 'orrery_set_classification_bar') {
+    const res = await httpJson('/api/settings/classification-bar', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ minBar: args.minBar }),
+    });
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+    }
+    return { content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+  }
+
+  if (name === 'orrery_submit_snapshot') {
+    const res = await httpJson('/api/snapshots', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+    }
+    return { content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+  }
+
   if (name === 'orrery_render_proposed_work') {
     const res = await httpJson('/api/proposals', {
       method: 'POST',
@@ -177,9 +241,10 @@ async function callTool(name, args = {}) {
 
 async function readResource(uri) {
   if (uri === 'orrery://snapshot/summary') {
-    const [snapRes, viewRes] = await Promise.all([
+    const [snapRes, viewRes, clsRes] = await Promise.all([
       httpJson('/api/snapshot'),
       httpJson('/api/views/home-capability'),
+      httpJson('/api/classifier'),
     ]);
     if (!snapRes.ok || !viewRes.ok) {
       throw new Error('Failed to fetch snapshot summary from Orrery server');
@@ -192,6 +257,7 @@ async function readResource(uri) {
       snapshotRevision: snap.evaluation.snapshotRevision,
       asOfInstant: snap.evaluation.asOfInstant,
       aggregates: view.aggregates,
+      classification: clsRes.ok ? clsRes.data : null,
       capabilities: snap.capabilities.map((c) => {
         const dist = view.districts.find((d) => d.capabilityId === c.id);
         return {

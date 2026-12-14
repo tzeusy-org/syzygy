@@ -1,19 +1,23 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  applyDeterministicClassifier,
   captureLayoutBaseline,
   captureTimelapseGridLock,
   compileProposedWork,
   compileStory,
   computeExcludedPathDigest,
   computeViewTransition,
+  evaluateClassificationCoverage,
   generateLegend,
+  matchPathGlob,
   parseSourceRef,
   parseStoryShorthand,
   projectCity,
   requireRegisteredChannel,
   resolveSourceCoordinate,
   sha256Hex,
+  validateDomainClassifierSpec,
   validateProposedWorkInput,
   type OrrerySnapshot,
 } from './index.js';
@@ -647,5 +651,66 @@ describe('@syzygy/orrery-core pure invariants', () => {
     expect(rendered.wireframeDistricts.some((w) => w.capabilityId === 'cap-audit' && !w.isExistingVacant)).toBe(true);
     // Existing vacant capability wrapped in wireframe district
     expect(rendered.wireframeDistricts.some((w) => w.capabilityId === 'cap-vacant' && w.isExistingVacant)).toBe(true);
+  });
+
+  it('enforces the configurable minimum classification bar (>=90% default) and steers away from ad-hoc per-commit LLM maps', () => {
+    expect(matchPathGlob('core/runfile/src/run/binding.rs', 'core/runfile/src/**/*.rs')).toBe(true);
+    expect(matchPathGlob('core/engine/src/commit.rs', 'core/runfile/src/**/*.rs')).toBe(false);
+
+    const snap = makeSnapshot();
+    const rawCov = evaluateClassificationCoverage(snap, 0.9);
+    // In makeSnapshot(), 1 of 7 code files (src/legacy/orphan.py) is unmapped -> 6/7 = 85.7% < 90%.
+    expect(rawCov.totalCodeFiles).toBe(7);
+    expect(rawCov.classifiedCodeFiles).toBe(6);
+    expect(rawCov.meetsBar).toBe(false);
+    expect(rawCov.unclassifiedByGroup[0]?.group).toBe('src/legacy');
+
+    // Submitting a weak rule that misses src/legacy/orphan.py fails closed below 90%.
+    const weakSpec = validateDomainClassifierSpec({
+      id: 'weak-v1',
+      name: 'Weak Rules',
+      kind: 'deterministic-rules',
+      rules: [{ id: 'noop', pathPrefix: 'nonexistent/', capabilityIds: ['cap-core'] }],
+    });
+    expect(weakSpec.ok).toBe(true);
+    if (!weakSpec.ok) return;
+    const weakRes = applyDeterministicClassifier(snap, weakSpec.spec, { minBar: 0.9, enforceBar: true });
+    expect(weakRes.ok).toBe(false);
+    expect(weakRes.error).toContain('below the required minimum bar of 90%');
+    expect(weakRes.guidance).toContain('deterministic rule-based classifier');
+    expect(weakRes.starterRuleSuggestions?.length).toBeGreaterThan(0);
+
+    // Submitting a deterministic glob rule classifying src/legacy/** passes 100% >= 90%.
+    const goodSpec = validateDomainClassifierSpec({
+      id: 'good-v1',
+      name: 'Deterministic Rules',
+      kind: 'deterministic-rules',
+      rules: [{ id: 'legacy-glob', pathGlob: 'src/legacy/**', capabilityIds: ['cap-core'] }],
+    });
+    expect(goodSpec.ok).toBe(true);
+    if (!goodSpec.ok) return;
+    const goodRes = applyDeterministicClassifier(snap, goodSpec.spec, { minBar: 0.9, enforceBar: true });
+    expect(goodRes.ok).toBe(true);
+    expect(goodRes.coverage.coverageRatio).toBe(1);
+    expect(goodRes.coverage.meetsBar).toBe(true);
+    const orphan = goodRes.snapshot.files.find((f) => f.path === 'src/legacy/orphan.py')!;
+    expect(orphan.mappingSource).toBe('deterministic-classifier');
+    expect(orphan.matchedClassifierRuleId).toBe('legacy-glob');
+
+    // Anti-ad-hoc-LLM check: warns explicitly when kind is ad-hoc-per-commit or mostly 1-to-1 exact file rules.
+    const adHoc = validateDomainClassifierSpec({
+      id: 'adhoc-v1',
+      name: 'Ad-hoc LLM Dump',
+      kind: 'ad-hoc-per-commit',
+      rules: Array.from({ length: 12 }, (_, i) => ({
+        id: `f-${i}`,
+        pathGlob: `src/file_${i}.ts`,
+        capabilityIds: ['cap-core'],
+      })),
+    });
+    expect(adHoc.ok).toBe(true);
+    if (!adHoc.ok) return;
+    expect(adHoc.warnings.some((w) => w.includes('Ad-hoc per-commit'))).toBe(true);
+    expect(adHoc.warnings.some((w) => w.includes('exact single-file rules'))).toBe(true);
   });
 });

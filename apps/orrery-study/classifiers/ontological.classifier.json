@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "orrery-domain-classifier/1.0",
+  "id": "ontological-deterministic-v1",
+  "name": "Ontological Deterministic Crate & Module Classifier",
+  "kind": "deterministic-rules",
+  "author": "repo-deterministic-rules",
+  "sourceFile": "apps/orrery-study/classifiers/ontological.classifier.json",
+  "minClassificationBar": 0.9,
+  "rules": [
+    {
+      "id": "projection-provenance",
+      "description": "Provenance query and request modules inside core/projection",
+      "pathPrefix": "core/projection/src/provenance",
+      "capabilityIds": ["provenance"]
+    },
+    {
+      "id": "projection-crate",
+      "description": "Remaining read-side projection, checkpoint, history, and snapshot modules",
+      "pathGlob": "core/projection/src/**/*.rs",
+      "capabilityIds": ["read-projection"]
+    },
+    {
+      "id": "valuefunctions-crate",
+      "description": "Unicode normalization, casefolding, and value-function tables",
+      "pathGlob": "core/valuefunctions/src/**/*.rs",
+      "capabilityIds": ["value-functions"]
+    },
+    {
+      "id": "runfile-crate",
+      "description": "Run-file parser, argument binder, and local run execution modules",
+      "pathGlob": "core/runfile/src/**/*.rs",
+      "capabilityIds": ["run-files"]
+    },
+    {
+      "id": "mapper-crate",
+      "description": "Declared mapping compiler, JSONPath, IRI, Turtle, and profile validators",
+      "pathGlob": "core/mapper/src/**/*.rs",
+      "capabilityIds": ["declared-mappings"]
+    },
+    {
+      "id": "engine-composition",
+      "description": "Package composition planner inside core/engine",
+      "pathGlob": "core/engine/src/composition.rs",
+      "capabilityIds": ["package-composition"]
+    },
+    {
+      "id": "engine-identity-support",
+      "description": "Shared canonical digest, JSON value, time, and step-parts support primitives",
+      "pathRegex": "^core/engine/src/(?:digest|json|parts|time)\\.rs$",
+      "capabilityIds": ["identity-and-support"]
+    },
+    {
+      "id": "engine-storage-spine",
+      "description": "Core engine Store trait, snapshot, and crate root backing commits and reads",
+      "pathRegex": "^core/engine/src/(?:lib|snapshot|store)\\.rs$",
+      "capabilityIds": ["graph-commit", "graph-reads"],
+      "placement": "shared-infrastructure"
+    },
+    {
+      "id": "sqlitestore-crate",
+      "description": "SQLite Store implementation backing durable graph commits and reads",
+      "pathGlob": "core/sqlitestore/src/**/*.rs",
+      "capabilityIds": ["graph-commit", "graph-reads"],
+      "placement": "shared-infrastructure"
+    },
+    {
+      "id": "teststore-crate",
+      "description": "In-memory and fault-injecting Store test-double implementation",
+      "pathGlob": "core/teststore/src/**/*.rs",
+      "capabilityIds": ["graph-commit", "graph-reads"],
+      "placement": "shared-infrastructure"
+    }
+  ]
+}

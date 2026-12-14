@@ -11,11 +11,18 @@ import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  applyDeterministicClassifier,
   compileProposedWork,
   compileStory,
+  DEFAULT_MIN_CLASSIFICATION_BAR,
+  DETERMINISTIC_CLASSIFIER_GUIDANCE,
+  evaluateClassificationCoverage,
+  normalizeMinClassificationBar,
   parseStoryShorthand,
   projectCity,
   resolveSourceCoordinate,
+  suggestStarterRulesForGaps,
+  validateDomainClassifierSpec,
   validateProposedWorkInput,
 } from '../../packages/orrery-core/dist/index.js';
 import { ONTOLOGICAL_PRESET_PROPOSALS, ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
@@ -102,14 +109,55 @@ function parseBoolParam(val, fallback) {
 export function createOrreryStudyServer(options = {}) {
   const snapshotPath = options.snapshotPath || resolve(__dirname, 'snapshots/ontological.json');
   const timelapsePath = options.timelapsePath || resolve(__dirname, 'snapshots/ontological-timelapse.json');
+  const classifierPath = options.classifierPath || resolve(__dirname, 'classifiers/ontological.classifier.json');
   const targetRepo = options.targetRepo || process.env.ORRERY_TARGET_REPO || '/home/orca/orca/projects/ontological/ontological';
   const distDir = options.distDir || resolve(__dirname, 'dist');
   const tailnetHost = (options.tailnetHost ?? process.env.ORRERY_TAILNET_HOST ?? '').trim().toLowerCase();
   const rawBase = (options.basePath ?? process.env.ORRERY_BASE_PATH ?? '').trim().replace(/\/+$/u, '');
   const basePath = rawBase && rawBase !== '/' ? (rawBase.startsWith('/') ? rawBase : `/${rawBase}`) : '';
-  const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
-  const timelapse = existsSync(timelapsePath) ? JSON.parse(readFileSync(timelapsePath, 'utf8')) : null;
-  const sourceProvider = new SourceExcerptProvider(targetRepo, snapshot);
+  let rawSnapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+  const rawTimelapse = existsSync(timelapsePath) ? JSON.parse(readFileSync(timelapsePath, 'utf8')) : null;
+  const defaultClassifierSpec = existsSync(classifierPath) ? JSON.parse(readFileSync(classifierPath, 'utf8')) : null;
+  let minClassificationBar = normalizeMinClassificationBar(
+    options.minClassificationBar ?? (process.env.ORRERY_MIN_CLASSIFICATION_BAR ? Number(process.env.ORRERY_MIN_CLASSIFICATION_BAR) : DEFAULT_MIN_CLASSIFICATION_BAR),
+  );
+  let activeClassifierSpec = defaultClassifierSpec;
+  let snapshot = rawSnapshot;
+  let timelapse = rawTimelapse;
+  let classificationCoverage = evaluateClassificationCoverage(rawSnapshot, minClassificationBar);
+  let classifierWarnings = [];
+
+  function rebuildClassifiedState() {
+    if (activeClassifierSpec) {
+      const applied = applyDeterministicClassifier(rawSnapshot, activeClassifierSpec, {
+        minBar: minClassificationBar,
+        enforceBar: false,
+      });
+      snapshot = applied.snapshot;
+      classificationCoverage = applied.coverage;
+      classifierWarnings = [...applied.warnings];
+      if (rawTimelapse) {
+        timelapse = {
+          ...rawTimelapse,
+          frames: rawTimelapse.frames.map((frame) => ({
+            ...frame,
+            snapshot: applyDeterministicClassifier(frame.snapshot, activeClassifierSpec, {
+              minBar: minClassificationBar,
+              enforceBar: false,
+            }).snapshot,
+          })),
+        };
+      }
+    } else {
+      snapshot = rawSnapshot;
+      timelapse = rawTimelapse;
+      classificationCoverage = evaluateClassificationCoverage(rawSnapshot, minClassificationBar);
+      classifierWarnings = [];
+    }
+  }
+  rebuildClassifiedState();
+
+  const sourceProvider = new SourceExcerptProvider(targetRepo, rawSnapshot);
   const annotationsByRef = new Map(); // normalized `path:line` -> Array<{ id, author, text, createdAt }>
 
   const presetIds = new Set(ONTOLOGICAL_PRESET_STORIES.map((s) => s.id));
@@ -230,6 +278,8 @@ export function createOrreryStudyServer(options = {}) {
           activeProposalId,
           storyCount: storiesById.size,
           proposalCount: proposalsById.size,
+          minClassificationBar,
+          classificationCoverage,
           sseClients: sseClients.size,
         });
         return;
@@ -237,6 +287,222 @@ export function createOrreryStudyServer(options = {}) {
 
       if (method === 'GET' && pathname === '/api/snapshot') {
         sendJson(res, 200, snapshot);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/snapshots') {
+        const rawBody = await readBodyBounded(req, 4 * 1024 * 1024);
+        let parsed;
+        try {
+          parsed = JSON.parse(rawBody || '{}');
+        } catch {
+          sendJson(res, 400, { error: 'Invalid JSON payload' });
+          return;
+        }
+        const candSnap = parsed?.snapshot ?? parsed;
+        if (!candSnap || typeof candSnap !== 'object' || !Array.isArray(candSnap.files) || !Array.isArray(candSnap.capabilities)) {
+          sendJson(res, 400, { error: 'Snapshot payload must include files[] and capabilities[].' });
+          return;
+        }
+        let effectiveSnap = candSnap;
+        let candClassifier = null;
+        let candWarnings = [];
+        if (parsed?.classifier) {
+          const checked = validateDomainClassifierSpec(parsed.classifier);
+          if (!checked.ok) {
+            sendJson(res, 400, { error: checked.error, guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE });
+            return;
+          }
+          const applied = applyDeterministicClassifier(candSnap, checked.spec, {
+            minBar: minClassificationBar,
+            enforceBar: true,
+          });
+          if (!applied.ok) {
+            sendJson(res, 422, {
+              ok: false,
+              error: applied.error,
+              guidance: applied.guidance,
+              coverage: applied.coverage,
+              warnings: [...checked.warnings, ...applied.warnings],
+              starterRuleSuggestions: applied.starterRuleSuggestions,
+            });
+            return;
+          }
+          effectiveSnap = applied.snapshot;
+          candClassifier = checked.spec;
+          candWarnings = [...checked.warnings, ...applied.warnings];
+        } else {
+          const cov = evaluateClassificationCoverage(candSnap, minClassificationBar);
+          if (!cov.meetsBar) {
+            const pct = (cov.coverageRatio * 100).toFixed(1);
+            const barPct = (cov.minBar * 100).toFixed(0);
+            sendJson(res, 422, {
+              ok: false,
+              error: `Submitted snapshot classified ${pct}% (${cov.classifiedCodeFiles}/${cov.totalCodeFiles}) of code files, below the required minimum bar of ${barPct}%.`,
+              guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
+              coverage: cov,
+              starterRuleSuggestions: suggestStarterRulesForGaps(cov),
+            });
+            return;
+          }
+        }
+        rawSnapshot = candSnap;
+        activeClassifierSpec = candClassifier;
+        snapshot = effectiveSnap;
+        classificationCoverage = evaluateClassificationCoverage(snapshot, minClassificationBar, candClassifier ? { id: candClassifier.id, kind: candClassifier.kind, digest: null } : undefined);
+        classifierWarnings = candWarnings;
+        broadcastSse('classifier', {
+          minClassificationBar,
+          classifier: activeClassifierSpec,
+          coverage: classificationCoverage,
+          warnings: classifierWarnings,
+        });
+        sendJson(res, 201, {
+          ok: true,
+          projectId: snapshot.projectId,
+          snapshotRevision: snapshot.evaluation?.snapshotRevision,
+          coverage: classificationCoverage,
+          warnings: classifierWarnings,
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/classifier') {
+        sendJson(res, 200, {
+          minClassificationBar,
+          classifier: activeClassifierSpec,
+          hasDefaultClassifier: Boolean(defaultClassifierSpec),
+          coverage: classificationCoverage,
+          warnings: classifierWarnings,
+          guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
+          starterRuleSuggestions: classificationCoverage.meetsBar ? [] : suggestStarterRulesForGaps(classificationCoverage),
+        });
+        return;
+      }
+
+      if (method === 'PUT' && pathname === '/api/settings/classification-bar') {
+        const rawBody = await readBodyBounded(req, 4 * 1024);
+        let parsed;
+        try {
+          parsed = JSON.parse(rawBody || '{}');
+        } catch {
+          sendJson(res, 400, { error: 'Invalid JSON payload' });
+          return;
+        }
+        const rawVal = parsed?.minBar ?? parsed?.minClassificationBar;
+        if (typeof rawVal !== 'number' || !Number.isFinite(rawVal) || rawVal < 0 || rawVal > 100) {
+          sendJson(res, 400, { error: 'minBar must be a number in [0, 1] (ratio) or [0, 100] (percentage).' });
+          return;
+        }
+        minClassificationBar = normalizeMinClassificationBar(rawVal);
+        rebuildClassifiedState();
+        broadcastSse('classifier', {
+          minClassificationBar,
+          classifier: activeClassifierSpec,
+          coverage: classificationCoverage,
+          warnings: classifierWarnings,
+        });
+        sendJson(res, 200, {
+          ok: true,
+          minClassificationBar,
+          coverage: classificationCoverage,
+          guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/classifier') {
+        const rawBody = await readBodyBounded(req, MAX_BODY_BYTES);
+        let parsed;
+        try {
+          parsed = JSON.parse(rawBody || '{}');
+        } catch {
+          sendJson(res, 400, { error: 'Invalid JSON payload' });
+          return;
+        }
+        // Diagnostic toggle modes for comparing raw header-only vs checked-in deterministic rules.
+        if (parsed?.mode === 'header-only') {
+          activeClassifierSpec = null;
+          rebuildClassifiedState();
+          broadcastSse('classifier', {
+            minClassificationBar,
+            classifier: null,
+            coverage: classificationCoverage,
+            warnings: classifierWarnings,
+          });
+          sendJson(res, 200, {
+            ok: true,
+            mode: 'header-only',
+            minClassificationBar,
+            coverage: classificationCoverage,
+            guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
+            starterRuleSuggestions: classificationCoverage.meetsBar ? [] : suggestStarterRulesForGaps(classificationCoverage),
+          });
+          return;
+        }
+        if (parsed?.mode === 'default-rules' && defaultClassifierSpec) {
+          activeClassifierSpec = defaultClassifierSpec;
+          rebuildClassifiedState();
+          broadcastSse('classifier', {
+            minClassificationBar,
+            classifier: activeClassifierSpec,
+            coverage: classificationCoverage,
+            warnings: classifierWarnings,
+          });
+          sendJson(res, 200, {
+            ok: true,
+            mode: 'default-rules',
+            minClassificationBar,
+            classifier: activeClassifierSpec,
+            coverage: classificationCoverage,
+            warnings: classifierWarnings,
+          });
+          return;
+        }
+
+        const checked = validateDomainClassifierSpec(parsed);
+        if (!checked.ok) {
+          sendJson(res, 400, { error: checked.error, guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE });
+          return;
+        }
+        const effectiveBar =
+          checked.spec.minClassificationBar !== undefined ? checked.spec.minClassificationBar : minClassificationBar;
+        const applied = applyDeterministicClassifier(rawSnapshot, checked.spec, {
+          minBar: effectiveBar,
+          enforceBar: true,
+        });
+        const allWarnings = [...checked.warnings, ...applied.warnings];
+        if (!applied.ok) {
+          sendJson(res, 422, {
+            ok: false,
+            error: applied.error,
+            guidance: applied.guidance,
+            coverage: applied.coverage,
+            warnings: allWarnings,
+            starterRuleSuggestions: applied.starterRuleSuggestions,
+          });
+          return;
+        }
+        if (checked.spec.minClassificationBar !== undefined) {
+          minClassificationBar = checked.spec.minClassificationBar;
+        }
+        activeClassifierSpec = checked.spec;
+        rebuildClassifiedState();
+        classifierWarnings = allWarnings;
+        broadcastSse('classifier', {
+          minClassificationBar,
+          classifier: activeClassifierSpec,
+          coverage: classificationCoverage,
+          warnings: classifierWarnings,
+        });
+        sendJson(res, 201, {
+          ok: true,
+          minClassificationBar,
+          classifier: activeClassifierSpec,
+          coverage: classificationCoverage,
+          warnings: classifierWarnings,
+          guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
+        });
         return;
       }
 

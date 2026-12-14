@@ -1,9 +1,12 @@
 import {
+  applyDeterministicClassifier,
   captureLayoutBaseline,
   captureTimelapseGridLock,
   compileProposedWork,
   compileStory,
   computeViewTransition,
+  DEFAULT_MIN_CLASSIFICATION_BAR,
+  evaluateClassificationCoverage,
   parseStoryShorthand,
   projectCity,
   resolveSourceCoordinate,
@@ -29,9 +32,14 @@ function prefersReducedMotion() {
 }
 class OrreryStudyApp {
   mode;
+  rawSnapshot = null;
   headSnapshot;
   headHomeBaseline = null;
   snapshot;
+  classifierSpec = null;
+  defaultClassifierSpec = null;
+  minClassificationBar = DEFAULT_MIN_CLASSIFICATION_BAR;
+  classificationCoverage = null;
   timelapse = null;
   timelapseOpen = false;
   timelapseIndex = 0;
@@ -145,12 +153,13 @@ class OrreryStudyApp {
   }
   async init() {
     if (this.mode === "live") {
-      const [snapRes, storiesRes, tlRes, annRes, propRes] = await Promise.all([
+      const [snapRes, storiesRes, tlRes, annRes, propRes, clsRes] = await Promise.all([
         fetch(`${this.basePath}/api/snapshot`),
         fetch(`${this.basePath}/api/stories`),
         fetch(`${this.basePath}/api/timelapse`).catch(() => null),
         fetch(`${this.basePath}/api/annotations`).catch(() => null),
-        fetch(`${this.basePath}/api/proposals`).catch(() => null)
+        fetch(`${this.basePath}/api/proposals`).catch(() => null),
+        fetch(`${this.basePath}/api/classifier`).catch(() => null)
       ]);
       this.headSnapshot = await snapRes.json();
       this.snapshot = this.headSnapshot;
@@ -176,6 +185,15 @@ class OrreryStudyApp {
           this.activeProposalInput = this.proposals.find((p) => p.id === propPayload.activeProposalId) ?? null;
         }
       }
+      if (clsRes && clsRes.ok) {
+        const clsPayload = await clsRes.json();
+        this.minClassificationBar = clsPayload.minClassificationBar ?? DEFAULT_MIN_CLASSIFICATION_BAR;
+        this.classifierSpec = clsPayload.classifier ?? null;
+        this.defaultClassifierSpec = clsPayload.classifier ?? null;
+        this.classificationCoverage = clsPayload.coverage ?? evaluateClassificationCoverage(this.headSnapshot, this.minClassificationBar);
+      } else {
+        this.classificationCoverage = evaluateClassificationCoverage(this.headSnapshot, this.minClassificationBar);
+      }
     } else {
       let boot = window.__ORRERY_BOOTSTRAP__;
       if (!boot) {
@@ -185,8 +203,17 @@ class OrreryStudyApp {
         }
       }
       if (!boot?.snapshot) throw new Error("Missing offline snapshot bootstrap");
+      this.rawSnapshot = boot.rawSnapshot ?? boot.snapshot;
       this.headSnapshot = boot.snapshot;
       this.snapshot = this.headSnapshot;
+      this.classifierSpec = boot.classifierSpec ?? null;
+      this.defaultClassifierSpec = boot.classifierSpec ?? null;
+      this.minClassificationBar = boot.minClassificationBar ?? DEFAULT_MIN_CLASSIFICATION_BAR;
+      this.classificationCoverage = evaluateClassificationCoverage(
+        this.headSnapshot,
+        this.minClassificationBar,
+        this.classifierSpec ? { id: this.classifierSpec.id, kind: this.classifierSpec.kind, digest: null } : void 0
+      );
       this.stories = [...boot.presets ?? []];
       this.proposals = [...boot.presetProposals ?? []];
       if (boot.timelapse) {
@@ -256,6 +283,8 @@ class OrreryStudyApp {
           activeProposalWireframeDistricts: this.activeProposal?.wireframeDistricts?.length ?? 0,
           bounds: this.projection.bounds,
           roadCount: this.projection.roads.length,
+          minClassificationBar: this.minClassificationBar,
+          classificationCoverage: this.classificationCoverage,
           showAnnotations: this.showAnnotations,
           annotationCount: [...this.annotationsByRef.values()].reduce((acc, list) => acc + list.length, 0),
           sourceCacheSize: this.sourceCache.size,
@@ -821,6 +850,105 @@ class OrreryStudyApp {
       this.selectedProposalItemId = null;
       this.renderAll();
     });
+    es.addEventListener("classifier", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (typeof data?.minClassificationBar === "number") this.minClassificationBar = data.minClassificationBar;
+        this.classifierSpec = data?.classifier ?? null;
+        if (data?.coverage) this.classificationCoverage = data.coverage;
+        void this.refreshLiveSnapshotsFromClassifier();
+      } catch {
+      }
+    });
+  }
+  async refreshLiveSnapshotsFromClassifier() {
+    if (this.mode !== "live") return;
+    const [snapRes, tlRes] = await Promise.all([
+      fetch(`${this.basePath}/api/snapshot`),
+      fetch(`${this.basePath}/api/timelapse`).catch(() => null)
+    ]);
+    if (snapRes.ok) {
+      this.headSnapshot = await snapRes.json();
+      if (!this.timelapseOpen) this.snapshot = this.headSnapshot;
+    }
+    if (tlRes && tlRes.ok) {
+      this.timelapse = await tlRes.json();
+      if (this.timelapseOpen && this.timelapse?.frames?.[this.timelapseIndex]) {
+        const f = this.timelapse.frames[this.timelapseIndex];
+        this.snapshot = f.isLatest ? this.headSnapshot : f.snapshot;
+      }
+    }
+    this.timelapseGridCache.clear();
+    this.recomputeProjection(false);
+    this.renderAll();
+  }
+  async updateMinClassificationBar(nextBar) {
+    if (this.mode === "live") {
+      const res = await fetch(`${this.basePath}/api/settings/classification-bar`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ minBar: nextBar })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        this.showToast(data.error || "Failed to update minimum classification bar", true);
+        return;
+      }
+      this.minClassificationBar = data.minClassificationBar;
+      this.classificationCoverage = data.coverage;
+      this.renderAll();
+      return;
+    }
+    this.minClassificationBar = nextBar;
+    this.classificationCoverage = evaluateClassificationCoverage(
+      this.headSnapshot,
+      this.minClassificationBar,
+      this.classifierSpec ? { id: this.classifierSpec.id, kind: this.classifierSpec.kind, digest: null } : void 0
+    );
+    this.renderAll();
+  }
+  async toggleClassifierMode(mode) {
+    if (this.mode === "live") {
+      const res = await fetch(`${this.basePath}/api/classifier`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        this.showToast(data.error || "Classifier mode switch failed", true);
+        return;
+      }
+      this.classifierSpec = data.classifier ?? null;
+      this.classificationCoverage = data.coverage;
+      await this.refreshLiveSnapshotsFromClassifier();
+      const pct = (this.classificationCoverage.coverageRatio * 100).toFixed(1);
+      this.showToast(
+        mode === "header-only"
+          ? `Raw headers only: ${pct}% classified (${this.classificationCoverage.meetsBar ? "passes" : "fails"} ${(this.minClassificationBar * 100).toFixed(0)}% bar)`
+          : `Deterministic classifier active: ${pct}% classified (0 LLM tokens/commit)`
+      );
+      return;
+    }
+    if (mode === "header-only" && this.rawSnapshot) {
+      this.classifierSpec = null;
+      this.headSnapshot = this.rawSnapshot;
+    } else if (this.defaultClassifierSpec && this.rawSnapshot) {
+      this.classifierSpec = this.defaultClassifierSpec;
+      this.headSnapshot = applyDeterministicClassifier(this.rawSnapshot, this.defaultClassifierSpec, {
+        minBar: this.minClassificationBar,
+        enforceBar: false
+      }).snapshot;
+    }
+    if (!this.timelapseOpen) this.snapshot = this.headSnapshot;
+    this.classificationCoverage = evaluateClassificationCoverage(
+      this.headSnapshot,
+      this.minClassificationBar,
+      this.classifierSpec ? { id: this.classifierSpec.id, kind: this.classifierSpec.kind, digest: null } : void 0
+    );
+    this.timelapseGridCache.clear();
+    this.recomputeProjection(false);
+    this.renderAll();
   }
   activateProposal(input, announceToast = true) {
     this.activeProposalInput = input;
@@ -1346,14 +1474,34 @@ class OrreryStudyApp {
   renderContextStrip() {
     const p = this.projection;
     const a = p.aggregates;
+    const cov = this.classificationCoverage;
+    const covPct = cov ? (cov.coverageRatio * 100).toFixed(1) : "0.0";
+    const barPct = Math.round(this.minClassificationBar * 100);
+    const covBadgeHtml = cov ? `
+      <span class="badge ${cov.meetsBar ? "badge-observed" : "badge-error"}" id="cls-bar-badge" title="${cov.meetsBar ? "Meets minimum domain classification bar" : "Below minimum bar — submit a deterministic rule-based classifier"}">
+        Domains ${covPct}% (${cov.classifiedCodeFiles}/${cov.totalCodeFiles}) ${cov.meetsBar ? "\u2265" : "<"} ${barPct}%
+      </span>
+      <label class="sr-only" for="min-bar-select">Minimum domain classification bar</label>
+      <select id="min-bar-select" class="btn" style="padding:2px 5px;font-size:11px;" title="Minimum classified domains bar">
+        ${[80, 85, 90, 95, 100].map((v) => `<option value="${v / 100}" ${Math.round(this.minClassificationBar * 100) === v ? "selected" : ""}>Bar ${v}%</option>`).join("")}
+      </select>
+      ${this.defaultClassifierSpec ? `<button type="button" class="btn ${this.classifierSpec ? "btn-active" : ""}" id="btn-toggle-classifier" style="padding:2px 6px;font-size:11px;" title="Compare checked-in deterministic rules vs raw header citations">${this.classifierSpec ? "Rules" : "Raw headers"}</button>` : ""}
+    ` : "";
     this.contextStripEl.className = p.isHomeGeography ? "context-strip" : "context-strip analytical";
     const left = p.isHomeGeography ? `<strong>${esc(p.viewTitle)}</strong>
          <span>as-of <span class="mono">${esc(p.evaluation.asOfInstant.slice(0, 10))}</span></span>
          <span>${a.totalBuildings} parcels \xB7 ${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown${a.vacantCapabilities > 0 ? ` \xB7 ${a.vacantCapabilities} vacant specs` : ""}${a.vaultCollapsedFiles > 0 ? ` \xB7 ${a.vaultCollapsedFiles} in ${a.vaultBuildings} vaults` : ""}</span>` : `<strong>${esc(p.analyticalMarker)}</strong>`;
-    const right = p.isHomeGeography ? `<span class="mono">${esc(p.layoutVersion)} \xB7 ${this.mode === "live" ? "SSE live" : "offline snapshot"}</span>` : `<span>${a.totalBuildings} parcels (${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown)</span>
+    const right = p.isHomeGeography ? `${covBadgeHtml}<span class="mono">${esc(p.layoutVersion)} \xB7 ${this.mode === "live" ? "SSE live" : "offline"}</span>` : `<span>${a.totalBuildings} parcels (${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown)</span>
          <button type="button" class="btn btn-primary" id="btn-return-home">Return to Home (H)</button>`;
     this.contextStripEl.innerHTML = `<div class="context-left">${left}</div><div class="context-right">${right}</div>`;
     this.contextStripEl.querySelector("#btn-return-home")?.addEventListener("click", () => this.switchView("home-capability"));
+    this.contextStripEl.querySelector("#min-bar-select")?.addEventListener("change", (e) => {
+      const val = Number.parseFloat(e.target.value);
+      if (Number.isFinite(val)) void this.updateMinClassificationBar(val);
+    });
+    this.contextStripEl.querySelector("#btn-toggle-classifier")?.addEventListener("click", () => {
+      void this.toggleClassifierMode(this.classifierSpec ? "header-only" : "default-rules");
+    });
   }
   renderStageChrome() {
     this.cameraBarEl.innerHTML = `
@@ -1982,6 +2130,19 @@ class OrreryStudyApp {
           <dt>Secrets (SEC-5)</dt><dd>${esc(this.projection.secretDisclosure.label)}</dd>
         </dl>
       </div>
+      ${this.classificationCoverage ? `<div class="section-card">
+        <h3>
+          <span>Domain Classification Gate</span>
+          <span class="badge ${this.classificationCoverage.meetsBar ? "badge-observed" : "badge-error"}">${(this.classificationCoverage.coverageRatio * 100).toFixed(1)}% ${this.classificationCoverage.meetsBar ? "\u2265" : "<"} ${Math.round(this.classificationCoverage.minBar * 100)}%</span>
+        </h3>
+        <dl class="kv-grid">
+          <dt>Classified Code</dt><dd class="mono">${this.classificationCoverage.classifiedCodeFiles} / ${this.classificationCoverage.totalCodeFiles} modules</dd>
+          <dt>Mode</dt><dd class="mono">${esc(this.classificationCoverage.classifierKind)}${this.classifierSpec ? ` (${this.classifierSpec.rules.length} rules \xB7 0 LLM tokens/commit)` : ""}</dd>
+          ${this.classifierSpec?.sourceFile ? `<dt>Rule File</dt><dd class="mono">${esc(this.classifierSpec.sourceFile)}</dd>` : ""}
+        </dl>
+        ${this.classificationCoverage.unclassifiedByGroup.length > 0 ? `<div style="margin-top:6px;font-size:11px;color:var(--muted);">Unclassified remaining: ${this.classificationCoverage.unclassifiedByGroup.map((g) => `<span class="mono">${esc(g.group)} (${g.count})</span>`).join(", ")}</div>` : ""}
+        ${!this.classificationCoverage.meetsBar ? `<div style="margin-top:6px;font-size:11.5px;color:var(--err-ink);">Below configured ${Math.round(this.classificationCoverage.minBar * 100)}% bar. Author deterministic path/crate rules via <span class="mono">orrery_submit_domain_classifier</span> rather than ad-hoc LLM classification per commit.</div>` : ""}
+      </div>` : ""}
       <div class="section-card">
         <h3>Largest Code Landmarks</h3>
         <div class="link-list">
