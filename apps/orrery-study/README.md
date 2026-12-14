@@ -23,9 +23,17 @@ curl -s -X POST "http://127.0.0.1:4173/api/stories/shorthand?title=Live+Commit+T
   --data-binary $'1. core/engine/src/engine.rs:584 # Engine::commit acquires inner lock\n2. core/engine/src/commit.rs:328 # Inner::attempt_inner builds Event\n3. core/engine/src/journal.rs:234 # Event::digest computes SHA-256\n4. core/engine/src/outbox.rs:348 # forward_events publishes EventStream\n5. core/projection/src/projection.rs:660 # decoupled consumer (Inferred hop)'
 ```
 
-Resolve a single coordinate via HTTP:
+Resolve a single coordinate or inspect a screened syntax-highlighted source excerpt via HTTP (`SEC-5` fail-closed):
 ```bash
 curl -s "http://127.0.0.1:4173/api/resolve?ref=core/engine/src/commit.rs:328"
+curl -s "http://127.0.0.1:4173/api/source?path=core/engine/src/commit.rs&line=328"
+```
+
+Attach an optional live annotation to any `file:line_number` (broadcast immediately over SSE to open browsers):
+```bash
+curl -s -X POST "http://127.0.0.1:4173/api/annotations" \
+  -H "Content-Type: application/json" \
+  -d '{"ref":"core/engine/src/commit.rs:328","author":"reviewer","text":"Check lock boundary before WAL write."}'
 ```
 
 Re-capture the read-only snapshot from any local Git repository (`SEC-3`, `SEC-4` read-only):
@@ -43,4 +51,4 @@ node apps/orrery-study/observe.mjs /path/to/repo apps/orrery-study/snapshots/cus
 - `W A S D` / Arrows / `Q` `E` / `+` `-` / `0`: Pan, 45° orbit snap, zoom, reset camera
 
 ## Groundwork Research Base
-See [docs/orrery-groundwork/README.md](../../docs/orrery-groundwork/README.md) for the 6-vertical research reports, technology stack decision matrix, and 5 proposed UX flows.
+See [docs/orrery-groundwork/README.md](../../docs/orrery-groundwork/README.md) for the 9-vertical research reports (`V1`–`V9`, including Smart Coverage, Deterministic Code Quality, and Branch & Cognitive Complexity), technology stack decision matrix, and 5 proposed UX flows.

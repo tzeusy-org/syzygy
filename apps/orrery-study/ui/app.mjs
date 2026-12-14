@@ -10,6 +10,7 @@ import {
   CityCanvasRenderer,
   createDefaultCamera
 } from "./renderer.mjs";
+import { highlightCodeLine } from "./syntax.mjs";
 const VIEW_LIST = [
   { id: "home-capability", key: "1", label: "Home" },
   { id: "lines-of-code", key: "2", label: "LOC" },
@@ -59,6 +60,14 @@ class OrreryStudyApp {
   activeStoryInput = null;
   activeStory = null;
   activeStoryStepIndex = null;
+  inspectedLine = 1;
+  sourceCache = new Map();
+  inFlightExcerpts = new Set();
+  annotationsByRef = new Map();
+  showAnnotations = true;
+  storyOverlayMinimized = false;
+  annotatingRef = null;
+  inspectSourceOpen = true;
   composerDraft = [
     "1. core/engine/src/engine.rs:584 # Engine::commit acquires inner lock",
     "2. core/engine/src/commit.rs:328 # Inner::attempt_inner constructs Event",
@@ -99,10 +108,11 @@ class OrreryStudyApp {
   }
   async init() {
     if (this.mode === "live") {
-      const [snapRes, storiesRes, tlRes] = await Promise.all([
+      const [snapRes, storiesRes, tlRes, annRes] = await Promise.all([
         fetch(`${this.basePath}/api/snapshot`),
         fetch(`${this.basePath}/api/stories`),
-        fetch(`${this.basePath}/api/timelapse`).catch(() => null)
+        fetch(`${this.basePath}/api/timelapse`).catch(() => null),
+        fetch(`${this.basePath}/api/annotations`).catch(() => null)
       ]);
       this.headSnapshot = await snapRes.json();
       this.snapshot = this.headSnapshot;
@@ -114,6 +124,12 @@ class OrreryStudyApp {
       if (tlRes && tlRes.ok) {
         this.timelapse = await tlRes.json();
         this.timelapseIndex = Math.max(0, (this.timelapse?.frames?.length ?? 1) - 1);
+      }
+      if (annRes && annRes.ok) {
+        const annPayload = await annRes.json();
+        for (const [k, list] of Object.entries(annPayload?.annotations || {})) {
+          if (Array.isArray(list)) this.annotationsByRef.set(k, list);
+        }
       }
     } else {
       let boot = window.__ORRERY_BOOTSTRAP__;
@@ -130,6 +146,12 @@ class OrreryStudyApp {
       if (boot.timelapse) {
         this.timelapse = boot.timelapse;
         this.timelapseIndex = Math.max(0, (this.timelapse?.frames?.length ?? 1) - 1);
+      }
+      if (boot.sourceExcerpts) {
+        const headRev = this.headSnapshot.evaluation.snapshotRevision;
+        for (const [key, excerpt] of Object.entries(boot.sourceExcerpts)) {
+          this.sourceCache.set(`${headRev}:${key}`, { status: "ok", excerpt });
+        }
       }
     }
     this.headHomeBaseline = captureLayoutBaseline(
@@ -179,8 +201,13 @@ class OrreryStudyApp {
           selectedPath: sel?.path ?? null,
           pinnedPath: pin?.path ?? null,
           activeStoryTitle: this.activeStory?.title ?? null,
+          activeStoryStepIndex: this.activeStoryStepIndex,
           activeStoryResolved: this.activeStory?.resolvedStepCount ?? 0,
           activeStoryUnresolved: this.activeStory?.unresolvedStepCount ?? 0,
+          storyOverlayVisible: this.activeStory !== null && !this.storyOverlayMinimized,
+          showAnnotations: this.showAnnotations,
+          annotationCount: [...this.annotationsByRef.values()].reduce((acc, list) => acc + list.length, 0),
+          sourceCacheSize: this.sourceCache.size,
           projectionDigest: this.projection.projectionDigest,
           sampleCoords
         };
@@ -408,6 +435,126 @@ class OrreryStudyApp {
     }
     this.renderAll();
   }
+  refKeyFor(path, line) {
+    return `${path}:${line && line > 0 ? line : 1}`;
+  }
+  getCachedExcerpt(path, line) {
+    const rev = this.snapshot.evaluation.snapshotRevision;
+    const normLine = line && line > 0 ? line : 1;
+    const direct = this.sourceCache.get(`${rev}:${path}:${normLine}`);
+    if (direct) return direct;
+    const headRev = this.headSnapshot?.evaluation?.snapshotRevision;
+    if (headRev && headRev === rev) {
+      return this.sourceCache.get(`${headRev}:${path}:${normLine}`) ?? null;
+    }
+    return null;
+  }
+  ensureSourceExcerpt(path, line) {
+    if (!path) return;
+    const rev = this.snapshot.evaluation.snapshotRevision;
+    const normLine = line && line > 0 ? line : 1;
+    const cacheKey = `${rev}:${path}:${normLine}`;
+    if (this.sourceCache.has(cacheKey) || this.inFlightExcerpts.has(cacheKey)) return;
+    if (this.mode !== "live") {
+      this.sourceCache.set(cacheKey, {
+        status: "error",
+        error: "Offline snapshot embeds excerpts for preset story steps. Run the live server for full repository source lookup."
+      });
+      return;
+    }
+    this.inFlightExcerpts.add(cacheKey);
+    const qs = new URLSearchParams({ path, line: String(normLine), rev });
+    void fetch(`${this.basePath}/api/source?${qs.toString()}`)
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.sourceCache.set(cacheKey, { status: "error", error: data.error || `HTTP ${res.status}` });
+        } else {
+          this.sourceCache.set(cacheKey, { status: "ok", excerpt: data });
+        }
+      })
+      .catch((err) => {
+        this.sourceCache.set(cacheKey, { status: "error", error: err instanceof Error ? err.message : String(err) });
+      })
+      .finally(() => {
+        this.inFlightExcerpts.delete(cacheKey);
+        if (this.surfaceMode === "3d") this.renderStageChrome();
+        if (this.drawerOpen && this.drawerTab === "inspect") this.renderInspectTab();
+      });
+  }
+  async saveAnnotation(refKey, rawText) {
+    const text = String(rawText ?? "").trim();
+    if (!refKey || !text) return;
+    if (this.mode === "live") {
+      try {
+        const res = await fetch(`${this.basePath}/api/annotations`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ref: refKey, text, author: "reviewer" })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          this.showToast(data.error || "Failed to save annotation", true);
+          return;
+        }
+        this.annotationsByRef.set(refKey, data.entries || []);
+      } catch (err) {
+        this.showToast(err instanceof Error ? err.message : String(err), true);
+        return;
+      }
+    } else {
+      const list = [...(this.annotationsByRef.get(refKey) || [])];
+      list.push({ id: `ann:${Date.now().toString(36)}`, ref: refKey, author: "reviewer", text, createdAt: new Date().toISOString() });
+      this.annotationsByRef.set(refKey, list);
+    }
+    this.annotatingRef = null;
+    this.showAnnotations = true;
+    this.showToast(`Annotated ${refKey}`);
+    this.renderAll();
+  }
+  renderCodeWindowHtml(excerptEntry, opts = {}) {
+    const { compact = false, refKey = "", fallbackLine = 1 } = opts;
+    if (!excerptEntry) {
+      return `<div class="code-meta-bar"><span>Loading observed source...</span></div>`;
+    }
+    if (excerptEntry.status === "error") {
+      return `<div class="code-meta-bar"><span style="color:var(--err-ink);">${esc(excerptEntry.error)}</span></div>`;
+    }
+    const ex = excerptEntry.excerpt;
+    const userAnns = refKey ? this.annotationsByRef.get(refKey) || [] : [];
+    const targetNum = ex.highlightLine ?? fallbackLine;
+    const fnBadge = ex.enclosingSymbol
+      ? `<strong>${esc(ex.enclosingSymbol)}</strong> · L${ex.fnStartLine}–${ex.fnEndLine}`
+      : `L${ex.startLine}–${ex.endLine}`;
+    const linesHtml = ex.lines.map((ln) => {
+      const inFn = ln.num >= ex.fnStartLine && ln.num <= ex.fnEndLine;
+      const isTarget = ex.highlightLine !== null && ln.num === ex.highlightLine;
+      const cls = `code-line${inFn ? " in-fn" : ""}${isTarget ? " is-target" : ""}`;
+      const annRibbon = this.showAnnotations && ln.num === targetNum && userAnns.length > 0
+        ? userAnns.map(
+            (a) => `<div class="code-inline-ann"><strong>${esc(a.author)}:</strong> ${esc(a.text)}</div>`
+          ).join("")
+        : "";
+      return `${annRibbon}<div class="${cls}" data-line="${ln.num}"><span class="code-ln">${isTarget ? "\u25B8 " : ""}${ln.num}</span><span class="code-txt">${highlightCodeLine(ln.text, ex.language)}</span></div>`;
+    }).join("");
+    return `
+      <div class="code-meta-bar">
+        <span class="mono">${fnBadge}</span>
+        <span>${esc(ex.language)} · Observed @ <span class="mono">${esc(ex.revision.slice(0, 7))}</span>${ex.outOfRange ? " · line past EOF" : ""}</span>
+      </div>
+      <div class="code-win${compact ? " compact" : ""}" role="region" aria-label="Source code window for ${esc(ex.path)}" tabindex="0">${linesHtml}</div>
+    `;
+  }
+  centerCodeWindows(container) {
+    if (!container) return;
+    container.querySelectorAll(".code-win").forEach((win) => {
+      const target = win.querySelector(".code-line.is-target");
+      if (target) {
+        const offset = Math.max(0, target.offsetTop - Math.floor(win.clientHeight * 0.42));
+        win.scrollTop = offset;
+      }
+    });
+  }
   handleJumpRef(rawRef) {
     const trimmed = rawRef.trim();
     if (!trimmed) return;
@@ -415,6 +562,8 @@ class OrreryStudyApp {
     if (res.status === "resolved" && res.buildingId !== null) {
       const b = this.projection.buildings.find((x) => x.id === res.buildingId);
       if (b) {
+        this.inspectedLine = res.ref?.line ?? 1;
+        this.ensureSourceExcerpt(b.path, this.inspectedLine);
         this.focusBuilding(b, true);
         this.drawerTab = "inspect";
         this.showToast(res.detail, false);
@@ -441,8 +590,13 @@ class OrreryStudyApp {
   activateStory(input, announceToast = true) {
     this.activeStoryInput = input;
     this.activeStory = compileStory(this.snapshot, this.projection, input);
+    this.storyOverlayMinimized = false;
+    this.annotatingRef = null;
     const firstResolved = this.activeStory.steps.find((s) => s.resolution.status === "resolved");
     this.activeStoryStepIndex = firstResolved ? firstResolved.index : this.activeStory.steps[0]?.index ?? null;
+    if (firstResolved && firstResolved.resolution.ref?.path) {
+      this.ensureSourceExcerpt(firstResolved.resolution.ref.path, firstResolved.resolution.ref.line ?? 1);
+    }
     const resolvedBldgs = this.activeStory.steps.map((s) => s.resolution.status === "resolved" && s.resolution.buildingId ? this.projection.buildings.find((x) => x.id === s.resolution.buildingId) : void 0).filter((b) => b !== void 0);
     if (resolvedBldgs.length > 0) {
       this.selectedBuildingId = resolvedBldgs[0].id;
@@ -479,10 +633,15 @@ class OrreryStudyApp {
     const step = this.activeStory.steps.find((s) => s.index === stepIndex);
     if (!step) return;
     this.activeStoryStepIndex = step.index;
+    this.annotatingRef = null;
     if (step.resolution.status === "resolved" && step.resolution.buildingId) {
+      if (step.resolution.ref?.path) {
+        this.ensureSourceExcerpt(step.resolution.ref.path, step.resolution.ref.line ?? 1);
+      }
       const b = this.projection.buildings.find((x) => x.id === step.resolution.buildingId);
       if (b) {
         this.selectedBuildingId = b.id;
+        this.inspectedLine = step.resolution.ref?.line ?? 1;
         this.camera.targetX = b.x + b.width * 0.5;
         this.camera.targetZ = b.z + b.depth * 0.5;
       }
@@ -559,6 +718,17 @@ class OrreryStudyApp {
         if (typeof cfg.includeTests === "boolean") this.includeTests = cfg.includeTests;
         if (typeof cfg.includeVaults === "boolean") this.includeVaults = cfg.includeVaults;
         if (cfg.viewId) this.switchView(cfg.viewId, cfg.lensId);
+      } catch {
+      }
+    });
+    es.addEventListener("annotation", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (data?.ref && Array.isArray(data.entries)) {
+          this.annotationsByRef.set(data.ref, data.entries);
+          if (this.surfaceMode === "3d") this.renderStageChrome();
+          if (this.drawerOpen) this.renderDrawer();
+        }
       } catch {
       }
     });
@@ -703,8 +873,25 @@ class OrreryStudyApp {
         if (!moved && !hadMultiTouch && (e.button === 0 || e.pointerType === "touch")) {
           const hit = this.renderer.hitTest(e.clientX, e.clientY);
           if (hit.kind === "building" && hit.id) {
+            if (this.activeStory) {
+              const matchedStep = this.activeStory.steps.find(
+                (s) => s.resolution.status === "resolved" && s.resolution.buildingId === hit.id
+              );
+              if (matchedStep) {
+                this.drawerOpen = true;
+                this.drawerTab = "stories";
+                this.storyOverlayMinimized = false;
+                this.selectStoryStep(matchedStep.index);
+                return;
+              }
+            }
             this.selectedBuildingId = hit.id;
             this.selectedDistrictId = null;
+            this.inspectedLine = 1;
+            const b = this.projection.buildings.find((x) => x.id === hit.id);
+            if (b && b.resourceKind !== "vault") {
+              this.ensureSourceExcerpt(b.path, 1);
+            }
             this.drawerOpen = true;
             if (this.drawerTab === "legend") this.drawerTab = "inspect";
             this.renderAll();
@@ -1021,23 +1208,143 @@ class OrreryStudyApp {
       this.drawCanvas();
     });
     const pinnedB = this.pinnedFileId ? this.projection.buildings.find((b) => b.fileId === this.pinnedFileId) : null;
-    if (pinnedB) {
-      this.pinOverlayEl.innerHTML = `
+    const pinHtml = pinnedB ? `
         <div class="pin-pill">
           <strong>Pinned:</strong> <span class="mono">${esc(pinnedB.label)}</span>
           <span>in ${esc(pinnedB.districtLabel)}</span>
           <button type="button" class="btn" id="btn-pin-focus">Focus (F)</button>
           <button type="button" class="btn" id="btn-pin-clear">Unpin</button>
         </div>
-      `;
+      ` : "";
+
+    let overlayHtml = "";
+    let curStoryStep = null;
+    let curRefKey = "";
+    if (this.activeStory !== null) {
+      const curIdx = this.activeStoryStepIndex ?? 1;
+      curStoryStep = this.activeStory.steps.find((s) => s.index === curIdx) ?? this.activeStory.steps[0];
+      const inEdge = this.activeStory.edges.find((e) => e.toStep === curStoryStep.index) ?? null;
+      const stepPath = curStoryStep.resolution.ref?.path || null;
+      const stepResolved = curStoryStep.resolution.status === "resolved" && Boolean(stepPath);
+      const stepLine = curStoryStep.resolution.ref?.line ?? 1;
+      curRefKey = stepResolved ? this.refKeyFor(stepPath, stepLine) : curStoryStep.rawRef;
+      const excerptEntry = stepResolved ? this.getCachedExcerpt(stepPath, stepLine) : null;
+      if (stepResolved && !excerptEntry) {
+        this.ensureSourceExcerpt(stepPath, stepLine);
+      }
+      const detectedSym = excerptEntry?.status === "ok" ? excerptEntry.excerpt.enclosingSymbol : null;
+      const headingSym = curStoryStep.symbol || detectedSym || curStoryStep.rawRef;
+      const edgeBadge = inEdge
+        ? `<span class="badge ${inEdge.epistemicLabel === "observed" ? "badge-observed" : inEdge.epistemicLabel === "inferred" ? "badge-inferred" : "badge-error"}">${esc(inEdge.fromStep)}\u2192${esc(inEdge.toStep)} ${esc(inEdge.basis)}</span>`
+        : `<span class="badge ${stepResolved ? "badge-observed" : "badge-error"}">${stepResolved ? "Entry step" : esc(curStoryStep.resolution.status)}</span>`;
+      const userAnns = this.annotationsByRef.get(curRefKey) || [];
+
+      if (this.storyOverlayMinimized) {
+        overlayHtml = `
+          <div class="pin-pill" style="border-color:var(--accent);" id="story-overlay-min">
+            <strong>Step ${curStoryStep.index}/${this.activeStory.steps.length}:</strong>
+            <span class="mono">${esc(headingSym)}</span>
+            <button type="button" class="btn btn-primary" id="so-expand">Show Code</button>
+          </div>
+        `;
+      } else {
+        const noteHtml = this.showAnnotations && curStoryStep.note
+          ? `<div class="story-overlay-note"><span class="badge badge-inferred" style="margin-right:5px;">Inferred note</span>${esc(curStoryStep.note)}</div>`
+          : "";
+        const extraAnnsHtml = !stepResolved && this.showAnnotations && userAnns.length > 0
+          ? `<div class="user-ann-list">${userAnns.map((a) => `<div class="user-ann-item"><strong>${esc(a.author)}:</strong><span>${esc(a.text)}</span></div>`).join("")}</div>`
+          : "";
+        const annFormHtml = this.annotatingRef === curRefKey
+          ? `<form class="ann-form" id="so-ann-form">
+               <label class="sr-only" for="so-ann-input">Add annotation for ${esc(curRefKey)}</label>
+               <input id="so-ann-input" class="jump-input" type="text" maxlength="600" placeholder="Add note for ${esc(curRefKey)}..." autocomplete="off" />
+               <button type="submit" class="btn btn-primary">Save</button>
+               <button type="button" class="btn" id="so-ann-cancel">Cancel</button>
+             </form>`
+          : "";
+        const codeHtml = stepResolved
+          ? this.renderCodeWindowHtml(excerptEntry, { compact: false, refKey: curRefKey, fallbackLine: stepLine })
+          : `<div class="code-meta-bar"><span style="color:var(--err-ink);"><strong>${esc(curStoryStep.resolution.status)}:</strong> ${esc(curStoryStep.resolution.detail)}</span></div>`;
+
+        overlayHtml = `
+          <section class="story-overlay-card" id="story-overlay-card" aria-label="Active story function and source overlay">
+            <div class="story-overlay-head">
+              <div class="story-overlay-title">
+                <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                  <span class="badge badge-observed">Step ${curStoryStep.index}/${this.activeStory.steps.length}</span>
+                  <strong class="mono" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;">${esc(headingSym)}</strong>
+                </div>
+                <div class="story-overlay-sub">
+                  <span class="mono">${esc(curStoryStep.rawRef)}</span>
+                  ${edgeBadge}
+                  ${userAnns.length > 0 ? `<span class="badge badge-inferred">${userAnns.length} note${userAnns.length === 1 ? "" : "s"}</span>` : ""}
+                </div>
+              </div>
+              <div class="story-overlay-actions">
+                <button type="button" class="btn" id="so-prev" title="Previous step ([)">\u25C0</button>
+                <button type="button" class="btn" id="so-next" title="Next step (])">\u25B6</button>
+                <button type="button" class="btn ${this.showAnnotations ? "btn-active" : ""}" id="so-toggle-notes" aria-pressed="${this.showAnnotations}" title="Toggle annotations">Notes</button>
+                <button type="button" class="btn" id="so-add-note" title="Attach annotation to this line">+ Note</button>
+                <button type="button" class="btn" id="so-minimize" title="Minimize code overlay">\u2212</button>
+              </div>
+            </div>
+            ${noteHtml}
+            ${extraAnnsHtml}
+            ${annFormHtml}
+            ${codeHtml}
+          </section>
+        `;
+      }
+    }
+
+    this.pinOverlayEl.innerHTML = `${pinHtml}${overlayHtml}`;
+    if (pinnedB) {
       this.pinOverlayEl.querySelector("#btn-pin-focus").addEventListener("click", () => this.focusBuilding(pinnedB, false));
       this.pinOverlayEl.querySelector("#btn-pin-clear").addEventListener("click", () => {
         this.pinnedFileId = null;
         this.pinnedOrigin = null;
         this.renderAll();
       });
-    } else {
-      this.pinOverlayEl.innerHTML = "";
+    }
+    if (this.activeStory !== null && curStoryStep) {
+      const cardEl = this.pinOverlayEl.querySelector("#story-overlay-card");
+      cardEl?.addEventListener("pointerdown", (e) => e.stopPropagation());
+      this.pinOverlayEl.querySelector("#so-expand")?.addEventListener("click", () => {
+        this.storyOverlayMinimized = false;
+        this.renderStageChrome();
+        if (this.drawerOpen && this.drawerTab === "stories") this.renderStoriesTab();
+      });
+      this.pinOverlayEl.querySelector("#so-minimize")?.addEventListener("click", () => {
+        this.storyOverlayMinimized = true;
+        this.renderStageChrome();
+        if (this.drawerOpen && this.drawerTab === "stories") this.renderStoriesTab();
+      });
+      this.pinOverlayEl.querySelector("#so-prev")?.addEventListener("click", () => {
+        this.selectStoryStep(curStoryStep.index <= 1 ? this.activeStory.steps.length : curStoryStep.index - 1);
+      });
+      this.pinOverlayEl.querySelector("#so-next")?.addEventListener("click", () => {
+        this.selectStoryStep(curStoryStep.index >= this.activeStory.steps.length ? 1 : curStoryStep.index + 1);
+      });
+      this.pinOverlayEl.querySelector("#so-toggle-notes")?.addEventListener("click", () => {
+        this.showAnnotations = !this.showAnnotations;
+        this.renderStageChrome();
+        if (this.drawerOpen && this.drawerTab === "inspect") this.renderInspectTab();
+      });
+      this.pinOverlayEl.querySelector("#so-add-note")?.addEventListener("click", () => {
+        this.annotatingRef = this.annotatingRef === curRefKey ? null : curRefKey;
+        this.renderStageChrome();
+        this.pinOverlayEl.querySelector("#so-ann-input")?.focus();
+      });
+      this.pinOverlayEl.querySelector("#so-ann-cancel")?.addEventListener("click", () => {
+        this.annotatingRef = null;
+        this.renderStageChrome();
+      });
+      this.pinOverlayEl.querySelector("#so-ann-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = this.pinOverlayEl.querySelector("#so-ann-input")?.value || "";
+        void this.saveAnnotation(curRefKey, val);
+      });
+      this.centerCodeWindows(this.pinOverlayEl);
     }
     const hEntry = this.projection.legend.entries.find((e) => e.channel === "height");
     const cEntry = this.projection.legend.entries.find((e) => e.channel === "color");
@@ -1205,6 +1512,35 @@ class OrreryStudyApp {
                 ${this.lastTransition.pinnedSummary.cohortDispersion.map((c) => `<li>${esc(c.districtLabel)}: <strong>${c.count}</strong></li>`).join("")}
               </ul>
             </div>` : "";
+      const insLine = this.inspectedLine || 1;
+      const insRefKey = this.refKeyFor(b.path, insLine);
+      const isVault = b.resourceKind === "vault";
+      const insExcerpt = !isVault && this.inspectSourceOpen ? this.getCachedExcerpt(b.path, insLine) : null;
+      if (!isVault && this.inspectSourceOpen && !insExcerpt) {
+        this.ensureSourceExcerpt(b.path, insLine);
+      }
+      const insAnnForm = this.annotatingRef === insRefKey
+        ? `<form class="ann-form" id="ins-ann-form" style="margin:6px 0;border:1px solid var(--border);border-radius:5px;">
+             <label class="sr-only" for="ins-ann-input">Add annotation for ${esc(insRefKey)}</label>
+             <input id="ins-ann-input" class="jump-input" type="text" maxlength="600" placeholder="Note for ${esc(insRefKey)}..." autocomplete="off" />
+             <button type="submit" class="btn btn-primary">Save</button>
+             <button type="button" class="btn" id="ins-ann-cancel">Cancel</button>
+           </form>`
+        : "";
+      const sourceCardHtml = isVault
+        ? ""
+        : `<div class="section-card">
+             <h3>
+               <span>Source Window <span class="mono" style="font-weight:400;color:var(--muted);">:${insLine}</span></span>
+               <span style="display:flex;gap:4px;">
+                 <button type="button" class="btn ${this.showAnnotations ? "btn-active" : ""}" id="ins-toggle-notes" aria-pressed="${this.showAnnotations}">Notes</button>
+                 <button type="button" class="btn" id="ins-add-note">+ Note</button>
+                 <button type="button" class="btn" id="ins-toggle-src">${this.inspectSourceOpen ? "Hide" : "Show"}</button>
+               </span>
+             </h3>
+             ${insAnnForm}
+             ${this.inspectSourceOpen ? this.renderCodeWindowHtml(insExcerpt, { compact: true, refKey: insRefKey, fallbackLine: insLine }) : `<div style="font-size:11.5px;color:var(--muted);">Click Show to inspect syntax-highlighted source lines.</div>`}
+           </div>`;
       this.drawerBodyEl.innerHTML = `
         <div class="section-card">
           <h3>
@@ -1227,6 +1563,7 @@ class OrreryStudyApp {
             <dt>Static Imports</dt><dd class="mono">${b.importCount} out \xB7 ${b.importedByCount} in</dd>
           </dl>
         </div>
+        ${sourceCardHtml}
         ${cohortHtml}
         <div class="section-card">
           <h3>Explain This Encoding (RFC9-3 / RFC9-26)</h3>
@@ -1252,9 +1589,33 @@ class OrreryStudyApp {
         this.renderAll();
       });
       this.drawerBodyEl.querySelector("#ins-focus").addEventListener("click", () => this.focusBuilding(b, false));
+      this.drawerBodyEl.querySelector("#ins-toggle-src")?.addEventListener("click", () => {
+        this.inspectSourceOpen = !this.inspectSourceOpen;
+        this.renderInspectTab();
+      });
+      this.drawerBodyEl.querySelector("#ins-toggle-notes")?.addEventListener("click", () => {
+        this.showAnnotations = !this.showAnnotations;
+        this.renderInspectTab();
+        if (this.surfaceMode === "3d") this.renderStageChrome();
+      });
+      this.drawerBodyEl.querySelector("#ins-add-note")?.addEventListener("click", () => {
+        this.annotatingRef = this.annotatingRef === insRefKey ? null : insRefKey;
+        this.renderInspectTab();
+        this.drawerBodyEl.querySelector("#ins-ann-input")?.focus();
+      });
+      this.drawerBodyEl.querySelector("#ins-ann-cancel")?.addEventListener("click", () => {
+        this.annotatingRef = null;
+        this.renderInspectTab();
+      });
+      this.drawerBodyEl.querySelector("#ins-ann-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = this.drawerBodyEl.querySelector("#ins-ann-input")?.value || "";
+        void this.saveAnnotation(insRefKey, val);
+      });
       this.drawerBodyEl.querySelectorAll("button[data-jump]").forEach((btn) => {
         btn.addEventListener("click", () => this.handleJumpRef(btn.dataset.jump));
       });
+      this.centerCodeWindows(this.drawerBodyEl);
       return;
     }
     if (d) {
@@ -1341,12 +1702,16 @@ class OrreryStudyApp {
         const inEdge = edgeByTo.get(step.index);
         const isCur = this.activeStoryStepIndex === step.index;
         const unresolved = step.resolution.status !== "resolved";
+        const refKey = step.resolution.status === "resolved" && step.resolution.ref?.path
+          ? this.refKeyFor(step.resolution.ref.path, step.resolution.ref.line ?? 1)
+          : step.rawRef;
+        const stepAnns = this.annotationsByRef.get(refKey) || [];
         const edgeBadge = inEdge ? `<span class="badge ${inEdge.epistemicLabel === "observed" ? "badge-observed" : inEdge.epistemicLabel === "inferred" ? "badge-inferred" : "badge-error"}">${esc(inEdge.fromStep)}->${esc(inEdge.toStep)} ${esc(inEdge.basis)}</span>` : "";
         return `
-            <button type="button" class="story-step-btn ${isCur ? "active" : ""} ${unresolved ? "unresolved" : ""}" data-step-idx="${step.index}">
+            <button type="button" class="story-step-btn ${isCur ? "active" : ""} ${unresolved ? "unresolved" : ""}" data-step-idx="${step.index}"${isCur ? ' aria-current="step"' : ""}>
               <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap;">
                 <span class="mono"><strong>${step.index}.</strong> ${esc(step.rawRef)}</span>
-                ${edgeBadge}
+                <span style="display:flex;gap:4px;align-items:center;">${edgeBadge}${stepAnns.length > 0 ? `<span class="badge badge-inferred">${stepAnns.length} note${stepAnns.length === 1 ? "" : "s"}</span>` : ""}</span>
               </div>
               ${step.symbol ? `<div class="mono" style="font-size:11px;color:var(--accent);">${esc(step.symbol)}</div>` : ""}
               ${unresolved ? `<div style="font-size:11.5px;color:var(--err-ink);"><strong>${esc(step.resolution.status)}:</strong> ${esc(step.resolution.detail)}</div>` : `<div style="font-size:11px;color:var(--muted);">${esc(step.resolution.districtLabel)}</div>`}
@@ -1358,7 +1723,10 @@ class OrreryStudyApp {
         <div class="section-card">
           <h3>
             <span>${esc(st.title)}</span>
-            <button type="button" class="btn" id="btn-clear-story">Clear</button>
+            <span style="display:flex;gap:4px;">
+              ${this.storyOverlayMinimized ? `<button type="button" class="btn btn-primary" id="btn-show-code-overlay">Code Card</button>` : ""}
+              <button type="button" class="btn" id="btn-clear-story">Clear</button>
+            </span>
           </h3>
           ${st.summary ? `<p style="margin:0 0 6px 0;font-size:12px;">${esc(st.summary)}</p>` : ""}
           ${st.revisionSkewWarning ? `<div class="badge badge-error" style="white-space:normal;margin-bottom:6px;">${esc(st.revisionSkewWarning)}</div>` : ""}
@@ -1403,9 +1771,26 @@ class OrreryStudyApp {
       });
     });
     this.drawerBodyEl.querySelector("#btn-clear-story")?.addEventListener("click", () => this.clearStory());
+    this.drawerBodyEl.querySelector("#btn-show-code-overlay")?.addEventListener("click", () => {
+      this.storyOverlayMinimized = false;
+      this.renderStageChrome();
+      this.renderStoriesTab();
+    });
     this.drawerBodyEl.querySelectorAll("button[data-step-idx]").forEach((btn) => {
       btn.addEventListener("click", () => this.selectStoryStep(Number.parseInt(btn.dataset.stepIdx, 10)));
     });
+    const activeStepBtn = this.drawerBodyEl.querySelector(".story-step-btn.active");
+    if (activeStepBtn) {
+      const bodyRect = this.drawerBodyEl.getBoundingClientRect();
+      const btnRect = activeStepBtn.getBoundingClientRect();
+      if (btnRect.top < bodyRect.top + 8 || btnRect.bottom > bodyRect.bottom - 8) {
+        const targetScroll = this.drawerBodyEl.scrollTop + (btnRect.top - bodyRect.top) - Math.floor(this.drawerBodyEl.clientHeight * 0.35);
+        this.drawerBodyEl.scrollTo({
+          top: Math.max(0, targetScroll),
+          behavior: prefersReducedMotion() ? "auto" : "smooth"
+        });
+      }
+    }
     const titleInput = this.drawerBodyEl.querySelector("#story-title-input");
     const areaInput = this.drawerBodyEl.querySelector("#story-shorthand-input");
     titleInput.addEventListener("input", () => {

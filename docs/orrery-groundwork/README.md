@@ -5,7 +5,7 @@
 
 ## Executive Summary
 
-Six independent vertical explorations (`V1`–`V6`) evaluated technical feasibility, empirical challenges on a real multi-crate Rust+OpenSpec repository (`ontological`), creative breakthroughs, and stack options for Orrery's *Cities: Skylines* multi-topology 3D codebase city and `file:line_number` LLM story backend:
+Nine independent vertical explorations (`V1`–`V9`) evaluated technical feasibility, empirical challenges on a real multi-crate Rust+OpenSpec repository (`ontological`), creative breakthroughs, and stack options for Orrery's *Cities: Skylines* multi-topology 3D codebase city and `file:line_number` LLM story backend:
 
 - **Ingestion (`V1`):** Zero-execution, working-tree-free Git batch reads take **137 ms** (blobs) + **557 ms** (`--no-renames` history) on `ontological` `[Observed]`. Collapsing bulk fixture corpora (`×431`) into expandable **Vault Parcels** while promoting `openspec/specs/` and domain `.ttl` ontologies to **Civic Annexes** keeps cities legible without hiding truth.
 - **3D Rendering (`V2`):** Ship **V0 POC** on a zero-dependency custom 3D projection over High-DPI Canvas 2D (`~20 KB`, offline `<2 MiB`, 100% deterministic in headless Chrome `--disable-gpu`); graduate **V1 Production** to Vanilla TypeScript **Three.js WebGL2 (`InstancedMesh`)** for `10,000+` buildings (`butlers`) with automatic Canvas 2D fallback and OKLCH constant-chroma freshness rules (`RFC9-25`).
@@ -13,10 +13,13 @@ Six independent vertical explorations (`V1`–`V6`) evaluated technical feasibil
 - **LLM Story Backend (`V4`):** One loopback HTTP + **SSE** core accepting zero-friction `text/plain` `file:line_number` shorthand and minimal JSON (fronted by CLI + MCP in V1), with 4-tier edge verification (`observed-call` / split `observed-file-import` / `same-file-jump` / `inferred` / `unresolved-endpoint`), DAG support, and server-side salted secret checks.
 - **Epistemic Integrity (`V5`):** Reserve green strictly for `gate-backed` verification (non-green cobalt→ochre Structural Maturity ramp), use canonical `RFC2-24` `UnknownReason` codes, enforce `asOfInstant` determinism, and integrate cleanly with [@syzygy/cap1-core](../../packages/cap1-core/src/drawer.ts), Polaris, and Trajectory.
 - **UX & Flows (`V6`):** Low-chrome workspace with persistent analytical-plane banner (`RFC9-11`), single-key accelerators (`1–5`, `H`, `T`, `/`, `P`, `F`, `[`/`]`), co-equal accessible Tabular view (`RFC9-46`), and **5 concrete end-to-end UX flows** grounded in real `ontological` files and commits.
+- **Smart Coverage Heuristics (`V7`):** Replaces misleading line-coverage percentages (Rust `?` alone is **25.6%** of all `ontological` decision points, hitting **81.0%** in `arguments.rs`; `76/314` `v1-mandatory` `REQ-*` lack test citations `[Observed]`) with a policy-declared **Structural Risk Exposure** ($E(m)$) × **Suite-Aware Assertion & Test-Diversity** model, paired with a strict non-green zero-exec proxy → `gate-backed` executed branch/MC/DC provenance ladder.
+- **Deterministic Code Quality Signals (`V8`):** Replaces opaque letter grades ("A/B/C") with four zero-LLM, `file:line_number`-anchored signal families — **Hygiene/Safety Escapes** (`39` `// SAFETY:` comments, `4` `.unwrap()`, `21` `#[allow]`), **Structural Bloat**, **Static SCCs + Hidden Temporal Co-Change** (`parts.rs` ↔ `run.rs` co-change `13×` with zero static import), and **Opt-In SARIF 2.1.0 Receipts** — keeping LLMs strictly in `Inferred` on-demand `RFC9-54` Story Overlays.
+- **Branch & Cognitive Complexity (`V9`):** Empirically proves McCabe `SumCyc` collapses into LOC (`ρ = +0.944`), whereas **Max-Function Cognitive Complexity** (`MaxCog`) produces a radically different city (`core/mapper` overtakes `core/engine` despite `36%` fewer lines; 287-LOC `composition.rs` towers `4.2×` over 923-LOC `sqlitestore/src/records.rs` `[Observed]`), extracted zero-exec in `14–55 ms` (Tier 0) or `web-tree-sitter` WASM (Tier 1) with explicit `include!` and `macro_rules!` visibility disclosures.
 
 ---
 
-## Catalog of Verticals (`V1`–`V6`)
+## Catalog of Verticals (`V1`–`V9`)
 
 | ID | Vertical | Scope | Report |
 |---|---|---|---|
@@ -26,6 +29,9 @@ Six independent vertical explorations (`V1`–`V6`) evaluated technical feasibil
 | **V4** | `file:line_number` Resolution & LLM Story Backend | Zero-capability-ID shorthand/JSON/CLI/MCP protocol, loopback SSE live push, 4-tier edge verification, verified `ontological` call chains | [v4-llm-story-backend.md](verticals/v4-llm-story-backend.md) |
 | **V5** | Epistemic Honesty, Capability Bridging & Integration | 4-tier capability mapping ladder, non-green Structural Maturity, `RFC2-24` alignment, Polaris/Trajectory deep-links, `RFC9-39..41` scenarios | [v5-epistemic-and-integration.md](verticals/v5-epistemic-and-integration.md) |
 | **V6** | UX Ergonomics & Concrete User Flows | Desktop & mobile layout, keyboard grammar, anti-slop discipline, 5 concrete `ontological`-grounded walkthroughs | [v6-ux-and-flows.md](verticals/v6-ux-and-flows.md) |
+| **V7** | Smart Coverage Heuristics & Verification Depth | Risk-exposure × suite-aware assertion & `REQ-*` verification depth, `?` error-path trap, non-green Tier 0/1 vs `gate-backed` Tier 2 ladder, 4-quadrant Blind-Spot Citadel | [v7-coverage-heuristics.md](verticals/v7-coverage-heuristics.md) |
+| **V8** | Deterministic Code Quality Signals (Zero-LLM) | Decomposed hygiene/bloat/SCC/hidden-cochange/fn-body-clone/SARIF signals, empirical false-positive traps, strict `Inferred` LLM overlay boundary | [v8-code-quality.md](verticals/v8-code-quality.md) |
+| **V9** | Branch & Cognitive Complexity | McCabe vs Sonar Cognitive vs Nesting vs `?` Density, `ρ = +0.944` LOC-collapse proof, `include!`/macro fidelity disclosures, `MaxCog × Commits` hotspot quadrants | [v9-branch-complexity.md](verticals/v9-branch-complexity.md) |
 
 ## Decision & Design Artifacts
 
@@ -36,5 +42,5 @@ Six independent vertical explorations (`V1`–`V6`) evaluated technical feasibil
 
 - **Shared Isomorphic Core:** [packages/orrery-core/](../../packages/orrery-core/package.json) (`@syzygy/orrery-core` — deterministic multi-topology layout engine, fail-closed `RFC9-26` channel registry, `RFC9-53` `file:line_number` resolver, `RFC9-54` story compiler).
 - **Interactive Demo & Loopback LLM Story Server:** [apps/orrery-study/README.md](../../apps/orrery-study/README.md)
-  - Standalone offline single-file city viewer: `apps/orrery-study/index.html` (pre-loaded with a read-only screened snapshot of `ontological@cc3ff46` and 3 real verified `file:line_number` stories).
-  - Live loopback LLM story backend (`127.0.0.1`, `SEC-1`): `node apps/orrery-study/server.mjs` (accepts `POST /api/stories/shorthand`, `POST /api/stories`, `GET /api/resolve?ref=...`, and pushes live 3D highlights to open browsers over SSE `GET /api/events`).
+  - Standalone offline single-file city viewer: `apps/orrery-study/index.html` (pre-loaded with a read-only screened snapshot of `ontological@cc3ff46`, 14-day zero-LLM timelapse, 3 verified `file:line_number` stories, and embedded syntax-highlighted source excerpts).
+  - Live loopback LLM story backend (`127.0.0.1`, `SEC-1`): `node apps/orrery-study/server.mjs` (accepts `POST /api/stories/shorthand`, `POST /api/stories`, `GET /api/resolve?ref=...`, `GET /api/source?path=...&line=...` screened per `SEC-5`, `POST /api/annotations`, and pushes live 3D highlights & annotations to open browsers over SSE `GET /api/events`).

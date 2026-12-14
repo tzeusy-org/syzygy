@@ -52,6 +52,29 @@ async function verifyApi(baseUrl) {
   const secretRes = await (await fetch(`${baseUrl}/api/resolve?ref=.env:1`)).json();
   assert.equal(secretRes.resolution.status, 'secret-excluded');
 
+  // Verify SEC-5 / RFC9-29 screened source-excerpt endpoint + enclosing function detection.
+  const srcRes = await fetch(`${baseUrl}/api/source?path=core/engine/src/commit.rs&line=328`);
+  assert.equal(srcRes.status, 200);
+  const srcJson = await srcRes.json();
+  assert.equal(srcJson.language, 'rust');
+  assert.equal(srcJson.highlightLine, 328);
+  assert.equal(srcJson.enclosingSymbol, 'attempt_inner');
+  assert.ok(srcJson.fnStartLine <= 328 && srcJson.fnEndLine >= 328, 'Enclosing function must cover target line 328');
+  assert.ok(srcJson.lines.length >= 30, 'Scrollable snippet should contain generous surrounding function lines');
+
+  const secSrcRes = await fetch(`${baseUrl}/api/source?path=.env&line=1`);
+  assert.equal(secSrcRes.status, 403, 'SEC-5 secret-excluded path must fail closed with 403');
+
+  // Verify persistent annotations endpoint.
+  const annPost = await fetch(`${baseUrl}/api/annotations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ref: 'core/engine/src/commit.rs:328', text: 'Constructs Event before WAL append.', author: 'verify-bot' }),
+  });
+  assert.equal(annPost.status, 201);
+  const annGet = await (await fetch(`${baseUrl}/api/annotations`)).json();
+  assert.equal(annGet.annotations['core/engine/src/commit.rs:328']?.length, 1);
+
   // Verify SEC-1 cross-origin rejection.
   const badOrigin = await fetch(`${baseUrl}/api/health`, { headers: { Origin: 'https://evil.example' } });
   assert.equal(badOrigin.status, 403);
@@ -135,13 +158,15 @@ async function main() {
     assert.ok(Math.abs(camAfterMid.cameraYaw - camAfterPan.cameraYaw) > 0.3, 'Middle-drag must rotate camera yaw');
     await page.evaluate(`document.getElementById('btn-cam-reset').click()`);
 
-    // Jump directly to core/engine/src/commit.rs:328 (shows live outgoing + incoming import arcs!) and pin it.
+    // Jump directly to core/engine/src/commit.rs:328 (shows live outgoing + incoming import arcs + Inspect Source Window!) and pin it.
     await page.evaluate(`(() => {
       const inp = document.getElementById('jump-input');
       inp.value = 'core/engine/src/commit.rs:328';
       document.getElementById('jump-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     })()`);
-    await sleep(300);
+    await sleep(450);
+    const insCodeTarget = await page.evaluate(`document.querySelector('#drawer-body .code-line.is-target')?.dataset.line || null`);
+    assert.equal(insCodeTarget, '328', 'Inspect tab Source Window must highlight jumped line 328');
     await snapShot('09-selected-building-links.png');
 
     // Test Timelapse scrubber (2026-11-21 -> 2026-12-06 -> exit back to Live HEAD).
@@ -206,13 +231,63 @@ async function main() {
     await page.evaluate(`document.querySelector('button[data-tab="stories"]').click()`);
     await sleep(200);
     await page.evaluate(`document.querySelector('button[data-story-id="preset:commit-to-sqlite"]').click()`);
-    await sleep(300);
+    await sleep(450);
     await page.evaluate(`document.querySelector('button[data-cam="perspective"]').click()`);
     await sleep(300);
     const stStory1 = await page.evaluate('window.__ORRERY_DEBUG__.getState()');
     assert.equal(stStory1.activeStoryResolved, 9);
     assert.equal(stStory1.activeStoryUnresolved, 0);
+    assert.equal(stStory1.storyOverlayVisible, true);
     await snapShot('05-story-spotlight-3d.png');
+
+    // Step through story -> verify Floating Function Overlay Card + syntax highlighting + right-drawer card focus!
+    await page.evaluate(`document.getElementById('so-next').click()`);
+    await sleep(450);
+    const overlayCheck = await page.evaluate(`(() => {
+      const card = document.getElementById('story-overlay-card');
+      const targetLn = card?.querySelector('.code-line.is-target')?.dataset.line || null;
+      const inFnCount = card?.querySelectorAll('.code-line.in-fn').length || 0;
+      const tokCount = card?.querySelectorAll('.tok-kw, .tok-type, .tok-fn').length || 0;
+      const hasNote = Boolean(card?.querySelector('.story-overlay-note'));
+      const activeCard = document.querySelector('.story-step-btn.active[aria-current="step"]');
+      return {
+        hasCard: Boolean(card),
+        targetLn,
+        inFnCount,
+        tokCount,
+        hasNote,
+        activeStepIdx: activeCard?.dataset.stepIdx || null,
+      };
+    })()`);
+    assert.equal(overlayCheck.hasCard, true, 'Floating story overlay card must render');
+    assert.equal(overlayCheck.activeStepIdx, '2', 'Right-drawer step card 2 must be active with aria-current="step"');
+    assert.ok(overlayCheck.targetLn !== null, 'Highlighted target line must render in code window');
+    assert.ok(overlayCheck.inFnCount >= 5, `Expected enclosing function lines tinted (.in-fn), got ${overlayCheck.inFnCount}`);
+    assert.ok(overlayCheck.tokCount >= 8, `Expected syntax-highlighted tokens, got ${overlayCheck.tokCount}`);
+    assert.equal(overlayCheck.hasNote, true, 'Story step annotation banner must be visible by default');
+
+    // Verify optional annotations toggle off -> on, plus adding a live inline annotation!
+    await page.evaluate(`document.getElementById('so-toggle-notes').click()`);
+    await sleep(100);
+    assert.equal(await page.evaluate(`Boolean(document.querySelector('.story-overlay-note'))`), false, 'Notes toggle must hide annotations');
+    await page.evaluate(`document.getElementById('so-toggle-notes').click()`);
+    await sleep(100);
+    await page.evaluate(`document.getElementById('so-add-note').click()`);
+    await sleep(100);
+    await page.evaluate(`(() => {
+      const inp = document.getElementById('so-ann-input');
+      inp.value = 'Critical write-lock boundary before durable append.';
+      document.getElementById('so-ann-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    })()`);
+    await sleep(300);
+    assert.equal(await page.evaluate(`Boolean(document.querySelector('#story-overlay-card .code-inline-ann'))`), true, 'Inline user annotation must render inside code window');
+    await snapShot('11-story-code-overlay-light.png');
+
+    await page.evaluate(`document.getElementById('toggle-theme').click()`);
+    await sleep(250);
+    await snapShot('12-story-code-overlay-dark.png');
+    await page.evaluate(`document.getElementById('toggle-theme').click()`);
+    await sleep(200);
 
     // LIVE LLM SSE PUSH TEST: External curl/agent POSTs Flow 3 shorthand to loopback server; browser updates live!
     const ssePost = await fetch(`${baseUrl}/api/stories/shorthand?title=Live+SSE+Agent+Story&model=claude-agent`, {

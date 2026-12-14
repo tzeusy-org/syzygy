@@ -10,6 +10,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
+import { SourceExcerptProvider } from './source-excerpt.mjs';
+import { parseSourceRef } from '../../packages/orrery-core/dist/index.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const distDir = resolve(__dirname, 'dist');
@@ -65,10 +67,25 @@ async function main() {
 
   const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
   const timelapse = existsSync(timelapsePath) ? JSON.parse(readFileSync(timelapsePath, 'utf8')) : null;
+  const targetRepo = process.env.ORRERY_TARGET_REPO || '/home/orca/orca/projects/ontological/ontological';
+  const sourceProvider = new SourceExcerptProvider(targetRepo, snapshot);
+  const sourceExcerpts = {};
+  for (const story of ONTOLOGICAL_PRESET_STORIES) {
+    for (const step of story.steps) {
+      const refStr = typeof step === 'string' ? step : step.ref;
+      const parsed = parseSourceRef(refStr);
+      if (!parsed) continue;
+      const key = `${parsed.path}:${parsed.line ?? 1}`;
+      if (sourceExcerpts[key]) continue;
+      const res = sourceProvider.getExcerpt(parsed.path, parsed.line ?? 1);
+      if (res.ok) sourceExcerpts[key] = res.excerpt;
+    }
+  }
   const bootstrapJson = safeJsonForHtml({
     mode: 'offline',
     snapshot,
     timelapse,
+    sourceExcerpts,
     presets: ONTOLOGICAL_PRESET_STORIES,
   });
 

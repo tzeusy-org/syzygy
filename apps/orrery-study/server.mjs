@@ -17,6 +17,7 @@ import {
   resolveSourceCoordinate,
 } from '../../packages/orrery-core/dist/index.js';
 import { ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
+import { SourceExcerptProvider } from './source-excerpt.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const VALID_VIEWS = new Set([
@@ -98,12 +99,15 @@ function parseBoolParam(val, fallback) {
 export function createOrreryStudyServer(options = {}) {
   const snapshotPath = options.snapshotPath || resolve(__dirname, 'snapshots/ontological.json');
   const timelapsePath = options.timelapsePath || resolve(__dirname, 'snapshots/ontological-timelapse.json');
+  const targetRepo = options.targetRepo || process.env.ORRERY_TARGET_REPO || '/home/orca/orca/projects/ontological/ontological';
   const distDir = options.distDir || resolve(__dirname, 'dist');
   const tailnetHost = (options.tailnetHost ?? process.env.ORRERY_TAILNET_HOST ?? '').trim().toLowerCase();
   const rawBase = (options.basePath ?? process.env.ORRERY_BASE_PATH ?? '').trim().replace(/\/+$/u, '');
   const basePath = rawBase && rawBase !== '/' ? (rawBase.startsWith('/') ? rawBase : `/${rawBase}`) : '';
   const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
   const timelapse = existsSync(timelapsePath) ? JSON.parse(readFileSync(timelapsePath, 'utf8')) : null;
+  const sourceProvider = new SourceExcerptProvider(targetRepo, snapshot);
+  const annotationsByRef = new Map(); // normalized `path:line` -> Array<{ id, author, text, createdAt }>
 
   const presetIds = new Set(ONTOLOGICAL_PRESET_STORIES.map((s) => s.id));
   const storiesById = new Map();
@@ -231,6 +235,57 @@ export function createOrreryStudyServer(options = {}) {
           return;
         }
         sendJson(res, 200, timelapse);
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/source') {
+        const rawPath = url.searchParams.get('path') || '';
+        const lineParam = Number.parseInt(url.searchParams.get('line') || '1', 10);
+        const revParam = url.searchParams.get('rev') || undefined;
+        const result = sourceProvider.getExcerpt(rawPath, lineParam, revParam);
+        if (!result.ok) {
+          sendJson(res, result.status, { error: result.error });
+          return;
+        }
+        sendJson(res, 200, result.excerpt);
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/annotations') {
+        const obj = {};
+        for (const [k, v] of annotationsByRef.entries()) obj[k] = v;
+        sendJson(res, 200, { annotations: obj });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/annotations') {
+        const rawBody = await readBodyBounded(req, 8 * 1024);
+        let parsed;
+        try {
+          parsed = JSON.parse(rawBody || '{}');
+        } catch {
+          sendJson(res, 400, { error: 'Invalid JSON payload' });
+          return;
+        }
+        const refKey = typeof parsed.ref === 'string' ? parsed.ref.trim() : '';
+        const noteText = typeof parsed.text === 'string' ? parsed.text.trim().slice(0, 600) : '';
+        const author = typeof parsed.author === 'string' && parsed.author.trim() ? parsed.author.trim().slice(0, 60) : 'user';
+        if (!refKey || !noteText) {
+          sendJson(res, 400, { error: 'Annotation requires non-empty ref and text.' });
+          return;
+        }
+        const entry = {
+          id: `ann:${Date.now().toString(36)}`,
+          ref: refKey,
+          author,
+          text: noteText,
+          createdAt: new Date().toISOString(),
+        };
+        const list = annotationsByRef.get(refKey) || [];
+        list.push(entry);
+        annotationsByRef.set(refKey, list);
+        broadcastSse('annotation', { ref: refKey, entries: list });
+        sendJson(res, 201, { ok: true, ref: refKey, entry, entries: list });
         return;
       }
 
