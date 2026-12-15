@@ -9,7 +9,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,6 +33,18 @@ const OUT_FILE = process.argv[3] || resolve(__dirname, 'snapshots/ontological.js
 const PROJECT_ID = process.argv[4] || 'ontological';
 const PROJECT_NAME = process.argv[5] || 'Ontological';
 
+// SEC-5 fail-closed screening for caller-supplied snapshot identity metadata before any repo read or file write.
+if (!screenTextFailClosed(PROJECT_ID).ok || !screenTextFailClosed(PROJECT_NAME).ok) {
+  console.error(
+    JSON.stringify({
+      ok: false,
+      code: 'sec5-observer-metadata-secret-blocked',
+      error: 'SEC-5 fail-closed: projectId or projectName failed secret screening.',
+    }),
+  );
+  process.exit(1);
+}
+
 const ISOLATED_GIT_ARGS = [
   '-c', 'core.fsmonitor=false',
   '-c', 'core.hooksPath=/dev/null',
@@ -50,8 +62,28 @@ const SANITIZED_ENV = {
   GIT_TERMINAL_PROMPT: '0',
 };
 
+function safeDirectoryArgs(repo) {
+  const trimmed = String(repo || '').trim();
+  if (!trimmed || trimmed === '*') return [];
+  const lexical = resolve(trimmed);
+  const dirs = new Set();
+  try {
+    dirs.add(realpathSync(lexical));
+  } catch {
+    // Keep lexical path when repo cannot be resolved.
+  }
+  dirs.add(lexical);
+  const args = [];
+  for (const dir of dirs) {
+    if (dir && dir !== '*') {
+      args.push('-c', `safe.directory=${dir}`);
+    }
+  }
+  return args;
+}
+
 function gitBuf(repo, args, input) {
-  return execFileSync('git', [...ISOLATED_GIT_ARGS, '-C', repo, ...args], {
+  return execFileSync('git', [...ISOLATED_GIT_ARGS, ...safeDirectoryArgs(repo), '-C', repo, ...args], {
     env: SANITIZED_ENV,
     input,
     maxBuffer: 128 * 1024 * 1024,

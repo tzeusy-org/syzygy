@@ -12,8 +12,10 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFile
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  applyDeterministicClassifier,
   buildKernelWalkthroughExecutionRecord,
   projectCity,
+  validateDomainClassifierSpec,
   validateWalkthroughReleaseGate,
   verifyGreyMapLegibility,
 } from '../../packages/orrery-core/dist/index.js';
@@ -67,6 +69,8 @@ export function parseParticipantArg(raw) {
 export function captureWalkthroughExecutionRecord(options) {
   const {
     snapshot,
+    classifierSpec = null,
+    minClassificationBar = 0.9,
     baseDir,
     artifactPath,
     recordId,
@@ -80,18 +84,33 @@ export function captureWalkthroughExecutionRecord(options) {
     recordedAt = new Date().toISOString(),
   } = options;
 
-  const projection = projectCity(snapshot, { viewId: 'home-capability', lensId: lens });
+  let effectiveSnapshot = snapshot;
+  let appliedClassifierId = null;
+  if (classifierSpec !== null && classifierSpec !== undefined) {
+    const checked = validateDomainClassifierSpec(classifierSpec);
+    if (!checked.ok) {
+      return { ok: false, errors: [`Invalid classifier specification: ${checked.error}`] };
+    }
+    const applied = applyDeterministicClassifier(snapshot, checked.spec, {
+      minBar: minClassificationBar,
+      enforceBar: false,
+    });
+    effectiveSnapshot = applied.snapshot;
+    appliedClassifierId = checked.spec.id;
+  }
+
+  const projection = projectCity(effectiveSnapshot, { viewId: 'home-capability', lensId: lens });
   const legibility = verifyGreyMapLegibility(projection);
 
   const built = buildKernelWalkthroughExecutionRecord({
     recordId,
     artifactPath,
-    project: snapshot.projectId,
+    project: effectiveSnapshot.projectId,
     surface,
     participants,
     captureSubmissionIds,
-    evaluatedSnapshotRevision: snapshot.evaluation.snapshotRevision,
-    evaluationAsOfInstant: snapshot.evaluation.asOfInstant,
+    evaluatedSnapshotRevision: effectiveSnapshot.evaluation.snapshotRevision,
+    evaluationAsOfInstant: effectiveSnapshot.evaluation.asOfInstant,
     layoutVersion: projection.layoutVersion ?? 'home-v1',
     layoutBaselineDigest: projection.baselineDigest ?? projection.projectionDigest,
     scenarioContext,
@@ -159,11 +178,13 @@ export function captureWalkthroughExecutionRecord(options) {
 
   mkdirSync(dirname(absOut), { recursive: true });
   writeFileSync(absOut, `${JSON.stringify(built.record, null, 2)}\n`, 'utf8');
-  return { ok: true, outputPath: absOut, record: built.record, legibility };
+  return { ok: true, outputPath: absOut, record: built.record, legibility, appliedClassifierId };
 }
 
 function parseCliArgs(argv) {
   const opts = {
+    validateOnly: false,
+    records: [],
     falseBeliefs: [],
     captureIds: [],
     participants: [],
@@ -172,9 +193,22 @@ function parseCliArgs(argv) {
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    const next = () => argv[++i];
-    if (arg === '--snapshot') opts.snapshotPath = next();
-    else if (arg === '--base-dir') opts.baseDir = next();
+    const next = () => {
+      if (i + 1 >= argv.length) {
+        throw new Error(`Missing value for CLI flag "${arg}".`);
+      }
+      return argv[++i];
+    };
+    if (arg === '--validate-only') opts.validateOnly = true;
+    else if (arg === '--record') opts.records.push(next());
+    else if (arg === '--snapshot') opts.snapshotPath = next();
+    else if (arg === '--classifier') {
+      const val = next();
+      if (!val || !val.trim()) {
+        throw new Error('CLI flag "--classifier" requires a non-empty file path.');
+      }
+      opts.classifierPath = val;
+    } else if (arg === '--base-dir') opts.baseDir = next();
     else if (arg === '--artifact-path') opts.artifactPath = next();
     else if (arg === '--record-id') opts.recordId = next();
     else if (arg === '--surface') opts.surface = next();
@@ -189,22 +223,64 @@ function parseCliArgs(argv) {
     } else if (arg === '--extra-record') opts.extraRecords.push(next());
     else if (arg === '--judgment') opts.judgmentPath = next();
     else if (arg === '--verified-owner') opts.verifiedOwners.push(next());
+    else {
+      throw new Error(`Unknown CLI argument "${arg}".`);
+    }
   }
   return opts;
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  const cli = parseCliArgs(process.argv.slice(2));
+  let cli;
+  try {
+    cli = parseCliArgs(process.argv.slice(2));
+  } catch (cause) {
+    console.error(cause instanceof Error ? cause.message : String(cause));
+    process.exit(2);
+  }
+
+  // Read-only validation mode: validates existing execution records + judgment bundle WITHOUT writing or overwriting records/.
+  if (cli.validateOnly) {
+    const recordPaths = [...cli.records, ...cli.extraRecords];
+    if (recordPaths.length === 0 || !cli.judgmentPath) {
+      console.error(
+        'Usage: node apps/orrery-study/record-walkthrough.mjs --validate-only --record <file> [--extra-record <file>] --judgment <file> --verified-owner <principal>',
+      );
+      process.exit(2);
+    }
+    const executionRecords = recordPaths.map((p) => JSON.parse(readFileSync(resolve(p), 'utf8')));
+    const judgment = JSON.parse(readFileSync(resolve(cli.judgmentPath), 'utf8'));
+    const gateVerdict = validateWalkthroughReleaseGate({
+      executionRecords,
+      judgment,
+      verifiedOwnerPrincipals: cli.verifiedOwners,
+      verifiedOwnerAdoptionRefs: loadCommittedOwnerDecisionRefs(),
+    });
+    console.log(JSON.stringify({ ok: gateVerdict.ok, mode: 'validate-only', recordCount: executionRecords.length, gateVerdict }, null, 2));
+    if (!gateVerdict.ok) process.exit(1);
+    process.exit(0);
+  }
+
   if (!cli.snapshotPath || !cli.baseDir || !cli.artifactPath || !cli.recordId) {
     console.error(
-      'Usage: node apps/orrery-study/record-walkthrough.mjs --snapshot <file> --base-dir <dir> --artifact-path records/<file>.json --record-id <id> --participant <id:role:familiarity> --capture-id <id> [--extra-record <file>] [--judgment <file>] [--verified-owner <principal>]',
+      'Usage: node apps/orrery-study/record-walkthrough.mjs --snapshot <file> [--classifier <file>] --base-dir <dir> --artifact-path records/<file>.json --record-id <id> --participant <id:role:familiarity> --capture-id <id> [--extra-record <file>] [--judgment <file>] [--verified-owner <principal>]',
     );
     process.exit(2);
   }
   const snapshot = JSON.parse(readFileSync(resolve(cli.snapshotPath), 'utf8'));
+  let classifierSpec = null;
+  if (cli.classifierPath !== undefined) {
+    const parsedCls = JSON.parse(readFileSync(resolve(cli.classifierPath), 'utf8'));
+    if (!parsedCls || typeof parsedCls !== 'object' || Array.isArray(parsedCls)) {
+      console.error(JSON.stringify({ ok: false, errors: ['Classifier file must contain a JSON object.'] }, null, 2));
+      process.exit(1);
+    }
+    classifierSpec = parsedCls;
+  }
   const res = captureWalkthroughExecutionRecord({
     snapshot,
+    classifierSpec,
     baseDir: cli.baseDir,
     artifactPath: cli.artifactPath,
     recordId: cli.recordId,

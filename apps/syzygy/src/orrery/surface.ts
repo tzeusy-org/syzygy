@@ -49,6 +49,7 @@ import {
   evaluateVis4CoverageBarUpdate,
   isCommittedOwnerDecisionFilename,
   isSecretExcludedPath,
+  matchPathGlob,
   normalizeMinClassificationBar,
   normalizeRepoPath,
   parseOwnedRepositoriesMarkdown,
@@ -381,15 +382,646 @@ function sanitizeProposalInputForStorage(
   };
 }
 
-function screenSnapshotAtIngest(candSnap: OrrerySnapshot): OrrerySnapshot {
-  const safeFiles = (candSnap.files || []).filter(
-    (f) => f && typeof f.path === 'string' && !isSecretExcludedPath(f.path, candSnap) && screenTextFailClosed(f.path).ok,
-  );
-  return {
-    ...candSnap,
-    projectName: safeBoundaryEcho(String(candSnap.projectName || candSnap.projectId || 'project')),
-    files: safeFiles,
+const VALID_RESOURCE_KINDS = new Set<string>(['code', 'doc', 'spec', 'ontology', 'config', 'test', 'vault']);
+const VALID_FRESHNESS_STATES = new Set<string>(['fresh', 'stale', 'broken', 'superseded']);
+const VALID_HISTORY_FIDELITY = new Set<string>(['full', 'first-parent-no-renames', 'shallow', 'absent']);
+const VALID_TEST_LINKAGE = new Set<string>(['inline', 'direct-import', 'stem-paired', 'crate-tested', 'none', 'unknown']);
+const VALID_MAPPING_SOURCE = new Set<string>([
+  'declared-map',
+  'declared-only',
+  'deterministic-classifier',
+  'header-citation',
+  'llm-draft',
+  'unmapped',
+]);
+const HEX_DIGEST_RE = /^[0-9a-f]{16,128}$/iu;
+const REDOS_NESTED_QUANTIFIER_RE = /\([^)]*[+*?][^)]*\)\s*(?:[+*]|\{\d+,)/u;
+
+const SECRET_PROBE_PATHS: readonly string[] = [
+  '.env',
+  '.env.production',
+  '.env.local',
+  'config/.env',
+  'secrets/prod.yaml',
+  'id_rsa',
+  '.ssh/id_ed25519',
+  'certs/server.pem',
+  'keys/private.key',
+  'credentials.json',
+  'secrets.yaml',
+];
+
+const SECRET_PREFIX_SEGMENT_RE =
+  /(?:^|\/)(?:\.env(?:\.[^/]*)?|\.ssh(?:\/|$)|secrets?(?:\/|\.|$)|credentials?(?:\/|\.|$)|id_(?:rsa|ed25519|ecdsa|dsa)(?:$|\.)|[^/]+\.(?:pem|key|p12|pfx|jks|kdbx)|\.npmrc|\.netrc)/iu;
+
+function ruleMatcherTargetsSecretPath(rule: {
+  readonly pathGlob?: string;
+  readonly pathPrefix?: string;
+  readonly pathRegex?: string;
+}): boolean {
+  if (rule.pathPrefix !== undefined) {
+    const norm = String(rule.pathPrefix).replaceAll('\\', '/').replace(/^\.\//u, '').replace(/^\/+/u, '');
+    if (isSecretExcludedPath(norm) || SECRET_PREFIX_SEGMENT_RE.test(norm)) return true;
+  }
+  if (rule.pathGlob !== undefined) {
+    const rawGlob = String(rule.pathGlob);
+    const stripped = rawGlob.replaceAll('*', '').replaceAll('?', '');
+    if (isSecretExcludedPath(rawGlob) || (stripped.length > 0 && isSecretExcludedPath(stripped))) return true;
+    if (SECRET_PROBE_PATHS.some((p) => matchPathGlob(p, rawGlob))) return true;
+  }
+  if (rule.pathRegex !== undefined) {
+    const rawRe = String(rule.pathRegex);
+    if (rawRe.length > 200 || REDOS_NESTED_QUANTIFIER_RE.test(rawRe)) return true;
+    try {
+      const re = new RegExp(rawRe, 'u');
+      if (SECRET_PROBE_PATHS.some((p) => re.test(p))) return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
+function containsUnscreenedString(value: unknown, depth = 0): boolean {
+  if (depth > 8 || value === null || value === undefined) return false;
+  if (typeof value === 'string') return !screenTextFailClosed(value).ok;
+  if (Array.isArray(value)) return value.some((item) => containsUnscreenedString(item, depth + 1));
+  if (typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (!screenTextFailClosed(k).ok || containsUnscreenedString(v, depth + 1)) return true;
+    }
+  }
+  return false;
+}
+
+function sanitizeRepoWebUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    const normalized = parsed.toString().replace(/\/+$/u, '');
+    return screenTextFailClosed(normalized).ok ? normalized : null;
+  } catch {
+    return null;
+  }
+}
+
+function screenDeclaredBy(raw: unknown, snapCtx?: OrrerySnapshot): string {
+  const s = String(raw ?? '');
+  if (isSecretExcludedPath(s, snapCtx)) return SEC5_WITHHELD_PLACEHOLDER;
+  return safeBoundaryEcho(s);
+}
+
+export function screenSnapshotAtIngest(candSnap: OrrerySnapshot): OrrerySnapshot {
+  const rawSe = candSnap.secretExclusions;
+  const safeSecretExclusions: OrrerySnapshot['secretExclusions'] = {
+    sealedZoneCount:
+      typeof rawSe?.sealedZoneCount === 'number' && Number.isFinite(rawSe.sealedZoneCount) && rawSe.sealedZoneCount >= 0
+        ? Math.floor(rawSe.sealedZoneCount)
+        : 0,
+    minimumAggregationThreshold:
+      typeof rawSe?.minimumAggregationThreshold === 'number' &&
+      Number.isFinite(rawSe.minimumAggregationThreshold) &&
+      rawSe.minimumAggregationThreshold >= 1
+        ? Math.floor(rawSe.minimumAggregationThreshold)
+        : 3,
+    suppressedBelowThreshold: Boolean(rawSe?.suppressedBelowThreshold),
+    ...(typeof rawSe?.excludedPathSalt === 'string'
+      ? { excludedPathSalt: safeBoundaryEcho(rawSe.excludedPathSalt) }
+      : {}),
+    excludedPathDigests: Array.isArray(rawSe?.excludedPathDigests)
+      ? rawSe.excludedPathDigests.filter(
+          (d): d is string => typeof d === 'string' && HEX_DIGEST_RE.test(d) && screenTextFailClosed(d).ok,
+        )
+      : [],
   };
+  const snapWithSafeExclusions: OrrerySnapshot = {
+    schemaVersion: candSnap.schemaVersion === 'orrery-snapshot/1.0' ? 'orrery-snapshot/1.0' : 'map-snapshot/1.0',
+    projectId: safeBoundaryEcho(String(candSnap.projectId || 'project')),
+    projectName: safeBoundaryEcho(String(candSnap.projectName || candSnap.projectId || 'project')),
+    selfObservation: Boolean(candSnap.selfObservation),
+    evaluation: {
+      snapshotRevision: safeBoundaryEcho(String(candSnap.evaluation?.snapshotRevision ?? '')),
+      capturedAt: safeBoundaryEcho(String(candSnap.evaluation?.capturedAt ?? '')),
+      asOfInstant: safeBoundaryEcho(String(candSnap.evaluation?.asOfInstant ?? '')),
+      sourceLabel: safeBoundaryEcho(String(candSnap.evaluation?.sourceLabel ?? '')),
+      freshness: (VALID_FRESHNESS_STATES.has(String(candSnap.evaluation?.freshness))
+        ? candSnap.evaluation.freshness
+        : 'fresh') as OrrerySnapshot['evaluation']['freshness'],
+      ...(candSnap.evaluation?.gitHistoryFidelity !== undefined &&
+      VALID_HISTORY_FIDELITY.has(String(candSnap.evaluation.gitHistoryFidelity))
+        ? { gitHistoryFidelity: candSnap.evaluation.gitHistoryFidelity }
+        : {}),
+    },
+    capabilities: [],
+    files: [],
+    secretExclusions: safeSecretExclusions,
+  };
+
+  const safeFiles: OrrerySnapshot['files'][number][] = (candSnap.files || [])
+    .filter(
+      (f) =>
+        f &&
+        typeof f.path === 'string' &&
+        !isSecretExcludedPath(f.path, snapWithSafeExclusions) &&
+        screenTextFailClosed(f.path).ok,
+    )
+    .map((f) => ({
+      id: safeBoundaryEcho(String(f.id ?? f.path)),
+      path: f.path,
+      resourceKind: (VALID_RESOURCE_KINDS.has(String(f.resourceKind))
+        ? f.resourceKind
+        : 'code') as OrrerySnapshot['files'][number]['resourceKind'],
+      language: safeBoundaryEcho(String(f.language ?? 'unknown')),
+      lineCount: typeof f.lineCount === 'number' && Number.isFinite(f.lineCount) ? f.lineCount : null,
+      sizeBytes: typeof f.sizeBytes === 'number' && Number.isFinite(f.sizeBytes) ? f.sizeBytes : 0,
+      commitCount: typeof f.commitCount === 'number' && Number.isFinite(f.commitCount) ? f.commitCount : null,
+      lastCommitDaysAgo:
+        typeof f.lastCommitDaysAgo === 'number' && Number.isFinite(f.lastCommitDaysAgo) ? f.lastCommitDaysAgo : null,
+      hasPairedTest: typeof f.hasPairedTest === 'boolean' ? f.hasPairedTest : null,
+      testFileCount: typeof f.testFileCount === 'number' && Number.isFinite(f.testFileCount) ? f.testFileCount : null,
+      ...(f.testLinkage !== undefined && VALID_TEST_LINKAGE.has(String(f.testLinkage))
+        ? { testLinkage: f.testLinkage }
+        : {}),
+      imports: Array.isArray(f.imports)
+        ? f.imports.filter(
+            (imp) =>
+              typeof imp === 'string' &&
+              !isSecretExcludedPath(imp, snapWithSafeExclusions) &&
+              screenTextFailClosed(imp).ok,
+          )
+        : [],
+      ...(Array.isArray(f.structurallyRelatedTo)
+        ? {
+            structurallyRelatedTo: f.structurallyRelatedTo.filter(
+              (rel) =>
+                typeof rel === 'string' &&
+                !isSecretExcludedPath(rel, snapWithSafeExclusions) &&
+                screenTextFailClosed(rel).ok,
+            ),
+          }
+        : {}),
+      ...(Array.isArray(f.executionDependsOn)
+        ? { executionDependsOn: f.executionDependsOn.map((dep) => safeBoundaryEcho(String(dep))) }
+        : {}),
+      capabilityIds: Array.isArray(f.capabilityIds) ? f.capabilityIds.map((cid) => safeBoundaryEcho(String(cid))) : [],
+      ...(f.componentBlockId !== undefined ? { componentBlockId: safeBoundaryEcho(String(f.componentBlockId)) } : {}),
+      ...(f.repositoryId !== undefined ? { repositoryId: safeBoundaryEcho(String(f.repositoryId)) } : {}),
+      ...(Array.isArray(f.inferredCapabilityHints)
+        ? {
+            inferredCapabilityHints: f.inferredCapabilityHints.map((hint) => ({
+              capabilityId: safeBoundaryEcho(String(hint.capabilityId)),
+              provenance: safeBoundaryEcho(String(hint.provenance)),
+            })),
+          }
+        : {}),
+      ...(Array.isArray(f.declaredPlacements)
+        ? { declaredPlacements: f.declaredPlacements.map((p) => safeBoundaryEcho(String(p))) }
+        : {}),
+      ...(f.mappingSource !== undefined && VALID_MAPPING_SOURCE.has(String(f.mappingSource))
+        ? { mappingSource: f.mappingSource }
+        : {}),
+      ...(f.matchedClassifierRuleId !== undefined
+        ? { matchedClassifierRuleId: safeBoundaryEcho(String(f.matchedClassifierRuleId)) }
+        : {}),
+      ...(Array.isArray(f.specCitations)
+        ? { specCitations: f.specCitations.map((cit) => safeBoundaryEcho(String(cit))) }
+        : {}),
+      ...(f.crateOrGroup !== undefined ? { crateOrGroup: safeBoundaryEcho(String(f.crateOrGroup)) } : {}),
+      ...(typeof f.vaultMemberCount === 'number' && Number.isFinite(f.vaultMemberCount)
+        ? { vaultMemberCount: f.vaultMemberCount }
+        : {}),
+      ...(f.vaultCategory !== undefined ? { vaultCategory: safeBoundaryEcho(String(f.vaultCategory)) } : {}),
+      ...(f.verificationRecord
+        ? {
+            verificationRecord: {
+              executed: Boolean(f.verificationRecord.executed),
+              status:
+                f.verificationRecord.status === 'passed' || f.verificationRecord.status === 'failed'
+                  ? f.verificationRecord.status
+                  : 'unknown',
+              evidenceRef: safeBoundaryEcho(String(f.verificationRecord.evidenceRef)),
+            },
+          }
+        : {}),
+      ...(Array.isArray(f.challenges)
+        ? {
+            challenges: f.challenges.map((ch) => ({
+              challengeId: safeBoundaryEcho(String(ch.challengeId)),
+              lifecycle: ch.lifecycle === 'admitted' ? 'admitted' : 'submitted',
+              deterministicBasis: safeBoundaryEcho(String(ch.deterministicBasis)),
+            })),
+          }
+        : {}),
+      ...(Array.isArray(f.secondaryUnknownReasons)
+        ? {
+            secondaryUnknownReasons: f.secondaryUnknownReasons.filter(
+              (r) => typeof r === 'string' && screenTextFailClosed(r).ok,
+            ),
+          }
+        : {}),
+      ...(f.workState
+        ? {
+            workState: {
+              workId: safeBoundaryEcho(String(f.workState.workId)),
+              normalizedWorkState:
+                f.workState.normalizedWorkState === 'in-progress' ||
+                f.workState.normalizedWorkState === 'merged' ||
+                f.workState.normalizedWorkState === 'closed-unmerged'
+                  ? f.workState.normalizedWorkState
+                  : 'state-undetermined',
+              reconciliationChainState: (screenTextFailClosed(String(f.workState.reconciliationChainState)).ok
+                ? f.workState.reconciliationChainState
+                : 'Unknown(excluded-content)') as NonNullable<
+                OrrerySnapshot['files'][number]['workState']
+              >['reconciliationChainState'],
+            },
+          }
+        : {}),
+    }));
+
+  const safeCapabilities: OrrerySnapshot['capabilities'][number][] = (candSnap.capabilities || []).map((cap) => ({
+    id: safeBoundaryEcho(String(cap.id ?? '')),
+    name: safeBoundaryEcho(String(cap.name ?? '')),
+    ...(cap.description !== undefined ? { description: safeBoundaryEcho(String(cap.description)) } : {}),
+    declaredBy: screenDeclaredBy(cap.declaredBy, snapWithSafeExclusions),
+    ...(Array.isArray(cap.dependsOn) ? { dependsOn: cap.dependsOn.map((d) => safeBoundaryEcho(String(d))) } : {}),
+    ...(typeof cap.unbuilt === 'boolean' ? { unbuilt: cap.unbuilt } : {}),
+    ...(cap.adoptionState === 'adopted' || cap.adoptionState === 'unadopted-draft'
+      ? { adoptionState: cap.adoptionState }
+      : {}),
+    ...(cap.adoptionRef !== undefined ? { adoptionRef: safeBoundaryEcho(String(cap.adoptionRef)) } : {}),
+    ...(cap.lifecycle === 'active' || cap.lifecycle === 'retired' ? { lifecycle: cap.lifecycle } : {}),
+    ...(Array.isArray(cap.succeeds) ? { succeeds: cap.succeeds.map((s) => safeBoundaryEcho(String(s))) } : {}),
+    ...(Array.isArray(cap.componentBlocks)
+      ? {
+          componentBlocks: cap.componentBlocks.map((b) => ({
+            id: safeBoundaryEcho(String(b.id)),
+            name: safeBoundaryEcho(String(b.name)),
+          })),
+        }
+      : {}),
+    ...(cap.mappingCoverageRecord
+      ? {
+          mappingCoverageRecord: {
+            executed: Boolean(cap.mappingCoverageRecord.executed),
+            emptyConfirmed: Boolean(cap.mappingCoverageRecord.emptyConfirmed),
+            recordRef: safeBoundaryEcho(String(cap.mappingCoverageRecord.recordRef)),
+          },
+        }
+      : {}),
+  }));
+
+  const safeRepositories = Array.isArray(candSnap.repositories)
+    ? candSnap.repositories.map((repo) => ({
+        id: safeBoundaryEcho(String(repo.id)),
+        label: safeBoundaryEcho(String(repo.label)),
+        availability:
+          repo.availability === 'available' || repo.availability === 'unavailable' || repo.availability === 'unconsented'
+            ? repo.availability
+            : ('unavailable' as const),
+        ...(repo.resolutionRoute !== undefined ? { resolutionRoute: safeBoundaryEcho(String(repo.resolutionRoute)) } : {}),
+      }))
+    : undefined;
+
+  const safeAuthorityBoundaries = candSnap.authorityBoundaries
+    ? {
+        governanceRoot: safeBoundaryEcho(String(candSnap.authorityBoundaries.governanceRoot)),
+        ...(Array.isArray(candSnap.authorityBoundaries.directWriteNamespaces)
+          ? {
+              directWriteNamespaces: candSnap.authorityBoundaries.directWriteNamespaces.map((ns) =>
+                safeBoundaryEcho(String(ns)),
+              ),
+            }
+          : {}),
+        adapters: (candSnap.authorityBoundaries.adapters || []).map((ad) => ({
+          id: safeBoundaryEcho(String(ad.id)),
+          kind: safeBoundaryEcho(String(ad.kind)),
+          authorizationState:
+            ad.authorizationState === 'authorized' ||
+            ad.authorizationState === 'unconsented' ||
+            ad.authorizationState === 'revoked'
+              ? ad.authorizationState
+              : ('unknown' as const),
+        })),
+        declaredEgressProviders: (candSnap.authorityBoundaries.declaredEgressProviders || []).map((ep) => ({
+          id: safeBoundaryEcho(String(ep.id)),
+          label: safeBoundaryEcho(String(ep.label)),
+          declaredBy: screenDeclaredBy(ep.declaredBy, snapWithSafeExclusions),
+        })),
+        executionProfiles: (candSnap.authorityBoundaries.executionProfiles || []).map((pr) => ({
+          id: safeBoundaryEcho(String(pr.id)),
+          mode:
+            pr.mode === 'daemon-never-executes' || pr.mode === 'sandboxed-agent' || pr.mode === 'attended-owner'
+              ? pr.mode
+              : ('daemon-never-executes' as const),
+          isolationClass: safeBoundaryEcho(String(pr.isolationClass)),
+        })),
+      }
+    : undefined;
+
+  return {
+    ...snapWithSafeExclusions,
+    ...(candSnap.surfaceName === 'map' ? { surfaceName: 'map' as const } : {}),
+    capabilities: safeCapabilities,
+    files: safeFiles,
+    ...(safeRepositories !== undefined ? { repositories: safeRepositories } : {}),
+    ...(safeAuthorityBoundaries !== undefined ? { authorityBoundaries: safeAuthorityBoundaries } : {}),
+  };
+}
+
+const KNOWN_CLASSIFIER_SPEC_KEYS = new Set([
+  'schemaVersion',
+  'id',
+  'name',
+  'kind',
+  'version',
+  'adoptionRef',
+  'author',
+  'sourceFile',
+  'minClassificationBar',
+  'rules',
+]);
+
+const KNOWN_CLASSIFIER_RULE_KEYS = new Set([
+  'id',
+  'description',
+  'pathGlob',
+  'pathPrefix',
+  'pathRegex',
+  'crateOrGroup',
+  'language',
+  'capabilityIds',
+  'placement',
+  'overrideExisting',
+]);
+
+export function screenClassifierSpecAtIngest(spec: DomainClassifierSpec): {
+  readonly spec: DomainClassifierSpec;
+  readonly hadSecretRedaction: boolean;
+} {
+  let hadSecretRedaction = false;
+  const screenField = (val: string): string => {
+    const res = screenTextFailClosed(val);
+    if (!res.ok) {
+      hadSecretRedaction = true;
+      return SEC5_WITHHELD_PLACEHOLDER;
+    }
+    return res.text;
+  };
+  const isCleanMatcher = (val: string | undefined, checkPathExclusion = false): boolean => {
+    if (val === undefined) return true;
+    const str = String(val);
+    if (!screenTextFailClosed(str).ok) return false;
+    if (checkPathExclusion && isSecretExcludedPath(str)) return false;
+    return true;
+  };
+
+  // Detect any secret embedded inside unknown/extra top-level properties (and drop unknown keys via allowlisting).
+  for (const [k, v] of Object.entries(spec as unknown as Record<string, unknown>)) {
+    if (!KNOWN_CLASSIFIER_SPEC_KEYS.has(k) && (!screenTextFailClosed(k).ok || containsUnscreenedString(v))) {
+      hadSecretRedaction = true;
+    }
+  }
+
+  const screenedRules: DomainClassifierSpec['rules'][number][] = [];
+  const rawRules = Array.isArray(spec.rules) ? spec.rules.slice(0, 250) : [];
+  for (const rule of rawRules) {
+    if (!rule || typeof rule !== 'object') {
+      hadSecretRedaction = true;
+      continue;
+    }
+    for (const [k, v] of Object.entries(rule as unknown as Record<string, unknown>)) {
+      if (!KNOWN_CLASSIFIER_RULE_KEYS.has(k) && (!screenTextFailClosed(k).ok || containsUnscreenedString(v))) {
+        hadSecretRedaction = true;
+      }
+    }
+    const matcherClean =
+      isCleanMatcher(rule.pathGlob, true) &&
+      isCleanMatcher(rule.pathPrefix, true) &&
+      isCleanMatcher(rule.pathRegex, false) &&
+      isCleanMatcher(rule.crateOrGroup, false) &&
+      isCleanMatcher(rule.language, false) &&
+      isCleanMatcher(rule.placement, false) &&
+      !ruleMatcherTargetsSecretPath(rule) &&
+      Array.isArray(rule.capabilityIds) &&
+      rule.capabilityIds.every((cid: unknown) => typeof cid === 'string' && screenTextFailClosed(cid).ok);
+    if (!matcherClean) {
+      // Fail-closed: drop any rule whose matcher targets a secret-excluded path/glob/regex or carries a secret.
+      hadSecretRedaction = true;
+      continue;
+    }
+    screenedRules.push({
+      id: screenField(String(rule.id ?? '')),
+      ...(rule.description !== undefined ? { description: screenField(String(rule.description)) } : {}),
+      ...(rule.pathGlob !== undefined ? { pathGlob: String(rule.pathGlob) } : {}),
+      ...(rule.pathPrefix !== undefined ? { pathPrefix: String(rule.pathPrefix) } : {}),
+      ...(rule.pathRegex !== undefined ? { pathRegex: String(rule.pathRegex) } : {}),
+      ...(rule.crateOrGroup !== undefined ? { crateOrGroup: String(rule.crateOrGroup) } : {}),
+      ...(rule.language !== undefined ? { language: String(rule.language) } : {}),
+      capabilityIds: rule.capabilityIds.map((cid: unknown) => String(cid)),
+      ...(rule.placement !== undefined ? { placement: String(rule.placement) } : {}),
+      ...(typeof rule.overrideExisting === 'boolean' ? { overrideExisting: rule.overrideExisting } : {}),
+    });
+  }
+
+  return {
+    hadSecretRedaction,
+    spec: {
+      schemaVersion: spec.schemaVersion === 'orrery-domain-classifier/1.0' ? 'orrery-domain-classifier/1.0' : 'map-classifier-rules/1.0',
+      id: screenField(String(spec.id ?? '')),
+      name: screenField(String(spec.name ?? '')),
+      kind: 'deterministic-rules',
+      ...(spec.version !== undefined ? { version: screenField(String(spec.version)) } : {}),
+      ...(spec.adoptionRef !== undefined ? { adoptionRef: screenField(String(spec.adoptionRef)) } : {}),
+      ...(spec.author !== undefined ? { author: screenField(String(spec.author)) } : {}),
+      ...(spec.sourceFile !== undefined ? { sourceFile: screenField(String(spec.sourceFile)) } : {}),
+      ...(typeof spec.minClassificationBar === 'number' && Number.isFinite(spec.minClassificationBar)
+        ? { minClassificationBar: spec.minClassificationBar }
+        : {}),
+      rules: screenedRules,
+    },
+  };
+}
+
+function screenTimelapseUpsertPatch(
+  patch: Record<string, unknown>,
+  droppedSecretFileIds: Set<string>,
+): Record<string, unknown> | null {
+  const rawId = typeof patch['id'] === 'string' ? patch['id'] : '';
+  const rawPath = typeof patch['path'] === 'string' ? patch['path'] : undefined;
+  if (rawPath !== undefined && (isSecretExcludedPath(rawPath) || !screenTextFailClosed(rawPath).ok)) {
+    if (rawId) droppedSecretFileIds.add(rawId);
+    return null;
+  }
+  if (!rawId || droppedSecretFileIds.has(rawId) || !screenTextFailClosed(rawId).ok) {
+    if (rawId) droppedSecretFileIds.add(rawId);
+    return null;
+  }
+  const safePatch: Record<string, unknown> = { id: rawId };
+  if (rawPath !== undefined) safePatch['path'] = rawPath;
+  if (patch['resourceKind'] !== undefined && VALID_RESOURCE_KINDS.has(String(patch['resourceKind']))) {
+    safePatch['resourceKind'] = patch['resourceKind'];
+  }
+  if (patch['language'] !== undefined) safePatch['language'] = safeBoundaryEcho(String(patch['language']));
+  if (typeof patch['lineCount'] === 'number' || patch['lineCount'] === null) safePatch['lineCount'] = patch['lineCount'];
+  if (typeof patch['sizeBytes'] === 'number') safePatch['sizeBytes'] = patch['sizeBytes'];
+  if (typeof patch['commitCount'] === 'number' || patch['commitCount'] === null) safePatch['commitCount'] = patch['commitCount'];
+  if (typeof patch['lastEpoch'] === 'number') safePatch['lastEpoch'] = patch['lastEpoch'];
+  if (typeof patch['lastCommitDaysAgo'] === 'number' || patch['lastCommitDaysAgo'] === null) {
+    safePatch['lastCommitDaysAgo'] = patch['lastCommitDaysAgo'];
+  }
+  if (typeof patch['hasPairedTest'] === 'boolean' || patch['hasPairedTest'] === null) {
+    safePatch['hasPairedTest'] = patch['hasPairedTest'];
+  }
+  if (typeof patch['testFileCount'] === 'number' || patch['testFileCount'] === null) {
+    safePatch['testFileCount'] = patch['testFileCount'];
+  }
+  if (patch['testLinkage'] !== undefined && VALID_TEST_LINKAGE.has(String(patch['testLinkage']))) {
+    safePatch['testLinkage'] = patch['testLinkage'];
+  }
+  if (Array.isArray(patch['imports'])) {
+    safePatch['imports'] = patch['imports'].filter(
+      (imp) => typeof imp === 'string' && !isSecretExcludedPath(imp) && screenTextFailClosed(imp).ok,
+    );
+  }
+  if (Array.isArray(patch['structurallyRelatedTo'])) {
+    safePatch['structurallyRelatedTo'] = patch['structurallyRelatedTo'].filter(
+      (rel) => typeof rel === 'string' && !isSecretExcludedPath(rel) && screenTextFailClosed(rel).ok,
+    );
+  }
+  if (Array.isArray(patch['capabilityIds'])) {
+    safePatch['capabilityIds'] = patch['capabilityIds'].map((cid) => safeBoundaryEcho(String(cid)));
+  }
+  if (patch['declaredPlacements'] === null) {
+    safePatch['declaredPlacements'] = null;
+  } else if (Array.isArray(patch['declaredPlacements'])) {
+    safePatch['declaredPlacements'] = patch['declaredPlacements'].map((p) => safeBoundaryEcho(String(p)));
+  }
+  if (patch['mappingSource'] !== undefined && VALID_MAPPING_SOURCE.has(String(patch['mappingSource']))) {
+    safePatch['mappingSource'] = patch['mappingSource'];
+  }
+  if (Array.isArray(patch['specCitations'])) {
+    safePatch['specCitations'] = patch['specCitations'].map((cit) => safeBoundaryEcho(String(cit)));
+  }
+  if (patch['crateOrGroup'] !== undefined) safePatch['crateOrGroup'] = safeBoundaryEcho(String(patch['crateOrGroup']));
+  if (typeof patch['vaultMemberCount'] === 'number') safePatch['vaultMemberCount'] = patch['vaultMemberCount'];
+  if (patch['vaultCategory'] !== undefined) safePatch['vaultCategory'] = safeBoundaryEcho(String(patch['vaultCategory']));
+  return safePatch;
+}
+
+function screenTimelapseCapUpsert(cap: Record<string, unknown>): Record<string, unknown> {
+  const safeCap: Record<string, unknown> = {
+    id: safeBoundaryEcho(String(cap['id'] ?? '')),
+    name: safeBoundaryEcho(String(cap['name'] ?? '')),
+    declaredBy: screenDeclaredBy(cap['declaredBy']),
+  };
+  if (cap['description'] !== undefined) safeCap['description'] = safeBoundaryEcho(String(cap['description']));
+  if (Array.isArray(cap['dependsOn'])) {
+    safeCap['dependsOn'] = cap['dependsOn'].map((d) => safeBoundaryEcho(String(d)));
+  }
+  if (typeof cap['unbuilt'] === 'boolean') safeCap['unbuilt'] = cap['unbuilt'];
+  if (cap['adoptionRef'] !== undefined) safeCap['adoptionRef'] = safeBoundaryEcho(String(cap['adoptionRef']));
+  if (Array.isArray(cap['succeeds'])) {
+    safeCap['succeeds'] = cap['succeeds'].map((s) => safeBoundaryEcho(String(s)));
+  }
+  return safeCap;
+}
+
+export function screenTimelapseAtIngest(tl: TimelapseDatasetLike): TimelapseDatasetLike {
+  const droppedSecretFileIds = new Set<string>();
+  const safeRepoWebUrl = sanitizeRepoWebUrl(tl.repoWebUrl);
+  const safeHeadRevision =
+    typeof tl.headRevision === 'string' && tl.headRevision.trim() ? safeBoundaryEcho(tl.headRevision.trim()) : null;
+
+  const safeFrames: TimelapseFrameLike[] = (tl.frames || []).map((frame) => {
+    const safeUpserts = Array.isArray(frame.upserts)
+      ? frame.upserts
+          .map((patch) =>
+            patch && typeof patch === 'object' ? screenTimelapseUpsertPatch(patch, droppedSecretFileIds) : null,
+          )
+          .filter((p): p is Record<string, unknown> => p !== null)
+      : undefined;
+    const safeRemoves = Array.isArray(frame.removes)
+      ? frame.removes
+          .filter((rid) => typeof rid === 'string' && !droppedSecretFileIds.has(rid) && screenTextFailClosed(rid).ok)
+      : undefined;
+    const safeCapsUpsert = Array.isArray(frame.capsUpsert)
+      ? frame.capsUpsert
+          .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+          .map((c) => screenTimelapseCapUpsert(c))
+      : undefined;
+    const safeCapsRemove = Array.isArray(frame.capsRemove)
+      ? frame.capsRemove.map((cid) => safeBoundaryEcho(String(cid)))
+      : undefined;
+
+    const rawFrame = frame as unknown as Record<string, unknown>;
+    const out: Record<string, unknown> = {
+      frameIndex: typeof frame.frameIndex === 'number' ? frame.frameIndex : 0,
+      commitNumber: typeof frame.commitNumber === 'number' ? frame.commitNumber : 0,
+      sha: safeBoundaryEcho(String(frame.sha ?? '')),
+      shortSha: safeBoundaryEcho(String(frame.shortSha ?? '')),
+      iso: safeBoundaryEcho(String(frame.iso ?? '')),
+      day: safeBoundaryEcho(String(frame.day ?? '')),
+      author: safeBoundaryEcho(String(frame.author ?? '')),
+      subject: safeBoundaryEcho(String(frame.subject ?? '')),
+    };
+    for (const numKey of [
+      'epoch',
+      'insertions',
+      'deletions',
+      'filesTouched',
+      'codeFilesCount',
+      'codeLoc',
+      'specCount',
+      'sealedSecretCount',
+    ]) {
+      if (typeof rawFrame[numKey] === 'number' && Number.isFinite(rawFrame[numKey])) {
+        out[numKey] = rawFrame[numKey];
+      }
+    }
+    if (typeof frame.isDayEnd === 'boolean') out['isDayEnd'] = frame.isDayEnd;
+    if (typeof frame.isLatest === 'boolean') out['isLatest'] = frame.isLatest;
+    if (frame.supersededBy !== undefined) {
+      out['supersededBy'] = frame.supersededBy === null ? null : safeBoundaryEcho(String(frame.supersededBy));
+    }
+    if (safeCapsRemove !== undefined) out['capsRemove'] = safeCapsRemove;
+    if (safeCapsUpsert !== undefined) out['capsUpsert'] = safeCapsUpsert;
+    if (safeRemoves !== undefined) out['removes'] = safeRemoves;
+    if (safeUpserts !== undefined) out['upserts'] = safeUpserts;
+    if (frame.snapshot) out['snapshot'] = screenSnapshotAtIngest(frame.snapshot);
+    return out as unknown as TimelapseFrameLike;
+  });
+
+  const rawTl = tl as unknown as Record<string, unknown>;
+  const safeTop: Record<string, unknown> = {
+    schemaVersion:
+      tl.schemaVersion === 'map-timelapse/2.0' || tl.schemaVersion === 'orrery-timelapse/2.0'
+        ? tl.schemaVersion
+        : 'map-timelapse/1.0',
+    ...(rawTl['surfaceName'] === 'map' ? { surfaceName: 'map' } : {}),
+    ...(tl.projectId !== undefined ? { projectId: safeBoundaryEcho(String(tl.projectId)) } : {}),
+    ...(tl.projectName !== undefined ? { projectName: safeBoundaryEcho(String(tl.projectName)) } : {}),
+    repoWebUrl: safeRepoWebUrl,
+    headRevision: safeHeadRevision,
+    frames: safeFrames,
+  };
+  for (const numKey of [
+    'totalCommits',
+    'dayMilestoneCount',
+    'uniqueBlobsParsed',
+    'totalDeltaUpserts',
+    'totalDeltaRemoves',
+    'generatedMs',
+  ]) {
+    if (typeof rawTl[numKey] === 'number' && Number.isFinite(rawTl[numKey])) {
+      safeTop[numKey] = rawTl[numKey];
+    }
+  }
+  return safeTop as unknown as TimelapseDatasetLike;
 }
 
 export interface OrrerySurfaceOptions {
@@ -498,14 +1130,20 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       return configured.length > 0 && constantTimeEquals(candidate, configured);
     });
 
-  // Only default timelapse/classifier/presets to the Ontological study bundle when no explicit snapshotPath was supplied!
-  const usingDefaultStudySnapshot = !options.snapshotPath;
-  const snapshotPath = options.snapshotPath || resolve(DEFAULT_STUDY_DIR, 'snapshots/ontological.json');
+  // Only default timelapse/classifier/presets/targetRepo to the Ontological study bundle when no explicit snapshotPath was supplied!
+  const configuredSnapshotPath = (options.snapshotPath ?? process.env['ORRERY_SNAPSHOT_PATH'] ?? '').trim();
+  const configuredTimelapsePath = (options.timelapsePath ?? process.env['ORRERY_TIMELAPSE_PATH'] ?? '').trim();
+  const configuredClassifierPath = (options.classifierPath ?? process.env['ORRERY_CLASSIFIER_PATH'] ?? '').trim();
+  const configuredTargetRepo = (options.targetRepo ?? process.env['ORRERY_TARGET_REPO'] ?? '').trim();
+
+  const usingDefaultStudySnapshot = !configuredSnapshotPath;
+  const snapshotPath = configuredSnapshotPath || resolve(DEFAULT_STUDY_DIR, 'snapshots/ontological.json');
   const timelapsePath =
-    options.timelapsePath ?? (usingDefaultStudySnapshot ? resolve(DEFAULT_STUDY_DIR, 'snapshots/ontological-timelapse.json') : undefined);
+    configuredTimelapsePath || (usingDefaultStudySnapshot ? resolve(DEFAULT_STUDY_DIR, 'snapshots/ontological-timelapse.json') : undefined);
   const classifierPath =
-    options.classifierPath ?? (usingDefaultStudySnapshot ? resolve(DEFAULT_STUDY_DIR, 'classifiers/ontological.classifier.json') : undefined);
-  const targetRepo = options.targetRepo || process.env['ORRERY_TARGET_REPO'] || '/home/orca/orca/projects/ontological/ontological';
+    configuredClassifierPath || (usingDefaultStudySnapshot ? resolve(DEFAULT_STUDY_DIR, 'classifiers/ontological.classifier.json') : undefined);
+  const targetRepo =
+    configuredTargetRepo || (usingDefaultStudySnapshot ? '/home/orca/orca/projects/ontological/ontological' : '');
   const distDir = options.distDir || resolve(DEFAULT_STUDY_DIR, 'dist');
   const tailnetBasePath = normalizePathPrefix(options.basePath ?? process.env['ORRERY_BASE_PATH']);
   const routePrefix = normalizePathPrefix(options.routePrefix);
@@ -624,25 +1262,40 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     return { record, setCookie: cookieParts.join('; ') };
   };
 
-  let rawSnapshot = JSON.parse(readFileSync(snapshotPath, 'utf8')) as OrrerySnapshot;
-  const rawTimelapse =
-    timelapsePath && existsSync(timelapsePath)
-      ? (JSON.parse(readFileSync(timelapsePath, 'utf8')) as TimelapseDatasetLike)
+  let rawSnapshot = screenSnapshotAtIngest(JSON.parse(readFileSync(snapshotPath, 'utf8')) as OrrerySnapshot);
+  const initialProjectId = rawSnapshot.projectId;
+  const initialRawTimelapse: TimelapseDatasetLike | null =
+    timelapsePath && (Boolean(configuredTimelapsePath) || existsSync(timelapsePath))
+      ? screenTimelapseAtIngest(JSON.parse(readFileSync(timelapsePath, 'utf8')) as TimelapseDatasetLike)
       : null;
-  const defaultClassifierSpec =
-    classifierPath && existsSync(classifierPath)
-      ? (JSON.parse(readFileSync(classifierPath, 'utf8')) as DomainClassifierSpec)
-      : null;
+  const initialDefaultClassifierSpec: DomainClassifierSpec | null = (() => {
+    if (!classifierPath) return null;
+    if (!configuredClassifierPath && !existsSync(classifierPath)) return null;
+    const rawDiskSpec = JSON.parse(readFileSync(classifierPath, 'utf8')) as DomainClassifierSpec;
+    if (
+      !rawDiskSpec ||
+      typeof rawDiskSpec !== 'object' ||
+      (rawDiskSpec.kind !== undefined && rawDiskSpec.kind !== 'deterministic-rules')
+    ) {
+      throw new Error('RFC9-55 fail-closed: startup classifier must declare kind "deterministic-rules".');
+    }
+    return screenClassifierSpecAtIngest(rawDiskSpec).spec;
+  })();
+  let rawTimelapse: TimelapseDatasetLike | null = initialRawTimelapse;
+  let defaultClassifierSpec: DomainClassifierSpec | null = initialDefaultClassifierSpec;
   const persistedArtifacts = new Map<
     string,
     { digest: string; storageScope: string; adoptionRef: string | null; actor: string; payload: unknown }
   >();
 
+  const initialHistoricalByRev = new Map<string, OrrerySnapshot>();
   const injectedHistoricalByRev = new Map<string, OrrerySnapshot>();
   if (Array.isArray(options.historicalSnapshots)) {
     for (const hs of options.historicalSnapshots) {
       if (hs?.evaluation?.snapshotRevision) {
-        injectedHistoricalByRev.set(hs.evaluation.snapshotRevision, hs);
+        const screenedHs = screenSnapshotAtIngest(hs);
+        initialHistoricalByRev.set(screenedHs.evaluation.snapshotRevision, screenedHs);
+        injectedHistoricalByRev.set(screenedHs.evaluation.snapshotRevision, screenedHs);
       }
     }
   }
@@ -697,21 +1350,18 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
   }
   rebuildClassifiedState();
 
-  const sourceProvider = new SourceExcerptProvider(targetRepo, rawSnapshot);
+  const initialSourceProvider: SourceExcerptProvider | null = targetRepo
+    ? new SourceExcerptProvider(targetRepo, rawSnapshot)
+    : null;
+  let sourceProvider: SourceExcerptProvider | null = initialSourceProvider;
   const annotationsByRef = new Map<string, Array<{ id: string; ref: string; author: string; text: string; createdAt: string }>>();
 
-  const seedOntologicalPresets = rawSnapshot.projectId === 'ontological';
-  const presetIds = new Set(seedOntologicalPresets ? ONTOLOGICAL_PRESET_STORIES.map((s) => s.id) : []);
+  const presetIds = new Set<string>();
   const storiesById = new Map<
     string,
     { input: StoryInput & { readonly id: string }; boundRevision: string | null; boundAsOfInstant: string | null }
   >();
-  if (seedOntologicalPresets) {
-    for (const preset of ONTOLOGICAL_PRESET_STORIES) {
-      storiesById.set(preset.id, { input: preset, boundRevision: null, boundAsOfInstant: null });
-    }
-  }
-  const presetProposalIds = new Set(seedOntologicalPresets ? ONTOLOGICAL_PRESET_PROPOSALS.map((p) => p.id) : []);
+  const presetProposalIds = new Set<string>();
   const proposalsById = new Map<
     string,
     {
@@ -721,13 +1371,49 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       storageScope: 'session-local' | 'governed-map';
     }
   >();
-  if (seedOntologicalPresets) {
+  let activeStoryId: string | null = null;
+  let activeProposalId: string | null = null;
+
+  function seedPresetsForProject(projectId: string): void {
+    if (projectId !== 'ontological') return;
+    for (const preset of ONTOLOGICAL_PRESET_STORIES) {
+      presetIds.add(preset.id);
+      storiesById.set(preset.id, { input: preset, boundRevision: null, boundAsOfInstant: null });
+    }
     for (const preset of ONTOLOGICAL_PRESET_PROPOSALS) {
+      presetProposalIds.add(preset.id);
       proposalsById.set(preset.id, { input: preset, boundRevision: null, boundAsOfInstant: null, storageScope: 'session-local' });
     }
   }
-  let activeStoryId: string | null = null;
-  let activeProposalId: string | null = null;
+
+  function resetProjectContextForSwitch(nextProjectId: string): void {
+    const restoringInitial = nextProjectId === initialProjectId;
+    reconstructedTimelapseCache.clear();
+    injectedHistoricalByRev.clear();
+    annotationsByRef.clear();
+    storiesById.clear();
+    presetIds.clear();
+    proposalsById.clear();
+    presetProposalIds.clear();
+    activeStoryId = null;
+    activeProposalId = null;
+    if (restoringInitial) {
+      for (const [rev, hs] of initialHistoricalByRev.entries()) {
+        injectedHistoricalByRev.set(rev, hs);
+      }
+      rawTimelapse = initialRawTimelapse;
+      defaultClassifierSpec = initialDefaultClassifierSpec;
+      sourceProvider = initialSourceProvider;
+      seedPresetsForProject(nextProjectId);
+    } else {
+      rawTimelapse = null;
+      timelapse = null;
+      defaultClassifierSpec = null;
+      sourceProvider = null;
+    }
+  }
+
+  seedPresetsForProject(rawSnapshot.projectId);
   let activeView: { viewId: ViewId; lensId: LensId; includeDocs: boolean; includeTests: boolean; includeVaults: boolean } = {
     viewId: 'home-capability',
     lensId: 'architecture',
@@ -764,7 +1450,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       }
     }
     const fr = timelapse.frames[targetIdx]!;
-    const baseSnap = {
+    const baseSnap = screenSnapshotAtIngest({
       schemaVersion: 'map-snapshot/1.0',
       projectId: timelapse.projectId || snapshot.projectId,
       projectName: timelapse.projectName || snapshot.projectName,
@@ -785,7 +1471,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         suppressedBelowThreshold: false,
         excludedPathDigests: [],
       },
-    } as unknown as OrrerySnapshot;
+    } as unknown as OrrerySnapshot);
     return activeClassifierSpec
       ? applyDeterministicClassifier(baseSnap, activeClassifierSpec, { minBar: minClassificationBar, enforceBar: false }).snapshot
       : baseSnap;
@@ -1403,9 +2089,23 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         if (parsed['classifier']) {
           const checked = validateDomainClassifierSpec(parsed['classifier']);
           if (!checked.ok) {
-            return jsonResponse(400, { ok: false, error: checked.error, guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE });
+            return jsonResponse(400, {
+              ok: false,
+              ...(checked.error.includes('SEC-5') ? { code: 'sec5-classifier-secret-blocked' } : {}),
+              error: checked.error,
+              guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
+            });
           }
-          const applied = applyDeterministicClassifier(candSnap, checked.spec, {
+          const screenedCls = screenClassifierSpecAtIngest(checked.spec);
+          if (screenedCls.hadSecretRedaction) {
+            return jsonResponse(400, {
+              ok: false,
+              code: 'sec5-classifier-secret-blocked',
+              error: 'SEC-5 fail-closed: classifier specification failed secret screening.',
+              guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
+            });
+          }
+          const applied = applyDeterministicClassifier(candSnap, screenedCls.spec, {
             minBar: minClassificationBar,
             enforceBar: true,
           });
@@ -1415,18 +2115,23 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
               error: applied.error,
               guidance: applied.guidance,
               coverage: applied.coverage,
-              tabularRows: buildClassifierTabularRows(applied.coverage, checked.spec),
+              tabularRows: buildClassifierTabularRows(applied.coverage, screenedCls.spec),
               warnings: [...checked.warnings, ...applied.warnings],
               starterRuleSuggestions: applied.starterRuleSuggestions,
             });
           }
           effectiveSnap = applied.snapshot;
-          candClassifier = checked.spec;
+          candClassifier = screenedCls.spec;
           candDigest = applied.coverage.classifierDigest;
           candWarnings = [...checked.warnings, ...applied.warnings];
         }
+        const projectChanged = candSnap.projectId !== rawSnapshot.projectId;
+        if (projectChanged) {
+          resetProjectContextForSwitch(candSnap.projectId);
+        }
         rawSnapshot = candSnap;
         activeClassifierSpec = candClassifier;
+        rebuildClassifiedState();
         snapshot = effectiveSnap;
         if (snapshot.evaluation?.snapshotRevision) {
           injectedHistoricalByRev.set(snapshot.evaluation.snapshotRevision, snapshot);
@@ -1437,6 +2142,10 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           candClassifier ? { id: candClassifier.id, kind: candClassifier.kind, digest: candDigest } : undefined,
         );
         classifierWarnings = candWarnings;
+        if (projectChanged) {
+          broadcastSse('story-cleared', { activeStoryId: null });
+          broadcastSse('proposal-cleared', { activeProposalId: null });
+        }
         broadcastSse('classifier', {
           minClassificationBar,
           classifier: activeClassifierSpec,
@@ -1589,9 +2298,23 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
 
         const checked = validateDomainClassifierSpec(parsed);
         if (!checked.ok) {
-          return jsonResponse(400, { ok: false, error: checked.error, guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE });
+          return jsonResponse(400, {
+            ok: false,
+            ...(checked.error.includes('SEC-5') ? { code: 'sec5-classifier-secret-blocked' } : {}),
+            error: checked.error,
+            guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
+          });
         }
-        const applied = applyDeterministicClassifier(rawSnapshot, checked.spec, {
+        const screenedCls = screenClassifierSpecAtIngest(checked.spec);
+        if (screenedCls.hadSecretRedaction) {
+          return jsonResponse(400, {
+            ok: false,
+            code: 'sec5-classifier-secret-blocked',
+            error: 'SEC-5 fail-closed: classifier specification failed secret screening.',
+            guidance: DETERMINISTIC_CLASSIFIER_GUIDANCE,
+          });
+        }
+        const applied = applyDeterministicClassifier(rawSnapshot, screenedCls.spec, {
           minBar: minClassificationBar,
           enforceBar: true,
         });
@@ -1602,7 +2325,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             error: applied.error,
             guidance: applied.guidance,
             coverage: applied.coverage,
-            tabularRows: buildClassifierTabularRows(applied.coverage, checked.spec),
+            tabularRows: buildClassifierTabularRows(applied.coverage, screenedCls.spec),
             warnings: allWarnings,
             starterRuleSuggestions: applied.starterRuleSuggestions,
           });
@@ -1622,7 +2345,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           const targetRepoId =
             typeof p['targetRepoId'] === 'string' && p['targetRepoId'].trim() ? p['targetRepoId'].trim() : snapshot.projectId;
           const targetPath =
-            typeof p['targetPath'] === 'string' ? p['targetPath'] : `.syzygy/map/classifiers/${checked.spec.id}.json`;
+            typeof p['targetPath'] === 'string' ? p['targetPath'] : `.syzygy/map/classifiers/${screenedCls.spec.id}.json`;
           const canonicalLookup = normalizeRepoPath(targetPath);
           const lookupKey = canonicalLookup ? `${targetRepoId}:${canonicalLookup}` : null;
           const existing = lookupKey ? (persistedArtifacts.get(lookupKey) ?? null) : null;
@@ -1634,10 +2357,10 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             actor:
               typeof p['actor'] === 'string' && p['actor'].trim()
                 ? p['actor'].trim()
-                : checked.spec.author || 'classifier-submitter',
+                : screenedCls.spec.author || 'classifier-submitter',
             ownerConsentRef: typeof p['ownerConsentRef'] === 'string' ? p['ownerConsentRef'] : null,
             recordedOwnerConsents,
-            adoptionRef: typeof p['adoptionRef'] === 'string' ? p['adoptionRef'] : (checked.spec.adoptionRef ?? null),
+            adoptionRef: typeof p['adoptionRef'] === 'string' ? p['adoptionRef'] : (screenedCls.spec.adoptionRef ?? null),
             recordedAdoptionRefs: recordedAdoptionRefs.length > 0 ? recordedAdoptionRefs : undefined,
             expectedExistingDigest: typeof p['expectedExistingDigest'] === 'string' ? p['expectedExistingDigest'] : null,
             actualExistingDigest: existing ? existing.digest : null,
@@ -1652,13 +2375,13 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
               error: sec4.reason,
             });
           }
-          const nextDigest = sha256Hex(JSON.stringify(checked.spec));
+          const nextDigest = sha256Hex(JSON.stringify(screenedCls.spec));
           persistedArtifacts.set(`${targetRepoId}:${sec4.normalizedPath}`, {
             digest: nextDigest,
             storageScope: sec4.storageNamespace,
-            adoptionRef: typeof p['adoptionRef'] === 'string' ? p['adoptionRef'] : (checked.spec.adoptionRef ?? null),
+            adoptionRef: typeof p['adoptionRef'] === 'string' ? p['adoptionRef'] : (screenedCls.spec.adoptionRef ?? null),
             actor: sec4.attribution,
-            payload: checked.spec,
+            payload: screenedCls.spec,
           });
           persistenceReceipt = {
             targetRepoId: safeBoundaryEcho(targetRepoId),
@@ -1669,7 +2392,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           };
         }
 
-        activeClassifierSpec = checked.spec;
+        activeClassifierSpec = screenedCls.spec;
         rebuildClassifiedState();
         classifierWarnings = allWarnings;
         broadcastSse('classifier', {
@@ -1907,6 +2630,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         const boundSnap = resolveSnapshotForRequest(revParam);
         if (!boundSnap) {
           return jsonResponse(404, { error: 'Requested evaluation revision not found; refusing silent fallback to HEAD (RFC9-53).' });
+        }
+        if (!sourceProvider) {
+          return jsonResponse(404, { error: 'Source repository is not configured for the active snapshot.' });
         }
         const result = sourceProvider.getExcerpt(rawPath, lineParam, boundSnap.evaluation.snapshotRevision, endLineParam, boundSnap);
         if (!result.ok) {

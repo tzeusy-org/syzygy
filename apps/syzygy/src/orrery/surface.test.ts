@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -10,6 +10,7 @@ import { createDaemon, type Route, type RunningDaemon } from '@syzygy/http-host'
 import {
   applyDeterministicClassifier,
   classifyObservedFileRole,
+  projectCity,
   type DomainClassifierSpec,
   type OrrerySnapshot,
 } from '@syzygy/orrery-core';
@@ -17,7 +18,14 @@ import {
   createConsolidatedOrreryDaemon,
   loadCommittedOwnerDecisionRefs,
   persistBootstrapTokenFile,
+  screenClassifierSpecAtIngest,
+  screenSnapshotAtIngest,
 } from './surface.js';
+import {
+  SourceExcerptProvider,
+  buildIsolatedGitShowArgs,
+  resolveSafeDirectoryArgs,
+} from './source-excerpt.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '../../../..');
@@ -891,8 +899,17 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
       captureBlindReaderScreenshots: (opts: Record<string, unknown>) => Promise<{
         refs: Array<{ kind: string; sha256: string; relativePath: string }>;
         dataUrls: Array<{ label: string; url: string }>;
+        pixelCaptureDisclosure: {
+          derivedFromSec5ScreenedInputs: boolean;
+          separatePixelScreeningPerformed: boolean;
+          cdpLoopbackConfinementEnforced: boolean;
+          blockedExternalBrowserRequests: number;
+          disclosure: string;
+        };
       }>;
       runComprehensionBenchmarkSubject: (opts: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
+      isPermittedLocalPngEndpoint: (url: string, allowedHosts?: readonly string[]) => { ok: boolean; matchedClass?: string; reason?: string };
+      isAllowedCdpLoopbackRequestUrl: (url: string, allowedOrigin: string) => boolean;
     };
     const fakePngUint8 = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52]);
     let tableClicked = false;
@@ -906,6 +923,8 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
       _findBrowserExecutableImpl: () => '/bin/mock-chrome',
       _launchBrowserImpl: async () => ({
         newPage: async () => ({
+          send: async () => ({}),
+          onEvent: () => () => undefined,
           setViewport: async () => undefined,
           navigate: async () => undefined,
           evaluate: async (expr: string) => {
@@ -926,6 +945,10 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
     expect(browserClosed).toBe(true);
     expect(mockedShot.refs).toHaveLength(2);
     expect(mockedShot.dataUrls).toHaveLength(2);
+    expect(mockedShot.pixelCaptureDisclosure.derivedFromSec5ScreenedInputs).toBe(true);
+    expect(mockedShot.pixelCaptureDisclosure.separatePixelScreeningPerformed).toBe(false);
+    expect(mockedShot.pixelCaptureDisclosure.cdpLoopbackConfinementEnforced).toBe(true);
+    expect(mockedShot.pixelCaptureDisclosure.blockedExternalBrowserRequests).toBe(0);
     for (const img of mockedShot.dataUrls) {
       expect(img.url).toMatch(/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/u);
     }
@@ -943,6 +966,8 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
         _findBrowserExecutableImpl: () => '/bin/mock-chrome',
         _launchBrowserImpl: async () => ({
           newPage: async () => ({
+            send: async () => ({}),
+            onEvent: () => () => undefined,
             setViewport: async () => undefined,
             navigate: async () => undefined,
             evaluate: async () => true,
@@ -1080,5 +1105,852 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
     });
     expect(missingPathShot.ok).toBe(false);
     expect(missingPathShot.error).toContain('snapshotPath');
+  });
+
+  it('syzygy-ebpy.6: cross-user source-excerpt safe.directory, record-walkthrough --classifier, env snapshot wiring, and POST /api/snapshots reset', async () => {
+    const work = makeTempDir('syzygy-orrery-ebpy6-');
+
+    // 1. Scoped `-c safe.directory=<path>` (both realpath and lexical path for symlinked repo paths, NEVER wildcard `*`).
+    const realTarget = join(work, 'real-repo');
+    mkdirSync(realTarget, { recursive: true });
+    const symlinkTarget = join(work, 'link-repo');
+    symlinkSync(realTarget, symlinkTarget);
+    const safeArgs = resolveSafeDirectoryArgs(symlinkTarget);
+    expect(safeArgs).toContain(`safe.directory=${realpathSync(realTarget)}`);
+    expect(safeArgs).toContain(`safe.directory=${resolve(symlinkTarget)}`);
+    expect(safeArgs.join(' ')).not.toContain('safe.directory=*');
+    const gitArgs = buildIsolatedGitShowArgs(symlinkTarget, 'abcdef1', 'README.md');
+    expect(gitArgs).toContain('-c');
+    expect(gitArgs).toContain('core.hooksPath=/dev/null');
+    expect(gitArgs).toContain(`safe.directory=${realpathSync(realTarget)}`);
+    expect(gitArgs.slice(-4)).toEqual(['-C', symlinkTarget, 'show', 'abcdef1:README.md']);
+
+    // Live SourceExcerptProvider read against the local Syzygy repo at pinned HEAD confirms isolated git show works with scoped safe.directory.
+    const headSha = await new Promise<string>((resolvePromise, rejectPromise) => {
+      execFile('git', ['-C', REPO_ROOT, 'rev-parse', '--short=12', 'HEAD'], { encoding: 'utf8' }, (err, stdout) => {
+        if (err) rejectPromise(err);
+        else resolvePromise(stdout.trim());
+      });
+    });
+    const repoSnap: OrrerySnapshot = {
+      schemaVersion: 'map-snapshot/1.0',
+      projectId: 'syzygy-self',
+      projectName: 'Syzygy',
+      selfObservation: true,
+      evaluation: {
+        snapshotRevision: headSha,
+        capturedAt: '2026-12-15T00:00:00Z',
+        asOfInstant: '2026-12-15T00:00:00Z',
+        sourceLabel: 'ebpy6-test',
+        freshness: 'fresh',
+      },
+      capabilities: [],
+      files: [],
+      secretExclusions: {
+        sealedZoneCount: 0,
+        minimumAggregationThreshold: 3,
+        suppressedBelowThreshold: false,
+        excludedPathDigests: [],
+      },
+    };
+    const provider = new SourceExcerptProvider(REPO_ROOT, repoSnap);
+    const excerpt = provider.getExcerpt('README.md', 1, headSha);
+    expect(excerpt.ok).toBe(true);
+    expect(excerpt.status).toBe(200);
+    expect(excerpt.excerpt?.lines.length).toBeGreaterThan(0);
+
+    // 2. record-walkthrough.mjs --classifier reproduces exact classified ontological unknownFraction (0.0974) & layoutBaselineDigest.
+    const ontoSnapPath = resolve(REPO_ROOT, 'apps/orrery-study/snapshots/ontological.json');
+    const ontoClsPath = resolve(REPO_ROOT, 'apps/orrery-study/classifiers/ontological.classifier.json');
+    const recScript = resolve(REPO_ROOT, 'apps/orrery-study/record-walkthrough.mjs');
+    const wtBaseDir = join(work, 'walkthrough');
+    const recRun = await runNodeCli([
+      recScript,
+      '--snapshot', ontoSnapPath,
+      '--classifier', ontoClsPath,
+      '--base-dir', wtBaseDir,
+      '--artifact-path', 'records/onto-classified.json',
+      '--record-id', 'wt-onto-cls-1',
+      '--participant', 'owner:tze:judge:familiar',
+      '--capture-id', 'cap-onto-1',
+      '--recorded-at', '2026-12-15T16:00:00Z',
+    ]);
+    expect(recRun.status, recRun.stderr).toBe(0);
+    const recOut = JSON.parse(recRun.stdout) as {
+      ok: boolean;
+      record: { unknownFraction: number; evaluatedSnapshotRevision: string; layoutBaselineDigest: string };
+    };
+    expect(recOut.ok).toBe(true);
+    expect(recOut.record.evaluatedSnapshotRevision).toBe('2c6711f2a7b8');
+    expect(recOut.record.unknownFraction).toBeCloseTo(0.0974, 4);
+
+    const ontoRaw = JSON.parse(readFileSync(ontoSnapPath, 'utf8')) as OrrerySnapshot;
+    const ontoCls = JSON.parse(readFileSync(ontoClsPath, 'utf8')) as DomainClassifierSpec;
+    const expectedProj = projectCity(
+      applyDeterministicClassifier(ontoRaw, ontoCls, { minBar: 0.9, enforceBar: false }).snapshot,
+      { viewId: 'home-capability', lensId: 'architecture' },
+    );
+    expect(recOut.record.layoutBaselineDigest).toBe(expectedProj.projectionDigest);
+
+    // Missing value or empty value for --classifier fails cleanly with exit code 2; null JSON fails with exit code 1.
+    const missingClsArg = await runNodeCli([recScript, '--snapshot', ontoSnapPath, '--classifier']);
+    expect(missingClsArg.status).toBe(2);
+    const emptyClsArg = await runNodeCli([recScript, '--snapshot', ontoSnapPath, '--classifier', '']);
+    expect(emptyClsArg.status).toBe(2);
+    const nullClsFile = join(work, 'null-cls.json');
+    writeFileSync(nullClsFile, 'null\n', 'utf8');
+    const nullClsRun = await runNodeCli([
+      recScript,
+      '--snapshot', ontoSnapPath,
+      '--classifier', nullClsFile,
+      '--base-dir', wtBaseDir,
+      '--artifact-path', 'records/null-cls.json',
+      '--record-id', 'wt-null-cls',
+      '--participant', 'owner:tze:judge:familiar',
+      '--capture-id', 'cap-null-cls',
+    ]);
+    expect(nullClsRun.status).toBe(1);
+
+    // BF-3: --validate-only validates existing records + judgment read-only without overwriting records/ or erasing --false-belief!
+    const fbRecordRun = await runNodeCli([
+      recScript,
+      '--snapshot', ontoSnapPath,
+      '--classifier', ontoClsPath,
+      '--base-dir', wtBaseDir,
+      '--artifact-path', 'records/onto-with-fb.json',
+      '--record-id', 'wt-onto-fb-1',
+      '--participant', 'owner:tze:judge:familiar',
+      '--capture-id', 'cap-onto-fb-1',
+      '--false-belief', 'Map implied unverified module was tested',
+      '--recorded-at', '2026-12-15T16:05:00Z',
+    ]);
+    expect(fbRecordRun.status, fbRecordRun.stderr).toBe(0);
+    const fbRecordPath = join(wtBaseDir, 'records/onto-with-fb.json');
+    const fbRecordBefore = readFileSync(fbRecordPath, 'utf8');
+    const fbJudgmentPath = join(wtBaseDir, 'decisions/fb-judgment.json');
+    mkdirSync(dirname(fbJudgmentPath), { recursive: true });
+    writeFileSync(
+      fbJudgmentPath,
+      JSON.stringify({
+        judgmentId: 'jdg-fb-1',
+        artifactPath: 'decisions/fb-judgment.json',
+        verdict: 'pass',
+        attributedJudge: 'owner:tze',
+        rationale: 'Testing read-only validation preserves false belief failure.',
+        executionRecordRefs: ['wt-onto-fb-1'],
+        scope: 'test-scope',
+        instant: '2026-12-15T16:10:00Z',
+        renderedAsProjectObservedEvidence: false,
+      }),
+      'utf8',
+    );
+    const validateOnlyFail = await runNodeCli([
+      recScript,
+      '--validate-only',
+      '--record', fbRecordPath,
+      '--judgment', fbJudgmentPath,
+      '--verified-owner', 'owner:tze',
+    ]);
+    expect(validateOnlyFail.status).toBe(1);
+    expect(readFileSync(fbRecordPath, 'utf8')).toBe(fbRecordBefore);
+    const validateOnlyFailOut = JSON.parse(validateOnlyFail.stdout) as { ok: boolean; mode: string };
+    expect(validateOnlyFailOut.ok).toBe(false);
+    expect(validateOnlyFailOut.mode).toBe('validate-only');
+
+    // 3. ORRERY_SNAPSHOT_PATH env wiring serves non-ontological snapshot with zero Ontological timelapse/preset/source bleed.
+    const customSnap: OrrerySnapshot = {
+      schemaVersion: 'map-snapshot/1.0',
+      projectId: 'tze-hud-fixture',
+      projectName: 'tze-hud Fixture',
+      selfObservation: false,
+      evaluation: {
+        snapshotRevision: '0dabf781147f',
+        capturedAt: '2026-12-15T00:00:00Z',
+        asOfInstant: '2026-12-15T00:00:00Z',
+        sourceLabel: 'ebpy6-env-test',
+        freshness: 'fresh',
+      },
+      capabilities: [],
+      files: [
+        {
+          id: 'src/main.rs',
+          path: 'src/main.rs',
+          resourceKind: 'code',
+          language: 'rust',
+          lineCount: 42,
+          sizeBytes: 1200,
+          commitCount: 3,
+          lastCommitDaysAgo: 1,
+          hasPairedTest: false,
+          testFileCount: 0,
+          imports: [],
+          capabilityIds: [],
+          mappingSource: 'unmapped',
+          crateOrGroup: 'src',
+        },
+      ],
+      secretExclusions: {
+        sealedZoneCount: 0,
+        minimumAggregationThreshold: 3,
+        suppressedBelowThreshold: false,
+        excludedPathDigests: [],
+      },
+    };
+    const customSnapPath = join(work, 'tze-hud-fixture.json');
+    writeFileSync(customSnapPath, JSON.stringify(customSnap), 'utf8');
+
+    const prevEnvSnap = process.env['ORRERY_SNAPSHOT_PATH'];
+    const prevEnvTarget = process.env['ORRERY_TARGET_REPO'];
+    let envDaemon: Awaited<ReturnType<typeof createConsolidatedOrreryDaemon>>;
+    try {
+      process.env['ORRERY_SNAPSHOT_PATH'] = customSnapPath;
+      delete process.env['ORRERY_TARGET_REPO'];
+      envDaemon = await createConsolidatedOrreryDaemon({ stateDir: join(work, 'env-state') });
+      runningDaemons.push(envDaemon);
+    } finally {
+      if (prevEnvSnap === undefined) delete process.env['ORRERY_SNAPSHOT_PATH'];
+      else process.env['ORRERY_SNAPSHOT_PATH'] = prevEnvSnap;
+      if (prevEnvTarget === undefined) delete process.env['ORRERY_TARGET_REPO'];
+      else process.env['ORRERY_TARGET_REPO'] = prevEnvTarget;
+    }
+    const envToken = readFileSync(envDaemon.credentialPath, 'utf8').trim();
+    const envBase = `http://127.0.0.1:${envDaemon.daemon.port}`;
+    const envHeaders = { authorization: `Bearer ${envToken}` };
+    const envHealth = (await (await fetch(`${envBase}/api/health`, { headers: envHeaders })).json()) as {
+      projectId: string;
+      storyCount: number;
+      proposalCount: number;
+    };
+    expect(envHealth.projectId).toBe('tze-hud-fixture');
+    expect(envHealth.storyCount).toBe(0);
+    expect(envHealth.proposalCount).toBe(0);
+    expect((await fetch(`${envBase}/api/timelapse`, { headers: envHeaders })).status).toBe(404);
+    expect((await fetch(`${envBase}/api/source?path=src/main.rs&line=1`, { headers: envHeaders })).status).toBe(404);
+    const envCls = (await (await fetch(`${envBase}/api/classifier`, { headers: envHeaders })).json()) as {
+      hasDefaultClassifier: boolean;
+    };
+    expect(envCls.hasDefaultClassifier).toBe(false);
+
+    // 4. POST /api/snapshots switching ontological -> tze-hud resets timelapse/presets/proposals/source/classifier, and switching back restores them cleanly.
+    const switchDaemon = await createConsolidatedOrreryDaemon({
+      stateDir: join(work, 'switch-state'),
+      targetRepo: REPO_ROOT,
+    });
+    runningDaemons.push(switchDaemon);
+    const swToken = readFileSync(switchDaemon.credentialPath, 'utf8').trim();
+    const swBase = `http://127.0.0.1:${switchDaemon.daemon.port}`;
+    const swHeaders = { authorization: `Bearer ${swToken}`, 'content-type': 'application/json' };
+
+    expect((await fetch(`${swBase}/api/timelapse`, { headers: swHeaders })).status).toBe(200);
+    const initStories = (await (await fetch(`${swBase}/api/stories`, { headers: swHeaders })).json()) as { stories: unknown[] };
+    expect(initStories.stories.length).toBeGreaterThan(0);
+
+    const postSwitch = await fetch(`${swBase}/api/snapshots`, {
+      method: 'POST',
+      headers: swHeaders,
+      body: JSON.stringify({ snapshot: customSnap }),
+    });
+    expect(postSwitch.status).toBe(201);
+    expect((await fetch(`${swBase}/api/timelapse`, { headers: swHeaders })).status).toBe(404);
+    expect((await fetch(`${swBase}/api/source?path=README.md&line=1`, { headers: swHeaders })).status).toBe(404);
+    const swStories = (await (await fetch(`${swBase}/api/stories`, { headers: swHeaders })).json()) as { stories: unknown[] };
+    const swProposals = (await (await fetch(`${swBase}/api/proposals`, { headers: swHeaders })).json()) as { proposals: unknown[] };
+    const swCls = (await (await fetch(`${swBase}/api/classifier`, { headers: swHeaders })).json()) as { hasDefaultClassifier: boolean };
+    expect(swStories.stories).toEqual([]);
+    expect(swProposals.proposals).toEqual([]);
+    expect(swCls.hasDefaultClassifier).toBe(false);
+
+    // Restoring original ontological snapshot brings back timelapse, presets, and default classifier cleanly.
+    const restoreRes = await fetch(`${swBase}/api/snapshots`, {
+      method: 'POST',
+      headers: swHeaders,
+      body: JSON.stringify({ snapshot: ontoRaw }),
+    });
+    expect(restoreRes.status).toBe(201);
+    expect((await fetch(`${swBase}/api/timelapse`, { headers: swHeaders })).status).toBe(200);
+    const restoredStories = (await (await fetch(`${swBase}/api/stories`, { headers: swHeaders })).json()) as { stories: unknown[] };
+    expect(restoredStories.stories.length).toBeGreaterThan(0);
+    const defaultRulesRes = await fetch(`${swBase}/api/classifier`, {
+      method: 'POST',
+      headers: swHeaders,
+      body: JSON.stringify({ mode: 'default-rules' }),
+    });
+    expect(defaultRulesRes.status).toBe(200);
+  });
+
+  it('syzygy-ebpy.7: full SEC-5 load-path screening (surface.ts + observe.mjs), CDP loopback confinement, pixel disclosure, and pre-D18 external PNG guard', async () => {
+    const work = makeTempDir('syzygy-orrery-ebpy7-');
+    const synthSecret = `ghp_${'A'.repeat(36)}`;
+
+    // 1. Direct & startup load-path SEC-5 screening in surface.ts (snapshot + classifier).
+    const dirtySnap: OrrerySnapshot = {
+      schemaVersion: 'map-snapshot/1.0',
+      projectId: `proj-${synthSecret}`,
+      projectName: `Name ${synthSecret}`,
+      selfObservation: false,
+      evaluation: {
+        snapshotRevision: '1234567',
+        capturedAt: '2026-12-15T00:00:00Z',
+        asOfInstant: '2026-12-15T00:00:00Z',
+        sourceLabel: `origin ${synthSecret}`,
+        freshness: 'fresh',
+      },
+      capabilities: [
+        {
+          id: 'cap-clean',
+          name: `Capability ${synthSecret}`,
+          description: `Desc ${synthSecret}`,
+          declaredBy: `spec ${synthSecret}`,
+          adoptionRef: `A-${synthSecret}`,
+        },
+      ],
+      files: [
+        {
+          id: 'src/a.ts',
+          path: 'src/a.ts',
+          resourceKind: 'code',
+          language: 'typescript',
+          lineCount: 20,
+          sizeBytes: 400,
+          commitCount: 1,
+          lastCommitDaysAgo: 0,
+          hasPairedTest: false,
+          testFileCount: 0,
+          imports: ['.env.production', 'src/b.ts'],
+          capabilityIds: ['cap-clean'],
+          crateOrGroup: `crate-${synthSecret}`,
+          specCitations: [`REQ-${synthSecret}`],
+          matchedClassifierRuleId: `rule-${synthSecret}`,
+          workState: {
+            workId: `work-${synthSecret}`,
+            normalizedWorkState: 'in-progress',
+            reconciliationChainState: `reconciled@${synthSecret}`,
+          },
+        },
+        {
+          id: '.env.production',
+          path: '.env.production',
+          resourceKind: 'config',
+          language: 'dotenv',
+          lineCount: 4,
+          sizeBytes: 80,
+          commitCount: 1,
+          lastCommitDaysAgo: 0,
+          hasPairedTest: false,
+          testFileCount: 0,
+          imports: [],
+          capabilityIds: [],
+        },
+      ],
+      secretExclusions: {
+        sealedZoneCount: 0,
+        minimumAggregationThreshold: 3,
+        suppressedBelowThreshold: false,
+        excludedPathDigests: [],
+      },
+    };
+
+    const dirtyCls: DomainClassifierSpec = {
+      schemaVersion: 'map-classifier-rules/1.0',
+      id: 'dirty-cls',
+      name: `Classifier ${synthSecret}`,
+      kind: 'deterministic-rules',
+      rules: [
+        {
+          id: 'rule-clean',
+          description: `Note ${synthSecret}`,
+          pathPrefix: 'src/',
+          capabilityIds: ['cap-clean'],
+        },
+        {
+          id: 'rule-secret-path',
+          pathPrefix: '.env',
+          capabilityIds: ['cap-clean'],
+        },
+      ],
+    };
+
+    const directScreenedSnap = screenSnapshotAtIngest({
+      ...dirtySnap,
+      secretExclusions: {
+        sealedZoneCount: 0,
+        minimumAggregationThreshold: 3,
+        suppressedBelowThreshold: false,
+        excludedPathSalt: `salt-${synthSecret}`,
+        excludedPathDigests: ['.env.production', synthSecret, 'abcdef0123456789'],
+      },
+      // Simulate arbitrary extra JSON keys and secret-excluded cap.declaredBy (BF-2)
+      extraNote: `leak-${synthSecret}`,
+      capabilities: [
+        ...dirtySnap.capabilities,
+        { id: 'cap-env', name: 'Env Cap', declaredBy: '.env.production' },
+      ],
+    } as unknown as OrrerySnapshot);
+    expect(JSON.stringify(directScreenedSnap)).not.toContain(synthSecret);
+    expect(JSON.stringify(directScreenedSnap)).not.toContain('.env.production');
+    expect(directScreenedSnap.secretExclusions.excludedPathDigests).toEqual(['abcdef0123456789']);
+    expect((directScreenedSnap as unknown as Record<string, unknown>)['extraNote']).toBeUndefined();
+    expect(directScreenedSnap.files.map((f) => f.path)).toEqual(['src/a.ts']);
+    expect(directScreenedSnap.files[0]?.imports).toEqual(['src/b.ts']);
+
+    // BF-2: missing secretExclusions must never crash screenSnapshotAtIngest!
+    const noSeSnap = screenSnapshotAtIngest({
+      ...dirtySnap,
+      secretExclusions: undefined,
+    } as unknown as OrrerySnapshot);
+    expect(noSeSnap.secretExclusions.excludedPathDigests).toEqual([]);
+
+    const directScreenedCls = screenClassifierSpecAtIngest({
+      ...dirtyCls,
+      extraMeta: `extra-${synthSecret}`,
+      rules: [
+        ...dirtyCls.rules,
+        { id: 'rule-glob-env', pathGlob: '**/.env*', capabilityIds: ['cap-clean'] },
+        { id: 'rule-glob-pem', pathGlob: '**/*.pem', capabilityIds: ['cap-clean'] },
+        { id: 'rule-glob-cred', pathGlob: '**/cred*.json', capabilityIds: ['cap-clean'] },
+        { id: 'rule-glob-idrsa', pathGlob: '**/id_rs?', capabilityIds: ['cap-clean'] },
+        { id: 'rule-config-dir', pathPrefix: 'config/', capabilityIds: ['cap-clean'] },
+      ],
+    } as unknown as DomainClassifierSpec);
+    expect(directScreenedCls.hadSecretRedaction).toBe(true);
+    expect(JSON.stringify(directScreenedCls.spec)).not.toContain(synthSecret);
+    expect((directScreenedCls.spec as unknown as Record<string, unknown>)['extraMeta']).toBeUndefined();
+    expect(directScreenedCls.spec.rules.map((r) => r.id)).toEqual(['rule-clean', 'rule-config-dir']);
+
+    // BF-1: Startup load through daemon screens snapshot, classifier, timelapse v2, AND historicalSnapshots!
+    const dirtyTimelapse = {
+      schemaVersion: 'map-timelapse/2.0',
+      projectId: `tl-${synthSecret}`,
+      projectName: `TL ${synthSecret}`,
+      repoWebUrl: `https://user:${synthSecret}@github.com/org/repo`,
+      headRevision: `head-${synthSecret}`,
+      extraTopLeak: synthSecret,
+      frames: [
+        {
+          frameIndex: 0,
+          commitNumber: 1,
+          sha: '111111111111',
+          shortSha: '1111111',
+          iso: '2026-12-14T00:00:00Z',
+          day: '2026-12-14',
+          author: `author-${synthSecret}`,
+          subject: `commit ${synthSecret}`,
+          supersededBy: `sup-${synthSecret}`,
+          isLatest: false,
+          capsUpsert: [{ id: 'cap-clean', name: `Cap ${synthSecret}`, declaredBy: '.env.production' }],
+          upserts: [
+            { id: 'f-secret', path: '.env.production', resourceKind: 'config', language: 'dotenv', lineCount: 5, sizeBytes: 50, imports: [], capabilityIds: [] },
+            { id: 'f-ok', path: 'src/a.ts', resourceKind: 'code', language: 'typescript', lineCount: 10, sizeBytes: 100, imports: ['.env.production', 'src/b.ts'], capabilityIds: ['cap-clean'], crateOrGroup: `crate-${synthSecret}`, extraPatchLeak: synthSecret },
+          ],
+        },
+        {
+          frameIndex: 1,
+          commitNumber: 2,
+          sha: '222222222222',
+          shortSha: '2222222',
+          iso: '2026-12-15T00:00:00Z',
+          day: '2026-12-15',
+          author: 'clean-author',
+          subject: 'follow-up',
+          supersededBy: null,
+          isLatest: true,
+          upserts: [
+            // Delta patch referencing previously-dropped secret file ID (no path field) must ALSO be dropped!
+            { id: 'f-secret', lineCount: 99, crateOrGroup: `followup-${synthSecret}` },
+          ],
+        },
+      ],
+    };
+    const dirtySnapPath = join(work, 'dirty-snap.json');
+    const dirtyClsPath = join(work, 'dirty-cls.json');
+    const dirtyTlPath = join(work, 'dirty-timelapse.json');
+    writeFileSync(dirtySnapPath, JSON.stringify(dirtySnap), 'utf8');
+    writeFileSync(dirtyClsPath, JSON.stringify(dirtyCls), 'utf8');
+    writeFileSync(dirtyTlPath, JSON.stringify(dirtyTimelapse), 'utf8');
+    const secDaemon = await createConsolidatedOrreryDaemon({
+      stateDir: join(work, 'sec5-state'),
+      snapshotPath: dirtySnapPath,
+      classifierPath: dirtyClsPath,
+      timelapsePath: dirtyTlPath,
+      historicalSnapshots: [{ ...dirtySnap, evaluation: { ...dirtySnap.evaluation, snapshotRevision: '9999999' } }],
+    });
+    runningDaemons.push(secDaemon);
+    const secToken = readFileSync(secDaemon.credentialPath, 'utf8').trim();
+    const secBase = `http://127.0.0.1:${secDaemon.daemon.port}`;
+    const secHeaders = { authorization: `Bearer ${secToken}`, 'content-type': 'application/json' };
+
+    const loadedSnapText = await (await fetch(`${secBase}/api/snapshot`, { headers: secHeaders })).text();
+    const loadedClsText = await (await fetch(`${secBase}/api/classifier`, { headers: secHeaders })).text();
+    const loadedTlText = await (await fetch(`${secBase}/api/timelapse`, { headers: secHeaders })).text();
+    const loadedTlScopedText = await (await fetch(`${secBase}/api/timelapse?fromCommit=1&toCommit=2`, { headers: secHeaders })).text();
+    const loadedHistViewText = await (await fetch(`${secBase}/api/views/home-capability?rev=9999999`, { headers: secHeaders })).text();
+    expect(loadedSnapText).not.toContain(synthSecret);
+    expect(loadedSnapText).not.toContain('.env.production');
+    expect(loadedClsText).not.toContain(synthSecret);
+    expect(loadedClsText).not.toContain('rule-secret-path');
+    expect(loadedTlText).not.toContain(synthSecret);
+    expect(loadedTlText).not.toContain('.env.production');
+    expect(loadedTlText).not.toContain('f-secret');
+    expect(loadedTlScopedText).not.toContain(synthSecret);
+    expect(loadedHistViewText).not.toContain(synthSecret);
+    expect(loadedHistViewText).not.toContain('.env.production');
+
+    // BF-2: wildcard secret-path glob (`**/.env*`) fails closed on POST /api/classifier!
+    const wildcardEnvCls: DomainClassifierSpec = {
+      schemaVersion: 'map-classifier-rules/1.0',
+      id: 'wildcard-env-cls',
+      name: 'Wildcard Env Classifier',
+      kind: 'deterministic-rules',
+      rules: [{ id: 'rule-glob-env', pathGlob: '**/.env*', capabilityIds: ['cap-clean'] }],
+    };
+    const postWildcardEnvCls = await fetch(`${secBase}/api/classifier`, {
+      method: 'POST',
+      headers: secHeaders,
+      body: JSON.stringify(wildcardEnvCls),
+    });
+    expect(postWildcardEnvCls.status).toBe(400);
+    expect(((await postWildcardEnvCls.json()) as { code: string }).code).toBe('sec5-classifier-secret-blocked');
+
+    // POST /api/classifier & POST /api/snapshots with secret-bearing metadata OR secret-excluded path rules fail closed with 400!
+    const postDirtyCls = await fetch(`${secBase}/api/classifier`, {
+      method: 'POST',
+      headers: secHeaders,
+      body: JSON.stringify(dirtyCls),
+    });
+    expect(postDirtyCls.status).toBe(400);
+    const postDirtyClsText = await postDirtyCls.text();
+    expect(postDirtyClsText).toContain('SEC-5 fail-closed');
+    expect(postDirtyClsText).not.toContain(synthSecret);
+
+    const secretPathCls: DomainClassifierSpec = {
+      schemaVersion: 'map-classifier-rules/1.0',
+      id: 'secret-path-cls',
+      name: 'Secret Path Classifier',
+      kind: 'deterministic-rules',
+      rules: [{ id: 'rule-env', pathPrefix: '.env', capabilityIds: ['cap-clean'] }],
+    };
+    const postSecretPathCls = await fetch(`${secBase}/api/classifier`, {
+      method: 'POST',
+      headers: secHeaders,
+      body: JSON.stringify(secretPathCls),
+    });
+    expect(postSecretPathCls.status).toBe(400);
+    const postSecretPathClsBody = (await postSecretPathCls.json()) as { code: string };
+    expect(postSecretPathClsBody.code).toBe('sec5-classifier-secret-blocked');
+
+    const postDirtySnapWithCls = await fetch(`${secBase}/api/snapshots`, {
+      method: 'POST',
+      headers: secHeaders,
+      body: JSON.stringify({ snapshot: dirtySnap, classifier: secretPathCls }),
+    });
+    expect(postDirtySnapWithCls.status).toBe(400);
+    const postDirtySnapBody = (await postDirtySnapWithCls.json()) as { code: string };
+    expect(postDirtySnapBody.code).toBe('sec5-classifier-secret-blocked');
+
+    // 2. observe.mjs fails closed (exit 1, zero output written) when PROJECT_ID or PROJECT_NAME contains a secret.
+    const observeScript = resolve(REPO_ROOT, 'apps/orrery-study/observe.mjs');
+    const obsOutId = join(work, 'obs-secret-id.json');
+    const obsIdRun = await runNodeCli([observeScript, REPO_ROOT, obsOutId, synthSecret, 'CleanName']);
+    expect(obsIdRun.status).toBe(1);
+    expect(obsIdRun.stderr).toContain('sec5-observer-metadata-secret-blocked');
+    expect(existsSync(obsOutId)).toBe(false);
+
+    const obsOutName = join(work, 'obs-secret-name.json');
+    const obsNameRun = await runNodeCli([observeScript, REPO_ROOT, obsOutName, 'clean-id', `Project ${synthSecret}`]);
+    expect(obsNameRun.status).toBe(1);
+    expect(obsNameRun.stderr).toContain('sec5-observer-metadata-secret-blocked');
+    expect(existsSync(obsOutName)).toBe(false);
+
+    // 3. Pre-D18 non-local PNG egress refusal guard & CDP loopback confinement in run-comprehension-benchmark.mjs.
+    const benchScript = resolve(REPO_ROOT, 'apps/orrery-study/run-comprehension-benchmark.mjs');
+    const benchMod = (await import(pathToFileURL(benchScript).href)) as {
+      captureBlindReaderScreenshots: (opts: Record<string, unknown>) => Promise<{
+        refs: unknown[];
+        dataUrls: unknown[];
+        pixelCaptureDisclosure: {
+          derivedFromSec5ScreenedInputs: boolean;
+          separatePixelScreeningPerformed: boolean;
+          cdpLoopbackConfinementEnforced: boolean;
+          blockedExternalBrowserRequests: number;
+          disclosure: string;
+        };
+      }>;
+      isPermittedLocalPngEndpoint: (url: string, allowedHosts?: readonly string[]) => { ok: boolean; matchedClass?: string; reason?: string };
+      isAllowedCdpLoopbackRequestUrl: (url: string, allowedOrigin: string) => boolean;
+    };
+
+    // Pure endpoint policy checks: strict loopback or exact owner local/tailnet host allowlist only (NEVER wildcards or public cloud hosts pre-D18!).
+    expect(benchMod.isPermittedLocalPngEndpoint('http://127.0.0.1:11434/v1/chat/completions').ok).toBe(true);
+    expect(benchMod.isPermittedLocalPngEndpoint('http://localhost:11434/v1/chat/completions').ok).toBe(true);
+    expect(benchMod.isPermittedLocalPngEndpoint('http://[::1]:11434/v1/chat/completions').ok).toBe(true);
+    expect(benchMod.isPermittedLocalPngEndpoint('https://api.openai.com/v1/chat/completions').ok).toBe(false);
+    expect(benchMod.isPermittedLocalPngEndpoint('https://api.openai.com/v1/chat/completions', ['api.openai.com']).ok).toBe(false);
+    expect(benchMod.isPermittedLocalPngEndpoint('https://other-node.ts.net/v1/chat/completions').ok).toBe(false);
+    expect(benchMod.isPermittedLocalPngEndpoint('https://other-node.ts.net/v1/chat/completions', ['*.ts.net']).ok).toBe(false);
+    expect(
+      benchMod.isPermittedLocalPngEndpoint('https://my-owner-box.parrot-hen.ts.net/v1/chat/completions', ['my-owner-box.parrot-hen.ts.net'])
+        .ok,
+    ).toBe(true);
+    expect(benchMod.isPermittedLocalPngEndpoint('http://100.64.0.12:11434/v1/chat/completions', ['100.64.0.12']).ok).toBe(true);
+
+    // Pure CDP URL predicate checks (including NB-5 protocol check against allowedOrigin='null').
+    expect(benchMod.isAllowedCdpLoopbackRequestUrl('http://127.0.0.1:41999/app.js', 'http://127.0.0.1:41999')).toBe(true);
+    expect(benchMod.isAllowedCdpLoopbackRequestUrl('about:blank', 'http://127.0.0.1:41999')).toBe(true);
+    expect(benchMod.isAllowedCdpLoopbackRequestUrl('data:image/svg+xml;base64,AAAA', 'http://127.0.0.1:41999')).toBe(true);
+    expect(benchMod.isAllowedCdpLoopbackRequestUrl('http://127.0.0.1:41998/other-service', 'http://127.0.0.1:41999')).toBe(false);
+    expect(benchMod.isAllowedCdpLoopbackRequestUrl('https://evil.example/leak.js', 'http://127.0.0.1:41999')).toBe(false);
+    expect(benchMod.isAllowedCdpLoopbackRequestUrl('file:///etc/passwd', 'http://127.0.0.1:41999')).toBe(false);
+    expect(benchMod.isAllowedCdpLoopbackRequestUrl('file:///etc/passwd', 'null')).toBe(false);
+
+    // CLI pre-D18 fail-closed refusal for external HTTPS and third-party *.ts.net endpoints when --capture-screenshots is set!
+    const cleanSnapPath = join(work, 'clean-snap.json');
+    writeFileSync(cleanSnapPath, JSON.stringify(directScreenedSnap), 'utf8');
+    const surfaceFile = join(work, 'surface.txt');
+    writeFileSync(surfaceFile, 'surface-ebpy7\n', 'utf8');
+    const providersPath = join(work, 'providers.json');
+    writeFileSync(
+      providersPath,
+      JSON.stringify([
+        {
+          id: 'ext-cloud',
+          label: 'External Cloud',
+          endpointOrigin: 'https://api.example.com',
+          declaredBy: 'test-declaration',
+          allowedContentClasses: ['projection-metadata'],
+          enabled: true,
+        },
+        {
+          id: 'third-party-ts',
+          label: 'Third-Party Funnel',
+          endpointOrigin: 'https://other-node.ts.net',
+          declaredBy: 'test-declaration',
+          allowedContentClasses: ['projection-metadata'],
+          enabled: true,
+        },
+      ]),
+      'utf8',
+    );
+
+    const extBlockRun = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--capture-screenshots',
+      '--snapshot', cleanSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', join(work, 'ext-block-cache'),
+      '--declared-providers-json', providersPath,
+      '--provider-id', 'ext-cloud',
+      '--endpoint-url', 'https://api.example.com/v1/chat/completions',
+    ]);
+    expect(extBlockRun.status).toBe(1);
+    const extBlockOut = JSON.parse(extBlockRun.stdout) as {
+      ok: boolean;
+      totalModelCallsUsed: number;
+      subjects: Array<{ code: string; unknownReason: string }>;
+    };
+    expect(extBlockOut.ok).toBe(false);
+    expect(extBlockOut.totalModelCallsUsed).toBe(0);
+    expect(extBlockOut.subjects[0]?.code).toBe('sec5-pixel-egress-blocked-pre-d18');
+    expect(extBlockOut.subjects[0]?.unknownReason).toBe('excluded-content');
+
+    const tsBlockRun = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--capture-screenshots',
+      '--snapshot', cleanSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', join(work, 'ts-block-cache'),
+      '--declared-providers-json', providersPath,
+      '--provider-id', 'third-party-ts',
+      '--endpoint-url', 'https://other-node.ts.net/v1/chat/completions',
+    ]);
+    expect(tsBlockRun.status).toBe(1);
+    const tsBlockOut = JSON.parse(tsBlockRun.stdout) as {
+      subjects: Array<{ code: string }>;
+    };
+    expect(tsBlockOut.subjects[0]?.code).toBe('sec5-pixel-egress-blocked-pre-d18');
+
+    const wildcardHostRun = await runNodeCli([
+      benchScript,
+      '--allowed-local-png-host', '*.ts.net',
+    ]);
+    expect(wildcardHostRun.status).toBe(1);
+
+    const cloudHostRun = await runNodeCli([
+      benchScript,
+      '--allowed-local-png-host', 'api.openai.com',
+    ]);
+    expect(cloudHostRun.status).toBe(1);
+
+    // CDP confinement: missing BrowserPage.send/onEvent fails closed!
+    await expect(
+      benchMod.captureBlindReaderScreenshots({
+        snapshotPath: cleanSnapPath,
+        cacheDir: join(work, 'no-cdp-send-cache'),
+        compositeKey: 'no-cdp-send',
+        projectId: 'clean-proj',
+        _findBrowserExecutableImpl: () => '/bin/mock-chrome',
+        _launchBrowserImpl: async () => ({
+          newPage: async () => ({
+            setViewport: async () => undefined,
+            navigate: async () => undefined,
+            evaluate: async () => true,
+            screenshot: async () => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          }),
+          close: async () => undefined,
+        }),
+      }),
+    ).rejects.toThrow(/requires BrowserPage\.send and BrowserPage\.onEvent/iu);
+
+    // CDP confinement: simulated external Fetch.requestPaused triggers Fetch.failRequest(BlockedByClient), fails closed, and leaves ZERO PNGs on disk!
+    const cdpCommands: Array<{ method: string; params: unknown }> = [];
+    const cdpBlockCache = join(work, 'cdp-block-cache');
+    await expect(
+      benchMod.captureBlindReaderScreenshots({
+        snapshotPath: cleanSnapPath,
+        cacheDir: cdpBlockCache,
+        compositeKey: 'cdp-block-k',
+        projectId: 'clean-proj',
+        _findBrowserExecutableImpl: () => '/bin/mock-chrome',
+        _launchBrowserImpl: async () => ({
+          newPage: async () => {
+            let listener: ((method: string, params: unknown) => void) | null = null;
+            return {
+              send: async (method: string, params?: unknown) => {
+                cdpCommands.push({ method, params });
+                return {};
+              },
+              onEvent: (fn: (method: string, params: unknown) => void) => {
+                listener = fn;
+                return () => {
+                  listener = null;
+                };
+              },
+              setViewport: async () => undefined,
+              navigate: async (url: string) => {
+                const origin = new URL(url).origin;
+                listener?.('Fetch.requestPaused', { requestId: 'req-local', request: { url: `${origin}/app.js` } });
+                listener?.('Fetch.requestPaused', { requestId: 'req-ext', request: { url: 'https://evil.example/leak.png' } });
+              },
+              evaluate: async () => true,
+              screenshot: async () => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+            };
+          },
+          close: async () => undefined,
+        }),
+      }),
+    ).rejects.toThrow(/CDP loopback network confinement blocked 1 non-loopback browser request/iu);
+
+    expect(cdpCommands.some((c) => c.method === 'Fetch.enable')).toBe(true);
+    expect(cdpCommands).toContainEqual({ method: 'Fetch.continueRequest', params: { requestId: 'req-local' } });
+    expect(cdpCommands).toContainEqual({
+      method: 'Fetch.failRequest',
+      params: { requestId: 'req-ext', errorReason: 'BlockedByClient' },
+    });
+    expect(existsSync(cdpBlockCache) ? readdirSync(cdpBlockCache).filter((f) => f.endsWith('.png')) : []).toEqual([]);
+
+    // BF-5: Mid-capture failure AFTER home-3d.png is written MUST clean up home-3d.png in finally (zero leaked PNGs)!
+    const midFailCache = join(work, 'cdp-midfail-cache');
+    let shotCall = 0;
+    await expect(
+      benchMod.captureBlindReaderScreenshots({
+        snapshotPath: cleanSnapPath,
+        cacheDir: midFailCache,
+        compositeKey: 'midfail-k',
+        projectId: 'clean-proj',
+        _findBrowserExecutableImpl: () => '/bin/mock-chrome',
+        _launchBrowserImpl: async () => ({
+          newPage: async () => ({
+            send: async () => ({}),
+            onEvent: () => () => undefined,
+            setViewport: async () => undefined,
+            navigate: async () => undefined,
+            evaluate: async () => true,
+            screenshot: async () => {
+              shotCall += 1;
+              if (shotCall === 1) {
+                return new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+              }
+              throw new Error('simulated table capture failure');
+            },
+          }),
+          close: async () => undefined,
+        }),
+      }),
+    ).rejects.toThrow(/simulated table capture failure/iu);
+    expect(existsSync(midFailCache) ? readdirSync(midFailCache).filter((f) => f.endsWith('.png')) : []).toEqual([]);
+
+    // NB-7: Verify pixelCaptureDisclosure persists across cache-write -> cache-hit, and legacy cache without disclosure re-runs!
+    const benchSubjectMod = benchMod as unknown as {
+      runComprehensionBenchmarkSubject: (opts: Record<string, unknown>) => Promise<{
+        ok: boolean;
+        cacheHit: boolean;
+        cacheKey?: { compositeKey: string };
+        pixelCaptureDisclosure?: { derivedFromSec5ScreenedInputs: boolean; cdpLoopbackConfinementEnforced: boolean } | null;
+      }>;
+    };
+    const discCacheDir = join(work, 'disclosure-cache');
+    let captureCalls = 0;
+    const fakeCaptureImpl = async () => {
+      captureCalls += 1;
+      return {
+        refs: [{ label: 'shot', kind: 'screenshot-png', relativePath: 'shot.png', sha256: '0'.repeat(64) }],
+        dataUrls: [{ label: 'shot', url: 'data:image/png;base64,iVBORw0KGgo=' }],
+        pixelCaptureDisclosure: {
+          derivedFromSec5ScreenedInputs: true,
+          separatePixelScreeningPerformed: false,
+          cdpLoopbackConfinementEnforced: true,
+          allowedLoopbackOrigin: 'http://127.0.0.1:41999',
+          blockedExternalBrowserRequests: 0,
+          disclosure: 'test-disclosure',
+        },
+      };
+    };
+    const freshDisc = await benchSubjectMod.runComprehensionBenchmarkSubject({
+      snapshot: directScreenedSnap,
+      snapshotPath: cleanSnapPath,
+      surfaceDigest: 'digest-disc-test',
+      cacheDir: discCacheDir,
+      mode: 'dry-run',
+      captureScreenshots: true,
+      _captureScreenshotsImpl: fakeCaptureImpl,
+    });
+    expect(freshDisc.ok).toBe(true);
+    expect(freshDisc.cacheHit).toBe(false);
+    expect(captureCalls).toBe(1);
+    expect(freshDisc.pixelCaptureDisclosure?.cdpLoopbackConfinementEnforced).toBe(true);
+
+    const hitDisc = await benchSubjectMod.runComprehensionBenchmarkSubject({
+      snapshot: directScreenedSnap,
+      snapshotPath: cleanSnapPath,
+      surfaceDigest: 'digest-disc-test',
+      cacheDir: discCacheDir,
+      mode: 'dry-run',
+      captureScreenshots: true,
+      _captureScreenshotsImpl: fakeCaptureImpl,
+    });
+    expect(hitDisc.ok).toBe(true);
+    expect(hitDisc.cacheHit).toBe(true);
+    expect(captureCalls).toBe(1);
+    expect(hitDisc.pixelCaptureDisclosure?.cdpLoopbackConfinementEnforced).toBe(true);
+
+    // Strip pixelCaptureDisclosure from cached JSON (simulating legacy cache) -> forces re-capture!
+    const discCacheFile = join(discCacheDir, `${freshDisc.cacheKey!.compositeKey}.json`);
+    const rawCached = JSON.parse(readFileSync(discCacheFile, 'utf8')) as Record<string, unknown>;
+    delete rawCached['pixelCaptureDisclosure'];
+    writeFileSync(discCacheFile, JSON.stringify(rawCached), 'utf8');
+    const reRunDisc = await benchSubjectMod.runComprehensionBenchmarkSubject({
+      snapshot: directScreenedSnap,
+      snapshotPath: cleanSnapPath,
+      surfaceDigest: 'digest-disc-test',
+      cacheDir: discCacheDir,
+      mode: 'dry-run',
+      captureScreenshots: true,
+      _captureScreenshotsImpl: fakeCaptureImpl,
+    });
+    expect(reRunDisc.ok).toBe(true);
+    expect(reRunDisc.cacheHit).toBe(false);
+    expect(captureCalls).toBe(2);
+    expect(reRunDisc.pixelCaptureDisclosure?.derivedFromSec5ScreenedInputs).toBe(true);
   });
 });

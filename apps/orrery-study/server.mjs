@@ -101,7 +101,18 @@ const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(imp
 if (isMain) {
   const port = Number.parseInt(process.env.ORRERY_PORT || '4173', 10);
   const stateDir = process.env.ORRERY_STATE_DIR?.trim() || undefined;
-  const started = await createConsolidatedOrreryDaemon({ port, stateDir });
+  const snapshotPath = process.env.ORRERY_SNAPSHOT_PATH?.trim() || undefined;
+  const classifierPath = process.env.ORRERY_CLASSIFIER_PATH?.trim() || undefined;
+  const timelapsePath = process.env.ORRERY_TIMELAPSE_PATH?.trim() || undefined;
+  const targetRepo = process.env.ORRERY_TARGET_REPO?.trim() || undefined;
+  const started = await createConsolidatedOrreryDaemon({
+    port,
+    stateDir,
+    ...(snapshotPath ? { snapshotPath } : {}),
+    ...(classifierPath ? { classifierPath } : {}),
+    ...(timelapsePath ? { timelapsePath } : {}),
+    ...(targetRepo ? { targetRepo } : {}),
+  });
   // SEC-1 / RFC5-4: NEVER print auth tokens, bootstrap tokens, or ?bootstrap= launch URLs to stdout!
   process.stdout.write(
     [

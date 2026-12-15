@@ -7,6 +7,8 @@
  * refusing any secret-excluded or binary path).
  */
 import { execFileSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   detectUnclassifiableContent,
   hasSecretContent,
@@ -33,6 +35,46 @@ const SANITIZED_ENV: NodeJS.ProcessEnv = {
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_TERMINAL_PROMPT: '0',
 };
+
+/**
+ * Builds scoped `-c safe.directory=<path>` flags for the configured target repository so
+ * cross-user read-only `git show` (e.g. a `tze`-owned daemon reading an `orca`-owned repo)
+ * succeeds under Git 2.35.2+ ownership checks without ever passing wildcard `safe.directory=*`.
+ */
+export function resolveSafeDirectoryArgs(repoPath: string): readonly string[] {
+  const trimmed = String(repoPath || '').trim();
+  if (!trimmed || trimmed === '*') return [];
+  const lexical = resolve(trimmed);
+  const dirs = new Set<string>();
+  try {
+    dirs.add(realpathSync(lexical));
+  } catch {
+    // Keep lexical path when repoPath cannot be resolved yet (e.g. unit test fixture).
+  }
+  dirs.add(lexical);
+  const args: string[] = [];
+  for (const dir of dirs) {
+    if (dir && dir !== '*') {
+      args.push('-c', `safe.directory=${dir}`);
+    }
+  }
+  return args;
+}
+
+/**
+ * Returns the full isolated `git` argument list for reading a pinned revision blob without
+ * touching hooks, fsmonitor, replace refs, system config, or wildcard `safe.directory`.
+ */
+export function buildIsolatedGitShowArgs(repoPath: string, rev: string, normalizedPath: string): readonly string[] {
+  return [
+    ...ISOLATED_GIT_ARGS,
+    ...resolveSafeDirectoryArgs(repoPath),
+    '-C',
+    repoPath,
+    'show',
+    `${rev}:${normalizedPath}`,
+  ];
+}
 
 function languageForPath(filePath: string): string {
   return languageForObservedPath(filePath);
@@ -170,12 +212,13 @@ export class SourceExcerptProvider {
   }
 
   readFileLines(rev: string, normalizedPath: string): string[] | null {
+    if (!this.repoPath || !this.repoPath.trim()) return null;
     const key = `${rev}:${normalizedPath}`;
     if (this.fileCache.has(key)) return this.fileCache.get(key) ?? null;
     try {
       const buf = execFileSync(
         'git',
-        [...ISOLATED_GIT_ARGS, '-C', this.repoPath, 'show', `${rev}:${normalizedPath}`],
+        buildIsolatedGitShowArgs(this.repoPath, rev, normalizedPath),
         { env: SANITIZED_ENV, maxBuffer: 8 * 1024 * 1024 },
       );
       if (buf.includes(0)) {

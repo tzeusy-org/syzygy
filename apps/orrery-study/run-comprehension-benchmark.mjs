@@ -14,7 +14,7 @@
  *   `satisfiesV0HumanWalkthroughGate: false` (v1.md:163, RFC9-45:276, NG-10).
  */
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +41,108 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '../..');
 const DEFAULT_LLM_TIMEOUT_MS = 30_000;
 const PNG_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/u;
+
+export const PIXEL_CAPTURE_DISCLOSURE_NOTE =
+  'PNG screenshots were captured inside a loopback-confined headless browser from SEC-5-screened Orrery inputs without separate post-render pixel screening (syzygy-ebpy.7; pre-D18).';
+
+function isPrivateOrTailnetIpv4(hostname) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(hostname);
+  if (!m) return false;
+  const octets = m.slice(1).map(Number);
+  if (octets.some((n) => n < 0 || n > 255)) return false;
+  const [a, b] = octets;
+  return (
+    a === 127 ||
+    a === 10 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127)
+  );
+}
+
+function isPrivateOrLoopbackIpv6(hostname) {
+  const bare = hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
+  if (!bare.includes(':')) return false;
+  const lower = bare.toLowerCase();
+  return lower === '::1' || /^f[cd][0-9a-f]{2}:/u.test(lower);
+}
+
+/**
+ * Validates that a host passed to `--allowed-local-png-host` is strictly loopback, RFC1918/RFC6598/ULA
+ * private address, `.local`, or an exact multi-label tailnet hostname (`<node>.<tailnet>.ts.net` /
+ * `.tailscale.net`). Refuses wildcards and public internet cloud hostnames pre-D18 (`syzygy-ebpy.7`).
+ */
+export function isEligiblePreD18LocalPngHost(rawHost) {
+  const host = String(rawHost || '').trim().toLowerCase();
+  if (!host || host.includes('*') || host.includes('/') || /\s/u.test(host)) return false;
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]') return true;
+  if (isPrivateOrTailnetIpv4(host) || isPrivateOrLoopbackIpv6(host)) return true;
+  if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.local$/u.test(host)) return true;
+  const labels = host.split('.');
+  if (
+    labels.length >= 4 &&
+    labels.every((l) => /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u.test(l)) &&
+    (host.endsWith('.ts.net') || host.endsWith('.tailscale.net'))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Strict pre-D18 non-local PNG egress guard (`syzygy-ebpy.7`).
+ * Permits PNG egress ONLY to strict loopback (`127.0.0.1`, `::1`, `localhost`) or an exact
+ * owner-configured local/tailnet host in `allowedLocalPngHosts` (rejecting wildcards such as
+ * `*.ts.net` and all external cloud endpoints until Doctrine Amendment D18 is adopted).
+ */
+export function isPermittedLocalPngEndpoint(endpointUrl, allowedLocalPngHosts = []) {
+  let parsed;
+  try {
+    parsed = new URL(String(endpointUrl || '').trim());
+  } catch {
+    return { ok: false, reason: 'Invalid endpoint URL for pre-D18 PNG egress check.' };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { ok: false, reason: `Unsupported protocol "${parsed.protocol}" for PNG egress.` };
+  }
+  const hostname = parsed.hostname.toLowerCase();
+  if (hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '::1' || hostname === '[::1]') {
+    return { ok: true, matchedClass: 'loopback', hostname };
+  }
+  const exactAllowlist = new Set(
+    (Array.isArray(allowedLocalPngHosts) ? allowedLocalPngHosts : [])
+      .map((h) => String(h || '').trim().toLowerCase())
+      .filter((h) => isEligiblePreD18LocalPngHost(h)),
+  );
+  if (exactAllowlist.has(hostname)) {
+    return { ok: true, matchedClass: 'explicit-owner-host-allowlist', hostname };
+  }
+  return {
+    ok: false,
+    reason:
+      `SEC-5 pre-D18 fail-closed: screenshot PNG egress to non-local host "${hostname}" is refused until Doctrine Amendment D18 is adopted by the owner. ` +
+      'Only strict loopback (127.0.0.1 / ::1 / localhost) or an exact local/tailnet --allowed-local-png-host entry is permitted pre-D18 (never wildcards or public cloud hosts).',
+  };
+}
+
+/**
+ * Pure URL predicate enforced by CDP `Fetch.enable` during headless screenshot capture.
+ * Permits ONLY the ephemeral local Orrery daemon origin (`http://127.0.0.1:<port>`), `data:`,
+ * `about:blank`, or `blob:<allowedOrigin>/...`; blocks every external host, other port, or `file://`.
+ */
+export function isAllowedCdpLoopbackRequestUrl(rawUrl, allowedOrigin) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return false;
+  if (url === 'about:blank' || url.startsWith('data:')) return true;
+  if (allowedOrigin && url.startsWith(`blob:${allowedOrigin}/`)) return true;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    return parsed.origin === allowedOrigin;
+  } catch {
+    return false;
+  }
+}
 
 export const DEFAULT_PRESENTATION_SURFACE_FILES = [
   'packages/orrery-core/src/registry.ts',
@@ -366,8 +468,41 @@ export async function captureBlindReaderScreenshots({
   }
   let consolidated = null;
   let browser = null;
+  let unlistenFetch = null;
+  let activePage = null;
   const refs = [];
   const dataUrls = [];
+  const blockedExternalRequests = [];
+  const pendingFetchOps = new Set();
+  const writtenFiles = [];
+  let pixelCaptureDisclosure = null;
+  let captureCompleted = false;
+
+  const cleanupWrittenFiles = () => {
+    for (const file of writtenFiles) {
+      try {
+        if (existsSync(file)) unlinkSync(file);
+      } catch {
+        // best-effort cleanup on confinement violation or mid-capture failure
+      }
+    }
+  };
+
+  const assertZeroBlockedExternalRequests = async () => {
+    if (pendingFetchOps.size > 0) {
+      await Promise.allSettled([...pendingFetchOps]);
+    }
+    if (blockedExternalRequests.length > 0) {
+      cleanupWrittenFiles();
+      const err = new Error(
+        `SEC-5 fail-closed: CDP loopback network confinement blocked ${blockedExternalRequests.length} non-loopback browser request(s): ${blockedExternalRequests.join(', ')}`,
+      );
+      err.code = 'sec5-cdp-external-request-blocked';
+      err.unknownReason = 'excluded-content';
+      throw err;
+    }
+  };
+
   try {
     consolidated = await createConsolidatedOrreryDaemon({
       snapshotPath: resolve(snapshotPath),
@@ -376,6 +511,40 @@ export async function captureBlindReaderScreenshots({
     browser = await _launchBrowserImpl(exe);
     const baseUrl = `http://127.0.0.1:${consolidated.daemon.port}`;
     const page = await browser.newPage();
+    activePage = page;
+    if (typeof page.send !== 'function' || typeof page.onEvent !== 'function') {
+      const err = new Error('SEC-5 fail-closed: CDP loopback confinement requires BrowserPage.send and BrowserPage.onEvent.');
+      err.code = 'sec5-cdp-confinement-unavailable';
+      err.unknownReason = 'excluded-content';
+      throw err;
+    }
+
+    // Enforce offline/loopback-only CDP network confinement BEFORE any navigation!
+    unlistenFetch = page.onEvent((method, params) => {
+      if (method !== 'Fetch.requestPaused' || !params || typeof params !== 'object') return;
+      const requestId = params.requestId;
+      const reqUrl = String(params.request?.url ?? '');
+      if (!requestId) return;
+      if (isAllowedCdpLoopbackRequestUrl(reqUrl, baseUrl)) {
+        const op = Promise.resolve(page.send('Fetch.continueRequest', { requestId }))
+          .catch(() => undefined)
+          .finally(() => {
+            pendingFetchOps.delete(op);
+          });
+        pendingFetchOps.add(op);
+      } else {
+        const screenedUrl = screenTextFailClosed(reqUrl);
+        blockedExternalRequests.push(screenedUrl.ok ? screenedUrl.text : SEC5_WITHHELD_PLACEHOLDER);
+        const op = Promise.resolve(page.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }))
+          .catch(() => undefined)
+          .finally(() => {
+            pendingFetchOps.delete(op);
+          });
+        pendingFetchOps.add(op);
+      }
+    });
+    await page.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
+
     await page.setViewport(1440, 900);
     await page.navigate(`${baseUrl}/`);
     await waitForDomCondition(
@@ -405,6 +574,7 @@ export async function captureBlindReaderScreenshots({
       'authenticated 3D city canvas + legend',
     );
     await sleep(150);
+    await assertZeroBlockedExternalRequests();
 
     assertSafeCacheDir(cacheDir);
     mkdirSync(resolve(cacheDir), { recursive: true });
@@ -413,6 +583,7 @@ export async function captureBlindReaderScreenshots({
     const homeFile = join(resolve(cacheDir), `${compositeKey}.home-3d.png`);
     assertSafeCacheTarget(cacheDir, homeFile);
     writeFileSync(homeFile, homeBuf);
+    writtenFiles.push(homeFile);
     refs.push({
       label: `${projectId} Home 3D map with legend`,
       kind: 'screenshot-png',
@@ -444,11 +615,14 @@ export async function captureBlindReaderScreenshots({
       'co-equal tabular surface render',
     );
     await sleep(100);
+    await assertZeroBlockedExternalRequests();
+
     const tableRaw = await page.screenshot({ x: 0, y: 0, width: 1440, height: 900 });
     const tableBuf = assertValidPngBytes(tableRaw, `${projectId} tabular`);
     const tableFile = join(resolve(cacheDir), `${compositeKey}.tabular.png`);
     assertSafeCacheTarget(cacheDir, tableFile);
     writeFileSync(tableFile, tableBuf);
+    writtenFiles.push(tableFile);
     refs.push({
       label: `${projectId} co-equal tabular surface`,
       kind: 'screenshot-png',
@@ -459,11 +633,32 @@ export async function captureBlindReaderScreenshots({
       label: `${projectId} co-equal tabular surface`,
       url: `data:image/png;base64,${tableBuf.toString('base64')}`,
     });
+
+    await assertZeroBlockedExternalRequests();
+    pixelCaptureDisclosure = {
+      derivedFromSec5ScreenedInputs: true,
+      separatePixelScreeningPerformed: false,
+      cdpLoopbackConfinementEnforced: true,
+      allowedLoopbackOrigin: baseUrl,
+      blockedExternalBrowserRequests: 0,
+      disclosure: PIXEL_CAPTURE_DISCLOSURE_NOTE,
+    };
+    captureCompleted = true;
   } finally {
+    if (!captureCompleted) {
+      cleanupWrittenFiles();
+    }
+    if (pendingFetchOps.size > 0) {
+      await Promise.allSettled([...pendingFetchOps]);
+    }
+    unlistenFetch?.();
+    if (activePage && typeof activePage.send === 'function') {
+      await Promise.resolve(activePage.send('Fetch.disable')).catch(() => undefined);
+    }
     await browser?.close().catch(() => undefined);
     await consolidated?.close().catch(() => undefined);
   }
-  return { refs, dataUrls };
+  return { refs, dataUrls, pixelCaptureDisclosure };
 }
 
 function extractModelContentText(body) {
@@ -524,6 +719,7 @@ async function invokeDeclaredLlmProvider({
   systemPrompt,
   userPayloadText,
   screenshotDataUrls = [],
+  allowedLocalPngHosts = [],
   projectId,
   declaredProviders,
   onCallDispatched,
@@ -542,6 +738,16 @@ async function invokeDeclaredLlmProvider({
     throw err;
   }
   const modelText = String(model || 'declared-blind-reader');
+
+  if (screenshotDataUrls.length > 0) {
+    const localPngCheck = isPermittedLocalPngEndpoint(endpointUrl, allowedLocalPngHosts);
+    if (!localPngCheck.ok) {
+      const err = new Error(localPngCheck.reason);
+      err.code = 'sec5-pixel-egress-blocked-pre-d18';
+      err.unknownReason = 'excluded-content';
+      throw err;
+    }
+  }
 
   for (const img of screenshotDataUrls) {
     if (!img || typeof img.url !== 'string' || !PNG_DATA_URL_RE.test(img.url)) {
@@ -648,6 +854,7 @@ export async function runComprehensionBenchmarkSubject(options) {
     mode = 'dry-run',
     force = false,
     captureScreenshots = false,
+    allowedLocalPngHosts = [],
     maxModelCalls = DEFAULT_BENCHMARK_MAX_MODEL_CALLS,
     responsesOverride = null,
     declaredProviders = [],
@@ -658,6 +865,7 @@ export async function runComprehensionBenchmarkSubject(options) {
     enableLlmJudge = false,
     visualArtifacts = [],
     nowIso = new Date().toISOString(),
+    _captureScreenshotsImpl = captureBlindReaderScreenshots,
   } = options;
 
   // Pre-flight validation BEFORE any filesystem write or headless browser launch!
@@ -740,7 +948,7 @@ export async function runComprehensionBenchmarkSubject(options) {
     key: cacheKey,
     cachedEntry: useCache ? cachedEntry : null,
     maxModelCalls,
-    force: force || !useCache,
+    force: force || !useCache || Boolean(cachedEntry && captureScreenshots && !cachedEntry.pixelCaptureDisclosure),
   });
   if (!gate.ok) {
     return {
@@ -762,6 +970,7 @@ export async function runComprehensionBenchmarkSubject(options) {
       cacheHit: true,
       cacheKey,
       modelCallsUsed: 0,
+      pixelCaptureDisclosure: gate.cachedEntry.pixelCaptureDisclosure ?? null,
       reason: gate.reason,
       report: gate.cachedEntry.report,
     };
@@ -802,6 +1011,22 @@ export async function runComprehensionBenchmarkSubject(options) {
         error: `Budget guard fail-closed: remaining model call budget (${gate.modelCallsBudget}) is below required ${requiredCalls} call(s)${enableLlmJudge ? ' for blind reader + --enable-llm-judge' : ''}.`,
       };
     }
+    if (captureScreenshots) {
+      const localPngCheck = isPermittedLocalPngEndpoint(endpointUrl, allowedLocalPngHosts);
+      if (!localPngCheck.ok) {
+        return {
+          ok: false,
+          nonReleaseEvaluation: true,
+          authorizesRelease: false,
+          satisfiesV0HumanWalkthroughGate: false,
+          cacheHit: false,
+          modelCallsUsed: 0,
+          code: 'sec5-pixel-egress-blocked-pre-d18',
+          unknownReason: 'excluded-content',
+          error: safeErrorText(localPngCheck.reason),
+        };
+      }
+    }
     try {
       validatedProvider = validatePreFlightSec2({
         providerId,
@@ -828,16 +1053,32 @@ export async function runComprehensionBenchmarkSubject(options) {
   // Optionally render headless 3D/2D screenshots with legends when requested (only on validated cache miss!).
   let capturedRefs = [];
   let screenshotDataUrls = [];
+  let pixelCaptureDisclosure = null;
   if (captureScreenshots) {
-    const captured = await captureBlindReaderScreenshots({
-      snapshotPath,
-      classifierPath,
-      cacheDir,
-      compositeKey: cacheKey.compositeKey,
-      projectId: bank.projectId,
-    });
-    capturedRefs = captured.refs;
-    screenshotDataUrls = captured.dataUrls;
+    try {
+      const captured = await _captureScreenshotsImpl({
+        snapshotPath,
+        classifierPath,
+        cacheDir,
+        compositeKey: cacheKey.compositeKey,
+        projectId: bank.projectId,
+      });
+      capturedRefs = captured.refs;
+      screenshotDataUrls = captured.dataUrls;
+      pixelCaptureDisclosure = captured.pixelCaptureDisclosure;
+    } catch (cause) {
+      return {
+        ok: false,
+        nonReleaseEvaluation: true,
+        authorizesRelease: false,
+        satisfiesV0HumanWalkthroughGate: false,
+        cacheHit: false,
+        modelCallsUsed: 0,
+        code: cause?.code ?? 'screenshot-capture-failed',
+        unknownReason: cause?.unknownReason ?? 'excluded-content',
+        error: safeErrorText(cause),
+      };
+    }
   }
 
   // Write the blind tabular artifact into cacheDir (for screenshot/tabular bundle parity)
@@ -897,6 +1138,7 @@ export async function runComprehensionBenchmarkSubject(options) {
         systemPrompt: buildBlindReaderSystemPrompt(),
         userPayloadText: packetText,
         screenshotDataUrls,
+        allowedLocalPngHosts,
         projectId: bank.projectId,
         declaredProviders,
         onCallDispatched: () => {
@@ -977,6 +1219,7 @@ export async function runComprehensionBenchmarkSubject(options) {
       key: cacheKey,
       recordedAt: nowIso,
       modelCallsUsed,
+      ...(pixelCaptureDisclosure ? { pixelCaptureDisclosure } : {}),
       report,
     };
     assertSafeCacheTarget(cacheDir, cachePath);
@@ -992,6 +1235,7 @@ export async function runComprehensionBenchmarkSubject(options) {
     cacheKey,
     packetDigest: packet.packetDigest,
     visualArtifacts: packet.visualArtifacts,
+    pixelCaptureDisclosure,
     modelCallsUsed,
     reason: gate.reason,
     report,
@@ -1003,6 +1247,7 @@ export function parseCliArgs(argv) {
     mode: 'dry-run',
     snapshots: [],
     surfaceFiles: [],
+    allowedLocalPngHosts: [],
     cacheDir: resolve(REPO_ROOT, '.syzygy/cache/orrery-comprehension-benchmark'),
     maxModelCalls: DEFAULT_BENCHMARK_MAX_MODEL_CALLS,
     force: false,
@@ -1037,6 +1282,15 @@ export function parseCliArgs(argv) {
     else if (arg === '--endpoint-url') opts.endpointUrl = requireValue(arg);
     else if (arg === '--model') opts.model = requireValue(arg);
     else if (arg === '--declared-providers-json') opts.declaredProvidersPath = resolve(requireValue(arg));
+    else if (arg === '--allowed-local-png-host') {
+      const host = String(requireValue(arg)).trim().toLowerCase();
+      if (!isEligiblePreD18LocalPngHost(host)) {
+        throw new Error(
+          '--allowed-local-png-host must be an exact non-wildcard loopback, private IP, .local, or multi-label tailnet hostname (<node>.<tailnet>.ts.net); public cloud hosts are refused pre-D18.',
+        );
+      }
+      opts.allowedLocalPngHosts.push(host);
+    }
     else if (arg === '--enable-llm-judge') opts.enableLlmJudge = true;
     else {
       throw new Error(`Unknown CLI argument "${arg}".`);
@@ -1123,6 +1377,7 @@ if (isMain) {
       mode: cli.mode,
       force: cli.force,
       captureScreenshots: cli.captureScreenshots,
+      allowedLocalPngHosts: cli.allowedLocalPngHosts,
       maxModelCalls: cli.mode === 'llm' ? perSubjectBudget : cli.maxModelCalls,
       responsesOverride,
       declaredProviders,
@@ -1137,6 +1392,7 @@ if (isMain) {
     if (!result.ok) allOk = false;
   }
 
+  const capturedDisclosures = subjects.map((s) => s.pixelCaptureDisclosure).filter(Boolean);
   const summary = {
     schemaVersion: COMPREHENSION_BENCHMARK_VERSION,
     ok: allOk,
@@ -1145,6 +1401,20 @@ if (isMain) {
     satisfiesV0HumanWalkthroughGate: false,
     mode: cli.mode,
     surfaceDigest,
+    pixelCaptureDisclosure:
+      capturedDisclosures.length > 0
+        ? {
+            derivedFromSec5ScreenedInputs: true,
+            separatePixelScreeningPerformed: false,
+            cdpLoopbackConfinementEnforced: true,
+            capturedSubjectCount: capturedDisclosures.length,
+            blockedExternalBrowserRequests: capturedDisclosures.reduce(
+              (acc, d) => acc + (d.blockedExternalBrowserRequests || 0),
+              0,
+            ),
+            disclosure: PIXEL_CAPTURE_DISCLOSURE_NOTE,
+          }
+        : null,
     totalModelCallsUsed: subjects.reduce((acc, s) => acc + (s.modelCallsUsed || 0), 0),
     maxModelCallsCap: cli.maxModelCalls,
     subjects,
