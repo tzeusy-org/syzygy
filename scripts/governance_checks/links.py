@@ -214,6 +214,8 @@ COMPACT_ARCHIVED_PREFIXES = (
     "contracts/deferred/RFC-0011/",
     "deferred/RFC-0010/",
     "deferred/RFC-0011/",
+    # Retired pre-spec Orrery groundwork studies (superseded by D17, RFC-0009, A-522)
+    "docs/orrery-groundwork/",
 )
 COMPACT_FROZEN_RELOCATED_FILES = frozenset({
     ".syzygy/governance/decisions/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md",

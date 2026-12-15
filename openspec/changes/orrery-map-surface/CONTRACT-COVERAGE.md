@@ -2,7 +2,7 @@
 
 > **Per-consequence coverage matrix (`RFC9-52`, `CC-SPEC-8`).** Review material at baseline `0af373edc` (`D17` + `A-521`); never authority.  
 > Covers all **66 clauses and sub-clauses of `RFC-0009`** (`RFC9-1..RFC9-57`, including `8(a)`, `9(a)`, `9(b)`, `11(a)`, `13(a)`, `14(a)`, `15(b)`, `16(d)`, `47(a)`) split into **one row per distinct observable consequence** (`CC-SPEC-8`), plus Part D per-consequence coverage for crossed `RFC-0005` (`SEC-1..5`) and `RFC-0006` (`RFC6-3..27`) boundaries. Numbers in **Target** are suffixes of `REQ-orrery-map-surface-` in [spec.md](specs/orrery-map-surface/spec.md), checked mechanically for set equality against `spec.md` `warrants.contracts[]` by `scripts/build_orrery_spec_dependencies.py --check`.  
-> Under D13-amended `CC-SPEC-8`, the two meta-clause reviewed-N/A rows (`RFC9-2`, `RFC9-52`) are adopted together with this specification by its pending adoption row in `decisions/AGENT-ADOPTIONS.md` after fresh-reader review ([REVIEW-RAW.md](REVIEW-RAW.md)).
+> Under D13-amended `CC-SPEC-8`, the two meta-clause reviewed-N/A rows (`RFC9-2`, `RFC9-52`) are adopted together with this specification under `A-522` in `decisions/AGENT-ADOPTIONS.md` after fresh-reader review ([REVIEW-RAW.md](REVIEW-RAW.md)).
 
 ## Part A — `RFC-0009` Module 1 (`RFC9-1..RFC9-23`, semantic geography)
 
@@ -10,7 +10,7 @@
 |---|---|---|
 | `RFC9-1` | Projects observed, intended, proposed, and historical system state without becoming independently authoritative; API/schema identifiers stay literal (never codenames) | `001` |
 | `RFC9-1` | Historical scenes and two-timepoint comparison route through `RFC9-41` and `RFC9-57` | `013` |
-| `RFC9-2` | Meta-boundary: binds semantics/determinism only; rendering engines, layout algorithms, and concrete hues remain post-contract (`CC-SPEC-7`) | Reviewed N/A (non-observable contract boundary; honored by `NG-1` and `spec.md`, adopted via pending `AGENT-ADOPTIONS.md` row) |
+| `RFC9-2` | Meta-boundary: binds semantics/determinism only; rendering engines, layout algorithms, and concrete hues remain post-contract (`CC-SPEC-7`) | Reviewed N/A (non-observable contract boundary; honored by `NG-1` and `spec.md`, adopted via `A-522` in `AGENT-ADOPTIONS.md`) |
 | `RFC9-3` | Every rendered encoding is explainable via surface-local `"explain this encoding"` over `.syzygy/map/**` + drawer metrics without mutating the `RFC6-18` fact set; untraceable encodings refuse to render | `005` |
 | `RFC9-4` | Home geography binds to declared identity (`project → capability district → component block → plot/building`); sub-evidence detail renders as evidence listings rather than modelled geometry | `001` |
 | `RFC9-4` | `file:line_number` source coordinates resolve onto home buildings and evidence listings without turning file paths or line numbers into home anchors | `010` |
@@ -93,7 +93,7 @@
 | `RFC9-49` | Closed per-scene-class narrowing-scope catalog declared in spec (concrete latency bounds tracked in `U-2`/`CC-PERF-3`); budget degradation selects solely a declared narrowing scope identically across 3D/non-3D/`RFC6-16` envelopes — never improvised from device capability, never silent decimation, silent commit downsampling, or carrier stripping | `013`, `014` |
 | `RFC9-50` | Zero ambient motion at V0; motion restricted to labelled transitions, selected story flows, explicitly user-selected historical playback (speed/cadence, reduced-motion discrete stepping, transition frames never truth), and camera movement | `010`, `013`, `014` |
 | `RFC9-51` | Illumination and highlight (selection, search hits, `RFC6-3` cross-surface highlight, active story focus) remain legended non-truth-bearing personal state | `010`, `014` |
-| `RFC9-52` | Phase-rule scheduling boundary: no user-observable Orrery work scheduled solely from RFC prose without adopted OpenSpec requirements or reviewed N/A judgments | Reviewed N/A (discharged by this specification, this matrix, and pending `AGENT-ADOPTIONS.md` row) |
+| `RFC9-52` | Phase-rule scheduling boundary: no user-observable Orrery work scheduled solely from RFC prose without adopted OpenSpec requirements or reviewed N/A judgments | Reviewed N/A (discharged by this specification, this matrix, and `A-522` in `AGENT-ADOPTIONS.md`) |
 | `RFC9-53` | Human and machine interfaces accept `file:line_number`, bare file paths, and `file:start-end` line ranges directly without capability IDs, resolving deterministically against the selected evaluation's snapshot (incl. historical, never silently `HEAD`) with 3D/non-3D/machine parity | `010` |
 | `RFC9-53` | Out-of-snapshot paths/lines disclose explicitly as unresolved (never dropped or snapped); secret-excluded paths return only the sealed `SEC-5`/`RFC9-29` disclosure | `006`, `010` |
 | `RFC9-54` | Machine/LLM story backend enforces `SEC-1` auth/origin/tailnet and `SEC-2` declared-provider boundaries and renders ordered `file:line_number` chains as non-authoritative overlays never mutating status, counts, or home coordinates | `010` |
