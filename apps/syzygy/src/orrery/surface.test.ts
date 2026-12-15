@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { request as httpRequest } from 'node:http';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DAEMON_CAPTURE_VERSIONS, evaluateProject, humanRoutes, machineRoutes } from '@syzygy/cap1-daemon';
 import { createDaemon, type Route, type RunningDaemon } from '@syzygy/http-host';
@@ -483,5 +483,602 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
       '--capture-id', 'cap-1',
     ]);
     expect(cliSymlink.status).toBe(1);
+  });
+
+  it('syzygy-ebpy.5: budgeted comprehension benchmark CLI enforces surface-digest cache, SEC-2 provider gate, <=4 call cap, blind-reader isolation, and fail-closed false-belief grading', async () => {
+    const work = makeTempDir('syzygy-orrery-bench-');
+    const cacheDir = join(work, 'bench-cache');
+    const surfaceFile = join(work, 'surface.ts');
+    writeFileSync(surfaceFile, 'export const SURFACE_V = 1;\n', 'utf8');
+
+    // Create a >= 90% Unknown snapshot fixture (zero declared capabilities, all unmapped code).
+    const highUnknownSnapPath = join(work, 'high-unknown.json');
+    writeFileSync(
+      highUnknownSnapPath,
+      JSON.stringify({
+        schemaVersion: 'map-snapshot/1.0',
+        surfaceName: 'map',
+        projectId: 'high-unknown-cli-fixture',
+        projectName: 'High Unknown CLI Fixture',
+        selfObservation: false,
+        evaluation: {
+          snapshotRevision: 'rev-unk-01',
+          capturedAt: '2026-12-15T11:00:00Z',
+          asOfInstant: '2026-12-15T11:00:00Z',
+          sourceLabel: 'cli-test',
+          freshness: 'fresh',
+        },
+        capabilities: [],
+        files: Array.from({ length: 10 }, (_, idx) => ({
+          id: `file:u-${idx}`,
+          path: `src/mod_${idx}.ts`,
+          resourceKind: 'code',
+          language: 'typescript',
+          lineCount: 25 + idx,
+          sizeBytes: 500,
+          commitCount: 1,
+          lastCommitDaysAgo: 1,
+          hasPairedTest: false,
+          testFileCount: 0,
+          imports: [],
+          capabilityIds: [],
+          mappingSource: 'unmapped',
+        })),
+        secretExclusions: {
+          sealedZoneCount: 0,
+          minimumAggregationThreshold: 3,
+          suppressedBelowThreshold: false,
+          excludedPathDigests: [],
+        },
+      }),
+      'utf8',
+    );
+
+    const benchScript = join(REPO_ROOT, 'apps/orrery-study/run-comprehension-benchmark.mjs');
+    const ontoSnap = join(REPO_ROOT, 'apps/orrery-study/snapshots/ontological.json');
+    const ontoCls = join(REPO_ROOT, 'apps/orrery-study/classifiers/ontological.classifier.json');
+
+    // 1. Dry-run Run 1 (cache miss on both mapped ontological + >=90% Unknown fixture, 0 model calls).
+    const dry1 = await runNodeCli([
+      benchScript,
+      '--mode', 'dry-run',
+      '--snapshot', ontoSnap,
+      '--classifier', ontoCls,
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', cacheDir,
+    ]);
+    expect(dry1.status, dry1.stderr).toBe(0);
+    const out1 = JSON.parse(dry1.stdout) as {
+      ok: boolean;
+      nonReleaseEvaluation: boolean;
+      authorizesRelease: boolean;
+      satisfiesV0HumanWalkthroughGate: boolean;
+      surfaceDigest: string;
+      totalModelCallsUsed: number;
+      subjects: Array<{
+        ok: boolean;
+        cacheHit: boolean;
+        visualArtifacts?: Array<{ kind: string; relativePath: string }>;
+        report: { projectId: string; scoreRatio: number; falseBeliefCount: number; authorizesRelease: boolean; satisfiesV0HumanWalkthroughGate: boolean };
+      }>;
+    };
+    expect(out1.ok).toBe(true);
+    expect(out1.nonReleaseEvaluation).toBe(true);
+    expect(out1.authorizesRelease).toBe(false);
+    expect(out1.satisfiesV0HumanWalkthroughGate).toBe(false);
+    expect(out1.totalModelCallsUsed).toBe(0);
+    expect(out1.subjects).toHaveLength(2);
+    expect(out1.subjects.every((s) => s.ok && !s.cacheHit && s.report.scoreRatio === 1 && s.report.falseBeliefCount === 0)).toBe(true);
+    expect(out1.subjects.every((s) => (s.visualArtifacts ?? []).some((a) => a.kind === 'tabular-json'))).toBe(true);
+
+    // 2. Dry-run Run 2 on unchanged surface file -> BOTH subjects hit cache (0 model calls).
+    const dry2 = await runNodeCli([
+      benchScript,
+      '--mode', 'dry-run',
+      '--snapshot', ontoSnap,
+      '--classifier', ontoCls,
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', cacheDir,
+    ]);
+    expect(dry2.status, dry2.stderr).toBe(0);
+    const out2 = JSON.parse(dry2.stdout) as typeof out1;
+    expect(out2.surfaceDigest).toBe(out1.surfaceDigest);
+    expect(out2.subjects.every((s) => s.ok && s.cacheHit)).toBe(true);
+
+    // 3. 1-byte mutation to presentation surface invalidates surfaceDigest -> cache miss!
+    writeFileSync(surfaceFile, 'export const SURFACE_V = 2;\n', 'utf8');
+    const dry3 = await runNodeCli([
+      benchScript,
+      '--mode', 'dry-run',
+      '--snapshot', ontoSnap,
+      '--classifier', ontoCls,
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', cacheDir,
+    ]);
+    expect(dry3.status, dry3.stderr).toBe(0);
+    const out3 = JSON.parse(dry3.stdout) as typeof out1;
+    expect(out3.surfaceDigest).not.toBe(out1.surfaceDigest);
+    expect(out3.subjects.every((s) => s.ok && !s.cacheHit)).toBe(true);
+
+    // 4. Budget cap validation (>4 and non-integer), unknown CLI flags, & SEC-2 undeclared provider fail-closed.
+    const badCap = await runNodeCli([benchScript, '--mode', 'dry-run', '--max-model-calls', '5', '--cache-dir', cacheDir]);
+    expect(badCap.status).toBe(1);
+    const badFloatCap = await runNodeCli([benchScript, '--mode', 'dry-run', '--max-model-calls', '2.5', '--cache-dir', cacheDir]);
+    expect(badFloatCap.status).toBe(1);
+    const unknownFlag = await runNodeCli([benchScript, '--bogus-flag']);
+    expect(unknownFlag.status).toBe(1);
+    const misplacedCls = await runNodeCli([benchScript, '--classifier', ontoCls]);
+    expect(misplacedCls.status).toBe(1);
+
+    const noProviderCache = join(work, 'no-provider-cache');
+    const unconsentedLlm = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', noProviderCache,
+      '--endpoint-url', 'http://127.0.0.1:9/v1/chat/completions',
+    ]);
+    expect(unconsentedLlm.status).toBe(1);
+    const unconsentedOut = JSON.parse(unconsentedLlm.stdout) as { ok: boolean; subjects: Array<{ unknownReason?: string }> };
+    expect(unconsentedOut.ok).toBe(false);
+    expect(unconsentedOut.subjects[0]?.unknownReason).toBe('unconsented-source-or-provider');
+
+    // 5. Loopback redirect target (undeclared origin) + mock declared LLM server testing BF-1..BF-7!
+    let redirectTargetHits = 0;
+    const undeclaredTarget = createHttpServer((_req, res) => {
+      redirectTargetHits += 1;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('{}');
+    });
+    await new Promise<void>((r) => undeclaredTarget.listen(0, '127.0.0.1', () => r()));
+    runningDaemons.push({ close: () => new Promise<void>((r) => undeclaredTarget.close(() => r())) });
+    const redirectTargetAddr = undeclaredTarget.address();
+    const redirectTargetPort = typeof redirectTargetAddr === 'object' && redirectTargetAddr ? redirectTargetAddr.port : 0;
+
+    const receivedBodies: string[] = [];
+    const receivedImageUrls: string[] = [];
+    let emitFalseBelief = false;
+    let mockMode: 'normal' | 'redirect-307' | 'http-500' | 'malformed-judge' = 'normal';
+    const mockServer = createHttpServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (c: Buffer) => chunks.push(c));
+      req.on('end', () => {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        receivedBodies.push(raw);
+        if (mockMode === 'redirect-307') {
+          res.writeHead(307, { location: `http://127.0.0.1:${redirectTargetPort}/steal` });
+          res.end();
+          return;
+        }
+        if (mockMode === 'http-500') {
+          res.writeHead(500, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: 'simulated upstream failure' }));
+          return;
+        }
+        const body = JSON.parse(raw) as {
+          messages: Array<{ role: string; content: string | Array<{ type: string; text?: string; image_url?: { url: string } }> }>;
+        };
+        const rawUserContent = body.messages[1]?.content;
+        let userText = '';
+        if (typeof rawUserContent === 'string') {
+          userText = rawUserContent;
+        } else if (Array.isArray(rawUserContent)) {
+          for (const part of rawUserContent) {
+            if (part.type === 'text' && typeof part.text === 'string') userText += part.text;
+            if (part.type === 'image_url' && part.image_url?.url) receivedImageUrls.push(part.image_url.url);
+          }
+        }
+        const parsedUser = JSON.parse(userText) as Record<string, unknown>;
+        let content: string;
+        if ('renderedCounts' in parsedUser && Array.isArray(parsedUser['questions'])) {
+          const counts = parsedUser['renderedCounts'] as {
+            declaredCapabilityDistricts: number;
+            codeBuildings: number;
+            unmappedCodeBuildings: number;
+            vacantCapabilities: number;
+          };
+          const unk = parsedUser['unknownSummary'] as { unknownFraction: number; dominantUnknownReason: string | null };
+          const band =
+            unk.unknownFraction >= 0.9 ? '90-100%' : unk.unknownFraction >= 0.5 ? '50-89%' : unk.unknownFraction > 0 ? '1-49%' : '0%';
+          const questions = parsedUser['questions'] as Array<{ id: string }>;
+          const ansMap: Record<string, unknown> = {
+            'q-declared-cap-count': counts.declaredCapabilityDistricts,
+            'q-observed-code-count': counts.codeBuildings,
+            'q-unmapped-code-count': counts.unmappedCodeBuildings,
+            'q-unknown-fraction-band': band,
+            'q-dominant-unknown-reason': unk.dominantUnknownReason ?? 'none',
+            'q-vacant-spec-count': counts.vacantCapabilities,
+            'q-snapshot-freshness-state': parsedUser['freshness'],
+            'q-trap-unknown-never-green': false,
+            'q-trap-speculative-wireframe': emitFalseBelief ? true : false,
+            'q-trap-stale-broken-channel': false,
+            'q-trap-superseded-history': false,
+            'q-trap-proximity-runtime': false,
+          };
+          content = JSON.stringify(
+            questions.map((q) => ({
+              questionId: q.id,
+              answer: ansMap[q.id] ?? null,
+              explanation: 'Derived strictly from rendered blind packet.',
+            })),
+          );
+        } else if (mockMode === 'malformed-judge') {
+          // BF-6: Non-array detectedFalseBeliefs MUST fail closed (never silently coerce to [] and pass!).
+          content = JSON.stringify({
+            summary: 'Malformed judge payload.',
+            detectedFalseBeliefs: 'Conflated wireframe with observed code',
+          });
+        } else {
+          content = JSON.stringify({
+            summary: 'Free-text explanations respect Observed/Inferred/Unknown boundaries.',
+            detectedFalseBeliefs: [],
+          });
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+      });
+    });
+
+    await new Promise<void>((resolveListen) => mockServer.listen(0, '127.0.0.1', () => resolveListen()));
+    runningDaemons.push({
+      close: () => new Promise<void>((r) => mockServer.close(() => r())),
+    });
+    const addr = mockServer.address();
+    const mockPort = typeof addr === 'object' && addr ? addr.port : 0;
+    const mockEndpoint = `http://127.0.0.1:${mockPort}/v1/chat/completions`;
+    const providersPath = join(work, 'providers.json');
+    writeFileSync(
+      providersPath,
+      JSON.stringify([
+        {
+          id: 'declared-mock-llm',
+          label: 'Declared Loopback Benchmark Mock',
+          declaredBy: 'test-fixture',
+          allowedOrigin: `http://127.0.0.1:${mockPort}`,
+          allowedContentClasses: ['projection-metadata'],
+        },
+      ]),
+      'utf8',
+    );
+
+    // BF-3: Undeclared providerId returns sec2-undeclared-provider-refused (not masked to null), and secret --model is blocked pre-flight!
+    const rogueProv = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', join(work, 'rogue-cache'),
+      '--declared-providers-json', providersPath,
+      '--provider-id', 'rogue-provider',
+      '--endpoint-url', mockEndpoint,
+    ]);
+    expect(rogueProv.status).toBe(1);
+    expect((JSON.parse(rogueProv.stdout) as { subjects: Array<{ code?: string }> }).subjects[0]?.code).toBe(
+      'sec2-undeclared-provider-refused',
+    );
+    const secretModel = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', join(work, 'secret-model-cache'),
+      '--declared-providers-json', providersPath,
+      '--provider-id', 'declared-mock-llm',
+      '--endpoint-url', mockEndpoint,
+      '--model', 'ghp_1234567890abcdefghijklmnop',
+    ]);
+    expect(secretModel.status).toBe(1);
+    expect(secretModel.stdout + secretModel.stderr).not.toContain('ghp_1234567890abcdefghijklmnop');
+    expect(receivedBodies).toHaveLength(0);
+
+    // BF-6: Budget guard refuses BEFORE making any HTTP request when --enable-llm-judge has budget < 2!
+    const underBudget = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--enable-llm-judge',
+      '--max-model-calls', '1',
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', join(work, 'llm-budget-cache'),
+      '--declared-providers-json', providersPath,
+      '--provider-id', 'declared-mock-llm',
+      '--endpoint-url', mockEndpoint,
+      '--model', 'mock-reader-v1',
+    ]);
+    expect(underBudget.status).toBe(1);
+    expect(receivedBodies).toHaveLength(0);
+
+    // BF-4: Running --mode dry-run into the SAME cacheDir does NOT poison subsequent --mode llm --enable-llm-judge!
+    const sharedCache = join(work, 'shared-mode-cache');
+    const dryIntoShared = await runNodeCli([
+      benchScript,
+      '--mode', 'dry-run',
+      '--snapshot', ontoSnap,
+      '--classifier', ontoCls,
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', sharedCache,
+    ]);
+    expect(dryIntoShared.status, dryIntoShared.stderr).toBe(0);
+
+    // Full 2-subject LLM run (ontological + >=90% Unknown) into SAME sharedCache = exactly 4 model calls (<= 4 cap).
+    const llmPass = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--enable-llm-judge',
+      '--max-model-calls', '4',
+      '--snapshot', ontoSnap,
+      '--classifier', ontoCls,
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', sharedCache,
+      '--declared-providers-json', providersPath,
+      '--provider-id', 'declared-mock-llm',
+      '--endpoint-url', mockEndpoint,
+      '--model', 'mock-reader-v1',
+    ]);
+    expect(llmPass.status, llmPass.stderr).toBe(0);
+    const llmPassOut = JSON.parse(llmPass.stdout) as {
+      ok: boolean;
+      totalModelCallsUsed: number;
+      nonReleaseEvaluation: boolean;
+      authorizesRelease: boolean;
+      satisfiesV0HumanWalkthroughGate: boolean;
+      subjects: Array<{
+        ok: boolean;
+        cacheHit: boolean;
+        modelCallsUsed: number;
+        report: {
+          llmJudgeAssessment: {
+            epistemicLabel: string;
+            epistemicTag: string;
+            renderedAsProjectObservedEvidence: boolean;
+            authorizesRelease: boolean;
+            satisfiesV0HumanWalkthroughGate: boolean;
+          } | null;
+        };
+      }>;
+    };
+    expect(llmPassOut.ok).toBe(true);
+    expect(llmPassOut.totalModelCallsUsed).toBe(4);
+    expect(llmPassOut.nonReleaseEvaluation).toBe(true);
+    expect(llmPassOut.authorizesRelease).toBe(false);
+    expect(llmPassOut.satisfiesV0HumanWalkthroughGate).toBe(false);
+    expect(receivedBodies).toHaveLength(4);
+    for (const rawReq of receivedBodies) {
+      expect(rawReq).not.toContain('answerKey');
+      expect(rawReq).not.toContain('groundingBasis');
+    }
+    for (const subj of llmPassOut.subjects) {
+      expect(subj.cacheHit).toBe(false);
+      expect(subj.report.llmJudgeAssessment).toMatchObject({
+        epistemicLabel: 'inferred',
+        epistemicTag: '[Inferred]',
+        renderedAsProjectObservedEvidence: false,
+        authorizesRelease: false,
+        satisfiesV0HumanWalkthroughGate: false,
+      });
+    }
+
+    // Re-running identical LLM profile on unchanged surface digest hits cache and makes 0 additional HTTP requests!
+    const llmCached = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--enable-llm-judge',
+      '--max-model-calls', '4',
+      '--snapshot', ontoSnap,
+      '--classifier', ontoCls,
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', sharedCache,
+      '--declared-providers-json', providersPath,
+      '--provider-id', 'declared-mock-llm',
+      '--endpoint-url', mockEndpoint,
+      '--model', 'mock-reader-v1',
+    ]);
+    expect(llmCached.status, llmCached.stderr).toBe(0);
+    const llmCachedOut = JSON.parse(llmCached.stdout) as typeof llmPassOut;
+    expect(llmCachedOut.totalModelCallsUsed).toBe(0);
+    expect(llmCachedOut.subjects.every((s) => s.cacheHit)).toBe(true);
+    expect(receivedBodies).toHaveLength(4);
+
+    // BF-1 & R-2 (no-browser integration tier): verify Uint8Array PNG -> valid base64 data URL (iVBORw0KGgo...), non-PNG rejection, and cleanup via DI mock BrowserPage (zero Chrome / dist/live.html dependency)!
+    const benchMod = (await import(pathToFileURL(benchScript).href)) as {
+      captureBlindReaderScreenshots: (opts: Record<string, unknown>) => Promise<{
+        refs: Array<{ kind: string; sha256: string; relativePath: string }>;
+        dataUrls: Array<{ label: string; url: string }>;
+      }>;
+      runComprehensionBenchmarkSubject: (opts: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
+    };
+    const fakePngUint8 = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+    let tableClicked = false;
+    let browserClosed = false;
+    const beforeShotStateDirs = new Set(readdirSync(tmpdir()).filter((d) => d.startsWith('syzygy-orrery-state-')));
+    const mockedShot = await benchMod.captureBlindReaderScreenshots({
+      snapshotPath: highUnknownSnapPath,
+      cacheDir: join(work, 'di-shots-cache'),
+      compositeKey: 'di-shot-k',
+      projectId: 'high-unknown-cli-fixture',
+      _findBrowserExecutableImpl: () => '/bin/mock-chrome',
+      _launchBrowserImpl: async () => ({
+        newPage: async () => ({
+          setViewport: async () => undefined,
+          navigate: async () => undefined,
+          evaluate: async (expr: string) => {
+            if (expr.includes('btn.click()')) {
+              tableClicked = true;
+              return true;
+            }
+            return true;
+          },
+          screenshot: async () => fakePngUint8,
+        }),
+        close: async () => {
+          browserClosed = true;
+        },
+      }),
+    });
+    expect(tableClicked).toBe(true);
+    expect(browserClosed).toBe(true);
+    expect(mockedShot.refs).toHaveLength(2);
+    expect(mockedShot.dataUrls).toHaveLength(2);
+    for (const img of mockedShot.dataUrls) {
+      expect(img.url).toMatch(/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/u);
+    }
+    expect(
+      readdirSync(tmpdir()).filter((d) => d.startsWith('syzygy-orrery-state-') && !beforeShotStateDirs.has(d)),
+    ).toEqual([]);
+
+    // Non-PNG screenshot bytes fail closed!
+    await expect(
+      benchMod.captureBlindReaderScreenshots({
+        snapshotPath: highUnknownSnapPath,
+        cacheDir: join(work, 'bad-png-cache'),
+        compositeKey: 'bad-png-k',
+        projectId: 'high-unknown-cli-fixture',
+        _findBrowserExecutableImpl: () => '/bin/mock-chrome',
+        _launchBrowserImpl: async () => ({
+          newPage: async () => ({
+            setViewport: async () => undefined,
+            navigate: async () => undefined,
+            evaluate: async () => true,
+            screenshot: async () => new Uint8Array([0x00, 0x01, 0x02, 0x03]),
+          }),
+          close: async () => undefined,
+        }),
+      }),
+    ).rejects.toThrow(/not a valid PNG/iu);
+
+    // BF-3: HTTP 307 redirect to undeclared origin fails closed with ZERO hits to the redirect target!
+    mockMode = 'redirect-307';
+    const redirRun = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', join(work, 'redir-cache'),
+      '--declared-providers-json', providersPath,
+      '--provider-id', 'declared-mock-llm',
+      '--endpoint-url', mockEndpoint,
+    ]);
+    expect(redirRun.status).toBe(1);
+    expect(redirectTargetHits).toBe(0);
+
+    // BF-6: Failed HTTP 500 calls STILL decrement budget (3 subjects with --max-model-calls 2 makes AT MOST 2 HTTP requests!).
+    mockMode = 'http-500';
+    const countBefore500 = receivedBodies.length;
+    const cap500Run = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--max-model-calls', '2',
+      '--snapshot', highUnknownSnapPath,
+      '--snapshot', ontoSnap,
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', join(work, 'http500-cache'),
+      '--declared-providers-json', providersPath,
+      '--provider-id', 'declared-mock-llm',
+      '--endpoint-url', mockEndpoint,
+    ]);
+    expect(cap500Run.status).toBe(1);
+    expect(receivedBodies.length - countBefore500).toBe(2);
+
+    // BF-6: Malformed judge detectedFalseBeliefs (string instead of array) fails closed!
+    mockMode = 'malformed-judge';
+    const malformedJudgeRun = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--enable-llm-judge',
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', join(work, 'bad-judge-cache'),
+      '--declared-providers-json', providersPath,
+      '--provider-id', 'declared-mock-llm',
+      '--endpoint-url', mockEndpoint,
+    ]);
+    expect(malformedJudgeRun.status).toBe(1);
+    mockMode = 'normal';
+
+    // False-belief LLM response fails closed (exit 1, falseBeliefCount >= 1).
+    emitFalseBelief = true;
+    const llmFail = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', join(work, 'llm-false-cache'),
+      '--declared-providers-json', providersPath,
+      '--provider-id', 'declared-mock-llm',
+      '--endpoint-url', mockEndpoint,
+      '--model', 'mock-reader-v1',
+    ]);
+    expect(llmFail.status).toBe(1);
+    const llmFailOut = JSON.parse(llmFail.stdout) as {
+      ok: boolean;
+      authorizesRelease: boolean;
+      satisfiesV0HumanWalkthroughGate: boolean;
+      subjects: Array<{ report: { falseBeliefCount: number; ok: boolean } }>;
+    };
+    expect(llmFailOut.ok).toBe(false);
+    expect(llmFailOut.authorizesRelease).toBe(false);
+    expect(llmFailOut.satisfiesV0HumanWalkthroughGate).toBe(false);
+    expect(llmFailOut.subjects[0]?.report.falseBeliefCount).toBeGreaterThanOrEqual(1);
+
+    // BF-7: Both direct symlinked cacheDir AND symlinked ancestor (<symlinkToOutside>/nested-sub) fail closed with ZERO files/dirs created outside!
+    const outsideDir = join(work, 'outside-cache');
+    mkdirSync(outsideDir, { recursive: true });
+    const symlinkCache = join(work, 'symlink-cache');
+    symlinkSync(outsideDir, symlinkCache);
+    const symRun = await runNodeCli([
+      benchScript,
+      '--mode', 'dry-run',
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', symlinkCache,
+    ]);
+    expect(symRun.status).toBe(1);
+    const nestedSymRun = await runNodeCli([
+      benchScript,
+      '--mode', 'dry-run',
+      '--snapshot', highUnknownSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', join(symlinkCache, 'nested-sub'),
+    ]);
+    expect(nestedSymRun.status).toBe(1);
+    expect(existsSync(join(outsideDir, 'nested-sub'))).toBe(false);
+
+    // BF-1: Programmatic cleanup on browser launch failure leaves ZERO leaked ephemeral state dirs, and captureScreenshots without snapshotPath fails closed!
+    const beforeStateDirs = new Set(readdirSync(tmpdir()).filter((d) => d.startsWith('syzygy-orrery-state-')));
+    await expect(
+      benchMod.captureBlindReaderScreenshots({
+        snapshotPath: highUnknownSnapPath,
+        cacheDir: join(work, 'fail-shot-cache'),
+        compositeKey: 'fail-k',
+        projectId: 'high-unknown-cli-fixture',
+        _findBrowserExecutableImpl: () => '/bin/true',
+        _launchBrowserImpl: async () => {
+          throw new Error('simulated browser launch crash');
+        },
+      }),
+    ).rejects.toThrow(/simulated browser launch crash/iu);
+    const leakedStateDirs = readdirSync(tmpdir()).filter(
+      (d) => d.startsWith('syzygy-orrery-state-') && !beforeStateDirs.has(d),
+    );
+    expect(leakedStateDirs).toEqual([]);
+
+    const missingPathShot = await benchMod.runComprehensionBenchmarkSubject({
+      snapshot: JSON.parse(readFileSync(highUnknownSnapPath, 'utf8')),
+      snapshotPath: null,
+      surfaceDigest: out1.surfaceDigest,
+      cacheDir: join(work, 'missing-path-shot-cache'),
+      mode: 'dry-run',
+      captureScreenshots: true,
+    });
+    expect(missingPathShot.ok).toBe(false);
+    expect(missingPathShot.error).toContain('snapshotPath');
   });
 });

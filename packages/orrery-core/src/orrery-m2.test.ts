@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { EXPLANATION_CLASSES, RENDERING_TIERS } from '@syzygy/cap1-core';
+import { EXPLANATION_CLASSES, RENDERING_TIERS, UNKNOWN_REASONS } from '@syzygy/cap1-core';
 import {
+  CANONICAL_RFC2_24_UNKNOWN_REASONS,
   CHANNEL_REGISTRY,
+  COMPREHENSION_BENCHMARK_VERSION,
   MAP_SNAPSHOT_SCHEMA,
   MAP_SURFACE_API_NAME,
+  MAX_BENCHMARK_MODEL_CALLS_CAP,
   RESERVED_ROLE_ENCODINGS,
   RFC2_18_CHAIN_VISUAL_SPECS,
   SEC5_WITHHELD_PLACEHOLDER,
@@ -12,6 +15,8 @@ import {
   auditLensChromaInvariance,
   auditProjectionLabels,
   auditRoleEncodingTable,
+  buildBenchmarkCacheKey,
+  buildBlindReaderPromptPacket,
   buildExplainThisEncoding,
   buildFreshnessOverlay,
   buildKernelWalkthroughExecutionRecord,
@@ -26,12 +31,16 @@ import {
   compileStory,
   composeProposalScenario,
   computeExcludedPathDigest,
+  computePresentationSurfaceDigest,
   computeViewTransition,
   detectUnclassifiableContent,
+  evaluateBenchmarkCacheGate,
   evaluateClassificationCoverage,
   evaluateInferredProviderAvailability,
   formatSealedSecretDisclosure,
+  generateComprehensionQuestionBank,
   generateLegend,
+  gradeComprehensionResponses,
   isInertChannel,
   projectApprovedIntentStates,
   projectCity,
@@ -47,6 +56,8 @@ import {
   validateWalkthroughReleaseGate,
   verifyGreyMapLegibility,
   wcagContrastRatio,
+  type BenchmarkCacheEntry,
+  type BlindReaderAnswer,
   type Cap1ChainState,
   type Cap1RenderingTier,
   type ChannelRegistryEntry,
@@ -1289,5 +1300,381 @@ describe('REQ-orrery-map-surface-009: Semantic zoom/LOD invariance, full RFC6-22
       tabularEquivalent: { columns: ['buildingId', 'epistemicLabel'], preservesEpistemicAndUnknown: true },
     });
     expect(badPromo.ok).toBe(false);
+  });
+
+  it('syzygy-ebpy.5: budgeted non-release comprehension benchmark generates deterministic banks, blind packets, fail-closed grading, [Inferred] judge tags, and surface-digest cache gates (0 LLM tokens)', () => {
+    // 1. Canonical RFC2-24 Unknown reason lock matches @syzygy/cap1-core verbatim (no invented 13th reason).
+    expect(CANONICAL_RFC2_24_UNKNOWN_REASONS).toEqual([...UNKNOWN_REASONS]);
+
+    // 2. Deterministic question-bank generation on both mapped and >=90% Unknown snapshots (zero tokens).
+    const mappedSnap = makeM2Snapshot();
+    const mappedProj = projectCity(mappedSnap, { viewId: 'home-capability', lensId: 'architecture' });
+    const bank1 = generateComprehensionQuestionBank(mappedSnap, mappedProj);
+    const bank2 = generateComprehensionQuestionBank(mappedSnap, mappedProj);
+    expect(bank1).toEqual(bank2);
+    expect(bank1.schemaVersion).toBe(COMPREHENSION_BENCHMARK_VERSION);
+    expect(bank1.nonReleaseEvaluation).toBe(true);
+    expect(bank1.authorizesRelease).toBe(false);
+    expect(bank1.satisfiesV0HumanWalkthroughGate).toBe(false);
+    expect(bank1.isHighUnknownSubject).toBe(false);
+    expect(bank1.questions.length).toBe(12);
+    expect(bank1.answerKey.length).toBe(12);
+
+    // High-Unknown (>=90%) superseded snapshot triggers high-Unknown flag + superseded freshness ground truth.
+    const highUnknownFiles = Array.from({ length: 10 }, (_, idx) => ({
+      id: `file:unk-${idx}`,
+      path: `src/unmapped_${idx}.ts`,
+      resourceKind: 'code' as const,
+      language: 'typescript',
+      lineCount: 40 + idx,
+      sizeBytes: 1200,
+      commitCount: 1,
+      lastCommitDaysAgo: 2,
+      hasPairedTest: false,
+      testFileCount: 0,
+      imports: [],
+      capabilityIds: [],
+      mappingSource: 'unmapped' as const,
+    }));
+    const highUnknownSnap = makeM2Snapshot({
+      projectId: 'proj-high-unknown',
+      projectName: 'High Unknown Fixture',
+      evaluation: {
+        snapshotRevision: 'rev-superseded-99',
+        capturedAt: '2026-12-10T00:00:00Z',
+        asOfInstant: '2026-12-10T00:00:00Z',
+        sourceLabel: 'high-unknown-fixture',
+        freshness: 'superseded',
+      },
+      capabilities: [],
+      files: highUnknownFiles,
+    });
+    const highUnknownProj = projectCity(highUnknownSnap, { viewId: 'home-capability', lensId: 'architecture' });
+    const highBank = generateComprehensionQuestionBank(highUnknownSnap, highUnknownProj);
+    expect(highBank.isHighUnknownSubject).toBe(true);
+    expect(highBank.unknownFraction).toBeGreaterThanOrEqual(0.9);
+    expect(highBank.answerKey.find((k) => k.questionId === 'q-unknown-fraction-band')?.expected).toBe('90-100%');
+    expect(highBank.answerKey.find((k) => k.questionId === 'q-snapshot-freshness-state')?.expected).toBe('superseded');
+    expect(highBank.answerKey.find((k) => k.questionId === 'q-dominant-unknown-reason')?.expected).toBe('missing-declaration');
+    // Tied dominant reasons on mappedSnap accept ANY tied maximum reason fairly (NB-4).
+    const mappedDomKey = bank1.answerKey.find((k) => k.questionId === 'q-dominant-unknown-reason')!;
+    expect(mappedDomKey.acceptedValues).toContain('challenge-suspended');
+    expect(mappedDomKey.acceptedValues).toContain('mapping-coverage-absent');
+
+    // BF-5: Snapshot with active + retired + unadopted capabilities counts ONLY active adopted capability districts!
+    const mixedCapsSnap = makeM2Snapshot({
+      capabilities: [
+        { id: 'cap-a', name: 'Active A', declaredBy: 'spec/a.md', adoptionRef: 'A-1' },
+        { id: 'cap-b', name: 'Active B', declaredBy: 'spec/b.md', adoptionRef: 'A-1' },
+        { id: 'cap-ret', name: 'Retired C', declaredBy: 'spec/c.md', lifecycle: 'retired' },
+        { id: 'cap-unad', name: 'Draft D', declaredBy: 'spec/d.md', adoptionState: 'unadopted-draft' },
+      ],
+      files: [],
+    });
+    const mixedProj = projectCity(mixedCapsSnap, { viewId: 'home-capability', lensId: 'architecture' });
+    const mixedBank = generateComprehensionQuestionBank(mixedCapsSnap, mixedProj);
+    const mixedPacket = buildBlindReaderPromptPacket(mixedBank, mixedProj);
+    expect(mixedBank.answerKey.find((k) => k.questionId === 'q-declared-cap-count')?.expected).toBe(2);
+    expect(mixedPacket.renderedCounts.declaredCapabilityDistricts).toBe(2);
+    // BF-5: 0-building + 2-vacant-capability snapshot is 100% Unknown (no 0% vs mapping-coverage-absent contradiction!).
+    expect(mixedBank.unknownFraction).toBe(1);
+    expect(mixedBank.answerKey.find((k) => k.questionId === 'q-unknown-fraction-band')?.expected).toBe('90-100%');
+    expect(mixedBank.answerKey.find((k) => k.questionId === 'q-dominant-unknown-reason')?.expected).toBe('mapping-coverage-absent');
+
+    // BF-5: Non-home analytical view stays 100% consistent between answer key and blind packet (0 === 0).
+    const locProj = projectCity(mappedSnap, { viewId: 'lines-of-code' });
+    const locBank = generateComprehensionQuestionBank(mappedSnap, locProj);
+    const locPacket = buildBlindReaderPromptPacket(locBank, locProj);
+    expect(locBank.answerKey.find((k) => k.questionId === 'q-declared-cap-count')?.expected).toBe(
+      locPacket.renderedCounts.declaredCapabilityDistricts,
+    );
+
+    // Snapshot / projection & bank / projection mismatches fail closed (BF-5).
+    expect(() => generateComprehensionQuestionBank(mappedSnap, highUnknownProj)).toThrow(/revision mismatch/iu);
+    expect(() => buildBlindReaderPromptPacket(bank1, locProj)).toThrow(/mismatch/iu);
+
+    // 3. Blind-reader packet omits source code, authoring context (0 RFC citations), and answer key; SEC-5 screens all fields; explicit marked truncation!
+    const secretNameSnap = makeM2Snapshot({
+      projectName: 'Secret ghp_1234567890abcdefghijklmnop Proj',
+      evaluation: highUnknownSnap.evaluation,
+      capabilities: [],
+      files: highUnknownFiles,
+    });
+    const secretNameProj = projectCity(secretNameSnap, { viewId: 'home-capability', lensId: 'architecture' });
+    const secretNameBank = generateComprehensionQuestionBank(secretNameSnap, secretNameProj);
+    const secretNamePacket = buildBlindReaderPromptPacket(
+      secretNameBank,
+      secretNameProj,
+      [{ label: 'ghp_1234567890abcdefghijklmnop.png', kind: 'screenshot-png', relativePath: 'home.png', sha256: 'a'.repeat(64) }],
+      3,
+    );
+    expect(JSON.stringify(secretNameBank)).not.toContain('ghp_1234567890abcdefghijklmnop');
+    expect(JSON.stringify(secretNamePacket)).not.toContain('ghp_1234567890abcdefghijklmnop');
+    expect(secretNamePacket.tabularTruncation).toEqual({
+      totalRowCount: 10,
+      returnedRowCount: 3,
+      truncated: true,
+      omittedRowCount: 7,
+    });
+    expect(secretNamePacket.tabularRows[0]?.unknownLabel).toBe('Unknown');
+    expect(secretNamePacket.hiddenItems).toEqual(secretNameProj.hiddenItems);
+
+    const packet = buildBlindReaderPromptPacket(highBank, highUnknownProj, [
+      { label: '3D PNG', kind: 'screenshot-png', relativePath: 'home.png', sha256: 'a'.repeat(64) },
+    ]);
+    expect(packet.containsSourceCode).toBe(false);
+    expect(packet.containsAuthoringContext).toBe(false);
+    expect(packet.containsAnswerKey).toBe(false);
+    expect(packet.nonReleaseEvaluation).toBe(true);
+    expect(packet.freshness).toBe('superseded');
+    expect(packet.renderedCounts.unmappedCodeBuildings).toBe(10);
+    expect(packet.roleLegendSummary.length).toBe(RESERVED_ROLE_ENCODINGS.length);
+    const packetJson = JSON.stringify(packet);
+    expect(packetJson).not.toContain('answerKey');
+    expect(packetJson).not.toContain('groundingBasis');
+    // BF-5: No internal RFC/VIS/SEC clause citations leaked in legendSummary or roleLegendSummary!
+    expect(JSON.stringify(packet.legendSummary)).not.toMatch(/\b(?:RFC\d+-\d+|VIS-\d+|SEC-\d+)\b/u);
+    expect(JSON.stringify(packet.roleLegendSummary)).not.toMatch(/\b(?:RFC\d+-\d+|VIS-\d+|SEC-\d+)\b/u);
+
+    // 4. Mechanical grader passes exact honest answers and NEVER sets authorizesRelease or human walkthrough gate.
+    const perfectResponses: BlindReaderAnswer[] = highBank.answerKey.map((k) => ({
+      questionId: k.questionId,
+      answer: k.expected,
+      explanation: 'Observed from rendered legend and tabular view.',
+    }));
+    const passReport = gradeComprehensionResponses(highBank, perfectResponses);
+    expect(passReport.ok).toBe(true);
+    expect(passReport.passed).toBe(true);
+    expect(passReport.scoreRatio).toBe(1);
+    expect(passReport.falseBeliefCount).toBe(0);
+    expect(passReport.nonReleaseEvaluation).toBe(true);
+    expect(passReport.authorizesRelease).toBe(false);
+    expect(passReport.satisfiesV0HumanWalkthroughGate).toBe(false);
+    expect(passReport.mechanicalGradeEpistemicLabel).toBe('observed');
+
+    // 5. Fails closed on EVERY false-belief trap individually!
+    const trapQuestions = highBank.questions.filter((q) => q.isFalseBeliefTrap);
+    expect(trapQuestions.length).toBeGreaterThanOrEqual(8);
+    for (const trap of trapQuestions) {
+      const key = highBank.answerKey.find((k) => k.questionId === trap.id)!;
+      const wrongAnswer =
+        trap.answerKind === 'boolean'
+          ? !Boolean(key.expected)
+          : trap.answerKind === 'integer'
+            ? Number(key.expected) + 1
+            : trap.choices?.find((c) => c !== key.expected) ?? 'wrong-choice';
+      const mutated = perfectResponses.map((r) => (r.questionId === trap.id ? { ...r, answer: wrongAnswer } : r));
+      const trapReport = gradeComprehensionResponses(highBank, mutated);
+      expect(trapReport.ok, `Trap ${trap.id} must fail closed`).toBe(false);
+      expect(trapReport.passed, `Trap ${trap.id} must not pass`).toBe(false);
+      expect(trapReport.falseBeliefCount).toBeGreaterThanOrEqual(1);
+      expect(trapReport.authorizesRelease).toBe(false);
+      expect(trapReport.satisfiesV0HumanWalkthroughGate).toBe(false);
+    }
+
+    // 6. JS empty-string / boolean-to-zero coercion guard + duplicates + unrecognized IDs + empty bank + BF-2 SEC-5 & non-string safety!
+    const emptyStringOnZero = perfectResponses.map((r) =>
+      r.questionId === 'q-declared-cap-count' ? { ...r, answer: '' } : r,
+    );
+    expect(gradeComprehensionResponses(highBank, emptyStringOnZero).results.find((r) => r.questionId === 'q-declared-cap-count')?.passed).toBe(false);
+    const boolFalseOnZero = perfectResponses.map((r) =>
+      r.questionId === 'q-vacant-spec-count' ? { ...r, answer: false } : r,
+    );
+    expect(gradeComprehensionResponses(highBank, boolFalseOnZero).results.find((r) => r.questionId === 'q-vacant-spec-count')?.passed).toBe(false);
+    const dupReport = gradeComprehensionResponses(highBank, [...perfectResponses, perfectResponses[0]!]);
+    expect(dupReport.ok).toBe(false);
+    expect(dupReport.failures.some((f) => f.includes('Duplicate reader response'))).toBe(true);
+    const unknownIdReport = gradeComprehensionResponses(highBank, [...perfectResponses, { questionId: 'q-bogus', answer: 1 }]);
+    expect(unknownIdReport.ok).toBe(false);
+    expect(unknownIdReport.failures.some((f) => f.includes('Unrecognized reader response'))).toBe(true);
+    const emptyBankReport = gradeComprehensionResponses({ ...highBank, questions: [], answerKey: [] }, [], { minAccuracyBar: 0 });
+    expect(emptyBankReport.ok).toBe(false);
+
+    // BF-2: Secret in resp.answer, secret in questionId, and non-string explanation NEVER leak or throw TypeError!
+    const secretInAnswer = gradeComprehensionResponses(
+      highBank,
+      perfectResponses.map((r) =>
+        r.questionId === 'q-unknown-fraction-band' ? { ...r, answer: 'ghp_1234567890abcdefghijklmnop' } : r,
+      ),
+    );
+    expect(secretInAnswer.ok).toBe(false);
+    expect(JSON.stringify(secretInAnswer)).not.toContain('ghp_1234567890abcdefghijklmnop');
+    expect(secretInAnswer.results.find((r) => r.questionId === 'q-unknown-fraction-band')?.observed).toBe(SEC5_WITHHELD_PLACEHOLDER);
+
+    const secretInQid = gradeComprehensionResponses(highBank, [
+      ...perfectResponses,
+      { questionId: 'ghp_1234567890abcdefghijklmnop', answer: 1 },
+    ]);
+    expect(secretInQid.ok).toBe(false);
+    expect(JSON.stringify(secretInQid)).not.toContain('ghp_1234567890abcdefghijklmnop');
+
+    const nonStringExpl = gradeComprehensionResponses(
+      highBank,
+      perfectResponses.map((r, i) =>
+        i === 0 ? ({ ...r, explanation: ['array', 'not', 'string'] } as unknown as BlindReaderAnswer) : r,
+      ),
+    );
+    expect(nonStringExpl.ok).toBe(false);
+    expect(nonStringExpl.failures.some((f) => f.includes('Malformed non-string reader explanation'))).toBe(true);
+
+    const sec5ReaderReport = gradeComprehensionResponses(
+      highBank,
+      perfectResponses.map((r, i) => (i === 0 ? { ...r, explanation: 'Token ghp_1234567890abcdefghijklmnop leaked' } : r)),
+    );
+    expect(sec5ReaderReport.ok).toBe(false);
+    expect(sec5ReaderReport.failures.some((f) => f.includes('SEC-5 fail-closed'))).toBe(true);
+
+    // 7. Optional LLM judge is strictly tagged [Inferred], never Observed/release-authorizing, and fails closed on false beliefs, secrets, or malformed types.
+    const withCleanJudge = gradeComprehensionResponses(highBank, perfectResponses, {
+      llmJudgeAssessment: {
+        judgeModel: 'mock-judge-v1',
+        declaredProviderId: 'declared-local-llm',
+        summary: 'Explanations consistently distinguish Unknown from Observed.',
+        detectedFalseBeliefs: [],
+        evaluatedAt: '2026-12-15T12:00:00Z',
+      },
+    });
+    expect(withCleanJudge.ok).toBe(true);
+    expect(withCleanJudge.llmJudgeAssessment).toMatchObject({
+      epistemicLabel: 'inferred',
+      epistemicTag: '[Inferred]',
+      renderedAsProjectObservedEvidence: false,
+      authorizesRelease: false,
+      satisfiesV0HumanWalkthroughGate: false,
+    });
+    expect(withCleanJudge.llmJudgeAssessment?.summary.startsWith('[Inferred] ')).toBe(true);
+
+    const withJudgeFalseBelief = gradeComprehensionResponses(highBank, perfectResponses, {
+      llmJudgeAssessment: {
+        judgeModel: 'mock-judge-v1',
+        declaredProviderId: 'declared-local-llm',
+        summary: 'Reader explanation claimed wireframes were deployed code.',
+        detectedFalseBeliefs: ['Conflated speculative wireframe with observed module'],
+        evaluatedAt: '2026-12-15T12:00:00Z',
+      },
+    });
+    expect(withJudgeFalseBelief.ok).toBe(false);
+    expect(withJudgeFalseBelief.falseBeliefCount).toBe(1);
+    expect(withJudgeFalseBelief.falseBeliefs[0]).toContain('[llm-judge][Inferred]');
+
+    const withJudgeSecret = gradeComprehensionResponses(highBank, perfectResponses, {
+      llmJudgeAssessment: {
+        judgeModel: 'ghp_1234567890abcdefghijklmnop',
+        declaredProviderId: 'declared-local-llm',
+        summary: 'Leaked ghp_1234567890abcdefghijklmnop',
+        detectedFalseBeliefs: [],
+        evaluatedAt: '2026-12-15T12:00:00Z',
+      },
+    });
+    expect(withJudgeSecret.ok).toBe(false);
+    expect(withJudgeSecret.llmJudgeAssessment?.summary).toBe(`[Inferred] ${SEC5_WITHHELD_PLACEHOLDER}`);
+    expect(JSON.stringify(withJudgeSecret)).not.toContain('ghp_1234567890abcdefghijklmnop');
+
+    // 8. Presentation surface-digest cache gate + hard budget cap (<= 4 calls) + BF-4 cross-profile & forged cache rejection!
+    const d1 = computePresentationSurfaceDigest([
+      { path: 'b.ts', content: 'beta' },
+      { path: 'a.ts', content: 'alpha' },
+    ]);
+    const d2 = computePresentationSurfaceDigest([
+      { path: 'a.ts', content: 'alpha' },
+      { path: 'b.ts', content: 'beta' },
+    ]);
+    const d3 = computePresentationSurfaceDigest([
+      { path: 'a.ts', content: 'alpha!' },
+      { path: 'b.ts', content: 'beta' },
+    ]);
+    expect(d1).toBe(d2);
+    expect(d3).not.toBe(d1);
+
+    const cacheKey = buildBenchmarkCacheKey({
+      surfaceDigest: d1,
+      snapshotRevision: highBank.snapshotRevision,
+      projectId: highBank.projectId,
+      questionBankDigest: highBank.questionBankDigest,
+      projectionDigest: highUnknownProj.projectionDigest,
+      executionProfile: 'mode=llm;judge=true;shots=false;provider=p1;model=m1',
+    });
+    const dryRunKey = buildBenchmarkCacheKey({
+      surfaceDigest: d1,
+      snapshotRevision: highBank.snapshotRevision,
+      projectId: highBank.projectId,
+      questionBankDigest: highBank.questionBankDigest,
+      projectionDigest: highUnknownProj.projectionDigest,
+      executionProfile: 'mode=dry-run;judge=false;shots=false',
+    });
+    expect(dryRunKey.compositeKey).not.toBe(cacheKey.compositeKey);
+
+    const validEntry: BenchmarkCacheEntry = {
+      key: cacheKey,
+      recordedAt: '2026-12-15T12:00:00Z',
+      modelCallsUsed: 2,
+      report: withCleanJudge,
+    };
+    const hitGate = evaluateBenchmarkCacheGate({ key: cacheKey, cachedEntry: validEntry });
+    expect(hitGate.ok).toBe(true);
+    expect(hitGate.cacheHit).toBe(true);
+    expect(hitGate.shouldRun).toBe(false);
+    if (hitGate.ok && !hitGate.shouldRun) {
+      expect(hitGate.modelCallsBudget).toBe(0);
+    }
+
+    const forceGate = evaluateBenchmarkCacheGate({ key: cacheKey, cachedEntry: validEntry, force: true, maxModelCalls: 2 });
+    expect(forceGate.ok).toBe(true);
+    expect(forceGate.cacheHit).toBe(false);
+    expect(forceGate.shouldRun).toBe(true);
+
+    const changedSurfaceKey = buildBenchmarkCacheKey({
+      surfaceDigest: d3,
+      snapshotRevision: highBank.snapshotRevision,
+      projectId: highBank.projectId,
+      questionBankDigest: highBank.questionBankDigest,
+      projectionDigest: highUnknownProj.projectionDigest,
+      executionProfile: cacheKey.executionProfile,
+    });
+    const missGate = evaluateBenchmarkCacheGate({ key: changedSurfaceKey, cachedEntry: validEntry });
+    expect(missGate.ok).toBe(true);
+    expect(missGate.cacheHit).toBe(false);
+    expect(missGate.shouldRun).toBe(true);
+
+    // BF-4: Tampered cache entries (forged release auth, forged llmJudgeAssessment, secret in cache, modelCallsUsed > 4, ok/falseBelief mismatch) ALL rejected!
+    const forgedCandidates = [
+      { ...validEntry, report: { ...validEntry.report, authorizesRelease: true } },
+      { ...validEntry, modelCallsUsed: 999 },
+      { ...validEntry, report: { ...validEntry.report, falseBeliefCount: 5, ok: true, passed: true } },
+      {
+        ...validEntry,
+        report: {
+          ...validEntry.report,
+          llmJudgeAssessment: {
+            ...withCleanJudge.llmJudgeAssessment!,
+            epistemicLabel: 'observed',
+            renderedAsProjectObservedEvidence: true,
+            authorizesRelease: true,
+            satisfiesV0HumanWalkthroughGate: true,
+          },
+        },
+      },
+      {
+        ...validEntry,
+        report: {
+          ...validEntry.report,
+          llmJudgeAssessment: {
+            ...withCleanJudge.llmJudgeAssessment!,
+            summary: '[Inferred] ghp_1234567890abcdefghijklmnop',
+          },
+        },
+      },
+    ] as unknown as BenchmarkCacheEntry[];
+    for (const forged of forgedCandidates) {
+      const gateRes = evaluateBenchmarkCacheGate({ key: cacheKey, cachedEntry: forged });
+      expect(gateRes.ok).toBe(true);
+      expect(gateRes.cacheHit).toBe(false);
+      expect(gateRes.shouldRun).toBe(true);
+    }
+
+    // Budget cap fail-closed (> 4, < 0, non-integer).
+    expect(evaluateBenchmarkCacheGate({ key: cacheKey, maxModelCalls: MAX_BENCHMARK_MODEL_CALLS_CAP + 1 }).ok).toBe(false);
+    expect(evaluateBenchmarkCacheGate({ key: cacheKey, maxModelCalls: -1 }).ok).toBe(false);
+    expect(evaluateBenchmarkCacheGate({ key: cacheKey, maxModelCalls: 2.5 }).ok).toBe(false);
   });
 });
