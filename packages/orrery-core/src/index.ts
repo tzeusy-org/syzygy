@@ -22,3 +22,4 @@ export * from './classifier.js';
 export * from './history-diff.js';
 export * from './narrowing.js';
 export * from './release-gates.js';
+export * from './observer-classify.js';

@@ -316,9 +316,28 @@ async function main() {
     });
 
     await page.setViewport(1440, 900);
-    // Establish authenticated HttpOnly browser session via owner-attended launch URL (RFC5-4)!
-    await page.navigate(`${baseUrl}/?bootstrap=${server.bootstrapToken}`);
-    await sleep(700);
+    // Verify query-string ?bootstrap= is refused fail-closed (400, RFC5-4) and establish
+    // the HttpOnly browser session via the owner-attended POST /api/auth/session UI form!
+    const queryBootstrapRefused = await fetch(`${baseUrl}/?bootstrap=${encodeURIComponent(server.bootstrapToken)}`, { redirect: 'manual' });
+    assert.equal(queryBootstrapRefused.status, 400, 'GET /?bootstrap= must be refused 400');
+    assert.equal(queryBootstrapRefused.headers.get('set-cookie'), null, 'GET /?bootstrap= must never mint a cookie');
+
+    await page.navigate(`${baseUrl}/`);
+    await sleep(400);
+    // Expected pre-login probe `GET /api/auth/session` returns 401 before the owner signs in;
+    // ensure no JS runtime exceptions occurred during shell render, then clear the expected 401 network log.
+    const preAuthRuntimeErrors = consoleErrors.filter((e) => !e.includes('status of 401'));
+    assert.equal(preAuthRuntimeErrors.length, 0, `Unexpected pre-auth errors: ${preAuthRuntimeErrors.join('\n')}`);
+    consoleErrors.length = 0;
+
+    await page.evaluate(`(() => {
+      const input = document.getElementById('auth-bootstrap-input');
+      const form = document.getElementById('auth-bootstrap-form');
+      if (!input || !form) throw new Error('Expected #auth-bootstrap-form on unauthenticated shell');
+      input.value = ${JSON.stringify(server.bootstrapToken)};
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    })()`);
+    await sleep(800);
 
     const snapShot = async (name, width = 1440, height = 900) => {
       const png = await page.screenshot({ x: 0, y: 0, width, height });

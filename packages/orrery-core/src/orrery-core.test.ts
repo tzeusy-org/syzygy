@@ -4,13 +4,18 @@ import {
   applyDeterministicClassifier,
   captureLayoutBaseline,
   captureTimelapseGridLock,
+  classifyObservedFileRole,
   compileProposedWork,
   compileStory,
   computeExcludedPathDigest,
   computeViewTransition,
+  deriveObservedCrateOrGroup,
   evaluateClassificationCoverage,
   generateLegend,
+  isIgnoredObserverPath,
+  languageForObservedPath,
   matchPathGlob,
+  parseRustSourceLocation,
   parseSourceRef,
   parseStoryShorthand,
   projectCity,
@@ -19,6 +24,7 @@ import {
   sha256Hex,
   validateDomainClassifierSpec,
   validateProposedWorkInput,
+  vaultGroupForObservedPath,
   type OrrerySnapshot,
 } from './index.js';
 
@@ -734,5 +740,61 @@ describe('@syzygy/orrery-core pure invariants', () => {
     expect(exactFileHeavy.ok).toBe(true);
     if (!exactFileHeavy.ok) return;
     expect(exactFileHeavy.warnings.some((w) => w.includes('exact single-file rules'))).toBe(true);
+  });
+
+  it('classifies repo-agnostic file roles, groups, vaults, and Rust locations without silently dropping non-ontological code (syzygy-ebpy.1)', () => {
+    // Ontological layout preserved
+    expect(classifyObservedFileRole('openspec/specs/graph-commit/spec.md')).toBe('spec');
+    expect(classifyObservedFileRole('ontology/notes/core.ttl')).toBe('ontology');
+    expect(classifyObservedFileRole('core/engine/src/commit.rs')).toBe('code');
+    expect(classifyObservedFileRole('core/engine/tests/commit.rs')).toBe('test');
+    expect(classifyObservedFileRole('core/engine/examples/admission_bench.rs')).toBe('test');
+    expect(classifyObservedFileRole('frontend/src/App.tsx')).toBe('code');
+    expect(classifyObservedFileRole('frontend/test/app.test.ts')).toBe('test');
+    expect(classifyObservedFileRole('tools/check-spec')).toBe('code');
+    expect(classifyObservedFileRole('README.md')).toBe('doc');
+    expect(vaultGroupForObservedPath('core/registry/index/crate.txt')?.id).toBe('vault:cargo-registry');
+    expect(classifyObservedFileRole('core/registry/index/crate.txt')).toBeNull();
+
+    // Non-ontological Rust (tze-hud style: crates/, app/, examples/) & Python/TS (butlers style: src/, roster/, alembic/, tests/)
+    expect(classifyObservedFileRole('crates/hud-core/src/render.rs')).toBe('code');
+    expect(classifyObservedFileRole('app/desktop/src/main.rs')).toBe('code');
+    expect(classifyObservedFileRole('examples/minimal_demo.rs')).toBe('code');
+    expect(classifyObservedFileRole('src/butlers/daemon.py')).toBe('code');
+    expect(classifyObservedFileRole('roster/health/tools.py')).toBe('code');
+    expect(classifyObservedFileRole('roster/health/tests/test_tools.py')).toBe('test');
+    expect(classifyObservedFileRole('tests/test_daemon.py')).toBe('test');
+    expect(classifyObservedFileRole('tests/conftest.py')).toBe('test');
+    expect(classifyObservedFileRole('cmd/server/main.go')).toBe('code');
+    expect(classifyObservedFileRole('cmd/server/main_test.go')).toBe('test');
+    expect(classifyObservedFileRole('scripts/deploy.sh')).toBe('code');
+    expect(classifyObservedFileRole('docs/architecture.md')).toBe('doc');
+
+    // Ignored harness dot-dirs, build outputs, traversal, and openspec/changes proposals stay null
+    expect(isIgnoredObserverPath('.claude/skills/foo/script.py')).toBe(true);
+    expect(classifyObservedFileRole('.claude/skills/foo/script.py')).toBeNull();
+    expect(classifyObservedFileRole('.github/workflows/ci.yml')).toBeNull();
+    expect(classifyObservedFileRole('node_modules/pkg/index.js')).toBeNull();
+    expect(classifyObservedFileRole('../escape.rs')).toBeNull();
+    expect(classifyObservedFileRole('openspec/changes/foo/proposal.md')).toBeNull();
+
+    // Language, crate/group, and Rust source location helpers
+    expect(languageForObservedPath('cmd/server/main.go')).toBe('go');
+    expect(languageForObservedPath('scripts/run')).toBe('shell');
+    expect(deriveObservedCrateOrGroup('crates/hud-core/src/render.rs')).toBe('crates/hud-core');
+    expect(deriveObservedCrateOrGroup('roster/health/tools.py')).toBe('roster/health');
+    expect(deriveObservedCrateOrGroup('src/butlers/daemon.py')).toBe('src/butlers');
+    expect(parseRustSourceLocation('crates/hud-core/src/ui/panel.rs')).toEqual({
+      crateDir: 'crates/hud-core',
+      crateKey: 'hud-core',
+      srcDir: 'crates/hud-core/src',
+      relInsideSrc: 'ui/panel.rs',
+    });
+    expect(parseRustSourceLocation('src/lib.rs')).toEqual({
+      crateDir: '',
+      crateKey: '(root)',
+      srcDir: 'src',
+      relInsideSrc: 'lib.rs',
+    });
   });
 });

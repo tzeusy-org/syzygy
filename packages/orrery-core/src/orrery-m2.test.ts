@@ -14,6 +14,7 @@ import {
   auditRoleEncodingTable,
   buildExplainThisEncoding,
   buildFreshnessOverlay,
+  buildKernelWalkthroughExecutionRecord,
   buildSceneEvaluationHeader,
   buildSemanticZoomAggregate,
   buildWhyThisAnswerDrawer,
@@ -819,14 +820,36 @@ describe('REQ-orrery-map-surface-009: Semantic zoom/LOD invariance, full RFC6-22
     expect(legibility.blockedByClassificationBar).toBe(false);
     expect(legibility.wcagContrastRatio).toBeGreaterThanOrEqual(4.5);
 
-    const validRecord = {
+    const builtRecord = buildKernelWalkthroughExecutionRecord({
       recordId: 'rec-wt-01',
       artifactPath: 'records/walkthrough-01.json',
-      producer: 'kernel-recorded' as const,
+      project: 'proj-m2-grey',
+      surface: 'map-3d+tabular',
+      participants: [
+        { id: 'guest:reader-1', role: 'reader', familiarity: 'new-to-project' },
+        { id: 'owner:tze', role: 'judge', familiarity: 'familiar' },
+      ],
+      captureSubmissionIds: ['cap-wt-01'],
       evaluatedSnapshotRevision: 'rev-m2-001',
+      evaluationAsOfInstant: '2026-12-15T11:30:00Z',
+      layoutVersion: 'home-v1',
+      layoutBaselineDigest: 'sha256:baseline-m2-001',
+      scenarioContext: 'base',
+      lens: 'architecture',
+      declaredFilterNarrowingScope: 'none (full home geography)',
       unknownFraction: 0.9,
-      readerFalseBeliefsSupportedByMap: [] as string[],
+      readerFalseBeliefsSupportedByMap: [],
       recordedAt: '2026-12-15T12:00:00Z',
+    });
+    expect(builtRecord.ok).toBe(true);
+    if (!builtRecord.ok) return;
+    const validRecord = builtRecord.record;
+    const secondRecord = {
+      ...validRecord,
+      recordId: 'rec-wt-02',
+      artifactPath: 'records/walkthrough-02.json',
+      project: 'ontological',
+      unknownFraction: 0.02,
     };
     const validDecision = {
       judgmentId: 'dec-wt-01',
@@ -834,45 +857,117 @@ describe('REQ-orrery-map-surface-009: Semantic zoom/LOD invariance, full RFC6-22
       verdict: 'pass' as const,
       attributedJudge: 'owner:tze',
       rationale: 'Reader correctly identified 90% Unknown fraction and resolution routes with zero false beliefs.',
-      executionRecordRef: 'rec-wt-01',
+      executionRecordRefs: ['rec-wt-01'],
+      scope: 'V0 proving-ground comprehension walkthrough',
+      instant: '2026-12-15T12:15:00Z',
       renderedAsProjectObservedEvidence: false as const,
     };
+    const verifiedOwners = ['owner:tze'];
+
+    // SEC-5 fail-closed check in buildKernelWalkthroughExecutionRecord (including revision & baseline digest)
+    expect(
+      buildKernelWalkthroughExecutionRecord({
+        ...validRecord,
+        declaredFilterNarrowingScope: 'filter ghp_1234567890abcdefghijklmnop',
+      }).ok,
+    ).toBe(false);
+    expect(
+      buildKernelWalkthroughExecutionRecord({
+        ...validRecord,
+        evaluatedSnapshotRevision: 'ghp_1234567890abcdefghijklmnop',
+      }).ok,
+    ).toBe(false);
+    expect(
+      buildKernelWalkthroughExecutionRecord({
+        ...validRecord,
+        layoutBaselineDigest: 'ghp_1234567890abcdefghijklmnop',
+      }).ok,
+    ).toBe(false);
+
+    // Invalid runtime verdict & non-array readerFalseBeliefsSupportedByMap fail closed as `verdict-unlawful`!
+    expect(
+      validateWalkthroughReleaseGate({
+        executionRecords: [validRecord],
+        judgment: { ...validDecision, verdict: 'waived' as unknown as 'pass' },
+        verifiedOwnerPrincipals: verifiedOwners,
+      }),
+    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false, authorizesRelease: false });
+    expect(
+      validateWalkthroughReleaseGate({
+        executionRecords: [{ ...validRecord, readerFalseBeliefsSupportedByMap: null as unknown as string[] }],
+        judgment: validDecision,
+        verifiedOwnerPrincipals: verifiedOwners,
+      }),
+    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false, authorizesRelease: false });
 
     // (a) False reader belief supported by the map fails release-blocking trust floor!
     expect(
       validateWalkthroughReleaseGate({
-        executionRecord: { ...validRecord, readerFalseBeliefsSupportedByMap: ['Reader believed unmapped code was tested green'] },
+        executionRecords: [{ ...validRecord, readerFalseBeliefsSupportedByMap: ['Reader believed unmapped code was tested green'] }],
         judgment: validDecision,
+        verifiedOwnerPrincipals: verifiedOwners,
       }),
     ).toMatchObject({ ok: false, status: 'trust-floor-failed', gateCleared: false, authorizesRelease: false });
 
-    // (b) Missing attributed judge, rationale, or execution record fails closed as `verdict-unlawful`!
+    // (b) Missing attributed judge, unverified self-asserted owner, missing RFC9-45 item 1/2 fields, or bad home fail closed as `verdict-unlawful`!
     expect(
       validateWalkthroughReleaseGate({
-        executionRecord: validRecord,
+        executionRecords: [validRecord],
         judgment: { ...validDecision, attributedJudge: '   ' },
+        verifiedOwnerPrincipals: verifiedOwners,
       }),
-    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false });
+    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false, authorizesRelease: false });
     expect(
       validateWalkthroughReleaseGate({
-        executionRecord: null,
+        executionRecords: [validRecord],
         judgment: validDecision,
+        verifiedOwnerPrincipals: [], // self-asserted `owner:tze` prefix MUST NOT bypass verification!
       }),
-    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false });
+    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false, authorizesRelease: false });
     expect(
       validateWalkthroughReleaseGate({
-        executionRecord: { ...validRecord, artifactPath: 'decisions/wrong-home.json' },
+        executionRecords: [],
         judgment: validDecision,
+        verifiedOwnerPrincipals: verifiedOwners,
       }),
-    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false });
+    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false, authorizesRelease: false });
+    expect(
+      validateWalkthroughReleaseGate({
+        executionRecords: [{ ...validRecord, artifactPath: 'decisions/wrong-home.json' }],
+        judgment: validDecision,
+        verifiedOwnerPrincipals: verifiedOwners,
+      }),
+    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false, authorizesRelease: false });
+    expect(
+      validateWalkthroughReleaseGate({
+        executionRecords: [{ ...validRecord, participants: [] }],
+        judgment: validDecision,
+        verifiedOwnerPrincipals: verifiedOwners,
+      }),
+    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false, authorizesRelease: false });
+    expect(
+      validateWalkthroughReleaseGate({
+        executionRecords: [validRecord],
+        judgment: { ...validDecision, scope: '   ' },
+        verifiedOwnerPrincipals: verifiedOwners,
+      }),
+    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false, authorizesRelease: false });
+    expect(
+      validateWalkthroughReleaseGate({
+        executionRecords: [validRecord],
+        judgment: { ...validDecision, instant: 'not-an-iso-timestamp' },
+        verifiedOwnerPrincipals: verifiedOwners,
+      }),
+    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false, authorizesRelease: false });
 
-    // (c) Lawful pass clears gate WITHOUT self-authorizing release absent owner VIS-4 Class-4 policy in `policies/`.
-    const clearedNoRelease = validateWalkthroughReleaseGate({
-      executionRecord: validRecord,
-      judgment: validDecision,
+    // (c) Multi-record two-subject walkthrough passes AND clearing gate NEVER sets authorizesRelease=true (RFC9-45:276, NG-10)!
+    const clearedTwoSubject = validateWalkthroughReleaseGate({
+      executionRecords: [validRecord, secondRecord],
+      judgment: { ...validDecision, executionRecordRefs: ['rec-wt-01', 'rec-wt-02'] },
       releasePolicy: null,
+      verifiedOwnerPrincipals: verifiedOwners,
     });
-    expect(clearedNoRelease).toMatchObject({
+    expect(clearedTwoSubject).toMatchObject({
       ok: true,
       status: 'gate-cleared',
       gateCleared: true,
@@ -880,18 +975,43 @@ describe('REQ-orrery-map-surface-009: Semantic zoom/LOD invariance, full RFC6-22
       renderedAsProjectObservedEvidence: false,
     });
 
-    // With explicit owner VIS-4 Class-4 release policy in `policies/`:
+    // Unreferenced extra execution record fails closed
+    expect(
+      validateWalkthroughReleaseGate({
+        executionRecords: [validRecord, secondRecord],
+        judgment: validDecision,
+        verifiedOwnerPrincipals: verifiedOwners,
+      }),
+    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false, authorizesRelease: false });
+
+    // Even with a verified owner release policy in `policies/`, clearing the walkthrough gate NEVER authorizes release (`authorizesRelease: false`).
     const clearedWithPolicy = validateWalkthroughReleaseGate({
-      executionRecord: validRecord,
+      executionRecords: [validRecord],
       judgment: validDecision,
       releasePolicy: {
         policyId: 'pol-rel-v0',
         artifactPath: 'policies/release-v0.md',
-        ownerAuthorizedRelease: true,
         ownerAdoptionRef: 'OWNER-REL-01',
       },
+      verifiedOwnerPrincipals: verifiedOwners,
+      verifiedOwnerAdoptionRefs: ['OWNER-REL-01'],
     });
-    expect(clearedWithPolicy).toMatchObject({ ok: true, gateCleared: true, authorizesRelease: true });
+    expect(clearedWithPolicy).toMatchObject({ ok: true, gateCleared: true, authorizesRelease: false });
+
+    // Unverified policy ownerAdoptionRef fails closed!
+    expect(
+      validateWalkthroughReleaseGate({
+        executionRecords: [validRecord],
+        judgment: validDecision,
+        releasePolicy: {
+          policyId: 'pol-rel-v0',
+          artifactPath: 'policies/release-v0.md',
+          ownerAdoptionRef: 'UNVERIFIED-REF',
+        },
+        verifiedOwnerPrincipals: verifiedOwners,
+        verifiedOwnerAdoptionRefs: ['OWNER-REL-01'],
+      }),
+    ).toMatchObject({ ok: false, status: 'verdict-unlawful', gateCleared: false, authorizesRelease: false });
   });
 
   it('Verification Rule #6 mutation & M2 adversarial-review regression suite (MF #1..10 & Notes #1..6)', () => {
@@ -1030,7 +1150,17 @@ describe('REQ-orrery-map-surface-009: Semantic zoom/LOD invariance, full RFC6-22
       recordId: 'rec-wt-m6',
       artifactPath: 'records/wt.json',
       producer: 'kernel-recorded' as const,
+      project: 'proj-m2',
+      surface: 'map-3d+tabular',
+      participants: [{ id: 'guest:r1', role: 'reader' as const, familiarity: 'new-to-project' as const }],
+      captureSubmissionIds: ['cap-m6'],
       evaluatedSnapshotRevision: 'rev-m2-001',
+      evaluationAsOfInstant: '2026-12-15T11:30:00Z',
+      layoutVersion: 'home-v1',
+      layoutBaselineDigest: 'sha256:base-m6',
+      scenarioContext: 'base' as const,
+      lens: 'architecture',
+      declaredFilterNarrowingScope: 'none (full home geography)',
       unknownFraction: 0.9,
       readerFalseBeliefsSupportedByMap: [] as string[],
       recordedAt: '2026-12-15T12:00:00Z',
@@ -1041,28 +1171,32 @@ describe('REQ-orrery-map-surface-009: Semantic zoom/LOD invariance, full RFC6-22
       verdict: 'pass' as const,
       attributedJudge: 'owner:tze',
       rationale: 'Clear grey map.',
-      executionRecordRef: 'rec-wt-m6',
+      executionRecordRefs: ['rec-wt-m6'],
+      scope: 'V0 M6 regression check',
+      instant: '2026-12-15T12:05:00Z',
       renderedAsProjectObservedEvidence: false as const,
     };
-    // Path traversal, non-owner judge without policy, self-supersession & superseded judgment MUST fail closed!
-    expect(validateWalkthroughReleaseGate({ executionRecord: { ...baseRec, artifactPath: 'records/../decisions/evil.json' }, judgment: baseDec }).status).toBe('verdict-unlawful');
-    expect(validateWalkthroughReleaseGate({ executionRecord: { ...baseRec, artifactPath: 'records/' }, judgment: baseDec }).status).toBe('verdict-unlawful');
-    expect(validateWalkthroughReleaseGate({ executionRecord: baseRec, judgment: { ...baseDec, attributedJudge: 'agent:bot' } }).status).toBe('verdict-unlawful');
+    const m6Owners = ['owner:tze'];
+    // Path traversal, non-owner judge without policy, unverified policy ref, self-supersession & superseded judgment MUST fail closed!
+    expect(validateWalkthroughReleaseGate({ executionRecords: [{ ...baseRec, artifactPath: 'records/../decisions/evil.json' }], judgment: baseDec, verifiedOwnerPrincipals: m6Owners }).status).toBe('verdict-unlawful');
+    expect(validateWalkthroughReleaseGate({ executionRecords: [{ ...baseRec, artifactPath: 'records/' }], judgment: baseDec, verifiedOwnerPrincipals: m6Owners }).status).toBe('verdict-unlawful');
+    expect(validateWalkthroughReleaseGate({ executionRecords: [baseRec], judgment: { ...baseDec, attributedJudge: 'agent:bot' }, verifiedOwnerPrincipals: m6Owners }).status).toBe('verdict-unlawful');
     expect(
       validateWalkthroughReleaseGate({
-        executionRecord: baseRec,
+        executionRecords: [baseRec],
         judgment: { ...baseDec, attributedJudge: 'agent:bot' },
         releasePolicy: {
           policyId: 'pol-del',
           artifactPath: 'policies/del.md',
-          ownerAuthorizedRelease: false,
           ownerAdoptionRef: 'OWNER-DEL-01',
           eligibleJudges: ['agent:bot'],
         },
-      }).status,
-    ).toBe('gate-cleared');
-    expect(validateWalkthroughReleaseGate({ executionRecord: baseRec, judgment: { ...baseDec, supersedesJudgmentId: 'dec-wt-m6' } }).status).toBe('verdict-unlawful');
-    expect(validateWalkthroughReleaseGate({ executionRecord: baseRec, judgment: baseDec, supersededJudgmentIds: ['dec-wt-m6'] }).status).toBe('verdict-unlawful');
+        verifiedOwnerPrincipals: m6Owners,
+        verifiedOwnerAdoptionRefs: ['OWNER-DEL-01'],
+      }),
+    ).toMatchObject({ status: 'gate-cleared', authorizesRelease: false });
+    expect(validateWalkthroughReleaseGate({ executionRecords: [baseRec], judgment: { ...baseDec, supersedesJudgmentId: 'dec-wt-m6' }, verifiedOwnerPrincipals: m6Owners }).status).toBe('verdict-unlawful');
+    expect(validateWalkthroughReleaseGate({ executionRecords: [baseRec], judgment: baseDec, verifiedOwnerPrincipals: m6Owners, supersededJudgmentIds: ['dec-wt-m6'] }).status).toBe('verdict-unlawful');
 
     // MF #7: scenarios.ts backwards asOfInstant, newly established claims, duplicate/skewed proposals, intended-and-absent Unknown label.
     const backwards = checkMonotonicEvaluationTransition(

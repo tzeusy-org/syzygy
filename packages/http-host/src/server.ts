@@ -32,7 +32,7 @@ import {
 // daemon; exposure beyond loopback is out of Capability 1's scope.
 export const DAEMON_HOST = '127.0.0.1' as const;
 
-export type CredentialClass = 'human-open' | 'machine-credentialed';
+export type CredentialClass = 'human-open' | 'machine-credentialed' | 'browser-session';
 
 export interface RouteRequest {
   readonly method: string;
@@ -40,15 +40,26 @@ export interface RouteRequest {
   readonly path: string;
   readonly query: URLSearchParams;
   readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+  /** Bounded UTF-8 request body when the matched route sets `maxBodyBytes`. */
+  readonly rawBody?: string | undefined;
+  /** Peer IP address from the underlying socket (for trusted loopback proxy checks). */
+  readonly remoteAddress?: string | undefined;
+  /** Whether the underlying Node socket itself is TLS-encrypted. */
+  readonly socketEncrypted?: boolean | undefined;
 }
 
 /** A complete response. Handlers return the WHOLE body — the mount
  * writes it in one step, so a throwing handler can never have sent a
- * partial answer. */
+ * partial answer. SSE routes may instead supply `stream` after transport
+ * admission has already succeeded. */
 export interface RouteResponse {
   readonly status: number;
   readonly contentType: string;
   readonly body: string;
+  /** Optional custom transport headers (e.g. Set-Cookie, CSP, Cache-Control, Location). */
+  readonly headers?: Readonly<Record<string, string | readonly string[]>> | undefined;
+  /** Optional streaming handoff (e.g. Server-Sent Events) invoked only after admission passes. */
+  readonly stream?: ((req: http.IncomingMessage, res: http.ServerResponse) => void) | undefined;
   /** Only the POC machine validator may populate these transport headers. */
   readonly revalidation?: { readonly etag: string; readonly cacheControl: 'private, no-cache' };
   /** Trusted transport metadata for a bounded final response. Never sourced
@@ -68,19 +79,31 @@ export interface RouteResponse {
 
 export interface RouteContext {
   readonly request: RouteRequest;
-  /** Present exactly for machine-credentialed routes, and always the
-   * ADMITTED arm — a refused admission never reaches a handler. */
+  /** Present when machine Bearer admission succeeded — a refused admission never reaches a handler. */
   readonly admission?: Extract<AdmissionResult, { admitted: true }> | undefined;
+  /** Present for admitted `browser-session` routes when authenticated by browser session. */
+  readonly browserSession?: unknown;
+  /** Resolved caller class assigned by transport admission. */
+  readonly callerClass?: 'human-open' | 'browser-session' | 'machine-authenticated' | undefined;
 }
 
 // The route-registry contract every app builds on: one value per
 // (method, path), classed by credential requirement. Registration is
 // data — pass the Route in `DaemonOptions.routes`; the mount applies
-// admission for 'machine-credentialed' routes before `handle` runs.
-export interface Route {
+// admission for 'machine-credentialed' and 'browser-session' routes
+// before reading any body or running `handle`. The default type parameter
+// preserves `'human-open' | 'machine-credentialed'` for CAP1 and the
+// untouched Three-Surface POC while `Route<CredentialClass>` opts into
+// `'browser-session'`.
+export interface Route<C extends CredentialClass = 'human-open' | 'machine-credentialed'> {
   readonly method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE';
   readonly path: string;
-  readonly credentialClass: CredentialClass;
+  readonly credentialClass: C;
+  /** Optional matcher for parameterized paths (registered under `path` template key). */
+  readonly matchPath?: ((pathname: string) => boolean) | undefined;
+  /** Optional bounded body limit in bytes; when set, the host reads the body before `handle`
+   * (after admission succeeds) and rejects oversized payloads with HTTP 413. */
+  readonly maxBodyBytes?: number | undefined;
   handle(ctx: RouteContext): RouteResponse | Promise<RouteResponse>;
 }
 
@@ -105,8 +128,36 @@ export interface DaemonOptions {
   /** The daemon state directory — the ONLY location startup may write. */
   readonly stateDir: string;
   readonly routes: readonly Route[];
+  /** Additive `'browser-session'` routes admitted by `browserSessionGate` before body read or `handle`. */
+  readonly browserSessionRoutes?: readonly Route<'browser-session'>[] | undefined;
   /** TCP port; 0 (the default) binds an ephemeral port for tests. */
   readonly port?: number | undefined;
+  /** Optional Host-aware path normalizer applied before route lookup. */
+  readonly normalizePath?:
+    | ((pathname: string, headers: Readonly<Record<string, string | string[] | undefined>>) => string)
+    | undefined;
+  /** Optional transport pre-route gate (e.g. Host / tailnet TLS / cross-origin enforcement
+   * before any route handler or unknown-route response runs). */
+  readonly preRouteGate?:
+    | ((input: { readonly request: RouteRequest }) => RouteResponse | undefined | Promise<RouteResponse | undefined>)
+    | undefined;
+  /** Required admission gate for `browser-session` routes. If omitted, `browser-session`
+   * routes fail closed with 401 REFUSAL_BODY without reading any body or invoking `handle`. */
+  readonly browserSessionGate?:
+    | ((input: {
+        readonly request: RouteRequest;
+        readonly route: Route<CredentialClass>;
+        readonly machineAdmission?: AdmissionResult | undefined;
+      }) =>
+        | { readonly admitted: true; readonly callerClass: 'browser-session' | 'machine-authenticated'; readonly session?: unknown }
+        | { readonly admitted: false; readonly response?: RouteResponse | undefined }
+        | Promise<
+            | { readonly admitted: true; readonly callerClass: 'browser-session' | 'machine-authenticated'; readonly session?: unknown }
+            | { readonly admitted: false; readonly response?: RouteResponse | undefined }
+          >)
+    | undefined;
+  /** Optional teardown hook invoked when `daemon.close()` runs (e.g. closing SSE streams). */
+  readonly onClose?: (() => void) | undefined;
 }
 
 export interface RunningDaemon {
@@ -133,14 +184,69 @@ function routeKey(method: string, path: string): string {
 }
 
 function respond(res: http.ServerResponse, response: RouteResponse): void {
-  res.writeHead(response.status, {
-    'content-type': response.contentType,
-    ...(response.revalidation === undefined ? {} : {
-      etag: response.revalidation.etag,
-      'cache-control': response.revalidation.cacheControl,
-    }),
-  });
+  if (response.headers === undefined) {
+    res.writeHead(response.status, {
+      'content-type': response.contentType,
+      ...(response.revalidation === undefined ? {} : {
+        etag: response.revalidation.etag,
+        'cache-control': response.revalidation.cacheControl,
+      }),
+    });
+    res.end(response.body);
+    return;
+  }
+  const headers: http.OutgoingHttpHeaders = {};
+  for (const [key, value] of Object.entries(response.headers)) {
+    headers[key.toLowerCase()] = typeof value === 'string' ? value : [...value];
+  }
+  headers['content-type'] = response.contentType;
+  if (response.revalidation !== undefined) {
+    headers['etag'] = response.revalidation.etag;
+    headers['cache-control'] = response.revalidation.cacheControl;
+  }
+  res.writeHead(response.status, headers);
   res.end(response.body);
+}
+
+async function readRequestBodyBounded(
+  req: http.IncomingMessage,
+  maxBytes: number,
+): Promise<{ readonly ok: true; readonly body: string } | { readonly ok: false }> {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    let settled = false;
+    req.on('data', (chunk: Buffer | string) => {
+      if (settled) return;
+      const buf = typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk;
+      total += buf.length;
+      if (total > maxBytes) {
+        settled = true;
+        req.pause();
+        resolvePromise({ ok: false });
+        return;
+      }
+      chunks.push(buf);
+    });
+    req.on('end', () => {
+      if (!settled) {
+        settled = true;
+        resolvePromise({ ok: true, body: Buffer.concat(chunks).toString('utf8') });
+      }
+    });
+    req.on('error', (cause) => {
+      if (!settled) {
+        settled = true;
+        rejectPromise(cause);
+      }
+    });
+    req.on('close', () => {
+      if (!settled && !req.complete) {
+        settled = true;
+        rejectPromise(new Error('request aborted before body completed'));
+      }
+    });
+  });
 }
 
 function safeResponseDiagnostic(response: RouteResponse): Record<string, unknown> | undefined {
@@ -205,8 +311,13 @@ export async function createDaemon(options: DaemonOptions): Promise<DaemonStart>
   }
   const expectedToken = provision.token;
 
-  const registry = new Map<string, Route>();
-  for (const route of options.routes) {
+  const registry = new Map<string, Route<CredentialClass>>();
+  const patternRoutes: Route<CredentialClass>[] = [];
+  const allRoutes: readonly Route<CredentialClass>[] = [
+    ...options.routes,
+    ...(options.browserSessionRoutes ?? []),
+  ];
+  for (const route of allRoutes) {
     const key = routeKey(route.method, route.path);
     if (registry.has(key)) {
       return {
@@ -218,6 +329,9 @@ export async function createDaemon(options: DaemonOptions): Promise<DaemonStart>
       };
     }
     registry.set(key, route);
+    if (route.matchPath !== undefined) {
+      patternRoutes.push(route);
+    }
   }
 
   const server = http.createServer((req, res) => {
@@ -228,23 +342,88 @@ export async function createDaemon(options: DaemonOptions): Promise<DaemonStart>
     req: http.IncomingMessage,
     res: http.ServerResponse,
   ): Promise<void> {
-    const url = new URL(req.url ?? '/', `http://${DAEMON_HOST}`);
-    const method = req.method ?? 'GET';
-    const route = registry.get(routeKey(method, url.pathname));
+    let url: URL;
+    let method: string;
+    let pathname: string;
+    try {
+      url = new URL(req.url ?? '/', `http://${DAEMON_HOST}`);
+      method = (req.method ?? 'GET').toUpperCase();
+      pathname = options.normalizePath ? options.normalizePath(url.pathname, req.headers) : url.pathname;
+    } catch (cause) {
+      const response: RouteResponse = {
+        status: HANDLER_FAILURE_STATUS,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          served: 'nothing',
+          reason: HANDLER_FAILURE_REASON,
+          detail: cause instanceof Error ? cause.message : String(cause),
+        }),
+      };
+      emitNonSuccess({ method: 'UNKNOWN', route: null, pathLength: (req.url ?? '').length, response, reason: 'handler-failure' });
+      if (!res.headersSent) respond(res, response);
+      else res.end();
+      return;
+    }
+    const baseRequest: RouteRequest = {
+      method,
+      path: pathname,
+      query: url.searchParams,
+      headers: req.headers,
+      remoteAddress: req.socket?.remoteAddress,
+      socketEncrypted: Boolean(
+        req.socket && 'encrypted' in req.socket && (req.socket as { encrypted?: unknown }).encrypted === true,
+      ),
+    };
+
+    if (options.preRouteGate !== undefined) {
+      try {
+        const blocked = await options.preRouteGate({ request: baseRequest });
+        if (blocked !== undefined) {
+          emitNonSuccess({
+            method: 'UNKNOWN',
+            route: null,
+            pathLength: pathname.length,
+            response: blocked,
+            reason: 'credential-refused',
+          });
+          respond(res, blocked);
+          return;
+        }
+      } catch (cause) {
+        const response: RouteResponse = {
+          status: HANDLER_FAILURE_STATUS,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            served: 'nothing',
+            reason: HANDLER_FAILURE_REASON,
+            detail: cause instanceof Error ? cause.message : String(cause),
+          }),
+        };
+        emitNonSuccess({ method: 'UNKNOWN', route: null, pathLength: pathname.length, response, reason: 'handler-failure' });
+        respond(res, response);
+        return;
+      }
+    }
+
+    const route =
+      registry.get(routeKey(method, pathname)) ??
+      patternRoutes.find((candidate) => candidate.method === method && candidate.matchPath!(pathname));
 
     if (route === undefined) {
       const response: RouteResponse = { status: UNKNOWN_ROUTE_STATUS, contentType: 'application/json', body: JSON.stringify({
         served: 'nothing',
         reason: UNKNOWN_ROUTE_REASON,
         method,
-        path: url.pathname,
+        path: pathname,
       }) };
-      emitNonSuccess({ method: 'UNKNOWN', route: null, pathLength: url.pathname.length, response, reason: 'unknown-route' });
+      emitNonSuccess({ method: 'UNKNOWN', route: null, pathLength: pathname.length, response, reason: 'unknown-route' });
       respond(res, response);
       return;
     }
 
     let admission: Extract<AdmissionResult, { admitted: true }> | undefined;
+    let browserSession: unknown;
+    let callerClass: 'human-open' | 'browser-session' | 'machine-authenticated' = 'human-open';
     if (route.credentialClass === 'machine-credentialed') {
       // Admission BEFORE the handler: a refused credential means the
       // handler is never invoked and nothing but the named refusal is
@@ -259,23 +438,117 @@ export async function createDaemon(options: DaemonOptions): Promise<DaemonStart>
         return;
       }
       admission = result;
+      callerClass = 'machine-authenticated';
+    } else if (route.credentialClass === 'browser-session') {
+      // Admission BEFORE any body read or handler invocation: missing gate fails closed
+      // with core's named refusal; presented invalid Authorization never bypasses via cookies.
+      if (options.browserSessionGate === undefined) {
+        const response: RouteResponse = { status: REFUSAL_STATUS, contentType: 'application/json', body: JSON.stringify(REFUSAL_BODY) };
+        emitNonSuccess({ method: route.method, route: route.path, response, reason: 'credential-refused' });
+        respond(res, response);
+        return;
+      }
+      const rawAuth = req.headers.authorization;
+      const hasAuthHeader = typeof rawAuth === 'string' && rawAuth.trim().length > 0;
+      const machineResult = hasAuthHeader
+        ? verifyCredential(expectedToken, credentialFromAuthorizationHeader(rawAuth))
+        : undefined;
+      try {
+        const gate = await options.browserSessionGate({
+          request: baseRequest,
+          route,
+          machineAdmission: machineResult,
+        });
+        if (!gate.admitted || (machineResult !== undefined && !machineResult.admitted)) {
+          const response: RouteResponse = gate.admitted
+            ? { status: REFUSAL_STATUS, contentType: 'application/json', body: JSON.stringify(REFUSAL_BODY) }
+            : (gate.response ?? { status: REFUSAL_STATUS, contentType: 'application/json', body: JSON.stringify(REFUSAL_BODY) });
+          emitNonSuccess({ method: route.method, route: route.path, response, reason: 'credential-refused' });
+          respond(res, response);
+          return;
+        }
+        browserSession = gate.session;
+        callerClass = gate.callerClass;
+        if (machineResult !== undefined && machineResult.admitted) {
+          admission = machineResult;
+        }
+      } catch (cause) {
+        const response: RouteResponse = {
+          status: HANDLER_FAILURE_STATUS,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            served: 'nothing',
+            reason: HANDLER_FAILURE_REASON,
+            detail: cause instanceof Error ? cause.message : String(cause),
+          }),
+        };
+        emitNonSuccess({ method: route.method, route: route.path, response, reason: 'handler-failure' });
+        respond(res, response);
+        return;
+      }
+    }
+
+    let rawBody: string | undefined;
+    if (route.maxBodyBytes !== undefined) {
+      try {
+        const read = await readRequestBodyBounded(req, route.maxBodyBytes);
+        if (!read.ok) {
+          const response: RouteResponse = {
+            status: 413,
+            contentType: 'application/json',
+            headers: { connection: 'close' },
+            body: JSON.stringify({
+              ok: false,
+              served: 'nothing',
+              reason: 'request-body-too-large',
+              error: `Request body exceeds ${route.maxBodyBytes} bytes`,
+            }),
+          };
+          emitNonSuccess({ method: route.method, route: route.path, response, reason: 'route-non-success' });
+          res.once('finish', () => req.destroy());
+          respond(res, response);
+          return;
+        }
+        rawBody = read.body;
+      } catch (cause) {
+        const response: RouteResponse = {
+          status: HANDLER_FAILURE_STATUS,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            served: 'nothing',
+            reason: HANDLER_FAILURE_REASON,
+            detail: cause instanceof Error ? cause.message : String(cause),
+          }),
+        };
+        emitNonSuccess({ method: route.method, route: route.path, response, reason: 'handler-failure' });
+        respond(res, response);
+        return;
+      }
     }
 
     const context: RouteContext = {
       request: {
-        method,
-        path: url.pathname,
-        query: url.searchParams,
-        headers: req.headers,
+        ...baseRequest,
+        ...(rawBody === undefined ? {} : { rawBody }),
       },
       admission,
+      ...(browserSession === undefined ? {} : { browserSession }),
+      callerClass,
     };
 
     try {
       const response = await route.handle(context);
+      if (response.stream !== undefined) {
+        response.stream(req, res);
+        return;
+      }
       emitNonSuccess({ method: route.method, route: route.path, response, reason: 'route-non-success' });
       respond(res, response);
     } catch (cause) {
+      if (res.headersSent) {
+        res.end();
+        return;
+      }
       // The handler returns a complete body or nothing (RouteResponse),
       // so no partial answer preceded this named failure.
       const response: RouteResponse = { status: HANDLER_FAILURE_STATUS, contentType: 'application/json', body: JSON.stringify({
@@ -319,7 +592,13 @@ export async function createDaemon(options: DaemonOptions): Promise<DaemonStart>
       credentialProvision: provision.kind,
       close: () =>
         new Promise<void>((resolve, reject) => {
+          try {
+            options.onClose?.();
+          } catch {
+            // Best-effort cleanup hook; still close the TCP listener.
+          }
           server.close((cause) => (cause ? reject(cause) : resolve()));
+          server.closeIdleConnections?.();
         }),
     },
   };

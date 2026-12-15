@@ -159,7 +159,7 @@ function main() {
   const report = {
     schemaVersion: 'map-benchmark-u2/1.0',
     epistemicStatus: 'Observed',
-    purpose: 'Retained 10,000-file hardware latency baseline for U-2 / CC-PERF-3 owner decision (REQ-orrery-map-surface-014, RFC9-49).',
+    purpose: 'Retained 10,000-file synthetic Node CPU latency baseline for U-2 / CC-PERF-3 (REQ-orrery-map-surface-014, RFC9-49; agent-decidable under VIS-4).',
     recordedAt: new Date().toISOString(),
     runtime: {
       nodeVersion: process.version,

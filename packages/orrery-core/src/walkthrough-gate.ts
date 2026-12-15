@@ -1,15 +1,21 @@
 import { normalizeRepoPath } from './resolver.js';
+import { screenTextFailClosed } from './sec5-screen.js';
 import type { CityProjection } from './types.js';
 
 /**
- * REQ-orrery-map-surface-009 S3 (RFC9-45):
+ * REQ-orrery-map-surface-009 S3 (RFC9-45, syzygy-ebpy.2):
  * - Concrete legibility predicates on 90%-Unknown grey maps (verbatim RFC2-24 reasons
  *   and resolution routes, >= 2 visual carriers + text labels, WCAG AA contrast, complete
  *   inspectable tabular rows, never blocked by RFC9-55).
- * - Fail-closed RFC9-45 comprehension walkthrough gate enforcing three distinct artifact
- *   homes (`records/`, `decisions/`, `policies/`), `verdict-unlawful` on missing judge /
- *   rationale / execution record, release-blocking trust-floor failure on any map-supported
- *   false reader belief, and never self-authorizing release absent an owner VIS-4 Class-4 policy.
+ * - Fail-closed RFC9-45 comprehension walkthrough gate enforcing:
+ *   1. Three distinct artifact homes (`records/`, `decisions/`, `policies/`),
+ *   2. All RFC9-45 item 1 execution-record fields and item 2 judgment fields (including
+ *      multi-record `executionRecordRefs`, `scope`, and `instant`),
+ *   3. Verified owner principal and verified owner-adoption checks (never trusting
+ *      self-asserted `judgeRole === 'owner'`, `owner:` prefixes, or arbitrary ref strings),
+ *   4. Release-blocking trust-floor failure on any map-supported false reader belief,
+ *   5. `authorizesRelease` is unconditionally `false` — clearing the walkthrough gate
+ *      NEVER itself authorizes a Syzygy release (RFC9-45:276, NG-10).
  */
 
 export interface GreyMapLegibilityReport {
@@ -121,44 +127,84 @@ export function verifyGreyMapLegibility(
   };
 }
 
+export interface WalkthroughParticipant {
+  readonly id: string;
+  readonly role: 'reader' | 'judge' | 'observer';
+  readonly familiarity: 'new-to-project' | 'familiar';
+}
+
+export type WalkthroughScenarioContext = 'base' | 'proposed' | 'historical';
+
+/**
+ * RFC9-45 item 1 (`records/`): kernel-recorded comprehension walkthrough execution record.
+ */
 export interface WalkthroughExecutionRecord {
   readonly recordId: string;
   readonly artifactPath: string; // MUST live under `records/`
   readonly producer: 'kernel-recorded';
+  readonly project: string;
+  readonly surface: string;
+  readonly participants: readonly WalkthroughParticipant[];
+  readonly captureSubmissionIds: readonly string[];
   readonly evaluatedSnapshotRevision: string;
+  readonly evaluationAsOfInstant: string;
+  readonly layoutVersion: string;
+  readonly layoutBaselineDigest: string;
+  readonly scenarioContext: WalkthroughScenarioContext;
+  readonly lens: string;
+  readonly declaredFilterNarrowingScope: string;
   readonly unknownFraction: number;
   readonly readerFalseBeliefsSupportedByMap: readonly string[];
   readonly recordedAt: string;
 }
 
+/**
+ * RFC9-45 item 2 (`decisions/`): attributed walkthrough judgment decision.
+ * Never rendered as Observed and never project evidence.
+ */
 export interface WalkthroughJudgmentDecision {
   readonly judgmentId: string;
   readonly artifactPath: string; // MUST live under `decisions/`
   readonly verdict: 'pass' | 'fail' | 'insufficient-to-judge';
   readonly attributedJudge: string;
-  readonly judgeRole?: 'owner' | 'delegate' | 'agent';
   readonly rationale: string;
-  readonly executionRecordRef: string;
+  /** Supports single- and multi-subject (e.g. two-repo V0) walkthroughs (RFC9-45 item 2). */
+  readonly executionRecordRefs: readonly string[];
+  readonly scope: string;
+  readonly instant: string;
   readonly supersedesJudgmentId?: string | null;
   readonly renderedAsProjectObservedEvidence: false;
 }
 
+/**
+ * RFC9-45 item 3 (`policies/`): standing owner-adopted walkthrough release policy.
+ * Never carries a release-authorization flag — clearing the walkthrough gate never
+ * itself authorizes a Syzygy release (RFC9-45:276, NG-10).
+ */
 export interface OwnerReleasePolicyArtifact {
   readonly policyId: string;
   readonly artifactPath: string; // MUST live under `policies/`
-  readonly ownerAuthorizedRelease: boolean;
   readonly ownerAdoptionRef: string;
   /** Optional explicit owner-adopted delegation list of non-owner judges permitted to judge walkthroughs (RFC9-45). */
   readonly eligibleJudges?: readonly string[];
+  readonly freshnessScopeRules?: string;
 }
 
 export interface WalkthroughGateBundle {
-  readonly executionRecord: WalkthroughExecutionRecord | null;
+  readonly executionRecords: readonly WalkthroughExecutionRecord[];
   readonly judgment: WalkthroughJudgmentDecision | null;
   readonly releasePolicy?: OwnerReleasePolicyArtifact | null;
+  /** Verified owner principal identifiers supplied by the caller from authenticated governance state (never self-asserted). */
+  readonly verifiedOwnerPrincipals: readonly string[];
+  /** Verified owner decision/adoption IDs from `.syzygy/governance/decisions/` (required for policy-delegated judges). */
+  readonly verifiedOwnerAdoptionRefs?: readonly string[];
   /** Optional set of judgment IDs already superseded by a later recorded judgment (RFC9-45). */
   readonly supersededJudgmentIds?: readonly string[];
 }
+
+const VALID_SCENARIO_CONTEXTS = new Set<WalkthroughScenarioContext>(['base', 'proposed', 'historical']);
+const VALID_PARTICIPANT_ROLES = new Set<WalkthroughParticipant['role']>(['reader', 'judge', 'observer']);
+const VALID_FAMILIARITIES = new Set<WalkthroughParticipant['familiarity']>(['new-to-project', 'familiar']);
 
 function isSafeArtifactUnderRoot(rawPath: string, root: 'records' | 'decisions' | 'policies'): boolean {
   const trimmed = rawPath.trim();
@@ -170,45 +216,185 @@ function isSafeArtifactUnderRoot(rawPath: string, root: 'records' | 'decisions' 
   return normalized.startsWith(`${root}/`) && normalized.length > root.length + 1;
 }
 
+function isValidIsoTimestamp(value: string | undefined): boolean {
+  if (!value || !value.trim()) return false;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/u.test(value.trim())) {
+    return false;
+  }
+  return Number.isFinite(Date.parse(value));
+}
+
+function validateExecutionRecordFields(rec: WalkthroughExecutionRecord, reasons: string[]): void {
+  const label = rec.recordId?.trim() || '(unnamed-record)';
+  if (!isSafeArtifactUnderRoot(rec.artifactPath, 'records')) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" path "${rec.artifactPath}" must reside as a concrete file under records/.`);
+  }
+  if (rec.producer !== 'kernel-recorded') {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" must be kernel-recorded.`);
+  }
+  if (!rec.recordId || !rec.recordId.trim()) {
+    reasons.push('RFC9-45 verdict-unlawful: execution record lacks non-empty recordId.');
+  }
+  if (!rec.project || !rec.project.trim()) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" lacks project identifier.`);
+  }
+  if (!rec.surface || !rec.surface.trim()) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" lacks surface identifier.`);
+  }
+  if (!Array.isArray(rec.participants) || rec.participants.length === 0) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" lacks participants list.`);
+  } else {
+    for (const p of rec.participants) {
+      if (!p || !p.id?.trim() || !VALID_PARTICIPANT_ROLES.has(p.role) || !VALID_FAMILIARITIES.has(p.familiarity)) {
+        reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" contains invalid participant entry.`);
+        break;
+      }
+    }
+  }
+  if (!Array.isArray(rec.captureSubmissionIds) || rec.captureSubmissionIds.length === 0 || rec.captureSubmissionIds.some((id) => !id?.trim())) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" lacks non-empty captureSubmissionIds.`);
+  }
+  if (!rec.evaluatedSnapshotRevision || !rec.evaluatedSnapshotRevision.trim()) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" lacks evaluatedSnapshotRevision.`);
+  }
+  if (!isValidIsoTimestamp(rec.evaluationAsOfInstant)) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" lacks valid ISO evaluationAsOfInstant.`);
+  }
+  if (!rec.layoutVersion || !rec.layoutVersion.trim()) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" lacks layoutVersion.`);
+  }
+  if (!rec.layoutBaselineDigest || !rec.layoutBaselineDigest.trim()) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" lacks layoutBaselineDigest.`);
+  }
+  if (!VALID_SCENARIO_CONTEXTS.has(rec.scenarioContext)) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" has invalid scenarioContext (must be base | proposed | historical).`);
+  }
+  if (!rec.lens || !rec.lens.trim()) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" lacks lens.`);
+  }
+  if (!rec.declaredFilterNarrowingScope || !rec.declaredFilterNarrowingScope.trim()) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" lacks declaredFilterNarrowingScope.`);
+  }
+  if (!Number.isFinite(rec.unknownFraction) || rec.unknownFraction < 0 || rec.unknownFraction > 1) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" has out-of-range unknownFraction.`);
+  }
+  if (!Array.isArray(rec.readerFalseBeliefsSupportedByMap)) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" lacks readerFalseBeliefsSupportedByMap array.`);
+  }
+  if (!isValidIsoTimestamp(rec.recordedAt)) {
+    reasons.push(`RFC9-45 verdict-unlawful: execution record "${label}" lacks valid ISO recordedAt timestamp.`);
+  }
+}
+
+/**
+ * Pure deterministic builder for kernel-recorded `records/` walkthrough execution artifacts
+ * (`RFC9-45` item 1, `SEC-5` fail-closed text screening).
+ */
+export function buildKernelWalkthroughExecutionRecord(
+  input: Omit<WalkthroughExecutionRecord, 'producer'>,
+): { readonly ok: true; readonly record: WalkthroughExecutionRecord } | { readonly ok: false; readonly errors: readonly string[] } {
+  const candidate: WalkthroughExecutionRecord = {
+    ...input,
+    producer: 'kernel-recorded',
+    recordId: input.recordId.trim(),
+    artifactPath: input.artifactPath.trim(),
+    project: input.project.trim(),
+    surface: input.surface.trim(),
+    participants: input.participants.map((p) => ({
+      id: p.id.trim(),
+      role: p.role,
+      familiarity: p.familiarity,
+    })),
+    captureSubmissionIds: input.captureSubmissionIds.map((id) => id.trim()),
+    evaluatedSnapshotRevision: input.evaluatedSnapshotRevision.trim(),
+    evaluationAsOfInstant: input.evaluationAsOfInstant.trim(),
+    layoutVersion: input.layoutVersion.trim(),
+    layoutBaselineDigest: input.layoutBaselineDigest.trim(),
+    lens: input.lens.trim(),
+    declaredFilterNarrowingScope: input.declaredFilterNarrowingScope.trim(),
+    readerFalseBeliefsSupportedByMap: input.readerFalseBeliefsSupportedByMap.map((b) => b.trim()).filter(Boolean),
+    recordedAt: input.recordedAt.trim(),
+  };
+
+  const errors: string[] = [];
+  validateExecutionRecordFields(candidate, errors);
+
+  // SEC-5 fail-closed screening across every free-text field before persisting to records/
+  const textFields: readonly [string, string][] = [
+    ['recordId', candidate.recordId],
+    ['artifactPath', candidate.artifactPath],
+    ['project', candidate.project],
+    ['surface', candidate.surface],
+    ['evaluatedSnapshotRevision', candidate.evaluatedSnapshotRevision],
+    ['layoutVersion', candidate.layoutVersion],
+    ['layoutBaselineDigest', candidate.layoutBaselineDigest],
+    ['lens', candidate.lens],
+    ['declaredFilterNarrowingScope', candidate.declaredFilterNarrowingScope],
+    ...candidate.participants.map((p, i): [string, string] => [`participants[${i}].id`, p.id]),
+    ...candidate.captureSubmissionIds.map((c, i): [string, string] => [`captureSubmissionIds[${i}]`, c]),
+    ...candidate.readerFalseBeliefsSupportedByMap.map((b, i): [string, string] => [`readerFalseBeliefsSupportedByMap[${i}]`, b]),
+  ];
+  for (const [field, val] of textFields) {
+    if (val && !screenTextFailClosed(val).ok) {
+      errors.push(`SEC-5 fail-closed: walkthrough execution record field "${field}" contains secret or unclassifiable content.`);
+    }
+  }
+
+  if (errors.length > 0) return { ok: false, errors };
+  return { ok: true, record: candidate };
+}
+
 export interface WalkthroughGateVerdict {
   readonly ok: boolean;
   readonly status: 'gate-cleared' | 'trust-floor-failed' | 'verdict-unlawful' | 'judgment-failed';
   readonly gateCleared: boolean;
-  /** Clearing the walkthrough gate NEVER itself authorizes release without an owner VIS-4 Class-4 release policy. */
-  readonly authorizesRelease: boolean;
+  /** Clearing the comprehension gate NEVER itself authorizes a Syzygy release (RFC9-45:276, NG-10). */
+  readonly authorizesRelease: false;
   readonly renderedAsProjectObservedEvidence: false;
   readonly reasons: readonly string[];
 }
 
 export function validateWalkthroughReleaseGate(bundle: WalkthroughGateBundle): WalkthroughGateVerdict {
   const reasons: string[] = [];
-  const rec = bundle.executionRecord;
+  const records = Array.isArray(bundle.executionRecords) ? bundle.executionRecords : [];
   const dec = bundle.judgment;
   const pol = bundle.releasePolicy ?? null;
+  const verifiedOwners = new Set(
+    (bundle.verifiedOwnerPrincipals ?? []).map((p) => p.trim()).filter(Boolean),
+  );
+  const verifiedAdoptions = new Set(
+    (bundle.verifiedOwnerAdoptionRefs ?? []).map((r) => r.trim()).filter(Boolean),
+  );
 
-  // Enforce 3 distinct RFC9-45 artifact homes & fail closed as `verdict-unlawful` on missing attribution/rationale/record/owner-judge.
-  if (!rec) {
-    reasons.push('RFC9-45 verdict-unlawful: missing kernel-recorded execution record in records/.');
+  // Enforce RFC9-45 item 1 execution records in records/.
+  const recordsById = new Map<string, WalkthroughExecutionRecord>();
+  if (records.length === 0) {
+    reasons.push('RFC9-45 verdict-unlawful: missing kernel-recorded execution record(s) in records/.');
   } else {
-    if (!isSafeArtifactUnderRoot(rec.artifactPath, 'records')) {
-      reasons.push(`RFC9-45 verdict-unlawful: execution record path "${rec.artifactPath}" must reside as a concrete file under records/.`);
-    }
-    if (rec.producer !== 'kernel-recorded') {
-      reasons.push('RFC9-45 verdict-unlawful: execution record must be kernel-recorded.');
-    }
-    if (!rec.recordId || !rec.recordId.trim()) {
-      reasons.push('RFC9-45 verdict-unlawful: execution record lacks non-empty recordId.');
-    }
-    if (!rec.evaluatedSnapshotRevision || !rec.evaluatedSnapshotRevision.trim()) {
-      reasons.push('RFC9-45 verdict-unlawful: execution record lacks evaluatedSnapshotRevision.');
-    }
-    if (!rec.recordedAt || !rec.recordedAt.trim() || !Number.isFinite(Date.parse(rec.recordedAt))) {
-      reasons.push('RFC9-45 verdict-unlawful: execution record lacks valid recordedAt timestamp.');
+    for (const rec of records) {
+      validateExecutionRecordFields(rec, reasons);
+      const id = rec.recordId?.trim();
+      if (id) {
+        if (recordsById.has(id)) {
+          reasons.push(`RFC9-45 verdict-unlawful: duplicate execution recordId "${id}".`);
+        } else {
+          recordsById.set(id, rec);
+        }
+      }
     }
   }
 
-  if (pol !== null && !isSafeArtifactUnderRoot(pol.artifactPath, 'policies')) {
-    reasons.push(`RFC9-45 verdict-unlawful: owner release policy path "${pol.artifactPath}" must reside as a concrete file under policies/.`);
+  if (pol !== null) {
+    if (!isSafeArtifactUnderRoot(pol.artifactPath, 'policies')) {
+      reasons.push(`RFC9-45 verdict-unlawful: owner release policy path "${pol.artifactPath}" must reside as a concrete file under policies/.`);
+    }
+    if (!pol.policyId || !pol.policyId.trim()) {
+      reasons.push('RFC9-45 verdict-unlawful: release policy lacks non-empty policyId.');
+    }
+    const adoptionRef = pol.ownerAdoptionRef?.trim() ?? '';
+    if (!adoptionRef || !verifiedAdoptions.has(adoptionRef)) {
+      reasons.push('RFC9-45 verdict-unlawful: release policy ownerAdoptionRef is missing or not verified against recorded owner decisions.');
+    }
   }
 
   if (!dec) {
@@ -224,29 +410,57 @@ export function validateWalkthroughReleaseGate(bundle: WalkthroughGateBundle): W
       reasons.push('RFC9-45 verdict-unlawful: judgment lacks an attributed judge.');
     } else {
       const judge = dec.attributedJudge.trim();
-      const isOwnerJudge = dec.judgeRole === 'owner' || (dec.judgeRole === undefined && /^owner(?::|$)/iu.test(judge));
+      // NEVER trust self-asserted role flags or `owner:` string prefixes — verify against caller's verified owner principals!
+      const isVerifiedOwner = verifiedOwners.has(judge);
       const delegatedEligible =
         pol !== null &&
         isSafeArtifactUnderRoot(pol.artifactPath, 'policies') &&
-        pol.ownerAdoptionRef.trim().length > 0 &&
+        verifiedAdoptions.has(pol.ownerAdoptionRef?.trim() ?? '') &&
         (pol.eligibleJudges ?? []).includes(judge);
-      if (!isOwnerJudge && !delegatedEligible) {
+      if (!isVerifiedOwner && !delegatedEligible) {
         reasons.push(
-          `RFC9-45 verdict-unlawful: judge "${judge}" is not the owner and no valid policy in policies/ delegates walkthrough judging to them.`,
+          `RFC9-45 verdict-unlawful: judge "${judge}" is not a verified owner principal and no verified policy in policies/ delegates walkthrough judging to them.`,
         );
       }
     }
     if (!dec.rationale || !dec.rationale.trim()) {
       reasons.push('RFC9-45 verdict-unlawful: judgment lacks a recorded rationale.');
     }
-    if (!dec.executionRecordRef || !dec.executionRecordRef.trim() || (rec && dec.executionRecordRef !== rec.recordId)) {
-      reasons.push('RFC9-45 verdict-unlawful: judgment executionRecordRef does not match the execution record.');
+    if (!dec.scope || !dec.scope.trim()) {
+      reasons.push('RFC9-45 verdict-unlawful: judgment lacks declared scope.');
+    }
+    if (!isValidIsoTimestamp(dec.instant)) {
+      reasons.push('RFC9-45 verdict-unlawful: judgment lacks valid ISO instant timestamp.');
+    }
+    const refs = Array.isArray(dec.executionRecordRefs)
+      ? dec.executionRecordRefs.map((r) => r.trim()).filter(Boolean)
+      : [];
+    if (refs.length === 0) {
+      reasons.push('RFC9-45 verdict-unlawful: judgment lacks executionRecordRefs.');
+    } else {
+      const uniqueRefs = new Set(refs);
+      if (uniqueRefs.size !== refs.length) {
+        reasons.push('RFC9-45 verdict-unlawful: judgment executionRecordRefs contains duplicate record IDs.');
+      }
+      for (const ref of uniqueRefs) {
+        if (!recordsById.has(ref)) {
+          reasons.push(`RFC9-45 verdict-unlawful: judgment executionRecordRef "${ref}" does not match any provided execution record.`);
+        }
+      }
+      for (const id of recordsById.keys()) {
+        if (!uniqueRefs.has(id)) {
+          reasons.push(`RFC9-45 verdict-unlawful: provided execution record "${id}" is unreferenced by judgment executionRecordRefs.`);
+        }
+      }
     }
     if (dec.supersedesJudgmentId && dec.supersedesJudgmentId.trim() === dec.judgmentId.trim()) {
       reasons.push('RFC9-45 verdict-unlawful: judgment cannot supersede itself.');
     }
     if ((bundle.supersededJudgmentIds ?? []).includes(dec.judgmentId.trim())) {
       reasons.push(`RFC9-45 verdict-unlawful: judgment "${dec.judgmentId}" has already been superseded.`);
+    }
+    if (!['pass', 'fail', 'insufficient-to-judge'].includes(dec.verdict)) {
+      reasons.push(`RFC9-45 verdict-unlawful: walkthrough judgment verdict "${String(dec.verdict)}" is not one of pass | fail | insufficient-to-judge.`);
     }
     if (dec.renderedAsProjectObservedEvidence !== false) {
       reasons.push('RFC9-45 verdict-unlawful: walkthrough judgments may never render as project Observed evidence.');
@@ -264,8 +478,14 @@ export function validateWalkthroughReleaseGate(bundle: WalkthroughGateBundle): W
     };
   }
 
-  // Release-blocking trust floor: ANY false reader belief supported by the map fails unconditionally.
-  if (rec!.readerFalseBeliefsSupportedByMap.length > 0) {
+  // Release-blocking trust floor: ANY false reader belief supported by the map across ANY judged record fails unconditionally.
+  const allFalseBeliefs: string[] = [];
+  for (const rec of records) {
+    for (const belief of rec.readerFalseBeliefsSupportedByMap) {
+      allFalseBeliefs.push(`[${rec.project}/${rec.recordId}] ${belief}`);
+    }
+  }
+  if (allFalseBeliefs.length > 0) {
     return {
       ok: false,
       status: 'trust-floor-failed',
@@ -273,7 +493,7 @@ export function validateWalkthroughReleaseGate(bundle: WalkthroughGateBundle): W
       authorizesRelease: false,
       renderedAsProjectObservedEvidence: false,
       reasons: [
-        `RFC9-45 trust-floor failure: ${rec!.readerFalseBeliefsSupportedByMap.length} false reader belief(s) supported by the map: ${rec!.readerFalseBeliefsSupportedByMap.join('; ')}.`,
+        `RFC9-45 trust-floor failure: ${allFalseBeliefs.length} false reader belief(s) supported by the map: ${allFalseBeliefs.join('; ')}.`,
       ],
     };
   }
@@ -289,24 +509,15 @@ export function validateWalkthroughReleaseGate(bundle: WalkthroughGateBundle): W
     };
   }
 
-  // Clearing the comprehension gate NEVER itself authorizes release absent an explicit VIS-4 Owner-Class 4 policy.
-  const authorizesRelease = Boolean(
-    pol &&
-      isSafeArtifactUnderRoot(pol.artifactPath, 'policies') &&
-      pol.ownerAuthorizedRelease === true &&
-      pol.ownerAdoptionRef.trim().length > 0,
-  );
-
+  // RFC9-45:276 / NG-10: clearing the walkthrough gate NEVER itself authorizes a Syzygy release.
   return {
     ok: true,
     status: 'gate-cleared',
     gateCleared: true,
-    authorizesRelease,
+    authorizesRelease: false,
     renderedAsProjectObservedEvidence: false,
     reasons: [
-      authorizesRelease
-        ? `Walkthrough gate cleared by ${dec!.attributedJudge}; release authorized by owner policy ${pol!.policyId} (${pol!.ownerAdoptionRef}).`
-        : `Walkthrough gate cleared by ${dec!.attributedJudge}; clearing the gate does not itself authorize release (VIS-4 Owner-Class 4 policy required).`,
+      `Walkthrough gate cleared by ${dec!.attributedJudge} over ${records.length} execution record(s); clearing the gate does not itself authorize release (separate VIS-4 Owner-Class 4 release act required).`,
     ],
   };
 }

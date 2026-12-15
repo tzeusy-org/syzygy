@@ -20,6 +20,9 @@
       "path": "../../packages/http-host"
     },
     {
+      "path": "../../packages/orrery-core"
+    },
+    {
       "path": "../../packages/polaris-explanation"
     },
     {

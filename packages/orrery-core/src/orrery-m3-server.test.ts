@@ -1,19 +1,19 @@
 import { spawn } from 'node:child_process';
-import { request as httpRequest, type Server } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { SecAuditRecord } from './boundaries.js';
+import {
+  createConsolidatedOrreryDaemon,
+  createOrrerySurface,
+  type ConsolidatedOrreryDaemon,
+} from '../../../apps/syzygy/src/orrery/surface.js';
+import { SourceExcerptProvider } from '../../../apps/syzygy/src/orrery/source-excerpt.js';
 import type { OrrerySnapshot } from './types.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const STUDY_DIR = resolve(__dirname, '../../../apps/orrery-study');
-
-interface StudyServer extends Server {
-  authToken: string;
-  bootstrapToken: string;
-  getAuditLog: () => SecAuditRecord[];
-}
 
 function rawHttpRequest(
   port: number,
@@ -80,8 +80,7 @@ function readFirstSseEvent(
 }
 
 describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundary integration', () => {
-  let serverMod: { createOrreryStudyServer: (opts?: Record<string, unknown>) => StudyServer };
-  let server: StudyServer;
+  let server: ConsolidatedOrreryDaemon;
   let port: number;
   let baseUrl: string;
   let authToken: string;
@@ -134,10 +133,7 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
   };
 
   beforeAll(async () => {
-    serverMod = (await import(pathToFileURL(resolve(STUDY_DIR, 'server.mjs')).href)) as {
-      createOrreryStudyServer: (opts?: Record<string, unknown>) => StudyServer;
-    };
-    server = serverMod.createOrreryStudyServer({
+    server = await createConsolidatedOrreryDaemon({
       declaredProviders: [
         { id: 'anthropic-main', label: 'Anthropic', declaredBy: 'decisions/EGRESS.md', allowedOrigin: 'https://api.anthropic.com' },
       ],
@@ -154,16 +150,14 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
       ],
       historicalSnapshots: [histSnap],
     });
-    await new Promise<void>((res) => server.listen(0, '127.0.0.1', () => res()));
-    const addr = server.address();
-    port = typeof addr === 'object' && addr ? addr.port : 0;
+    port = server.daemon.port;
     baseUrl = `http://127.0.0.1:${port}`;
-    authToken = server.authToken;
-    bootstrapToken = server.bootstrapToken;
+    authToken = readFileSync(server.credentialPath, 'utf8').trim();
+    bootstrapToken = server.surface.bootstrapToken;
   });
 
   afterAll(async () => {
-    await new Promise<void>((res) => server.close(() => res()));
+    await server.close();
   });
 
   it('REQ-orrery-map-surface-010: enforces RFC5-3..5 session/Bearer auth, closed liveness, no-CSRF HTML shell, DNS-rebinding/tailnet-TLS/CSRF refusal, SEC-2 choke point, historical binding, and MCP auth', async () => {
@@ -197,13 +191,50 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
     });
     expect(spoofedSse.status).toBe(401);
 
-    // (a) Full browser session lifecycle: launch URL 302 -> HttpOnly SameSite=Strict cookie -> GET /api/auth/session -> mutating POST with Origin+CSRF -> DELETE /api/auth/session revokes immediately!
-    const launchRes = await fetch(`${baseUrl}/?bootstrap=${encodeURIComponent(bootstrapToken)}`, { redirect: 'manual' });
-    expect(launchRes.status).toBe(302);
-    expect(launchRes.headers.get('location')).toBe('/');
-    const setCookie = launchRes.headers.get('set-cookie') ?? '';
+    // (a) Defect (e) closed: GET /?bootstrap=... is strictly refused (400) and mints ZERO cookie!
+    const queryBootstrapRes = await fetch(`${baseUrl}/?bootstrap=${encodeURIComponent(bootstrapToken)}`, { redirect: 'manual' });
+    expect(queryBootstrapRes.status).toBe(400);
+    expect(queryBootstrapRes.headers.get('set-cookie')).toBeNull();
+    expect(((await queryBootstrapRes.json()) as { code: string }).code).toBe('sec1-bootstrap-query-forbidden');
+
+    // (a) Defect (d) closed (RFC5-2): machineAuthToken NEVER mints a browser session via JSON body OR Authorization header!
+    const machineBodyBootstrap = await fetch(`${baseUrl}/api/auth/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bootstrapToken: authToken }),
+    });
+    expect(machineBodyBootstrap.status).toBe(401);
+    expect(machineBodyBootstrap.headers.get('set-cookie')).toBeNull();
+
+    const machineHeaderBootstrap = await fetch(`${baseUrl}/api/auth/session`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bootstrapToken }),
+    });
+    expect(machineHeaderBootstrap.status).toBe(401);
+    expect(machineHeaderBootstrap.headers.get('set-cookie')).toBeNull();
+
+    // Cross-origin POST /api/auth/session fails closed (403) before minting any cookie
+    const crossOriginBootstrap = await fetch(`${baseUrl}/api/auth/session`, {
+      method: 'POST',
+      headers: { Origin: 'https://attacker.example', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bootstrapToken }),
+    });
+    expect(crossOriginBootstrap.status).toBe(403);
+    expect(crossOriginBootstrap.headers.get('set-cookie')).toBeNull();
+
+    // (a) Owner-attended POST /api/auth/session mints HttpOnly; SameSite=Strict; Path=/ cookie + per-session CSRF token!
+    const bootRes = await fetch(`${baseUrl}/api/auth/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bootstrapToken }),
+    });
+    expect(bootRes.status).toBe(200);
+    const setCookie = bootRes.headers.get('set-cookie') ?? '';
     expect(setCookie).toContain('HttpOnly');
     expect(setCookie).toContain('SameSite=Strict');
+    expect(setCookie).toContain('Path=/');
+    expect(setCookie).not.toContain('Secure');
     const cookiePair = setCookie.split(';')[0]!;
 
     const sessionInspect = await fetch(`${baseUrl}/api/auth/session`, { headers: { Cookie: cookiePair } });
@@ -212,7 +243,16 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
     expect(sessionData.authenticated).toBe(true);
     expect(sessionData.csrfToken.length).toBeGreaterThan(16);
 
-    // Browser session mutation with missing/wrong CSRF or missing Origin fails closed (403)
+    // RFC5-2 / RFC5-3 client-class separation: sending BOTH valid Bearer + browser Cookie classifies as machine-authenticated and NEVER leaks csrfToken!
+    const dualInspect = await fetch(`${baseUrl}/api/auth/session`, {
+      headers: { Authorization: `Bearer ${authToken}`, Cookie: cookiePair },
+    });
+    expect(dualInspect.status).toBe(200);
+    const dualData = (await dualInspect.json()) as { callerClass: string; csrfToken?: string };
+    expect(dualData.callerClass).toBe('machine-authenticated');
+    expect(dualData.csrfToken).toBeUndefined();
+
+    // Browser session mutation with missing CSRF fails closed (403) with OR without Origin
     expect(
       (
         await fetch(`${baseUrl}/api/stories/shorthand`, {
@@ -226,13 +266,36 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
       (
         await fetch(`${baseUrl}/api/stories/shorthand`, {
           method: 'POST',
-          headers: { Cookie: cookiePair, 'X-Orrery-Csrf': sessionData.csrfToken, 'Content-Type': 'text/plain' },
-          body: 'core/engine/src/commit.rs:10 # missing origin',
+          headers: { Cookie: cookiePair, 'Content-Type': 'text/plain' },
+          body: 'core/engine/src/commit.rs:10 # missing origin and missing csrf',
         })
       ).status,
     ).toBe(403);
 
-    // Valid browser session + Origin + per-session CSRF succeeds (201)
+    // Mismatched Origin STILL fails closed (403) even with valid CSRF
+    expect(
+      (
+        await fetch(`${baseUrl}/api/stories/shorthand`, {
+          method: 'POST',
+          headers: { Cookie: cookiePair, Origin: 'http://127.0.0.1:9999', 'X-Orrery-Csrf': sessionData.csrfToken, 'Content-Type': 'text/plain' },
+          body: 'core/engine/src/commit.rs:10 # cross-port origin',
+        })
+      ).status,
+    ).toBe(403);
+
+    // RFC5-4 Violation case 1 fix (boundaries.ts:326-333): absent Origin + valid per-session CSRF succeeds (201)!
+    const absentOriginOk = await fetch(`${baseUrl}/api/stories/shorthand`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookiePair,
+        'X-Orrery-Csrf': sessionData.csrfToken,
+        'Content-Type': 'text/plain',
+      },
+      body: 'core/engine/src/commit.rs:10 # absent origin with valid csrf',
+    });
+    expect(absentOriginOk.status).toBe(201);
+
+    // Valid browser session + matching Origin + per-session CSRF succeeds (201)
     const browserOk = await fetch(`${baseUrl}/api/stories/shorthand`, {
       method: 'POST',
       headers: {
@@ -251,6 +314,7 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
       headers: { Cookie: cookiePair, Origin: baseUrl, 'X-Orrery-Csrf': sessionData.csrfToken },
     });
     expect(revokeRes.status).toBe(200);
+    expect(revokeRes.headers.get('set-cookie') ?? '').toContain('Path=/');
     expect((await fetch(`${baseUrl}/api/health`, { headers: { Cookie: cookiePair } })).status).toBe(401);
 
     // (b) Live HTTP DNS-rebinding Host (403), invalid Bearer (401), cross-origin (403), and RFC5-8 server startup enforcement!
@@ -265,30 +329,43 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
 
     expect((await fetch(`${baseUrl}/api/health`, { headers: { Origin: 'https://attacker.example' } })).status).toBe(403);
 
-    // RFC5-8: invalid public tailnetHost refuses server construction!
+    // RFC5-8: invalid public tailnetHost AND unverified arbitrary tailnetOwnerActRef BOTH refuse construction!
     expect(() =>
-      serverMod.createOrreryStudyServer({
+      createOrrerySurface({
         tailnetHost: 'public.evil.com',
         tailnetTlsVerified: true,
         authenticatedTailnet: true,
-        tailnetOwnerActRef: 'OWNER-1',
+        tailnetOwnerActRef: 'OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-12-15',
+      }),
+    ).toThrow(/SEC-1/u);
+    expect(() =>
+      createOrrerySurface({
+        tailnetHost: 'tzeusy.parrot-hen.ts.net',
+        tailnetTlsVerified: true,
+        authenticatedTailnet: true,
+        tailnetOwnerActRef: 'OWNER-ARBITRARY-FAKE-REF',
+      }),
+    ).toThrow(/SEC-1/u);
+    expect(() =>
+      createOrrerySurface({
+        tailnetHost: 'tzeusy.parrot-hen.ts.net',
+        tailnetTlsVerified: true,
+        authenticatedTailnet: false,
+        tailnetOwnerActRef: 'OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-12-15',
       }),
     ).toThrow(/SEC-1/u);
 
-    // RFC5-8..10: tailnet server rejects spoofed X-Forwarded-Proto when trustedTlsProxy is false (isTlsTerminated !== true -> 403)!
-    const tailnetSrv = serverMod.createOrreryStudyServer({
+    // RFC5-8..10: tailnet daemon rejects spoofed X-Forwarded-Proto when trustedTlsProxy is false (isTlsTerminated !== true -> 403)!
+    const tailnetSrv = await createConsolidatedOrreryDaemon({
       tailnetHost: 'box.tail.ts.net',
       tailnetTlsVerified: true,
       authenticatedTailnet: true,
-      tailnetOwnerActRef: 'OWNER-TAILNET-1',
+      tailnetOwnerActRef: 'OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-12-15',
       trustedTlsProxy: false,
       authToken: 'tailnet-token-1234',
     });
-    await new Promise<void>((res) => tailnetSrv.listen(0, '127.0.0.1', () => res()));
     try {
-      const tAddr = tailnetSrv.address();
-      const tPort = typeof tAddr === 'object' && tAddr ? tAddr.port : 0;
-      const spoofedTls = await rawHttpRequest(tPort, {
+      const spoofedTls = await rawHttpRequest(tailnetSrv.daemon.port, {
         path: '/api/health',
         headers: {
           Host: 'box.tail.ts.net',
@@ -298,7 +375,97 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
       });
       expect(spoofedTls.status).toBe(403);
     } finally {
-      await new Promise<void>((res) => tailnetSrv.close(() => res()));
+      await tailnetSrv.close();
+    }
+
+    // Defects (a) & (f) closed: Host-aware mount-scoped cookie Path (+ Secure over HTTPS) & Host-aware HTML asset rewriting!
+    const tailnetMounted = await createConsolidatedOrreryDaemon({
+      tailnetHost: 'tzeusy.parrot-hen.ts.net',
+      basePath: '/orrery',
+      trustedTlsProxy: true,
+      authenticatedTailnet: true,
+      tailnetOwnerActRef: 'OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-12-15',
+    });
+    try {
+      const tmPort = tailnetMounted.daemon.port;
+      const tmBoot = tailnetMounted.surface.bootstrapToken;
+      // Tailnet without X-Forwarded-Proto: https still fails closed (403)
+      const noTls = await rawHttpRequest(tmPort, {
+        path: '/',
+        headers: { Host: 'tzeusy.parrot-hen.ts.net' },
+      });
+      expect(noTls.status).toBe(403);
+
+      // Tailnet WITH X-Forwarded-Proto: https gets /orrery asset prefix & Path=/orrery; Secure on mint AND revoke!
+      const tailnetHtml = await rawHttpRequest(tmPort, {
+        path: '/',
+        headers: { Host: 'tzeusy.parrot-hen.ts.net', 'X-Forwarded-Proto': 'https' },
+      });
+      expect(tailnetHtml.status).toBe(200);
+      expect(tailnetHtml.body).toContain('data-orrery-base="/orrery"');
+      expect(tailnetHtml.body).toContain('src="/orrery/app.js"');
+      expect(tailnetHtml.body).toContain('href="/orrery/favicon.ico"');
+
+      const tmMint = await rawHttpRequest(tmPort, {
+        method: 'POST',
+        path: '/api/auth/session',
+        headers: {
+          Host: 'tzeusy.parrot-hen.ts.net',
+          'X-Forwarded-Proto': 'https',
+          Origin: 'https://tzeusy.parrot-hen.ts.net',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ bootstrapToken: tmBoot }),
+      });
+      expect(tmMint.status).toBe(200);
+      const tmSetCookie = String(tmMint.headers['set-cookie'] ?? '');
+      expect(tmSetCookie).toContain('Path=/orrery');
+      expect(tmSetCookie).toContain('Secure');
+      expect(tmSetCookie).toContain('HttpOnly');
+      expect(tmSetCookie).toContain('SameSite=Strict');
+      const tmCookiePair = tmSetCookie.split(';')[0]!;
+      const tmCsrf = (JSON.parse(tmMint.body) as { csrfToken: string }).csrfToken;
+
+      const tmRevoke = await rawHttpRequest(tmPort, {
+        method: 'DELETE',
+        path: '/api/auth/session',
+        headers: {
+          Host: 'tzeusy.parrot-hen.ts.net',
+          'X-Forwarded-Proto': 'https',
+          Origin: 'https://tzeusy.parrot-hen.ts.net',
+          Cookie: tmCookiePair,
+          'X-Orrery-Csrf': tmCsrf,
+        },
+      });
+      expect(tmRevoke.status).toBe(200);
+      const tmClearCookie = String(tmRevoke.headers['set-cookie'] ?? '');
+      expect(tmClearCookie).toContain('Path=/orrery');
+      expect(tmClearCookie).toContain('Secure');
+      expect(tmClearCookie).toContain('Max-Age=0');
+
+      // Direct loopback request to the SAME daemon gets root-relative assets & Path=/ (no Secure)!
+      const loopHtml = await rawHttpRequest(tmPort, {
+        path: '/',
+        headers: { Host: `127.0.0.1:${tmPort}` },
+      });
+      expect(loopHtml.status).toBe(200);
+      expect(loopHtml.body).not.toContain('data-orrery-base="/orrery"');
+      expect(loopHtml.body).toContain('src="/app.js"');
+      expect(loopHtml.body).toContain('href="/favicon.ico"');
+
+      const loopMint = await rawHttpRequest(tmPort, {
+        method: 'POST',
+        path: '/api/auth/session',
+        headers: { Host: `127.0.0.1:${tmPort}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bootstrapToken: tmBoot }),
+      });
+      expect(loopMint.status).toBe(200);
+      const loopSetCookie = String(loopMint.headers['set-cookie'] ?? '');
+      expect(loopSetCookie).toContain('Path=/;');
+      expect(loopSetCookie).not.toContain('Path=/orrery');
+      expect(loopSetCookie).not.toContain('Secure');
+    } finally {
+      await tailnetMounted.close();
     }
 
     // (g) Historical evaluation resolution & story/proposal binding (never falls back to HEAD; checks @asOfInstant!)
@@ -368,11 +535,9 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
     expect(badPropProv.status).toBe(403);
 
     // Server with zero declaredProviders refuses story carrying `model` (omitted providerId -> 403 unconsented-source-or-provider)!
-    const noProvSrv = serverMod.createOrreryStudyServer({ declaredProviders: [], authToken: 'noprov-tok' });
-    await new Promise<void>((res) => noProvSrv.listen(0, '127.0.0.1', () => res()));
+    const noProvSrv = await createConsolidatedOrreryDaemon({ declaredProviders: [], authToken: 'noprov-tok' });
     try {
-      const npAddr = noProvSrv.address();
-      const npPort = typeof npAddr === 'object' && npAddr ? npAddr.port : 0;
+      const npPort = noProvSrv.daemon.port;
       const npRes = await fetch(`http://127.0.0.1:${npPort}/api/stories`, {
         method: 'POST',
         headers: { Authorization: 'Bearer noprov-tok', 'Content-Type': 'application/json' },
@@ -385,7 +550,7 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
       expect(npRes.status).toBe(403);
       expect(((await npRes.json()) as { unknownReason: string }).unknownReason).toBe('unconsented-source-or-provider');
     } finally {
-      await new Promise<void>((res) => noProvSrv.close(() => res()));
+      await noProvSrv.close();
     }
 
     // Unauthenticated MCP child process fails closed (isError: true, 401); authenticated succeeds
@@ -700,20 +865,8 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
     expect(mcpResourceText).not.toContain('.env.production');
 
     // (f) SourceExcerptProvider out-of-range returns lines: [] & enclosingSymbol: null (never snaps to totalLines!)
-    const excerptMod = (await import(pathToFileURL(resolve(STUDY_DIR, 'source-excerpt.mjs')).href)) as {
-      SourceExcerptProvider: new (repoPath: string, snapshot: OrrerySnapshot) => {
-        fileCache: Map<string, string[] | null>;
-        getExcerpt: (
-          rawPath: string,
-          lineInput: number,
-          revOverride?: string,
-          endLineInput?: number,
-          snapshotOverride?: OrrerySnapshot,
-        ) => { ok: boolean; status: number; excerpt?: { outOfRange: boolean; lines: unknown[]; enclosingSymbol: string | null } };
-      };
-    };
     const fakeRev = 'abcdef123456';
-    const provider = new excerptMod.SourceExcerptProvider('/nonexistent', histSnap);
+    const provider = new SourceExcerptProvider('/nonexistent', histSnap);
     provider.fileCache.set(`${fakeRev}:core/engine/src/commit.rs`, ['fn one() {', '  1', '}']);
     const oor = provider.getExcerpt('core/engine/src/commit.rs', 999, fakeRev, undefined, histSnap);
     expect(oor.ok).toBe(true);
@@ -721,12 +874,43 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
     expect(oor.excerpt?.lines).toEqual([]);
     expect(oor.excerpt?.enclosingSymbol).toBeNull();
 
-    // (h) Live server partial-repo observability: POST /api/snapshots with 40% mapped repo succeeds (201, NEVER 422)!
-    const partialSrv = serverMod.createOrreryStudyServer({ authToken: 'partial-tok' });
-    await new Promise<void>((res) => partialSrv.listen(0, '127.0.0.1', () => res()));
+    // Defect (b) closed: default server loads OWNED-REPOSITORIES.md fail-closed (ontological refused 403 absent consent!)
+    const defaultOwnedSrv = await createConsolidatedOrreryDaemon({ authToken: 'owned-check-tok' });
     try {
-      const pAddr = partialSrv.address();
-      const pPort = typeof pAddr === 'object' && pAddr ? pAddr.port : 0;
+      const dPort = defaultOwnedSrv.daemon.port;
+      const authInfo = (await (
+        await fetch(`http://127.0.0.1:${dPort}/api/authority`, {
+          headers: { Authorization: 'Bearer owned-check-tok' },
+        })
+      ).json()) as { ownedRepositories: string[] };
+      expect(authInfo.ownedRepositories).toContain('butlers');
+      expect(authInfo.ownedRepositories).toContain('syzygy');
+      expect(authInfo.ownedRepositories).not.toContain('ontological');
+
+      const unownedOntological = await fetch(`http://127.0.0.1:${dPort}/api/proposals`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer owned-check-tok', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: 'prop-ontological-unowned',
+          title: 'Ontological Unowned Write Attempt',
+          items: [{ kind: 'new-file', path: 'core/engine/src/blocked.rs', statusTag: 'proposed', estimatedLines: 40 }],
+          persist: {
+            targetRepoId: 'ontological',
+            storageScope: 'governed-map',
+            adoptionRef: 'A-522',
+          },
+        }),
+      });
+      expect(unownedOntological.status).toBe(403);
+      expect(((await unownedOntological.json()) as { code: string }).code).toBe('sec4-unowned-repo-refused');
+    } finally {
+      await defaultOwnedSrv.close();
+    }
+
+    // (h) Live server partial-repo observability: POST /api/snapshots with 40% mapped repo succeeds (201, NEVER 422)!
+    const partialSrv = await createConsolidatedOrreryDaemon({ authToken: 'partial-tok' });
+    try {
+      const pPort = partialSrv.daemon.port;
       const partialRes = await fetch(`http://127.0.0.1:${pPort}/api/snapshots`, {
         method: 'POST',
         headers: { Authorization: 'Bearer partial-tok', 'Content-Type': 'application/json' },
@@ -758,7 +942,7 @@ describe('REQ-orrery-map-surface-010/011/012 live HTTP, SSE & MCP server boundar
       expect(partialJson.coverage.coverageRatio).toBeCloseTo(1 / 3, 2);
       expect(Array.isArray(partialJson.tabularRows)).toBe(true);
     } finally {
-      await new Promise<void>((res) => partialSrv.close(() => res()));
+      await partialSrv.close();
     }
   });
 });

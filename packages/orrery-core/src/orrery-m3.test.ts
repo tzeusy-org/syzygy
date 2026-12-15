@@ -14,6 +14,8 @@ import {
   evaluateSec2EgressBoundary,
   evaluateSec4WriteBoundary,
   evaluateVis4CoverageBarUpdate,
+  isCommittedOwnerDecisionFilename,
+  parseOwnedRepositoriesMarkdown,
   projectCity,
   resolveSourceCoordinateAtEvaluation,
   validateBrowserSession,
@@ -352,7 +354,29 @@ describe('REQ-orrery-map-surface-010: Source-coordinate resolution, LLM stories 
       }),
     ).toMatchObject({ ok: false, status: 403, code: 'sec1-cross-origin-refused' });
 
-    // Missing Origin on mutating browser session request is NEVER trusted consent (403)
+    // RFC5-4 Violation case 1 & SEC-1 (security.md:28-29):
+    // Absent Origin is NEITHER trusted automatically (missing or wrong CSRF -> 403) NOR treated as
+    // a cross-origin violation (absent Origin + valid per-session CSRF -> admitted browser-session!).
+    expect(
+      evaluateSec1RequestBoundary({
+        method: 'POST',
+        pathname: '/api/stories',
+        hostHeader: '127.0.0.1:4173',
+        authenticatedSession: session,
+        configuredMachineToken: machineToken,
+      }),
+    ).toMatchObject({ ok: false, status: 403, code: 'sec1-cross-origin-refused' });
+    expect(
+      evaluateSec1RequestBoundary({
+        method: 'POST',
+        pathname: '/api/stories',
+        hostHeader: '127.0.0.1:4173',
+        csrfTokenHeader: 'wrong-csrf-without-origin',
+        authenticatedSession: session,
+        configuredMachineToken: machineToken,
+      }),
+    ).toMatchObject({ ok: false, status: 403, code: 'sec1-cross-origin-refused' });
+
     expect(
       evaluateSec1RequestBoundary({
         method: 'POST',
@@ -362,7 +386,7 @@ describe('REQ-orrery-map-surface-010: Source-coordinate resolution, LLM stories 
         authenticatedSession: session,
         configuredMachineToken: machineToken,
       }),
-    ).toMatchObject({ ok: false, status: 403, code: 'sec1-cross-origin-refused' });
+    ).toEqual({ ok: true, callerClass: 'browser-session' });
 
     // Missing or wrong CSRF token on mutating browser session request fails closed (403)
     expect(
@@ -459,16 +483,66 @@ describe('REQ-orrery-map-surface-010: Source-coordinate resolution, LLM stories 
         machineAuthToken: machineToken,
       }),
     ).toMatchObject({ ok: false, code: 'sec1-tailnet-auth-tls-required' });
+    // Unverified or arbitrary tailnetOwnerActRef fails closed even when non-empty (RFC5-8)
     expect(
       validateNetworkExposurePolicy({
         bindHost: '127.0.0.1',
         tailnetHost: 'box.tail.ts.net',
         tailnetTlsVerified: true,
         authenticatedTailnet: true,
-        tailnetOwnerActRef: 'OWNER-TAILNET-1',
+        tailnetOwnerActRef: 'OWNER-ARBITRARY-UNVERIFIED',
+        machineAuthToken: machineToken,
+      }),
+    ).toMatchObject({ ok: false, code: 'sec1-tailnet-auth-tls-required' });
+    expect(
+      validateNetworkExposurePolicy({
+        bindHost: '127.0.0.1',
+        tailnetHost: 'box.tail.ts.net',
+        tailnetTlsVerified: true,
+        authenticatedTailnet: true,
+        tailnetOwnerActRef: 'OWNER-ARBITRARY-UNVERIFIED',
+        verifiedTailnetOwnerActRefs: ['OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-12-15'],
+        machineAuthToken: machineToken,
+      }),
+    ).toMatchObject({ ok: false, code: 'sec1-tailnet-auth-tls-required' });
+    expect(
+      validateNetworkExposurePolicy({
+        bindHost: '127.0.0.1',
+        tailnetHost: 'box.tail.ts.net',
+        tailnetTlsVerified: true,
+        authenticatedTailnet: true,
+        tailnetOwnerActRef: 'OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-12-15',
+        verifiedTailnetOwnerActRefs: ['OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-12-15'],
         machineAuthToken: machineToken,
       }),
     ).toMatchObject({ ok: true, mode: 'authenticated-tailnet-tls' });
+
+    // Pure fail-closed parsers for OWNED-REPOSITORIES.md and committed owner decisions
+    expect(parseOwnedRepositoriesMarkdown('')).toEqual([]);
+    const parsedOwned = parseOwnedRepositoriesMarkdown([
+      '| Repository | Added | Owner\'s words |',
+      '|---|---|---|',
+      '| `https://github.com/tzeusy-org/syzygy` | adopted with D10 | own repo |',
+      '| `https://github.com/tzeusy-org/butlers` | 2026-11-21 | "I own the butlers repo" |',
+      '| `git@github.com:tzeusy-org/ssh-sample.git` | 2026-12-15 | ssh test |',
+      '| `https://github.com/tzeusy-org/bad?query=1` | 2026-12-15 | query rejected |',
+    ].join('\n'));
+    expect(parsedOwned).toContain('syzygy');
+    expect(parsedOwned).toContain('butlers');
+    expect(parsedOwned).toContain('ssh-sample');
+    expect(parsedOwned).toContain('https://github.com/tzeusy-org/butlers');
+    expect(parsedOwned).not.toContain('ontological');
+    expect(parsedOwned).not.toContain('bad');
+    expect(isCommittedOwnerDecisionFilename('OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-12-15.md')).toBe(true);
+    expect(isCommittedOwnerDecisionFilename('OWNER-INSTRUCTIONS-2026-10-02-PWB-BEHAVIOR-CONTRACT-REPIN.md')).toBe(true);
+    expect(isCommittedOwnerDecisionFilename('OWNER-ADOPTION-2026-09-28-TREE-STYLE-RESTYLES.md')).toBe(true);
+    expect(isCommittedOwnerDecisionFilename('OWNER-ANSWERS-2026-08-01.md')).toBe(true);
+    expect(isCommittedOwnerDecisionFilename('DOSSIER-BLOCKERS-DECISION-PACKET-2026-10-08.md')).toBe(false);
+    expect(isCommittedOwnerDecisionFilename('OWNED-REPOSITORIES.md')).toBe(false);
+    expect(isCommittedOwnerDecisionFilename('PENDING-OWNER-DECISIONS.md')).toBe(false);
+    expect(isCommittedOwnerDecisionFilename('PROCESS-LESSONS.md')).toBe(false);
+    expect(isCommittedOwnerDecisionFilename('AGENT-ADOPTIONS.md')).toBe(false);
+    expect(isCommittedOwnerDecisionFilename('LICENSE-DECISION-PACKET.md')).toBe(false);
 
     // SEC-2 single egress choke point (RFC5-14/15/25)
     const declared = [

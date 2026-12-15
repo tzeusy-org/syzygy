@@ -1,20 +1,18 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import type { Server } from 'node:http';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  createConsolidatedOrreryDaemon,
+  type ConsolidatedOrreryDaemon,
+} from '../../../apps/syzygy/src/orrery/surface.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const STUDY_DIR = resolve(__dirname, '../../../apps/orrery-study');
 
-interface StudyServer extends Server {
-  authToken: string;
-  bootstrapToken: string;
-}
-
 describe('REQ-orrery-map-surface-013 & REQ-orrery-map-surface-014 live HTTP & MCP history, A -> B diff, and declared narrowing integration', () => {
-  let server: StudyServer;
+  let server: ConsolidatedOrreryDaemon;
   let baseUrl: string;
   let authToken: string;
 
@@ -28,21 +26,15 @@ describe('REQ-orrery-map-surface-013 & REQ-orrery-map-surface-014 live HTTP & MC
     });
 
   beforeAll(async () => {
-    const serverMod = (await import(pathToFileURL(resolve(STUDY_DIR, 'server.mjs')).href)) as {
-      createOrreryStudyServer: (opts?: Record<string, unknown>) => StudyServer;
-    };
-    server = serverMod.createOrreryStudyServer({
+    server = await createConsolidatedOrreryDaemon({
       ownedRepositories: ['ontological'],
     });
-    await new Promise<void>((res) => server.listen(0, '127.0.0.1', () => res()));
-    const addr = server.address();
-    const port = typeof addr === 'object' && addr ? addr.port : 0;
-    baseUrl = `http://127.0.0.1:${port}`;
-    authToken = server.authToken;
+    baseUrl = `http://127.0.0.1:${server.daemon.port}`;
+    authToken = readFileSync(server.credentialPath, 'utf8').trim();
   });
 
   afterAll(async () => {
-    await new Promise<void>((res) => server.close(() => res()));
+    await server.close();
   });
 
   it('REQ-orrery-map-surface-013: enforces SEC-1 on history/diff endpoints, zero per-commit secret presence oracle, strict int validation, changedOnly filtering, historical context & external forge provenance over HTTP & MCP', async () => {

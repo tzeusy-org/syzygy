@@ -13,6 +13,19 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  classifyObservedFileRole,
+  deriveObservedCrateOrGroup,
+  detectUnclassifiableContent,
+  hasSecretContent as coreHasSecretContent,
+  isIgnoredObserverPath,
+  isSecretExcludedPath,
+  languageForObservedPath,
+  parseRustSourceLocation,
+  screenTextFailClosed,
+  vaultGroupForObservedPath,
+} from '../../packages/orrery-core/dist/index.js';
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const TARGET_REPO = process.argv[2] || '/home/orca/orca/projects/ontological/ontological';
@@ -53,27 +66,21 @@ function sha256(str) {
   return createHash('sha256').update(str, 'utf8').digest('hex');
 }
 
-// SEC-5 path + high-confidence secret content screening (code-aware: avoids false positives on Rust/TS identifiers like `token = last_token`).
-const SECRET_PATH_RE = [
-  /(?:^|\/)\.env(?:\.[^/]+)?$/iu,
-  /(?:^|\/)id_(?:rsa|ed25519|ecdsa|dsa)(?:\.pub)?$/iu,
-  /\.(?:pem|key|p12|pfx|jks|kdbx)$/iu,
-  /(?:^|\/)(?:secrets?|credentials?)\.(?:json|ya?ml|toml|txt|env)$/iu,
-];
-
-const SECRET_CONTENT_RE = [
-  /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/u,
-  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b/u,
-  /\bAKIA[0-9A-Z]{16}\b/u,
-  /\bsk-(?:live|proj|ant-api)[A-Za-z0-9_-]{20,}\b/u,
-];
-
+// SEC-5 fail-closed path and content screening shared verbatim with @syzygy/orrery-core.
 function isSecretPath(path) {
-  return SECRET_PATH_RE.some((re) => re.test(path));
+  return isSecretExcludedPath(path) || !screenTextFailClosed(path).ok;
 }
 
 function hasSecretContent(text) {
-  return SECRET_CONTENT_RE.some((re) => re.test(text));
+  return detectUnclassifiableContent(text).unclassifiable || coreHasSecretContent(text);
+}
+
+function needsBlobRead(path) {
+  if (isSecretPath(path)) return false;
+  if (path === '.syzygy/map/file-identities.json' || path === 'openspec/unbuilt') return true;
+  if (isIgnoredObserverPath(path)) return false;
+  if (vaultGroupForObservedPath(path) !== null) return false;
+  return classifyObservedFileRole(path) !== null || /(?:^|\/)Cargo\.toml$/u.test(path);
 }
 
 function parseLsTree(repo, rev) {
@@ -101,23 +108,26 @@ function parseLsTree(repo, rev) {
   return entries;
 }
 
-function readBlobsBatch(repo, entries) {
+function readBlobsBatch(repo, entries, chunkSize = 2000) {
   if (entries.length === 0) return new Map();
-  const input = entries.map((e) => e.oid).join('\n') + '\n';
-  const out = gitBuf(repo, ['cat-file', '--batch'], input);
   const map = new Map();
-  let offset = 0;
-  for (const entry of entries) {
-    const nl = out.indexOf(0x0a, offset);
-    if (nl === -1) break;
-    const header = out.subarray(offset, nl).toString('utf8');
-    offset = nl + 1;
-    const parts = header.split(' ');
-    if (parts[1] === 'missing') continue;
-    const size = Number.parseInt(parts[2], 10);
-    const body = out.subarray(offset, offset + size);
-    offset += size + 1; // trailing newline
-    map.set(entry.path, body);
+  for (let start = 0; start < entries.length; start += chunkSize) {
+    const chunk = entries.slice(start, start + chunkSize);
+    const input = chunk.map((e) => e.oid).join('\n') + '\n';
+    const out = gitBuf(repo, ['cat-file', '--batch'], input);
+    let offset = 0;
+    for (const entry of chunk) {
+      const nl = out.indexOf(0x0a, offset);
+      if (nl === -1) break;
+      const header = out.subarray(offset, nl).toString('utf8');
+      offset = nl + 1;
+      const parts = header.split(' ');
+      if (parts[1] === 'missing') continue;
+      const size = Number.parseInt(parts[2], 10);
+      const body = out.subarray(offset, offset + size);
+      offset += size + 1; // trailing newline
+      map.set(entry.path, body);
+    }
   }
   return map;
 }
@@ -165,58 +175,15 @@ function countLines(text) {
 }
 
 function languageForPath(path) {
-  if (path.endsWith('.rs')) return 'rust';
-  if (path.endsWith('.ts') || path.endsWith('.tsx')) return 'typescript';
-  if (path.endsWith('.js') || path.endsWith('.mjs') || path.endsWith('.cjs')) return 'javascript';
-  if (path.endsWith('.py')) return 'python';
-  if (path.endsWith('.sh') || path.startsWith('tools/')) return 'shell';
-  if (path.endsWith('.md')) return 'markdown';
-  if (path.endsWith('.ttl') || path.endsWith('.nt')) return 'turtle';
-  if (path.endsWith('.toml')) return 'toml';
-  if (path.endsWith('.json') || path.endsWith('.jsonl')) return 'json';
-  return 'text';
+  return languageForObservedPath(path);
 }
 
 function vaultGroupForPath(path) {
-  if (path.startsWith('core/registry/')) {
-    return { id: 'vault:cargo-registry', path: 'core/registry', category: 'Vendored Cargo registry crates & index', language: 'text', crateOrGroup: 'core/registry' };
-  }
-  if (path.startsWith('core/mapper/conformance/')) {
-    return { id: 'vault:w3c-turtle-conformance', path: 'core/mapper/conformance', category: 'W3C Turtle / N-Triples conformance fixtures', language: 'turtle', crateOrGroup: 'core/mapper' };
-  }
-  if (path.startsWith('about/legends-and-lore/archive/')) {
-    return { id: 'vault:archived-experiments', path: 'about/legends-and-lore/archive', category: 'Archived prototypes & historical notes', language: 'markdown', crateOrGroup: 'about/archive' };
-  }
-  if (path.startsWith('core/valuefunctions/') && (path.endsWith('.txt') || path.endsWith('.jsonl'))) {
-    return { id: 'vault:unicode-tables', path: 'core/valuefunctions/data', category: 'Unicode 17.0 tables & normalization datasets', language: 'text', crateOrGroup: 'core/valuefunctions' };
-  }
-  if (path.endsWith('.jsonl') || (path.endsWith('.txt') && path.includes('data/'))) {
-    const dir = path.split('/').slice(0, 2).join('/');
-    return { id: `vault:corpus:${dir}`, path: dir, category: 'Data & benchmark corpus files', language: 'json', crateOrGroup: dir };
-  }
-  return null;
+  return vaultGroupForObservedPath(path);
 }
 
 function classifyRole(path) {
-  if (/^openspec\/specs\/[^/]+\/spec\.md$/u.test(path)) return 'spec';
-  if (/^ontology\/notes\/[^/]+\.ttl$/u.test(path)) return 'ontology';
-  if (/^core\/[^/]+\/src\/.+\.rs$/u.test(path)) return 'code';
-  if (/^core\/[^/]+\/(?:tests|benches)\/.+\.rs$/u.test(path)) return 'test';
-  if (/^tests\/.+\.sh$/u.test(path)) return 'test';
-  if (/^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(path)) return 'code';
-  if (/^frontend\/test\/.+\.(?:ts|tsx|js|jsx|mjs)$/u.test(path)) return 'test';
-  if (/^tools\/[^/]+$/u.test(path) && !path.endsWith('.md')) return 'code';
-  if (
-    path === 'README.md' ||
-    path === 'core/README.md' ||
-    path === 'frontend/README.md' ||
-    path === 'ontology/README.md' ||
-    /^about\/lay-and-land\/verticals\/[^/]+\.md$/u.test(path) ||
-    /^docs\/[^/]+\.md$/u.test(path)
-  ) {
-    return 'doc';
-  }
-  return null;
+  return classifyObservedFileRole(path);
 }
 
 function stripRustComments(src) {
@@ -270,12 +237,11 @@ function expandRustUseTree(prefix, body) {
 }
 
 function extractRustImports(filePath, src, allPathSet, crateRootByName) {
-  const m = /^core\/([^/]+)\/src\/(.+)$/u.exec(filePath);
-  if (!m) return [];
-  const crateName = m[1];
-  const relInsideSrc = m[2];
-  const crateSrcDir = `core/${crateName}/src`;
-  const curDir = filePath.slice(0, filePath.lastIndexOf('/'));
+  const loc = parseRustSourceLocation(filePath);
+  if (!loc) return [];
+  const relInsideSrc = loc.relInsideSrc;
+  const crateSrcDir = loc.srcDir;
+  const curDir = filePath.includes('/') ? filePath.slice(0, filePath.lastIndexOf('/')) : '';
   const cleaned = stripRustComments(src);
   const targets = new Set();
 
@@ -386,19 +352,24 @@ function main() {
   const asOfEpoch = Number.parseInt(gitText(TARGET_REPO, ['show', '-s', '--format=%ct', 'HEAD']).trim(), 10);
 
   const treeEntries = parseLsTree(TARGET_REPO, 'HEAD');
-  const blobMap = readBlobsBatch(TARGET_REPO, treeEntries);
+  const blobMap = readBlobsBatch(
+    TARGET_REPO,
+    treeEntries.filter((e) => needsBlobRead(e.path)),
+  );
   const history = parseGitHistoryNoRenames(TARGET_REPO, 'HEAD');
 
-  // Discover Cargo workspace crates under core/*/Cargo.toml.
+  // Discover Cargo workspace crates under any Cargo.toml (core/*, crates/*, app/*, root).
   const crateRootByName = new Map();
   for (const entry of treeEntries) {
-    const m = /^core\/([^/]+)\/Cargo\.toml$/u.exec(entry.path);
-    if (!m) continue;
+    if (isIgnoredObserverPath(entry.path) || !/(?:^|\/)Cargo\.toml$/u.test(entry.path)) continue;
+    const crateDir = entry.path === 'Cargo.toml' ? '' : entry.path.slice(0, -'/Cargo.toml'.length);
+    const dirSlug = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
+    const srcDir = crateDir ? `${crateDir}/src` : 'src';
     const text = (blobMap.get(entry.path) ?? Buffer.alloc(0)).toString('utf8');
     const nameMatch = /^\s*name\s*=\s*"([^"]+)"/mu.exec(text);
-    const crateName = (nameMatch ? nameMatch[1] : m[1]).replaceAll('-', '_');
-    crateRootByName.set(crateName, `core/${m[1]}/src`);
-    crateRootByName.set(m[1], `core/${m[1]}/src`);
+    const crateName = (nameMatch ? nameMatch[1] : dirSlug).replaceAll('-', '_');
+    crateRootByName.set(crateName, srcDir);
+    if (dirSlug) crateRootByName.set(dirSlug.replaceAll('-', '_'), srcDir);
   }
 
   // Optional refactor-stable adapter identity map (`.syzygy/map/file-identities.json`) so path renames preserve file.id (RFC9-17).
@@ -441,79 +412,110 @@ function main() {
     }
   }
 
-  // Discover capabilities from openspec/specs/<slug>/spec.md.
+  // Discover capabilities from openspec/specs/<slug>/spec.md (SEC-5 fail-closed: secret/unclassifiable specs are excluded).
   const capabilities = [];
   const capSlugs = new Set();
+  const validSpecTexts = new Map();
   for (const entry of treeEntries) {
     const m = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(entry.path);
     if (!m) continue;
+    const specPath = entry.path;
+    if (isSecretPath(specPath) || !screenTextFailClosed(specPath).ok) continue;
+    const buf = blobMap.get(specPath);
+    if (!buf || buf.includes(0)) continue;
+    let text;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch {
+      continue;
+    }
+    if (detectUnclassifiableContent(text).unclassifiable || hasSecretContent(text)) continue;
     capSlugs.add(m[1]);
+    validSpecTexts.set(m[1], text);
   }
   for (const slug of [...capSlugs].sort()) {
     const specPath = `openspec/specs/${slug}/spec.md`;
-    const text = (blobMap.get(specPath) ?? Buffer.alloc(0)).toString('utf8');
+    const text = validSpecTexts.get(slug) ?? '';
     const titleMatch = /^#\s+(.+)$/mu.exec(text);
     const rawTitle = titleMatch ? titleMatch[1].replace(/\s+Specification$/iu, '').trim() : slug;
-    // Extract direct cross-spec citations as declared dependencies.
+    const screenedTitle = screenTextFailClosed(rawTitle);
+    const screenedSlug = screenTextFailClosed(slug);
+    if (!screenedTitle.ok && !screenedSlug.ok) continue;
+    const safeName = screenedTitle.ok ? screenedTitle.text : screenedSlug.text;
+    // Extract direct cross-spec citations as declared dependencies (only referencing surviving non-secret specs).
     const deps = new Set();
     for (const ref of text.matchAll(/openspec\/specs\/([a-z0-9-]+)/gu)) {
       if (ref[1] !== slug && capSlugs.has(ref[1])) deps.add(ref[1]);
     }
     capabilities.push({
       id: slug,
-      name: rawTitle,
+      name: safeName,
       declaredBy: specPath,
       ...(deps.size > 0 ? { dependsOn: [...deps].sort() } : {}),
       ...(unbuiltSlugs.has(slug) ? { unbuilt: true } : {}),
     });
   }
 
-  // Build test linkage index across core/<crate>/tests/**/*.rs and frontend/test/** (V1 multi-level static test linkage).
-  const crateTestCount = new Map();
-  const directTestImportStems = new Map(); // crate -> Set<moduleStem>
-  const testFileStems = new Map(); // crate -> Set<stem>
-  let frontendTestCount = 0;
-  const frontendDirectImportedPaths = new Set();
-  const frontendTestStems = new Set();
-  const frontendSrcPathSet = new Set(
-    treeEntries.filter((e) => /^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(e.path)).map((e) => e.path),
+  // Build repo-agnostic test linkage index across Rust crates, TS/JS suites, and Python tests (V1 multi-level static linkage).
+  const crateTestCount = new Map(); // crateDir -> number
+  const directTestImportStems = new Map(); // crateDir -> Set<moduleStem>
+  const testFileStems = new Map(); // crateDir -> Set<stem>
+  const tsJsCodePathSet = new Set(
+    treeEntries
+      .filter((e) => classifyRole(e.path) === 'code' && /\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(e.path))
+      .map((e) => e.path),
   );
+  const tsJsDirectImportedPaths = new Set();
+  const tsJsTestStems = new Set();
+  const tsJsTestCountByDir = new Map();
+  const pyTestStems = new Set();
+  let pyTotalTestCount = 0;
+
   for (const entry of treeEntries) {
-    const ftm = /^frontend\/test\/(.+)\.(?:ts|tsx|js|jsx|mjs)$/u.exec(entry.path);
-    if (ftm) {
-      frontendTestCount += 1;
-      const stem = ftm[1].split('/').pop().replace(/\.test$/u, '').toLowerCase();
-      frontendTestStems.add(stem);
-      const buf = blobMap.get(entry.path);
+    if (classifyRole(entry.path) !== 'test') continue;
+    const buf = blobMap.get(entry.path);
+    if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(entry.path)) {
+      const topDir = entry.path.includes('/') ? entry.path.split('/')[0] : '(root)';
+      tsJsTestCountByDir.set(topDir, (tsJsTestCountByDir.get(topDir) ?? 0) + 1);
+      const base = entry.path.split('/').pop() ?? '';
+      const stem = base.replace(/\.(?:test|spec|bench)\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
+      if (stem) tsJsTestStems.add(stem);
       if (buf && !buf.includes(0)) {
         const specs = extractTsRelativeSpecifiers(buf.toString('utf8'));
-        for (const target of resolveTsRelativeImports(entry.path, specs, frontendSrcPathSet)) {
-          frontendDirectImportedPaths.add(target);
+        for (const target of resolveTsRelativeImports(entry.path, specs, tsJsCodePathSet)) {
+          tsJsDirectImportedPaths.add(target);
         }
       }
       continue;
     }
-    const tm = /^core\/([^/]+)\/tests\/(.+)\.rs$/u.exec(entry.path);
+    if (/\.py$/iu.test(entry.path)) {
+      pyTotalTestCount += 1;
+      const base = (entry.path.split('/').pop() ?? '').replace(/\.py$/iu, '').toLowerCase();
+      const stem = base.replace(/^test_/u, '').replace(/_test$/u, '');
+      if (stem && stem !== 'conftest') pyTestStems.add(stem);
+      continue;
+    }
+    const tm = /^(?:(.+)\/)?(?:tests|benches)\/(.+)\.rs$/u.exec(entry.path);
     if (!tm) continue;
-    const crate = tm[1];
+    const crateDir = tm[1] ?? '';
+    const crateKey = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
     const stem = tm[2].split('/').pop();
-    crateTestCount.set(crate, (crateTestCount.get(crate) ?? 0) + 1);
-    if (!testFileStems.has(crate)) testFileStems.set(crate, new Set());
-    testFileStems.get(crate).add(stem);
-    if (!directTestImportStems.has(crate)) directTestImportStems.set(crate, new Set());
-    const buf = blobMap.get(entry.path);
-    if (buf && !buf.includes(0)) {
+    crateTestCount.set(crateDir, (crateTestCount.get(crateDir) ?? 0) + 1);
+    if (!testFileStems.has(crateDir)) testFileStems.set(crateDir, new Set());
+    testFileStems.get(crateDir).add(stem);
+    if (!directTestImportStems.has(crateDir)) directTestImportStems.set(crateDir, new Set());
+    if (buf && !buf.includes(0) && crateKey) {
       const txt = buf.toString('utf8');
-      const importRe = new RegExp(`\\b${crate.replaceAll('-', '_')}\\s*::\\s*([a-zA-Z0-9_]+)`, 'gu');
+      const escapedCrate = crateKey.replaceAll('-', '_').replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+      const importRe = new RegExp(`\\b${escapedCrate}\\s*::\\s*([a-zA-Z0-9_]+)`, 'gu');
       for (const im of txt.matchAll(importRe)) {
-        directTestImportStems.get(crate).add(im[1]);
+        directTestImportStems.get(crateDir).add(im[1]);
       }
-      // Also match `use engine::{..., commit::...}` style
-      const braceRe = new RegExp(`\\b${crate.replaceAll('-', '_')}\\s*::\\s*\\{([^}]+)\\}`, 'gu');
+      const braceRe = new RegExp(`\\b${escapedCrate}\\s*::\\s*\\{([^}]+)\\}`, 'gu');
       for (const bm of txt.matchAll(braceRe)) {
         for (const item of bm[1].split(',')) {
           const seg = item.trim().split('::')[0].trim();
-          if (seg) directTestImportStems.get(crate).add(seg);
+          if (seg) directTestImportStems.get(crateDir).add(seg);
         }
       }
     }
@@ -563,7 +565,13 @@ function main() {
       secretExcludedPaths.push(entry.path);
       continue;
     }
-    const text = buf.toString('utf8');
+    let text;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch {
+      secretExcludedPaths.push(entry.path);
+      continue;
+    }
     if (hasSecretContent(text)) {
       secretExcludedPaths.push(entry.path);
       continue;
@@ -600,18 +608,18 @@ function main() {
     const capIds = [...headerSpecs].sort();
     const specCitations = [...new Set([...capIds.map((s) => `openspec/specs/${s}`), ...[...reqCitations].slice(0, 8)])];
 
-    // Multi-level static test linkage for Rust core modules (V1).
+    // Multi-level static test linkage across Rust, TS/JS, and Python modules (V1).
     let testLinkage = 'unknown';
     let hasPairedTest = null;
     let testFileCount = null;
-    const coreMatch = /^core\/([^/]+)\/src\/(.+)\.rs$/u.exec(entry.path);
-    if (coreMatch) {
-      const crate = coreMatch[1];
-      const stem = coreMatch[2].split('/').pop();
-      const crateTests = crateTestCount.get(crate) ?? 0;
+    const rustLoc = parseRustSourceLocation(entry.path);
+    if (rustLoc && role === 'code') {
+      const crateDir = rustLoc.crateDir;
+      const stem = rustLoc.relInsideSrc.split('/').pop().replace(/\.rs$/u, '');
+      const crateTests = crateTestCount.get(crateDir) ?? 0;
       const hasInline = /#\[cfg\(test\)\]/u.test(text);
-      const isDirectImport = directTestImportStems.get(crate)?.has(stem) ?? false;
-      const isStemPaired = testFileStems.get(crate)?.has(stem) ?? false;
+      const isDirectImport = directTestImportStems.get(crateDir)?.has(stem) ?? false;
+      const isStemPaired = testFileStems.get(crateDir)?.has(stem) ?? false;
 
       if (hasInline) {
         testLinkage = 'inline';
@@ -634,20 +642,33 @@ function main() {
         hasPairedTest = false;
         testFileCount = 0;
       }
-    } else if (/^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(entry.path)) {
-      const stem = entry.path.split('/').pop().replace(/\.(?:ts|tsx|js|jsx)$/u, '').toLowerCase();
-      if (frontendDirectImportedPaths.has(entry.path)) {
+    } else if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(entry.path) && role === 'code') {
+      const topDir = entry.path.includes('/') ? entry.path.split('/')[0] : '(root)';
+      const dirTestCount = tsJsTestCountByDir.get(topDir) ?? 0;
+      const stem = entry.path.split('/').pop().replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
+      if (tsJsDirectImportedPaths.has(entry.path)) {
         testLinkage = 'direct-import';
         hasPairedTest = true;
-        testFileCount = frontendTestCount;
-      } else if (frontendTestStems.has(stem)) {
+        testFileCount = Math.max(1, dirTestCount);
+      } else if (tsJsTestStems.has(stem)) {
         testLinkage = 'stem-paired';
         hasPairedTest = true;
-        testFileCount = frontendTestCount;
-      } else if (frontendTestCount > 0) {
+        testFileCount = Math.max(1, dirTestCount);
+      } else if (dirTestCount > 0) {
         testLinkage = 'crate-tested';
         hasPairedTest = true;
-        testFileCount = frontendTestCount;
+        testFileCount = dirTestCount;
+      } else {
+        testLinkage = 'none';
+        hasPairedTest = false;
+        testFileCount = 0;
+      }
+    } else if (/\.py$/iu.test(entry.path) && role === 'code') {
+      const stem = entry.path.split('/').pop().replace(/\.py$/iu, '').toLowerCase();
+      if (pyTestStems.has(stem)) {
+        testLinkage = 'stem-paired';
+        hasPairedTest = true;
+        testFileCount = pyTotalTestCount;
       } else {
         testLinkage = 'none';
         hasPairedTest = false;
@@ -663,19 +684,11 @@ function main() {
     const imports =
       entry.path.endsWith('.rs') && role === 'code'
         ? extractRustImports(entry.path, text, allCodePathSet, crateRootByName)
-        : /\.(?:ts|tsx|js|jsx)$/u.test(entry.path) && role === 'code'
+        : /\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(entry.path) && role === 'code'
           ? resolveTsRelativeImports(entry.path, extractTsRelativeSpecifiers(text), allCodePathSet)
           : [];
 
-    const crateOrGroup = coreMatch
-      ? `core/${coreMatch[1]}`
-      : entry.path.startsWith('openspec/')
-        ? 'openspec/specs'
-        : entry.path.startsWith('ontology/')
-          ? 'ontology/notes'
-          : entry.path.includes('/')
-            ? entry.path.split('/')[0]
-            : '(root)';
+    const crateOrGroup = deriveObservedCrateOrGroup(entry.path);
 
     // Multi-capability files with >=2 header citations are explicitly marked `shared-infrastructure`
     // ONLY when they sit in core infrastructure modules (`commit.rs`, `graph.rs`, `journal.rs`, `store.rs`, `lib.rs`);

@@ -193,7 +193,7 @@ class OrreryStudyApp {
     this.root.innerHTML = `
       <main style="max-width:460px;margin:80px auto;padding:24px;border:1px solid var(--border,#ccc);border-radius:10px;background:var(--surface,#fff);font-family:system-ui,sans-serif;">
         <h2 style="margin:0 0 8px;">Owner Session Required (SEC-1 / RFC5-4)</h2>
-        <p style="margin:0 0 14px;font-size:13px;opacity:0.85;">Enter the owner-attended bootstrap token printed at daemon startup (or open the startup launch URL) to establish an HttpOnly browser session.</p>
+        <p style="margin:0 0 14px;font-size:13px;opacity:0.85;">Enter the owner-attended bootstrap token from the daemon state directory (browser-bootstrap.token) to establish an HttpOnly browser session via POST /api/auth/session.</p>
         ${errMsg ? `<p role="alert" style="color:#b5382a;font-size:12.5px;margin:0 0 10px;">${esc(errMsg)}</p>` : ""}
         <form id="auth-bootstrap-form" style="display:flex;gap:8px;">
           <input id="auth-bootstrap-input" type="password" autocomplete="off" placeholder="Bootstrap token" style="flex:1;padding:8px;" required />

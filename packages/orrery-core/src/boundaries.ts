@@ -321,16 +321,11 @@ export function evaluateSec1RequestBoundary(input: Sec1RequestBoundaryInput): Se
   }
 
   if (MUTATING_METHODS.has(method)) {
-    // RFC5-4: Mutating browser call MUST present a valid matching Origin (missing Origin is REFUSED!)
-    // AND the session's bound per-session anti-forgery CSRF proof (fails closed if missing).
-    if (!hasOrigin) {
-      return {
-        ok: false,
-        status: 403,
-        code: 'sec1-cross-origin-refused',
-        reason: 'SEC-1 / RFC5-4 fail-closed: mutating browser request requires same-origin Origin header (missing Origin is never trusted consent).',
-      };
-    }
+    // RFC5-4 Violation case 1 & SEC-1 (security.md:28-29):
+    // - Present mismatched Origin was already refused fail-closed above (lines 272-287).
+    // - Absent Origin is NEITHER trusted automatically NOR treated as a cross-origin violation:
+    //   a mutating authenticated browser-session request MUST present the session's bound
+    //   per-session anti-forgery CSRF proof (fails closed 403 if missing or wrong).
     const csrfHeader = input.csrfTokenHeader?.trim() ?? '';
     if (!session.csrfToken || !csrfHeader || !constantTimeEquals(csrfHeader, session.csrfToken)) {
       return {
@@ -351,6 +346,8 @@ export interface NetworkExposureConfig {
   readonly tailnetTlsVerified?: boolean;
   readonly authenticatedTailnet?: boolean;
   readonly tailnetOwnerActRef?: string | null;
+  /** Server-verified list of committed owner decision refs from `.syzygy/governance/decisions/`. */
+  readonly verifiedTailnetOwnerActRefs?: readonly string[];
   readonly machineAuthToken?: string | null;
 }
 
@@ -363,7 +360,8 @@ export type NetworkExposureDecision =
  * - Defaults strictly to loopback-only (`127.0.0.1` / `localhost` / `::1`)
  * - Refuses wildcard (`0.0.0.0`, `::`) or non-tailnet hosts fail-closed
  * - Permits tailnet exposure ONLY with verified TLS, authenticated tailnet posture,
- *   a recorded RFC5-8 owner act ref, and a configured machine auth token.
+ *   a recorded RFC5-8 owner act ref verified against committed decision records,
+ *   and a configured machine auth token.
  */
 export function validateNetworkExposurePolicy(config: NetworkExposureConfig): NetworkExposureDecision {
   const bind = config.bindHost.trim().toLowerCase();
@@ -386,20 +384,104 @@ export function validateNetworkExposurePolicy(config: NetworkExposureConfig): Ne
       reason: `SEC-1 / RFC5-9 fail-closed: host "${safeBoundaryEcho(tailnet)}" is outside the tailnet (.ts.net) and cannot be exposed without VIS-4 Owner-Class 4 authorization.`,
     };
   }
+  const actRef = config.tailnetOwnerActRef?.trim() ?? '';
+  const actRefVerified =
+    actRef.length > 0 &&
+    Array.isArray(config.verifiedTailnetOwnerActRefs) &&
+    config.verifiedTailnetOwnerActRefs.includes(actRef);
   if (
     config.tailnetTlsVerified !== true ||
     config.authenticatedTailnet !== true ||
-    !config.tailnetOwnerActRef?.trim() ||
+    !actRefVerified ||
     !config.machineAuthToken?.trim()
   ) {
     return {
       ok: false,
       code: 'sec1-tailnet-auth-tls-required',
       reason:
-        'SEC-1 / RFC5-8..10 fail-closed: tailnet exposure requires verified TLS, authenticated tailnet posture, a recorded RFC5-8 owner act reference, and a configured machine auth token.',
+        'SEC-1 / RFC5-8..10 fail-closed: tailnet exposure requires verified TLS, authenticated tailnet posture, a recorded RFC5-8 owner act reference verified against committed decision records, and a configured machine auth token.',
     };
   }
   return { ok: true, mode: 'authenticated-tailnet-tls', bindHost: bind };
+}
+
+const NON_DECISION_FILENAMES = new Set([
+  'README.md',
+  'AGENT-ADOPTIONS.md',
+  'OWNED-REPOSITORIES.md',
+  'PENDING-OWNER-DECISIONS.md',
+  'PROCESS-LESSONS.md',
+  'DECISION-HISTORY.md',
+  'DOCTRINE-AMENDMENT-LOG.md',
+]);
+
+/**
+ * Pure check for committed owner decision / act / direction / signoff / ruling
+ * records under `.syzygy/governance/decisions/`. Excludes index, ledger, queue,
+ * and unratified packet files so arbitrary governance docs never satisfy RFC5-8
+ * or RFC9-45 owner-act verification.
+ */
+export function isCommittedOwnerDecisionFilename(filename: string): boolean {
+  const name = filename.trim();
+  if (!name.endsWith('.md') || NON_DECISION_FILENAMES.has(name)) return false;
+  if (/(?:^|-)PACKET(?:-|\.md$)/iu.test(name)) return false;
+  return /^(?:OWNER-[0-9A-Za-z.-]+|.*-(?:ACT|DECISION|DIRECTION|RECORD|RULING|CONSENT)(?:-[0-9A-Za-z.-]+)?|.*-SIGNOFF-v[0-9.]+)\.md$/u.test(
+    name,
+  );
+}
+
+/**
+ * Pure fail-closed parser for `.syzygy/governance/decisions/OWNED-REPOSITORIES.md`.
+ * Extracts exact repo URLs, `owner/repo` pairs, and repo slugs from the owner's
+ * Markdown table only. Returns `[]` on empty or malformed input (never defaults
+ * to an observed snapshot's projectId).
+ */
+export function parseOwnedRepositoriesMarkdown(markdown: string): readonly string[] {
+  if (!markdown || !markdown.trim()) return [];
+  const owned = new Set<string>();
+  let inRepoTable = false;
+  for (const rawLine of markdown.split(/\r?\n/u)) {
+    const line = rawLine.trim();
+    if (!line.startsWith('|')) {
+      inRepoTable = false;
+      continue;
+    }
+    const cells = line
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
+    if (cells.length === 0) continue;
+    const first = cells[0]!;
+    if (/^repository$/iu.test(first)) {
+      inRepoTable = true;
+      continue;
+    }
+    if (/^:?-+:?$/u.test(first)) {
+      continue;
+    }
+    if (!inRepoTable) continue;
+    const clean = first.replace(/^`+|`+$/gu, '').trim().replace(/\/+$/u, '');
+    if (!clean) continue;
+    owned.add(clean);
+    const noGit = clean.replace(/\.git$/iu, '');
+    owned.add(noGit);
+    const urlMatch = /^https?:\/\/[^/?#\s]+\/([^/?#\s]+)\/([^/?#\s]+)$/iu.exec(noGit);
+    const sshMatch = !urlMatch ? /^git@[^:/?#\s]+:([^/?#\s]+)\/([^/?#\s]+)$/iu.exec(noGit) : null;
+    const remoteMatch = urlMatch ?? sshMatch;
+    if (remoteMatch) {
+      const owner = remoteMatch[1]!.toLowerCase();
+      const repo = remoteMatch[2]!.toLowerCase();
+      owned.add(`${owner}/${repo}`);
+      owned.add(repo);
+    } else {
+      const slugMatch = /^([a-z0-9_.-]+)\/([a-z0-9_.-]+)$/iu.exec(noGit);
+      if (slugMatch) {
+        owned.add(`${slugMatch[1]!.toLowerCase()}/${slugMatch[2]!.toLowerCase()}`);
+        owned.add(slugMatch[2]!.toLowerCase());
+      }
+    }
+  }
+  return [...owned];
 }
 
 export const CLOSED_EGRESS_CONTENT_CLASSES = [

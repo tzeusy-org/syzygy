@@ -16,10 +16,16 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   SEC5_WITHHELD_PLACEHOLDER,
+  classifyObservedFileRole,
+  deriveObservedCrateOrGroup,
   detectUnclassifiableContent,
   hasSecretContent as coreHasSecretContent,
+  isIgnoredObserverPath,
   isSecretExcludedPath,
+  languageForObservedPath,
+  parseRustSourceLocation,
   screenTextFailClosed,
+  vaultGroupForObservedPath,
 } from '../../packages/orrery-core/dist/index.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -96,56 +102,15 @@ function countLines(text) {
 }
 
 function languageForPath(path) {
-  if (path.endsWith('.rs')) return 'rust';
-  if (path.endsWith('.ts') || path.endsWith('.tsx')) return 'typescript';
-  if (path.endsWith('.js') || path.endsWith('.mjs')) return 'javascript';
-  if (path.endsWith('.py')) return 'python';
-  if (path.endsWith('.sh') || path.startsWith('tools/')) return 'shell';
-  if (path.endsWith('.md')) return 'markdown';
-  if (path.endsWith('.ttl') || path.endsWith('.nt')) return 'turtle';
-  return 'text';
+  return languageForObservedPath(path);
 }
 
 function vaultGroupForPath(path) {
-  if (path.startsWith('core/registry/')) {
-    return { id: 'vault:cargo-registry', path: 'core/registry', category: 'Vendored Cargo registry crates & index', language: 'text', crateOrGroup: 'core/registry' };
-  }
-  if (path.startsWith('core/mapper/conformance/')) {
-    return { id: 'vault:w3c-turtle-conformance', path: 'core/mapper/conformance', category: 'W3C Turtle / N-Triples conformance fixtures', language: 'turtle', crateOrGroup: 'core/mapper' };
-  }
-  if (path.startsWith('about/legends-and-lore/archive/')) {
-    return { id: 'vault:archived-experiments', path: 'about/legends-and-lore/archive', category: 'Archived prototypes & historical notes', language: 'markdown', crateOrGroup: 'about/archive' };
-  }
-  if (path.startsWith('core/valuefunctions/') && (path.endsWith('.txt') || path.endsWith('.jsonl'))) {
-    return { id: 'vault:unicode-tables', path: 'core/valuefunctions/data', category: 'Unicode 17.0 tables & normalization datasets', language: 'text', crateOrGroup: 'core/valuefunctions' };
-  }
-  if (path.endsWith('.jsonl') || (path.endsWith('.txt') && path.includes('data/'))) {
-    const dir = path.split('/').slice(0, 2).join('/');
-    return { id: `vault:corpus:${dir}`, path: dir, category: 'Data & benchmark corpus files', language: 'json', crateOrGroup: dir };
-  }
-  return null;
+  return vaultGroupForObservedPath(path);
 }
 
 function classifyRole(path) {
-  if (/^openspec\/specs\/[^/]+\/spec\.md$/u.test(path)) return 'spec';
-  if (/^ontology\/notes\/[^/]+\.ttl$/u.test(path)) return 'ontology';
-  if (/^core\/[^/]+\/src\/.+\.rs$/u.test(path)) return 'code';
-  if (/^core\/[^/]+\/(?:tests|benches)\/.+\.rs$/u.test(path)) return 'test';
-  if (/^tests\/.+\.sh$/u.test(path)) return 'test';
-  if (/^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(path)) return 'code';
-  if (/^frontend\/test\/.+\.(?:ts|tsx|js|jsx|mjs)$/u.test(path)) return 'test';
-  if (/^tools\/[^/]+$/u.test(path) && !path.endsWith('.md')) return 'code';
-  if (
-    path === 'README.md' ||
-    path === 'core/README.md' ||
-    path === 'frontend/README.md' ||
-    path === 'ontology/README.md' ||
-    /^about\/lay-and-land\/verticals\/[^/]+\.md$/u.test(path) ||
-    /^docs\/[^/]+\.md$/u.test(path)
-  ) {
-    return 'doc';
-  }
-  return null;
+  return classifyObservedFileRole(path);
 }
 
 function stripRustComments(src) {
@@ -244,12 +209,11 @@ function parseBlobFacts(buf) {
 }
 
 function resolveRustImportsFromFacts(filePath, facts, allCodePathSet, crateRootByName) {
-  const m = /^core\/([^/]+)\/src\/(.+)$/u.exec(filePath);
-  if (!m) return [];
-  const crateName = m[1];
-  const relInsideSrc = m[2];
-  const crateSrcDir = `core/${crateName}/src`;
-  const curDir = filePath.slice(0, filePath.lastIndexOf('/'));
+  const loc = parseRustSourceLocation(filePath);
+  if (!loc) return [];
+  const relInsideSrc = loc.relInsideSrc;
+  const crateSrcDir = loc.srcDir;
+  const curDir = filePath.includes('/') ? filePath.slice(0, filePath.lastIndexOf('/')) : '';
   const targets = new Set();
 
   const resolveModInDir = (baseDir, modName) => {
@@ -329,23 +293,26 @@ function resolveTsImportsFromFacts(filePath, specifiers, allPathSet) {
   return [...targets].sort();
 }
 
-function readBlobsByOid(repo, oids) {
+function readBlobsByOid(repo, oids, chunkSize = 2000) {
   if (oids.length === 0) return new Map();
-  const input = oids.join('\n') + '\n';
-  const out = gitBuf(repo, ['cat-file', '--batch'], input);
   const map = new Map();
-  let offset = 0;
-  for (const oid of oids) {
-    const nl = out.indexOf(0x0a, offset);
-    if (nl === -1) break;
-    const header = out.subarray(offset, nl).toString('utf8');
-    offset = nl + 1;
-    const parts = header.split(' ');
-    if (parts[1] === 'missing') continue;
-    const size = Number.parseInt(parts[2], 10);
-    const body = out.subarray(offset, offset + size);
-    offset += size + 1;
-    map.set(oid, body);
+  for (let start = 0; start < oids.length; start += chunkSize) {
+    const chunk = oids.slice(start, start + chunkSize);
+    const input = chunk.join('\n') + '\n';
+    const out = gitBuf(repo, ['cat-file', '--batch'], input);
+    let offset = 0;
+    for (const oid of chunk) {
+      const nl = out.indexOf(0x0a, offset);
+      if (nl === -1) break;
+      const header = out.subarray(offset, nl).toString('utf8');
+      offset = nl + 1;
+      const parts = header.split(' ');
+      if (parts[1] === 'missing') continue;
+      const size = Number.parseInt(parts[2], 10);
+      const body = out.subarray(offset, offset + size);
+      offset += size + 1;
+      map.set(oid, body);
+    }
   }
   return map;
 }
@@ -372,12 +339,10 @@ function parseLsTreePaths(repo, rev) {
 
 function needsBlobRead(path) {
   if (isSecretPath(path)) return false;
+  if (path === 'openspec/unbuilt') return true;
+  if (isIgnoredObserverPath(path)) return false;
   if (vaultGroupForPath(path) !== null) return false;
-  return (
-    classifyRole(path) !== null ||
-    /^core\/[^/]+\/Cargo\.toml$/u.test(path) ||
-    path === 'openspec/unbuilt'
-  );
+  return classifyRole(path) !== null || /(?:^|\/)Cargo\.toml$/u.test(path);
 }
 
 function shallowEqualArr(a, b) {
@@ -582,22 +547,28 @@ function main() {
     const crateTestCount = new Map();
     const directTestImportStems = new Map();
     const testFileStems = new Map();
-    let frontendTestCount = 0;
-    const frontendDirectImportedPaths = new Set();
-    const frontendTestStems = new Set();
-    const frontendSrcPathSet = new Set();
+    const tsJsCodePathSet = new Set();
+    const tsJsDirectImportedPaths = new Set();
+    const tsJsTestStems = new Set();
+    const tsJsTestCountByDir = new Map();
+    const pyTestStems = new Set();
+    let pyTotalTestCount = 0;
 
     for (const path of liveTree.keys()) {
-      if (/^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(path)) frontendSrcPathSet.add(path);
+      if (classifyRole(path) === 'code' && /\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(path)) {
+        tsJsCodePathSet.add(path);
+      }
     }
 
     for (const [path, meta] of liveTree.entries()) {
-      const cm = /^core\/([^/]+)\/Cargo\.toml$/u.exec(path);
-      if (cm) {
+      if (!isIgnoredObserverPath(path) && /(?:^|\/)Cargo\.toml$/u.test(path)) {
+        const crateDir = path === 'Cargo.toml' ? '' : path.slice(0, -'/Cargo.toml'.length);
+        const dirSlug = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
+        const srcDir = crateDir ? `${crateDir}/src` : 'src';
         const f = parsedCache.get(meta.oid);
-        const cname = (f?.cargoName || cm[1]).replaceAll('-', '_');
-        crateRootByName.set(cname, `core/${cm[1]}/src`);
-        crateRootByName.set(cm[1], `core/${cm[1]}/src`);
+        const cname = (f?.cargoName || dirSlug).replaceAll('-', '_');
+        crateRootByName.set(cname, srcDir);
+        if (dirSlug) crateRootByName.set(dirSlug.replaceAll('-', '_'), srcDir);
       }
       if (path === 'openspec/unbuilt') {
         const f = parsedCache.get(meta.oid);
@@ -613,46 +584,71 @@ function main() {
       const sm = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(path);
       if (sm) capSlugs.add(sm[1]);
 
-      const ftm = /^frontend\/test\/(.+)\.(?:ts|tsx|js|jsx|mjs)$/u.exec(path);
-      if (ftm) {
-        frontendTestCount += 1;
-        frontendTestStems.add(ftm[1].split('/').pop().replace(/\.test$/u, '').toLowerCase());
+      if (classifyRole(path) !== 'test') continue;
+
+      if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(path)) {
+        const topDir = path.includes('/') ? path.split('/')[0] : '(root)';
+        tsJsTestCountByDir.set(topDir, (tsJsTestCountByDir.get(topDir) ?? 0) + 1);
+        const base = path.split('/').pop() ?? '';
+        const stem = base.replace(/\.(?:test|spec|bench)\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
+        if (stem) tsJsTestStems.add(stem);
         const f = parsedCache.get(meta.oid);
         if (f && !f.binaryOrSecret) {
-          for (const target of resolveTsImportsFromFacts(path, f.tsSpecifiers, frontendSrcPathSet)) {
-            frontendDirectImportedPaths.add(target);
+          for (const target of resolveTsImportsFromFacts(path, f.tsSpecifiers, tsJsCodePathSet)) {
+            tsJsDirectImportedPaths.add(target);
           }
         }
         continue;
       }
 
-      const tm = /^core\/([^/]+)\/tests\/(.+)\.rs$/u.exec(path);
+      if (/\.py$/iu.test(path)) {
+        pyTotalTestCount += 1;
+        const base = (path.split('/').pop() ?? '').replace(/\.py$/iu, '').toLowerCase();
+        const stem = base.replace(/^test_/u, '').replace(/_test$/u, '');
+        if (stem && stem !== 'conftest') pyTestStems.add(stem);
+        continue;
+      }
+
+      const tm = /^(?:(.+)\/)?(?:tests|benches)\/(.+)\.rs$/u.exec(path);
       if (tm) {
-        const crate = tm[1];
+        const crateDir = tm[1] ?? '';
+        const crateKey = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
         const stem = tm[2].split('/').pop();
-        crateTestCount.set(crate, (crateTestCount.get(crate) ?? 0) + 1);
-        if (!testFileStems.has(crate)) testFileStems.set(crate, new Set());
-        testFileStems.get(crate).add(stem);
-        if (!directTestImportStems.has(crate)) directTestImportStems.set(crate, new Set());
+        crateTestCount.set(crateDir, (crateTestCount.get(crateDir) ?? 0) + 1);
+        if (!testFileStems.has(crateDir)) testFileStems.set(crateDir, new Set());
+        testFileStems.get(crateDir).add(stem);
+        if (!directTestImportStems.has(crateDir)) directTestImportStems.set(crateDir, new Set());
         const f = parsedCache.get(meta.oid);
-        if (f && !f.binaryOrSecret) {
-          const prefix = `${crate.replaceAll('-', '_')}::`;
+        if (f && !f.binaryOrSecret && crateKey) {
+          const prefix = `${crateKey.replaceAll('-', '_')}::`;
           for (const imp of f.testImportMatches) {
-            if (imp.startsWith(prefix)) directTestImportStems.get(crate).add(imp.slice(prefix.length));
+            if (imp.startsWith(prefix)) directTestImportStems.get(crateDir).add(imp.slice(prefix.length));
           }
         }
       }
     }
 
     const curCapsById = new Map();
+    const safeCapSlugs = new Set();
     for (const slug of [...capSlugs].sort()) {
+      const specPath = `openspec/specs/${slug}/spec.md`;
+      if (isSecretPath(specPath) || !screenTextFailClosed(specPath).ok) continue;
+      const meta = liveTree.get(specPath);
+      const f = meta ? parsedCache.get(meta.oid) : null;
+      if (!f || f.binaryOrSecret) continue;
+      safeCapSlugs.add(slug);
+    }
+    for (const slug of [...safeCapSlugs].sort()) {
       const specPath = `openspec/specs/${slug}/spec.md`;
       const meta = liveTree.get(specPath);
       const f = meta ? parsedCache.get(meta.oid) : null;
-      const deps = (f?.allSpecs || []).filter((s) => s !== slug && capSlugs.has(s));
+      const screenedTitle = screenTextFailClosed(f?.title || slug);
+      const screenedSlug = screenTextFailClosed(slug);
+      if (!screenedTitle.ok && !screenedSlug.ok) continue;
+      const deps = (f?.allSpecs || []).filter((s) => s !== slug && safeCapSlugs.has(s));
       curCapsById.set(slug, {
         id: slug,
-        name: f?.title || slug,
+        name: screenedTitle.ok ? screenedTitle.text : screenedSlug.text,
         declaredBy: specPath,
         ...(deps.length > 0 ? { dependsOn: deps } : {}),
         ...(unbuiltSlugs.has(slug) ? { unbuilt: true } : {}),
@@ -703,26 +699,32 @@ function main() {
       const lastEpoch = h?.lastEpoch ?? null;
 
       const ownSpec = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(path);
-      const capIds = [...new Set([...facts.headerSpecs.filter((s) => capSlugs.has(s)), ...(ownSpec && capSlugs.has(ownSpec[1]) ? [ownSpec[1]] : [])])].sort();
+      const capIds = [...new Set([...facts.headerSpecs.filter((s) => safeCapSlugs.has(s)), ...(ownSpec && safeCapSlugs.has(ownSpec[1]) ? [ownSpec[1]] : [])])].sort();
 
       let testLinkage = 'unknown';
       let hasPairedTest = null;
       let testFileCount = null;
-      const coreMatch = /^core\/([^/]+)\/src\/(.+)\.rs$/u.exec(path);
-      if (coreMatch) {
-        const crate = coreMatch[1];
-        const stem = coreMatch[2].split('/').pop();
-        const ct = crateTestCount.get(crate) ?? 0;
+      const rustLoc = parseRustSourceLocation(path);
+      if (rustLoc && role === 'code') {
+        const crateDir = rustLoc.crateDir;
+        const stem = rustLoc.relInsideSrc.split('/').pop().replace(/\.rs$/u, '');
+        const ct = crateTestCount.get(crateDir) ?? 0;
         if (facts.hasInlineTest) { testLinkage = 'inline'; hasPairedTest = true; testFileCount = Math.max(1, ct); }
-        else if (directTestImportStems.get(crate)?.has(stem)) { testLinkage = 'direct-import'; hasPairedTest = true; testFileCount = ct; }
-        else if (testFileStems.get(crate)?.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = ct; }
+        else if (directTestImportStems.get(crateDir)?.has(stem)) { testLinkage = 'direct-import'; hasPairedTest = true; testFileCount = ct; }
+        else if (testFileStems.get(crateDir)?.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = ct; }
         else if (ct > 0) { testLinkage = 'crate-tested'; hasPairedTest = true; testFileCount = ct; }
         else { testLinkage = 'none'; hasPairedTest = false; testFileCount = 0; }
-      } else if (/^frontend\/src\/.+\.(?:ts|tsx|js|jsx)$/u.test(path)) {
-        const stem = path.split('/').pop().replace(/\.(?:ts|tsx|js|jsx)$/u, '').toLowerCase();
-        if (frontendDirectImportedPaths.has(path)) { testLinkage = 'direct-import'; hasPairedTest = true; testFileCount = frontendTestCount; }
-        else if (frontendTestStems.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = frontendTestCount; }
-        else if (frontendTestCount > 0) { testLinkage = 'crate-tested'; hasPairedTest = true; testFileCount = frontendTestCount; }
+      } else if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(path) && role === 'code') {
+        const topDir = path.includes('/') ? path.split('/')[0] : '(root)';
+        const dirTestCount = tsJsTestCountByDir.get(topDir) ?? 0;
+        const stem = path.split('/').pop().replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
+        if (tsJsDirectImportedPaths.has(path)) { testLinkage = 'direct-import'; hasPairedTest = true; testFileCount = Math.max(1, dirTestCount); }
+        else if (tsJsTestStems.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = Math.max(1, dirTestCount); }
+        else if (dirTestCount > 0) { testLinkage = 'crate-tested'; hasPairedTest = true; testFileCount = dirTestCount; }
+        else { testLinkage = 'none'; hasPairedTest = false; testFileCount = 0; }
+      } else if (/\.py$/iu.test(path) && role === 'code') {
+        const stem = path.split('/').pop().replace(/\.py$/iu, '').toLowerCase();
+        if (pyTestStems.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = pyTotalTestCount; }
         else { testLinkage = 'none'; hasPairedTest = false; testFileCount = 0; }
       } else if (role === 'code') {
         testLinkage = 'none'; hasPairedTest = false; testFileCount = 0;
@@ -730,15 +732,11 @@ function main() {
 
       const imports = path.endsWith('.rs') && role === 'code'
         ? resolveRustImportsFromFacts(path, facts, allCodePathSet, crateRootByName)
-        : /\.(?:ts|tsx|js|jsx)$/u.test(path) && role === 'code'
+        : /\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(path) && role === 'code'
           ? resolveTsImportsFromFacts(path, facts.tsSpecifiers, allCodePathSet)
           : [];
 
-      const crateOrGroup = coreMatch
-        ? `core/${coreMatch[1]}`
-        : path.startsWith('openspec/') ? 'openspec/specs'
-        : path.startsWith('ontology/') ? 'ontology/notes'
-        : path.includes('/') ? path.split('/')[0] : '(root)';
+      const crateOrGroup = deriveObservedCrateOrGroup(path);
 
       let declaredPlacements;
       if (capIds.length > 1) {
@@ -892,7 +890,6 @@ function main() {
     uniqueBlobsParsed: uniqueOidList.length,
     totalDeltaUpserts: totalUpserts,
     totalDeltaRemoves: totalRemoves,
-    generatedMs: Date.now() - t0,
     frames,
   };
 
@@ -912,7 +909,7 @@ function main() {
         uniqueBlobsParsed: uniqueOidList.length,
         totalDeltaUpserts: totalUpserts,
         totalDeltaRemoves: totalRemoves,
-        elapsedMs: output.generatedMs,
+        elapsedMs: Date.now() - t0,
         bytes: Buffer.byteLength(serialized, 'utf8'),
         treeParityVerified: true,
         daySummary: dayFrames.map((f) => `${f.day} (#${f.commitNumber} ${f.shortSha.slice(0, 7)}): ${f.codeFilesCount} code, ${f.codeLoc} LOC, ${f.specCount} specs`),
