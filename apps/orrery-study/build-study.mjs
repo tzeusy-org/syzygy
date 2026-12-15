@@ -23,6 +23,8 @@ function safeJsonForHtml(obj) {
   return JSON.stringify(obj).replaceAll('<', '\\u003c').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
 }
 
+const liveOnly = process.argv.includes('--live-only');
+
 async function main() {
   mkdirSync(distDir, { recursive: true });
 
@@ -65,6 +67,23 @@ async function main() {
 </html>
 `;
   writeFileSync(resolve(distDir, 'live.html'), liveHtml, 'utf8');
+
+  if (liveOnly) {
+    const appBytes = Buffer.byteLength(appJs, 'utf8');
+    console.log(
+      JSON.stringify(
+        {
+          ok: true,
+          liveOnly: true,
+          appJsBytes: appBytes,
+          outputs: [resolve(distDir, 'app.js'), resolve(distDir, 'live.html')],
+        },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
 
   const rawSnapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
   const rawTimelapse = existsSync(timelapsePath) ? JSON.parse(readFileSync(timelapsePath, 'utf8')) : null;

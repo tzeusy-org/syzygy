@@ -105,24 +105,39 @@ if (isMain) {
   const classifierPath = process.env.ORRERY_CLASSIFIER_PATH?.trim() || undefined;
   const timelapsePath = process.env.ORRERY_TIMELAPSE_PATH?.trim() || undefined;
   const targetRepo = process.env.ORRERY_TARGET_REPO?.trim() || undefined;
+  const bindHost = process.env.ORRERY_BIND_HOST?.trim() || undefined;
+  const rawDevNoAuth = (process.env.ORRERY_DEV_NO_AUTH || '').trim().toLowerCase();
+  const devNoAuth = rawDevNoAuth === '1' || rawDevNoAuth === 'true' ? true : undefined;
   const started = await createConsolidatedOrreryDaemon({
     port,
     stateDir,
+    ...(bindHost ? { bindHost } : {}),
+    ...(devNoAuth ? { devNoAuth } : {}),
     ...(snapshotPath ? { snapshotPath } : {}),
     ...(classifierPath ? { classifierPath } : {}),
     ...(timelapsePath ? { timelapsePath } : {}),
     ...(targetRepo ? { targetRepo } : {}),
   });
   // SEC-1 / RFC5-4: NEVER print auth tokens, bootstrap tokens, or ?bootstrap= launch URLs to stdout!
-  process.stdout.write(
-    [
-      `syzygy orrery daemon listening at http://${started.daemon.host}:${started.daemon.port}/ (SEC-1 / @syzygy/http-host)`,
-      `machine credential at: ${started.credentialPath}`,
-      `browser bootstrap token at: ${started.bootstrapTokenPath}`,
-      'credential values are never printed; submit browser-bootstrap.token via POST /api/auth/session.',
-      '',
-    ].join('\n'),
-  );
+  if (started.surface.devNoAuth) {
+    process.stdout.write(
+      [
+        `syzygy orrery dev server listening at http://${started.daemon.host}:${started.daemon.port}/ (dev-no-auth; SEC-5 screening + SEC-3 zero-exec enforced)`,
+        'open directly in your browser (unset ORRERY_DEV_NO_AUTH for strict SEC-1 bootstrap-token mode).',
+        '',
+      ].join('\n'),
+    );
+  } else {
+    process.stdout.write(
+      [
+        `syzygy orrery daemon listening at http://${started.daemon.host}:${started.daemon.port}/ (SEC-1 / @syzygy/http-host)`,
+        `machine credential at: ${started.credentialPath}`,
+        `browser bootstrap token at: ${started.bootstrapTokenPath}`,
+        'credential values are never printed; submit browser-bootstrap.token via POST /api/auth/session.',
+        '',
+      ].join('\n'),
+    );
+  }
   await closeOnSignal(started, {
     onSignal: (signal, listener) => { process.on(signal, listener); },
     announce: (signal) => { process.stdout.write(`syzygy orrery daemon: ${signal} received, shutting down\n`); },

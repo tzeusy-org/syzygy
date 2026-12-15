@@ -9,7 +9,7 @@
 import { randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type * as http from 'node:http';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -49,6 +49,7 @@ import {
   evaluateVis4CoverageBarUpdate,
   isCommittedOwnerDecisionFilename,
   isSecretExcludedPath,
+  isTailnetCgnatIpv4,
   matchPathGlob,
   normalizeMinClassificationBar,
   normalizeRepoPath,
@@ -1026,6 +1027,8 @@ export function screenTimelapseAtIngest(tl: TimelapseDatasetLike): TimelapseData
 
 export interface OrrerySurfaceOptions {
   readonly bindHost?: string;
+  /** Explicit local development mode (syzygy-ebpy.9): skips app-level authn ceremony on loopback or Tailscale CGNAT IP (`100.64.0.0/10`) while preserving Host/Origin, SEC-5 secret screening, and SEC-3 zero-exec observation. Defaults strictly false. */
+  readonly devNoAuth?: boolean;
   readonly tailnetHost?: string | null;
   readonly tailnetTlsVerified?: boolean;
   readonly authenticatedTailnet?: boolean;
@@ -1066,11 +1069,43 @@ export interface OrrerySurface {
   readonly preRouteGate: NonNullable<DaemonOptions['preRouteGate']>;
   readonly browserSessionGate: NonNullable<DaemonOptions['browserSessionGate']>;
   readonly bootstrapToken: string;
-  readonly exposureMode: 'loopback-only' | 'authenticated-tailnet-tls';
+  readonly bindHost: string;
+  readonly devNoAuth: boolean;
+  readonly exposureMode: 'loopback-only' | 'authenticated-tailnet-tls' | 'dev-local-no-auth';
   readonly getAuditLog: () => SecAuditRecord[];
   readonly close: () => void;
   /** Internal binder letting `createConsolidatedOrreryDaemon` attach `@syzygy/http-host`'s provisioned machine token checker. */
   readonly setMachineTokenMatcher: (matcher: (candidate: string) => boolean) => void;
+}
+
+/**
+ * Detects the host's local Tailscale CGNAT IPv4 address (`100.64.0.0/10`) from OS network
+ * interfaces, preferring `tailscale*` / `utun*` interfaces first with deterministic fallback.
+ * Returns `null` when no Tailscale IPv4 interface is present.
+ */
+export function detectLocalTailscaleIpv4(
+  interfaces: ReturnType<typeof networkInterfaces> = networkInterfaces(),
+): string | null {
+  const candidates: Array<{ name: string; address: string; preferred: boolean }> = [];
+  for (const [name, addrs] of Object.entries(interfaces || {})) {
+    if (!Array.isArray(addrs)) continue;
+    for (const addr of addrs) {
+      if (!addr || addr.internal) continue;
+      if (addr.family !== 'IPv4' && (addr.family as unknown) !== 4) continue;
+      if (!isTailnetCgnatIpv4(addr.address)) continue;
+      candidates.push({
+        name,
+        address: addr.address,
+        preferred: /^(?:tailscale|utun|ts)/iu.test(name),
+      });
+    }
+  }
+  candidates.sort((a, b) => {
+    if (a.preferred !== b.preferred) return a.preferred ? -1 : 1;
+    if (a.name !== b.name) return a.name < b.name ? -1 : 1;
+    return a.address < b.address ? -1 : a.address > b.address ? 1 : 0;
+  });
+  return candidates[0]?.address ?? null;
 }
 
 /**
@@ -1079,7 +1114,16 @@ export interface OrrerySurface {
  */
 export function validateOrreryExposurePolicy(options: OrrerySurfaceOptions = {}) {
   const governanceRoot = options.governanceRoot ?? DEFAULT_REPO_ROOT;
-  const bindHost = (options.bindHost ?? process.env['ORRERY_BIND_HOST'] ?? '127.0.0.1').trim();
+  const rawDevNoAuthEnv = (process.env['ORRERY_DEV_NO_AUTH'] ?? '').trim().toLowerCase();
+  const devNoAuth =
+    options.devNoAuth !== undefined
+      ? options.devNoAuth === true
+      : rawDevNoAuthEnv === '1' || rawDevNoAuthEnv === 'true';
+  const rawBindHost = (options.bindHost ?? (process.env['ORRERY_BIND_HOST']?.trim() || undefined) ?? '127.0.0.1').trim();
+  const bindHost =
+    devNoAuth && rawBindHost.toLowerCase() === 'tailnet'
+      ? (detectLocalTailscaleIpv4() ?? '127.0.0.1')
+      : rawBindHost;
   const tailnetHost = (options.tailnetHost ?? process.env['ORRERY_TAILNET_HOST'] ?? '').trim().toLowerCase();
   const trustedTlsProxy =
     options.trustedTlsProxy === true || process.env['ORRERY_TRUSTED_TLS_PROXY'] === '1';
@@ -1099,6 +1143,7 @@ export function validateOrreryExposurePolicy(options: OrrerySurfaceOptions = {})
 
   const exposurePolicy = validateNetworkExposurePolicy({
     bindHost,
+    devNoAuth,
     tailnetHost: tailnetHost || null,
     tailnetTlsVerified,
     authenticatedTailnet,
@@ -1111,7 +1156,8 @@ export function validateOrreryExposurePolicy(options: OrrerySurfaceOptions = {})
   }
   return {
     governanceRoot,
-    bindHost,
+    bindHost: exposurePolicy.bindHost,
+    devNoAuth,
     tailnetHost,
     trustedTlsProxy,
     exposurePolicy,
@@ -1119,7 +1165,7 @@ export function validateOrreryExposurePolicy(options: OrrerySurfaceOptions = {})
 }
 
 export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrrerySurface {
-  const { governanceRoot, tailnetHost, trustedTlsProxy, exposurePolicy } = validateOrreryExposurePolicy(options);
+  const { governanceRoot, bindHost, devNoAuth, tailnetHost, trustedTlsProxy, exposurePolicy } = validateOrreryExposurePolicy(options);
 
   const bootstrapToken =
     (options.bootstrapToken ?? process.env['ORRERY_BOOTSTRAP_TOKEN'] ?? '').trim() || randomBytes(24).toString('hex');
@@ -1588,6 +1634,8 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       secFetchModeHeader: singleHeader(request.headers['sec-fetch-mode']),
       tailnetHost,
       isTlsTerminated,
+      devNoAuth,
+      devBindHost: bindHost,
     });
     if (!probe.ok && probe.status === 403) {
       recordAudit(
@@ -1634,6 +1682,8 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       authenticatedSession,
       tailnetHost,
       isTlsTerminated,
+      devNoAuth,
+      devBindHost: bindHost,
     });
     if (!sec1.ok) {
       recordAudit(
@@ -1983,7 +2033,12 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             expiresAt: new Date(sess.expiresAtMs).toISOString(),
           });
         }
-        return jsonResponse(200, { ok: true, authenticated: true, callerClass: callerActor(ctx) });
+        return jsonResponse(200, {
+          ok: true,
+          authenticated: true,
+          ...(devNoAuth ? { devNoAuth: true } : {}),
+          callerClass: callerActor(ctx),
+        });
       },
     },
     {
@@ -2031,6 +2086,8 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           projectName: snapshot.projectName,
           snapshotRevision: snapshot.evaluation.snapshotRevision,
           asOfInstant: snapshot.evaluation.asOfInstant,
+          exposureMode: exposurePolicy.mode,
+          devNoAuth,
           activeView,
           activeStoryId,
           activeProposalId,
@@ -2051,6 +2108,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         jsonResponse(200, {
           ok: true,
           exposureMode: exposurePolicy.mode,
+          devNoAuth,
           declaredProviders,
           ownedRepositories,
           storageBoundaries: {
@@ -3249,6 +3307,8 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     preRouteGate,
     browserSessionGate,
     bootstrapToken,
+    bindHost,
+    devNoAuth,
     exposureMode: exposurePolicy.mode,
     getAuditLog: () => [...auditLog],
     close,
@@ -3363,6 +3423,7 @@ export async function createConsolidatedOrreryDaemon(
 
   const start = await createDaemon({
     stateDir,
+    host: surface.bindHost,
     port: options.port ?? 0,
     routes: [...(options.extraRoutes ?? []), ...surface.routes],
     browserSessionRoutes: surface.browserSessionRoutes,

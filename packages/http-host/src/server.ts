@@ -130,6 +130,8 @@ export interface DaemonOptions {
   readonly routes: readonly Route[];
   /** Additive `'browser-session'` routes admitted by `browserSessionGate` before body read or `handle`. */
   readonly browserSessionRoutes?: readonly Route<'browser-session'>[] | undefined;
+  /** Optional bind host; defaults strictly to loopback (`127.0.0.1`). Only loopback (`127.0.0.1`) or an exact RFC6598 Tailscale CGNAT IPv4 (`100.64.0.0/10`) is accepted; all other hosts fail closed. */
+  readonly host?: string | undefined;
   /** TCP port; 0 (the default) binds an ephemeral port for tests. */
   readonly port?: number | undefined;
   /** Optional Host-aware path normalizer applied before route lookup. */
@@ -161,7 +163,7 @@ export interface DaemonOptions {
 }
 
 export interface RunningDaemon {
-  readonly host: typeof DAEMON_HOST;
+  readonly host: string;
   readonly port: number;
   /** Where the machine credential lives — the PATH, never the value. */
   readonly credentialPath: string;
@@ -295,13 +297,42 @@ function emitNonSuccess(input: {
   })}\n`);
 }
 
+function isAllowedDaemonBindHost(host: string): boolean {
+  if (host === DAEMON_HOST || host === '::1') return true;
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(host);
+  if (!m) return false;
+  const parts = m.slice(1);
+  if (parts.some((p) => p.length > 1 && p.startsWith('0'))) return false;
+  const octets = parts.map(Number);
+  if (octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+  // Exact RFC6598 Tailscale CGNAT range 100.64.0.0/10 only — never 0.0.0.0 or public internet IPs.
+  return octets[0] === 100 && octets[1]! >= 64 && octets[1]! <= 127;
+}
+
 /**
- * Create and start the daemon: provision the credential (the one
- * startup write, inside `stateDir`), mount the routes, bind 127.0.0.1.
- * Every failure is a named arm; a started daemon is closed via
+ * Create and start the daemon: validate bind host, provision the credential (the one
+ * startup write, inside `stateDir`), mount the routes, bind loopback (or explicit
+ * Tailscale CGNAT IPv4). Every failure is a named arm; a started daemon is closed via
  * `close()`.
  */
 export async function createDaemon(options: DaemonOptions): Promise<DaemonStart> {
+  const requestedHost = (options.host ?? DAEMON_HOST).trim().toLowerCase();
+  const bindHost =
+    requestedHost === 'localhost'
+      ? DAEMON_HOST
+      : requestedHost === '[::1]'
+        ? '::1'
+        : requestedHost;
+  if (!isAllowedDaemonBindHost(bindHost)) {
+    return {
+      started: false,
+      failure: {
+        kind: 'bind-failed',
+        detail: `refused non-loopback/non-tailnet bind host "${bindHost}" (only 127.0.0.1, ::1, or 100.64.0.0/10 permitted)`,
+      },
+    };
+  }
+
   const provision = ensureCredential(options.stateDir);
   if (provision.kind === 'unprovisionable') {
     return {
@@ -568,7 +599,7 @@ export async function createDaemon(options: DaemonOptions): Promise<DaemonStart>
     server.once('error', (cause) => {
       resolve({ ok: false, detail: cause.message });
     });
-    server.listen(port, DAEMON_HOST, () => {
+    server.listen(port, bindHost, () => {
       const address = server.address();
       if (address === null || typeof address === 'string') {
         server.close();
@@ -586,7 +617,7 @@ export async function createDaemon(options: DaemonOptions): Promise<DaemonStart>
   return {
     started: true,
     daemon: {
-      host: DAEMON_HOST,
+      host: bindHost,
       port: bound.port,
       credentialPath: provision.path,
       credentialProvision: provision.kind,

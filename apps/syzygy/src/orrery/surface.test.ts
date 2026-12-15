@@ -10,16 +10,20 @@ import { createDaemon, type Route, type RunningDaemon } from '@syzygy/http-host'
 import {
   applyDeterministicClassifier,
   classifyObservedFileRole,
+  isTailnetCgnatIpv4,
   projectCity,
+  validateNetworkExposurePolicy,
   type DomainClassifierSpec,
   type OrrerySnapshot,
 } from '@syzygy/orrery-core';
 import {
   createConsolidatedOrreryDaemon,
+  detectLocalTailscaleIpv4,
   loadCommittedOwnerDecisionRefs,
   persistBootstrapTokenFile,
   screenClassifierSpecAtIngest,
   screenSnapshotAtIngest,
+  validateOrreryExposurePolicy,
 } from './surface.js';
 import {
   SourceExcerptProvider,
@@ -1952,5 +1956,178 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
     expect(reRunDisc.cacheHit).toBe(false);
     expect(captureCalls).toBe(2);
     expect(reRunDisc.pixelCaptureDisclosure?.derivedFromSec5ScreenedInputs).toBe(true);
+  });
+
+  it('syzygy-ebpy.9: devNoAuth local/tailnet-IP bind without authn ceremony, fail-closed public/wildcard refusal, SEC-5 retention, and npm run build UI bundle', async () => {
+    const work = makeTempDir('syzygy-orrery-ebpy9-');
+
+    // 1. Exact RFC6598 Tailscale CGNAT IPv4 predicate & deterministic interface selection.
+    expect(isTailnetCgnatIpv4('100.64.0.1')).toBe(true);
+    expect(isTailnetCgnatIpv4('100.127.255.254')).toBe(true);
+    expect(isTailnetCgnatIpv4('100.63.255.255')).toBe(false);
+    expect(isTailnetCgnatIpv4('100.128.0.1')).toBe(false);
+    expect(isTailnetCgnatIpv4('0.0.0.0')).toBe(false);
+    expect(isTailnetCgnatIpv4('192.168.1.10')).toBe(false);
+    expect(isTailnetCgnatIpv4('8.8.8.8')).toBe(false);
+    expect(isTailnetCgnatIpv4('100.064.0.1')).toBe(false);
+
+    expect(
+      detectLocalTailscaleIpv4({
+        eth0: [{ address: '192.168.1.20', netmask: '255.255.255.0', family: 'IPv4', mac: '00:00:00:00:00:00', internal: false, cidr: '192.168.1.20/24' }],
+        wg0: [{ address: '100.90.1.2', netmask: '255.255.255.255', family: 'IPv4', mac: '00:00:00:00:00:00', internal: false, cidr: '100.90.1.2/32' }],
+        tailscale0: [{ address: '100.100.1.5', netmask: '255.255.255.255', family: 'IPv4', mac: '00:00:00:00:00:00', internal: false, cidr: '100.100.1.5/32' }],
+      }),
+    ).toBe('100.100.1.5');
+    expect(
+      detectLocalTailscaleIpv4({
+        lo: [{ address: '127.0.0.1', netmask: '255.0.0.0', family: 'IPv4', mac: '00:00:00:00:00:00', internal: true, cidr: '127.0.0.1/8' }],
+      }),
+    ).toBeNull();
+
+    // 2. Fail-closed network exposure policy & http-host bind guards.
+    expect(validateNetworkExposurePolicy({ bindHost: '0.0.0.0', devNoAuth: true }).ok).toBe(false);
+    expect(validateNetworkExposurePolicy({ bindHost: '::', devNoAuth: true }).ok).toBe(false);
+    expect(validateNetworkExposurePolicy({ bindHost: '192.168.1.10', devNoAuth: true }).ok).toBe(false);
+    expect(validateNetworkExposurePolicy({ bindHost: '8.8.8.8', devNoAuth: true }).ok).toBe(false);
+    expect(validateNetworkExposurePolicy({ bindHost: '100.64.1.2', devNoAuth: false }).ok).toBe(false);
+    expect(validateNetworkExposurePolicy({ bindHost: '100.64.1.2', devNoAuth: true })).toEqual({
+      ok: true,
+      mode: 'dev-local-no-auth',
+      bindHost: '100.64.1.2',
+    });
+    expect(() => validateOrreryExposurePolicy({ bindHost: 'tailnet', devNoAuth: false })).toThrow(/SEC-1/iu);
+
+    for (const badHost of ['0.0.0.0', '::', '192.168.1.10', '8.8.8.8']) {
+      const badStateDir = join(work, `bad-host-${badHost.replace(/[^a-z0-9]/giu, '_')}`);
+      const badHostDaemon = await createDaemon({
+        stateDir: badStateDir,
+        host: badHost,
+        routes: [],
+      });
+      expect(badHostDaemon.started).toBe(false);
+      if (!badHostDaemon.started) {
+        expect(badHostDaemon.failure.kind).toBe('bind-failed');
+      }
+      // Refused bind host fails BEFORE writing any credential file!
+      expect(existsSync(badStateDir)).toBe(false);
+    }
+
+    // 3. Live devNoAuth daemon on loopback using isolated fixture distDir (zero fresh-checkout dist/live.html assumption; BF-2)!
+    const fixtureDistDir = join(work, 'fixture-dist');
+    mkdirSync(fixtureDistDir, { recursive: true });
+    writeFileSync(
+      join(fixtureDistDir, 'live.html'),
+      '<!doctype html><html data-orrery-mode="live"><head><link rel="icon" href="/favicon.ico" /></head><body><script src="/app.js"></script></body></html>\n',
+      'utf8',
+    );
+    writeFileSync(join(fixtureDistDir, 'app.js'), 'window.__ORRERY_FIXTURE__=true;\n', 'utf8');
+
+    const devDaemon = await createConsolidatedOrreryDaemon({
+      stateDir: join(work, 'dev-loopback-state'),
+      bindHost: '127.0.0.1',
+      devNoAuth: true,
+      distDir: fixtureDistDir,
+    });
+    runningDaemons.push(devDaemon);
+    const devBase = `http://127.0.0.1:${devDaemon.daemon.port}`;
+
+    const sessRes = await fetch(`${devBase}/api/auth/session`);
+    expect(sessRes.status).toBe(200);
+    const sessBody = (await sessRes.json()) as { ok: boolean; authenticated: boolean; devNoAuth: boolean };
+    expect(sessBody.ok).toBe(true);
+    expect(sessBody.authenticated).toBe(true);
+    expect(sessBody.devNoAuth).toBe(true);
+
+    const healthRes = await fetch(`${devBase}/api/health`);
+    expect(healthRes.status).toBe(200);
+    const healthBody = (await healthRes.json()) as { exposureMode: string; devNoAuth: boolean };
+    expect(healthBody.exposureMode).toBe('dev-local-no-auth');
+    expect(healthBody.devNoAuth).toBe(true);
+
+    expect((await fetch(`${devBase}/`)).status).toBe(200);
+    expect((await fetch(`${devBase}/app.js`)).status).toBe(200);
+
+    // Verify package.json wires Orrery UI build into npm run build via postbuild without breaking clean_build regex (BF-1).
+    const rootPkg = JSON.parse(readFileSync(resolve(REPO_ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+    expect(rootPkg.scripts['postbuild']).toContain('build:orrery-ui');
+    expect(rootPkg.scripts['build:orrery-ui']).toContain('build-study.mjs --live-only');
+    expect(rootPkg.scripts['dev:orrery']).toContain('ORRERY_DEV_NO_AUTH=1');
+
+    // Mutating API route works without CSRF/cookie ceremony in devNoAuth, while untrusted Host, cross-site Sec-Fetch-Site, cross-origin Origin & invalid Bearer still fail closed!
+    const viewMut = await fetch(`${devBase}/api/view`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: devBase },
+      body: JSON.stringify({ viewId: 'lines-of-code' }),
+    });
+    expect(viewMut.status).toBe(200);
+
+    const crossOriginMut = await fetch(`${devBase}/api/view`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
+      body: JSON.stringify({ viewId: 'lines-of-code' }),
+    });
+    expect(crossOriginMut.status).toBe(403);
+
+    const crossSiteFetch = await fetch(`${devBase}/api/snapshot`, {
+      headers: { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'cors' },
+    });
+    expect(crossSiteFetch.status).toBe(403);
+
+    const untrustedHostStatus = await new Promise<number>((resolvePromise, rejectPromise) => {
+      const req = httpRequest(
+        { host: '127.0.0.1', port: devDaemon.daemon.port, method: 'GET', path: '/api/snapshot', headers: { host: 'evil.example:4173' } },
+        (res) => {
+          res.resume();
+          resolvePromise(res.statusCode ?? 0);
+        },
+      );
+      req.on('error', rejectPromise);
+      req.end();
+    });
+    expect(untrustedHostStatus).toBe(403);
+
+    const badBearer = await fetch(`${devBase}/api/snapshot`, {
+      headers: { authorization: 'Bearer invalid-token' },
+    });
+    expect(badBearer.status).toBe(401);
+
+    // SEC-5 secret screening remains strictly enforced in devNoAuth mode!
+    const synthSecret = `ghp_${'B'.repeat(36)}`;
+    const secretClsRes = await fetch(`${devBase}/api/classifier`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: devBase },
+      body: JSON.stringify({
+        schemaVersion: 'map-classifier-rules/1.0',
+        id: 'dev-secret-cls',
+        name: `Secret ${synthSecret}`,
+        kind: 'deterministic-rules',
+        rules: [{ id: 'r1', pathPrefix: 'src/', capabilityIds: ['c1'] }],
+      }),
+    });
+    expect(secretClsRes.status).toBe(400);
+    expect(await secretClsRes.text()).not.toContain(synthSecret);
+
+    // 4. When host has a live Tailscale IPv4, verify `bindHost: 'tailnet'` binds it cleanly & serves without authn friction!
+    const hostTailscaleIp = detectLocalTailscaleIpv4();
+    if (hostTailscaleIp) {
+      const tsDaemon = await createConsolidatedOrreryDaemon({
+        stateDir: join(work, 'dev-tailnet-state'),
+        bindHost: 'tailnet',
+        devNoAuth: true,
+      });
+      runningDaemons.push(tsDaemon);
+      expect(tsDaemon.daemon.host).toBe(hostTailscaleIp);
+      const tsBase = `http://${hostTailscaleIp}:${tsDaemon.daemon.port}`;
+      const tsSess = await fetch(`${tsBase}/api/auth/session`);
+      expect(tsSess.status).toBe(200);
+      const tsSnap = await fetch(`${tsBase}/api/snapshot`);
+      expect(tsSnap.status).toBe(200);
+      const tsCross = await fetch(`${tsBase}/api/view`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
+        body: JSON.stringify({ viewId: 'code-maturity' }),
+      });
+      expect(tsCross.status).toBe(403);
+    }
   });
 });

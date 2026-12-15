@@ -83,25 +83,48 @@ export function isTailnetHostname(hostname: string): boolean {
   return /^[a-z0-9.-]+$/u.test(clean) && (clean.endsWith('.ts.net') || clean.endsWith('.tailscale.net'));
 }
 
+/**
+ * Exact RFC6598 Tailscale CGNAT IPv4 predicate (`100.64.0.0/10`, i.e. `100.64.0.0`..`100.127.255.255`).
+ * Rejects wildcard (`0.0.0.0`), leading zeros, LAN RFC1918, and public internet IPs.
+ */
+export function isTailnetCgnatIpv4(hostname: string): boolean {
+  const clean = normalizeHostValue(hostname);
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(clean);
+  if (!m) return false;
+  const parts = m.slice(1);
+  if (parts.some((p) => p.length > 1 && p.startsWith('0'))) return false;
+  const octets = parts.map(Number);
+  if (octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+  return octets[0] === 100 && octets[1]! >= 64 && octets[1]! <= 127;
+}
+
 function isAllowedHostHeader(
   hostHeader: string | undefined,
   tailnetHost?: string,
-): { readonly ok: boolean; readonly isLoopback: boolean; readonly normalized: string } {
+  devTailnetBindIp?: string,
+): { readonly ok: boolean; readonly isLoopback: boolean; readonly isDevTailnetIp: boolean; readonly normalized: string } {
   if (!hostHeader || !hostHeader.trim()) {
-    return { ok: false, isLoopback: false, normalized: '' };
+    return { ok: false, isLoopback: false, isDevTailnetIp: false, normalized: '' };
   }
   const norm = normalizeHostValue(hostHeader);
   if (/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/u.test(norm)) {
-    return { ok: true, isLoopback: true, normalized: norm };
+    return { ok: true, isLoopback: true, isDevTailnetIp: false, normalized: norm };
+  }
+  const cleanDevIp = devTailnetBindIp ? normalizeHostValue(devTailnetBindIp) : '';
+  if (cleanDevIp && isTailnetCgnatIpv4(cleanDevIp)) {
+    const bare = stripPort(norm);
+    if (bare === cleanDevIp && /^\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?$/u.test(norm)) {
+      return { ok: true, isLoopback: false, isDevTailnetIp: true, normalized: norm };
+    }
   }
   const cleanTailnet = tailnetHost ? normalizeHostValue(tailnetHost) : '';
   if (cleanTailnet && isTailnetHostname(cleanTailnet)) {
     const bare = stripPort(norm);
     if (bare === cleanTailnet && /^[a-z0-9.-]+(?::\d{1,5})?$/u.test(norm)) {
-      return { ok: true, isLoopback: false, normalized: norm };
+      return { ok: true, isLoopback: false, isDevTailnetIp: false, normalized: norm };
     }
   }
-  return { ok: false, isLoopback: false, normalized: norm };
+  return { ok: false, isLoopback: false, isDevTailnetIp: false, normalized: norm };
 }
 
 function parseOriginMatchesHost(
@@ -109,6 +132,7 @@ function parseOriginMatchesHost(
   expectedHostNormalized: string,
   isLoopbackHost: boolean,
   tailnetHost?: string,
+  devTailnetBindIp?: string,
 ): boolean {
   let parsed: URL;
   try {
@@ -122,6 +146,10 @@ function parseOriginMatchesHost(
   const originBare = stripPort(originHost);
   if (isLoopbackHost) {
     if (!isLoopbackBareHost(originBare)) return false;
+    return originHost === expectedCanonical;
+  }
+  const cleanDevIp = devTailnetBindIp ? normalizeHostValue(devTailnetBindIp) : '';
+  if (cleanDevIp && isTailnetCgnatIpv4(cleanDevIp) && originBare === cleanDevIp) {
     return originHost === expectedCanonical;
   }
   const cleanTailnet = tailnetHost ? normalizeHostValue(tailnetHost) : '';
@@ -190,6 +218,10 @@ export interface Sec1RequestBoundaryInput {
   readonly tailnetHost?: string;
   /** MUST be explicitly true on non-loopback tailnet requests (fail-closed on undefined/false). */
   readonly isTlsTerminated?: boolean;
+  /** Explicit local development mode (syzygy-ebpy.9): skips app-level authn ceremony on loopback or 100.64.0.0/10 Tailscale IP while retaining Host/Origin checks. Defaults strictly false. */
+  readonly devNoAuth?: boolean;
+  /** Bound local/Tailscale IP (`100.64.0.0/10`) permitted as Host/Origin strictly when `devNoAuth === true`. */
+  readonly devBindHost?: string | null;
 }
 
 export type Sec1RequestBoundaryDecision =
@@ -224,7 +256,10 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'DELETE', 'PATCH']);
  */
 export function evaluateSec1RequestBoundary(input: Sec1RequestBoundaryInput): Sec1RequestBoundaryDecision {
   const method = input.method.trim().toUpperCase();
-  const hostCheck = isAllowedHostHeader(input.hostHeader, input.tailnetHost);
+  const isDevNoAuth = input.devNoAuth === true;
+  const devTailnetIp =
+    isDevNoAuth && input.devBindHost && isTailnetCgnatIpv4(input.devBindHost) ? input.devBindHost : undefined;
+  const hostCheck = isAllowedHostHeader(input.hostHeader, input.tailnetHost, devTailnetIp);
   if (!hostCheck.ok) {
     return {
       ok: false,
@@ -234,8 +269,8 @@ export function evaluateSec1RequestBoundary(input: Sec1RequestBoundaryInput): Se
     };
   }
 
-  // RFC5-8..10: Fail closed when tailnet request lacks explicit verified TLS (`!== true`!).
-  if (!hostCheck.isLoopback && input.isTlsTerminated !== true) {
+  // RFC5-8..10: Fail closed when tailnet request lacks explicit verified TLS (`!== true`!), except explicit dev-mode WireGuard Tailscale IP bind.
+  if (!hostCheck.isLoopback && !hostCheck.isDevTailnetIp && input.isTlsTerminated !== true) {
     return {
       ok: false,
       status: 403,
@@ -267,7 +302,7 @@ export function evaluateSec1RequestBoundary(input: Sec1RequestBoundaryInput): Se
     };
   }
 
-  // Whenever Origin is present, it MUST strictly match Host (and HTTPS on tailnet).
+  // Whenever Origin is present, it MUST strictly match Host (and HTTPS on non-dev tailnet).
   const hasOrigin = input.originHeader !== undefined && input.originHeader.trim() !== '';
   if (hasOrigin) {
     const originOk = parseOriginMatchesHost(
@@ -275,6 +310,7 @@ export function evaluateSec1RequestBoundary(input: Sec1RequestBoundaryInput): Se
       hostCheck.normalized,
       hostCheck.isLoopback,
       input.tailnetHost,
+      hostCheck.isDevTailnetIp ? devTailnetIp : undefined,
     );
     if (!originOk) {
       return {
@@ -305,6 +341,12 @@ export function evaluateSec1RequestBoundary(input: Sec1RequestBoundaryInput): Se
       };
     }
     return { ok: true, callerClass: 'machine-authenticated' };
+  }
+
+  // Explicit local dev mode (syzygy-ebpy.9): Host and Origin/Sec-Fetch-Site checks above STILL ran;
+  // bypass app-level browser-session cookie / CSRF ceremony on loopback or 100.64.0.0/10 Tailscale IP.
+  if (isDevNoAuth) {
+    return { ok: true, callerClass: 'browser-session' };
   }
 
   // Client class 2: Established authenticated browser session (RFC5-3, RFC5-4).
@@ -349,10 +391,16 @@ export interface NetworkExposureConfig {
   /** Server-verified list of committed owner decision refs from `.syzygy/governance/decisions/`. */
   readonly verifiedTailnetOwnerActRefs?: readonly string[];
   readonly machineAuthToken?: string | null;
+  /** Explicit local development mode (syzygy-ebpy.9): permits binding loopback or RFC6598 Tailscale IP (`100.64.0.0/10`) without app-level authn ceremony; still refuses `0.0.0.0` and public IPs. */
+  readonly devNoAuth?: boolean;
 }
 
 export type NetworkExposureDecision =
-  | { readonly ok: true; readonly mode: 'loopback-only' | 'authenticated-tailnet-tls'; readonly bindHost: string }
+  | {
+      readonly ok: true;
+      readonly mode: 'loopback-only' | 'authenticated-tailnet-tls' | 'dev-local-no-auth';
+      readonly bindHost: string;
+    }
   | { readonly ok: false; readonly code: 'sec1-exposure-refused' | 'sec1-tailnet-auth-tls-required'; readonly reason: string };
 
 /**
@@ -362,10 +410,31 @@ export type NetworkExposureDecision =
  * - Permits tailnet exposure ONLY with verified TLS, authenticated tailnet posture,
  *   a recorded RFC5-8 owner act ref verified against committed decision records,
  *   and a configured machine auth token.
+ * - When `devNoAuth === true` (explicit local dev mode, syzygy-ebpy.9), permits loopback or
+ *   exact RFC6598 Tailscale CGNAT IPv4 (`100.64.0.0/10`) binding only — still refusing
+ *   `0.0.0.0`, `::`, LAN IPs, and public internet exposure fail-closed.
  */
 export function validateNetworkExposurePolicy(config: NetworkExposureConfig): NetworkExposureDecision {
   const bind = config.bindHost.trim().toLowerCase();
   const isLoopbackBind = bind === '127.0.0.1' || bind === 'localhost' || bind === '::1' || bind === '[::1]';
+  if (config.devNoAuth === true) {
+    if (!isLoopbackBind && !isTailnetCgnatIpv4(bind)) {
+      return {
+        ok: false,
+        code: 'sec1-exposure-refused',
+        reason: `SEC-1 fail-closed: devNoAuth bindHost "${safeBoundaryEcho(config.bindHost)}" is neither loopback nor a Tailscale CGNAT IP (100.64.0.0/10); refusing wildcard/public bind.`,
+      };
+    }
+    const tailnet = config.tailnetHost?.trim().toLowerCase() ?? '';
+    if (tailnet && !isTailnetHostname(tailnet)) {
+      return {
+        ok: false,
+        code: 'sec1-exposure-refused',
+        reason: `SEC-1 / RFC5-9 fail-closed: host "${safeBoundaryEcho(tailnet)}" is outside the tailnet (.ts.net) and cannot be exposed without VIS-4 Owner-Class 4 authorization.`,
+      };
+    }
+    return { ok: true, mode: 'dev-local-no-auth', bindHost: bind };
+  }
   if (!isLoopbackBind) {
     return {
       ok: false,
