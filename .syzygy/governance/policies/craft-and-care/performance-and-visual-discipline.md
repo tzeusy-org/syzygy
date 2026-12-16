@@ -66,11 +66,22 @@ rendering, and evaluation freshness.
 Decoration is permitted; deception is not. Anything plausibly read as data must
 either carry CC-VIZ-1's declarations or be clearly decorative.
 
-- **Motion reads as change:** motion is reserved for labelled transitions,
-  explicitly selected flows (including active LLM story paths, `RFC9-50`),
-  explicitly user-selected historical playback (`RFC9-57`, configurable speed
-  and cadence, reduced-motion discrete stepping, no transition frame as truth),
-  and camera movement; no ambient motion at V0 (`SDR-26`).
+- **Data-backed motion & Schematic Mode (`RFC9-50`, amending `SDR-26`'s V0
+  ambient-motion limb under `VIS-4`):** unbacked decorative or idle motion is
+  forbidden everywhere, and Unknown/unmeasured districts carry zero traffic,
+  zero greenery, and zero ambient motion. Motion is reserved for labelled
+  finite-duration transitions (3D growth/demolition, view morphing), explicitly
+  selected flows (active `RFC9-54` story paths separating `Observed` static
+  edges from `Inferred` hops), explicitly user-selected historical playback
+  (`RFC9-57`, configurable speed, cadence, and deterministic milestone stepping;
+  reduced-motion discrete stepping; no transition frame as truth), camera
+  movement, and `RFC9-26`-registered data-backed diorama cues (static
+  observed dependency-road traffic pulses never claiming runtime traces,
+  measured-window churn cranes pairwise-distinct from `RFC9-32` Execution
+  scaffolding and `RFC9-56` speculative wireframes, and non-status-bearing
+  maturity greenery obeying `RFC9-33` — halted under `prefers-reduced-motion`
+  and strippable via a one-click **Pure Data / Schematic Mode** toggle to zero
+  ambient motion).
 - **Visual anti-conflation (`RFC9-24`, `RFC9-31`, `RFC9-32`, `RFC9-56`, `RFC9-57`):**
   superseded historical-scene treatment, `A → B` diff shrunk/deleted ghosts,
   non-solid `Inferred` speculative wireframe outlines, and authoritative
@@ -141,7 +152,11 @@ an aggregated scene, never a different truth.
 - **Release-checklist sync (`RFC9-47(a)`):** every Orrery release verifies
   `RFC9-47`'s gates across `RFC9-1..57`, explicitly including `RFC9-29`
   (plain literal labels + `SEC-5` screening across excerpts, diagnostics,
-  estimates, and commit provenance), `RFC9-53..54` (snapshot-bound
+  estimates, and commit provenance), `RFC9-50` (zero unbacked motion anywhere,
+  zero traffic/greenery on Unknown/unmeasured districts, pairwise separation of
+  Execution scaffolding vs churn cranes vs speculative wireframes, static-edge
+  vs unmeasured-runtime disclosure, `prefers-reduced-motion` halt, and Pure
+  Data / Schematic Mode zero-motion parity), `RFC9-53..54` (snapshot-bound
   `file:line_number` stories), `RFC9-55` (deterministic classifier bar &
   `RFC9-45` partial-repo legibility), `RFC9-56` (non-solid speculative
   estimation surface & `VIS-6`/`SEC-1`), and `RFC9-57` (zero silent historical

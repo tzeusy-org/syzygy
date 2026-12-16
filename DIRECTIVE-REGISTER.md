@@ -108,9 +108,9 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `CC-TEST-7` | Re-check record: canonical bars 9 and 10 admitted without conflict | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:183 |
 | `CC-VIZ-1` | Every encoding declares source, units, legend, Unknown behavior, and freshness | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:46 |
 | `CC-VIZ-2` | No decorative element may silently misstate project truth | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:64 |
-| `CC-VIZ-3` | Unknowns are visible, aggregated honestly, never disappeared | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:83 |
-| `CC-VIZ-4` | Non-3D paths are co-equal and semantically equivalent | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:105 |
-| `CC-VIZ-5` | Layout is reproducible; geography is stable; analytical planes are labelled | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:118 |
+| `CC-VIZ-3` | Unknowns are visible, aggregated honestly, never disappeared | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:94 |
+| `CC-VIZ-4` | Non-3D paths are co-equal and semantically equivalent | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:116 |
+| `CC-VIZ-5` | Layout is reproducible; geography is stable; analytical planes are labelled | `.syzygy/governance/policies/craft-and-care/performance-and-visual-discipline.md`:129 |
 
 ## Specification-acceptance standard — `CC-SPEC`
 
@@ -516,17 +516,17 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `RFC9-45` | — | `.syzygy/governance/contracts/rfcs/RFC-0007/rendering-and-surface.md`:520 |
 | `RFC9-46` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:34 |
 | `RFC9-47` | The equivalence gate is a release check | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:56 |
-| `RFC9-47(a)` | The registry maintains itself or it is wrong | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:133 |
-| `RFC9-48` | Non-visual parity | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:141 |
-| `RFC9-49` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:152 |
-| `RFC9-50` | No ambient motion at V0 | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:162 |
-| `RFC9-51` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:170 |
-| `RFC9-52` | This contract schedules nothing | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:176 |
-| `RFC9-53` | Source-coordinate interaction interface (file:line_number) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:188 |
-| `RFC9-54` | LLM-friendly story-rendering backend | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:210 |
-| `RFC9-55` | Deterministic capability-mapping rules and classifier-package quality bar (D17) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:238 |
-| `RFC9-56` | Speculative work estimation surface (hollow outlines, D17) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:264 |
-| `RFC9-57` | Deterministic commit history, spatial continuity, and two-timepoint diff (A → B, D17) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:292 |
+| `RFC9-47(a)` | The registry maintains itself or it is wrong | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:137 |
+| `RFC9-48` | Non-visual parity | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:145 |
+| `RFC9-49` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:156 |
+| `RFC9-50` | Data-backed motion discipline and Schematic Mode | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:166 |
+| `RFC9-51` | — | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:189 |
+| `RFC9-52` | This contract schedules nothing | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:195 |
+| `RFC9-53` | Source-coordinate interaction interface (file:line_number) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:207 |
+| `RFC9-54` | LLM-friendly story-rendering backend | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:229 |
+| `RFC9-55` | Deterministic capability-mapping rules and classifier-package quality bar (D17) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:257 |
+| `RFC9-56` | Speculative work estimation surface (hollow outlines, D17) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:283 |
+| `RFC9-57` | Deterministic commit history, spatial continuity, and two-timepoint diff (A → B, D17) | `.syzygy/governance/contracts/rfcs/RFC-0009/interaction-parity-and-release.md`:311 |
 
 **Cited here, defined elsewhere or nowhere (13).** These appear
 in this family's own files but at no definition site in them:

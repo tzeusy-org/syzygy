@@ -25,6 +25,8 @@ class OrreryDependencies(unittest.TestCase):
         self.assertIn("| `RFC5-4` |", rendered)
         self.assertIn("| `RFC6-3` |", rendered)
         self.assertIn("REQ-orrery-map-surface-015", rendered)
+        self.assertIn("REQ-orrery-map-surface-016", rendered)
+        self.assertIn("REQ-orrery-map-surface-017", rendered)
 
     def test_refuses_malformed_spec_and_coverage_mutations(self):
         spec = mod.SPEC.read_text(encoding="utf-8")
@@ -53,14 +55,16 @@ class OrreryDependencies(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing RFC-0009 clauses"):
             mod.generate(spec, poc, contract.replace("| `RFC9-57` |", "| `RFC9-57-REMOVED` |"), capability, clauses)
 
+        self.assertIn("| `006`, `013`, `017` |", contract)
         with self.assertRaisesRegex(ValueError, "invalid CONTRACT-COVERAGE target"):
-            mod.generate(spec, poc, contract.replace("| `006`, `013` |", "| `999` |", 1), capability, clauses)
+            mod.generate(spec, poc, contract.replace("| `006`, `013`, `017` |", "| `999` |", 1), capability, clauses)
 
         with self.assertRaisesRegex(ValueError, "!= spec warrants"):
             mod.generate(spec, poc, contract.replace("| `RFC9-4` | `file:line_number` source coordinates resolve onto home buildings and evidence listings without turning file paths or line numbers into home anchors | `010` |", ""), capability, clauses)
 
+        self.assertIn("**total = 28**", capability)
         with self.assertRaisesRegex(ValueError, "set counts mismatch"):
-            mod.generate(spec, poc, contract, capability.replace("**total = 26**", "**total = 99**"), clauses)
+            mod.generate(spec, poc, contract, capability.replace("**total = 28**", "**total = 99**"), clauses)
 
         with self.assertRaisesRegex(ValueError, "omits requirements"):
             mod.generate(spec, poc, contract, capability.replace("REQ-orrery-map-surface-015", "REQ-orrery-map-surface-014"), clauses)

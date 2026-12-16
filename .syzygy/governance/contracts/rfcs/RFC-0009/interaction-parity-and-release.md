@@ -87,9 +87,13 @@ releases, alongside:
   entity (VIS-7), plain literal engineering labels across all views and `SEC-5`
   secret exclusion including minimum-aggregation granularity across labels,
   source excerpts, diagnostics, estimates, and commit provenance (RFC9-29,
-  RFC9-54..57), no-masquerade analytical-plane marker check (RFC9-11), no
-  ambient motion at V0 with explicitly selected historical playback honoring
-  reduced motion (RFC9-50, RFC9-57), and fail-closed walkthrough
+  RFC9-54..57), no-masquerade analytical-plane marker check (RFC9-11),
+  data-backed motion discipline (zero unbacked motion anywhere, zero
+  traffic/greenery/ambient motion on Unknown/unmeasured districts, pairwise
+  separation of Execution scaffolding vs churn cranes vs speculative wireframes,
+  static-edge vs unmeasured-runtime disclosure, `prefers-reduced-motion` stop,
+  Pure Data / Schematic Mode zero-motion parity, and explicitly selected
+  historical playback, RFC9-50, RFC9-57), and fail-closed walkthrough
   execution/judgment/policy checks (RFC9-45);
 - **Multi-topology grid views & optional resources (RFC9-11(a)):** switching
   quantitative views (*Code Maturity* vs *Lines of code*) preserves per-view
@@ -159,11 +163,26 @@ render time. Silent decimation, silent commit-history downsampling, silent
 entity dropping, and stripping epistemic carriers for speed are forbidden
 (VIS-1 rank 4 only, never rank 1). **Truth is never purchased with frame rate.**
 
-**RFC9-50.** **No ambient motion at V0.** Motion is reserved for labelled
-transitions, explicitly selected flows (including active story paths),
-explicitly user-selected historical timeline playback (with configurable speed
-and step cadence, RFC9-57; no transition frame is a truth claim), and camera
-movement (SDR-26). Any later motion obeys RFC9-37 (capture window,
+**RFC9-50.** **Data-backed motion discipline and Schematic Mode** *(amends the
+pre-D10 V0 ambient-motion limb of `SDR-26` under VIS-4)*. Unbacked decorative
+or idle motion is forbidden everywhere, and Unknown/unmeasured districts MUST
+exhibit zero traffic, zero greenery, and zero ambient motion. Motion is
+permitted only for: (a) labelled finite-duration transitions (including 3D
+growth, demolition, and metric-view morphing), (b) explicitly selected flows
+(including active `RFC9-54` story paths, keeping `Inferred` unbacked hops
+visually distinct from `Observed` static edges), (c) explicitly user-selected
+historical timeline playback (with configurable speed, cadence, and
+deterministic milestone stepping, RFC9-57; no transition frame is a truth
+claim), (d) camera movement (SDR-26), and (e) `RFC9-26`-registered data-backed
+living-city diorama cues — static dependency-road traffic pulses (disclosed as
+static observed import/call coupling, never live runtime traces), recent-churn
+activity cranes (with declared commit/time window, visually distinct from both
+`RFC9-32` Execution scaffolding and `RFC9-56` speculative wireframes), and
+non-status-bearing maturity greenery obeying `RFC9-33` — strictly gated on a
+declared measured signal, full `prefers-reduced-motion` halt, never serving as
+sole carrier of any epistemic/quantitative fact, and strippable via a
+one-click **Pure Data / Schematic Mode** toggle to zero ambient motion on
+demand. Any later Factory captured-trace motion obeys RFC9-37 (capture window,
 stops-and-marks on staleness, never synthesized, never sole carrier,
 reduced-motion honored).
 
