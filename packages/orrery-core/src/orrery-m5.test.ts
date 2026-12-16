@@ -16,6 +16,7 @@ import {
   computeTimelapseMilestones,
   deriveInstanceSlug,
   projectCity,
+  requireRegisteredChannel,
   type OrrerySnapshot,
 } from './index.js';
 
@@ -58,6 +59,11 @@ function makeFixtureSnapshot(): OrrerySnapshot {
         testFileCount: 1,
         testLinkage: 'stem-paired',
         imports: ['core/engine/src/journal.rs'],
+        workState: {
+          workId: 'work-engine-1',
+          normalizedWorkState: 'in-progress',
+          reconciliationChainState: 'reconciliation-pending',
+        },
       },
       {
         id: 'f-journal',
@@ -220,6 +226,17 @@ describe('REQ-orrery-map-surface-017: Deterministic timelapse milestones and Str
     const snap = makeFixtureSnapshot();
     const proj = projectCity(snap, { viewId: 'home-capability', includeDocs: true, includeVaults: false, includeTests: false });
     const cues = computeLivingCityCues(proj, { churnWindowDays: 14 });
+
+    // D-4: workState propagates onto CityBuilding & CityTableRow identically (RFC9-32 / RFC9-46)
+    const commitBldg = proj.buildings.find((b) => b.fileId === 'f-commit');
+    expect(commitBldg?.workState?.normalizedWorkState).toBe('in-progress');
+    const commitRow = proj.tableRows.find((r) => r.buildingId === commitBldg?.id);
+    expect(commitRow?.workState?.normalizedWorkState).toBe('in-progress');
+
+    // D-5: all three diorama living-city channels are registered in fail-closed CHANNEL_REGISTRY (RFC9-26)
+    expect(requireRegisteredChannel('diorama-recent-churn-crane').adoptionRef).toBe('RFC-0009/A-524');
+    expect(requireRegisteredChannel('diorama-static-road-traffic').adoptionRef).toBe('RFC-0009/A-524');
+    expect(requireRegisteredChannel('diorama-plaza-maturity-greenery').adoptionRef).toBe('RFC-0009/A-524');
 
     // bldg:f-commit (3d ago, Observed in cap-engine) gets an activity crane; bldg:f-unmapped (1d ago, Unmapped/Unknown) MUST NOT!
     expect(cues.recentChurnBuildingIds).toContain('bldg:f-commit');

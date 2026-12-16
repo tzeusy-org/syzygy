@@ -1,3 +1,7 @@
+/**
+ * M1 Unit Tests — Home geography, pure layout determinism, & shared components.
+ * Traces: REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-003
+ */
 import { describe, expect, it } from 'vitest';
 import { UNKNOWN_REASONS } from '@syzygy/cap1-core';
 import {

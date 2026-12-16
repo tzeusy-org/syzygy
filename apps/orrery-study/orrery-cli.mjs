@@ -24,6 +24,7 @@ import {
   DEFAULT_MIN_CLASSIFICATION_BAR,
   deriveInstanceSlug,
   INSTANCE_MANIFEST_SCHEMA,
+  isTailnetHostname,
   validateDomainClassifierSpec,
 } from '../../packages/orrery-core/dist/index.js';
 import { closeOnSignal, CREDENTIAL_FILE_NAME } from '../../packages/http-host/dist/index.js';
@@ -369,6 +370,49 @@ export async function runInit(args) {
   return summary;
 }
 
+function isAllowedNotifyUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    const host = u.hostname.toLowerCase();
+    if ((u.protocol === 'http:' || u.protocol === 'https:') && (host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]')) {
+      return true;
+    }
+    if (u.protocol === 'https:' && isTailnetHostname(host)) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+async function notifyRunningInstance(notifyUrl, tokenFile, payload) {
+  if (!isAllowedNotifyUrl(notifyUrl)) {
+    throw new Error(
+      `orrery refresh refused (SEC-1): --notify-url "${notifyUrl}" is not loopback or https://*.ts.net; refusing to send Bearer credential.`,
+    );
+  }
+  const token =
+    (process.env.ORRERY_AUTH_TOKEN || '').trim() ||
+    (existsSync(tokenFile) ? readFileSync(tokenFile, 'utf8').trim() : '');
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(notifyUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(3000),
+    });
+    return {
+      notifyStatus: res.ok ? 'notified' : res.status === 401 || res.status === 403 ? 'auth-refused' : 'notify-error',
+      notifyHttpStatus: res.status,
+    };
+  } catch {
+    return { notifyStatus: 'server-offline', notifyHttpStatus: null };
+  }
+}
+
 export async function runRefresh(args) {
   const { positionals, flags } = parseFlags(args);
   const rawInstanceDir = positionals[0];
@@ -385,9 +429,21 @@ export async function runRefresh(args) {
   const timelapseOutPath = manifest.timelapsePath ? resolve(instanceDir, manifest.timelapsePath) : null;
   const classifierOutPath = resolve(instanceDir, manifest.classifierPath || 'classifier.json');
 
+  const notifyUrl =
+    (typeof flags.get('notify-url') === 'string' && flags.get('notify-url').trim()) ||
+    `http://127.0.0.1:${manifest.port || 4173}/api/instances/refresh-notify`;
+  const tokenFile =
+    (typeof flags.get('token-file') === 'string' && resolve(flags.get('token-file'))) ||
+    resolve(instanceDir, '.orrery-state', CREDENTIAL_FILE_NAME);
+  if (!isAllowedNotifyUrl(notifyUrl)) {
+    throw new Error(
+      `orrery refresh refused (SEC-1): --notify-url "${notifyUrl}" is not loopback or https://*.ts.net; refusing to send Bearer credential.`,
+    );
+  }
+
   const repoCheck = verifyGitRepoHead(manifest.targetRepoPath);
   if (!repoCheck.ok) {
-    // Preserve last-good snapshot & timelapse atomically; mark freshness broken (RFC9-24 / REQ-016).
+    // Preserve last-good snapshot & timelapse atomically; mark freshness broken (RFC9-24 / REQ-016) & notify online server (D-3)!
     const brokenManifest = {
       ...manifest,
       freshness: 'broken',
@@ -395,6 +451,10 @@ export async function runRefresh(args) {
       observedAt: new Date().toISOString(),
     };
     writeFileAtomic(manifestPath, `${JSON.stringify(brokenManifest, null, 2)}\n`);
+    const notifyOutcome = await notifyRunningInstance(notifyUrl, tokenFile, {
+      instanceName: manifest.instanceName,
+      freshness: 'broken',
+    });
     return {
       ok: false,
       command: 'refresh',
@@ -402,6 +462,7 @@ export async function runRefresh(args) {
       lastGoodPreserved: true,
       error: brokenManifest.freshnessReason,
       manifestPath,
+      ...notifyOutcome,
     };
   }
 
@@ -467,33 +528,11 @@ export async function runRefresh(args) {
   };
   writeFileAtomic(manifestPath, `${JSON.stringify(updatedManifest, null, 2)}\n`);
 
-  // Attempt live SSE notification via SEC-1-authenticated POST /api/instances/refresh-notify.
-  const notifyUrl =
-    (typeof flags.get('notify-url') === 'string' && flags.get('notify-url').trim()) ||
-    `http://127.0.0.1:${manifest.port || 4173}/api/instances/refresh-notify`;
-  const tokenFile =
-    (typeof flags.get('token-file') === 'string' && resolve(flags.get('token-file'))) ||
-    resolve(instanceDir, '.orrery-state', CREDENTIAL_FILE_NAME);
-  const token =
-    (process.env.ORRERY_AUTH_TOKEN || '').trim() ||
-    (existsSync(tokenFile) ? readFileSync(tokenFile, 'utf8').trim() : '');
-
-  let notifyStatus = 'server-offline';
-  let notifyHttpStatus = null;
-  try {
-    const headers = { 'Content-Type': 'application/json' };
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(notifyUrl, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ instanceName: manifest.instanceName, headCommit: headFull }),
-      signal: AbortSignal.timeout(3000),
-    });
-    notifyHttpStatus = res.status;
-    notifyStatus = res.ok ? 'notified' : res.status === 401 || res.status === 403 ? 'auth-refused' : 'notify-error';
-  } catch {
-    notifyStatus = 'server-offline';
-  }
+  // Attempt live SSE notification via SEC-1-authenticated POST /api/instances/refresh-notify (origin-checked per D-9).
+  const { notifyStatus, notifyHttpStatus } = await notifyRunningInstance(notifyUrl, tokenFile, {
+    instanceName: manifest.instanceName,
+    headCommit: headFull,
+  });
 
   return {
     ok: true,
@@ -526,7 +565,9 @@ export async function runServe(args) {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   const port = flags.has('port')
     ? Number.parseInt(String(flags.get('port')), 10)
-    : Number(manifest.port || 4173);
+    : process.env.ORRERY_PORT
+      ? Number.parseInt(process.env.ORRERY_PORT, 10)
+      : Number(manifest.port || 4173);
   const bindHost =
     (typeof flags.get('bind') === 'string' && flags.get('bind').trim()) ||
     process.env.ORRERY_BIND_HOST?.trim() ||
@@ -551,6 +592,7 @@ export async function runServe(args) {
     instanceName: manifest.instanceName,
     instanceSlug: manifest.slug,
     instanceHostname: manifest.hostname,
+    instanceManifestPath: manifestPath,
   });
 
   if (started.surface.devNoAuth) {

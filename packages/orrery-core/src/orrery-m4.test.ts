@@ -1,3 +1,7 @@
+/**
+ * M4 Unit Tests — Deterministic commit history, A -> B diff, non-3D parity, & release gates.
+ * Traces: REQ-orrery-map-surface-013, REQ-orrery-map-surface-014
+ */
 import { describe, expect, it } from 'vitest';
 import {
   CANONICAL_RFC9_CLAUSES,

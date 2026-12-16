@@ -1057,6 +1057,7 @@ export interface OrrerySurfaceOptions {
   readonly instanceName?: string;
   readonly instanceSlug?: string;
   readonly instanceHostname?: string;
+  readonly instanceManifestPath?: string;
   readonly distDir?: string;
   /** Tailnet mount prefix (e.g. `/orrery`), applied ONLY when Host matches `tailnetHost` (`tailnet.ts` parity). */
   readonly basePath?: string;
@@ -1349,6 +1350,32 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
   const instanceHostname =
     (options.instanceHostname ?? process.env['ORRERY_INSTANCE_HOSTNAME'] ?? '').trim() ||
     `${instanceName}.local`;
+  const instanceManifestPath = (options.instanceManifestPath ?? process.env['ORRERY_INSTANCE_MANIFEST_PATH'] ?? '').trim() || null;
+
+  function applyManifestFreshness(snap: OrrerySnapshot): OrrerySnapshot {
+    if (!instanceManifestPath || !existsSync(instanceManifestPath)) return snap;
+    try {
+      const mf = JSON.parse(readFileSync(instanceManifestPath, 'utf8')) as {
+        freshness?: 'fresh' | 'stale' | 'broken' | 'superseded';
+        freshnessReason?: string | null;
+      };
+      if (mf.freshness === 'broken' || mf.freshness === 'stale') {
+        return {
+          ...snap,
+          evaluation: {
+            ...snap.evaluation,
+            freshness: mf.freshness,
+            ...(mf.freshnessReason ? { sourceLabel: safeBoundaryEcho(`${snap.evaluation.sourceLabel} (${mf.freshnessReason})`) } : {}),
+          },
+        };
+      }
+    } catch {
+      // Fall back to snapshot freshness cleanly
+    }
+    return snap;
+  }
+
+  rawSnapshot = applyManifestFreshness(rawSnapshot);
   let rawTimelapse: TimelapseDatasetLike | null = initialRawTimelapse;
   let defaultClassifierSpec: DomainClassifierSpec | null = initialDefaultClassifierSpec;
   const persistedArtifacts = new Map<
@@ -2137,7 +2164,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         const backupDefaultCls = defaultClassifierSpec;
         const backupSourceProvider = sourceProvider;
         try {
-          const nextRawSnap = screenSnapshotAtIngest(JSON.parse(readFileSync(snapshotPath, 'utf8')) as OrrerySnapshot);
+          const nextRawSnap = applyManifestFreshness(
+            screenSnapshotAtIngest(JSON.parse(readFileSync(snapshotPath, 'utf8')) as OrrerySnapshot),
+          );
           const nextRawTimelapse: TimelapseDatasetLike | null =
             timelapsePath && existsSync(timelapsePath)
               ? screenTimelapseAtIngest(JSON.parse(readFileSync(timelapsePath, 'utf8')) as TimelapseDatasetLike)
@@ -2208,6 +2237,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             projectId: snapshot.projectId,
             snapshotRevision: snapshot.evaluation.snapshotRevision,
             asOfInstant: snapshot.evaluation.asOfInstant,
+            freshness: snapshot.evaluation.freshness,
             totalCommits: rawTimelapse?.frames?.length ?? 0,
             refreshedAt,
           };

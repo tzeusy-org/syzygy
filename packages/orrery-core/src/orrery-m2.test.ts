@@ -1,3 +1,7 @@
+/**
+ * M2 Unit Tests — City profile, reserved palette, fail-closed registry, literal labels, & V0 lenses.
+ * Traces: REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-006, REQ-orrery-map-surface-007, REQ-orrery-map-surface-008, REQ-orrery-map-surface-009
+ */
 import { describe, expect, it } from 'vitest';
 import { EXPLANATION_CLASSES, RENDERING_TIERS, UNKNOWN_REASONS } from '@syzygy/cap1-core';
 import {

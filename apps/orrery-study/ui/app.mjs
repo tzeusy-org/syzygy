@@ -64,6 +64,7 @@ class OrreryStudyApp {
   timelapseReplayCursor = null;
   timelapseUnionSnapshot = null;
   timelapseBarInitialized = false;
+  tlGlobalPointerUpBound = false;
   tlPopoverVisible = false;
   tlPopoverHovered = false;
   tlScrubbing = false;
@@ -1444,16 +1445,24 @@ class OrreryStudyApp {
   }
   async handleLiveSnapshotRefreshed(meta) {
     try {
-      const [snapRes, tlRes] = await Promise.all([
+      const [snapRes, tlRes, clsRes] = await Promise.all([
         this.apiFetch("/api/snapshot"),
         this.apiFetch("/api/timelapse").catch(() => null),
+        this.apiFetch("/api/classifier").catch(() => null),
       ]);
       if (!snapRes.ok) return;
       const nextSnap = await snapRes.json();
-      const prevBuildings = new Map(this.projection.buildings.map((b) => [b.id, { x: b.x, z: b.z, height: b.height }]));
       this.headSnapshot = nextSnap;
-      if (!this.timelapseOpen) {
-        this.snapshot = nextSnap;
+      this.headHomeBaseline = captureLayoutBaseline(
+        projectCity(this.headSnapshot, { viewId: "home-capability", includeDocs: true, includeVaults: true, includeTests: false })
+      );
+      if (clsRes && clsRes.ok) {
+        const clsPayload = await clsRes.json().catch(() => null);
+        if (clsPayload) {
+          this.minClassificationBar = clsPayload.minClassificationBar ?? this.minClassificationBar;
+          this.classifierSpec = clsPayload.classifier ?? null;
+          if (clsPayload.coverage) this.classificationCoverage = clsPayload.coverage;
+        }
       }
       if (tlRes && tlRes.ok) {
         this.timelapse = await tlRes.json();
@@ -1463,9 +1472,16 @@ class OrreryStudyApp {
         this.timelapseGridCache.clear();
         this.timelapseBarInitialized = false;
         this.recomputeTimelapseMilestones();
+        const maxIdx = Math.max(0, (this.timelapse?.frames?.length ?? 1) - 1);
         if (!this.timelapseOpen) {
-          this.timelapseIndex = Math.max(0, (this.timelapse?.frames?.length ?? 1) - 1);
+          this.timelapseIndex = maxIdx;
+        } else {
+          this.timelapseIndex = Math.min(this.timelapseIndex, maxIdx);
+          this.snapshot = this.reconstructTimelapseSnapshot(this.timelapseIndex);
         }
+      }
+      if (!this.timelapseOpen) {
+        this.snapshot = nextSnap;
       }
       this.recomputeProjection(true, "Live instance refresh");
       this.renderAll();
@@ -2020,14 +2036,22 @@ class OrreryStudyApp {
       }
       if ((e.key === "m" || e.key === "M") && this.timelapse?.frames?.length) {
         e.preventDefault();
-        if (!this.timelapseOpen) {
+        const wasClosed = !this.timelapseOpen;
+        if (wasClosed) {
           this.toggleTimelapse();
         }
         this.stopTimelapsePlayback();
-        const prevCadence = this.timelapseCadence;
-        this.timelapseCadence = "milestones";
-        const targetIdx = this.getNextTimelapseIndex(this.timelapseIndex, e.shiftKey ? -1 : 1);
-        this.timelapseCadence = prevCadence;
+        let targetIdx;
+        if (wasClosed && this.timelapseMilestones.length > 0) {
+          targetIdx = e.shiftKey
+            ? this.timelapseMilestones[this.timelapseMilestones.length - 1].index
+            : this.timelapseMilestones[0].index;
+        } else {
+          const prevCadence = this.timelapseCadence;
+          this.timelapseCadence = "milestones";
+          targetIdx = this.getNextTimelapseIndex(this.timelapseIndex, e.shiftKey ? -1 : 1);
+          this.timelapseCadence = prevCadence;
+        }
         this.setTimelapseFrame(targetIdx, true);
         this.showCommitPopover(this.timelapseIndex, false);
         const ms = this.timelapseMilestones.find((m) => m.index === targetIdx);
@@ -2096,6 +2120,7 @@ class OrreryStudyApp {
             <button type="button" data-lens="verification" aria-pressed="${this.lensId === "verification"}">Verify</button>
             <button type="button" data-lens="maturity" aria-pressed="${this.lensId === "maturity"}">Maturity</button>
           </div>` : "";
+    const sampleCodeFile = this.snapshot?.files?.find((f) => f.resourceKind === "code")?.path || "src/index.ts";
     this.topbarEl.innerHTML = `
       <div class="brand">
         <span>${esc(this.instanceName || `orrery-${this.snapshot.projectId}`)}</span>
@@ -2105,7 +2130,7 @@ class OrreryStudyApp {
       ${homeLensHtml}
       <form class="jump-form" id="jump-form">
         <label class="sr-only" for="jump-input">Jump to file:line_number or capability</label>
-        <input class="jump-input" id="jump-input" type="text" placeholder="/ file:line_number (e.g. core/engine/src/commit.rs:382)" />
+        <input class="jump-input" id="jump-input" type="text" placeholder="/ file:line_number (e.g. ${esc(sampleCodeFile)}:1)" />
         <button class="btn" type="submit">Go</button>
       </form>
       <div class="toolbar-group">
@@ -3512,19 +3537,21 @@ class OrreryStudyApp {
     });
     this.timelapseBarEl.querySelector("#tl-play").addEventListener("click", () => this.toggleTimelapsePlay());
     this.timelapseBarEl.querySelector("#tl-play-eras")?.addEventListener("click", () => {
+      const alreadyPlayingEras = this.timelapsePlaying && this.timelapseCadence === "milestones";
+      if (alreadyPlayingEras) {
+        this.stopTimelapsePlayback();
+        this.renderTimelapseBar();
+        return;
+      }
       this.timelapseCadence = "milestones";
       const cad = this.timelapseBarEl.querySelector("#tl-cadence");
       if (cad) cad.value = "milestones";
-      if (!this.timelapsePlaying) {
-        if (this.timelapseIndex >= this.timelapse.frames.length - 1) {
-          this.setTimelapseFrame(this.timelapseMilestones[0]?.index ?? 0, false);
-        }
-        this.timelapsePlaying = true;
-        this.renderTimelapseBar();
-        this.startTimelapseInterval();
-      } else {
-        this.toggleTimelapsePlay();
+      if (this.timelapseIndex >= this.timelapse.frames.length - 1) {
+        this.setTimelapseFrame(this.timelapseMilestones[0]?.index ?? 0, false);
       }
+      this.timelapsePlaying = true;
+      this.renderTimelapseBar();
+      this.startTimelapseInterval();
     });
     this.timelapseBarEl.querySelectorAll("button[data-milestone-index]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -3580,11 +3607,14 @@ class OrreryStudyApp {
       this.stopTimelapsePlayback();
       this.showCommitPopover(this.timelapseIndex, true);
     });
-    window.addEventListener("pointerup", () => {
-      if (!this.tlScrubbing) return;
-      this.tlScrubbing = false;
-      this.scheduleCommitPopoverHide(2200);
-    });
+    if (!this.tlGlobalPointerUpBound) {
+      this.tlGlobalPointerUpBound = true;
+      window.addEventListener("pointerup", () => {
+        if (!this.tlScrubbing) return;
+        this.tlScrubbing = false;
+        this.scheduleCommitPopoverHide(2200);
+      });
+    }
     sliderEl.addEventListener("input", (e) => {
       this.stopTimelapsePlayback();
       const nextIdx = Number.parseInt(e.target.value, 10);
@@ -3762,6 +3792,13 @@ class OrreryStudyApp {
       if (rangeFill) rangeFill.style.display = "none";
     }
 
+    const playErasBtn = this.timelapseBarEl.querySelector("#tl-play-eras");
+    if (playErasBtn) {
+      const activeEras = this.timelapsePlaying && this.timelapseCadence === "milestones";
+      playErasBtn.setAttribute("aria-pressed", String(activeEras));
+      playErasBtn.className = `btn btn-mini ${activeEras ? "btn-active" : ""}`;
+      playErasBtn.textContent = activeEras ? "Pause Eras" : "Play Eras";
+    }
     const focusBtn = this.timelapseBarEl.querySelector("#tl-diff-focus");
     if (focusBtn) {
       focusBtn.textContent = this.timelapseDiffFocus ? "Diff: Focus" : "Diff: Full";

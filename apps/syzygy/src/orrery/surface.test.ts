@@ -2257,6 +2257,7 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
         targetRepo: repoDir,
         instanceName: 'orrery-sample-repo',
         instanceSlug: 'sample-repo',
+        instanceManifestPath: join(instanceDir, 'orrery.instance.json'),
       });
       runningDaemons.push(daemon);
       const base = `http://${daemon.daemon.host}:${daemon.daemon.port}`;
@@ -2265,9 +2266,13 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
       const unauthNotify = await fetch(`${base}/api/instances/refresh-notify`, { method: 'POST' });
       expect(unauthNotify.status).toBe(401);
 
-      const health = await (await fetch(`${base}/api/health`, { headers: { authorization: `Bearer ${token}` } })).json();
+      const health = (await (await fetch(`${base}/api/health`, { headers: { authorization: `Bearer ${token}` } })).json()) as {
+        instanceName?: string;
+      };
       expect(health.instanceName).toBe('orrery-sample-repo');
-      const liveTl = await (await fetch(`${base}/api/timelapse`, { headers: { authorization: `Bearer ${token}` } })).json();
+      const liveTl = (await (await fetch(`${base}/api/timelapse`, { headers: { authorization: `Bearer ${token}` } })).json()) as {
+        frames: Array<{ tags?: string[] }>;
+      };
       expect(liveTl.frames[0]?.tags).toEqual(['v0.1.0']);
 
       const execCliAsync = (args: string[]) =>
@@ -2297,7 +2302,9 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
       expect(refreshSummary.timelapseFrames).toBe(3);
       expect(refreshSummary.notifyStatus).toBe('notified');
 
-      const healthAfter = await (await fetch(`${base}/api/health`, { headers: { authorization: `Bearer ${token}` } })).json();
+      const healthAfter = (await (await fetch(`${base}/api/health`, { headers: { authorization: `Bearer ${token}` } })).json()) as {
+        snapshotRevision?: string;
+      };
       expect(healthAfter.snapshotRevision).toBe(refreshSummary.headCommit.slice(0, 12));
 
       // 6. Amend HEAD (simulating rebase/force-push divergence) -> `orrery refresh` detects non-ancestry & rebuilds cleanly (CC-PERF-2)
@@ -2318,6 +2325,39 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
       expect(divSummary.divergenceRebuilt).toBe(true);
       expect(divSummary.timelapseFrames).toBe(3);
       expect(divSummary.notifyStatus).toBe('notified');
+
+      // 7. D-9 SEC-1 fail-closed: refusing to send Bearer token to arbitrary external --notify-url
+      const badNotifyRun = spawnSync(
+        process.execPath,
+        [cliPath, 'refresh', instanceDir, '--notify-url', 'https://evil.example/steal'],
+        { encoding: 'utf8' },
+      );
+      expect(badNotifyRun.status).not.toBe(0);
+      expect(badNotifyRun.stderr).toMatch(/SEC-1/u);
+
+      // 8. D-3 broken-repo freshness propagation: removing target repo marks manifest & live daemon freshness 'broken' while preserving last-good buildings!
+      rmSync(repoDir, { recursive: true, force: true });
+      const brokenRun = await new Promise<{ status: number; stdout: string }>((resolveRes) => {
+        execFile(
+          process.execPath,
+          [cliPath, 'refresh', instanceDir, '--notify-url', `${base}/api/instances/refresh-notify`],
+          { encoding: 'utf8' },
+          (err, stdout) => {
+            resolveRes({ status: err ? 1 : 0, stdout: stdout || '' });
+          },
+        );
+      });
+      expect(brokenRun.status).toBe(1);
+      const brokenSummary = JSON.parse(brokenRun.stdout);
+      expect(brokenSummary.freshness).toBe('broken');
+      expect(brokenSummary.lastGoodPreserved).toBe(true);
+      expect(brokenSummary.notifyStatus).toBe('notified');
+      const brokenSnap = (await (await fetch(`${base}/api/snapshot`, { headers: { authorization: `Bearer ${token}` } })).json()) as {
+        evaluation: { freshness: string };
+        files: unknown[];
+      };
+      expect(brokenSnap.evaluation.freshness).toBe('broken');
+      expect(brokenSnap.files.length).toBeGreaterThanOrEqual(3);
     } finally {
       rmSync(work, { recursive: true, force: true });
     }

@@ -1,3 +1,7 @@
+/**
+ * M3 Unit Tests — file:line_number stories, deterministic classifier packages, & speculative estimates.
+ * Traces: REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012
+ */
 import { describe, expect, it } from 'vitest';
 import {
   MAP_SNAPSHOT_SCHEMA,

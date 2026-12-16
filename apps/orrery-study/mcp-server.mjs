@@ -16,7 +16,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { isTailnetHostname } from '../../packages/orrery-core/dist/index.js';
-import { ORRERY_MCP_RESOURCES, ORRERY_MCP_SERVER_INFO, ORRERY_MCP_TOOLS } from './mcp-schema.mjs';
+import { ORRERY_MCP_RESOURCES, ORRERY_MCP_SERVER_INFO, ORRERY_MCP_TOOLS } from '../syzygy/dist/orrery/mcp-schema.js';
 
 const SERVER_URL = (process.env.ORRERY_SERVER_URL || process.env.ORRERY_BASE_URL || 'http://127.0.0.1:4173').replace(/\/+$/u, '');
 const CREDENTIAL_FILE = (process.env.ORRERY_CREDENTIAL_FILE || '').trim();

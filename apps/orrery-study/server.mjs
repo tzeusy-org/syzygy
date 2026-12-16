@@ -1,101 +1,16 @@
 #!/usr/bin/env node
 /**
- * Delegating entrypoint for the consolidated Orrery Map Surface daemon.
+ * Delegating CLI entrypoint for the consolidated Orrery Map Surface daemon.
  *
  * All HTTP, SSE, and MCP-backing routes, SEC-1/RFC5-2..5/RFC5-8..10 admission,
  * Host-aware cookie/mount prefixing, and SEC-4 OWNED-REPOSITORIES.md enforcement
  * live in `apps/syzygy/src/orrery/surface.ts` on Syzygy's shared `@syzygy/http-host`
  * daemon (proposal.md:16 — zero parallel standalone Orrery HTTP server).
  */
-import { randomBytes } from 'node:crypto';
-import { EventEmitter } from 'node:events';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { closeOnSignal } from '../../packages/http-host/dist/index.js';
-import { createConsolidatedOrreryDaemon, validateOrreryExposurePolicy } from '../syzygy/dist/orrery/surface.js';
-
-/**
- * Compatibility facade preserving `.listen()` / `.address()` / `.close()` / `'error'` events
- * for `verify-study.mjs` while running 100% through `@syzygy/http-host`'s `createDaemon`.
- */
-export function createOrreryStudyServer(options = {}) {
-  // Validate SEC-1 / RFC5-8..10 network exposure policy synchronously without double-loading JSON datasets.
-  validateOrreryExposurePolicy(options);
-
-  const bootstrapToken =
-    (typeof options.bootstrapToken === 'string' && options.bootstrapToken.trim()) ||
-    (process.env.ORRERY_BOOTSTRAP_TOKEN || '').trim() ||
-    randomBytes(24).toString('hex');
-
-  let consolidated = null;
-  let startPromise = null;
-  let closed = false;
-
-  const facade = Object.assign(new EventEmitter(), {
-    authToken: typeof options.authToken === 'string' ? options.authToken : '',
-    bootstrapToken,
-    credentialPath: '',
-    bootstrapTokenPath: '',
-    getAuditLog() {
-      return consolidated ? consolidated.getAuditLog() : [];
-    },
-    address() {
-      if (!consolidated) return null;
-      return { address: consolidated.daemon.host, family: 'IPv4', port: consolidated.daemon.port };
-    },
-    listen(port = 0, hostOrCb, maybeCb) {
-      const cb = typeof hostOrCb === 'function' ? hostOrCb : maybeCb;
-      const bindHost = typeof hostOrCb === 'string' ? hostOrCb : options.bindHost;
-      const pending = createConsolidatedOrreryDaemon({
-        ...options,
-        ...(bindHost ? { bindHost } : {}),
-        bootstrapToken: facade.bootstrapToken,
-        port,
-      }).then(
-        async (started) => {
-          if (closed) {
-            await started.close().catch(() => undefined);
-            return null;
-          }
-          consolidated = started;
-          facade.credentialPath = started.credentialPath;
-          facade.bootstrapTokenPath = started.bootstrapTokenPath;
-          facade.authToken = readFileSync(started.credentialPath, 'utf8').trim();
-          cb?.();
-          return started;
-        },
-        (err) => {
-          if (!closed) facade.emit('error', err);
-          return null;
-        },
-      );
-      startPromise = pending;
-      return facade;
-    },
-    close(cb) {
-      closed = true;
-      const target = consolidated;
-      consolidated = null;
-      const finish = async () => {
-        if (target) {
-          await target.close();
-          return;
-        }
-        if (startPromise) {
-          const started = await startPromise;
-          if (started) await started.close();
-        }
-      };
-      void finish().then(
-        () => cb?.(),
-        (err) => cb?.(err),
-      );
-      return facade;
-    },
-  });
-  return facade;
-}
+import { createConsolidatedOrreryDaemon } from '../syzygy/dist/orrery/surface.js';
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {

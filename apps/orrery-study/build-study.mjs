@@ -10,8 +10,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import * as esbuild from 'esbuild';
-import { ONTOLOGICAL_PRESET_PROPOSALS, ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
-import { SourceExcerptProvider } from './source-excerpt.mjs';
+import { ONTOLOGICAL_PRESET_PROPOSALS, ONTOLOGICAL_PRESET_STORIES } from '../syzygy/dist/orrery/presets.js';
+import { SourceExcerptProvider } from '../syzygy/dist/orrery/source-excerpt.js';
 import { applyDeterministicClassifier, DEFAULT_MIN_CLASSIFICATION_BAR, parseSourceRef } from '../../packages/orrery-core/dist/index.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -19,10 +19,6 @@ const distDir = resolve(__dirname, 'dist');
 const snapshotPath = resolve(__dirname, 'snapshots/ontological.json');
 const timelapsePath = resolve(__dirname, 'snapshots/ontological-timelapse.json');
 const classifierPath = resolve(__dirname, 'classifiers/ontological.classifier.json');
-
-function safeJsonForHtml(obj) {
-  return JSON.stringify(obj).replaceAll('<', '\\u003c').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
-}
 
 const liveOnly = process.argv.includes('--live-only');
 

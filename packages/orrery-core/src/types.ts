@@ -314,7 +314,7 @@ export interface ProjectionOptions {
 
 export interface ChannelRegistryEntry {
   readonly id: string;
-  readonly channel: 'height' | 'color' | 'proximity' | 'edge-positional-state' | 'resource-kind' | 'freshness' | 'unknown' | 'inert';
+  readonly channel: 'height' | 'color' | 'proximity' | 'edge-positional-state' | 'resource-kind' | 'freshness' | 'unknown' | 'inert' | 'diorama';
   readonly title: string;
   readonly sourceMetric: string;
   readonly unit: string;
@@ -463,6 +463,8 @@ export interface CityBuilding {
   readonly declarationDraftingRoute?: string | null;
   readonly mappingRuleRoute?: string | null;
   readonly verificationRecord?: VerificationEvidenceRecord;
+  /** RFC9-32 / RFC 0008 Execution work state propagated onto 3D & tabular surfaces identically (RFC9-46). */
+  readonly workState?: FileWorkStateRecord;
   readonly freshness: FreshnessState;
   readonly lineCount: number | null;
   readonly sizeBytes: number;
@@ -521,6 +523,8 @@ export interface CityTableRow {
   readonly resolutionRoute?: string | null;
   readonly adjudicationRoute?: string | null;
   readonly verificationRecord?: VerificationEvidenceRecord;
+  /** RFC9-32 / RFC 0008 Execution work state propagated onto 3D & tabular surfaces identically (RFC9-46). */
+  readonly workState?: FileWorkStateRecord;
   readonly freshness: FreshnessState;
   readonly lineCount: number | null;
   readonly commitCount: number | null;

@@ -3025,6 +3025,7 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
             }
           : {}),
         ...(member.file.verificationRecord !== undefined ? { verificationRecord: member.file.verificationRecord } : {}),
+        ...(member.file.workState !== undefined ? { workState: member.file.workState } : {}),
         freshness: snapshot.evaluation.freshness,
         lineCount: member.file.lineCount,
         sizeBytes: member.file.sizeBytes,
@@ -3402,6 +3403,7 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
     ...(b.resolutionRoute !== undefined ? { resolutionRoute: b.resolutionRoute } : {}),
     ...(b.adjudicationRoute !== undefined ? { adjudicationRoute: b.adjudicationRoute } : {}),
     ...(b.verificationRecord !== undefined ? { verificationRecord: b.verificationRecord } : {}),
+    ...(b.workState !== undefined ? { workState: b.workState } : {}),
     freshness: b.freshness,
     lineCount: b.lineCount,
     commitCount: b.commitCount,

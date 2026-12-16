@@ -53,8 +53,8 @@ function parseCliArgs(argv) {
 const CLI = parseCliArgs(process.argv);
 const TARGET_REPO = CLI.targetRepo;
 const OUT_FILE = CLI.outFile;
-const PROJECT_ID = CLI.projectId;
-const PROJECT_NAME = CLI.projectName;
+const PROJECT_ID = screenTextFailClosed(CLI.projectId).ok ? CLI.projectId : SEC5_WITHHELD_PLACEHOLDER;
+const PROJECT_NAME = screenTextFailClosed(CLI.projectName).ok ? CLI.projectName : SEC5_WITHHELD_PLACEHOLDER;
 const EXISTING_PATH = CLI.existingPath;
 
 const ISOLATED_GIT_ARGS = [

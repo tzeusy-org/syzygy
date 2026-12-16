@@ -606,14 +606,21 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   -webkit-backdrop-filter: blur(12px);
   box-shadow: -6px 0 24px rgba(15, 23, 42, 0.12);
 }
+.timelapse-track-wrap {
+  padding-top: 12px;
+}
 .milestone-ticks-bar {
-  position: relative;
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 0;
   height: 12px;
-  margin-top: 2px;
+  z-index: 3;
+  pointer-events: none;
 }
 .milestone-tick-btn {
   position: absolute;
-  top: 0;
+  top: 1px;
   transform: translateX(-50%);
   width: 9px;
   height: 9px;
@@ -622,45 +629,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   background: var(--accent);
   cursor: pointer;
   padding: 0;
+  pointer-events: auto;
 }
-.milestone-tick-btn[data-kind="git-tag"] { background: #0ea5e9; width: 11px; height: 11px; top: -1px; }
+.milestone-tick-btn[data-kind="git-tag"] { background: #0ea5e9; width: 11px; height: 11px; top: 0; }
 .milestone-tick-btn[data-kind="new-district"] { background: #10b981; }
 .milestone-tick-btn[data-kind="peak-growth"] { background: #f59e0b; }
 .milestone-tick-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-
-/* Theme-matched custom scrollbars for resizable floating story/code card & drawer (REQ-orrery-map-surface-017) */
-.story-overlay-card, .story-overlay-body, .code-window, .drawer-body, .link-list {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
-}
-.story-overlay-card::-webkit-scrollbar,
-.story-overlay-body::-webkit-scrollbar,
-.code-window::-webkit-scrollbar,
-.drawer-body::-webkit-scrollbar,
-.link-list::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-.story-overlay-card::-webkit-scrollbar-track,
-.story-overlay-body::-webkit-scrollbar-track,
-.code-window::-webkit-scrollbar-track,
-.drawer-body::-webkit-scrollbar-track,
-.link-list::-webkit-scrollbar-track {
-  background: transparent;
-}
-.story-overlay-card::-webkit-scrollbar-thumb,
-.story-overlay-body::-webkit-scrollbar-thumb,
-.code-window::-webkit-scrollbar-thumb,
-.drawer-body::-webkit-scrollbar-thumb,
-.link-list::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 999px;
-}
-.story-overlay-card::-webkit-scrollbar-thumb:hover,
-.code-window::-webkit-scrollbar-thumb:hover,
-.drawer-body::-webkit-scrollbar-thumb:hover {
-  background: var(--muted);
-}
 
 /* Narrow / mobile layout (390-520px, V6) */
 @media (max-width: 780px) {

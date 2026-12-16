@@ -800,6 +800,9 @@ export class City3DRenderer {
       const isAdded = Boolean(isDeltaAdded || diffEntry?.kind === 'added');
       const isGrown = diffEntry?.kind === 'grew';
       const isShrunk = diffEntry?.kind === 'shrunk';
+      const isDimmedByDiffFocus = Boolean(
+        timelapseDiff?.focusMode && diffEntry && diffEntry.kind === 'unchanged' && !isSelected && !isHovered,
+      );
 
       let baseCol = parseColorSafe(b.color, darkTheme ? 0x64748b : 0x7c8ea0);
       if (isUnknown) {
@@ -819,6 +822,8 @@ export class City3DRenderer {
         map: isUnknown ? hatchTex : useFacade ? (settled ? texLit : texDim) : null,
         roughness: isUnknown ? 0.92 : b.resourceKind === 'doc' ? 0.75 : 0.62,
         metalness: b.resourceKind === 'code' ? 0.08 : 0.02,
+        transparent: isDimmedByDiffFocus,
+        opacity: isDimmedByDiffFocus ? 0.34 : 1.0,
         emissive: isSelected
           ? new THREE.Color(palette.selectGold)
           : isHovered
@@ -912,12 +917,23 @@ export class City3DRenderer {
         this.overlay3dGroup.add(ghost);
       }
 
-      // Selection / Hover crisp glowing collar
-      if (isSelected || isHovered) {
+      // Selection / Hover / RFC9-51 Personal Highlight / Pinned crisp glowing collar
+      const isPersonalHighlighted = Boolean(
+        state.personalHighlightState?.highlightedBuildingIds?.includes(b.id),
+      );
+      const isPinned = Boolean(state.pinnedFileId && b.fileId === state.pinnedFileId);
+      if (isSelected || isHovered || isPersonalHighlighted || isPinned) {
         const ringGeo = new THREE.EdgesGeometry(this.boxGeo);
+        const ringColor = isSelected
+          ? palette.selectGold
+          : isPinned
+            ? 0xa855f7
+            : isPersonalHighlighted
+              ? 0x06b6d4
+              : palette.hoverCyan;
         const ring = new THREE.LineSegments(
           ringGeo,
-          new THREE.LineBasicMaterial({ color: isSelected ? palette.selectGold : palette.hoverCyan }),
+          new THREE.LineBasicMaterial({ color: ringColor }),
         );
         ring.scale.set(w + 0.18, h + 0.16, d + 0.18);
         ring.position.set(wx, baseY + h / 2, wz);
@@ -926,9 +942,7 @@ export class City3DRenderer {
 
       // RFC9-32 Execution Scaffolding: safety-orange structural truss collar reserved EXCLUSIVELY for Execution work state
       // (retained even in Schematic Mode because Execution state is truth-bearing, pairwise distinct from churn cranes & RFC9-56 wireframes!)
-      const hasExecutionInProgress =
-        b.workState?.normalizedState === 'in-progress' ||
-        b.normalizedWorkState === 'in-progress';
+      const hasExecutionInProgress = b.workState?.normalizedWorkState === 'in-progress';
       if (hasExecutionInProgress) {
         const scafEdge = new THREE.EdgesGeometry(this.boxGeo);
         const scafCage = new THREE.LineSegments(
@@ -1165,7 +1179,9 @@ export class City3DRenderer {
         }
         this.storyGroup.add(line);
 
-        const isCurrentHop = activeStoryStepIndex !== null && (ei === activeStoryStepIndex || ei + 1 === activeStoryStepIndex);
+        const isCurrentHop =
+          activeStoryStepIndex !== null &&
+          (edge.fromStep === activeStoryStepIndex || edge.toStep === activeStoryStepIndex);
         if (!schematicMode) {
           const packet = new THREE.Mesh(
             this.packetGeo,
@@ -1180,7 +1196,7 @@ export class City3DRenderer {
             speed: isCurrentHop ? 0.52 : 0.32,
           });
 
-          // Ground road-lane story courier pulsing cleanly along the street between story buildings
+          // Ground road-lane story courier: box vehicle for Observed static edges, distinct octahedron for Inferred hops (RFC9-48 non-color carrier!)
           const gp0 = new THREE.Vector3(fromPos.x, 0.28, fromPos.z);
           const gmid = new THREE.Vector3(toPos.x, 0.28, fromPos.z);
           const gp1 = new THREE.Vector3(toPos.x, 0.28, toPos.z);
@@ -1188,7 +1204,7 @@ export class City3DRenderer {
           const gseg2 = gmid.distanceTo(gp1);
           if (gseg1 + gseg2 >= 0.6) {
             const courier = new THREE.Mesh(
-              this.carGeo,
+              isObserved ? this.carGeo : this.packetGeo,
               new THREE.MeshStandardMaterial({
                 color,
                 emissive: new THREE.Color(color),
@@ -1211,6 +1227,54 @@ export class City3DRenderer {
             });
           }
         }
+      }
+    }
+
+    // Observed Static Import / Declared Dependency Links (`linkMode`: selected | cross | all | deps | off; D-6)
+    const linkMode = state.linkMode || 'selected';
+    if (linkMode !== 'off' && Array.isArray(projection.edges) && projection.edges.length > 0) {
+      const focusId = selectedBuildingId || hoveredBuildingId;
+      const bMap = new Map(projection.buildings.map((b) => [b.id, b]));
+      let drawn = 0;
+      for (const edge of projection.edges) {
+        if (drawn >= 120) break;
+        const isDep = edge.relation === 'declared-dependency';
+        if (linkMode === 'deps' && !isDep) continue;
+        if (linkMode !== 'deps' && isDep) continue;
+        const fromPos = buildingPositions.get(edge.fromId);
+        const toPos = buildingPositions.get(edge.toId);
+        if (!fromPos || !toPos) continue;
+        if (linkMode === 'selected') {
+          if (!focusId || (edge.fromId !== focusId && edge.toId !== focusId)) continue;
+        } else if (linkMode === 'cross') {
+          const fb = bMap.get(edge.fromId);
+          const tb = bMap.get(edge.toId);
+          if (!fb || !tb || fb.districtId === tb.districtId) continue;
+        }
+        const outgoing = !focusId || edge.fromId === focusId;
+        const color = isDep
+          ? (edge.positionalState === 'honored' ? 0x10b981 : 0xd97706)
+          : outgoing
+            ? palette.storyObserved
+            : palette.storyInferred;
+        const start = new THREE.Vector3(fromPos.x, fromPos.y + 0.18, fromPos.z);
+        const end = new THREE.Vector3(toPos.x, toPos.y + 0.18, toPos.z);
+        const midPt = start.clone().lerp(end, 0.5);
+        midPt.y = Math.max(start.y, end.y) + Math.min(3.5, 0.7 + start.distanceTo(end) * 0.12);
+        const curve = new THREE.QuadraticBezierCurve3(start, midPt, end);
+        const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(18));
+        const line = outgoing && (!isDep || edge.positionalState === 'honored')
+          ? new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.75 }))
+          : (() => {
+              const l = new THREE.Line(
+                geo,
+                new THREE.LineDashedMaterial({ color, dashSize: 0.45, gapSize: 0.28, transparent: true, opacity: 0.75 }),
+              );
+              l.computeLineDistances();
+              return l;
+            })();
+        this.overlay3dGroup.add(line);
+        drawn += 1;
       }
     }
   }
@@ -1388,7 +1452,8 @@ export class City3DRenderer {
         const h = Math.max(0.45, b.height * 0.78);
         const scr = this.projectToScreen(b.x + b.width / 2, 0.21 + h + 0.55, b.z + b.depth / 2);
         if (!scr.visible) continue;
-        const isCurrent = i === activeStoryStepIndex;
+        // D-2: activeStoryStepIndex is 1-based (step.index in 1..N)
+        const isCurrent = (step.index ?? i + 1) === activeStoryStepIndex;
         ctx.beginPath();
         ctx.arc(scr.x, scr.y, isCurrent ? 11 : 8.5, 0, Math.PI * 2);
         ctx.fillStyle = isCurrent ? '#0284c7' : '#0f172a';
@@ -1398,10 +1463,30 @@ export class City3DRenderer {
         ctx.stroke();
         ctx.fillStyle = '#ffffff';
         ctx.font = '700 10px system-ui, sans-serif';
-        const num = String(i + 1);
+        const num = String(step.index ?? i + 1);
         const nw = ctx.measureText(num).width;
         ctx.fillText(num, scr.x - nw / 2, scr.y + 0.5);
       }
+    }
+
+    // 4. RFC9-38 non-truth interpolated transition disclosure ribbon (only during active morphs)
+    if (state.morph?.showRibbon && state.morph?.label) {
+      const label = String(state.morph.label);
+      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      const tw = ctx.measureText(label).width;
+      const pw = tw + 20;
+      const ph = 24;
+      const rx = (this.widthCss - pw) / 2;
+      const ry = 10;
+      ctx.fillStyle = darkTheme ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.92)';
+      ctx.strokeStyle = '#7c3aed';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, pw, ph, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = darkTheme ? '#e2e8f0' : '#1e293b';
+      ctx.fillText(label, rx + 10, ry + ph / 2 + 0.5);
     }
   }
 
@@ -1471,20 +1556,26 @@ export class City3DRenderer {
       this.rebuildStaticCity(proj, palette, darkTheme);
     }
 
-    // Only rebuild dynamic buildings/diorama when scene data actually changes — NEVER on pure camera pan/zoom/orbit (BF-1)!
+    // Only rebuild dynamic buildings/diorama when scene data actually changes — NEVER on pure camera pan/zoom/orbit (BF-1 & D-6)!
     const morphProgress = state.morph ? Number((state.morph.progress ?? state.morph.t ?? 1).toFixed(3)) : 1;
     const sceneKey = [
       projKey,
       state.selectedBuildingId ?? '',
       state.hoveredBuildingId ?? '',
       state.selectedDistrictId ?? '',
+      state.pinnedFileId ?? '',
+      state.linkMode ?? 'selected',
       state.schematicMode ? '1' : '0',
       state.activeStory?.id ?? '',
       state.activeStoryStepIndex ?? '',
       state.activeProposal?.id ?? '',
       state.selectedProposalItemId ?? '',
-      state.timelapseDiff?.toCommit ?? '',
-      state.timelapseDiff?.fromCommit ?? '',
+      state.timelapseDiff?.baseIdx ?? '',
+      state.timelapseDiff?.targetIdx ?? '',
+      state.timelapseDiff?.focusMode ? '1' : '0',
+      state.timelapseDiff?.stats?.baseCommit ?? '',
+      state.timelapseDiff?.stats?.targetCommit ?? '',
+      state.personalHighlightState?.highlightedBuildingIds?.join(',') ?? '',
       state.deltaAddedIds?.size ?? 0,
       state.deltaChangedIds?.size ?? 0,
       morphProgress,

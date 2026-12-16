@@ -6,6 +6,7 @@
  */
 import { applyDeterministicClassifier, DEFAULT_MIN_CLASSIFICATION_BAR } from './classifier.js';
 import { sha256Hex } from './hash.js';
+import { requireRegisteredChannel } from './registry.js';
 import { isSecretExcludedPath } from './resolver.js';
 import { SEC5_WITHHELD_PLACEHOLDER, screenTextFailClosed } from './sec5-screen.js';
 import type {
@@ -757,6 +758,14 @@ export function computeLivingCityCues(
     return cmp(a.edgeId, b.edgeId);
   });
 
+  const craneChannel = requireRegisteredChannel('diorama-recent-churn-crane', {
+    windowOverride: `${churnWindowDays}d-from-asOfInstant`,
+  });
+  const trafficChannel = requireRegisteredChannel('diorama-static-road-traffic');
+  const greeneryChannel = requireRegisteredChannel('diorama-plaza-maturity-greenery', {
+    windowOverride: `${churnWindowDays}d-settled-threshold`,
+  });
+
   return {
     churnWindowDays,
     recentChurnBuildingIds,
@@ -764,22 +773,22 @@ export function computeLivingCityCues(
     trafficRoutes: trafficRoutes.slice(0, maxTrafficRoutes),
     legendEntries: [
       {
-        channelId: 'diorama-recent-churn-crane',
-        label: `Activity Crane (Modified <= ${churnWindowDays}d or active timelapse delta)`,
-        formula: `Observed buildings with lastCommitDaysAgo <= ${churnWindowDays} or active timelapse delta; distinct from Execution scaffolding (RFC9-32) and hollow speculative wireframes (RFC9-56).`,
-        unknownRule: 'Zero cranes on Unknown/unmeasured districts.',
+        channelId: craneChannel.id,
+        label: `${craneChannel.title} (<= ${churnWindowDays}d)`,
+        formula: craneChannel.legendSummary,
+        unknownRule: craneChannel.unknownBehavior,
       },
       {
-        channelId: 'diorama-static-road-traffic',
-        label: 'Road Traffic Pulse (Static Observed Import/Call Coupling)',
-        formula: 'Observed static import/declared-dependency edges ranked by coupling degree; never live runtime execution traces (RFC9-33/RFC9-37).',
-        unknownRule: 'Zero traffic on Unknown/unmeasured districts; halted in Schematic Mode and prefers-reduced-motion.',
+        channelId: trafficChannel.id,
+        label: trafficChannel.title,
+        formula: trafficChannel.legendSummary,
+        unknownRule: trafficChannel.unknownBehavior,
       },
       {
-        channelId: 'diorama-plaza-maturity-greenery',
-        label: 'Plaza Trees & Parks (Non-Status-Bearing Maturity Signal)',
-        formula: `Monotonic plaza greenery from measured paired-test presence, docs, and stability (> ${churnWindowDays}d settled); non-status-bearing (RFC9-33).`,
-        unknownRule: 'Strictly zero greenery and zero green wash on Unknown, unmapped, or 0-code districts (VIS-2).',
+        channelId: greeneryChannel.id,
+        label: greeneryChannel.title,
+        formula: greeneryChannel.legendSummary,
+        unknownRule: greeneryChannel.unknownBehavior,
       },
     ],
   };
