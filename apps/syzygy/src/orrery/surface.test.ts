@@ -1735,10 +1735,34 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
       'utf8',
     );
 
+    // D18 adopted (2026-12-16): undeclared provider still fails closed (sec2-undeclared-provider-refused),
+    // and optional --local-png-only restricts PNG egress to loopback / exact local/tailnet hosts!
+    const undeclShotRun = await runNodeCli([
+      benchScript,
+      '--mode', 'llm',
+      '--capture-screenshots',
+      '--snapshot', cleanSnapPath,
+      '--surface-file', surfaceFile,
+      '--cache-dir', join(work, 'undecl-shot-cache'),
+      '--declared-providers-json', providersPath,
+      '--provider-id', 'undeclared-cloud',
+      '--endpoint-url', 'https://undeclared.example.com/v1/chat/completions',
+    ]);
+    expect(undeclShotRun.status).toBe(1);
+    const undeclShotOut = JSON.parse(undeclShotRun.stdout) as {
+      ok: boolean;
+      totalModelCallsUsed: number;
+      subjects: Array<{ code: string }>;
+    };
+    expect(undeclShotOut.ok).toBe(false);
+    expect(undeclShotOut.totalModelCallsUsed).toBe(0);
+    expect(undeclShotOut.subjects[0]?.code).toBe('sec2-undeclared-provider-refused');
+
     const extBlockRun = await runNodeCli([
       benchScript,
       '--mode', 'llm',
       '--capture-screenshots',
+      '--local-png-only',
       '--snapshot', cleanSnapPath,
       '--surface-file', surfaceFile,
       '--cache-dir', join(work, 'ext-block-cache'),
@@ -1754,13 +1778,14 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
     };
     expect(extBlockOut.ok).toBe(false);
     expect(extBlockOut.totalModelCallsUsed).toBe(0);
-    expect(extBlockOut.subjects[0]?.code).toBe('sec5-pixel-egress-blocked-pre-d18');
+    expect(extBlockOut.subjects[0]?.code).toBe('sec5-pixel-egress-restricted-to-local');
     expect(extBlockOut.subjects[0]?.unknownReason).toBe('excluded-content');
 
     const tsBlockRun = await runNodeCli([
       benchScript,
       '--mode', 'llm',
       '--capture-screenshots',
+      '--local-png-only',
       '--snapshot', cleanSnapPath,
       '--surface-file', surfaceFile,
       '--cache-dir', join(work, 'ts-block-cache'),
@@ -1772,7 +1797,7 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
     const tsBlockOut = JSON.parse(tsBlockRun.stdout) as {
       subjects: Array<{ code: string }>;
     };
-    expect(tsBlockOut.subjects[0]?.code).toBe('sec5-pixel-egress-blocked-pre-d18');
+    expect(tsBlockOut.subjects[0]?.code).toBe('sec5-pixel-egress-restricted-to-local');
 
     const wildcardHostRun = await runNodeCli([
       benchScript,

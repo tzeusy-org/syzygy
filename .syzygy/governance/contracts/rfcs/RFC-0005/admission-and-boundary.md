@@ -19,6 +19,18 @@ uncorrelated) or Syzygy-verified, with the exact provenance state always
 visible (RFC3-16). Absent such a record, this contract binds
 nothing.
 
+**Amended after doctrine amendment D19** (owner-adopted 2026-12-16; agent
+adoption recorded in `.syzygy/governance/decisions/AGENT-ADOPTIONS.md`).
+RFC5-3..5 and RFC5-8..10 are updated in place to align with D19: deployed
+tailnet authentication and TLS may be terminated either by Syzygy or by an
+owner-operated edge proxy directly in front of the workload (such as a k3s
+Envoy proxy or gateway enforcing Authentik authentication, with the app
+listener unreachable except through that boundary), and an explicit opt-in
+local development mode on loopback or the host's WireGuard Tailscale IP
+(`100.64.0.0/10`) may skip app-level authn/TLS ceremony while keeping `Host`,
+`Origin`, cross-site, SEC-5, and SEC-3 protections intact. Default behavior
+remains strict authenticated loopback.
+
 **Package:** module 1 of 3 of the RFC 0005 contract package. Index, clause map,
 lookup rule, package-spanning integration and the package question list:
 `README.md`. Rationale, amendment history, alternatives, and answered §8
@@ -146,6 +158,15 @@ RFC5-6.
   it grants a client nothing.
 - A contract needing a further client class would be **amending this clause,
   not extending it**.
+- **D19 scope note:** In default authenticated mode the full RFC5-3/4/5
+  discipline applies on every interface. Under D19, (a) a deployed workload
+  behind an owner-operated authenticating TLS edge proxy (e.g. k3s Envoy
+  enforcing Authentik) may delegate transport/edge authentication to that
+  boundary when the application listener is unreachable except through it,
+  and (b) explicit opt-in local development mode on loopback or the host's
+  WireGuard Tailscale IP (`100.64.0.0/10`) may omit app-level login,
+  bootstrap-token, or machine-credential ceremony while still enforcing
+  `Host`, `Origin`, cross-site, SEC-5, and SEC-3 boundaries (RFC5-8..10).
 
 *Diagram (non-normative; the clauses govern):* how RFC5-3 sorts a request into
 its client class, and the discipline each class then owes.
@@ -270,30 +291,38 @@ over the tailnet).
 
 - **loopback**;
 - **owner-controlled overlay network with device identity and TLS** (the
-  "tailnet" mode — *e.g. Tailscale Serve, named parenthetically only because
-  doctrine's decision record names it, OQ-007/FD-029; the class term is the
-  normative noun and no product is chosen here*); and
-- **owner-configured TLS LAN** (FD-009).
+  "tailnet" mode — *e.g. Tailscale Serve or a k3s Envoy proxy/gateway
+  enforcing Authentik authentication inside the owner's tailnet; the class
+  term is the normative noun and no product is mandated here*);
+- **owner-configured TLS LAN** (FD-009); and
+- **explicit opt-in local development mode (D19)** bound strictly to loopback
+  or the host's WireGuard Tailscale IP (`100.64.0.0/10`, never `0.0.0.0`,
+  `::`, LAN, or a public address, never enabled by default).
 
-Each non-loopback mode requires authenticated, TLS-protected access limited to
-the owner's own devices (SEC-1). Enabling any non-loopback mode is an
-explicit, recorded owner act naming the mode and its hostname set; an
-unauthenticated network-exposed configuration is not a weaker mode — it is an
-invalid configuration, and Syzygy **refuses to serve** rather than serve it
-(fail closed).
+Each deployed non-loopback mode requires authenticated, TLS-protected access
+limited to the owner's own devices (SEC-1), with authentication and TLS
+terminated either by Syzygy or by an owner-operated edge proxy directly in
+front of the workload (application listener unreachable except through that
+boundary). Enabling any deployed non-loopback mode or exposure beyond the
+tailnet remains an explicit owner decision (VIS-4); an unauthenticated
+wildcard/LAN/public configuration is not a weaker mode — it is an invalid
+configuration, and Syzygy **refuses to serve** rather than serve it (fail
+closed).
 
 **RFC5-9.** Per-mode obligations:
 
 | Mode | Transport | Device restriction | Syzygy-layer auth |
 |---|---|---|---|
-| Loopback | Cleartext permitted on the loopback interface only | The serving host | **Full** RFC5-4/5 discipline — loopback never proves identity |
-| Overlay network (tailnet) | TLS terminated by the overlay | The owner's overlay devices; network-layer device identity **may satisfy the device-restriction requirement, never the client-classification requirement** — sessions and machine credentials still apply | Full |
+| Loopback (default) | Cleartext permitted on the loopback interface only | The serving host | **Full** RFC5-4/5 discipline — loopback never proves identity |
+| Overlay network (tailnet, deployed) | TLS terminated by the overlay or owner-operated edge proxy (e.g. k3s Envoy + Authentik) | The owner's overlay devices; network-layer device identity may satisfy device restriction, and an owner-operated authenticating edge proxy may satisfy deployed authentication when the app listener is unreachable except through it | Full (app-managed or verified edge-proxy delegated per D19) |
 | TLS LAN | TLS with owner-provisioned certificates | Owner-declared; no overlay identity exists, so Syzygy-layer auth is the only identity | Full |
+| Explicit local dev (D19, opt-in only) | Loopback or WireGuard Tailscale IP (`100.64.0.0/10`) | The serving host or owner's WireGuard tailnet IP only (never `0.0.0.0`, `::`, LAN, or public) | App-level authn/TLS ceremony bypassed by explicit opt-in; `Host`, `Origin`, cross-site, SEC-5, and SEC-3 protections remain enforced |
 
-**RFC5-10.** A fresh install serves loopback only. Portfolio data is never
-served on a non-loopback interface absent the RFC5-8 owner act — the SEC-1
-violation ("a fresh install serving portfolio data on a LAN address with no
-credential") is a configuration Syzygy must be unable to reach.
+**RFC5-10.** A fresh install serves loopback only in default authenticated
+mode. Portfolio data is never served on a wildcard, LAN, or public interface
+— the SEC-1 violation ("a fresh install serving portfolio data on a LAN,
+wildcard, or public address with no credential") is a configuration Syzygy must
+be unable to reach.
 
 ### 3.5 Acts versus claims: the temporal rule at the boundary
 

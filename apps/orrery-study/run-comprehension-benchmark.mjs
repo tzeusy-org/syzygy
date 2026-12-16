@@ -43,7 +43,7 @@ const DEFAULT_LLM_TIMEOUT_MS = 30_000;
 const PNG_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/u;
 
 export const PIXEL_CAPTURE_DISCLOSURE_NOTE =
-  'PNG screenshots were captured inside a loopback-confined headless browser from SEC-5-screened Orrery inputs without separate post-render pixel screening (syzygy-ebpy.7; pre-D18).';
+  'PNG screenshots were captured inside a loopback-confined headless browser from SEC-5-screened Orrery inputs without separate post-render pixel screening (Doctrine Amendment D18 / SEC-2 & SEC-5).';
 
 function isPrivateOrTailnetIpv4(hostname) {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(hostname);
@@ -120,8 +120,8 @@ export function isPermittedLocalPngEndpoint(endpointUrl, allowedLocalPngHosts = 
   return {
     ok: false,
     reason:
-      `SEC-5 pre-D18 fail-closed: screenshot PNG egress to non-local host "${hostname}" is refused until Doctrine Amendment D18 is adopted by the owner. ` +
-      'Only strict loopback (127.0.0.1 / ::1 / localhost) or an exact local/tailnet --allowed-local-png-host entry is permitted pre-D18 (never wildcards or public cloud hosts).',
+      `SEC-5 fail-closed (--local-png-only / --allowed-local-png-host): screenshot PNG egress to non-local host "${hostname}" is refused by local-only restriction. ` +
+      'Only strict loopback (127.0.0.1 / ::1 / localhost) or an exact local/tailnet --allowed-local-png-host entry is permitted when local-only PNG restriction is enabled.',
   };
 }
 
@@ -719,6 +719,8 @@ async function invokeDeclaredLlmProvider({
   systemPrompt,
   userPayloadText,
   screenshotDataUrls = [],
+  pixelCaptureDisclosure = null,
+  localPngOnly = false,
   allowedLocalPngHosts = [],
   projectId,
   declaredProviders,
@@ -740,12 +742,32 @@ async function invokeDeclaredLlmProvider({
   const modelText = String(model || 'declared-blind-reader');
 
   if (screenshotDataUrls.length > 0) {
-    const localPngCheck = isPermittedLocalPngEndpoint(endpointUrl, allowedLocalPngHosts);
-    if (!localPngCheck.ok) {
-      const err = new Error(localPngCheck.reason);
-      err.code = 'sec5-pixel-egress-blocked-pre-d18';
+    // D18 (adopted 2026-12-16): enforce all four D18 preconditions before any PNG leaves the host!
+    const d18Verified = Boolean(
+      pixelCaptureDisclosure &&
+        pixelCaptureDisclosure.derivedFromSec5ScreenedInputs === true &&
+        pixelCaptureDisclosure.separatePixelScreeningPerformed === false &&
+        pixelCaptureDisclosure.cdpLoopbackConfinementEnforced === true &&
+        pixelCaptureDisclosure.blockedExternalBrowserRequests === 0 &&
+        typeof pixelCaptureDisclosure.disclosure === 'string' &&
+        pixelCaptureDisclosure.disclosure.trim().length > 0,
+    );
+    if (!d18Verified) {
+      const err = new Error(
+        'SEC-5 / D18 fail-closed: PNG egress requires verified pre-render SEC-5 input screening, protocol-enforced CDP loopback confinement (0 blocked external fetches), and mandatory pixelCaptureDisclosure.',
+      );
+      err.code = 'sec5-d18-preconditions-unmet';
       err.unknownReason = 'excluded-content';
       throw err;
+    }
+    if (localPngOnly || (Array.isArray(allowedLocalPngHosts) && allowedLocalPngHosts.length > 0)) {
+      const localPngCheck = isPermittedLocalPngEndpoint(endpointUrl, allowedLocalPngHosts);
+      if (!localPngCheck.ok) {
+        const err = new Error(localPngCheck.reason);
+        err.code = 'sec5-pixel-egress-restricted-to-local';
+        err.unknownReason = 'excluded-content';
+        throw err;
+      }
     }
   }
 
@@ -854,6 +876,7 @@ export async function runComprehensionBenchmarkSubject(options) {
     mode = 'dry-run',
     force = false,
     captureScreenshots = false,
+    localPngOnly = false,
     allowedLocalPngHosts = [],
     maxModelCalls = DEFAULT_BENCHMARK_MAX_MODEL_CALLS,
     responsesOverride = null,
@@ -1011,7 +1034,7 @@ export async function runComprehensionBenchmarkSubject(options) {
         error: `Budget guard fail-closed: remaining model call budget (${gate.modelCallsBudget}) is below required ${requiredCalls} call(s)${enableLlmJudge ? ' for blind reader + --enable-llm-judge' : ''}.`,
       };
     }
-    if (captureScreenshots) {
+    if (captureScreenshots && (localPngOnly || (Array.isArray(allowedLocalPngHosts) && allowedLocalPngHosts.length > 0))) {
       const localPngCheck = isPermittedLocalPngEndpoint(endpointUrl, allowedLocalPngHosts);
       if (!localPngCheck.ok) {
         return {
@@ -1021,7 +1044,7 @@ export async function runComprehensionBenchmarkSubject(options) {
           satisfiesV0HumanWalkthroughGate: false,
           cacheHit: false,
           modelCallsUsed: 0,
-          code: 'sec5-pixel-egress-blocked-pre-d18',
+          code: 'sec5-pixel-egress-restricted-to-local',
           unknownReason: 'excluded-content',
           error: safeErrorText(localPngCheck.reason),
         };
@@ -1138,6 +1161,8 @@ export async function runComprehensionBenchmarkSubject(options) {
         systemPrompt: buildBlindReaderSystemPrompt(),
         userPayloadText: packetText,
         screenshotDataUrls,
+        pixelCaptureDisclosure,
+        localPngOnly,
         allowedLocalPngHosts,
         projectId: bank.projectId,
         declaredProviders,
@@ -1247,6 +1272,7 @@ export function parseCliArgs(argv) {
     mode: 'dry-run',
     snapshots: [],
     surfaceFiles: [],
+    localPngOnly: false,
     allowedLocalPngHosts: [],
     cacheDir: resolve(REPO_ROOT, '.syzygy/cache/orrery-comprehension-benchmark'),
     maxModelCalls: DEFAULT_BENCHMARK_MAX_MODEL_CALLS,
@@ -1282,6 +1308,7 @@ export function parseCliArgs(argv) {
     else if (arg === '--endpoint-url') opts.endpointUrl = requireValue(arg);
     else if (arg === '--model') opts.model = requireValue(arg);
     else if (arg === '--declared-providers-json') opts.declaredProvidersPath = resolve(requireValue(arg));
+    else if (arg === '--local-png-only') opts.localPngOnly = true;
     else if (arg === '--allowed-local-png-host') {
       const host = String(requireValue(arg)).trim().toLowerCase();
       if (!isEligiblePreD18LocalPngHost(host)) {
@@ -1377,6 +1404,7 @@ if (isMain) {
       mode: cli.mode,
       force: cli.force,
       captureScreenshots: cli.captureScreenshots,
+      localPngOnly: cli.localPngOnly,
       allowedLocalPngHosts: cli.allowedLocalPngHosts,
       maxModelCalls: cli.mode === 'llm' ? perSubjectBudget : cli.maxModelCalls,
       responsesOverride,
