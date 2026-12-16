@@ -1092,7 +1092,8 @@ export class City3DRenderer {
       }
     }
 
-    // Static Observed Dependency-Road Traffic Pulses (stripped in Schematic Mode, strictly zero on Unknown!)
+    // Static Observed Dependency-Road Traffic Pulses (stripped in Schematic Mode, dimmed during active stories so story propagation leads the eye!)
+    const storyActive = Boolean(activeStory && Array.isArray(activeStory.edges) && activeStory.edges.length > 0);
     if (!schematicMode && cues.trafficRoutes.length > 0) {
       const vehicleColors = [0x3b82f6, 0x0ea5e9, 0x6366f1, 0x14b8a6, 0xf59e0b];
       for (let i = 0; i < cues.trafficRoutes.length; i += 1) {
@@ -1111,11 +1112,13 @@ export class City3DRenderer {
         const carMat = new THREE.MeshStandardMaterial({
           color: vehicleColors[i % vehicleColors.length],
           roughness: 0.4,
+          transparent: storyActive,
+          opacity: storyActive ? 0.24 : 1.0,
           emissive: new THREE.Color(vehicleColors[i % vehicleColors.length]),
-          emissiveIntensity: darkTheme ? 0.45 : 0.12,
+          emissiveIntensity: storyActive ? 0.04 : darkTheme ? 0.45 : 0.12,
         });
         const car = new THREE.Mesh(this.carGeo, carMat);
-        car.castShadow = true;
+        car.castShadow = !storyActive;
         this.trafficGroup.add(car);
         this.trafficVehicles.push({
           mesh: car,
@@ -1131,8 +1134,8 @@ export class City3DRenderer {
       }
     }
 
-    // Active RFC9-54 Story Elevated Arcs & Animated Packets (Observed solid cyan vs Inferred dashed gold!)
-    if (activeStory && Array.isArray(activeStory.edges)) {
+    // Active RFC9-54 Story Elevated Arcs + Road-Lane Story Packets (Observed solid cyan vs Inferred dashed gold!)
+    if (storyActive) {
       for (let ei = 0; ei < activeStory.edges.length; ei += 1) {
         const edge = activeStory.edges[ei];
         const fromPos = buildingPositions.get(edge.fromBuildingId);
@@ -1163,18 +1166,51 @@ export class City3DRenderer {
         this.storyGroup.add(line);
 
         const isCurrentHop = activeStoryStepIndex !== null && (ei === activeStoryStepIndex || ei + 1 === activeStoryStepIndex);
-        const packet = new THREE.Mesh(
-          this.packetGeo,
-          new THREE.MeshBasicMaterial({ color }),
-        );
-        packet.scale.setScalar(isCurrentHop ? 1.35 : 0.85);
-        this.storyGroup.add(packet);
-        this.storyPackets.push({
-          mesh: packet,
-          curve,
-          phase: (ei * 0.27) % 1,
-          speed: isCurrentHop ? 0.52 : 0.32,
-        });
+        if (!schematicMode) {
+          const packet = new THREE.Mesh(
+            this.packetGeo,
+            new THREE.MeshBasicMaterial({ color }),
+          );
+          packet.scale.setScalar(isCurrentHop ? 1.35 : 0.85);
+          this.storyGroup.add(packet);
+          this.storyPackets.push({
+            mesh: packet,
+            curve,
+            phase: (ei * 0.27) % 1,
+            speed: isCurrentHop ? 0.52 : 0.32,
+          });
+
+          // Ground road-lane story courier pulsing cleanly along the street between story buildings
+          const gp0 = new THREE.Vector3(fromPos.x, 0.28, fromPos.z);
+          const gmid = new THREE.Vector3(toPos.x, 0.28, fromPos.z);
+          const gp1 = new THREE.Vector3(toPos.x, 0.28, toPos.z);
+          const gseg1 = gp0.distanceTo(gmid);
+          const gseg2 = gmid.distanceTo(gp1);
+          if (gseg1 + gseg2 >= 0.6) {
+            const courier = new THREE.Mesh(
+              this.carGeo,
+              new THREE.MeshStandardMaterial({
+                color,
+                emissive: new THREE.Color(color),
+                emissiveIntensity: isCurrentHop ? 0.75 : 0.4,
+                roughness: 0.25,
+              }),
+            );
+            courier.scale.setScalar(isCurrentHop ? 1.25 : 0.95);
+            this.trafficGroup.add(courier);
+            this.trafficVehicles.push({
+              mesh: courier,
+              p0: gp0,
+              mid: gmid,
+              p1: gp1,
+              seg1: gseg1,
+              seg2: gseg2,
+              total: gseg1 + gseg2,
+              speed: isCurrentHop ? 5.2 : 3.4,
+              phase: (ei * 0.31) % 1,
+            });
+          }
+        }
       }
     }
   }

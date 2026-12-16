@@ -628,6 +628,40 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .milestone-tick-btn[data-kind="peak-growth"] { background: #f59e0b; }
 .milestone-tick-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+/* Theme-matched custom scrollbars for resizable floating story/code card & drawer (REQ-orrery-map-surface-017) */
+.story-overlay-card, .story-overlay-body, .code-window, .drawer-body, .link-list {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.story-overlay-card::-webkit-scrollbar,
+.story-overlay-body::-webkit-scrollbar,
+.code-window::-webkit-scrollbar,
+.drawer-body::-webkit-scrollbar,
+.link-list::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.story-overlay-card::-webkit-scrollbar-track,
+.story-overlay-body::-webkit-scrollbar-track,
+.code-window::-webkit-scrollbar-track,
+.drawer-body::-webkit-scrollbar-track,
+.link-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.story-overlay-card::-webkit-scrollbar-thumb,
+.story-overlay-body::-webkit-scrollbar-thumb,
+.code-window::-webkit-scrollbar-thumb,
+.drawer-body::-webkit-scrollbar-thumb,
+.link-list::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+.story-overlay-card::-webkit-scrollbar-thumb:hover,
+.code-window::-webkit-scrollbar-thumb:hover,
+.drawer-body::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
 /* Narrow / mobile layout (390-520px, V6) */
 @media (max-width: 780px) {
   .topbar { padding: 6px 8px; gap: 5px; }

@@ -692,6 +692,18 @@ class OrreryStudyApp {
   getNextTimelapseIndex(fromIdx, dir = 1) {
     if (!this.timelapse?.frames?.length) return 0;
     const maxIdx = this.timelapse.frames.length - 1;
+    if (this.timelapseCadence === "milestones") {
+      const mIndices = this.timelapseMilestones.map((m) => m.index);
+      if (mIndices.length === 0) return Math.max(0, Math.min(maxIdx, fromIdx + dir));
+      if (dir > 0) {
+        const next = mIndices.find((i) => i > fromIdx);
+        return next !== void 0 ? next : maxIdx;
+      }
+      for (let k = mIndices.length - 1; k >= 0; k -= 1) {
+        if (mIndices[k] < fromIdx) return mIndices[k];
+      }
+      return mIndices[0] ?? 0;
+    }
     if (this.timelapseCadence === "day") {
       const days = this.getTimelapseDayIndices();
       if (dir > 0) {
@@ -935,7 +947,7 @@ class OrreryStudyApp {
   startMorph(fromPositions, label, showRibbon = false) {
     window.cancelAnimationFrame(this.morphRaf);
     let start = performance.now();
-    const duration = showRibbon ? 420 : 280;
+    const duration = showRibbon ? 360 : 260;
     const step = (now) => {
       if (now < start) start = now;
       const progress = Math.max(0, Math.min(1, (now - start) / duration));
@@ -2006,6 +2018,22 @@ class OrreryStudyApp {
         this.selectStoryStep(cur >= this.activeStory.steps.length ? 1 : cur + 1);
         return;
       }
+      if ((e.key === "m" || e.key === "M") && this.timelapse?.frames?.length) {
+        e.preventDefault();
+        if (!this.timelapseOpen) {
+          this.toggleTimelapse();
+        }
+        this.stopTimelapsePlayback();
+        const prevCadence = this.timelapseCadence;
+        this.timelapseCadence = "milestones";
+        const targetIdx = this.getNextTimelapseIndex(this.timelapseIndex, e.shiftKey ? -1 : 1);
+        this.timelapseCadence = prevCadence;
+        this.setTimelapseFrame(targetIdx, true);
+        this.showCommitPopover(this.timelapseIndex, false);
+        const ms = this.timelapseMilestones.find((m) => m.index === targetIdx);
+        if (ms) this.announce(`Milestone: ${ms.label} (${ms.date})`);
+        return;
+      }
       if (e.key === "," && this.timelapseOpen) {
         this.stopTimelapsePlayback();
         this.setTimelapseFrame(this.getNextTimelapseIndex(this.timelapseIndex, -1), true);
@@ -2866,7 +2894,7 @@ class OrreryStudyApp {
     if (!this.drawerOpen) return;
     const tabs = [
       { id: "inspect", label: "Inspect (I)" },
-      { id: "stories", label: `Stories (S)${this.activeStory ? " \xB7 1" : ""}` },
+      { id: "stories", label: `Stories (G)${this.activeStory ? " \xB7 1" : ""}` },
       { id: "proposed", label: `Proposed (O)${this.activeProposal ? " \xB7 1" : ""}` },
       { id: "legend", label: "Legend (L)" }
     ];
@@ -3421,6 +3449,13 @@ class OrreryStudyApp {
     const dayTicksHtml = this.getTimelapseDayIndices()
       .map((idx) => `<span class="timelapse-day-tick" style="left:${((idx / maxIdx) * 100).toFixed(3)}%;" title="${esc(frames[idx].day)} (#${frames[idx].commitNumber})"></span>`)
       .join("");
+    const milestoneTicksHtml = this.timelapseMilestones
+      .map((m) => {
+        const pct = ((m.index / maxIdx) * 100).toFixed(3);
+        const title = `${m.label} (${m.date} · #${frames[m.index]?.commitNumber ?? m.index + 1})`;
+        return `<button type="button" class="milestone-tick-btn" data-milestone-index="${m.index}" data-kind="${esc(m.kind)}" style="left:${pct}%;" title="${esc(title)}" aria-label="${esc(title)}"></button>`;
+      })
+      .join("");
 
     this.timelapseBarEl.innerHTML = `
       <div class="tl-commit-popover" id="tl-commit-popover" role="tooltip"></div>
@@ -3428,6 +3463,7 @@ class OrreryStudyApp {
         <div style="display:flex;align-items:center;gap:4px;">
           <button type="button" class="btn btn-mini" id="tl-prev" title="Previous step (,)">\u25C0</button>
           <button type="button" class="btn btn-primary btn-mini" id="tl-play">Play</button>
+          <button type="button" class="btn btn-mini" id="tl-play-eras" title="Play deterministic milestone chapters (tags, new districts, peak growth)">Play Eras</button>
           <button type="button" class="btn btn-mini" id="tl-next" title="Next step (.)">\u25B6</button>
         </div>
         <select id="tl-cadence" class="timelapse-select" aria-label="Timelapse step granularity" title="Step cadence for Play / Prev / Next">
@@ -3435,6 +3471,7 @@ class OrreryStudyApp {
           <option value="5">Step: 5 commits</option>
           <option value="15">Step: 15 commits</option>
           <option value="day">Step: Daily (${this.getTimelapseDayIndices().length})</option>
+          <option value="milestones">Step: Milestones (${this.timelapseMilestones.length})</option>
         </select>
         <select id="tl-speed" class="timelapse-select" aria-label="Timelapse playback speed" title="Playback speed">
           <option value="0.25">0.25\xD7 (3.6s)</option>
@@ -3444,6 +3481,7 @@ class OrreryStudyApp {
           <option value="4">4\xD7 (0.25s)</option>
         </select>
         <div class="timelapse-track-wrap" id="tl-track-wrap">
+          ${milestoneTicksHtml ? `<div class="milestone-ticks-bar" id="tl-milestone-ticks" role="group" aria-label="Deterministic history milestones">${milestoneTicksHtml}</div>` : ""}
           <div class="timelapse-rail">
             ${dayTicksHtml}
             <div class="timelapse-range-fill" id="tl-range-fill" style="display:none;"></div>
@@ -3473,6 +3511,32 @@ class OrreryStudyApp {
       this.showCommitPopover(this.timelapseIndex, false);
     });
     this.timelapseBarEl.querySelector("#tl-play").addEventListener("click", () => this.toggleTimelapsePlay());
+    this.timelapseBarEl.querySelector("#tl-play-eras")?.addEventListener("click", () => {
+      this.timelapseCadence = "milestones";
+      const cad = this.timelapseBarEl.querySelector("#tl-cadence");
+      if (cad) cad.value = "milestones";
+      if (!this.timelapsePlaying) {
+        if (this.timelapseIndex >= this.timelapse.frames.length - 1) {
+          this.setTimelapseFrame(this.timelapseMilestones[0]?.index ?? 0, false);
+        }
+        this.timelapsePlaying = true;
+        this.renderTimelapseBar();
+        this.startTimelapseInterval();
+      } else {
+        this.toggleTimelapsePlay();
+      }
+    });
+    this.timelapseBarEl.querySelectorAll("button[data-milestone-index]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number.parseInt(btn.dataset.milestoneIndex, 10);
+        if (!Number.isFinite(idx)) return;
+        this.stopTimelapsePlayback();
+        this.setTimelapseFrame(idx, true);
+        this.showCommitPopover(idx, false);
+        const ms = this.timelapseMilestones.find((m) => m.index === idx);
+        if (ms) this.announce(`Jumped to milestone: ${ms.label}`);
+      });
+    });
     this.timelapseBarEl.querySelector("#tl-cadence").addEventListener("change", (e) => {
       this.timelapseCadence = e.target.value;
       if (this.timelapseOpen) {
@@ -3721,13 +3785,18 @@ class OrreryStudyApp {
       ? `<span class="badge badge-observed">Observed \xB7 HEAD</span>`
       : `<span class="badge badge-superseded">Observed \xB7 Superseded by ${esc((barProv.supersededBy || "").slice(0, 7))}</span>`;
 
+    const activeMilestone = this.timelapseMilestones.find((m) => m.index === this.timelapseIndex) ?? null;
+    const eraBadgeHtml = activeMilestone
+      ? `<span class="badge badge-observed" id="tl-era-badge" title="${esc(activeMilestone.detail)}">Milestone: ${esc(activeMilestone.label)}</span>`
+      : "";
     const metaEl = this.timelapseBarEl.querySelector("#tl-meta");
     if (metaEl) {
       metaEl.innerHTML = `
         <strong class="mono">${esc(barProv.day)}</strong>
         <span class="mono">#${barProv.commitNumber}/${this.timelapse.totalCommits}</span>
         ${shaHtml}
-        <span style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);" title="${esc(barProv.subject || "")}">${esc(barProv.subject || "")}</span>
+        ${eraBadgeHtml}
+        <span style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);" title="${esc(barProv.subject || "")}">${esc(barProv.subject || "")}</span>
         <span style="color:var(--muted);">${frame.codeFilesCount} code · ${(frame.codeLoc ?? 0).toLocaleString()} LOC · ${specCount} specs</span>
         ${statusBadge}
         <span style="color:var(--muted);font-size:11px;">(${esc(diffLabel)})</span>
