@@ -14,11 +14,15 @@
  * Connects strictly to the loopback Orrery server (ORRERY_SERVER_URL, default
  * http://127.0.0.1:4173 — SEC-1 loopback boundary).
  */
+import { existsSync, readFileSync } from 'node:fs';
 import { isTailnetHostname } from '../../packages/orrery-core/dist/index.js';
 import { ORRERY_MCP_RESOURCES, ORRERY_MCP_SERVER_INFO, ORRERY_MCP_TOOLS } from './mcp-schema.mjs';
 
-const SERVER_URL = (process.env.ORRERY_SERVER_URL || 'http://127.0.0.1:4173').replace(/\/+$/u, '');
-const AUTH_TOKEN = (process.env.ORRERY_AUTH_TOKEN || '').trim();
+const SERVER_URL = (process.env.ORRERY_SERVER_URL || process.env.ORRERY_BASE_URL || 'http://127.0.0.1:4173').replace(/\/+$/u, '');
+const CREDENTIAL_FILE = (process.env.ORRERY_CREDENTIAL_FILE || '').trim();
+const AUTH_TOKEN =
+  (process.env.ORRERY_AUTH_TOKEN || '').trim() ||
+  (CREDENTIAL_FILE && existsSync(CREDENTIAL_FILE) ? readFileSync(CREDENTIAL_FILE, 'utf8').trim() : '');
 
 function isAllowedMcpServerUrl(rawUrl) {
   try {

@@ -989,6 +989,13 @@ export function screenTimelapseAtIngest(tl: TimelapseDatasetLike): TimelapseData
     if (frame.supersededBy !== undefined) {
       out['supersededBy'] = frame.supersededBy === null ? null : safeBoundaryEcho(String(frame.supersededBy));
     }
+    if (Array.isArray(rawFrame['tags'])) {
+      const safeTags = rawFrame['tags']
+        .map((t) => screenTextFailClosed(String(t)))
+        .filter((r) => r.ok)
+        .map((r) => r.text);
+      if (safeTags.length > 0) out['tags'] = safeTags;
+    }
     if (safeCapsRemove !== undefined) out['capsRemove'] = safeCapsRemove;
     if (safeCapsUpsert !== undefined) out['capsUpsert'] = safeCapsUpsert;
     if (safeRemoves !== undefined) out['removes'] = safeRemoves;
@@ -1008,6 +1015,9 @@ export function screenTimelapseAtIngest(tl: TimelapseDatasetLike): TimelapseData
     ...(tl.projectName !== undefined ? { projectName: safeBoundaryEcho(String(tl.projectName)) } : {}),
     repoWebUrl: safeRepoWebUrl,
     headRevision: safeHeadRevision,
+    ...(typeof rawTl['headFullSha'] === 'string' && /^[0-9a-f]{40}$/u.test(rawTl['headFullSha'])
+      ? { headFullSha: rawTl['headFullSha'] }
+      : {}),
     frames: safeFrames,
   };
   for (const numKey of [
@@ -1044,6 +1054,9 @@ export interface OrrerySurfaceOptions {
   readonly timelapsePath?: string;
   readonly classifierPath?: string;
   readonly targetRepo?: string;
+  readonly instanceName?: string;
+  readonly instanceSlug?: string;
+  readonly instanceHostname?: string;
   readonly distDir?: string;
   /** Tailnet mount prefix (e.g. `/orrery`), applied ONLY when Host matches `tailnetHost` (`tailnet.ts` parity). */
   readonly basePath?: string;
@@ -1327,6 +1340,15 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     }
     return screenClassifierSpecAtIngest(rawDiskSpec).spec;
   })();
+  const instanceName =
+    (options.instanceName ?? process.env['ORRERY_INSTANCE_NAME'] ?? '').trim() ||
+    `orrery-${rawSnapshot.projectId}`;
+  const instanceSlug =
+    (options.instanceSlug ?? process.env['ORRERY_INSTANCE_SLUG'] ?? '').trim() ||
+    rawSnapshot.projectId;
+  const instanceHostname =
+    (options.instanceHostname ?? process.env['ORRERY_INSTANCE_HOSTNAME'] ?? '').trim() ||
+    `${instanceName}.local`;
   let rawTimelapse: TimelapseDatasetLike | null = initialRawTimelapse;
   let defaultClassifierSpec: DomainClassifierSpec | null = initialDefaultClassifierSpec;
   const persistedArtifacts = new Map<
@@ -2082,6 +2104,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       handle: () =>
         jsonResponse(200, {
           ok: true,
+          instanceName,
+          instanceSlug,
+          instanceHostname,
           projectId: snapshot.projectId,
           projectName: snapshot.projectName,
           snapshotRevision: snapshot.evaluation.snapshotRevision,
@@ -2099,6 +2124,123 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           ownedRepositories,
           sseClients: sseClients.size,
         }),
+    },
+    {
+      method: 'POST',
+      path: routePath('/api/instances/refresh-notify'),
+      credentialClass: 'browser-session',
+      handle: (ctx) => {
+        const actor = callerActor(ctx);
+        const backupRawSnap = rawSnapshot;
+        const backupRawTl = rawTimelapse;
+        const backupActiveCls = activeClassifierSpec;
+        const backupDefaultCls = defaultClassifierSpec;
+        const backupSourceProvider = sourceProvider;
+        try {
+          const nextRawSnap = screenSnapshotAtIngest(JSON.parse(readFileSync(snapshotPath, 'utf8')) as OrrerySnapshot);
+          const nextRawTimelapse: TimelapseDatasetLike | null =
+            timelapsePath && existsSync(timelapsePath)
+              ? screenTimelapseAtIngest(JSON.parse(readFileSync(timelapsePath, 'utf8')) as TimelapseDatasetLike)
+              : rawTimelapse;
+          let nextClassifier: DomainClassifierSpec | null = activeClassifierSpec;
+          if (classifierPath && existsSync(classifierPath)) {
+            const rawDiskSpec = JSON.parse(readFileSync(classifierPath, 'utf8')) as unknown;
+            const checked = validateDomainClassifierSpec(rawDiskSpec);
+            if (!checked.ok) {
+              recordAudit(
+                buildSecAuditRecord({
+                  eventClass: 'write-denial',
+                  outcome: 'denied',
+                  code: 'req016-instance-refresh-invalid-classifier',
+                  actor,
+                  payloadDigest: sha256Hex(`${instanceName}:invalid-classifier`),
+                }),
+              );
+              return jsonResponse(400, {
+                ok: false,
+                error: safeBoundaryEcho(`RFC9-55 fail-closed: ${checked.error}`),
+              });
+            }
+            const screenedCls = screenClassifierSpecAtIngest(checked.spec);
+            if (screenedCls.hadSecretRedaction) {
+              recordAudit(
+                buildSecAuditRecord({
+                  eventClass: 'write-denial',
+                  outcome: 'denied',
+                  code: 'sec5-classifier-secret-blocked',
+                  actor,
+                  payloadDigest: sha256Hex(`${instanceName}:secret-classifier`),
+                }),
+              );
+              return jsonResponse(400, {
+                ok: false,
+                code: 'sec5-classifier-secret-blocked',
+                error: 'SEC-5 fail-closed: refreshed classifier specification failed secret screening.',
+              });
+            }
+            nextClassifier = screenedCls.spec;
+          }
+          // Stage new provider before mutating state; restore full backup in catch if rebuild throws (BF-6).
+          rawSnapshot = nextRawSnap;
+          rawTimelapse = nextRawTimelapse;
+          activeClassifierSpec = nextClassifier;
+          defaultClassifierSpec = nextClassifier;
+          rebuildClassifiedState();
+          const nextProvider = targetRepo ? new SourceExcerptProvider(targetRepo, snapshot) : sourceProvider;
+          sourceProvider = nextProvider;
+          if (snapshot.evaluation?.snapshotRevision) {
+            injectedHistoricalByRev.set(snapshot.evaluation.snapshotRevision, snapshot);
+          }
+          const refreshedAt = new Date().toISOString();
+          recordAudit(
+            buildSecAuditRecord({
+              eventClass: 'write-allow',
+              outcome: 'allowed',
+              code: 'req016-instance-refresh-notified',
+              actor,
+              payloadDigest: sha256Hex(`${instanceName}:${snapshot.evaluation.snapshotRevision}:${refreshedAt}`),
+            }),
+          );
+          const payload = {
+            ok: true,
+            instanceName,
+            instanceSlug,
+            projectId: snapshot.projectId,
+            snapshotRevision: snapshot.evaluation.snapshotRevision,
+            asOfInstant: snapshot.evaluation.asOfInstant,
+            totalCommits: rawTimelapse?.frames?.length ?? 0,
+            refreshedAt,
+          };
+          broadcastSse('snapshot-refreshed', payload);
+          return jsonResponse(200, payload);
+        } catch (err) {
+          rawSnapshot = backupRawSnap;
+          rawTimelapse = backupRawTl;
+          activeClassifierSpec = backupActiveCls;
+          defaultClassifierSpec = backupDefaultCls;
+          sourceProvider = backupSourceProvider;
+          try {
+            rebuildClassifiedState();
+          } catch {
+            // Backup state preserved
+          }
+          recordAudit(
+            buildSecAuditRecord({
+              eventClass: 'write-denial',
+              outcome: 'denied',
+              code: 'req016-instance-refresh-failed',
+              actor,
+              payloadDigest: sha256Hex(`${instanceName}:refresh-error`),
+            }),
+          );
+          return jsonResponse(500, {
+            ok: false,
+            error: safeBoundaryEcho(
+              `Instance refresh reload failed (last-good state preserved): ${err instanceof Error ? err.message : 'reload error'}`,
+            ),
+          });
+        }
+      },
     },
     {
       method: 'GET',

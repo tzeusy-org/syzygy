@@ -8,6 +8,7 @@ import {
   compileProposedWork,
   compileStory,
   computeHistoricalDiff,
+  computeTimelapseMilestones,
   computeViewTransition,
   DEFAULT_MIN_CLASSIFICATION_BAR,
   evaluateClassificationCoverage,
@@ -21,9 +22,9 @@ import {
   validateProposedWorkInput
 } from "../../../packages/orrery-core/dist/index.js";
 import {
-  CityCanvasRenderer,
+  City3DRenderer,
   createDefaultCamera
-} from "./renderer.mjs";
+} from "./renderer-3d.mjs";
 import { highlightCodeLine } from "./syntax.mjs";
 const VIEW_LIST = [
   { id: "home-capability", key: "1", label: "Home" },
@@ -84,7 +85,10 @@ class OrreryStudyApp {
   includeTests = false;
   surfaceMode = window.innerWidth <= 520 ? "table" : "3d";
   theme = "light";
-  drawerOpen = window.innerWidth > 520;
+  schematicMode = false;
+  instanceName = null;
+  timelapseMilestones = [];
+  drawerOpen = false;
   drawerTab = "inspect";
   camera;
   homeCamera = null;
@@ -229,15 +233,23 @@ class OrreryStudyApp {
       }
       const sessData = await sessRes.json().catch(() => ({}));
       this.csrfToken = sessData.csrfToken || this.csrfToken;
-      const [snapRes, storiesRes, tlRes, annRes, propRes, clsRes, authRes] = await Promise.all([
+      const [snapRes, storiesRes, tlRes, annRes, propRes, clsRes, authRes, healthRes] = await Promise.all([
         this.apiFetch("/api/snapshot"),
         this.apiFetch("/api/stories"),
         this.apiFetch("/api/timelapse").catch(() => null),
         this.apiFetch("/api/annotations").catch(() => null),
         this.apiFetch("/api/proposals").catch(() => null),
         this.apiFetch("/api/classifier").catch(() => null),
-        this.apiFetch("/api/authority").catch(() => null)
+        this.apiFetch("/api/authority").catch(() => null),
+        this.apiFetch("/api/health").catch(() => null)
       ]);
+      if (healthRes && healthRes.ok) {
+        const healthPayload = await healthRes.json().catch(() => ({}));
+        if (typeof healthPayload?.instanceName === "string" && healthPayload.instanceName.trim()) {
+          this.instanceName = healthPayload.instanceName.trim();
+          document.title = `${this.instanceName} — 3D Codebase City`;
+        }
+      }
       if (authRes && authRes.ok) {
         const authPayload = await authRes.json().catch(() => ({}));
         this.declaredProviders = Array.isArray(authPayload?.declaredProviders) ? authPayload.declaredProviders : [];
@@ -280,7 +292,20 @@ class OrreryStudyApp {
       if (!boot) {
         const el = document.getElementById("orrery-bootstrap");
         if (el?.textContent) {
-          boot = JSON.parse(el.textContent);
+          if (el.dataset.encoding === "gzip-base64") {
+            if (typeof DecompressionStream === "undefined") {
+              throw new Error("Offline gzip bootstrap requires browser DecompressionStream support.");
+            }
+            const bin = atob(el.textContent.trim());
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+            const ds = new DecompressionStream("gzip");
+            const stream = new Blob([bytes]).stream().pipeThrough(ds);
+            const jsonText = await new Response(stream).text();
+            boot = JSON.parse(jsonText);
+          } else {
+            boot = JSON.parse(el.textContent);
+          }
         }
       }
       if (!boot?.snapshot && !boot?.rawSnapshot) throw new Error("Missing offline snapshot bootstrap");
@@ -318,11 +343,12 @@ class OrreryStudyApp {
     this.headHomeBaseline = captureLayoutBaseline(
       projectCity(this.headSnapshot, { viewId: "home-capability", includeDocs: true, includeVaults: true, includeTests: false })
     );
+    this.recomputeTimelapseMilestones();
     this.buildShellDom();
     this.recomputeProjection(false);
-    this.camera = createDefaultCamera(this.projection, "civ");
+    this.camera = createDefaultCamera(this.projection, "iso");
     this.homeCamera = { ...this.camera };
-    this.renderer = new CityCanvasRenderer(this.canvasEl);
+    this.renderer = new City3DRenderer(this.canvasEl);
     this.bindCanvasEvents();
     this.bindKeyboardEvents();
     if (this.mode === "live") {
@@ -387,6 +413,11 @@ class OrreryStudyApp {
           personalHighlightCount: this.personalHighlightState?.highlightedBuildingIds?.length ?? 0,
           drawerOpen: this.drawerOpen,
           drawerTab: this.drawerTab,
+          instanceName: this.instanceName ?? `orrery-${this.snapshot.projectId}`,
+          schematicMode: this.schematicMode,
+          isWebGL: Boolean(this.renderer?.isWebGL),
+          livingCues: this.renderer?.getLivingCues?.() ?? null,
+          milestoneCount: this.timelapseMilestones.length,
           sampleCoords
         };
       },
@@ -1368,6 +1399,70 @@ class OrreryStudyApp {
       } catch {
       }
     });
+    es.addEventListener("snapshot-refreshed", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        void this.handleLiveSnapshotRefreshed(data);
+      } catch {
+      }
+    });
+  }
+  recomputeTimelapseMilestones() {
+    if (!this.timelapse || !Array.isArray(this.timelapse.frames) || this.timelapse.frames.length === 0) {
+      this.timelapseMilestones = [];
+      return;
+    }
+    const inputs = this.timelapse.frames.map((frame, index) => {
+      const caps = Array.isArray(frame.capsUpsert) ? frame.capsUpsert : [];
+      return {
+        index,
+        sha: frame.sha || frame.shortSha || String(index),
+        shortSha: frame.shortSha || (frame.sha || "").slice(0, 7),
+        date: frame.day || (frame.iso || "").slice(0, 10),
+        subject: frame.subject || "",
+        author: frame.author || "",
+        addedLoc: frame.insertions ?? 0,
+        removedLoc: frame.deletions ?? 0,
+        tags: Array.isArray(frame.tags) ? frame.tags : [],
+        newDistrictIds: caps.map((c) => c.id),
+        newDistrictLabels: caps.map((c) => c.name || c.id),
+      };
+    });
+    this.timelapseMilestones = computeTimelapseMilestones(inputs, { maxPeakCommits: 6 });
+  }
+  async handleLiveSnapshotRefreshed(meta) {
+    try {
+      const [snapRes, tlRes] = await Promise.all([
+        this.apiFetch("/api/snapshot"),
+        this.apiFetch("/api/timelapse").catch(() => null),
+      ]);
+      if (!snapRes.ok) return;
+      const nextSnap = await snapRes.json();
+      const prevBuildings = new Map(this.projection.buildings.map((b) => [b.id, { x: b.x, z: b.z, height: b.height }]));
+      this.headSnapshot = nextSnap;
+      if (!this.timelapseOpen) {
+        this.snapshot = nextSnap;
+      }
+      if (tlRes && tlRes.ok) {
+        this.timelapse = await tlRes.json();
+        this.timelapseSnapCache.clear();
+        this.timelapseReplayCursor = null;
+        this.timelapseUnionSnapshot = null;
+        this.timelapseGridCache.clear();
+        this.timelapseBarInitialized = false;
+        this.recomputeTimelapseMilestones();
+        if (!this.timelapseOpen) {
+          this.timelapseIndex = Math.max(0, (this.timelapse?.frames?.length ?? 1) - 1);
+        }
+      }
+      this.recomputeProjection(true, "Live instance refresh");
+      this.renderAll();
+      const rev = (meta?.snapshotRevision || nextSnap?.evaluation?.snapshotRevision || "").slice(0, 7);
+      this.showToast(`Live refresh: ${this.instanceName || nextSnap.projectId} @ ${rev}`);
+      this.announce(`Instance refreshed to revision ${rev}.`);
+    } catch {
+      // Preserve last-good UI state cleanly
+    }
   }
   async refreshLiveSnapshotsFromClassifier() {
     if (this.mode !== "live") return;
@@ -1856,8 +1951,13 @@ class OrreryStudyApp {
         return;
       }
       if (e.key === "s" || e.key === "S") {
-        if (!e.shiftKey && this.surfaceMode === "3d" && document.activeElement === this.canvasEl) {
-        }
+        this.schematicMode = !this.schematicMode;
+        this.announce(this.schematicMode ? "Pure Data / Schematic Mode enabled (zero ambient motion)." : "Living-city diorama cues enabled.");
+        this.showToast(this.schematicMode ? "Pure Data / Schematic Mode" : "Living-City Diorama Mode");
+        this.renderAll();
+        return;
+      }
+      if (e.key === "g" || e.key === "G") {
         this.drawerOpen = true;
         this.drawerTab = "stories";
         this.renderAll();
@@ -1970,8 +2070,8 @@ class OrreryStudyApp {
           </div>` : "";
     this.topbarEl.innerHTML = `
       <div class="brand">
-        <span>Orrery</span>
-        <span class="rev-chip">${esc(this.snapshot.projectId)}@${esc(this.snapshot.evaluation.snapshotRevision.slice(0, 7))}</span>
+        <span>${esc(this.instanceName || `orrery-${this.snapshot.projectId}`)}</span>
+        <span class="rev-chip">${esc(this.snapshot.evaluation.snapshotRevision.slice(0, 7))}</span>
       </div>
       <div class="seg" role="group" aria-label="City topology views">${viewButtons}</div>
       ${homeLensHtml}
@@ -1989,6 +2089,7 @@ class OrreryStudyApp {
           <button type="button" data-surface="3d" aria-pressed="${this.surfaceMode === "3d"}" title="Press T">3D</button>
           <button type="button" data-surface="table" aria-pressed="${this.surfaceMode === "table"}" title="Press T">Table</button>
         </div>
+        <button type="button" class="btn ${this.schematicMode ? "btn-primary" : ""}" id="toggle-schematic" aria-pressed="${this.schematicMode}" title="Pure Data / Schematic Mode — strip greenery, cranes, and traffic (S)">${this.schematicMode ? "Schematic" : "Diorama"}</button>
         <button type="button" class="btn" id="toggle-theme" title="Toggle Light / Dark Palette">${this.theme === "light" ? "Dark" : "Light"}</button>
         <button type="button" class="btn" id="toggle-drawer">${this.drawerOpen ? "Hide Panel" : "Panel"}</button>
       </div>
@@ -2027,6 +2128,11 @@ class OrreryStudyApp {
         this.surfaceMode = btn.dataset.surface;
         this.renderAll();
       });
+    });
+    this.topbarEl.querySelector("#toggle-schematic")?.addEventListener("click", () => {
+      this.schematicMode = !this.schematicMode;
+      this.announce(this.schematicMode ? "Pure Data / Schematic Mode enabled (zero ambient motion)." : "Living-city diorama cues enabled.");
+      this.renderAll();
     });
     this.topbarEl.querySelector("#toggle-theme").addEventListener("click", () => {
       this.theme = this.theme === "light" ? "dark" : "light";
@@ -2124,10 +2230,10 @@ class OrreryStudyApp {
         <button type="button" data-links="off" aria-pressed="${this.linkMode === "off"}">Off</button>
       </div>
       <div class="seg" role="group" aria-label="Camera projection">
+        <button type="button" data-cam="iso" aria-pressed="${this.camera.mode === "iso"}" title="Isometric 3D diorama view">Isometric</button>
         <button type="button" data-cam="civ" aria-pressed="${this.camera.mode === "civ"}" title="Orthogonal Civilization-style grid view">Civ</button>
-        <button type="button" data-cam="iso" aria-pressed="${this.camera.mode === "iso"}" title="45-degree isometric view">ISO</button>
-        <button type="button" data-cam="perspective" aria-pressed="${this.camera.mode === "perspective"}" title="Perspective 3D view">3D</button>
-        <button type="button" data-cam="plan" aria-pressed="${this.camera.mode === "plan"}" title="Top-down blueprint">Plan</button>
+        <button type="button" data-cam="perspective" aria-pressed="${this.camera.mode === "perspective"}" title="Low-angle street view">Street</button>
+        <button type="button" data-cam="plan" aria-pressed="${this.camera.mode === "plan"}" title="Top-down plan view">Top-Down</button>
       </div>
       <div class="seg" role="group" aria-label="Zoom">
         <button type="button" id="btn-zoom-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
@@ -3291,7 +3397,21 @@ class OrreryStudyApp {
             <dt>Unknown endpoint</dt><dd class="mono">${bl.unknown}</dd>
           </dl>
         </div>` : "";
-    this.drawerBodyEl.innerHTML = `${arrowsCard}${cards}${backlogCard}`;
+    const cues = this.renderer?.getLivingCues?.();
+    const livingCuesCard = cues ? `
+      <div class="section-card" id="living-city-legend-card">
+        <h3>Living-City Diorama Cues (RFC9-26 / RFC9-50 — ${this.schematicMode ? "Stripped: Schematic Mode" : "Active"})</h3>
+        <p style="margin:0 0 6px 0;font-size:12px;">Every living-city cue maps 1-to-1 to a measured signal. Press <kbd>S</kbd> or click <strong>Schematic</strong> to strip all diorama greenery, churn cranes, and traffic to zero ambient motion.</p>
+        ${cues.legendEntries.map((entry) => `
+          <div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);font-size:11.5px;">
+            <div><strong>${esc(entry.label)}</strong> <span class="mono" style="opacity:0.75;">(${esc(entry.channelId)})</span></div>
+            <div style="margin-top:2px;">${esc(entry.formula)}</div>
+            <div style="margin-top:2px;color:var(--muted);"><em>Unknown rule:</em> ${esc(entry.unknownRule)}</div>
+          </div>
+        `).join("")}
+      </div>
+    ` : "";
+    this.drawerBodyEl.innerHTML = `${livingCuesCard}${arrowsCard}${cards}${backlogCard}`;
   }
   ensureTimelapseBarDom() {
     if (this.timelapseBarInitialized || !this.timelapse?.frames?.length) return;
@@ -3645,6 +3765,8 @@ class OrreryStudyApp {
       activeProposal: this.activeProposal,
       selectedProposalItemId: this.selectedProposalItemId,
       personalHighlightState: this.personalHighlightState,
+      schematicMode: this.schematicMode,
+      reducedMotion: prefersReducedMotion(),
       morph: this.morph
     });
   }
@@ -3658,6 +3780,7 @@ class OrreryStudyApp {
       this.renderStageChrome();
       this.drawCanvas();
     } else {
+      this.renderer?.pause?.();
       this.renderTableSurface();
     }
     this.renderDrawer();

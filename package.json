@@ -21,6 +21,7 @@
     "build": "node scripts/clean_build.mjs packages/support packages/cap1-core packages/http-host packages/cap1-daemon packages/three-surface-poc-core packages/polaris-explanation packages/orrery-core apps/syzygy apps/three-surface-poc",
     "postbuild": "npm run build:orrery-ui",
     "build:orrery-ui": "node apps/orrery-study/build-study.mjs --live-only",
+    "orrery": "node apps/orrery-study/orrery-cli.mjs",
     "dev:orrery": "npm run build --silent && ORRERY_DEV_NO_AUTH=1 ORRERY_BIND_HOST=tailnet node apps/orrery-study/server.mjs",
     "build:poc": "node scripts/clean_build.mjs packages/support packages/cap1-core packages/http-host packages/cap1-daemon packages/three-surface-poc-core apps/three-surface-poc",
     "poc": "npm run build:poc --silent && node apps/three-surface-poc/dist/main.js",
@@ -38,6 +39,7 @@
   "devDependencies": {
     "@types/node": "^26.2.0",
     "esbuild": "^0.28.2",
+    "three": "^0.187.0",
     "typescript": "^5.5.0",
     "vitest": "^3.2.0"
   }

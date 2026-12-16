@@ -24,3 +24,4 @@ export * from './narrowing.js';
 export * from './release-gates.js';
 export * from './observer-classify.js';
 export * from './comprehension-benchmark.js';
+export * from './instance.js';

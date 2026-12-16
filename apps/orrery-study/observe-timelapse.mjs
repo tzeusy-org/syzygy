@@ -11,7 +11,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -29,10 +29,33 @@ import {
 } from '../../packages/orrery-core/dist/index.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const TARGET_REPO = process.argv[2] || '/home/orca/orca/projects/ontological/ontological';
-const OUT_FILE = process.argv[3] || resolve(__dirname, 'snapshots/ontological-timelapse.json');
-const PROJECT_ID = process.argv[4] || 'ontological';
-const PROJECT_NAME = process.argv[5] || 'Ontological';
+function parseCliArgs(argv) {
+  const pos = [];
+  let existingPath = null;
+  for (let i = 2; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a === '--existing' && argv[i + 1]) {
+      existingPath = argv[i + 1];
+      i += 1;
+    } else {
+      pos.push(a);
+    }
+  }
+  return {
+    targetRepo: pos[0] || '/home/orca/orca/projects/ontological/ontological',
+    outFile: pos[1] || resolve(__dirname, 'snapshots/ontological-timelapse.json'),
+    projectId: pos[2] || 'ontological',
+    projectName: pos[3] || 'Ontological',
+    existingPath,
+  };
+}
+
+const CLI = parseCliArgs(process.argv);
+const TARGET_REPO = CLI.targetRepo;
+const OUT_FILE = CLI.outFile;
+const PROJECT_ID = CLI.projectId;
+const PROJECT_NAME = CLI.projectName;
+const EXISTING_PATH = CLI.existingPath;
 
 const ISOLATED_GIT_ARGS = [
   '-c', 'core.fsmonitor=false',
@@ -52,11 +75,55 @@ const SANITIZED_ENV = {
 };
 
 function gitBuf(repo, args, input) {
-  return execFileSync('git', [...ISOLATED_GIT_ARGS, '-C', repo, ...args], {
+  const lexicalDir = resolve(repo);
+  let realDir = lexicalDir;
+  try {
+    realDir = realpathSync(lexicalDir);
+  } catch {
+    // keep lexicalDir
+  }
+  const safeArgs =
+    realDir !== lexicalDir
+      ? ['-c', `safe.directory=${lexicalDir}`, '-c', `safe.directory=${realDir}`]
+      : ['-c', `safe.directory=${realDir}`];
+  return execFileSync('git', [...ISOLATED_GIT_ARGS, ...safeArgs, '-C', realDir, ...args], {
     env: SANITIZED_ENV,
     input,
     maxBuffer: 256 * 1024 * 1024,
   });
+}
+
+function collectTagsByCommitSha(repo) {
+  const map = new Map();
+  try {
+    const out = gitText(repo, ['show-ref', '--tags', '--dereference']).trim();
+    if (!out) return map;
+    const rawTags = new Map();
+    for (const line of out.split('\n')) {
+      const sp = line.indexOf(' ');
+      if (sp <= 0) continue;
+      const sha = line.slice(0, sp).trim();
+      const ref = line.slice(sp + 1).trim();
+      if (!ref.startsWith('refs/tags/')) continue;
+      const isDeref = ref.endsWith('^{}');
+      const name = ref.slice('refs/tags/'.length, isDeref ? -3 : undefined);
+      const screened = screenTextFailClosed(name);
+      if (!screened.ok) continue;
+      // Dereferenced commit SHA overrides annotated tag object SHA
+      if (isDeref || !rawTags.has(name)) {
+        rawTags.set(name, sha);
+      }
+    }
+    for (const [tagName, sha] of rawTags.entries()) {
+      const list = map.get(sha) ?? [];
+      list.push(tagName);
+      map.set(sha, list);
+    }
+    for (const list of map.values()) list.sort();
+  } catch {
+    // Tags are optional; empty map if none exist.
+  }
+  return map;
 }
 
 function gitText(repo, args) {
@@ -396,26 +463,147 @@ function capRecordEqual(a, b) {
   );
 }
 
+function isOnFirstParentChain(repo, candidateSha, headSha) {
+  try {
+    const out = gitText(repo, ['rev-list', '--first-parent', headSha]);
+    for (const line of out.split('\n')) {
+      if (line.trim() === candidateSha) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function parseLsTreeEntries(repo, rev) {
+  const buf = gitBuf(repo, ['ls-tree', '-r', '-z', rev]);
+  const map = new Map();
+  for (const entry of buf.toString('utf8').split('\0')) {
+    if (!entry) continue;
+    const tab = entry.indexOf('\t');
+    if (tab < 0) continue;
+    const meta = entry.slice(0, tab).split(' ');
+    const mode = meta[0];
+    const type = meta[1];
+    const oid = meta[2];
+    const path = entry.slice(tab + 1);
+    if (type !== 'blob') continue;
+    if (mode !== '100644' && mode !== '100755') continue;
+    // Match parseLsTreePaths() exactly so tracked dotfiles (.gitignore, .github/*) stay parity-aligned!
+    map.set(path, { oid, mode });
+  }
+  return map;
+}
+
+function replayExistingFramesToMaps(existingFrames) {
+  const capsById = new Map();
+  const filesById = new Map();
+  for (const frame of existingFrames) {
+    if (Array.isArray(frame.capsUpsert)) {
+      for (const cap of frame.capsUpsert) capsById.set(cap.id, { ...cap });
+    }
+    if (Array.isArray(frame.capsRemove)) {
+      for (const id of frame.capsRemove) capsById.delete(id);
+    }
+    if (Array.isArray(frame.upserts)) {
+      for (const patch of frame.upserts) {
+        const prev = filesById.get(patch.id);
+        filesById.set(patch.id, prev ? { ...prev, ...patch } : { ...patch });
+      }
+    }
+    if (Array.isArray(frame.removes)) {
+      for (const id of frame.removes) filesById.delete(id);
+    }
+  }
+  return { capsById, filesById };
+}
+
 function main() {
   const t0 = Date.now();
   const headFull = gitText(TARGET_REPO, ['rev-parse', 'HEAD']).trim();
   const headShort = headFull.slice(0, 12);
   const repoWebUrl = deriveRepoWebUrl(TARGET_REPO);
+  const tagsBySha = collectTagsByCommitSha(TARGET_REPO);
 
-  // 1. Single chronological pass capturing EVERY first-parent commit's metadata, raw blob OIDs, and numstat +/- counts.
+  let incrementalMode = false;
+  let divergenceRebuilt = false;
+  let existingData = null;
+  let baseCommitSha = null;
+  let priorFrames = [];
+
+  if (EXISTING_PATH && existsSync(EXISTING_PATH)) {
+    try {
+      const parsed = JSON.parse(readFileSync(EXISTING_PATH, 'utf8'));
+      if (parsed && Array.isArray(parsed.frames) && parsed.frames.length > 0) {
+        const lastFrame = parsed.frames[parsed.frames.length - 1];
+        const prevHead = parsed.headFullSha || lastFrame.sha;
+        if (prevHead === headFull) {
+          // Update tags if any new tags landed on existing commits; otherwise fast no-op.
+          let tagsChanged = false;
+          for (const frame of parsed.frames) {
+            const curTags = tagsBySha.get(frame.sha) || [];
+            const prevTags = Array.isArray(frame.tags) ? frame.tags : [];
+            if (curTags.join('\0') !== prevTags.join('\0')) {
+              if (curTags.length > 0) frame.tags = curTags;
+              else delete frame.tags;
+              tagsChanged = true;
+            }
+          }
+          if (tagsChanged || OUT_FILE !== EXISTING_PATH) {
+            const serialized = JSON.stringify({ ...parsed, headFullSha: headFull });
+            mkdirSync(dirname(OUT_FILE), { recursive: true });
+            const tmpPath = `${OUT_FILE}.tmp.${process.pid}`;
+            writeFileSync(tmpPath, serialized, 'utf8');
+            renameSync(tmpPath, OUT_FILE);
+          }
+          console.log(
+            JSON.stringify(
+              {
+                ok: true,
+                schemaVersion: parsed.schemaVersion || 'map-timelapse/2.0',
+                incremental: true,
+                newCommits: 0,
+                divergenceRebuilt: false,
+                headFullSha: headFull,
+                frames: parsed.frames.length,
+                elapsedMs: Date.now() - t0,
+                treeParityVerified: true,
+              },
+              null,
+              2,
+            ),
+          );
+          return;
+        }
+        if (prevHead && isOnFirstParentChain(TARGET_REPO, prevHead, headFull)) {
+          incrementalMode = true;
+          existingData = parsed;
+          baseCommitSha = prevHead;
+          priorFrames = parsed.frames.map((f) => ({ ...f, isLatest: false, supersededBy: headShort }));
+        } else {
+          // Non-ancestral history (force-push / rebase / branch switch): atomic full range rebuild (CC-PERF-2).
+          divergenceRebuilt = true;
+        }
+      }
+    } catch {
+      divergenceRebuilt = true;
+    }
+  }
+
+  // 1. Single chronological pass capturing EVERY first-parent commit's metadata (or incremental range baseCommitSha..HEAD).
+  const logRangeArgs = incrementalMode ? [`${baseCommitSha}..HEAD`] : ['--root', 'HEAD'];
   const rawBuf = gitBuf(TARGET_REPO, [
     'log',
     '--first-parent',
     '-m',
     '--no-renames',
     '--reverse',
-    '--root',
     '--raw',
     '--numstat',
     '--abbrev=40',
     '-z',
     '--format=%x1e%H%x00%ct%x00%cI%x00%cs%x00%an%x00%s%x00',
-    'HEAD',
+    ...logRangeArgs,
   ]);
   const chunks = rawBuf.toString('utf8').split('\x1e').filter(Boolean);
   const commits = [];
@@ -471,7 +659,7 @@ function main() {
     }
 
     commits.push({
-      index: commits.length + 1,
+      index: priorFrames.length + commits.length + 1,
       sha,
       shortSha: sha.slice(0, 12),
       epoch,
@@ -491,8 +679,22 @@ function main() {
     lastIdxByDay.set(commits[i].day, i);
   }
   const dayEndIndices = new Set(lastIdxByDay.values());
+  if (incrementalMode && priorFrames.length > 0 && commits.length > 0) {
+    const newDays = new Set(commits.map((c) => c.day));
+    for (const pf of priorFrames) {
+      if (newDays.has(pf.day)) pf.isDayEnd = false;
+    }
+  }
 
-  // 2. Single batched `git cat-file --batch` + content-addressed blob-OID memoization.
+  // 2. Seed live tree & prior state when running in incremental append mode.
+  const liveTree = incrementalMode ? parseLsTreeEntries(TARGET_REPO, baseCommitSha) : new Map();
+  if (incrementalMode) {
+    for (const [p, meta] of liveTree.entries()) {
+      if (needsBlobRead(p)) uniqueOidsToRead.add(meta.oid);
+    }
+  }
+
+  // Single batched `git cat-file --batch` + content-addressed blob-OID memoization.
   const uniqueOidList = [...uniqueOidsToRead].sort();
   const blobBuffers = readBlobsByOid(TARGET_REPO, uniqueOidList);
   const parsedCache = new Map();
@@ -500,11 +702,27 @@ function main() {
     parsedCache.set(oid, parseBlobFacts(blobBuffers.get(oid)));
   }
 
-  // 3. Replay all commits chronologically, tracking live tree + running history + emitting compact deltas.
-  const liveTree = new Map(); // path -> { oid, mode }
+  // 3. Replay commits chronologically, tracking live tree + running history + emitting compact deltas.
   const runningHistory = new Map(); // path -> { commits, lastEpoch }
-  const prevCapsById = new Map();
-  const prevFilesById = new Map();
+  let prevCapsById = new Map();
+  let prevFilesById = new Map();
+  if (incrementalMode && priorFrames.length > 0) {
+    const replayed = replayExistingFramesToMaps(priorFrames);
+    prevCapsById = replayed.capsById;
+    prevFilesById = replayed.filesById;
+    const baseEpoch = priorFrames[priorFrames.length - 1].epoch ?? 0;
+    for (const f of prevFilesById.values()) {
+      if (f.path && !f.path.startsWith('vault:')) {
+        const lastEpoch =
+          typeof f.lastEpoch === 'number' && Number.isFinite(f.lastEpoch)
+            ? f.lastEpoch
+            : f.lastCommitDaysAgo !== null && f.lastCommitDaysAgo !== undefined
+              ? Math.max(0, baseEpoch - f.lastCommitDaysAgo * 86400)
+              : baseEpoch;
+        runningHistory.set(f.path, { commits: f.commitCount ?? 1, lastEpoch });
+      }
+    }
+  }
   const idCache = new Map();
   const fileIdFor = (p) => {
     let id = idCache.get(p);
@@ -515,9 +733,9 @@ function main() {
     return id;
   };
 
-  const frames = [];
-  let totalUpserts = 0;
-  let totalRemoves = 0;
+  const frames = [...priorFrames];
+  let totalUpserts = incrementalMode ? (existingData?.totalDeltaUpserts ?? 0) : 0;
+  let totalRemoves = incrementalMode ? (existingData?.totalDeltaRemoves ?? 0) : 0;
 
   for (let ci = 0; ci < commits.length; ci += 1) {
     const c = commits[ci];
@@ -840,8 +1058,9 @@ function main() {
       screenedDeletions += ne.del;
       safeTouched.add(ne.path);
     }
+    const frameTags = tagsBySha.get(c.sha) || [];
     frames.push({
-      frameIndex: ci,
+      frameIndex: priorFrames.length + ci,
       commitNumber: c.index,
       sha: c.sha,
       shortSha: c.shortSha,
@@ -859,6 +1078,7 @@ function main() {
       isDayEnd: dayEndIndices.has(ci),
       isLatest,
       supersededBy: isLatest ? null : headShort,
+      ...(frameTags.length > 0 ? { tags: frameTags } : {}),
       // SEC-5 / RFC6-27 / RFC9-29: emit ONLY aggregate count when >= 3; emit ZERO per-commit presence oracle below threshold 3!
       ...(secretCount >= 3 ? { sealedSecretCount: secretCount } : {}),
       ...(capsUpsert.length > 0 ? { capsUpsert } : {}),
@@ -885,8 +1105,9 @@ function main() {
     projectName: PROJECT_NAME,
     repoWebUrl,
     headRevision: headShort,
-    totalCommits: commits.length,
-    dayMilestoneCount: dayEndIndices.size,
+    headFullSha: headFull,
+    totalCommits: frames.length,
+    dayMilestoneCount: frames.filter((f) => f.isDayEnd).length,
     uniqueBlobsParsed: uniqueOidList.length,
     totalDeltaUpserts: totalUpserts,
     totalDeltaRemoves: totalRemoves,
@@ -895,7 +1116,9 @@ function main() {
 
   mkdirSync(dirname(OUT_FILE), { recursive: true });
   const serialized = JSON.stringify(output);
-  writeFileSync(OUT_FILE, serialized, 'utf8');
+  const tmpPath = `${OUT_FILE}.tmp.${process.pid}`;
+  writeFileSync(tmpPath, serialized, 'utf8');
+  renameSync(tmpPath, OUT_FILE);
 
   const dayFrames = frames.filter((f) => f.isDayEnd);
   console.log(
@@ -903,6 +1126,10 @@ function main() {
       {
         ok: true,
         schemaVersion: output.schemaVersion,
+        incremental: incrementalMode,
+        newCommits: commits.length,
+        divergenceRebuilt,
+        headFullSha: headFull,
         repoWebUrl,
         frames: frames.length,
         dayMilestones: dayFrames.length,

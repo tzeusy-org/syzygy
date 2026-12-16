@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -2153,6 +2153,173 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
         body: JSON.stringify({ viewId: 'code-maturity' }),
       });
       expect(tsCross.status).toBe(403);
+    }
+  });
+
+  it('REQ-orrery-map-surface-016: orrery init/refresh/serve enforces SEC-4/SEC-1/CC-PERF-2, incremental append, divergence rebuild, and live SSE refresh', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'orrery-req016-'));
+    try {
+      const repoDir = join(work, 'sample-repo');
+      mkdirSync(join(repoDir, 'src'), { recursive: true });
+      const gitEnv = {
+        ...process.env,
+        GIT_AUTHOR_NAME: 'Test Author',
+        GIT_AUTHOR_EMAIL: 'test@example.com',
+        GIT_COMMITTER_NAME: 'Test Author',
+        GIT_COMMITTER_EMAIL: 'test@example.com',
+      };
+      const git = (args: string[]) => execFileSync('git', ['-C', repoDir, ...args], { env: gitEnv, encoding: 'utf8' });
+      git(['init', '-b', 'main']);
+      // Include tracked ignored dotfiles (.gitignore, .github/ci.yml) to verify BF-2 incremental parity!
+      writeFileSync(join(repoDir, '.gitignore'), 'node_modules/\ndist/\n', 'utf8');
+      mkdirSync(join(repoDir, '.github'), { recursive: true });
+      writeFileSync(join(repoDir, '.github', 'ci.yml'), 'name: ci\n', 'utf8');
+      writeFileSync(join(repoDir, 'src', 'engine.ts'), 'export function run() {\n  return 1;\n}\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'feat: initial engine']);
+      git(['tag', 'v0.1.0']);
+
+      writeFileSync(join(repoDir, 'src', 'worker.ts'), 'import { run } from "./engine";\nexport const out = run();\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'feat: add worker']);
+
+      const cliPath = resolve(REPO_ROOT, 'apps/orrery-study/orrery-cli.mjs');
+
+      // 1. SEC-4 fail-closed: refusing --out inside target repo, via subdirectory, or via dangling symlink!
+      const insideRun = spawnSync(process.execPath, [cliPath, 'init', repoDir, '--out', join(repoDir, 'orrery-out')], {
+        encoding: 'utf8',
+      });
+      expect(insideRun.status).not.toBe(0);
+      expect(insideRun.stderr).toMatch(/SEC-4/u);
+      expect(existsSync(join(repoDir, 'orrery-out'))).toBe(false);
+
+      const subdirInsideRun = spawnSync(process.execPath, [cliPath, 'init', join(repoDir, 'src'), '--out', join(repoDir, 'orrery-sub-out')], {
+        encoding: 'utf8',
+      });
+      expect(subdirInsideRun.status).not.toBe(0);
+      expect(subdirInsideRun.stderr).toMatch(/SEC-4/u);
+
+      const danglingLink = join(work, 'escape-link');
+      symlinkSync(join(repoDir, 'escaped-out'), danglingLink);
+      const symlinkRun = spawnSync(process.execPath, [cliPath, 'init', repoDir, '--out', danglingLink], {
+        encoding: 'utf8',
+      });
+      expect(symlinkRun.status).not.toBe(0);
+      expect(symlinkRun.stderr).toMatch(/SEC-4/u);
+
+      // BF-7: missing --classifier fails closed with ZERO partial directory writes
+      const badClsOutDir = join(work, 'bad-cls-instance');
+      const badClsRun = spawnSync(
+        process.execPath,
+        [cliPath, 'init', repoDir, '--out', badClsOutDir, '--classifier', join(work, 'nonexistent.json')],
+        { encoding: 'utf8' },
+      );
+      expect(badClsRun.status).not.toBe(0);
+      expect(existsSync(badClsOutDir)).toBe(false);
+
+      // 2. Valid `orrery init` produces self-contained bundle with credential-free .mcp.json (ORRERY_SERVER_URL) & non-deployed k3s template
+      const instanceDir = join(work, 'orrery-sample-repo');
+      const initOut = execFileSync(process.execPath, [cliPath, 'init', repoDir, '--out', instanceDir, '--port', '4299'], {
+        encoding: 'utf8',
+      });
+      const initSummary = JSON.parse(initOut);
+      expect(initSummary.ok).toBe(true);
+      expect(initSummary.instanceName).toBe('orrery-sample-repo');
+      expect(initSummary.timelapseFrames).toBe(2);
+      expect(initSummary.classifierAdoptionStatus).toBe('unadopted-scaffold');
+      expect(existsSync(join(instanceDir, 'orrery.instance.json'))).toBe(true);
+      expect(existsSync(join(instanceDir, 'classifier.json'))).toBe(true);
+      expect(existsSync(join(instanceDir, 'snapshot.json'))).toBe(true);
+      expect(existsSync(join(instanceDir, 'timelapse.json'))).toBe(true);
+      const mcpText = readFileSync(join(instanceDir, '.mcp.json'), 'utf8');
+      expect(mcpText).toContain('orrery-sample-repo');
+      expect(mcpText).toContain('ORRERY_SERVER_URL');
+      expect(mcpText).toContain('machine-credential.token');
+      expect(mcpText).toContain('${ORRERY_AUTH_TOKEN}');
+      const k3sText = readFileSync(join(instanceDir, 'k3s-envoy-authentik.yaml'), 'utf8');
+      expect(k3sText).toContain('does NOT deploy');
+      const tlInit = JSON.parse(readFileSync(join(instanceDir, 'timelapse.json'), 'utf8'));
+      expect(tlInit.frames[0]?.tags).toEqual(['v0.1.0']);
+
+      // 3. CC-SEC-4 fail-closed: re-running `orrery init` without --force refuses to overwrite classifier.json
+      const overwriteRun = spawnSync(process.execPath, [cliPath, 'init', repoDir, '--out', instanceDir], {
+        encoding: 'utf8',
+      });
+      expect(overwriteRun.status).not.toBe(0);
+      expect(overwriteRun.stderr).toMatch(/CC-SEC-4/u);
+
+      // 4. Boot consolidated daemon on the generated instance & verify SEC-1 auth + BF-6 live git tags on GET /api/timelapse
+      const daemon = await createConsolidatedOrreryDaemon({
+        stateDir: join(instanceDir, '.orrery-state'),
+        snapshotPath: join(instanceDir, 'snapshot.json'),
+        timelapsePath: join(instanceDir, 'timelapse.json'),
+        classifierPath: join(instanceDir, 'classifier.json'),
+        targetRepo: repoDir,
+        instanceName: 'orrery-sample-repo',
+        instanceSlug: 'sample-repo',
+      });
+      runningDaemons.push(daemon);
+      const base = `http://${daemon.daemon.host}:${daemon.daemon.port}`;
+      const token = readFileSync(daemon.credentialPath, 'utf8').trim();
+
+      const unauthNotify = await fetch(`${base}/api/instances/refresh-notify`, { method: 'POST' });
+      expect(unauthNotify.status).toBe(401);
+
+      const health = await (await fetch(`${base}/api/health`, { headers: { authorization: `Bearer ${token}` } })).json();
+      expect(health.instanceName).toBe('orrery-sample-repo');
+      const liveTl = await (await fetch(`${base}/api/timelapse`, { headers: { authorization: `Bearer ${token}` } })).json();
+      expect(liveTl.frames[0]?.tags).toEqual(['v0.1.0']);
+
+      const execCliAsync = (args: string[]) =>
+        new Promise<string>((resolveOut, rejectOut) => {
+          execFile(process.execPath, [cliPath, ...args], { encoding: 'utf8' }, (err, stdout, stderr) => {
+            if (err) rejectOut(new Error(`${err.message}\n${stderr}`));
+            else resolveOut(stdout);
+          });
+        });
+
+      // 5. Add a 3rd commit -> `orrery refresh` incrementally appends (WITHOUT --token-file, verifying BF-5 default machine-credential.token!) + notifies running daemon!
+      writeFileSync(join(repoDir, 'src', 'metrics.ts'), 'export const count = 42;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'feat: add metrics']);
+
+      const refreshOut = await execCliAsync([
+        'refresh',
+        instanceDir,
+        '--notify-url',
+        `${base}/api/instances/refresh-notify`,
+      ]);
+      const refreshSummary = JSON.parse(refreshOut);
+      expect(refreshSummary.ok).toBe(true);
+      expect(refreshSummary.incremental).toBe(true);
+      expect(refreshSummary.newCommits).toBe(1);
+      expect(refreshSummary.divergenceRebuilt).toBe(false);
+      expect(refreshSummary.timelapseFrames).toBe(3);
+      expect(refreshSummary.notifyStatus).toBe('notified');
+
+      const healthAfter = await (await fetch(`${base}/api/health`, { headers: { authorization: `Bearer ${token}` } })).json();
+      expect(healthAfter.snapshotRevision).toBe(refreshSummary.headCommit.slice(0, 12));
+
+      // 6. Amend HEAD (simulating rebase/force-push divergence) -> `orrery refresh` detects non-ancestry & rebuilds cleanly (CC-PERF-2)
+      writeFileSync(join(repoDir, 'src', 'metrics.ts'), 'export const count = 99;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '--amend', '-m', 'feat: amended metrics']);
+
+      const divOut = await execCliAsync([
+        'refresh',
+        instanceDir,
+        '--notify-url',
+        `${base}/api/instances/refresh-notify`,
+        '--token-file',
+        daemon.credentialPath,
+      ]);
+      const divSummary = JSON.parse(divOut);
+      expect(divSummary.ok).toBe(true);
+      expect(divSummary.divergenceRebuilt).toBe(true);
+      expect(divSummary.timelapseFrames).toBe(3);
+      expect(divSummary.notifyStatus).toBe('notified');
+    } finally {
+      rmSync(work, { recursive: true, force: true });
     }
   });
 });

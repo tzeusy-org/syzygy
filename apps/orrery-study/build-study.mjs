@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import * as esbuild from 'esbuild';
 import { ONTOLOGICAL_PRESET_PROPOSALS, ONTOLOGICAL_PRESET_STORIES } from './presets.mjs';
 import { SourceExcerptProvider } from './source-excerpt.mjs';
@@ -127,7 +128,7 @@ async function main() {
   }
   // Embed rawSnapshot + deterministic classifierSpec once (ui/app.mjs derives classified snapshot in <1ms)
   // so offline bundle stays well within PWB_RESOURCE_LIMITS.maxHumanResponseBytes without dropping any commit or test file!
-  const bootstrapJson = safeJsonForHtml({
+  const bootstrapPayload = {
     mode: 'offline',
     rawSnapshot,
     timelapse,
@@ -136,7 +137,8 @@ async function main() {
     sourceExcerpts,
     presets: ONTOLOGICAL_PRESET_STORIES,
     presetProposals: ONTOLOGICAL_PRESET_PROPOSALS,
-  });
+  };
+  const bootstrapGzipB64 = gzipSync(Buffer.from(JSON.stringify(bootstrapPayload), 'utf8'), { level: 9 }).toString('base64');
 
   const offlineHtml = `<!doctype html>
 <html lang="en" data-orrery-mode="offline" data-theme="light">
@@ -149,7 +151,7 @@ async function main() {
 </head>
 <body>
   <div id="app"></div>
-  <script type="application/json" id="orrery-bootstrap">${bootstrapJson}</script>
+  <script type="text/plain" id="orrery-bootstrap" data-encoding="gzip-base64">${bootstrapGzipB64}</script>
   <script>${appJs.replaceAll('</script', '<\\/script')}</script>
 </body>
 </html>

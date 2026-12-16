@@ -587,6 +587,47 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .btn-wrap { white-space: normal; line-height: 1.35; text-align: left; }
 
+/* Minimal floating glass HUD styling for 3D diorama (REQ-orrery-map-surface-017) */
+.topbar {
+  padding: 5px 10px;
+  gap: 6px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.topbar .jump-form { min-width: 170px; max-width: 240px; flex: 0 1 210px; }
+.topbar .btn, .topbar .seg button { padding: 3px 7px; font-size: 11.5px; }
+.context-strip { padding: 3px 10px; font-size: 11.5px; gap: 6px; }
+.camera-bar, .legend-mini, .story-transport, .story-overlay-card {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.drawer {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: -6px 0 24px rgba(15, 23, 42, 0.12);
+}
+.milestone-ticks-bar {
+  position: relative;
+  height: 12px;
+  margin-top: 2px;
+}
+.milestone-tick-btn {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+  background: var(--accent);
+  cursor: pointer;
+  padding: 0;
+}
+.milestone-tick-btn[data-kind="git-tag"] { background: #0ea5e9; width: 11px; height: 11px; top: -1px; }
+.milestone-tick-btn[data-kind="new-district"] { background: #10b981; }
+.milestone-tick-btn[data-kind="peak-growth"] { background: #f59e0b; }
+.milestone-tick-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 /* Narrow / mobile layout (390-520px, V6) */
 @media (max-width: 780px) {
   .topbar { padding: 6px 8px; gap: 5px; }

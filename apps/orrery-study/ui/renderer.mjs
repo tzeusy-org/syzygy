@@ -153,7 +153,7 @@ export function createDefaultCamera(projection, mode = "civ") {
   return {
     yaw: mode === "civ" || mode === "plan" ? 0 : mode === "perspective" ? -Math.PI * 0.20 : -Math.PI * 0.25,
     pitch: mode === "plan" ? Math.PI * 0.495 : mode === "civ" ? 0.80 : mode === "perspective" ? 0.56 : 0.62,
-    zoom: Math.max(5.5, Math.min(28, 860 / (span * 1.24))),
+    zoom: Math.max(7.2, Math.min(34, 1180 / (span * 1.15))),
     targetX: cx,
     targetZ: cz,
     mode
