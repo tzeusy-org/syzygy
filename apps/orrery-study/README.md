@@ -21,7 +21,7 @@ npm run orrery -- serve /path/to/instances/orrery-myrepo --dev-no-auth --bind ta
 npm run build
 node apps/orrery-study/build-study.mjs
 ```
-Produces `apps/orrery-study/dist/app.js`, `apps/orrery-study/dist/live.html`, and the standalone offline [index.html](index.html) (`< 2 MiB`, zero external CDN fetches).
+Produces `apps/orrery-study/dist/app.js`, `apps/orrery-study/dist/live.html`, and the generated standalone offline `apps/orrery-study/index.html` (`< 2 MiB`, zero external CDN fetches; gitignored and built on demand).
 
 ## Keyboard Accelerators
 - `1`–`6`: Switch topology (**Home Geography**, **Lines of Code**, **Code Maturity**, **Import Clusters**, **Directory Anatomy**, **Component Architecture**)

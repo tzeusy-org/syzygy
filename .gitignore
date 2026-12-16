@@ -26,3 +26,6 @@ coverage/
 
 # bv (beads viewer) local config and caches
 .bv/
+
+# Generated offline Orrery HTML bundle (built on demand via apps/orrery-study/build-study.mjs)
+apps/orrery-study/index.html
