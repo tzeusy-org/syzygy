@@ -44,11 +44,11 @@ defining its identifiers renders an empty table rather than a stale one.
 
 | Identifier | Title, as the corpus marks it | Defined at |
 |---|---|---|
-| `SEC-1` | Authenticated by default | `.syzygy/governance/doctrine/security.md`:17 |
-| `SEC-2` | Portfolio data leaves owner-controlled infrastructure only for a declared provider | `.syzygy/governance/doctrine/security.md`:51 |
-| `SEC-3` | Observed code is untrusted, everywhere | `.syzygy/governance/doctrine/security.md`:97 |
-| `SEC-4` | Writes are consented, attributed, and revertable | `.syzygy/governance/doctrine/security.md`:150 |
-| `SEC-5` | Secrets are never indexed | `.syzygy/governance/doctrine/security.md`:172 |
+| `SEC-1` | Authenticated by default | `.syzygy/governance/doctrine/security.md`:18 |
+| `SEC-2` | Portfolio data leaves owner-controlled infrastructure only for a declared provider | `.syzygy/governance/doctrine/security.md`:74 |
+| `SEC-3` | Observed code is untrusted, everywhere | `.syzygy/governance/doctrine/security.md`:146 |
+| `SEC-4` | Writes are consented, attributed, and revertable | `.syzygy/governance/doctrine/security.md`:199 |
+| `SEC-5` | Secrets are never indexed | `.syzygy/governance/doctrine/security.md`:221 |
 
 ## Craft-and-care policy — `CC`
 
@@ -94,11 +94,11 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `CC-REV-7` | Identifiers are stable; retire, never renumber | `.syzygy/governance/policies/craft-and-care/review-and-documentation.md`:178 |
 | `CC-REV-8` | Documents are abstraction trees, with diagrams where structure beats prose | `.syzygy/governance/policies/craft-and-care/review-and-documentation.md`:190 |
 | `CC-SEC-1` | Default-deny is the born state of every surface | `.syzygy/governance/policies/craft-and-care/security-and-secrets.md`:29 |
-| `CC-SEC-2` | Egress is checked in code, at every path | `.syzygy/governance/policies/craft-and-care/security-and-secrets.md`:47 |
-| `CC-SEC-3` | Observed code runs only in a sandbox, or by the owner's choice | `.syzygy/governance/policies/craft-and-care/security-and-secrets.md`:78 |
-| `CC-SEC-4` | Writes are attributed, atomic, revertable; consented outside the owner's repositories | `.syzygy/governance/policies/craft-and-care/security-and-secrets.md`:111 |
-| `CC-SEC-5` | Secrets fail closed at every boundary | `.syzygy/governance/policies/craft-and-care/security-and-secrets.md`:132 |
-| `CC-SEC-6` | Provenance retains hashes, never secret-bearing bodies | `.syzygy/governance/policies/craft-and-care/security-and-secrets.md`:159 |
+| `CC-SEC-2` | Egress is checked in code, at every path | `.syzygy/governance/policies/craft-and-care/security-and-secrets.md`:56 |
+| `CC-SEC-3` | Observed code runs only in a sandbox, or by the owner's choice | `.syzygy/governance/policies/craft-and-care/security-and-secrets.md`:95 |
+| `CC-SEC-4` | Writes are attributed, atomic, revertable; consented outside the owner's repositories | `.syzygy/governance/policies/craft-and-care/security-and-secrets.md`:128 |
+| `CC-SEC-5` | Secrets fail closed at every boundary | `.syzygy/governance/policies/craft-and-care/security-and-secrets.md`:149 |
+| `CC-SEC-6` | Provenance retains hashes, never secret-bearing bodies | `.syzygy/governance/policies/craft-and-care/security-and-secrets.md`:176 |
 | `CC-TEST-1` | Every defect fix ships a reproducing test; exceptions are rare and recorded | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:15 |
 | `CC-TEST-2` | Gate claims require retained, resolvable gate artifacts | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:31 |
 | `CC-TEST-3` | Determinism is verified, not assumed | `.syzygy/governance/policies/craft-and-care/testing-and-verification.md`:83 |
@@ -333,33 +333,33 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `RFC4-28` | The invariant | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:206 |
 | `RFC4-29` | The enrichment roadmap, named but never required | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:220 |
 | `RFC4-30` | — | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:246 |
-| `RFC5-1` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:93 |
-| `RFC5-2` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:114 |
-| `RFC5-3` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:126 |
-| `RFC5-4` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:161 |
-| `RFC5-5` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:200 |
-| `RFC5-6` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:228 |
-| `RFC5-7` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:253 |
-| `RFC5-8` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:269 |
-| `RFC5-9` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:285 |
-| `RFC5-10` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:293 |
-| `RFC5-11` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:300 |
-| `RFC5-12` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md`:105 |
-| `RFC5-13` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md`:127 |
-| `RFC5-14` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md`:149 |
-| `RFC5-15` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md`:215 |
-| `RFC5-16` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md`:263 |
-| `RFC5-17` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md`:311 |
+| `RFC5-1` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:105 |
+| `RFC5-2` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:126 |
+| `RFC5-3` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:138 |
+| `RFC5-4` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:182 |
+| `RFC5-5` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:221 |
+| `RFC5-6` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:249 |
+| `RFC5-7` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:274 |
+| `RFC5-8` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:290 |
+| `RFC5-9` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:312 |
+| `RFC5-10` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:321 |
+| `RFC5-11` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:329 |
+| `RFC5-12` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md`:112 |
+| `RFC5-13` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md`:134 |
+| `RFC5-14` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md`:156 |
+| `RFC5-15` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md`:223 |
+| `RFC5-16` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md`:286 |
+| `RFC5-17` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/consent-egress-secrets.md`:334 |
 | `RFC5-18` | The gate | `.syzygy/governance/contracts/rfcs/RFC-0005/execution-profiles.md`:91 |
 | `RFC5-19` | The trust distinction | `.syzygy/governance/contracts/rfcs/RFC-0005/execution-profiles.md`:130 |
 | `RFC5-20` | Profile contents | `.syzygy/governance/contracts/rfcs/RFC-0005/execution-profiles.md`:165 |
 | `RFC5-21` | Isolation mechanism classes | `.syzygy/governance/contracts/rfcs/RFC-0005/execution-profiles.md`:192 |
 | `RFC5-22` | Destructive-operation gates | `.syzygy/governance/contracts/rfcs/RFC-0005/execution-profiles.md`:227 |
 | `RFC5-23` | Profile lifecycle | `.syzygy/governance/contracts/rfcs/RFC-0005/execution-profiles.md`:242 |
-| `RFC5-24` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:355 |
-| `RFC5-25` | Every authenticated act is attributable | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:384 |
-| `RFC5-26` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:430 |
-| `RFC5-27` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:441 |
+| `RFC5-24` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:384 |
+| `RFC5-25` | Every authenticated act is attributable | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:413 |
+| `RFC5-26` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:459 |
+| `RFC5-27` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:470 |
 | `RFC6-1` | One selection identity space | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:108 |
 | `RFC6-2` | Everything selectable, one way | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:120 |
 | `RFC6-3` | Cross-surface synchronization | `.syzygy/governance/contracts/rfcs/RFC-0006-cross-surface-selection-query-drawer.md`:135 |
