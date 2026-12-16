@@ -468,9 +468,25 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .data-table tr.pinned-row td { border-top: 2px solid var(--pin); border-bottom: 2px solid var(--pin); font-weight: 600; }
 .mono { font-family: var(--mono); font-size: 11.5px; }
 
-/* Right Inspector Drawer */
+/* Right Inspector Drawer & Draggable Left Splitter */
+.drawer-resizer {
+  flex: 0 0 7px; width: 7px; cursor: col-resize; background: transparent;
+  position: relative; z-index: 15; touch-action: none; user-select: none;
+  margin-left: -3px; margin-right: -4px;
+}
+.drawer-resizer::after {
+  content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 3px; height: 36px; border-radius: 999px;
+  background: var(--border); opacity: 0.55; transition: opacity 120ms ease, background 120ms ease, height 120ms ease;
+}
+.drawer-resizer:hover::after,
+.drawer-resizer:focus-visible::after,
+.drawer-resizer.dragging::after {
+  opacity: 1; background: var(--accent); height: 56px;
+}
+.drawer-resizer.collapsed { display: none; }
 .drawer {
-  width: 380px; max-width: 44vw; min-width: 310px; background: var(--surface);
+  width: 380px; max-width: 75vw; min-width: 260px; flex: 0 0 auto; background: var(--surface);
   border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; z-index: 14;
 }
 .drawer.collapsed { display: none; }
@@ -641,8 +657,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .topbar { padding: 6px 8px; gap: 5px; }
   .context-strip { padding: 5px 8px; font-size: 11px; }
   .workspace { flex-direction: column; }
+  .drawer-resizer { display: none !important; }
   .drawer {
-    width: 100%; max-width: 100%; min-width: 0; height: 42vh; border-left: 0; border-top: 1px solid var(--border);
+    width: 100% !important; max-width: 100%; min-width: 0; height: 42vh; border-left: 0; border-top: 1px solid var(--border);
   }
   /* RFC9-49: NEVER hide 3D epistemic legend on narrow viewports (device-improvised carrier stripping forbidden); render compactly instead. */
   .stage-bottom-left { max-width: calc(100% - 16px); left: 8px; bottom: 8px; }

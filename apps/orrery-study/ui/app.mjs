@@ -175,9 +175,11 @@ class OrreryStudyApp {
   legendMiniEl;
   storyTransportEl;
   cameraBarEl;
+  drawerResizerEl;
   drawerEl;
   drawerTabsEl;
   drawerBodyEl;
+  drawerWidthPx = 380;
   toastEl;
   timelapseBarEl;
   liveRegionEl;
@@ -449,6 +451,7 @@ class OrreryStudyApp {
             <div class="table-stage" id="stage-table" style="display:none;"></div>
             <div class="toast" id="toast" style="display:none;" role="status"></div>
           </main>
+          <div class="drawer-resizer collapsed" id="drawer-resizer" role="separator" aria-orientation="vertical" aria-label="Drag to resize side panel" title="Drag to resize panel (double-click to reset)" tabindex="0"></div>
           <aside class="drawer" id="drawer" aria-label="Inspector and stories">
             <div class="drawer-tabs" id="drawer-tabs" role="tablist"></div>
             <div class="drawer-body" id="drawer-body"></div>
@@ -467,9 +470,11 @@ class OrreryStudyApp {
     this.cameraBarEl = this.root.querySelector("#camera-bar");
     this.legendMiniEl = this.root.querySelector("#legend-mini");
     this.storyTransportEl = this.root.querySelector("#story-transport");
+    this.drawerResizerEl = this.root.querySelector("#drawer-resizer");
     this.drawerEl = this.root.querySelector("#drawer");
     this.drawerTabsEl = this.root.querySelector("#drawer-tabs");
     this.drawerBodyEl = this.root.querySelector("#drawer-body");
+    this.bindDrawerResizer();
     this.toastEl = this.root.querySelector("#toast");
     this.toastEl.addEventListener("mouseenter", () => {
       window.clearTimeout(this.toastTimer);
@@ -2914,9 +2919,95 @@ class OrreryStudyApp {
       });
     });
   }
+  bindDrawerResizer() {
+    if (!this.drawerResizerEl || !this.drawerEl) return;
+    try {
+      const saved = Number(window.localStorage?.getItem("orrery.drawerWidthPx"));
+      if (Number.isFinite(saved) && saved >= 260 && saved <= 1200) {
+        this.drawerWidthPx = saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    const applyWidth = (rawPx) => {
+      const maxPx = Math.max(380, Math.round(window.innerWidth * 0.72));
+      const next = Math.max(260, Math.min(maxPx, Math.round(rawPx)));
+      this.drawerWidthPx = next;
+      this.drawerEl.style.width = `${next}px`;
+      this.drawerResizerEl.setAttribute("aria-valuenow", String(next));
+      try {
+        window.localStorage?.setItem("orrery.drawerWidthPx", String(next));
+      } catch {
+        // ignore storage errors
+      }
+      if (this.renderer && typeof this.renderer.resize === "function") {
+        this.renderer.resize();
+        this.drawCanvas();
+      }
+    };
+    this.drawerEl.style.width = `${this.drawerWidthPx}px`;
+    let dragging = false;
+    let startX = 0;
+    let startWidth = this.drawerWidthPx;
+    this.drawerResizerEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || window.innerWidth <= 900) return;
+      dragging = true;
+      startX = e.clientX;
+      startWidth = this.drawerEl.getBoundingClientRect().width || this.drawerWidthPx;
+      this.drawerResizerEl.classList.add("dragging");
+      document.body.style.cursor = "col-resize";
+      document.body.style.userSelect = "none";
+      try {
+        this.drawerResizerEl.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      e.preventDefault();
+    });
+    this.drawerResizerEl.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dx = startX - e.clientX;
+      applyWidth(startWidth + dx);
+    });
+    const finishDrag = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      this.drawerResizerEl.classList.remove("dragging");
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      if (e && typeof e.pointerId === "number") {
+        try {
+          this.drawerResizerEl.releasePointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+      }
+    };
+    this.drawerResizerEl.addEventListener("pointerup", finishDrag);
+    this.drawerResizerEl.addEventListener("pointercancel", finishDrag);
+    this.drawerResizerEl.addEventListener("dblclick", () => applyWidth(380));
+    this.drawerResizerEl.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        applyWidth(this.drawerWidthPx + 24);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        applyWidth(this.drawerWidthPx - 24);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        applyWidth(380);
+      }
+    });
+  }
   renderDrawer() {
     this.drawerEl.className = this.drawerOpen ? "drawer" : "drawer collapsed";
+    if (this.drawerResizerEl) {
+      this.drawerResizerEl.className = this.drawerOpen ? "drawer-resizer" : "drawer-resizer collapsed";
+    }
     if (!this.drawerOpen) return;
+    if (this.drawerWidthPx) {
+      this.drawerEl.style.width = `${this.drawerWidthPx}px`;
+    }
     const tabs = [
       { id: "inspect", label: "Inspect (I)" },
       { id: "stories", label: `Stories (G)${this.activeStory ? " \xB7 1" : ""}` },

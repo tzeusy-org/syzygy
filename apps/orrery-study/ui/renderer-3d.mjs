@@ -265,6 +265,10 @@ function makeRoadStripeTexture(darkTheme) {
   return tex;
 }
 
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
 function parseColorSafe(hex, fallback) {
   try {
     if (typeof hex === 'string' && hex.trim()) {
@@ -301,6 +305,260 @@ function clearGroup(group, sharedGeos, sharedTexs) {
   group.clear();
 }
 
+/**
+ * Builds a connected planar street graph from `projection.roads` so every
+ * diorama vehicle and story ground courier drives strictly along road asphalt
+ * (never cutting through buildings or district plinths).
+ */
+function buildRoadGraph(roads) {
+  const list = Array.isArray(roads) ? roads : [];
+  const arterials = list.filter((r) => r && r.kind === 'arterial' && Number(r.width) >= 0.1 && Number(r.depth) >= 0.1);
+  const source = arterials.length >= 2 ? arterials : list.filter((r) => r && Number(r.width) >= 0.1 && Number(r.depth) >= 0.1);
+  const segments = source.map((r, idx) => {
+    const rw = Number(r.width);
+    const rd = Number(r.depth);
+    const horizontal = rw >= rd;
+    return horizontal
+      ? { idx, horizontal: true, axis: r.z + rd / 2, min: r.x, max: r.x + rw, halfW: rd / 2 }
+      : { idx, horizontal: false, axis: r.x + rw / 2, min: r.z, max: r.z + rd, halfW: rw / 2 };
+  });
+
+  const nodes = [];
+  const nodeKeyToId = new Map();
+  const getOrAddNode = (x, z) => {
+    const kx = Math.round(x * 10);
+    const kz = Math.round(z * 10);
+    const key = `${kx},${kz}`;
+    const existing = nodeKeyToId.get(key);
+    if (existing !== undefined) return existing;
+    const id = nodes.length;
+    nodes.push({ id, x, z });
+    nodeKeyToId.set(key, id);
+    return id;
+  };
+
+  // Track which intersection nodes lie on each road segment
+  const segNodeSets = segments.map(() => new Set());
+  const horiz = segments.filter((s) => s.horizontal);
+  const vert = segments.filter((s) => !s.horizontal);
+
+  // T-junction tolerance covers arterial inset/gap to adjacent ring/avenue centerlines
+  for (const h of horiz) {
+    for (const v of vert) {
+      const tolH = Math.max(2.2, v.halfW * 2 + 0.6);
+      const tolV = Math.max(2.2, h.halfW * 2 + 0.6);
+      if (v.axis >= h.min - tolH && v.axis <= h.max + tolH && h.axis >= v.min - tolV && h.axis <= v.max + tolV) {
+        const nid = getOrAddNode(v.axis, h.axis);
+        segNodeSets[h.idx].add(nid);
+        segNodeSets[v.idx].add(nid);
+      }
+    }
+  }
+
+  const adj = nodes.map(() => []);
+  const segSortedNodes = segments.map((seg, idx) => {
+    const ids = [...segNodeSets[idx]];
+    ids.sort((a, b) => (seg.horizontal ? nodes[a].x - nodes[b].x : nodes[a].z - nodes[b].z));
+    for (let i = 1; i < ids.length; i += 1) {
+      const u = ids[i - 1];
+      const v = ids[i];
+      const dist = Math.hypot(nodes[v].x - nodes[u].x, nodes[v].z - nodes[u].z);
+      if (dist > 0.01) {
+        adj[u].push({ to: v, w: dist, segIdx: idx });
+        adj[v].push({ to: u, w: dist, segIdx: idx });
+      }
+    }
+    return ids;
+  });
+
+  // Compute connected span along each road segment so snapped curb points always lie on connected asphalt
+  const segConnectedSpans = segments.map((seg, idx) => {
+    const ids = segSortedNodes[idx];
+    if (ids.length < 2) return null;
+    const first = nodes[ids[0]];
+    const last = nodes[ids[ids.length - 1]];
+    return seg.horizontal ? { lo: first.x, hi: last.x } : { lo: first.z, hi: last.z };
+  });
+
+  return { segments, nodes, adj, segSortedNodes, segConnectedSpans };
+}
+
+function snapPointToRoadGraph(graph, wx, wz) {
+  if (!graph || graph.nodes.length < 2) return null;
+  let best = null;
+  for (let i = 0; i < graph.segments.length; i += 1) {
+    const span = graph.segConnectedSpans[i];
+    if (!span) continue;
+    const seg = graph.segments[i];
+    const px = seg.horizontal ? clamp(wx, span.lo, span.hi) : seg.axis;
+    const pz = seg.horizontal ? seg.axis : clamp(wz, span.lo, span.hi);
+    const d2 = (px - wx) * (px - wx) + (pz - wz) * (pz - wz);
+    if (!best || d2 < best.d2) {
+      best = { segIdx: i, x: px, z: pz, coord: seg.horizontal ? px : pz, d2 };
+    }
+  }
+  return best;
+}
+
+function findBracketingNodes(graph, snap) {
+  const seg = graph.segments[snap.segIdx];
+  const ids = graph.segSortedNodes[snap.segIdx];
+  if (!ids || ids.length === 0) return [];
+  let prev = ids[0];
+  let next = ids[ids.length - 1];
+  for (const nid of ids) {
+    const c = seg.horizontal ? graph.nodes[nid].x : graph.nodes[nid].z;
+    if (c <= snap.coord + 1e-4) prev = nid;
+    if (c >= snap.coord - 1e-4) {
+      next = nid;
+      break;
+    }
+  }
+  return prev === next ? [prev] : [prev, next];
+}
+
+function routeOnRoadGraph(graph, fromX, fromZ, toX, toZ, y, laneOffset = 0.42) {
+  const s = snapPointToRoadGraph(graph, fromX, fromZ);
+  const e = snapPointToRoadGraph(graph, toX, toZ);
+  if (!s || !e) return null;
+
+  const baseCount = graph.nodes.length;
+  const startId = baseCount;
+  const endId = baseCount + 1;
+  const totalNodes = baseCount + 2;
+
+  const extraEdges = new Map();
+  const addExtra = (u, v, w) => {
+    if (!extraEdges.has(u)) extraEdges.set(u, []);
+    extraEdges.get(u).push({ to: v, w });
+  };
+
+  for (const nid of findBracketingNodes(graph, s)) {
+    const n = graph.nodes[nid];
+    const d = Math.hypot(n.x - s.x, n.z - s.z);
+    addExtra(startId, nid, d);
+    addExtra(nid, startId, d);
+  }
+  for (const nid of findBracketingNodes(graph, e)) {
+    const n = graph.nodes[nid];
+    const d = Math.hypot(n.x - e.x, n.z - e.z);
+    addExtra(nid, endId, d);
+    addExtra(endId, nid, d);
+  }
+  if (s.segIdx === e.segIdx) {
+    const d = Math.hypot(e.x - s.x, e.z - s.z);
+    addExtra(startId, endId, d);
+  }
+
+  // Dijkstra on the compact street graph (~20-80 nodes)
+  const dist = new Float64Array(totalNodes).fill(Infinity);
+  const prev = new Int32Array(totalNodes).fill(-1);
+  const visited = new Uint8Array(totalNodes);
+  dist[startId] = 0;
+
+  for (let step = 0; step < totalNodes; step += 1) {
+    let u = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < totalNodes; i += 1) {
+      if (!visited[i] && dist[i] < bestD) {
+        bestD = dist[i];
+        u = i;
+      }
+    }
+    if (u === -1 || u === endId) break;
+    visited[u] = 1;
+
+    if (u < baseCount) {
+      for (const edge of graph.adj[u]) {
+        const nd = bestD + edge.w;
+        if (nd < dist[edge.to]) {
+          dist[edge.to] = nd;
+          prev[edge.to] = u;
+        }
+      }
+    }
+    const ex = extraEdges.get(u);
+    if (ex) {
+      for (const edge of ex) {
+        const nd = bestD + edge.w;
+        if (nd < dist[edge.to]) {
+          dist[edge.to] = nd;
+          prev[edge.to] = u;
+        }
+      }
+    }
+  }
+
+  if (!Number.isFinite(dist[endId]) || dist[endId] < 0.8) return null;
+
+  // Reconstruct centerline path and simplify collinear waypoints
+  const rawPts = [];
+  for (let cur = endId; cur !== -1; cur = prev[cur]) {
+    if (cur === startId) rawPts.push({ x: s.x, z: s.z });
+    else if (cur === endId) rawPts.push({ x: e.x, z: e.z });
+    else rawPts.push({ x: graph.nodes[cur].x, z: graph.nodes[cur].z });
+  }
+  rawPts.reverse();
+
+  const clean = [];
+  for (const pt of rawPts) {
+    const prevPt = clean[clean.length - 1];
+    if (prevPt && Math.hypot(pt.x - prevPt.x, pt.z - prevPt.z) < 0.05) continue;
+    clean.push(pt);
+  }
+  const simplified = [];
+  for (let i = 0; i < clean.length; i += 1) {
+    if (i > 0 && i < clean.length - 1) {
+      const a = simplified[simplified.length - 1];
+      const b = clean[i];
+      const c = clean[i + 1];
+      const cross = Math.abs((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x));
+      if (cross < 0.05) continue;
+    }
+    simplified.push(clean[i]);
+  }
+  if (simplified.length < 2) return null;
+
+  // Offset into right-hand driving lane (`(-dz, dx)` in X-right/Z-down coords)
+  const segDirs = [];
+  for (let i = 0; i < simplified.length - 1; i += 1) {
+    const dx = simplified[i + 1].x - simplified[i].x;
+    const dz = simplified[i + 1].z - simplified[i].z;
+    const len = Math.hypot(dx, dz) || 1;
+    segDirs.push({ nx: -dz / len, nz: dx / len });
+  }
+
+  const points = simplified.map((pt, i) => {
+    let ox = 0;
+    let oz = 0;
+    if (i === 0) {
+      ox = segDirs[0].nx * laneOffset;
+      oz = segDirs[0].nz * laneOffset;
+    } else if (i === simplified.length - 1) {
+      const last = segDirs[segDirs.length - 1];
+      ox = last.nx * laneOffset;
+      oz = last.nz * laneOffset;
+    } else {
+      const n1 = segDirs[i - 1];
+      const n2 = segDirs[i];
+      // Exact orthogonal miter intersection keeps cars squarely inside the intersection box
+      ox = (n1.nx + n2.nx) * laneOffset;
+      oz = (n1.nz + n2.nz) * laneOffset;
+    }
+    return new THREE.Vector3(pt.x + ox, y, pt.z + oz);
+  });
+
+  const segLens = [];
+  let total = 0;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const l = points[i].distanceTo(points[i + 1]);
+    segLens.push(l);
+    total += l;
+  }
+  if (total < 0.8) return null;
+  return { points, segLens, total };
+}
+
 export class City3DRenderer {
   canvas;
   overlayCanvas = null;
@@ -333,6 +591,7 @@ export class City3DRenderer {
   lastSceneKey = '';
   lastTheme = '';
   livingCues = null;
+  roadGraph = null;
   sharedGeos = null;
   sharedTexs = null;
 
@@ -659,6 +918,7 @@ export class City3DRenderer {
       rMesh.receiveShadow = true;
       this.staticGroup.add(rMesh);
     }
+    this.roadGraph = buildRoadGraph(projection.roads || []);
 
     // Raised district plinths & sidewalks (Unknown gets explicit grey hatched pad)
     const hatchTex = darkTheme ? this.textures.hatchDark : this.textures.hatchLight;
@@ -1106,22 +1366,17 @@ export class City3DRenderer {
       }
     }
 
-    // Static Observed Dependency-Road Traffic Pulses (stripped in Schematic Mode, dimmed during active stories so story propagation leads the eye!)
+    // Static Observed Dependency-Road Traffic Pulses (routed strictly along the municipal road grid; stripped in Schematic Mode, dimmed during active stories)
     const storyActive = Boolean(activeStory && Array.isArray(activeStory.edges) && activeStory.edges.length > 0);
-    if (!schematicMode && cues.trafficRoutes.length > 0) {
+    if (!schematicMode && cues.trafficRoutes.length > 0 && this.roadGraph) {
       const vehicleColors = [0x3b82f6, 0x0ea5e9, 0x6366f1, 0x14b8a6, 0xf59e0b];
       for (let i = 0; i < cues.trafficRoutes.length; i += 1) {
         const route = cues.trafficRoutes[i];
         const fromPos = buildingPositions.get(route.fromId);
         const toPos = buildingPositions.get(route.toId);
         if (!fromPos || !toPos) continue;
-        // Orthogonal L-shaped road path between buildings
-        const p0 = new THREE.Vector3(fromPos.x, 0.24, fromPos.z);
-        const mid = new THREE.Vector3(toPos.x, 0.24, fromPos.z);
-        const p1 = new THREE.Vector3(toPos.x, 0.24, toPos.z);
-        const seg1 = p0.distanceTo(mid);
-        const seg2 = mid.distanceTo(p1);
-        if (seg1 + seg2 < 0.8) continue;
+        const path = routeOnRoadGraph(this.roadGraph, fromPos.x, fromPos.z, toPos.x, toPos.z, 0.24, 0.42);
+        if (!path) continue;
 
         const carMat = new THREE.MeshStandardMaterial({
           color: vehicleColors[i % vehicleColors.length],
@@ -1136,12 +1391,9 @@ export class City3DRenderer {
         this.trafficGroup.add(car);
         this.trafficVehicles.push({
           mesh: car,
-          p0,
-          mid,
-          p1,
-          seg1,
-          seg2,
-          total: seg1 + seg2,
+          points: path.points,
+          segLens: path.segLens,
+          total: path.total,
           speed: 2.2 + (i % 4) * 0.45,
           phase: hashSeed(route.edgeId),
         });
@@ -1196,13 +1448,11 @@ export class City3DRenderer {
             speed: isCurrentHop ? 0.52 : 0.32,
           });
 
-          // Ground road-lane story courier: box vehicle for Observed static edges, distinct octahedron for Inferred hops (RFC9-48 non-color carrier!)
-          const gp0 = new THREE.Vector3(fromPos.x, 0.28, fromPos.z);
-          const gmid = new THREE.Vector3(toPos.x, 0.28, fromPos.z);
-          const gp1 = new THREE.Vector3(toPos.x, 0.28, toPos.z);
-          const gseg1 = gp0.distanceTo(gmid);
-          const gseg2 = gmid.distanceTo(gp1);
-          if (gseg1 + gseg2 >= 0.6) {
+          // Ground road-lane story courier routed strictly along the street network (box vehicle for Observed static edges, distinct octahedron for Inferred hops; RFC9-48)
+          const gPath = this.roadGraph
+            ? routeOnRoadGraph(this.roadGraph, fromPos.x, fromPos.z, toPos.x, toPos.z, 0.28, 0.42)
+            : null;
+          if (gPath) {
             const courier = new THREE.Mesh(
               isObserved ? this.carGeo : this.packetGeo,
               new THREE.MeshStandardMaterial({
@@ -1216,12 +1466,9 @@ export class City3DRenderer {
             this.trafficGroup.add(courier);
             this.trafficVehicles.push({
               mesh: courier,
-              p0: gp0,
-              mid: gmid,
-              p1: gp1,
-              seg1: gseg1,
-              seg2: gseg2,
-              total: gseg1 + gseg2,
+              points: gPath.points,
+              segLens: gPath.segLens,
+              total: gPath.total,
               speed: isCurrentHop ? 5.2 : 3.4,
               phase: (ei * 0.31) % 1,
             });
@@ -1339,18 +1586,23 @@ export class City3DRenderer {
       c.pivot.rotation.y = c.baseAngle + Math.sin(this.elapsedSec * c.speed) * 0.65;
     }
 
-    // Advance tiny low-poly traffic vehicles along orthogonal static dependency roads
+    // Advance tiny low-poly traffic vehicles along municipal road polylines
     for (const v of this.trafficVehicles) {
-      const dist = ((v.phase * v.total + this.elapsedSec * v.speed) % v.total + v.total) % v.total;
-      if (dist <= v.seg1 && v.seg1 > 0.001) {
-        const f = dist / v.seg1;
-        v.mesh.position.lerpVectors(v.p0, v.mid, f);
-        v.mesh.rotation.y = -Math.atan2(v.mid.z - v.p0.z, v.mid.x - v.p0.x);
-      } else {
-        const f = v.seg2 > 0.001 ? (dist - v.seg1) / v.seg2 : 0;
-        v.mesh.position.lerpVectors(v.mid, v.p1, f);
-        v.mesh.rotation.y = -Math.atan2(v.p1.z - v.mid.z, v.p1.x - v.mid.x);
+      let rem = ((v.phase * v.total + this.elapsedSec * v.speed) % v.total + v.total) % v.total;
+      let segIdx = v.segLens.length - 1;
+      for (let i = 0; i < v.segLens.length; i += 1) {
+        if (rem <= v.segLens[i] || i === v.segLens.length - 1) {
+          segIdx = i;
+          break;
+        }
+        rem -= v.segLens[i];
       }
+      const a = v.points[segIdx];
+      const b = v.points[segIdx + 1];
+      const len = v.segLens[segIdx];
+      const f = len > 0.001 ? clamp(rem / len, 0, 1) : 0;
+      v.mesh.position.lerpVectors(a, b, f);
+      v.mesh.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
     }
 
     // Advance active story packets along elevated Bezier arcs
