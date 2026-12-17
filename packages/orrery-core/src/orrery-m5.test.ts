@@ -262,4 +262,37 @@ describe('REQ-orrery-map-surface-017: Deterministic timelapse milestones and Str
       expect(route.toDistrictId).not.toBe(unmapped!.id);
     }
   });
+
+  it('preserves exact building (x, z) coordinates across all 5 metric lenses (Arch, LOC, Maturity, Verify, Coupling) while varying height/color channels', () => {
+    const snap = makeFixtureSnapshot();
+    const lenses = ['architecture', 'loc', 'maturity', 'verification', 'coupling'] as const;
+    const base = projectCity(snap, { viewId: 'home-capability', lensId: 'architecture' });
+    const baseCoords = new Map(base.buildings.map((b) => [b.id, { x: b.x, z: b.z, districtId: b.districtId }]));
+
+    expect(requireRegisteredChannel('color:coupling-heatmap').adoptionRef).toBe('RFC-0009/A-524');
+
+    const distinctColorChannels = new Set<string>();
+    for (const lens of lenses) {
+      const p = projectCity(snap, { viewId: 'home-capability', lensId: lens });
+      expect(p.isHomeGeography).toBe(true);
+      expect(p.lensId).toBe(lens);
+      expect(p.buildings.length).toBe(base.buildings.length);
+      for (const b of p.buildings) {
+        expect({ x: b.x, z: b.z, districtId: b.districtId }).toEqual(baseCoords.get(b.id));
+      }
+      const colorEntry = p.legend.entries.find((e) => e.channel === 'color');
+      expect(colorEntry).toBeDefined();
+      distinctColorChannels.add(colorEntry!.id);
+    }
+    expect(distinctColorChannels.size).toBe(5);
+
+    // Explicit metric lenses also compose cleanly on alternate clustering topologies without changing coordinates
+    const dirArch = projectCity(snap, { viewId: 'directory-anatomy', lensId: 'architecture' });
+    const dirCoupling = projectCity(snap, { viewId: 'directory-anatomy', lensId: 'coupling' });
+    expect(dirCoupling.isHomeGeography).toBe(false);
+    expect(dirCoupling.lensId).toBe('coupling');
+    expect(dirCoupling.buildings.map((b) => [b.id, b.x, b.z])).toEqual(
+      dirArch.buildings.map((b) => [b.id, b.x, b.z]),
+    );
+  });
 });

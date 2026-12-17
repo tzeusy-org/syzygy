@@ -157,9 +157,9 @@ const DARK_PALETTE = {
   diffDeleted: 0xf87171,
   selectGold: 0x60a5fa,
   hoverCyan: 0x38bdf8,
-  sunColor: 0xdbeafe,
-  hemiSky: 0x64748b,
-  hemiGround: 0x1e293b,
+  sunColor: 0xe2ecff,
+  hemiSky: 0x94a3b8,
+  hemiGround: 0x334155,
 };
 
 function lerp(a, b, t) {
@@ -224,9 +224,9 @@ function makeHatchTexture(darkTheme) {
   c.height = 64;
   const ctx = c.getContext('2d');
   if (!ctx) return null;
-  ctx.fillStyle = darkTheme ? '#333b46' : '#c2c7ce';
+  ctx.fillStyle = darkTheme ? '#475569' : '#c2c7ce';
   ctx.fillRect(0, 0, 64, 64);
-  ctx.strokeStyle = darkTheme ? '#4b5563' : '#9aa2ad';
+  ctx.strokeStyle = darkTheme ? '#64748b' : '#9aa2ad';
   ctx.lineWidth = 6;
   for (let i = -64; i < 128; i += 16) {
     ctx.beginPath();
@@ -1133,7 +1133,8 @@ export class City3DRenderer {
 
       let baseCol = parseColorSafe(b.color, darkTheme ? 0x64748b : 0x7c8ea0);
       if (isUnknown) {
-        baseCol = new THREE.Color(darkTheme ? 0x6b7280 : 0x9aa3ae);
+        // Never multiply dark color × dark hatch texture (crushes luminance to near-black in dark mode)
+        baseCol = new THREE.Color(darkTheme ? 0xe2e8f0 : 0xf1f5f9);
       } else if (isSuperseded) {
         baseCol.lerp(new THREE.Color(0x7c8a9a), 0.28);
       }
@@ -1147,7 +1148,7 @@ export class City3DRenderer {
       const mat = new THREE.MeshStandardMaterial({
         color: baseCol,
         map: isUnknown ? hatchTex : useFacade ? (settled ? texLit : texDim) : null,
-        roughness: isUnknown ? 0.92 : b.resourceKind === 'doc' ? 0.75 : 0.62,
+        roughness: isUnknown ? 0.85 : b.resourceKind === 'doc' ? 0.75 : 0.62,
         metalness: b.resourceKind === 'code' ? 0.08 : 0.02,
         transparent: isDimmedByDiffFocus,
         opacity: isDimmedByDiffFocus ? 0.34 : 1.0,
@@ -1155,8 +1156,10 @@ export class City3DRenderer {
           ? new THREE.Color(palette.selectGold)
           : isHovered
             ? new THREE.Color(palette.hoverCyan)
-            : new THREE.Color(0x000000),
-        emissiveIntensity: isSelected ? 0.32 : isHovered ? 0.18 : 0,
+            : isUnknown && darkTheme
+              ? new THREE.Color(0x334155)
+              : new THREE.Color(0x000000),
+        emissiveIntensity: isSelected ? 0.32 : isHovered ? 0.18 : isUnknown && darkTheme ? 0.42 : 0,
       });
 
       // Base podium for larger code buildings in stylized mode
@@ -1187,8 +1190,20 @@ export class City3DRenderer {
       this.buildingsGroup.add(tower);
       this.pickables.push(tower);
 
-      // Architectural roof detail (tiered penthouse on tall code towers, sloped civic roof on docs)
+      // Subtle slate silhouette outline on Unknown towers in dark mode so individual parcels stay crisp
+      if (isUnknown && darkTheme && !isDimmedByDiffFocus) {
+        const outline = new THREE.LineSegments(
+          new THREE.EdgesGeometry(this.boxGeo),
+          new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.42 }),
+        );
+        outline.scale.set(w + 0.015, h + 0.015, d + 0.015);
+        outline.position.set(wx, baseY + h / 2, wz);
+        this.buildingsGroup.add(outline);
+      }
+
+      // Architectural roof detail tailored per active metric lens (while preserving exact building coordinates!)
       if (!schematicMode && !isUnknown) {
+        const activeLens = projection.lensId || 'architecture';
         if (b.resourceKind === 'doc' || b.resourceKind === 'spec') {
           const roof = new THREE.Mesh(
             this.roofPrismGeo,
@@ -1202,19 +1217,71 @@ export class City3DRenderer {
           roof.position.set(wx, baseY + h + 0.15, wz);
           roof.castShadow = true;
           this.buildingsGroup.add(roof);
-        } else if (b.resourceKind === 'code' && h > 2.2) {
-          const cap = new THREE.Mesh(
-            this.boxGeo,
-            new THREE.MeshStandardMaterial({
-              color: baseCol.clone().multiplyScalar(1.12),
-              roughness: 0.55,
-            }),
-          );
-          const capH = Math.min(0.42, h * 0.14);
-          cap.scale.set(w * 0.64, capH, d * 0.64);
-          cap.position.set(wx, baseY + h + capH / 2, wz);
-          cap.castShadow = true;
-          this.buildingsGroup.add(cap);
+        } else if (b.resourceKind === 'code') {
+          if (activeLens === 'coupling' && (b.importDegree ?? 0) >= 5) {
+            // Architectural relay mast + beacon on high-coupling hub modules
+            const mastH = Math.min(1.6, 0.55 + (b.importDegree ?? 5) * 0.08);
+            const mast = new THREE.Mesh(
+              this.cylGeo,
+              new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.55, roughness: 0.35 }),
+            );
+            mast.scale.set(0.75, mastH / 0.58, 0.75);
+            mast.position.set(wx, baseY + h + mastH / 2, wz);
+            this.buildingsGroup.add(mast);
+            const beacon = new THREE.Mesh(
+              this.sphereGeo,
+              new THREE.MeshStandardMaterial({
+                color: baseCol,
+                emissive: baseCol,
+                emissiveIntensity: 0.55,
+                roughness: 0.25,
+              }),
+            );
+            beacon.scale.setScalar(0.32);
+            beacon.position.set(wx, baseY + h + mastH + 0.12, wz);
+            this.buildingsGroup.add(beacon);
+          } else if (activeLens === 'loc' && (b.lineCount ?? 0) >= 400) {
+            // Stepped monolith spire on large files (>= 400 LOC)
+            const spireH = Math.min(1.1, 0.38 + ((b.lineCount ?? 400) / 1600) * 0.65);
+            const spire = new THREE.Mesh(
+              this.roofPrismGeo,
+              new THREE.MeshStandardMaterial({
+                color: baseCol.clone().multiplyScalar(1.18),
+                roughness: 0.45,
+                metalness: 0.18,
+              }),
+            );
+            spire.scale.set(w * 0.68, spireH, d * 0.68);
+            spire.rotation.y = Math.PI / 4;
+            spire.position.set(wx, baseY + h + spireH * 0.38, wz);
+            spire.castShadow = true;
+            this.buildingsGroup.add(spire);
+          } else if (activeLens === 'verification') {
+            // Crisp flat status cap on verified code towers
+            const vCap = new THREE.Mesh(
+              this.boxGeo,
+              new THREE.MeshStandardMaterial({
+                color: baseCol.clone().multiplyScalar(1.22),
+                roughness: 0.35,
+              }),
+            );
+            vCap.scale.set(w * 0.88, 0.18, d * 0.88);
+            vCap.position.set(wx, baseY + h + 0.09, wz);
+            this.buildingsGroup.add(vCap);
+          } else if (h > 2.2) {
+            const cap = new THREE.Mesh(
+              this.boxGeo,
+              new THREE.MeshStandardMaterial({
+                color: baseCol.clone().multiplyScalar(1.12),
+                roughness: 0.55,
+              }),
+            );
+            const capH = Math.min(0.42, h * 0.14);
+            cap.scale.set(w * 0.64, capH, d * 0.64);
+            cap.position.set(wx, baseY + h + capH / 2, wz);
+            cap.castShadow = true;
+            this.buildingsGroup.add(cap);
+          }
         }
       }
 
@@ -1980,7 +2047,7 @@ export class City3DRenderer {
     }
 
     const proj = state.projection;
-    const projKey = `${proj.projectionDigest ?? ''}:${proj.viewId}:${proj.evaluation?.snapshotRevision ?? ''}:${proj.districts.length}:${proj.roads?.length ?? 0}:${state.theme}`;
+    const projKey = `${proj.projectionDigest ?? ''}:${proj.viewId}:${proj.lensId ?? ''}:${proj.evaluation?.snapshotRevision ?? ''}:${proj.districts.length}:${proj.roads?.length ?? 0}:${state.theme}`;
     const staticRebuilt = projKey !== this.lastProjectionKey;
     if (staticRebuilt) {
       this.lastProjectionKey = projKey;

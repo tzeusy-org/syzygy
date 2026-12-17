@@ -24,7 +24,7 @@ node apps/orrery-study/build-study.mjs
 Produces `apps/orrery-study/dist/app.js`, `apps/orrery-study/dist/live.html`, and the generated standalone offline `apps/orrery-study/index.html` (`< 2 MiB`, zero external CDN fetches; gitignored and built on demand).
 
 ## Keyboard Accelerators
-- `1`–`6`: Switch topology (**Home Geography**, **Lines of Code**, **Code Maturity**, **Import Clusters**, **Directory Anatomy**, **Component Architecture**)
+- `1`–`5`: Switch **Metric Lens** in place without moving clusters (**Arch**, **LOC**, **Maturity**, **Verify**, **Coupling**); use the **Cluster** selector to switch spatial grouping (**Capabilities (Home)**, **Crates / Dirs**, **Import Clusters**, **Components**)
 - `H`: Return to Home Geography and restore Home camera
 - `S`: Toggle **Pure Data / Schematic Mode** (immediately strips greenery, churn cranes, and road traffic to zero ambient motion)
 - `T`: Toggle co-equal **3D ↔ Tabular** surface (`RFC9-46`)

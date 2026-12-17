@@ -226,6 +226,20 @@ function architectureColor(
   return { color: '#34789c', band: 'TypeScript / JS', unknown: false };
 }
 
+function couplingHeatmapColor(
+  degree: number,
+  file: OrrerySnapshotFile,
+  isUnknown: boolean,
+): { readonly color: string; readonly band: string; readonly unknown: boolean } {
+  if (file.resourceKind === 'vault') return { color: '#697a86', band: 'Collapsed Vaults', unknown: false };
+  if (isCivicKind(file.resourceKind)) return { color: '#9c8055', band: 'Docs / Specs / Ontologies', unknown: false };
+  if (isUnknown) return { color: '#6e747d', band: 'Unknown', unknown: true };
+  if (degree >= 10) return { color: '#bf5a46', band: 'Dense Hub (10+ edges)', unknown: false };
+  if (degree >= 5) return { color: '#c28d38', band: 'Hub (5–9 edges)', unknown: false };
+  if (degree >= 2) return { color: '#6973a6', band: 'Moderate (2–4 edges)', unknown: false };
+  return { color: '#387c94', band: 'Leaf (0–1 edges)', unknown: false };
+}
+
 function locHeatmapColor(file: OrrerySnapshotFile): { readonly color: string; readonly band: string; readonly unknown: boolean } {
   if (file.resourceKind === 'vault') return { color: '#697a86', band: 'Collapsed Vaults', unknown: false };
   if (isCivicKind(file.resourceKind)) return { color: '#a2814c', band: 'Docs / Specs / Ontologies', unknown: false };
@@ -2677,7 +2691,7 @@ export function computeViewTransition(
 
 export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions): CityProjection {
   const viewId: ViewId = options.viewId;
-  const lensId: HomeLensId | null = viewId === 'home-capability' ? (options.lensId ?? 'architecture') : null;
+  const lensId: HomeLensId | null = viewId === 'home-capability' ? (options.lensId ?? 'architecture') : (options.lensId ?? null);
   const includeDocs = options.includeDocs ?? true;
   const includeTests = options.includeTests ?? false;
   const includeVaults = options.includeVaults ?? true;
@@ -2688,7 +2702,7 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
     asOfInstant: snapshot.evaluation.asOfInstant,
   };
 
-  const channelSpec = resolveViewChannels(viewId, lensId ?? 'architecture', evalStamp);
+  const channelSpec = resolveViewChannels(viewId, lensId, evalStamp);
   const heightEntry = requireRegisteredChannel(channelSpec.heightChannelId);
   const colorEntry = requireRegisteredChannel(channelSpec.colorChannelId);
   const proximityEntry = requireRegisteredChannel(channelSpec.proximityChannelId);
@@ -2895,6 +2909,8 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         colorResult = locHeatmapColor(member.file);
       } else if (channelSpec.colorChannelId === 'color:maturity-heatmap') {
         colorResult = maturityHeatmapColor(member.file, snapshot.selfObservation);
+      } else if (channelSpec.colorChannelId === 'color:coupling-heatmap') {
+        colorResult = couplingHeatmapColor(degree, member.file, epistemicLabel === 'unknown');
       } else if (channelSpec.colorChannelId === 'color:crate-group') {
         if (isVault) {
           colorResult = { color: '#697a86', band: 'Collapsed Vaults', unknown: false };

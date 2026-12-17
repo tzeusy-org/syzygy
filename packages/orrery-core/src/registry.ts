@@ -182,6 +182,26 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
       { label: 'Docs / Vaults', color: '#9c8055' },
     ],
   },
+  'color:coupling-heatmap': {
+    id: 'color:coupling-heatmap',
+    channel: 'color',
+    title: 'Color — Import coupling heatmap',
+    sourceMetric: 'observed.staticImportGraph.inDegree + outDegree',
+    unit: '4-band coupling intensity + civic/vault + Unknown',
+    adoptionRef: 'RFC-0009/A-524',
+    legendSummary: 'Highlights architectural coupling hubs in place without moving buildings (leaf 0–1, moderate 2–4, hub 5–9, dense hub 10+).',
+    unknownBehavior: 'Unparsed or missing-evidence modules render neutral hatched slate (Unknown)',
+    freshnessBehavior: 'Bound to evaluation.snapshotRevision; static import graph only, never runtime calls',
+    evidencePath: 'evaluation.snapshotRevision -> static-import-graph',
+    paletteStops: [
+      { label: 'Leaf (0–1 edges)', color: '#387c94' },
+      { label: 'Moderate (2–4 edges)', color: '#6973a6' },
+      { label: 'Hub (5–9 edges)', color: '#c28d38' },
+      { label: 'Dense Hub (10+ edges)', color: '#bf5a46' },
+      { label: 'Docs / Vaults', color: '#9c8055' },
+      { label: 'Unknown', color: '#6e747d' },
+    ],
+  },
   'proximity:capability-home': {
     id: 'proximity:capability-home',
     channel: 'proximity',
@@ -391,9 +411,49 @@ export interface ViewChannelSpec {
   readonly proximityChannelId: string;
 }
 
+function resolveMetricLensChannels(lensId: HomeLensId): {
+  readonly label: string;
+  readonly heightChannelId: string;
+  readonly colorChannelId: string;
+} {
+  if (lensId === 'loc') {
+    return {
+      label: 'Lines of Code Lens',
+      heightChannelId: 'height:loc',
+      colorChannelId: 'color:loc-heatmap',
+    };
+  }
+  if (lensId === 'verification') {
+    return {
+      label: 'Verification Lens',
+      heightChannelId: 'height:verification-evidence',
+      colorChannelId: 'color:verification-status',
+    };
+  }
+  if (lensId === 'maturity') {
+    return {
+      label: 'Structural Maturity Lens',
+      heightChannelId: 'height:maturity-depth',
+      colorChannelId: 'color:maturity-heatmap',
+    };
+  }
+  if (lensId === 'coupling') {
+    return {
+      label: 'Import Coupling Lens',
+      heightChannelId: 'height:coupling-degree',
+      colorChannelId: 'color:coupling-heatmap',
+    };
+  }
+  return {
+    label: 'Architecture Lens',
+    heightChannelId: 'height:loc',
+    colorChannelId: 'color:architecture-role',
+  };
+}
+
 export function resolveViewChannels(
   viewId: ViewId,
-  lensId: HomeLensId = 'architecture',
+  lensId?: HomeLensId | null,
   evalStamp?: { readonly snapshotRevision: string; readonly asOfInstant: string },
 ): ViewChannelSpec {
   const stampSuffix = evalStamp
@@ -402,89 +462,78 @@ export function resolveViewChannels(
   const noStability = 'no append-stability across evaluations (RFC9-10) — press H to return to Home.';
 
   if (viewId === 'home-capability') {
-    if (lensId === 'verification') {
-      return {
-        viewId,
-        viewTitle: 'Home Geography (Capabilities · Verification Lens)',
-        isHomeGeography: true,
-        analyticalMarker: null,
-        heightChannelId: 'height:verification-evidence',
-        colorChannelId: 'color:verification-status',
-        proximityChannelId: 'proximity:capability-home',
-      };
-    }
-    if (lensId === 'maturity') {
-      return {
-        viewId,
-        viewTitle: 'Home Geography (Capabilities · Structural Maturity Lens)',
-        isHomeGeography: true,
-        analyticalMarker: null,
-        heightChannelId: 'height:maturity-depth',
-        colorChannelId: 'color:maturity-heatmap',
-        proximityChannelId: 'proximity:capability-home',
-      };
-    }
+    const metric = resolveMetricLensChannels(lensId ?? 'architecture');
     return {
       viewId,
-      viewTitle: 'Home Geography (Capabilities · Architecture Lens)',
+      viewTitle: `Home Geography (Capabilities · ${metric.label})`,
       isHomeGeography: true,
       analyticalMarker: null,
-      heightChannelId: 'height:loc',
-      colorChannelId: 'color:architecture-role',
+      heightChannelId: metric.heightChannelId,
+      colorChannelId: metric.colorChannelId,
       proximityChannelId: 'proximity:capability-home',
     };
   }
+
+  const metricOverride = lensId ? resolveMetricLensChannels(lensId) : null;
   if (viewId === 'lines-of-code') {
     return {
       viewId,
-      viewTitle: 'Analytical View — Lines of Code',
+      viewTitle: metricOverride ? `Analytical View — Lines of Code · ${metricOverride.label}` : 'Analytical View — Lines of Code',
       isHomeGeography: false,
       analyticalMarker: `Analytical plane (not Home Geography): lines-of-code size bands${stampSuffix}; ${noStability}`,
-      heightChannelId: 'height:loc',
-      colorChannelId: 'color:loc-heatmap',
+      heightChannelId: metricOverride?.heightChannelId ?? 'height:loc',
+      colorChannelId: metricOverride?.colorChannelId ?? 'color:loc-heatmap',
       proximityChannelId: 'proximity:loc-tiers',
     };
   }
   if (viewId === 'code-maturity') {
     return {
       viewId,
-      viewTitle: 'Analytical View — Structural Code Maturity',
+      viewTitle: metricOverride
+        ? `Analytical View — Structural Code Maturity · ${metricOverride.label}`
+        : 'Analytical View — Structural Code Maturity',
       isHomeGeography: false,
       analyticalMarker: `Analytical plane (not Home Geography): area-proportional maturity bands (static test linkage, not executed pass/fail)${stampSuffix}; ${noStability}`,
-      heightChannelId: 'height:maturity-depth',
-      colorChannelId: 'color:maturity-heatmap',
+      heightChannelId: metricOverride?.heightChannelId ?? 'height:maturity-depth',
+      colorChannelId: metricOverride?.colorChannelId ?? 'color:maturity-heatmap',
       proximityChannelId: 'proximity:maturity-bands',
     };
   }
   if (viewId === 'directory-anatomy') {
     return {
       viewId,
-      viewTitle: 'Analytical View — Physical Crate / Directory Anatomy',
+      viewTitle: metricOverride
+        ? `Cluster: Crates / Directories · ${metricOverride.label}`
+        : 'Analytical View — Physical Crate / Directory Anatomy',
       isHomeGeography: false,
       analyticalMarker: `Analytical plane (not Home Geography): physical directory/crate layout (moves on refactor)${stampSuffix}; ${noStability}`,
-      heightChannelId: 'height:loc',
-      colorChannelId: 'color:crate-group',
+      heightChannelId: metricOverride?.heightChannelId ?? 'height:loc',
+      colorChannelId: metricOverride?.colorChannelId ?? 'color:crate-group',
       proximityChannelId: 'proximity:directory-anatomy',
     };
   }
   if (viewId === 'component-architecture') {
     return {
       viewId,
-      viewTitle: 'Analytical View — Component / Architecture Multi-Capability Plane',
+      viewTitle: metricOverride
+        ? `Cluster: Component Architecture · ${metricOverride.label}`
+        : 'Analytical View — Component / Architecture Multi-Capability Plane',
       isHomeGeography: false,
       analyticalMarker: `Analytical plane (not Home Geography): component/architecture view with full multi-capability edges (RFC9-19(a))${stampSuffix}; ${noStability}`,
-      heightChannelId: 'height:coupling-degree',
-      colorChannelId: 'color:architecture-role',
+      heightChannelId: metricOverride?.heightChannelId ?? 'height:coupling-degree',
+      colorChannelId: metricOverride?.colorChannelId ?? 'color:architecture-role',
       proximityChannelId: 'proximity:component-architecture',
     };
   }
   return {
     viewId: 'dependency-cluster',
-    viewTitle: 'Analytical View — Louvain Import Clusters',
+    viewTitle: metricOverride
+      ? `Cluster: Import Communities · ${metricOverride.label}`
+      : 'Analytical View — Louvain Import Clusters',
     isHomeGeography: false,
     analyticalMarker: `Analytical plane (not Home Geography): deterministic Louvain import clusters${stampSuffix}; ${noStability}`,
-    heightChannelId: 'height:coupling-degree',
-    colorChannelId: 'color:cluster-group',
+    heightChannelId: metricOverride?.heightChannelId ?? 'height:coupling-degree',
+    colorChannelId: metricOverride?.colorChannelId ?? 'color:cluster-group',
     proximityChannelId: 'proximity:import-clusters',
   };
 }
@@ -498,7 +547,7 @@ export function generateLegend(
     readonly evalStamp?: { readonly snapshotRevision: string; readonly asOfInstant: string };
   },
 ): GeneratedLegend {
-  const spec = resolveViewChannels(viewId, lensId ?? 'architecture', options?.evalStamp);
+  const spec = resolveViewChannels(viewId, lensId, options?.evalStamp);
   const ids = [
     spec.heightChannelId,
     spec.colorChannelId,
@@ -521,7 +570,7 @@ export function generateLegend(
   });
   return {
     viewId: spec.viewId,
-    lensId: spec.isHomeGeography ? (lensId ?? 'architecture') : null,
+    lensId: spec.isHomeGeography ? (lensId ?? 'architecture') : (lensId ?? null),
     isHomeGeography: spec.isHomeGeography,
     analyticalMarker: spec.analyticalMarker,
     entries,

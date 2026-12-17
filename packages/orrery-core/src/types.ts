@@ -34,7 +34,7 @@ export type ViewId =
   | 'directory-anatomy'
   | 'component-architecture';
 
-export type HomeLensId = 'architecture' | 'verification' | 'maturity';
+export type HomeLensId = 'architecture' | 'loc' | 'maturity' | 'verification' | 'coupling';
 
 export type NormalizedWorkState = 'in-progress' | 'merged' | 'closed-unmerged' | 'state-undetermined';
 

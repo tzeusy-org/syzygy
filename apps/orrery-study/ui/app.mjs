@@ -841,8 +841,10 @@ class OrreryStudyApp {
       searchQuery: this.tableFilter,
       crossSurfaceHighlights: this.crossSurfaceHighlights,
     });
-    if (prev && animate && (this.viewId !== prev.viewId || prev.evaluation.snapshotRevision !== next.evaluation.snapshotRevision)) {
-      if (this.viewId !== prev.viewId) {
+    const viewChanged = this.viewId !== prev?.viewId;
+    const lensChanged = this.lensId !== prev?.lensId;
+    if (prev && animate && (viewChanged || lensChanged || prev.evaluation.snapshotRevision !== next.evaluation.snapshotRevision)) {
+      if (viewChanged) {
         this.lastTransition = computeViewTransition(prev, next, this.pinnedFileId);
         if (this.pinnedFileId !== null) {
           const oldPinned = prev.buildings.find((b) => b.fileId === this.pinnedFileId);
@@ -1041,18 +1043,27 @@ class OrreryStudyApp {
       this.homeCamera = { ...this.camera };
     }
     const prevView = this.viewId;
+    const prevLens = this.lensId;
     this.viewId = nextView;
     if (nextLens !== void 0) this.lensId = nextLens;
-    this.recomputeProjection(prevView !== nextView, `${prevView} -> ${nextView}`);
-    if (nextView === "home-capability" && prevView !== "home-capability" && this.homeCamera) {
+    const clusteringChanged = prevView !== nextView;
+    const lensChanged = prevLens !== this.lensId;
+    if (clusteringChanged) this.selectedVehicle = null;
+    this.recomputeProjection(
+      clusteringChanged || lensChanged,
+      clusteringChanged ? `${prevView} -> ${nextView}` : `Metric: ${this.lensId}`
+    );
+    if (nextView === "home-capability" && clusteringChanged && this.homeCamera) {
       this.pinnedOrigin = null;
       this.animateCameraTo(this.homeCamera, 240);
-    } else if (prevView !== nextView) {
+    } else if (clusteringChanged) {
       const freshCam = createDefaultCamera(this.projection, this.camera.mode);
       this.animateCameraTo({ targetX: freshCam.targetX, targetZ: freshCam.targetZ, zoom: freshCam.zoom }, 240);
     }
     this.announce(
-      this.projection.isHomeGeography ? `Home Geography active (${this.lensId} lens). ${this.projection.buildings.length} parcels.` : `${this.projection.viewTitle}. Temporary analytical layout. Press H for Home.`
+      this.projection.isHomeGeography
+        ? `Home Geography (${this.lensId} metric; coordinates preserved). ${this.projection.buildings.length} parcels.`
+        : `${this.projection.viewTitle}. ${clusteringChanged ? "Re-clustered layout — press H for Home." : "Metric updated in place."}`
     );
     this.renderAll();
   }
@@ -1989,13 +2000,12 @@ class OrreryStudyApp {
         this.renderAll();
         return;
       }
-      if (e.key === "1") return this.switchView("home-capability");
-      if (e.key === "2") return this.switchView("lines-of-code");
-      if (e.key === "3") return this.switchView("code-maturity");
-      if (e.key === "4") return this.switchView("dependency-cluster");
-      if (e.key === "5") return this.switchView("directory-anatomy");
-      if (e.key === "6") return this.switchView("component-architecture");
-      if (e.key === "h" || e.key === "H") return this.switchView("home-capability");
+      if (e.key === "1") return this.switchView(this.viewId, "architecture");
+      if (e.key === "2") return this.switchView(this.viewId, "loc");
+      if (e.key === "3") return this.switchView(this.viewId, "maturity");
+      if (e.key === "4") return this.switchView(this.viewId, "verification");
+      if (e.key === "5") return this.switchView(this.viewId, "coupling");
+      if (e.key === "h" || e.key === "H") return this.switchView("home-capability", this.lensId);
       if (e.key === "t" || e.key === "T") {
         this.surfaceMode = this.surfaceMode === "3d" ? "table" : "3d";
         this.announce(this.surfaceMode === "table" ? "Tabular surface active." : "3D city canvas active.");
@@ -2143,22 +2153,34 @@ class OrreryStudyApp {
     });
   }
   renderTopbar() {
-    const viewButtons = VIEW_LIST.map(
-      (v) => `<button type="button" data-view="${v.id}" aria-pressed="${this.viewId === v.id}" title="Press ${v.key}">${v.key} ${esc(v.label)}</button>`
+    const metricList = [
+      { id: "architecture", key: "1", label: "Arch", title: "Architecture role colors + LOC height (Press 1; keeps clusters fixed)" },
+      { id: "loc", key: "2", label: "LOC", title: "Lines of code heatmap + monolith spires (Press 2; keeps clusters fixed)" },
+      { id: "maturity", key: "3", label: "Maturity", title: "Structural maturity depth + heatmap (Press 3; keeps clusters fixed)" },
+      { id: "verification", key: "4", label: "Verify", title: "Executed verification status + caps (Press 4; keeps clusters fixed)" },
+      { id: "coupling", key: "5", label: "Coupling", title: "Import coupling degree + hub masts (Press 5; keeps clusters fixed)" }
+    ];
+    const clusterList = [
+      { id: "home-capability", label: "Capabilities (Home)" },
+      { id: "directory-anatomy", label: "Crates / Dirs" },
+      { id: "dependency-cluster", label: "Import Clusters" },
+      { id: "component-architecture", label: "Components" }
+    ];
+    const metricButtons = metricList.map(
+      (m) => `<button type="button" data-lens="${m.id}" aria-pressed="${this.lensId === m.id}" title="${esc(m.title)}">${m.key} ${esc(m.label)}</button>`
     ).join("");
-    const homeLensHtml = this.viewId === "home-capability" ? `<div class="seg" role="group" aria-label="Home lens">
-            <button type="button" data-lens="architecture" aria-pressed="${this.lensId === "architecture"}">Arch</button>
-            <button type="button" data-lens="verification" aria-pressed="${this.lensId === "verification"}">Verify</button>
-            <button type="button" data-lens="maturity" aria-pressed="${this.lensId === "maturity"}">Maturity</button>
-          </div>` : "";
+    const clusterOptions = clusterList.map(
+      (c) => `<option value="${c.id}" ${this.viewId === c.id ? "selected" : ""}>Cluster: ${esc(c.label)}</option>`
+    ).join("");
     const sampleCodeFile = this.snapshot?.files?.find((f) => f.resourceKind === "code")?.path || "src/index.ts";
     this.topbarEl.innerHTML = `
       <div class="brand">
         <span>${esc(this.instanceName || `orrery-${this.snapshot.projectId}`)}</span>
         <span class="rev-chip">${esc(this.snapshot.evaluation.snapshotRevision.slice(0, 7))}</span>
       </div>
-      <div class="seg" role="group" aria-label="City topology views">${viewButtons}</div>
-      ${homeLensHtml}
+      <div class="seg" role="group" aria-label="Building metric lens (preserves clusters)">${metricButtons}</div>
+      <label class="sr-only" for="cluster-select">City spatial clustering</label>
+      <select id="cluster-select" class="btn" style="padding:4px 8px;font-size:12px;font-weight:600;" title="Spatial clustering axis (default: Capabilities Home — press H to return)">${clusterOptions}</select>
       <form class="jump-form" id="jump-form">
         <label class="sr-only" for="jump-input">Jump to file:line_number or capability</label>
         <input class="jump-input" id="jump-input" type="text" placeholder="/ file:line_number (e.g. ${esc(sampleCodeFile)}:1)" />
@@ -2183,11 +2205,12 @@ class OrreryStudyApp {
       e.preventDefault();
       this.handleJumpRef(this.jumpInputEl.value);
     });
-    this.topbarEl.querySelectorAll("button[data-view]").forEach((btn) => {
-      btn.addEventListener("click", () => this.switchView(btn.dataset.view));
-    });
     this.topbarEl.querySelectorAll("button[data-lens]").forEach((btn) => {
-      btn.addEventListener("click", () => this.switchView("home-capability", btn.dataset.lens));
+      btn.addEventListener("click", () => this.switchView(this.viewId, btn.dataset.lens));
+    });
+    this.topbarEl.querySelector("#cluster-select")?.addEventListener("change", (e) => {
+      const nextCluster = e.target.value;
+      if (nextCluster) this.switchView(nextCluster, this.lensId);
     });
     this.topbarEl.querySelector("#toggle-docs").addEventListener("click", () => {
       this.includeDocs = !this.includeDocs;
