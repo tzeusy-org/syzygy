@@ -97,6 +97,8 @@ class OrreryStudyApp {
   selectedBuildingId = null;
   hoveredBuildingId = null;
   selectedDistrictId = null;
+  selectedVehicle = null;
+  hoveredVehicleId = null;
   pinnedFileId = null;
   pinnedOrigin = null;
   lastTransition = null;
@@ -174,6 +176,7 @@ class OrreryStudyApp {
   pinOverlayEl;
   legendMiniEl;
   storyTransportEl;
+  vehicleCardEl;
   cameraBarEl;
   drawerResizerEl;
   drawerEl;
@@ -447,12 +450,13 @@ class OrreryStudyApp {
               <div class="camera-bar" id="camera-bar"></div>
               <div class="stage-bottom-left" id="legend-mini"></div>
               <div class="story-transport" id="story-transport" style="display:none;"></div>
+              <div class="vehicle-inspector-card" id="vehicle-card" style="display:none;" role="region" aria-label="Selected vehicle details"></div>
             </div>
             <div class="table-stage" id="stage-table" style="display:none;"></div>
             <div class="toast" id="toast" style="display:none;" role="status"></div>
           </main>
           <div class="drawer-resizer collapsed" id="drawer-resizer" role="separator" aria-orientation="vertical" aria-label="Drag to resize side panel" title="Drag to resize panel (double-click to reset)" tabindex="0"></div>
-          <aside class="drawer" id="drawer" aria-label="Inspector and stories">
+          <aside class="drawer collapsed" id="drawer" aria-label="Inspector and stories">
             <div class="drawer-tabs" id="drawer-tabs" role="tablist"></div>
             <div class="drawer-body" id="drawer-body"></div>
           </aside>
@@ -470,6 +474,7 @@ class OrreryStudyApp {
     this.cameraBarEl = this.root.querySelector("#camera-bar");
     this.legendMiniEl = this.root.querySelector("#legend-mini");
     this.storyTransportEl = this.root.querySelector("#story-transport");
+    this.vehicleCardEl = this.root.querySelector("#vehicle-card");
     this.drawerResizerEl = this.root.querySelector("#drawer-resizer");
     this.drawerEl = this.root.querySelector("#drawer");
     this.drawerTabsEl = this.root.querySelector("#drawer-tabs");
@@ -1766,10 +1771,12 @@ class OrreryStudyApp {
         if (activePointers.size === 0 && e.pointerType !== "touch") {
           const hit = this.renderer.hitTest(e.clientX, e.clientY);
           const nextHover = hit.kind === "building" ? hit.id : null;
-          if (nextHover !== this.hoveredBuildingId) {
+          const nextHoverVeh = hit.kind === "vehicle" ? hit.id : null;
+          if (nextHover !== this.hoveredBuildingId || nextHoverVeh !== this.hoveredVehicleId) {
             this.hoveredBuildingId = nextHover;
-            this.canvasEl.style.cursor = nextHover ? "pointer" : "grab";
-            this.drawCanvas();
+            this.hoveredVehicleId = nextHoverVeh;
+            this.canvasEl.style.cursor = nextHover || nextHoverVeh ? "pointer" : "grab";
+            if (nextHover !== null || nextHoverVeh === null) this.drawCanvas();
           }
         }
         return;
@@ -1835,7 +1842,12 @@ class OrreryStudyApp {
         this.canvasEl.style.cursor = "grab";
         if (!moved && !hadMultiTouch && (e.button === 0 || e.pointerType === "touch")) {
           const hit = this.renderer.hitTest(e.clientX, e.clientY);
-          if (hit.kind === "proposal-item" && hit.id) {
+          if (hit.kind === "vehicle" && hit.vehicle) {
+            this.selectedVehicle = hit.vehicle;
+            this.renderStageChrome();
+            this.drawCanvas();
+          } else if (hit.kind === "proposal-item" && hit.id) {
+            this.selectedVehicle = null;
             this.selectedProposalItemId = hit.id;
             this.selectedBuildingId = null;
             this.selectedDistrictId = null;
@@ -1843,6 +1855,7 @@ class OrreryStudyApp {
             this.drawerTab = "proposed";
             this.renderAll();
           } else if (hit.kind === "building" && hit.id) {
+            this.selectedVehicle = null;
             this.selectedProposalItemId = null;
             if (this.activeStory) {
               const matchedStep = this.activeStory.steps.find(
@@ -1867,12 +1880,17 @@ class OrreryStudyApp {
             if (this.drawerTab === "legend" || this.drawerTab === "proposed") this.drawerTab = "inspect";
             this.renderAll();
           } else if (hit.kind === "district" && hit.id) {
+            this.selectedVehicle = null;
             this.selectedProposalItemId = null;
             this.selectedDistrictId = hit.id;
             this.selectedBuildingId = null;
             this.drawerOpen = true;
             this.drawerTab = "inspect";
             this.renderAll();
+          } else if (hit.kind === "none" && this.selectedVehicle) {
+            this.selectedVehicle = null;
+            this.renderStageChrome();
+            this.drawCanvas();
           }
         }
       }
@@ -1934,6 +1952,13 @@ class OrreryStudyApp {
           this.restoreFocusToTrigger();
           return;
         }
+        if (this.selectedVehicle !== null) {
+          this.selectedVehicle = null;
+          this.renderStageChrome();
+          this.drawCanvas();
+          this.restoreFocusToTrigger();
+          return;
+        }
         if (this.selectedBuildingId !== null || this.selectedDistrictId !== null) {
           this.selectedBuildingId = null;
           this.selectedDistrictId = null;
@@ -1985,6 +2010,7 @@ class OrreryStudyApp {
       }
       if (e.key === "s" || e.key === "S") {
         this.schematicMode = !this.schematicMode;
+        if (this.schematicMode) this.selectedVehicle = null;
         this.announce(this.schematicMode ? "Pure Data / Schematic Mode enabled (zero ambient motion)." : "Living-city diorama cues enabled.");
         this.showToast(this.schematicMode ? "Pure Data / Schematic Mode" : "Living-City Diorama Mode");
         this.renderAll();
@@ -2189,6 +2215,7 @@ class OrreryStudyApp {
     });
     this.topbarEl.querySelector("#toggle-schematic")?.addEventListener("click", () => {
       this.schematicMode = !this.schematicMode;
+      if (this.schematicMode) this.selectedVehicle = null;
       this.announce(this.schematicMode ? "Pure Data / Schematic Mode enabled (zero ambient motion)." : "Living-city diorama cues enabled.");
       this.renderAll();
     });
@@ -2574,6 +2601,97 @@ class OrreryStudyApp {
     } else {
       this.storyTransportEl.style.display = "none";
     }
+    this.renderVehicleCard();
+  }
+  renderVehicleCard() {
+    if (!this.vehicleCardEl) return;
+    const v = this.selectedVehicle;
+    if (!v || this.schematicMode) {
+      this.vehicleCardEl.style.display = "none";
+      return;
+    }
+    const isStory = v.vehicleKind === "story-courier";
+    const isInferred = v.epistemicLabel === "inferred";
+    const epBadgeClass = isInferred ? "badge-inferred" : "badge-observed";
+    const epBadgeText = isInferred ? "Inferred" : "Observed";
+    const hopMeta = isStory
+      ? `<span class="badge">${esc(`Step ${v.fromStep} \u2192 ${v.toStep}`)}</span>`
+      : "";
+    const storyLine = isStory && v.storyTitle
+      ? `<div class="vehicle-meta-row"><strong>Story:</strong> <span>${esc(v.storyTitle)}</span></div>`
+      : "";
+    const noteLine = isStory && v.stepNote
+      ? `<p class="vehicle-note" style="color:var(--ink);">\u201C${esc(v.stepNote)}\u201D</p>`
+      : "";
+    this.vehicleCardEl.style.display = "flex";
+    this.vehicleCardEl.innerHTML = `
+      <div class="vehicle-card-head">
+        <div class="vehicle-card-title">
+          <span class="vehicle-swatch ${isInferred ? "diamond" : ""}" style="background:${esc(v.colorHex || "#3b82f6")}"></span>
+          <span>${esc(v.title)}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <span class="badge ${epBadgeClass}">${esc(epBadgeText)}</span>
+          <button type="button" class="btn" id="veh-close" aria-label="Close vehicle details" style="padding:1px 6px;font-size:12px;">\xD7</button>
+        </div>
+      </div>
+      ${storyLine}
+      <div class="vehicle-route-box">
+        <div class="vehicle-route-row">
+          <span class="vehicle-route-tag">From</span>
+          <div>
+            <button type="button" class="vehicle-route-link" id="veh-from-link">${esc(v.fromRawRef || v.fromPath)}</button>
+            <span style="color:var(--muted);font-size:10px;"> (${esc(v.fromDistrict)})</span>
+          </div>
+        </div>
+        <div class="vehicle-route-row">
+          <span class="vehicle-route-tag">To</span>
+          <div>
+            <button type="button" class="vehicle-route-link" id="veh-to-link">${esc(v.toRawRef || v.toPath)}</button>
+            <span style="color:var(--muted);font-size:10px;"> (${esc(v.toDistrict)})</span>
+          </div>
+        </div>
+      </div>
+      <div class="vehicle-meta-row">
+        ${hopMeta}
+        <span class="badge">${esc(v.relation)}</span>
+        <span>Road route: ${esc(String(v.routeDistance))}u</span>
+      </div>
+      ${noteLine}
+      <p class="vehicle-note">${esc(v.epistemicNote)}</p>
+      <div class="vehicle-actions">
+        <button type="button" class="btn" id="veh-inspect-from">Inspect Origin</button>
+        <button type="button" class="btn" id="veh-inspect-to">Inspect Target</button>
+        <button type="button" class="btn" id="veh-locate">Locate Car</button>
+      </div>
+    `;
+    const inspectBuilding = (bId) => {
+      const b = this.projection?.buildings?.find((item) => item.id === bId);
+      if (!b) return;
+      this.selectedBuildingId = b.id;
+      this.selectedDistrictId = null;
+      this.inspectedLine = 1;
+      if (b.resourceKind !== "vault") this.ensureSourceExcerpt(b.path, 1);
+      this.drawerOpen = true;
+      this.drawerTab = "inspect";
+      this.focusBuilding(b, false);
+      this.renderAll();
+    };
+    this.vehicleCardEl.querySelector("#veh-close")?.addEventListener("click", () => {
+      this.selectedVehicle = null;
+      this.renderVehicleCard();
+      this.drawCanvas();
+    });
+    this.vehicleCardEl.querySelector("#veh-from-link")?.addEventListener("click", () => inspectBuilding(v.fromBuildingId));
+    this.vehicleCardEl.querySelector("#veh-inspect-from")?.addEventListener("click", () => inspectBuilding(v.fromBuildingId));
+    this.vehicleCardEl.querySelector("#veh-to-link")?.addEventListener("click", () => inspectBuilding(v.toBuildingId));
+    this.vehicleCardEl.querySelector("#veh-inspect-to")?.addEventListener("click", () => inspectBuilding(v.toBuildingId));
+    this.vehicleCardEl.querySelector("#veh-locate")?.addEventListener("click", () => {
+      const pos = this.renderer?.getVehiclePosition?.(v.id);
+      if (pos) {
+        this.animateCameraTo({ targetX: pos.x, targetZ: pos.z, zoom: Math.max(this.camera.zoom, 16) }, 220);
+      }
+    });
   }
   renderTableSurface() {
     // RFC9-48: preserve #table-filter focus & caret position across re-renders!
@@ -3961,6 +4079,7 @@ class OrreryStudyApp {
       activeStoryStepIndex: this.activeStoryStepIndex,
       activeProposal: this.activeProposal,
       selectedProposalItemId: this.selectedProposalItemId,
+      selectedVehicleId: this.selectedVehicle?.id ?? null,
       personalHighlightState: this.personalHighlightState,
       schematicMode: this.schematicMode,
       reducedMotion: prefersReducedMotion(),
@@ -3971,6 +4090,7 @@ class OrreryStudyApp {
     this.renderTopbar();
     this.renderContextStrip();
     this.renderTimelapseBar();
+    this.renderDrawer();
     this.stage3dEl.style.display = this.surfaceMode === "3d" ? "block" : "none";
     this.stageTableEl.style.display = this.surfaceMode === "table" ? "block" : "none";
     if (this.surfaceMode === "3d") {
@@ -3980,7 +4100,6 @@ class OrreryStudyApp {
       this.renderer?.pause?.();
       this.renderTableSurface();
     }
-    this.renderDrawer();
   }
 }
 const mount = document.getElementById("app");

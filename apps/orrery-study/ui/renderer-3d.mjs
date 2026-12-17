@@ -621,6 +621,7 @@ export class City3DRenderer {
   animRaf = 0;
   lastAnimTime = 0;
   elapsedSec = 0;
+  resizeObserver = null;
 
   constructor(canvas) {
     this.canvas = canvas;
@@ -720,6 +721,16 @@ export class City3DRenderer {
 
       // Attach crisp 2D overlay canvas above WebGL canvas for DPR-sharp literal labels & badges
       this.attachLabelOverlay();
+      if (typeof ResizeObserver === 'function') {
+        this.resizeObserver = new ResizeObserver(() => {
+          if (this.syncSizeIfNeeded() && this.lastState && this.renderer && this.orthoCamera) {
+            this.syncCamera(this.lastState.camera);
+            this.renderer.render(this.scene, this.orthoCamera);
+            this.drawLabelOverlay(this.lastState);
+          }
+        });
+        this.resizeObserver.observe(this.canvas);
+      }
     } catch {
       // Graceful non-WebGL fallback (RFC9-46)
       this.isWebGL = false;
@@ -745,6 +756,29 @@ export class City3DRenderer {
     }
     this.overlayCanvas = ov;
     this.overlayCtx = ov.getContext('2d');
+  }
+
+  syncSizeIfNeeded() {
+    if (!this.isWebGL) return false;
+    const rect = this.canvas.getBoundingClientRect();
+    const cssW = Math.max(1, Math.round(rect.width));
+    const cssH = Math.max(1, Math.round(rect.height));
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    const overlayMismatch =
+      !this.overlayCanvas ||
+      this.overlayCanvas.width !== targetW ||
+      this.overlayCanvas.height !== targetH;
+    const webglMismatch =
+      this.canvas.width !== targetW ||
+      this.canvas.height !== targetH;
+    if (cssW !== this.widthCss || cssH !== this.heightCss || overlayMismatch || webglMismatch) {
+      if (!this.overlayCanvas) this.attachLabelOverlay();
+      this.resize();
+      return true;
+    }
+    return false;
   }
 
   resize() {
@@ -820,23 +854,56 @@ export class City3DRenderer {
     if (!this.isWebGL && this.fallback2d) {
       return this.fallback2d.hitTest(clientX, clientY);
     }
-    if (!this.orthoCamera || this.pickables.length === 0) {
+    if (!this.orthoCamera) {
       return { kind: 'none', id: null };
     }
     const rect = this.canvas.getBoundingClientRect();
-    const ndcX = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-    const ndcY = -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    const localX = clientX - rect.left;
+    const localY = clientY - rect.top;
+
+    // Check moving road vehicles by generous screen-space proximity (16px radius) so small cars are effortless to click!
+    let closestVehicle = null;
+    let closestVehDist = 16;
+    if (this.trafficVehicles.length > 0) {
+      for (const v of this.trafficVehicles) {
+        if (!v.meta || !v.mesh) continue;
+        const scr = this.projectToScreen(v.mesh.position.x, v.mesh.position.y, v.mesh.position.z);
+        if (!scr.visible) continue;
+        const d = Math.hypot(scr.x - localX, scr.y - localY);
+        if (d < closestVehDist) {
+          closestVehDist = d;
+          closestVehicle = v;
+        }
+      }
+    }
+
+    if (this.pickables.length === 0) {
+      return closestVehicle ? { kind: 'vehicle', id: closestVehicle.id, vehicle: closestVehicle.meta } : { kind: 'none', id: null };
+    }
+    const ndcX = (localX / Math.max(1, rect.width)) * 2 - 1;
+    const ndcY = -(localY / Math.max(1, rect.height)) * 2 + 1;
     this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.orthoCamera);
     const hits = this.raycaster.intersectObjects(this.pickables, false);
+    const bHit = hits.find((h) => h.object.userData?.kind === 'building' || h.object.userData?.kind === 'proposal-item');
+
+    // Direct click on a road vehicle (within 10px even near a tower base, or 16px when not hitting a building/proposal) wins over empty road/plinth
+    if (closestVehicle && (!bHit || closestVehDist <= 10)) {
+      return { kind: 'vehicle', id: closestVehicle.id, vehicle: closestVehicle.meta };
+    }
     if (hits.length > 0) {
-      // Prefer buildings & proposals over district plinths when overlapping
-      const bHit = hits.find((h) => h.object.userData?.kind === 'building' || h.object.userData?.kind === 'proposal-item');
       const pick = bHit ?? hits[0];
       if (pick?.object?.userData?.kind && pick.object.userData.id) {
         return { kind: pick.object.userData.kind, id: pick.object.userData.id };
       }
     }
     return { kind: 'none', id: null };
+  }
+
+  getVehiclePosition(vehicleId) {
+    if (!vehicleId) return null;
+    const v = this.trafficVehicles.find((item) => item.id === vehicleId);
+    if (!v || !v.mesh) return null;
+    return { x: v.mesh.position.x, z: v.mesh.position.z };
   }
 
   projectToScreen(wx, wy, wz) {
@@ -1367,9 +1434,17 @@ export class City3DRenderer {
     }
 
     // Static Observed Dependency-Road Traffic Pulses (routed strictly along the municipal road grid; stripped in Schematic Mode, dimmed during active stories)
+    const selectedVehicleId = state.selectedVehicleId || null;
+    const buildingById = new Map(projection.buildings.map((b) => [b.id, b]));
+    const districtById = new Map(projection.districts.map((d) => [d.id, d]));
+    const edgeByKey = new Map();
+    for (const e of projection.edges || []) {
+      edgeByKey.set(`${e.fromId}->${e.toId}`, e);
+    }
     const storyActive = Boolean(activeStory && Array.isArray(activeStory.edges) && activeStory.edges.length > 0);
     if (!schematicMode && cues.trafficRoutes.length > 0 && this.roadGraph) {
       const vehicleColors = [0x3b82f6, 0x0ea5e9, 0x6366f1, 0x14b8a6, 0xf59e0b];
+      const vehicleHexes = ['#3b82f6', '#0ea5e9', '#6366f1', '#14b8a6', '#f59e0b'];
       for (let i = 0; i < cues.trafficRoutes.length; i += 1) {
         const route = cues.trafficRoutes[i];
         const fromPos = buildingPositions.get(route.fromId);
@@ -1378,24 +1453,69 @@ export class City3DRenderer {
         const path = routeOnRoadGraph(this.roadGraph, fromPos.x, fromPos.z, toPos.x, toPos.z, 0.24, 0.42);
         if (!path) continue;
 
+        const vid = `traffic:${route.edgeId}`;
+        const isSelVeh = vid === selectedVehicleId;
+        const colInt = vehicleColors[i % vehicleColors.length];
+        const colHex = vehicleHexes[i % vehicleHexes.length];
+        const fromB = buildingById.get(route.fromId);
+        const toB = buildingById.get(route.toId);
+        const fromD = fromB ? districtById.get(fromB.districtId) : null;
+        const toD = toB ? districtById.get(toB.districtId) : null;
+        const rawEdge = edgeByKey.get(`${route.fromId}->${route.toId}`);
+        const relation = rawEdge?.relation || 'import';
+
         const carMat = new THREE.MeshStandardMaterial({
-          color: vehicleColors[i % vehicleColors.length],
-          roughness: 0.4,
-          transparent: storyActive,
-          opacity: storyActive ? 0.24 : 1.0,
-          emissive: new THREE.Color(vehicleColors[i % vehicleColors.length]),
-          emissiveIntensity: storyActive ? 0.04 : darkTheme ? 0.45 : 0.12,
+          color: isSelVeh ? 0xfacc15 : colInt,
+          roughness: isSelVeh ? 0.22 : 0.4,
+          transparent: storyActive && !isSelVeh,
+          opacity: storyActive && !isSelVeh ? 0.24 : 1.0,
+          emissive: new THREE.Color(isSelVeh ? 0xf59e0b : colInt),
+          emissiveIntensity: isSelVeh ? 0.75 : storyActive ? 0.04 : darkTheme ? 0.45 : 0.12,
         });
         const car = new THREE.Mesh(this.carGeo, carMat);
-        car.castShadow = !storyActive;
+        if (isSelVeh) car.scale.setScalar(1.45);
+        car.castShadow = !storyActive || isSelVeh;
         this.trafficGroup.add(car);
+
+        if (isSelVeh) {
+          const tracePts = path.points.map((pt) => new THREE.Vector3(pt.x, 0.16, pt.z));
+          const traceGeo = new THREE.BufferGeometry().setFromPoints(tracePts);
+          const traceLine = new THREE.Line(
+            traceGeo,
+            new THREE.LineBasicMaterial({ color: 0xf59e0b, linewidth: 2 }),
+          );
+          this.overlay3dGroup.add(traceLine);
+        }
+
         this.trafficVehicles.push({
+          id: vid,
           mesh: car,
           points: path.points,
           segLens: path.segLens,
           total: path.total,
           speed: 2.2 + (i % 4) * 0.45,
           phase: hashSeed(route.edgeId),
+          meta: {
+            id: vid,
+            vehicleKind: 'dependency-traffic',
+            title: relation === 'declared-dependency' ? 'Declared Dependency Vehicle' : 'Static Import Vehicle',
+            epistemicLabel: 'observed',
+            epistemicNote:
+              relation === 'declared-dependency'
+                ? 'Represents a declared capability dependency — not a live runtime request or trace.'
+                : 'Represents an observed static module import — not a live runtime request or trace.',
+            relation,
+            fromBuildingId: route.fromId,
+            toBuildingId: route.toId,
+            fromPath: fromB?.path ?? route.fromId,
+            toPath: toB?.path ?? route.toId,
+            fromLabel: fromB?.label ?? route.fromId,
+            toLabel: toB?.label ?? route.toId,
+            fromDistrict: fromD?.label ?? 'Unknown',
+            toDistrict: toD?.label ?? 'Unknown',
+            routeDistance: Number(path.total.toFixed(1)),
+            colorHex: colHex,
+          },
         });
       }
     }
@@ -1453,24 +1573,68 @@ export class City3DRenderer {
             ? routeOnRoadGraph(this.roadGraph, fromPos.x, fromPos.z, toPos.x, toPos.z, 0.28, 0.42)
             : null;
           if (gPath) {
+            const vid = `story:${activeStory.id}:${edge.fromStep}->${edge.toStep}`;
+            const isSelVeh = vid === selectedVehicleId;
+            const fromB = buildingById.get(edge.fromBuildingId);
+            const toB = buildingById.get(edge.toBuildingId);
+            const fromD = fromB ? districtById.get(fromB.districtId) : null;
+            const toD = toB ? districtById.get(toB.districtId) : null;
+            const fromStepObj = activeStory.steps?.find((s) => s.index === edge.fromStep);
+            const toStepObj = activeStory.steps?.find((s) => s.index === edge.toStep);
             const courier = new THREE.Mesh(
               isObserved ? this.carGeo : this.packetGeo,
               new THREE.MeshStandardMaterial({
-                color,
-                emissive: new THREE.Color(color),
-                emissiveIntensity: isCurrentHop ? 0.75 : 0.4,
+                color: isSelVeh ? 0xfacc15 : color,
+                emissive: new THREE.Color(isSelVeh ? 0xf59e0b : color),
+                emissiveIntensity: isSelVeh ? 0.85 : isCurrentHop ? 0.75 : 0.4,
                 roughness: 0.25,
               }),
             );
-            courier.scale.setScalar(isCurrentHop ? 1.25 : 0.95);
+            courier.scale.setScalar(isSelVeh ? 1.5 : isCurrentHop ? 1.25 : 0.95);
             this.trafficGroup.add(courier);
+            if (isSelVeh) {
+              const tracePts = gPath.points.map((pt) => new THREE.Vector3(pt.x, 0.18, pt.z));
+              const traceGeo = new THREE.BufferGeometry().setFromPoints(tracePts);
+              const traceLine = new THREE.Line(
+                traceGeo,
+                new THREE.LineBasicMaterial({ color: 0xf59e0b, linewidth: 2 }),
+              );
+              this.overlay3dGroup.add(traceLine);
+            }
             this.trafficVehicles.push({
+              id: vid,
               mesh: courier,
               points: gPath.points,
               segLens: gPath.segLens,
               total: gPath.total,
               speed: isCurrentHop ? 5.2 : 3.4,
               phase: (ei * 0.31) % 1,
+              meta: {
+                id: vid,
+                vehicleKind: 'story-courier',
+                title: isObserved ? 'Story Propagation Courier' : 'Inferred Story Hop Courier',
+                epistemicLabel: isObserved ? 'observed' : 'inferred',
+                epistemicNote: isObserved
+                  ? 'Active story hop backed by an observed static file import (not a live runtime trace).'
+                  : 'Inferred hop proposed by the story emitter (not backed by a direct static import).',
+                relation: edge.relation || (isObserved ? 'observed-file-import' : 'inferred-hop'),
+                storyTitle: activeStory.title,
+                fromStep: edge.fromStep,
+                toStep: edge.toStep,
+                fromRawRef: fromStepObj?.rawRef ?? null,
+                toRawRef: toStepObj?.rawRef ?? null,
+                stepNote: toStepObj?.note || fromStepObj?.note || null,
+                fromBuildingId: edge.fromBuildingId,
+                toBuildingId: edge.toBuildingId,
+                fromPath: fromB?.path ?? edge.fromBuildingId,
+                toPath: toB?.path ?? edge.toBuildingId,
+                fromLabel: fromB?.label ?? edge.fromBuildingId,
+                toLabel: toB?.label ?? edge.toBuildingId,
+                fromDistrict: fromD?.label ?? 'Unknown',
+                toDistrict: toD?.label ?? 'Unknown',
+                routeDistance: Number(gPath.total.toFixed(1)),
+                colorHex: isObserved ? '#0284c7' : '#d97706',
+              },
             });
           }
         }
@@ -1721,6 +1885,26 @@ export class City3DRenderer {
       }
     }
 
+    // 3b. Selected moving vehicle live tracking reticle on 2D overlay
+    if (state.selectedVehicleId && this.trafficVehicles.length > 0) {
+      const selV = this.trafficVehicles.find((v) => v.id === state.selectedVehicleId);
+      if (selV && selV.mesh) {
+        const scr = this.projectToScreen(selV.mesh.position.x, selV.mesh.position.y + 0.35, selV.mesh.position.z);
+        if (scr.visible) {
+          ctx.beginPath();
+          ctx.arc(scr.x, scr.y, 12, 0, Math.PI * 2);
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(scr.x, scr.y, 15, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      }
+    }
+
     // 4. RFC9-38 non-truth interpolated transition disclosure ribbon (only during active morphs)
     if (state.morph?.showRibbon && state.morph?.label) {
       const label = String(state.morph.label);
@@ -1764,6 +1948,7 @@ export class City3DRenderer {
       if (!this.lastState || this.lastState.schematicMode || this.lastState.reducedMotion) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastAnimTime) / 1000));
       this.lastAnimTime = now;
+      this.syncSizeIfNeeded();
       this.updateAnimatedProps(dt, false, false);
       this.syncCamera(this.lastState.camera);
       this.renderer.render(this.scene, this.orthoCamera);
@@ -1779,13 +1964,7 @@ export class City3DRenderer {
       return;
     }
     // Always ensure WebGL & DPR label overlay match live canvas layout before rendering frame 1 or after drawer/viewport resize!
-    const rect = this.canvas.getBoundingClientRect();
-    const cssW = Math.max(1, Math.round(rect.width));
-    const cssH = Math.max(1, Math.round(rect.height));
-    if (cssW !== this.widthCss || cssH !== this.heightCss || !this.overlayCanvas) {
-      if (!this.overlayCanvas) this.attachLabelOverlay();
-      this.resize();
-    }
+    this.syncSizeIfNeeded();
     this.lastState = state;
     const darkTheme = state.theme === 'dark';
     const palette = darkTheme ? DARK_PALETTE : LIGHT_PALETTE;
@@ -1822,6 +2001,7 @@ export class City3DRenderer {
       state.activeStoryStepIndex ?? '',
       state.activeProposal?.id ?? '',
       state.selectedProposalItemId ?? '',
+      state.selectedVehicleId ?? '',
       state.timelapseDiff?.baseIdx ?? '',
       state.timelapseDiff?.targetIdx ?? '',
       state.timelapseDiff?.focusMode ? '1' : '0',
@@ -1854,6 +2034,10 @@ export class City3DRenderer {
 
   dispose() {
     this.pause();
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
     if (this.isWebGL && this.sharedGeos && this.sharedTexs) {
       clearGroup(this.staticGroup, this.sharedGeos, this.sharedTexs);
       clearGroup(this.buildingsGroup, this.sharedGeos, this.sharedTexs);

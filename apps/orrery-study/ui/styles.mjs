@@ -446,6 +446,57 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 .toast.error { border-color: var(--err-ink); background: var(--err-bg); color: var(--err-ink); }
 
+/* Consistent bottom-right floating vehicle inspection tooltip */
+.vehicle-inspector-card {
+  position: absolute; right: 14px; bottom: 14px; z-index: 9;
+  width: 332px; max-width: calc(100% - 28px);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px 12px; font-size: 11.5px; color: var(--ink);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.vehicle-card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.vehicle-card-title {
+  display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 12px; min-width: 0;
+}
+.vehicle-swatch {
+  width: 12px; height: 8px; border-radius: 2px; flex: 0 0 auto;
+  border: 1px solid rgba(15, 23, 42, 0.25);
+}
+.vehicle-swatch.diamond {
+  width: 10px; height: 10px; transform: rotate(45deg); border-radius: 1px;
+}
+.vehicle-route-box {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;
+}
+.vehicle-route-row {
+  display: flex; align-items: baseline; gap: 6px; font-size: 11px; line-height: 1.35;
+}
+.vehicle-route-tag {
+  flex: 0 0 34px; font-weight: 700; color: var(--muted); text-transform: uppercase; font-size: 9.5px; letter-spacing: 0.04em;
+}
+.vehicle-route-link {
+  background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer;
+  font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; text-align: left;
+  word-break: break-all; text-decoration: underline dotted;
+}
+.vehicle-route-link:hover { text-decoration: underline solid; }
+.vehicle-meta-row {
+  display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 10.5px; color: var(--muted);
+}
+.vehicle-note {
+  font-size: 10.5px; color: var(--muted); line-height: 1.4; margin: 0;
+}
+.vehicle-actions {
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+}
+.vehicle-actions .btn { padding: 3px 8px; font-size: 11px; }
+
 /* Co-equal accessible tabular surface (RFC9-46) */
 .table-stage {
   flex: 1 1 auto; overflow: auto; padding: 12px; background: var(--bg);
@@ -665,6 +716,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .stage-bottom-left { max-width: calc(100% - 16px); left: 8px; bottom: 8px; }
   .legend-mini { font-size: 10.5px; padding: 6px 8px; max-width: 100%; }
   .story-transport { max-width: calc(100% - 20px); }
+  .vehicle-inspector-card { right: 8px; bottom: 8px; width: min(310px, calc(100% - 16px)); font-size: 11px; }
   .brand { border-right: 0; padding-right: 0; }
 }
 
