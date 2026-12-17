@@ -226,18 +226,43 @@ function architectureColor(
   return { color: '#34789c', band: 'TypeScript / JS', unknown: false };
 }
 
-function couplingHeatmapColor(
-  degree: number,
+function churnHotspotColor(
+  file: OrrerySnapshotFile,
+): { readonly color: string; readonly band: string; readonly unknown: boolean } {
+  if (file.resourceKind === 'vault') return { color: '#697a86', band: 'Collapsed Vaults', unknown: false };
+  if (isCivicKind(file.resourceKind)) return { color: '#9c8055', band: 'Docs / Specs / Ontologies', unknown: false };
+  if (file.commitCount === null) return { color: '#6e747d', band: 'Unmeasured (Unknown)', unknown: true };
+  const commits = file.commitCount;
+  const recent14 = file.lastCommitDaysAgo !== null && file.lastCommitDaysAgo <= 14;
+  const recent30 = file.lastCommitDaysAgo !== null && file.lastCommitDaysAgo <= 30;
+  if (commits >= 20 || (commits >= 10 && recent14)) {
+    return { color: '#bf5a46', band: 'Hotspot (<=14d & 10+ / 20+)', unknown: false };
+  }
+  if (commits >= 10 || (commits >= 6 && recent30)) {
+    return { color: '#c28d38', band: 'Active (<=30d / 10+)', unknown: false };
+  }
+  if (commits >= 3) {
+    return { color: '#6973a6', band: 'Steady (3–9 commits)', unknown: false };
+  }
+  return { color: '#387c94', band: 'Dormant / Stable', unknown: false };
+}
+
+function couplingDirectionColor(
+  inDeg: number,
+  outDeg: number,
   file: OrrerySnapshotFile,
   isUnknown: boolean,
 ): { readonly color: string; readonly band: string; readonly unknown: boolean } {
   if (file.resourceKind === 'vault') return { color: '#697a86', band: 'Collapsed Vaults', unknown: false };
   if (isCivicKind(file.resourceKind)) return { color: '#9c8055', band: 'Docs / Specs / Ontologies', unknown: false };
   if (isUnknown) return { color: '#6e747d', band: 'Unknown', unknown: true };
-  if (degree >= 10) return { color: '#bf5a46', band: 'Dense Hub (10+ edges)', unknown: false };
-  if (degree >= 5) return { color: '#c28d38', band: 'Hub (5–9 edges)', unknown: false };
-  if (degree >= 2) return { color: '#6973a6', band: 'Moderate (2–4 edges)', unknown: false };
-  return { color: '#387c94', band: 'Leaf (0–1 edges)', unknown: false };
+  const total = inDeg + outDeg;
+  if (total <= 1) return { color: '#6973a6', band: 'Leaf / Low (0–1)', unknown: false };
+  if (inDeg >= 2 && inDeg > outDeg * 1.5) return { color: '#387c94', band: 'Core (High Fan-In)', unknown: false };
+  if (outDeg >= 2 && outDeg > inDeg * 1.5) return { color: '#c28d38', band: 'Orchestrator (High Fan-Out)', unknown: false };
+  if (inDeg >= 2 && outDeg >= 2) return { color: '#bf5a46', band: 'Bidirectional Hub', unknown: false };
+  if (inDeg > outDeg) return { color: '#387c94', band: 'Core (High Fan-In)', unknown: false };
+  return { color: '#c28d38', band: 'Orchestrator (High Fan-Out)', unknown: false };
 }
 
 function locHeatmapColor(file: OrrerySnapshotFile): { readonly color: string; readonly band: string; readonly unknown: boolean } {
@@ -2882,7 +2907,9 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         bd = isCivic || isVault ? round3(PARCEL_SIZE * 0.96) : round3(PARCEL_SIZE * 0.86);
       }
 
-      const degree = (outCount.get(member.file.path) ?? 0) + (inCount.get(member.file.path) ?? 0);
+      const inDeg = inCount.get(member.file.path) ?? 0;
+      const outDeg = outCount.get(member.file.path) ?? 0;
+      const degree = outDeg + inDeg;
 
       let heightResult =
         channelSpec.heightChannelId === 'height:loc'
@@ -2907,10 +2934,12 @@ export function projectCity(snapshot: OrrerySnapshot, options: ProjectionOptions
         colorResult = verificationStatusColor(member.file, snapshot.selfObservation);
       } else if (channelSpec.colorChannelId === 'color:loc-heatmap') {
         colorResult = locHeatmapColor(member.file);
+      } else if (channelSpec.colorChannelId === 'color:churn-hotspot') {
+        colorResult = churnHotspotColor(member.file);
       } else if (channelSpec.colorChannelId === 'color:maturity-heatmap') {
         colorResult = maturityHeatmapColor(member.file, snapshot.selfObservation);
-      } else if (channelSpec.colorChannelId === 'color:coupling-heatmap') {
-        colorResult = couplingHeatmapColor(degree, member.file, epistemicLabel === 'unknown');
+      } else if (channelSpec.colorChannelId === 'color:coupling-direction') {
+        colorResult = couplingDirectionColor(inDeg, outDeg, member.file, epistemicLabel === 'unknown');
       } else if (channelSpec.colorChannelId === 'color:crate-group') {
         if (isVault) {
           colorResult = { color: '#697a86', band: 'Collapsed Vaults', unknown: false };

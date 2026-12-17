@@ -2154,11 +2154,11 @@ class OrreryStudyApp {
   }
   renderTopbar() {
     const metricList = [
-      { id: "architecture", key: "1", label: "Arch", title: "Architecture role colors + LOC height (Press 1; keeps clusters fixed)" },
-      { id: "loc", key: "2", label: "LOC", title: "Lines of code heatmap + monolith spires (Press 2; keeps clusters fixed)" },
-      { id: "maturity", key: "3", label: "Maturity", title: "Structural maturity depth + heatmap (Press 3; keeps clusters fixed)" },
-      { id: "verification", key: "4", label: "Verify", title: "Executed verification status + caps (Press 4; keeps clusters fixed)" },
-      { id: "coupling", key: "5", label: "Coupling", title: "Import coupling degree + hub masts (Press 5; keeps clusters fixed)" }
+      { id: "architecture", key: "1", label: "Arch", title: "Height = LOC, Color = Language / Role (Press 1; keeps clusters fixed)" },
+      { id: "loc", key: "2", label: "Hotspots", title: "Height = LOC, Color = Churn / Hotspots (Press 2; keeps clusters fixed)" },
+      { id: "maturity", key: "3", label: "Maturity", title: "Height = Maturity Depth, Color = Structural Maturity Band (Press 3; keeps clusters fixed)" },
+      { id: "verification", key: "4", label: "Verify", title: "Height = LOC, Color = Executed Verification Status (Press 4; keeps clusters fixed)" },
+      { id: "coupling", key: "5", label: "Coupling", title: "Height = Import Degree, Color = Fan-In Core vs Fan-Out Orchestrator vs Bidirectional Hub (Press 5; keeps clusters fixed)" }
     ];
     const clusterList = [
       { id: "home-capability", label: "Capabilities (Home)" },

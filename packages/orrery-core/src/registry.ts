@@ -182,22 +182,44 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
       { label: 'Docs / Vaults', color: '#9c8055' },
     ],
   },
-  'color:coupling-heatmap': {
-    id: 'color:coupling-heatmap',
+  'color:churn-hotspot': {
+    id: 'color:churn-hotspot',
     channel: 'color',
-    title: 'Color — Import coupling heatmap',
-    sourceMetric: 'observed.staticImportGraph.inDegree + outDegree',
-    unit: '4-band coupling intensity + civic/vault + Unknown',
+    title: 'Color — Churn / change-frequency hotspots',
+    sourceMetric: 'observed.gitLog.commitCount + lastCommitDaysAgo',
+    unit: '4-band churn intensity + civic/vault + Unknown',
     adoptionRef: 'RFC-0009/A-524',
-    legendSummary: 'Highlights architectural coupling hubs in place without moving buildings (leaf 0–1, moderate 2–4, hub 5–9, dense hub 10+).',
+    windowRequired: true,
+    window: '14d-and-30d-from-asOfInstant',
+    legendSummary: 'Paired with LOC height to surface refactoring hotspots in place (tall + crimson = large & frequently changing; tall + cool blue = stable monolith).',
+    unknownBehavior: 'Modules with missing git commit history render neutral hatched slate (Unknown)',
+    freshnessBehavior: 'Computed relative to evaluation.asOfInstant (never wall-clock Date.now())',
+    evidencePath: 'evaluation.snapshotRevision -> git-log-no-renames',
+    paletteStops: [
+      { label: 'Dormant / Stable', color: '#387c94' },
+      { label: 'Steady (3–9 commits)', color: '#6973a6' },
+      { label: 'Active (<=30d / 10+)', color: '#c28d38' },
+      { label: 'Hotspot (<=14d & 10+ / 20+)', color: '#bf5a46' },
+      { label: 'Docs / Vaults', color: '#9c8055' },
+      { label: 'Unmeasured (Unknown)', color: '#6e747d' },
+    ],
+  },
+  'color:coupling-direction': {
+    id: 'color:coupling-direction',
+    channel: 'color',
+    title: 'Color — Import coupling direction',
+    sourceMetric: 'observed.staticImportGraph.inDegree vs outDegree',
+    unit: '4 directional roles + civic/vault + Unknown',
+    adoptionRef: 'RFC-0009/A-524',
+    legendSummary: 'Paired with coupling-degree height to distinguish core dependencies (high fan-in), orchestrators (high fan-out), bidirectional hubs, and leaves.',
     unknownBehavior: 'Unparsed or missing-evidence modules render neutral hatched slate (Unknown)',
     freshnessBehavior: 'Bound to evaluation.snapshotRevision; static import graph only, never runtime calls',
     evidencePath: 'evaluation.snapshotRevision -> static-import-graph',
     paletteStops: [
-      { label: 'Leaf (0–1 edges)', color: '#387c94' },
-      { label: 'Moderate (2–4 edges)', color: '#6973a6' },
-      { label: 'Hub (5–9 edges)', color: '#c28d38' },
-      { label: 'Dense Hub (10+ edges)', color: '#bf5a46' },
+      { label: 'Core (High Fan-In)', color: '#387c94' },
+      { label: 'Leaf / Low (0–1)', color: '#6973a6' },
+      { label: 'Orchestrator (High Fan-Out)', color: '#c28d38' },
+      { label: 'Bidirectional Hub', color: '#bf5a46' },
       { label: 'Docs / Vaults', color: '#9c8055' },
       { label: 'Unknown', color: '#6e747d' },
     ],
@@ -418,15 +440,15 @@ function resolveMetricLensChannels(lensId: HomeLensId): {
 } {
   if (lensId === 'loc') {
     return {
-      label: 'Lines of Code Lens',
+      label: 'Hotspots (LOC × Churn)',
       heightChannelId: 'height:loc',
-      colorChannelId: 'color:loc-heatmap',
+      colorChannelId: 'color:churn-hotspot',
     };
   }
   if (lensId === 'verification') {
     return {
-      label: 'Verification Lens',
-      heightChannelId: 'height:verification-evidence',
+      label: 'Verification (LOC × Executed Status)',
+      heightChannelId: 'height:loc',
       colorChannelId: 'color:verification-status',
     };
   }
@@ -439,9 +461,9 @@ function resolveMetricLensChannels(lensId: HomeLensId): {
   }
   if (lensId === 'coupling') {
     return {
-      label: 'Import Coupling Lens',
+      label: 'Coupling (Degree × Direction)',
       heightChannelId: 'height:coupling-degree',
-      colorChannelId: 'color:coupling-heatmap',
+      colorChannelId: 'color:coupling-direction',
     };
   }
   return {

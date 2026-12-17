@@ -570,7 +570,7 @@ describe('REQ-orrery-map-surface-007: V0 Architecture/Verification lenses, fresh
     ).toMatchObject({ ok: true, scope: 'personal-local', governancePromotionRequired: false });
 
     const legend = generateLegend('home-capability', 'verification', true);
-    const channels = [CHANNEL_REGISTRY['height:verification-evidence']!, CHANNEL_REGISTRY['color:verification-status']!];
+    const channels = [CHANNEL_REGISTRY['height:loc']!, CHANNEL_REGISTRY['color:verification-status']!];
 
     // Missing VIS-4 adoptionRef fails closed.
     expect(

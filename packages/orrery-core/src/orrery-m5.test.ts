@@ -269,7 +269,8 @@ describe('REQ-orrery-map-surface-017: Deterministic timelapse milestones and Str
     const base = projectCity(snap, { viewId: 'home-capability', lensId: 'architecture' });
     const baseCoords = new Map(base.buildings.map((b) => [b.id, { x: b.x, z: b.z, districtId: b.districtId }]));
 
-    expect(requireRegisteredChannel('color:coupling-heatmap').adoptionRef).toBe('RFC-0009/A-524');
+    expect(requireRegisteredChannel('color:churn-hotspot').adoptionRef).toBe('RFC-0009/A-524');
+    expect(requireRegisteredChannel('color:coupling-direction').adoptionRef).toBe('RFC-0009/A-524');
 
     const distinctColorChannels = new Set<string>();
     for (const lens of lenses) {
