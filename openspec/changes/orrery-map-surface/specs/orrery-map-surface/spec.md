@@ -536,6 +536,33 @@ warrants:
   parent_requirements: [POC-REQ-052, POC-REQ-053]
 ```
 
+### Requirement: Pull request diff rendering, layered test-delta analysis, optional LCOV diff-line coverage, and lens-aware PR review parity
+As a **state projection/query and event-response invariant** (preserving `VIS-2` epistemic honesty, `VIS-6` non-mutating overlay separation, `SEC-1`/`SEC-3`/`SEC-5` boundaries, closed `RFC6-24` contexts, and `RFC9-46`/`RFC9-48` non-3D/keyboard parity), Orrery SHALL render any pull request against its target branch (`git merge-base <base> <head>..<head>` read-only from local Git refs/fetched PR refs, or submitted via `SEC-1`-authenticated HTTP/MCP/CLI with optional external forge metadata) as a deterministic set of shaded diff buildings (added, modified/grown, shrunk, deleted ghost) over the unchanged target-branch city without altering home coordinates, observed target-branch counts, or minting a fourth `RFC6-24` context; SHALL compute automatic zero-execution static test-delta classifications across changed code files (non-green per `RFC9-33`) while optionally intersecting externally supplied LCOV or JSON line-coverage artifacts over PR-added line ranges for exact executed diff-line coverage (`Unknown` with `missing-evidence` when absent, never coerced to `0%` or green); and SHALL adapt all five metric lenses (`Architecture`, `Hotspots/LOC`, `Maturity`, `Verification`, `Coupling`) over the PR delta with 1:1 3D, tabular, keyboard, and machine parity.
+
+ID: REQ-orrery-map-surface-019
+Source: RFC9-57 and the warrants below
+Scope: v1-mandatory
+
+#### Scenario: Read-only local Git ref and API/MCP pull request ingest shades diff buildings against the target-branch city under SEC-1/SEC-3/SEC-5
+- **WHEN** an authenticated operator, CLI, or MCP client loads a pull request comparing local Git refs (`baseRef..headRef` or fetched `refs/pull/<n>/head`, or structured PR diff payload with optional `externalUrl` forge metadata) containing added, grown, shrunk, and deleted files plus a `SEC-5`-excluded path and secret-bearing patch/metadata text, while an unauthenticated/cross-origin caller or malformed Git ref attempts the same endpoint
+- **THEN** Orrery computes the merge-base diff strictly read-only with zero execution of observed code/hooks/tests (`SEC-3`, `RFC5-18/19`), rejects unauthenticated/cross-origin requests (`SEC-1`, `RFC5-4/5`) and malformed Git ref names fail-closed, screens PR metadata/excerpts under `SEC-5` (`RFC5-16/17`, excluding secret-matched paths at minimum aggregation without leaking per-file secret counts), keeps all target-branch buildings anchored at their exact Home Geography coordinates as a dimmed/toggleable backdrop inside closed `RFC6-24` context `base`, and shades PR-added, grown, shrunk, and deleted buildings pairwise-distinctly from `RFC9-32` Execution scaffolding and `RFC9-56` speculative wireframes (`RFC9-24`)
+- **AND** external forge URLs are typed explicitly as external provenance links whose unreachability never falsifies the internal diff graph (`trust-and-evidence.md`), and newly added PR files place deterministically via active classifier rules or path-derived Unmapped slots without mutating target-branch observed truth (`VIS-6`)
+
+#### Scenario: Layered static test-delta and optional LCOV diff-line coverage adapt all five metric lenses with 3D/tabular/keyboard parity
+- **WHEN** a reviewer activates a pull request containing (a) a changed code file with a new/updated directly linked test in the PR, (b) a changed code file with only pre-existing test linkage and no test delta in the PR, (c) a changed code file with zero test linkage, and (d) an unchanged target-branch caller importing a PR-modified module, then switches across `Architecture`, `Hotspots/LOC`, `Maturity`, `Verification` (first without coverage artifact, then after attaching an LCOV/JSON line-coverage report), and `Coupling`, and toggles `3D ↔ Tabular` (`T`) and `Pure Data / Schematic Mode` (`S`)
+- **THEN** the `Maturity` lens renders the automatic zero-exec static PR test delta (`tested-in-pr-direct`, `tested-in-pr-suite`, `existing-test-only`, `untested-in-pr`, `test-file-delta`) using a strictly non-green `RFC9-26`/`RFC9-33` palette with exact file/LOC test-delta denominators and visible test-to-code linkage edges; the `Verification` lens renders PR code as `Unknown` (`missing-evidence`, `diffCoveragePct: null`, never `0%` or green) until an executed LCOV/JSON coverage artifact is attached, after which it intersects PR-added lines against executed line hits and reserves verification green exclusively for gate-backed executed diff coverage; the `Coupling` lens highlights unchanged target-branch blast-radius callers importing PR-modified files; and `Hotspots/LOC` highlights PR delta magnitude against churn/size hotspots
+- **AND** 3D, tabular (`T`), keyboard-only navigation, and machine/MCP payloads agree 1:1 on every PR file status, `+additions/-deletions`, static test-delta class, linked PR test files, executed diff-line coverage denominator, blast-radius callers, and epistemic label/reason (`RFC9-46`, `RFC9-48`), while Pure Data / Schematic Mode and `prefers-reduced-motion` collapse ambient motion to zero without stripping any PR semantic encoding (`RFC9-50`)
+
+```yaml
+warrants:
+  doctrine: [VIS-1, VIS-2, VIS-6, VIS-7, SEC-1, SEC-3, SEC-5]
+  contracts: [RFC5-1, RFC5-4, RFC5-5, RFC5-16, RFC5-17, RFC5-18, RFC5-19, RFC6-24, RFC9-24, RFC9-26, RFC9-27, RFC9-29, RFC9-32, RFC9-33, RFC9-46, RFC9-48, RFC9-50, RFC9-57]
+  policies: [CC-PERF-1, CC-SEC-1, CC-SEC-3, CC-SEC-5, CC-VIZ-2, CC-VIZ-4, CC-VIZ-5]
+  decisions: []
+  topology: []
+  parent_requirements: [POC-REQ-052, POC-REQ-060]
+```
+
 ## Source References
 
 - [Doctrine vision](../../../../../.syzygy/governance/doctrine/vision.md) (`VIS-1..7`, D15–D17) and [V0/V1 scope](../../../../../.syzygy/governance/doctrine/v1.md) (D16–D17) define Orrery's constitutional 3D city vision, deterministic mapping rules, speculative overlays, commit history, and V1 analytical lenses.

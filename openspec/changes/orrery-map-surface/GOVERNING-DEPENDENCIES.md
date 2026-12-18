@@ -8,24 +8,24 @@
 > here is overwritten and `--check` fails first. Identifiers only —
 > nothing here quotes or paraphrases any clause.
 >
-> Source: `spec.md` sha256 `122ab50473b389feaa9862e6ce092d37e8501d6350839c42a3d75af1c4532ff2` — 18 requirement(s), 191 distinct authorities.
+> Source: `spec.md` sha256 `2270b4047bfc590b9884ec9a678a2cec21916c04f2acb77d235556065a5bf99e` — 19 requirement(s), 191 distinct authorities.
 
 ## doctrine (12)
 
 | Authority | Cited by |
 |---|---|
-| `SEC-1` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
+| `SEC-1` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `SEC-2` | REQ-orrery-map-surface-003, REQ-orrery-map-surface-005, REQ-orrery-map-surface-010, REQ-orrery-map-surface-012 |
-| `SEC-3` | REQ-orrery-map-surface-003, REQ-orrery-map-surface-011, REQ-orrery-map-surface-013, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
+| `SEC-3` | REQ-orrery-map-surface-003, REQ-orrery-map-surface-011, REQ-orrery-map-surface-013, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `SEC-4` | REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-016 |
-| `SEC-5` | REQ-orrery-map-surface-003, REQ-orrery-map-surface-004, REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
-| `VIS-1` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-003, REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-007, REQ-orrery-map-surface-008, REQ-orrery-map-surface-009, REQ-orrery-map-surface-010, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-015, REQ-orrery-map-surface-017 |
-| `VIS-2` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-003, REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-006, REQ-orrery-map-surface-007, REQ-orrery-map-surface-008, REQ-orrery-map-surface-009, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
+| `SEC-5` | REQ-orrery-map-surface-003, REQ-orrery-map-surface-004, REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
+| `VIS-1` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-003, REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-007, REQ-orrery-map-surface-008, REQ-orrery-map-surface-009, REQ-orrery-map-surface-010, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-015, REQ-orrery-map-surface-017, REQ-orrery-map-surface-019 |
+| `VIS-2` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-003, REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-006, REQ-orrery-map-surface-007, REQ-orrery-map-surface-008, REQ-orrery-map-surface-009, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `VIS-3` | REQ-orrery-map-surface-004, REQ-orrery-map-surface-006, REQ-orrery-map-surface-014 |
 | `VIS-4` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-005, REQ-orrery-map-surface-007, REQ-orrery-map-surface-009, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-014, REQ-orrery-map-surface-016 |
 | `VIS-5` | REQ-orrery-map-surface-003, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-016 |
-| `VIS-6` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-005, REQ-orrery-map-surface-007, REQ-orrery-map-surface-010, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-018 |
-| `VIS-7` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-006, REQ-orrery-map-surface-007, REQ-orrery-map-surface-008, REQ-orrery-map-surface-009, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
+| `VIS-6` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-005, REQ-orrery-map-surface-007, REQ-orrery-map-surface-010, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
+| `VIS-7` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-006, REQ-orrery-map-surface-007, REQ-orrery-map-surface-008, REQ-orrery-map-surface-009, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 
 ## contracts (136)
 
@@ -67,10 +67,10 @@
 | `RFC4-12` | REQ-orrery-map-surface-009 |
 | `RFC4-24` | REQ-orrery-map-surface-015 |
 | `RFC4-27` | REQ-orrery-map-surface-005 |
-| `RFC5-1` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
+| `RFC5-1` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `RFC5-3` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-016 |
-| `RFC5-4` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
-| `RFC5-5` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
+| `RFC5-4` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
+| `RFC5-5` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `RFC5-6` | REQ-orrery-map-surface-016 |
 | `RFC5-8` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016 |
 | `RFC5-9` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016 |
@@ -78,10 +78,10 @@
 | `RFC5-12` | REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-016 |
 | `RFC5-14` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-012, REQ-orrery-map-surface-016 |
 | `RFC5-15` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-012 |
-| `RFC5-16` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
-| `RFC5-17` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
-| `RFC5-18` | REQ-orrery-map-surface-011, REQ-orrery-map-surface-013, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
-| `RFC5-19` | REQ-orrery-map-surface-011, REQ-orrery-map-surface-013, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016 |
+| `RFC5-16` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
+| `RFC5-17` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
+| `RFC5-18` | REQ-orrery-map-surface-011, REQ-orrery-map-surface-013, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
+| `RFC5-19` | REQ-orrery-map-surface-011, REQ-orrery-map-surface-013, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-019 |
 | `RFC5-20` | REQ-orrery-map-surface-003, REQ-orrery-map-surface-015 |
 | `RFC5-25` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-016 |
 | `RFC6-1` | REQ-orrery-map-surface-003 |
@@ -94,7 +94,7 @@
 | `RFC6-20` | REQ-orrery-map-surface-013, REQ-orrery-map-surface-014 |
 | `RFC6-22` | REQ-orrery-map-surface-009, REQ-orrery-map-surface-014 |
 | `RFC6-23` | REQ-orrery-map-surface-014 |
-| `RFC6-24` | REQ-orrery-map-surface-008, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014 |
+| `RFC6-24` | REQ-orrery-map-surface-008, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-019 |
 | `RFC6-25` | REQ-orrery-map-surface-013, REQ-orrery-map-surface-014 |
 | `RFC6-26` | REQ-orrery-map-surface-003 |
 | `RFC6-27` | REQ-orrery-map-surface-006 |
@@ -133,16 +133,16 @@
 | `RFC9-21` | REQ-orrery-map-surface-003 |
 | `RFC9-22` | REQ-orrery-map-surface-003 |
 | `RFC9-23` | REQ-orrery-map-surface-003, REQ-orrery-map-surface-006 |
-| `RFC9-24` | REQ-orrery-map-surface-005, REQ-orrery-map-surface-008, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017 |
+| `RFC9-24` | REQ-orrery-map-surface-005, REQ-orrery-map-surface-008, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017, REQ-orrery-map-surface-019 |
 | `RFC9-25` | REQ-orrery-map-surface-005 |
-| `RFC9-26` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-007, REQ-orrery-map-surface-015, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
-| `RFC9-27` | REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-008, REQ-orrery-map-surface-009 |
+| `RFC9-26` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-007, REQ-orrery-map-surface-015, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
+| `RFC9-27` | REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-008, REQ-orrery-map-surface-009, REQ-orrery-map-surface-019 |
 | `RFC9-28` | REQ-orrery-map-surface-004, REQ-orrery-map-surface-005 |
-| `RFC9-29` | REQ-orrery-map-surface-004, REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
+| `RFC9-29` | REQ-orrery-map-surface-004, REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `RFC9-30` | REQ-orrery-map-surface-005, REQ-orrery-map-surface-010, REQ-orrery-map-surface-012 |
 | `RFC9-31` | REQ-orrery-map-surface-007, REQ-orrery-map-surface-012 |
-| `RFC9-32` | REQ-orrery-map-surface-007, REQ-orrery-map-surface-012, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017 |
-| `RFC9-33` | REQ-orrery-map-surface-015, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
+| `RFC9-32` | REQ-orrery-map-surface-007, REQ-orrery-map-surface-012, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-019 |
+| `RFC9-33` | REQ-orrery-map-surface-015, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `RFC9-34` | REQ-orrery-map-surface-007 |
 | `RFC9-35` | REQ-orrery-map-surface-007, REQ-orrery-map-surface-015 |
 | `RFC9-36` | REQ-orrery-map-surface-004, REQ-orrery-map-surface-015 |
@@ -155,18 +155,18 @@
 | `RFC9-43` | REQ-orrery-map-surface-009 |
 | `RFC9-44` | REQ-orrery-map-surface-004, REQ-orrery-map-surface-009, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-016 |
 | `RFC9-45` | REQ-orrery-map-surface-009, REQ-orrery-map-surface-011, REQ-orrery-map-surface-016 |
-| `RFC9-46` | REQ-orrery-map-surface-007, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-015, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
+| `RFC9-46` | REQ-orrery-map-surface-007, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-015, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `RFC9-47` | REQ-orrery-map-surface-014 |
 | `RFC9-47(a)` | REQ-orrery-map-surface-014 |
-| `RFC9-48` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
+| `RFC9-48` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `RFC9-49` | REQ-orrery-map-surface-013, REQ-orrery-map-surface-014 |
-| `RFC9-50` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
+| `RFC9-50` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `RFC9-51` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-014 |
 | `RFC9-53` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
 | `RFC9-54` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
 | `RFC9-55` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-011, REQ-orrery-map-surface-016 |
 | `RFC9-56` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-007, REQ-orrery-map-surface-012, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017 |
-| `RFC9-57` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017 |
+| `RFC9-57` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017, REQ-orrery-map-surface-019 |
 
 ## policies (16)
 
@@ -174,20 +174,20 @@
 |---|---|
 | `CC-BAR-4` | REQ-orrery-map-surface-005, REQ-orrery-map-surface-008, REQ-orrery-map-surface-014 |
 | `CC-BAR-5` | REQ-orrery-map-surface-005, REQ-orrery-map-surface-006 |
-| `CC-PERF-1` | REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
+| `CC-PERF-1` | REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `CC-PERF-2` | REQ-orrery-map-surface-002, REQ-orrery-map-surface-016 |
 | `CC-PERF-3` | REQ-orrery-map-surface-014 |
-| `CC-SEC-1` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
+| `CC-SEC-1` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `CC-SEC-2` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-012 |
-| `CC-SEC-3` | REQ-orrery-map-surface-011, REQ-orrery-map-surface-013, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
+| `CC-SEC-3` | REQ-orrery-map-surface-011, REQ-orrery-map-surface-013, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `CC-SEC-4` | REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-016 |
-| `CC-SEC-5` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
+| `CC-SEC-5` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `CC-TEST-3` | REQ-orrery-map-surface-002, REQ-orrery-map-surface-013 |
 | `CC-VIZ-1` | REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-006, REQ-orrery-map-surface-007, REQ-orrery-map-surface-015, REQ-orrery-map-surface-017 |
-| `CC-VIZ-2` | REQ-orrery-map-surface-005, REQ-orrery-map-surface-007, REQ-orrery-map-surface-008, REQ-orrery-map-surface-010, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-015, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
+| `CC-VIZ-2` | REQ-orrery-map-surface-005, REQ-orrery-map-surface-007, REQ-orrery-map-surface-008, REQ-orrery-map-surface-010, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-015, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `CC-VIZ-3` | REQ-orrery-map-surface-003, REQ-orrery-map-surface-005, REQ-orrery-map-surface-008, REQ-orrery-map-surface-009, REQ-orrery-map-surface-011, REQ-orrery-map-surface-016, REQ-orrery-map-surface-017 |
-| `CC-VIZ-4` | REQ-orrery-map-surface-007, REQ-orrery-map-surface-010, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017 |
-| `CC-VIZ-5` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-003, REQ-orrery-map-surface-004, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018 |
+| `CC-VIZ-4` | REQ-orrery-map-surface-007, REQ-orrery-map-surface-010, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-019 |
+| `CC-VIZ-5` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-003, REQ-orrery-map-surface-004, REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 
 ## decisions (15)
 
@@ -224,8 +224,8 @@
 | `POC-REQ-020` | REQ-orrery-map-surface-005, REQ-orrery-map-surface-008, REQ-orrery-map-surface-014 |
 | `POC-REQ-050` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-004, REQ-orrery-map-surface-017 |
 | `POC-REQ-051` | REQ-orrery-map-surface-004, REQ-orrery-map-surface-005, REQ-orrery-map-surface-009, REQ-orrery-map-surface-011, REQ-orrery-map-surface-016 |
-| `POC-REQ-052` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-005, REQ-orrery-map-surface-012, REQ-orrery-map-surface-018 |
+| `POC-REQ-052` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-002, REQ-orrery-map-surface-005, REQ-orrery-map-surface-012, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `POC-REQ-053` | REQ-orrery-map-surface-001, REQ-orrery-map-surface-010, REQ-orrery-map-surface-014, REQ-orrery-map-surface-018 |
 | `POC-REQ-055` | REQ-orrery-map-surface-003 |
-| `POC-REQ-060` | REQ-orrery-map-surface-005, REQ-orrery-map-surface-006, REQ-orrery-map-surface-007, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017 |
+| `POC-REQ-060` | REQ-orrery-map-surface-005, REQ-orrery-map-surface-006, REQ-orrery-map-surface-007, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-019 |
 | `POC-REQ-061` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017 |
