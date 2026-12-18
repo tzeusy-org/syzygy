@@ -204,6 +204,46 @@ export const ORRERY_MCP_TOOLS = [
     },
   },
   {
+    name: 'orrery_submit_otlp_trace',
+    description:
+      'Submit a standard OpenTelemetry OTLP JSON trace ({ resourceSpans } or Tempo { batches }) to compile into a synchronized floating flamegraph and chronological 3D runtime trace replay (REQ-orrery-map-surface-018, SEC-5 screened).',
+    inputSchema: {
+      type: 'object',
+      required: ['trace'],
+      properties: {
+        trace: { type: 'object', description: 'Standard OTLP JSON trace payload containing resourceSpans or Tempo batches.' },
+        title: { type: 'string' },
+        sourceLabel: { type: 'string' },
+        spanMapRules: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['match', 'path'],
+            properties: {
+              match: { type: 'string' },
+              path: { type: 'string' },
+              line: { type: 'integer', minimum: 1 },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'orrery_import_tempo_trace',
+    description:
+      'Fetch an OpenTelemetry trace by traceId read-only from a loopback or tailnet Tempo server (SEC-1 confined) and replay it on the live Orrery city with floating flamegraph (REQ-orrery-map-surface-018).',
+    inputSchema: {
+      type: 'object',
+      required: ['traceId'],
+      properties: {
+        traceId: { type: 'string', description: 'Hex OpenTelemetry traceId (16-64 hex chars).' },
+        tempoUrl: { type: 'string', description: 'Optional loopback/tailnet Tempo base URL (defaults to ORRERY_TEMPO_URL).' },
+        title: { type: 'string' },
+      },
+    },
+  },
+  {
     name: 'orrery_get_timelapse_scope',
     description:
       'Inspect historical commit timeline under an explicitly declared commit range or stride (RFC6-16, RFC9-49, RFC9-57; zero silent downsampling; SEC-5-screened provenance & external forge URLs).',

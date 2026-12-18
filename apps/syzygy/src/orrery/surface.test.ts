@@ -2362,4 +2362,101 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
       rmSync(work, { recursive: true, force: true });
     }
   });
+
+  it('REQ-orrery-map-surface-018: ingests OTLP traces, enforces SEC-5 span screening and SEC-1 Tempo URL confinement, and pulls from loopback Tempo', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'orrery-otlp-test-'));
+    const tempoServer = createHttpServer((req, res) => {
+      if (req.url === '/api/traces/4bf92f3577b34da6a3ce929d0e0e4736') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            batches: [
+              {
+                resource: { attributes: [{ key: 'service.name', value: { stringValue: 'ontological-tempo-mock' } }] },
+                scopeSpans: [
+                  {
+                    spans: [
+                      {
+                        traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+                        spanId: '1000000000000001',
+                        name: 'Engine::commit',
+                        startTimeUnixNano: '1766000000000000000',
+                        endTimeUnixNano: '1766000000025000000',
+                        status: { code: 1 },
+                        attributes: [
+                          { key: 'code.filepath', value: { stringValue: 'core/engine/src/engine.rs' } },
+                          { key: 'code.lineno', value: { intValue: '10' } },
+                          { key: 'authorization', value: { stringValue: 'Bearer secret-token-value-1234567890' } },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          }),
+        );
+        return;
+      }
+      res.writeHead(404);
+      res.end('not found');
+    });
+    await new Promise<void>((r) => tempoServer.listen(0, '127.0.0.1', () => r()));
+    const tempoAddr = tempoServer.address();
+    const tempoPort = typeof tempoAddr === 'object' && tempoAddr ? tempoAddr.port : 0;
+
+    try {
+      const daemon = await createConsolidatedOrreryDaemon({
+        port: 0,
+        stateDir: join(work, 'state'),
+      });
+      runningDaemons.push(daemon);
+      const base = `http://${daemon.daemon.host}:${daemon.daemon.port}`;
+      const token = readFileSync(daemon.credentialPath, 'utf8').trim();
+      const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+
+      // 1. Default GET /api/traces includes clearly disclosed synthetic sample for ontological
+      const listRes = await fetch(`${base}/api/traces`, { headers });
+      expect(listRes.status).toBe(200);
+      const listBody = (await listRes.json()) as { traces: Array<{ id: string; syntheticSample: boolean }> };
+      expect(listBody.traces.some((t) => t.id === 'sample-ontological-commit' && t.syntheticSample === true)).toBe(true);
+
+      // 2. SEC-1 fail-closed: external Tempo URL refused with 403
+      const badTempo = await fetch(`${base}/api/traces/tempo`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ traceId: '4bf92f3577b34da6a3ce929d0e0e4736', tempoUrl: 'https://evil.example' }),
+      });
+      expect(badTempo.status).toBe(403);
+
+      // 3. Loopback Tempo pull succeeds, maps Observed code.filepath, and SEC-5-screens authorization header
+      const okTempo = await fetch(`${base}/api/traces/tempo`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ traceId: '4bf92f3577b34da6a3ce929d0e0e4736', tempoUrl: `http://127.0.0.1:${tempoPort}` }),
+      });
+      expect(okTempo.status).toBe(200);
+      const okBody = (await okTempo.json()) as {
+        ok: boolean;
+        trace: {
+          spanCount: number;
+          mappedObservedCount: number;
+          sec5WithheldCount: number;
+          spans: Array<{ attributes: Record<string, string> }>;
+        };
+      };
+      expect(okBody.ok).toBe(true);
+      expect(okBody.trace.spanCount).toBe(1);
+      expect(okBody.trace.mappedObservedCount).toBe(1);
+      expect(okBody.trace.sec5WithheldCount).toBeGreaterThanOrEqual(1);
+      expect(okBody.trace.spans[0]?.attributes['authorization']).toBe('[SEC-5 withheld]');
+
+      // 4. DELETE /api/traces/active clears cleanly
+      const delRes = await fetch(`${base}/api/traces/active`, { method: 'DELETE', headers });
+      expect(delRes.status).toBe(200);
+    } finally {
+      await new Promise<void>((r) => tempoServer.close(() => r()));
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
 });

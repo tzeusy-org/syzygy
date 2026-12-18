@@ -1,10 +1,12 @@
 import {
   applyDeterministicClassifier,
   buildClassifierTabularRows,
+  buildSampleOntologicalOtlpTrace,
   buildScreenedCommitProvenance,
   buildTransitionFrameDisclosure,
   captureLayoutBaseline,
   captureTimelapseGridLock,
+  compileOtlpTrace,
   compileProposedWork,
   compileStory,
   computeHistoricalDiff,
@@ -99,6 +101,19 @@ class OrreryStudyApp {
   selectedDistrictId = null;
   selectedVehicle = null;
   hoveredVehicleId = null;
+  traces = [];
+  activeTrace = null;
+  activeTraceSpanId = null;
+  tracePlayheadMs = 0;
+  tracePlaying = false;
+  traceSpeed = 1;
+  tracePlayRaf = 0;
+  tracePlayLastTs = 0;
+  tracePanelMinimized = false;
+  tracePanelHeightPx = 248;
+  otlpDraft = "";
+  tempoUrlDraft = "http://127.0.0.1:3200";
+  tempoTraceIdDraft = "";
   pinnedFileId = null;
   pinnedOrigin = null;
   lastTransition = null;
@@ -177,6 +192,7 @@ class OrreryStudyApp {
   legendMiniEl;
   storyTransportEl;
   vehicleCardEl;
+  flamegraphPanelEl;
   cameraBarEl;
   drawerResizerEl;
   drawerEl;
@@ -239,7 +255,7 @@ class OrreryStudyApp {
       }
       const sessData = await sessRes.json().catch(() => ({}));
       this.csrfToken = sessData.csrfToken || this.csrfToken;
-      const [snapRes, storiesRes, tlRes, annRes, propRes, clsRes, authRes, healthRes] = await Promise.all([
+      const [snapRes, storiesRes, tlRes, annRes, propRes, clsRes, authRes, healthRes, tracesRes] = await Promise.all([
         this.apiFetch("/api/snapshot"),
         this.apiFetch("/api/stories"),
         this.apiFetch("/api/timelapse").catch(() => null),
@@ -247,8 +263,18 @@ class OrreryStudyApp {
         this.apiFetch("/api/proposals").catch(() => null),
         this.apiFetch("/api/classifier").catch(() => null),
         this.apiFetch("/api/authority").catch(() => null),
-        this.apiFetch("/api/health").catch(() => null)
+        this.apiFetch("/api/health").catch(() => null),
+        this.apiFetch("/api/traces").catch(() => null)
       ]);
+      if (tracesRes && tracesRes.ok) {
+        const tracesPayload = await tracesRes.json().catch(() => ({}));
+        this.traces = Array.isArray(tracesPayload?.traces) ? tracesPayload.traces : [];
+        if (tracesPayload?.activeTrace) {
+          this.activeTrace = tracesPayload.activeTrace;
+          this.activeTraceSpanId = this.activeTrace.spans?.[0]?.spanId ?? null;
+          this.tracePlayheadMs = this.activeTrace.spans?.[0]?.startMs ?? 0;
+        }
+      }
       if (healthRes && healthRes.ok) {
         const healthPayload = await healthRes.json().catch(() => ({}));
         if (typeof healthPayload?.instanceName === "string" && healthPayload.instanceName.trim()) {
@@ -404,6 +430,10 @@ class OrreryStudyApp {
           activeStoryResolved: this.activeStory?.resolvedStepCount ?? 0,
           activeStoryUnresolved: this.activeStory?.unresolvedStepCount ?? 0,
           storyOverlayVisible: this.activeStory !== null && !this.storyOverlayMinimized,
+          activeTraceId: this.activeTrace?.id ?? null,
+          activeTraceSpanCount: this.activeTrace?.spanCount ?? 0,
+          activeTraceSpanId: this.activeTraceSpanId ?? null,
+          flamegraphVisible: Boolean(this.activeTrace && !this.tracePanelMinimized),
           activeProposalTitle: this.activeProposal?.title ?? null,
           activeProposalHollowCount: this.activeProposal?.summaryStats?.placedHollowBuildings ?? 0,
           activeProposalWireframeDistricts: this.activeProposal?.wireframeDistricts?.length ?? 0,
@@ -451,6 +481,7 @@ class OrreryStudyApp {
               <div class="stage-bottom-left" id="legend-mini"></div>
               <div class="story-transport" id="story-transport" style="display:none;"></div>
               <div class="vehicle-inspector-card" id="vehicle-card" style="display:none;" role="region" aria-label="Selected vehicle details"></div>
+              <div class="flamegraph-panel" id="flamegraph-panel" style="display:none;" role="region" aria-label="OpenTelemetry trace flamegraph"></div>
             </div>
             <div class="table-stage" id="stage-table" style="display:none;"></div>
             <div class="toast" id="toast" style="display:none;" role="status"></div>
@@ -475,6 +506,7 @@ class OrreryStudyApp {
     this.legendMiniEl = this.root.querySelector("#legend-mini");
     this.storyTransportEl = this.root.querySelector("#story-transport");
     this.vehicleCardEl = this.root.querySelector("#vehicle-card");
+    this.flamegraphPanelEl = this.root.querySelector("#flamegraph-panel");
     this.drawerResizerEl = this.root.querySelector("#drawer-resizer");
     this.drawerEl = this.root.querySelector("#drawer");
     this.drawerTabsEl = this.root.querySelector("#drawer-tabs");
@@ -1433,6 +1465,21 @@ class OrreryStudyApp {
       } catch {
       }
     });
+    es.addEventListener("trace", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (data?.trace) {
+          this.upsertAndActivateTrace(data.trace, false);
+        }
+      } catch {
+      }
+    });
+    es.addEventListener("trace-cleared", () => {
+      this.stopTracePlayback();
+      this.activeTrace = null;
+      this.activeTraceSpanId = null;
+      this.renderAll();
+    });
     es.addEventListener("snapshot-refreshed", (ev) => {
       try {
         const data = JSON.parse(ev.data);
@@ -1944,6 +1991,11 @@ class OrreryStudyApp {
           this.restoreFocusToTrigger();
           return;
         }
+        if (this.activeTrace !== null) {
+          this.clearActiveTrace();
+          this.restoreFocusToTrigger();
+          return;
+        }
         if (this.activeProposal !== null) {
           this.clearProposal();
           this.restoreFocusToTrigger();
@@ -2075,6 +2127,14 @@ class OrreryStudyApp {
         this.selectStoryStep(cur >= this.activeStory.steps.length ? 1 : cur + 1);
         return;
       }
+      if (e.key === "[" && this.activeTrace && !this.activeStory) {
+        this.stepActiveTrace(-1);
+        return;
+      }
+      if (e.key === "]" && this.activeTrace && !this.activeStory) {
+        this.stepActiveTrace(1);
+        return;
+      }
       if ((e.key === "m" || e.key === "M") && this.timelapse?.frames?.length) {
         e.preventDefault();
         const wasClosed = !this.timelapseOpen;
@@ -2191,6 +2251,7 @@ class OrreryStudyApp {
         <button type="button" class="btn ${this.includeVaults ? "btn-active" : ""}" id="toggle-vaults" aria-pressed="${this.includeVaults}">Vaults</button>
         <button type="button" class="btn ${this.includeTests ? "btn-active" : ""}" id="toggle-tests" aria-pressed="${this.includeTests}">Tests</button>
         ${this.timelapse ? `<button type="button" class="btn ${this.timelapseOpen ? "btn-primary" : ""}" id="toggle-timelapse" aria-pressed="${this.timelapseOpen}">Timelapse</button>` : ""}
+        <button type="button" class="btn ${this.activeTrace ? "btn-primary" : ""}" id="toggle-traces" aria-pressed="${Boolean(this.activeTrace)}" title="OpenTelemetry OTLP Trace & Floating Flamegraph (REQ-018)">Traces${this.activeTrace ? " \xB7 1" : ""}</button>
         <div class="seg" role="group" aria-label="Surface mode">
           <button type="button" data-surface="3d" aria-pressed="${this.surfaceMode === "3d"}" title="Press T">3D</button>
           <button type="button" data-surface="table" aria-pressed="${this.surfaceMode === "table"}" title="Press T">Table</button>
@@ -2229,6 +2290,13 @@ class OrreryStudyApp {
     });
     this.topbarEl.querySelector("#toggle-timelapse")?.addEventListener("click", () => {
       this.toggleTimelapse();
+    });
+    this.topbarEl.querySelector("#toggle-traces")?.addEventListener("click", () => {
+      if (this.activeTrace) {
+        this.clearActiveTrace();
+      } else {
+        this.openDefaultOrSampleTrace();
+      }
     });
     this.topbarEl.querySelectorAll("button[data-surface]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -2625,6 +2693,407 @@ class OrreryStudyApp {
       this.storyTransportEl.style.display = "none";
     }
     this.renderVehicleCard();
+    this.renderFlamegraphPanel();
+  }
+  stopTracePlayback() {
+    this.tracePlaying = false;
+    if (this.tracePlayRaf) {
+      window.cancelAnimationFrame(this.tracePlayRaf);
+      this.tracePlayRaf = 0;
+    }
+  }
+  upsertAndActivateTrace(compiledTrace, focusFirst = true) {
+    if (!compiledTrace || !Array.isArray(compiledTrace.spans) || compiledTrace.spans.length === 0) return;
+    this.stopTracePlayback();
+    this.activeStory = null;
+    this.activeStoryInput = null;
+    this.activeStoryStepIndex = null;
+    const idx = this.traces.findIndex((t) => t.id === compiledTrace.id);
+    if (idx >= 0) this.traces[idx] = compiledTrace;
+    else this.traces.unshift(compiledTrace);
+    this.activeTrace = compiledTrace;
+    this.tracePanelMinimized = false;
+    const firstSpan = compiledTrace.spans[0];
+    this.activeTraceSpanId = firstSpan?.spanId ?? null;
+    this.tracePlayheadMs = firstSpan?.startMs ?? 0;
+    this.showToast(
+      `${compiledTrace.syntheticSample ? "[Synthetic sample] " : ""}${compiledTrace.title} — ${compiledTrace.spanCount} spans (${compiledTrace.mappedObservedCount} Observed, ${compiledTrace.mappedInferredCount} Inferred, ${compiledTrace.externalUnmappedCount} External)`
+    );
+    this.renderAll();
+    if (focusFirst && firstSpan) {
+      this.selectTraceSpan(firstSpan.spanId, true);
+    }
+  }
+  openDefaultOrSampleTrace() {
+    if (this.traces.length > 0) {
+      this.upsertAndActivateTrace(this.traces[0], true);
+      return;
+    }
+    if (this.snapshot?.projectId === "ontological") {
+      const sample = compileOtlpTrace(this.snapshot, this.projection, buildSampleOntologicalOtlpTrace(), {
+        title: "Sample OTLP Trace: Engine::commit \u2192 SQLite \u2192 Outbox \u2192 Projection",
+        sourceLabel: "Synthetic OTLP sample trace (demonstration)",
+        syntheticSample: true
+      });
+      this.upsertAndActivateTrace(sample, true);
+      return;
+    }
+    this.drawerOpen = true;
+    this.drawerTab = "stories";
+    this.showToast("Paste an OTLP JSON trace or pull a Tempo traceId in the Stories & Traces panel.");
+    this.renderAll();
+  }
+  clearActiveTrace() {
+    this.stopTracePlayback();
+    this.activeTrace = null;
+    this.activeTraceSpanId = null;
+    if (this.mode === "live") {
+      void this.apiFetch("/api/traces/active", { method: "DELETE" }).catch(() => {
+      });
+    }
+    this.renderAll();
+  }
+  selectTraceSpan(spanId, panCamera = true) {
+    if (!this.activeTrace) return;
+    const sp = this.activeTrace.spans.find((s) => s.spanId === spanId);
+    if (!sp) return;
+    this.activeTraceSpanId = sp.spanId;
+    this.tracePlayheadMs = sp.startMs;
+    if (sp.buildingId) {
+      const b = this.projection.buildings.find((item) => item.id === sp.buildingId);
+      if (b) {
+        this.selectedBuildingId = b.id;
+        this.selectedDistrictId = null;
+        this.inspectedLine = sp.line ?? 1;
+        if (b.resourceKind !== "vault") this.ensureSourceExcerpt(b.path, this.inspectedLine);
+        if (panCamera) {
+          this.animateCameraTo({
+            targetX: b.x + b.width * 0.5,
+            targetZ: b.z + b.depth * 0.5,
+            zoom: Math.max(this.camera.zoom, 13.5)
+          }, 220);
+        }
+      }
+    }
+    this.renderFlamegraphPanel();
+    this.drawCanvas();
+    if (this.drawerOpen && this.drawerTab === "inspect") this.renderInspectTab();
+  }
+  stepActiveTrace(delta) {
+    if (!this.activeTrace || !this.activeTrace.spans.length) return;
+    this.stopTracePlayback();
+    const spans = this.activeTrace.spans;
+    const curIdx = Math.max(0, spans.findIndex((s) => s.spanId === this.activeTraceSpanId));
+    const nextIdx = (curIdx + delta + spans.length) % spans.length;
+    this.selectTraceSpan(spans[nextIdx].spanId, true);
+  }
+  setTracePlayhead(ms, panCamera = false) {
+    if (!this.activeTrace || !this.activeTrace.spans.length) return;
+    const clamped = Math.max(0, Math.min(this.activeTrace.totalDurationMs, ms));
+    this.tracePlayheadMs = clamped;
+    const activeAtMs = this.activeTrace.spans.filter((s) => s.startMs <= clamped && s.endMs >= clamped);
+    let chosen = null;
+    if (activeAtMs.length > 0) {
+      activeAtMs.sort((a, b) => b.depth - a.depth || b.startMs - a.startMs);
+      chosen = activeAtMs[0];
+    } else {
+      const started = this.activeTrace.spans.filter((s) => s.startMs <= clamped);
+      chosen = started[started.length - 1] ?? this.activeTrace.spans[0];
+    }
+    const spanChanged = Boolean(chosen && chosen.spanId !== this.activeTraceSpanId);
+    if (chosen && spanChanged) {
+      this.activeTraceSpanId = chosen.spanId;
+      if (chosen.buildingId) {
+        const b = this.projection.buildings.find((item) => item.id === chosen.buildingId);
+        if (b) {
+          this.selectedBuildingId = b.id;
+          this.inspectedLine = chosen.line ?? 1;
+          if (panCamera) {
+            this.animateCameraTo({ targetX: b.x + b.width * 0.5, targetZ: b.z + b.depth * 0.5 }, 200);
+          }
+        }
+      }
+    }
+    const phEl = this.flamegraphPanelEl?.querySelector("#fg-playhead");
+    const scEl = this.flamegraphPanelEl?.querySelector("#fg-scrubber");
+    const tmEl = this.flamegraphPanelEl?.querySelector("#fg-playhead-label");
+    const pct = this.activeTrace.totalDurationMs > 0 ? (clamped / this.activeTrace.totalDurationMs) * 100 : 0;
+    if (phEl) phEl.style.left = `${pct.toFixed(2)}%`;
+    if (scEl && document.activeElement !== scEl) scEl.value = String(Math.round(pct * 10));
+    if (tmEl) tmEl.textContent = `${clamped.toFixed(1)}ms / ${this.activeTrace.totalDurationMs.toFixed(1)}ms`;
+    if (spanChanged) {
+      this.renderFlamegraphPanel();
+      this.drawCanvas();
+    }
+  }
+  toggleTracePlayback() {
+    if (!this.activeTrace) return;
+    if (this.tracePlaying) {
+      this.stopTracePlayback();
+      this.renderFlamegraphPanel();
+      return;
+    }
+    if (prefersReducedMotion()) {
+      this.stepActiveTrace(1);
+      return;
+    }
+    this.tracePlaying = true;
+    if (this.tracePlayheadMs >= this.activeTrace.totalDurationMs - 0.05) {
+      this.tracePlayheadMs = 0;
+    }
+    this.tracePlayLastTs = performance.now();
+    this.renderFlamegraphPanel();
+    const tick = (now) => {
+      if (!this.tracePlaying || !this.activeTrace) return;
+      const dtSec = Math.min(0.08, Math.max(0.001, (now - this.tracePlayLastTs) / 1000));
+      this.tracePlayLastTs = now;
+      const traceMsPerSec = (this.activeTrace.totalDurationMs / 6.0) * this.traceSpeed;
+      const nextMs = this.tracePlayheadMs + dtSec * traceMsPerSec;
+      if (nextMs >= this.activeTrace.totalDurationMs) {
+        this.setTracePlayhead(this.activeTrace.totalDurationMs, true);
+        this.stopTracePlayback();
+        this.renderFlamegraphPanel();
+        return;
+      }
+      this.setTracePlayhead(nextMs, true);
+      this.tracePlayRaf = window.requestAnimationFrame(tick);
+    };
+    this.tracePlayRaf = window.requestAnimationFrame(tick);
+  }
+  async submitOtlpJsonText(rawText, titleHint) {
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      this.showToast("Invalid OTLP JSON syntax.", true);
+      return;
+    }
+    if (this.mode === "live") {
+      try {
+        const res = await this.apiFetch("/api/traces/otlp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ trace: parsed, title: titleHint || undefined })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          this.showToast(data.error || "OTLP trace submission failed", true);
+          return;
+        }
+        this.upsertAndActivateTrace(data.trace, true);
+      } catch (err) {
+        this.showToast(err instanceof Error ? err.message : String(err), true);
+      }
+      return;
+    }
+    try {
+      const compiled = compileOtlpTrace(this.snapshot, this.projection, parsed, {
+        ...(titleHint ? { title: titleHint } : {}),
+        sourceLabel: "Imported OTLP JSON (local)"
+      });
+      this.upsertAndActivateTrace(compiled, true);
+    } catch (err) {
+      this.showToast(err instanceof Error ? err.message : String(err), true);
+    }
+  }
+  async submitTempoImport(traceId, tempoUrl) {
+    if (this.mode !== "live") {
+      this.showToast("Tempo pull requires live Orrery daemon mode; paste OTLP JSON in offline mode.", true);
+      return;
+    }
+    try {
+      const res = await this.apiFetch("/api/traces/tempo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ traceId: String(traceId || "").trim(), tempoUrl: String(tempoUrl || "").trim() })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        this.showToast(data.error || "Tempo import failed", true);
+        return;
+      }
+      this.upsertAndActivateTrace(data.trace, true);
+    } catch (err) {
+      this.showToast(err instanceof Error ? err.message : String(err), true);
+    }
+  }
+  renderFlamegraphPanel() {
+    if (!this.flamegraphPanelEl) return;
+    const t = this.activeTrace;
+    if (!t || this.surfaceMode !== "3d") {
+      this.flamegraphPanelEl.style.display = "none";
+      this.stage3dEl?.style.setProperty("--fg-offset", "0px");
+      return;
+    }
+    this.flamegraphPanelEl.style.display = "flex";
+    this.flamegraphPanelEl.className = this.tracePanelMinimized ? "flamegraph-panel minimized" : "flamegraph-panel";
+    if (!this.tracePanelMinimized) {
+      this.flamegraphPanelEl.style.height = `${this.tracePanelHeightPx}px`;
+      this.stage3dEl?.style.setProperty("--fg-offset", `${this.tracePanelHeightPx + 14}px`);
+    } else {
+      this.stage3dEl?.style.setProperty("--fg-offset", "52px");
+    }
+    const selSpan = t.spans.find((s) => s.spanId === this.activeTraceSpanId) ?? t.spans[0];
+    const maxDepth = t.spans.reduce((m, s) => Math.max(m, s.depth), 0);
+    const totalMs = Math.max(0.01, t.totalDurationMs);
+    const playPct = Math.max(0, Math.min(100, (this.tracePlayheadMs / totalMs) * 100));
+
+    let rowsHtml = "";
+    for (let d = 0; d <= maxDepth; d += 1) {
+      const depthSpans = t.spans.filter((s) => s.depth === d);
+      const barsHtml = depthSpans.map((sp) => {
+        const leftPct = Math.max(0, Math.min(98.5, (sp.startMs / totalMs) * 100));
+        const widthPct = Math.max(1.8, Math.min(100 - leftPct, (sp.durationMs / totalMs) * 100));
+        const tierCls = sp.statusCode === "ERROR"
+          ? "status-error"
+          : sp.mappingTier === "observed-code-location"
+            ? "tier-observed"
+            : sp.mappingTier === "inferred-symbol-match"
+              ? "tier-inferred"
+              : "tier-external";
+        const isSel = selSpan && sp.spanId === selSpan.spanId;
+        const prefix = sp.statusCode === "ERROR" ? "! " : sp.mappingTier === "external-unmapped" ? "[ext] " : `${sp.orderIndex}. `;
+        return `<button type="button" class="flame-bar ${tierCls} ${isSel ? "active" : ""}" data-span-id="${esc(sp.spanId)}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;" title="${esc(`${sp.name} · ${sp.durationMs}ms (self ${sp.selfTimeMs}ms) · ${sp.mappingTier}`)}">
+          <span style="overflow:hidden;text-overflow:ellipsis;">${esc(prefix + sp.name)}</span>
+          <span style="opacity:0.85;font-size:9.5px;flex:0 0 auto;">${esc(`${sp.durationMs}ms`)}</span>
+        </button>`;
+      }).join("");
+      rowsHtml += `<div class="flamegraph-row">${barsHtml}</div>`;
+    }
+
+    const tierBadge = (sp) => {
+      if (sp.mappingTier === "observed-code-location") return `<span class="badge badge-observed">Observed \xB7 code.filepath</span>`;
+      if (sp.mappingTier === "inferred-symbol-match") return `<span class="badge badge-inferred">Inferred \xB7 symbol match</span>`;
+      return `<span class="badge badge-unknown">External / Unmapped</span>`;
+    };
+    const attrRows = Object.entries(selSpan.attributes || {}).map(
+      ([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`
+    ).join("");
+    const eventsHtml = selSpan.events?.length
+      ? `<div style="margin-top:4px;"><strong>Events (${selSpan.events.length}):</strong>${selSpan.events.map((ev) => `<div style="margin-top:3px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;background:var(--surface-2);"><span class="mono" style="font-weight:600;">@${ev.offsetMs}ms ${esc(ev.name)}</span>${Object.entries(ev.attributes || {}).map(([k, v]) => `<div class="mono" style="font-size:10px;color:var(--muted);">${esc(k)}: ${esc(v)}</div>`).join("")}</div>`).join("")}</div>`
+      : "";
+
+    const bodyHtml = this.tracePanelMinimized ? "" : `
+      <div class="flamegraph-body">
+        <div class="flamegraph-tracks-wrap">
+          <div class="flamegraph-ruler">
+            <span>0.0ms</span>
+            <span>${(totalMs * 0.25).toFixed(1)}ms</span>
+            <span>${(totalMs * 0.5).toFixed(1)}ms</span>
+            <span>${(totalMs * 0.75).toFixed(1)}ms</span>
+            <span>${totalMs.toFixed(1)}ms</span>
+          </div>
+          <div class="flamegraph-grid" id="fg-grid">
+            ${rowsHtml}
+            <div class="flame-playhead" id="fg-playhead" style="left:${playPct.toFixed(2)}%;"></div>
+          </div>
+          <div class="flame-scrubber-row">
+            <span class="mono" id="fg-playhead-label">${this.tracePlayheadMs.toFixed(1)}ms / ${totalMs.toFixed(1)}ms</span>
+            <input type="range" id="fg-scrubber" min="0" max="1000" value="${Math.round(playPct * 10)}" aria-label="Scrub trace timeline" />
+            <span>${t.mappedObservedCount} Obs \xB7 ${t.mappedInferredCount} Inf \xB7 ${t.externalUnmappedCount} Ext${t.sec5WithheldCount > 0 ? ` \xB7 ${t.sec5WithheldCount} SEC-5 redacted` : ""}</span>
+          </div>
+        </div>
+        <div class="flame-inspector">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong class="mono" style="font-size:11.5px;">${selSpan.orderIndex}. ${esc(selSpan.name)}</strong>
+            <span style="display:flex;gap:4px;flex-wrap:wrap;">
+              ${selSpan.statusCode === "ERROR" ? `<span class="badge badge-error">ERROR</span>` : `<span class="badge badge-observed">${esc(selSpan.statusCode)}</span>`}
+              ${tierBadge(selSpan)}
+            </span>
+          </div>
+          <div style="color:var(--muted);font-size:10.5px;">
+            Start <strong>${selSpan.startMs}ms</strong> \xB7 Total <strong>${selSpan.durationMs}ms</strong> (${selSpan.percentOfTrace}%) \xB7 Self <strong>${selSpan.selfTimeMs}ms</strong> \xB7 Kind <strong>${esc(selSpan.kind)}</strong>
+          </div>
+          ${selSpan.statusMessage ? `<div class="badge badge-error" style="white-space:normal;">${esc(selSpan.statusMessage)}</div>` : ""}
+          <div>
+            ${selSpan.buildingId
+              ? `<button type="button" class="vehicle-route-link" id="fg-open-source">${esc(selSpan.rawRef || selSpan.filePath)}</button> <span style="color:var(--muted);font-size:10px;">(${esc(selSpan.districtLabel)})</span>`
+              : `<span style="color:var(--muted);">${esc(selSpan.mappingBasis)}</span>`}
+          </div>
+          ${attrRows ? `<table class="flame-attr-table"><tbody>${attrRows}</tbody></table>` : `<div style="color:var(--muted);font-size:10.5px;">No attributes on this span.</div>`}
+          ${eventsHtml}
+        </div>
+      </div>
+    `;
+
+    this.flamegraphPanelEl.innerHTML = `
+      ${this.tracePanelMinimized ? "" : `<div class="flamegraph-resize-top" id="fg-resize-top" title="Drag to resize flamegraph"></div>`}
+      <div class="flamegraph-head">
+        <div class="flamegraph-head-left">
+          <strong>${esc(t.title)}</strong>
+          <span class="badge ${t.syntheticSample ? "badge-warn" : "badge-observed"}">${t.syntheticSample ? "Synthetic sample trace" : "Observed OTLP Trace"}</span>
+          <span class="mono" style="font-size:10px;color:var(--muted);">trace:${esc(t.traceId.slice(0, 12))}</span>
+        </div>
+        <div class="flamegraph-head-right">
+          <button type="button" class="btn btn-primary" id="fg-play">${this.tracePlaying ? "\u23F8 Pause" : "\u25B6 Play Trace"}</button>
+          <button type="button" class="btn" id="fg-prev" title="Previous span ([)">\u25C0</button>
+          <button type="button" class="btn" id="fg-next" title="Next span (])">\u25B6</button>
+          <select id="fg-speed" class="btn" style="padding:2px 5px;font-size:11px;" aria-label="Trace playback speed">
+            ${[0.5, 1, 2].map((sp) => `<option value="${sp}" ${this.traceSpeed === sp ? "selected" : ""}>${sp}\xD7</option>`).join("")}
+          </select>
+          <button type="button" class="btn" id="fg-min">${this.tracePanelMinimized ? "Expand" : "Minimize"}</button>
+          <button type="button" class="btn" id="fg-close" title="Close trace (Esc)">\xD7</button>
+        </div>
+      </div>
+      ${bodyHtml}
+    `;
+
+    this.flamegraphPanelEl.querySelector("#fg-play")?.addEventListener("click", () => this.toggleTracePlayback());
+    this.flamegraphPanelEl.querySelector("#fg-prev")?.addEventListener("click", () => this.stepActiveTrace(-1));
+    this.flamegraphPanelEl.querySelector("#fg-next")?.addEventListener("click", () => this.stepActiveTrace(1));
+    this.flamegraphPanelEl.querySelector("#fg-speed")?.addEventListener("change", (e) => {
+      const v = Number.parseFloat(e.target.value);
+      if (Number.isFinite(v) && v > 0) this.traceSpeed = v;
+    });
+    this.flamegraphPanelEl.querySelector("#fg-min")?.addEventListener("click", () => {
+      this.tracePanelMinimized = !this.tracePanelMinimized;
+      this.renderFlamegraphPanel();
+    });
+    this.flamegraphPanelEl.querySelector("#fg-close")?.addEventListener("click", () => this.clearActiveTrace());
+    this.flamegraphPanelEl.querySelectorAll("button[data-span-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.stopTracePlayback();
+        this.selectTraceSpan(btn.dataset.spanId, true);
+      });
+    });
+    this.flamegraphPanelEl.querySelector("#fg-scrubber")?.addEventListener("input", (e) => {
+      this.stopTracePlayback();
+      const val = Number.parseFloat(e.target.value) / 1000;
+      this.setTracePlayhead(val * totalMs, true);
+    });
+    this.flamegraphPanelEl.querySelector("#fg-open-source")?.addEventListener("click", () => {
+      if (!selSpan.buildingId) return;
+      const b = this.projection.buildings.find((item) => item.id === selSpan.buildingId);
+      if (!b) return;
+      this.selectedBuildingId = b.id;
+      this.selectedDistrictId = null;
+      this.inspectedLine = selSpan.line ?? 1;
+      if (b.resourceKind !== "vault") this.ensureSourceExcerpt(b.path, this.inspectedLine);
+      this.drawerOpen = true;
+      this.drawerTab = "inspect";
+      this.focusBuilding(b, true);
+    });
+    const resizeTop = this.flamegraphPanelEl.querySelector("#fg-resize-top");
+    if (resizeTop) {
+      resizeTop.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();
+        const startY = ev.clientY;
+        const startH = this.flamegraphPanelEl.getBoundingClientRect().height || this.tracePanelHeightPx;
+        const onMove = (mv) => {
+          const maxH = Math.max(220, Math.round(window.innerHeight * 0.62));
+          const nextH = Math.max(150, Math.min(maxH, Math.round(startH + (startY - mv.clientY))));
+          this.tracePanelHeightPx = nextH;
+          this.flamegraphPanelEl.style.height = `${nextH}px`;
+          this.stage3dEl?.style.setProperty("--fg-offset", `${nextH + 14}px`);
+        };
+        const onUp = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+      });
+    }
   }
   renderVehicleCard() {
     if (!this.vehicleCardEl) return;
@@ -3542,7 +4011,46 @@ class OrreryStudyApp {
     const curlExample = `curl -s -X POST "${origin}/api/stories/shorthand?title=Agent+Trace" \\
   -H "Content-Type: text/plain" \\
   --data-binary $'core/engine/src/engine.rs:584 # Engine::commit\\ncore/engine/src/commit.rs:328 # Inner::attempt_inner'`;
+    const traceButtonsHtml = this.traces.map((tr) => {
+      const isAct = this.activeTrace?.id === tr.id;
+      return `<button type="button" class="btn btn-wrap ${isAct ? "btn-primary" : ""}" style="width:100%;" data-trace-id="${esc(tr.id)}">
+        ${isAct ? "\u25CF " : "\u25B6 "}${esc(tr.title)}
+        <div style="font-size:10px;opacity:0.85;margin-top:2px;">${tr.syntheticSample ? "Synthetic sample \xB7 " : ""}${tr.spanCount} spans \xB7 ${tr.totalDurationMs}ms (${tr.mappedObservedCount} Obs / ${tr.mappedInferredCount} Inf / ${tr.externalUnmappedCount} Ext)</div>
+      </button>`;
+    }).join("");
+    const tracesSectionHtml = `
+      <div class="section-card">
+        <h3>
+          <span>OpenTelemetry Traces &amp; Flamegraph</span>
+          ${this.activeTrace ? `<button type="button" class="btn" id="btn-clear-trace">Clear</button>` : ""}
+        </h3>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">
+          Translates OTLP JSON span hierarchies into a floating flamegraph + 3D runtime replay (<code>code.filepath:lineno</code> = Observed, symbol match = Inferred, external/DB = flamegraph-only; SEC-5 screened).
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;">
+          ${traceButtonsHtml || `<button type="button" class="btn" id="btn-load-sample-trace">\u25B6 Load Sample OTLP Trace (Synthetic Demo)</button>`}
+        </div>
+        <details>
+          <summary style="cursor:pointer;font-size:11.5px;font-weight:600;color:var(--accent);">Import OTLP JSON or Pull from Tempo</summary>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
+            <label style="font-size:10.5px;color:var(--muted);">Upload OTLP <code>.json</code> file or paste JSON below:</label>
+            <input type="file" id="otlp-file-input" accept=".json,application/json" style="font-size:11px;" />
+            <textarea id="otlp-json-input" class="code-area" style="min-height:92px;" placeholder='{"resourceSpans":[...]} or Tempo {"batches":[...]}'>${esc(this.otlpDraft)}</textarea>
+            <button type="button" class="btn btn-primary" id="btn-import-otlp">Render OTLP Trace &amp; Flamegraph</button>
+            <div style="border-top:1px solid var(--border);padding-top:6px;margin-top:2px;display:flex;flex-direction:column;gap:5px;">
+              <span style="font-size:10.5px;color:var(--muted);">Read-only Tempo fetch (loopback / tailnet <code>*.ts.net</code> only):</span>
+              <input id="tempo-url-input" class="jump-input" value="${esc(this.tempoUrlDraft)}" placeholder="https://tempo.parrot-hen.ts.net" aria-label="Tempo base URL" />
+              <div style="display:flex;gap:5px;">
+                <input id="tempo-traceid-input" class="jump-input" value="${esc(this.tempoTraceIdDraft)}" placeholder="32-hex traceId" aria-label="Tempo trace ID" />
+                <button type="button" class="btn" id="btn-import-tempo">Fetch</button>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+    `;
     this.drawerBodyEl.innerHTML = `
+      ${tracesSectionHtml}
       <div class="section-card">
         <h3>Verified Ontological Stories</h3>
         <div style="display:flex;flex-direction:column;gap:5px;">${presetButtons}</div>
@@ -3561,6 +4069,35 @@ class OrreryStudyApp {
         </details>
       </div>
     `;
+    this.drawerBodyEl.querySelectorAll("button[data-trace-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const hit = this.traces.find((tr) => tr.id === btn.dataset.traceId);
+        if (hit) this.upsertAndActivateTrace(hit, true);
+      });
+    });
+    this.drawerBodyEl.querySelector("#btn-load-sample-trace")?.addEventListener("click", () => this.openDefaultOrSampleTrace());
+    this.drawerBodyEl.querySelector("#btn-clear-trace")?.addEventListener("click", () => this.clearActiveTrace());
+    const otlpArea = this.drawerBodyEl.querySelector("#otlp-json-input");
+    otlpArea?.addEventListener("input", () => { this.otlpDraft = otlpArea.value; });
+    this.drawerBodyEl.querySelector("#otlp-file-input")?.addEventListener("change", (ev) => {
+      const f = ev.target?.files?.[0];
+      if (!f) return;
+      void f.text().then((txt) => {
+        this.otlpDraft = txt;
+        if (otlpArea) otlpArea.value = txt;
+        void this.submitOtlpJsonText(txt, f.name.replace(/\.json$/iu, ""));
+      });
+    });
+    this.drawerBodyEl.querySelector("#btn-import-otlp")?.addEventListener("click", () => {
+      void this.submitOtlpJsonText(this.otlpDraft);
+    });
+    const tempoUrlEl = this.drawerBodyEl.querySelector("#tempo-url-input");
+    const tempoIdEl = this.drawerBodyEl.querySelector("#tempo-traceid-input");
+    tempoUrlEl?.addEventListener("input", () => { this.tempoUrlDraft = tempoUrlEl.value; });
+    tempoIdEl?.addEventListener("input", () => { this.tempoTraceIdDraft = tempoIdEl.value; });
+    this.drawerBodyEl.querySelector("#btn-import-tempo")?.addEventListener("click", () => {
+      void this.submitTempoImport(this.tempoTraceIdDraft, this.tempoUrlDraft);
+    });
     this.drawerBodyEl.querySelectorAll("button[data-story-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const found = this.stories.find((s) => (s.id ?? s.title) === btn.dataset.storyId);
@@ -4100,6 +4637,8 @@ class OrreryStudyApp {
       timelapseDiff: this.timelapseOpen ? this.timelapseDiff : null,
       activeStory: this.activeStory,
       activeStoryStepIndex: this.activeStoryStepIndex,
+      activeTrace: this.activeTrace,
+      activeTraceSpanId: this.activeTraceSpanId,
       activeProposal: this.activeProposal,
       selectedProposalItemId: this.selectedProposalItemId,
       selectedVehicleId: this.selectedVehicle?.id ?? null,

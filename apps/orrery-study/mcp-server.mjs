@@ -292,6 +292,53 @@ async function callTool(name, args = {}) {
     };
   }
 
+  if (name === 'orrery_submit_otlp_trace') {
+    const res = await httpJson('/api/traces/otlp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+    }
+    const t = res.data.trace;
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(
+            {
+              ok: true,
+              traceId: t.traceId,
+              id: t.id,
+              spanCount: t.spanCount,
+              mappedObservedCount: t.mappedObservedCount,
+              mappedInferredCount: t.mappedInferredCount,
+              externalUnmappedCount: t.externalUnmappedCount,
+              errorSpanCount: t.errorSpanCount,
+              sec5WithheldCount: t.sec5WithheldCount,
+              tabularRows: t.tabularRows,
+            },
+            null,
+            2,
+          ),
+        },
+      ],
+    };
+  }
+
+  if (name === 'orrery_import_tempo_trace') {
+    const res = await httpJson('/api/traces/tempo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+    }
+    return { content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+  }
+
   if (name === 'orrery_get_timelapse_scope') {
     const qs = new URLSearchParams();
     if (args.fromCommit !== undefined) qs.set('fromCommit', String(args.fromCommit));

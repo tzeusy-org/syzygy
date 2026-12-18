@@ -201,7 +201,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   background: var(--surface); border: 1.5px solid var(--pin); font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
 .stage-bottom-left {
-  position: absolute; bottom: 10px; left: 10px; max-width: 320px; z-index: 10;
+  position: absolute; bottom: calc(10px + var(--fg-offset, 0px)); left: 10px; max-width: 320px; z-index: 10;
   background: var(--surface); border: 1px solid var(--border); border-radius: 7px;
   padding: 7px 10px; font-size: 11px; box-shadow: 0 2px 10px rgba(0,0,0,0.08);
 }
@@ -448,7 +448,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 /* Consistent bottom-right floating vehicle inspection tooltip */
 .vehicle-inspector-card {
-  position: absolute; right: 14px; bottom: 14px; z-index: 9;
+  position: absolute; right: 14px; bottom: calc(14px + var(--fg-offset, 0px)); z-index: 9;
   width: 332px; max-width: calc(100% - 28px);
   background: color-mix(in srgb, var(--surface) 94%, transparent);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -496,6 +496,86 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
 }
 .vehicle-actions .btn { padding: 3px 8px; font-size: 11px; }
+
+/* REQ-orrery-map-surface-018: Floating OpenTelemetry Flamegraph & Span Inspector */
+.flamegraph-panel {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 11;
+  height: 248px; min-height: 150px; max-height: 62vh;
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 12px 34px rgba(15, 23, 42, 0.24);
+  display: flex; flex-direction: column; overflow: hidden; color: var(--ink);
+}
+.flamegraph-panel.minimized { height: auto !important; min-height: 0; }
+.flamegraph-resize-top {
+  height: 6px; cursor: ns-resize; background: transparent; flex: 0 0 6px; position: relative;
+}
+.flamegraph-resize-top::after {
+  content: ""; position: absolute; left: 50%; top: 2px; transform: translateX(-50%);
+  width: 44px; height: 3px; border-radius: 999px; background: var(--border); opacity: 0.7;
+}
+.flamegraph-resize-top:hover::after { background: var(--accent); opacity: 1; }
+.flamegraph-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 5px 10px 6px; border-bottom: 1px solid var(--border); background: var(--surface-2); font-size: 11.5px;
+}
+.flamegraph-head-left, .flamegraph-head-right {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0;
+}
+.flamegraph-body {
+  flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr);
+}
+.flamegraph-tracks-wrap {
+  position: relative; overflow: auto; padding: 8px 10px 10px; border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 5px;
+}
+.flamegraph-ruler {
+  display: flex; justify-content: space-between; font-size: 10px; color: var(--muted);
+  font-family: var(--mono); border-bottom: 1px dashed var(--border); padding-bottom: 3px; margin-bottom: 2px;
+}
+.flamegraph-grid {
+  position: relative; flex: 1 1 auto; min-height: 86px;
+}
+.flamegraph-row {
+  position: relative; height: 24px; margin-bottom: 3px;
+}
+.flame-bar {
+  position: absolute; top: 0; height: 22px; min-width: 8px; border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.22); color: #ffffff;
+  font-size: 10.5px; font-weight: 600; padding: 0 6px;
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer;
+  transition: transform 90ms ease, box-shadow 90ms ease;
+}
+.flame-bar:hover { filter: brightness(1.08); z-index: 3; }
+.flame-bar.tier-observed { background: #0f766e; }
+.flame-bar.tier-inferred { background: #b45309; }
+.flame-bar.tier-external {
+  background: #475569; border-style: dashed; border-color: #cbd5e1;
+}
+.flame-bar.status-error { background: #b91c1c; border-color: #fecaca; }
+.flame-bar.active {
+  box-shadow: 0 0 0 2px #facc15, 0 2px 10px rgba(0, 0, 0, 0.35); z-index: 4;
+}
+.flame-playhead {
+  position: absolute; top: 0; bottom: 0; width: 2px; background: #facc15;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.85); pointer-events: none; z-index: 6;
+}
+.flame-scrubber-row {
+  display: flex; align-items: center; gap: 8px; padding-top: 4px; font-size: 10.5px; color: var(--muted);
+}
+.flame-scrubber-row input[type="range"] { flex: 1 1 auto; accent-color: var(--accent); }
+.flame-inspector {
+  overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; font-size: 11px;
+}
+.flame-attr-table {
+  width: 100%; border-collapse: collapse; font-size: 10.5px; font-family: var(--mono);
+}
+.flame-attr-table td {
+  padding: 2px 4px; border-bottom: 1px solid var(--border); vertical-align: top; word-break: break-word;
+}
+.flame-attr-table td:first-child { color: var(--muted); width: 42%; }
 
 /* Co-equal accessible tabular surface (RFC9-46) */
 .table-stage {
@@ -717,6 +797,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .legend-mini { font-size: 10.5px; padding: 6px 8px; max-width: 100%; }
   .story-transport { max-width: calc(100% - 20px); }
   .vehicle-inspector-card { right: 8px; bottom: 8px; width: min(310px, calc(100% - 16px)); font-size: 11px; }
+  .flamegraph-panel { left: 6px; right: 6px; bottom: 6px; height: 260px; }
+  .flamegraph-body { grid-template-columns: 1fr; }
+  .flamegraph-tracks-wrap { border-right: 0; border-bottom: 1px solid var(--border); max-height: 130px; }
   .brand { border-right: 0; padding-right: 0; }
 }
 

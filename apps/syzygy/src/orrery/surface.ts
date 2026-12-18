@@ -32,8 +32,10 @@ import {
   buildClassifierTabularRows,
   buildDeclaredHistoryScope,
   buildHistoricalLayoutBaseline,
+  buildSampleOntologicalOtlpTrace,
   buildScreenedCommitProvenance,
   buildSecAuditRecord,
+  compileOtlpTrace,
   compileProposedWork,
   compileStory,
   composeProposalScenario,
@@ -67,8 +69,10 @@ import {
   validateDomainClassifierSpec,
   validateNetworkExposurePolicy,
   validateProposedWorkInput,
+  validateTempoBaseUrl,
   type BrowserSessionRecord,
   type ClassificationCoverageReport,
+  type CompiledOtlpTrace,
   type DeclaredEgressProvider,
   type DomainClassifierSpec,
   type OrrerySnapshot,
@@ -1382,6 +1386,26 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     string,
     { digest: string; storageScope: string; adoptionRef: string | null; actor: string; payload: unknown }
   >();
+  // REQ-orrery-map-surface-018: OpenTelemetry OTLP trace registry & active trace overlay
+  const tracesById = new Map<
+    string,
+    {
+      rawPayload: unknown;
+      title?: string;
+      sourceLabel?: string;
+      syntheticSample?: boolean;
+      spanMapRules?: readonly { readonly match: string; readonly path: string; readonly line?: number }[];
+    }
+  >();
+  let activeTraceId: string | null = null;
+  if (rawSnapshot.projectId === 'ontological') {
+    tracesById.set('sample-ontological-commit', {
+      rawPayload: buildSampleOntologicalOtlpTrace(),
+      title: 'Sample OTLP Trace: Engine::commit → SQLite → Outbox → Projection',
+      sourceLabel: 'Synthetic OTLP sample trace (demonstration)',
+      syntheticSample: true,
+    });
+  }
 
   const initialHistoricalByRev = new Map<string, OrrerySnapshot>();
   const injectedHistoricalByRev = new Map<string, OrrerySnapshot>();
@@ -3101,6 +3125,200 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         if (activeStoryId === id) activeStoryId = null;
         broadcastSse('story-cleared', { activeStoryId, deletedId: safeBoundaryEcho(id) });
         return jsonResponse(200, { ok: true, activeStoryId, deletedId: safeBoundaryEcho(id) });
+      },
+    },
+    {
+      method: 'GET',
+      path: routePath('/api/traces'),
+      credentialClass: 'browser-session',
+      handle: () => {
+        const compiled: CompiledOtlpTrace[] = [];
+        for (const [id, entry] of tracesById.entries()) {
+          try {
+            const c = compileOtlpTrace(snapshot, currentProjection(), entry.rawPayload, {
+              ...(entry.title ? { title: entry.title } : {}),
+              ...(entry.sourceLabel ? { sourceLabel: entry.sourceLabel } : {}),
+              ...(entry.syntheticSample ? { syntheticSample: true } : {}),
+              ...(entry.spanMapRules ? { spanMapRules: entry.spanMapRules } : {}),
+            });
+            compiled.push({ ...c, id });
+          } catch {
+            // skip malformed cached entry
+          }
+        }
+        const activeTrace = activeTraceId ? compiled.find((t) => t.id === activeTraceId) ?? null : null;
+        return jsonResponse(200, { activeTraceId, activeTrace, traces: compiled });
+      },
+    },
+    {
+      method: 'POST',
+      path: routePath('/api/traces/otlp'),
+      credentialClass: 'browser-session',
+      maxBodyBytes: MAX_BODY_BYTES,
+      handle: (ctx) => {
+        let body: unknown;
+        try {
+          body = JSON.parse(ctx.request.rawBody || '{}');
+        } catch {
+          return jsonResponse(400, { error: 'Invalid JSON payload' });
+        }
+        const rawPayload =
+          body && typeof body === 'object' && ('resourceSpans' in body || 'batches' in body)
+            ? body
+            : body && typeof body === 'object' && 'trace' in body
+              ? (body as Record<string, unknown>)['trace']
+              : null;
+        if (!rawPayload) {
+          return jsonResponse(400, {
+            error: 'Request body must be an OTLP JSON object ({ resourceSpans | batches }) or { trace, title?, sourceLabel?, spanMapRules? }.',
+          });
+        }
+        const optsObj = body as Record<string, unknown>;
+        const title = typeof optsObj['title'] === 'string' ? optsObj['title'] : undefined;
+        const sourceLabel = typeof optsObj['sourceLabel'] === 'string' ? optsObj['sourceLabel'] : undefined;
+        const syntheticSample = optsObj['syntheticSample'] === true;
+        const spanMapRules = Array.isArray(optsObj['spanMapRules'])
+          ? (optsObj['spanMapRules'] as { match: string; path: string; line?: number }[])
+          : undefined;
+        let compiled: CompiledOtlpTrace;
+        try {
+          compiled = compileOtlpTrace(snapshot, currentProjection(), rawPayload, {
+            ...(title ? { title } : {}),
+            ...(sourceLabel ? { sourceLabel } : {}),
+            ...(syntheticSample ? { syntheticSample: true } : {}),
+            ...(spanMapRules ? { spanMapRules } : {}),
+          });
+        } catch (err) {
+          return jsonResponse(400, { error: err instanceof Error ? err.message : String(err) });
+        }
+        tracesById.set(compiled.id, {
+          rawPayload,
+          ...(title ? { title } : {}),
+          ...(sourceLabel ? { sourceLabel } : {}),
+          ...(syntheticSample ? { syntheticSample: true } : {}),
+          ...(spanMapRules ? { spanMapRules } : {}),
+        });
+        activeTraceId = compiled.id;
+        broadcastSse('trace', { activeTraceId, trace: compiled });
+        return jsonResponse(200, { ok: true, activeTraceId, trace: compiled });
+      },
+    },
+    {
+      method: 'POST',
+      path: routePath('/api/traces/tempo'),
+      credentialClass: 'browser-session',
+      maxBodyBytes: 64 * 1024,
+      handle: async (ctx) => {
+        let body: Record<string, unknown>;
+        try {
+          const parsedVal = JSON.parse(ctx.request.rawBody || '{}');
+          if (!parsedVal || typeof parsedVal !== 'object' || Array.isArray(parsedVal)) {
+            return jsonResponse(400, { error: 'Request body must be a JSON object.' });
+          }
+          body = parsedVal as Record<string, unknown>;
+        } catch {
+          return jsonResponse(400, { error: 'Invalid JSON payload' });
+        }
+        const traceId = typeof body['traceId'] === 'string' ? body['traceId'].trim() : '';
+        if (!/^[0-9a-fA-F]{16,64}$/u.test(traceId)) {
+          return jsonResponse(400, { error: 'traceId must be a 16–64 character hex string.' });
+        }
+        const rawTempoUrl =
+          typeof body['tempoUrl'] === 'string' && body['tempoUrl'].trim()
+            ? body['tempoUrl'].trim()
+            : (process.env['ORRERY_TEMPO_URL'] || '').trim();
+        const tempoCheck = validateTempoBaseUrl(rawTempoUrl);
+        if (!tempoCheck.ok) {
+          return jsonResponse(403, { error: tempoCheck.reason });
+        }
+        const fetchUrl = `${tempoCheck.url}/api/traces/${encodeURIComponent(traceId)}`;
+        let otlpJson: unknown;
+        try {
+          const resp = await fetch(fetchUrl, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout(10_000),
+          });
+          if (!resp.ok) {
+            return jsonResponse(resp.status === 404 ? 404 : 502, {
+              error: `Tempo returned HTTP ${resp.status} for trace ${safeBoundaryEcho(traceId)}.`,
+            });
+          }
+          otlpJson = await resp.json();
+        } catch (err) {
+          return jsonResponse(502, {
+            error: `Tempo fetch failed: ${safeBoundaryEcho(err instanceof Error ? err.message : String(err))}`,
+          });
+        }
+        const title = typeof body['title'] === 'string' ? body['title'] : undefined;
+        const spanMapRules = Array.isArray(body['spanMapRules'])
+          ? (body['spanMapRules'] as { match: string; path: string; line?: number }[])
+          : undefined;
+        let compiled: CompiledOtlpTrace;
+        try {
+          compiled = compileOtlpTrace(snapshot, currentProjection(), otlpJson, {
+            ...(title ? { title } : {}),
+            sourceLabel: `Tempo (${new URL(tempoCheck.url).host})`,
+            ...(spanMapRules ? { spanMapRules } : {}),
+          });
+        } catch (err) {
+          return jsonResponse(400, { error: err instanceof Error ? err.message : String(err) });
+        }
+        tracesById.set(compiled.id, {
+          rawPayload: otlpJson,
+          ...(title ? { title } : {}),
+          sourceLabel: `Tempo (${new URL(tempoCheck.url).host})`,
+          ...(spanMapRules ? { spanMapRules } : {}),
+        });
+        activeTraceId = compiled.id;
+        broadcastSse('trace', { activeTraceId, trace: compiled });
+        return jsonResponse(200, { ok: true, activeTraceId, trace: compiled });
+      },
+    },
+    {
+      method: 'POST',
+      path: routePath('/api/traces/:id/activate'),
+      credentialClass: 'browser-session',
+      matchPath: (pathname) => /^\/api\/traces\/([^/]+)\/activate$/u.test(toLogicalPath(pathname)) && isOwnedPath(pathname),
+      handle: (ctx) => {
+        const m = /^\/api\/traces\/([^/]+)\/activate$/u.exec(toLogicalPath(ctx.request.path));
+        const id = safeDecodeSegment(m?.[1]);
+        if (id === null) return jsonResponse(400, { error: 'Malformed trace identifier.' });
+        const entry = tracesById.get(id);
+        if (!entry) return jsonResponse(404, { error: `Trace "${safeBoundaryEcho(id)}" not found` });
+        const compiled = {
+          ...compileOtlpTrace(snapshot, currentProjection(), entry.rawPayload, {
+            ...(entry.title ? { title: entry.title } : {}),
+            ...(entry.sourceLabel ? { sourceLabel: entry.sourceLabel } : {}),
+            ...(entry.syntheticSample ? { syntheticSample: true } : {}),
+            ...(entry.spanMapRules ? { spanMapRules: entry.spanMapRules } : {}),
+          }),
+          id,
+        };
+        activeTraceId = id;
+        broadcastSse('trace', { activeTraceId, trace: compiled });
+        return jsonResponse(200, { ok: true, activeTraceId, trace: compiled });
+      },
+    },
+    {
+      method: 'DELETE',
+      path: routePath('/api/traces/:id'),
+      credentialClass: 'browser-session',
+      matchPath: (pathname) => /^\/api\/traces\/([^/]+)$/u.test(toLogicalPath(pathname)) && isOwnedPath(pathname),
+      handle: (ctx) => {
+        const m = /^\/api\/traces\/([^/]+)$/u.exec(toLogicalPath(ctx.request.path));
+        const id = safeDecodeSegment(m?.[1]);
+        if (id === null) return jsonResponse(400, { error: 'Malformed trace identifier.' });
+        if (id === 'active') {
+          activeTraceId = null;
+          broadcastSse('trace-cleared', { activeTraceId: null });
+          return jsonResponse(200, { ok: true, activeTraceId: null });
+        }
+        if (!tracesById.has(id)) return jsonResponse(404, { error: `Trace "${safeBoundaryEcho(id)}" not found` });
+        if (id !== 'sample-ontological-commit') tracesById.delete(id);
+        if (activeTraceId === id) activeTraceId = null;
+        broadcastSse('trace-cleared', { activeTraceId, deletedId: safeBoundaryEcho(id) });
+        return jsonResponse(200, { ok: true, activeTraceId, deletedId: safeBoundaryEcho(id) });
       },
     },
     {

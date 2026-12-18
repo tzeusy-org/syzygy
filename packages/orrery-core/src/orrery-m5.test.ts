@@ -5,6 +5,7 @@
  * Traces:
  *   REQ-orrery-map-surface-016
  *   REQ-orrery-map-surface-017
+ *   REQ-orrery-map-surface-018
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -12,11 +13,15 @@ import {
   buildClassifierRefinementPrompt,
   buildInstanceMcpConfig,
   buildK3sEnvoyAuthentikManifest,
+  buildSampleOntologicalOtlpTrace,
+  compileOtlpTrace,
   computeLivingCityCues,
   computeTimelapseMilestones,
   deriveInstanceSlug,
   projectCity,
   requireRegisteredChannel,
+  SEC5_WITHHELD_PLACEHOLDER,
+  validateTempoBaseUrl,
   type OrrerySnapshot,
 } from './index.js';
 
@@ -295,5 +300,128 @@ describe('REQ-orrery-map-surface-017: Deterministic timelapse milestones and Str
     expect(dirCoupling.buildings.map((b) => [b.id, b.x, b.z])).toEqual(
       dirArch.buildings.map((b) => [b.id, b.x, b.z]),
     );
+  });
+
+  it('REQ-orrery-map-surface-018: compiles OTLP JSON & Tempo batches with 3-tier honest span mapping, self-time, SEC-5 screening, and SEC-1 Tempo URL confinement', () => {
+    const snap = makeFixtureSnapshot();
+    const proj = projectCity(snap, { viewId: 'home-capability', lensId: 'architecture' });
+
+    expect(requireRegisteredChannel('diorama-runtime-trace-courier').adoptionRef).toBe('RFC-0009/A-526');
+
+    const baseNs = 1_766_000_000_000_000_000n;
+    const ns = (ms: number) => (baseNs + BigInt(Math.round(ms * 1_000_000))).toString();
+
+    const tempoTrace = {
+      batches: [
+        {
+          resource: {
+            attributes: [
+              { key: 'service.name', value: { stringValue: 'ontological-api' } },
+              { key: 'api_key', value: { stringValue: 'super-secret-value' } },
+            ],
+          },
+          scopeSpans: [
+            {
+              scope: { name: 'core.engine' },
+              spans: [
+                {
+                  traceId: 'a1b2c3d4e5f60718293a4b5c6d7e8f90',
+                  spanId: '1111111111111111',
+                  name: 'commit_handler',
+                  kind: 2,
+                  startTimeUnixNano: ns(0),
+                  endTimeUnixNano: ns(30),
+                  status: { code: 1 },
+                  attributes: [
+                    { key: 'code.file.path', value: { stringValue: '/workspace/ontological/core/engine/src/commit.rs' } },
+                    { key: 'code.line.number', value: { intValue: '120' } },
+                    { key: 'http.request.header.authorization', value: { stringValue: 'Bearer eyJhbGciOiJIUzI1NiJ9.payloadpayload.signaturesig' } },
+                    { key: 'custom.note', value: { stringValue: 'token ghp_1234567890abcdefghijklmnop leaked' } },
+                  ],
+                },
+                {
+                  traceId: 'a1b2c3d4e5f60718293a4b5c6d7e8f90',
+                  spanId: '2222222222222222',
+                  parentSpanId: '1111111111111111',
+                  name: 'journal::append_entry',
+                  kind: 1,
+                  startTimeUnixNano: ns(5),
+                  endTimeUnixNano: ns(20),
+                  status: { code: 2, message: 'fsync retry' },
+                  attributes: [{ key: 'code.namespace', value: { stringValue: 'core::engine::journal' } }],
+                  events: [{ name: 'exception', timeUnixNano: ns(12), attributes: [{ key: 'exception.message', value: { stringValue: 'retryable lock' } }] }],
+                },
+                {
+                  traceId: 'a1b2c3d4e5f60718293a4b5c6d7e8f90',
+                  spanId: '3333333333333333',
+                  parentSpanId: '2222222222222222',
+                  name: 'sqlite.insert',
+                  kind: 3,
+                  startTimeUnixNano: ns(8),
+                  endTimeUnixNano: ns(18),
+                  status: { code: 1 },
+                  attributes: [{ key: 'db.system', value: { stringValue: 'sqlite' } }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const compiled = compileOtlpTrace(snap, proj, tempoTrace, { sourceLabel: 'Tempo trace test' });
+    expect(compiled.spanCount).toBe(3);
+    expect(compiled.mappedObservedCount).toBe(1);
+    expect(compiled.mappedInferredCount).toBe(1);
+    expect(compiled.externalUnmappedCount).toBe(1);
+    expect(compiled.errorSpanCount).toBe(1);
+    expect(compiled.totalDurationMs).toBe(30);
+    expect(compiled.syntheticSample).toBe(false);
+
+    const s1 = compiled.spans[0]!;
+    expect(s1.mappingTier).toBe('observed-code-location');
+    expect(s1.epistemicLabel).toBe('observed');
+    expect(s1.filePath).toBe('core/engine/src/commit.rs');
+    expect(s1.line).toBe(120);
+    expect(s1.buildingId).toBe('bldg:f-commit');
+    expect(s1.selfTimeMs).toBe(15);
+
+    expect(s1.attributes['http.request.header.authorization']).toBe(SEC5_WITHHELD_PLACEHOLDER);
+    expect(s1.attributes['custom.note']).toBe(SEC5_WITHHELD_PLACEHOLDER);
+    expect(compiled.resourceAttributes['api_key']).toBe(SEC5_WITHHELD_PLACEHOLDER);
+    expect(JSON.stringify(compiled)).not.toContain('ghp_1234567890');
+    expect(JSON.stringify(compiled)).not.toContain('super-secret-value');
+    expect(compiled.sec5WithheldCount).toBeGreaterThanOrEqual(3);
+
+    const s2 = compiled.spans[1]!;
+    expect(s2.mappingTier).toBe('inferred-symbol-match');
+    expect(s2.epistemicLabel).toBe('inferred');
+    expect(s2.buildingId).toBe('bldg:f-journal');
+    expect(s2.depth).toBe(1);
+    expect(s2.selfTimeMs).toBe(5);
+    expect(s2.statusCode).toBe('ERROR');
+    expect(s2.events.length).toBe(1);
+
+    const s3 = compiled.spans[2]!;
+    expect(s3.mappingTier).toBe('external-unmapped');
+    expect(s3.epistemicLabel).toBe('unknown');
+    expect(s3.buildingId).toBeNull();
+    expect(s3.externalCategory).toBe('db:sqlite');
+    expect(s3.depth).toBe(2);
+
+    expect(compiled.edges.length).toBe(1);
+    expect(compiled.edges[0]?.fromBuildingId).toBe('bldg:f-commit');
+    expect(compiled.edges[0]?.toBuildingId).toBe('bldg:f-journal');
+    expect(compiled.edges[0]?.epistemicLabel).toBe('inferred');
+
+    const sample = compileOtlpTrace(snap, proj, buildSampleOntologicalOtlpTrace(), { syntheticSample: true });
+    expect(sample.syntheticSample).toBe(true);
+    expect(sample.provenanceDisclosure).toContain('Synthetic OTLP demonstration trace');
+
+    expect(validateTempoBaseUrl('http://127.0.0.1:3200').ok).toBe(true);
+    expect(validateTempoBaseUrl('https://tempo.parrot-hen.ts.net').ok).toBe(true);
+    expect(validateTempoBaseUrl('http://100.99.218.4:3200').ok).toBe(true);
+    expect(validateTempoBaseUrl('https://tempo.example.com').ok).toBe(false);
+    expect(validateTempoBaseUrl('http://192.168.1.50:3200').ok).toBe(false);
   });
 });

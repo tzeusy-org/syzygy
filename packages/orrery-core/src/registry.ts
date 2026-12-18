@@ -392,6 +392,18 @@ export const CHANNEL_REGISTRY: Readonly<Record<string, ChannelRegistryEntry>> = 
     freshnessBehavior: 'Recomputed deterministically per evaluation; never conveys pass/fail status',
     evidencePath: 'evaluation.snapshotRevision -> test-linkage + docs + commit recency',
   },
+  'diorama-runtime-trace-courier': {
+    id: 'diorama-runtime-trace-courier',
+    channel: 'diorama',
+    title: 'Runtime Trace Courier — OpenTelemetry OTLP Span Replay',
+    sourceMetric: 'observed.otlpTrace(spanId, parentSpanId, startTimeUnixNano, endTimeUnixNano)',
+    unit: 'synchronized flamegraph playhead + road/arc runtime courier (distinct from static imports & LLM hops)',
+    adoptionRef: 'RFC-0009/A-526',
+    legendSummary: 'Active OpenTelemetry trace replay along mapped parent→child spans (Observed code.filepath:lineno vs Inferred symbol match; external/DB spans remain flamegraph-only). Stripped to static stepping in Schematic Mode and prefers-reduced-motion.',
+    unknownBehavior: 'External or unmapped spans stay visible in the floating flamegraph without fabricating a repository building (REQ-orrery-map-surface-018)',
+    freshnessBehavior: 'Bound to ingested traceId & active snapshot revision; never mutates observed status or home coordinates (VIS-6)',
+    evidencePath: 'ingested OTLP traceId -> SEC-5-screened span hierarchy',
+  },
 };
 
 export function requireRegisteredChannel(

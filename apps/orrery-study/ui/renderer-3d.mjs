@@ -1067,6 +1067,8 @@ export class City3DRenderer {
       selectedProposalItemId,
       activeStory,
       activeStoryStepIndex,
+      activeTrace,
+      activeTraceSpanId,
     } = state;
 
     clearGroup(this.buildingsGroup, this.sharedGeos, this.sharedTexs);
@@ -1509,6 +1511,8 @@ export class City3DRenderer {
       edgeByKey.set(`${e.fromId}->${e.toId}`, e);
     }
     const storyActive = Boolean(activeStory && Array.isArray(activeStory.edges) && activeStory.edges.length > 0);
+    const traceActive = Boolean(activeTrace && Array.isArray(activeTrace.spans) && activeTrace.spans.length > 0);
+    const dimAmbientTraffic = storyActive || traceActive;
     if (!schematicMode && cues.trafficRoutes.length > 0 && this.roadGraph) {
       const vehicleColors = [0x3b82f6, 0x0ea5e9, 0x6366f1, 0x14b8a6, 0xf59e0b];
       const vehicleHexes = ['#3b82f6', '#0ea5e9', '#6366f1', '#14b8a6', '#f59e0b'];
@@ -1534,14 +1538,14 @@ export class City3DRenderer {
         const carMat = new THREE.MeshStandardMaterial({
           color: isSelVeh ? 0xfacc15 : colInt,
           roughness: isSelVeh ? 0.22 : 0.4,
-          transparent: storyActive && !isSelVeh,
-          opacity: storyActive && !isSelVeh ? 0.24 : 1.0,
+          transparent: dimAmbientTraffic && !isSelVeh,
+          opacity: dimAmbientTraffic && !isSelVeh ? 0.22 : 1.0,
           emissive: new THREE.Color(isSelVeh ? 0xf59e0b : colInt),
-          emissiveIntensity: isSelVeh ? 0.75 : storyActive ? 0.04 : darkTheme ? 0.45 : 0.12,
+          emissiveIntensity: isSelVeh ? 0.75 : dimAmbientTraffic ? 0.04 : darkTheme ? 0.45 : 0.12,
         });
         const car = new THREE.Mesh(this.carGeo, carMat);
         if (isSelVeh) car.scale.setScalar(1.45);
-        car.castShadow = !storyActive || isSelVeh;
+        car.castShadow = !dimAmbientTraffic || isSelVeh;
         this.trafficGroup.add(car);
 
         if (isSelVeh) {
@@ -1703,6 +1707,132 @@ export class City3DRenderer {
                 colorHex: isObserved ? '#0284c7' : '#d97706',
               },
             });
+          }
+        }
+      }
+    }
+
+    // Active REQ-orrery-map-surface-018 OpenTelemetry OTLP Runtime Trace Replay (elevated arcs + road-lane runtime couriers, distinct from static imports & LLM hops!)
+    if (traceActive && Array.isArray(activeTrace.edges)) {
+      const spanById = new Map(activeTrace.spans.map((s) => [s.spanId, s]));
+      for (let ti = 0; ti < activeTrace.edges.length; ti += 1) {
+        const edge = activeTrace.edges[ti];
+        const fromPos = buildingPositions.get(edge.fromBuildingId);
+        const toPos = buildingPositions.get(edge.toBuildingId);
+        if (!fromPos || !toPos) continue;
+        const fromSpan = spanById.get(edge.fromSpanId);
+        const toSpan = spanById.get(edge.toSpanId);
+        const isError = edge.statusCode === 'ERROR';
+        const isObserved = edge.epistemicLabel === 'observed';
+        const color = isError ? 0xef4444 : isObserved ? 0x10b981 : 0xf59e0b;
+        const colHex = isError ? '#ef4444' : isObserved ? '#10b981' : '#f59e0b';
+        const isCurrent =
+          Boolean(activeTraceSpanId) &&
+          (edge.fromSpanId === activeTraceSpanId || edge.toSpanId === activeTraceSpanId);
+
+        if (edge.fromBuildingId !== edge.toBuildingId) {
+          const start = new THREE.Vector3(fromPos.x, fromPos.y + 0.42, fromPos.z);
+          const end = new THREE.Vector3(toPos.x, toPos.y + 0.42, toPos.z);
+          const midPt = start.clone().lerp(end, 0.5);
+          midPt.y = Math.max(start.y, end.y) + Math.min(6.0, 1.8 + start.distanceTo(end) * 0.2);
+          const curve = new THREE.QuadraticBezierCurve3(start, midPt, end);
+          const pts = curve.getPoints(28);
+          const geo = new THREE.BufferGeometry().setFromPoints(pts);
+          let line;
+          if (isObserved) {
+            line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, linewidth: 2 }));
+          } else {
+            line = new THREE.Line(
+              geo,
+              new THREE.LineDashedMaterial({ color, dashSize: 0.5, gapSize: 0.3 }),
+            );
+            line.computeLineDistances();
+          }
+          this.storyGroup.add(line);
+
+          if (!schematicMode) {
+            const packet = new THREE.Mesh(
+              this.sphereGeo,
+              new THREE.MeshBasicMaterial({ color }),
+            );
+            packet.scale.setScalar(isCurrent ? 0.72 : 0.46);
+            this.storyGroup.add(packet);
+            this.storyPackets.push({
+              mesh: packet,
+              curve,
+              phase: (ti * 0.23) % 1,
+              speed: isCurrent ? 0.58 : 0.34,
+            });
+
+            const gPath = this.roadGraph
+              ? routeOnRoadGraph(this.roadGraph, fromPos.x, fromPos.z, toPos.x, toPos.z, 0.30, 0.42)
+              : null;
+            if (gPath) {
+              const vid = `trace:${activeTrace.id}:${edge.fromSpanId}->${edge.toSpanId}`;
+              const isSelVeh = vid === selectedVehicleId;
+              const fromB = buildingById.get(edge.fromBuildingId);
+              const toB = buildingById.get(edge.toBuildingId);
+              const fromD = fromB ? districtById.get(fromB.districtId) : null;
+              const toD = toB ? districtById.get(toB.districtId) : null;
+              const courier = new THREE.Mesh(
+                isObserved ? this.carGeo : this.packetGeo,
+                new THREE.MeshStandardMaterial({
+                  color: isSelVeh ? 0xfacc15 : color,
+                  emissive: new THREE.Color(isSelVeh ? 0xf59e0b : color),
+                  emissiveIntensity: isSelVeh ? 0.9 : isCurrent ? 0.8 : 0.48,
+                  roughness: 0.22,
+                }),
+              );
+              courier.scale.setScalar(isSelVeh ? 1.55 : isCurrent ? 1.3 : 1.0);
+              this.trafficGroup.add(courier);
+              if (isSelVeh) {
+                const tracePts = gPath.points.map((pt) => new THREE.Vector3(pt.x, 0.19, pt.z));
+                const traceLine = new THREE.Line(
+                  new THREE.BufferGeometry().setFromPoints(tracePts),
+                  new THREE.LineBasicMaterial({ color: 0xf59e0b, linewidth: 2 }),
+                );
+                this.overlay3dGroup.add(traceLine);
+              }
+              this.trafficVehicles.push({
+                id: vid,
+                mesh: courier,
+                points: gPath.points,
+                segLens: gPath.segLens,
+                total: gPath.total,
+                speed: isCurrent ? 5.6 : 3.6,
+                phase: (ti * 0.29) % 1,
+                meta: {
+                  id: vid,
+                  vehicleKind: 'runtime-trace-courier',
+                  title: isError
+                    ? 'Runtime Trace Courier (ERROR)'
+                    : isObserved
+                      ? 'Observed Runtime Trace Courier'
+                      : 'Inferred Runtime Trace Courier',
+                  epistemicLabel: isObserved ? 'observed' : 'inferred',
+                  epistemicNote: edge.disclosure,
+                  relation: `${edge.relation} (${edge.durationMs}ms)`,
+                  storyTitle: activeTrace.title,
+                  fromStep: edge.fromOrderIndex,
+                  toStep: edge.toOrderIndex,
+                  fromRawRef: fromSpan?.rawRef ?? fromSpan?.name ?? null,
+                  toRawRef: toSpan?.rawRef ?? toSpan?.name ?? null,
+                  stepNote: toSpan
+                    ? `${toSpan.name} — ${toSpan.durationMs}ms (self ${toSpan.selfTimeMs}ms, status ${toSpan.statusCode})`
+                    : null,
+                  fromBuildingId: edge.fromBuildingId,
+                  toBuildingId: edge.toBuildingId,
+                  fromPath: fromB?.path ?? edge.fromBuildingId,
+                  toPath: toB?.path ?? edge.toBuildingId,
+                  fromLabel: fromB?.label ?? edge.fromBuildingId,
+                  toLabel: toB?.label ?? edge.toBuildingId,
+                  fromDistrict: fromD?.label ?? 'Unknown',
+                  toDistrict: toD?.label ?? 'Unknown',
+                  routeDistance: Number(gPath.total.toFixed(1)),
+                  colorHex: colHex,
+                },
+              });
+            }
           }
         }
       }
@@ -1952,6 +2082,44 @@ export class City3DRenderer {
       }
     }
 
+    // 3a. Active OpenTelemetry trace numbered span callout pins (emerald Observed / amber Inferred / crimson Error!)
+    if (state.activeTrace && Array.isArray(state.activeTrace.spans)) {
+      const seenBldg = new Set();
+      // Draw selected span last so it renders cleanly on top
+      const orderedSpans = [...state.activeTrace.spans].sort((a, b) =>
+        a.spanId === state.activeTraceSpanId ? 1 : b.spanId === state.activeTraceSpanId ? -1 : a.orderIndex - b.orderIndex,
+      );
+      for (const sp of orderedSpans) {
+        if (!sp.buildingId) continue;
+        const isCurrent = sp.spanId === state.activeTraceSpanId;
+        if (seenBldg.has(sp.buildingId) && !isCurrent) continue;
+        seenBldg.add(sp.buildingId);
+        const b = projection.buildings.find((item) => item.id === sp.buildingId);
+        if (!b) continue;
+        const h = Math.max(0.45, b.height * 0.78);
+        const scr = this.projectToScreen(b.x + b.width / 2, 0.21 + h + 0.62, b.z + b.depth / 2);
+        if (!scr.visible) continue;
+        const fillCol =
+          sp.statusCode === 'ERROR'
+            ? '#dc2626'
+            : sp.epistemicLabel === 'observed'
+              ? (isCurrent ? '#10b981' : '#0f766e')
+              : '#d97706';
+        ctx.beginPath();
+        ctx.arc(scr.x, scr.y, isCurrent ? 12 : 9, 0, Math.PI * 2);
+        ctx.fillStyle = fillCol;
+        ctx.fill();
+        ctx.strokeStyle = isCurrent ? '#fef08a' : '#ffffff';
+        ctx.lineWidth = isCurrent ? 2.6 : 1.8;
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 10px system-ui, sans-serif';
+        const num = String(sp.orderIndex);
+        const nw = ctx.measureText(num).width;
+        ctx.fillText(num, scr.x - nw / 2, scr.y + 0.5);
+      }
+    }
+
     // 3b. Selected moving vehicle live tracking reticle on 2D overlay
     if (state.selectedVehicleId && this.trafficVehicles.length > 0) {
       const selV = this.trafficVehicles.find((v) => v.id === state.selectedVehicleId);
@@ -2066,6 +2234,8 @@ export class City3DRenderer {
       state.schematicMode ? '1' : '0',
       state.activeStory?.id ?? '',
       state.activeStoryStepIndex ?? '',
+      state.activeTrace?.id ?? '',
+      state.activeTraceSpanId ?? '',
       state.activeProposal?.id ?? '',
       state.selectedProposalItemId ?? '',
       state.selectedVehicleId ?? '',
