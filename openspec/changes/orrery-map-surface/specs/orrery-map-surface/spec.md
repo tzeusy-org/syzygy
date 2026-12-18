@@ -509,6 +509,33 @@ warrants:
   parent_requirements: [POC-REQ-050, POC-REQ-060, POC-REQ-061]
 ```
 
+### Requirement: OpenTelemetry trace-to-story translation, 3-tier span mapping, floating flamegraph, and SEC-5-screened runtime trace replay
+As an **event-response and projection invariant** (preserving `VIS-2` epistemic honesty, `VIS-6` non-authoritative overlay separation, `SEC-1`/`SEC-3`/`SEC-5` boundaries, and `RFC9-46`/`RFC9-48` non-3D/keyboard parity), Orrery SHALL ingest standard OpenTelemetry OTLP JSON traces (`resourceSpans`/`scopeSpans`/`spans`, including Tempo `batches` exports) via `SEC-1`-authenticated HTTP (`POST /api/traces/otlp`), MCP (`orrery_submit_otlp_trace`), UI paste/upload, and optional tailnet-confined read-only Tempo fetch by `traceId`, translate the span hierarchy deterministically into a synchronized **floating flamegraph** and chronological `RFC9-54` story sequence using a 3-tier honest building-mapping ladder (`code.filepath:lineno` = `Observed`, deterministic symbol/rule match = `Inferred`, external/third-party spans preserved in the flamegraph as `External / Unmapped`), screen every span name, attribute, event, and exception fail-closed under `SEC-5`, and replay runtime trace couriers visibly distinct from static dependency traffic and LLM-inferred hops.
+
+ID: REQ-orrery-map-surface-018
+Source: RFC9-54 and the warrants below
+Scope: v1-mandatory
+
+#### Scenario: OTLP trace ingest translates a nested span tree into a 3-tier mapped story and floating flamegraph with fail-closed SEC-5 screening
+- **WHEN** an operator or MCP client submits a standard OTLP JSON trace (or triggers a read-only loopback/tailnet Tempo fetch by `traceId`, while non-loopback/non-tailnet Tempo URLs are rejected fail-closed under `SEC-1`) containing (a) spans with `code.filepath`/`code.file.path` and `code.lineno`/`code.line.number` attributes, (b) spans lacking file coordinates whose `code.function`/`code.namespace` or span name deterministically matches one repository file, (c) external DB/HTTP/third-party spans not belonging to the repository, (d) an `ERROR` span with exception events, and (e) secret-bearing span attribute or event values
+- **THEN** the compiler deterministically builds the parent→child span tree, total/self durations, chronological step sequence, and `RFC9-54`-compatible story overlay without executing observed code (`SEC-3`) or mutating building coordinates/observed status (`VIS-6`): spans in (a) bind to exact `file:line_number` anchors as `Observed` (`code-location`), spans in (b) bind via deterministic symbol/rule match explicitly labeled `Inferred` (`symbol-match`), and spans in (c) remain visible in the flamegraph and tabular trace view as `External / Unmapped` without fabricating a building
+- **AND** every span name, resource attribute, span attribute, event, and exception message passes fail-closed `SEC-5` screening before storage or rendering (secret-matched values are withheld without leaking raw tokens or substrings); any bundled demonstration trace carries an explicit `Synthetic sample trace` disclosure (`VIS-2`)
+
+#### Scenario: Interactive floating flamegraph synchronizes with 3D runtime trace replay, source context, and keyboard/tabular parity
+- **WHEN** a user opens an active OTLP trace in the resizable/minimizable floating flamegraph, clicks any span bar (mapped or `External / Unmapped`), steps chronologically (`[`/`]` or flamegraph scrubber) or starts `Play Trace`, inspects a moving runtime trace courier on the road, or toggles Pure Data / Schematic Mode (`S`) or `prefers-reduced-motion`
+- **THEN** the flamegraph renders nested span depth, duration-proportional bar widths, error status highlights, and a synchronized vertical playhead; selecting a mapped span smoothly pans to its building, highlights the parent→child call chain, opens `SEC-5`-screened source context at `code.lineno` when available, and displays duration, self-time, status, epistemic mapping tier, screened attributes, and span events (selecting an `External / Unmapped` span updates the span inspector without fabricating a building highlight)
+- **AND** runtime trace couriers and elevated runtime call arcs carry an explicit `Observed · Runtime Trace` visual and textual carrier pairwise-distinct from static dependency traffic (`RFC9-33`/`RFC9-37`) and LLM-inferred story hops (`RFC9-54`), collapse to zero ambient motion in Pure Data / Schematic Mode or discrete stepping under `prefers-reduced-motion`, and expose full keyboard and co-equal tabular parity (`RFC9-46`/`RFC9-48`)
+
+```yaml
+warrants:
+  doctrine: [VIS-2, VIS-6, VIS-7, SEC-1, SEC-3, SEC-5]
+  contracts: [RFC5-1, RFC5-4, RFC5-5, RFC5-16, RFC5-17, RFC5-18, RFC9-26, RFC9-29, RFC9-33, RFC9-37, RFC9-46, RFC9-48, RFC9-50, RFC9-53, RFC9-54]
+  policies: [CC-PERF-1, CC-SEC-1, CC-SEC-3, CC-SEC-5, CC-VIZ-2, CC-VIZ-5]
+  decisions: []
+  topology: []
+  parent_requirements: [POC-REQ-052, POC-REQ-053]
+```
+
 ## Source References
 
 - [Doctrine vision](../../../../../.syzygy/governance/doctrine/vision.md) (`VIS-1..7`, D15–D17) and [V0/V1 scope](../../../../../.syzygy/governance/doctrine/v1.md) (D16–D17) define Orrery's constitutional 3D city vision, deterministic mapping rules, speculative overlays, commit history, and V1 analytical lenses.

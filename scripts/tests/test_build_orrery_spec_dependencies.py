@@ -62,9 +62,9 @@ class OrreryDependencies(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "!= spec warrants"):
             mod.generate(spec, poc, contract.replace("| `RFC9-4` | `file:line_number` source coordinates resolve onto home buildings and evidence listings without turning file paths or line numbers into home anchors | `010` |", ""), capability, clauses)
 
-        self.assertIn("**total = 28**", capability)
+        self.assertIn("**total = 29**", capability)
         with self.assertRaisesRegex(ValueError, "set counts mismatch"):
-            mod.generate(spec, poc, contract, capability.replace("**total = 28**", "**total = 99**"), clauses)
+            mod.generate(spec, poc, contract, capability.replace("**total = 29**", "**total = 99**"), clauses)
 
         with self.assertRaisesRegex(ValueError, "omits requirements"):
             mod.generate(spec, poc, contract, capability.replace("REQ-orrery-map-surface-015", "REQ-orrery-map-surface-014"), clauses)
