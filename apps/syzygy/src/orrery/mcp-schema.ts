@@ -244,6 +244,74 @@ export const ORRERY_MCP_TOOLS = [
     },
   },
   {
+    name: 'orrery_render_pr',
+    description:
+      'Render a Pull Request as shaded diff buildings against the target-branch city (REQ-orrery-map-surface-019). Accepts either local Git refs ({ baseRef, headRef } read-only via merge-base, zero execution SEC-3) or a structured { metadata, files } diff payload, plus optional LCOV/JSON line coverage. Computes automatic zero-exec static test-delta classifications, optional executed diff-line coverage, and Coupling blast radius across all 5 lenses.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        baseRef: { type: 'string', description: 'Target branch or Git ref (e.g. "main" or "origin/main").' },
+        headRef: { type: 'string', description: 'PR head branch or fetched PR ref (e.g. "feat/my-pr" or "refs/pull/42/head").' },
+        number: { type: 'integer', minimum: 1, description: 'Optional pull request number.' },
+        title: { type: 'string', description: 'Optional PR title (defaults to head commit subject).' },
+        author: { type: 'string', description: 'Optional PR author.' },
+        externalUrl: { type: 'string', description: 'Optional non-authoritative external forge PR URL.' },
+        files: {
+          type: 'array',
+          description: 'Optional structured PR file changes when not comparing local Git refs.',
+          items: {
+            type: 'object',
+            required: ['path', 'status', 'additions', 'deletions'],
+            properties: {
+              path: { type: 'string' },
+              previousPath: { type: 'string' },
+              status: { type: 'string', enum: ['added', 'modified', 'deleted', 'renamed'] },
+              additions: { type: 'integer', minimum: 0 },
+              deletions: { type: 'integer', minimum: 0 },
+              addedLines: { type: 'array', items: { type: 'integer', minimum: 1 } },
+              imports: { type: 'array', items: { type: 'string' } },
+              inlineTestsChanged: { type: 'boolean' },
+            },
+          },
+        },
+        lcov: { type: 'string', description: 'Optional raw LCOV line-coverage text to intersect over PR-added lines.' },
+        coverage: { type: 'object', description: 'Optional structured { format: "lcov"|"json", rawLcov?, files?, sourceLabel?, evidenceRef? }.' },
+      },
+    },
+  },
+  {
+    name: 'orrery_attach_pr_coverage',
+    description:
+      'Attach or clear an executed LCOV or JSON line-coverage artifact on a loaded PR so the Verification lens renders exact executed diff-line coverage (REQ-orrery-map-surface-019).',
+    inputSchema: {
+      type: 'object',
+      required: ['id'],
+      properties: {
+        id: { type: 'string', description: 'Loaded PR identifier (from orrery_render_pr or orrery_list_prs).' },
+        lcov: { type: 'string', description: 'Raw LCOV text.' },
+        files: { type: 'object', description: 'JSON coverage map { [path]: { coveredLines: number[], uncoveredLines: number[] } }.' },
+        sourceLabel: { type: 'string' },
+        evidenceRef: { type: 'string' },
+        clear: { type: 'boolean', description: 'Set true to detach coverage and revert Verification lens to Unknown.' },
+      },
+    },
+  },
+  {
+    name: 'orrery_list_prs',
+    description: 'List all loaded Pull Requests, active PR summary (static test delta, executed diff coverage, blast radius), and available local Git refs.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'orrery_clear_pr',
+    description: 'Clear the active Pull Request diff overlay (or delete a specific PR ID) to return the city to the normal target-branch view.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Optional specific PR ID to delete; omit to clear active PR overlay.' },
+      },
+    },
+  },
+  {
     name: 'orrery_get_timelapse_scope',
     description:
       'Inspect historical commit timeline under an explicitly declared commit range or stride (RFC6-16, RFC9-49, RFC9-57; zero silent downsampling; SEC-5-screened provenance & external forge URLs).',

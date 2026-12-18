@@ -33,9 +33,12 @@ import {
   buildDeclaredHistoryScope,
   buildHistoricalLayoutBaseline,
   buildSampleOntologicalOtlpTrace,
+  buildSampleOntologicalPrDiff,
+  buildSampleOntologicalPrLcov,
   buildScreenedCommitProvenance,
   buildSecAuditRecord,
   compileOtlpTrace,
+  compilePullRequestDiff,
   compileProposedWork,
   compileStory,
   composeProposalScenario,
@@ -73,11 +76,14 @@ import {
   type BrowserSessionRecord,
   type ClassificationCoverageReport,
   type CompiledOtlpTrace,
+  type CompiledPullRequestDiff,
   type DeclaredEgressProvider,
   type DomainClassifierSpec,
   type OrrerySnapshot,
   type OwnerWriteConsentRecord,
+  type PrCoverageArtifactInput,
   type ProposedWorkInput,
+  type PullRequestInput,
   type ResourceKind,
   type SecAuditRecord,
   type StoryInput,
@@ -85,6 +91,7 @@ import {
   type ViewId,
 } from '@syzygy/orrery-core';
 import { ORRERY_MCP_RESOURCES, ORRERY_MCP_SERVER_INFO, ORRERY_MCP_TOOLS } from './mcp-schema.js';
+import { listGitRefsForPr, observeGitPullRequest } from './pr-observer.js';
 import { ONTOLOGICAL_PRESET_PROPOSALS, ONTOLOGICAL_PRESET_STORIES } from './presets.js';
 import { SourceExcerptProvider } from './source-excerpt.js';
 
@@ -1405,6 +1412,14 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       sourceLabel: 'Synthetic OTLP sample trace (demonstration)',
       syntheticSample: true,
     });
+  }
+
+  // REQ-orrery-map-surface-019: Pull Request diff registry & active PR overlay
+  const prsById = new Map<string, PullRequestInput>();
+  let activePrId: string | null = null;
+  if (rawSnapshot.projectId === 'ontological') {
+    const samplePr = buildSampleOntologicalPrDiff(rawSnapshot);
+    prsById.set(samplePr.metadata.id ?? 'sample-pr-42', samplePr);
   }
 
   const initialHistoricalByRev = new Map<string, OrrerySnapshot>();
@@ -3319,6 +3334,248 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         if (activeTraceId === id) activeTraceId = null;
         broadcastSse('trace-cleared', { activeTraceId, deletedId: safeBoundaryEcho(id) });
         return jsonResponse(200, { ok: true, activeTraceId, deletedId: safeBoundaryEcho(id) });
+      },
+    },
+    {
+      method: 'GET',
+      path: routePath('/api/prs'),
+      credentialClass: 'browser-session',
+      handle: () => {
+        const proj = currentProjection();
+        const compiled: CompiledPullRequestDiff[] = [];
+        for (const [id, prInput] of prsById.entries()) {
+          try {
+            const c = compilePullRequestDiff(snapshot, proj, prInput, { classifier: activeClassifierSpec });
+            compiled.push({ ...c, id });
+          } catch {
+            // Skip malformed cached entry
+          }
+        }
+        const activePr = activePrId ? compiled.find((p) => p.id === activePrId) ?? null : null;
+        const gitRefs = targetRepo ? listGitRefsForPr(targetRepo) : [];
+        return jsonResponse(200, {
+          activePrId,
+          activePr,
+          prs: compiled,
+          gitRefs,
+          hasTargetRepo: Boolean(targetRepo),
+        });
+      },
+    },
+    {
+      method: 'POST',
+      path: routePath('/api/prs'),
+      credentialClass: 'browser-session',
+      maxBodyBytes: MAX_BODY_BYTES,
+      handle: (ctx) => {
+        let body: Record<string, unknown>;
+        try {
+          const parsedVal = JSON.parse(ctx.request.rawBody || '{}');
+          if (!parsedVal || typeof parsedVal !== 'object' || Array.isArray(parsedVal)) {
+            return jsonResponse(400, { error: 'Request body must be a JSON object.' });
+          }
+          body = parsedVal as Record<string, unknown>;
+        } catch {
+          return jsonResponse(400, { error: 'Invalid JSON payload.' });
+        }
+
+        // Parse optional LCOV / JSON coverage attached alongside PR submission
+        let coverage: PrCoverageArtifactInput | undefined;
+        if (typeof body['lcov'] === 'string' && body['lcov'].trim() !== '') {
+          coverage = {
+            format: 'lcov',
+            rawLcov: body['lcov'],
+            ...(typeof body['coverageSourceLabel'] === 'string' ? { sourceLabel: body['coverageSourceLabel'] } : {}),
+            ...(typeof body['coverageEvidenceRef'] === 'string' ? { evidenceRef: body['coverageEvidenceRef'] } : {}),
+          };
+        } else if (body['coverage'] && typeof body['coverage'] === 'object') {
+          coverage = body['coverage'] as PrCoverageArtifactInput;
+        }
+
+        let prInput: PullRequestInput;
+        if (Array.isArray(body['files'])) {
+          const rawMeta =
+            body['metadata'] && typeof body['metadata'] === 'object'
+              ? (body['metadata'] as Record<string, unknown>)
+              : body;
+          const title = typeof rawMeta['title'] === 'string' && rawMeta['title'].trim() ? rawMeta['title'].trim() : 'Pull Request';
+          const baseRef = typeof rawMeta['baseRef'] === 'string' && rawMeta['baseRef'].trim() ? rawMeta['baseRef'].trim() : 'main';
+          const headRef = typeof rawMeta['headRef'] === 'string' && rawMeta['headRef'].trim() ? rawMeta['headRef'].trim() : 'HEAD';
+          prInput = {
+            metadata: {
+              ...(typeof rawMeta['id'] === 'string' && rawMeta['id'].trim() ? { id: rawMeta['id'].trim() } : {}),
+              ...(typeof rawMeta['number'] === 'number' && Number.isFinite(rawMeta['number']) ? { number: Math.floor(rawMeta['number']) } : {}),
+              title,
+              ...(typeof rawMeta['author'] === 'string' ? { author: rawMeta['author'] } : {}),
+              baseRef,
+              headRef,
+              ...(typeof rawMeta['baseSha'] === 'string' ? { baseSha: rawMeta['baseSha'] } : {}),
+              ...(typeof rawMeta['headSha'] === 'string' ? { headSha: rawMeta['headSha'] } : {}),
+              ...(typeof rawMeta['mergeBaseSha'] === 'string' ? { mergeBaseSha: rawMeta['mergeBaseSha'] } : {}),
+              ...(typeof rawMeta['externalUrl'] === 'string' ? { externalUrl: rawMeta['externalUrl'] } : {}),
+              ...(typeof rawMeta['forgeProvider'] === 'string' ? { forgeProvider: rawMeta['forgeProvider'] } : {}),
+              ...(rawMeta['state'] === 'open' || rawMeta['state'] === 'merged' || rawMeta['state'] === 'closed' || rawMeta['state'] === 'draft'
+                ? { state: rawMeta['state'] }
+                : {}),
+              ...(rawMeta['syntheticSample'] === true ? { syntheticSample: true } : {}),
+            },
+            files: body['files'] as PullRequestInput['files'],
+            ...(coverage ? { coverage } : {}),
+          };
+        } else if (typeof body['baseRef'] === 'string' && typeof body['headRef'] === 'string') {
+          if (!targetRepo) {
+            return jsonResponse(400, {
+              error: 'No local target repository configured on this daemon. Submit a structured { metadata, files } PR payload instead.',
+            });
+          }
+          try {
+            prInput = observeGitPullRequest(targetRepo, {
+              baseRef: body['baseRef'],
+              headRef: body['headRef'],
+              ...(typeof body['number'] === 'number' && Number.isFinite(body['number']) ? { number: Math.floor(body['number']) } : {}),
+              ...(typeof body['title'] === 'string' ? { title: body['title'] } : {}),
+              ...(typeof body['author'] === 'string' ? { author: body['author'] } : {}),
+              ...(typeof body['externalUrl'] === 'string' ? { externalUrl: body['externalUrl'] } : {}),
+              ...(typeof body['forgeProvider'] === 'string' ? { forgeProvider: body['forgeProvider'] } : {}),
+              ...(body['state'] === 'open' || body['state'] === 'merged' || body['state'] === 'closed' || body['state'] === 'draft'
+                ? { state: body['state'] }
+                : {}),
+              ...(coverage ? { coverage } : {}),
+            });
+          } catch (err) {
+            return jsonResponse(400, { error: err instanceof Error ? err.message : String(err) });
+          }
+        } else {
+          return jsonResponse(400, {
+            error: 'Request body must provide either { baseRef, headRef } (local Git PR diff) or { metadata, files } (structured PR diff).',
+          });
+        }
+
+        const compiled = compilePullRequestDiff(snapshot, currentProjection(), prInput, {
+          classifier: activeClassifierSpec,
+        });
+        prsById.set(compiled.id, prInput);
+        activePrId = compiled.id;
+        broadcastSse('pr-diff', { activePrId, pr: compiled });
+        return jsonResponse(200, { ok: true, activePrId, pr: compiled });
+      },
+    },
+    {
+      method: 'POST',
+      path: routePath('/api/prs/:id/activate'),
+      credentialClass: 'browser-session',
+      matchPath: (pathname) => /^\/api\/prs\/([^/]+)\/activate$/u.test(toLogicalPath(pathname)) && isOwnedPath(pathname),
+      handle: (ctx) => {
+        const m = /^\/api\/prs\/([^/]+)\/activate$/u.exec(toLogicalPath(ctx.request.path));
+        const id = safeDecodeSegment(m?.[1]);
+        if (id === null) return jsonResponse(400, { error: 'Malformed PR identifier.' });
+        const prInput = prsById.get(id);
+        if (!prInput) return jsonResponse(404, { error: `PR "${safeBoundaryEcho(id)}" not found.` });
+        const compiled = {
+          ...compilePullRequestDiff(snapshot, currentProjection(), prInput, { classifier: activeClassifierSpec }),
+          id,
+        };
+        activePrId = id;
+        broadcastSse('pr-diff', { activePrId, pr: compiled });
+        return jsonResponse(200, { ok: true, activePrId, pr: compiled });
+      },
+    },
+    {
+      method: 'POST',
+      path: routePath('/api/prs/:id/coverage'),
+      credentialClass: 'browser-session',
+      maxBodyBytes: MAX_BODY_BYTES,
+      matchPath: (pathname) => /^\/api\/prs\/([^/]+)\/coverage$/u.test(toLogicalPath(pathname)) && isOwnedPath(pathname),
+      handle: (ctx) => {
+        const m = /^\/api\/prs\/([^/]+)\/coverage$/u.exec(toLogicalPath(ctx.request.path));
+        const id = safeDecodeSegment(m?.[1]);
+        if (id === null) return jsonResponse(400, { error: 'Malformed PR identifier.' });
+        const prInput = prsById.get(id);
+        if (!prInput) return jsonResponse(404, { error: `PR "${safeBoundaryEcho(id)}" not found.` });
+        let body: Record<string, unknown>;
+        try {
+          const parsedVal = JSON.parse(ctx.request.rawBody || '{}');
+          if (!parsedVal || typeof parsedVal !== 'object' || Array.isArray(parsedVal)) {
+            return jsonResponse(400, { error: 'Coverage payload must be a JSON object.' });
+          }
+          body = parsedVal as Record<string, unknown>;
+        } catch {
+          return jsonResponse(400, { error: 'Invalid JSON payload.' });
+        }
+
+        let coverage: PrCoverageArtifactInput | undefined;
+        if (body['clear'] === true) {
+          coverage = undefined;
+        } else if (body['syntheticSample'] === true) {
+          coverage = {
+            format: 'lcov',
+            rawLcov: buildSampleOntologicalPrLcov(snapshot),
+            sourceLabel: 'Synthetic sample LCOV (demonstration)',
+            evidenceRef: 'synthetic-sample-pr-42',
+          };
+        } else if (typeof body['rawLcov'] === 'string' || typeof body['lcov'] === 'string') {
+          const rawLcov = typeof body['rawLcov'] === 'string' ? body['rawLcov'] : String(body['lcov']);
+          coverage = {
+            format: 'lcov',
+            rawLcov,
+            ...(typeof body['sourceLabel'] === 'string' ? { sourceLabel: body['sourceLabel'] } : {}),
+            ...(typeof body['evidenceRef'] === 'string' ? { evidenceRef: body['evidenceRef'] } : {}),
+          };
+        } else if (body['files'] && typeof body['files'] === 'object') {
+          coverage = {
+            format: 'json',
+            files: body['files'] as PrCoverageArtifactInput['files'],
+            ...(typeof body['sourceLabel'] === 'string' ? { sourceLabel: body['sourceLabel'] } : {}),
+            ...(typeof body['evidenceRef'] === 'string' ? { evidenceRef: body['evidenceRef'] } : {}),
+          };
+        } else {
+          return jsonResponse(400, {
+            error: 'Provide { rawLcov | lcov }, { format: "json", files }, { syntheticSample: true }, or { clear: true }.',
+          });
+        }
+
+        const updated: PullRequestInput = coverage
+          ? { ...prInput, coverage }
+          : { metadata: prInput.metadata, files: prInput.files };
+        prsById.set(id, updated);
+        const compiled = {
+          ...compilePullRequestDiff(snapshot, currentProjection(), updated, { classifier: activeClassifierSpec }),
+          id,
+        };
+        activePrId = id;
+        broadcastSse('pr-diff', { activePrId, pr: compiled });
+        return jsonResponse(200, { ok: true, activePrId, pr: compiled });
+      },
+    },
+    {
+      method: 'DELETE',
+      path: routePath('/api/prs'),
+      credentialClass: 'browser-session',
+      handle: () => {
+        activePrId = null;
+        broadcastSse('pr-diff-cleared', { activePrId: null });
+        return jsonResponse(200, { ok: true, activePrId: null });
+      },
+    },
+    {
+      method: 'DELETE',
+      path: routePath('/api/prs/:id'),
+      credentialClass: 'browser-session',
+      matchPath: (pathname) => /^\/api\/prs\/([^/]+)$/u.test(toLogicalPath(pathname)) && isOwnedPath(pathname),
+      handle: (ctx) => {
+        const m = /^\/api\/prs\/([^/]+)$/u.exec(toLogicalPath(ctx.request.path));
+        const id = safeDecodeSegment(m?.[1]);
+        if (id === null) return jsonResponse(400, { error: 'Malformed PR identifier.' });
+        if (id === 'active') {
+          activePrId = null;
+          broadcastSse('pr-diff-cleared', { activePrId: null });
+          return jsonResponse(200, { ok: true, activePrId: null });
+        }
+        if (!prsById.has(id)) return jsonResponse(404, { error: `PR "${safeBoundaryEcho(id)}" not found.` });
+        if (id !== 'sample-pr-42') prsById.delete(id);
+        if (activePrId === id) activePrId = null;
+        broadcastSse('pr-diff-cleared', { activePrId, deletedId: safeBoundaryEcho(id) });
+        return jsonResponse(200, { ok: true, activePrId, deletedId: safeBoundaryEcho(id) });
       },
     },
     {

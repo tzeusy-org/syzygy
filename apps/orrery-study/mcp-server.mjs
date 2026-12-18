@@ -339,6 +339,78 @@ async function callTool(name, args = {}) {
     return { content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
   }
 
+  if (name === 'orrery_render_pr') {
+    const res = await httpJson('/api/prs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+    }
+    const pr = res.data.pr;
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(
+            {
+              ok: true,
+              id: pr.id,
+              metadata: pr.metadata,
+              summary: pr.summary,
+              blastRadiusCallers: pr.blastRadiusCallers,
+              tabularRows: pr.tabularRows,
+            },
+            null,
+            2,
+          ),
+        },
+      ],
+    };
+  }
+
+  if (name === 'orrery_attach_pr_coverage') {
+    const id = encodeURIComponent(String(args.id || ''));
+    const res = await httpJson(`/api/prs/${id}/coverage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+    }
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(
+            { ok: true, id: res.data.pr.id, summary: res.data.pr.summary, tabularRows: res.data.pr.tabularRows },
+            null,
+            2,
+          ),
+        },
+      ],
+    };
+  }
+
+  if (name === 'orrery_list_prs') {
+    const res = await httpJson('/api/prs');
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+    }
+    return { content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+  }
+
+  if (name === 'orrery_clear_pr') {
+    const target = args.id ? `/api/prs/${encodeURIComponent(String(args.id))}` : '/api/prs';
+    const res = await httpJson(target, { method: 'DELETE' });
+    if (!res.ok) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+    }
+    return { content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
+  }
+
   if (name === 'orrery_get_timelapse_scope') {
     const qs = new URLSearchParams();
     if (args.fromCommit !== undefined) qs.set('fromCommit', String(args.fromCommit));

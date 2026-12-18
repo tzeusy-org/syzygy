@@ -783,6 +783,74 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .milestone-tick-btn[data-kind="peak-growth"] { background: #f59e0b; }
 .milestone-tick-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+/* REQ-orrery-map-surface-019: Pull Request Diff Review Bar & Test-Delta Gauges */
+.pr-review-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 28px);
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--glass-bg, rgba(255, 255, 255, 0.92));
+  border: 1px solid var(--accent);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 11.5px;
+}
+[data-theme="dark"] .pr-review-bar {
+  background: rgba(15, 23, 42, 0.92);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.pr-delta-add { color: #0e7490; font-weight: 700; }
+[data-theme="dark"] .pr-delta-add { color: #38bdf8; }
+.pr-delta-del { color: #be123c; font-weight: 700; }
+[data-theme="dark"] .pr-delta-del { color: #fb7185; }
+.pr-gauge {
+  display: flex;
+  height: 9px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--border);
+  margin: 6px 0 4px;
+}
+.pr-gauge-seg { height: 100%; min-width: 2px; }
+.pr-file-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  margin-bottom: 5px;
+}
+.pr-file-row:hover { border-color: var(--accent); }
+.pr-file-row.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pr-file-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11.5px; }
+.pr-file-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 10.5px; opacity: 0.88; }
+.pr-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+.pr-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+.pr-form-grid input, .pr-form-grid select {
+  width: 100%;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 11.5px;
+}
+
 /* Narrow / mobile layout (390-520px, V6) */
 @media (max-width: 780px) {
   .topbar { padding: 6px 8px; gap: 5px; }

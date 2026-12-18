@@ -26,3 +26,4 @@ export * from './observer-classify.js';
 export * from './comprehension-benchmark.js';
 export * from './instance.js';
 export * from './otlp-traces.js';
+export * from './pr-diff.js';

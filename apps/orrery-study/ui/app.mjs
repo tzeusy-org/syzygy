@@ -2,11 +2,14 @@ import {
   applyDeterministicClassifier,
   buildClassifierTabularRows,
   buildSampleOntologicalOtlpTrace,
+  buildSampleOntologicalPrDiff,
+  buildSampleOntologicalPrLcov,
   buildScreenedCommitProvenance,
   buildTransitionFrameDisclosure,
   captureLayoutBaseline,
   captureTimelapseGridLock,
   compileOtlpTrace,
+  compilePullRequestDiff,
   compileProposedWork,
   compileStory,
   computeHistoricalDiff,
@@ -114,6 +117,19 @@ class OrreryStudyApp {
   otlpDraft = "";
   tempoUrlDraft = "http://127.0.0.1:3200";
   tempoTraceIdDraft = "";
+  prs = [];
+  gitRefs = [];
+  hasTargetRepo = false;
+  activePr = null;
+  activePrRawInput = null;
+  prFocusMode = true;
+  prShowArcs = true;
+  prFileFilter = "all";
+  prBaseRefDraft = "main";
+  prHeadRefDraft = "HEAD";
+  prTitleDraft = "";
+  prUrlDraft = "";
+  prLcovDraft = "";
   pinnedFileId = null;
   pinnedOrigin = null;
   lastTransition = null;
@@ -193,6 +209,7 @@ class OrreryStudyApp {
   storyTransportEl;
   vehicleCardEl;
   flamegraphPanelEl;
+  prReviewBarEl;
   cameraBarEl;
   drawerResizerEl;
   drawerEl;
@@ -255,7 +272,7 @@ class OrreryStudyApp {
       }
       const sessData = await sessRes.json().catch(() => ({}));
       this.csrfToken = sessData.csrfToken || this.csrfToken;
-      const [snapRes, storiesRes, tlRes, annRes, propRes, clsRes, authRes, healthRes, tracesRes] = await Promise.all([
+      const [snapRes, storiesRes, tlRes, annRes, propRes, clsRes, authRes, healthRes, tracesRes, prsRes] = await Promise.all([
         this.apiFetch("/api/snapshot"),
         this.apiFetch("/api/stories"),
         this.apiFetch("/api/timelapse").catch(() => null),
@@ -264,8 +281,24 @@ class OrreryStudyApp {
         this.apiFetch("/api/classifier").catch(() => null),
         this.apiFetch("/api/authority").catch(() => null),
         this.apiFetch("/api/health").catch(() => null),
-        this.apiFetch("/api/traces").catch(() => null)
+        this.apiFetch("/api/traces").catch(() => null),
+        this.apiFetch("/api/prs").catch(() => null)
       ]);
+      if (prsRes && prsRes.ok) {
+        const prsPayload = await prsRes.json().catch(() => ({}));
+        this.prs = Array.isArray(prsPayload?.prs) ? prsPayload.prs : [];
+        this.gitRefs = Array.isArray(prsPayload?.gitRefs) ? prsPayload.gitRefs : [];
+        this.hasTargetRepo = Boolean(prsPayload?.hasTargetRepo);
+        if (this.gitRefs.length > 0) {
+          const mainRef = this.gitRefs.find((r) => r.name === "main" || r.name === "master" || r.name === "origin/main");
+          if (mainRef) this.prBaseRefDraft = mainRef.name;
+          const headCandidate = this.gitRefs.find((r) => r.name !== this.prBaseRefDraft);
+          if (headCandidate) this.prHeadRefDraft = headCandidate.name;
+        }
+        if (prsPayload?.activePr) {
+          this.activePr = prsPayload.activePr;
+        }
+      }
       if (tracesRes && tracesRes.ok) {
         const tracesPayload = await tracesRes.json().catch(() => ({}));
         this.traces = Array.isArray(tracesPayload?.traces) ? tracesPayload.traces : [];
@@ -434,6 +467,11 @@ class OrreryStudyApp {
           activeTraceSpanCount: this.activeTrace?.spanCount ?? 0,
           activeTraceSpanId: this.activeTraceSpanId ?? null,
           flamegraphVisible: Boolean(this.activeTrace && !this.tracePanelMinimized),
+          activePrId: this.activePr?.id ?? null,
+          activePrFileCount: this.activePr?.summary?.totalChangedFiles ?? 0,
+          activePrStaticTestedPct: this.activePr?.summary?.staticTestedFilePct ?? null,
+          activePrExecutedDiffCoveragePct: this.activePr?.summary?.executedDiffCoveragePct ?? null,
+          activePrBlastCallerCount: this.activePr?.summary?.impactedCallerCount ?? 0,
           activeProposalTitle: this.activeProposal?.title ?? null,
           activeProposalHollowCount: this.activeProposal?.summaryStats?.placedHollowBuildings ?? 0,
           activeProposalWireframeDistricts: this.activeProposal?.wireframeDistricts?.length ?? 0,
@@ -482,6 +520,7 @@ class OrreryStudyApp {
               <div class="story-transport" id="story-transport" style="display:none;"></div>
               <div class="vehicle-inspector-card" id="vehicle-card" style="display:none;" role="region" aria-label="Selected vehicle details"></div>
               <div class="flamegraph-panel" id="flamegraph-panel" style="display:none;" role="region" aria-label="OpenTelemetry trace flamegraph"></div>
+              <div class="pr-review-bar" id="pr-review-bar" style="display:none;" role="region" aria-label="Pull request review bar"></div>
             </div>
             <div class="table-stage" id="stage-table" style="display:none;"></div>
             <div class="toast" id="toast" style="display:none;" role="status"></div>
@@ -507,6 +546,7 @@ class OrreryStudyApp {
     this.storyTransportEl = this.root.querySelector("#story-transport");
     this.vehicleCardEl = this.root.querySelector("#vehicle-card");
     this.flamegraphPanelEl = this.root.querySelector("#flamegraph-panel");
+    this.prReviewBarEl = this.root.querySelector("#pr-review-bar");
     this.drawerResizerEl = this.root.querySelector("#drawer-resizer");
     this.drawerEl = this.root.querySelector("#drawer");
     this.drawerTabsEl = this.root.querySelector("#drawer-tabs");
@@ -920,6 +960,13 @@ class OrreryStudyApp {
       this.activeProposal = compileProposedWork(this.snapshot, this.projection, this.activeProposalInput);
     } else {
       this.activeProposal = null;
+    }
+    if (this.activePrRawInput !== null) {
+      this.activePr = compilePullRequestDiff(this.snapshot, this.projection, this.activePrRawInput, {
+        classifier: this.classifierSpec ?? null
+      });
+    } else if (this.activePr && this.mode === "live" && viewChanged) {
+      void this.refreshActivePrFromServer();
     }
   }
   stopTimelapsePlayback() {
@@ -1480,6 +1527,20 @@ class OrreryStudyApp {
       this.activeTraceSpanId = null;
       this.renderAll();
     });
+    es.addEventListener("pr-diff", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (data?.pr) {
+          this.upsertAndActivatePr(data.pr, false);
+        }
+      } catch {
+      }
+    });
+    es.addEventListener("pr-diff-cleared", () => {
+      this.activePr = null;
+      this.activePrRawInput = null;
+      this.renderAll();
+    });
     es.addEventListener("snapshot-refreshed", (ev) => {
       try {
         const data = JSON.parse(ev.data);
@@ -1996,6 +2057,11 @@ class OrreryStudyApp {
           this.restoreFocusToTrigger();
           return;
         }
+        if (this.activePr !== null) {
+          this.clearActivePr();
+          this.restoreFocusToTrigger();
+          return;
+        }
         if (this.activeProposal !== null) {
           this.clearProposal();
           this.restoreFocusToTrigger();
@@ -2093,6 +2159,12 @@ class OrreryStudyApp {
       if (e.key === "o" || e.key === "O") {
         this.drawerOpen = true;
         this.drawerTab = "proposed";
+        this.renderAll();
+        return;
+      }
+      if (e.key === "b" || e.key === "B") {
+        this.drawerOpen = true;
+        this.drawerTab = "pr";
         this.renderAll();
         return;
       }
@@ -2252,6 +2324,7 @@ class OrreryStudyApp {
         <button type="button" class="btn ${this.includeTests ? "btn-active" : ""}" id="toggle-tests" aria-pressed="${this.includeTests}">Tests</button>
         ${this.timelapse ? `<button type="button" class="btn ${this.timelapseOpen ? "btn-primary" : ""}" id="toggle-timelapse" aria-pressed="${this.timelapseOpen}">Timelapse</button>` : ""}
         <button type="button" class="btn ${this.activeTrace ? "btn-primary" : ""}" id="toggle-traces" aria-pressed="${Boolean(this.activeTrace)}" title="OpenTelemetry OTLP Trace & Floating Flamegraph (REQ-018)">Traces${this.activeTrace ? " \xB7 1" : ""}</button>
+        <button type="button" class="btn ${this.activePr ? "btn-primary" : ""}" id="toggle-prs" aria-pressed="${Boolean(this.activePr)}" title="Pull Request Diff & Test-Delta Review (B; REQ-019)">PR${this.activePr ? ` \xB7 ${this.activePr.summary.totalChangedFiles}` : ""}</button>
         <div class="seg" role="group" aria-label="Surface mode">
           <button type="button" data-surface="3d" aria-pressed="${this.surfaceMode === "3d"}" title="Press T">3D</button>
           <button type="button" data-surface="table" aria-pressed="${this.surfaceMode === "table"}" title="Press T">Table</button>
@@ -2296,6 +2369,15 @@ class OrreryStudyApp {
         this.clearActiveTrace();
       } else {
         this.openDefaultOrSampleTrace();
+      }
+    });
+    this.topbarEl.querySelector("#toggle-prs")?.addEventListener("click", () => {
+      this.drawerOpen = true;
+      this.drawerTab = "pr";
+      if (!this.activePr && this.prs.length === 0 && !this.hasTargetRepo) {
+        this.loadSamplePr();
+      } else {
+        this.renderAll();
       }
     });
     this.topbarEl.querySelectorAll("button[data-surface]").forEach((btn) => {
@@ -3397,6 +3479,33 @@ class OrreryStudyApp {
             : `<p class="muted">Zero file-level geometry differences between pinned timepoints.</p>`}
         </section>`
       : "";
+    const prSectionHtml = this.activePr
+      ? `<section class="parity-section" aria-label="Active Pull Request Diff and Test-Delta Tabular Parity">
+          <h4>Active Pull Request: ${this.activePr.metadata.number ? `#${this.activePr.metadata.number} ` : ""}${esc(this.activePr.metadata.title)} (${esc(this.activePr.metadata.baseRef)} \u2190 ${esc(this.activePr.metadata.headRef)})</h4>
+          <p class="muted">
+            <span class="pr-delta-add">+${this.activePr.summary.totalAdditions}</span> / <span class="pr-delta-del">-${this.activePr.summary.totalDeletions}</span> \xB7
+            ${this.activePr.summary.totalChangedFiles} file(s) (${this.activePr.summary.addedFiles} added, ${this.activePr.summary.modifiedFiles} modified, ${this.activePr.summary.deletedFiles} deleted) \xB7
+            Static Test Delta: <strong>${this.activePr.summary.staticTestedFilePct !== null ? `${this.activePr.summary.staticTestedFilePct}%` : "N/A"}</strong> (${this.activePr.summary.testedDirectFiles + this.activePr.summary.testedSuiteFiles}/${this.activePr.summary.changedCodeFiles} code files) \xB7
+            Executed Diff Coverage: <strong>${this.activePr.summary.coverageAttached && this.activePr.summary.executedDiffCoveragePct !== null ? `${this.activePr.summary.executedDiffCoveragePct}% (${this.activePr.summary.totalCoveredChangedLines}/${this.activePr.summary.totalChangedExecutableLines} lines)` : "Unknown (missing-evidence)"}</strong> \xB7
+            Blast Radius: <strong>${this.activePr.summary.impactedCallerCount}</strong> unchanged caller(s)
+            ${this.activePr.metadata.externalUrl ? ` \xB7 <a href="${esc(this.activePr.metadata.externalUrl.url)}" target="_blank" rel="noopener noreferrer">External forge PR \u2197</a>` : ""}
+          </p>
+          <table class="parity-table pr-parity-table">
+            <thead><tr><th>Path</th><th>District</th><th>Status</th><th>+/-</th><th>Static Test Delta</th><th>Linked PR Tests</th><th>Executed Diff Cov</th><th>Blast Callers</th><th>Epistemic</th></tr></thead>
+            <tbody>${(this.activePr.tabularRows || []).map((prRow) => `<tr data-pr-path="${esc(prRow.path)}" tabindex="0">
+              <td class="mono">${esc(prRow.path)}</td>
+              <td>${esc(prRow.districtLabel)}</td>
+              <td>${esc(prRow.diffKind)}</td>
+              <td class="mono"><span class="pr-delta-add">+${prRow.additions}</span>/<span class="pr-delta-del">-${prRow.deletions}</span></td>
+              <td>${esc(prRow.staticTestDelta)}</td>
+              <td class="mono">${prRow.linkedPrTestPaths.length > 0 ? esc(prRow.linkedPrTestPaths.join(", ")) : "\u2014"}</td>
+              <td class="mono">${prRow.diffCoveragePct !== null ? `${prRow.diffCoveragePct}% (${prRow.coveredChangedLines}/${prRow.changedExecutableLines})` : prRow.executedCoverageStatus === "no-executable-lines" ? "no exec lines" : "Unknown"}</td>
+              <td class="mono">${prRow.blastRadiusCallerCount}</td>
+              <td>${esc(prRow.epistemicLabel)}${prRow.unknownReason ? ` \xB7 ${esc(prRow.unknownReason)}` : ""}</td>
+            </tr>`).join("")}</tbody>
+          </table>
+        </section>`
+      : "";
     const personalHighlightBannerHtml = this.personalHighlightState && (this.personalHighlightState.highlightedBuildingIds.length > 0 || this.personalHighlightState.crossSurfaceHighlights.length > 0)
       ? `<div class="muted" style="font-size:11.5px;padding:4px 0;">${esc(this.personalHighlightState.legendLabel)} · ${this.personalHighlightState.highlightedBuildingIds.length} highlighted parcel(s) (alters zero epistemic labels, freshness, or counts).</div>`
       : "";
@@ -3437,6 +3546,7 @@ class OrreryStudyApp {
         <tbody>${trs}</tbody>
       </table>
       ${edgesBacklogSectionHtml}
+      ${prSectionHtml}
       ${diffSectionHtml}
       ${storySectionHtml}
       ${proposalSectionHtml}
@@ -3525,6 +3635,19 @@ class OrreryStudyApp {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           focusItem();
+        }
+      });
+    });
+    this.stageTableEl.querySelectorAll(".pr-parity-table tbody tr[data-pr-path]").forEach((tr) => {
+      const focusPath = () => {
+        const p = tr.dataset.prPath;
+        if (p) this.focusPrFile(p, true);
+      };
+      tr.addEventListener("click", focusPath);
+      tr.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          focusPath();
         }
       });
     });
@@ -3620,6 +3743,7 @@ class OrreryStudyApp {
     }
     const tabs = [
       { id: "inspect", label: "Inspect (I)" },
+      { id: "pr", label: `PRs (B)${this.activePr ? " \xB7 1" : ""}` },
       { id: "stories", label: `Stories (G)${this.activeStory ? " \xB7 1" : ""}` },
       { id: "proposed", label: `Proposed (O)${this.activeProposal ? " \xB7 1" : ""}` },
       { id: "legend", label: "Legend (L)" }
@@ -3634,6 +3758,7 @@ class OrreryStudyApp {
       });
     });
     if (this.drawerTab === "inspect") this.renderInspectTab();
+    else if (this.drawerTab === "pr") this.renderPrTab();
     else if (this.drawerTab === "stories") this.renderStoriesTab();
     else if (this.drawerTab === "proposed") this.renderProposedTab();
     else this.renderLegendTab();
@@ -3749,10 +3874,474 @@ class OrreryStudyApp {
       void this.submitProposalJson();
     });
   }
+  upsertAndActivatePr(compiledPr, announce = true) {
+    if (!compiledPr) return;
+    const idx = this.prs.findIndex((p) => p.id === compiledPr.id);
+    if (idx >= 0) this.prs[idx] = compiledPr;
+    else this.prs.unshift(compiledPr);
+    this.activePr = compiledPr;
+    this.activePrRawInput = null;
+    if (announce) {
+      this.showToast(
+        `PR active: ${compiledPr.metadata.title} (+${compiledPr.summary.totalAdditions}/-${compiledPr.summary.totalDeletions}, ${compiledPr.summary.totalChangedFiles} files)`
+      );
+    }
+    this.renderAll();
+  }
+  async refreshActivePrFromServer() {
+    if (!this.activePr || this.mode !== "live") return;
+    try {
+      const res = await this.apiFetch(`/api/prs/${encodeURIComponent(this.activePr.id)}/activate`, { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.pr) this.upsertAndActivatePr(data.pr, false);
+      }
+    } catch {
+      // Ignore transient refresh failure
+    }
+  }
+  async activatePrById(id) {
+    if (this.mode === "live") {
+      try {
+        const res = await this.apiFetch(`/api/prs/${encodeURIComponent(id)}/activate`, { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.showToast(data.error || "Failed to activate PR", true);
+          return;
+        }
+        this.upsertAndActivatePr(data.pr, true);
+        return;
+      } catch (err) {
+        this.showToast(err instanceof Error ? err.message : String(err), true);
+        return;
+      }
+    }
+    const found = this.prs.find((p) => p.id === id);
+    if (found) {
+      this.activePr = found;
+      this.renderAll();
+    }
+  }
+  loadSamplePr() {
+    if (this.mode === "live" && this.prs.some((p) => p.id === "sample-pr-42")) {
+      void this.activatePrById("sample-pr-42");
+      return;
+    }
+    const sampleInput = buildSampleOntologicalPrDiff(this.snapshot);
+    const compiled = compilePullRequestDiff(this.snapshot, this.projection, sampleInput, {
+      classifier: this.classifierSpec ?? null
+    });
+    this.activePrRawInput = sampleInput;
+    const idx = this.prs.findIndex((p) => p.id === compiled.id);
+    if (idx >= 0) this.prs[idx] = compiled;
+    else this.prs.unshift(compiled);
+    this.activePr = compiled;
+    this.showToast("Loaded Synthetic Sample PR #42 (try switching Maturity / Verify / Coupling lenses!).");
+    this.renderAll();
+  }
+  async submitGitPrForm() {
+    const baseRef = this.prBaseRefDraft.trim();
+    const headRef = this.prHeadRefDraft.trim();
+    if (!baseRef || !headRef) {
+      this.showToast("Enter both target (base) and PR (head) Git refs.", true);
+      return;
+    }
+    if (this.mode !== "live") {
+      this.showToast("Local Git ref diff requires live `orrery serve`. Use Sample PR in offline mode.", true);
+      return;
+    }
+    try {
+      const payload = {
+        baseRef,
+        headRef,
+        ...(this.prTitleDraft.trim() ? { title: this.prTitleDraft.trim() } : {}),
+        ...(this.prUrlDraft.trim() ? { externalUrl: this.prUrlDraft.trim() } : {}),
+        ...(this.prLcovDraft.trim() ? { lcov: this.prLcovDraft.trim(), coverageSourceLabel: "Pasted LCOV" } : {})
+      };
+      const res = await this.apiFetch("/api/prs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        this.showToast(data.error || "Failed to load PR diff", true);
+        return;
+      }
+      this.upsertAndActivatePr(data.pr, true);
+    } catch (err) {
+      this.showToast(err instanceof Error ? err.message : String(err), true);
+    }
+  }
+  async attachPrCoverage(opts = {}) {
+    if (!this.activePr) return;
+    if (this.mode === "live" && !this.activePrRawInput) {
+      try {
+        const res = await this.apiFetch(`/api/prs/${encodeURIComponent(this.activePr.id)}/coverage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(opts)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.showToast(data.error || "Failed to attach PR coverage", true);
+          return;
+        }
+        this.upsertAndActivatePr(data.pr, false);
+        this.showToast(
+          opts.clear
+            ? "Detached coverage artifact (Verification lens reverted to Unknown)."
+            : `Attached LCOV coverage — executed diff coverage: ${data.pr.summary.executedDiffCoveragePct ?? "Unknown"}%`
+        );
+        return;
+      } catch (err) {
+        this.showToast(err instanceof Error ? err.message : String(err), true);
+        return;
+      }
+    }
+    // Offline/local re-compilation path
+    const baseInput = this.activePrRawInput || buildSampleOntologicalPrDiff(this.snapshot);
+    let nextInput;
+    if (opts.clear) {
+      nextInput = { metadata: baseInput.metadata, files: baseInput.files };
+    } else if (opts.syntheticSample) {
+      nextInput = {
+        ...baseInput,
+        coverage: {
+          format: "lcov",
+          rawLcov: buildSampleOntologicalPrLcov(this.snapshot),
+          sourceLabel: "Synthetic sample LCOV (demonstration)"
+        }
+      };
+    } else {
+      nextInput = {
+        ...baseInput,
+        coverage: { format: "lcov", rawLcov: String(opts.rawLcov || opts.lcov || ""), sourceLabel: "Pasted LCOV" }
+      };
+    }
+    this.activePrRawInput = nextInput;
+    this.activePr = compilePullRequestDiff(this.snapshot, this.projection, nextInput, {
+      classifier: this.classifierSpec ?? null
+    });
+    const idx = this.prs.findIndex((p) => p.id === this.activePr.id);
+    if (idx >= 0) this.prs[idx] = this.activePr;
+    this.renderAll();
+  }
+  clearActivePr() {
+    if (this.mode === "live") {
+      void this.apiFetch("/api/prs", { method: "DELETE" }).catch(() => null);
+    }
+    this.activePr = null;
+    this.activePrRawInput = null;
+    this.renderAll();
+  }
+  focusPrFile(path, openInspector = false) {
+    if (!this.activePr) return;
+    const entry = this.activePr.byPath?.[path];
+    if (!entry) return;
+    const baseB = this.projection.buildings.find((b) => b.id === entry.buildingId);
+    if (baseB) {
+      this.focusBuilding(baseB, openInspector);
+      return;
+    }
+    const addedB = (this.activePr.addedBuildings || []).find((ab) => ab.buildingId === entry.buildingId);
+    if (addedB) {
+      this.selectedBuildingId = addedB.buildingId;
+      this.selectedDistrictId = null;
+      if (openInspector) {
+        this.drawerOpen = true;
+        this.drawerTab = "inspect";
+      }
+      this.animateCameraTo(
+        { targetX: addedB.x + addedB.width / 2, targetZ: addedB.z + addedB.depth / 2, zoom: Math.max(this.camera.zoom, 18) },
+        220
+      );
+      this.renderAll();
+    }
+  }
+  renderPrReviewBar() {
+    if (!this.prReviewBarEl) return;
+    if (!this.activePr || this.surfaceMode !== "3d" || this.timelapseOpen || this.activeTrace) {
+      this.prReviewBarEl.style.display = "none";
+      return;
+    }
+    const pr = this.activePr;
+    const s = pr.summary;
+    const lensSummary =
+      this.lensId === "maturity"
+        ? `Maturity · Static Test Delta: ${s.staticTestedFilePct !== null ? `${s.staticTestedFilePct}%` : "N/A"} (${s.testedDirectFiles + s.testedSuiteFiles}/${s.changedCodeFiles} files · non-green)`
+        : this.lensId === "verification"
+          ? s.coverageAttached && s.executedDiffCoveragePct !== null
+            ? `Verify · Executed Diff Coverage: ${s.executedDiffCoveragePct}% (${s.totalCoveredChangedLines}/${s.totalChangedExecutableLines} lines)`
+            : "Verify · Executed Diff Coverage: Unknown (attach LCOV)"
+          : this.lensId === "coupling"
+            ? `Coupling · Blast Radius: ${s.impactedCallerCount} unchanged caller(s) across ${s.impactedDistrictCount} district(s)`
+            : this.lensId === "loc"
+              ? `Hotspots · PR Delta +${s.totalAdditions}/-${s.totalDeletions} across ${s.touchedDistrictCount} district(s)`
+              : `Arch · ${s.addedFiles} added · ${s.modifiedFiles} modified · ${s.deletedFiles} deleted`;
+
+    this.prReviewBarEl.style.display = "flex";
+    this.prReviewBarEl.innerHTML = `
+      <strong>${pr.metadata.number ? `PR #${pr.metadata.number}` : "PR Diff"}</strong>
+      <span class="mono" style="font-size:11px;opacity:0.85;">${esc(pr.metadata.baseRef)} \u2190 ${esc(pr.metadata.headRef)}</span>
+      <span class="mono"><span class="pr-delta-add">+${s.totalAdditions}</span>/<span class="pr-delta-del">-${s.totalDeletions}</span></span>
+      <span style="opacity:0.9;">${esc(lensSummary)}</span>
+      <button type="button" class="btn ${this.prFocusMode ? "btn-active" : ""}" id="pr-bar-focus" aria-pressed="${this.prFocusMode}" title="Dim unchanged target-branch buildings">Focus PR</button>
+      <button type="button" class="btn ${this.prShowArcs ? "btn-active" : ""}" id="pr-bar-arcs" aria-pressed="${this.prShowArcs}" title="Toggle PR test-delta & blast-radius arcs">Arcs</button>
+      ${this.lensId === "verification" && !s.coverageAttached ? `<button type="button" class="btn btn-primary" id="pr-bar-lcov">Attach LCOV</button>` : ""}
+      <button type="button" class="btn" id="pr-bar-panel">Details</button>
+      <button type="button" class="btn" id="pr-bar-exit">Exit PR</button>
+    `;
+    this.prReviewBarEl.querySelector("#pr-bar-focus")?.addEventListener("click", () => {
+      this.prFocusMode = !this.prFocusMode;
+      this.renderAll();
+    });
+    this.prReviewBarEl.querySelector("#pr-bar-arcs")?.addEventListener("click", () => {
+      this.prShowArcs = !this.prShowArcs;
+      this.renderAll();
+    });
+    this.prReviewBarEl.querySelector("#pr-bar-lcov")?.addEventListener("click", () => {
+      if (this.activePr?.syntheticSample) {
+        void this.attachPrCoverage({ syntheticSample: true });
+      } else {
+        this.drawerOpen = true;
+        this.drawerTab = "pr";
+        this.renderAll();
+      }
+    });
+    this.prReviewBarEl.querySelector("#pr-bar-panel")?.addEventListener("click", () => {
+      this.drawerOpen = true;
+      this.drawerTab = "pr";
+      this.renderDrawer();
+    });
+    this.prReviewBarEl.querySelector("#pr-bar-exit")?.addEventListener("click", () => this.clearActivePr());
+  }
+  renderPrTab() {
+    const refDatalist = this.gitRefs.length > 0
+      ? `<datalist id="pr-git-refs">${this.gitRefs.map((r) => `<option value="${esc(r.name)}">${esc(r.kind)} (${esc(r.sha)})</option>`).join("")}</datalist>`
+      : "";
+    const loadedBtns = this.prs.map((p) => {
+      const isActive = this.activePr?.id === p.id;
+      return `<button type="button" class="btn btn-wrap ${isActive ? "btn-primary" : ""}" style="width:100%;margin-bottom:4px;text-align:left;" data-pr-activate="${esc(p.id)}">
+        ${isActive ? "\u25CF " : "\u25B6 "}${p.metadata.number ? `#${p.metadata.number} ` : ""}${esc(p.metadata.title)}
+        <div style="font-size:10.5px;opacity:0.85;margin-top:2px;">${esc(p.metadata.baseRef)} \u2190 ${esc(p.metadata.headRef)} \xB7 +${p.summary.totalAdditions}/-${p.summary.totalDeletions} \xB7 ${p.summary.totalChangedFiles} files${p.syntheticSample ? " \xB7 Synthetic sample" : ""}</div>
+      </button>`;
+    }).join("");
+
+    let activeHtml = "";
+    if (this.activePr) {
+      const pr = this.activePr;
+      const s = pr.summary;
+      const codeTotal = Math.max(1, s.changedCodeFiles);
+      const pctDirect = (s.testedDirectFiles / codeTotal) * 100;
+      const pctSuite = (s.testedSuiteFiles / codeTotal) * 100;
+      const pctExisting = (s.existingTestOnlyFiles / codeTotal) * 100;
+      const pctUntested = (s.untestedFiles / codeTotal) * 100;
+
+      const filteredFiles = pr.files.filter((f) => {
+        if (this.prFileFilter === "code") return f.resourceKind === "code";
+        if (this.prFileFilter === "untested") return f.staticTestDelta === "untested-in-pr" || f.staticTestDelta === "existing-test-only";
+        if (this.prFileFilter === "tests") return f.resourceKind === "test";
+        if (this.prFileFilter === "blast") return f.blastRadiusCallerIds.length > 0;
+        return true;
+      });
+
+      const fileRowsHtml = filteredFiles.map((f) => {
+        const shade = f.lensShading?.[this.lensId] || f.lensShading?.architecture;
+        const isSel = f.buildingId === this.selectedBuildingId;
+        const covLabel =
+          f.executedCoverage.diffCoveragePct !== null
+            ? `Cov ${f.executedCoverage.diffCoveragePct}%`
+            : f.resourceKind === "code" && f.diffKind !== "deleted"
+              ? "Cov Unknown"
+              : "";
+        return `<button type="button" class="pr-file-row ${isSel ? "active" : ""}" data-pr-file="${esc(f.path)}">
+          <div class="pr-file-head">
+            <span class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              <span class="pr-swatch" style="background:${esc(shade?.color || "#36809e")};"></span>
+              ${esc(f.path)}
+            </span>
+            <span class="mono" style="flex-shrink:0;"><span class="pr-delta-add">+${f.additions}</span>/<span class="pr-delta-del">-${f.deletions}</span></span>
+          </div>
+          <div class="pr-file-meta">
+            <span class="badge">${esc(shade?.badge || f.diffKind)}</span>
+            <span>${esc(f.staticTestDelta)}</span>
+            ${covLabel ? `<span>\xB7 ${esc(covLabel)}</span>` : ""}
+            ${f.blastRadiusCallerIds.length > 0 ? `<span>\xB7 ${f.blastRadiusCallerIds.length} caller(s)</span>` : ""}
+          </div>
+        </button>`;
+      }).join("");
+
+      activeHtml = `
+        <div class="section-card">
+          <h3>
+            <span>${pr.metadata.number ? `PR #${pr.metadata.number}: ` : ""}${esc(pr.metadata.title)}</span>
+            <button type="button" class="btn" id="btn-pr-clear">Exit</button>
+          </h3>
+          ${pr.syntheticSample ? `<div class="badge badge-inferred" style="margin-bottom:6px;">Synthetic sample PR (VIS-2 disclosure)</div>` : ""}
+          <div style="font-size:11.5px;margin-bottom:6px;">
+            <span class="mono">${esc(pr.metadata.baseRef)}</span> \u2190 <span class="mono">${esc(pr.metadata.headRef)}</span>
+            \xB7 by <strong>${esc(pr.metadata.author)}</strong>
+            ${pr.metadata.externalUrl ? ` \xB7 <a href="${esc(pr.metadata.externalUrl.url)}" target="_blank" rel="noopener noreferrer">Open Forge PR \u2197</a>` : ""}
+          </div>
+          <dl class="kv-grid">
+            <dt>Diff</dt><dd class="mono"><span class="pr-delta-add">+${s.totalAdditions}</span> / <span class="pr-delta-del">-${s.totalDeletions}</span> (${s.totalChangedFiles} files)</dd>
+            <dt>Test Delta (Static)</dt><dd><strong>${s.staticTestedFilePct !== null ? `${s.staticTestedFilePct}%` : "N/A"}</strong> files (${s.testedDirectFiles + s.testedSuiteFiles}/${s.changedCodeFiles}) \xB7 ${s.staticTestedLinePct !== null ? `${s.staticTestedLinePct}%` : "N/A"} new code lines</dd>
+            <dt>Diff Coverage (LCOV)</dt><dd>${s.coverageAttached && s.executedDiffCoveragePct !== null ? `<strong>${s.executedDiffCoveragePct}%</strong> (${s.totalCoveredChangedLines}/${s.totalChangedExecutableLines} exec lines)` : `<span class="badge badge-unknown">Unknown \xB7 missing-evidence</span>`}</dd>
+            <dt>Blast Radius</dt><dd><strong>${s.impactedCallerCount}</strong> unchanged caller(s) in ${s.impactedDistrictCount} district(s)</dd>
+          </dl>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:6px;">Static Test-Delta Breakdown (Maturity lens \xB7 non-green per RFC9-33):</div>
+          <div class="pr-gauge" title="Direct: ${s.testedDirectFiles}, Suite: ${s.testedSuiteFiles}, Existing-Only: ${s.existingTestOnlyFiles}, Untested: ${s.untestedFiles}">
+            ${pctDirect > 0 ? `<div class="pr-gauge-seg" style="width:${pctDirect}%;background:#3b73a3;"></div>` : ""}
+            ${pctSuite > 0 ? `<div class="pr-gauge-seg" style="width:${pctSuite}%;background:#4f829c;"></div>` : ""}
+            ${pctExisting > 0 ? `<div class="pr-gauge-seg" style="width:${pctExisting}%;background:#c48836;"></div>` : ""}
+            ${pctUntested > 0 ? `<div class="pr-gauge-seg" style="width:${pctUntested}%;background:#6e747d;"></div>` : ""}
+          </div>
+          <div style="font-size:10.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;">
+            <span>\u25A0 Direct: ${s.testedDirectFiles}</span>
+            <span>\u25A0 Suite: ${s.testedSuiteFiles}</span>
+            <span>\u25A0 Existing-Only: ${s.existingTestOnlyFiles}</span>
+            <span>\u25A0 Untested: ${s.untestedFiles}</span>
+            <span>\u25A0 PR Tests: ${s.changedTestFiles} (+${s.addedTestLines})</span>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="btn ${this.lensId === "maturity" ? "btn-primary" : ""}" data-pr-lens="maturity">3 Maturity (Test Delta)</button>
+            <button type="button" class="btn ${this.lensId === "verification" ? "btn-primary" : ""}" data-pr-lens="verification">4 Verify (Diff Cov)</button>
+            <button type="button" class="btn ${this.lensId === "coupling" ? "btn-primary" : ""}" data-pr-lens="coupling">5 Coupling (Blast)</button>
+          </div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:6px;">${esc(s.sec5DisclosureLabel)}</div>
+        </div>
+        <div class="section-card">
+          <h3>Executed Diff-Line Coverage (LCOV)</h3>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
+            ${pr.syntheticSample ? `<button type="button" class="btn btn-primary" id="btn-pr-sample-lcov">Attach Sample LCOV</button>` : ""}
+            ${s.coverageAttached ? `<button type="button" class="btn" id="btn-pr-clear-lcov">Detach Coverage</button>` : ""}
+          </div>
+          <details ${!s.coverageAttached ? "" : ""}>
+            <summary style="cursor:pointer;font-size:11.5px;font-weight:600;">Paste LCOV report (SF:/DA: lines)</summary>
+            <textarea id="pr-lcov-input" rows="4" style="width:100%;margin-top:5px;font-family:monospace;font-size:11px;" placeholder="SF:src/engine/commit.ts&#10;DA:40,5&#10;DA:41,0&#10;end_of_record">${esc(this.prLcovDraft)}</textarea>
+            <button type="button" class="btn btn-primary" id="btn-pr-apply-lcov" style="margin-top:4px;">Apply LCOV to PR</button>
+          </details>
+        </div>
+        <div class="section-card">
+          <h3>PR Files (${filteredFiles.length}/${pr.files.length})</h3>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">
+            ${["all", "code", "untested", "tests", "blast"].map((fk) => `<button type="button" class="btn ${this.prFileFilter === fk ? "btn-active" : ""}" data-pr-filter="${fk}">${fk === "untested" ? "Needs Tests" : fk === "blast" ? "Blast" : fk[0].toUpperCase() + fk.slice(1)}</button>`).join("")}
+          </div>
+          ${fileRowsHtml || `<div class="muted" style="font-size:11.5px;">No files match this filter.</div>`}
+        </div>
+      `;
+    }
+
+    this.drawerBodyEl.innerHTML = `
+      ${activeHtml}
+      <div class="section-card">
+        <h3>Load Pull Request (Git merge-base..head)</h3>
+        ${refDatalist}
+        <div class="pr-form-grid">
+          <label style="font-size:11px;">Target Branch (Base)
+            <input id="pr-base-ref" list="pr-git-refs" value="${esc(this.prBaseRefDraft)}" placeholder="main" />
+          </label>
+          <label style="font-size:11px;">PR Branch / Ref (Head)
+            <input id="pr-head-ref" list="pr-git-refs" value="${esc(this.prHeadRefDraft)}" placeholder="feat/my-pr or refs/pull/42/head" />
+          </label>
+        </div>
+        <div class="pr-form-grid">
+          <label style="font-size:11px;">Title (optional)
+            <input id="pr-title-input" value="${esc(this.prTitleDraft)}" placeholder="Auto from HEAD commit" />
+          </label>
+          <label style="font-size:11px;">Forge PR URL (optional)
+            <input id="pr-url-input" value="${esc(this.prUrlDraft)}" placeholder="https://github.com/..." />
+          </label>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="btn-pr-load-git" ${this.mode !== "live" ? "disabled" : ""}>Render Git PR Diff</button>
+          <button type="button" class="btn" id="btn-pr-load-sample">Load Sample PR #42</button>
+        </div>
+        ${!this.hasTargetRepo && this.mode === "live" ? `<div class="muted" style="font-size:11px;margin-top:5px;">Tip: Start via <code>orrery serve &lt;instanceDir&gt;</code> to bind a local Git repo, or push PRs via MCP <code>orrery_render_pr</code>.</div>` : ""}
+      </div>
+      ${loadedBtns ? `<div class="section-card"><h3>Loaded Pull Requests (${this.prs.length})</h3>${loadedBtns}</div>` : ""}
+    `;
+
+    this.drawerBodyEl.querySelector("#pr-base-ref")?.addEventListener("input", (e) => { this.prBaseRefDraft = e.target.value; });
+    this.drawerBodyEl.querySelector("#pr-head-ref")?.addEventListener("input", (e) => { this.prHeadRefDraft = e.target.value; });
+    this.drawerBodyEl.querySelector("#pr-title-input")?.addEventListener("input", (e) => { this.prTitleDraft = e.target.value; });
+    this.drawerBodyEl.querySelector("#pr-url-input")?.addEventListener("input", (e) => { this.prUrlDraft = e.target.value; });
+    this.drawerBodyEl.querySelector("#pr-lcov-input")?.addEventListener("input", (e) => { this.prLcovDraft = e.target.value; });
+    this.drawerBodyEl.querySelector("#btn-pr-load-git")?.addEventListener("click", () => { void this.submitGitPrForm(); });
+    this.drawerBodyEl.querySelector("#btn-pr-load-sample")?.addEventListener("click", () => this.loadSamplePr());
+    this.drawerBodyEl.querySelector("#btn-pr-clear")?.addEventListener("click", () => this.clearActivePr());
+    this.drawerBodyEl.querySelector("#btn-pr-sample-lcov")?.addEventListener("click", () => { void this.attachPrCoverage({ syntheticSample: true }); });
+    this.drawerBodyEl.querySelector("#btn-pr-clear-lcov")?.addEventListener("click", () => { void this.attachPrCoverage({ clear: true }); });
+    this.drawerBodyEl.querySelector("#btn-pr-apply-lcov")?.addEventListener("click", () => {
+      if (!this.prLcovDraft.trim()) {
+        this.showToast("Paste LCOV content first.", true);
+        return;
+      }
+      void this.attachPrCoverage({ rawLcov: this.prLcovDraft.trim() });
+    });
+    this.drawerBodyEl.querySelectorAll("button[data-pr-activate]").forEach((btn) => {
+      btn.addEventListener("click", () => { void this.activatePrById(btn.dataset.prActivate); });
+    });
+    this.drawerBodyEl.querySelectorAll("button[data-pr-lens]").forEach((btn) => {
+      btn.addEventListener("click", () => this.switchView(this.viewId, btn.dataset.prLens));
+    });
+    this.drawerBodyEl.querySelectorAll("button[data-pr-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.prFileFilter = btn.dataset.prFilter;
+        this.renderPrTab();
+      });
+    });
+    this.drawerBodyEl.querySelectorAll("button[data-pr-file]").forEach((btn) => {
+      btn.addEventListener("click", () => this.focusPrFile(btn.dataset.prFile, false));
+    });
+  }
   renderInspectTab() {
     const b = this.projection.buildings.find((x) => x.id === this.selectedBuildingId);
+    const addedPrB = !b && this.activePr
+      ? (this.activePr.addedBuildings || []).find((ab) => ab.buildingId === this.selectedBuildingId)
+      : null;
+    if (addedPrB && this.activePr) {
+      const prEntry = this.activePr.byBuildingId?.[addedPrB.buildingId] || this.activePr.byPath?.[addedPrB.path];
+      const shade = prEntry?.lensShading?.[this.lensId] || prEntry?.lensShading?.architecture;
+      this.drawerBodyEl.innerHTML = `
+        <div class="section-card">
+          <h3><span>PR Added: ${esc(addedPrB.label)}</span> <span class="badge">${esc(shade?.badge || "NEW")}</span></h3>
+          <div class="mono" style="font-size:11px;margin-bottom:6px;">${esc(addedPrB.path)}</div>
+          <dl class="kv-grid">
+            <dt>District</dt><dd>${esc(addedPrB.districtLabel)}</dd>
+            <dt>Placement</dt><dd>${esc(addedPrB.mappingNote)}</dd>
+            <dt>PR Delta</dt><dd class="mono"><span class="pr-delta-add">+${prEntry?.additions ?? 0}</span> / <span class="pr-delta-del">-${prEntry?.deletions ?? 0}</span></dd>
+            <dt>Static Test Delta</dt><dd><strong>${esc(prEntry?.staticTestDelta || "unknown")}</strong> — ${esc(prEntry?.staticTestDeltaReason || "")}</dd>
+            <dt>Executed Diff Cov</dt><dd>${prEntry?.executedCoverage?.diffCoveragePct !== null && prEntry?.executedCoverage?.diffCoveragePct !== undefined ? `${prEntry.executedCoverage.diffCoveragePct}% (${prEntry.executedCoverage.coveredChangedLines}/${prEntry.executedCoverage.changedExecutableLines})` : "Unknown (missing-evidence)"}</dd>
+          </dl>
+          ${prEntry?.patchExcerpt ? `<pre style="margin-top:8px;padding:6px;background:var(--bg);border-radius:6px;font-size:10.5px;overflow:auto;max-height:180px;">${esc(prEntry.patchExcerpt)}</pre>` : ""}
+        </div>
+      `;
+      return;
+    }
     const d = this.projection.districts.find((x) => x.id === this.selectedDistrictId);
     if (b) {
+      const prEntryForB = this.activePr ? (this.activePr.byBuildingId?.[b.id] || this.activePr.byFileId?.[b.fileId] || null) : null;
+      const prBlastForB = this.activePr ? (this.activePr.blastRadiusByBuildingId?.[b.id] || null) : null;
+      const prInspectCardHtml = prEntryForB
+        ? `<div class="section-card" style="border-color:var(--accent);">
+            <h3><span>PR Diff Overlay (${esc(prEntryForB.diffKind)})</span> <span class="badge">${esc(prEntryForB.lensShading?.[this.lensId]?.badge || prEntryForB.diffKind)}</span></h3>
+            <dl class="kv-grid">
+              <dt>Delta</dt><dd class="mono"><span class="pr-delta-add">+${prEntryForB.additions}</span> / <span class="pr-delta-del">-${prEntryForB.deletions}</span></dd>
+              <dt>Static Test Delta</dt><dd><strong>${esc(prEntryForB.staticTestDelta)}</strong> — ${esc(prEntryForB.staticTestDeltaReason)}</dd>
+              ${prEntryForB.linkedPrTestPaths.length > 0 ? `<dt>PR Linked Tests</dt><dd class="mono">${esc(prEntryForB.linkedPrTestPaths.join(", "))}</dd>` : ""}
+              <dt>Executed Diff Cov</dt><dd>${prEntryForB.executedCoverage.diffCoveragePct !== null ? `<strong>${prEntryForB.executedCoverage.diffCoveragePct}%</strong> (${prEntryForB.executedCoverage.coveredChangedLines}/${prEntryForB.executedCoverage.changedExecutableLines} lines)` : "Unknown (missing-evidence)"}</dd>
+              ${prEntryForB.blastRadiusCallerPaths.length > 0 ? `<dt>Blast Callers</dt><dd class="mono">${esc(prEntryForB.blastRadiusCallerPaths.join(", "))}</dd>` : ""}
+            </dl>
+            ${prEntryForB.patchExcerpt ? `<pre style="margin-top:6px;padding:6px;background:var(--bg);border-radius:6px;font-size:10.5px;overflow:auto;max-height:150px;">${esc(prEntryForB.patchExcerpt)}</pre>` : ""}
+          </div>`
+        : prBlastForB
+          ? `<div class="section-card" style="border-color:#c026d3;">
+              <h3>PR Blast-Radius Caller (Unchanged)</h3>
+              <p style="margin:0;font-size:11.5px;">This target-branch module directly imports PR-modified file(s): <span class="mono">${esc(prBlastForB.importedPrPaths.join(", "))}</span></p>
+            </div>`
+          : "";
       const file = this.snapshot.files.find((f) => f.id === b.fileId);
       const importedBy = this.snapshot.files.filter((f) => f.imports.includes(b.path)).map((f) => f.path);
       const isPinned = this.pinnedFileId === b.fileId;
@@ -3795,6 +4384,7 @@ class OrreryStudyApp {
              ${this.inspectSourceOpen ? this.renderCodeWindowHtml(insExcerpt, { compact: true, refKey: insRefKey, fallbackLine: insLine }) : `<div style="font-size:11.5px;color:var(--muted);">Click Show to inspect syntax-highlighted source lines.</div>`}
            </div>`;
       this.drawerBodyEl.innerHTML = `
+        ${prInspectCardHtml}
         <div class="section-card">
           <h3>
             <span class="mono">${esc(b.label)}</span>
@@ -4639,6 +5229,9 @@ class OrreryStudyApp {
       activeStoryStepIndex: this.activeStoryStepIndex,
       activeTrace: this.activeTrace,
       activeTraceSpanId: this.activeTraceSpanId,
+      activePr: this.activePr,
+      prFocusMode: this.prFocusMode,
+      prShowArcs: this.prShowArcs,
       activeProposal: this.activeProposal,
       selectedProposalItemId: this.selectedProposalItemId,
       selectedVehicleId: this.selectedVehicle?.id ?? null,
@@ -4652,6 +5245,7 @@ class OrreryStudyApp {
     this.renderTopbar();
     this.renderContextStrip();
     this.renderTimelapseBar();
+    this.renderPrReviewBar();
     this.renderDrawer();
     this.stage3dEl.style.display = this.surfaceMode === "3d" ? "block" : "none";
     this.stageTableEl.style.display = this.surfaceMode === "table" ? "block" : "none";

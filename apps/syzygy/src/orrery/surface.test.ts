@@ -2459,4 +2459,238 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
       rmSync(work, { recursive: true, force: true });
     }
   });
+
+  it('REQ-orrery-map-surface-019: observes local Git PR diff (merge-base..head), computes static test delta + blast radius + LCOV diff coverage, and enforces SEC-1/SEC-5', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'orrery-pr-test-'));
+    const repoDir = join(work, 'repo');
+    mkdirSync(join(repoDir, 'src/engine'), { recursive: true });
+    mkdirSync(join(repoDir, 'src/api'), { recursive: true });
+
+    const gitRun = (args: string[]) =>
+      execFileSync('git', ['-C', repoDir, ...args], {
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: 'Test Dev',
+          GIT_AUTHOR_EMAIL: 'dev@example.com',
+          GIT_COMMITTER_NAME: 'Test Dev',
+          GIT_COMMITTER_EMAIL: 'dev@example.com',
+        },
+        stdio: 'pipe',
+      });
+
+    try {
+      gitRun(['init', '-b', 'main']);
+      writeFileSync(join(repoDir, 'src/engine/commit.ts'), 'export function commit(x: number) {\n  return x + 1;\n}\n');
+      writeFileSync(
+        join(repoDir, 'src/api/handler.ts'),
+        'import { commit } from "../engine/commit.js";\nexport function handle(x: number) {\n  return commit(x);\n}\n',
+      );
+      writeFileSync(join(repoDir, 'src/engine/legacy.ts'), 'export const oldVal = 1;\n');
+      gitRun(['add', '.']);
+      gitRun(['commit', '-m', 'chore: base commit']);
+      const baseSha = gitRun(['rev-parse', 'HEAD']).toString('utf8').trim();
+
+      // Create PR branch with: modified commit.ts + new commit.test.ts importing commit.ts + new untested route.ts + deleted legacy.ts + secret .env
+      gitRun(['checkout', '-b', 'feat/pr-batch']);
+      writeFileSync(
+        join(repoDir, 'src/engine/commit.ts'),
+        'export function commit(x: number) {\n  const next = x + 1;\n  return next * 2;\n}\n',
+      );
+      writeFileSync(
+        join(repoDir, 'src/engine/commit.test.ts'),
+        'import { commit } from "./commit.js";\nexport const ok = commit(2) === 6;\n',
+      );
+      writeFileSync(join(repoDir, 'src/api/route.ts'), 'export function route() {\n  return "ok";\n}\n');
+      rmSync(join(repoDir, 'src/engine/legacy.ts'));
+      writeFileSync(join(repoDir, '.env'), 'API_KEY=ghp_1234567890abcdefghijklmnopqrstuvwxyzABCD\n');
+      gitRun(['add', '-A']);
+      gitRun(['commit', '-m', 'feat: batch commit and route']);
+      gitRun(['checkout', 'main']);
+
+      const snapPath = join(work, 'base-snapshot.json');
+      writeFileSync(
+        snapPath,
+        JSON.stringify({
+          schemaVersion: 'map-snapshot/1.0',
+          projectId: 'pr-fixture',
+          projectName: 'PR Fixture',
+          selfObservation: false,
+          evaluation: {
+            snapshotRevision: baseSha.slice(0, 7),
+            capturedAt: '2026-12-18T12:00:00Z',
+            asOfInstant: '2026-12-18T12:00:00Z',
+            sourceLabel: 'main',
+            freshness: 'fresh',
+          },
+          capabilities: [
+            { id: 'engine', name: 'Engine', declaredBy: 'openspec/specs/engine/spec.md' },
+            { id: 'api', name: 'API', declaredBy: 'openspec/specs/api/spec.md' },
+          ],
+          files: [
+            {
+              id: 'f:commit',
+              path: 'src/engine/commit.ts',
+              resourceKind: 'code',
+              language: 'typescript',
+              lineCount: 3,
+              sizeBytes: 60,
+              commitCount: 1,
+              lastCommitDaysAgo: 1,
+              hasPairedTest: false,
+              testFileCount: 0,
+              testLinkage: 'none',
+              imports: [],
+              capabilityIds: ['engine'],
+              crateOrGroup: 'src/engine',
+            },
+            {
+              id: 'f:handler',
+              path: 'src/api/handler.ts',
+              resourceKind: 'code',
+              language: 'typescript',
+              lineCount: 4,
+              sizeBytes: 95,
+              commitCount: 1,
+              lastCommitDaysAgo: 1,
+              hasPairedTest: false,
+              testFileCount: 0,
+              testLinkage: 'none',
+              imports: ['src/engine/commit.ts'],
+              capabilityIds: ['api'],
+              crateOrGroup: 'src/api',
+            },
+            {
+              id: 'f:legacy',
+              path: 'src/engine/legacy.ts',
+              resourceKind: 'code',
+              language: 'typescript',
+              lineCount: 1,
+              sizeBytes: 25,
+              commitCount: 1,
+              lastCommitDaysAgo: 1,
+              hasPairedTest: false,
+              testFileCount: 0,
+              testLinkage: 'none',
+              imports: [],
+              capabilityIds: ['engine'],
+              crateOrGroup: 'src/engine',
+            },
+          ],
+          secretExclusions: {
+            sealedZoneCount: 0,
+            minimumAggregationThreshold: 3,
+            suppressedBelowThreshold: false,
+            excludedPathDigests: [],
+          },
+        }),
+      );
+
+      const daemon = await createConsolidatedOrreryDaemon({
+        port: 0,
+        stateDir: join(work, 'state'),
+        snapshotPath: snapPath,
+        targetRepo: repoDir,
+      });
+      runningDaemons.push(daemon);
+      const base = `http://${daemon.daemon.host}:${daemon.daemon.port}`;
+      const token = readFileSync(daemon.credentialPath, 'utf8').trim();
+      const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+
+      // 1. SEC-1: unauthenticated GET /api/prs refuses with 401
+      const unauth = await fetch(`${base}/api/prs`);
+      expect(unauth.status).toBe(401);
+
+      // 2. Authenticated GET /api/prs exposes local Git refs
+      const listRes = await fetch(`${base}/api/prs`, { headers });
+      expect(listRes.status).toBe(200);
+      const listBody = (await listRes.json()) as { gitRefs: Array<{ name: string }> };
+      expect(listBody.gitRefs.some((r) => r.name === 'main')).toBe(true);
+      expect(listBody.gitRefs.some((r) => r.name === 'feat/pr-batch')).toBe(true);
+
+      // 3. Malformed Git ref (flag injection) refuses fail-closed with 400
+      const badRef = await fetch(`${base}/api/prs`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ baseRef: '--upload-pack=sh', headRef: 'feat/pr-batch' }),
+      });
+      expect(badRef.status).toBe(400);
+
+      // 4. Local Git PR diff compiles cleanly, strips .env (SEC-5), computes static test delta + blast radius
+      const prRes = await fetch(`${base}/api/prs`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          baseRef: 'main',
+          headRef: 'feat/pr-batch',
+          number: 77,
+          externalUrl: 'https://github.com/org/pr-fixture/pull/77',
+        }),
+      });
+      expect(prRes.status).toBe(200);
+      const prBody = (await prRes.json()) as {
+        ok: boolean;
+        activePrId: string;
+        pr: {
+          id: string;
+          scenarioContext: string;
+          summary: {
+            changedCodeFiles: number;
+            changedTestFiles: number;
+            testedDirectFiles: number;
+            untestedFiles: number;
+            staticTestedFilePct: number | null;
+            coverageAttached: boolean;
+            executedDiffCoveragePct: number | null;
+            impactedCallerCount: number;
+            sec5ExcludedPathCount: number;
+          };
+          byPath: Record<string, { staticTestDelta: string; diffKind: string; executedCoverage: { status: string; diffCoveragePct: number | null } }>;
+          blastRadiusCallers: Array<{ path: string }>;
+        };
+      };
+      expect(prBody.ok).toBe(true);
+      expect(prBody.pr.scenarioContext).toBe('base');
+      expect(prBody.pr.byPath['.env']).toBeUndefined();
+      expect(prBody.pr.summary.sec5ExcludedPathCount).toBe(1);
+      expect(prBody.pr.byPath['src/engine/commit.ts']?.staticTestDelta).toBe('tested-in-pr-direct');
+      expect(prBody.pr.byPath['src/api/route.ts']?.staticTestDelta).toBe('untested-in-pr');
+      expect(prBody.pr.byPath['src/engine/legacy.ts']?.diffKind).toBe('deleted');
+      expect(prBody.pr.summary.staticTestedFilePct).toBe(50);
+      expect(prBody.pr.summary.coverageAttached).toBe(false);
+      expect(prBody.pr.summary.executedDiffCoveragePct).toBeNull();
+      expect(prBody.pr.blastRadiusCallers.map((c) => c.path)).toEqual(['src/api/handler.ts']);
+
+      // 5. Attach LCOV artifact -> Verification lens flips from Unknown to exact executed diff-line coverage
+      const covRes = await fetch(`${base}/api/prs/${encodeURIComponent(prBody.pr.id)}/coverage`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          rawLcov: [
+            'SF:src/engine/commit.ts',
+            'DA:2,5',
+            'DA:3,5',
+            'end_of_record',
+            'SF:src/api/route.ts',
+            'DA:1,0',
+            'DA:2,0',
+            'end_of_record',
+          ].join('\n'),
+          sourceLabel: 'Vitest CI LCOV',
+        }),
+      });
+      expect(covRes.status).toBe(200);
+      const covBody = (await covRes.json()) as typeof prBody;
+      expect(covBody.pr.summary.coverageAttached).toBe(true);
+      expect(covBody.pr.byPath['src/engine/commit.ts']?.executedCoverage.status).toBe('covered-high');
+      expect(covBody.pr.byPath['src/engine/commit.ts']?.executedCoverage.diffCoveragePct).toBe(100);
+      expect(covBody.pr.byPath['src/api/route.ts']?.executedCoverage.status).toBe('uncovered');
+      expect(covBody.pr.summary.executedDiffCoveragePct).toBe(50);
+
+      // 6. DELETE /api/prs clears active PR cleanly
+      const clearRes = await fetch(`${base}/api/prs`, { method: 'DELETE', headers });
+      expect(clearRes.status).toBe(200);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
 });

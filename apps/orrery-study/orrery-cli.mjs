@@ -21,14 +21,17 @@ import {
   buildClassifierRefinementPrompt,
   buildInstanceMcpConfig,
   buildK3sEnvoyAuthentikManifest,
+  compilePullRequestDiff,
   DEFAULT_MIN_CLASSIFICATION_BAR,
   deriveInstanceSlug,
   INSTANCE_MANIFEST_SCHEMA,
   isTailnetHostname,
+  projectCity,
   validateDomainClassifierSpec,
 } from '../../packages/orrery-core/dist/index.js';
 import { closeOnSignal, CREDENTIAL_FILE_NAME } from '../../packages/http-host/dist/index.js';
 import { createConsolidatedOrreryDaemon } from '../syzygy/dist/orrery/surface.js';
+import { observeGitPullRequest } from '../syzygy/dist/orrery/pr-observer.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OBSERVE_SCRIPT = resolve(__dirname, 'observe.mjs');
@@ -624,6 +627,78 @@ export async function runServe(args) {
   });
 }
 
+export async function runPr(argv) {
+  const { positional, flags } = parseFlags(argv);
+  const rawInstanceDir = positional[0];
+  if (!rawInstanceDir) {
+    throw new Error(
+      'Usage: orrery pr <instanceDir> --base <ref> --head <ref> [--lcov <path>] [--title <title>] [--number <n>] [--url <url>] [--notify-url <url>] [--token-file <path>] [--out <path>]',
+    );
+  }
+  const instanceDir = resolve(rawInstanceDir);
+  const manifestPath = resolve(instanceDir, 'orrery.instance.json');
+  if (!existsSync(manifestPath)) {
+    throw new Error(`No orrery.instance.json found at ${manifestPath}`);
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const baseRef = typeof flags.get('base') === 'string' ? flags.get('base') : 'main';
+  const headRef = typeof flags.get('head') === 'string' ? flags.get('head') : 'HEAD';
+  const lcovPath = typeof flags.get('lcov') === 'string' ? resolve(flags.get('lcov')) : null;
+  const rawLcov = lcovPath ? readFileSync(lcovPath, 'utf8') : undefined;
+  const prNumber = flags.has('number') ? Number.parseInt(String(flags.get('number')), 10) : undefined;
+  const title = typeof flags.get('title') === 'string' ? flags.get('title') : undefined;
+  const externalUrl = typeof flags.get('url') === 'string' ? flags.get('url') : undefined;
+
+  const prInput = observeGitPullRequest(manifest.targetRepoPath, {
+    baseRef,
+    headRef,
+    ...(Number.isInteger(prNumber) && prNumber > 0 ? { number: prNumber } : {}),
+    ...(title ? { title } : {}),
+    ...(externalUrl ? { externalUrl } : {}),
+    ...(rawLcov ? { coverage: { format: 'lcov', rawLcov, sourceLabel: `CLI LCOV (${lcovPath})` } } : {}),
+  });
+
+  const snapshot = JSON.parse(readFileSync(resolve(instanceDir, manifest.snapshotPath || 'snapshot.json'), 'utf8'));
+  const classifierPath = manifest.classifierPath ? resolve(instanceDir, manifest.classifierPath) : null;
+  const classifier = classifierPath && existsSync(classifierPath) ? JSON.parse(readFileSync(classifierPath, 'utf8')) : null;
+  const baseProj = projectCity(snapshot, { viewId: 'home-capability', lensId: 'architecture', includeDocs: true, includeVaults: true });
+  const compiled = compilePullRequestDiff(snapshot, baseProj, prInput, { classifier });
+
+  if (typeof flags.get('out') === 'string') {
+    writeFileAtomic(resolve(flags.get('out')), JSON.stringify(compiled, null, 2) + '\n');
+  }
+
+  let pushed = false;
+  let notifyStatus = 'not-requested';
+  const notifyUrl = typeof flags.get('notify-url') === 'string' ? flags.get('notify-url').replace(/\/+$/u, '') : null;
+  if (notifyUrl) {
+    const tokenFile =
+      typeof flags.get('token-file') === 'string'
+        ? resolve(flags.get('token-file'))
+        : resolve(instanceDir, '.orrery-state', CREDENTIAL_FILE_NAME);
+    const headers = { 'Content-Type': 'application/json' };
+    if (existsSync(tokenFile)) {
+      headers['Authorization'] = `Bearer ${readFileSync(tokenFile, 'utf8').trim()}`;
+    }
+    const resp = await fetch(`${notifyUrl}/api/prs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(prInput),
+    });
+    pushed = resp.ok;
+    notifyStatus = resp.ok ? `pushed:${resp.status}` : `failed:${resp.status}`;
+  }
+
+  return {
+    ok: true,
+    id: compiled.id,
+    metadata: compiled.metadata,
+    summary: compiled.summary,
+    pushed,
+    notifyStatus,
+  };
+}
+
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const [cmd, ...rest] = process.argv.slice(2);
@@ -637,12 +712,16 @@ if (isMain) {
       if (!summary.ok) process.exitCode = 1;
     } else if (cmd === 'serve') {
       await runServe(rest);
+    } else if (cmd === 'pr') {
+      const summary = await runPr(rest);
+      process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
     } else {
       process.stderr.write(
-        'Usage: orrery <init|refresh|serve> ...\n' +
+        'Usage: orrery <init|refresh|serve|pr> ...\n' +
           '  orrery init <repoPath> --out <instanceDir> [--slug <slug>] [--port <port>] [--classifier <path>] [--hostname <host>] [--force]\n' +
           '  orrery refresh <instanceDir> [--notify-url <url>] [--token-file <path>]\n' +
-          '  orrery serve <instanceDir> [--port <port>] [--bind loopback|tailnet] [--dev-no-auth]\n',
+          '  orrery serve <instanceDir> [--port <port>] [--bind loopback|tailnet] [--dev-no-auth]\n' +
+          '  orrery pr <instanceDir> --base <ref> --head <ref> [--lcov <path>] [--title <title>] [--number <n>] [--url <url>] [--notify-url <url>] [--out <path>]\n',
       );
       process.exit(1);
     }

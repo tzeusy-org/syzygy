@@ -1069,6 +1069,9 @@ export class City3DRenderer {
       activeStoryStepIndex,
       activeTrace,
       activeTraceSpanId,
+      activePr,
+      prFocusMode,
+      prShowArcs,
     } = state;
 
     clearGroup(this.buildingsGroup, this.sharedGeos, this.sharedTexs);
@@ -1105,6 +1108,9 @@ export class City3DRenderer {
 
     const buildingPositions = new Map();
     const isSuperseded = projection.evaluation?.freshness === 'superseded';
+    const activeLens = projection.lensId || 'architecture';
+    const prActive = Boolean(activePr && Array.isArray(activePr.files));
+    const prFocusOn = Boolean(prActive && prFocusMode !== false);
 
     for (const b of projection.buildings) {
       const prev = fromPositions?.get(b.fileId);
@@ -1122,30 +1128,51 @@ export class City3DRenderer {
 
       buildingPositions.set(b.id, { x: wx, y: 0.21 + h, z: wz, w, d, h });
 
-      const isUnknown = b.epistemicLabel === 'unknown' || b.heightUnknown || b.colorUnknown;
+      const prEntry = prActive ? (activePr.byBuildingId?.[b.id] || activePr.byFileId?.[b.fileId] || null) : null;
+      const prLens = prEntry ? (prEntry.lensShading?.[activeLens] || prEntry.lensShading?.architecture || null) : null;
+      const prBlastCaller = prActive ? (activePr.blastRadiusByBuildingId?.[b.id] || null) : null;
+      const isPrBlastHighlighted = Boolean(prBlastCaller && activeLens === 'coupling');
+
+      const isUnknown = prEntry && prLens
+        ? prLens.epistemicLabel === 'unknown'
+        : b.epistemicLabel === 'unknown' || b.heightUnknown || b.colorUnknown;
       const isSelected = b.id === selectedBuildingId;
       const isHovered = b.id === hoveredBuildingId;
       const diffEntry = diffByFileId?.get(b.fileId);
       const isAdded = Boolean(isDeltaAdded || diffEntry?.kind === 'added');
       const isGrown = diffEntry?.kind === 'grew';
       const isShrunk = diffEntry?.kind === 'shrunk';
+      const isDimmedByPr = Boolean(
+        prFocusOn && !prEntry && !isPrBlastHighlighted && !isSelected && !isHovered,
+      );
       const isDimmedByDiffFocus = Boolean(
-        timelapseDiff?.focusMode && diffEntry && diffEntry.kind === 'unchanged' && !isSelected && !isHovered,
+        isDimmedByPr ||
+        (timelapseDiff?.focusMode && diffEntry && diffEntry.kind === 'unchanged' && !isSelected && !isHovered),
       );
 
       let baseCol = parseColorSafe(b.color, darkTheme ? 0x64748b : 0x7c8ea0);
-      if (isUnknown) {
+      if (prEntry && prLens) {
+        if (isUnknown) {
+          baseCol = new THREE.Color(darkTheme ? 0xe2e8f0 : 0xf1f5f9);
+        } else {
+          baseCol = parseColorSafe(prLens.color, baseCol.getHex());
+        }
+      } else if (isPrBlastHighlighted) {
+        baseCol = new THREE.Color(darkTheme ? 0xe879f9 : 0xa21caf);
+      } else if (isDimmedByPr) {
+        baseCol = new THREE.Color(darkTheme ? 0x334155 : 0x94a3b8);
+      } else if (isUnknown) {
         // Never multiply dark color × dark hatch texture (crushes luminance to near-black in dark mode)
         baseCol = new THREE.Color(darkTheme ? 0xe2e8f0 : 0xf1f5f9);
       } else if (isSuperseded) {
         baseCol.lerp(new THREE.Color(0x7c8a9a), 0.28);
       }
-      if (isAdded) {
+      if (!prEntry && isAdded) {
         baseCol.lerp(new THREE.Color(palette.diffAdded), 0.42);
       }
 
       const settled = !isUnknown && (b.lastCommitDaysAgo === null || b.lastCommitDaysAgo > 14);
-      const useFacade = !schematicMode && !isUnknown && b.resourceKind === 'code' && h >= 0.7;
+      const useFacade = !schematicMode && !isUnknown && !isDimmedByPr && b.resourceKind === 'code' && h >= 0.7;
 
       const mat = new THREE.MeshStandardMaterial({
         color: baseCol,
@@ -1153,15 +1180,29 @@ export class City3DRenderer {
         roughness: isUnknown ? 0.85 : b.resourceKind === 'doc' ? 0.75 : 0.62,
         metalness: b.resourceKind === 'code' ? 0.08 : 0.02,
         transparent: isDimmedByDiffFocus,
-        opacity: isDimmedByDiffFocus ? 0.34 : 1.0,
+        opacity: isDimmedByPr ? 0.26 : isDimmedByDiffFocus ? 0.34 : 1.0,
         emissive: isSelected
           ? new THREE.Color(palette.selectGold)
           : isHovered
             ? new THREE.Color(palette.hoverCyan)
-            : isUnknown && darkTheme
-              ? new THREE.Color(0x334155)
-              : new THREE.Color(0x000000),
-        emissiveIntensity: isSelected ? 0.32 : isHovered ? 0.18 : isUnknown && darkTheme ? 0.42 : 0,
+            : prEntry && prLens && !isUnknown
+              ? parseColorSafe(prLens.color, 0x36809e)
+              : isPrBlastHighlighted
+                ? new THREE.Color(0xc026d3)
+                : isUnknown && darkTheme && !isDimmedByPr
+                  ? new THREE.Color(0x334155)
+                  : new THREE.Color(0x000000),
+        emissiveIntensity: isSelected
+          ? 0.32
+          : isHovered
+            ? 0.18
+            : prEntry && !isUnknown
+              ? 0.16
+              : isPrBlastHighlighted
+                ? 0.24
+                : isUnknown && darkTheme && !isDimmedByPr
+                  ? 0.42
+                  : 0,
       });
 
       // Base podium for larger code buildings in stylized mode
@@ -1288,7 +1329,7 @@ export class City3DRenderer {
       }
 
       // Two-tone A -> B diff caps (RFC9-57)
-      if (isGrown) {
+      if (!prEntry && isGrown) {
         const capH = Math.max(0.28, h * 0.24);
         const cap = new THREE.Mesh(
           this.boxGeo,
@@ -1297,7 +1338,7 @@ export class City3DRenderer {
         cap.scale.set(w * 1.03, capH, d * 1.03);
         cap.position.set(wx, baseY + h - capH / 2 + 0.02, wz);
         this.overlay3dGroup.add(cap);
-      } else if (isShrunk) {
+      } else if (!prEntry && isShrunk) {
         const ghostH = Math.max(0.32, h * 0.35);
         const ghost = new THREE.Mesh(
           this.boxGeo,
@@ -1311,6 +1352,70 @@ export class City3DRenderer {
         ghost.scale.set(w * 0.96, ghostH, d * 0.96);
         ghost.position.set(wx, baseY + h + ghostH / 2, wz);
         this.overlay3dGroup.add(ghost);
+      }
+
+      // REQ-orrery-map-surface-019: PR Diff building collar & lens-aware delta cap
+      if (prEntry && prLens && prEntry.diffKind !== 'deleted') {
+        const prCol = parseColorSafe(prLens.color, 0x36809e);
+        const collar = new THREE.LineSegments(
+          new THREE.EdgesGeometry(this.boxGeo),
+          new THREE.LineBasicMaterial({ color: isUnknown ? 0xe11d48 : prCol }),
+        );
+        collar.scale.set(w + 0.14, h + 0.12, d + 0.14);
+        collar.position.set(wx, baseY + h / 2, wz);
+        this.overlay3dGroup.add(collar);
+
+        if (prLens.capKind === 'grown-cap' || prLens.capKind === 'hotspot-risk') {
+          const capH = Math.max(0.24, Math.min(1.1, h * Math.max(0.18, prLens.capRatio * 0.42)));
+          const cap = new THREE.Mesh(
+            this.boxGeo,
+            new THREE.MeshStandardMaterial({ color: prCol.clone().multiplyScalar(1.22), roughness: 0.38 }),
+          );
+          cap.scale.set(w * 1.05, capH, d * 1.05);
+          cap.position.set(wx, baseY + h + capH / 2, wz);
+          this.overlay3dGroup.add(cap);
+        } else if (prLens.capKind === 'shrunk-ghost') {
+          const ghostH = Math.max(0.32, Math.min(1.2, h * 0.38));
+          const ghost = new THREE.Mesh(
+            this.boxGeo,
+            new THREE.MeshStandardMaterial({ color: palette.diffShrunk, transparent: true, opacity: 0.34, roughness: 0.4 }),
+          );
+          ghost.scale.set(w * 0.96, ghostH, d * 0.96);
+          ghost.position.set(wx, baseY + h + ghostH / 2, wz);
+          this.overlay3dGroup.add(ghost);
+        } else if (prLens.capKind === 'test-shield' || prLens.capKind === 'coverage-cap') {
+          const shieldH = Math.max(0.18, Math.min(0.65, 0.18 + prLens.capRatio * 0.42));
+          const shield = new THREE.Mesh(
+            this.boxGeo,
+            new THREE.MeshStandardMaterial({
+              color: prCol.clone().multiplyScalar(1.18),
+              emissive: prCol,
+              emissiveIntensity: 0.25,
+              roughness: 0.3,
+            }),
+          );
+          shield.scale.set(w * 0.92, shieldH, d * 0.92);
+          shield.position.set(wx, baseY + h + shieldH / 2, wz);
+          this.overlay3dGroup.add(shield);
+        } else if (prLens.capKind === 'blast-source') {
+          const spireH = Math.min(1.3, 0.48 + prLens.capRatio * 0.75);
+          const spire = new THREE.Mesh(
+            this.roofPrismGeo,
+            new THREE.MeshStandardMaterial({ color: prCol, emissive: prCol, emissiveIntensity: 0.35, roughness: 0.3 }),
+          );
+          spire.scale.set(w * 0.62, spireH, d * 0.62);
+          spire.rotation.y = Math.PI / 4;
+          spire.position.set(wx, baseY + h + spireH * 0.4, wz);
+          this.overlay3dGroup.add(spire);
+        }
+      } else if (isPrBlastHighlighted) {
+        const blastCollar = new THREE.LineSegments(
+          new THREE.EdgesGeometry(this.boxGeo),
+          new THREE.LineBasicMaterial({ color: darkTheme ? 0xf0abfc : 0xa21caf }),
+        );
+        blastCollar.scale.set(w + 0.16, h + 0.14, d + 0.16);
+        blastCollar.position.set(wx, baseY + h / 2, wz);
+        this.overlay3dGroup.add(blastCollar);
       }
 
       // Selection / Hover / RFC9-51 Personal Highlight / Pinned crisp glowing collar
@@ -1383,6 +1488,123 @@ export class City3DRenderer {
         wire.scale.set(sw, sh, sd);
         wire.position.set(slot.x + (slot.width || 1.1) / 2, 0.21 + sh / 2, slot.z + (slot.depth || 1.1) / 2);
         this.overlay3dGroup.add(wire);
+      }
+    }
+
+    // REQ-orrery-map-surface-019: PR Added Preview Buildings, Deleted Ghost Wireframes, Test-Delta Arcs & Blast-Radius Arcs
+    if (prActive) {
+      if (Array.isArray(activePr.addedBuildings)) {
+        for (const ab of activePr.addedBuildings) {
+          const entry = activePr.byBuildingId?.[ab.buildingId] || activePr.byPath?.[ab.path] || null;
+          const lensShade = entry?.lensShading?.[activeLens] || entry?.lensShading?.architecture || null;
+          const isUnkAdded = lensShade?.epistemicLabel === 'unknown';
+          const col = isUnkAdded
+            ? new THREE.Color(darkTheme ? 0xe2e8f0 : 0xf1f5f9)
+            : parseColorSafe(lensShade?.color, 0x36809e);
+          const sw = Math.max(0.55, ab.width * 0.86);
+          const sd = Math.max(0.55, ab.depth * 0.86);
+          const sh = Math.max(0.55, ab.height * 0.78);
+          const wx = ab.x + ab.width / 2;
+          const wz = ab.z + ab.depth / 2;
+          const isSel = ab.buildingId === selectedBuildingId;
+          const isHov = ab.buildingId === hoveredBuildingId;
+
+          buildingPositions.set(ab.buildingId, { x: wx, y: 0.21 + sh, z: wz, w: sw, d: sd, h: sh });
+
+          const addedMat = new THREE.MeshStandardMaterial({
+            color: col,
+            map: isUnkAdded ? hatchTex : null,
+            roughness: isUnkAdded ? 0.85 : 0.45,
+            metalness: 0.08,
+            emissive: isSel ? new THREE.Color(palette.selectGold) : isHov ? new THREE.Color(palette.hoverCyan) : isUnkAdded ? new THREE.Color(0x334155) : col,
+            emissiveIntensity: isSel ? 0.35 : isHov ? 0.22 : isUnkAdded ? 0.35 : 0.18,
+          });
+          const tower = new THREE.Mesh(this.boxGeo, addedMat);
+          tower.scale.set(sw, sh, sd);
+          tower.position.set(wx, 0.21 + sh / 2, wz);
+          tower.castShadow = true;
+          tower.receiveShadow = true;
+          tower.userData = { kind: 'building', id: ab.buildingId };
+          this.buildingsGroup.add(tower);
+          this.pickables.push(tower);
+
+          const collar = new THREE.LineSegments(
+            new THREE.EdgesGeometry(this.boxGeo),
+            new THREE.LineBasicMaterial({ color: isUnkAdded ? 0xe11d48 : 0x38bdf8 }),
+          );
+          collar.scale.set(sw + 0.16, sh + 0.14, sd + 0.16);
+          collar.position.set(wx, 0.21 + sh / 2, wz);
+          this.overlay3dGroup.add(collar);
+        }
+      }
+
+      if (Array.isArray(activePr.deletedBuildings)) {
+        for (const slot of activePr.deletedBuildings) {
+          const sw = Math.max(0.6, (slot.width || 1.1) * 0.85);
+          const sd = Math.max(0.6, (slot.depth || 1.1) * 0.85);
+          const sh = Math.max(0.45, (slot.height || 1.0) * 0.78);
+          const wire = new THREE.LineSegments(
+            new THREE.EdgesGeometry(this.boxGeo),
+            new THREE.LineBasicMaterial({ color: palette.diffDeleted }),
+          );
+          wire.scale.set(sw, sh, sd);
+          wire.position.set(slot.x + (slot.width || 1.1) / 2, 0.21 + sh / 2, slot.z + (slot.depth || 1.1) / 2);
+          this.overlay3dGroup.add(wire);
+        }
+      }
+
+      if (prShowArcs !== false) {
+        // Test-Delta Linkage Arcs (connects PR test buildings to the PR code buildings they cover!)
+        if (
+          (activeLens === 'maturity' || activeLens === 'verification' || activeLens === 'architecture') &&
+          Array.isArray(activePr.testLinkageArcs)
+        ) {
+          for (const arc of activePr.testLinkageArcs) {
+            const fromPos = buildingPositions.get(arc.fromBuildingId);
+            const toPos = buildingPositions.get(arc.toBuildingId);
+            if (!fromPos || !toPos || arc.fromBuildingId === arc.toBuildingId) continue;
+            const start = new THREE.Vector3(fromPos.x, fromPos.y + 0.35, fromPos.z);
+            const end = new THREE.Vector3(toPos.x, toPos.y + 0.35, toPos.z);
+            const mid = start.clone().lerp(end, 0.5);
+            mid.y = Math.max(start.y, end.y) + Math.min(5.2, 1.5 + start.distanceTo(end) * 0.18);
+            const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+            const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
+            const arcColor = arc.kind === 'direct' ? 0x38bdf8 : 0xa78bfa;
+            let line;
+            if (arc.kind === 'direct') {
+              line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: arcColor, linewidth: 2 }));
+            } else {
+              line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: arcColor, dashSize: 0.45, gapSize: 0.28 }));
+              line.computeLineDistances();
+            }
+            this.overlay3dGroup.add(line);
+          }
+        }
+
+        // Coupling Blast-Radius Arcs (PR modified module -> unchanged target-branch caller)
+        if (activeLens === 'coupling' && Array.isArray(activePr.blastRadiusCallers)) {
+          for (const caller of activePr.blastRadiusCallers) {
+            const toPos = buildingPositions.get(caller.buildingId);
+            if (!toPos) continue;
+            for (const prPath of caller.importedPrPaths || []) {
+              const prEntry = activePr.byPath?.[prPath];
+              const fromPos = prEntry ? buildingPositions.get(prEntry.buildingId) : null;
+              if (!fromPos || prEntry.buildingId === caller.buildingId) continue;
+              const start = new THREE.Vector3(fromPos.x, fromPos.y + 0.35, fromPos.z);
+              const end = new THREE.Vector3(toPos.x, toPos.y + 0.35, toPos.z);
+              const mid = start.clone().lerp(end, 0.5);
+              mid.y = Math.max(start.y, end.y) + Math.min(5.5, 1.6 + start.distanceTo(end) * 0.18);
+              const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+              const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
+              const line = new THREE.Line(
+                geo,
+                new THREE.LineDashedMaterial({ color: darkTheme ? 0xf0abfc : 0xa21caf, dashSize: 0.4, gapSize: 0.25 }),
+              );
+              line.computeLineDistances();
+              this.overlay3dGroup.add(line);
+            }
+          }
+        }
       }
     }
 
@@ -2034,12 +2256,21 @@ export class City3DRenderer {
     // 2. Selected / hovered building crisp floating pill (aligned to actual 0.78 tower height & parcel center!)
     const focusIds = [hoveredBuildingId, selectedBuildingId].filter(Boolean);
     for (const fid of focusIds) {
-      const b = projection.buildings.find((item) => item.id === fid);
+      const b =
+        projection.buildings.find((item) => item.id === fid) ||
+        state.activePr?.addedBuildings?.find((item) => item.buildingId === fid);
       if (!b) continue;
       const h = Math.max(0.45, b.height * 0.78);
       const scr = this.projectToScreen(b.x + b.width / 2, 0.21 + h + 0.65, b.z + b.depth / 2);
       if (!scr.visible) continue;
-      const label = b.epistemicLabel === 'unknown' ? `${b.label} · Unknown` : b.label;
+      const prEntry = state.activePr?.byBuildingId?.[fid] || null;
+      const activeLens = projection.lensId || 'architecture';
+      const prBadge = prEntry?.lensShading?.[activeLens]?.badge;
+      const label = prBadge
+        ? `${b.label} · ${prBadge}`
+        : b.epistemicLabel === 'unknown'
+          ? `${b.label} · Unknown`
+          : b.label;
       ctx.font = '700 11px ui-monospace, SFMono-Regular, monospace';
       const tw = ctx.measureText(label).width;
       const pillW = tw + 14;
@@ -2052,6 +2283,44 @@ export class City3DRenderer {
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.fillText(label, rx + 7, ry + pillH / 2 + 0.5);
+    }
+
+    // 2b. REQ-orrery-map-surface-019: PR Diff floating badges above PR-touched buildings
+    if (state.activePr && Array.isArray(state.activePr.files)) {
+      const activeLens = projection.lensId || 'architecture';
+      const baseBldgMap = new Map(projection.buildings.map((b) => [b.id, b]));
+      const addedBldgMap = new Map((state.activePr.addedBuildings || []).map((ab) => [ab.buildingId, ab]));
+      const prBadgesShown = [];
+      ctx.font = '700 9.5px ui-monospace, SFMono-Regular, monospace';
+      for (const pf of state.activePr.files) {
+        if (pf.buildingId === selectedBuildingId || pf.buildingId === hoveredBuildingId) continue;
+        const b = baseBldgMap.get(pf.buildingId) || addedBldgMap.get(pf.buildingId);
+        if (!b) continue;
+        const h = Math.max(0.45, b.height * 0.78);
+        const scr = this.projectToScreen(b.x + b.width / 2, 0.21 + h + 0.55, b.z + b.depth / 2);
+        if (!scr.visible || scr.x < 10 || scr.x > this.widthCss - 10 || scr.y < 14 || scr.y > this.heightCss - 10) continue;
+        const shade = pf.lensShading?.[activeLens] || pf.lensShading?.architecture;
+        const badgeText = shade?.badge || `${pf.diffKind.toUpperCase()}`;
+        const tw = ctx.measureText(badgeText).width;
+        const pillW = tw + 10;
+        const pillH = 17;
+        const rx = scr.x - pillW / 2;
+        const ry = scr.y - pillH;
+        const collides = prBadgesShown.some(
+          (o) => rx < o.x + o.w + 4 && rx + pillW + 4 > o.x && ry < o.y + o.h + 3 && ry + pillH + 3 > o.y,
+        );
+        if (collides) continue;
+        prBadgesShown.push({ x: rx, y: ry, w: pillW, h: pillH });
+        ctx.fillStyle = shade?.epistemicLabel === 'unknown' ? '#475569' : (shade?.color || '#36809e');
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, pillW, pillH, 4);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(badgeText, rx + 5, ry + pillH / 2 + 0.5);
+      }
     }
 
     // 3. Active story step numbered callout pins (reads step.resolution?.buildingId per RenderedStoryStep!)
@@ -2236,6 +2505,10 @@ export class City3DRenderer {
       state.activeStoryStepIndex ?? '',
       state.activeTrace?.id ?? '',
       state.activeTraceSpanId ?? '',
+      state.activePr?.id ?? '',
+      state.activePr?.digest ?? '',
+      state.prFocusMode === false ? '0' : '1',
+      state.prShowArcs === false ? '0' : '1',
       state.activeProposal?.id ?? '',
       state.selectedProposalItemId ?? '',
       state.selectedVehicleId ?? '',
