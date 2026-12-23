@@ -1,6 +1,6 @@
 {
   "schemaVersion": "orrery-domain-classifier/1.0",
-  "id": "ontological-deterministic-v2",
+  "id": "ontological-deterministic-v3",
   "name": "Ontological Deterministic Crate, Frontend & Module Classifier",
   "kind": "deterministic-rules",
   "author": "repo-deterministic-rules",
@@ -11,166 +11,385 @@
       "id": "frontend-browser-app",
       "description": "TypeScript/TSX reader, workbench, views, and browser client modules",
       "pathGlob": "frontend/src/**/*",
-      "capabilityIds": ["frontend-browser"]
+      "capabilityIds": [
+        "frontend-browser"
+      ]
+    },
+    {
+      "id": "frontend-build-config",
+      "description": "Vite build configuration for the browser frontend",
+      "pathRegex": "^frontend/vite\\.config\\.ts$",
+      "capabilityIds": [
+        "frontend-browser"
+      ]
+    },
+    {
+      "id": "engine-identity-correction",
+      "description": "Identity correction planning, loading, and record modules inside core/engine",
+      "pathPrefix": "core/engine/src/correction",
+      "capabilityIds": [
+        "identity-correction"
+      ]
+    },
+    {
+      "id": "engine-outbox-repair",
+      "description": "Outbox repair for queued work inside core/engine",
+      "pathRegex": "^core/engine/src/outbox/repair\\.rs$",
+      "capabilityIds": [
+        "queue-and-workers"
+      ]
+    },
+    {
+      "id": "engine-replay-recovery",
+      "description": "Replay recovery modules inside core/engine",
+      "pathPrefix": "core/engine/src/replay",
+      "capabilityIds": [
+        "rebuild-and-replay"
+      ]
+    },
+    {
+      "id": "server-public-interface",
+      "description": "Transport-independent public API surface inside core/server",
+      "pathRegex": "^core/server/src/public(?:\\.rs|/.*\\.rs)$",
+      "capabilityIds": [
+        "public-interface"
+      ]
+    },
+    {
+      "id": "server-graph-access",
+      "description": "Principal access, identity, permission, and resolver modules inside core/server",
+      "pathRegex": "^core/server/src/(?:access|identity)(?:\\.rs|/.*\\.rs)$",
+      "capabilityIds": [
+        "graph-access"
+      ]
+    },
+    {
+      "id": "server-ontology-service",
+      "description": "Publication catalog, owner review, and review repository modules inside core/server",
+      "pathRegex": "^core/server/src/(?:catalog|publication|review)(?:\\.rs|/.*\\.rs)$",
+      "capabilityIds": [
+        "ontology-service"
+      ]
+    },
+    {
+      "id": "server-crate",
+      "description": "Single-writer service host, runtime, listener, HTTP/2, live, trace, and correlation modules inside core/server",
+      "pathGlob": "core/server/src/**/*.rs",
+      "capabilityIds": [
+        "service-host"
+      ]
+    },
+    {
+      "id": "installation-oidc",
+      "description": "OIDC browser login, JWK/JWT verification, and token refresh inside core/installation",
+      "pathPrefix": "core/installation/src/oidc",
+      "capabilityIds": [
+        "graph-access"
+      ]
+    },
+    {
+      "id": "installation-sources",
+      "description": "Source routing, S3 client, sealing, moving, and upkeep inside core/installation",
+      "pathPrefix": "core/installation/src/sources",
+      "capabilityIds": [
+        "source-store"
+      ]
+    },
+    {
+      "id": "installation-workloads",
+      "description": "G5 load, restore, retention, and rebuild workload examples inside core/installation",
+      "pathPrefix": "core/installation/examples",
+      "capabilityIds": [
+        "benchmark-reports"
+      ]
+    },
+    {
+      "id": "installation-crate",
+      "description": "Installation host, manifest, probes, routes, and TLS transport inside core/installation",
+      "pathGlob": "core/installation/src/**/*.rs",
+      "capabilityIds": [
+        "service-host"
+      ]
+    },
+    {
+      "id": "sourcestore-crate",
+      "description": "Source store backends, catalogue, backup, restore, and catch-up",
+      "pathGlob": "core/sourcestore/src/**/*.rs",
+      "capabilityIds": [
+        "source-store"
+      ]
+    },
+    {
+      "id": "backup-packaging",
+      "description": "Packaged backup archive, migration, and publication tool",
+      "pathPrefix": "packaging/backup",
+      "capabilityIds": [
+        "source-store"
+      ]
+    },
+    {
+      "id": "infrastructure-ontology",
+      "description": "Infrastructure model ontology checks, mapping, and evidence scripts",
+      "pathPrefix": "ontology/infrastructure",
+      "capabilityIds": [
+        "infrastructure-model"
+      ]
+    },
+    {
+      "id": "projection-examples",
+      "description": "Index copy and search comparison examples for core/projection",
+      "pathPrefix": "core/projection/examples",
+      "capabilityIds": [
+        "read-projection"
+      ]
+    },
+    {
+      "id": "runfile-examples",
+      "description": "Browser and proposal review examples for core/runfile",
+      "pathPrefix": "core/runfile/examples",
+      "capabilityIds": [
+        "run-files"
+      ]
+    },
+    {
+      "id": "mapper-examples",
+      "description": "RML transform example for core/mapper",
+      "pathPrefix": "core/mapper/examples",
+      "capabilityIds": [
+        "declared-mappings"
+      ]
+    },
+    {
+      "id": "sqlitestore-build-and-examples",
+      "description": "SQLite store build script and transport example",
+      "pathRegex": "^core/sqlitestore/(?:build\\.rs|examples/.*\\.rs)$",
+      "capabilityIds": [
+        "graph-commit",
+        "graph-reads"
+      ],
+      "placement": "shared-infrastructure"
+    },
+    {
+      "id": "valuefunctions-build",
+      "description": "Value-function table generation build script",
+      "pathRegex": "^core/valuefunctions/build\\.rs$",
+      "capabilityIds": [
+        "value-functions"
+      ]
     },
     {
       "id": "encoding-crate",
       "description": "Canonical JSON and SHA-256 support crate",
       "pathGlob": "core/encoding/src/**/*.rs",
-      "capabilityIds": ["identity-and-support"]
+      "capabilityIds": [
+        "identity-and-support"
+      ]
     },
     {
       "id": "engine-activation-submodules",
       "description": "Composed activation, key fold, limit, review, and tightening submodules",
       "pathGlob": "core/engine/src/activation/**/*.rs",
-      "capabilityIds": ["bundle-activation"]
+      "capabilityIds": [
+        "bundle-activation"
+      ]
     },
     {
       "id": "engine-composition",
       "description": "Package composition planner and offline source modules inside core/engine",
       "pathRegex": "^core/engine/src/composition(?:\\.rs|/.*\\.rs)$",
-      "capabilityIds": ["package-composition"]
+      "capabilityIds": [
+        "package-composition"
+      ]
     },
     {
       "id": "engine-closed-entities",
       "description": "Compiled closure permissions and tightening validation inside core/engine",
       "pathRegex": "^core/engine/src/(?:closure|document/tightening)\\.rs$",
-      "capabilityIds": ["closed-entities"]
+      "capabilityIds": [
+        "closed-entities"
+      ]
     },
     {
       "id": "engine-live-notifications",
       "description": "Resumable live journal notification modules inside core/engine",
       "pathRegex": "^core/engine/src/notifications(?:\\.rs|/.*\\.rs)$",
-      "capabilityIds": ["live-notifications"]
+      "capabilityIds": [
+        "live-notifications"
+      ]
     },
     {
       "id": "engine-ontology-service",
       "description": "Immutable bundle discovery and owner-side publication inside core/engine",
       "pathRegex": "^core/engine/src/(?:discovery|discovery_errors|publication)(?:\\.rs|/.*\\.rs)$",
-      "capabilityIds": ["ontology-service"]
+      "capabilityIds": [
+        "ontology-service"
+      ]
     },
     {
       "id": "engine-document-extended",
       "description": "Extended standalone object-form presentations (C24) inside core/engine",
       "pathPrefix": "core/engine/src/document/extended",
-      "capabilityIds": ["entity-view"]
+      "capabilityIds": [
+        "entity-view"
+      ]
     },
     {
       "id": "engine-command-preview",
       "description": "Command admission preview evaluation on a primary cut inside core/engine",
       "pathPrefix": "core/engine/src/preview",
-      "capabilityIds": ["command-admission"]
+      "capabilityIds": [
+        "command-admission"
+      ]
     },
     {
       "id": "engine-identity-support",
       "description": "Shared canonical digest, JSON value, time, and step-parts support primitives",
       "pathRegex": "^core/engine/src/(?:digest|json|parts|time)\\.rs$",
-      "capabilityIds": ["identity-and-support"]
+      "capabilityIds": [
+        "identity-and-support"
+      ]
     },
     {
       "id": "engine-storage-spine",
       "description": "Core engine Store trait, snapshot, and crate root backing commits and reads",
       "pathRegex": "^core/engine/src/(?:lib|snapshot|store)\\.rs$",
-      "capabilityIds": ["graph-commit", "graph-reads"],
+      "capabilityIds": [
+        "graph-commit",
+        "graph-reads"
+      ],
       "placement": "shared-infrastructure"
     },
     {
       "id": "projection-hybrid-retrieval",
       "description": "Disposable text/vector index and retrieval generation modules inside core/projection",
       "pathRegex": "^core/projection/src/retrieval(?:\\.rs|/.*\\.rs)$",
-      "capabilityIds": ["hybrid-retrieval"]
+      "capabilityIds": [
+        "hybrid-retrieval"
+      ]
     },
     {
       "id": "projection-provenance",
       "description": "Provenance query, request, and audit modules inside core/projection",
       "pathRegex": "^core/projection/src/(?:provenance|audit)(?:\\.rs|/.*\\.rs)$",
-      "capabilityIds": ["provenance"]
+      "capabilityIds": [
+        "provenance"
+      ]
     },
     {
       "id": "projection-entity-view",
       "description": "Arranged entity views and extended placement modules inside core/projection",
       "pathRegex": "^core/projection/src/view(?:\\.rs|/.*\\.rs)$",
-      "capabilityIds": ["entity-view"]
+      "capabilityIds": [
+        "entity-view"
+      ]
     },
     {
       "id": "projection-crate",
       "description": "Remaining read-side projection, SPARQL query, checkpoint, history, and snapshot modules",
       "pathGlob": "core/projection/src/**/*.rs",
-      "capabilityIds": ["read-projection"]
+      "capabilityIds": [
+        "read-projection"
+      ]
     },
     {
       "id": "runfile-public-interface",
       "description": "Transport-independent public API and MCP entrypoints inside core/runfile",
       "pathRegex": "^core/runfile/src/public(?:\\.rs|/.*\\.rs)$",
-      "capabilityIds": ["public-interface"]
+      "capabilityIds": [
+        "public-interface"
+      ]
     },
     {
       "id": "runfile-service-host",
       "description": "Single-writer C11 service host, listener, and HTTP/2 live server inside core/runfile",
       "pathRegex": "^core/runfile/src/(?:service|host)(?:\\.rs|/.*\\.rs)$",
-      "capabilityIds": ["service-host"]
+      "capabilityIds": [
+        "service-host"
+      ]
     },
     {
       "id": "runfile-graph-access",
       "description": "Principal authentication, identity resolver, and access grants inside core/runfile",
       "pathRegex": "^core/runfile/src/(?:access|identity)(?:\\.rs|/.*\\.rs)$",
-      "capabilityIds": ["graph-access"]
+      "capabilityIds": [
+        "graph-access"
+      ]
     },
     {
       "id": "runfile-ontology-service",
       "description": "Local publication catalog, owner review, and comparison modules inside core/runfile",
       "pathRegex": "^core/runfile/src/(?:catalog|publication|review|compare)\\.rs$",
-      "capabilityIds": ["ontology-service"]
+      "capabilityIds": [
+        "ontology-service"
+      ]
     },
     {
       "id": "runfile-crate",
       "description": "Run-file parser, argument binder, and local run execution modules",
       "pathGlob": "core/runfile/src/**/*.rs",
-      "capabilityIds": ["run-files"]
+      "capabilityIds": [
+        "run-files"
+      ]
     },
     {
       "id": "stage-crate",
       "description": "Single-process staged demo host and browser transport inside core/stage",
       "pathGlob": "core/stage/src/**/*.rs",
-      "capabilityIds": ["run-files"]
+      "capabilityIds": [
+        "run-files"
+      ]
     },
     {
       "id": "valuefunctions-crate",
       "description": "Unicode normalization, casefolding, and value-function tables",
       "pathGlob": "core/valuefunctions/src/**/*.rs",
-      "capabilityIds": ["value-functions"]
+      "capabilityIds": [
+        "value-functions"
+      ]
     },
     {
       "id": "mapper-crate",
       "description": "Declared mapping compiler, JSONPath, IRI, Turtle, and profile validators",
       "pathGlob": "core/mapper/src/**/*.rs",
-      "capabilityIds": ["declared-mappings"]
+      "capabilityIds": [
+        "declared-mappings"
+      ]
     },
     {
       "id": "sqlitestore-crate",
       "description": "SQLite Store implementation backing durable graph commits and reads",
       "pathGlob": "core/sqlitestore/src/**/*.rs",
-      "capabilityIds": ["graph-commit", "graph-reads"],
+      "capabilityIds": [
+        "graph-commit",
+        "graph-reads"
+      ],
       "placement": "shared-infrastructure"
     },
     {
       "id": "teststore-crate",
       "description": "In-memory and fault-injecting Store test-double implementation",
       "pathGlob": "core/teststore/src/**/*.rs",
-      "capabilityIds": ["graph-commit", "graph-reads"],
+      "capabilityIds": [
+        "graph-commit",
+        "graph-reads"
+      ],
       "placement": "shared-infrastructure"
     },
     {
       "id": "benchmark-report-tools",
       "description": "Format-1 benchmark accounting, reporting, and G5 workload scripts",
       "pathRegex": "^tools/(?:benchmark_|g5_).+\\.py$",
-      "capabilityIds": ["benchmark-reports"]
+      "capabilityIds": [
+        "benchmark-reports"
+      ]
     },
     {
       "id": "release-evidence-tool",
       "description": "Independent v1 release-evidence verification script",
       "pathPrefix": "tools/release_evidence",
-      "capabilityIds": ["release-evidence"]
+      "capabilityIds": [
+        "release-evidence"
+      ]
     }
   ]
 }
