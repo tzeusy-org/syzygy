@@ -238,7 +238,9 @@ class StdlibBoundaryTest(unittest.TestCase):
         script_modules = frozenset(
             p.stem for p in SCRIPTS_DIR.glob("*.py") if not p.stem.startswith("test_")
         )
-        tests_internal = frozenset({"syzygy_gov", "governance_checks", "support"}) | script_modules
+        # The gate runs as `python3 scripts/agentic_ci/gate.py`, so its modules import each other by bare name.
+        ci_modules = frozenset(p.stem for p in (SCRIPTS_DIR / "agentic_ci").glob("*.py"))
+        tests_internal = frozenset({"syzygy_gov", "governance_checks", "support"}) | script_modules | ci_modules
 
         scan_groups = [
             (
@@ -269,6 +271,12 @@ class StdlibBoundaryTest(unittest.TestCase):
                 [SCRIPTS_DIR / "check_governance.py"],
                 ["check_governance.py"],
                 self._allowed(checks_internal),
+            ),
+            (
+                "scripts/agentic_ci",
+                sorted((SCRIPTS_DIR / "agentic_ci").glob("*.py")),
+                ["common.py", "gate.py", "land.py", "lint.py", "selftest.py", "watch.py"],
+                self._allowed(ci_modules),
             ),
             (
                 "scripts/tests",
