@@ -11,6 +11,7 @@
   "scripts": {
     "gate": "python3 -B scripts/agentic_ci/gate.py",
     "land": "python3 -B scripts/agentic_ci/land.py",
+    "test:affected": "node scripts/agentic_ci/test_affected.mjs",
     "test": "node scripts/check_unit_tmpdir.mjs",
     "test:integration": "node scripts/check_unit_tmpdir.mjs --selftest && vitest run --project integration",
     "test:e2e": "vitest run --project e2e apps/three-surface-poc/src/cdp-browser.browser.test.ts && vitest run --project e2e --exclude apps/three-surface-poc/src/cdp-browser.browser.test.ts && npm run test:system",

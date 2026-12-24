@@ -395,6 +395,20 @@ def tail(log: pathlib.Path, lines: int = 40) -> str:
     return "\n".join([*shown, "...", *text[-lines:]] if len(text) > lines else text)
 
 
+def pass_context(repo: Repo, commit: str, tools: dict[str, Tool]) -> dict[str, object]:
+    """What a pass depends on besides the tree.
+
+    Checks read history as well as files, so a pass holds only for the same parents, message and
+    tags. A branch of one commit on top of main keeps its pass when it lands; a squash of several
+    commits is judged again.
+    """
+    return {
+        "history": common.digest_of(repo.git("log", "-1", "--format=%P%n%B", commit).stdout.decode("utf-8", "replace")),
+        "tags": common.tags_digest(repo),
+        "tools": {name: tool.version for name, tool in tools.items()},
+    }
+
+
 def judge(repo: Repo, commit: str, reuse: bool) -> int:
     started = time.monotonic()
     tree = repo.tree(commit)
@@ -402,10 +416,7 @@ def judge(repo: Repo, commit: str, reuse: bool) -> int:
     checks = json.loads((HERE / "checks.json").read_text(encoding="utf-8"))
     validate_checks(checks)
     tools = resolve_tools(json.loads((HERE / "host-tools.json").read_text(encoding="utf-8")))
-    context = {
-        "tags": common.tags_digest(repo),
-        "tools": {name: tool.version for name, tool in tools.items()},
-    }
+    context = pass_context(repo, commit, tools)
     marker = common.read_marker(repo, tree)
     if reuse and marker is not None and marker.get("context") == context:
         say(f"GATE PASS {commit[:12]} tree {tree[:12]} (this tree already passed at {marker['finished']})")

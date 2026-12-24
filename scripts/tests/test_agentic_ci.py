@@ -421,6 +421,21 @@ class GateSnapshot(Fixture):
                 text = (common.extract_package(repo, commit, pathlib.Path(directory)) / "gate.py").read_text(encoding="utf-8")
             self.assertEqual("new gate" in text, expected)
 
+    def test_the_same_tree_with_another_history_or_message_is_judged_again(self) -> None:
+        repo = common.Repo(self.clone)
+        tip = self.change({"b.txt": "b\n"})
+        tree, base = repo.tree(tip), self.landed()
+        amended = self.git(self.clone, "commit-tree", tree, "-p", base, "-m", "other words")
+        rebased = self.git(self.clone, "commit-tree", tree, "-p", tip, "-m", "change", "-m", REVIEWED)
+        same = self.git(self.clone, "commit-tree", tree, "-p", base, "-m", "change", "-m", REVIEWED)
+        self.assertNotEqual(gate.pass_context(repo, tip, {}), gate.pass_context(repo, amended, {}))
+        self.assertNotEqual(gate.pass_context(repo, tip, {}), gate.pass_context(repo, rebased, {}))
+        self.assertEqual(gate.pass_context(repo, tip, {}), gate.pass_context(repo, same, {}))
+        before = gate.pass_context(repo, tip, {})
+        self.assertNotEqual(before, gate.pass_context(repo, tip, {"node": gate.Tool(self.base, "v")}))
+        self.git(self.clone, "tag", "v9")
+        self.assertNotEqual(before, gate.pass_context(repo, tip, {}))
+
     def test_a_marker_counts_only_for_its_own_tree(self) -> None:
         repo = common.Repo(self.clone)
         path = common.marker_path(repo, "abc")

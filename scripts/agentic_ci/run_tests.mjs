@@ -70,6 +70,23 @@ function vitest(args) {
   }
 }
 
+/**
+ * Runs `tests` while recording what each test file reads, then proves `test:affected` would pick that file for a change to
+ * anything it read. Returns what is wrong with the selection rules.
+ */
+function withReadCensus(tests, flags) {
+  const directory = mkdtempSync(join(tmpdir(), 'gate-census-'));
+  process.env['SYZYGY_READ_CENSUS'] = directory;
+  try {
+    const reports = tests.map((run) => run());
+    const done = spawnSync(process.execPath, [join(ROOT, 'scripts/check_read_census.mjs'), directory, ...flags], { cwd: ROOT, stdio: 'inherit' });
+    return { reports, problems: done.status === 0 ? [] : [`the read census failed (exit ${done.status}): affected-test selection would miss a test`] };
+  } finally {
+    delete process.env['SYZYGY_READ_CENSUS'];
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 /** The unit tier keeps its own runner, which also proves it leaves no process or temp file behind; this reads its result line. */
 function unit() {
   const done = spawnSync(process.execPath, [join(ROOT, 'scripts/check_unit_tmpdir.mjs')], { cwd: ROOT, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
@@ -119,7 +136,12 @@ async function main(group) {
     return 2;
   }
   const [expected, runs] = groups[group]();
-  const { counts, problems, usedSkips } = judge(expected, runs.map((run) => run()), allowedSkips.map((entry) => entry.test));
+  // The system tests run the compiled daemon in other processes, whose reads the census cannot see.
+  const { reports, problems: missed } = group === 'system'
+    ? { reports: runs.map((run) => run()), problems: [] }
+    : withReadCensus(runs, group === 'unit' ? ['--require-canaries'] : []);
+  const { counts, problems, usedSkips } = judge(expected, reports, allowedSkips.map((entry) => entry.test));
+  problems.push(...missed);
   for (const problem of problems) console.log(`FAIL ${problem}`);
   for (const id of usedSkips) console.log(`allowed skip: ${id}`);
   console.log(`gate-tests ${JSON.stringify({ group, ...counts, problems: problems.length })}`);
