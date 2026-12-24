@@ -19,6 +19,10 @@ const tier = (name: string, test: Record<string, unknown>) => ({
   test: {
     name,
     ...test,
+    // These stop a hung test; they are never a speed requirement (CC-LAND-3). On a host shared by several agents a passing test can
+    // take many times its usual time: at load 90 on 12 cores, 5 s cut six unit tests that pass, and 30 s was needed before that.
+    testTimeout: 120_000,
+    hookTimeout: 120_000,
     // Once per run: removes the fixture directories of killed runs (syzygy-bpyt.4.10).
     globalSetup: [
       fileURLToPath(new URL('./apps/three-surface-poc/src/test-fixture-sweep.global-setup.testkit.ts', import.meta.url)),
@@ -46,11 +50,7 @@ export default defineConfig({
         // Refuses a process or a socket at the call, so a unit test cannot grow one unnoticed (syzygy-bpyt.4.3).
         setupFiles: [fileURLToPath(new URL('./vitest.unit-guard.setup.ts', import.meta.url))],
       }),
-      // syzygy-tp79: this tier spawns processes and reads files of 4-16 MiB, so its tests run on the host's spare CPU. On a
-      // shared 12-core host at load 45-55, 14 of its 3,180 tests ran past the 5 s default (the slowest 22.2 s) and failed
-      // `npm run check:all` by timeout, never by a wrong result. A test that states its own budget keeps it.
-      // Its file teardown (vitest.setup.ts) removes the run's fixture trees; at load 46 one took past the 10 s hook default.
-      tier('integration', { include: [...INTEGRATION_TESTS], testTimeout: 30_000, hookTimeout: 30_000 }),
+      tier('integration', { include: [...INTEGRATION_TESTS] }),
       tier('e2e', { include: [...E2E_TESTS] }),
       tier('live', { include: [...LIVE_TESTS] }),
     ],

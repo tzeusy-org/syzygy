@@ -21,6 +21,10 @@ import { SHIPPED_CONSTRUCTS } from './publication-fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
 import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, authorView, namespaceDigest, realLauncher, shownNamespaceVersion, standInLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
 
+// The launcher hides the user's own home from the tool and refuses a HOME that names anywhere else. These tests need that real
+// home whatever HOME the runner was given: the gate gives an empty one (CC-LAND-2).
+process.env['HOME'] = userInfo().homedir;
+
 /** The withheld marker, as the checker knows it. */
 const WITHHELD = '[withheld: this content matched the secret-detection policy]';
 const WIDE = '{"providers":[{"name":"fixture-provider","classes":["code-content","project-documentation","derived-composites"]}]}\n';
