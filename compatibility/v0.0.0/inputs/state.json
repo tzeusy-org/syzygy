@@ -1,0 +1,5 @@
+{
+  "machine-credential.token": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "materialization-record.json": "{\n  \"beadId\": \"synthetic-1\",\n  \"externalRef\": \"synthetic:external-ref\",\n  \"targetRepoRoot\": \"/instance/target\",\n  \"createdAt\": \"2026-01-01T00:00:00Z\",\n  \"doltRevisionAtCreation\": null,\n  \"attribution\": \"synthetic fixture, no person\",\n  \"origin\": \"created\"\n}",
+  "test-artifact-record.json": "{\n  \"provenance\": \"operator-reported\",\n  \"ingestedAt\": \"2026-01-01T00:00:00Z\",\n  \"command\": [\n    \"python\",\n    \"-m\",\n    \"pytest\",\n    \"tests/test_synthetic.py\"\n  ],\n  \"exitCode\": 0,\n  \"repositoryCommit\": \"0000000000000000000000000000000000000000\",\n  \"scope\": \"tests/test_synthetic.py\",\n  \"digest\": \"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\n  \"summary\": \"1 passed\"\n}"
+}

@@ -1,0 +1,9 @@
+{
+  ".syzygy/governance/decisions/consent-gov-root.act.yaml": "schema: \"cap1-owner-act/v1\"\nact: \"act-consent-gov-root\"\nproject: \"prj-sys-fixture\"\nartifact: \"consent-gov-root\"\nartifact_digest: \"sha256:ec87bd67822ddbaa72292c71296003e662b30507636a57beb365d6d2461e4c1a\"\nact_type: \"consent\"\nowner: \"fixture-owner (synthetic, not an owner act)\"\ninstant: \"2026-08-01T00:00:00Z\"\nscope: \"observe\"\nsupersedes: null\nexpires: null\nactor: \"human\"\nprovenance: \"owner-adopted-bootstrap\"\na1_audit_record: null\n",
+  ".syzygy/governance/decisions/consent-gov-root.yaml": "id: consent-gov-root\nproject: prj-sys-fixture\nrepository: repo-governance-root\nscope: observe\nattribution: owner\ngrant_state: in-force\n",
+  ".syzygy/intent/OVERVIEW.md": "# Syzygy system fixture overview\n\nThis is the fixture entry document.\n",
+  ".syzygy/project.yaml": "schema_version: \"1\"\nproject:\n  id: prj-sys-fixture\n  name: System Fixture\nowner: owner@example.com\nrepositories:\n  - id: repo-governance-root\n    role: governance-root\n    consent: consent-gov-root\nconsents:\n  - consent-gov-root\ndeclarations:\n  spec_root: openspec/\nrelations: []\nprofiles: []\n",
+  "README.md": "# Greeter\n\nGreets a person by name.\n",
+  "openspec/placeholder-spec.md": "# governed placeholder\n",
+  "src/greet.py": "def greet(name):\n    if name:\n        return f'Hello, {name}'\n    return 'Hello'\n"
+}

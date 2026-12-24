@@ -1,0 +1,589 @@
+{
+  "format": "syzygy-staging/1",
+  "name": "complete-project",
+  "note": "One synthetic project, driven through every capability of the `syzygy` command that needs no model session and no network. Every expected value is a literal written here, never one taken from the product at run time. `{instance}` in an argument is the instance directory. scripts/staging/run.mjs says what each operation does.",
+  "project": {
+    "from": "complete",
+    "files": {
+      "README.md": "# Greeter\n\nGreets a person by name.\n",
+      "src/greet.py": "def greet(name):\n    if name:\n        return f'Hello, {name}'\n    return 'Hello'\n"
+    },
+    "commit": "8f78efb65d33af5f2ab0eb88a47b48df371bf079"
+  },
+  "files": {
+    "declaration.json": "{\"providers\": [{\"name\": \"synthetic-provider\", \"classes\": [\"code-content\", \"project-documentation\", \"derived-composites\"]}]}\n",
+    "stand-in/author/out/greeting.html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>How a greeting is chosen</title>\n</head>\n<body>\n<main>\n<section data-pex-opening=\"\">\n<h1 data-pex-framing=\"\">How a greeting is chosen</h1>\n<p data-pex-kind=\"declares\" data-pex-ref=\"README.md#L3\">It greets a person by name.</p>\n</section>\n<section data-pex-journey=\"\">\n<h2 data-pex-framing=\"\">One greeting</h2>\n<p data-pex-kind=\"implementation\" data-pex-input=\"\" data-pex-ref=\"src/greet.py#L1\">A call hands over a name.</p>\n<p data-pex-kind=\"implementation\" data-pex-step=\"\" data-pex-ref=\"src/greet.py#L2\">The name is checked.</p>\n<p data-pex-kind=\"implementation\" data-pex-step=\"\" data-pex-ref=\"src/greet.py#L3\">The name is placed in the greeting.</p>\n<p data-pex-kind=\"implementation\" data-pex-outcome=\"\" data-pex-ref=\"src/greet.py#L3\">A name gets a greeting of its own.</p>\n</section>\n<p data-pex-kind=\"implementation\" data-pex-branch=\"\" data-pex-ref=\"src/greet.py#L4\">An empty name gets the short greeting.</p>\n<figure id=\"choice\" data-pex-figure=\"\" data-pex-kind=\"implementation\">\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 40\"><text x=\"10\" y=\"20\" data-pex-ref=\"src/greet.py#L2\">Check the name</text><text x=\"180\" y=\"20\" data-pex-ref=\"src/greet.py#L4\">Greet nobody</text><line data-pex-edge=\"\" data-pex-ref=\"src/greet.py#L2-L4\" x1=\"120\" y1=\"15\" x2=\"170\" y2=\"15\" stroke=\"#333\"/></svg>\n<figcaption>An empty name</figcaption>\n<div data-pex-text-equivalent=\"\"><p>Check the name, then Greet nobody when it is empty.</p></div>\n</figure>\n</main>\n</body>\n</html>\n",
+    "stand-in/author/result.json": "{\"type\": \"result\", \"subtype\": \"success\", \"is_error\": false, \"num_turns\": 1, \"total_cost_usd\": 0, \"usage\": {\"input_tokens\": 10, \"output_tokens\": 20, \"cache_creation_input_tokens\": 0, \"cache_read_input_tokens\": 0}}\n"
+  },
+  "operations": [
+    {
+      "do": "command",
+      "args": [
+        "--help"
+      ],
+      "expect": {
+        "exit": 0,
+        "stderr": "",
+        "stdoutContains": [
+          "syzygy — Capability 1 local daemon"
+        ]
+      }
+    },
+    {
+      "do": "command",
+      "args": [
+        "--root",
+        "{instance}/project",
+        "--state-dir",
+        "{instance}/project/.syzygy/state",
+        "--port",
+        "0"
+      ],
+      "expect": {
+        "exit": 1,
+        "stdout": "",
+        "stderrContains": [
+          "lies inside the governed plane"
+        ]
+      }
+    },
+    {
+      "do": "start",
+      "expect": {
+        "credential": "minted",
+        "tokenShown": false
+      }
+    },
+    {
+      "do": "request",
+      "path": "/",
+      "expect": {
+        "status": 200,
+        "contentType": "text/html; charset=utf-8",
+        "bodyContains": [
+          "<h1>Project prj-sys-fixture</h1>",
+          "data-answer-name=\"Registered\" data-answer-value=\"satisfied\" data-epistemic-label=\"Observed\"",
+          "data-answer-name=\"Shape present\" data-answer-value=\"Unknown\" data-epistemic-label=\"Unknown\"",
+          "data-answer-name=\"Mission-ready\" data-answer-value=\"not evaluated\" data-epistemic-label=\"Unknown\""
+        ]
+      }
+    },
+    {
+      "do": "request",
+      "path": "/entry",
+      "expect": {
+        "status": 200,
+        "contentType": "text/html; charset=utf-8",
+        "bodyContains": [
+          "data-entry-state=\"present\"",
+          "This is the fixture entry document."
+        ]
+      }
+    },
+    {
+      "do": "request",
+      "path": "/api/project",
+      "credential": "machine",
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "/kind": "project-evaluated",
+          "/state/current/selection": "project:prj-sys-fixture",
+          "/state/current/facts": [
+            {
+              "name": "Registered",
+              "value": "satisfied",
+              "epistemic": {
+                "label": "Observed"
+              }
+            },
+            {
+              "name": "Shape present",
+              "value": "Unknown",
+              "epistemic": {
+                "label": "Unknown",
+                "reasons": {
+                  "primary": "missing-declaration",
+                  "secondary": []
+                }
+              }
+            },
+            {
+              "name": "Human-understandable",
+              "value": "Unknown",
+              "epistemic": {
+                "label": "Unknown",
+                "reasons": {
+                  "primary": "missing-evidence",
+                  "secondary": []
+                }
+              }
+            },
+            {
+              "name": "Observable",
+              "value": "satisfied",
+              "epistemic": {
+                "label": "Observed"
+              }
+            },
+            {
+              "name": "Traceable",
+              "value": "Unknown",
+              "epistemic": {
+                "label": "Unknown",
+                "reasons": {
+                  "primary": "missing-evidence",
+                  "secondary": []
+                }
+              }
+            },
+            {
+              "name": "Mission-ready",
+              "value": "not evaluated",
+              "epistemic": {
+                "label": "Unknown",
+                "basis": "deferred"
+              }
+            },
+            {
+              "name": "Reconciled",
+              "value": "Unknown",
+              "epistemic": {
+                "label": "Unknown",
+                "reasons": {
+                  "primary": "missing-evidence",
+                  "secondary": []
+                }
+              }
+            }
+          ],
+          "/consentDecisions/0/authorization": "admitted",
+          "/coverageBoundary/records/0/state": "observed"
+        }
+      }
+    },
+    {
+      "do": "request",
+      "path": "/api/project",
+      "credential": "none",
+      "expect": {
+        "status": 401,
+        "contentType": "application/json",
+        "body": "{\"admitted\":false,\"served\":\"nothing\"}"
+      }
+    },
+    {
+      "do": "request",
+      "path": "/api/project",
+      "credential": "wrong",
+      "expect": {
+        "status": 401,
+        "contentType": "application/json",
+        "body": "{\"admitted\":false,\"served\":\"nothing\"}"
+      }
+    },
+    {
+      "do": "request",
+      "path": "/no-such-page",
+      "expect": {
+        "status": 404,
+        "json": {
+          "/served": "nothing",
+          "/reason": "unknown-route"
+        }
+      }
+    },
+    {
+      "do": "stop",
+      "expect": {
+        "exit": 0,
+        "refused": true
+      }
+    },
+    {
+      "do": "start",
+      "expect": {
+        "credential": "reused",
+        "tokenShown": false
+      }
+    },
+    {
+      "do": "request",
+      "path": "/",
+      "expect": {
+        "status": 200,
+        "contentType": "text/html; charset=utf-8",
+        "bodyContains": [
+          "<h1>Project prj-sys-fixture</h1>",
+          "data-answer-name=\"Registered\" data-answer-value=\"satisfied\" data-epistemic-label=\"Observed\"",
+          "data-answer-name=\"Shape present\" data-answer-value=\"Unknown\" data-epistemic-label=\"Unknown\"",
+          "data-answer-name=\"Mission-ready\" data-answer-value=\"not evaluated\" data-epistemic-label=\"Unknown\""
+        ]
+      }
+    },
+    {
+      "do": "request",
+      "path": "/api/project",
+      "credential": "machine",
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "/kind": "project-evaluated",
+          "/state/current/selection": "project:prj-sys-fixture",
+          "/state/current/facts": [
+            {
+              "name": "Registered",
+              "value": "satisfied",
+              "epistemic": {
+                "label": "Observed"
+              }
+            },
+            {
+              "name": "Shape present",
+              "value": "Unknown",
+              "epistemic": {
+                "label": "Unknown",
+                "reasons": {
+                  "primary": "missing-declaration",
+                  "secondary": []
+                }
+              }
+            },
+            {
+              "name": "Human-understandable",
+              "value": "Unknown",
+              "epistemic": {
+                "label": "Unknown",
+                "reasons": {
+                  "primary": "missing-evidence",
+                  "secondary": []
+                }
+              }
+            },
+            {
+              "name": "Observable",
+              "value": "satisfied",
+              "epistemic": {
+                "label": "Observed"
+              }
+            },
+            {
+              "name": "Traceable",
+              "value": "Unknown",
+              "epistemic": {
+                "label": "Unknown",
+                "reasons": {
+                  "primary": "missing-evidence",
+                  "secondary": []
+                }
+              }
+            },
+            {
+              "name": "Mission-ready",
+              "value": "not evaluated",
+              "epistemic": {
+                "label": "Unknown",
+                "basis": "deferred"
+              }
+            },
+            {
+              "name": "Reconciled",
+              "value": "Unknown",
+              "epistemic": {
+                "label": "Unknown",
+                "reasons": {
+                  "primary": "missing-evidence",
+                  "secondary": []
+                }
+              }
+            }
+          ],
+          "/consentDecisions/0/authorization": "admitted",
+          "/coverageBoundary/records/0/state": "observed"
+        }
+      }
+    },
+    {
+      "do": "request",
+      "path": "/api/project",
+      "credential": "none",
+      "expect": {
+        "status": 401,
+        "contentType": "application/json",
+        "body": "{\"admitted\":false,\"served\":\"nothing\"}"
+      }
+    },
+    {
+      "do": "stop",
+      "expect": {
+        "exit": 0,
+        "refused": true
+      }
+    },
+    {
+      "do": "command",
+      "args": [
+        "explain",
+        "--help"
+      ],
+      "expect": {
+        "exit": 0,
+        "stderr": "",
+        "stdoutContains": [
+          "syzygy explain — explain one repository at one pinned commit"
+        ]
+      }
+    },
+    {
+      "do": "command",
+      "args": [
+        "explain",
+        "--repo",
+        "{instance}/project"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderrContains": [
+          "refused to start: missing --commit, --out, --declaration, --budget"
+        ]
+      }
+    },
+    {
+      "do": "command",
+      "args": [
+        "explain",
+        "--repo",
+        "{instance}/project",
+        "--commit",
+        "HEAD",
+        "--declaration",
+        "{instance}/declaration.json",
+        "--budget",
+        "142000",
+        "--stand-in",
+        "{instance}/stand-in",
+        "--admitted-only",
+        "--out",
+        "{instance}/explanation"
+      ],
+      "expect": {
+        "exit": 0,
+        "stderr": "",
+        "stdoutContains": [
+          "syzygy explain: stopped: evidence or access blocked",
+          "the stand-in records no coach result"
+        ]
+      }
+    },
+    {
+      "do": "file",
+      "path": "explanation/run-record.json",
+      "expect": {
+        "json": {
+          "/format": "polaris-explanation/run-record/1",
+          "/state": "stopped",
+          "/subject/commit": "8f78efb65d33af5f2ab0eb88a47b48df371bf079",
+          "/admitted": [
+            {
+              "path": "README.md",
+              "sha256": "7378628b0603ff27503b938df2b2422ee4a47a3c92209add59e1a6b093d42779",
+              "class": "project-documentation"
+            },
+            {
+              "path": "src/greet.py",
+              "sha256": "fa876c454e1316a3b5eac68a9bc210adad85d391d3787d2204fde1c16b9370de",
+              "class": "code-content"
+            }
+          ],
+          "/excluded/0/class": "unclassifiable-excluded",
+          "/sends/0/outcome": "not-sent",
+          "/attempts/0/attempt": "author-1",
+          "/candidates/0/origin": "stand-in",
+          "/candidates/0/trustFailures": [],
+          "/usage/spend/charged": 20,
+          "/stop/reason": "evidence or access blocked"
+        }
+      }
+    },
+    {
+      "do": "file",
+      "path": "explanation/site/index.html",
+      "expect": {
+        "bodyContains": [
+          "href=\"pages/greeting.html"
+        ]
+      }
+    },
+    {
+      "do": "file",
+      "path": "explanation/site/pages/greeting.html",
+      "expect": {
+        "bodyContains": [
+          "A name gets a greeting of its own."
+        ]
+      }
+    },
+    {
+      "do": "file",
+      "path": "explanation/site/evidence.html",
+      "expect": {
+        "bodyContains": [
+          "Greets a person by name."
+        ]
+      }
+    },
+    {
+      "do": "command",
+      "args": [
+        "explain",
+        "--repo",
+        "{instance}/project",
+        "--commit",
+        "HEAD",
+        "--declaration",
+        "{instance}/declaration.json",
+        "--budget",
+        "142000",
+        "--stand-in",
+        "{instance}/stand-in",
+        "--admitted-only",
+        "--out",
+        "{instance}/explanation"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderrContains": [
+          "refused to start: the output directory"
+        ]
+      }
+    },
+    {
+      "do": "reset"
+    },
+    {
+      "do": "start",
+      "expect": {
+        "credential": "minted",
+        "tokenShown": false
+      }
+    },
+    {
+      "do": "request",
+      "path": "/api/project",
+      "credential": "before-reset",
+      "expect": {
+        "status": 401,
+        "contentType": "application/json",
+        "body": "{\"admitted\":false,\"served\":\"nothing\"}"
+      }
+    },
+    {
+      "do": "request",
+      "path": "/api/project",
+      "credential": "machine",
+      "expect": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "/kind": "project-evaluated",
+          "/state/current/selection": "project:prj-sys-fixture",
+          "/state/current/facts": [
+            {
+              "name": "Registered",
+              "value": "satisfied",
+              "epistemic": {
+                "label": "Observed"
+              }
+            },
+            {
+              "name": "Shape present",
+              "value": "Unknown",
+              "epistemic": {
+                "label": "Unknown",
+                "reasons": {
+                  "primary": "missing-declaration",
+                  "secondary": []
+                }
+              }
+            },
+            {
+              "name": "Human-understandable",
+              "value": "Unknown",
+              "epistemic": {
+                "label": "Unknown",
+                "reasons": {
+                  "primary": "missing-evidence",
+                  "secondary": []
+                }
+              }
+            },
+            {
+              "name": "Observable",
+              "value": "satisfied",
+              "epistemic": {
+                "label": "Observed"
+              }
+            },
+            {
+              "name": "Traceable",
+              "value": "Unknown",
+              "epistemic": {
+                "label": "Unknown",
+                "reasons": {
+                  "primary": "missing-evidence",
+                  "secondary": []
+                }
+              }
+            },
+            {
+              "name": "Mission-ready",
+              "value": "not evaluated",
+              "epistemic": {
+                "label": "Unknown",
+                "basis": "deferred"
+              }
+            },
+            {
+              "name": "Reconciled",
+              "value": "Unknown",
+              "epistemic": {
+                "label": "Unknown",
+                "reasons": {
+                  "primary": "missing-evidence",
+                  "secondary": []
+                }
+              }
+            }
+          ],
+          "/consentDecisions/0/authorization": "admitted",
+          "/coverageBoundary/records/0/state": "observed"
+        }
+      }
+    },
+    {
+      "do": "stop",
+      "expect": {
+        "exit": 0,
+        "refused": true
+      }
+    }
+  ],
+  "notDriven": [
+    {
+      "what": "live author, coach, repair and escalation sessions (`explain` without `--stand-in`, and `--live`)",
+      "why": "they need a model provider and the network"
+    },
+    {
+      "what": "the coach's assessment and its page captures",
+      "why": "captures need Chrome, which cannot start inside the gate's sandbox; the browser tests cover them"
+    },
+    {
+      "what": "the Three-Surface proof of concept (`npm run poc`)",
+      "why": "it is a separate program that reads a real Butlers checkout; the `live` and `browser` tests cover it"
+    }
+  ]
+}

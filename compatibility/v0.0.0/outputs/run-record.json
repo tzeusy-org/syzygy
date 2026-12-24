@@ -1,0 +1,1137 @@
+{
+  "format": "polaris-explanation/run-record/1",
+  "state": "stopped",
+  "started": "2026-12-24T19:14:12.793Z",
+  "subject": {
+    "clone": "/instance/project",
+    "revision": "HEAD",
+    "commit": "8f78efb65d33af5f2ab0eb88a47b48df371bf079"
+  },
+  "configuration": {
+    "output": "/instance/explanation",
+    "declaration": "/instance/declaration.json",
+    "budget": {
+      "limit": 142000,
+      "measure": "output-tokens"
+    },
+    "recipe": "/instance/recipe",
+    "standIn": "/instance/stand-in",
+    "authorReadsUnscreenedClone": false
+  },
+  "declaration": {
+    "providers": [
+      {
+        "name": "synthetic-provider",
+        "classes": [
+          "code-content",
+          "project-documentation",
+          "derived-composites"
+        ]
+      }
+    ]
+  },
+  "recipe": {
+    "identity": "6e95f3a4a5e76f82ffc0b266d1c53f336e33dbef8c0be28aab17d020e0e14676"
+  },
+  "repairLimit": 0,
+  "screeningPolicy": {
+    "identity": "385a9f9919caa212fc3bdd3c29a9d6a878ac8ae595e610acf477ede923c31477"
+  },
+  "classificationPolicy": {
+    "identity": "385a9f9919caa212fc3bdd3c29a9d6a878ac8ae595e610acf477ede923c31477"
+  },
+  "disclosure": {
+    "unscreenedCloneRead": false,
+    "providers": [
+      "synthetic-provider"
+    ],
+    "statement": "No session of this run was given the unscreened clone: a session reads only the screened working directory the command builds for it."
+  },
+  "admitted": [
+    {
+      "path": "README.md",
+      "sha256": "7378628b0603ff27503b938df2b2422ee4a47a3c92209add59e1a6b093d42779",
+      "class": "project-documentation"
+    },
+    {
+      "path": "src/greet.py",
+      "sha256": "fa876c454e1316a3b5eac68a9bc210adad85d391d3787d2204fde1c16b9370de",
+      "class": "code-content"
+    }
+  ],
+  "excluded": [
+    {
+      "path": ".syzygy/governance/decisions/consent-gov-root.act.yaml",
+      "sha256": "888d9638babe08da1a8c25240d3155daa7ccfef3495e6ce67c5f95f9d08b8641",
+      "policy": "385a9f9919caa212fc3bdd3c29a9d6a878ac8ae595e610acf477ede923c31477",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".syzygy/governance/decisions/consent-gov-root.yaml",
+      "sha256": "ec87bd67822ddbaa72292c71296003e662b30507636a57beb365d6d2461e4c1a",
+      "policy": "385a9f9919caa212fc3bdd3c29a9d6a878ac8ae595e610acf477ede923c31477",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".syzygy/intent/OVERVIEW.md",
+      "sha256": "e89b9546c30f895cdb498c7179251fdfc459fe4f9c885df5fd00518337601888",
+      "policy": "385a9f9919caa212fc3bdd3c29a9d6a878ac8ae595e610acf477ede923c31477",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": ".syzygy/project.yaml",
+      "sha256": "2b6a479e4d19f7c1fd28b96b6681521a04fd614b262ff3ebca2e9601009db7ef",
+      "policy": "385a9f9919caa212fc3bdd3c29a9d6a878ac8ae595e610acf477ede923c31477",
+      "class": "unclassifiable-excluded"
+    },
+    {
+      "path": "openspec/placeholder-spec.md",
+      "sha256": "520905ddd5821f563b2d0400b4fedcd623a55204fdfc627338f9fb8f62526f29",
+      "policy": "385a9f9919caa212fc3bdd3c29a9d6a878ac8ae595e610acf477ede923c31477",
+      "class": "unclassifiable-excluded"
+    }
+  ],
+  "sends": [
+    {
+      "attempt": "author-1",
+      "provider": "synthetic-provider",
+      "classes": [
+        "code-content",
+        "project-documentation",
+        "derived-composites"
+      ],
+      "instant": "2026-12-24T19:14:12.824Z",
+      "outcome": "not-sent",
+      "reason": "stand-in mode: a recorded result stood in for the session, so nothing was transmitted",
+      "authorView": false
+    }
+  ],
+  "withdrawals": [],
+  "redactions": [],
+  "attempts": [
+    {
+      "attempt": "author-1",
+      "role": "author",
+      "provider": "synthetic-provider",
+      "launch": {
+        "mode": "stand-in",
+        "from": "author/"
+      },
+      "limits": {
+        "wallClockSeconds": 2400,
+        "maxTurns": 80
+      },
+      "ceiling": {
+        "measure": "output-tokens",
+        "amount": 120000
+      },
+      "started": "2026-12-24T19:14:12.829Z",
+      "ended": "2026-12-24T19:14:12.829Z",
+      "end": "completed",
+      "exit": {
+        "unknown": "a stand-in attempt has no process"
+      },
+      "models": {
+        "unknown": "the session tool's result reported no model (modelUsage)"
+      },
+      "usage": {
+        "input-tokens": 10,
+        "output-tokens": 20,
+        "cache-creation-input-tokens": 0,
+        "cache-read-input-tokens": 0
+      },
+      "turns": {
+        "unknown": "the session tool's result does not count model turns: its num_turns counts something else, and only the stream the command reads shows each turn"
+      },
+      "outputBytes": {
+        "unknown": "the attempt ran no process whose output the command read"
+      },
+      "costUsd": {
+        "value": 0,
+        "label": "Inferred",
+        "how": "the session tool's total_cost_usd, which the tool works out from its token counts"
+      },
+      "charged": {
+        "measure": "output-tokens",
+        "amount": 20,
+        "basis": "reported"
+      },
+      "resultTaken": true,
+      "workingDirectory": {
+        "built": [
+          {
+            "path": "recipe/author.md",
+            "sha256": "5424ed60c69019b8e4453966970c1b5a4e38e333893365a20bbeb0cda7554e2f"
+          },
+          {
+            "path": "recipe/coach.md",
+            "sha256": "8d40497740f75f61889e879d7af6fe55f131244fa8fae8002f5f498db61e81ad"
+          },
+          {
+            "path": "recipe/constructs.json",
+            "sha256": "1fd1c39ce745b3e62d5b9ddd67c12e4d4095c759720d1cc1cc2a723134431ead"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "sha256": "20289b60a978698ce972ba208f68cfca80804e1ab329c493107a23d68bc8ec1d"
+          },
+          {
+            "path": "recipe/profile.json",
+            "sha256": "7c87ae3a3a55b6c5e64188d8af99b3a7c22d04523429b35903cdf046d321a2b6"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "sha256": "f20d5c83ea5caae15bc3880fc9322be5216f4ca2ea467d112b06afba8d10f72c"
+          },
+          {
+            "path": "recipe/repair.md",
+            "sha256": "820680294b66af2a6a7feebb60467c3b483987a1cc8ba0067d3f6628478782f0"
+          },
+          {
+            "path": "recipe/settings.json",
+            "sha256": "61fe20e3d6a514e01a0f5aea1867181cd86607e1015759600f8448b3544d8b11"
+          },
+          {
+            "path": "handover.md",
+            "sha256": "c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6"
+          }
+        ],
+        "handedOver": [
+          {
+            "path": "handover.md",
+            "kind": "file",
+            "size": 954,
+            "sha256": "c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6"
+          },
+          {
+            "path": "out",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe/author.md",
+            "kind": "file",
+            "size": 5761,
+            "sha256": "5424ed60c69019b8e4453966970c1b5a4e38e333893365a20bbeb0cda7554e2f"
+          },
+          {
+            "path": "recipe/coach.md",
+            "kind": "file",
+            "size": 12157,
+            "sha256": "8d40497740f75f61889e879d7af6fe55f131244fa8fae8002f5f498db61e81ad"
+          },
+          {
+            "path": "recipe/constructs.json",
+            "kind": "file",
+            "size": 5573,
+            "sha256": "1fd1c39ce745b3e62d5b9ddd67c12e4d4095c759720d1cc1cc2a723134431ead"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "kind": "file",
+            "size": 16280,
+            "sha256": "20289b60a978698ce972ba208f68cfca80804e1ab329c493107a23d68bc8ec1d"
+          },
+          {
+            "path": "recipe/profile.json",
+            "kind": "file",
+            "size": 185,
+            "sha256": "7c87ae3a3a55b6c5e64188d8af99b3a7c22d04523429b35903cdf046d321a2b6"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "kind": "file",
+            "size": 626,
+            "sha256": "f20d5c83ea5caae15bc3880fc9322be5216f4ca2ea467d112b06afba8d10f72c"
+          },
+          {
+            "path": "recipe/repair.md",
+            "kind": "file",
+            "size": 1642,
+            "sha256": "820680294b66af2a6a7feebb60467c3b483987a1cc8ba0067d3f6628478782f0"
+          },
+          {
+            "path": "recipe/settings.json",
+            "kind": "file",
+            "size": 733,
+            "sha256": "61fe20e3d6a514e01a0f5aea1867181cd86607e1015759600f8448b3544d8b11"
+          },
+          {
+            "path": "source",
+            "kind": "directory"
+          },
+          {
+            "path": "source/README.md",
+            "kind": "file",
+            "size": 36,
+            "sha256": "7378628b0603ff27503b938df2b2422ee4a47a3c92209add59e1a6b093d42779"
+          },
+          {
+            "path": "source/src",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/greet.py",
+            "kind": "file",
+            "size": 81,
+            "sha256": "fa876c454e1316a3b5eac68a9bc210adad85d391d3787d2204fde1c16b9370de"
+          }
+        ],
+        "atEnd": [
+          {
+            "path": "handover.md",
+            "kind": "file",
+            "size": 954,
+            "sha256": "c10a6cda18b1e4d434514f2753cf43838c72c83ba5f54018dc25dd628aa0a6e6"
+          },
+          {
+            "path": "out",
+            "kind": "directory"
+          },
+          {
+            "path": "out/greeting.html",
+            "kind": "file",
+            "size": 1543,
+            "sha256": "053daa7834557e0a2b9c9a59214b7e8a45793d5fd3c9bcb9518135dff02b8bd8"
+          },
+          {
+            "path": "recipe",
+            "kind": "directory"
+          },
+          {
+            "path": "recipe/author.md",
+            "kind": "file",
+            "size": 5761,
+            "sha256": "5424ed60c69019b8e4453966970c1b5a4e38e333893365a20bbeb0cda7554e2f"
+          },
+          {
+            "path": "recipe/coach.md",
+            "kind": "file",
+            "size": 12157,
+            "sha256": "8d40497740f75f61889e879d7af6fe55f131244fa8fae8002f5f498db61e81ad"
+          },
+          {
+            "path": "recipe/constructs.json",
+            "kind": "file",
+            "size": 5573,
+            "sha256": "1fd1c39ce745b3e62d5b9ddd67c12e4d4095c759720d1cc1cc2a723134431ead"
+          },
+          {
+            "path": "recipe/conventions.md",
+            "kind": "file",
+            "size": 16280,
+            "sha256": "20289b60a978698ce972ba208f68cfca80804e1ab329c493107a23d68bc8ec1d"
+          },
+          {
+            "path": "recipe/profile.json",
+            "kind": "file",
+            "size": 185,
+            "sha256": "7c87ae3a3a55b6c5e64188d8af99b3a7c22d04523429b35903cdf046d321a2b6"
+          },
+          {
+            "path": "recipe/reader-tasks.md",
+            "kind": "file",
+            "size": 626,
+            "sha256": "f20d5c83ea5caae15bc3880fc9322be5216f4ca2ea467d112b06afba8d10f72c"
+          },
+          {
+            "path": "recipe/repair.md",
+            "kind": "file",
+            "size": 1642,
+            "sha256": "820680294b66af2a6a7feebb60467c3b483987a1cc8ba0067d3f6628478782f0"
+          },
+          {
+            "path": "recipe/settings.json",
+            "kind": "file",
+            "size": 733,
+            "sha256": "61fe20e3d6a514e01a0f5aea1867181cd86607e1015759600f8448b3544d8b11"
+          },
+          {
+            "path": "source",
+            "kind": "directory"
+          },
+          {
+            "path": "source/README.md",
+            "kind": "file",
+            "size": 36,
+            "sha256": "7378628b0603ff27503b938df2b2422ee4a47a3c92209add59e1a6b093d42779"
+          },
+          {
+            "path": "source/src",
+            "kind": "directory"
+          },
+          {
+            "path": "source/src/greet.py",
+            "kind": "file",
+            "size": 81,
+            "sha256": "fa876c454e1316a3b5eac68a9bc210adad85d391d3787d2204fde1c16b9370de"
+          }
+        ]
+      }
+    }
+  ],
+  "candidates": [
+    {
+      "identity": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "origin": "stand-in",
+      "provider": {
+        "unknown": "the candidate is a stand-in handed in with --stand-in: no session was sent, so no provider is known to have composed it"
+      },
+      "authored": [
+        {
+          "path": "greeting.html",
+          "sha256": "053daa7834557e0a2b9c9a59214b7e8a45793d5fd3c9bcb9518135dff02b8bd8"
+        }
+      ],
+      "refused": [],
+      "evidenceReferences": [
+        {
+          "id": "pex-ref-1",
+          "page": "pages/greeting.html",
+          "reference": "src/greet.py#L2",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-2",
+          "page": "pages/greeting.html",
+          "reference": "src/greet.py#L4",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-3",
+          "page": "pages/greeting.html",
+          "reference": "src/greet.py#L2-L4",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-4",
+          "page": "pages/greeting.html",
+          "reference": "README.md#L3",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-5",
+          "page": "pages/greeting.html",
+          "reference": "src/greet.py#L1",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-6",
+          "page": "pages/greeting.html",
+          "reference": "src/greet.py#L2",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-7",
+          "page": "pages/greeting.html",
+          "reference": "src/greet.py#L3",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-8",
+          "page": "pages/greeting.html",
+          "reference": "src/greet.py#L3",
+          "result": "resolves"
+        },
+        {
+          "id": "pex-ref-9",
+          "page": "pages/greeting.html",
+          "reference": "src/greet.py#L4",
+          "result": "resolves"
+        }
+      ],
+      "route": [
+        {
+          "kind": "opening",
+          "href": "pages/greeting.html#pex-opening-1",
+          "label": "Opening (greeting.html)"
+        },
+        {
+          "kind": "journey",
+          "href": "pages/greeting.html#pex-journey-1",
+          "label": "Journey (greeting.html)"
+        },
+        {
+          "kind": "text-equivalent",
+          "href": "pages/greeting.html#pex-text-1",
+          "label": "Figure 1 of greeting.html: An empty name (text equivalent)"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-1",
+          "label": "Evidence of the figure: src/greet.py, line 2"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-2",
+          "label": "Evidence of the figure: src/greet.py, line 4"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-3",
+          "label": "Evidence of the figure: src/greet.py, lines 2 to 4"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-4",
+          "label": "Evidence: README.md, line 3"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-5",
+          "label": "Evidence: src/greet.py, line 1"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-6",
+          "label": "Evidence: src/greet.py, line 2"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-7",
+          "label": "Evidence: src/greet.py, line 3"
+        },
+        {
+          "kind": "evidence",
+          "href": "evidence.html#pex-ref-8",
+          "label": "Evidence: src/greet.py, line 3"
+        }
+      ],
+      "renderedVisibility": {
+        "unknown": "the static checks inspect files and targets without measuring rendered content or focus at any page or stop"
+      },
+      "trustFailures": [],
+      "dimensions": [
+        {
+          "dimension": "orientation",
+          "score": null,
+          "reason": "unobserved",
+          "why": "no assessment of this candidate is recorded"
+        },
+        {
+          "dimension": "explanation and useful depth",
+          "score": null,
+          "reason": "unobserved",
+          "why": "no assessment of this candidate is recorded"
+        },
+        {
+          "dimension": "information structure",
+          "score": null,
+          "reason": "unobserved",
+          "why": "no assessment of this candidate is recorded"
+        },
+        {
+          "dimension": "navigation and evidence access",
+          "score": null,
+          "reason": "unobserved",
+          "why": "no assessment of this candidate is recorded"
+        },
+        {
+          "dimension": "visual explanation",
+          "score": null,
+          "reason": "unobserved",
+          "why": "no assessment of this candidate is recorded"
+        },
+        {
+          "dimension": "accessible use",
+          "score": null,
+          "reason": "unobserved",
+          "why": "no assessment of this candidate is recorded"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "statement-kind",
+      "subject": "pages/greeting.html",
+      "result": "passed",
+      "detail": "every block of the page is marked with one kind the conventions name, or as framing"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "qualification",
+      "subject": "pages/greeting.html",
+      "result": "passed",
+      "detail": "every qualification of the page stands inside a block"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "text-equivalent",
+      "subject": "pages/greeting.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the text equivalent names all 2 labels of the drawing"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "reference",
+      "subject": "pages/greeting.html#pex-figure-1",
+      "result": "passed",
+      "detail": "each of the figure's 1 marked edge carries an evidence reference"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-1",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-2",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-3",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-4",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-5",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-6",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-7",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-8",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "reference",
+      "subject": "evidence.html#pex-ref-9",
+      "result": "passed",
+      "detail": "the cited lines exist in the admitted source at the pinned commit"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "opening",
+      "subject": "pages/greeting.html#pex-opening-1",
+      "result": "passed",
+      "detail": "the opening's first block states what the subject declares, with a reference that resolves at the pinned commit"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "journey",
+      "subject": "pages/greeting.html#pex-journey-1",
+      "result": "passed",
+      "detail": "the journey names its input and its outcome, holds 2 steps each of a kind, and is followed by a branch or limit"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "evidence.html: disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "evidence.html: pages/greeting.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "evidence.html: pages/greeting.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "evidence.html: pages/greeting.html#pex-figure-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-figure-1 of pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "evidence.html: pages/greeting.html#pex-cite-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-1 of pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "evidence.html: pages/greeting.html#pex-cite-2",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-2 of pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "evidence.html: pages/greeting.html#pex-cite-3",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-3 of pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "evidence.html: pages/greeting.html#pex-cite-4",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-4 of pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "evidence.html: pages/greeting.html#pex-cite-5",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-5 of pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "evidence.html: pages/greeting.html#pex-cite-6",
+      "result": "passed",
+      "detail": "the link reaches the element pex-cite-6 of pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "evidence.html: index.html",
+      "result": "passed",
+      "detail": "the link reaches index.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: pages/greeting.html#pex-opening-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-opening-1 of pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: pages/greeting.html#pex-journey-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-journey-1 of pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: pages/greeting.html#pex-text-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-text-1 of pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-1 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-2",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-2 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-3",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-3 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-4",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-4 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-5",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-5 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-6",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-6 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-7",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-7 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: evidence.html#pex-ref-8",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-8 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: pages/greeting.html",
+      "result": "passed",
+      "detail": "the link reaches pages/greeting.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "index.html: source.html",
+      "result": "passed",
+      "detail": "the link reaches source.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "pages/greeting.html: ../disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "pages/greeting.html: ../index.html",
+      "result": "passed",
+      "detail": "the link reaches index.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "pages/greeting.html: ../evidence.html#pex-ref-4",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-4 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "pages/greeting.html: ../evidence.html#pex-ref-5",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-5 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "pages/greeting.html: ../evidence.html#pex-ref-6",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-6 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "pages/greeting.html: ../evidence.html#pex-ref-7",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-7 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "pages/greeting.html: ../evidence.html#pex-ref-8",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-8 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "pages/greeting.html: ../evidence.html#pex-ref-9",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-9 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "pages/greeting.html: ../evidence.html#pex-ref-1",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-1 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "pages/greeting.html: ../evidence.html#pex-ref-2",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-2 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "pages/greeting.html: ../evidence.html#pex-ref-3",
+      "result": "passed",
+      "detail": "the link reaches the element pex-ref-3 of evidence.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "shell-constructs",
+      "subject": "evidence.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "shell-constructs",
+      "subject": "index.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "shell-constructs",
+      "subject": "pages/greeting.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "shell-constructs",
+      "subject": "shell.css",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "offline",
+      "subject": "evidence.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "offline",
+      "subject": "index.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "offline",
+      "subject": "pages/greeting.html",
+      "result": "passed",
+      "detail": "every resource the page loads is a file of the site"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "keyboard",
+      "subject": "pages/greeting.html#pex-opening-1",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "keyboard",
+      "subject": "pages/greeting.html#pex-journey-1",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "keyboard",
+      "subject": "pages/greeting.html#pex-text-1",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-1",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-2",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-3",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-4",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-5",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-6",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-7",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "keyboard",
+      "subject": "evidence.html#pex-ref-8",
+      "result": "passed",
+      "detail": "the stop is a link of the contents' navigation, and its target exists"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "shell-constructs",
+      "subject": "source.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "shell-constructs",
+      "subject": "disclosure.html",
+      "result": "passed",
+      "detail": "every construct of the published file is on the recipe's list"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "disclosure.html: disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    },
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "check": "link",
+      "subject": "source.html: disclosure.html",
+      "result": "passed",
+      "detail": "the link reaches disclosure.html"
+    }
+  ],
+  "assessments": [],
+  "escalations": [],
+  "captures": [],
+  "keptCandidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+  "rounds": [],
+  "loop": null,
+  "relationships": [
+    {
+      "candidate": "aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc",
+      "relationships": {
+        "unknown": "no valid assessment is recorded in this run, so its list of required relationships is Unknown, not empty"
+      }
+    }
+  ],
+  "usage": {
+    "attempts": 1,
+    "measures": [
+      {
+        "measure": "input-tokens",
+        "amount": 10,
+        "covers": 1,
+        "of": 1,
+        "complete": true
+      },
+      {
+        "measure": "output-tokens",
+        "amount": 20,
+        "covers": 1,
+        "of": 1,
+        "complete": true
+      },
+      {
+        "measure": "cache-creation-input-tokens",
+        "amount": 0,
+        "covers": 1,
+        "of": 1,
+        "complete": true
+      },
+      {
+        "measure": "cache-read-input-tokens",
+        "amount": 0,
+        "covers": 1,
+        "of": 1,
+        "complete": true
+      }
+    ],
+    "costUsd": {
+      "value": 0,
+      "covers": 1,
+      "of": 1,
+      "complete": true,
+      "label": "Inferred",
+      "how": "the sum of the session tool's total_cost_usd over the attempts that reported one; the tool works each out from its token counts"
+    },
+    "spend": {
+      "measure": "output-tokens",
+      "budget": 142000,
+      "charged": 20,
+      "chargedAtCeiling": 0,
+      "remaining": 141980,
+      "overrun": null
+    }
+  },
+  "stop": {
+    "reason": "evidence or access blocked",
+    "detail": "candidate aa06a38bbc2f97e40087ab1341d5a4fa012fa5f083cce3b5f39ed383f883bdcc was published, and the run had no coach to assess it: the stand-in records no coach result (no coach/ directory) and no coach attempt was started; an assessment needs a coach, so the run could not go on",
+    "instant": "2026-12-24T19:14:12.867Z"
+  },
+  "files": {
+    "manifest.json": "beda15c7f18fdeba4c830bc8d8f2efbe81706dff4d20ad8731bd443082176b07",
+    "site/evidence.html": "35dfa75de4dc811206d01a8d1da5142fea93b73f0798080aec3909d1be2366b0",
+    "site/index.html": "a82db4d6e934be47dd9315169381ab785ed9e19efb18ed6bdff9dbfeb0d0f387",
+    "site/pages/greeting.html": "e13fc2a8d8bab04894c276bda7dcae54449f49322530f564a02ccb69a8e7cc1a",
+    "site/shell.css": "0f1b1aed20058e590a67c1d18c5cfd4070a179b4e10729e25db5041766b8f003",
+    "site/source.html": "3affca60ac7c553ff5024f5140ffe54e05898b9279f7afd9ded0ba3ede0a0e58",
+    "site/disclosure.html": "66241f4b3239357de494f771af87d774c7d5e5d437f18114ded73dcc3a54c075"
+  }
+}

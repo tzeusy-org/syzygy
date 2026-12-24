@@ -1,0 +1,48 @@
+{
+  "served": {
+    "status": 200,
+    "contentType": "application/json",
+    "json": {
+      "/kind": "project-evaluated",
+      "/state/current/selection": "project:prj-sys-fixture",
+      "/state/current/facts/0/name": "Registered",
+      "/state/current/facts/1/name": "Shape present",
+      "/state/current/facts/2/name": "Human-understandable",
+      "/state/current/facts/3/name": "Observable",
+      "/state/current/facts/4/name": "Traceable",
+      "/state/current/facts/5/name": "Mission-ready",
+      "/state/current/facts/6/name": "Reconciled",
+      "/state/current/facts/0/value": "satisfied",
+      "/state/current/facts/0/epistemic/label": "Observed",
+      "/consentDecisions/0/reference": "consent-gov-root",
+      "/consentDecisions/0/authorization": "admitted",
+      "/coverageBoundary/records/0/state": "observed"
+    }
+  },
+  "refused": {
+    "status": 401,
+    "contentType": "application/json",
+    "body": "{\"admitted\":false,\"served\":\"nothing\"}"
+  },
+  "explained": {
+    "exit": 0,
+    "json": {
+      "/format": "polaris-explanation/run-record/1",
+      "/state": "stopped",
+      "/subject/commit": "8f78efb65d33af5f2ab0eb88a47b48df371bf079",
+      "/admitted/0/path": "README.md",
+      "/admitted/1/path": "src/greet.py",
+      "/candidates/0/origin": "stand-in"
+    }
+  },
+  "checked": {
+    "exit": 0,
+    "stdout": "every listed working directory held what it should have\n"
+  },
+  "drafted": {
+    "exit": 0,
+    "json": {
+      "/commit": "8f78efb65d33af5f2ab0eb88a47b48df371bf079"
+    }
+  }
+}
