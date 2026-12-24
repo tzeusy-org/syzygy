@@ -204,6 +204,7 @@ def check_env(run: Run, sandboxed: bool, temp: pathlib.Path, workers: int, extra
         "TZ": "UTC",
         "TMPDIR": "/tmp" if sandboxed else str(temp),
         "CI": "true",
+        "NO_COLOR": "1",
         "PYTHONDONTWRITEBYTECODE": "1",
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": "/dev/null",
@@ -391,7 +392,7 @@ def install_dependencies(run: Run, user_cache: pathlib.Path) -> None:
 
 def tail(log: pathlib.Path, lines: int = 40) -> str:
     text = log.read_text(encoding="utf-8", errors="replace").splitlines()
-    shown = [line for line in text if "FAIL" in line or "Error" in line][:20]
+    shown = [line for line in text if re.match(r"\s*(FAIL\b(?!-)|\w*Error\b)", line)][:20]
     return "\n".join([*shown, "...", *text[-lines:]] if len(text) > lines else text)
 
 
