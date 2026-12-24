@@ -113,7 +113,7 @@ Current kept inventory: **186 files** (131,721 lines), plus **7 removed** (4,054
 | `governance_checks/substrate.py` | kept | 462 | Governance check family module: CG-19 (GT-7, syzygy-bpyt.3.3) | scripts/governance_checks/__init__.py, scripts/check_governance.py |
 | `measure_vitest_hook_durations.py` | kept | 245 | Active Vitest hook-duration measurement tool (syzygy-bpyt.4.41) | docs/evidence/syzygy-bpyt-4-31/ |
 | `measure_vitest_test_durations.py` | kept | 116 | Cited by path in 1 non-frozen doc(s) checked by CG-1b | package-reader-timeouts-round-4-dispositions-2026-10-25.md |
-| `poc_browser_lifetime.py` | kept | 182 | Active battery / workflow / runtime / test script | apps/three-surface-poc/src/cdp-browser.ts + cdp-browser.browser.test.ts |
+| `poc_browser_lifetime.py` | kept | 239 | Active battery / workflow / runtime / test script | apps/three-surface-poc/src/cdp-browser.ts + cdp-browser.browser.test.ts |
 | `read_ts_exported_string_array.mjs` | kept | 53 | Helper spawned by CG-1b-kept build_public_source_screening_scope.py | scripts/build_public_source_screening_scope.py |
 | `record_public_source_screening_scope_v2_act.py` | kept | 940 | Transitive Python import dependency of `record_public_source_screening_scope_v4_act.py` (`owner-act-record.test.ts`) | scripts/record_public_source_screening_scope_v3_act.py |
 | `record_public_source_screening_scope_v3_act.py` | kept | 806 | Transitive Python import dependency of `record_public_source_screening_scope_v4_act.py` (`owner-act-record.test.ts`) | scripts/record_public_source_screening_scope_v4_act.py |

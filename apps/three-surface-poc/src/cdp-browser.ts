@@ -88,12 +88,19 @@ interface CdpMessage {
 
 const COMMAND_TIMEOUT_MS = 30_000;
 
+export interface BrowserLaunchOptions {
+  /** How long Chrome may take to announce its endpoint, to answer one command and to load one page: 30 s by default. A
+   * test whose subject is not this limit raises it to its own hang limit, since a cold Chrome start on a slow disk has
+   * taken longer than the default (syzygy-f9ww). */
+  readonly commandTimeoutMs?: number;
+}
+
 class CdpConnection {
   private nextId = 1;
   private readonly pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   private readonly listeners = new Set<(message: CdpMessage) => void>();
 
-  private constructor(private readonly socket: WebSocket) {
+  private constructor(private readonly socket: WebSocket, private readonly commandTimeoutMs: number) {
     socket.addEventListener('message', (event) => {
       const message = JSON.parse(String(event.data)) as CdpMessage;
       if (message.id !== undefined) {
@@ -108,15 +115,15 @@ class CdpConnection {
     });
   }
 
-  static open(url: string): Promise<CdpConnection> {
+  static open(url: string, commandTimeoutMs: number): Promise<CdpConnection> {
     return new Promise((resolve, reject) => {
       const socket = new WebSocket(url);
-      socket.addEventListener('open', () => resolve(new CdpConnection(socket)), { once: true });
+      socket.addEventListener('open', () => resolve(new CdpConnection(socket, commandTimeoutMs)), { once: true });
       socket.addEventListener('error', () => reject(new Error(`CDP: cannot connect to ${url}`)), { once: true });
     });
   }
 
-  send<T>(method: string, params: unknown = {}, sessionId?: string, timeoutMs = COMMAND_TIMEOUT_MS): Promise<T> {
+  send<T>(method: string, params: unknown = {}, sessionId?: string, timeoutMs = this.commandTimeoutMs): Promise<T> {
     const id = this.nextId;
     this.nextId += 1;
     return new Promise<T>((resolve, reject) => {
@@ -147,8 +154,8 @@ class CdpConnection {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.listeners.delete(listener);
-        reject(new Error(`CDP: no ${method} event within ${COMMAND_TIMEOUT_MS}ms`));
-      }, COMMAND_TIMEOUT_MS);
+        reject(new Error(`CDP: no ${method} event within ${this.commandTimeoutMs}ms`));
+      }, this.commandTimeoutMs);
       const listener = (message: CdpMessage): void => {
         if (message.method === method && message.sessionId === sessionId) {
           clearTimeout(timer);
@@ -287,10 +294,10 @@ class CdpPage implements BrowserPage {
   }
 }
 
-function waitForDevToolsUrl(child: ChildProcess): Promise<string> {
+function waitForDevToolsUrl(child: ChildProcess, timeoutMs: number): Promise<string> {
   return new Promise((resolve, reject) => {
     let buffered = '';
-    const timer = setTimeout(() => reject(new Error(`browser did not announce a DevTools endpoint within ${COMMAND_TIMEOUT_MS}ms:\n${buffered.slice(-2000)}`)), COMMAND_TIMEOUT_MS);
+    const timer = setTimeout(() => reject(new Error(`browser did not announce a DevTools endpoint within ${timeoutMs}ms:\n${buffered.slice(-2000)}`)), timeoutMs);
     child.stderr?.on('data', (chunk: Buffer) => {
       buffered += chunk.toString('utf8');
       const match = /DevTools listening on (ws:\/\/\S+)/.exec(buffered);
@@ -600,7 +607,8 @@ export async function closeDisposableBrowser(
 }
 
 /** Launches `executable` headless with a throwaway profile and connects. */
-export async function launchBrowser(executable: string): Promise<Browser> {
+export async function launchBrowser(executable: string, options: BrowserLaunchOptions = {}): Promise<Browser> {
+  const commandTimeoutMs = options.commandTimeoutMs ?? COMMAND_TIMEOUT_MS;
   const profile = mkdtempSync(join(tmpdir(), 'syzygy-poc-browser-'));
   let singleton: ChromeSingletonDirectory | undefined;
   const args = [
@@ -657,7 +665,7 @@ export async function launchBrowser(executable: string): Promise<Browser> {
       stopChild: () => { child.stdin?.end('stop\n'); },
       verifyChildCleanup: async () => {
         await childCleanup;
-        if (!childCleanupVerified) throw new Error('private browser guardian did not verify descendant cleanup');
+        if (!childCleanupVerified) throw new Error(`private browser guardian did not verify descendant cleanup (${acknowledgement.trim() || 'no reason given'})`);
       },
     } : {}),
   };
@@ -671,7 +679,7 @@ export async function launchBrowser(executable: string): Promise<Browser> {
   if (guarded) child.stdin?.write('start\n');
   let connection: CdpConnection;
   try {
-    connection = await CdpConnection.open(await waitForDevToolsUrl(child));
+    connection = await CdpConnection.open(await waitForDevToolsUrl(child, commandTimeoutMs), commandTimeoutMs);
   } catch (error) {
     await closeDisposableBrowser({ close: () => undefined, send: async () => { throw new Error('CDP unavailable'); } }, child, profile, group, cleanup);
     throw error;

@@ -48,7 +48,7 @@ if (problems.length === 0) {
 }
 
 // Discover the actual npm command's phases, not a second copy of their filters.
-// The lifetime file has a fixed cleanup budget and runs without e2e peers.
+// The lifetime file removes browser directories that appear in the temp directory while it runs, so it runs without e2e peers.
 const e2eSteps = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts['test:e2e'].split(/\s*&&\s*/);
 const phaseCommands = e2eSteps.slice(0, 2).map((step) => step.trim().split(/\s+/));
 const prefix = 'vitest run --project e2e';

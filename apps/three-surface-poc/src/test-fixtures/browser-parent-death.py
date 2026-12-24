@@ -74,6 +74,46 @@ def family():
         found.update(added)
 
 
+def remaining():
+    # The scenario's one hang limit. Every wait below ends on its own event.
+    return max(0, HANG_DEADLINE - time.monotonic())
+
+
+def network_helpers(rows):
+    helpers = []
+    for row in rows:
+        # The ancestry family() established is the authority to inspect argv.
+        try:
+            argv = Path('/proc', str(row['pid']), 'cmdline').read_bytes()
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        if b'--utility-sub-type=network.mojom.NetworkService' in argv:
+            helpers.append(row)
+    return helpers
+
+
+def pin(row):
+    # A pidfd taken while the process lives reports that process's exit only.
+    fd = os.pidfd_open(row['pid'])
+    current = identity(row['pid'])
+    assert current and current['start'] == row['start'], 'pinned identity changed'
+    return fd
+
+
+def await_exits(fds):
+    poller = select.poll()
+    for fd in fds:
+        poller.register(fd, select.POLLIN)
+    pending = len(fds)
+    while pending:
+        ready = poller.poll(remaining() * 1000)
+        if not ready:
+            return  # the hang limit; the missing exit fails the report's checks
+        for fd, _event in ready:
+            poller.unregister(fd)
+            pending -= 1
+
+
 def send(row, sig):
     fd = os.pidfd_open(row['pid'])
     try:
@@ -120,7 +160,8 @@ def census():
             'psFamily': [line.strip() for line in lines if int(line.split()[0]) in ids]}
 
 
-mode, worker_path, node, guardian_path, denied_sibling_pid = sys.argv[1:]
+mode, worker_path, node, guardian_path, denied_sibling_pid, hang_limit = sys.argv[1:]
+HANG_DEADLINE = time.monotonic() + float(hang_limit)
 assert mode in ('SIGTERM', 'SIGKILL', 'startup')
 # Exercise unsafe identity inputs at the guardian's syscall boundary. No
 # real process is signalled by these controls; the real lifetime case below
@@ -239,19 +280,43 @@ with patch('os.open', return_value=4242), patch('os.close'), \\
 ''', guardian_path], capture_output=True, text=True,
     env={**os.environ, 'LC_ALL': 'C', 'PYTHONCOERCECLOCALE': '0', 'PYTHONUTF8': '0'})
 assert codec_control.returncode == 0, codec_control.stderr
-# The deadline refuses rather than acknowledging an unverified family.
-ticks = iter([0, 0])
-clock = SimpleNamespace(monotonic=lambda: next(ticks, 4), sleep=lambda _seconds: None)
+# A member that exits and is reaped during the ancestry scan needs no signal;
+# a live process outside the family still refuses ('outside-family' above).
+exiting = subprocess.Popen(['sleep', '3600'])
+exiting_row = guardian['identity'](exiting.pid)
+def exits_during_scan():
+    exiting.kill()
+    exiting.wait()
+    return {}
+with patch.dict(ports, {'descendants': exits_during_scan}), \
+        patch('signal.pidfd_send_signal', side_effect=AssertionError('an exited member was signalled')):
+    stop(exiting_row, signal.SIGKILL)
+# A family that never exits is refused, never acknowledged, after a counted
+# number of waits: one SIGTERM pass, then SIGKILL.
 drain = guardian['drain']
-with patch.dict(drain.__globals__, {'time': clock, 'reap': lambda _child: None,
-                'descendants': lambda: {row[0]: row},
-                'stop': lambda *_args: (_ for _ in ()).throw(AssertionError('cleanup continued after deadline'))}):
+stuck_signals, stuck_waits = [], []
+with patch.dict(drain.__globals__, {'reap': lambda _child: None, 'descendants': lambda: {row[0]: row},
+                'stop': lambda _member, sig: stuck_signals.append(sig),
+                'await_family': lambda _rows, seconds: stuck_waits.append(seconds)}):
     try:
         drain(None)
     except RuntimeError:
         pass
     else:
-        raise AssertionError('cleanup acknowledged an unverified family after deadline')
+        raise AssertionError('cleanup acknowledged an unverified family')
+assert stuck_signals == [signal.SIGTERM] + [signal.SIGKILL] * 29, stuck_signals
+assert stuck_waits == [.1] + [1] * 29, stuck_waits
+# Elapsed time alone never refuses: here every clock reading is an hour after
+# the last, as on a host that barely runs the guardian, and the family is gone
+# after one pass (syzygy-f9ww).
+hours = iter(range(0, 3600 * 1000, 3600))
+slow_populations = iter([{row[0]: row}, {}, {}])
+with patch.dict(drain.__globals__, {'time': SimpleNamespace(monotonic=lambda: next(hours), sleep=lambda _seconds: None),
+                'reap': lambda _child: None, 'descendants': lambda: next(slow_populations),
+                'stop': lambda *_args: None}), \
+        patch('os.pidfd_open', side_effect=ProcessLookupError('already reaped')):
+    drain(None)
+assert next(slow_populations, None) is None, 'cleanup skipped a confirming scan'
 scans = []
 populations = iter([{}, {row[0]: row}, {}, {}])
 def population():
@@ -259,7 +324,7 @@ def population():
     return next(populations)
 signals = []
 with patch.dict(drain.__globals__, {'time': SimpleNamespace(monotonic=lambda: 0, sleep=lambda _seconds: None),
-                'reap': lambda _child: None, 'descendants': population,
+                'reap': lambda _child: None, 'descendants': population, 'await_family': lambda *_args: None,
                 'stop': lambda member, sig: signals.append((member, sig))}):
     drain(None)
 assert len(scans) == 4 and signals == [(row, signal.SIGTERM)], 'a late descendant escaped the empty-scan check'
@@ -297,7 +362,7 @@ try:
                 raise AssertionError(f'{label} silently accepted an unreadable owned identity')
 finally:
     unreadable.stdin.close()
-    assert unreadable.wait(timeout=5) == 0
+    assert unreadable.wait(timeout=remaining()) == 0
 # A PID reused between the lineage snapshot and namespace verification is a
 # refusal, while a genuinely disappeared candidate has no live target.
 scan_refusals = []
@@ -329,23 +394,21 @@ for label, scanner, reader, root_row, child_row in [
             patch('os.scandir', return_value=nullcontext([SimpleNamespace(name='999999999')])), \
             patch.object(Path, 'iterdir', return_value=iter([Path('/proc/999999999')])):
         assert not scanner(), 'a disappeared candidate remained in the family'
-decoy = subprocess.Popen(['sleep', '3600'], start_new_session=True)
+decoy = subprocess.Popen(['sleep', '3600'], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 worker = subprocess.Popen([node, worker_path], stdout=subprocess.PIPE, start_new_session=True)
 report = {'mode': mode, 'worker': identity(worker.pid), 'decoy': identity(decoy.pid), 'reaped': [], 'refusals': refusals,
           'deniedSibling': denied_sibling, 'ownedUnreadableRefusals': owned_unreadable_refusals, 'scanRefusals': scan_refusals}
 try:
-    assert select.select([worker.stdout], [], [], 30)[0], 'worker did not reach browser milestone'
+    # Readable at the milestone or at the worker's death, whichever comes first.
+    assert select.select([worker.stdout], [], [], remaining())[0], 'worker did not reach browser milestone'
     assert worker.stdout.readline() == b'ready\n', 'worker failed before browser milestone'
     rows = family()
-    helpers = []
-    for row in rows:
-        # The ancestry established above is the authority to inspect argv.
-        try:
-            argv = Path('/proc', str(row['pid']), 'cmdline').read_bytes()
-        except (FileNotFoundError, ProcessLookupError):
-            continue
-        if b'--utility-sub-type=network.mojom.NetworkService' in argv:
-            helpers.append(row)
+    helpers = network_helpers(rows)
+    # Chrome starts this helper beside the page, so a slow one can follow the milestone.
+    while mode != 'startup' and not helpers and remaining() > 0:
+        time.sleep(.1)
+        rows = family()
+        helpers = network_helpers(rows)
     if mode != 'startup':
         assert len(helpers) == 1, 'expected exactly one live owned network helper'
         send(helpers[0], signal.SIGSTOP)
@@ -362,17 +425,17 @@ try:
     guardian_pids = {r['pid'] for r in report['guardians']}
     permitted_reaps = {worker.pid, *guardian_pids}
     if mode == 'startup':
-        assert worker.wait(timeout=30) == 0, 'startup failure control failed'
+        assert worker.wait(timeout=remaining()) == 0, 'startup failure control failed'
     else:
+        # Wait on the pinned worker and guardian, without competing with the
+        # guardian's full-host scans. Both are this subreaper's children once
+        # dead. The independent final censuses below still check the work.
+        pins = [pin(row) for row in (report['worker'], *report['guardians'])]
         send(report['worker'], getattr(signal, mode))
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline:
-        report['reaped'] += reap(worker)
-        # Wait on the pinned guardian, without competing with its full-host
-        # scans. The independent final censuses below still check its work.
-        if guardian_pids.issubset({r['pid'] for r in report['reaped']}):
-            break
-        time.sleep(.025)
+        await_exits(pins)
+        for fd in pins:
+            os.close(fd)
+    report['reaped'] += reap(worker)
     report['after'] = census()
     # The worker's stderr/ack pipes die with it. The independent subreaper
     # still observes the guardian's exit, before any recovery can mask it.
