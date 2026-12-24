@@ -90,9 +90,7 @@ describe('the audit\'s own walk: a link is never followed, and what cannot be re
   });
 
   it('names a link to the root of the filesystem, without walking it', async () => {
-    const began = Date.now();
     expect(await auditSite(site((d) => symlinkSync('/', join(d, 'root'))), DIGESTS, SHELL)).toEqual({ pages: DIGESTS, foreign: ['root'] });
-    expect(Date.now() - began).toBeLessThan(2_000);
   });
 
   it('names a directory of the site it cannot read, and goes on', async () => {

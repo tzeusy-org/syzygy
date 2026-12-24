@@ -207,7 +207,11 @@ The clauses are CC-LAND-1 to CC-LAND-7
   online `npm ci` fetches.
 - **Logs** of every run stay under `.git/agentic-ci/logs/`, and passes under
   `.git/agentic-ci/gate-pass/`. `npm run gate -- --no-reuse` ignores passes.
-- **What it runs** is `scripts/agentic_ci/checks.json`. A new check goes there.
+- **`FLAKY`** means this tree failed before and passed now with nothing
+  changed. Fix the cause; a change to the tree clears the record.
+- **What it runs** is `scripts/agentic_ci/checks.json`. A new check goes there,
+  with a summary line. `python3 -B scripts/agentic_ci/selftest.py` tests the
+  gate itself.
 
 ### Adoption collision preflight
 

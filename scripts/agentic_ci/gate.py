@@ -5,6 +5,9 @@ snapshot of that commit from git objects, installs the locked dependencies offli
 runs the checks of ``checks.json`` phase by phase. Only a full pass writes the marker
 that ``land`` requires.
 
+A tree that failed and later passes with nothing changed is flaky: the gate says so and still
+fails it, because a pass that needs a second try proves nothing.
+
 Exit 0: the commit passed. Exit 1: the commit failed. Exit 2: this host could not judge it.
 """
 
@@ -89,12 +92,12 @@ def refuse_submodules(repo: Repo, commit: str) -> None:
         raise RepositoryFailure(f"the tree holds submodules, which the gate cannot judge: {', '.join(found)}")
 
 
-def make_snapshot(repo: Repo, commit: str, target: pathlib.Path) -> None:
+def make_snapshot(repo: Repo, commit: str, target: pathlib.Path, tags: dict[str, str]) -> None:
     """Check the commit out into a new repository that shares no configuration with the clone.
 
     The checks read history and tags, so this is a repository rather than a bare export.
-    Its objects are hard links, which git never rewrites in place. It keeps the tags and
-    drops every other ref, so no local branch can change a verdict.
+    Its objects are hard links, which git never rewrites in place. It keeps the given tags
+    and drops every other ref, so no local branch or unpublished tag can change a verdict.
     """
     env = common.isolated_git_env()
     base = ["-c", "core.hooksPath=/dev/null", "-c", "protocol.file.allow=always", "-c", "safe.directory=*"]
@@ -108,21 +111,86 @@ def make_snapshot(repo: Repo, commit: str, target: pathlib.Path) -> None:
     git = lambda *args, **kw: common.run_git(target, *args, env=env, **kw)  # noqa: E731
     git("remote", "remove", "origin")
     git("checkout", "--quiet", "--detach", "--force", commit)
-    refs = git("for-each-ref", "--format=%(refname)").stdout.decode().split()
-    doomed = "".join(f"delete {ref}\n" for ref in refs if not ref.startswith("refs/tags/"))
+    kept = {f"refs/tags/{name}": oid for name, oid in tags.items()}
+    refs = [line.split(" ", 1) for line in git("for-each-ref", "--format=%(objectname) %(refname)").stdout.decode().splitlines()]
+    doomed = "".join(f"delete {ref}\n" for oid, ref in refs if kept.get(ref) != oid)
     git("update-ref", "--stdin", stdin=doomed.encode())
     if git("rev-parse", "HEAD").stdout.decode().strip() != commit or git("status", "--porcelain").stdout:
         raise HostFailure("the snapshot does not hold exactly the judged commit")
 
 
+class Pristine:
+    """The judged commit's files, kept where no check can reach them, to compare the snapshot with."""
+
+    def __init__(self, repo: Repo, commit: str, tree: str, snapshot: pathlib.Path, work: pathlib.Path) -> None:
+        self.commit, self.snapshot, self.index = commit, snapshot, work / "pristine-index"
+        # An empty repository that borrows the clone's objects and none of its configuration.
+        self.git_dir = work / "pristine.git"
+        env = common.isolated_git_env()
+        common.run_git(work, "init", "--quiet", "--bare", "--template=", str(self.git_dir), env=env)
+        (self.git_dir / "objects/info").mkdir(parents=True, exist_ok=True)
+        (self.git_dir / "objects/info/alternates").write_text(f"{repo.common}/objects\n", encoding="utf-8")
+        common.write_atomically(self.git_dir / "HEAD", f"{commit}\n")
+        self._git("read-tree", tree)
+
+    def _git(self, *args: str) -> bytes:
+        env = {**common.isolated_git_env(), "GIT_DIR": str(self.git_dir), "GIT_WORK_TREE": str(self.snapshot), "GIT_INDEX_FILE": str(self.index)}
+        return common.run_git(self.snapshot, *args, env=env).stdout
+
+    def changes(self) -> list[str]:
+        """Tracked files the checks changed, and new files that .gitignore does not cover."""
+        found = [entry.decode("utf-8", "replace") for entry in self._git("status", "--porcelain", "-z", "--untracked-files=all").split(b"\0") if entry]
+        if (self.snapshot / ".git/HEAD").read_text(encoding="utf-8").strip() != self.commit:
+            found.append("HEAD moved")
+        return found
+
+
 # ------------------------------------------------------------------ dependencies
+
+
+MANIFEST_FIELDS = ("name", "version", "dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "workspaces")
+
+
+def read_json(path: pathlib.Path) -> dict:
+    """A JSON object the commit holds. One that cannot be read is the commit's fault."""
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise RepositoryFailure(f"{path.name} cannot be read: {error}") from error
+    if not isinstance(value, dict):
+        raise RepositoryFailure(f"{path.name} is not a JSON object")
+    return value
+
+
+def read_lockfile(snapshot: pathlib.Path) -> dict:
+    """The lockfile, once it agrees with every package.json. Drift is the commit's fault, not the host's."""
+    lock = read_json(snapshot / "package-lock.json")
+    packages = lock.get("packages")
+    if not isinstance(packages, dict) or not all(isinstance(entry, dict) for entry in packages.values()):
+        raise RepositoryFailure("package-lock.json: has no package list")
+    root = read_json(snapshot / "package.json")
+    homes = {""}
+    for pattern in root.get("workspaces", []):
+        homes |= {str(found.parent.relative_to(snapshot)) for found in snapshot.glob(f"{pattern}/package.json")}
+    listed = {path for path, entry in packages.items() if "node_modules/" not in path and not entry.get("link")}
+    drift = [f"{path or 'the root'}: in only one of the lockfile and the tree" for path in sorted(homes ^ listed)]
+    for path in sorted(homes & listed):
+        manifest = read_json(snapshot / path / "package.json")
+        drift += [
+            f"{path or 'the root'}: {field} differs" for field in MANIFEST_FIELDS
+            if (manifest.get(field) or None) != (packages[path].get(field) or None)
+            and not (field == "name" and packages[path].get(field) is None)
+        ]
+    if drift:
+        raise RepositoryFailure("package-lock.json does not match package.json; run `npm install` and commit it:\n  " + "\n  ".join(drift[:10]))
+    return lock
 
 
 def locked_archives(lock: dict) -> dict[str, tuple[str, str]]:
     """Each external package's archive: lockfile path to (address, integrity)."""
     archives = {}
     for path, entry in lock["packages"].items():
-        if entry.get("link") or not path.startswith("node_modules/"):
+        if entry.get("link") or "node_modules/" not in path:
             continue
         if not str(entry.get("resolved", "")).startswith("https://") or not entry.get("integrity"):
             raise RepositoryFailure(f"package-lock.json: {path} has no https address or no integrity hash")
@@ -290,6 +358,11 @@ def stop_group(process: subprocess.Popen) -> None:
             continue
 
 
+def killed(status: int | None) -> bool:
+    """Whether the host ended the check with SIGKILL, as it does when memory runs out."""
+    return status in (-signal.SIGKILL, 128 + signal.SIGKILL)
+
+
 def run_check(run: Run, check: dict) -> Outcome:
     name = check["name"]
     sandboxed = check.get("sandbox", True)
@@ -327,6 +400,8 @@ def run_check(run: Run, check: dict) -> Outcome:
     elif problem is None:
         problem = wrong
     shutil.rmtree(temp, ignore_errors=True)
+    if killed(status):
+        raise HostFailure(f"{name} was killed by this host, probably for lack of memory. Log: {log}")
     return Outcome(name, problem, time.monotonic() - started, log, summary)
 
 
@@ -352,17 +427,35 @@ def run_phase(run: Run, checks: list[dict]) -> list[Outcome]:
 
 
 def validate_checks(manifest: dict) -> None:
-    """Refuse a check list whose exceptions carry no reason, or that names a check twice."""
-    names = [check["name"] for phase in manifest["phases"] for check in phase]
-    if len(set(names)) != len(names) or not names:
+    """Refuse a check list that is malformed, or whose exceptions carry no reason."""
+    checks = [check for phase in manifest.get("phases") or [] for check in phase]
+    names = [check.get("name") for check in checks]
+    if not names or len(set(names)) != len(names):
         raise RepositoryFailure("checks.json: needs at least one check, each with its own name")
-    for phase in manifest["phases"]:
-        for check in phase:
-            if check.get("sandbox", True) is False and not check.get("reason"):
-                raise RepositoryFailure(f"checks.json: {check['name']} leaves the sandbox without a reason")
-    for skip in manifest["allowed_skips"]:
+    for check in checks:
+        name, command, share, limit = (check.get(field) for field in ("name", "run", "share", "limit_s"))
+        if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", name):
+            raise RepositoryFailure(f"checks.json: {name!r} is not a check name")
+        if not isinstance(command, list) or not command or not all(isinstance(part, str) for part in command):
+            raise RepositoryFailure(f"checks.json: {name} has no command")
+        if not isinstance(share, (int, float)) or not 0 < share <= 1 or not isinstance(limit, int) or limit < 1:
+            raise RepositoryFailure(f"checks.json: {name} needs a share of the processors and a time limit")
+        if check.get("sandbox", True) is False and not check.get("reason"):
+            raise RepositoryFailure(f"checks.json: {name} leaves the sandbox without a reason")
+        if not check.get("tests") and not check.get("summary"):
+            raise RepositoryFailure(f"checks.json: {name} has no summary line, so a check that did nothing would pass")
+    for skip in manifest.get("allowed_skips") or []:
         if not skip.get("test") or not skip.get("reason"):
             raise RepositoryFailure("checks.json: an allowed skip needs a test and a reason")
+
+
+def load_checks() -> dict:
+    manifest = read_json(HERE / "checks.json")
+    try:
+        validate_checks(manifest)
+    except (AttributeError, TypeError) as error:
+        raise RepositoryFailure(f"checks.json is malformed: {error}") from error
+    return manifest
 
 
 # ------------------------------------------------------------------ the gate
@@ -374,11 +467,13 @@ def processor_budget() -> int:
 
 
 def install_dependencies(run: Run, user_cache: pathlib.Path) -> None:
-    lock = json.loads((run.snapshot / "package-lock.json").read_text(encoding="utf-8"))
+    lock = read_lockfile(run.snapshot)
     staged, absent = stage_npm_cache(lock, user_cache, run.npm_cache / "_cacache")
     say(f"dependencies: {staged} archives verified, {len(absent)} not in the local cache")
     install = run_check(run, {"name": "install", "run": ["npm", "ci"], "share": 0.5, "limit_s": 900})
     if install.problem is not None:
+        if re.search(r"npm error code (EUSAGE|ELOCKVERIFY|ERESOLVE)", install.log.read_text(encoding="utf-8", errors="replace")):
+            raise RepositoryFailure(f"npm refused the lockfile.\n{tail(install.log)}")
         raise HostFailure(f"offline `npm ci` failed ({install.problem}). If the lockfile changed, run `npm ci` once online.\n{tail(install.log)}")
     verify = run_check(run, {
         "name": "verify-install", "share": 0.1, "limit_s": 120,
@@ -396,7 +491,7 @@ def tail(log: pathlib.Path, lines: int = 40) -> str:
     return "\n".join([*shown, "...", *text[-lines:]] if len(text) > lines else text)
 
 
-def pass_context(repo: Repo, commit: str, tools: dict[str, Tool]) -> dict[str, object]:
+def pass_context(repo: Repo, commit: str, tools: dict[str, Tool], tags: dict[str, str]) -> dict[str, object]:
     """What a pass depends on besides the tree.
 
     Checks read history as well as files, so a pass holds only for the same parents, message and
@@ -405,19 +500,39 @@ def pass_context(repo: Repo, commit: str, tools: dict[str, Tool]) -> dict[str, o
     """
     return {
         "history": common.digest_of(repo.git("log", "-1", "--format=%P%n%B", commit).stdout.decode("utf-8", "replace")),
-        "tags": common.tags_digest(repo),
+        "tags": common.digest_of(tags),
         "tools": {name: tool.version for name, tool in tools.items()},
     }
 
 
-def judge(repo: Repo, commit: str, reuse: bool) -> int:
+def record_failure(repo: Repo, tree: str, commit: str, names: list[str], tools: object) -> None:
+    """Remember a failure until the tree changes, and withdraw any pass."""
+    common.marker_path(repo, tree).unlink(missing_ok=True)
+    common.write_atomically(common.failure_path(repo, tree), json.dumps({"tree": tree, "commit": commit, "failed": names, "tools": tools, "finished": now()}) + "\n")
+
+
+def earlier_failure(repo: Repo, tree: str, tools: object) -> str | None:
+    """What failed before on this very tree with these very tools, if anything did."""
+    try:
+        record = json.loads(common.failure_path(repo, tree).read_text(encoding="utf-8"))
+        return ", ".join(record["failed"]) if record["tools"] == tools else None
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError, KeyError, TypeError):
+        return "an unreadable record"
+
+
+def now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def judge(repo: Repo, commit: str, reuse: bool, tags: dict[str, str]) -> int:
     started = time.monotonic()
     tree = repo.tree(commit)
     refuse_submodules(repo, commit)
-    checks = json.loads((HERE / "checks.json").read_text(encoding="utf-8"))
-    validate_checks(checks)
-    tools = resolve_tools(json.loads((HERE / "host-tools.json").read_text(encoding="utf-8")))
-    context = pass_context(repo, commit, tools)
+    checks = load_checks()
+    tools = resolve_tools(read_json(HERE / "host-tools.json"))
+    context = pass_context(repo, commit, tools, tags)
     marker = common.read_marker(repo, tree)
     if reuse and marker is not None and marker.get("context") == context:
         say(f"GATE PASS {commit[:12]} tree {tree[:12]} (this tree already passed at {marker['finished']})")
@@ -435,24 +550,35 @@ def judge(repo: Repo, commit: str, reuse: bool) -> int:
         run = Run(work / "snapshot", work / "npm-cache", work / "home", logs, tools, processor_budget())
         run.npm_cache.mkdir()
         run.home.mkdir()
-        make_snapshot(repo, commit, run.snapshot)
+        make_snapshot(repo, commit, run.snapshot, tags)
+        pristine = Pristine(repo, commit, tree, run.snapshot, work)
         install_dependencies(run, common.home_directory() / ".npm/_cacache")
-        ran = []
+        ran: list[Outcome] = []
         for number, phase in enumerate(checks["phases"], 1):
             say(f"phase {number} of {len(checks['phases'])}: {', '.join(check['name'] for check in phase)}")
             outcomes = run_phase(run, phase)
             ran += outcomes
             failed = [outcome for outcome in outcomes if outcome.problem is not None]
-            if failed:
-                common.marker_path(repo, tree).unlink(missing_ok=True)
-                for outcome in failed:
-                    say(f"\n--- {outcome.name}: {outcome.problem}\n{tail(outcome.log)}")
-                say(f"\nGATE FAIL {commit[:12]}: {', '.join(outcome.name for outcome in failed)}. Logs: {logs}")
+            changed = pristine.changes()
+            for outcome in failed:
+                say(f"\n--- {outcome.name}: {outcome.problem}\n{tail(outcome.log)}")
+            if changed:
+                say("\n--- the checks changed the files they judge:\n  " + "\n  ".join(changed[:20]))
+            if failed or changed:
+                names = [outcome.name for outcome in failed] + (["changed files"] if changed else [])
+                record_failure(repo, tree, commit, names, context["tools"])
+                say(f"\nGATE FAIL {commit[:12]}: {', '.join(names)}. Logs: {logs}")
                 return EXIT_REPOSITORY
+        before = earlier_failure(repo, tree, context["tools"])
+        if before is not None:
+            common.marker_path(repo, tree).unlink(missing_ok=True)
+            say(f"\nFLAKY {commit[:12]}: this tree passed now but failed before ({before}). Fix what makes it depend on luck (CC-LAND-6).")
+            say(f"The record is {common.failure_path(repo, tree)}. Logs: {logs}")
+            return EXIT_REPOSITORY
         seconds = time.monotonic() - started
         common.write_atomically(common.marker_path(repo, tree), json.dumps({
             "verdict": "pass", "tree": tree, "commit": commit, "context": context,
-            "finished": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "seconds": round(seconds),
+            "finished": now(), "seconds": round(seconds),
             "checks": {outcome.name: {"seconds": round(outcome.seconds), "summary": outcome.summary} for outcome in ran},
         }, indent=1) + "\n")
         if seconds > TIME_BUDGET_S * 0.8:
@@ -467,18 +593,27 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="gate", description="Judge one commit.")
     parser.add_argument("--no-reuse", action="store_true", help="run everything, even if this tree already passed")
     parser.add_argument("--extracted", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--tags", type=pathlib.Path, help=argparse.SUPPRESS)
     parser.add_argument("commit", nargs="?", default="HEAD")
     args = parser.parse_args(argv)
     signal.signal(signal.SIGTERM, lambda *_: signal.raise_signal(signal.SIGINT))
     repo = Repo(pathlib.Path.cwd())
-    repo.require_clean()
+    # `land` names the published tags and judges a commit it built itself, so the worktree does not matter to it.
+    if args.tags is None:
+        repo.require_clean()
+    tags = common.local_tags(repo) if args.tags is None else json.loads(args.tags.read_text(encoding="utf-8"))
     commit = repo.commit(args.commit)
     if args.extracted:
-        return judge(repo, commit, reuse=not args.no_reuse)
+        return judge(repo, commit, not args.no_reuse, tags)
     # Judge with the commit's own gate, whatever this worktree has checked out.
     with tempfile.TemporaryDirectory(prefix="gate-code-") as directory:
         package = common.extract_package(repo, commit, pathlib.Path(directory))
-        command = [sys.executable, "-B", str(package / "gate.py"), "--extracted", *(["--no-reuse"] if args.no_reuse else []), commit]
+        chosen = pathlib.Path(directory, "tags.json")
+        chosen.write_text(json.dumps(tags), encoding="utf-8")
+        command = [
+            sys.executable, "-I", "-B", str(package / "gate.py"), "--extracted", "--tags", str(chosen),
+            *(["--no-reuse"] if args.no_reuse else []), commit,
+        ]
         child = subprocess.Popen(command, cwd=repo.root, env=common.caller_git_env())
         while True:
             try:

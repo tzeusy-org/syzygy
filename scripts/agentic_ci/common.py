@@ -23,6 +23,7 @@ import traceback
 from collections.abc import Iterator, Mapping
 
 PACKAGE = "scripts/agentic_ci"
+GIT = "/usr/bin/git"  # the program host-tools.json pins, never the one on the caller's PATH
 
 EXIT_PASS = 0
 EXIT_REPOSITORY = 1  # the commit failed
@@ -75,7 +76,7 @@ def run_git(
     stdin: bytes | None = None,
 ) -> subprocess.CompletedProcess[bytes]:
     done = subprocess.run(
-        ["git", "-C", str(cwd), *args],
+        [GIT, "-C", str(cwd), *args],
         env=dict(env if env is not None else caller_git_env()),
         input=stdin,
         stdin=subprocess.DEVNULL if stdin is None else None,
@@ -180,13 +181,18 @@ def write_atomically(path: pathlib.Path, text: str) -> None:
         raise
 
 
-def tags_digest(repo: Repo) -> str:
-    """Checks read history and tags; a tree hash covers neither, so markers name the tags."""
-    return hashlib.sha256(repo.git("for-each-ref", "--format=%(refname) %(objectname)", "refs/tags").stdout).hexdigest()
+def local_tags(repo: Repo) -> dict[str, str]:
+    """Every tag of this clone, by name, with the object it names."""
+    lines = repo.git("for-each-ref", "--format=%(objectname) %(refname:strip=2)", "refs/tags").stdout.decode().splitlines()
+    return {name: oid for oid, name in (line.split(" ", 1) for line in lines)}
 
 
 def marker_path(repo: Repo, tree: str) -> pathlib.Path:
     return repo.store / "gate-pass" / f"{tree}.json"
+
+
+def failure_path(repo: Repo, tree: str) -> pathlib.Path:
+    return repo.store / "gate-fail" / f"{tree}.json"
 
 
 def read_marker(repo: Repo, tree: str) -> dict[str, object] | None:

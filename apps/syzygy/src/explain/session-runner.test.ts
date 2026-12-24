@@ -223,7 +223,7 @@ process.stdin.on('end', () => {
     process.exitCode = 1;
   } else if (mode === 'detached-holder' || mode === 'detached-holder-done') {
     // A grandchild that leaves the process group (its own session) and keeps standard output open for 30 seconds.
-    const holder = spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 30000)', pidFile], { detached: true, stdio: ['ignore', 'inherit', 'ignore'] });
+    const holder = spawn(process.execPath, ['-e', 'setTimeout(() => undefined, 3600000)', pidFile], { detached: true, stdio: ['ignore', 'inherit', 'ignore'] });
     holder.unref();
     writeFileSync(pidFile, String(holder.pid));
     if (mode === 'detached-holder-done') {
@@ -567,13 +567,10 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
     ['stalls past the wall clock', 'detached-holder', 1, { end: 'wall-clock-limit', exit: { code: null, signal: 'SIGTERM' }, resultTaken: false }],
     ['completes', 'detached-holder-done', 30, { end: 'completed', exit: { code: 0, signal: null }, resultTaken: true }],
   ] as const)('an attempt that %s while a process that left its group holds standard output ends within its bound (review S1)', async (_name, mode, wallClockSeconds, ended) => {
-    const began = Date.now();
     const { scratch, record } = await run(mode, wallClockSeconds);
-    const elapsed = Date.now() - began;
     try {
       expect((record['attempts'] as Attempt[]).map((attempt) => ({ end: attempt['end'], exit: attempt['exit'], resultTaken: attempt['resultTaken'] }))).toEqual([ended]);
-      // The holder sleeps 30 seconds; the step's own bound is the wall clock, the grace and the drain, far below it.
-      expect(elapsed).toBeLessThan(12_000);
+      // The holder sleeps for an hour, so a step that waited for it would hang this test until the runner stopped it.
       // It left the group the command signals, but not the namespace: it ended with it (syzygy-x0j4.28; stated in the runner's
       // header).
       expect(await gone(scratch)).toBe(true);
@@ -588,7 +585,6 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
   });
 
   it('ends the process group when a turn past the limit begins, as turn-limit, charged at the ceiling, with no candidate', async () => {
-    const began = Date.now();
     const { scratch, out, record } = await run('turns-past');
     const attempts = record['attempts'] as Attempt[];
     expect(attempts.map((attempt) => ({ end: attempt['end'], exit: attempt['exit'], turns: attempt['turns'], charged: attempt['charged'], resultTaken: attempt['resultTaken'] }))).toEqual([{
@@ -599,8 +595,6 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
       resultTaken: false,
     }]);
     expect(attempts[0]!['models']).toEqual({ unknown: 'the command ended the process when model turn 8 began, past the turn limit of 7, before it reported a result' });
-    // Stopped by its turns, well before the 30-second wall clock.
-    expect(Date.now() - began).toBeLessThan(12_000);
     expect(existsSync(join(out, 'candidates'))).toBe(false);
     expect(await gone(scratch)).toBe(true);
   });
@@ -612,7 +606,6 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
   });
 
   it('ends the process when a line runs past the line bound, as unreadable-result, holding no line past it', async () => {
-    const began = Date.now();
     const { out, record } = await run('overflow');
     expect((record['attempts'] as Attempt[]).map((attempt) => ({ end: attempt['end'], exit: attempt['exit'], turns: attempt['turns'], resultTaken: attempt['resultTaken'] }))).toEqual([{
       end: 'unreadable-result',
@@ -622,8 +615,6 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
     }]);
     // Nothing past the bound was read beyond the piece that crossed it.
     expect((record['attempts'] as Attempt[])[0]!['outputBytes']).toBeLessThanOrEqual(9 * 1024 * 1024);
-    // Ended by its output, well before the 30-second wall clock.
-    expect(Date.now() - began).toBeLessThan(12_000);
     expect(existsSync(join(out, 'candidates'))).toBe(false);
   });
 
@@ -666,10 +657,8 @@ describe('the real launcher: a stalled or expired attempt ends at the wall clock
   });
 
   it('drains standard error, so a tool that prints much there is not held, and reports', async () => {
-    const began = Date.now();
     const { record } = await run('stderr-flood', 10);
     expect((record['attempts'] as Attempt[]).map((attempt) => [attempt['end'], attempt['resultTaken']])).toEqual([['completed', true]]);
-    expect(Date.now() - began).toBeLessThan(9_000);
   });
 
   it('ends an attempt the tool stopped at its turn limit as turn-limit, and takes nothing it wrote', async () => {

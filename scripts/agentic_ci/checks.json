@@ -3,10 +3,10 @@
   "phases": [
     [
       {"name": "lint", "run": ["python3", "scripts/agentic_ci/lint.py"], "share": 0.2, "limit_s": 600, "summary": "lint: (?P<files>\\d+) files, (?P<failed>\\d+) failed"},
-      {"name": "build", "run": ["npm", "run", "--silent", "build"], "share": 0.3, "limit_s": 900},
-      {"name": "typecheck", "run": ["npm", "run", "--silent", "typecheck"], "share": 0.3, "limit_s": 900},
+      {"name": "build", "run": ["npm", "run", "--silent", "build"], "share": 0.3, "limit_s": 900, "summary": "clean build: (?P<files>\\d+) projects, (?P<failed>\\d+) failed"},
+      {"name": "typecheck", "run": ["npm", "run", "--silent", "typecheck", "--", "--diagnostics"], "share": 0.3, "limit_s": 900, "summary": "Files: +(?P<files>\\d+)"},
       {"name": "test-tiers", "run": ["npm", "run", "--silent", "test:tiers"], "share": 0.2, "limit_s": 900, "summary": "test tiers: unit \\d+, integration \\d+, e2e \\d+, live \\d+; total \\d+ .*"},
-      {"name": "node-segment-rules", "run": ["node", "scripts/check_node_segment_rules.mjs"], "share": 0.1, "limit_s": 300}
+      {"name": "node-segment-rules", "run": ["node", "scripts/check_node_segment_rules.mjs"], "share": 0.1, "limit_s": 300, "summary": "v\\S+ regexes true true cases (?P<files>\\d+)/\\d+ mismatches (?P<failed>\\d+)"}
     ],
     [
       {"name": "governance", "run": ["python3", "scripts/run_battery.py", "-j", "{workers}"], "share": 1.0, "limit_s": 1800, "summary": "battery: \\d+ ok, (?P<failed>\\d+) failed, \\d+ commands .*"}
@@ -15,7 +15,8 @@
       {"name": "unit", "run": ["node", "scripts/agentic_ci/run_tests.mjs", "unit"], "share": 0.35, "limit_s": 2400, "tests": true},
       {"name": "integration", "run": ["node", "scripts/agentic_ci/run_tests.mjs", "integration"], "share": 0.35, "limit_s": 2400, "tests": true},
       {"name": "integration-nested", "run": ["node", "scripts/agentic_ci/run_tests.mjs", "integration-nested"], "share": 0.2, "limit_s": 2400, "tests": true, "sandbox": false, "reason": "these tests start bubblewrap themselves, and the host refuses a sandbox inside the gate's own"},
-      {"name": "tmpdir-guard", "run": ["node", "scripts/check_unit_tmpdir.mjs", "--selftest"], "share": 0.1, "limit_s": 900},
+      {"name": "tmpdir-guard", "run": ["node", "scripts/check_unit_tmpdir.mjs", "--selftest"], "share": 0.1, "limit_s": 900, "summary": "tmpdir-selftest \\{\"cases\":(?P<files>\\d+),.*\"status\":\"pass\"\\}"},
+      {"name": "gate-selftest", "run": ["python3", "-B", "scripts/agentic_ci/selftest.py"], "share": 0.2, "limit_s": 900, "summary": "gate selftest: (?P<files>\\d+) tests, (?P<failed>\\d+) failed", "sandbox": false, "reason": "these tests run the real gate, which starts its own sandbox"},
       {"name": "browser", "run": ["node", "scripts/agentic_ci/run_tests.mjs", "browser"], "share": 0.3, "limit_s": 2400, "tests": true, "sandbox": false, "reason": "Chrome starts its own sandbox, which the host refuses inside the gate's own"},
       {"name": "system", "run": ["node", "scripts/agentic_ci/run_tests.mjs", "system"], "share": 0.2, "limit_s": 2400, "tests": true, "env": {"SYZYGY_FRESH_CLONE": "1"}}
     ]

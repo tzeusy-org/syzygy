@@ -41,10 +41,15 @@ directory or environment.
 - It refuses a dirty worktree, untracked files included, and a tree that
   holds a submodule.
 - The gate's own code and its list of checks come from the judged commit.
+- After each phase it compares the snapshot with the commit. A check that
+  changed a tracked file or left a new one fails the commit.
+- `land` judges with only the tags the remote also has.
 - Dependencies install offline. Each archive must match the lockfile's
-  hash, and a missing or corrupt archive stops the gate.
-- The toolchain is pinned in `scripts/agentic_ci/host-tools.json`. A
-  different version stops the gate, which never downloads one.
+  hash, and a missing or corrupt archive stops the gate. A lockfile that
+  disagrees with a `package.json` fails the commit.
+- `scripts/agentic_ci/host-tools.json` names every host program: Node at one
+  exact version, the others within a tested range. A version outside it stops
+  the gate, which never downloads one.
 - Checks run with no network and an empty home. A check that needs its own
   nested sandbox (Chrome, bubblewrap) runs outside the gate's sandbox, with
   the same clean environment, and `checks.json` states why.
@@ -57,9 +62,13 @@ A check passes when its exit status is 0 **and** its one summary line agrees.
   or skips a test that `checks.json` does not name with a reason.
 - A passing gate writes a marker for the commit's tree. A failing gate writes
   none. `land` requires both the exit status and the marker.
+- A failure is remembered. If the same tree later passes with the same tools,
+  the gate reports `FLAKY` and still fails it.
 - Exit 1 means the commit failed. Exit 2 means the host could not judge it,
-  which is never reported as a failure of the commit or as a pass.
-- Retries, quarantine and muting do not exist in the gate (CC-TEST-4).
+  which is never reported as a failure of the commit or as a pass. A check the
+  host killed counts as exit 2.
+- Retries, quarantine and muting do not exist in the gate (CC-TEST-4). The
+  linter refuses them, and any test-named file that no runner reads.
 - Wall-clock time is reported, never asserted. Time limits only stop hangs.
 
 ## CC-LAND-4 — Landing puts one judged commit on top of `main`
@@ -73,8 +82,10 @@ commit, gates that commit and pushes it as a plain fast-forward.
 - Landings from one clone queue on a lock.
 - If `main` moves during the gate, `land` starts again from the new tip, at
   most five times. A push refused while `main` stood still is an error.
+- The remote's `main` decides whether the push arrived, not the push's exit
+  status.
 - The local branch moves to the landed commit only after the push succeeds,
-  and only if it gained no commits meanwhile.
+  and only if it gained no commits meanwhile and no local file is in the way.
 - A branch must not cite its own commit hashes, because the squash replaces
   them. An adoption row names its commit as `This commit (<subject>)`.
 
@@ -83,11 +94,12 @@ commit, gates that commit and pushes it as a plain fast-forward.
 The branch tip carries `Review: none — <reason>` or
 `Review: <N> round(s) — <summary>`.
 
-- `Review: none` is refused when the change touches the gate, the landing
-  tool, the test runner or its configuration, or when it deletes or moves a
-  test file.
+- `Review: none` is refused when the change touches anything under `scripts/`,
+  a workflow, the lockfile, a `package.json`, or a test-runner or compiler
+  configuration, or when it deletes or moves a test file.
 - A change that adds a requirement carries `Scope-Review:`. A change that
-  removes one carries `Removes-Requirements:` naming every removed identifier.
+  removes one carries `Removes-Requirements:` naming every removed
+  requirement by identifier, or by title when it has none.
 - The trailer records that a review happened. CC-REV-1 and CC-REV-4 still say
   who reviews what, and a review still blocks nothing by its verdict.
 
@@ -104,6 +116,8 @@ A failing `main`, a flaky test or an escaped defect outranks other work.
 
 A scheduled run judges the head of `main` from its own clone with no caches.
 
-- It reports a head that does not descend from the last one it saw.
-- A failure of the repository opens an issue. A failure of the host is
-  retried later and opens none.
+- It reports a head that does not descend from the last one it judged.
+- It reports a commit `land` would not have pushed: one with several parents,
+  or without the trailers of CC-LAND-5.
+- A failure of the repository opens a `red-main` issue. A failure of the host
+  is retried later. The third in a row opens a `watch-blind` issue.

@@ -9,8 +9,8 @@
     "apps/*"
   ],
   "scripts": {
-    "gate": "python3 -B scripts/agentic_ci/gate.py",
-    "land": "python3 -B scripts/agentic_ci/land.py",
+    "gate": "python3 -I -B scripts/agentic_ci/gate.py",
+    "land": "python3 -I -B scripts/agentic_ci/land.py",
     "test:affected": "node scripts/agentic_ci/test_affected.mjs",
     "test": "node scripts/check_unit_tmpdir.mjs",
     "test:integration": "node scripts/check_unit_tmpdir.mjs --selftest && vitest run --project integration",

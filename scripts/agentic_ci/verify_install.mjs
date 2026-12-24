@@ -28,7 +28,7 @@ const unusable = (entry) => {
 };
 
 // npm drops a package's own optional dependencies with it, so a gap below an unusable package is explained too.
-const external = Object.entries(locked).filter(([path, entry]) => path.startsWith('node_modules/') && entry.link !== true);
+const external = Object.entries(locked).filter(([path, entry]) => path.includes('node_modules/') && entry.link !== true);
 const missing = external.filter(([path]) => !onDisk(path));
 const unexplained = missing.filter(([, entry]) => !(entry.optional === true && unusable(entry)));
 const changed = external.filter(([path, entry]) => onDisk(path) && recorded[path]?.integrity !== entry.integrity);

@@ -275,7 +275,7 @@ class StdlibBoundaryTest(unittest.TestCase):
             (
                 "scripts/agentic_ci",
                 sorted((SCRIPTS_DIR / "agentic_ci").glob("*.py")),
-                ["common.py", "gate.py", "land.py", "lint.py", "watch.py"],
+                ["common.py", "gate.py", "land.py", "lint.py", "selftest.py", "watch.py"],
                 self._allowed(ci_modules),
             ),
             (

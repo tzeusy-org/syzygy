@@ -28,15 +28,14 @@ ATTEMPTS = 5
 BASE_REF = "refs/agentic-ci/landing"
 
 # A change to any of these decides what later changes must pass, so it is never landed unreviewed.
-HIGH_RISK = (
-    "scripts/agentic_ci/", "scripts/governance_checks/", "scripts/syzygy_gov/battery.py", "scripts/battery.json",
-    "scripts/run_battery.py", "scripts/check_governance.py", "scripts/check_unit_tmpdir", "scripts/check_test_tiers.mjs",
-    "scripts/check_node_segment_rules.mjs", "scripts/clean_build.mjs", "vitest.", "package.json", "tsconfig",
-    "packages/cap1-system/vitest.config.ts", ".github/workflows/",
+HIGH_RISK = re.compile(
+    r"scripts/|\.github/workflows/|package-lock\.json$|ci-selection\.ts$|read-census-canaries\.ts$"
+    r"|(?:.*/)?(?:package\.json|\.npmrc|tsconfig[^/]*\.json|vitest[^/]*\.(?:ts|mts|js|mjs))$"
 )
 TEST_FILE = re.compile(r"(?:\.test\.ts|(?:^|/)test_[^/]*\.py)$")
 SPEC_FILE = re.compile(r"^openspec/(?:specs|changes/(?!archive/)[^/]+)/.*spec\.md$")
-REQUIREMENT = re.compile(r"^#{2,4} Requirement: *([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-REQ-\d+[a-z]?|REQ-[a-z0-9-]+-\d+)\b", re.M)
+REQUIREMENT = re.compile(r"^#{2,4} Requirement: *(\S.*?) *$", re.M)
+IDENTIFIER = re.compile(r"(?:[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-REQ-\d+[a-z]?|REQ-[a-z0-9-]+-\d+)\b")
 REVIEW = re.compile(r"none — \S.*|[1-9]\d* rounds? — \S.*|[1-9]\d* round\(s\) — \S.*")
 
 
@@ -55,12 +54,14 @@ def trailers(repo: Repo, message: str) -> dict[str, list[str]]:
 
 
 def requirements(repo: Repo, commit: str) -> set[str]:
-    """Every requirement identifier the commit's live specifications define."""
+    """Every requirement the commit's live specifications define: its identifier, or its title when it has none."""
     names = repo.git("ls-tree", "-r", "-z", "--name-only", "--full-tree", commit, "--", "openspec/").stdout
     found: set[str] = set()
     for path in names.decode("utf-8", "replace").split("\0"):
         if SPEC_FILE.match(path):
-            found |= set(REQUIREMENT.findall(repo.git("cat-file", "blob", f"{commit}:{path}").stdout.decode("utf-8", "replace")))
+            for title in REQUIREMENT.findall(repo.git("cat-file", "blob", f"{commit}:{path}").stdout.decode("utf-8", "replace")):
+                identifier = IDENTIFIER.match(title)
+                found.add(identifier.group(0) if identifier else title)
     return found
 
 
@@ -82,7 +83,7 @@ def check_trailers(repo: Repo, message: str, base: str, tip: str) -> None:
         )
     elif reviews[0].startswith("none"):
         changed = changes(repo, base, tip)
-        risky = sorted(path for _, path in changed if path.startswith(HIGH_RISK))
+        risky = sorted(path for _, path in changed if HIGH_RISK.match(path))
         gone = sorted(path for status, path in changed if status == "D" and TEST_FILE.search(path))
         if risky:
             problems.append(f"`Review: none` is not allowed when the gate, landing, runner or its configuration changes: {', '.join(risky[:5])}")
@@ -91,13 +92,14 @@ def check_trailers(repo: Repo, message: str, base: str, tip: str) -> None:
     before, after = requirements(repo, base), requirements(repo, tip)
     if after - before and not any(found.get("scope-review", [])):
         problems.append(f"new requirements need a `Scope-Review:` trailer: {', '.join(sorted(after - before))}")
-    named = set(re.split(r"[,\s]+", " ".join(found.get("removes-requirements", [])))) - {""}
-    if named != before - after:
-        unnamed, wrong = sorted((before - after) - named), sorted(named - (before - after))
-        if unnamed:
-            problems.append(f"removed requirements missing from `Removes-Requirements:` (is the branch built on an old specification?): {', '.join(unnamed)}")
-        if wrong:
-            problems.append(f"`Removes-Requirements:` names requirements this change does not remove: {', '.join(wrong)}")
+    named = " ".join(found.get("removes-requirements", []))
+    gone_for_good = before - after
+    unnamed = sorted(name for name in gone_for_good if name not in (IDENTIFIER.findall(named) if IDENTIFIER.fullmatch(name) else named))
+    wrong = sorted(set(IDENTIFIER.findall(named)) - gone_for_good)
+    if unnamed:
+        problems.append(f"removed requirements missing from `Removes-Requirements:` (is the branch built on an old specification?): {', '.join(unnamed)}")
+    if wrong or (named and not gone_for_good):
+        problems.append(f"`Removes-Requirements:` names requirements this change does not remove: {', '.join(wrong) or named}")
     if problems:
         raise RepositoryFailure("\n  ".join(["the tip commit's message is not ready to land:", *problems]))
 
@@ -154,13 +156,30 @@ def build_candidate(repo: Repo, base: str, tip: str) -> str:
 # ------------------------------------------------------------------ gate and push
 
 
+def published_tags(repo: Repo) -> dict[str, str]:
+    """The local tags the remote also has. A check must not pass thanks to a tag nobody else can see."""
+    listed = repo.git("ls-remote", "--tags", "--refs", REMOTE, check=False)
+    if listed.returncode != 0:
+        raise HostFailure(f"could not list the tags of {REMOTE}: {listed.stderr.decode('utf-8', 'replace').strip()}")
+    remote = {name.removeprefix("refs/tags/"): oid for oid, name in (line.split("\t", 1) for line in listed.stdout.decode().splitlines())}
+    local = common.local_tags(repo)
+    hidden = sorted(name for name, oid in local.items() if remote.get(name) != oid)
+    if hidden:
+        say(f"land: judging without {len(hidden)} tag(s) {REMOTE} does not have as they are here: {', '.join(hidden[:5])}")
+    return {name: oid for name, oid in local.items() if name not in hidden}
+
+
 def run_gate(repo: Repo, commit: str) -> None:
     """Run the gate the commit itself carries, and require its exit status and its marker."""
     tree = repo.tree(commit)
     with tempfile.TemporaryDirectory(prefix="land-gate-") as directory:
         package = common.extract_package(repo, commit, pathlib.Path(directory))
-        command = [sys.executable, "-B", str(package / "gate.py"), commit]
+        tags = pathlib.Path(directory, "tags.json")
+        tags.write_text(json.dumps(published_tags(repo)), encoding="utf-8")
+        command = [sys.executable, "-I", "-B", str(package / "gate.py"), "--tags", str(tags), commit]
         status = subprocess.run(command, cwd=repo.root, env=common.caller_git_env(), check=False).returncode
+    if status == 130:
+        raise KeyboardInterrupt
     if status == EXIT_HOST:
         raise HostFailure("the gate could not judge this commit on this host; nothing was pushed")
     if status != EXIT_PASS:
@@ -169,25 +188,43 @@ def run_gate(repo: Repo, commit: str) -> None:
         raise RepositoryFailure(f"the gate exited 0 but left no pass marker for tree {tree[:12]}; nothing was pushed")
 
 
+def contains(repo: Repo, tip: str, commit: str) -> bool:
+    return repo.git("merge-base", "--is-ancestor", commit, tip, check=False).returncode == 0
+
+
 def push(repo: Repo, commit: str, base: str) -> bool:
-    """Push the judged commit as a fast-forward. False when main moved first; an error when it did not."""
-    done = repo.git("push", "--quiet", "--no-verify", REMOTE, f"{commit}:refs/heads/{LANDING}", check=False)
-    if done.returncode == 0:
+    """Push the judged commit as a fast-forward, and let the remote's own main say whether it arrived.
+
+    True when it is on main, False when main moved first, an error otherwise. A push can arrive
+    although its answer was lost, and can go elsewhere although it reported success.
+    """
+    done = repo.git("push", "--quiet", "--no-verify", "--no-follow-tags", REMOTE, f"{commit}:refs/heads/{LANDING}", check=False)
+    seen = fetch_landing(repo)
+    if contains(repo, seen, commit):
         return True
-    if fetch_landing(repo) != base:
+    if done.returncode == 0:
+        raise RepositoryFailure(f"the push succeeded, but {commit} is not on {LANDING} of {REMOTE}; does {REMOTE} push to another repository?")
+    if seen != base:
         return False
     raise RepositoryFailure(f"{REMOTE} refused the push although {LANDING} did not move:\n{done.stderr.decode('utf-8', 'replace').strip()}")
 
 
 def advance_branch(repo: Repo, branch: str, tip: str, landed: str) -> None:
-    """Move the local branch to the landed commit, unless work was added while the gate ran."""
-    current = repo.text("symbolic-ref", "--quiet", "HEAD")
-    head = repo.commit("HEAD")
-    if current == branch and head == tip and not repo.dirt():
-        repo.git("reset", "--quiet", "--keep", landed)
-        return
-    say(f"{branch.removeprefix('refs/heads/')} changed while landing, so it was left alone. To carry the new work onto {LANDING}:")
-    say(f"  git rebase --onto {landed} {tip} {branch.removeprefix('refs/heads/')}")
+    """Move the local branch to the landed commit, unless that could touch work git does not hold."""
+    name = branch.removeprefix("refs/heads/")
+    in_the_way = [path for status, path in changes(repo, tip, landed) if status == "A" and os.path.lexists(repo.root / path)]
+    current = repo.git("symbolic-ref", "--quiet", "HEAD", check=False).stdout.decode().strip()
+    if in_the_way:
+        reason = f"{in_the_way[0]} exists here untracked and {LANDING} now has it"
+    elif current != branch or repo.commit("HEAD") != tip or repo.dirt():
+        reason = "it changed while landing"
+    else:
+        moved = repo.git("reset", "--quiet", "--keep", landed, check=False)
+        if moved.returncode == 0:
+            return
+        reason = moved.stderr.decode("utf-8", "replace").strip()
+    say(f"The landing is done, but {name} was left alone: {reason}. To carry it onto {LANDING}:")
+    say(f"  git rebase --onto {landed} {tip} {name}")
 
 
 def main(argv: list[str]) -> int:
@@ -220,8 +257,11 @@ def main(argv: list[str]) -> int:
                 say(f"DRY RUN: {candidate} passed and was not pushed")
                 return EXIT_PASS
             if push(repo, candidate, base):
-                advance_branch(repo, head, tip, candidate)
                 say(f"LANDED {candidate} on {LANDING} (waited {waited:.0f} s for the lock, gated for {gated:.0f} s)")
+                try:
+                    advance_branch(repo, head, tip, candidate)
+                except (HostFailure, RepositoryFailure) as problem:
+                    say(f"The landing is done, but the local branch could not be moved: {problem}")
                 return EXIT_PASS
             say(f"{LANDING} moved during the gate; starting again from its new tip")
     raise RepositoryFailure(f"{LANDING} moved during each of {ATTEMPTS} attempts; nothing was pushed")

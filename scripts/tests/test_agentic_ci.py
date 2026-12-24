@@ -29,6 +29,7 @@ sys.path.insert(0, str(PACKAGE))
 import common  # noqa: E402
 import gate  # noqa: E402
 import land  # noqa: E402
+import lint  # noqa: E402
 import watch  # noqa: E402
 
 GIT_ENV = {
@@ -47,6 +48,9 @@ common = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-d
 tree = git("rev-parse", commit + "^{tree}")
 with open(common / "judged.log", "a") as log:
     log.write(commit + "\\n")
+(common / "arguments.json").write_text(json.dumps(sys.argv[1:-1]))
+if "--tags" in sys.argv:
+    (common / "tags-given.json").write_text(pathlib.Path(sys.argv[sys.argv.index("--tags") + 1]).read_text())
 names = git("ls-tree", "--name-only", commit).split()
 hook = common / "during-gate"
 if hook.exists():
@@ -202,6 +206,42 @@ class LandTrailers(Fixture):
         self.commit("move it", "Review: none — a move")
         self.refused("src/a.test.ts")
 
+    def test_every_script_the_gate_runs_needs_a_review(self) -> None:
+        manifest = json.loads((PACKAGE / "checks.json").read_text(encoding="utf-8"))
+        named = {part for phase in manifest["phases"] for check in phase for part in check["run"] if "/" in part}
+        self.assertGreater(len(named), 3)
+        for path in (
+            *named, "ci-selection.ts", "read-census-canaries.ts", "package-lock.json", "package.json", "packages/a/tsconfig.json", "vitest.tiers.ts",
+            "packages/cap1-system/vitest.config.ts", "scripts/check_read_census.mjs", ".github/workflows/watch-main.yml",
+        ):
+            self.assertTrue(land.HIGH_RISK.match(path), path)
+        for path in ("docs/scripts/x.md", "apps/a/src/package.json.ts", "README.md"):
+            self.assertFalse(land.HIGH_RISK.match(path), path)
+
+    def test_a_requirement_without_an_identifier_counts_by_its_title(self) -> None:
+        spec = "openspec/changes/x/specs/y/spec.md"
+        self.change({spec: "### Requirement: Later work stays visible\n"})
+        self.refused("Scope-Review", "Later work stays visible")
+        self.git(self.clone, "commit", "--quiet", "--amend", "-m", "add", "-m", f"{REVIEWED}\nScope-Review: checked")
+        self.assertEqual(self.land()[0], 0)
+        self.change({spec: "\n"})
+        self.refused("Removes-Requirements", "Later work stays visible")
+        self.git(self.clone, "commit", "--quiet", "--amend", "-m", "drop", "-m", f"{REVIEWED}\nRemoves-Requirements: Later work stays visible")
+        self.assertEqual(self.land()[0], 0)
+
+    def test_trailers_are_checked_again_on_the_integrated_commit(self) -> None:
+        # The branch removes what main adds only after the branch was made: visible on the candidate alone.
+        with mock.patch.object(land, "run_gate"), mock.patch.object(land, "push", return_value=True), contextlib.chdir(self.clone):
+            self.change({"b.txt": "b\n"})
+            seen: list[tuple[str, str]] = []
+            with mock.patch.object(land, "check_trailers", side_effect=lambda _r, _m, base, tip: seen.append((base, tip))):
+                elsewhere = self.move_main({"c.txt": "c\n"})
+                with contextlib.redirect_stdout(io.StringIO()):
+                    land.main([])
+        self.assertEqual(len(seen), 2)
+        self.assertEqual(seen[1][0], elsewhere)
+        self.assertEqual(self.git(self.clone, "rev-parse", f"{seen[1][1]}^"), elsewhere)
+
     def test_requirements_added_and_removed_must_be_declared(self) -> None:
         spec = "openspec/specs/x/spec.md"
         self.change({spec: "### Requirement: XX-REQ-001 one\n### Requirement: XX-REQ-002 two\n"})
@@ -292,6 +332,56 @@ class LandRoute(Fixture):
         self.refused("refused the push although main did not move", "no thanks")
         self.assertEqual(len(self.judged()), 1)
 
+    def test_a_push_whose_answer_was_lost_still_counts_as_landed(self) -> None:
+        self.change({"b.txt": "b\n"})
+        real = common.run_git
+
+        def cut_off(cwd, *args, **kwargs):  # type: ignore[no-untyped-def]
+            done = real(cwd, *args, **kwargs)
+            return subprocess.CompletedProcess(done.args, 128, b"", b"connection reset") if args[0] == "push" else done
+
+        with mock.patch.object(common, "run_git", cut_off), contextlib.chdir(self.clone), contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(land.main([]), 0)
+        self.assertIn(f"LANDED {self.landed()}", output.getvalue())
+        self.assertEqual(len(self.judged()), 1)
+
+    def test_a_push_that_went_to_another_repository_is_an_error(self) -> None:
+        fork = self.base / "fork.git"
+        self.git(self.base, "clone", "--quiet", "--bare", str(self.remote), str(fork))
+        self.change({"b.txt": "b\n"})
+        self.git(self.clone, "config", "remote.origin.pushurl", str(fork))
+        self.refused("is not on main of origin")
+
+    def test_only_the_commit_is_pushed_and_only_published_tags_are_judged(self) -> None:
+        self.git(self.clone, "tag", "published", "main")
+        self.git(self.clone, "push", "--quiet", "origin", "published")
+        self.change({"b.txt": "b\n"})
+        self.git(self.clone, "tag", "-a", "private", "-m", "x", "main")
+        self.git(self.clone, "config", "push.followTags", "true")
+        status, output = self.land()
+        self.assertEqual(status, 0, output)
+        self.assertIn("private", output)
+        self.assertEqual(self.git(self.remote, "tag"), "published")
+        self.assertEqual(list(json.loads((self.clone / ".git/tags-given.json").read_text(encoding="utf-8"))), ["published"])
+
+    def test_a_branch_that_cannot_move_does_not_hide_the_landing(self) -> None:
+        tip = self.change({"b.txt": "b\n"})
+        (self.clone / ".git/during-gate").write_text(f"open({str(self.clone / '.git/index.lock')!r}, 'w').close()\n", encoding="utf-8")
+        status, output = self.land()
+        self.assertEqual(status, 0, output)
+        self.assertIn(f"LANDED {self.landed()}", output)
+        self.assertEqual(self.git(self.clone, "rev-parse", "HEAD"), tip)
+
+    def test_an_ignored_file_that_main_now_tracks_is_not_overwritten(self) -> None:
+        self.write({".git/info/exclude": "local.txt\n", "local.txt": "mine\n"})
+        tip = self.change({"b.txt": "b\n"})
+        self.move_main({"local.txt": "theirs\n"})
+        status, output = self.land()
+        self.assertEqual(status, 0, output)
+        self.assertIn("local.txt exists here untracked", output)
+        self.assertEqual((self.clone / "local.txt").read_text(encoding="utf-8"), "mine\n")
+        self.assertEqual(self.git(self.clone, "rev-parse", "HEAD"), tip)
+
     def test_work_added_during_the_gate_is_kept(self) -> None:
         tip = self.change({"b.txt": "b\n"})
         hook = self.clone / ".git/during-gate"
@@ -353,6 +443,56 @@ class Watch(Fixture):
             self.assertEqual(self.watch(*last)[::2], (0, None), last)
         self.assertEqual(set(self.judged()), {head})
 
+    def test_judges_cold(self) -> None:
+        self.change({"b.txt": "b\n"})
+        self.assertEqual(self.watch()[0], 0)
+        self.assertIn("--no-reuse", json.loads((self.clone / ".git/arguments.json").read_text(encoding="utf-8")))
+
+    def test_a_gate_that_leaves_no_marker_is_reported_even_beside_an_old_pass(self) -> None:
+        head = self.change({"NOOP": "x"})
+        common.write_atomically(common.marker_path(common.Repo(self.clone), self.git(self.clone, "rev-parse", f"{head}^{{tree}}")), json.dumps(
+            {"verdict": "pass", "tree": self.git(self.clone, "rev-parse", f"{head}^{{tree}}")}))
+        status, _, report = self.watch()
+        self.assertEqual(status, 1)
+        self.assertIn("left no pass marker", report or "")
+
+    def test_a_head_without_a_gate_is_reported(self) -> None:
+        self.git(self.clone, "rm", "--quiet", "-r", "scripts")
+        self.commit("remove it", REVIEWED)
+        status, _, report = self.watch()
+        self.assertEqual(status, 1)
+        self.assertIn("it has no gate to run", report or "")
+
+    def test_reports_commits_that_land_would_not_have_pushed(self) -> None:
+        base = self.landed()
+        good = self.change({"b.txt": "b\n"})
+        self.assertEqual(self.watch("--last-seen", base)[0], 0)
+        bare = self.commit("no trailer at all") if self.write({"c.txt": "c\n"}) is None else ""
+        self.git(self.clone, "checkout", "--quiet", "-b", "side", good)
+        self.change({"d.txt": "d\n"})
+        self.git(self.clone, "checkout", "--quiet", "work")
+        self.git(self.clone, "merge", "--quiet", "--no-ff", "-m", "merge", "-m", REVIEWED, "side")
+        merge = self.git(self.clone, "rev-parse", "HEAD")
+        status, _, report = self.watch("--last-seen", good)
+        self.assertEqual(status, 1)
+        self.assertIn(f"`{bare}` went around `land`", report or "")
+        self.assertIn(f"`{merge}` has 2 parents", report or "")
+
+    def test_commits_of_the_earlier_route_are_not_reported(self) -> None:
+        old = self.change({watch.EARLIER_ROUTE: "x\n"})
+        self.write({"b.txt": "b\n"})
+        self.commit("by pull request")
+        self.git(self.clone, "rm", "--quiet", watch.EARLIER_ROUTE)
+        self.commit("the cutover")
+        self.assertEqual(self.watch("--last-seen", old)[::2], (0, None))
+        self.write({"c.txt": "c\n"})
+        self.commit("around land")
+        self.assertEqual(self.watch("--last-seen", old)[0], 1)
+
+    def test_a_long_log_still_fits_an_issue(self) -> None:
+        self.change({"scripts/agentic_ci/gate.py": "import sys\nprint('x' * 200000)\nsys.exit(1)\n"})
+        self.assertLess(len(self.watch()[2] or ""), 60_000)
+
     def test_reports_a_failing_gate(self) -> None:
         head = self.change({"FAIL": "x"})
         status, _, report = self.watch()
@@ -398,7 +538,7 @@ class GateSnapshot(Fixture):
         self.git(self.clone, "replace", commit, self.git(self.clone, "rev-parse", "main"))
         self.write({"untracked.txt": "x\n"})
         target = self.base / "snapshot"
-        gate.make_snapshot(common.Repo(self.clone), commit, target)
+        gate.make_snapshot(common.Repo(self.clone), commit, target, {"v1": self.landed()})
         self.assertEqual((target / "b.txt").read_bytes(), b"b\n")
         self.assertFalse((target / "untracked.txt").exists())
         self.assertEqual(self.git(target, "for-each-ref", "--format=%(refname)"), "refs/tags/v1")
@@ -428,13 +568,12 @@ class GateSnapshot(Fixture):
         amended = self.git(self.clone, "commit-tree", tree, "-p", base, "-m", "other words")
         rebased = self.git(self.clone, "commit-tree", tree, "-p", tip, "-m", "change", "-m", REVIEWED)
         same = self.git(self.clone, "commit-tree", tree, "-p", base, "-m", "change", "-m", REVIEWED)
-        self.assertNotEqual(gate.pass_context(repo, tip, {}), gate.pass_context(repo, amended, {}))
-        self.assertNotEqual(gate.pass_context(repo, tip, {}), gate.pass_context(repo, rebased, {}))
-        self.assertEqual(gate.pass_context(repo, tip, {}), gate.pass_context(repo, same, {}))
-        before = gate.pass_context(repo, tip, {})
-        self.assertNotEqual(before, gate.pass_context(repo, tip, {"node": gate.Tool(self.base, "v")}))
-        self.git(self.clone, "tag", "v9")
-        self.assertNotEqual(before, gate.pass_context(repo, tip, {}))
+        before = gate.pass_context(repo, tip, {}, {})
+        self.assertNotEqual(before, gate.pass_context(repo, amended, {}, {}))
+        self.assertNotEqual(before, gate.pass_context(repo, rebased, {}, {}))
+        self.assertEqual(before, gate.pass_context(repo, same, {}, {}))
+        self.assertNotEqual(before, gate.pass_context(repo, tip, {"node": gate.Tool(self.base, "v")}, {}))
+        self.assertNotEqual(before, gate.pass_context(repo, tip, {}, {"v9": tip}))
 
     def test_a_marker_counts_only_for_its_own_tree(self) -> None:
         repo = common.Repo(self.clone)
@@ -506,9 +645,13 @@ class GateRules(unittest.TestCase):
     def test_every_exception_in_the_check_list_needs_a_reason(self) -> None:
         manifest = json.loads((PACKAGE / "checks.json").read_text(encoding="utf-8"))
         gate.validate_checks(manifest)
+        good = {"name": "x", "run": ["true"], "share": 1, "limit_s": 1, "summary": "x"}
+        gate.validate_checks({**manifest, "phases": [[good]]})
         for broken in (
-            {**manifest, "phases": [[{"name": "x", "sandbox": False}]]}, {**manifest, "phases": [[{"name": "x"}, {"name": "x"}]]},
-            {**manifest, "phases": []}, {**manifest, "allowed_skips": [{"test": "a > b"}]},
+            {**manifest, "phases": []}, {**manifest, "allowed_skips": [{"test": "a > b"}]}, {}, {**manifest, "phases": [[good, good]]},
+            *({**manifest, "phases": [[{**good, **change}]]} for change in (
+                {"sandbox": False}, {"summary": None}, {"run": []}, {"run": "x"}, {"share": 0}, {"limit_s": None}, {"name": "../x"},
+            )),
         ):
             with self.assertRaises(common.RepositoryFailure):
                 gate.validate_checks(broken)
@@ -519,6 +662,26 @@ class GateRules(unittest.TestCase):
             env = gate.check_env(run, False, self.base, 2, {"EXTRA": "1"})
         self.assertFalse({"SECRET", "NODE_OPTIONS", "CDPATH", "npm_config_registry"} & set(env))
         self.assertEqual((env["PATH"], env["HOME"], env["EXTRA"]), ("/n/bin:/usr/bin:/bin", str(self.base / "home"), "1"))
+
+
+class HiddenTests(unittest.TestCase):
+    """CC-LAND-3: a test cannot exist where no runner looks, and cannot be muted."""
+
+    def test_names_and_mutes(self) -> None:
+        for path, text in (
+            ("packages/a/src/two.spec.ts", ""), ("packages/a/src/three.test.tsx", ""), ("packages/a/src/five.test.mts", ""), ("packages/a/six.test.ts", ""),
+            ("packages/a/src/four.test.ts.disabled", ""), ("scripts/x_test.py", ""), ("scripts/tests/deep/test_a.py", "class A(unittest.TestCase):\n"),
+            ("scripts/tests/other.py", "class A(unittest.TestCase):\n"), ("packages/a/src/a.test.ts", "it('x', { retry: 3 }, f)"),
+            ("packages/a/src/a.test.ts", "it.fails('x', f)"), ("packages/a/src/a.test.ts", "test.concurrent.fails('x', f)"), ("vitest.config.ts", "test: { retry: 2 }"),
+            ("scripts/tests/test_a.py", "@unittest.skip\ndef x(): pass"), ("scripts/tests/test_a.py", "@unittest.expectedFailure\ndef x(): pass"),
+            ("scripts/tests/test_a.py", "self.skip" "Test('x')"),
+        ):
+            self.assertIsNotNone(lint.hidden_test(path, text), (path, text))
+        for path, text in (
+            ("packages/a/src/a.test.ts", "it('is idempotent on retry: a second call', f)"), ("scripts/tests/test_a.py", "class A(unittest.TestCase):\n"),
+            ("scripts/tests/support.py", "x = 1"), ("scripts/agentic_ci/run_tests.mjs", ""), ("scripts/check_spec.py", ""), ("docs/HOW-TO-SPEC.md", ""),
+        ):
+            self.assertIsNone(lint.hidden_test(path, text), (path, text))
 
 
 class TestRunnerVerdict(unittest.TestCase):
