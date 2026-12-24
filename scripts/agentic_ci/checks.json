@@ -21,5 +21,10 @@
     ]
   ],
   "nested_sandbox_tests": ["apps/syzygy/src/explain/session-runner.test.ts"],
-  "allowed_skips": []
+  "allowed_skips": [
+    {
+      "test": "apps/three-surface-poc/src/polaris-opening-index.browser.test.ts > opening index in a real browser (PWB-REQ-010, P-98) a captured /polaris page meets the oracle at both viewports",
+      "reason": "it measures a page an operator captured and named in SYZYGY_P98_PAGE; the other tests of this file check the same oracle on rendered fixtures"
+    }
+  ]
 }

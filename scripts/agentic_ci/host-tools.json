@@ -7,6 +7,6 @@
     "bash": {"find": ["/usr/bin/bash"], "probe": ["--version"], "version": "GNU bash, version 5\\..*"},
     "bwrap": {"find": ["/usr/bin/bwrap"], "probe": ["--version"], "version": "bubblewrap 0\\.(9|1[0-9])\\..*"},
     "strace": {"find": ["/usr/bin/strace"], "probe": ["--version"], "version": "strace -- version [6-9]\\..*"},
-    "chrome": {"find": ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium"], "probe": ["--version"], "version": "(Google Chrome|Chromium) 1[2-9][0-9]\\..*"}
+    "chrome": {"find": ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium"], "probe": ["--version"], "version": "(Google Chrome|Chromium) 1[5-9][0-9]\\..*"}
   }
 }

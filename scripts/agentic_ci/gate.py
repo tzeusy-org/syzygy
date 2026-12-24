@@ -169,7 +169,6 @@ class Run:
     """The directories and host facts one gate run shares between its checks."""
 
     snapshot: pathlib.Path
-    temp: pathlib.Path
     npm_cache: pathlib.Path
     home: pathlib.Path
     logs: pathlib.Path
@@ -295,8 +294,9 @@ def run_check(run: Run, check: dict) -> Outcome:
     name = check["name"]
     sandboxed = check.get("sandbox", True)
     workers = max(1, round(run.workers * check["share"]))
-    # A short path: tests make Unix sockets under it, and those paths hold at most 107 bytes.
-    temp = pathlib.Path(tempfile.mkdtemp(prefix="t", dir=run.temp))
+    # Sandboxed, this directory appears as /tmp, so it can live on disk. Outside the sandbox it must be short, because Unix socket
+    # paths hold at most 107 bytes, and under /tmp itself, because the session launcher hides /var from the tool it starts.
+    temp = pathlib.Path(tempfile.mkdtemp(prefix="g", dir="/var/tmp" if sandboxed else "/tmp"))
     argv = [part.replace("{workers}", str(workers)) for part in check["run"]]
     env = check_env(run, sandboxed, temp, workers, check.get("env", {}))
     command = sandbox_command(run, temp, env, argv) if sandboxed else argv
@@ -431,9 +431,8 @@ def judge(repo: Repo, commit: str, reuse: bool) -> int:
     logs = repo.store / "logs" / f"{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{commit[:12]}-{os.getpid()}"
     logs.mkdir(parents=True)
     work = pathlib.Path(tempfile.mkdtemp(prefix="run-", dir=root))
-    temp = pathlib.Path(tempfile.mkdtemp(prefix="sg", dir="/var/tmp"))
     try:
-        run = Run(work / "snapshot", temp, work / "npm-cache", work / "home", logs, tools, processor_budget())
+        run = Run(work / "snapshot", work / "npm-cache", work / "home", logs, tools, processor_budget())
         run.npm_cache.mkdir()
         run.home.mkdir()
         make_snapshot(repo, commit, run.snapshot)
@@ -462,7 +461,6 @@ def judge(repo: Repo, commit: str, reuse: bool) -> int:
         return EXIT_PASS
     finally:
         shutil.rmtree(work, ignore_errors=True)
-        shutil.rmtree(temp, ignore_errors=True)
 
 
 def main(argv: list[str]) -> int:

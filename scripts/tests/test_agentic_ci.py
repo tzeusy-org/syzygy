@@ -514,7 +514,7 @@ class GateRules(unittest.TestCase):
                 gate.validate_checks(broken)
 
     def test_nothing_of_the_callers_environment_reaches_a_check(self) -> None:
-        run = gate.Run(self.base, self.base, self.base, self.base / "home", self.base, {"node": gate.Tool(pathlib.Path("/n/bin/node"), "v")}, 4)
+        run = gate.Run(self.base, self.base, self.base / "home", self.base, {"node": gate.Tool(pathlib.Path("/n/bin/node"), "v")}, 4)
         with mock.patch.dict(os.environ, {"SECRET": "x", "NODE_OPTIONS": "--bad", "CDPATH": "/", "npm_config_registry": "x"}):
             env = gate.check_env(run, False, self.base, 2, {"EXTRA": "1"})
         self.assertFalse({"SECRET", "NODE_OPTIONS", "CDPATH", "npm_config_registry"} & set(env))
