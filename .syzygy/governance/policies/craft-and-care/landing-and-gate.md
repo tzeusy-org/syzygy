@@ -1,3 +1,5 @@
+> **In force** — adopted by an agent under VIS-4 on the owner's decision of 2026-12-25 to land locally without a required GitHub check. **This directory (`.syzygy/governance/policies/craft-and-care/`) is the canonical home of these policies.**
+
 # Landing and gate
 
 How a change reaches `main`: one local gate judges the exact commit, one

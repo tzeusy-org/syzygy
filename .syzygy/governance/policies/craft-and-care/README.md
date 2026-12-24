@@ -124,6 +124,8 @@ Read in this order.
 8. [agent-provenance-and-execution-evidence.md](agent-provenance-and-execution-evidence.md)
    — structured run summaries, retention bounds, report facts vs gate facts,
    cost evidence.
+9. [landing-and-gate.md](landing-and-gate.md) — the local gate, the one landing
+   route to `main`, review trailers and the post-landing watch.
 
 ## Scope boundary
 
