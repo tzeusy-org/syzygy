@@ -32,7 +32,8 @@ It defines the stages, who writes which file, and the rules for everyone.
    answer, go on and say so on every page. Write `<out>/data/capture.json`.
 3. Write the page shell and stylesheet in `<out>/assets/`: an HTML skeleton the
    specialists copy, with the header, navigation and label key, and styles for
-   an entity, a label, a link list, a table and a figure. If a design skill is
+   an entity, a label, a link list, a table and a figure, using the contract's
+   markup. If a design skill is
    available, use it. Doing this first is what makes three separately written
    pages look like one product.
 
@@ -65,6 +66,8 @@ facts yourself.
 
 Write the front page from the data files:
 
+- its own headline: the gap with the largest share of its total, and what that
+  gap is about;
 - the three headlines, each leading to its page;
 - the four gap counts from the contract, each with its total and the items
   behind it;
@@ -106,8 +109,8 @@ two pages as "Not generated". Links and gaps that depend on them are Unknown.
 
 ## Hand over
 
-Give the path of `index.html`, the three headlines, the largest gap, and what
-could not be read. Say which checks ran and which did not.
+Give the path of `index.html`, the three headlines, the front page's gap, and
+what could not be read. Say which checks ran and which did not.
 
 ## Still to define
 

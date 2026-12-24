@@ -42,22 +42,40 @@ others, and record the rule and the total under `coverage`.
 
 | Fact | Meaning |
 |---|---|
-| `state` | `proposed`, `planned`, `ready`, `active`, `blocked`, `deferred`, `review`, `closed` or `unknown` |
+| `state` | One of the states below, or `unknown` |
 | `trackerState` | The tracker's own word |
+| `reason` | Why the work exists, in one sentence from the item |
+| `waitsOn` | A person, decision or event outside the tracker that it waits for, if the source names one |
 | `opened`, `changed`, `closed` | Dates the source gives |
-| `inRevision` | Whether the pinned revision contains its changes: `yes`, `no`, `none yet` or `unknown` |
+| `inRevision` | `yes` if its merged commits are ancestors of the pinned revision, `no` if they are not, `none yet` if it has no merged change, `unknown` if the item names no commit or pull request |
 | `cost` | Only from a usage or time record, otherwise `unknown` |
 | `verified` | Evidence that the result met its goal, otherwise `unknown` |
+
+| State | Use when |
+|---|---|
+| `proposed` | Nobody has accepted it as work |
+| `planned` | Accepted, but something it needs is undecided or not started |
+| `ready` | Accepted, and nothing recorded stands in its way |
+| `active` | Someone has taken it |
+| `blocked` | The tracker says so, or an item it requires is open |
+| `review` | The change exists and waits for review or merge |
+| `deferred` | Put off on purpose |
+| `closed` | The tracker counts it as closed, for any reason |
 
 Relation inside Trajectory: `requires`, from an item to one it waits for. Take
 it from recorded links. Do not infer it from order or dates.
 
 ## Link stage
 
-- `serves`, to a goal: `observed` if the item names the goal, otherwise
-  `inferred` with its reason.
+- `serves`, to a goal: the item, once finished, would bring the goal closer.
+  Merely respecting a goal does not count. `observed` if the item says it is for
+  that goal, otherwise `inferred`. Skip `purpose`, `limit` and retired goals.
 - `touches`, to a part: `observed` if a commit or pull request for the item
   changed files there, `inferred` if the item only describes it.
+- Take each `why` from the item itself. One sentence reused for every item under
+  a goal is not a reason.
+- For closed items, write only `observed` links. That keeps history from
+  burying the work ahead.
 
 ## Page stage
 
@@ -68,7 +86,9 @@ forecast a date or invent a priority.
    with no work stays visible.
 2. The path: what requires what, with blocked items and the item that the most
    others wait for.
-3. Each item: state, reason, dates, whether the pinned code contains it, then its goals, parts and prerequisites.
+3. Each open item: state, reason, what it waits on, dates, whether the pinned
+   code contains it, then its goals, parts and prerequisites. Closed items get
+   one table row each.
 4. What changed recently, and whether anything shows that it met its goal.
 5. Work that serves no recorded goal.
 

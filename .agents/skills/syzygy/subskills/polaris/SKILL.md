@@ -31,12 +31,12 @@ sentence.
 
 **Where to look, strongest first:** vision or doctrine, adopted specifications,
 decision records, roadmap, README, package descriptions. Where two disagree,
-record both and the disagreement. Do not pick a winner.
+record both, and add an entry to `disagreements`. Do not pick a winner.
 
 **What counts as a goal.** An outcome, promise or limit that someone could later
-judge as met or not. Most projects have between 3 and 15 worth showing. If the
-project declares capabilities, such as one directory per specification, make
-each one a goal and take its id from the declared name. Orrery and Trajectory
+judge as met or not. If the project declares capabilities, such as one
+directory per specification, make each one a goal and take its id from the
+declared name. Otherwise 3 to 15 goals are usually enough. Orrery and Trajectory
 link to these, so split goals at the level where code and work can point at
 them.
 
@@ -51,6 +51,7 @@ belongs to Trajectory. Record what you left out, and why, under `coverage`.
 | `standing` | `adopted`, `proposed`, `retired`, or `unstated` if the project does not say |
 | `statement` | The goal in one or two sentences |
 | `quote` | The source's own words, where they are short and decisive |
+| `problem` | On the `purpose` only: the problem the project exists to solve, or `unknown` |
 
 Relation inside Polaris: `part-of`, from a goal to the broader goal it supports.
 
@@ -66,7 +67,8 @@ surfaces, and the links carry it.
 1. The purpose, and the problem behind it.
 2. How the goals fit together: a figure from purpose to goals, with limits
    shown apart from promises.
-3. Each goal: statement, standing, source, then "Realized by" and "Served by".
+3. Each goal: statement, standing, source, then "Realized by" and "Served by",
+   with open work before deferred and closed.
 4. Disagreements between sources, and what the project leaves unstated.
 
 Write an argument a person can follow from top to bottom, with exact wording

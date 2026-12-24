@@ -44,7 +44,7 @@ of all parts add up to the tracked total.
 
 | Fact | Meaning |
 |---|---|
-| `kind` | `app`, `package`, `service`, `docs`, `config`, `tests`, `tooling` or `other` |
+| `kind` | `app`, `package`, `service`, `docs`, `config`, `tests`, `examples`, `assets`, `tooling` or `other` |
 | `role` | One sentence on what it does |
 | `files`, `lines` | Counted by a command, never estimated |
 | `tests` | Whether test files exist, or `unknown`. Existing is not passing |
@@ -55,7 +55,9 @@ declares as a dependency.
 
 ## Link stage
 
-Write `realizes` from a part to each goal it helps to realize. It is `observed`
+Write `realizes` from a part to a goal if removing the part would take away
+something the goal promises. Tests, documentation and examples do not qualify
+unless the goal is about them. Skip `purpose`, `limit` and retired goals. It is `observed`
 if the project states the mapping, and otherwise `inferred` with its reason. If
 nothing supports a link, leave the part unlinked.
 
@@ -64,8 +66,10 @@ nothing supports a link, leave the part unlinked.
 **Never** give health or completion a color without a measurement behind it.
 Present means present, not working.
 
-1. The map. Group parts by the goal they realize, with a visible group for
-   parts that realize none. Order groups and parts by id, so positions hold.
+1. The map, with each part in one place. A part that realizes one goal stands in
+   that goal's group. One that realizes several stands in "Shared", and one that
+   realizes none in "No goal recorded". Active goals without a part keep an empty
+   group. Order groups and parts by id, so positions hold.
 2. One measure at a time as size or color, with its legend. Unknown has its own
    look, distinct from zero.
 3. The same facts as a table.
