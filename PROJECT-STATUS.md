@@ -73,7 +73,7 @@ Run the single canonical governance battery from the repository root and read ea
 python3 scripts/run_battery.py
 ```
 
-Both this page and [`.github/workflows/governance-docs.yml`](.github/workflows/governance-docs.yml) invoke `python3 scripts/run_battery.py` over `scripts/battery.json` (**CG-26** checks that neither duplicates individual commands and that the workflow keeps `fetch-depth: 0`). The battery includes `scripts/build_project_status.py --check` (verifying the generated stamp, in-force table, and `<150`-line ceiling above) and `scripts/check_act_ledger.py` (verifying all performed acts and supersession chains in `scripts/syzygy_gov/act_ledger.json`).
+Both this page and the gate ([`scripts/agentic_ci/checks.json`](scripts/agentic_ci/checks.json)) invoke `python3 scripts/run_battery.py` over `scripts/battery.json` (**CG-26** checks that neither duplicates individual commands). The battery includes `scripts/build_project_status.py --check` (verifying the generated stamp, in-force table, and `<150`-line ceiling above) and `scripts/check_act_ledger.py` (verifying all performed acts and supersession chains in `scripts/syzygy_gov/act_ledger.json`).
 
 - **Read the output, not the exit code:** a PASS over zero examined items verified nothing; every check prints its own denominator, and CG-24 prints selftest coverage.
 - **Check commit recency:** run `git log -1 --date=short --format='%h %ad' PROJECT-STATUS.md` for the commit that last touched this page; the generated stamp at top is content-addressed over the governed owner-act inputs so atomic updates never create a Git SHA cycle.

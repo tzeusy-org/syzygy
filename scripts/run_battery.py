@@ -6,7 +6,7 @@
 
 ``scripts/battery.json`` is the single definition of the governance verification
 battery (GT-4, ``syzygy-bpyt.2.4``). Both local runs (``PROJECT-STATUS.md``,
-``npm run check:battery``) and hosted CI (``.github/workflows/governance-docs.yml``)
+``npm run check:battery``) and the gate (``scripts/agentic_ci/checks.json``)
 invoke this runner rather than duplicating command lists.
 
 Usage:

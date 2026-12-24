@@ -9,7 +9,7 @@
 // file is missing, extra, empty or failed, when a test is skipped that checks.json does not name, or when Vitest's exit status and
 // its report disagree. It prints exactly one line starting `gate-tests `, which the gate reads.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -70,17 +70,20 @@ export function vitestArgs(args, output, maxWorkers = process.env['VITEST_MAX_WO
     '--reporter=default', '--reporter=json', `--outputFile.json=${output}`];
 }
 
-function vitest(args) {
+/** Runs Vitest. With `ownTemp`, the tests get a temporary directory of their own and must leave it empty. */
+function vitest(args, ownTemp = false) {
   const directory = mkdtempSync(join(tmpdir(), 'gate-tests-'));
+  const temp = mkdtempSync(join(tmpdir(), 'gt-'));
   const output = join(directory, 'report.json');
   try {
-    const done = spawnSync(process.execPath, vitestArgs(args, output), { cwd: ROOT, stdio: 'inherit' });
+    const done = spawnSync(process.execPath, vitestArgs(args, output), { cwd: ROOT, stdio: 'inherit', ...(ownTemp ? { env: { ...process.env, TMPDIR: temp } } : {}) });
     let report = null;
     try { report = JSON.parse(readFileSync(output, 'utf8')); } catch { /* judged as a run without a report */ }
     for (const file of report?.testResults ?? []) file.name = relative(ROOT, file.name);
-    return { status: done.status ?? `signal ${done.signal}`, report };
+    return { status: done.status ?? `signal ${done.signal}`, report, left: readdirSync(temp).filter((name) => name !== 'node-compile-cache') };
   } finally {
     rmSync(directory, { recursive: true, force: true });
+    rmSync(temp, { recursive: true, force: true });
   }
 }
 
@@ -166,9 +169,10 @@ function main(group, scope = 'whole') {
   const { reports, problems: missed } = group === 'system'
     // The system tests run the compiled daemon in other processes, whose reads the census cannot see.
     ? { reports: [vitest(['--config', SYSTEM_CONFIG])], problems: [] }
-    : withReadCensus(parts.map((part) => () => vitest(['--project', PROJECT[group], ...part])), [...(expected.includes(CANARY_TEST) ? ['--require-canaries'] : []), ...(scope === 'whole' ? [] : ['--allow-no-reads'])]);
+    : withReadCensus(parts.map((part) => () => vitest(['--project', PROJECT[group], ...part], group === 'unit')), [...(expected.includes(CANARY_TEST) ? ['--require-canaries'] : []), ...(scope === 'whole' ? [] : ['--allow-no-reads'])]);
   const { counts, problems, usedSkips } = judge(expected, reports, allowedSkips.map((entry) => entry.test));
   problems.push(...missed);
+  for (const name of reports.flatMap(({ left }) => left ?? [])) problems.push(`the tests left ${name} in their temporary directory`);
   for (const problem of problems) console.log(`FAIL ${problem}`);
   for (const id of usedSkips) console.log(`allowed skip: ${id}`);
   console.log(`gate-tests ${JSON.stringify({ group, scope, ...counts, problems: problems.length })}`);

@@ -1,9 +1,9 @@
-// Selects the test files a pull request runs, per tier (syzygy-qu5j). Usage:
+// Selects the test files a change can reach, per tier (syzygy-qu5j). Usage:
 //   node scripts/select_ci_tests.mjs --base <commit> --out <selection.json> [--worktree]
 // With --worktree, uncommitted and untracked files count as changed too.
 // The plan comes from ci-selection.ts (what changed, which triggers force a full run, which modules read a changed
 // document); the files come from Vitest's own module graph, the one `vitest related` uses. The selection is printed
-// before any test runs, so a narrow run is visibly narrow. Merge-group runs never call this.
+// before any test runs, so a narrow run is visibly narrow. The gate never calls this.
 // On Actions the event must attest the exact checked-out PR merge and its ordered parents. Outside Actions
 // the explicit base is enough for a local comparison.
 import { execFileSync } from 'node:child_process';

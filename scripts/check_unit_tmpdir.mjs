@@ -229,7 +229,7 @@ async function fullUnit() {
     args: [entry, 'run', '--project', 'unit', '--allowOnly=false', '--passWithNoTests=false', '--retry=0', '--reporter=default', `--reporter=${HERE}`] })).ok;
 }
 
-// syzygy-qu5j: a pull request's unit run, narrowed to the files scripts/select_ci_tests.mjs chose. Every chosen file must be a
+// syzygy-qu5j: a unit run narrowed to the files scripts/select_ci_tests.mjs chose. Every chosen file must be a
 // unit file of the current tree; the run's report must name exactly those files, as the full run's must name its population.
 async function selectedUnit(selectionPath) {
   const { filesOfTier, testFiles } = await import(join(ROOT, 'vitest.tiers.ts'));

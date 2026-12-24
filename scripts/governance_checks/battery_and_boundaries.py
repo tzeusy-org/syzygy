@@ -19,13 +19,14 @@ from governance_checks.registry import check
 # --------------------------------------------------------------- CG-26
 
 BATTERY_STATUS_FILE = "PROJECT-STATUS.md"
-BATTERY_WORKFLOW_FILE = ".github/workflows/governance-docs.yml"
+BATTERY_GATE_FILE = "scripts/agentic_ci/checks.json"
 BATTERY_MANIFEST_FILE = "scripts/battery.json"
 BATTERY_RUNNER_CMD = "python3 scripts/run_battery.py"
+# Exactly these, because a flag such as `--stage` or `--list` would run less and still succeed. The gate's selftest requires the
+# battery in turn, so neither can be dropped alone.
+GATE_REQUIRED_CMDS = (f"{BATTERY_RUNNER_CMD} -j {{workers}}", "python3 -B scripts/agentic_ci/selftest.py")
 BATTERY_HEADING = "## How to verify this page"
 
-_YAML_RUN_RE = re.compile(r"^([ \t]*)(?:-[ \t]+)?run:[ \t]*(.*?)[ \t]*$")
-_YAML_BLOCK_SCALAR_RE = re.compile(r"^[|>][+-]?\d*$|^[|>]\d*[+-]?$")
 _FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\n]*)$")
 
 
@@ -53,54 +54,21 @@ def _status_fenced_commands(section_text):
     return block_count, commands
 
 
-def _workflow_run_commands(wf_text):
-    """Extract normalized shell commands from single-line and multi-line YAML `run:` steps."""
-    lines = wf_text.splitlines()
-    commands = []
-    i = 0
-    while i < len(lines):
-        m = _YAML_RUN_RE.match(lines[i])
-        if not m:
-            i += 1
-            continue
-        base_indent = len(m.group(1).expandtabs(2))
-        val = m.group(2).strip()
-        header_token = val.split("#")[0].strip()
-        if _YAML_BLOCK_SCALAR_RE.match(header_token):
-            i += 1
-            block_indent = None
-            while i < len(lines):
-                raw = lines[i]
-                if not raw.strip():
-                    i += 1
-                    continue
-                cur_indent = len(raw) - len(raw.lstrip(" \t"))
-                if block_indent is None:
-                    if cur_indent <= base_indent:
-                        break
-                    block_indent = cur_indent
-                elif cur_indent < block_indent:
-                    break
-                cleaned = raw.strip().split("#")[0].strip()
-                if cleaned:
-                    commands.append(_normalize_battery_cmd(cleaned))
-                i += 1
-        else:
-            if val:
-                commands.append(_normalize_battery_cmd(val))
-            i += 1
-    return commands
+def _gate_commands(gate_text):
+    """The normalized command line of every check in the gate's list."""
+    phases = json.loads(gate_text)["phases"]
+    return [_normalize_battery_cmd(" ".join(check["run"])) for phase in phases for check in phase]
 
 
-def cg26_battery_parity(res, status=None, workflow=None, manifest=None):
+def cg26_battery_parity(res, status=None, gate=None, manifest=None):
     """Single canonical battery contract (GT-4, `syzygy-bpyt.2.4`)."""
-    label = "CG-26  single canonical battery wired in status page and workflow"
+    label = "CG-26  single canonical battery wired in status page and gate"
     status_text = status if status is not None else read(BATTERY_STATUS_FILE)
-    wf_text = workflow if workflow is not None else read(BATTERY_WORKFLOW_FILE)
+    gate_text = gate if gate is not None else read(BATTERY_GATE_FILE)
     man_text = manifest if manifest is not None else read(BATTERY_MANIFEST_FILE)
-    if not status_text or not wf_text or not man_text:
+    if not status_text or not gate_text or not man_text:
         res.add("WARN", label, 0, 0, "file",
-                note="one of PROJECT-STATUS.md, governance-docs.yml or "
+                note="one of PROJECT-STATUS.md, scripts/agentic_ci/checks.json or "
                      "scripts/battery.json is unreadable — parity is Unknown")
         return
 
@@ -141,20 +109,18 @@ def cg26_battery_parity(res, status=None, workflow=None, manifest=None):
                     f"instead of delegating to `{BATTERY_RUNNER_CMD}`"
                 )
 
-    hosted_runs = _workflow_run_commands(wf_text)
-    if BATTERY_RUNNER_CMD not in hosted_runs:
-        findings.append(
-            f"{BATTERY_WORKFLOW_FILE} — must run `{BATTERY_RUNNER_CMD}`"
-        )
-    if not re.search(r"^\s*fetch-depth:\s*0\s*$", wf_text, re.M):
-        findings.append(
-            f"{BATTERY_WORKFLOW_FILE} — checkout must keep `fetch-depth: 0` "
-            f"(launch-administration and D10 anchor checks need full history)"
-        )
+    try:
+        gate_runs = _gate_commands(gate_text)
+    except (ValueError, KeyError, TypeError) as error:
+        gate_runs = []
+        findings.append(f"{BATTERY_GATE_FILE} — unreadable check list: {error!r}")
+    for cmd in GATE_REQUIRED_CMDS:
+        if cmd not in gate_runs:
+            findings.append(f"{BATTERY_GATE_FILE} — must run exactly `{cmd}`")
     for cmd in manifest_cmds:
-        if cmd != BATTERY_RUNNER_CMD and cmd in hosted_runs:
+        if cmd != BATTERY_RUNNER_CMD and cmd in gate_runs:
             findings.append(
-                f"{BATTERY_WORKFLOW_FILE} — duplicates battery command `{cmd}` "
+                f"{BATTERY_GATE_FILE} — duplicates battery command `{cmd}` "
                 f"instead of delegating to `{BATTERY_RUNNER_CMD}`"
             )
 
@@ -162,7 +128,7 @@ def cg26_battery_parity(res, status=None, workflow=None, manifest=None):
     note = (
         f"{len(manifest_cmds)} commands across {stage_count} stages in "
         f"{BATTERY_MANIFEST_FILE}; single runner wired in "
-        f"{BATTERY_STATUS_FILE} and {BATTERY_WORKFLOW_FILE}"
+        f"{BATTERY_STATUS_FILE} and {BATTERY_GATE_FILE}"
     )
     res.add("FAIL" if findings else "OK", label, examined, len(findings),
             "command", note=note, details=findings)
@@ -187,25 +153,21 @@ def _cg26_fixtures():
         f"See `{BATTERY_MANIFEST_FILE}`.\n\n"
         f"```sh\n{BATTERY_RUNNER_CMD}\n```\n"
     )
-    wf_ok = (
-        "jobs:\n  checks:\n    steps:\n"
-        "      - uses: actions/checkout@v4\n"
-        "        with:\n"
-        "          fetch-depth: 0\n"
-        "      - name: run battery\n"
-        f"        run: {BATTERY_RUNNER_CMD}\n"
-    )
+    def gate_of(*commands):
+        return json.dumps({"phases": [[{"name": c, "run": c.split()} for c in commands]]})
+
+    gate_ok = gate_of("python3 lint.py", *GATE_REQUIRED_CMDS)
 
     c = Cap()
-    cg26_battery_parity(c, status=st_ok, workflow=wf_ok, manifest=man_ok)
-    cases.append(("CG-26 single-source manifest, status and workflow pass",
+    cg26_battery_parity(c, status=st_ok, gate=gate_ok, manifest=man_ok)
+    cases.append(("CG-26 single-source manifest, status and gate pass",
                   c.rows[0][0] == "OK" and c.rows[0][2] == 2))
 
     c = Cap()
     cg26_battery_parity(
         c,
         status=f"# S\n\n{BATTERY_HEADING}\n\nSee `{BATTERY_MANIFEST_FILE}`.\n\n```sh\necho hi\n```\n",
-        workflow=wf_ok,
+        gate=gate_ok,
         manifest=man_ok,
     )
     cases.append(("CG-26 missing run_battery.py in status page fails",
@@ -216,7 +178,7 @@ def _cg26_fixtures():
     cg26_battery_parity(
         c,
         status=f"# S\n\n{BATTERY_HEADING}\n\n```sh\n{BATTERY_RUNNER_CMD}\n```\n",
-        workflow=wf_ok,
+        gate=gate_ok,
         manifest=man_ok,
     )
     cases.append(("CG-26 missing battery.json link in status page fails",
@@ -227,23 +189,30 @@ def _cg26_fixtures():
     cg26_battery_parity(
         c,
         status=st_ok,
-        workflow="jobs:\n  checks:\n    steps:\n      - with:\n          fetch-depth: 0\n      - run: echo hi\n",
+        gate=gate_of("echo hi"),
         manifest=man_ok,
     )
-    cases.append(("CG-26 missing run_battery.py in workflow fails",
+    cases.append(("CG-26 missing run_battery.py in gate fails",
                   c.rows[0][0] == "FAIL"
                   and any("must run" in d for d in c.rows[0][4])))
 
+    battery, selftest = GATE_REQUIRED_CMDS
+    for name, commands in (
+        ("one stage of the battery", (f"{battery} --stage core", selftest)),
+        ("a listing instead of the battery", (f"{battery} --list", selftest)),
+        ("no gate selftest", (battery,)),
+    ):
+        c = Cap()
+        cg26_battery_parity(c, status=st_ok, gate=gate_of(*commands), manifest=man_ok)
+        cases.append((f"CG-26 {name} in gate fails",
+                      c.rows[0][0] == "FAIL"
+                      and any("must run exactly" in d for d in c.rows[0][4])))
+
     c = Cap()
-    cg26_battery_parity(
-        c,
-        status=st_ok,
-        workflow=f"jobs:\n  checks:\n    steps:\n      - run: {BATTERY_RUNNER_CMD}\n",
-        manifest=man_ok,
-    )
-    cases.append(("CG-26 missing fetch-depth: 0 in workflow fails",
+    cg26_battery_parity(c, status=st_ok, gate='{"phases": 3}', manifest=man_ok)
+    cases.append(("CG-26 unreadable gate check list fails",
                   c.rows[0][0] == "FAIL"
-                  and any("fetch-depth: 0" in d for d in c.rows[0][4])))
+                  and any("unreadable check list" in d for d in c.rows[0][4])))
 
     c = Cap()
     cg26_battery_parity(
@@ -252,7 +221,7 @@ def _cg26_fixtures():
             f"# S\n\n{BATTERY_HEADING}\n\nSee `{BATTERY_MANIFEST_FILE}`.\n\n"
             f"```sh\n{BATTERY_RUNNER_CMD}\npython3 scripts/a.py\n```\n"
         ),
-        workflow=wf_ok,
+        gate=gate_ok,
         manifest=man_ok,
     )
     cases.append(("CG-26 duplicated battery command in status page fails",
@@ -263,30 +232,10 @@ def _cg26_fixtures():
     cg26_battery_parity(
         c,
         status=st_ok,
-        workflow=wf_ok + "      - run: python3 scripts/a.py\n",
+        gate=gate_of(*GATE_REQUIRED_CMDS, "python3 scripts/a.py"),
         manifest=man_ok,
     )
-    cases.append(("CG-26 duplicated battery command in workflow fails",
-                  c.rows[0][0] == "FAIL"
-                  and any("duplicates battery command" in d for d in c.rows[0][4])))
-
-    c = Cap()
-    cg26_battery_parity(
-        c,
-        status=st_ok,
-        workflow=(
-            "jobs:\n  checks:\n    steps:\n"
-            "      - uses: actions/checkout@v4\n"
-            "        with:\n"
-            "          fetch-depth: 0\n"
-            "      - name: multi-line run\n"
-            "        run: |\n"
-            f"          {BATTERY_RUNNER_CMD}\n"
-            "          python3 scripts/a.py\n"
-        ),
-        manifest=man_ok,
-    )
-    cases.append(("CG-26 multi-line YAML run: | duplicated command fails",
+    cases.append(("CG-26 duplicated battery command in gate fails",
                   c.rows[0][0] == "FAIL"
                   and any("duplicates battery command" in d for d in c.rows[0][4])))
 
@@ -298,7 +247,7 @@ def _cg26_fixtures():
             f"```sh\n{BATTERY_RUNNER_CMD}\n```\n\n"
             "```bash\npython3 scripts/b.py --check\n```\n"
         ),
-        workflow=wf_ok,
+        gate=gate_ok,
         manifest=man_ok,
     )
     cases.append(("CG-26 second/bash fenced block duplication in status page fails",
@@ -309,7 +258,7 @@ def _cg26_fixtures():
     cg26_battery_parity(
         c,
         status=st_ok,
-        workflow=wf_ok,
+        gate=gate_ok,
         manifest=json.dumps({
             "schema": BATTERY_SCHEMA,
             "stages": [{"name": "core", "commands": [
@@ -323,7 +272,7 @@ def _cg26_fixtures():
 
     c = Cap()
     cg26_battery_parity(
-        c, status=st_ok, workflow=wf_ok, manifest='{"schema": "bad/0", "stages": []}',
+        c, status=st_ok, gate=gate_ok, manifest='{"schema": "bad/0", "stages": []}',
     )
     cases.append(("CG-26 invalid battery.json schema fails",
                   c.rows[0][0] == "FAIL"
@@ -333,7 +282,7 @@ def _cg26_fixtures():
     cg26_battery_parity(
         c,
         status=st_ok,
-        workflow=wf_ok,
+        gate=gate_ok,
         manifest=json.dumps({
             "schema": BATTERY_SCHEMA,
             "stages": [{"name": "core", "commands": [
@@ -348,13 +297,13 @@ def _cg26_fixtures():
 
     c = Cap()
     cg26_battery_parity(
-        c, status="# S\n\nno heading here\n", workflow=wf_ok, manifest=man_ok,
+        c, status="# S\n\nno heading here\n", gate=gate_ok, manifest=man_ok,
     )
     cases.append(("CG-26 missing status section fails",
                   c.rows[0][0] == "FAIL"))
 
     c = Cap()
-    cg26_battery_parity(c, status="", workflow=wf_ok, manifest=man_ok)
+    cg26_battery_parity(c, status="", gate=gate_ok, manifest=man_ok)
     cases.append(("CG-26 unreadable input warns rather than passing",
                   c.rows[0][0] == "WARN"))
     return cases
@@ -364,7 +313,7 @@ def _cg26_fixtures():
     "CG-26",
     owner=(
         "record: `PROJECT-STATUS.md` §\"How to verify this page\" and "
-        "`.github/workflows/governance-docs.yml` both invoke the single "
+        "the gate's `scripts/agentic_ci/checks.json` both invoke the single "
         "canonical battery (`python3 scripts/run_battery.py` over "
         "`scripts/battery.json`, GT-4 `syzygy-bpyt.2.4`) without "
         "duplicating individual commands; this check enforces that "

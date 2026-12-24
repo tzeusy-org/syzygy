@@ -1,5 +1,5 @@
 // syzygy-qu5j read census. When SYZYGY_READ_CENSUS names a directory, every test file records the repository paths it
-// read the content of in-process (node:fs), one JSON line per file, so scripts/check_read_census.mjs can prove pull-request selection
+// read the content of in-process (node:fs), one JSON line per file, so scripts/check_read_census.mjs can prove that `test:affected`
 // would pick that file for a change to each path. Off by default; reads through a child process are not seen.
 import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';

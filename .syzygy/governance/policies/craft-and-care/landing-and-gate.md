@@ -1,6 +1,4 @@
 > **In force** — adopted by an agent under VIS-4 on the owner's decision of 2026-12-25 to land locally without a required GitHub check. **This directory (`.syzygy/governance/policies/craft-and-care/`) is the canonical home of these policies.**
->
-> **Not yet switched on:** until the commit that removes the hosted test workflows, changes still reach `main` by pull request with the hosted checks green.
 
 # Landing and gate
 

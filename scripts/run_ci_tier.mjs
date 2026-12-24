@@ -1,4 +1,4 @@
-// Runs one tier of a pull request's selected tests (syzygy-qu5j). Usage:
+// Runs one tier of the tests a change can reach (syzygy-qu5j). Usage:
 //   node scripts/run_ci_tier.mjs <integration|e2e> <selection.json>
 // The selection comes from scripts/select_ci_tests.mjs; every named file must be a file of that tier in the current tree.
 // It mirrors the full scripts: integration runs the tmpdir guard's selftest first; e2e runs the browser preflight file

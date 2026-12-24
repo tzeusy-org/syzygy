@@ -76,7 +76,9 @@ A generator that quotes prose has re-opened the door it closed.
 
 ## Validation
 
-Canonical governance battery: `scripts/battery.json` via `python3 scripts/run_battery.py` (`PROJECT-STATUS.md` §"How to verify this page"; `.github/workflows/governance-docs.yml`). Everyday read-only check: `python3 scripts/check_governance.py`; fixtures: `python3 -m unittest discover -s scripts/tests`. Code: `npm run check` while working, `npm run check:all` before a PR (`CONTRIBUTING.md`, `vitest.tiers.ts`).
+Canonical governance battery: `scripts/battery.json` via `python3 scripts/run_battery.py` (`PROJECT-STATUS.md` §"How to verify this page"; the gate runs it too). Everyday read-only check: `python3 scripts/check_governance.py`; fixtures: `python3 -m unittest discover -s scripts/tests`. Code: `npm run check` while working, `npm run test:affected` for what a change reaches (`CONTRIBUTING.md`, `vitest.tiers.ts`).
+
+**Landing (`CC-LAND-1…8`, `policies/craft-and-care/landing-and-gate.md`):** `npm run land` is the only route to `main`; there is no pull request, merge queue or hosted check to wait for. Commit on a work branch, give the tip a `Review:` trailer, and run it: it squashes onto the latest `main`, runs `npm run gate` on that commit and pushes. Never push to `main` directly: this replaces the push step that `bd` writes into "Session Completion" below. An open `red-main` issue comes before other work.
 
 ## Beads scope
 
@@ -122,16 +124,15 @@ bd close <id>         # Complete work
 
 ## Session Completion
 
-**MANDATORY — work is NOT complete until `git push` succeeds:**
+**MANDATORY — work is NOT complete until `npm run land` prints `LANDED`:**
 
 1. **File issues** for remaining work; close finished issues, update
    in-progress ones
 2. **Run quality gates** (if code changed)
-3. **Push**: `git pull --rebase && git push`; `git status` must show
-   "up to date with origin"
+3. **Land**: `npm run land` from your work branch; never push to `main`
 4. **Clean up** (stashes, stale branches) and **hand off** context for the
    next session
 
-NEVER stop before pushing — that strands work locally. If push fails,
-resolve and retry until it succeeds.
+NEVER stop before landing — that strands work locally. If `land` fails, fix
+what it names and run it again.
 <!-- END BEADS INTEGRATION -->

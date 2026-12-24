@@ -5,7 +5,7 @@ import {
   planSelection as select, readerTokens, type ChangedPath,
 } from '../../../ci-selection.js';
 
-// syzygy-qu5j: which tests a pull request runs. The module graph itself is Vitest's; these pin the plan handed to it.
+// syzygy-qu5j: which tests a change can reach. The module graph itself is Vitest's; these pin the plan handed to it.
 const M = (status: string, path: string, previous?: string): ChangedPath => (previous === undefined ? { status, path } : { status, path, previous });
 const planSelection = (changed: readonly ChangedPath[], modules: ReadonlyMap<string, string>) => select(changed, () => modules);
 const MODULES = new Map<string, string>([
@@ -20,7 +20,7 @@ const MODULES = new Map<string, string>([
   ['packages/p/src/prose.ts', "// see docs/README.md and AGENT-ADOPTIONS.md in prose"],
 ]);
 
-describe('the pull-request selection plan', () => {
+describe('the selection plan', () => {
   it('hands a changed workspace module to the graph and finds the modules that read its source by name', () => {
     const plan = planSelection([M('M', 'apps/a/src/trajectory.ts')], MODULES);
     expect(plan).toMatchObject({ mode: 'selected', reasons: [], code: ['apps/a/src/trajectory.ts'] });
@@ -53,7 +53,7 @@ describe('the pull-request selection plan', () => {
     const triggers = ['package.json', 'apps/a/package.json', 'package-lock.json', '.npmrc', 'vitest.config.ts', 'vitest.tiers.ts', 'vitest.setup.ts',
       'packages/cap1-system/vitest.config.ts', 'tsconfig.json', 'packages/p/tsconfig.build.json', 'ci-selection.ts', 'scripts/select_ci_tests.mjs',
       'scripts/run_ci_tier.mjs', 'scripts/check_unit_tmpdir.mjs', 'scripts/check_read_census.mjs', 'vitest.read-census.setup.ts', 'read-census-canaries.ts', '.github/workflows/node-ci.yml',
-      '.github/workflows/governance-docs.yml'];
+      '.github/workflows/watch-main.yml'];
     for (const path of triggers) {
       const plan = planSelection([M('M', 'apps/a/src/trajectory.ts'), M('M', path)], MODULES);
       expect(plan, path).toMatchObject({ mode: 'full', code: [], documents: [], related: [] });
@@ -61,8 +61,8 @@ describe('the pull-request selection plan', () => {
       expect(plan.reasons[0], path).toMatch(new RegExp(`: ${path.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}$`, 'u'));
     }
     expect(FULL_RUN_TRIGGERS.map(({ rule }) => rule)).toContain('workflow');
-    expect(planSelection([M('R100', 'docs/former-workflow.yml', '.github/workflows/governance-docs.yml')], MODULES).reasons)
-      .toEqual(['workflow: .github/workflows/governance-docs.yml']);
+    expect(planSelection([M('R100', 'docs/former-workflow.yml', '.github/workflows/watch-main.yml')], MODULES).reasons)
+      .toEqual(['workflow: .github/workflows/watch-main.yml']);
   });
 
   it('runs every tier when a workspace module is deleted or renamed, and only then', () => {

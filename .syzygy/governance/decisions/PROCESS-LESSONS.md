@@ -403,8 +403,8 @@ For an offline copy run
 - A page that restates state it does not own goes stale silently. Cite
   `PROJECT-STATUS.md` or the act record instead of repeating the row.
 - **"Historical" never means "safe to relocate."** Sweep for citers first:
-  `round-2026-08f/fixtures/DRY-RUN-ADMINISTRATION.json` is a live CI input of
-  `.github/workflows/governance-docs.yml`, and rounds `h`–`k` are cited as
+  `round-2026-08f/fixtures/DRY-RUN-ADMINISTRATION.json` was a live input of the
+  hosted governance workflow, and rounds `h`–`k` are cited as
   evidence by acts in force.
 - A prepared act package may still carry the pre-act "candidate, binds
   nothing" banner it was drafted with. **Read the act record, never the
@@ -578,7 +578,8 @@ For an offline copy run
   `28086f6`, `815785a`, `80c4b52`) never reached a bare CONFIRM. Since D10 a
   review is one round and gates nothing: repair what it finds, record the
   repair, and do not dispatch a confirmation round to chase a bare CONFIRM.
-- `gh pr checks --watch` exits at once when no checks are registered yet;
+- (Pull requests stopped being the route to `main` on 2026-12-25, CC-LAND-1.)
+  `gh pr checks --watch` exits at once when no checks are registered yet;
   poll until `gh pr checks` lists rows, then watch, then merge with
   `--match-head-commit`.
 - A README row quoting a raw's verdict copies it from the raw file (line

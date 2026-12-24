@@ -148,46 +148,38 @@ See [repository scripts](scripts/README.md) for the Python governance tools.
   The remaining e2e files then run together, followed by the system tier.
   `test:tiers` checks that these phases discover every e2e file exactly once.
 - **Live** never runs in a workflow.
-- **What a pull request runs** (`syzygy-qu5j`). Hosted CI runs, in each tier,
-  only the test files a pull request's change can reach; merge-group runs run
-  every tier whole, so `main` only moves to a tree that passed the full suite.
+- **What `npm run test:affected` runs** (`syzygy-qu5j`). In each tier, only the
+  test files your change can reach, uncommitted edits included. It is feedback
+  for the edit loop; the gate always runs every tier whole.
   `scripts/select_ci_tests.mjs` prints the choice before any test runs:
   Vitest's module graph for changed workspace modules, plus the tests that
   import a "reader" of a changed file (a module that names it, or one that
   locates the repository, for a file outside the workspaces). A manifest, the
-  lockfile, test or type configuration, the workflow, the selector or a
-  deleted workspace module runs everything. The rule and its known blind spot
-  are in `ci-selection.ts`. To see a choice locally:
-  `node scripts/select_ci_tests.mjs --base origin/main --out /tmp/sel.json`.
-- **The read census keeps selection honest.** Every merge-group run records,
-  per test file, each tracked file whose content it read in-process
+  lockfile, test or type configuration, a workflow, the selector or a deleted
+  workspace module runs everything. The rule and its known blind spot are in
+  `ci-selection.ts`.
+- **The read census keeps selection honest.** Every gate run records, per test
+  file, each tracked file whose content it read in-process
   (`vitest.read-census.setup.ts`, on when `SYZYGY_READ_CENSUS` names a
-  directory), and `scripts/check_read_census.mjs` fails the run when the
+  directory), and `scripts/check_read_census.mjs` fails the gate when the
   selection for a change to that file alone would not pick the test. Repair a
   failure by making the reader visible to the rules in `ci-selection.ts`, or by
-  a row in its `DECLARED_READERS`. Locally, in a fresh absolute directory (the
-  recorder appends): `rc=$(mktemp -d) && SYZYGY_READ_CENSUS=$rc npx vitest run
-  --project unit && node scripts/check_read_census.mjs "$rc"`. Recorded routes:
-  `readFile`, `readFileSync`, `createReadStream`, `open`, `openSync`,
-  `copyFile`, `copyFileSync`, `cp`, `cpSync` and `openAsBlob`, in `node:fs`
-  and `node:fs/promises`; `read-census.test.ts` reads a canary through each,
-  and the unit check fails when one goes missing. Not recorded: reads by a
-  child process (git, a spawned script), inside a worker thread, through
-  another API, and directory listings.
+  a row in its `DECLARED_READERS`. Recorded routes: `readFile`, `readFileSync`,
+  `createReadStream`, `open`, `openSync`, `copyFile`, `copyFileSync`, `cp`,
+  `cpSync` and `openAsBlob`, in `node:fs` and `node:fs/promises`;
+  `read-census.test.ts` reads a canary through each, and the unit check fails
+  when one goes missing. Not recorded: reads by a child process (git, a spawned
+  script), inside a worker thread, through another API, and directory listings.
 - **Where a test goes.** A new test file is a unit test until
   `vitest.tiers.ts` lists it under `INTEGRATION_TESTS`, `E2E_TESTS` or
   `LIVE_TESTS`; list it under the lowest tier that holds what it uses. The
   unit setup names the file and the call when a unit test reaches for a
   process or a socket. Vitest refuses to start when a list names a file that
   does not exist or a file is in two tiers.
-- **Hosted CI** (`.github/workflows/node-ci.yml`) runs the unit job first,
-  then the integration and e2e jobs in parallel; the job named `node` (the
-  required check) passes only when all three passed.
-- **What `check:all` leaves to CI:** the node-segment-rules pin and the egress
-  and Redis-observation builders, which `node-ci` runs in its unit job.
-  `governance-docs.yml` and `npm run check:battery` both run the single
-  canonical battery defined in `scripts/battery.json` via
-  `python3 scripts/run_battery.py`.
+- **What `check:all` leaves to the gate:** the lint and node-segment-rules
+  checks, staging, compatibility, packaging, the gate's own tests, the read
+  census, the clean snapshot and the sandbox. Both run the one governance
+  battery, `scripts/battery.json`, through `python3 scripts/run_battery.py`.
 
 ### The local gate and landing
 
@@ -243,7 +235,7 @@ Each command drives compiled code. The gate runs all three checks. Run
 
 ### Adoption collision preflight
 
-Use the advisory preflight before enrolling a branch that records an adoption
+Use the advisory preflight before landing a branch that records an adoption
 or claims a spec version. Compare the exact reviewed candidate with freshly
 fetched main.
 
@@ -254,11 +246,16 @@ base=$(git rev-parse origin/main)
 python3 scripts/check_adoption_collisions.py --head "$candidate" --base "$base"
 ```
 
+Known fault (`syzygy-m08j`): it reports `unavailable` on the current ledger, because
+it can't read a cell that holds an escaped pipe or a row that names its commit
+by subject. Until that is fixed, `land` is what catches a repeated row number:
+two branches that each append a row conflict when the second is squashed.
+
 The JSON result binds both commits and their unique merge base. Exit 0 reports
 `clear` for the inspected claims. Exit 1 reports `collision`, naming each
 independently introduced row ID and its subjects, or the shared version and
 the competing spec paths. Exit 2 reports `unavailable` with a reason.
-Fetch again immediately before enqueue and rerun if either commit has changed.
+Fetch again just before landing and rerun if either commit has changed.
 
 The preflight reads the canonical adoption ledger at the three Git commits.
 It checks that newly recorded subjects belong to the history being compared.
@@ -271,7 +268,7 @@ the report includes its ID if shared. Candidate files without an adoption
 row lie outside this comparison.
 
 Two distinct row IDs can still conflict when Git merges adjacent lines.
-Use the normal review and protected merge-group checks for textual conflicts,
+Use the normal review and the gate `land` runs for textual conflicts,
 effective-spec composition and acceptance of the merged tree. The preflight
 leaves the checkout, refs and tags as they were.
 
@@ -279,31 +276,17 @@ leaves the checkout, refs and tags as they were.
 python3 -B scripts/tests/test_adoption_collisions.py
 ```
 
-### CI time budget
+### Gate time
 
-Hosted CI must be green within **7 minutes** of a push to a pull request, and
-the merge queue within the same budget for each tree it tests (`syzygy-j5m0`).
-The clock is the slowest job of a workflow, not the sum of its steps.
-
-- **Where checks run.** Both workflows run on `pull_request` and
-  `merge_group` only. There is no `push` run on `main`: `main` moves only
-  through the merge queue, which already tested the exact tree that lands.
-- **How each workflow stays inside it.** `node-ci.yml` runs its integration
-  and e2e tiers in parallel after the unit job. `governance-docs.yml` runs
-  governance steps in seven duration-balanced jobs. The reconciliation
-  selftest runs its historical fixtures and eight case-and-family shards
-  across separate runners. The P115 recording and readability selftests
-  have their own jobs. The required `checks` aggregate requires every job
-  to succeed. The local reconciliation command runs the full population
-  in case order. `SELFTEST_WORKERS` overrides the forked worker count,
-  and `1` runs those cases serially.
-- **A check that would break the budget** gets its own job, or its cases run
-  in parallel, before it lands. It is never dropped from the pull-request run
-  or moved to a schedule without an owner decision, and a selftest that
-  mutates governed inputs is never path-filtered.
-- **Measure, then place.** Step durations come from the run's job record
-  (`gh api repos/<owner>/<repo>/actions/jobs/<id>`); cite them when moving a
-  check between jobs.
+- **The clock is reported, never asserted.** A slow gate warns; only a wrong
+  result fails it, and a time limit only stops a hang (CC-LAND-3).
+- **To make it faster**, split a check or run it beside others in
+  `scripts/agentic_ci/checks.json`. Never drop a check from the gate or move it
+  to a schedule without an owner decision, and never path-filter a selftest
+  that mutates governed inputs.
+- **Hosted runs gate nothing.** The one workflow, `watch-main.yml`, judges
+  `main` again every six hours from a new clone and opens a `red-main` issue
+  when it fails (CC-LAND-6, CC-LAND-7).
 
 ## Public-clone validation is part of done
 

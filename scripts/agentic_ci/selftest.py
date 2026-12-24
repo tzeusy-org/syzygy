@@ -338,6 +338,16 @@ else {
                 self.assertTrue(live.exists())
             self.assertFalse(other.exists())
 
+    def test_the_real_list_still_runs_every_kind_of_check(self) -> None:
+        # The battery checks that this file runs (CG-26), and this checks that the battery does.
+        checks = {check["name"]: check for phase in json.loads((HERE / "checks.json").read_text(encoding="utf-8"))["phases"] for check in phase}
+        self.assertLessEqual({
+            "lint", "build", "typecheck", "test-tiers", "node-segment-rules", "governance", "unit", "integration", "integration-nested",
+            "tmpdir-guard", "gate-selftest", "staging", "compatibility", "package", "browser", "system",
+        }, set(checks))
+        self.assertEqual(checks["governance"]["run"], ["python3", "scripts/run_battery.py", "-j", "{workers}"])
+        self.assertEqual(checks["governance"]["summary"], r"battery: \d+ ok, (?P<failed>\d+) failed, \d+ commands .*")
+
     def test_a_key_names_everything_that_can_change_the_verdict(self) -> None:
         unit = reuse.Unit("x", {"name": "x", "run": ["true"], "limit_s": 1}, "packages/a", 1)
         key = reuse.key_of(unit, [["a", "100644", "0"]], {"node": ["v", "1"]})

@@ -69,14 +69,14 @@ Owner-approved craft. 63 identifiers, defined across 9 files.
 | `CC-DEP-4` | External effects only through typed, explicitly authorized adapters | `.syzygy/governance/policies/craft-and-care/interfaces-and-dependencies.md`:114 |
 | `CC-DEP-5` | Public interfaces are contracts with a compatibility story | `.syzygy/governance/policies/craft-and-care/interfaces-and-dependencies.md`:136 |
 | `CC-DEP-6` | One kernel; surfaces never fork semantics | `.syzygy/governance/policies/craft-and-care/interfaces-and-dependencies.md`:158 |
-| `CC-LAND-1` | One gate, one landing route | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:24 |
-| `CC-LAND-2` | The gate judges the committed tree only | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:35 |
-| `CC-LAND-3` | A pass is evidence, never an exit status alone | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:60 |
-| `CC-LAND-4` | Landing puts one judged commit on top of main | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:77 |
-| `CC-LAND-5` | The tip commit records its review | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:95 |
-| `CC-LAND-6` | A red main comes first | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:109 |
-| `CC-LAND-7` | main is judged again, independently | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:118 |
-| `CC-LAND-8` | A pass is reused only for the same inputs | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:128 |
+| `CC-LAND-1` | One gate, one landing route | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:22 |
+| `CC-LAND-2` | The gate judges the committed tree only | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:33 |
+| `CC-LAND-3` | A pass is evidence, never an exit status alone | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:58 |
+| `CC-LAND-4` | Landing puts one judged commit on top of main | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:75 |
+| `CC-LAND-5` | The tip commit records its review | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:93 |
+| `CC-LAND-6` | A red main comes first | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:107 |
+| `CC-LAND-7` | main is judged again, independently | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:116 |
+| `CC-LAND-8` | A pass is reused only for the same inputs | `.syzygy/governance/policies/craft-and-care/landing-and-gate.md`:126 |
 | `CC-OBS-1` | Observation is deterministic; freshness is identity-bearing | `.syzygy/governance/policies/craft-and-care/observability-and-operations.md`:17 |
 | `CC-OBS-2` | Inference is never rendered as observed fact | `.syzygy/governance/policies/craft-and-care/observability-and-operations.md`:43 |
 | `CC-OBS-3` | Degradation is labelled; fidelity is never invented | `.syzygy/governance/policies/craft-and-care/observability-and-operations.md`:62 |

@@ -1,6 +1,6 @@
-// Which tests a pull request runs (syzygy-qu5j). The caller supplies the changed paths and reads module texts on demand, and
-// `scripts/select_ci_tests.mjs` turns the plan into test files through Vitest's own module graph. Merge-group runs never
-// select: the tree that lands is always tested whole, and its read census (`scripts/check_read_census.mjs`) checks this
+// Which tests `npm run test:affected` runs (syzygy-qu5j). The caller supplies the changed paths and reads module texts on demand, and
+// `scripts/select_ci_tests.mjs` turns the plan into test files through Vitest's own module graph. The gate never
+// selects: the tree that lands is always tested whole, and its read census (`scripts/check_read_census.mjs`) checks this
 // plan against what every test actually read.
 //
 // Two ways a change reaches a test:
@@ -24,9 +24,9 @@
 //       - a test in `DECLARED_READERS` reads the paths its row declares (tests that parse workspace sources).
 //     The rule over-selects on purpose. A reader it cannot see (a path assembled from parts that never name a token, a
 //     directory read from a root handed in by a caller it does not import, a walk that names no listing call) is the
-//     residual. The merge-group read census fails when a test read, in-process, a tracked file whose change would not
-//     select it; reads it cannot record (a child process, a directory listing) are still covered only by the full
-//     merge-group run, in the queue, never on main.
+//     residual. The gate's read census fails when a test read, in-process, a tracked file whose change would not
+//     select it; reads it cannot record (a child process, a directory listing) are still covered only by the
+//     full gate run, before the landing.
 // A change the graph cannot bound runs every tier in full: manifests, the lockfile, test and type configuration, the
 // workflow, this selector and its runners, and a deleted or renamed workspace module.
 
@@ -77,7 +77,7 @@ export const ROOTED = /new URL\(\s*['"`](\.\.\/?)+['"`]|['"`]\.\.(\/\.\.)+\/?['"
 
 /**
  * Tests that read files the rules above cannot see them read, each with the paths it reads. The read census
- * (`vitest.read-census.setup.ts`, checked by `scripts/check_read_census.mjs` on every merge-group run) records what every
+ * (`vitest.read-census.setup.ts`, checked by `scripts/check_read_census.mjs` on every gate run) records what every
  * test reads; a pair the plan would miss fails that run until the rule covers it or a row here names it.
  */
 export const DECLARED_READERS: ReadonlyArray<{ readonly reader: string; readonly reads: RegExp; readonly why: string }> = [

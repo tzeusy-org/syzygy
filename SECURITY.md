@@ -41,11 +41,15 @@ a reader who runs it takes on a real local attack surface.
     by default.
   - **Third-party npm dependencies** resolved from `package-lock.json`. This
     project pins the lockfile and does not audit its transitive tree.
-  - **Two GitHub Actions workflows**, both on push and pull request to
-    `main`:
-    - `.github/workflows/governance-docs.yml` — the documentation checks
-      below;
-    - `.github/workflows/node-ci.yml` — build and test on Node 24.
+  - **One GitHub Actions workflow**, `.github/workflows/watch-main.yml`, on a
+    schedule: it builds and tests `main` on a throwaway runner and gates
+    nothing.
+  - **The local gate and landing command** (`npm run gate`, `npm run land`):
+    they run this project's own code. Most checks run in a sandbox with no
+    network and an empty home. Four run as you, with your network and home
+    directory: `integration-nested`, `gate-selftest`, `package` and `browser`.
+    They start sandboxes of their own, which the host refuses inside another
+    one. `land` pushes to `main`.
   - **Python validation scripts** under `scripts/` and
     `.syzygy/governance/contracts/candidates/scripts/`, stdlib-only. The
     `check_*`/`verify_*` scripts and every generator's `--check` and

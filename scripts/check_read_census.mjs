@@ -1,9 +1,9 @@
-// Checks a read census against pull-request selection (syzygy-qu5j). Usage:
+// Checks a read census against affected-test selection (syzygy-qu5j). Usage:
 //   node scripts/check_read_census.mjs <census-dir> [--json <out>]
 // The census (vitest.read-census.setup.ts, SYZYGY_READ_CENSUS=<dir>) lists, per test file, the tracked repository paths
-// it read in-process. For each such path this asks what ci-selection.ts would plan for a pull request changing only that
+// it read in-process. For each such path this asks what ci-selection.ts would plan for a change to only that
 // path, resolves the plan through Vitest's module graph exactly as scripts/select_ci_tests.mjs does, and fails when the
-// test that read the path would not be selected: a test whose input changed would be skipped on the pull request.
+// test that read the path would not be selected: a test whose input changed would be skipped by `npm run test:affected`.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
