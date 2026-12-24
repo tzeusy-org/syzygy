@@ -220,6 +220,27 @@ The clauses are CC-LAND-1 to CC-LAND-8
   with a summary line. `python3 -B scripts/agentic_ci/selftest.py` tests the
   gate itself.
 
+### Staging, compatibility and packaging
+
+Each command drives compiled code. The gate runs all three checks. Run
+`npm run build` first, except before `npm run package`, which builds for itself.
+
+| Command | What it does |
+|---|---|
+| `npm run staging -- scripts/staging/complete-project.json` | creates an isolated instance from one file, drives the `syzygy` command end to end and removes the instance |
+| `npm run staging -- reset scripts/staging/complete-project.json` | creates a standing instance again from the same file and prints how to start it; `remove` deletes it |
+| `node scripts/staging/compatibility.mjs` | proves the current code still reads and serves what earlier versions did |
+| `npm run package` | builds a local package of `HEAD` in `dist/`, or in the directory after `-- --out` |
+| `npm run package:verify -- <directory>` | checks a package without running it |
+
+- **Staging** needs no network and no model. The scenario file holds every
+  expected value and lists what it does not drive, and why.
+- **Compatibility.** `compatibility/README.md` says how to add a baseline. An
+  old one is never changed.
+- **A package is a local file, not a release.** The command publishes,
+  uploads and tags nothing. Releasing or deploying one is the owner's
+  decision (VIS-4).
+
 ### Adoption collision preflight
 
 Use the advisory preflight before enrolling a branch that records an adoption

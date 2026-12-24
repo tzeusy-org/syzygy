@@ -11,6 +11,9 @@
   "scripts": {
     "gate": "python3 -I -B scripts/agentic_ci/gate.py",
     "land": "python3 -I -B scripts/agentic_ci/land.py",
+    "staging": "node scripts/staging/run.mjs",
+    "package": "python3 -I -B scripts/agentic_ci/package.py",
+    "package:verify": "python3 -I -B scripts/agentic_ci/verify_package.py",
     "test:affected": "node scripts/agentic_ci/test_affected.mjs",
     "test": "node scripts/check_unit_tmpdir.mjs",
     "test:integration": "node scripts/check_unit_tmpdir.mjs --selftest && vitest run --project integration",

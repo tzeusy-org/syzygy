@@ -13,6 +13,10 @@ The review is `REUSE-STAGING-PACKAGE-RAW.md`, verdict `REVISE`, bound to commit
 | L1: failure records expired silently | use renews a record, and the policy states the 30 days |
 | L5: an interrupted run left its work behind | the next run removes a work directory whose owner is gone |
 | L6: any log that named `ENOSPC` blamed the host | only the system's own message does |
+| M4: the compatibility check missed lost entries | a shorter list or a vanished map entry fails it |
+| L2: the package verifier claimed more than it checked | it refuses any byte that is neither content nor a plain header, and says which directories it searches for |
+| L3: the build saw the user's home path | the build has a fixed home, so the self-test's two builds differ in it too |
+| L4: a staging file could prove nothing and pass | empty expectations are refused |
 
 [Observed] Each repair in `gate.py` was broken on purpose on 2026-12-25, eight
 breakages in all, and the self-test caught every one. A Vitest process killed
