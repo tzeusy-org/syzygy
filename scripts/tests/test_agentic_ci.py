@@ -29,6 +29,7 @@ sys.path.insert(0, str(PACKAGE))
 import common  # noqa: E402
 import gate  # noqa: E402
 import land  # noqa: E402
+import watch  # noqa: E402
 
 GIT_ENV = {
     **common.isolated_git_env(),
@@ -331,6 +332,59 @@ class LandRoute(Fixture):
         status, output = self.land("--dry-run")
         self.assertEqual((status, self.landed()), (0, before), output)
         self.assertEqual(len(self.judged()), 1)
+
+
+class Watch(Fixture):
+    """CC-LAND-7: main is judged again, and only what is wrong with main is reported."""
+
+    def watch(self, *args: str) -> tuple[int, str, str | None]:
+        report = self.base / "report.md"
+        report.unlink(missing_ok=True)
+        done = subprocess.run(
+            [sys.executable, "-B", str(PACKAGE / "watch.py"), "--report", str(report), *args], cwd=self.clone,
+            env=dict(os.environ), capture_output=True, text=True, check=False,
+        )
+        return done.returncode, done.stdout + done.stderr, report.read_text(encoding="utf-8") if report.exists() else None
+
+    def test_passes_a_good_head_that_descends_from_the_last_seen(self) -> None:
+        base = self.landed()
+        head = self.change({"b.txt": "b\n"})
+        for last in ([], ["--last-seen", base], ["--last-seen", head], ["--last-seen", ""]):
+            self.assertEqual(self.watch(*last)[::2], (0, None), last)
+        self.assertEqual(set(self.judged()), {head})
+
+    def test_reports_a_failing_gate(self) -> None:
+        head = self.change({"FAIL": "x"})
+        status, _, report = self.watch()
+        self.assertEqual(status, 1)
+        self.assertIn(f"The gate fails on `{head}`", report or "")
+
+    def test_a_host_failure_makes_no_report(self) -> None:
+        self.change({"HOST": "x"})
+        self.assertEqual(self.watch()[::2], (2, None))
+
+    def test_reports_a_rewritten_history_even_when_the_host_cannot_judge(self) -> None:
+        first = self.change({"b.txt": "b\n"})
+        self.git(self.clone, "reset", "--quiet", "--hard", "main")
+        self.change({"HOST": "x"})
+        for last in (first, "0" * 39 + "1"):  # present but not an ancestor, and absent
+            status, _, report = self.watch("--last-seen", last)
+            self.assertEqual(status, 1)
+            self.assertIn(f"does not descend from `{last}`", report or "")
+
+    def test_a_shallow_clone_cannot_judge(self) -> None:
+        shallow = self.base / "shallow"
+        self.git(self.base, "clone", "--quiet", "--depth=1", self.remote.as_uri(), str(shallow))
+        with contextlib.chdir(shallow), self.assertRaisesRegex(common.HostFailure, "shallow"):
+            watch.main([])
+
+    def test_a_crash_is_no_verdict_about_the_commit(self) -> None:
+        def crash(_: list[str]) -> int:
+            raise OSError("disk")
+
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stopped:
+            common.exit_with(crash)
+        self.assertEqual(stopped.exception.code, common.EXIT_HOST)
 
 
 class GateSnapshot(Fixture):

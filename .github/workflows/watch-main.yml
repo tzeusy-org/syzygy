@@ -1,0 +1,118 @@
+# Judges the head of main again, independently of the machine that landed it (CC-LAND-7).
+#
+# It gates nothing: `npm run land` already judged the commit before it was pushed. This run
+# notices a push that went around `land`, a rewritten history, a flaky test, and a host
+# difference the landing machine hides. It starts from a new clone with no cache of any kind.
+#
+# A repository failure opens (or adds to) one issue labelled `red-main`. A run that could not
+# judge the head ends red with no issue, and the next run tries again.
+name: watch-main
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: watch-main
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  judge:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      status: ${{ steps.watch.outputs.status }}
+    steps:
+      # Full history and tags: the checks read both, and a shallow clone cannot show a rewrite.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      # The gate accepts only the Node version in scripts/agentic_ci/host-tools.json. No npm cache is restored.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.6.0
+
+      # The gate and the session-runner tests start bubblewrap. This throwaway runner's AppArmor
+      # policy refuses it a user namespace, so lift that here; the gate checks the versions itself.
+      - name: install host programs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap strace
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # The only download of dependencies. The gate checks each archive against the lockfile and installs offline.
+      - name: fetch the locked archives
+        run: npm ci --ignore-scripts --no-audit --no-fund && rm -rf node_modules
+
+      # GitHub records the head of every earlier run, so that record is the last head seen.
+      - name: find the last head seen
+        id: seen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/watch-main.yml/runs?branch=main&per_page=100" \
+            --jq "[.workflow_runs[] | select(.id < ${GITHUB_RUN_ID})] | max_by(.id) | .head_sha // \"\"")
+          echo "last head seen: ${last:-none}"
+          echo "commit=${last}" >> "$GITHUB_OUTPUT"
+
+      - name: judge the head
+        id: watch
+        env:
+          LAST_SEEN: ${{ steps.seen.outputs.commit }}
+        run: |
+          status=0
+          python3 -B scripts/agentic_ci/watch.py --last-seen "$LAST_SEEN" --report "$RUNNER_TEMP/report/report.md" || status=$?
+          echo "status=${status}" >> "$GITHUB_OUTPUT"
+          exit "${status}"
+
+      - name: keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-logs
+          path: .git/agentic-ci/logs
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+      - name: keep the report
+        if: always() && steps.watch.outputs.status == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: report
+          path: ${{ runner.temp }}/report/report.md
+          if-no-files-found: error
+
+  # Apart from the job above, so no repository code ever runs with a token that can write.
+  report:
+    needs: judge
+    if: always() && needs.judge.outputs.status == '1'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: report
+      - name: open or add to the red-main issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          printf '\nRun: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> report.md
+          gh label create red-main --color B60205 --description 'main fails its gate (CC-LAND-6)' --force
+          open=$(gh issue list --label red-main --state open --limit 1 --json number --jq '.[0].number // ""')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file report.md
+          else
+            gh issue create --title "main is red at ${GITHUB_SHA::12}" --label red-main --body-file report.md
+          fi

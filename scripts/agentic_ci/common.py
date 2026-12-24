@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from collections.abc import Iterator, Mapping
 
 PACKAGE = "scripts/agentic_ci"
@@ -83,7 +84,7 @@ def run_git(
     )
     if check and done.returncode != 0:
         detail = done.stderr.decode("utf-8", "replace").strip()
-        raise RepositoryFailure(f"git {' '.join(args[:3])} failed ({done.returncode}): {detail}")
+        raise HostFailure(f"git {' '.join(args[:3])} failed ({done.returncode}): {detail}")
     return done
 
 
@@ -222,7 +223,7 @@ def extract_package(repo: Repo, commit: str, destination: pathlib.Path) -> pathl
 
 
 def exit_with(main: object) -> None:
-    """Run a command's ``main`` and turn the two failure kinds into their exit statuses."""
+    """Run a command's ``main`` and turn how it ended into an exit status."""
     try:
         code = main(sys.argv[1:])  # type: ignore[operator]
     except RepositoryFailure as failure:
@@ -230,6 +231,9 @@ def exit_with(main: object) -> None:
         code = EXIT_REPOSITORY
     except HostFailure as failure:
         print(f"HOST: {failure}", file=sys.stderr, flush=True)
+        code = EXIT_HOST
+    except Exception:  # a defect here or a broken host: either way, no verdict about the commit
+        traceback.print_exc()
         code = EXIT_HOST
     except KeyboardInterrupt:
         print("interrupted", file=sys.stderr, flush=True)
