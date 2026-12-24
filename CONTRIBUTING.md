@@ -191,7 +191,7 @@ See [repository scripts](scripts/README.md) for the Python governance tools.
 
 ### The local gate and landing
 
-The clauses are CC-LAND-1 to CC-LAND-7
+The clauses are CC-LAND-1 to CC-LAND-8
 (`.syzygy/governance/policies/craft-and-care/landing-and-gate.md`).
 
 | Command | What it does |
@@ -208,7 +208,14 @@ The clauses are CC-LAND-1 to CC-LAND-7
 - **Logs** of every run stay under `.git/agentic-ci/logs/`, and passes under
   `.git/agentic-ci/gate-pass/`. `npm run gate -- --no-reuse` ignores passes.
 - **`FLAKY`** means this tree failed before and passed now with nothing
-  changed. Fix the cause; a change to the tree clears the record.
+  changed. Fix the cause. The record holds for every commit with the same
+  inputs; if the log proves the host was at fault, delete the `.fail` file the
+  message names.
+- **`same`** in the output means the check's inputs did not change since it
+  last passed, so it was not run again (CC-LAND-8).
+- **A test that fails only in the gate** with a missing file reads something
+  its workspace does not declare. Add the dependency to `package.json`, or the
+  file to `shared_inputs` in `checks.json`.
 - **What it runs** is `scripts/agentic_ci/checks.json`. A new check goes there,
   with a summary line. `python3 -B scripts/agentic_ci/selftest.py` tests the
   gate itself.

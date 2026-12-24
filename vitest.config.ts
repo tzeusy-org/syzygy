@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig } from 'vitest/config';
-import { E2E_TESTS, INTEGRATION_TESTS, LIVE_TESTS, SYSTEM_TEST_SUFFIX, partitionProblems, testFiles, workspaceDirectories } from './vitest.tiers.ts';
+import { SYSTEM_TEST_SUFFIX, listsOfPresentWorkspaces, partitionProblems, testFiles, workspaceDirectories } from './vitest.tiers.ts';
 import { enterRunRoot } from './vitest.run-tmpdir.ts';
 
 // Before any project or worker exists: every temp directory of this run goes under one root, removed when the run exits
@@ -9,7 +9,8 @@ enterRunRoot();
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 // Each workspace's tests are in exactly one tier (vitest.tiers.ts); a list that disagrees with the tree fails every vitest run.
-const problems = partitionProblems(testFiles(ROOT));
+const lists = listsOfPresentWorkspaces(ROOT);
+const problems = partitionProblems(testFiles(ROOT), lists);
 if (problems.length > 0) throw new Error(`vitest.tiers.ts disagrees with the tree:\n${problems.join('\n')}`);
 const WORKSPACE_TESTS = workspaceDirectories(ROOT).map((directory) => `${directory}/src/**/*.test.ts`);
 
@@ -46,13 +47,13 @@ export default defineConfig({
     projects: [
       tier('unit', {
         include: WORKSPACE_TESTS,
-        exclude: [...configDefaults.exclude, `**/*${SYSTEM_TEST_SUFFIX}`, ...INTEGRATION_TESTS, ...E2E_TESTS, ...LIVE_TESTS],
+        exclude: [...configDefaults.exclude, `**/*${SYSTEM_TEST_SUFFIX}`, ...lists.integration, ...lists.e2e, ...lists.live],
         // Refuses a process or a socket at the call, so a unit test cannot grow one unnoticed (syzygy-bpyt.4.3).
         setupFiles: [fileURLToPath(new URL('./vitest.unit-guard.setup.ts', import.meta.url))],
       }),
-      tier('integration', { include: [...INTEGRATION_TESTS] }),
-      tier('e2e', { include: [...E2E_TESTS] }),
-      tier('live', { include: [...LIVE_TESTS] }),
+      tier('integration', { include: [...lists.integration] }),
+      tier('e2e', { include: [...lists.e2e] }),
+      tier('live', { include: [...lists.live] }),
     ],
   },
 });

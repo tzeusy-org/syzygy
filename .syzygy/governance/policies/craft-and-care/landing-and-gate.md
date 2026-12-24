@@ -50,6 +50,9 @@ directory or environment.
 - `scripts/agentic_ci/host-tools.json` names every host program: Node at one
   exact version, the others within a tested range. A version outside it stops
   the gate, which never downloads one.
+- A check finds by name only the programs that file declares. One check may
+  search all of `/usr/bin`, because the namespace its tests build hides the
+  gate's own directory; `checks.json` marks it `system_path`.
 - Checks run with no network and an empty home. A check that needs its own
   nested sandbox (Chrome, bubblewrap) runs outside the gate's sandbox, with
   the same clean environment, and `checks.json` states why.
@@ -121,3 +124,28 @@ A scheduled run judges the head of `main` from its own clone with no caches.
   or without the trailers of CC-LAND-5.
 - A failure of the repository opens a `red-main` issue. A failure of the host
   is retried later. The third in a row opens a `watch-blind` issue.
+
+## CC-LAND-8 — A pass is reused only for the same inputs
+
+The gate may skip work it has already proven, and nothing else.
+
+- **What a key names:** the check's command and limits, the gate's own code,
+  the bytes of every declared program, the host's list of installed packages,
+  and every committed file the check can see. A change to any of them runs the check again.
+- **Whole tree by default:** a check sees the whole tree and its history. Only
+  tests may be narrowed, to one workspace, the workspaces its `package.json`
+  names and the shared files `checks.json` lists.
+- **Narrowed tests run in a copy that holds nothing else,** so reading an
+  undeclared file fails. A test that finds the repository root or lists a
+  directory above its own always sees the whole tree.
+- **Failures stay:** a key that failed and now passes is `FLAKY` and fails the
+  commit, in every tree that holds the same inputs. A tree that passed earlier
+  on such a key is judged again. A record nobody used for 30 days is dropped.
+- **A check that makes files for later ones always runs,** as `build` does.
+- **Installed packages are never trusted from an earlier run.** Each gate
+  installs them again from archives checked against the lockfile.
+- `--no-reuse` runs everything and still records failures. The scheduled watch
+  always uses it.
+- *Residual:* a check outside the sandbox runs as the same user and could
+  write to the store, and no key covers a hand-edited file under `/etc` or
+  `/usr`. The watch's cold run is what would show either.

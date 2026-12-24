@@ -1,5 +1,6 @@
 {
-  "note": "Every host program and kernel feature the gate relies on. The gate refuses to judge when one is missing or its version does not match (CC-LAND-2). `version` is a regular expression matched against the whole first line the probe prints.",
+  "note": "Every host program and kernel feature the gate relies on. The gate refuses to judge when one is missing or its version does not match (CC-LAND-2). `version` is a regular expression matched against the whole first line the probe prints. `content` names further files whose bytes identify the program. A check finds by name only these programs, the `utilities` of /usr/bin and node, npm, npx and corepack; the bytes of each, with all of npm and corepack, and the host's list of installed packages are part of every reuse key (CC-LAND-8).",
+  "utilities": ["awk", "basename", "cat", "chmod", "cp", "cut", "date", "dirname", "env", "false", "find", "getconf", "grep", "head", "id", "kill", "ln", "ls", "make", "mkdir", "mkfifo", "mktemp", "mv", "patch", "pgrep", "printf", "ps", "pwd", "readlink", "realpath", "rm", "rmdir", "sed", "setsid", "sh", "sleep", "sort", "ss", "stat", "tail", "tar", "tee", "test", "timeout", "touch", "tr", "true", "uname", "uniq", "unshare", "wc", "which", "xargs"],
   "tools": {
     "node": {"find": ["~/.nvm/versions/node/v24.6.0/bin/node", "/opt/hostedtoolcache/node/24.6.0/x64/bin/node", "/usr/local/bin/node", "/usr/bin/node"], "probe": ["--version"], "version": "v24\\.6\\.0"},
     "python3": {"find": ["/usr/bin/python3"], "probe": ["--version"], "version": "Python 3\\.(1[2-9]|[2-9][0-9])\\..*"},
@@ -7,7 +8,7 @@
     "bash": {"find": ["/usr/bin/bash"], "probe": ["--version"], "version": "GNU bash, version 5\\..*"},
     "bwrap": {"find": ["/usr/bin/bwrap"], "probe": ["--version"], "version": "bubblewrap 0\\.(9|1[0-9])\\..*"},
     "strace": {"find": ["/usr/bin/strace"], "probe": ["--version"], "version": "strace -- version [6-9]\\..*"},
-    "chrome": {"find": ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium"], "probe": ["--version"], "version": "(Google Chrome|Chromium) 1[5-9][0-9]\\..*"},
+    "chrome": {"find": ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium"], "content": ["/opt/google/chrome/chrome", "/usr/lib/chromium/chromium"], "probe": ["--version"], "version": "(Google Chrome|Chromium) 1[5-9][0-9]\\..*"},
     "landlock": {"find": ["/usr/bin/python3"], "probe": ["-I", "-c", "import ctypes; c = ctypes.CDLL(None); c.syscall.restype = ctypes.c_long; print('Landlock ABI', c.syscall(ctypes.c_long(444), None, ctypes.c_long(0), ctypes.c_long(1)))"], "version": "Landlock ABI ([6-9]|[1-9][0-9]+)"},
     "shared-directories": {"find": ["/usr/bin/python3"], "probe": ["-I", "-c", "import os; print('writable', *(d for d in ('/run/lock', '/tmp', '/var/tmp') if os.access(d, os.W_OK)))"], "version": "writable /run/lock /tmp /var/tmp"}
   }

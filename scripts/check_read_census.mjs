@@ -43,8 +43,9 @@ for (const name of readdirSync(dir).filter((entry) => entry.endsWith('.jsonl')).
 }
 if (files === 0) throw new Error(`no census lines under ${dir}`);
 const recorded = [...readers.values()].reduce((sum, set) => sum + set.size, 0);
-// A recorder that saw nothing would make every check pass: some test in every tier reads a tracked file.
-if (recorded === 0) throw new Error(`census under ${dir} records no read of a tracked file`);
+// A recorder that saw nothing would make every check pass: some test in every tier reads a tracked file. The tests of one workspace may
+// read none, so the gate says when it runs only those.
+if (recorded === 0 && !process.argv.includes('--allow-no-reads')) throw new Error(`census under ${dir} records no read of a tracked file`);
 // A recorder that lost one read route would pass too. The canary test reads one distinct tracked file through each route;
 // when it ran (the unit tier), every one of those reads must be in the census.
 if (canaryLine !== undefined) {
