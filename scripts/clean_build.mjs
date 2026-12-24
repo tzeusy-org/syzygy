@@ -64,5 +64,6 @@ for (const project of referenced) if (!composite.get(project)) throw new Error(`
 
 for (const project of built) rmSync(join(project, 'dist'), { recursive: true, force: true });
 const tsc = require.resolve('typescript/bin/tsc');
-process.exitCode = spawnSync(process.execPath, [tsc, '-b', ...projects], { stdio: 'inherit' }).status ?? 1;
+const compiled = spawnSync(process.execPath, [tsc, '-b', ...projects], { stdio: 'inherit' });
+process.exitCode = compiled.signal === 'SIGKILL' ? 137 : compiled.status ?? 1; // 137: the host ended it, so the gate gives no verdict
 console.log(`clean build: ${built.size} projects, ${process.exitCode === 0 ? 0 : 1} failed`);

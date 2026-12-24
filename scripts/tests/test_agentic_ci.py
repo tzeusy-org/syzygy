@@ -650,18 +650,18 @@ class GateRules(unittest.TestCase):
         for broken in (
             {**manifest, "phases": []}, {**manifest, "allowed_skips": [{"test": "a > b"}]}, {}, {**manifest, "phases": [[good, good]]},
             *({**manifest, "phases": [[{**good, **change}]]} for change in (
-                {"sandbox": False}, {"summary": None}, {"run": []}, {"run": "x"}, {"share": 0}, {"limit_s": None}, {"name": "../x"},
+                {"sandbox": False}, {"system_path": True}, {"by_workspace": True}, {"summary": None}, {"run": []}, {"run": "x"}, {"share": 0}, {"limit_s": None}, {"name": "../x"},
             )),
         ):
             with self.assertRaises(common.RepositoryFailure):
                 gate.validate_checks(broken)
 
     def test_nothing_of_the_callers_environment_reaches_a_check(self) -> None:
-        run = gate.Run(self.base, self.base, self.base / "home", self.base, {"node": gate.Tool(pathlib.Path("/n/bin/node"), "v")}, 4)
+        run = gate.Run(self.base, self.base, self.base / "home", self.base, {"node": gate.Tool(pathlib.Path("/n/bin/node"), "v")}, self.base / "tools", 4)
         with mock.patch.dict(os.environ, {"SECRET": "x", "NODE_OPTIONS": "--bad", "CDPATH": "/", "npm_config_registry": "x"}):
             env = gate.check_env(run, False, self.base, 2, {"EXTRA": "1"})
         self.assertFalse({"SECRET", "NODE_OPTIONS", "CDPATH", "npm_config_registry"} & set(env))
-        self.assertEqual((env["PATH"], env["HOME"], env["EXTRA"]), ("/n/bin:/usr/bin:/bin", str(self.base / "home"), "1"))
+        self.assertEqual((env["PATH"], env["HOME"], env["EXTRA"]), (str(self.base / "tools/host"), str(self.base / "home"), "1"))
 
 
 class HiddenTests(unittest.TestCase):

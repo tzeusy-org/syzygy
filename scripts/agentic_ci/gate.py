@@ -3,7 +3,8 @@
 The gate takes its own code and its list of checks from the judged commit, builds a
 snapshot of that commit from git objects, installs the locked dependencies offline, and
 runs the checks of ``checks.json`` phase by phase. Only a full pass writes the marker
-that ``land`` requires.
+that ``land`` requires. A check whose inputs did not change since it last passed is not run
+again (``reuse.py``); ``--no-reuse`` runs everything.
 
 A tree that failed and later passes with nothing changed is flaky: the gate says so and still
 fails it, because a pass that needs a second try proves nothing.
@@ -16,7 +17,9 @@ from __future__ import annotations
 import argparse
 import base64
 import concurrent.futures
+import contextlib
 import dataclasses
+import fcntl
 import hashlib
 import json
 import os
@@ -29,16 +32,21 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Iterator
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import common  # noqa: E402
+import reuse  # noqa: E402
 from common import (  # noqa: E402
     EXIT_HOST, EXIT_PASS, EXIT_REPOSITORY, HostFailure, Repo, RepositoryFailure, say,
 )
 
 HERE = pathlib.Path(__file__).resolve().parent
 FREE_DISK_BYTES = 3 * 1024**3
+FREE_TMP_BYTES = 512 * 1024**2
+FEATURES = ("landlock", "shared-directories", "host-packages")  # facts of the host that are not programs
+NODE_PROGRAMS = ("node", "npm", "npx", "corepack")
 TIME_BUDGET_S = 60  # advisory only: a slower full run warns, and never fails
 
 
@@ -49,6 +57,23 @@ TIME_BUDGET_S = 60  # advisory only: a slower full run warns, and never fails
 class Tool:
     path: pathlib.Path
     version: str
+    digest: str = ""  # of the program's bytes, for the keys of ``reuse.py``
+
+
+def digest_of_files(paths: list[pathlib.Path]) -> str:
+    whole = hashlib.sha256()
+    for path in paths:
+        with open(path, "rb") as handle:
+            whole.update(hashlib.file_digest(handle, "sha256").digest())
+    return whole.hexdigest()
+
+
+def digest_of_node(prefix: pathlib.Path) -> str:
+    """Of node and everything it ships that a check can run by name, but not of what a user installed beside it."""
+    paths = [prefix / "bin/node"]
+    for package in ("npm", "corepack"):
+        paths += sorted(path for path in (prefix / "lib/node_modules" / package).rglob("*") if path.is_file())
+    return digest_of_files(paths)
 
 
 def resolve_tools(manifest: dict) -> dict[str, Tool]:
@@ -72,14 +97,37 @@ def resolve_tools(manifest: dict) -> dict[str, Tool]:
                 continue
             version = (probe.stdout.splitlines() or [""])[0].strip()
             if probe.returncode == 0 and re.fullmatch(wanted["version"], version):
-                tools[name] = Tool(path.resolve() if name == "node" else path, version)
+                behind = [pathlib.Path(extra) for extra in wanted.get("content", []) if os.path.exists(extra)]
+                path = path.resolve() if name == "node" else path
+                digest = digest_of_node(path.parent.parent) if name == "node" else digest_of_files([path, *behind])
+                tools[name] = Tool(path, version, digest)
                 break
             seen.append(f"{path}: {version or f'exit {probe.returncode}'}")
         else:
             problems.append(f"{name}: need {wanted['version']!r}; found {'; '.join(seen) or 'nothing'}")
+    for name in manifest.get("utilities", []):
+        path = pathlib.Path("/usr/bin", name)
+        if path.is_file():
+            tools[name] = Tool(path, "any", digest_of_files([path]))
+        else:
+            problems.append(f"{name}: not at {path}")
     if problems:
         raise HostFailure("this host lacks pinned programs:\n  " + "\n  ".join(problems))
+    # Libraries, Python's standard library and the like: any package installed, removed or upgraded changes this.
+    packages = pathlib.Path("/var/lib/dpkg/status")
+    tools["host-packages"] = Tool(packages, "any", digest_of_files([packages]) if packages.is_file() else "not a Debian host")
     return tools
+
+
+def make_tool_path(tools: dict[str, Tool], target: pathlib.Path) -> None:
+    """Make the only directories a check finds programs in by name: ``host``, and ``sandbox``, where node is elsewhere."""
+    for kind, node in (("host", tools["node"].path.parent), ("sandbox", SANDBOX_NODE / "bin")):
+        (target / kind).mkdir(parents=True)
+        for name in NODE_PROGRAMS:
+            (target / kind / name).symlink_to(node / name)
+        for name, tool in tools.items():
+            if name not in ("node", *FEATURES):
+                (target / kind / tool.path.name).symlink_to(tool.path)
 
 
 # ------------------------------------------------------------------ the snapshot
@@ -120,27 +168,34 @@ def make_snapshot(repo: Repo, commit: str, target: pathlib.Path, tags: dict[str,
 
 
 class Pristine:
-    """The judged commit's files, kept where no check can reach them, to compare the snapshot with."""
+    """What one copy of the commit's files must still hold, kept where no check can reach it."""
 
-    def __init__(self, repo: Repo, commit: str, tree: str, snapshot: pathlib.Path, work: pathlib.Path) -> None:
-        self.commit, self.snapshot, self.index = commit, snapshot, work / "pristine-index"
+    def __init__(self, repo: Repo, commit: str, entries: list[reuse.Entry], snapshot: pathlib.Path) -> None:
+        self.head, self.snapshot = commit, snapshot
         # An empty repository that borrows the clone's objects and none of its configuration.
-        self.git_dir = work / "pristine.git"
+        work = snapshot.parent
+        self.git_dir = work / f"{snapshot.name}.pristine"
+        self.index = self.git_dir / "judged-index"
         env = common.isolated_git_env()
         common.run_git(work, "init", "--quiet", "--bare", "--template=", str(self.git_dir), env=env)
         (self.git_dir / "objects/info").mkdir(parents=True, exist_ok=True)
         (self.git_dir / "objects/info/alternates").write_text(f"{repo.common}/objects\n", encoding="utf-8")
         common.write_atomically(self.git_dir / "HEAD", f"{commit}\n")
-        self._git("read-tree", tree)
+        listing = "".join(f"{entry.mode} {entry.oid}\t{entry.path}\0" for entry in entries)
+        self._git("update-index", "-z", "--index-info", stdin=listing.encode("utf-8", "surrogateescape"))
 
-    def _git(self, *args: str) -> bytes:
+    def _git(self, *args: str, stdin: bytes | None = None) -> bytes:
         env = {**common.isolated_git_env(), "GIT_DIR": str(self.git_dir), "GIT_WORK_TREE": str(self.snapshot), "GIT_INDEX_FILE": str(self.index)}
-        return common.run_git(self.snapshot, *args, env=env).stdout
+        return common.run_git(self.snapshot, *args, env=env, stdin=stdin).stdout
+
+    def fill(self) -> None:
+        self._git("checkout-index", "--all", "--force")
 
     def changes(self) -> list[str]:
         """Tracked files the checks changed, and new files that .gitignore does not cover."""
-        found = [entry.decode("utf-8", "replace") for entry in self._git("status", "--porcelain", "-z", "--untracked-files=all").split(b"\0") if entry]
-        if (self.snapshot / ".git/HEAD").read_text(encoding="utf-8").strip() != self.commit:
+        listed = self._git("diff", "--name-only", "--no-ext-diff", "-z") + self._git("ls-files", "--others", "--exclude-standard", "-z")
+        found = [path.decode("utf-8", "replace") for path in listed.split(b"\0") if path]
+        if (self.snapshot / ".git/HEAD").read_text(encoding="utf-8").strip() != self.head:
             found.append("HEAD moved")
         return found
 
@@ -241,10 +296,11 @@ class Run:
     home: pathlib.Path
     logs: pathlib.Path
     tools: dict[str, Tool]
+    tool_path: pathlib.Path
     workers: int
     live: set[subprocess.Popen] = dataclasses.field(default_factory=set)
     guard: threading.Lock = dataclasses.field(default_factory=threading.Lock)
-    stopping: bool = False
+    stopping: threading.Event = dataclasses.field(default_factory=threading.Event)
 
     @property
     def node_prefix(self) -> pathlib.Path:
@@ -258,13 +314,13 @@ class Run:
 SANDBOX_NODE = pathlib.PurePosixPath("/mnt/node")
 SANDBOX_WORK = pathlib.PurePosixPath("/mnt/work")
 SANDBOX_CACHE = pathlib.PurePosixPath("/mnt/npm-cache")
+SANDBOX_TOOLS = pathlib.PurePosixPath("/mnt/tools")
 
 
-def check_env(run: Run, sandboxed: bool, temp: pathlib.Path, workers: int, extra: dict[str, str]) -> dict[str, str]:
+def check_env(run: Run, sandboxed: bool, temp: pathlib.Path, workers: int, extra: dict[str, str], system_path: bool = False) -> dict[str, str]:
     """The whole environment of a check. Nothing of the caller's environment reaches it."""
-    node = SANDBOX_NODE if sandboxed else run.node_prefix
     return {
-        "PATH": f"{node}/bin:/usr/bin:/bin",
+        "PATH": str(SANDBOX_TOOLS if sandboxed else run.tool_path / "host") + (":/usr/bin" if system_path else ""),
         "HOME": str(common.home_directory() if sandboxed else run.home),
         "LANG": "C.UTF-8",
         "LC_ALL": "C.UTF-8",
@@ -305,6 +361,7 @@ def sandbox_command(run: Run, temp: pathlib.Path, env: dict[str, str], argv: lis
         "--dev", "/dev", "--proc", "/proc", "--bind", str(temp), "/tmp", "--tmpfs", "/var/tmp", "--tmpfs", "/run",
         "--tmpfs", "/mnt", "--dir", str(common.home_directory()),
         "--ro-bind", str(run.node_prefix), str(SANDBOX_NODE),
+        "--ro-bind", str(run.tool_path / "sandbox"), str(SANDBOX_TOOLS),
         "--bind", str(run.npm_cache), str(SANDBOX_CACHE),
         "--bind", str(run.snapshot), str(SANDBOX_WORK), "--chdir", str(SANDBOX_WORK),
     ]
@@ -320,6 +377,7 @@ class Outcome:
     seconds: float
     log: pathlib.Path
     summary: str | None = None
+    reused: str | None = None  # when the pass this stands for was recorded
 
 
 def read_summary(check: dict, text: str) -> tuple[str | None, str | None]:
@@ -363,22 +421,33 @@ def killed(status: int | None) -> bool:
     return status in (-signal.SIGKILL, 128 + signal.SIGKILL)
 
 
-def run_check(run: Run, check: dict) -> Outcome:
+def memory_kills() -> int:
+    """How many processes this host has ended for lack of memory since it started."""
+    found = re.search(r"^oom_kill (\d+)$", pathlib.Path("/proc/vmstat").read_text(encoding="utf-8"), re.M)
+    return int(found.group(1)) if found else 0
+
+
+def share_of(run: Run, check: dict) -> int:
+    return max(1, round(run.workers * check["share"]))
+
+
+def run_check(run: Run, check: dict, workers: int | None = None) -> Outcome:
     name = check["name"]
     sandboxed = check.get("sandbox", True)
-    workers = max(1, round(run.workers * check["share"]))
+    workers = workers or share_of(run, check)
     # Sandboxed, this directory appears as /tmp, so it can live on disk. Outside the sandbox it must be short, because Unix socket
     # paths hold at most 107 bytes, and under /tmp itself, because the session launcher hides /var from the tool it starts.
     temp = pathlib.Path(tempfile.mkdtemp(prefix="g", dir="/var/tmp" if sandboxed else "/tmp"))
     argv = [part.replace("{workers}", str(workers)) for part in check["run"]]
-    env = check_env(run, sandboxed, temp, workers, check.get("env", {}))
+    env = check_env(run, sandboxed, temp, workers, check.get("env", {}), check.get("system_path", False))
     command = sandbox_command(run, temp, env, argv) if sandboxed else argv
     log = run.logs / f"{name}.log"
     started = time.monotonic()
+    kills = memory_kills()
     problem = None
     with open(log, "wb") as out:
         with run.guard:
-            if run.stopping:
+            if run.stopping.is_set():
                 return Outcome(name, "stopped before it started", 0.0, log)
             process = subprocess.Popen(
                 command, cwd=run.snapshot, env={} if sandboxed else env, stdin=subprocess.DEVNULL,
@@ -400,30 +469,114 @@ def run_check(run: Run, check: dict) -> Outcome:
     elif problem is None:
         problem = wrong
     shutil.rmtree(temp, ignore_errors=True)
-    if killed(status):
+    if killed(status) or (problem is not None and memory_kills() != kills):
         raise HostFailure(f"{name} was killed by this host, probably for lack of memory. Log: {log}")
+    if problem is not None and re.search(r"ENOSPC: no space left on device|No space left on device", log.read_text(encoding="utf-8", errors="replace")):
+        raise HostFailure(f"{name} ran out of disk space. Log: {log}")
     return Outcome(name, problem, time.monotonic() - started, log, summary)
 
 
-def run_phase(run: Run, checks: list[dict]) -> list[Outcome]:
+@dataclasses.dataclass
+class Job:
+    """One unit of work with its key and the copy of the files it runs in."""
+
+    unit: reuse.Unit
+    key: str
+    run: Run
+    share: int
+    found: dict | None  # the evidence of an earlier pass, when there is one
+
+    def outcome(self, store: reuse.Store) -> Outcome:
+        if self.found is not None:
+            return Outcome(self.unit.name, None, 0.0, pathlib.Path(self.found["log"]), self.found["summary"], self.found["finished"])
+        done = run_check(self.run, {**self.unit.check, "name": self.unit.name}, self.share)
+        problem = done.problem or self.miscounted(done)
+        if problem is not None and not self.run.stopping.is_set():
+            store.failed(self.key, self.unit.name, problem)
+        return dataclasses.replace(done, problem=problem)
+
+    def miscounted(self, done: Outcome) -> str | None:
+        if self.unit.files is None:
+            return None
+        ran = json.loads((done.summary or "").removeprefix("gate-tests "))["files"]
+        return None if ran == self.unit.files else f"ran {ran} test files, but the plan has {self.unit.files}"
+
+
+def run_jobs(run: Run, jobs: list[Job], store: reuse.Store) -> list[Outcome]:
+    """Run the jobs side by side while the processor budget holds, the earlier ones first."""
     outcomes = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=len(checks)) as pool:
-        waiting = [pool.submit(run_check, run, check) for check in checks]
+    waiting, running = list(jobs), {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(jobs))) as pool:
         try:
-            for done in concurrent.futures.as_completed(waiting):
-                outcome = done.result()
-                outcomes.append(outcome)
-                state = "ok  " if outcome.problem is None else "FAIL"
-                detail = outcome.problem or outcome.summary or ""
-                say(f"  {state} {outcome.name} ({outcome.seconds:.0f} s) {detail}")
+            while waiting or running:
+                free = run.workers - sum(job.share for job in running.values())
+                for job in list(waiting):
+                    if job.share <= free or not running:
+                        waiting.remove(job)
+                        running[pool.submit(job.outcome, store)] = job
+                        free -= job.share
+                for done in concurrent.futures.wait(running, return_when=concurrent.futures.FIRST_COMPLETED).done:
+                    del running[done]
+                    outcome = done.result()
+                    outcomes.append(outcome)
+                    state = "FAIL" if outcome.problem else "same" if outcome.reused else "ok  "
+                    say(f"  {state} {outcome.name} ({outcome.seconds:.0f} s) {outcome.problem or outcome.summary or ''}")
         except BaseException:
             with run.guard:
-                run.stopping = True
+                run.stopping.set()
                 live = list(run.live)
             for process in live:
                 stop_group(process)
             raise
     return outcomes
+
+
+class Views:
+    """Copies of the commit that hold only what the units of one workspace may see."""
+
+    def __init__(self, repo: Repo, commit: str, tree: str, run: Run, work: pathlib.Path, checks: dict) -> None:
+        self.repo, self.commit, self.run, self.work, self.shared = repo, commit, run, work, checks.get("shared_inputs", [])
+        self.entries = reuse.entries_of(repo.git("ls-tree", "-r", "-z", "--full-tree", tree).stdout)
+        self.whole = Pristine(repo, commit, self.entries, run.snapshot)
+        self.closures = reuse.workspace_closures({
+            entry.path.removesuffix("/package.json"): read_json(run.snapshot / entry.path)
+            for entry in self.entries if re.fullmatch(r"(?:apps|packages)/[^/]+/package\.json", entry.path)
+        }, checks.get("undeclared_workspace_uses", {}))
+        self.made: dict[str, tuple[Run, Pristine]] = {}
+
+    def seen_by(self, scope: str) -> list[reuse.Entry]:
+        if scope not in self.closures:
+            raise RepositoryFailure(f"the test plan names {scope}, which is no workspace")
+        return reuse.visible(self.entries, self.closures[scope], self.shared)
+
+    def run_for(self, scope: str) -> Run:
+        """The copy for one workspace: its files as a small repository of their own, and the installed packages."""
+        if scope not in self.made:
+            view = self.work / f"view-{len(self.made)}"
+            view.mkdir()
+            entries = self.seen_by(scope)
+            env = {
+                **common.isolated_git_env(), "GIT_AUTHOR_NAME": "gate", "GIT_AUTHOR_EMAIL": "gate@invalid", "GIT_AUTHOR_DATE": "@0 +0000",
+                "GIT_COMMITTER_NAME": "gate", "GIT_COMMITTER_EMAIL": "gate@invalid", "GIT_COMMITTER_DATE": "@0 +0000",
+            }
+            pristine = Pristine(self.repo, self.commit, entries, view)
+            pristine.fill()
+            common.run_git(view, "init", "--quiet", "--template=", "--initial-branch=main", env=env)
+            common.run_git(view, "add", "--all", "--force", env=env)
+            common.run_git(view, "commit", "--quiet", "--no-verify", "-m", f"What {scope} may see", env=env)
+            common.run_git(view, "checkout", "--quiet", "--detach", env=env)
+            pristine.head = common.run_git(view, "rev-parse", "HEAD", env=env).stdout.decode().strip()
+            packages = subprocess.run(["/usr/bin/cp", "-a", "--reflink=auto", str(self.run.snapshot / "node_modules"), str(view)], check=False)
+            if packages.returncode != 0:
+                raise HostFailure(f"could not copy the installed packages for {scope}")
+            self.made[scope] = dataclasses.replace(self.run, snapshot=view), pristine
+        return self.made[scope][0]
+
+    def changes(self) -> list[str]:
+        found = self.whole.changes()
+        for scope, (_, pristine) in self.made.items():
+            found += [f"{change} (in the copy for {scope})" for change in pristine.changes()]
+        return found
 
 
 def validate_checks(manifest: dict) -> None:
@@ -440,6 +593,12 @@ def validate_checks(manifest: dict) -> None:
             raise RepositoryFailure(f"checks.json: {name} has no command")
         if not isinstance(share, (int, float)) or not 0 < share <= 1 or not isinstance(limit, int) or limit < 1:
             raise RepositoryFailure(f"checks.json: {name} needs a share of the processors and a time limit")
+        if check.get("by_workspace") and check.get("makes_files"):
+            raise RepositoryFailure(f"checks.json: {name} makes files for later checks, so it cannot run in copies")
+        if check.get("by_workspace") and not check.get("tests"):
+            raise RepositoryFailure(f"checks.json: {name} is split by workspace, but only tests can be")
+        if check.get("system_path") and (check.get("sandbox", True) or check.get("by_workspace")):
+            raise RepositoryFailure(f"checks.json: {name} may search /usr/bin only outside the sandbox and for the whole tree")
         if check.get("sandbox", True) is False and not check.get("reason"):
             raise RepositoryFailure(f"checks.json: {name} leaves the sandbox without a reason")
         if not check.get("tests") and not check.get("summary"):
@@ -485,6 +644,18 @@ def install_dependencies(run: Run, user_cache: pathlib.Path) -> None:
     say(f"  {verify.summary}")
 
 
+def test_plan(run: Run, checks: dict) -> dict[str, dict[str, int]]:
+    """How many test files each split check has per workspace, counted in the full tree."""
+    if not any(check.get("by_workspace") for phase in checks["phases"] for check in phase):
+        return {}
+    done = run_check(run, {
+        "name": "test-plan", "share": 0.1, "limit_s": 120, "run": ["node", "scripts/agentic_ci/run_tests.mjs", "plan"], "summary": r"test-plan \{.*\}",
+    })
+    if done.problem is not None:
+        raise RepositoryFailure(f"the tests could not be planned: {done.problem}\n{tail(done.log)}")
+    return json.loads((done.summary or "").removeprefix("test-plan "))
+
+
 def tail(log: pathlib.Path, lines: int = 40) -> str:
     text = log.read_text(encoding="utf-8", errors="replace").splitlines()
     shown = [line for line in text if re.match(r"\s*(FAIL\b(?!-)|\w*Error\b)", line)][:20]
@@ -501,8 +672,37 @@ def pass_context(repo: Repo, commit: str, tools: dict[str, Tool], tags: dict[str
     return {
         "history": common.digest_of(repo.git("log", "-1", "--format=%P%n%B", commit).stdout.decode("utf-8", "replace")),
         "tags": common.digest_of(tags),
-        "tools": {name: tool.version for name, tool in tools.items()},
+        "tools": {name: [tool.version, tool.digest] for name, tool in tools.items()},
     }
+
+
+def work_root() -> pathlib.Path:
+    root = common.home_directory() / ".cache/syzygy-gate"
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return root
+
+
+@contextlib.contextmanager
+def work_directory(prefix: str) -> Iterator[pathlib.Path]:
+    """A directory of this run's own. It also removes those whose run was killed before it could clean up.
+
+    A run holds a lock on its directory's ``owner`` file for as long as it lives, so a free lock means a dead owner.
+    """
+    root = work_root()
+    with open(root / "lock", "a", encoding="utf-8") as gatekeeper:
+        fcntl.flock(gatekeeper, fcntl.LOCK_EX)
+        for owner in root.glob("*-*/owner"):
+            with contextlib.suppress(OSError), open(owner, "a", encoding="utf-8") as handle:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                shutil.rmtree(owner.parent, ignore_errors=True)
+        work = pathlib.Path(tempfile.mkdtemp(prefix=prefix, dir=root))
+        mine = open(work / "owner", "a", encoding="utf-8")
+        fcntl.flock(mine, fcntl.LOCK_EX)
+    try:
+        yield work
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        mine.close()
 
 
 def record_failure(repo: Repo, tree: str, commit: str, names: list[str], tools: object) -> None:
@@ -526,40 +726,62 @@ def now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
-def judge(repo: Repo, commit: str, reuse: bool, tags: dict[str, str]) -> int:
+def judge(repo: Repo, commit: str, may_reuse: bool, tags: dict[str, str]) -> int:
     started = time.monotonic()
     tree = repo.tree(commit)
     refuse_submodules(repo, commit)
     checks = load_checks()
     tools = resolve_tools(read_json(HERE / "host-tools.json"))
     context = pass_context(repo, commit, tools, tags)
+    store = reuse.Store(repo.store / "test-reuse", may_reuse)
     marker = common.read_marker(repo, tree)
-    if reuse and marker is not None and marker.get("context") == context:
+    if may_reuse and marker is not None and marker.get("context") == context and store.none_failed(marker.get("keys")):
         say(f"GATE PASS {commit[:12]} tree {tree[:12]} (this tree already passed at {marker['finished']})")
         return EXIT_PASS
 
     say(f"gate: judging {commit[:12]}, tree {tree[:12]}")
-    root = common.home_directory() / ".cache/syzygy-gate"
-    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    root = work_root()
     if shutil.disk_usage(root).free < FREE_DISK_BYTES:
         raise HostFailure(f"less than {FREE_DISK_BYTES // 1024**3} GiB free under {root}")
+    if shutil.disk_usage("/tmp").free < FREE_TMP_BYTES:
+        raise HostFailure(f"less than {FREE_TMP_BYTES // 1024**2} MiB free under /tmp, where the browser tests keep their files")
     logs = repo.store / "logs" / f"{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{commit[:12]}-{os.getpid()}"
     logs.mkdir(parents=True)
-    work = pathlib.Path(tempfile.mkdtemp(prefix="run-", dir=root))
-    try:
-        run = Run(work / "snapshot", work / "npm-cache", work / "home", logs, tools, processor_budget())
+    with work_directory("run-") as work:
+        run = Run(work / "snapshot", work / "npm-cache", work / "home", logs, tools, work / "tools", processor_budget())
         run.npm_cache.mkdir()
         run.home.mkdir()
+        make_tool_path(tools, run.tool_path)
         make_snapshot(repo, commit, run.snapshot, tags)
-        pristine = Pristine(repo, commit, tree, run.snapshot, work)
+        views = Views(repo, commit, tree, run, work, checks)
         install_dependencies(run, common.home_directory() / ".npm/_cacache")
+        plan = test_plan(run, checks)
+        store.prune()
         ran: list[Outcome] = []
+        keys: list[str] = []
         for number, phase in enumerate(checks["phases"], 1):
             say(f"phase {number} of {len(checks['phases'])}: {', '.join(check['name'] for check in phase)}")
-            outcomes = run_phase(run, phase)
+            jobs = []
+            for unit in (unit for check in phase for unit in reuse.split(check, plan)):
+                files = {"tree": tree, "context": context} if unit.scope is None else [dataclasses.astuple(entry) for entry in views.seen_by(unit.scope)]
+                key = reuse.key_of(unit, files, context["tools"])
+                # The files a check makes for later ones exist only in this run's snapshot, so an earlier pass is no use.
+                found = None if unit.check.get("makes_files") else store.evidence(key)
+                own_run = run if unit.scope is None or found else views.run_for(unit.scope)
+                jobs.append(Job(unit, key, own_run, min(share_of(run, unit.check), unit.files or run.workers), found))
+            keys += [job.key for job in jobs]
+            outcomes = run_jobs(run, jobs, store)
             ran += outcomes
+            changed = views.changes()
+            if not changed:
+                by_name = {job.unit.name: job.key for job in jobs}
+                for number_, outcome in enumerate(outcomes):
+                    if outcome.problem is None and outcome.reused is None:
+                        before = store.passed(by_name[outcome.name], outcome.name, {"summary": outcome.summary, "log": str(outcome.log)})
+                        if before is not None:
+                            flaky = f"FLAKY: it passed now, but with these very inputs it failed before ({before}). Fix what makes it depend on luck (CC-LAND-6). The record is {store.directory}/{by_name[outcome.name]}.fail"
+                            outcomes[number_] = dataclasses.replace(outcome, problem=flaky)
             failed = [outcome for outcome in outcomes if outcome.problem is not None]
-            changed = pristine.changes()
             for outcome in failed:
                 say(f"\n--- {outcome.name}: {outcome.problem}\n{tail(outcome.log)}")
             if changed:
@@ -577,7 +799,7 @@ def judge(repo: Repo, commit: str, reuse: bool, tags: dict[str, str]) -> int:
             return EXIT_REPOSITORY
         seconds = time.monotonic() - started
         common.write_atomically(common.marker_path(repo, tree), json.dumps({
-            "verdict": "pass", "tree": tree, "commit": commit, "context": context,
+            "verdict": "pass", "tree": tree, "commit": commit, "context": context, "keys": keys,
             "finished": now(), "seconds": round(seconds),
             "checks": {outcome.name: {"seconds": round(outcome.seconds), "summary": outcome.summary} for outcome in ran},
         }, indent=1) + "\n")
@@ -585,8 +807,6 @@ def judge(repo: Repo, commit: str, reuse: bool, tags: dict[str, str]) -> int:
             say(f"note: {seconds:.0f} s against an advisory budget of {TIME_BUDGET_S} s")
         say(f"GATE PASS {commit[:12]} tree {tree[:12]} in {seconds:.0f} s")
         return EXIT_PASS
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
 
 
 def main(argv: list[str]) -> int:

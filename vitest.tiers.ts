@@ -163,6 +163,13 @@ export function testFiles(root: string): string[] {
 export interface TierLists { readonly integration: readonly string[]; readonly e2e: readonly string[]; readonly live: readonly string[] }
 export const TIER_LISTS: TierLists = { integration: INTEGRATION_TESTS, e2e: E2E_TESTS, live: LIVE_TESTS };
 
+/** The lists without the files of workspaces this tree does not hold: the gate tests one workspace in a copy that lacks the others. */
+export function listsOfPresentWorkspaces(root: string, lists: TierLists = TIER_LISTS): TierLists {
+  const homes = workspaceDirectories(root);
+  const present = (paths: readonly string[]): string[] => paths.filter((path) => homes.some((home) => path.startsWith(`${home}/`)));
+  return { integration: present(lists.integration), e2e: present(lists.e2e), live: present(lists.live) };
+}
+
 /** The tier of one test file. A file named in two lists is a problem `partitionProblems` reports; this returns the first. */
 export function tierOf(path: string, lists: TierLists = TIER_LISTS): Tier {
   if (lists.live.includes(path)) return 'live';

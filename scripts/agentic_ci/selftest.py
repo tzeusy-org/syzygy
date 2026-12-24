@@ -1,4 +1,4 @@
-"""Run the real gate on tiny synthetic repositories: ``python3 -B scripts/agentic_ci/selftest.py`` (CC-LAND-2, CC-LAND-3).
+"""Run the real gate on tiny synthetic repositories: ``python3 -B scripts/agentic_ci/selftest.py`` (CC-LAND-2, CC-LAND-3, CC-LAND-8).
 
 These tests start the gate's own sandbox, which a host refuses inside another one, so the gate
 runs them outside its sandbox and apart from ``scripts/tests``. Each has its own clone, home and
@@ -28,6 +28,7 @@ sys.path.insert(0, str(HERE))
 
 import common  # noqa: E402
 import gate  # noqa: E402
+import reuse  # noqa: E402
 
 ADDRESS = "https://registry.example.invalid/tiny/-/tiny-1.0.0.tgz"
 GIT_ENV = {
@@ -57,7 +58,7 @@ def python(code: str, **fields: object) -> dict:
 
 class RealGate(unittest.TestCase):
     def setUp(self) -> None:
-        directory = tempfile.TemporaryDirectory(prefix="gst")
+        directory = tempfile.TemporaryDirectory(prefix="gst", dir="/var/tmp")
         self.addCleanup(directory.cleanup)
         self.base = pathlib.Path(directory.name)
         self.home, self.clone, self.package = self.base / "home", self.base / "clone", self.base / "package"
@@ -152,7 +153,7 @@ class RealGate(unittest.TestCase):
 
     def test_passes_with_the_locked_package_installed_and_leaves_nothing_behind(self) -> None:
         self.assert_verdict(0, [python("import json; assert json.load(open('node_modules/tiny/package.json'))['version'] == '1.0.0'")])
-        self.assertEqual(list((self.home / ".cache/syzygy-gate").iterdir()), [])
+        self.assertEqual([path.name for path in (self.home / ".cache/syzygy-gate").iterdir()], ["lock"])
 
     def test_every_way_a_check_can_fail_fails_the_commit(self) -> None:
         silent = {"name": "probe", "run": ["true"], "share": 0.5, "limit_s": 60, "summary": DONE}
@@ -208,7 +209,166 @@ class RealGate(unittest.TestCase):
         self.write({"tracked.txt": "repaired\n"})
         self.assert_verdict(0, [python("")])
 
+    # Reuse of one unit
+
+    RUNNER = """import { readFileSync } from 'node:fs';
+const [group, scope] = process.argv.slice(2);
+if (group === 'plan') console.log('test-plan ' + readFileSync('plan.json', 'utf8').trim());
+else {
+  const files = (await import('../../probe.mjs')).default(scope) ?? 1;
+  console.log('gate-tests ' + JSON.stringify({ files, passed: 1, failed: 0, problems: 0 }));
+}
+"""
+
+    def workspaces(self, probe: str) -> dict:
+        """Three workspaces, of which ``b`` depends on ``a``, and a check whose tests are split between them."""
+        root = {"name": "root", "version": "1.0.0", "dependencies": {"tiny": "1.0.0"}, "workspaces": ["packages/*"]}
+        homes = {"a": {}, "b": {"dependencies": {"a": "1.0.0"}}, "c": {}}
+        manifests = {f"packages/{name}": {"name": name, "version": "1.0.0", **more} for name, more in homes.items()}
+        lock = self.lockfile()
+        lock["packages"] |= {"": root, **manifests, **{f"node_modules/{name}": {"resolved": f"packages/{name}", "link": True} for name in homes}}
+        self.write({
+            "package.json": json.dumps(root), "package-lock.json": json.dumps(lock), "scripts/agentic_ci/run_tests.mjs": self.RUNNER,
+            "plan.json": json.dumps({"probe": {"whole": 1, **{home: 1 for home in manifests}}}), "docs/page.md": "x",
+            "probe.mjs": f"import {{ existsSync, readFileSync, writeFileSync }} from 'node:fs';\nexport default (scope) => {{ {probe} }};\n",
+            **{f"{home}/package.json": json.dumps(manifest) for home, manifest in manifests.items()},
+        })
+        return {"name": "probe", "run": ["node", "scripts/agentic_ci/run_tests.mjs", "probe"], "share": 0.5, "limit_s": 60, "tests": True, "by_workspace": True}
+
+    @staticmethod
+    def states(output: str) -> dict[str, str]:
+        words = [line.split() for line in output.splitlines()]
+        return {line[1].removeprefix("probe@"): line[0] for line in words if len(line) > 1 and line[1].startswith("probe@") and line[0] in ("ok", "same", "FAIL")}
+
+    def test_a_change_runs_only_the_units_that_can_see_it(self) -> None:
+        check = self.workspaces("")
+        fresh, kept = "ok", "same"
+        self.assertEqual(self.states(self.assert_verdict(0, [check])), dict.fromkeys(("whole", "a", "b", "c"), fresh))
+        for name, change, wanted in (
+            ("a document", {"docs/page.md": "y"}, {"whole": fresh, "a": kept, "b": kept, "c": kept}),
+            ("a dependency", {"packages/a/x.txt": "x"}, {"whole": fresh, "a": fresh, "b": fresh, "c": kept}),
+            ("a leaf", {"packages/b/x.txt": "x"}, {"whole": fresh, "a": kept, "b": fresh, "c": kept}),
+            ("a shared file", {"tsconfig.json": "{}"}, dict.fromkeys(("whole", "a", "b", "c"), fresh)),
+        ):
+            with self.subTest(name):
+                self.write(change)
+                self.assertEqual(self.states(self.assert_verdict(0, [check])), wanted)
+        (self.clone / "packages/b/x.txt").chmod(0o755)
+        self.assertEqual(self.states(self.assert_verdict(0, [check])), {"whole": fresh, "a": kept, "b": fresh, "c": kept})
+        self.write({"docs/page.md": "z"})
+        self.assertEqual(self.states(self.assert_verdict(0, [check], reuse=False)), dict.fromkeys(("whole", "a", "b", "c"), fresh))
+        self.write({"docs/page.md": "0"})
+        self.assertEqual(self.states(self.assert_verdict(0, [{**check, "limit_s": 61}])), dict.fromkeys(("whole", "a", "b", "c"), fresh))
+
+    def test_a_unit_cannot_read_what_it_does_not_declare(self) -> None:
+        check = self.workspaces(
+            "for (const path of ['docs/page.md', 'tracked.txt', 'packages/a/package.json', 'packages/c/package.json']) {"
+            " const seen = existsSync(path); const may = scope === 'whole' || (path.includes('/a/') && scope !== 'packages/c') || path.startsWith(scope);"
+            " if (seen !== may) throw new Error(`${scope} ${path} ${seen}`); }"
+            " if (!existsSync('node_modules/tiny/index.js') || !existsSync('.git/HEAD')) throw new Error('incomplete copy');"
+        )
+        self.assert_verdict(0, [check])
+        self.write({"probe.mjs": "import { readFileSync } from 'node:fs';\nexport default () => { readFileSync('docs/page.md'); };\n"})
+        self.assertEqual(self.states(self.assert_verdict(1, [check], says="ENOENT")), {"whole": "ok", "a": "FAIL", "b": "FAIL", "c": "FAIL"})
+
+    def test_a_unit_that_changes_its_copy_or_runs_too_few_files_leaves_no_pass(self) -> None:
+        check = self.workspaces("if (scope === 'packages/a') writeFileSync('probe.mjs', 'x');")
+        self.assert_verdict(1, [check], says="(in the copy for packages/a)")
+        self.assertEqual(list((self.clone / ".git/agentic-ci/test-reuse").glob("*.pass")), [])
+        self.write({"probe.mjs": "export default (scope) => (scope === 'packages/a' ? 2 : 1);\n"})
+        self.assert_verdict(1, [check], says="ran 2 test files, but the plan has 1")
+
+    def test_a_unit_that_fails_and_then_passes_is_flaky_in_every_tree_that_holds_it(self) -> None:
+        luck = self.base / "luck"
+        check = {**self.workspaces(f"if (scope === 'packages/c' && !existsSync({str(luck)!r})) throw new Error('unlucky');"), "sandbox": False, "reason": "fixture"}
+        self.assert_verdict(1, [check], says="probe@c")
+        luck.write_text("x", encoding="utf-8")
+        for page in ("1", "2"):
+            self.write({"docs/page.md": page})
+            self.assert_verdict(1, [check], says="FLAKY")
+        self.write({"packages/c/repaired.txt": "x"})
+        self.assert_verdict(0, [check])
+
+    def test_a_failure_outranks_a_pass_of_the_same_key(self) -> None:
+        store = reuse.Store(self.base / "store", True)
+        self.assertIsNone(store.passed("k", "x", {"summary": None, "log": ""}))
+        self.assertIsNotNone(store.evidence("k"))
+        record = (self.base / "store/k.pass").read_text(encoding="utf-8")
+        store.failed("k", "x", "broke")
+        (self.base / "store/k.pass").write_text(record, encoding="utf-8")
+        self.assertIsNone(store.evidence("k"))
+        self.assertEqual(store.passed("k", "x", {}), "broke")
+
+    def test_a_retry_after_a_host_failure_makes_the_files_later_checks_read(self) -> None:
+        # Outside the sandbox, so that the host's fault can end between two runs of one commit.
+        luck = self.base / "luck"
+        self.write({".gitignore": "node_modules/\nout/\n"})
+        make = python("import os; os.mkdir('out')", name="make", makes_files=True)
+        read = python(
+            f"import os, signal; os.path.exists({str(luck)!r}) or os.kill(os.getpid(), signal.SIGKILL); assert os.path.isdir('out')", name="read",
+            sandbox=False, reason="fixture",
+        )
+        self.assert_verdict(2, [make], [read], says="killed by this host")
+        luck.write_text("x", encoding="utf-8")
+        repo = common.Repo(self.clone)
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(gate.judge(repo, repo.commit("HEAD"), True, {}), 0, output.getvalue())
+
+    def test_a_failure_anywhere_withdraws_the_pass_of_every_tree_that_rests_on_it(self) -> None:
+        luck = self.base / "luck"
+        check = {**self.workspaces(f"if (scope === 'packages/c' && existsSync({str(luck)!r})) throw new Error('unlucky');"), "sandbox": False, "reason": "fixture"}
+        self.assert_verdict(0, [check])
+        repo = common.Repo(self.clone)
+        first = repo.commit("HEAD")
+        luck.write_text("x", encoding="utf-8")
+        self.write({"docs/page.md": "1"})
+        self.assert_verdict(1, [check], reuse=False)
+        luck.unlink()
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(gate.judge(repo, first, True, {}), 1, output.getvalue())
+        self.assertIn("FLAKY", output.getvalue())
+
+    def test_work_left_by_a_killed_run_is_removed_and_a_live_one_is_kept(self) -> None:
+        dead = self.home / ".cache/syzygy-gate/run-dead"
+        dead.mkdir(parents=True)
+        (dead / "owner").touch()
+        with gate.work_directory("run-") as live:
+            self.assertFalse(dead.exists())
+            with gate.work_directory("package-") as other:
+                self.assertTrue(live.exists())
+            self.assertFalse(other.exists())
+
+    def test_a_key_names_everything_that_can_change_the_verdict(self) -> None:
+        unit = reuse.Unit("x", {"name": "x", "run": ["true"], "limit_s": 1}, "packages/a", 1)
+        key = reuse.key_of(unit, [["a", "100644", "0"]], {"node": ["v", "1"]})
+        for other in (
+            reuse.key_of(unit, [["a", "100755", "0"]], {"node": ["v", "1"]}), reuse.key_of(unit, [["a", "100644", "1"]], {"node": ["v", "1"]}),
+            reuse.key_of(unit, [["a", "100644", "0"]], {"node": ["v", "2"]}),
+            reuse.key_of(reuse.Unit("x", {**unit.check, "limit_s": 2}, "packages/a", 1), [["a", "100644", "0"]], {"node": ["v", "1"]}),
+        ):
+            self.assertNotEqual(key, other)
+
     # What a check can reach
+
+    def test_a_check_finds_only_declared_programs(self) -> None:
+        self.assert_verdict(0, [python("import shutil; assert shutil.which('git'); assert not shutil.which('perl'); assert not shutil.which('curl'); assert shutil.which('npm')")])
+
+    def test_npm_is_part_of_the_identity_of_node(self) -> None:
+        prefix = self.base / "node"
+        for name in ("bin/node", "lib/node_modules/npm/lib/run.js", "lib/node_modules/other/x.js"):
+            (prefix / name).parent.mkdir(parents=True, exist_ok=True)
+            (prefix / name).write_text("1", encoding="utf-8")
+        before = gate.digest_of_node(prefix)
+        (prefix / "lib/node_modules/other/x.js").write_text("2", encoding="utf-8")
+        self.assertEqual(gate.digest_of_node(prefix), before)
+        (prefix / "lib/node_modules/npm/lib/run.js").write_text("2", encoding="utf-8")
+        self.assertNotEqual(gate.digest_of_node(prefix), before)
+
+    def test_running_out_of_memory_or_disk_is_the_hosts_fault(self) -> None:
+        with mock.patch.object(gate, "memory_kills", side_effect=iter(range(1000)).__next__):
+            self.assert_verdict(2, [python("raise SystemExit(1)")], says="killed by this host")
+        self.assert_verdict(2, [python("import pathlib; pathlib.Path('/dev/full').write_text('x')")], says="ran out of disk space")
+        self.assert_verdict(1, [python("raise SystemExit('FAIL handles ENOSPC from the store')")], says="exit 1")
 
     def test_the_sandbox_has_no_network_and_nothing_of_the_caller(self) -> None:
         (self.home / "secret.txt").write_text("x", encoding="utf-8")

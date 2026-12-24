@@ -192,6 +192,8 @@ def run_battery(
         )
         print(fail.output.rstrip(), file=out, flush=True)
 
+    if failures and all(fail.returncode in (-9, 137) for fail in failures):
+        return 137, all_results  # the host ended them, which says nothing about the commit
     return (0 if not failures else 1), all_results
 
 

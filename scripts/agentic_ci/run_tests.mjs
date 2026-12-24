@@ -1,5 +1,9 @@
 // Runs one group of tests for the gate and proves the whole group ran (CC-LAND-3). Usage, from the repository root:
-//   node scripts/agentic_ci/run_tests.mjs <unit|integration|integration-nested|browser|system>
+//   node scripts/agentic_ci/run_tests.mjs <unit|integration|integration-nested|browser|system> [whole|<workspace>]
+//   node scripts/agentic_ci/run_tests.mjs plan
+//
+// A scope runs one part of a group: the tests of one workspace, in a copy that holds only what the workspace may see (reuse.py), or
+// the tests that need the whole tree. `plan` counts the files of every part.
 //
 // The files a group must run come from vitest.tiers.ts and the tree, never from what Vitest chose to report. The run fails when a
 // file is missing, extra, empty or failed, when a test is skipped that checks.json does not name, or when Vitest's exit status and
@@ -7,8 +11,12 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { ROOTED, WALKS } from '../../ci-selection.ts';
+import { CANARY_TEST } from '../../read-census-canaries.ts';
+import { SYSTEM_TEST_SUFFIX, filesOfTier, testFiles } from '../../vitest.tiers.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
@@ -87,65 +95,79 @@ function withReadCensus(tests, flags) {
   }
 }
 
-/** The unit tier keeps its own runner, which also proves it leaves no process or temp file behind; this reads its result line. */
-function unit() {
-  const done = spawnSync(process.execPath, [join(ROOT, 'scripts/check_unit_tmpdir.mjs')], { cwd: ROOT, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
-  process.stdout.write(done.stdout.split('\n').filter((line) => !/^(?:syzygy-tmpdir-report:|tmpdir-|unit-)/u.test(line)).join('\n'));
-  process.stderr.write(done.stderr);
-  const results = done.stdout.split('\n').filter((line) => line.startsWith('tmpdir-result ')).map((line) => JSON.parse(line.slice('tmpdir-result '.length)));
-  const full = results.filter((result) => result.mode === 'full-current-unit');
-  if (full.length !== 1) return { status: done.status ?? `signal ${done.signal}`, report: null };
-  if (!full[0].ok) console.log(`unit runner: ${JSON.stringify({ errors: full[0].errors, problems: full[0].denominator?.problems, leftovers: full[0].census?.leftovers })}`);
-  const status = { pass: 'passed', fail: 'failed' };
+/**
+ * Whether a test must see the whole tree. It must when it, or a test helper it imports, finds the real repository (`ROOTED`), or lists
+ * a directory and names a parent one. A listing of a partial copy would silently hold fewer files; a read of a missing file fails.
+ */
+export function needsWholeTree(test, read) {
+  const seen = new Set();
+  const waiting = [test];
+  while (waiting.length > 0) {
+    const path = waiting.pop();
+    const text = seen.has(path) ? undefined : read(path);
+    seen.add(path);
+    if (text === undefined) continue;
+    if (ROOTED.test(text) || (WALKS.test(text) && /['"`]\.\.(?:\/[^'"`]*)?['"`]/u.test(text))) return true;
+    for (const [, target] of text.matchAll(/\bfrom\s+['"](\.[^'"]+)['"]/gu)) {
+      const imported = posix.join(posix.dirname(path), target).replace(/\.js$/u, '.ts');
+      if (/test-?kit|test-support|test-fixtures|fixtures?\b|harness/u.test(imported)) waiting.push(imported);
+    }
+  }
+  return false;
+}
+
+/** Each group's test files, by the scope that may run them: a workspace directory or `whole`. */
+function planned() {
+  const { nested_sandbox_tests: nested } = JSON.parse(readFileSync(join(HERE, 'checks.json'), 'utf8'));
+  const files = testFiles(ROOT);
+  const tier = (name) => filesOfTier(files, name).filter((path) => !path.endsWith(SYSTEM_TEST_SUFFIX));
+  const present = nested.filter((path) => files.includes(path));
+  const strays = present.filter((path) => !tier('integration').includes(path));
+  if (strays.length > 0) throw new Error(`checks.json names nested-sandbox tests outside the integration tier: ${strays.join(', ')}`);
+  const read = (path) => { try { return readFileSync(join(ROOT, path), 'utf8'); } catch { return undefined; } };
+  const byScope = (paths) => {
+    const scopes = {};
+    for (const path of paths) (scopes[needsWholeTree(path, read) ? 'whole' : path.split('/').slice(0, 2).join('/')] ??= []).push(path);
+    return scopes;
+  };
   return {
-    status: done.status ?? `signal ${done.signal}`,
-    report: {
-      success: full[0].ok,
-      testResults: (full[0].denominator?.collected ?? []).map((file) => ({
-        name: file.path,
-        status: status[file.state] ?? String(file.state),
-        assertionResults: file.tests.map((test) => ({ fullName: test.name, status: status[test.state] ?? test.state })),
-      })),
-    },
+    unit: byScope(tier('unit')),
+    integration: byScope(tier('integration').filter((path) => !nested.includes(path))),
+    'integration-nested': { whole: present },
+    browser: byScope(tier('e2e')),
+    system: { whole: files.filter((path) => path.endsWith(SYSTEM_TEST_SUFFIX)) },
   };
 }
 
-async function main(group) {
-  const { filesOfTier, testFiles, SYSTEM_TEST_SUFFIX } = await import(join(ROOT, 'vitest.tiers.ts'));
-  const { allowed_skips: allowedSkips, nested_sandbox_tests: nested } = JSON.parse(readFileSync(join(HERE, 'checks.json'), 'utf8'));
-  const files = testFiles(ROOT);
-  const tier = (name) => filesOfTier(files, name).filter((path) => !path.endsWith(SYSTEM_TEST_SUFFIX));
-  const strays = nested.filter((path) => !tier('integration').includes(path));
-  if (strays.length > 0) throw new Error(`checks.json names nested-sandbox tests outside the integration tier: ${strays.join(', ')}`);
-  const groups = {
-    unit: () => [tier('unit'), [unit]],
-    integration: () => {
-      const own = tier('integration').filter((path) => !nested.includes(path));
-      return [own, [() => vitest(['--project', 'integration', ...own])]];
-    },
-    'integration-nested': () => [nested, [() => vitest(['--project', 'integration', ...nested])]],
-    // The lifetime file first and alone, so a browser that cannot start fails once and by name.
-    browser: () => {
-      const rest = tier('e2e').filter((path) => path !== BROWSER_LIFETIME);
-      return [tier('e2e'), [() => vitest(['--project', 'e2e', BROWSER_LIFETIME]), () => vitest(['--project', 'e2e', ...rest])]];
-    },
-    system: () => [files.filter((path) => path.endsWith(SYSTEM_TEST_SUFFIX)), [() => vitest(['--config', SYSTEM_CONFIG])]],
-  };
+const PROJECT = { unit: 'unit', integration: 'integration', 'integration-nested': 'integration', browser: 'e2e' };
+
+function main(group, scope = 'whole') {
+  const groups = planned();
+  if (group === 'plan') {
+    const counts = Object.entries(groups).map(([name, scopes]) => [name, Object.fromEntries(Object.entries(scopes).map(([key, paths]) => [key, paths.length]))]);
+    console.log(`test-plan ${JSON.stringify(Object.fromEntries(counts))}`);
+    return 0;
+  }
   if (!Object.hasOwn(groups, group ?? '')) {
-    console.error(`usage: node scripts/agentic_ci/run_tests.mjs <${Object.keys(groups).join('|')}>`);
+    console.error(`usage: node scripts/agentic_ci/run_tests.mjs <plan|${Object.keys(groups).join('|')}> [whole|<workspace>]`);
     return 2;
   }
-  const [expected, runs] = groups[group]();
-  // The system tests run the compiled daemon in other processes, whose reads the census cannot see.
+  const { allowed_skips: allowedSkips } = JSON.parse(readFileSync(join(HERE, 'checks.json'), 'utf8'));
+  const expected = groups[group][scope] ?? [];
+  // The browser lifetime file first and alone, so a browser that cannot start fails once and by name.
+  const rest = expected.filter((path) => path !== BROWSER_LIFETIME);
+  const parts = [expected.filter((path) => path === BROWSER_LIFETIME), rest].filter((part) => part.length > 0);
   const { reports, problems: missed } = group === 'system'
-    ? { reports: runs.map((run) => run()), problems: [] }
-    : withReadCensus(runs, group === 'unit' ? ['--require-canaries'] : []);
+    // The system tests run the compiled daemon in other processes, whose reads the census cannot see.
+    ? { reports: [vitest(['--config', SYSTEM_CONFIG])], problems: [] }
+    : withReadCensus(parts.map((part) => () => vitest(['--project', PROJECT[group], ...part])), [...(expected.includes(CANARY_TEST) ? ['--require-canaries'] : []), ...(scope === 'whole' ? [] : ['--allow-no-reads'])]);
   const { counts, problems, usedSkips } = judge(expected, reports, allowedSkips.map((entry) => entry.test));
   problems.push(...missed);
   for (const problem of problems) console.log(`FAIL ${problem}`);
   for (const id of usedSkips) console.log(`allowed skip: ${id}`);
-  console.log(`gate-tests ${JSON.stringify({ group, ...counts, problems: problems.length })}`);
+  console.log(`gate-tests ${JSON.stringify({ group, scope, ...counts, problems: problems.length })}`);
+  if (reports.some(({ status }) => status === 'signal SIGKILL')) return 137; // the host ended Vitest, which says nothing about the commit
   return problems.length === 0 ? 0 : 1;
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = await main(process.argv[2]);
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = main(process.argv[2], process.argv[3]);
