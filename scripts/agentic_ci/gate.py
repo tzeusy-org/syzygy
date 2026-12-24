@@ -374,7 +374,7 @@ def processor_budget() -> int:
 
 def install_dependencies(run: Run, user_cache: pathlib.Path) -> None:
     lock = json.loads((run.snapshot / "package-lock.json").read_text(encoding="utf-8"))
-    staged, absent = stage_npm_cache(lock, user_cache, run.npm_cache)
+    staged, absent = stage_npm_cache(lock, user_cache, run.npm_cache / "_cacache")
     say(f"dependencies: {staged} archives verified, {len(absent)} not in the local cache")
     install = run_check(run, {"name": "install", "run": ["npm", "ci"], "share": 0.5, "limit_s": 900})
     if install.problem is not None:
@@ -469,7 +469,7 @@ def main(argv: list[str]) -> int:
     with tempfile.TemporaryDirectory(prefix="gate-code-") as directory:
         package = common.extract_package(repo, commit, pathlib.Path(directory))
         command = [sys.executable, "-B", str(package / "gate.py"), "--extracted", *(["--no-reuse"] if args.no_reuse else []), commit]
-        child = subprocess.Popen(command, cwd=repo.root)
+        child = subprocess.Popen(command, cwd=repo.root, env=common.caller_git_env())
         while True:
             try:
                 status = child.wait()

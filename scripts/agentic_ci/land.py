@@ -159,7 +159,8 @@ def run_gate(repo: Repo, commit: str) -> None:
     tree = repo.tree(commit)
     with tempfile.TemporaryDirectory(prefix="land-gate-") as directory:
         package = common.extract_package(repo, commit, pathlib.Path(directory))
-        status = subprocess.run([sys.executable, "-B", str(package / "gate.py"), commit], cwd=repo.root, check=False).returncode
+        command = [sys.executable, "-B", str(package / "gate.py"), commit]
+        status = subprocess.run(command, cwd=repo.root, env=common.caller_git_env(), check=False).returncode
     if status == EXIT_HOST:
         raise HostFailure("the gate could not judge this commit on this host; nothing was pushed")
     if status != EXIT_PASS:
