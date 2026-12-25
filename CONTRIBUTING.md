@@ -143,8 +143,8 @@ See [repository scripts](scripts/README.md) for the Python governance tools.
 - **e2e** drives a browser, builds or installs in a clone, traces with strace
   or runs the compiled daemon (the `*.system.test.ts` files under
   `packages/cap1-system`, which keep their own config).
-  `npm run test:e2e` first runs `cdp-browser.browser.test.ts` alone: its
-  process-lifetime cases exercise the private guardian's fixed cleanup budget.
+  `npm run test:e2e` first runs `cdp-browser.browser.test.ts` alone: it
+  tells its own leftover browser directories from another file's by name.
   The remaining e2e files then run together, followed by the system tier.
   `test:tiers` checks that these phases discover every e2e file exactly once.
 - **Live** never runs in a workflow.
@@ -188,6 +188,58 @@ See [repository scripts](scripts/README.md) for the Python governance tools.
   `governance-docs.yml` and `npm run check:battery` both run the single
   canonical battery defined in `scripts/battery.json` via
   `python3 scripts/run_battery.py`.
+
+### The local gate and landing
+
+The clauses are CC-LAND-1 to CC-LAND-8
+(`.syzygy/governance/policies/craft-and-care/landing-and-gate.md`).
+
+| Command | What it does |
+|---|---|
+| `npm run test:affected` | runs the tests your change can reach, uncommitted edits included; feedback only |
+| `npm run gate` | judges the committed `HEAD` in a clean snapshot, offline; exit 0 pass, 1 the commit failed, 2 this host could not judge |
+| `npm run land` | squashes the branch onto the latest `main`, gates that commit and pushes it; `-- --dry-run` stops before the push |
+
+- **Before landing**, give the tip commit a trailer: `Review: none — <reason>`
+  or `Review: <N> round(s) — <summary>`.
+- **Exit 2** names what the host lacks: a program at its pinned version
+  (`scripts/agentic_ci/host-tools.json`), or a dependency archive that one
+  online `npm ci` fetches.
+- **Logs** of every run stay under `.git/agentic-ci/logs/`, and passes under
+  `.git/agentic-ci/gate-pass/`. `npm run gate -- --no-reuse` ignores passes.
+- **`FLAKY`** means this tree failed before and passed now with nothing
+  changed. Fix the cause. The record holds for every commit with the same
+  inputs; if the log proves the host was at fault, delete the `.fail` file the
+  message names.
+- **`same`** in the output means the check's inputs did not change since it
+  last passed, so it was not run again (CC-LAND-8).
+- **A test that fails only in the gate** with a missing file reads something
+  its workspace does not declare. Add the dependency to `package.json`, or the
+  file to `shared_inputs` in `checks.json`.
+- **What it runs** is `scripts/agentic_ci/checks.json`. A new check goes there,
+  with a summary line. `python3 -B scripts/agentic_ci/selftest.py` tests the
+  gate itself.
+
+### Staging, compatibility and packaging
+
+Each command drives compiled code. The gate runs all three checks. Run
+`npm run build` first, except before `npm run package`, which builds for itself.
+
+| Command | What it does |
+|---|---|
+| `npm run staging -- scripts/staging/complete-project.json` | creates an isolated instance from one file, drives the `syzygy` command end to end and removes the instance |
+| `npm run staging -- reset scripts/staging/complete-project.json` | creates a standing instance again from the same file and prints how to start it; `remove` deletes it |
+| `node scripts/staging/compatibility.mjs` | proves the current code still reads and serves what earlier versions did |
+| `npm run package` | builds a local package of `HEAD` in `dist/`, or in the directory after `-- --out` |
+| `npm run package:verify -- <directory>` | checks a package without running it |
+
+- **Staging** needs no network and no model. The scenario file holds every
+  expected value and lists what it does not drive, and why.
+- **Compatibility.** `compatibility/README.md` says how to add a baseline. An
+  old one is never changed.
+- **A package is a local file, not a release.** The command publishes,
+  uploads and tags nothing. Releasing or deploying one is the owner's
+  decision (VIS-4).
 
 ### Adoption collision preflight
 

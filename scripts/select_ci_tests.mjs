@@ -1,5 +1,6 @@
 // Selects the test files a pull request runs, per tier (syzygy-qu5j). Usage:
-//   node scripts/select_ci_tests.mjs --base <commit> --out <selection.json>
+//   node scripts/select_ci_tests.mjs --base <commit> --out <selection.json> [--worktree]
+// With --worktree, uncommitted and untracked files count as changed too.
 // The plan comes from ci-selection.ts (what changed, which triggers force a full run, which modules read a changed
 // document); the files come from Vitest's own module graph, the one `vitest related` uses. The selection is printed
 // before any test runs, so a narrow run is visibly narrow. Merge-group runs never call this.
@@ -23,6 +24,7 @@ function argument(name) {
 
 const base = argument('--base');
 const out = argument('--out');
+const worktree = process.argv.includes('--worktree');
 const git = (...args) => execFileSync('git', args, {
   cwd: ROOT, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -63,7 +65,10 @@ function changeInputs() {
 
   try {
     const changed = parseNameStatus(git('diff', '--name-status', '-z', '--no-ext-diff',
-      '-M', '-C', '--find-copies-harder', comparisonBase, head, '--'));
+      '-M', '-C', '--find-copies-harder', comparisonBase, ...(worktree ? [] : [head]), '--'));
+    if (worktree) {
+      for (const path of parseGitPathList(git('ls-files', '-z', '--others', '--exclude-standard'))) changed.push({ status: 'A', path });
+    }
     return { head, changed, fallbackReason: null };
   } catch {
     return { head, changed: [], fallbackReason: 'Git change list could not be read exactly' };

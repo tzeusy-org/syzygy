@@ -1,0 +1,14 @@
+{
+  "format": "syzygy-compatibility/1",
+  "version": "v0.0.0",
+  "files": {
+    "inputs/declaration.json": "f61e3824dc558ecb616a8e1126ebaa602f5ecd063490da26cb71c7b823fc13ae",
+    "inputs/project.json": "dc32b3e118b84cdffd1ec0fa63d39d68a4567aea1fe19fa70eee017e4431f1e9",
+    "inputs/recipe.json": "2f8f06ed282c9d150916d11e553ecb068e0dec61f68574b0b118817d718ce46f",
+    "inputs/stand-in.json": "d26f0c3aee63186380d4d08464ce1c796859ac7beb9af1610af7ef45cacb9c7d",
+    "inputs/state.json": "682264f5b3e27a072802c64a71a70c3094ebe7c71d5fb0a4a9f7e2441e67687f",
+    "outputs/api-project.json": "b332f3ebc710f28ca5f9f721adf98597c1e316f072a28ff2c819578b05b7ad7f",
+    "outputs/run-record.json": "9cd730261eb186dd9cf03e090e9d6b1dc44ac978e4bac95491c8ed3b29def578",
+    "promises.json": "46aa8eb7da7425a14d0e6a0b04d11b70dbdec005fd60569e1fb17a225aae8496"
+  }
+}

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig } from 'vitest/config';
-import { E2E_TESTS, INTEGRATION_TESTS, LIVE_TESTS, SYSTEM_TEST_SUFFIX, partitionProblems, testFiles, workspaceDirectories } from './vitest.tiers.ts';
+import { SYSTEM_TEST_SUFFIX, listsOfPresentWorkspaces, partitionProblems, testFiles, workspaceDirectories } from './vitest.tiers.ts';
 import { enterRunRoot } from './vitest.run-tmpdir.ts';
 
 // Before any project or worker exists: every temp directory of this run goes under one root, removed when the run exits
@@ -9,7 +9,8 @@ enterRunRoot();
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 // Each workspace's tests are in exactly one tier (vitest.tiers.ts); a list that disagrees with the tree fails every vitest run.
-const problems = partitionProblems(testFiles(ROOT));
+const lists = listsOfPresentWorkspaces(ROOT);
+const problems = partitionProblems(testFiles(ROOT), lists);
 if (problems.length > 0) throw new Error(`vitest.tiers.ts disagrees with the tree:\n${problems.join('\n')}`);
 const WORKSPACE_TESTS = workspaceDirectories(ROOT).map((directory) => `${directory}/src/**/*.test.ts`);
 
@@ -19,6 +20,10 @@ const tier = (name: string, test: Record<string, unknown>) => ({
   test: {
     name,
     ...test,
+    // These stop a hung test; they are never a speed requirement (CC-LAND-3). On a host shared by several agents a passing test can
+    // take many times its usual time: at load 90 on 12 cores, 5 s cut six unit tests that pass, and 30 s was needed before that.
+    testTimeout: 120_000,
+    hookTimeout: 120_000,
     // Once per run: removes the fixture directories of killed runs (syzygy-bpyt.4.10).
     globalSetup: [
       fileURLToPath(new URL('./apps/three-surface-poc/src/test-fixture-sweep.global-setup.testkit.ts', import.meta.url)),
@@ -42,17 +47,13 @@ export default defineConfig({
     projects: [
       tier('unit', {
         include: WORKSPACE_TESTS,
-        exclude: [...configDefaults.exclude, `**/*${SYSTEM_TEST_SUFFIX}`, ...INTEGRATION_TESTS, ...E2E_TESTS, ...LIVE_TESTS],
+        exclude: [...configDefaults.exclude, `**/*${SYSTEM_TEST_SUFFIX}`, ...lists.integration, ...lists.e2e, ...lists.live],
         // Refuses a process or a socket at the call, so a unit test cannot grow one unnoticed (syzygy-bpyt.4.3).
         setupFiles: [fileURLToPath(new URL('./vitest.unit-guard.setup.ts', import.meta.url))],
       }),
-      // syzygy-tp79: this tier spawns processes and reads files of 4-16 MiB, so its tests run on the host's spare CPU. On a
-      // shared 12-core host at load 45-55, 14 of its 3,180 tests ran past the 5 s default (the slowest 22.2 s) and failed
-      // `npm run check:all` by timeout, never by a wrong result. A test that states its own budget keeps it.
-      // Its file teardown (vitest.setup.ts) removes the run's fixture trees; at load 46 one took past the 10 s hook default.
-      tier('integration', { include: [...INTEGRATION_TESTS], testTimeout: 30_000, hookTimeout: 30_000 }),
-      tier('e2e', { include: [...E2E_TESTS] }),
-      tier('live', { include: [...LIVE_TESTS] }),
+      tier('integration', { include: [...lists.integration] }),
+      tier('e2e', { include: [...lists.e2e] }),
+      tier('live', { include: [...lists.live] }),
     ],
   },
 });

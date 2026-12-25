@@ -1,0 +1,156 @@
+# Judges the head of main again, independently of the machine that landed it (CC-LAND-7).
+#
+# It gates nothing: `npm run land` already judged the commit before it was pushed. This run
+# notices a commit that `land` would have refused, a rewritten history, a flaky test, and a
+# host difference the landing machine hides. It starts from a new clone with no cache of any kind.
+#
+# A repository failure opens (or adds to) one issue labelled `red-main`. A run that could not
+# judge the head ends red with no issue, and the next run tries again; the third in a row opens
+# an issue labelled `watch-blind`, because by then nobody is watching main.
+name: watch-main
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: watch-main
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  judge:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      status: ${{ steps.watch.outputs.status }}
+      unjudged: ${{ steps.seen.outputs.unjudged }}
+    steps:
+      # Full history and tags: the checks read both, and a shallow clone cannot show a rewrite.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      # The gate accepts only the Node version in scripts/agentic_ci/host-tools.json. No npm cache is restored.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.6.0
+
+      # The gate and the session-runner tests start bubblewrap. This throwaway runner's AppArmor
+      # policy refuses it a user namespace, so lift that here; the gate checks the versions itself.
+      - name: install host programs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap strace
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # The only download of dependencies. The gate checks each archive against the lockfile and installs offline.
+      - name: fetch the locked archives
+        # A failure here is left to the gate, which can tell a drifted lockfile from a missing download.
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund || echo "::warning::npm ci failed; the gate will say why"
+          rm -rf node_modules
+
+      # The last head seen is the head of the latest earlier run that reached a verdict. A run that
+      # died before its verdict saw nothing, and counts towards the runs in a row that judged nothing.
+      - name: find the last head judged
+        id: seen
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/${GITHUB_REPOSITORY}/actions"
+          last=''
+          unjudged=0
+          runs=$(gh api "${api}/workflows/watch-main.yml/runs?branch=main&per_page=100" \
+            --jq "[.workflow_runs[] | select(.id < ${GITHUB_RUN_ID})] | sort_by(-.id) | .[] | \"\(.id) \(.head_sha)\"")
+          while read -r id sha; do
+            [ -n "$id" ] || continue
+            verdict=$(gh api "${api}/runs/${id}/jobs?filter=latest" --jq '[.jobs[].steps[]? | select(.name == "reached a verdict") | .conclusion][0] // ""')
+            if [ "$verdict" = success ]; then last=$sha; break; fi
+            unjudged=$((unjudged + 1))
+          done <<< "$runs"
+          echo "last head judged: ${last:-none}; runs since without a verdict: ${unjudged}"
+          echo "commit=${last}" >> "$GITHUB_OUTPUT"
+          echo "unjudged=${unjudged}" >> "$GITHUB_OUTPUT"
+
+      - name: judge the head
+        id: watch
+        timeout-minutes: 170
+        env:
+          LAST_SEEN: ${{ steps.seen.outputs.commit }}
+        run: |
+          report="$RUNNER_TEMP/report/report.md"
+          mkdir -p "$(dirname "$report")"
+          status=0
+          if [ -f scripts/agentic_ci/watch.py ]; then
+            python3 -I -B scripts/agentic_ci/watch.py --last-seen "$LAST_SEEN" --report "$report" || status=$?
+          else
+            echo "\`main\` no longer holds the gate: scripts/agentic_ci/watch.py is missing at ${GITHUB_SHA}." > "$report"
+            status=1
+          fi
+          echo "status=${status}" >> "$GITHUB_OUTPUT"
+          exit "${status}"
+
+      # Its name is read by the step above in later runs.
+      - name: reached a verdict
+        if: always() && (steps.watch.outputs.status == '0' || steps.watch.outputs.status == '1')
+        run: echo "exit ${{ steps.watch.outputs.status }}"
+
+      - name: keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-logs
+          path: .git/agentic-ci/logs
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+      - name: keep the report
+        if: always() && steps.watch.outputs.status == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: report
+          path: ${{ runner.temp }}/report/report.md
+          if-no-files-found: error
+
+  # Apart from the job above, so no repository code ever runs with a token that can write.
+  report:
+    needs: judge
+    if: always() && github.ref == 'refs/heads/main' && (needs.judge.outputs.status == '1' || (needs.judge.outputs.status != '0' && needs.judge.outputs.unjudged >= 2))
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v4
+        if: needs.judge.outputs.status == '1'
+        with:
+          name: report
+      - name: open or add to the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STATUS: ${{ needs.judge.outputs.status }}
+        run: |
+          if [ "$STATUS" = 1 ]; then
+            label=red-main; title="main is red at ${GITHUB_SHA::12}"; meaning='main fails its gate (CC-LAND-6)'
+          else
+            label=watch-blind; title='the watch on main cannot judge it'; meaning='watch-main keeps ending without a verdict (CC-LAND-7)'
+            echo 'Three or more `watch-main` runs in a row ended without a verdict, so nobody is checking `main`. Repair the run.' > report.md
+          fi
+          printf '\nRun: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> report.md
+          gh label create "$label" --color B60205 --description "$meaning" --force
+          open=$(gh issue list --label "$label" --state open --limit 1 --json number --jq '.[0].number // ""')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file report.md
+          else
+            gh issue create --title "$title" --label "$label" --body-file report.md
+          fi
