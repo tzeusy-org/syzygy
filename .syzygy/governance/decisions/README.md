@@ -23,6 +23,9 @@ links to its amendments. The [Butlers observer](../../../openspec/specs/polaris-
 has its own [evaluation direction](POLARIS-PROJECT-WIDE-POC-EVALUATION-DIRECTION.md).
 Archived dossier decisions do not define the rewrite.
 
+For the `syzygy` site skill, the [tracked-reads ruling](OWNER-RULING-SYZYGY-SKILL-TRACKED-READS-2026-12-25.md)
+says which project files its sessions may read unscreened.
+
 ## Trace an incident
 
 Use [process lessons](PROCESS-LESSONS.md) for verification failures and

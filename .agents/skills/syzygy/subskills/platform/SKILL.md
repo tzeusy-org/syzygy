@@ -30,7 +30,10 @@ It defines the stages, who writes which file, and the rules for everyone.
    it is behind, ask whether to go on or wait for the user to update the
    checkout: the site would show old code beside current work. If nobody can
    answer, go on and say so on every page. Write `<out>/data/capture.json`.
-3. Write the page shell and stylesheet in `<out>/assets/`: an HTML skeleton the
+3. For a plain folder, ask before anyone reads it: with no version control,
+   nothing separates project files from private ones, and what is read goes to
+   the model provider unscreened. If nobody can answer, stop.
+4. Write the page shell and stylesheet in `<out>/assets/`: an HTML skeleton the
    specialists copy, with the header, navigation and label key, and styles for
    an entity, a label, a link list, a table and a figure, using the contract's
    markup. If a design skill is
@@ -74,7 +77,7 @@ Write the front page from the data files:
 - coverage: sources read, missing and withheld, across all three records;
 - how it was made: the tool, the model provider that received the project's
   content, that sessions read the project's files directly without secret
-  screening by Syzygy, and what the pinned revision leaves out: uncommitted
+  screening, and what the pinned revision leaves out: uncommitted
   files, and commits only the remote has.
 
 ## Check
