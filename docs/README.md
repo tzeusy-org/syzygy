@@ -9,6 +9,7 @@ for authority.
 
 | I want to… | Start here |
 |---|---|
+| Generate one site with Polaris, Trajectory and Orrery pages for a project | [`syzygy` skill](../.agents/skills/syzygy/SKILL.md) (draft) |
 | Generate and read an offline Polaris explanation | [Polaris guide](polaris-explanation/README.md) |
 | Compare first drafts or evaluate a repair | [Development experiments](polaris-explanation/FIRST-DRAFT.md) and [benchmark](polaris-explanation/BENCHMARK.md) |
 | Run the local demonstration | [Three-surface POC](THREE-SURFACE-POC.md) |

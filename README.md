@@ -197,6 +197,23 @@ npm ci && npm run poc -- --repo /home/tze/GitHub/butlers
   ten-minute walkthrough, the bounded scheduler-action preview, worker
   observation and evidence paths, and the commission terminology route.
 
+### Generate one site for a project (draft skill)
+
+The [`syzygy` skill](.agents/skills/syzygy/SKILL.md) guides an agent session
+through one local website for an existing repository or folder. Its three
+cross-linked pages are Polaris (the north star), Trajectory (the work in
+progress) and Orrery (the current state). It is separate from the POC and
+defines the interface first. Most facts are still gathered by the agent
+rather than by a program.
+
+In this checkout, type `/syzygy <project path>` in Claude Code, or ask Codex to
+use the `syzygy` skill. To use it from any project, link it once:
+
+```sh
+mkdir -p ~/.claude/skills
+ln -s "$PWD/.agents/skills/syzygy" ~/.claude/skills/syzygy
+```
+
 ### Check a change
 
 After `npm ci`, `npm run check` (typecheck plus the hermetic unit tests) is the
