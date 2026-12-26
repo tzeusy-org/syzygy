@@ -105,15 +105,21 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   for (const [k, v] of index.clearsById) if (v > 0) clearsObj[k] = v;
   for (const [k, v] of index.reachCountById) if (v > 0) reachObj[k] = v;
 
-  // Precompute capability bucket per item once in core using bounded pattern compilation (never `new RegExp` in browser, R4-13).
+  // Precompute capability bucket per item once in core using bounded pattern compilation (preserving multi-match and case-normalized names, R5-15).
   let capabilityMap: Record<string, string> | null = null;
+  let normalizedCapNames: Record<string, string> = {};
   if (overlay?.capability?.pattern) {
     const capRe = compileSafePattern(overlay.capability.pattern);
     if (capRe) {
+      const capGlobal = new RegExp(capRe.source, 'gi');
       capabilityMap = {};
+      for (const [k, v] of Object.entries(overlay.capability.names ?? {})) {
+        normalizedCapNames[k.toUpperCase()] = v;
+      }
       for (const item of safeItems) {
-        const m = capRe.exec(item.name.slice(0, 500));
-        if (m && m[0]) capabilityMap[item.id] = m[0].toUpperCase();
+        const matches = [...new Set((item.name.slice(0, 500).match(capGlobal) ?? []).map((m) => m.toUpperCase()))];
+        if (matches.length > 1) capabilityMap[item.id] = '__MULTI__';
+        else if (matches.length === 1) capabilityMap[item.id] = matches[0]!;
       }
     }
   }
@@ -136,7 +142,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     trackerUnavailable,
     bets,
     guidance: overlay?.guidance ?? {},
-    capability: overlay?.capability ? { names: overlay.capability.names ?? {}, byItem: capabilityMap ?? {} } : null,
+    capability: overlay?.capability ? { names: normalizedCapNames, byItem: capabilityMap ?? {} } : null,
     syntheticUsage: overlay?.syntheticUsage ?? null,
     days,
     enableFeedback,

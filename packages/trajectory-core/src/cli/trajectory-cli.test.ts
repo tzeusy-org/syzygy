@@ -227,9 +227,9 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(ghCountMismatch.trackerStatus).toBe('partial');
     expect(ghCountMismatch.trackerReason).toMatch(/10 issues vs 1 returned/i);
 
-    // Structurally empty Beads nested dependency/history objects are flagged malformed instead of manufacturing certainty (R4-11).
+    // Structurally empty Beads nested dependency/history objects (including bare `{}`) are flagged malformed instead of manufacturing certainty (R4-11 / R5-05).
     const malformedNested = normalizeBeadsIssues(
-      [{ id: 'ok-1', title: 'Valid item', status: 'open', dependencies: [{ type: 'blocks' }] }],
+      [{ id: 'ok-1', title: 'Valid item', status: 'open', dependencies: [{ type: 'blocks' }, {}] }],
       new Set(['ok-1']),
       sc2,
       { tracker: 'fixture', eventsById: { 'ok-1': [{}] }, commentsById: { 'ok-1': [{}] } },
@@ -238,6 +238,14 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(malformedNested.historyCollected).toBe(false);
     expect(malformedNested.details['ok-1']!.events).toEqual([]);
     expect(malformedNested.details['ok-1']!.comments).toEqual([]);
+    const emptyDepOnly = normalizeBeadsIssues(
+      [{ id: 'ok-1', title: 'Valid item', status: 'open', dependencies: [{}] }],
+      new Set(['ok-1']),
+      sc2,
+      { tracker: 'fixture' },
+    );
+    expect(emptyDepOnly.dependenciesCollected).toBe(false);
+    expect(emptyDepOnly.populationComplete).toBe(false);
 
     // Imported snapshot strict allowlist re-screening (ZERO object spreads, R3-04 / R4-06 / R4-07 / Neon #1):
     // strips unexpected keys, screens coverage.history*, and drops associations for newly withheld Git subjects!
@@ -315,14 +323,16 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(unbornHead.isGitRepo).toBe(true);
       expect(unbornHead.headStatus).toBe('absent');
 
-      // Corrupt branch ref pointing to a missing commit object -> headStatus: 'unreadable' (NOT 'absent' unborn, R4-14 / Claude #3)!
+      // Corrupt branch ref pointing to a missing commit object -> headStatus: 'unreadable' AND secret-shaped branch name never leaks into headReason (R4-14 / R5-01 / Neon #1)!
       const corruptRepo = join(root, 'corrupt-head-repo');
       mkdirSync(corruptRepo);
-      execFileSync('git', ['init', '-b', 'main'], { cwd: corruptRepo, encoding: 'utf8' });
-      writeFileSync(join(corruptRepo, '.git', 'refs', 'heads', 'main'), `${'deadbeef'.repeat(5)}\n`);
+      const secretBranch = 'ghp_1234567890abcdefghijklmnopqrstuvwxyz';
+      execFileSync('git', ['init', '-b', secretBranch], { cwd: corruptRepo, encoding: 'utf8' });
+      writeFileSync(join(corruptRepo, '.git', 'refs', 'heads', secretBranch), `${'deadbeef'.repeat(5)}\n`);
       const corruptHead = await inspectGitHead(corruptRepo);
       expect(corruptHead.isGitRepo).toBe(true);
       expect(corruptHead.headStatus).toBe('unreadable');
+      expect(corruptHead.headReason ?? '').not.toContain(secretBranch);
 
       const repo = createTempGitRepo(root);
       // Bare clone inspection succeeds cleanly (`bare-retry` to `--absolute-git-dir`, R3-15).
@@ -821,7 +831,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
         const list = (await (await fetch(`${started.url}feedback`, { headers: authHeaders })).json()) as unknown[];
         expect(list).toHaveLength(1);
 
-        // Write failure (read-only outDir) returns 500 without crashing the server.
+        // Write failure (read-only outDir OR .git introduced inside outDir mid-session, R5-04) returns 500 without crashing.
         chmodSync(root, 0o500);
         try {
           const ioErr = await fetch(`${started.url}feedback`, {
@@ -833,6 +843,18 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
           expect((await fetch(`${started.url}app`, { headers: pageHeaders })).status).toBe(200);
         } finally {
           chmodSync(root, 0o700);
+        }
+        const midSessionGit = join(root, '.git');
+        mkdirSync(midSessionGit);
+        try {
+          const sec4Err = await fetch(`${started.url}feedback`, {
+            method: 'POST',
+            headers: { ...authHeaders, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: 'proj-1', intent: 'Context', request: '7'.repeat(32), text: 'Refused if outDir becomes checkout.' }),
+          });
+          expect(sec4Err.status).toBe(500);
+        } finally {
+          rmSync(midSessionGit, { recursive: true, force: true });
         }
 
         // Serialized 512 KiB byte cap (R3-01): 3-byte UTF-8 notes crossing 512 KiB return 507 without corrupting the store!

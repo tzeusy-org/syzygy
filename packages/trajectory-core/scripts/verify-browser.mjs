@@ -173,10 +173,8 @@ try {
       if (!focusedActive) tabFocusOk = false;
     }
 
-    // Check commit hrefs against exact snapshot repoUrl + expected commit SHA set (R4-24).
-    const expectedShas = trackerUnavailable
-      ? (snap.recentCommits || []).map((c) => c.sha)
-      : Object.keys(snap.gitrefs || {});
+    // Check commit hrefs against the displayed record's exact expected SHA set (R5-19).
+    let expectedShas = trackerUnavailable ? (snap.recentCommits || []).map((c) => c.sha) : [];
     await page.evaluate((h) => { location.hash = h; }, trackerUnavailable ? 'bets' : 'changes');
     await page.waitForTimeout(40);
     if (!trackerUnavailable) {
@@ -185,6 +183,9 @@ try {
         await refMetric.click();
         const firstRec = page.locator('#modal .results .record').first();
         if ((await firstRec.count()) > 0) {
+          const itemId = await firstRec.getAttribute('data-item');
+          const matchedItem = (snap.items || []).find((i) => i.id === itemId);
+          expectedShas = Array.isArray(matchedItem?.refs) ? matchedItem.refs : [];
           await firstRec.click();
           await page.click('.detailTabs [data-pane="Evidence"]');
           await page.waitForTimeout(30);
@@ -193,14 +194,14 @@ try {
     }
     const commitCheck = await page.evaluate(({ expectedPrefix, allowedShas }) => {
       const allowed = new Set(allowedShas);
-      const links = [...document.querySelectorAll('a.commit')].map((a) => a.getAttribute('href') || '');
-      const bad = links.find((h) => {
-        if (!expectedPrefix) return true;
+      const links = [...document.querySelectorAll('a.commit')].map((a) => a.getAttribute('href') ?? '');
+      const badIdx = links.findIndex((h) => {
+        if (!expectedPrefix || !h) return true;
         if (!h.startsWith(expectedPrefix + '/commit/')) return true;
         const sha = h.slice((expectedPrefix + '/commit/').length);
         return !allowed.has(sha);
-      }) || null;
-      return { count: links.length, bad };
+      });
+      return { count: links.length, bad: badIdx >= 0 ? (links[badIdx] || '<empty>') : null };
     }, { expectedPrefix: repoUrl, allowedShas: expectedShas });
     const checkedCommitLinks = commitCheck.count;
     const badCommitHref = commitCheck.bad;
@@ -350,10 +351,29 @@ try {
     await page1.waitForSelector('#app nav.tabs');
     await page1.click('[data-queue="all"]');
     const persistedCount = await page1.locator('[data-fb-history] .past').count();
+
+    // Verify "Open link ↗" in Work Detail modal opens authenticated in a new tab with #auth= stripped (Neon #2 / R5-13).
+    await page1.click('#question [data-item]');
+    await page1.waitForSelector('#modal a.directLink');
+    const [popup] = await Promise.all([
+      sharedCtx.waitForEvent('page'),
+      page1.click('#modal a.directLink'),
+    ]);
+    await popup.waitForSelector('#modal .workDetail');
+    const openLinkOk = await popup.evaluate(() =>
+      Boolean(document.querySelector('#modal .workDetail')) &&
+      !(document.body.textContent || '').includes('401 Authentication required') &&
+      !location.hash.includes('auth=') &&
+      location.hash.startsWith('#work/'),
+    );
+    await popup.close();
+    if (!openLinkOk) serveErrors.push('Open link ↗ in served mode failed to authenticate or strip #auth=');
+
     const idempotent =
       unauthBlocked &&
       urlStripped &&
       dualPortIsolated &&
+      openLinkOk &&
       seenRequestIds.length === 2 &&
       seenRequestIds[0] === seenRequestIds[1] &&
       persistedCount === 1;
@@ -364,6 +384,7 @@ try {
       urlStripped,
       dualPortIsolated,
       noCookies,
+      openLinkOk,
       idempotent,
       seenRequestIds,
       persistedCount,

@@ -14,6 +14,7 @@ import {
 import { createServer, type Server } from 'node:http';
 import { dirname, join } from 'node:path';
 import type { FeedbackNote } from '../core/types.js';
+import { assertOutsideAnyGitRepo } from './paths.js';
 import { createScreener, type Screener } from './screen.js';
 
 const MAX_FEEDBACK_NOTES = 500;
@@ -248,7 +249,7 @@ export function acquireDirLock(lockPath: string): () => void {
             throw new Error(`Concurrent lock recovery in progress at ${lockPath} (PID ${evictPid}).`);
           }
           throw new Error(
-            `Stale lock recovery guard exists at ${evictPath} (owner PID ${evictPid} is not running); verify no trajectory process is active on ${dirname(lockPath)} and remove ${evictPath} to recover.`,
+            `Stale lock recovery guard (dead PID ${evictPid}): remove ${evictPath} after confirming no trajectory process is active.`,
           );
         }
 
@@ -378,11 +379,14 @@ var HEX=/^[0-9a-f]{48}$/;
 var rawHash=location.hash||'';
 var tok=null;
 var cleanHash=rawHash;
-var hm=/^#auth=([0-9a-f]{48})(?:&(.*))?$/i.exec(rawHash);
+var hm=/^#auth=([0-9a-f]{48})(?:[&#](.*))?$/i.exec(rawHash);
 if(hm){
   tok=hm[1].toLowerCase();
   cleanHash=hm[2]?(hm[2].startsWith('#')?hm[2]:'#'+hm[2]):'';
 }
+window.addEventListener('hashchange',function(){
+  if(/^#auth=[0-9a-f]{48}/i.test(location.hash||''))location.reload();
+});
 var sp=new URLSearchParams(location.search);
 var qt=sp.get('token');
 if(!tok&&qt&&HEX.test(qt)){tok=qt;}
@@ -683,6 +687,7 @@ export async function startLocalServer(
               }
               try {
                 assertDirIdentity(options.outDir, dirIdentity);
+                assertOutsideAnyGitRepo(options.outDir);
                 writeFileAtomic(notesFile, nextJson, 0o600);
               } catch {
                 sendJson(500, { error: 'Failed to persist feedback note; existing notes preserved' });

@@ -758,11 +758,6 @@ function demoUsage() {
     toolRows.map(r => '<tr><th class="mono">' + esc(r.tool) + '</th><td>' + r.total + '</td><td>' + r.ok + '</td><td class="' + (r.fail ? 'toolFail' : '') + '">' + (r.fail || '0') + '</td></tr>').join('') + '</tbody></table></div></div>';
 }
 
-function inCaptureWindow(iso, prevMs) {
-  if (!iso) return false;
-  const ms = Date.parse(iso);
-  return Number.isFinite(ms) && ms > prevMs && ms <= captureMs;
-}
 function upToCapture(iso) {
   if (!iso) return false;
   const ms = Date.parse(iso);
@@ -770,37 +765,32 @@ function upToCapture(iso) {
 }
 
 let _changeGroups = [];
+let _changeList = [];
 function changesView() {
   if (trackerUnavailable) return trackerUnknownView('What changed in ' + data.project.name + '?');
   const prevMs = data.previous ? Date.parse(data.previous) : null;
   const windowed = !entire && prevMs !== null;
   const ws = data.windowSummary;
-  const added = prevMs !== null
-    ? (ws && Array.isArray(ws.createdIds) ? ws.createdIds.map(get).filter(Boolean) : items.filter(t => inCaptureWindow(t.created, prevMs)))
-    : items.filter(t => upToCapture(t.created));
-  const finishedDated = prevMs !== null
-    ? (ws && Array.isArray(ws.closedIds) ? ws.closedIds.map(get).filter(Boolean) : closed.filter(t => inCaptureWindow(t.closed, prevMs)))
-    : closed.filter(t => !t.closed || upToCapture(t.closed));
-  const finishedUndated = prevMs !== null
-    ? (ws && Array.isArray(ws.closedUndatedIds) ? ws.closedUndatedIds.map(get).filter(Boolean) : closed.filter(t => !t.closed && ((t.old && t.old !== 'closed') || inCaptureWindow(t.created, prevMs))))
-    : [];
+  const added = ws.createdIds.map(get).filter(Boolean);
+  const finishedDated = ws.closedIds.map(get).filter(Boolean);
+  const finishedUndated = ws.closedUndatedIds.map(get).filter(Boolean);
   const finished = prevMs !== null ? [...finishedDated, ...finishedUndated] : finishedDated;
-  const earlierCount = prevMs !== null
-    ? (ws && typeof ws.earlierUnfinishedCount === 'number'
-      ? ws.earlierUnfinishedCount
-      : (typeof data.priorUnfinishedCount === 'number' ? data.priorUnfinishedCount : items.filter(t => t.old && t.old !== 'closed').length))
-    : 0;
-  const both = prevMs !== null ? added.filter(t => inCaptureWindow(t.closed, prevMs) || (isClosed(t) && !t.closed)) : [];
+  const earlierCount = ws.earlierUnfinishedCount;
+  const both = prevMs !== null
+    ? added.filter(t => ws.closedIds.includes(t.id) || ws.closedUndatedIds.includes(t.id))
+    : [];
   const allClosedBounded = closed.filter(t => !t.closed || upToCapture(t.closed));
   const createdScope = windowed ? added : items.filter(t => upToCapture(t.created));
   const scope = windowed ? added : items;
   const list = windowed ? finished : allClosedBounded;
-  // Capability assignments are precomputed once in core/render.ts via compileSafePattern (no dynamic regex compilation in browser, R4-13).
+  _changeList = list;
+  // Capability assignments are precomputed once in core/render.ts via compileSafePattern (no dynamic regex compilation in browser, R4-13 / R5-15).
   const capByItem = data.capability && data.capability.byItem ? data.capability.byItem : null;
   const hasCap = Boolean(capByItem && Object.keys(capByItem).length > 0);
   const capOf = t => {
     if (!hasCap) return areas[t.area] || 'Other work';
     const tag = Object.hasOwn(capByItem, t.id) ? capByItem[t.id] : null;
+    if (tag === '__MULTI__') return 'Multiple capabilities';
     const names = data.capability?.names || {};
     return tag ? tag + ' · ' + (Object.hasOwn(names, tag) ? names[tag] : 'Other') : 'No named capability';
   };
@@ -809,8 +799,8 @@ function changesView() {
   const groups = [...buckets].map(([area, a]) => ({ area, a })).sort((x, y) => y.a.length - x.a.length);
   _changeGroups = groups;
   const maxG = groups.length ? Math.max(1, groups[0].a.length) : 1;
-  const net = live.length - earlierCount;
-  const otherDelta = live.length - (earlierCount + added.length - finishedDated.length - finishedUndated.length);
+  const net = ws.netDelta;
+  const otherDelta = ws.otherDelta;
   const undatedPart = finishedUndated.length ? ' − ' + finishedUndated.length + ' closed (date unknown)' : '';
   const adjustPart = otherDelta !== 0 ? (otherDelta > 0 ? ' + ' + otherDelta : ' − ' + Math.abs(otherDelta)) + ' reopened/adjusted' : '';
   const flowLine = windowed
@@ -1113,13 +1103,7 @@ function clearDirect() { if (location.hash.startsWith('#work/')) history.replace
 function dismiss() { clearDirect(); if (modal.open) modal.close(); }
 
 function syncEffort() {
-  const prevMs = data.previous ? Date.parse(data.previous) : null;
-  const list = entire || prevMs === null
-    ? closed.filter(t => !t.closed || upToCapture(t.closed))
-    : [
-        ...closed.filter(t => inCaptureWindow(t.closed, prevMs)),
-        ...closed.filter(t => !t.closed && ((t.old && t.old !== 'closed') || inCaptureWindow(t.created, prevMs))),
-      ];
+  const list = _changeList;
   if ($('#effortTotal')) $('#effortTotal').textContent = effortLabel(list);
   if ($('#effortFormula')) $('#effortFormula').textContent = effortFormula(list);
   for (const el of document.querySelectorAll('[data-effort-row]')) {
@@ -1167,7 +1151,21 @@ function updateLabIncremental() {
 // Events
 document.addEventListener('click', e => {
   const b = e.target.closest('button,a'); if (!b) return;
-  if (b.tagName === 'A') { if (modal.open && b.target !== '_blank') dismiss(); return; }
+  if (b.tagName === 'A') {
+    // In served mode, carry origin-scoped pageToken via #auth= fragment when opening a new tab (keeps rel="noopener" and keeps token out of DOM href, R5-13 / Neon #2).
+    if (data.enableFeedback && b.matches('a.directLink') && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+      let tok = null;
+      try { tok = sessionStorage.getItem('trajectory_page_token'); } catch {}
+      const href = b.getAttribute('href') || '';
+      if (tok && /^[0-9a-f]{48}$/.test(tok) && href.startsWith('#')) {
+        e.preventDefault();
+        window.open('#auth=' + tok + '&' + href.slice(1), '_blank', 'noopener');
+        return;
+      }
+    }
+    if (modal.open && b.target !== '_blank') dismiss();
+    return;
+  }
   const d = b.dataset;
   if (d.item) { if (!modal.open) { back = null; previousItems = []; activeItem = null; } openItem(get(d.item), 'Overview', true); return; }
   if (d.pane && activeItem) { const tab = d.pane; openItem(activeItem, tab); const btn = modal.querySelector('.detailTabs [data-pane="' + tab + '"]'); btn?.focus({ preventScroll: true }); btn?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return; }
@@ -1338,6 +1336,7 @@ modal.addEventListener('close', () => {
   lastTrigger = null;
 });
 window.addEventListener('hashchange', () => {
+  if (/^#auth=[0-9a-f]{48}/i.test(location.hash || '')) { location.reload(); return; }
   const isDirectWork = location.hash.startsWith('#work/');
   if (!isDirectWork && modal.open) modal.close();
   render(isDirectWork ? null : '.tabs a.active');

@@ -271,7 +271,11 @@ export function normalizeBeadsIssues(
       }
       const dtype = depType(d);
       const dtarget = depTarget(d);
-      // Structurally empty blocking/parent dependency missing its target must be flagged as malformed (R4-11).
+      // Every dependency entry must carry a non-empty relationship type; blocking/parent entries must carry a target (R5-05).
+      if (typeof dtype !== 'string' || !dtype.trim()) {
+        malformedDepCount++;
+        continue;
+      }
       if ((dtype === 'blocks' || dtype === 'parent-child') && (typeof dtarget !== 'string' || !dtarget.trim())) {
         malformedDepCount++;
         continue;

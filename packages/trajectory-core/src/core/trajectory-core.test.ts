@@ -595,7 +595,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     snap.items.find((i) => i.id === 'app-t1')!.requires.push('app-d1'); // duplicate edge
     snap.items.find((i) => i.id === 'app-t1')!.titleWithheld = true;
     snap.items.find((i) => i.id === 'app-t1')!.name = 'Tampered title that must not leak';
-    snap.details['app-done']!.description = '# Heading to skip\n\nImplemented baseline framing cleanly. Second sentence should stop.';
+    snap.details['app-done']!.description = '# Heading to skip\n\n1. Support odd inputs, e.g. tabs vs. spaces. Second sentence should stop.';
     const foreignIndex = buildDependencyIndex([]);
     const site = toSiteContract(snap, { closedWindowDays: 30, index: foreignIndex });
     expect(site.contract).toBe(1);
@@ -609,7 +609,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     // Facts include reason (skipping Markdown headings), waitsOn, changed, and 'git' source for items with commit mentions.
     const doneEntity = site.entities.find((e) => e.id === 'work:bd/app-done');
     expect(doneEntity?.facts.changed).toBe('2026-12-06T03:00:00.000Z');
-    expect(doneEntity?.facts.reason).toBe('Implemented baseline framing cleanly.');
+    expect(doneEntity?.facts.reason).toBe('Support odd inputs, e.g. tabs vs. spaces.');
     expect(doneEntity?.facts.waitsOn).toBe('unknown');
     expect(doneEntity?.sources).toContain('git');
     // app-t2 has open prerequisite app-t1 -> state must be 'blocked' per trajectory/SKILL.md (even when foreign index was passed).
@@ -652,8 +652,24 @@ describe('@syzygy/trajectory-core pure core', () => {
     tamperedEpic.areaSource = tAreas.areaSource;
     tamperedEpic.items.find((i) => i.id === 'app-e1')!.titleWithheld = true;
     tamperedEpic.items.find((i) => i.id === 'app-e1')!.name = 'TAMPERED_EPIC_SECRET_MUST_NOT_APPEAR';
-    const safeHtml = renderTrajectoryHtml(tamperedEpic, { index: foreignIndex });
+    const safeHtml = renderTrajectoryHtml(tamperedEpic, {
+      index: foreignIndex,
+      overlay: { capability: { pattern: 'cap-[0-9]+', names: { 'cap-1': 'Core' } } },
+    });
     expect(safeHtml).not.toContain('TAMPERED_EPIC_SECRET_MUST_NOT_APPEAR');
+    // Multi-capability match and lowercase capability key normalization (R5-15 / Claude #3).
+    const capSnap = makeFixture();
+    const capAreas = assignAreas(capSnap.items, capSnap.details);
+    capSnap.areas = capAreas.areas;
+    capSnap.areaSource = capAreas.areaSource;
+    capSnap.items[0]!.name = 'CAP-1 and CAP-2 shared foundation';
+    capSnap.items[1]!.name = 'cap-1 auth decision';
+    const capHtml = renderTrajectoryHtml(capSnap, {
+      overlay: { capability: { pattern: 'cap-[0-9]+', names: { 'cap-1': 'Core' } } },
+    });
+    expect(capHtml).toContain(`"${capSnap.items[0]!.id}":"__MULTI__"`);
+    expect(capHtml).toContain(`"${capSnap.items[1]!.id}":"CAP-1"`);
+    expect(capHtml).toContain('"CAP-1":"Core"');
 
     // Unreadable Git sets commitMentions to 'unknown' (never numeric 0).
     const unreadableGit: TrajectorySnapshot = {

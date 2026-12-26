@@ -187,7 +187,7 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
           }
           if (refResolves) {
             headStatus = 'unreadable';
-            headReason = `Git HEAD references ${sym}, whose target commit is missing or corrupt.`;
+            headReason = 'Git HEAD references a branch whose target commit is missing or corrupt.';
           } else {
             // 2) Verify the loose ref file does not exist on disk with corrupt bytes, AND confirm `show-ref --verify` reports missing ref (not bad ref).
             let looseRefExists = false;
@@ -202,12 +202,12 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
             }
             if (looseRefExists) {
               headStatus = 'unreadable';
-              headReason = `Git HEAD references ${sym}, whose ref file is corrupt or unreadable.`;
+              headReason = 'Git HEAD references a branch whose ref file is corrupt or unreadable.';
             } else {
               try {
                 await runGit(repoPath, ['show-ref', '--verify', sym]);
                 headStatus = 'unreadable';
-                headReason = `Git HEAD references ${sym}, whose target commit is missing or corrupt.`;
+                headReason = 'Git HEAD references a branch whose target commit is missing or corrupt.';
               } catch (refErr) {
                 const re = refErr as NodeJS.ErrnoException & { stderr?: string; killed?: boolean };
                 const rStderr = typeof re?.stderr === 'string' ? re.stderr : '';

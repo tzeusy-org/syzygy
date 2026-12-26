@@ -55,10 +55,18 @@ function firstSentence(text: string | null | undefined): string {
     (l) => l.length > 0 && !/^#{1,6}\s/.test(l) && !/^[-=*_]{3,}$/.test(l) && !/^```/.test(l),
   );
   if (!proseLine) return 'unknown';
-  const cleaned = proseLine.replace(/^[-*+]\s+/, '').trim();
+  const cleaned = proseLine.replace(/^(?:[-*+]|\d+[.)])\s+/, '').trim();
   if (!cleaned) return 'unknown';
-  const boundary = /[.!?](?:\s|$)/.exec(cleaned);
-  const sentence = boundary ? cleaned.slice(0, boundary.index + 1).trim() : cleaned;
+  const abbrevRe = /\b(?:e\.g|i\.e|vs|etc|dr|mr|mrs|ms|no|fig|vol|approx|est)$/i;
+  const endRe = /[.!?](?:\s+|$)/g;
+  let sentence = cleaned;
+  let m: RegExpExecArray | null;
+  while ((m = endRe.exec(cleaned)) !== null) {
+    const prefix = cleaned.slice(0, m.index);
+    if (cleaned[m.index] === '.' && abbrevRe.test(prefix)) continue;
+    sentence = cleaned.slice(0, m.index + 1).trim();
+    break;
+  }
   return sentence.length > 180 ? `${sentence.slice(0, 179).trimEnd()}…` : sentence;
 }
 
