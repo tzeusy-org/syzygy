@@ -1,6 +1,6 @@
 # Polaris Folio Benchmark Report (`polaris-folio` 1.0.0)
 
-> Non-authoritative engineering evidence for `@syzygy/polaris-folio` (`openspec/changes/polaris-folio-cli/specs/polaris-folio/spec.md`, adopted under `VIS-4` in `.syzygy/governance/decisions/AGENT-ADOPTIONS.md` row `A-535`).
+> Non-authoritative engineering evidence for `@syzygy/polaris-folio` (`openspec/changes/polaris-folio-cli/specs/polaris-folio/spec.md`, adopted under `VIS-4` in `.syzygy/governance/decisions/AGENT-ADOPTIONS.md` row `A-539`).
 > Substantive claims are labeled `[Observed]`, `[Inferred]`, or `[Unknown]` per `VIS-2`.
 
 ## 1. Benchmark Scope & Method
