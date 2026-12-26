@@ -479,7 +479,7 @@ function renderHierarchyTable(params: {
       : '<span class="label unknown">unknown</span>';
     const label = normalizeLabel(entity.label);
 
-    return `<tr>
+    return `<tr data-row-entity="${escapeHtml(entity.id)}">
               <td><a href="#${escapeHtml(entity.id)}">${escapeHtml(entity.title)}</a> <span class="entity-id">${escapeHtml(entity.id)}</span></td>
               <td>${escapeHtml(group)}</td>
               <td>${escapeHtml(kind)}</td>
@@ -860,7 +860,11 @@ export function verifyPolarisReaderQuestions(record: SurfaceRecord, html: string
       const rows = [...tbodyHtml.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/giu)].map((m) => m[0]);
       for (const entity of record.entities) {
         const escapedId = escapeHtml(entity.id);
-        const row = rows.find((tr) => tr.includes(`#${escapedId}"`) || tr.includes(`>${escapedId}<`));
+        const row = rows.find((tr) => {
+          if (tr.includes(`data-row-entity="${escapedId}"`)) return true;
+          const firstCell = /<td\b[^>]*>([\s\S]*?)<\/td>/iu.exec(tr)?.[1] ?? '';
+          return firstCell.includes(`#${escapedId}"`) || firstCell.includes(`>${escapedId}<`);
+        });
         if (row === undefined) {
           q2Failures.push(`goal hierarchy table <tbody> is missing row for entity ${entity.id}`);
           continue;

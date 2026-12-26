@@ -1278,4 +1278,74 @@ Retired legacy webhook bridge.
       }),
     ]);
   });
+
+  it('verifyPolarisReaderQuestions Q2 matches each entity own table row even when child rows precede parent (syzygy-y9d3.1)', () => {
+    const out = makeTempDir('syzygy-polaris-q2-order-');
+    const capture: CaptureRecord = {
+      contract: 1,
+      project: { name: 'child-first', path: out, kind: 'folder' },
+      revision: null,
+      uncommitted: null,
+      behindRemote: null,
+      capturedAt: '2026-12-26T00:00:00Z',
+      madeBy: { tool: 'syzygy', provider: 'none' },
+    };
+    writeJsonAtomic(path.join(out, 'data', 'capture.json'), capture);
+    const polaris: SurfaceRecord = {
+      contract: 1,
+      surface: 'polaris',
+      revision: null,
+      headline: { text: 'Deliver reliable local automation.', label: 'observed', sources: ['readme'] },
+      sources: [{ id: 'readme', locator: 'README.md', status: 'read', sha256: 'a'.repeat(64) }],
+      coverage: { shown: 2, total: 2, rule: 'all goals' },
+      // Deliberately place the child capability BEFORE goal:purpose so its Parent column (#goal:purpose) appears first in <tbody>.
+      entities: [
+        {
+          id: 'goal:alpha-capability',
+          title: 'Alpha capability',
+          label: 'observed',
+          sources: ['readme#L10'],
+          facts: { kind: 'capability', standing: 'adopted', statement: 'Provides local task scheduling.' },
+        },
+        {
+          id: 'goal:purpose',
+          title: 'Child-first project',
+          label: 'observed',
+          sources: ['readme#L1'],
+          facts: { kind: 'purpose', standing: 'unstated', statement: 'Deliver reliable local automation.', problem: 'unknown' },
+        },
+      ],
+      links: [
+        {
+          from: 'goal:alpha-capability',
+          relation: 'part-of',
+          to: 'goal:purpose',
+          label: 'inferred',
+          sources: ['readme#L10'],
+          why: 'Capability supports the declared purpose.',
+        },
+      ],
+      disagreements: [],
+      unknowns: [
+        { question: 'What does this project refuse to do?', reason: 'No explicit limit or non-goal section was found.' },
+      ],
+    };
+    writeJsonAtomic(path.join(out, 'data', 'polaris.json'), polaris);
+
+    const rendered = renderPolarisPage(out);
+    expect(rendered.ok).toBe(true);
+    if (!rendered.ok) return;
+    expect(rendered.readerQuestions.passed).toBe(true);
+    expect(rendered.readerQuestions.checks.find((c) => c.id === 'Q2')?.passed).toBe(true);
+
+    // Rule-6 mutation: mutating goal:purpose's own row standing still fails Q2 cleanly.
+    const html = fs.readFileSync(rendered.pagePath, 'utf8');
+    const mutated = html.replace(
+      /(<tr data-row-entity="goal:purpose">[\s\S]*?)<td>unstated<\/td>/u,
+      '$1<td>retired</td>',
+    );
+    expect(mutated).not.toBe(html);
+    const mutatedCheck = verifyPolarisReaderQuestions(polaris, mutated);
+    expect(mutatedCheck.checks.find((c) => c.id === 'Q2')?.passed).toBe(false);
+  });
 });
