@@ -1,6 +1,6 @@
 // Safe pinned-commit Git reader (SEC-3: never executes subject code/hooks; SEC-4: never writes to subject repo).
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
@@ -35,7 +35,7 @@ export interface PinnedSourceSnapshot {
 }
 
 const REMOTE_URL_RE = /^(?:https?:\/\/|ssh:\/\/|git@|file:\/\/)/u;
-const SAFE_GIT_REV_RE = /^[A-Za-z0-9._/^~@{}]+$/u;
+const SAFE_GIT_REV_RE = /^[A-Za-z0-9._/^~@{}-]+$/u;
 
 export function isRemoteTarget(target: string): boolean {
   return REMOTE_URL_RE.test(target);
@@ -140,9 +140,19 @@ export async function resolveTargetRepository(
     }
   }
 
-  const repoDir = resolve(target);
-  if (!existsSync(repoDir)) {
-    throw new Error(`Target repository path does not exist: ${repoDir}`);
+  const inputDir = resolve(target);
+  if (!existsSync(inputDir)) {
+    throw new Error(`Target repository path does not exist: ${inputDir}`);
+  }
+  // Canonicalize to the Git working-tree top-level (or realpath for bare repos) so SEC-4 guards cover subdirs & symlinks.
+  let repoDir = realpathSync(inputDir);
+  try {
+    const topLevel = (await runGit(['rev-parse', '--show-toplevel'], repoDir)).toString('utf8').trim();
+    if (topLevel.length > 0 && existsSync(topLevel)) {
+      repoDir = realpathSync(topLevel);
+    }
+  } catch {
+    // Bare repositories have no working tree; keep realpathSync(inputDir).
   }
   const commit = (await runGit(['rev-parse', '--verify', `${rev}^{commit}`], repoDir)).toString('utf8').trim();
   let tag: string | undefined;

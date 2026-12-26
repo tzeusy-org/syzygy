@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -337,8 +337,11 @@ describe('polaris CLI end-to-end integration (PFOL-REQ-003, PFOL-REQ-007, PFOL-R
     expect(screenPinnedFile('config/settings.yaml', credBody, realPolicy).outcome).toBe('withheld');
     expect(screenPinnedFile('src/config.py', credBody, realPolicy).outcome).toBe('redacted-span');
 
-    // F4: git fetch option injection via --commit=--upload-pack=... must be refused
+    // F4 & F10: git fetch option injection refused, while valid hyphenated tags/branches succeed
     expect(() => validateGitRev('--upload-pack=echo')).toThrow(/Invalid or unsafe git revision/u);
+    expect(validateGitRev('v1.0.0-rc.1')).toBe('v1.0.0-rc.1');
+    expect(validateGitRev('feature-branch')).toBe('feature-branch');
+    expect(validateGitRev('fixture-v1')).toBe('fixture-v1');
     const injCap = captureIo();
     expect(await runCli([repoDir, '--commit=--upload-pack=echo'], injCap.io)).toBe(1);
     expect(injCap.err.join('\n')).toContain('Invalid or unsafe git revision');
@@ -357,12 +360,31 @@ describe('polaris CLI end-to-end integration (PFOL-REQ-003, PFOL-REQ-007, PFOL-R
     expect(secErr.disclosure.authorReadUnscreenedTrackedFiles).toBe(true);
     expect(secCap.err.join('\n')).not.toContain(SYNTHETIC_AWS_TOKEN);
 
-    // F6: --out inside local target repository must be refused (SEC-4); unrelated files in valid --out are preserved
+    // F6 & F11: --out inside local target repository (even via subdir target or symlinked path) must be refused (SEC-4)
     const edPath = join(workDir, 'ok.json');
     writeFileSync(edPath, JSON.stringify(makeEditionForCommit(commit)), 'utf8');
     const inRepoCap = captureIo();
     expect(await runCli(['build', edPath, '--repo', repoDir, '--out', join(repoDir, '.polaris-out')], inRepoCap.io)).toBe(1);
     expect(inRepoCap.err.join('\n')).toContain('SEC-4 refusal');
+
+    // F11: targeting a subdirectory of repoDir still refuses writing into repoDir root
+    const subRepoCap = captureIo();
+    expect(await runCli(['build', edPath, '--repo', join(repoDir, 'src'), '--out', join(repoDir, 'out-from-sub')], subRepoCap.io)).toBe(1);
+    expect(subRepoCap.err.join('\n')).toContain('SEC-4 refusal');
+
+    // F11: symlink pointing into repoDir cannot bypass SEC-4 refusal
+    const symToRepo = join(workDir, 'repo-symlink');
+    symlinkSync(repoDir, symToRepo);
+    const symCap = captureIo();
+    expect(await runCli(['build', edPath, '--repo', repoDir, '--out', join(symToRepo, 'escaped-out')], symCap.io)).toBe(1);
+    expect(symCap.err.join('\n')).toContain('SEC-4 refusal');
+
+    // N1: malformed JSON containing secret token must NOT echo the token in SyntaxError output
+    const malformedPath = join(workDir, 'malformed.json');
+    writeFileSync(malformedPath, SYNTHETIC_AWS_TOKEN, 'utf8');
+    const malCap = captureIo();
+    expect(await runCli(['validate', malformedPath, '--repo', repoDir], malCap.io)).toBe(1);
+    expect(malCap.err.join('\n')).not.toContain(SYNTHETIC_AWS_TOKEN);
 
     const sharedOut = join(workDir, 'shared-out');
     mkdirSync(sharedOut, { recursive: true });

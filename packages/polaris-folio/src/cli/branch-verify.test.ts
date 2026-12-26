@@ -81,4 +81,104 @@ describe('two-decision branch verifier (PFOL-REQ-009, syzygy-3c97)', () => {
     const raw = JSON.stringify({ version: 1, prose: ['Use ```js\ncode()\n``` safely'] });
     expect(extractJsonObject(raw)).toEqual({ version: 1, prose: ['Use ```js\ncode()\n``` safely'] });
   });
+
+  it('catches mid-block-comment slices AND Go/Rust/TS uncalled helper-definition guardAnchors (F8)', () => {
+    const base = buildSyntheticTwoDecisionFixture().trueEdition;
+
+    // Case 1: /* starts on line 1, anchor slices lines [2, 5] missing the opening /*
+    const blockSrcLines = [
+      '/*',
+      ' * Stale comment: isPaused() blocks dispatch',
+      ' */',
+      'export function run() {',
+      '  if (canAdmit()) start();',
+      '}',
+    ];
+    const blockSources = {
+      'gate.ts': { sha256: 'a', lineCount: blockSrcLines.length, lines: blockSrcLines, redactedLines: [] },
+    };
+    const blockEd = structuredClone(base);
+    (blockEd.scenes[0]!.scenarios![0] as { predicateTrace?: unknown }).predicateTrace = {
+      predicate: 'isPaused',
+      guardAnchor: { file: 'gate.ts', lines: [2, 5] },
+      actionAnchor: { file: 'gate.ts', lines: [2, 5] },
+    };
+    (blockEd.checks as unknown[]).length = 0;
+    const blockRep = verifyBranches(blockEd, blockSources);
+    expect(blockRep.status).toBe('fail');
+    expect(blockRep.defects.some((d) => d.code === 'comment-gate-conflation')).toBe(true);
+
+    // Case 2: Go receiver method, Rust pub fn, TS class method — guardAnchor defines helper never called in actionAnchor
+    const multiLangCases = [
+      {
+        file: 'q.go',
+        lines: ['package q', 'func (q *Q) isPaused() bool {', '  return q.paused', '}', 'func (q *Q) Run() {', '  if q.canAdmit() { q.start() }', '}'],
+        pred: 'isPaused',
+      },
+      {
+        file: 'q.rs',
+        lines: ['struct Q { paused: bool }', 'impl Q { pub fn is_paused(&self) -> bool {', '  self.paused', '}', 'pub fn run(&self) {', '  if self.can_admit() { self.start(); }', '} }'],
+        pred: 'is_paused',
+      },
+      {
+        file: 'q.ts',
+        lines: ['class Q {', '  isPaused() {', '    return this.paused;', '  }', '  run() {', '    if (this.canAdmit()) this.start();', '  }', '}'],
+        pred: 'isPaused',
+      },
+    ];
+    for (const tc of multiLangCases) {
+      const ed = structuredClone(base);
+      (ed.checks as unknown[]).length = 0;
+      (ed.scenes[0]!.scenarios as unknown[]).length = 1;
+      (ed.scenes[0]!.scenarios![0] as { predicateTrace?: unknown }).predicateTrace = {
+        predicate: tc.pred,
+        guardAnchor: { file: tc.file, lines: [2, 4] },
+        actionAnchor: { file: tc.file, lines: [5, 7] },
+      };
+      const rep = verifyBranches(ed, {
+        [tc.file]: { sha256: 'b', lineCount: tc.lines.length, lines: tc.lines, redactedLines: [] },
+      });
+      expect(rep.status, tc.file).toBe('fail');
+      expect(rep.defects.some((d) => d.code === 'comment-gate-conflation'), tc.file).toBe(true);
+    }
+  });
+
+  it('preserves indented TS/JS #privateMethod and get #privateProp declarations in branch verification (F9, N5)', () => {
+    const tsLines = [
+      'class PQueue {',
+      '  get #doesIntervalAllowAnother(): boolean {',
+      '    return this.#intervalCount < this.#intervalCap;',
+      '  }',
+      '  #startNextTask(): boolean {',
+      '    if (!this.#doesIntervalAllowAnother) {',
+      '      return false;',
+      '    }',
+      '    return true;',
+      '  }',
+      '}',
+    ];
+    const base = buildSyntheticTwoDecisionFixture().trueEdition;
+    const ed = structuredClone(base);
+    (ed.checks as unknown[]).length = 0;
+    (ed.scenes[0]!.scenarios as unknown[]).length = 1;
+    (ed.scenes[0]!.scenarios![0] as { note: string; predicateTrace?: unknown }).note =
+      'Only #doesIntervalAllowAnother gates starting.';
+    (ed.scenes[0]!.scenarios![0] as { predicateTrace?: unknown }).predicateTrace = {
+      predicate: '#doesIntervalAllowAnother',
+      guardAnchor: { file: 'source/index.ts', lines: [2, 4] },
+      actionAnchor: { file: 'source/index.ts', lines: [5, 9] },
+      nonGatingHelper: '#isIntervalPausedAt',
+    };
+    const sources = {
+      'source/index.ts': { sha256: 'c', lineCount: tsLines.length, lines: tsLines, redactedLines: [] },
+    };
+    expect(verifyBranches(ed, sources).status).toBe('pass');
+
+    // Passive past-participle false attribution ("blocked by #isIntervalPausedAt") must fail (N5)
+    (ed.scenes[0]!.scenarios![0] as { note: string }).note =
+      'Starting is blocked by #isIntervalPausedAt during idle wake.';
+    const passiveFail = verifyBranches(ed, sources);
+    expect(passiveFail.status).toBe('fail');
+    expect(passiveFail.defects.some((d) => d.code === 'comment-gate-conflation')).toBe(true);
+  });
 });

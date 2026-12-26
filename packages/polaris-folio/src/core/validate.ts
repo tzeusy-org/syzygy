@@ -356,8 +356,13 @@ export function validateEdition(
       fail('schema-invalid', `${path}.kind`, `Unsupported diagram kind ${JSON.stringify(kind)}; expected flow, tree, state, or sequence`);
       return { nodeIds, edgeIds };
     }
-    if (diagram['viewBox'] !== undefined && typeof diagram['viewBox'] !== 'string') {
-      fail('schema-invalid', `${path}.viewBox`, 'Diagram viewBox must be a string when present');
+    if (diagram['viewBox'] !== undefined) {
+      if (
+        typeof diagram['viewBox'] !== 'string'
+        || !/^\s*-?\d+(?:\.\d+)?(?:\s+-?\d+(?:\.\d+)?){3}\s*$/u.test(diagram['viewBox'])
+      ) {
+        fail('schema-invalid', `${path}.viewBox`, 'Diagram viewBox must contain 4 finite numbers (minX minY width height)');
+      }
     }
     const nodes = diagram['nodes'];
     const edges = diagram['edges'];
@@ -718,6 +723,10 @@ export function validateEdition(
             }
             if (choiceIds.has(ch['id'])) fail('duplicate-id', `${cp}.choices[${ci}].id`, `Duplicate choice id ${JSON.stringify(ch['id'])}`);
             choiceIds.add(ch['id']);
+            if (ch['correct'] !== undefined && typeof ch['correct'] !== 'boolean') {
+              fail('invalid-check-choices', `${cp}.choices[${ci}].correct`, 'Choice correct flag must be a boolean when present');
+              return;
+            }
             if (ch['correct'] === true) correctCount += 1;
           });
           if (correctCount !== 1) {

@@ -25,17 +25,17 @@ For every subject, `polaris benchmark --browser --strip-coords` checks:
 
 | Subject | Lang | Origin | Manual Coords | Scenes | Scenarios | Anchors | Quotes | Mutants Killed | Distinct / Cumulative SVG Node Checks | Chromium Overlaps / Clips | Console / Page / Ext Req | Desktop / Mobile Overflow (All Scenes) | Branch Check | Bundle KB | Bundle Digest (`sha256`, prefix) |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---:|---|
-| `go-chi/chi` (`3a33ba57`) | Go | Pinned auto-layout | No | 7 | 18 | 56/56 | 0 | 5/5 | 43 / 119 | 0 / 0 | 0 / 0 / 0 | No / No | `unknown` (0 traces, 3 unknowns) | 199.9 | `139440fe1b78` |
-| `sindresorhus/p-queue` (`7f272ab5`) | TS | Pinned auto-layout | No | 7 | 22 | 62/62 | 0 | 5/5 | 34 / 122 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (1 trace, 0 defects) | 202.2 | `590ade1dc96b` |
-| `pallets/itsdangerous` (`672971d6`) | Py | **Live one-shot CLI** (2 attempts, 272s) | No | 6 | 16 | 71/71 | 6/6 | 5/5 | 44 / 115 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (5 traces, 0 defects) | 163.1 | `8728947c8211` |
-| `synthetic/dispatch-gate` | Py | Built-in fixture | No | 1 | 2 | 13/13 | 1/1 | 5/5 | 8 / 12 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (3 traces, 0 defects) | 84.4 | `74adaeecfaad` |
+| `go-chi/chi` (`3a33ba57`) | Go | Pinned auto-layout | No | 7 | 18 | 56/56 | 0 | 5/5 | 43 / 119 | 0 / 0 | 0 / 0 / 0 | No / No | `unknown` (0 traces, 3 unknowns) | 200.0 | `03d3a652fa17` |
+| `sindresorhus/p-queue` (`7f272ab5`) | TS | Pinned auto-layout | No | 7 | 22 | 62/62 | 0 | 5/5 | 34 / 122 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (1 trace, 0 defects) | 202.2 | `c8b06d29c0a0` |
+| `pallets/itsdangerous` (`672971d6`) | Py | **Live one-shot CLI** (2 attempts, 272s) | No | 6 | 16 | 71/71 | 6/6 | 5/5 | 44 / 115 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (5 traces, 0 defects) | 163.2 | `4c14703976c7` |
+| `synthetic/dispatch-gate` | Py | Built-in fixture | No | 1 | 2 | 13/13 | 1/1 | 5/5 | 8 / 12 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (3 traces, 0 defects) | 84.5 | `dfeda901475e` |
 | **Total (4/4 PASS)** | 3 langs | — | **0/4** | **21** | **58** | **202/202** | **7/7** | **20/20** | **129 / 368** | **0 / 0** | **0 / 0 / 0** | **0 / 0** | **3 pass, 1 unknown, 0 fail** | — | — |
 
 Full bundle SHA-256 digests (`manifest.json` `bundleDigest`):
-- `go-chi/chi`: `139440fe1b78ac943e018a3145f4fe5b5682ad21e87131771411469c4212314c` (204,671 bytes)
-- `sindresorhus/p-queue`: `590ade1dc96b9d555cdc490d779f7728c68a811fb4e3c5dffaa2b2b63e587c56` (207,014 bytes)
-- `pallets/itsdangerous`: `8728947c8211de70a7c8868113b28de9485cac36ef91b728e47e06d542f567eb` (167,056 bytes)
-- `synthetic/dispatch-gate`: `74adaeecfaad66e5b78f628acfed343b219ad8d418df31cdd93c807ad2cabbdf` (86,430 bytes)
+- `go-chi/chi`: `03d3a652fa171b5820331161cce1ed6c3835b92a8813c09588f38192f4d4e85c` (204,751 bytes)
+- `sindresorhus/p-queue`: `c8b06d29c0a0ae9bba30db3d1a1f810916c8d2e6c5fba5a4fcd79fae24757417` (207,094 bytes)
+- `pallets/itsdangerous`: `4c14703976c7a68ca56e8586fc5b794ef40158e3f3d664dec2e18c6089dc6e0d` (167,136 bytes)
+- `synthetic/dispatch-gate`: `dfeda901475eb4648b38ae01384591b0c7930f4871841bb464ad68d4f3913412` (86,510 bytes)
 
 Additional `[Observed]` browser oracle invariants across the 4 subjects:
 - **Vermilion thread attachment:** `4/4` rendered non-empty Bezier path connecting active Code Desk line to active scene heading at `1440x900`.

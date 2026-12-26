@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // One-shot Polaris Folio CLI (`polaris <repo-or-url>` plus build, validate, verify-branches, benchmark, atlas).
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleAtlas, type FolioBundleFiles } from '../core/bundle.js';
 import type { PolarisFolioEditionInput } from '../core/edition.js';
@@ -130,10 +130,34 @@ function parsePort(portStr: string | undefined, defaultPort: number): number {
   return port;
 }
 
+/** Canonicalizes a path (even when leaf directories do not yet exist) via realpathSync of its nearest existing ancestor. */
+function canonicalizePath(targetPath: string): string {
+  const abs = resolve(targetPath);
+  const missingTail: string[] = [];
+  let cur = abs;
+  while (!existsSync(cur)) {
+    const parent = dirname(cur);
+    if (parent === cur) break;
+    missingTail.push(basename(cur));
+    cur = parent;
+  }
+  const realBase = existsSync(cur) ? realpathSync(cur) : cur;
+  return missingTail.length === 0 ? realBase : join(realBase, ...missingTail.reverse());
+}
+
 function isSameOrInside(candidatePath: string, containerDir: string): boolean {
-  const c = resolve(candidatePath);
-  const root = resolve(containerDir);
+  const c = canonicalizePath(candidatePath);
+  const root = canonicalizePath(containerDir);
   return c === root || c.startsWith(`${root}${sep}`);
+}
+
+function parseJsonSafe(raw: string, label: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    // Never echo raw JSON snippets in SyntaxError messages (avoids leaking secret-shaped tokens locally).
+    throw new Error(`Invalid JSON syntax in ${label}`);
+  }
 }
 
 function assertNotWritingIntoSubjectRepo(outPath: string, repoDir: string, isRemoteClone: boolean, label: string): void {
@@ -193,7 +217,7 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
         ...(strFlag(flags, 'commit') !== undefined ? { commit: strFlag(flags, 'commit') } : {}),
       });
       try {
-        const raw: unknown = JSON.parse(readFileSync(editionPath, 'utf8'));
+        const raw = parseJsonSafe(readFileSync(editionPath, 'utf8'), editionPath);
         const needed = collectReferencedPaths(raw);
         const snap = await readPinnedSources(repo.repoDir, repo.commit, policy, {
           onlyPaths: needed,
@@ -295,7 +319,7 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
         ...(strFlag(flags, 'commit') !== undefined ? { commit: strFlag(flags, 'commit') } : {}),
       });
       try {
-        const raw: unknown = JSON.parse(readFileSync(editionPath, 'utf8'));
+        const raw = parseJsonSafe(readFileSync(editionPath, 'utf8'), editionPath);
         const needed = collectReferencedPaths(raw);
         const snap = await readPinnedSources(repo.repoDir, repo.commit, policy, { onlyPaths: needed });
         const validated = validateEdition(raw, snap.sources, { screenText: createEditionTextScreener(policy) });
@@ -352,7 +376,7 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
         return 2;
       }
       const policy = loadScreeningPolicy(policyPath);
-      const rawEntries: unknown = JSON.parse(readFileSync(entriesPath, 'utf8'));
+      const rawEntries = parseJsonSafe(readFileSync(entriesPath, 'utf8'), entriesPath);
       const title = strFlag(flags, 'title');
       const subtitle = strFlag(flags, 'subtitle');
       const validated = validateAtlasInput(rawEntries, {

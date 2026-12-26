@@ -1,7 +1,8 @@
 // Two-decision branch verification engine (PFOL-REQ-009, syzygy-3c97).
-// Catches comment-vs-gate conflations (single-line //, #, and multi-line /* ... */ comments,
-// as well as helper-definition anchors not actually called at actionAnchor), verifies predicateTrace
-// anchors, checks scenario branch distinctiveness, and enforces VIS-2 (0 traces -> unknown, never pass).
+// Strips single-line and multi-line comments from line 1 of each file using language-aware syntax
+// (so indented TS/JS #private fields are preserved and mid-block-comment slices cannot bypass stripping),
+// catches uncalled helper-definition guardAnchors across languages, checks scenario distinctiveness,
+// and enforces VIS-2 (0 traces -> unknown, never pass).
 import { sha256 } from '@syzygy/support';
 import {
   FOLIO_EDITION_VERSION,
@@ -10,6 +11,7 @@ import {
   type PredicateTrace,
   type SourceAnchor,
 } from '../core/edition.js';
+import { detectLanguage, LANGUAGE_GRAMMARS } from '../core/highlight.js';
 
 export type BranchDefectCode =
   | 'predicate-missing-at-guard'
@@ -31,8 +33,21 @@ export interface BranchVerificationReport {
   readonly defects: readonly BranchDefect[];
 }
 
-/** Strips single-line (// and #) and multi-line (/* ... *\/) comments while preserving string literals and JS #privateFields. */
-export function stripLineComments(lines: readonly string[]): string {
+/**
+ * Strips single-line and multi-line comments while preserving exact 1-to-1 line count, string literals,
+ * and JS/TS `#privateFields`. When `filePath` is supplied, uses language-specific comment syntax so
+ * `#` only opens a comment in `#`-comment languages (py, rb, sh, yaml), never in TS/JS/Go/Rust/C/Java.
+ */
+export function stripLineComments(lines: readonly string[], filePath?: string): string {
+  const lang = filePath !== undefined ? detectLanguage(filePath) : 'plain';
+  const grammar = lang !== 'plain' ? LANGUAGE_GRAMMARS[lang] : undefined;
+  const lineComment = grammar !== undefined ? grammar.lineComment : null;
+  const blockComment = grammar !== undefined ? grammar.blockComment : true;
+  // Fallback when no filePath is passed (unit tests passing mixed snippets): support //, /* */, and whitespace-prefixed #
+  const allowSlashSlash = filePath === undefined ? true : lineComment === '//';
+  const allowHash = filePath === undefined ? true : lineComment === '#';
+  const allowDashDash = filePath !== undefined && lineComment === '--';
+
   const src = lines.join('\n');
   let out = '';
   let i = 0;
@@ -85,19 +100,25 @@ export function stripLineComments(lines: readonly string[]): string {
       continue;
     }
 
-    if (ch === '/' && next === '*') {
+    if (blockComment && ch === '/' && next === '*') {
       inBlockComment = true;
       i += 2;
       continue;
     }
 
-    if (ch === '/' && next === '/') {
+    if (allowSlashSlash && ch === '/' && next === '/') {
       inLineComment = true;
       i += 2;
       continue;
     }
 
-    if (ch === '#' && (i === 0 || src[i - 1] === '\n' || /[\t ]/u.test(src[i - 1]!))) {
+    if (allowDashDash && ch === '-' && next === '-') {
+      inLineComment = true;
+      i += 2;
+      continue;
+    }
+
+    if (allowHash && ch === '#' && (filePath !== undefined || i === 0 || src[i - 1] === '\n' || /[\t ]/u.test(src[i - 1]!))) {
       inLineComment = true;
       i += 1;
       continue;
@@ -119,16 +140,40 @@ function identifierInText(text: string, ident: string): boolean {
   return re.test(text);
 }
 
-function sliceLines(sources: Readonly<Record<string, PinnedSourceFile>>, anchor: SourceAnchor): readonly string[] {
+/** Strips comments across the ENTIRE file from line 1 first, then slices 1-based inclusive `[start, end]`. */
+function sliceStrippedAndRaw(
+  sources: Readonly<Record<string, PinnedSourceFile>>,
+  anchor: SourceAnchor,
+  strippedCache: Map<string, readonly string[]>,
+): { readonly code: string; readonly raw: string } {
   const src = Object.hasOwn(sources, anchor.file) ? sources[anchor.file] : undefined;
-  if (src === undefined) return [];
-  return src.lines.slice(anchor.lines[0] - 1, anchor.lines[1]);
+  if (src === undefined) return { code: '', raw: '' };
+  let strippedLines = strippedCache.get(anchor.file);
+  if (strippedLines === undefined) {
+    strippedLines = stripLineComments(src.lines, anchor.file).split('\n');
+    strippedCache.set(anchor.file, strippedLines);
+  }
+  const code = strippedLines.slice(anchor.lines[0] - 1, anchor.lines[1]).join('\n');
+  const raw = src.lines.slice(anchor.lines[0] - 1, anchor.lines[1]).join('\n');
+  return { code, raw };
 }
 
-function isDefinitionOnlySnippet(code: string, pred: string): boolean {
-  const escaped = escapeRegExp(pred);
-  const defRe = new RegExp(`(?:^|[\\n\\r])[ \\t]*(?:async\\s+)?(?:def|func|function|fn|get|private|public|protected)\\s+${escaped}\\b`, 'u');
-  return defRe.test(code);
+/**
+ * True ONLY when `guardAnchor` is a conditional branch expression directly guarding `actionAnchor`
+ * in the same function (e.g., `if (pred) {` on line 10 with `actionAnchor` on lines 11-12), rather
+ * than a separate helper/method definition elsewhere in the file.
+ */
+function isDirectlyEnclosingConditionalGuard(
+  guardCode: string,
+  guardAnchor: SourceAnchor,
+  actionAnchor: SourceAnchor,
+): boolean {
+  if (guardAnchor.file !== actionAnchor.file) return false;
+  if (actionAnchor.lines[0] < guardAnchor.lines[0]) return false;
+  // Must be overlapping or immediately adjacent (within 3 lines of the conditional line).
+  if (actionAnchor.lines[0] - guardAnchor.lines[1] > 3) return false;
+  // Must contain a conditional/branch or exception-dispatch construct (not merely a helper function/method signature + return).
+  return /\b(?:if|elif|else\s+if|while|switch|case|match|when|unless|except|catch|rescue)\b/u.test(guardCode);
 }
 
 /** Checks whether claimText specifically attributes gating/blocking to `helper` (never matching unrelated earlier clauses). */
@@ -141,13 +186,14 @@ function textClaimsHelperGates(text: string, helper: string): boolean {
   );
   if (disclaimerRe.test(text)) return false;
 
-  const verbGroup = '(?:blocks?|gates?|prevents?|stops?|refuses?|decides?|controls?|pauses?|halts?)';
+  const activeVerb = '(?:blocks?|gates?|prevents?|stops?|refuses?|decides?|controls?|pauses?|halts?)';
+  const passiveVerb = '(?:blocks?|blocked|gates?|gated|prevents?|prevented|stops?|stopped|refuses?|refused|decides?|decided|controls?|controlled|pauses?|paused|halts?|halted)';
   const subjectClaims = new RegExp(
-    `(?<![A-Za-z0-9_#])${escaped}(?![A-Za-z0-9_])(?:\\s*\\(\\s*\\))?\\s+(?:is\\s+what\\s+)?${verbGroup}`,
+    `(?<![A-Za-z0-9_#])${escaped}(?![A-Za-z0-9_])(?:\\s*\\(\\s*\\))?\\s+(?:is\\s+what\\s+)?${activeVerb}`,
     'iu',
   );
   const passiveClaims = new RegExp(
-    `${verbGroup}\\s+(?:new\\s+|starting\\s+|execution|dispatch|work|items?|tasks?|admission)?[^.;,]{0,24}(?:by|via|on|when)\\s+[^.;,]{0,16}(?<![A-Za-z0-9_#])${escaped}(?![A-Za-z0-9_])`,
+    `${passiveVerb}\\s+(?:new\\s+|starting\\s+|execution|dispatch|work|items?|tasks?|admission)?[^.;,]{0,24}(?:by|via|on|when)\\s+[^.;,]{0,16}(?<![A-Za-z0-9_#])${escaped}(?![A-Za-z0-9_])`,
     'iu',
   );
   return subjectClaims.test(text) || passiveClaims.test(text);
@@ -158,14 +204,11 @@ function checkPredicateTrace(
   trace: PredicateTrace,
   claimText: string,
   sources: Readonly<Record<string, PinnedSourceFile>>,
+  strippedCache: Map<string, readonly string[]>,
   defects: BranchDefect[],
 ): void {
-  const guardLines = sliceLines(sources, trace.guardAnchor);
-  const guardCode = stripLineComments(guardLines);
-  const guardRaw = guardLines.join('\n');
-  const actionLines = sliceLines(sources, trace.actionAnchor);
-  const actionCode = stripLineComments(actionLines);
-  const actionRaw = actionLines.join('\n');
+  const { code: guardCode, raw: guardRaw } = sliceStrippedAndRaw(sources, trace.guardAnchor, strippedCache);
+  const { code: actionCode, raw: actionRaw } = sliceStrippedAndRaw(sources, trace.actionAnchor, strippedCache);
 
   if (!identifierInText(guardCode, trace.predicate)) {
     if (identifierInText(guardRaw, trace.predicate) || identifierInText(actionRaw, trace.predicate)) {
@@ -189,32 +232,19 @@ function checkPredicateTrace(
     || trace.guardAnchor.lines[0] !== trace.actionAnchor.lines[0]
     || trace.guardAnchor.lines[1] !== trace.actionAnchor.lines[1];
 
-  if (anchorsDiffer && !identifierInText(actionCode, trace.predicate)) {
-    // Check if the predicate appears in comments in actionAnchor OR in adjacent lines around actionAnchor,
-    // or if guardAnchor is merely a helper definition that actionAnchor never invokes!
-    const src = Object.hasOwn(sources, trace.actionAnchor.file) ? sources[trace.actionAnchor.file] : undefined;
-    const nearbyRaw = src
-      ? src.lines
-          .slice(Math.max(0, trace.actionAnchor.lines[0] - 4), Math.min(src.lineCount, trace.actionAnchor.lines[1] + 2))
-          .join('\n')
-      : actionRaw;
-
-    if (identifierInText(actionRaw, trace.predicate) || (isDefinitionOnlySnippet(guardCode, trace.predicate) && identifierInText(nearbyRaw, trace.predicate))) {
-      defects.push({
-        code: 'comment-gate-conflation',
-        path: `${path}.actionAnchor`,
-        message: `Predicate ${JSON.stringify(trace.predicate)} is not invoked in executable code at actionAnchor ${trace.actionAnchor.file}:${trace.actionAnchor.lines[0]}-${trace.actionAnchor.lines[1]} (only present in nearby comments or separate helper definition)`,
-      });
-      return;
-    }
-    if (isDefinitionOnlySnippet(guardCode, trace.predicate)) {
-      defects.push({
-        code: 'comment-gate-conflation',
-        path: `${path}.actionAnchor`,
-        message: `guardAnchor defines helper ${JSON.stringify(trace.predicate)}, which is never invoked in executable code at actionAnchor ${trace.actionAnchor.file}:${trace.actionAnchor.lines[0]}-${trace.actionAnchor.lines[1]}`,
-      });
-      return;
-    }
+  // When guardAnchor and actionAnchor differ, either actionCode must invoke/reference the predicate
+  // OR guardAnchor must be the directly enclosing conditional branch right above actionAnchor.
+  if (
+    anchorsDiffer
+    && !identifierInText(actionCode, trace.predicate)
+    && !isDirectlyEnclosingConditionalGuard(guardCode, trace.guardAnchor, trace.actionAnchor)
+  ) {
+    defects.push({
+      code: 'comment-gate-conflation',
+      path: `${path}.actionAnchor`,
+      message: `Predicate ${JSON.stringify(trace.predicate)} from ${trace.guardAnchor.file}:${trace.guardAnchor.lines[0]}-${trace.guardAnchor.lines[1]} is not invoked in executable code at actionAnchor ${trace.actionAnchor.file}:${trace.actionAnchor.lines[0]}-${trace.actionAnchor.lines[1]}`,
+    });
+    return;
   }
 
   if (trace.nonGatingHelper !== undefined && trace.nonGatingHelper.length > 0) {
@@ -235,6 +265,7 @@ export function verifyBranches(
   sources: Readonly<Record<string, PinnedSourceFile>>,
 ): BranchVerificationReport {
   const defects: BranchDefect[] = [];
+  const strippedCache = new Map<string, readonly string[]>();
   let tracesChecked = 0;
   let scenariosChecked = 0;
   let checksVerified = 0;
@@ -276,6 +307,7 @@ export function verifyBranches(
           sc.predicateTrace,
           `${sc.label} ${sc.note}`,
           sources,
+          strippedCache,
           defects,
         );
       }
@@ -292,6 +324,7 @@ export function verifyBranches(
         chk.predicateTrace,
         `${winning} ${chk.explanation}`,
         sources,
+        strippedCache,
         defects,
       );
     }
@@ -308,7 +341,6 @@ export function verifyBranches(
     };
   }
 
-  // VIS-2: zero checked predicate traces yields 'unknown', never green 'pass'.
   const status: 'pass' | 'unknown' = tracesChecked === 0 ? 'unknown' : 'pass';
   return {
     status,

@@ -1315,7 +1315,7 @@ export function renderFolioJs(): string {
   function renderCompare(compare) {
     const box = $('#compare-box');
     if (!compare) { box.hidden = true; return; }
-    const src = E.sources[compare.file];
+    const src = Object.prototype.hasOwnProperty.call(E.sources, compare.file) ? E.sources[compare.file] : null;
     if (!src) { box.hidden = true; return; }
     const [a, b] = compare.lines;
     const snippet = src.lines
@@ -1717,7 +1717,7 @@ export function renderFolioJs(): string {
             .map((ch) => {
               let cls = 'check-choice';
               if (picked) {
-                if (ch.correct) cls += ' picked-right';
+                if (ch.correct === true) cls += ' picked-right';
                 else if (picked === ch.id) cls += ' picked-wrong';
               }
               return \`<button type="button" class="\${cls}" data-chk="\${esc(chk.id)}" data-choice="\${esc(ch.id)}">\${esc(ch.label)}</button>\`;

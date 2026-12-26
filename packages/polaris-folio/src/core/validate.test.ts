@@ -181,6 +181,17 @@ describe('edition validator (PFOL-REQ-001, PFOL-REQ-002, PFOL-REQ-003)', () => {
     expect(res.diagnostics.some((d) => d.path === '$.scenes[0].diagram.nodes[0].sub')).toBe(true);
     expect(res.diagnostics.some((d) => d.path === '$.scenes[0].diagram.nodes[1].rank')).toBe(true);
     expect(res.diagnostics.some((d) => d.path === '$.groups[0].start')).toBe(true);
+
+    // N2 & N3: non-boolean choice.correct and malformed viewBox rejected
+    const n23 = structuredClone(makeValidEdition()) as unknown as Record<string, unknown>;
+    ((n23['checks'] as { choices: Record<string, unknown>[] }[])[0]!.choices[0]!)['correct'] = 'nope';
+    ((n23['scenes'] as { diagram: Record<string, unknown> }[])[0]!.diagram)['viewBox'] = 'not a viewBox';
+    const rN23 = validateEdition(n23, makeSampleSources(), { screenText: PASS_THROUGH_SCREENER });
+    expect(rN23.ok).toBe(false);
+    if (!rN23.ok) {
+      expect(rN23.diagnostics.some((d) => d.path === '$.checks[0].choices[0].correct')).toBe(true);
+      expect(rN23.diagnostics.some((d) => d.path === '$.scenes[0].diagram.viewBox')).toBe(true);
+    }
   });
 
   it('validates and screens Atlas inputs against slug traversal and planted secrets (F2, N4)', () => {

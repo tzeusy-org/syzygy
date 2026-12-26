@@ -10,7 +10,6 @@ import { bundleFolio, type BundleFolioResult } from '../core/bundle.js';
 import type { DisclosureRecord, ValidationDiagnostic } from '../core/edition.js';
 import {
   collectReferencedPaths,
-  listTrackedBlobs,
   materializeReadOnlySnapshot,
   readPinnedSources,
   type PinnedSourceSnapshot,
@@ -127,11 +126,18 @@ export function extractJsonObject(raw: string): unknown {
   if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
     throw new Error('Author output did not contain a JSON object');
   }
-  const parsed: unknown = JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error('Author output root must be a JSON object');
+  try {
+    const parsed: unknown = JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw new Error('Author output root must be a JSON object');
+    }
+    return parsed;
+  } catch (err) {
+    if (err instanceof SyntaxError) {
+      throw new Error('Author output contained invalid JSON syntax');
+    }
+    throw err;
   }
-  return parsed;
 }
 
 export interface AuthorSessionOptions {
@@ -258,7 +264,7 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
     let rawObj: unknown;
     try {
       rawObj = JSON.parse(readFileSync(options.editionPath, 'utf8'));
-    } catch (err) {
+    } catch {
       return {
         ok: false,
         attempts: 1,
@@ -266,7 +272,7 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
           {
             code: 'schema-invalid',
             path: '$',
-            message: `Cannot parse edition JSON ${options.editionPath}: ${err instanceof Error ? err.message : String(err)}`,
+            message: `Cannot parse edition JSON ${options.editionPath}: invalid JSON syntax`,
           },
         ],
         disclosure: { ...baseDisc, withheldFiles: 0, redactedSpanFiles: 0 },
@@ -308,11 +314,11 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
     try {
       raw1 = readFileSync(firstPath, 'utf8');
       obj1 = JSON.parse(raw1);
-    } catch (err) {
+    } catch {
       return {
         ok: false,
         attempts: 1,
-        diagnostics: [{ code: 'schema-invalid', path: '$', message: `Stand-in attempt-1 invalid JSON: ${err instanceof Error ? err.message : String(err)}` }],
+        diagnostics: [{ code: 'schema-invalid', path: '$', message: 'Stand-in attempt-1 contains invalid JSON syntax' }],
         disclosure: zeroDisc,
       };
     }
@@ -343,11 +349,11 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
     let obj2: unknown;
     try {
       obj2 = JSON.parse(readFileSync(repairPath, 'utf8'));
-    } catch (err) {
+    } catch {
       return {
         ok: false,
         attempts: 2,
-        diagnostics: [{ code: 'schema-invalid', path: '$', message: `Stand-in repair invalid JSON: ${err instanceof Error ? err.message : String(err)}` }],
+        diagnostics: [{ code: 'schema-invalid', path: '$', message: 'Stand-in repair contains invalid JSON syntax' }],
         disclosure: res1.disclosure,
       };
     }
@@ -380,13 +386,12 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
   const zeroDisc: DisclosureRecord = { ...disclosureBase, withheldFiles: 0, redactedSpanFiles: 0 };
 
   try {
-    const blobs = await listTrackedBlobs(options.repoDir, options.commit);
-    await materializeReadOnlySnapshot(options.repoDir, options.commit, snapDir);
+    const materialized = await materializeReadOnlySnapshot(options.repoDir, options.commit, snapDir);
     const prompt1 = buildAuthorPrompt({
       repoName: options.repoName,
       commit: options.commit,
       ...(options.tag !== undefined ? { tag: options.tag } : {}),
-      trackedFiles: blobs.map((b) => b.path).sort(),
+      trackedFiles: [...materialized.paths].sort(),
       ...(options.journey !== undefined ? { journey: options.journey } : {}),
     });
 
