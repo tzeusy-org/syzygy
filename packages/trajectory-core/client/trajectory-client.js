@@ -17,6 +17,7 @@ const trackerUnavailable = typeof data.trackerUnavailable === 'boolean'
 const gitReadable = cov.gitStatus === 'read' || cov.gitStatus === 'partial';
 const gitHasWithheldMatches = (cov.withheldCommitSubjects || 0) > 0;
 const depsCollected = cov.dependenciesCollected !== false;
+const partialBeadsDeps = !depsCollected && data.project.tracker === 'beads';
 const captureMs = Number.isFinite(Date.parse(data.at)) ? Date.parse(data.at) : Number.POSITIVE_INFINITY;
 
 const by = new Map(items.map(t => [t.id, t]));
@@ -88,8 +89,8 @@ const hasWithheldAssignee = t => detailOf(t).assignee === null;
 const prioText = t => t.priority === null || t.priority === undefined ? 'P?' : 'P' + esc(t.priority);
 const prioHtml = t => prioText(t) + (t.priorityInferred ? '<span class="infTag" title="Inferred from tracker labels">inferred</span>' : '');
 const kindPlural = k => k === 'pr' ? 'Pull requests' : k ? k[0].toUpperCase() + k.slice(1) + 's' : 'Items';
-const depsUnavailableNote = () => data.project.tracker === 'beads'
-  ? 'One or more Beads dependency entries were malformed and skipped; blocking dependency coverage is incomplete.'
+const depsUnavailableNote = () => partialBeadsDeps
+  ? 'Beads dependency coverage is partial (one or more malformed entries were skipped); retained recorded links are shown and simulation reflects partial links only.'
   : 'The ' + esc(data.project.tracker) + ' adapter does not collect structured blocking links.';
 
 // Adjacency maps (O(V+E)) + precomputed clears/reach/queue from @syzygy/trajectory-core/graph.
@@ -215,7 +216,7 @@ const $ = s => document.querySelector(s);
 const defaultQueueMode = queue.some(t => t.kind === 'decision') ? 'decisions' : queue.some(t => t.kind !== 'decision') ? 'work' : 'all';
 let pos = 0, lastTab = 'bets', bet = 0, drill = new Map(), drillSeq = 0, back = null, lastTrigger = null, activeItem = null, activeTab = 'Overview', previousItems = [];
 let metric = 'closed', kind = 'all', mixStatus = 'all', mixPrio = 'all', mixArea = 'all', mixLabel = 'all', mixAssignee = 'all', mixQuery = '';
-let queueMode = defaultQueueMode, current = queue.find(t => defaultQueueMode === 'decisions' ? t.kind === 'decision' : true) || queue[0] || null, sort = 'impact', qArea = 'all', qBlock = 'all', qSearch = '', sim = new Set(), simShowAll = false;
+let queueMode = defaultQueueMode, current = queue.find(t => defaultQueueMode === 'decisions' ? t.kind === 'decision' : true) || queue[0] || null, sort = 'impact', qArea = 'all', qBlock = 'all', qOpenOnly = false, qSearch = '', sim = new Set(), simShowAll = false;
 let entire = !data.previous, category = 'area', sample = false, modelEffort = false;
 const defaultHours = { ...data.defaultHours };
 const hours = { ...defaultHours };
@@ -403,7 +404,7 @@ function betsView() {
       ? group('Open work (non-deferred)', openNonEpic, '', '<b>' + openNonEpic.length + '</b><span>Open items ↗</span><small>Dependency readiness not structured</small>')
       : group('Ready to start · non-epic', readyWork, '', '<b>' + readyWork.length + '</b><span>Ready to start ↗</span><small>Marked ready by tracker</small>')) +
     '<button data-goto-queue="decisions"><b>' + waitingDecs.length + '</b><span>Decisions waiting →</span><small>Open decisions in Dependency lab</small></button>' +
-    '<button data-goto-queue="blocked"><b>' + otherBlocked.length + '</b><span>Blocked work →</span><small>' + (depsCollected ? (otherHiddenHolds.length + ' of ' + otherBlocked.length + ' blocked lack listed prereq') : 'Structured dependencies not collected') + '</small></button></div>';
+    '<button data-goto-queue="blocked"><b>' + otherBlocked.length + '</b><span>Blocked work →</span><small>' + (depsCollected ? (otherHiddenHolds.length + ' of ' + otherBlocked.length + ' blocked lack listed prereq') : partialBeadsDeps ? 'Beads dependency coverage partial' : 'Structured dependencies not collected') + '</small></button></div>';
 
   const activeEpics = live.filter(t => t.kind === 'epic' && isOpenWork(t)).map(e => {
     const kids = epicKidsMap.get(e.id) || [];
@@ -438,17 +439,25 @@ function betsView() {
   const isAuto = b.origin === 'auto';
   const betStats = x => {
     const fg = get(x.focus);
-    let closedN, openN, activeN, blockedN;
+    let closedN, openN, activeN, blockedN, nonClosedWasN = 0;
     if (x.counts) {
       closedN = x.counts.closed; openN = x.counts.open; activeN = x.counts.active; blockedN = x.counts.blocked;
     } else {
-      const nxt = x.next.map(get).filter(Boolean), rsk = x.risk.map(get).filter(Boolean);
-      closedN = x.was.length;
-      openN = x.next.length;
-      activeN = nxt.filter(t => t.status === 'in_progress').length;
-      blockedN = new Set([...nxt, ...rsk].filter(isBlockedItem).map(t => t.id)).size;
+      const wasItems = x.was.map(get).filter(Boolean);
+      const nxt = x.next.map(get).filter(Boolean);
+      const rsk = x.risk.map(get).filter(Boolean);
+      const allRef = [...new Map([...wasItems, ...nxt, ...rsk].map(t => [t.id, t])).values()];
+      closedN = allRef.filter(isClosed).length;
+      openN = allRef.filter(isOpenWork).length;
+      activeN = allRef.filter(t => t.status === 'in_progress').length;
+      blockedN = allRef.filter(isBlockedItem).length;
+      nonClosedWasN = wasItems.filter(t => !isClosed(t)).length;
     }
-    return '<span class="betMeta"><span><strong>' + closedN + '</strong> closed</span><span><strong>' + openN + '</strong> ' + (x.counts ? 'open' : 'queued') + '</span>' + (activeN ? '<span><strong>' + activeN + '</strong> active</span>' : '') + '<span><strong>' + blockedN + '</strong> blocked</span></span>' + (fg ? '<span class="betGate">Next focus · ' + titleDisplay(fg) + '</span>' : '');
+    return '<span class="betMeta"><span><strong>' + closedN + '</strong> closed</span><span><strong>' + openN + '</strong> open</span>' +
+      (activeN ? '<span><strong>' + activeN + '</strong> active</span>' : '') +
+      '<span><strong>' + blockedN + '</strong> blocked</span>' +
+      (nonClosedWasN ? '<span class="openTag" style="margin-left:0"><strong>' + nonClosedWasN + '</strong> prior not closed</span>' : '') +
+      '</span>' + (fg ? '<span class="betGate">Next focus · ' + titleDisplay(fg) + '</span>' : '');
   };
   const betTitleHtml = x => {
     const ep = x.epic ? get(x.epic) : get(x.focus);
@@ -466,6 +475,10 @@ function betsView() {
       ? '<button class="action" data-jump="' + esc(focusItem.id) + '">Review next gate · ' + titleDisplay(focusItem) + ' →</button>'
       : '<button class="action" data-item="' + esc(focusItem.id) + '">Inspect next item · ' + titleDisplay(focusItem) + ' ↗</button>')
     : '';
+  const wasNonClosed = (b.was || []).map(get).filter(t => t && !isClosed(t)).length;
+  const wasCap = wasNonClosed
+    ? 'Prior records cited by this track — ' + wasNonClosed + ' currently not closed at capture.'
+    : 'Closed records supporting this track.';
   return hero('What should we invest in next?', isAuto ? 'Auto-grouped candidate tracks from active epics and top blockers. Supply an editorial overlay for authored bets.' : 'Compare possible outcomes, the work behind them and the next constraint to resolve.') +
     partialBanner() + posture +
     '<div class="options">' + data.bets.map((x, i) => '<button class="panel pad" data-bet="' + i + '" aria-pressed="' + (i === bet) + '"><span class="row"><b>' + betTitleHtml(x) + '</b></span><span class="explain">' + esc(x.why) + '</span>' + betStats(x) + '</button>').join('') + '</div>' +
@@ -475,7 +488,7 @@ function betsView() {
     (b.area !== undefined && areas[b.area] ? '<button class="sublink" data-mix-area="' + esc(b.area) + '">' + esc(areas[b.area]) + ' in Work mix →</button>' : '') +
     '</div></div><div><h3>What would count as progress?</h3><p>' + esc(b.test) + '</p></div><div><h3>Trade-off</h3><p>' + esc(b.cost) + '</p></div></div>' +
     '<div class="delta">' +
-    col('was', 'Work to build on', 'Closed records supporting this track.', b.counts?.closed) +
+    col('was', 'Work to build on', wasCap, b.counts?.closed) +
     col('next', 'Work to pursue', 'Check each item status before starting.', b.counts?.open) +
     col('risk', 'Open questions and risks', 'Inspect explicit links in Dependency lab.', b.counts?.blocked) +
     '</div>' +
@@ -593,6 +606,7 @@ function mixView() {
 function qSubset() {
   return queue.filter(t => {
     if (queueMode !== 'all' && (queueMode === 'decisions' ? t.kind !== 'decision' : t.kind === 'decision')) return false;
+    if (qOpenOnly && !isOpenWork(t)) return false;
     if (qArea !== 'all' && String(t.area) !== String(qArea)) return false;
     if (qBlock === 'blocked' && !isBlockedItem(t)) return false;
     if (qBlock === 'unlinked' && !(t.status === 'blocked' && !pending(t).length && !(t.unresolvedRequires > 0))) return false;
@@ -616,7 +630,7 @@ const qRowMeta = a => {
 function labBodyHtml() {
   const modeTotal = queue.filter(t => queueMode === 'all' || (queueMode === 'decisions' ? t.kind === 'decision' : t.kind !== 'decision')).length;
   const set = qSubset();
-  const qFiltered = qArea !== 'all' || qBlock !== 'all' || Boolean(qSearch.trim());
+  const qFiltered = qArea !== 'all' || qBlock !== 'all' || qOpenOnly || Boolean(qSearch.trim());
   const headText = (qFiltered ? set.length + ' of ' + modeTotal : String(set.length)) + ' ' + (queueMode === 'decisions' ? 'decisions' : 'items');
 
   if (!set.length) {
@@ -662,19 +676,19 @@ function labBodyHtml() {
   const simCap = simShowAll ? affected.length : 60;
   const simOverflow = !simShowAll && (direct.length > 60 || further.length > 60);
   const simSection = affected.length
-    ? '<details class="scenario" ' + (sim.size || simShowAll ? 'open' : '') + '><summary>Test a resolution · ' + affected.length + ' downstream</summary><small>Check a step to assume it is complete. This never changes the tracker.</small>' +
+    ? '<details class="scenario" ' + (sim.size || simShowAll ? 'open' : '') + '><summary>Test a resolution · ' + affected.length + ' downstream</summary><small>Check a step to assume it is complete. This never changes the tracker.' + (partialBeadsDeps ? ' Beads dependency coverage is partial; simulation reflects retained links only.' : '') + '</small>' +
       (sim.size ? '<div class="simBanner">What-if active (' + sim.size + ' assumed resolved) · source tracker unchanged</div>' : '') +
       '<div class="simGroup">Selected constraint</div>' + simItem(t) +
       (direct.length ? '<div class="simGroup">Direct dependents · ' + direct.length + '</div>' + direct.slice(0, simCap).map(simItem).join('') : '') +
       (further.length ? '<div class="simGroup">Further downstream · ' + further.length + '</div>' + further.slice(0, simCap).map(simItem).join('') : '') +
       (simOverflow ? '<p style="margin-top:8px"><button class="action" data-do="simExpand">Show all ' + affected.length + ' downstream simulation controls</button></p>' : '') +
       '<div class="spread" style="margin-top:10px"><b>' + released.length + ' losing their last link</b><div class="row">' + (!sim.has(t.id) ? '<button class="action" data-sim-one="' + esc(t.id) + '">Simulate resolving ' + esc(t.id) + '</button>' : '') + '<button class="action" data-do="reset">Reset</button></div></div></details>'
-    : '<div class="ctxQuote" style="margin-top:14px"><strong>Downstream reach · ' + (depsCollected ? '0 recorded' : 'Unknown (incomplete)') + '</strong>' + (depsCollected ? 'No unfinished items cite this record via a recorded blocking link.' : depsUnavailableNote()) + '</div>';
+    : '<div class="ctxQuote" style="margin-top:14px"><strong>Downstream reach · ' + (depsCollected ? '0 recorded' : partialBeadsDeps ? 'Unknown (partial coverage)' : 'Unknown (not collected)') + '</strong>' + (depsCollected ? 'No unfinished items cite this record via a recorded blocking link.' : depsUnavailableNote()) + '</div>';
 
   const listHtml = '<div class="qscroll" role="region" aria-label="Constraint queue"><div class="qr cap"><span>Prio</span><span>Question or task</span><span>Clears</span><span>Reach</span></div>' +
     set.slice(0, 250).map(a => '<button class="qr" aria-pressed="' + (a === t) + '" data-select="' + esc(a.id) + '"><span class="mono">' + prioHtml(a) + '</span><span><b>' + titleDisplay(a) + '</b><small>' + esc(qRowMeta(a)) + '</small></span><strong>' + (depsCollected ? clearsOf(a.id) : '—') + '</strong><strong>' + (depsCollected ? reachOf(a.id) : '—') + '</strong></button>').join('') +
     (set.length > 250 ? '<p class="small" style="padding:12px">Showing first 250 of ' + set.length + ' items. Narrow queue filters to inspect the rest.</p>' : '') + '</div>' +
-    '<div class="proof">' + (depsCollected ? 'Clears counts direct dependents with no other pending or unresolved link. Reach includes longer paths. Use ↑/↓ arrows to triage.' : depsUnavailableNote() + ' Clears and Reach are Unknown.') +
+    '<div class="proof">' + (depsCollected ? 'Clears counts direct dependents with no other pending or unresolved link. Reach includes longer paths. Use ↑/↓ arrows to triage.' : partialBeadsDeps ? depsUnavailableNote() + ' Clears and Reach totals remain Unknown while dependency coverage is partial.' : depsUnavailableNote() + ' Clears and Reach are Unknown.') +
     (data.cycleCount ? ' ' + data.cycleCount + ' dependency cycle edge(s) detected and handled safely.' : '') +
     (cov.unresolvedRequiresCount ? ' ' + cov.unresolvedRequiresCount + ' blocking link(s) referenced IDs outside this capture.' : '') + '</div>';
 
@@ -693,7 +707,7 @@ function labBodyHtml() {
 
   const detailHtml = '<div class="spread"><span class="over">Suggested next step</span><button class="action" data-item="' + esc(t.id) + '">' + esc(t.id) + ' ↗</button></div><h2>' + (t.titleWithheld && !g?.title ? titleHtml(t) : esc(label)) + '</h2>' +
     '<div class="impacts">' + badge(t) + '<span class="pill">' + prioHtml(t) + '</span><span class="pill">' + esc(areas[t.area] || '') + '</span>' +
-    (depsCollected ? '<span class="pill ' + (clearsOf(t.id) ? 'teal' : '') + '">Clears ' + clearsOf(t.id) + ' directly</span><span class="pill">Reach ' + affected.length + '</span>' : '<span class="pill warn">Deps unknown</span>') +
+    (depsCollected ? '<span class="pill ' + (clearsOf(t.id) ? 'teal' : '') + '">Clears ' + clearsOf(t.id) + ' directly</span><span class="pill">Reach ' + affected.length + '</span>' : partialBeadsDeps ? '<span class="pill warn">Deps partial</span>' : '<span class="pill warn">Deps not collected</span>') +
     tags.map(l => '<span class="pill">' + esc(l) + '</span>').join('') + '</div>' +
     '<p class="intro">' + esc(ask) + '</p>' + holdBlock + ctxBlock +
     (pre.length ? '<h3>First resolve</h3>' + pre.map(x => itemRow(x, statusLabel(x))).join('') : '') +
@@ -714,8 +728,16 @@ function labView() {
       '<button class="' + (queueMode === k ? 'on' : '') + '" aria-pressed="' + (queueMode === k) + '" data-queue="' + k + '">' + n + '</button>'
     ).join('') + '</div>';
   const { headText, qFiltered, listHtml, detailHtml } = labBodyHtml();
-  const filterStrip = '<div class="qfilters"><select id="qArea" aria-label="Filter queue by area"><option value="all">All areas</option>' + qAreas.map(i => '<option value="' + i + '" ' + (qArea === String(i) ? 'selected' : '') + '>' + esc(areas[i]) + '</option>').join('') + '</select><select id="qBlock" aria-label="Filter queue by constraint type"><option value="all">All constraints</option><option value="blocked" ' + (qBlock === 'blocked' ? 'selected' : '') + '>Blocked / waiting</option><option value="unlinked" ' + (qBlock === 'unlinked' ? 'selected' : '') + '>No listed prereq</option><option value="linked" ' + (qBlock === 'linked' ? 'selected' : '') + '>Has open prereq</option><option value="unlocks" ' + (qBlock === 'unlocks' ? 'selected' : '') + '>Unlocks downstream</option></select><input id="qSearch" type="search" aria-label="Filter queue" placeholder="Filter queue…" value="' + esc(qSearch) + '"><button class="action" id="qResetBtn" data-do="resetQueue" ' + (qFiltered ? '' : 'hidden') + '>Reset</button></div>';
-  const depsNote = !depsCollected ? '<div class="holdNote" style="margin:0 0 18px"><strong>Structured dependencies unknown</strong> · ' + depsUnavailableNote() + ' Only explicit blocked labels or decision items appear here.</div>' : '';
+  const hasDeferredInQueue = qOpenOnly || queue.some(t => !isOpenWork(t));
+  const openOnlyCtrl = hasDeferredInQueue
+    ? '<label class="qcheck"><input type="checkbox" id="qOpenOnly" ' + (qOpenOnly ? 'checked' : '') + '> Exclude deferred</label>'
+    : '';
+  const filterStrip = '<div class="qfilters"><select id="qArea" aria-label="Filter queue by area"><option value="all">All areas</option>' + qAreas.map(i => '<option value="' + i + '" ' + (qArea === String(i) ? 'selected' : '') + '>' + esc(areas[i]) + '</option>').join('') + '</select><select id="qBlock" aria-label="Filter queue by constraint type"><option value="all">All constraints</option><option value="blocked" ' + (qBlock === 'blocked' ? 'selected' : '') + '>Blocked / waiting</option><option value="unlinked" ' + (qBlock === 'unlinked' ? 'selected' : '') + '>No listed prereq</option><option value="linked" ' + (qBlock === 'linked' ? 'selected' : '') + '>Has open prereq</option><option value="unlocks" ' + (qBlock === 'unlocks' ? 'selected' : '') + '>Unlocks downstream</option></select>' + openOnlyCtrl + '<input id="qSearch" type="search" aria-label="Filter queue" placeholder="Filter queue…" value="' + esc(qSearch) + '"><button class="action" id="qResetBtn" data-do="resetQueue" ' + (qFiltered ? '' : 'hidden') + '>Reset</button></div>';
+  const depsNote = !depsCollected
+    ? partialBeadsDeps
+      ? '<div class="holdNote" style="margin:0 0 18px"><strong>Partial Beads dependency coverage</strong> · ' + depsUnavailableNote() + '</div>'
+      : '<div class="holdNote" style="margin:0 0 18px"><strong>Structured dependencies not collected</strong> · ' + depsUnavailableNote() + ' Only explicit blocked labels or decision items appear here.</div>'
+    : '';
   return hero('What will unblock development?', 'Ranked by work losing its last listed prerequisite, then downstream reach and tracker priority. Counts exclude closed work.', controls) +
     partialBanner() + depsNote +
     '<div class="queue"><section class="panel"><div class="spread qhead"><h3 id="qHeadTitle">' + esc(headText) + '</h3><select id="sort" aria-label="Rank by"><option value="impact">Impact first</option><option value="priority" ' + (sort === 'priority' ? 'selected' : '') + '>Priority first</option></select></div>' + filterStrip +
@@ -947,7 +969,7 @@ function openItem(t, tab = 'Overview', via = false) {
       rel.map(([k, v]) => {
         const isDepSection = k === 'Requires' || k === 'Dependents';
         const heading = isDepSection && !depsCollected
-          ? k + ' · Unknown (incomplete)'
+          ? k + (partialBeadsDeps ? ' · ' + v.length + ' retained (partial)' : ' · Unknown (not collected)')
           : k + ' · ' + v.length + (k === 'Requires' && t.unresolvedRequires ? ' (+' + t.unresolvedRequires + ' unresolved link(s))' : '');
         const emptyText = isDepSection && !depsCollected
           ? depsUnavailableNote()
@@ -1182,7 +1204,7 @@ document.addEventListener('click', e => {
   if (d.metric) { metric = d.metric; render('[data-metric="' + metric + '"]'); return; }
   if (d.jump) {
     const target = get(d.jump);
-    if (target) { current = target; queueMode = target.kind === 'decision' ? 'decisions' : 'work'; qArea = 'all'; qBlock = 'all'; qSearch = ''; sim.clear(); simShowAll = false; }
+    if (target) { current = target; queueMode = target.kind === 'decision' ? 'decisions' : 'work'; qArea = 'all'; qBlock = 'all'; qOpenOnly = false; qSearch = ''; sim.clear(); simShowAll = false; }
     if (modal.open) modal.close();
     if (location.hash === '#gates') render('#question'); else location.hash = 'gates';
     return;
@@ -1193,7 +1215,7 @@ document.addEventListener('click', e => {
     } else {
       queueMode = d.gotoQueue; qBlock = 'all';
     }
-    qArea = 'all'; qSearch = ''; sim.clear(); simShowAll = false;
+    qArea = 'all'; qOpenOnly = true; qSearch = ''; sim.clear(); simShowAll = false;
     if (location.hash === '#gates') render('[data-queue="' + queueMode + '"]'); else location.hash = 'gates';
     return;
   }
@@ -1211,7 +1233,7 @@ document.addEventListener('click', e => {
     case 'simExpand': simShowAll = true; render('.scenario summary'); break;
     case 'reset': sim.clear(); simShowAll = false; render('.scenario summary'); break;
     case 'resetMix': kind = 'all'; mixStatus = 'all'; mixPrio = 'all'; mixLabel = 'all'; mixAssignee = 'all'; mixArea = 'all'; mixQuery = ''; render('#kind'); break;
-    case 'resetQueue': qArea = 'all'; qBlock = 'all'; qSearch = ''; render('#qSearch'); break;
+    case 'resetQueue': qArea = 'all'; qBlock = 'all'; qOpenOnly = false; qSearch = ''; render('#qSearch'); break;
     case 'resetHours': Object.assign(hours, defaultHours); render('#loe'); break;
   }
 });
@@ -1230,6 +1252,7 @@ document.addEventListener('change', e => {
     case 'mixAssignee': mixAssignee = e.target.value; render('#mixAssignee'); break;
     case 'qArea': qArea = e.target.value; sim.clear(); render('#qArea'); break;
     case 'qBlock': qBlock = e.target.value; sim.clear(); render('#qBlock'); break;
+    case 'qOpenOnly': qOpenOnly = e.target.checked; sim.clear(); render('#qOpenOnly'); break;
     case 'category': category = e.target.value; render('#category'); break;
     case 'sort': sort = e.target.value; render('#sort'); break;
     case 'loe': modelEffort = e.target.checked; render('#loe'); break;

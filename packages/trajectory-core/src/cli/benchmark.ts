@@ -7,6 +7,7 @@ import { toSiteContract } from '../core/site-contract.js';
 import { compareText, TRAJECTORY_SCHEMA, type SourceStatus, type TrajectorySnapshot, type WorkDetail, type WorkItem } from '../core/types.js';
 import { validateSnapshot } from '../core/validate.js';
 import { buildSnapshot, type TrackerMode } from './build.js';
+import { computeProjectId } from './paths.js';
 import { createScreener } from './screen.js';
 
 export interface BenchmarkRow {
@@ -88,7 +89,11 @@ export function buildSyntheticSnapshot(count: number, options?: { liveChain?: bo
     }
     return {
       schema: TRAJECTORY_SCHEMA,
-      project: { name: `live-chain-${count}`, tracker: 'fixture' },
+      project: {
+        id: computeProjectId({ name: `live-chain-${count}`, tracker: 'fixture' }),
+        name: `live-chain-${count}`,
+        tracker: 'fixture',
+      },
       sha: '0'.repeat(40),
       at: new Date(baseMs + 86_400_000).toISOString(),
       areas: [],
@@ -199,7 +204,11 @@ export function buildSyntheticSnapshot(count: number, options?: { liveChain?: bo
 
   return {
     schema: TRAJECTORY_SCHEMA,
-    project: { name: `synthetic-${count}`, tracker: 'fixture' },
+    project: {
+      id: computeProjectId({ name: `synthetic-${count}`, tracker: 'fixture' }),
+      name: `synthetic-${count}`,
+      tracker: 'fixture',
+    },
     sha: '0'.repeat(40),
     at: new Date(baseMs + 16 * 86_400_000).toISOString(),
     areas: [],

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import {
   compareText,
+  parseStrictIsoTimestamp,
   type HistorySkippedReason,
   type SourceStatus,
   type WorkComment,
@@ -82,11 +83,7 @@ export interface BeadsCollectionResult {
 const DETAIL_FIELDS = ['description', 'acceptance_criteria', 'design', 'notes', 'close_reason'] as const;
 const EVENT_FIELDS = [...DETAIL_FIELDS, 'title', 'assignee', 'status', 'priority', 'issue_type', 'labels', 'defer_until', 'estimated_minutes', 'parent'];
 
-function toIso(raw: unknown): string | undefined {
-  if (typeof raw !== 'string' || !raw) return undefined;
-  const ms = Date.parse(raw);
-  return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined;
-}
+const toIso = parseStrictIsoTimestamp;
 
 function safeParseJson(raw: unknown): Record<string, unknown> {
   if (typeof raw !== 'string') return {};
@@ -336,13 +333,11 @@ export function normalizeBeadsIssues(
     if (keptComments.capped) historyCappedCount++;
     const comments: WorkComment[] = [];
     for (const c of keptComments.kept) {
-      if (options.cutoffMs) {
-        const ms = Date.parse(String(c['created_at'] ?? ''));
-        if (Number.isFinite(ms) && ms > options.cutoffMs) continue;
-      }
+      const commentTime = toIso(c['created_at']) ?? null;
+      if (options.cutoffMs && commentTime && Date.parse(commentTime) > options.cutoffMs) continue;
       comments.push({
         actor: screener.short(c['author']),
-        time: toIso(c['created_at']) ?? null,
+        time: commentTime,
         text: screener.prose(c['text']),
       });
     }
@@ -353,10 +348,8 @@ export function normalizeBeadsIssues(
     if (keptEvents.capped) historyCappedCount++;
     const events: WorkEvent[] = [];
     for (const e of keptEvents.kept) {
-      if (options.cutoffMs) {
-        const ms = Date.parse(String(e['created_at'] ?? ''));
-        if (Number.isFinite(ms) && ms > options.cutoffMs) continue;
-      }
+      const eventTime = toIso(e['created_at']) ?? null;
+      if (options.cutoffMs && eventTime && Date.parse(eventTime) > options.cutoffMs) continue;
       const oldVal = safeParseJson(e['old_value']);
       const newVal = safeParseJson(e['new_value']);
       const fields: string[] = [];
@@ -369,7 +362,7 @@ export function normalizeBeadsIssues(
       const evType = screenedEv === null ? 'withheld' : (screenedEv ?? 'updated');
       const event: WorkEvent = {
         type: evType,
-        time: toIso(e['created_at']) ?? null,
+        time: eventTime,
         actor: screener.short(e['actor']),
       };
       if (fields.length > 0) event.fields = fields;
@@ -454,6 +447,130 @@ export function normalizeBeadsIssues(
   };
 }
 
+export interface HistoryBatchFetchResult {
+  commentsById: Map<string, Array<Record<string, unknown>>>;
+  eventsById: Map<string, Array<Record<string, unknown>>>;
+  historyErrors: number;
+  historyCapped: boolean;
+  budgetExceeded: boolean;
+  bytesBudgetExceeded: boolean;
+}
+
+/**
+ * Deterministic ordered-batch history fetcher (R5-06):
+ * fetches fixed-size batches of issues sorted by `issue.id` concurrently without shared mutable counters,
+ * then admits complete per-issue `(comments, events)` units strictly in sorted `issue.id` order against
+ * `maxHistoryBytes` and `maxHistoryMs`, halting before scheduling later batches once the ordered frontier stops.
+ */
+export async function collectHistoryOrderedBatches(
+  issues: readonly RawBeadsIssue[],
+  options: {
+    concurrency: number;
+    maxHistoryMs: number;
+    maxHistoryBytes: number;
+    fetchComments: (issueId: string, timeoutMs: number) => Promise<{ parsed: unknown; byteLength: number }>;
+    fetchEvents: (issueId: string, timeoutMs: number) => Promise<{ parsed: unknown; byteLength: number }>;
+  },
+): Promise<HistoryBatchFetchResult> {
+  const safeIssues = [...issues].sort((a, b) => compareText(a.id, b.id));
+  const batchSize = Math.max(1, Math.min(8, options.concurrency));
+  const deadline = Date.now() + options.maxHistoryMs;
+  const commentsById = new Map<string, Array<Record<string, unknown>>>();
+  const eventsById = new Map<string, Array<Record<string, unknown>>>();
+  let admittedBytes = 0;
+  let historyErrors = 0;
+  let historyCapped = false;
+  let budgetExceeded = false;
+  let bytesBudgetExceeded = false;
+
+  for (let start = 0; start < safeIssues.length; start += batchSize) {
+    if (admittedBytes >= options.maxHistoryBytes) {
+      bytesBudgetExceeded = true;
+      break;
+    }
+    if (deadline - Date.now() <= 0) {
+      budgetExceeded = true;
+      break;
+    }
+    const batch = safeIssues.slice(start, start + batchSize);
+    const units = await Promise.all(
+      batch.map(async (issue) => {
+        let comments: Array<Record<string, unknown>> | undefined;
+        let events: Array<Record<string, unknown>> | undefined;
+        let bytes = 0;
+        let errors = 0;
+        let capped = false;
+        let timedOut = false;
+
+        if (issue.comment_count && issue.comment_count > 0) {
+          const remComment = deadline - Date.now();
+          if (remComment <= 0) {
+            return { id: issue.id, comments, events, bytes, errors, capped, timedOut: true };
+          }
+          try {
+            const { parsed: c, byteLength } = await options.fetchComments(issue.id, Math.min(10_000, remComment));
+            bytes += byteLength;
+            if (Array.isArray(c)) {
+              const kept = keepNewestRows(c, MAX_HISTORY_ENTRIES_PER_ITEM, 'comment');
+              if (kept.capped) capped = true;
+              if (kept.malformed > 0) errors += kept.malformed;
+              comments = kept.kept;
+            } else {
+              errors++;
+            }
+          } catch {
+            errors++;
+          }
+        }
+
+        const remHistory = deadline - Date.now();
+        if (remHistory <= 0) {
+          timedOut = true;
+          return { id: issue.id, comments, events, bytes, errors, capped, timedOut };
+        }
+        try {
+          const { parsed: h, byteLength } = await options.fetchEvents(issue.id, Math.min(10_000, remHistory));
+          bytes += byteLength;
+          if (Array.isArray(h)) {
+            const kept = keepNewestRows(h, MAX_HISTORY_ENTRIES_PER_ITEM, 'event');
+            if (kept.capped) capped = true;
+            if (kept.malformed > 0) errors += kept.malformed;
+            events = kept.kept;
+          } else {
+            errors++;
+          }
+        } catch {
+          errors++;
+        }
+
+        return { id: issue.id, comments, events, bytes, errors, capped, timedOut };
+      }),
+    );
+
+    let stop = false;
+    for (const unit of units) {
+      if (unit.timedOut) {
+        budgetExceeded = true;
+        stop = true;
+        break;
+      }
+      if (unit.bytes > 0 && admittedBytes + unit.bytes > options.maxHistoryBytes) {
+        bytesBudgetExceeded = true;
+        stop = true;
+        break;
+      }
+      historyErrors += unit.errors;
+      if (unit.capped) historyCapped = true;
+      admittedBytes += unit.bytes;
+      if (unit.comments) commentsById.set(unit.id, unit.comments);
+      if (unit.events) eventsById.set(unit.id, unit.events);
+    }
+    if (stop) break;
+  }
+
+  return { commentsById, eventsById, historyErrors, historyCapped, budgetExceeded, bytesBudgetExceeded };
+}
+
 export async function collectBeads(
   repoPath: string,
   screener: Screener,
@@ -473,7 +590,10 @@ export async function collectBeads(
         repoUrl: options.repoUrl,
         eventsById: options.fixture.eventsById,
         commentsById: options.fixture.commentsById,
-        cutoffMs: options.asOfIso ? Date.parse(options.asOfIso) : undefined,
+        cutoffMs: options.asOfIso ? (() => {
+          const parsed = toIso(options.asOfIso);
+          return parsed ? Date.parse(parsed) : undefined;
+        })() : undefined,
         historyCollected: hasHist,
         reportedCount: options.fixture.reportedCount,
         ...(hasHist ? {} : { historySkippedReason: 'flag' }),
@@ -574,111 +694,30 @@ export async function collectBeads(
   } else if (preAdmitted.admitted.length > maxHistoryItems) {
     historySkippedReason = 'item-limit';
   } else {
-    const safeIssues = [...preAdmitted.admitted].sort((a, b) => compareText(a.id, b.id));
-    const deadline = Date.now() + maxHistoryMs;
-    let cursor = 0;
-    let historyErrors = 0;
-    let historyCapped = false;
-    let budgetExceeded = false;
-    let bytesBudgetExceeded = false;
-    let rawBytesSoFar = 0;
-    const stagedComments = new Map<string, { rows: Array<Record<string, unknown>>; bytes: number }>();
-    const stagedEvents = new Map<string, { rows: Array<Record<string, unknown>>; bytes: number }>();
+    const fetched = await collectHistoryOrderedBatches(preAdmitted.admitted, {
+      concurrency,
+      maxHistoryMs,
+      maxHistoryBytes: MAX_HISTORY_BYTES,
+      fetchComments: (issueId, timeoutMs) => runBd(repoPath, ['comments', '--', issueId], timeoutMs, 4 * 1024 * 1024),
+      fetchEvents: (issueId, timeoutMs) =>
+        runBd(repoPath, ['history', '--events', '--limit', String(MAX_HISTORY_ENTRIES_PER_ITEM + 1), '--', issueId], timeoutMs, 4 * 1024 * 1024),
+    });
+    for (const [k, v] of fetched.commentsById) commentsById.set(k, v);
+    for (const [k, v] of fetched.eventsById) eventsById.set(k, v);
 
-    const worker = async (): Promise<void> => {
-      while (cursor < safeIssues.length) {
-        if (rawBytesSoFar >= MAX_HISTORY_BYTES) {
-          bytesBudgetExceeded = true;
-          return;
-        }
-        const issue = safeIssues[cursor++]!;
-        if (issue.comment_count && issue.comment_count > 0) {
-          const remComment = deadline - Date.now();
-          if (remComment <= 0) {
-            budgetExceeded = true;
-            return;
-          }
-          try {
-            const { parsed: c, byteLength } = await runBd(
-              repoPath,
-              ['comments', '--', issue.id],
-              Math.min(10_000, remComment),
-              4 * 1024 * 1024,
-            );
-            rawBytesSoFar += byteLength;
-            if (Array.isArray(c)) {
-              const { kept, capped, malformed } = keepNewestRows(c, MAX_HISTORY_ENTRIES_PER_ITEM, 'comment');
-              if (capped) historyCapped = true;
-              if (malformed > 0) historyErrors += malformed;
-              stagedComments.set(issue.id, { rows: kept, bytes: byteLength });
-            } else {
-              historyErrors++;
-            }
-          } catch {
-            historyErrors++;
-          }
-        }
-        if (rawBytesSoFar >= MAX_HISTORY_BYTES) {
-          bytesBudgetExceeded = true;
-          return;
-        }
-        const remHistory = deadline - Date.now();
-        if (remHistory <= 0) {
-          budgetExceeded = true;
-          return;
-        }
-        try {
-          const { parsed: h, byteLength } = await runBd(
-            repoPath,
-            ['history', '--events', '--limit', String(MAX_HISTORY_ENTRIES_PER_ITEM + 1), '--', issue.id],
-            Math.min(10_000, remHistory),
-            4 * 1024 * 1024,
-          );
-          rawBytesSoFar += byteLength;
-          if (Array.isArray(h)) {
-            const { kept, capped, malformed } = keepNewestRows(h, MAX_HISTORY_ENTRIES_PER_ITEM, 'event');
-            if (capped) historyCapped = true;
-            if (malformed > 0) historyErrors += malformed;
-            stagedEvents.set(issue.id, { rows: kept, bytes: byteLength });
-          } else {
-            historyErrors++;
-          }
-        } catch {
-          historyErrors++;
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(concurrency, safeIssues.length) }, () => worker()));
-
-    // Deterministic hard byte-budget admission in sorted issue-ID order (never exceeds MAX_HISTORY_BYTES, even on last item, R4-10).
-    let admittedBytes = 0;
-    for (const issue of safeIssues) {
-      const cEntry = stagedComments.get(issue.id);
-      const eEntry = stagedEvents.get(issue.id);
-      const itemBytes = (cEntry?.bytes ?? 0) + (eEntry?.bytes ?? 0);
-      if (itemBytes === 0) continue;
-      if (admittedBytes + itemBytes > MAX_HISTORY_BYTES) {
-        bytesBudgetExceeded = true;
-        break;
-      }
-      admittedBytes += itemBytes;
-      if (cEntry) commentsById.set(issue.id, cEntry.rows);
-      if (eEntry) eventsById.set(issue.id, eEntry.rows);
-    }
-
-    if (historyErrors > 0 || budgetExceeded || bytesBudgetExceeded || historyCapped) {
+    if (fetched.historyErrors > 0 || fetched.budgetExceeded || fetched.bytesBudgetExceeded || fetched.historyCapped) {
       historyCollected = false;
       historySkippedReason = 'partial-error';
-      if (budgetExceeded) {
+      if (fetched.budgetExceeded) {
         partialReasons.push(`Per-item history exceeded ${Math.round(maxHistoryMs / 1000)}s budget; history is partial.`);
       }
-      if (bytesBudgetExceeded) {
+      if (fetched.bytesBudgetExceeded) {
         partialReasons.push(`Per-item history exceeded ${Math.round(MAX_HISTORY_BYTES / (1024 * 1024))} MiB aggregate byte budget; history is partial.`);
       }
-      if (historyErrors > 0) {
-        partialReasons.push(`${historyErrors} per-item history/comment read(s) failed or returned invalid data; history is partial.`);
+      if (fetched.historyErrors > 0) {
+        partialReasons.push(`${fetched.historyErrors} per-item history/comment read(s) failed or returned invalid data; history is partial.`);
       }
-      if (historyCapped) {
+      if (fetched.historyCapped) {
         partialReasons.push(`Per-item history/comments capped at newest ${MAX_HISTORY_ENTRIES_PER_ITEM} entries per item.`);
       }
     } else {
@@ -691,7 +730,10 @@ export async function collectBeads(
     repoUrl: options?.repoUrl,
     eventsById: withHistory && preAdmitted.admitted.length <= maxHistoryItems ? eventsById : undefined,
     commentsById: withHistory && preAdmitted.admitted.length <= maxHistoryItems ? commentsById : undefined,
-    cutoffMs: options?.asOfIso ? Date.parse(options.asOfIso) : undefined,
+    cutoffMs: options?.asOfIso ? (() => {
+      const parsed = toIso(options.asOfIso);
+      return parsed ? Date.parse(parsed) : undefined;
+    })() : undefined,
     historyCollected,
     historySkippedReason,
     partialReasons,

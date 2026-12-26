@@ -56,7 +56,10 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const index = options?.index && options.index.itemsRef === snapshot.items
     ? options.index
     : buildDependencyIndex(safeItems);
-  const bets = resolveBets(safeItems, index, overlay, { dependenciesCollected: snapshot.coverage.dependenciesCollected });
+  const bets = resolveBets(safeItems, index, overlay, {
+    dependenciesCollected: snapshot.coverage.dependenciesCollected,
+    tracker: snapshot.project.tracker,
+  });
   const days = deriveDayAxis(safeItems, snapshot.at, maxDays);
 
   let renderedDetails = snapshot.details;
@@ -348,6 +351,8 @@ html[data-dark] .heat button.h5{background:#7bd8be;color:#061411}
 .qfilters{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;border-bottom:1px solid var(--hair);background:var(--soft);align-items:center}
 .qfilters select,.qfilters input{padding:6px 9px;font-size:12px;border-radius:7px}
 .qfilters input{flex:1 1 120px;min-width:110px}
+.qcheck{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--sub);cursor:pointer;white-space:nowrap}
+.qcheck input{accent-color:var(--teal);margin:0;width:14px;height:14px;flex:none}
 .qscroll{max-height:660px;overflow:auto;scrollbar-color:var(--edge) transparent}
 .qr{display:grid;grid-template-columns:46px minmax(0,1fr) 50px 48px;align-items:center;padding:11px 14px;gap:6px;width:100%;font-size:14px;border-bottom:1px solid var(--hair)}
 .qr b{display:block;font-weight:550}

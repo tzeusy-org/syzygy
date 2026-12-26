@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto';
 import { buildDependencyIndex, isClosed, type DependencyIndex } from '../core/graph.js';
-import { compareText, isTrackerUnavailable, prioritySortKey, type TrajectorySnapshot, type WorkItem } from '../core/types.js';
+import {
+  compareText,
+  isTrackerUnavailable,
+  parseStrictIsoTimestamp,
+  prioritySortKey,
+  type TrajectorySnapshot,
+  type WorkItem,
+} from '../core/types.js';
 import { computeProjectId } from './paths.js';
 import { createScreener, type Screener } from './screen.js';
 
@@ -75,11 +82,10 @@ export function exportProfile02(
   const screener = createScreener();
   const limit = Math.max(1, Math.min(MAX_ITEMS, options?.maxItems ?? 50));
 
-  const parsedAt = Date.parse(snapshot.at);
-  if (!Number.isFinite(parsedAt)) {
+  const observedAt = parseStrictIsoTimestamp(snapshot.at);
+  if (!observedAt) {
     throw new Error('Invalid snapshot.at timestamp for Profile 0.2 export.');
   }
-  const observedAt = new Date(parsedAt).toISOString();
 
   // Only reuse caller-provided DependencyIndex when bound to this exact snapshot.items reference (R3-14).
   const index = options?.index && options.index.itemsRef === snapshot.items
@@ -133,13 +139,20 @@ export function exportProfile02(
       : 'Partial';
 
   const tracker = safeSlug(snapshot.project.tracker, 'tracker', screener, 24);
-  const fullProjectId = snapshot.project.id && /^[0-9a-f]{64}$/.test(snapshot.project.id)
-    ? snapshot.project.id
-    : computeProjectId({
-        repoUrl: snapshot.project.repoUrl,
-        name: snapshot.project.name,
-        tracker: snapshot.project.tracker,
-      });
+  let fullProjectId: string;
+  if (snapshot.project.repoUrl) {
+    // Always derive canonical issuer from repoUrl + tracker when repoUrl is present (R5-10).
+    fullProjectId = computeProjectId({
+      repoUrl: snapshot.project.repoUrl,
+      tracker: snapshot.project.tracker,
+    });
+  } else if (snapshot.project.id && /^[0-9a-f]{64}$/.test(snapshot.project.id)) {
+    fullProjectId = snapshot.project.id;
+  } else {
+    throw new Error(
+      'Profile 0.2 export requires a canonical project identity (project.repoUrl or 64-hex project.id); refusing ambiguous display-name-only issuer.',
+    );
+  }
   const issuerHash = fullProjectId.slice(0, 16);
 
   const scope = `${BASE}/scopes/${tracker}/${issuerHash}`;

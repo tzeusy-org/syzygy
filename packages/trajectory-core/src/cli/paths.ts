@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readlinkSync, realpathSync, statSync } from 'node:fs';
+import { lstatSync, readlinkSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import type { TrajectoryProject } from '../core/types.js';
@@ -66,8 +66,7 @@ export function defaultOutputDir(repoPath: string): string {
 }
 
 export function resolveRealPath(target: string): string {
-  const abs = resolve(target);
-  return existsSync(abs) ? realpathSync(abs) : abs;
+  return resolvePathFailClosed(target);
 }
 
 function isBareGitDir(dir: string): boolean {

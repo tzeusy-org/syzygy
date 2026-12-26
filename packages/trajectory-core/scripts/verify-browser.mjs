@@ -161,6 +161,27 @@ try {
     await page.waitForSelector('#app nav.tabs');
     const loadMs = Date.now() - t0;
 
+    // Verify Bets posture -> Dependency lab destination count parity (R5-16).
+    let postureParityOk = true;
+    if (!trackerUnavailable) {
+      for (const target of ['decisions', 'blocked']) {
+        await page.evaluate(() => { location.hash = 'bets'; });
+        await page.waitForTimeout(40);
+        const btn = page.locator(`[data-goto-queue="${target}"]`);
+        const expectedCount = Number.parseInt((await btn.locator('b').textContent()) || '-1', 10);
+        await btn.click();
+        await page.waitForTimeout(40);
+        const headText = (await page.locator('#qHeadTitle').textContent()) || '';
+        const actualCount = Number.parseInt(headText, 10);
+        if (actualCount !== expectedCount) {
+          postureParityOk = false;
+          errors.push(`Bets posture ${target} count (${expectedCount}) disagreed with Dependency lab (${headText})`);
+        }
+      }
+      await page.evaluate(() => { location.hash = 'bets'; });
+      await page.waitForTimeout(40);
+    }
+
     // Measure desktop overflow AND keyboard tab focus restoration across ALL 4 tabs (including return to #bets).
     let desktopOverflow = false;
     let tabFocusOk = true;
@@ -247,6 +268,7 @@ try {
       mobileOverflow,
       isDark,
       tabFocusOk,
+      postureParityOk,
     });
     await page.close();
   }
@@ -409,6 +431,7 @@ const failed = results.filter(
     r.mobileOverflow ||
     r.isDark === false ||
     r.tabFocusOk === false ||
+    r.postureParityOk === false ||
     (r.serveErrors?.length || 0) > 0 ||
     r.idempotent === false,
 );

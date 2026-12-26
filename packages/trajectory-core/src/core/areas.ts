@@ -29,17 +29,22 @@ function titleCaseLabel(label: string): string {
 }
 
 /**
- * Shared constrained regex compiler for overlay area rules and capability patterns (R4-13):
- * rejects excess length, nested quantifiers, repeated alternation groups, lookarounds, and backreferences.
+ * Shared constrained regex compiler for overlay area rules and capability patterns (R4-13 / Claude #4):
+ * rejects excess length, backreferences, lookarounds, any quantified group (blocking nested quantifiers
+ * and repeated alternation groups), and more than 2 unbounded/variable-range quantifiers.
  */
 export function compileSafePattern(pattern: string): RegExp | null {
   if (typeof pattern !== 'string' || !pattern || pattern.length > MAX_OVERLAY_PATTERN_LEN) return null;
-  if (/\\[1-9]/.test(pattern)) return null; // no backreferences
-  if (/\(\?[=!<]/.test(pattern)) return null; // no lookarounds
-  if (/([+*]|\{\d+,\d*\})\s*\)\s*([+*?]|\{\d+)/.test(pattern)) return null; // no nested quantifiers
-  if (/\([^)]*\|[^)]*\)\s*([+*?]|\{\d+)/.test(pattern)) return null; // no quantified alternation groups
-  const quantifiers = pattern.match(/(?<!\\)(?:[+*?]|\{\d+(?:,\d*)?\})/g);
-  if (quantifiers && quantifiers.length > 6) return null;
+  if (/(?:^|[^\\])(?:\\\\)*\\[1-9]/.test(pattern)) return null; // no backreferences
+  // Replace escaped pairs first, then character classes, so literal `\)` or `[+*]` are not misclassified.
+  const noEscapes = pattern.replace(/\\./g, ' ');
+  const structure = noEscapes.replace(/\[[^\]]*\]/g, 'x');
+  if (/\(\?[=!<]/.test(structure)) return null; // no lookarounds
+  if (/\)\s*(?:[+*?]|\{\d+)/.test(structure)) return null; // no quantified groups
+  const unbounded = structure.match(/(?:[+*]|\{\d+,\d*\})/g);
+  if (unbounded && unbounded.length > 2) return null; // cap unbounded/range quantifiers against polynomial backtracking
+  const allQuantifiers = structure.match(/(?:[+*?]|\{\d+(?:,\d*)?\})/g);
+  if (allQuantifiers && allQuantifiers.length > 6) return null;
   try {
     return new RegExp(pattern, 'i');
   } catch {

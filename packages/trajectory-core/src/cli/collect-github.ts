@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import {
   compareText,
+  parseStrictIsoTimestamp,
   type HistorySkippedReason,
   type SourceStatus,
   type WorkDetail,
@@ -79,11 +80,7 @@ export function parseGitHubSlug(repoUrl?: string): string | undefined {
   }
 }
 
-function toIso(raw: unknown): string | undefined {
-  if (typeof raw !== 'string' || !raw) return undefined;
-  const ms = Date.parse(raw);
-  return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined;
-}
+const toIso = parseStrictIsoTimestamp;
 
 function actorLogin(raw: RawGitHubActor | string | null | undefined): string | undefined {
   if (typeof raw === 'string') return raw;

@@ -15,9 +15,10 @@ export function resolveBets(
   items: WorkItem[],
   index: DependencyIndex,
   overlay?: EditorialOverlay,
-  options?: { dependenciesCollected?: boolean },
+  options?: { dependenciesCollected?: boolean; tracker?: string },
 ): BetProposal[] {
   const depsCollected = options?.dependenciesCollected !== false;
+  const partialBeadsDeps = !depsCollected && options?.tracker === 'beads';
 
   if (overlay && Array.isArray(overlay.bets) && overlay.bets.length > 0) {
     const valid: BetProposal[] = [];
@@ -25,7 +26,7 @@ export function resolveBets(
       if (!b || typeof b !== 'object' || typeof b.focus !== 'string' || !index.byId.has(b.focus)) continue;
       const focusItem = index.byId.get(b.focus)!;
       const filterIds = (raw: unknown): string[] =>
-        Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string' && index.byId.has(id)) : [];
+        Array.isArray(raw) ? [...new Set(raw.filter((id): id is string => typeof id === 'string' && index.byId.has(id)))] : [];
       valid.push({
         title: typeof b.title === 'string' && b.title.trim() ? b.title : safeItemTitle(focusItem),
         why: typeof b.why === 'string' ? b.why : '',
@@ -107,7 +108,9 @@ export function resolveBets(
       title,
       why: depsCollected
         ? `Auto-selected from Dependency lab (${index.clearsById.get(item.id) ?? 0} direct unlocks, ${index.reachCountById.get(item.id) ?? 0} downstream).`
-        : 'Auto-selected from Dependency lab (structured blocking dependencies not collected).',
+        : partialBeadsDeps
+          ? 'Auto-selected from Dependency lab (Beads dependency coverage is partial; retained links shown).'
+          : 'Auto-selected from Dependency lab (structured blocking dependencies not collected).',
       goal: title,
       area: item.area,
       was: [],
@@ -117,7 +120,9 @@ export function resolveBets(
       test: 'Review the item and its dependent chain in Dependency lab.',
       cost: depsCollected
         ? 'Auto-ranked by explicit blocking edges only. Unrecorded constraints may remain.'
-        : 'Structured blocking dependencies were not collected; unrecorded constraints may remain.',
+        : partialBeadsDeps
+          ? 'Beads dependency coverage is partial; unrecorded or skipped constraints may remain.'
+          : 'Structured blocking dependencies were not collected; unrecorded constraints may remain.',
       origin: 'auto' as const,
     };
   });

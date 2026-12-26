@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
-import type { GitRef, RecentCommit } from '../core/types.js';
+import { parseStrictIsoTimestamp, type GitRef, type RecentCommit } from '../core/types.js';
 import { resolveRealPath, resolveTrustedExecutable, sanitizedTrustedPath, sanitizeRepoUrl } from './paths.js';
 import type { Screener } from './screen.js';
 
@@ -87,13 +87,14 @@ function classifyGitError(err: unknown): { status: 'absent' | 'unreadable' | 'ba
 
 async function runGit(repoPath: string, args: string[], maxBuffer = 24 * 1024 * 1024): Promise<string> {
   // Resolve git binary from trusted absolute PATH entries outside target repo (SEC-3, R3-07).
-  const gitBin = resolveTrustedExecutable('git', repoPath);
+  const realRepo = resolveRealPath(repoPath);
+  const gitBin = resolveTrustedExecutable('git', realRepo);
   const { stdout } = await execFileAsync(gitBin, [...SAFE_GIT_ARGS, ...args], {
-    cwd: resolve(repoPath),
+    cwd: realRepo,
     encoding: 'utf8',
     maxBuffer,
     timeout: 30_000,
-    env: safeGitEnv(repoPath),
+    env: safeGitEnv(realRepo),
   });
   return stdout;
 }
@@ -194,7 +195,7 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
             try {
               const relGitPath = (await runGit(repoPath, ['rev-parse', '--git-path', sym])).trim();
               if (relGitPath) {
-                const absRefPath = isAbsolute(relGitPath) ? relGitPath : join(resolve(repoPath), relGitPath);
+                const absRefPath = isAbsolute(relGitPath) ? relGitPath : join(real, relGitPath);
                 looseRefExists = existsSync(absRefPath);
               }
             } catch {
@@ -350,8 +351,8 @@ export async function collectGit(
     const hash = line.slice(0, firstTab);
     const timeRaw = line.slice(firstTab + 1, secondTab);
     const subjectRaw = line.slice(secondTab + 1);
-    const parsedTime = Date.parse(timeRaw);
-    const isoTime = Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : timeRaw;
+    const isoTime = parseStrictIsoTimestamp(timeRaw);
+    if (!isoTime) continue;
 
     let screenedSubject: string | null | undefined;
     let subjectScreened = false;

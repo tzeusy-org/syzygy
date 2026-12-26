@@ -1,11 +1,11 @@
-import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { assignAreas } from '../core/areas.js';
 import { isClosed } from '../core/graph.js';
 import {
   isTrackerUnavailable,
+  parseStrictIsoTimestamp,
   TRAJECTORY_SCHEMA,
   type EditorialOverlay,
   type SourceStatus,
@@ -14,7 +14,8 @@ import {
 import { collectBeads, type BeadsCollectionOptions, type BeadsCollectionResult } from './collect-beads.js';
 import { collectGit, inspectGitHead } from './collect-git.js';
 import { collectGitHub, parseGitHubSlug, type GitHubCollectionResult, type GitHubFixture } from './collect-github.js';
-import { computeProjectId, sameProjectIdentity } from './paths.js';
+import { computeCanonicalSnapshotDigest } from './digest.js';
+import { computeProjectId, resolvePathFailClosed, sameProjectIdentity } from './paths.js';
 import { createScreener, sanitizeDiagnostic, screenOverlay } from './screen.js';
 
 export type TrackerMode = 'auto' | 'beads' | 'github' | 'git-only';
@@ -22,9 +23,12 @@ export type TrackerMode = 'auto' | 'beads' | 'github' | 'git-only';
 export interface BuildSnapshotOptions {
   repoPath: string;
   projectName?: string;
+  /** Raw editorial overlay; screened ONCE inside buildSnapshot so withheld counts are reflected in coverage (R5-09). */
   overlay?: EditorialOverlay;
-  /** True when caller already passed `overlay` through `screenOverlay` (avoids double-screening). */
-  overlayAlreadyScreened?: boolean;
+  /** Optional observer receiving the single SEC-5 screened overlay for downstream HTML rendering (R5-09). */
+  onScreenedOverlay?: (overlay: EditorialOverlay) => void;
+  /** Optional callback for non-secret warnings (e.g., rejected unsafe overlay patterns). */
+  onWarning?: (message: string) => void;
   sinceSnapshot?: TrajectorySnapshot;
   /** True when `sinceSnapshot` was auto-loaded from the output dir rather than supplied explicitly via `--since`. */
   autoSince?: boolean;
@@ -57,14 +61,15 @@ function emptyTrackerResult(trackerStatus: SourceStatus, trackerReason: string):
 }
 
 export async function buildSnapshot(options: BuildSnapshotOptions): Promise<TrajectorySnapshot> {
-  const repoPath = resolve(options.repoPath);
+  const repoPath = resolvePathFailClosed(options.repoPath);
   const mode: TrackerMode = options.tracker ?? 'auto';
   const screener = createScreener();
   const screenedOverlay = options.overlay
-    ? options.overlayAlreadyScreened
-      ? options.overlay
-      : screenOverlay(options.overlay, screener)
+    ? screenOverlay(options.overlay, screener, { onWarning: options.onWarning })
     : undefined;
+  if (screenedOverlay) {
+    options.onScreenedOverlay?.(screenedOverlay);
+  }
   const tCollect0 = performance.now();
 
   const head = await inspectGitHead(repoPath, screener);
@@ -149,7 +154,14 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
   const areasMs = performance.now() - tAreas0;
   options.onTimings?.({ collectMs, areasMs });
 
-  const at = options.asOfIso ?? new Date().toISOString();
+  let at: string;
+  if (options.asOfIso !== undefined) {
+    const parsedAt = parseStrictIsoTimestamp(options.asOfIso);
+    if (!parsedAt) throw new Error('Invalid asOfIso timestamp: expected ISO-8601 with timezone');
+    at = parsedAt;
+  } else {
+    at = new Date().toISOString();
+  }
   let name: string;
   if (screenedOverlay?.projectName) {
     name = screenedOverlay.projectName;
@@ -167,16 +179,15 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
 
   // Compute canonical content digest BEFORE attaching --since comparison fields (VIS-7 determinism).
   const sortedDetails = Object.fromEntries(collected.items.map((item) => [item.id, collected.details[item.id]!]));
-  const canonical = JSON.stringify({
-    project: { id: projectId, name, repoUrl: git.repoUrl, tracker: collected.tracker },
+  const digest = computeCanonicalSnapshotDigest({
+    project: { id: projectId, name, ...(git.repoUrl ? { repoUrl: git.repoUrl } : {}), tracker: collected.tracker },
     sha: git.sha,
     areas,
     items: collected.items,
     details: sortedDetails,
     gitrefs: git.gitrefs,
-    ...(git.recentCommits.length > 0 ? { recentCommits: git.recentCommits } : {}),
+    recentCommits: git.recentCommits,
   });
-  const digest = createHash('sha256').update(canonical).digest('hex');
 
   // Attach comparison delta ONLY across same-project, chronological, complete tracker populations (VIS-2, R3-10).
   let previous: string | undefined;

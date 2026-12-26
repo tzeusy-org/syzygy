@@ -261,7 +261,9 @@ export function toSiteContract(
               ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked); ${top.id} clears ${index.clearsById.get(top.id)} directly.`
               : cov.dependenciesCollected
                 ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked) in ${snapshot.project.name}.`
-                : `${openCount} open item${openCount === 1 ? '' : 's'} in ${snapshot.project.name} (structured blocking dependencies unknown).`,
+                : snapshot.project.tracker === 'beads'
+                  ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked) in ${snapshot.project.name} (Beads dependency coverage partial).`
+                  : `${openCount} open item${openCount === 1 ? '' : 's'} in ${snapshot.project.name} (structured blocking dependencies unknown).`,
           label: headlineUsesInference ? 'inferred' : 'observed',
           sources: ['tracker'],
         };

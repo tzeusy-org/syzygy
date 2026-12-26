@@ -1,11 +1,14 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   closeSync,
-  existsSync,
+  constants,
+  copyFileSync,
+  fstatSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   openSync,
-  readFileSync,
+  readSync,
   renameSync,
   statSync,
   unlinkSync,
@@ -13,18 +16,81 @@ import {
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { dirname, join } from 'node:path';
-import type { FeedbackNote } from '../core/types.js';
+import { isStrictIsoTimestamp, type FeedbackNote } from '../core/types.js';
 import { assertOutsideAnyGitRepo } from './paths.js';
 import { createScreener, type Screener } from './screen.js';
 
 const MAX_FEEDBACK_NOTES = 500;
 const MAX_STORE_BYTES = 512 * 1024;
+const MAX_LOCK_BYTES = 128;
 const FEEDBACK_SCHEMA = 'trajectory-feedback/v1' as const;
 const ALLOWED_INTENTS = new Set<FeedbackNote['intent']>(['Question', 'Suggestion', 'Concern', 'Context']);
 const LOCK_CONTENT_RE = /^(\d+):([0-9a-f]{16})\n?$/;
 const TOKEN_HEX_RE = /^[0-9a-f]{48}$/;
 const CANONICAL_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 const ALLOWED_NOTE_KEYS = ['request', 'id', 'intent', 'text', 'at'] as const;
+
+export const TRAJECTORY_LOCK_FILENAME = 'feedback-notes.lock' as const;
+
+/** Reject collisions with reserved Trajectory state/publication filenames in any target directory (R5-03). */
+export function isReservedTrajectoryFilename(name: string): boolean {
+  return (
+    name === 'index.html' ||
+    name === 'snapshot.json' ||
+    name === 'baseline-snapshot.json' ||
+    name === TRAJECTORY_LOCK_FILENAME ||
+    name === `${TRAJECTORY_LOCK_FILENAME}.evict` ||
+    name === 'feedback-notes.json' ||
+    /^feedback-notes-[0-9a-f]+\.json$/.test(name) ||
+    /\.tmp\.\d+\.[0-9a-f]+$/.test(name) ||
+    /\.bak\.\d+\.[0-9a-f]+$/.test(name) ||
+    /^feedback-notes\.lock\.claim\.\d+\.[0-9a-f]+$/.test(name)
+  );
+}
+
+/**
+ * Single-descriptor fail-closed bounded file read (R5-14):
+ * opens with `O_RDONLY | O_NONBLOCK | O_NOFOLLOW` so symlinks fail immediately (`ELOOP`) and FIFOs never hang,
+ * verifies `fstatSync(fd).isFile()` and `st.size <= maxBytes`, and reads at most `maxBytes + 1` bytes from the SAME `fd`.
+ * Returns `null` ONLY on `ENOENT`; all other errors (non-regular file, symlink, oversize, IO) throw.
+ */
+export function readRegularFileBounded(filePath: string, maxBytes: number): string | null {
+  let fd: number | undefined;
+  try {
+    const flags =
+      constants.O_RDONLY |
+      (constants.O_NONBLOCK ?? 0) |
+      (constants.O_NOFOLLOW ?? 0);
+    try {
+      fd = openSync(filePath, flags);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw err;
+    }
+    const st = fstatSync(fd);
+    if (!st.isFile()) {
+      throw new Error(`Refusing to read non-regular file at ${filePath}`);
+    }
+    if (st.size > maxBytes) {
+      throw new Error(`File exceeds maximum byte bound (${maxBytes} bytes): ${filePath}`);
+    }
+    const buf = Buffer.allocUnsafe(maxBytes + 1);
+    let total = 0;
+    while (total < buf.length) {
+      const n = readSync(fd, buf, total, buf.length - total, null);
+      if (n === 0) break;
+      total += n;
+    }
+    if (total > maxBytes) {
+      throw new Error(`File exceeds maximum byte bound (${maxBytes} bytes): ${filePath}`);
+    }
+    return buf.subarray(0, total).toString('utf8');
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch { /* ignore */ }
+    }
+  }
+}
 
 export interface DirIdentity {
   dev: number;
@@ -139,16 +205,46 @@ function writeClaimFile(claimPath: string, content: string): void {
 }
 
 /**
- * Stage multiple files to exclusive temporary siblings inside `dirPath`, verify `dirPath` inode identity
- * before staging and again immediately before publication, then rename each staged file atomically (R4-05).
+ * Stage multiple files to exclusive temporary siblings inside `dirPath`, preflight every destination
+ * (refusing non-regular files such as directories, symlinks, or FIFOs), snapshot existing targets via
+ * same-directory hardlinks, verify `dirPath` inode identity and SEC-4 containment immediately before
+ * publication, rename each staged file atomically, and roll back already-replaced targets if any
+ * rename fails (R4-05 / R5-02).
  */
 export function publishFilesAtomically(
   dirPath: string,
   expectedIdentity: DirIdentity,
   files: ReadonlyArray<{ name: string; content: string; mode?: number }>,
+  options?: { onBeforeRename?: (name: string) => void },
 ): void {
+  const seenNames = new Set<string>();
+  for (const f of files) {
+    if (!f.name || f.name.includes('/') || f.name.includes('\\') || f.name === '.' || f.name === '..') {
+      throw new Error(`Refusing unsafe publication filename: ${String(f.name)}`);
+    }
+    if (seenNames.has(f.name)) {
+      throw new Error(`Duplicate publication filename in batch: ${f.name}`);
+    }
+    seenNames.add(f.name);
+  }
+
   assertDirIdentity(dirPath, expectedIdentity);
-  const staged: Array<{ tmp: string; dest: string }> = [];
+  assertOutsideAnyGitRepo(dirPath);
+
+  // Preflight every destination before staging or mutating anything.
+  for (const f of files) {
+    const dest = join(dirPath, f.name);
+    try {
+      const st = lstatSync(dest);
+      if (!st.isFile()) {
+        throw new Error(`Refusing to overwrite non-regular file at ${dest}`);
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+    }
+  }
+
+  const staged: Array<{ name: string; tmp: string; dest: string; bak: string; existed: boolean; committed: boolean }> = [];
   try {
     for (const f of files) {
       const dest = join(dirPath, f.name);
@@ -156,7 +252,7 @@ export function publishFilesAtomically(
       let fd: number | undefined;
       try {
         fd = openSync(tmp, 'wx', f.mode ?? 0o600);
-        staged.push({ tmp, dest });
+        staged.push({ name: f.name, tmp, dest, bak: '', existed: false, committed: false });
         writeFileSync(fd, f.content, 'utf8');
         closeSync(fd);
         fd = undefined;
@@ -167,19 +263,84 @@ export function publishFilesAtomically(
         throw err;
       }
     }
+
+    // Snapshot existing regular destination targets before any rename begins.
+    for (const entry of staged) {
+      try {
+        const st = lstatSync(entry.dest);
+        if (!st.isFile()) {
+          throw new Error(`Refusing to overwrite non-regular file at ${entry.dest}`);
+        }
+        const bak = `${entry.dest}.bak.${process.pid}.${randomBytes(8).toString('hex')}`;
+        try {
+          linkSync(entry.dest, bak);
+        } catch (linkErr) {
+          const code = (linkErr as NodeJS.ErrnoException).code;
+          if (code === 'EOPNOTSUPP' || code === 'ENOSYS' || code === 'EXDEV') {
+            copyFileSync(entry.dest, bak, constants.COPYFILE_EXCL);
+          } else {
+            throw linkErr;
+          }
+        }
+        entry.bak = bak;
+        entry.existed = true;
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+          entry.existed = false;
+        } else {
+          throw err;
+        }
+      }
+    }
+
     assertDirIdentity(dirPath, expectedIdentity);
-    for (let i = 0; i < staged.length; i++) {
-      const entry = staged[i]!;
+    assertOutsideAnyGitRepo(dirPath);
+
+    for (const entry of staged) {
+      options?.onBeforeRename?.(entry.name);
       renameSync(entry.tmp, entry.dest);
       entry.tmp = '';
+      entry.committed = true;
     }
   } catch (err) {
+    // Roll back any destinations already replaced in this batch before cleaning up temps/backups.
+    for (let i = staged.length - 1; i >= 0; i--) {
+      const entry = staged[i]!;
+      if (!entry.committed) continue;
+      try {
+        if (entry.bak) {
+          renameSync(entry.bak, entry.dest);
+          entry.bak = '';
+        } else if (!entry.existed) {
+          unlinkSync(entry.dest);
+        }
+      } catch {
+        // Best-effort rollback; preserve original publication error.
+      }
+    }
+    throw err;
+  } finally {
     for (const entry of staged) {
       if (entry.tmp) {
         try { unlinkSync(entry.tmp); } catch { /* ignore */ }
       }
+      if (entry.bak) {
+        try { unlinkSync(entry.bak); } catch { /* ignore */ }
+      }
     }
-    throw err;
+  }
+}
+
+/** Acquire the shared per-directory Trajectory publication lock for the duration of `fn` (R5-03). */
+export function withDirLock<T>(dirPath: string, fn: (dirIdentity: DirIdentity) => T): T {
+  mkdirSync(dirPath, { recursive: true, mode: 0o700 });
+  const dirIdentity = captureDirIdentity(dirPath);
+  const release = acquireDirLock(join(dirPath, TRAJECTORY_LOCK_FILENAME));
+  try {
+    assertDirIdentity(dirPath, dirIdentity);
+    return fn(dirIdentity);
+  } finally {
+    release();
   }
 }
 
@@ -208,10 +369,13 @@ export function acquireDirLock(lockPath: string): () => void {
     }
 
     if (!acquired) {
-      let existingRaw: string;
+      let existingRaw: string | null;
       try {
-        existingRaw = readFileSync(lockPath, 'utf8');
+        existingRaw = readRegularFileBounded(lockPath, MAX_LOCK_BYTES);
       } catch {
+        throw new Error(`Unable to inspect existing preview lock at ${lockPath}; refusing to overwrite.`);
+      }
+      if (existingRaw === null) {
         throw new Error(`Unable to inspect existing preview lock at ${lockPath}; refusing to overwrite.`);
       }
       const m = LOCK_CONTENT_RE.exec(existingRaw);
@@ -232,10 +396,13 @@ export function acquireDirLock(lockPath: string): () => void {
           ownsEvict = true;
         } catch (e) {
           if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-          let evictRaw = '';
+          let evictRaw: string | null;
           try {
-            evictRaw = readFileSync(evictPath, 'utf8');
+            evictRaw = readRegularFileBounded(evictPath, MAX_LOCK_BYTES);
           } catch {
+            throw new Error(`Concurrent lock recovery in progress at ${lockPath}.`);
+          }
+          if (evictRaw === null) {
             throw new Error(`Concurrent lock recovery in progress at ${lockPath}.`);
           }
           const em = LOCK_CONTENT_RE.exec(evictRaw);
@@ -253,7 +420,7 @@ export function acquireDirLock(lockPath: string): () => void {
           );
         }
 
-        const recheck = readFileSync(lockPath, 'utf8');
+        const recheck = readRegularFileBounded(lockPath, MAX_LOCK_BYTES);
         if (recheck !== existingRaw) {
           throw new Error(`Preview lock ${lockPath} changed hands during recovery.`);
         }
@@ -263,7 +430,7 @@ export function acquireDirLock(lockPath: string): () => void {
       } finally {
         if (ownsEvict) {
           try {
-            if (readFileSync(evictPath, 'utf8') === expectedContent) {
+            if (readRegularFileBounded(evictPath, MAX_LOCK_BYTES) === expectedContent) {
               unlinkSync(evictPath);
             }
           } catch { /* ignore */ }
@@ -279,7 +446,7 @@ export function acquireDirLock(lockPath: string): () => void {
     if (released) return;
     released = true;
     try {
-      if (readFileSync(lockPath, 'utf8') === expectedContent) {
+      if (readRegularFileBounded(lockPath, MAX_LOCK_BYTES) === expectedContent) {
         unlinkSync(lockPath);
       }
     } catch {
@@ -312,7 +479,7 @@ function canonicalizeStoredNote(entry: unknown, screener: Screener): FeedbackNot
     text.length > 450 ||
     typeof at !== 'string' ||
     !CANONICAL_ISO_RE.test(at) ||
-    !Number.isFinite(Date.parse(at))
+    !isStrictIsoTimestamp(at)
   ) {
     return null;
   }
@@ -466,12 +633,9 @@ export async function startLocalServer(
 
     const loadNotes = (): FeedbackNote[] => {
       assertDirIdentity(options.outDir, dirIdentity);
-      if (!existsSync(notesFile)) return [];
-      const st = statSync(notesFile);
-      if (st.size > MAX_STORE_BYTES) {
-        throw new Error('Corrupt feedback store: exceeds maximum byte bound');
-      }
-      const parsed: unknown = JSON.parse(readFileSync(notesFile, 'utf8'));
+      const raw = readRegularFileBounded(notesFile, MAX_STORE_BYTES);
+      if (raw === null) return [];
+      const parsed: unknown = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         throw new Error('Corrupt feedback store: expected versioned envelope object');
       }

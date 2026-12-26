@@ -1,4 +1,11 @@
-import { isTrackerUnavailable, TRAJECTORY_SCHEMA, type HistorySkippedReason, type SourceStatus, type TrajectorySnapshot } from './types.js';
+import {
+  isStrictIsoTimestamp,
+  isTrackerUnavailable,
+  TRAJECTORY_SCHEMA,
+  type HistorySkippedReason,
+  type SourceStatus,
+  type TrajectorySnapshot,
+} from './types.js';
 
 export interface ValidationIssue {
   code: string;
@@ -12,9 +19,7 @@ const HISTORY_SKIPPED_REASONS = new Set<HistorySkippedReason>(['flag', 'item-lim
 const GIT_SHA_RE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
 const HEX_64_RE = /^[0-9a-f]{64}$/u;
 
-function isValidIso(val: unknown): val is string {
-  return typeof val === 'string' && val.length > 0 && Number.isFinite(Date.parse(val));
-}
+const isValidIso = isStrictIsoTimestamp;
 
 export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[] {
   const issues: ValidationIssue[] = [];

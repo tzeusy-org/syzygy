@@ -32,6 +32,60 @@ export function isOpenWork(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
   return !item.closed && item.status !== 'closed' && item.status !== 'deferred';
 }
 
+const STRICT_ISO_TS_RE =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):(\d{2}))$/;
+
+/**
+ * Parse an explicit ISO-8601 timestamp with required timezone (`Z` or `±HH:MM`) and
+ * reject calendar rollovers (e.g. `2026-02-30T00:00:00Z`), returning canonical UTC ISO-8601.
+ */
+export function parseStrictIsoTimestamp(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || raw.length < 20 || raw.length > 40) return undefined;
+  const m = STRICT_ISO_TS_RE.exec(raw);
+  if (!m) return undefined;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const hour = Number(m[4]);
+  const minute = Number(m[5]);
+  const second = Number(m[6]);
+  const frac = m[7] ? Number(m[7].slice(0, 3).padEnd(3, '0')) : 0;
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+    return undefined;
+  }
+  const wall = new Date(0);
+  wall.setUTCFullYear(year, month - 1, day);
+  wall.setUTCHours(hour, minute, second, frac);
+  if (
+    !Number.isFinite(wall.getTime()) ||
+    wall.getUTCFullYear() !== year ||
+    wall.getUTCMonth() !== month - 1 ||
+    wall.getUTCDate() !== day ||
+    wall.getUTCHours() !== hour ||
+    wall.getUTCMinutes() !== minute ||
+    wall.getUTCSeconds() !== second ||
+    wall.getUTCMilliseconds() !== frac
+  ) {
+    return undefined;
+  }
+  let offsetMs = 0;
+  if (m[8] !== 'Z') {
+    const tzH = Number(m[10]);
+    const tzM = Number(m[11]);
+    if (tzH > 23 || tzM > 59) return undefined;
+    const sign = m[9] === '+' ? 1 : -1;
+    offsetMs = sign * (tzH * 60 + tzM) * 60_000;
+  }
+  const utc = new Date(wall.getTime() - offsetMs);
+  if (!Number.isFinite(utc.getTime())) return undefined;
+  const iso = utc.toISOString();
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso) ? iso : undefined;
+}
+
+export function isStrictIsoTimestamp(raw: unknown): raw is string {
+  return parseStrictIsoTimestamp(raw) !== undefined;
+}
+
 /**
  * Tri-state screened string:
  * - string (non-empty): observed and admitted by SEC-5 screening

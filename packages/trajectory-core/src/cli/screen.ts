@@ -1,6 +1,8 @@
 import { compileDetectors, detectSecrets, PWB_SECRET_POLICY, scanActiveContent } from '@syzygy/three-surface-poc-core/screening';
 import { compileSafePattern } from '../core/areas.js';
 import {
+  compareText,
+  parseStrictIsoTimestamp,
   TRAJECTORY_SCHEMA,
   type AreaRule,
   type BetProposal,
@@ -16,6 +18,8 @@ import {
   type WorkDetail,
   type WorkItem,
 } from '../core/types.js';
+import { matchSubjectItemIds } from './collect-git.js';
+import { computeCanonicalSnapshotDigest } from './digest.js';
 import { sanitizeRepoUrl } from './url.js';
 
 const HISTORY_SKIPPED_REASONS = new Set<HistorySkippedReason>(['flag', 'item-limit', 'tracker-unsupported', 'partial-error']);
@@ -128,17 +132,16 @@ function screenRequiredText(value: unknown, screener: Screener, fallback: string
   return screened ?? '';
 }
 
-function toIsoStrict(value: unknown): string | undefined {
-  if (typeof value !== 'string' || !value) return undefined;
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined;
-}
-
 /**
  * Screen every outward-facing string in an EditorialOverlay fail-closed (SEC-5).
  * Ensures withheld values never bypass screening via projectName, bets, guidance, capability, or syntheticUsage.
+ * Emits a non-secret warning via `options.onWarning` whenever an area or capability regex is dropped by `compileSafePattern`.
  */
-export function screenOverlay(raw: EditorialOverlay, screener: Screener = createScreener()): EditorialOverlay {
+export function screenOverlay(
+  raw: EditorialOverlay,
+  screener: Screener = createScreener(),
+  options?: { onWarning?: (message: string) => void },
+): EditorialOverlay {
   const out: EditorialOverlay = {};
 
   if (raw.projectName !== undefined) {
@@ -159,7 +162,14 @@ export function screenOverlay(raw: EditorialOverlay, screener: Screener = create
         ? rule.labels.map((l) => screener.short(l)).filter((l): l is string => typeof l === 'string' && l.length > 0)
         : undefined;
       const screenedPattern = rule.pattern !== undefined ? screener.short(rule.pattern) : undefined;
-      const safePattern = typeof screenedPattern === 'string' && compileSafePattern(screenedPattern) ? screenedPattern : undefined;
+      let safePattern: string | undefined;
+      if (typeof screenedPattern === 'string' && screenedPattern.length > 0) {
+        if (compileSafePattern(screenedPattern)) {
+          safePattern = screenedPattern;
+        } else {
+          options?.onWarning?.('Overlay area rule pattern rejected by safe-regex guard and ignored.');
+        }
+      }
       areas.push({
         name,
         ...(epics && epics.length > 0 ? { epics } : {}),
@@ -177,7 +187,7 @@ export function screenOverlay(raw: EditorialOverlay, screener: Screener = create
       const focus = screener.id(b.focus);
       if (!focus) continue;
       const cleanIds = (arr: unknown): string[] =>
-        Array.isArray(arr) ? arr.map((x) => screener.id(x)).filter((x): x is string => x !== null) : [];
+        Array.isArray(arr) ? [...new Set(arr.map((x) => screener.id(x)).filter((x): x is string => x !== null))] : [];
       const epic = b.epic !== undefined ? screener.id(b.epic) : null;
       bets.push({
         title: screenRequiredText(b.title, screener, 'Title withheld', true),
@@ -212,19 +222,23 @@ export function screenOverlay(raw: EditorialOverlay, screener: Screener = create
 
   if (raw.capability && typeof raw.capability === 'object' && !Array.isArray(raw.capability)) {
     const pattern = screener.short(raw.capability.pattern);
-    if (typeof pattern === 'string' && pattern.length > 0 && compileSafePattern(pattern)) {
-      const names: Record<string, string> = {};
-      if (raw.capability.names && typeof raw.capability.names === 'object' && !Array.isArray(raw.capability.names)) {
-        for (const [k, v] of Object.entries(raw.capability.names)) {
-          const ck = screener.short(k);
-          const cv = screener.short(v);
-          if (typeof ck === 'string' && ck.length > 0) {
-            names[ck] = cv === null ? 'Withheld by screening' : (cv ?? '');
+    if (typeof pattern === 'string' && pattern.length > 0) {
+      if (compileSafePattern(pattern)) {
+        const names: Record<string, string> = {};
+        if (raw.capability.names && typeof raw.capability.names === 'object' && !Array.isArray(raw.capability.names)) {
+          for (const [k, v] of Object.entries(raw.capability.names)) {
+            const ck = screener.short(k);
+            const cv = screener.short(v);
+            if (typeof ck === 'string' && ck.length > 0) {
+              names[ck] = cv === null ? 'Withheld by screening' : (cv ?? '');
+            }
           }
         }
+        const cap: CapabilityRule = { pattern, names };
+        out.capability = cap;
+      } else {
+        options?.onWarning?.('Overlay capability pattern rejected by safe-regex guard and ignored.');
       }
-      const cap: CapabilityRule = { pattern, names };
-      out.capability = cap;
     }
   }
 
@@ -305,9 +319,9 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
   const tracker = typeof screenedTracker === 'string' && screenedTracker.length > 0 ? screenedTracker : 'unknown';
 
   const sha = typeof snapshot.sha === 'string' && GIT_SHA_RE.test(snapshot.sha) ? snapshot.sha : '';
-  const at = toIsoStrict(snapshot.at);
+  const at = parseStrictIsoTimestamp(snapshot.at);
   if (!at) throw new Error('Imported snapshot has invalid capture timestamp');
-  const previous = toIsoStrict(snapshot.previous);
+  const previous = parseStrictIsoTimestamp(snapshot.previous);
   const priorHead = typeof snapshot.priorHead === 'string' && GIT_SHA_RE.test(snapshot.priorHead)
     ? snapshot.priorHead
     : undefined;
@@ -317,9 +331,6 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
     snapshot.priorUnfinishedCount >= 0
       ? snapshot.priorUnfinishedCount
       : undefined;
-  const digest = typeof snapshot.digest === 'string' && HEX_64_RE.test(snapshot.digest)
-    ? snapshot.digest
-    : undefined;
 
   const areas = snapshot.areas.map((a) => {
     const s = screener.short(a);
@@ -327,37 +338,13 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
   });
   const areaSource: 'overlay' | 'auto-derived' = snapshot.areaSource === 'overlay' ? 'overlay' : 'auto-derived';
 
-  // Screen gitrefs first: apply the collector's association-admission rule so newly withheld subjects
-  // drop their commit associations instead of keeping withheld-subject matches (R4-07).
-  const gitrefs: TrajectorySnapshot['gitrefs'] = {};
-  const newlyWithheldRefShas = new Set<string>();
-  for (const [refSha, ref] of Object.entries(snapshot.gitrefs)) {
-    if (!GIT_SHA_RE.test(refSha) || !ref || typeof ref !== 'object' || Array.isArray(ref)) continue;
-    const refTime = toIsoStrict(ref.time);
-    if (!refTime) continue;
-    if (ref.subject === null) {
-      newlyWithheldRefShas.add(refSha);
-      continue;
-    }
-    const screenedSub = screener.short(ref.subject);
-    if (screenedSub === null) {
-      newlyWithheldRefShas.add(refSha);
-      continue;
-    }
-    gitrefs[refSha] = {
-      time: refTime,
-      subject: screenedSub,
-      ...(typeof ref.inRevision === 'boolean' ? { inRevision: ref.inRevision } : {}),
-    };
-  }
-
   let recentCommits: RecentCommit[] | undefined;
   if (Array.isArray(snapshot.recentCommits)) {
     recentCommits = [];
     for (const c of snapshot.recentCommits) {
       if (!c || typeof c !== 'object' || Array.isArray(c)) continue;
       if (typeof c.sha !== 'string' || !GIT_SHA_RE.test(c.sha)) continue;
-      const t = toIsoStrict(c.time);
+      const t = parseStrictIsoTimestamp(c.time);
       if (!t) continue;
       recentCommits.push({
         sha: c.sha,
@@ -369,7 +356,7 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
 
   const items: WorkItem[] = [];
   const details: Record<string, WorkDetail> = {};
-  const withheldReferencedShas = new Set<string>();
+  const rawRefsById = new Map<string, string[]>();
   let sumItemUnresolved = 0;
   const screenText = (val: unknown, prose: boolean): string | null | undefined => {
     if (val === null) return null;
@@ -411,22 +398,20 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
       : `urn:trajectory:item/${encodeURIComponent(cleanId)}`;
     const screenedOld = item.old !== undefined ? screener.short(item.old) : undefined;
     const screenedItemTracker = item.tracker !== undefined ? screener.short(item.tracker) : undefined;
-    const created = item.created === null ? null : (toIsoStrict(item.created) ?? null);
-    const updated = toIsoStrict(item.updated);
-    const closed = status === 'closed' ? toIsoStrict(item.closed) : undefined;
-    const defer = toIsoStrict(item.defer);
-    const due = toIsoStrict(item.due);
+    const created = item.created === null ? null : (parseStrictIsoTimestamp(item.created) ?? null);
+    const updated = parseStrictIsoTimestamp(item.updated);
+    const closed = status === 'closed' ? parseStrictIsoTimestamp(item.closed) : undefined;
+    const defer = parseStrictIsoTimestamp(item.defer);
+    const due = parseStrictIsoTimestamp(item.due);
     const parent = item.parent !== undefined ? screener.id(item.parent) : null;
-    const requires = item.requires
-      .map((r) => screener.id(r))
-      .filter((r): r is string => r !== null && r !== cleanId);
-    const refs = item.refs.filter((r) => {
-      if (newlyWithheldRefShas.has(r)) {
-        withheldReferencedShas.add(r);
-        return false;
-      }
-      return Object.hasOwn(gitrefs, r);
-    });
+    const requires = [
+      ...new Set(
+        item.requires
+          .map((r) => screener.id(r))
+          .filter((r): r is string => r !== null && r !== cleanId),
+      ),
+    ].sort(compareText);
+    rawRefsById.set(cleanId, item.refs);
     const itemUnres =
       typeof item.unresolvedRequires === 'number' && Number.isInteger(item.unresolvedRequires) && item.unresolvedRequires > 0
         ? item.unresolvedRequires
@@ -459,13 +444,13 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
         ? { unresolvedRequires: item.unresolvedRequires }
         : {}),
       area: item.area,
-      refs,
+      refs: [],
       ...(typeof screenedOld === 'string' && screenedOld.length > 0 ? { old: screenedOld } : {}),
       ...(typeof screenedItemTracker === 'string' && screenedItemTracker.length > 0 ? { tracker: screenedItemTracker } : {}),
     });
 
     const det = snapshot.details[item.id]!;
-    const started = toIsoStrict(det.started);
+    const started = parseStrictIsoTimestamp(det.started);
     details[cleanId] = {
       ...(det.description !== undefined ? { description: screenText(det.description, true) } : {}),
       ...(det.acceptance_criteria !== undefined ? { acceptance_criteria: screenText(det.acceptance_criteria, true) } : {}),
@@ -480,7 +465,7 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
         .filter((l): l is string | null => l !== undefined),
       comments: det.comments.map((c) => ({
         ...(c.actor !== undefined ? { actor: screenText(c.actor, false) } : {}),
-        time: c.time === null ? null : (toIsoStrict(c.time) ?? null),
+        time: c.time === null ? null : (parseStrictIsoTimestamp(c.time) ?? null),
         ...(c.text !== undefined ? { text: screenText(c.text, true) } : {}),
       })),
       events: det.events.map((e) => {
@@ -493,7 +478,7 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
         const related = typeof e.related === 'string' ? screener.id(e.related) : null;
         return {
           type: st === null ? 'withheld' : (st ?? 'updated'),
-          time: e.time === null ? null : (toIsoStrict(e.time) ?? null),
+          time: e.time === null ? null : (parseStrictIsoTimestamp(e.time) ?? null),
           ...(e.actor !== undefined ? { actor: screenText(e.actor, false) } : {}),
           ...(fields && fields.length > 0 ? { fields } : {}),
           ...(e.from !== undefined ? { from: screenText(e.from, false) } : {}),
@@ -503,6 +488,90 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
       }),
     };
   }
+  items.sort((a, b) => compareText(a.id, b.id));
+
+  // Screen gitrefs and enforce the collector's exact subject-to-item association rule (R4-07 / R5-07):
+  // - Withheld subjects drop their associations and are counted in withheldCommitSubjects.
+  // - Blank/missing or unrelated subjects drop cleanly without inflating withheldCommitSubjects.
+  // - Deduplicate item.refs and prune any orphaned gitrefs not referenced by an admitted item.
+  const admittedItemIds = new Set(items.map((i) => i.id));
+  const lowerToId = new Map<string, string | null>();
+  for (const id of admittedItemIds) {
+    const low = id.toLowerCase();
+    lowerToId.set(low, lowerToId.has(low) ? null : id);
+  }
+  const matchHashNumbers =
+    tracker === 'github' ||
+    (tracker === 'fixture' && items.some((i) => /^(?:gh|pr)-[1-9][0-9]*$/.test(i.id)));
+
+  const candidateGitrefs: TrajectorySnapshot['gitrefs'] = {};
+  const matchedIdsBySha = new Map<string, Set<string>>();
+  const newlyWithheldRefShas = new Set<string>();
+  for (const [refSha, ref] of Object.entries(snapshot.gitrefs)) {
+    if (!GIT_SHA_RE.test(refSha) || !ref || typeof ref !== 'object' || Array.isArray(ref)) continue;
+    const refTime = parseStrictIsoTimestamp(ref.time);
+    if (!refTime) continue;
+    if (ref.subject === null) {
+      newlyWithheldRefShas.add(refSha);
+      continue;
+    }
+    const screenedSub = screener.short(ref.subject);
+    if (screenedSub === null) {
+      newlyWithheldRefShas.add(refSha);
+      continue;
+    }
+    if (typeof screenedSub !== 'string' || !screenedSub) continue;
+    const matched = matchSubjectItemIds(screenedSub, admittedItemIds, lowerToId, matchHashNumbers);
+    if (matched.size === 0) continue;
+    candidateGitrefs[refSha] = {
+      time: refTime,
+      subject: screenedSub,
+      ...(typeof ref.inRevision === 'boolean' ? { inRevision: ref.inRevision } : {}),
+    };
+    matchedIdsBySha.set(refSha, matched);
+  }
+
+  const gitrefs: TrajectorySnapshot['gitrefs'] = {};
+  const withheldReferencedShas = new Set<string>();
+  for (const item of items) {
+    const rawRefs = rawRefsById.get(item.id) ?? [];
+    const seen = new Set<string>();
+    const keptRefs: string[] = [];
+    for (const r of rawRefs) {
+      if (typeof r !== 'string' || seen.has(r)) continue;
+      seen.add(r);
+      if (newlyWithheldRefShas.has(r)) {
+        withheldReferencedShas.add(r);
+        continue;
+      }
+      const matched = matchedIdsBySha.get(r);
+      if (matched && matched.has(item.id) && Object.hasOwn(candidateGitrefs, r)) {
+        keptRefs.push(r);
+        if (!Object.hasOwn(gitrefs, r)) {
+          gitrefs[r] = candidateGitrefs[r]!;
+        }
+      }
+    }
+    item.refs = keptRefs;
+  }
+
+  const projectObj: TrajectorySnapshot['project'] = {
+    ...(projectId ? { id: projectId } : {}),
+    name: projectName,
+    ...(repoUrl ? { repoUrl } : {}),
+    tracker,
+  };
+  const sortedDetails = Object.fromEntries(items.map((item) => [item.id, details[item.id]!]));
+  // Recompute canonical digest over admitted content so mutated/re-screened imports never keep stale digests (R5-08).
+  const digest = computeCanonicalSnapshotDigest({
+    project: projectObj,
+    sha,
+    areas,
+    items,
+    details: sortedDetails,
+    gitrefs,
+    recentCommits,
+  });
 
   const c = snapshot.coverage;
   const trackerReason = c.trackerReason !== undefined
@@ -553,22 +622,17 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
 
   return {
     schema: TRAJECTORY_SCHEMA,
-    project: {
-      ...(projectId ? { id: projectId } : {}),
-      name: projectName,
-      ...(repoUrl ? { repoUrl } : {}),
-      tracker,
-    },
+    project: projectObj,
     sha,
     at,
     ...(previous ? { previous } : {}),
     ...(priorHead ? { priorHead } : {}),
     ...(priorUnfinishedCount !== undefined ? { priorUnfinishedCount } : {}),
-    ...(digest ? { digest } : {}),
+    digest,
     areas,
     areaSource,
     items,
-    details,
+    details: sortedDetails,
     gitrefs,
     ...(recentCommits ? { recentCommits } : {}),
     coverage,
