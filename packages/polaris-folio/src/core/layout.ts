@@ -52,9 +52,10 @@ const hasExplicitGeometry = (nodes: readonly DiagramNodeInput[]): boolean =>
 /** Conservative pixel sizing ensuring monospace title (11.5px) + sans subtitle (10px) never clip inside the box. */
 export function measureNodeBox(node: DiagramNodeInput): { readonly w: number; readonly h: number } {
   const titleW = node.label.length * 8.2;
-  const subW = node.sub !== undefined ? node.sub.length * 6.6 : 0;
+  const hasSub = typeof node.sub === 'string' && node.sub.length > 0;
+  const subW = hasSub ? node.sub!.length * 6.6 : 0;
   const w = Math.max(126, Math.ceil(Math.max(titleW, subW)) + 34);
-  const h = node.sub !== undefined && node.sub.length > 0 ? 54 : 42;
+  const h = hasSub ? 54 : 42;
   return { w, h };
 }
 
@@ -105,7 +106,7 @@ function classifyBackEdges(nodes: readonly DiagramNodeInput[], edges: readonly D
 
   return edges.map((raw, index) => ({
     index,
-    id: raw.id ?? `e-${index}`,
+    id: typeof raw.id === 'string' && raw.id.trim().length > 0 ? raw.id : `e-${index}`,
     raw,
     from: raw.from,
     to: raw.to,
@@ -117,8 +118,13 @@ function classifyBackEdges(nodes: readonly DiagramNodeInput[], edges: readonly D
 function assignRanks(nodes: readonly DiagramNodeInput[], edges: readonly InternalEdge[]): Map<string, number> {
   const rank = new Map<string, number>();
   const preds = new Map<string, string[]>();
+  const maxRank = nodes.length;
   for (const n of nodes) {
-    rank.set(n.id, typeof n.rank === 'number' && Number.isInteger(n.rank) && n.rank >= 0 ? n.rank : 0);
+    const initial =
+      typeof n.rank === 'number' && Number.isInteger(n.rank) && n.rank >= 0
+        ? Math.min(n.rank, maxRank)
+        : 0;
+    rank.set(n.id, initial);
     preds.set(n.id, []);
   }
   const forward = edges.filter((e) => !e.backEdge);
@@ -220,10 +226,14 @@ function layoutGraph(
       w: n.w!,
       h: n.h!,
     }));
-    const outEdges: LayoutedDiagramEdge[] = edges.map((e, i) => ({
-      ...e,
-      id: e.id ?? `e-${i}`,
-    }));
+    const outEdges: LayoutedDiagramEdge[] = edges.map((e, i) => {
+      const safeCurve = typeof e.curve === 'number' && Number.isFinite(e.curve) ? e.curve : undefined;
+      return {
+        ...e,
+        id: typeof e.id === 'string' && e.id.trim().length > 0 ? e.id : `e-${i}`,
+        ...(safeCurve !== undefined ? { curve: safeCurve } : { curve: undefined }),
+      };
+    });
     const maxX = Math.max(320, ...outNodes.map((n) => n.x + n.w + 16));
     const maxY = Math.max(120, ...outNodes.map((n) => n.y + n.h + 16));
     return {
@@ -330,7 +340,7 @@ function layoutGraph(
   const outEdges: LayoutedDiagramEdge[] = classified.map((e) => {
     const hasReverse = pairSet.has(`${e.to}->${e.from}`) && e.from !== e.to;
     const rankSpan = (ranks.get(e.to) ?? 0) - (ranks.get(e.from) ?? 0);
-    let curve = e.raw.curve;
+    let curve = typeof e.raw.curve === 'number' && Number.isFinite(e.raw.curve) ? e.raw.curve : undefined;
     if (curve === undefined) {
       if (e.backEdge) {
         curve = backIdx % 2 === 0 ? 44 : -44;

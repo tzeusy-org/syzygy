@@ -66,6 +66,32 @@ describe('SEC-1 local/tailnet static server guard (PFOL-REQ-008)', () => {
         req.end();
       });
       expect(travStatus).toBe(403);
+
+      const badEncodingStatus = await new Promise<number>((res, rej) => {
+        const req = httpRequest(
+          { host: '127.0.0.1', port: srv.port, path: '/%ZZbad', method: 'GET' },
+          (resp) => {
+            resp.resume();
+            res(resp.statusCode ?? 0);
+          },
+        );
+        req.on('error', rej);
+        req.end();
+      });
+      expect(badEncodingStatus).toBe(400);
+
+      const rebindStatus = await new Promise<number>((res, rej) => {
+        const req = httpRequest(
+          { host: '127.0.0.1', port: srv.port, path: '/', method: 'GET', headers: { Host: 'attacker.example:8765' } },
+          (resp) => {
+            resp.resume();
+            res(resp.statusCode ?? 0);
+          },
+        );
+        req.on('error', rej);
+        req.end();
+      });
+      expect(rebindStatus).toBe(403);
     } finally {
       await srv.close();
     }

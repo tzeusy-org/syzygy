@@ -1,7 +1,7 @@
 // SEC-1 fail-closed static file server for Polaris Folio sites.
 // Refuses 0.0.0.0, ::, public, and LAN addresses before opening any socket.
 // Permits only loopback (127.0.0.1, ::1, localhost) and Tailscale CGNAT IPv4 (100.64.0.0/10).
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
@@ -71,12 +71,29 @@ export async function startFolioServer(
     throw new Error(check.reason);
   }
   const port = options.port ?? 0;
-  const resolvedRoot = resolve(rootDir);
-  if (!existsSync(resolvedRoot) || !statSync(resolvedRoot).isDirectory()) {
-    throw new Error(`Folio directory does not exist: ${resolvedRoot}`);
+  const resolvedInput = resolve(rootDir);
+  if (!existsSync(resolvedInput) || !statSync(resolvedInput).isDirectory()) {
+    throw new Error(`Folio directory does not exist: ${resolvedInput}`);
   }
+  const resolvedRoot = realpathSync(resolvedInput);
+  const allowedHosts = new Set<string>(
+    check.kind === 'loopback'
+      ? ['127.0.0.1', 'localhost', '[::1]', '::1']
+      : [check.normalizedHost],
+  );
 
   const server = createServer((req, res) => {
+    const hostHeader = req.headers.host;
+    if (typeof hostHeader === 'string' && hostHeader.length > 0) {
+      const hostOnly = hostHeader.startsWith('[')
+        ? hostHeader.slice(0, hostHeader.indexOf(']') + 1)
+        : hostHeader.split(':')[0]!;
+      if (!allowedHosts.has(hostOnly.toLowerCase())) {
+        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+        res.end('Forbidden host');
+        return;
+      }
+    }
     const rawUrl = req.url ?? '/';
     let pathname: string;
     try {
@@ -86,7 +103,7 @@ export async function startFolioServer(
       res.end('Bad request');
       return;
     }
-    if (pathname.includes('\\') || pathname.split('/').includes('..')) {
+    if (pathname.includes('\\') || pathname.includes('\0') || pathname.split('/').includes('..')) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
       res.end('Forbidden');
       return;
@@ -103,8 +120,14 @@ export async function startFolioServer(
       res.end('Not found');
       return;
     }
-    const contentType = MIME_BY_EXT[extname(candidate).toLowerCase()] ?? 'application/octet-stream';
-    const body = readFileSync(candidate);
+    const realCandidate = realpathSync(candidate);
+    if (!realCandidate.startsWith(`${resolvedRoot}${sep}`)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+      res.end('Forbidden');
+      return;
+    }
+    const contentType = MIME_BY_EXT[extname(realCandidate).toLowerCase()] ?? 'application/octet-stream';
+    const body = readFileSync(realCandidate);
     res.writeHead(200, {
       'Content-Type': contentType,
       'Content-Length': body.byteLength,

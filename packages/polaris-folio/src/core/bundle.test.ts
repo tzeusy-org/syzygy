@@ -104,4 +104,33 @@ describe('offline Folio and Atlas bundler (PFOL-REQ-005)', () => {
     expect(res.manifest.disclosure.withheldFiles).toBe(1);
     expect(res.files['edition.js']).toContain('claude-code');
   });
+
+  it('refuses unsafe options.collectionHref, secrets in options.disclosure, and traversal slugs in bundleAtlas (F1, F2, N4)', () => {
+    const badHref = bundleFolio(makeValidEdition(), makeSampleSources(), {
+      screenText: SYNTHETIC_SECRET_SCREENER,
+      collectionHref: 'javascript:alert(1)',
+    });
+    expect(badHref.ok).toBe(false);
+
+    const badDisc = bundleFolio(makeValidEdition(), makeSampleSources(), {
+      screenText: SYNTHETIC_SECRET_SCREENER,
+      disclosure: {
+        authorReadUnscreenedTrackedFiles: false,
+        provider: null,
+        statement: 'Leaked AKIAIOSFODNN7EXAMPLE in disclosure',
+        withheldFiles: 0,
+        redactedSpanFiles: 0,
+      },
+    });
+    expect(badDisc.ok).toBe(false);
+    if (!badDisc.ok) {
+      expect(JSON.stringify(badDisc.diagnostics)).not.toContain('AKIAIOSFODNN7EXAMPLE');
+    }
+
+    expect(() =>
+      bundleAtlas({
+        entries: [{ slug: '..', name: 'x', commit: 'abc1234', tagline: 't', scenes: 1, anchors: 1, language: 'go' }],
+      }),
+    ).toThrow(/Unsafe atlas entry slug/u);
+  });
 });

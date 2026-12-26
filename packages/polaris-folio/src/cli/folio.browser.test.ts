@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sha256 } from '@syzygy/support';
-import { bundleFolio } from '../core/bundle.js';
+import { bundleFolio, type FolioBundleFiles } from '../core/bundle.js';
 import { FOLIO_EDITION_VERSION, type PinnedSourceFile, type PolarisFolioEditionInput } from '../core/edition.js';
 import { buildSyntheticTwoDecisionFixture } from './branch-verify.js';
 import { measureFolioInChromium } from './browser-oracle.js';
@@ -11,7 +11,7 @@ import { createEditionTextScreener, loadScreeningPolicy } from './screen.js';
 
 const tempDirs: string[] = [];
 
-function writeBundle(files: Readonly<Record<string, string>>): string {
+function writeBundle(files: FolioBundleFiles): string {
   const dir = mkdtempSync(join(tmpdir(), 'polaris-e2e-'));
   tempDirs.push(dir);
   for (const [name, content] of Object.entries(files)) {

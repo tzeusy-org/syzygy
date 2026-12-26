@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // One-shot Polaris Folio CLI (`polaris <repo-or-url>` plus build, validate, verify-branches, benchmark, atlas).
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleAtlas, type FolioBundleFiles } from '../core/bundle.js';
-import type { AtlasEntry, PolarisFolioEditionInput } from '../core/edition.js';
-import { validateEdition } from '../core/validate.js';
+import type { PolarisFolioEditionInput } from '../core/edition.js';
+import { validateAtlasInput, validateEdition } from '../core/validate.js';
 import { runAuthorSession } from './author.js';
 import { renderBenchmarkMarkdown, runBenchmark, type BenchmarkSubjectSpec } from './benchmark.js';
 import { buildSyntheticTwoDecisionFixture, verifyBranches } from './branch-verify.js';
@@ -40,40 +41,71 @@ Usage:
 `;
 }
 
+const BOOLEAN_FLAGS = new Set(['serve', 'browser', 'synthetic', 'strip-coords', 'help', 'version', 'h', 'v']);
+const VALUE_FLAGS = new Set([
+  'commit',
+  'journey',
+  'out',
+  'save-edition',
+  'edition',
+  'stand-in',
+  'collection-href',
+  'host',
+  'port',
+  'policy',
+  'repo',
+  'corpus',
+  'json',
+  'md',
+  'entries',
+  'title',
+  'subtitle',
+]);
+
 interface ParsedArgs {
   readonly positionals: string[];
   readonly flags: Record<string, string | boolean>;
+  readonly error?: string;
 }
 
 function parseArgv(argv: readonly string[]): ParsedArgs {
   const positionals: string[] = [];
   const flags: Record<string, string | boolean> = {};
-  const booleanFlags = new Set(['serve', 'browser', 'synthetic', 'strip-coords', 'help', 'version', 'h', 'v']);
 
   for (let i = 0; i < argv.length; i++) {
     const tok = argv[i]!;
+    if (tok === '--') {
+      positionals.push(...argv.slice(i + 1));
+      break;
+    }
     if (tok.startsWith('--')) {
       const eq = tok.indexOf('=');
-      if (eq !== -1) {
-        flags[tok.slice(2, eq)] = tok.slice(eq + 1);
-      } else {
-        const key = tok.slice(2);
-        if (booleanFlags.has(key)) {
-          flags[key] = true;
+      const key = eq !== -1 ? tok.slice(2, eq) : tok.slice(2);
+      if (BOOLEAN_FLAGS.has(key)) {
+        if (eq !== -1) return { positionals, flags, error: `Flag --${key} does not accept a value` };
+        flags[key] = true;
+      } else if (VALUE_FLAGS.has(key)) {
+        if (eq !== -1) {
+          const val = tok.slice(eq + 1);
+          if (val.length === 0) return { positionals, flags, error: `Flag --${key} requires a non-empty value` };
+          flags[key] = val;
         } else {
           const next = argv[i + 1];
           if (next === undefined || next.startsWith('--')) {
-            flags[key] = true;
-          } else {
-            flags[key] = next;
-            i += 1;
+            return { positionals, flags, error: `Flag --${key} requires a value` };
           }
+          flags[key] = next;
+          i += 1;
         }
+      } else {
+        return { positionals, flags, error: `Unknown flag --${key}` };
       }
     } else if (tok === '-h') {
       flags['help'] = true;
     } else if (tok === '-v') {
       flags['version'] = true;
+    } else if (tok.startsWith('-')) {
+      return { positionals, flags, error: `Unknown flag ${tok}` };
     } else {
       positionals.push(tok);
     }
@@ -86,18 +118,56 @@ function strFlag(flags: Record<string, string | boolean>, key: string): string |
   return typeof v === 'string' && v.length > 0 ? v : undefined;
 }
 
+function parsePort(portStr: string | undefined, defaultPort: number): number {
+  if (portStr === undefined) return defaultPort;
+  if (!/^\d+$/u.test(portStr)) {
+    throw new Error(`Invalid --port ${JSON.stringify(portStr)}: expected an integer in 0..65535`);
+  }
+  const port = Number(portStr);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error(`Invalid --port ${JSON.stringify(portStr)}: expected an integer in 0..65535`);
+  }
+  return port;
+}
+
+function isSameOrInside(candidatePath: string, containerDir: string): boolean {
+  const c = resolve(candidatePath);
+  const root = resolve(containerDir);
+  return c === root || c.startsWith(`${root}${sep}`);
+}
+
+function assertNotWritingIntoSubjectRepo(outPath: string, repoDir: string, isRemoteClone: boolean, label: string): void {
+  if (isRemoteClone) return;
+  if (isSameOrInside(outPath, repoDir)) {
+    throw new Error(
+      `SEC-4 refusal: ${label} (${resolve(outPath)}) must not write inside the target repository (${resolve(repoDir)})`,
+    );
+  }
+}
+
+/** Writes strictly the 5 known Folio bundle files atomically without recursively deleting arbitrary directories. */
 function writeBundleDir(outDir: string, files: FolioBundleFiles): void {
   const resolvedOut = resolve(outDir);
-  rmSync(resolvedOut, { recursive: true, force: true });
   mkdirSync(resolvedOut, { recursive: true });
-  for (const [name, content] of Object.entries(files)) {
-    writeFileSync(join(resolvedOut, name), content, 'utf8');
+  const names: readonly (keyof FolioBundleFiles)[] = ['index.html', 'polaris.css', 'polaris.js', 'edition.js', 'manifest.json'];
+  const staged: { readonly tmp: string; readonly dest: string }[] = [];
+  for (const name of names) {
+    const tmp = join(resolvedOut, `.${name}.polaris-tmp-${process.pid}`);
+    writeFileSync(tmp, files[name], 'utf8');
+    staged.push({ tmp, dest: join(resolvedOut, name) });
+  }
+  for (const { tmp, dest } of staged) {
+    renameSync(tmp, dest);
   }
 }
 
 export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): Promise<number> {
-  const { positionals, flags } = parseArgv(argv);
+  const { positionals, flags, error } = parseArgv(argv);
 
+  if (error !== undefined) {
+    io.stderr(`${error}\n${usage()}`);
+    return 2;
+  }
   if (flags['version'] === true) {
     io.stdout(`polaris ${POLARIS_CLI_VERSION}`);
     return 0;
@@ -166,9 +236,10 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
         ...(strFlag(flags, 'commit') !== undefined ? { commit: strFlag(flags, 'commit') } : {}),
       });
       try {
+        assertNotWritingIntoSubjectRepo(outDir, repo.repoDir, repo.isRemoteClone, '--out');
         const session = await runAuthorSession({
           repoDir: repo.repoDir,
-          repoName: basename(repo.repoDir),
+          repoName: repo.repoName,
           commit: repo.commit,
           ...(repo.tag !== undefined ? { tag: repo.tag } : {}),
           policy,
@@ -176,15 +247,10 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
           ...(strFlag(flags, 'collection-href') !== undefined ? { collectionHref: strFlag(flags, 'collection-href') } : {}),
         });
         if (!session.ok) {
-          io.stderr(JSON.stringify({ ok: false, diagnostics: session.diagnostics }, null, 2));
+          io.stderr(JSON.stringify({ ok: false, diagnostics: session.diagnostics, disclosure: session.disclosure }, null, 2));
           return 1;
         }
         writeBundleDir(outDir, session.bundle.files);
-      const saveEdition = strFlag(flags, 'save-edition');
-      if (saveEdition !== undefined) {
-        const { sources: _s, disclosure: _d, ...authoredEdition } = session.bundle.edition;
-        writeFileSync(resolve(saveEdition), `${JSON.stringify(authoredEdition, null, 2)}\n`, 'utf8');
-      }
         io.stdout(
           JSON.stringify(
             {
@@ -229,10 +295,15 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
         ...(strFlag(flags, 'commit') !== undefined ? { commit: strFlag(flags, 'commit') } : {}),
       });
       try {
-        const raw = JSON.parse(readFileSync(editionPath, 'utf8')) as PolarisFolioEditionInput;
+        const raw: unknown = JSON.parse(readFileSync(editionPath, 'utf8'));
         const needed = collectReferencedPaths(raw);
         const snap = await readPinnedSources(repo.repoDir, repo.commit, policy, { onlyPaths: needed });
-        const report = verifyBranches(raw, snap.sources);
+        const validated = validateEdition(raw, snap.sources, { screenText: createEditionTextScreener(policy) });
+        if (!validated.ok) {
+          io.stderr(JSON.stringify({ ok: false, diagnostics: validated.diagnostics }, null, 2));
+          return 1;
+        }
+        const report = verifyBranches(validated.edition as PolarisFolioEditionInput, snap.sources);
         io.stdout(JSON.stringify(report, null, 2));
         return report.status === 'fail' ? 1 : 0;
       } finally {
@@ -280,19 +351,32 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
         io.stderr('Usage: polaris atlas --entries <json> --out <dir> [--title <text>] [--subtitle <text>]');
         return 2;
       }
-      const entries = JSON.parse(readFileSync(entriesPath, 'utf8')) as AtlasEntry[];
+      const policy = loadScreeningPolicy(policyPath);
+      const rawEntries: unknown = JSON.parse(readFileSync(entriesPath, 'utf8'));
+      const title = strFlag(flags, 'title');
+      const subtitle = strFlag(flags, 'subtitle');
+      const validated = validateAtlasInput(rawEntries, {
+        ...(title !== undefined ? { title } : {}),
+        ...(subtitle !== undefined ? { subtitle } : {}),
+        screenText: createEditionTextScreener(policy),
+      });
+      if (!validated.ok) {
+        io.stderr(JSON.stringify({ ok: false, diagnostics: validated.diagnostics }, null, 2));
+        return 1;
+      }
       const html = bundleAtlas({
-        entries,
-        ...(strFlag(flags, 'title') !== undefined ? { title: strFlag(flags, 'title') } : {}),
-        ...(strFlag(flags, 'subtitle') !== undefined ? { subtitle: strFlag(flags, 'subtitle') } : {}),
+        entries: validated.entries,
+        ...(title !== undefined ? { title } : {}),
+        ...(subtitle !== undefined ? { subtitle } : {}),
       });
       mkdirSync(resolve(outDir), { recursive: true });
       writeFileSync(join(resolve(outDir), 'index.html'), html, 'utf8');
-      io.stdout(`Atlas written to ${join(resolve(outDir), 'index.html')} (${entries.length} entries)`);
+      io.stdout(`Atlas written to ${join(resolve(outDir), 'index.html')} (${validated.entries.length} entries)`);
       return 0;
     }
 
     // Default one-shot mode: `polaris <repo-or-url> ...`
+    let servePort = 8765;
     if (flags['serve'] === true) {
       const host = strFlag(flags, 'host') ?? '127.0.0.1';
       const check = validateServeHost(host);
@@ -300,18 +384,33 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
         io.stderr(check.reason);
         return 1;
       }
+      servePort = parsePort(strFlag(flags, 'port'), 8765);
     }
+
     const target = cmd;
     const policy = loadScreeningPolicy(policyPath);
     const repo = await resolveTargetRepository(target, {
       ...(strFlag(flags, 'commit') !== undefined ? { commit: strFlag(flags, 'commit') } : {}),
     });
-    const outDir = strFlag(flags, 'out') ?? resolve('.polaris-folio', basename(repo.repoDir));
+
+    const explicitOut = strFlag(flags, 'out');
+    const defaultOutCandidate = resolve('.polaris-folio', repo.repoName);
+    const outDir =
+      explicitOut
+      ?? (!repo.isRemoteClone && isSameOrInside(defaultOutCandidate, repo.repoDir)
+        ? join(tmpdir(), 'polaris-folio-out', repo.repoName)
+        : defaultOutCandidate);
+    const saveEdition = strFlag(flags, 'save-edition');
 
     try {
+      assertNotWritingIntoSubjectRepo(outDir, repo.repoDir, repo.isRemoteClone, '--out');
+      if (saveEdition !== undefined) {
+        assertNotWritingIntoSubjectRepo(saveEdition, repo.repoDir, repo.isRemoteClone, '--save-edition');
+      }
+
       const session = await runAuthorSession({
         repoDir: repo.repoDir,
-        repoName: basename(repo.repoDir),
+        repoName: repo.repoName,
         commit: repo.commit,
         ...(repo.tag !== undefined ? { tag: repo.tag } : {}),
         policy,
@@ -322,12 +421,17 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
       });
 
       if (!session.ok) {
-        io.stderr(JSON.stringify({ ok: false, attempts: session.attempts, diagnostics: session.diagnostics }, null, 2));
+        io.stderr(
+          JSON.stringify(
+            { ok: false, attempts: session.attempts, diagnostics: session.diagnostics, disclosure: session.disclosure },
+            null,
+            2,
+          ),
+        );
         return 1;
       }
 
       writeBundleDir(outDir, session.bundle.files);
-      const saveEdition = strFlag(flags, 'save-edition');
       if (saveEdition !== undefined) {
         const { sources: _s, disclosure: _d, ...authoredEdition } = session.bundle.edition;
         writeFileSync(resolve(saveEdition), `${JSON.stringify(authoredEdition, null, 2)}\n`, 'utf8');
@@ -349,9 +453,7 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
 
       if (flags['serve'] === true) {
         const host = strFlag(flags, 'host') ?? '127.0.0.1';
-        const portStr = strFlag(flags, 'port');
-        const port = portStr !== undefined ? Number(portStr) : 8765;
-        const srv = await startFolioServer(outDir, { host, port });
+        const srv = await startFolioServer(outDir, { host, port: servePort });
         io.stdout(`Serving Polaris Folio (${srv.kind}) at ${srv.url} — Ctrl+C to stop`);
         await new Promise<void>((res) => {
           const stop = (): void => {

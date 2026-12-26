@@ -1,12 +1,14 @@
 // Fail-closed validator for Polaris Folio editions (PFOL-REQ-001, PFOL-REQ-002, PFOL-REQ-003).
-// Checks schema structure, cross-references, file:line anchors, quotations, redacted-line exclusions,
-// and SEC-5 secret screening over every authored string leaf.
+// Checks SEC-5 secret screening over every string leaf AND object key (short-circuiting before any
+// diagnostic can echo a secret), schema structure, XSS-safe fields, cross-references, file:line anchors,
+// quotations, and redacted-line exclusions.
 import {
   FOLIO_EDITION_VERSION,
+  type AtlasEntry,
   type DiagramInput,
+  type NodeTone,
   type PinnedSourceFile,
   type PolarisFolioEditionInput,
-  type SourceAnchor,
   type TextScreener,
   type ValidationCode,
   type ValidationDiagnostic,
@@ -14,6 +16,29 @@ import {
 } from './edition.js';
 
 const REF_RE = /^([^:\s][^:]*):(\d+)(?:-(\d+))?$/u;
+const URI_SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/u;
+const SAFE_SLUG_RE = /^[A-Za-z0-9._-]+$/u;
+
+export const ALLOWED_NODE_TONES: ReadonlySet<NodeTone> = new Set([
+  'default',
+  'ok',
+  'warn',
+  'muted',
+  'external',
+]);
+
+/** Accepts only relative, scheme-free local hrefs (rejects javascript:, data:, http(s):, //, control chars). */
+export function isSafeRelativeHref(href: string): boolean {
+  const trimmed = href.trim();
+  if (trimmed.length === 0 || trimmed !== href) return false;
+  if (/[\u0000-\u001f\u007f\\]/u.test(trimmed)) return false;
+  if (trimmed.startsWith('//') || URI_SCHEME_RE.test(trimmed)) return false;
+  return true;
+}
+
+export function isSafeAtlasSlug(slug: string): boolean {
+  return SAFE_SLUG_RE.test(slug) && slug !== '.' && slug !== '..' && !slug.includes('..');
+}
 
 export interface ParsedRef {
   readonly file: string;
@@ -36,12 +61,15 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const isNonEmptyString = (v: unknown): v is string =>
   typeof v === 'string' && v.trim().length > 0;
 
+const isFiniteNum = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v);
+
 /** Normalizes whitespace runs to a single space for exact quotation verification. */
 export function normalizeWhitespace(text: string): string {
   return text.replace(/\s+/gu, ' ').trim();
 }
 
-/** Verifies whether `quote` matches the cited lines (supporting `…` / `[…]` omission markers between words). */
+/** Verifies whether `quote` matches the cited lines (supporting `[…]` omission markers between words). */
 export function quoteMatchesLines(quote: string, lines: readonly string[]): boolean {
   const hay = normalizeWhitespace(lines.join('\n'));
   const needle = normalizeWhitespace(quote);
@@ -65,6 +93,58 @@ export interface ValidateEditionOptions {
   readonly allowUnscreenedForUnitTests?: boolean;
 }
 
+/** Screens every string value AND object key recursively under SEC-5 without echoing matched secret text. */
+export function screenValueTree(
+  value: unknown,
+  rootPath: string,
+  screenText: TextScreener,
+): { readonly stringsScreened: number; readonly diagnostics: readonly ValidationDiagnostic[] } {
+  const diagnostics: ValidationDiagnostic[] = [];
+  let stringsScreened = 0;
+
+  const walk = (v: unknown, path: string): void => {
+    if (typeof v === 'string') {
+      stringsScreened += 1;
+      const result = screenText(path, v);
+      if (result.matched) {
+        const ids = result.detectors.length > 0 ? result.detectors.join(', ') : 'unspecified-detector';
+        diagnostics.push({
+          code: 'secret-detected',
+          path,
+          message: `Authored text matched SEC-5 secret detector(s): ${ids}`,
+        });
+      }
+      return;
+    }
+    if (Array.isArray(v)) {
+      v.forEach((item, index) => walk(item, `${path}[${index}]`));
+      return;
+    }
+    if (isRecord(v)) {
+      for (const [k, child] of Object.entries(v)) {
+        stringsScreened += 1;
+        const keyResult = screenText(`${path}[<key>]`, k);
+        let childPath: string;
+        if (keyResult.matched) {
+          const ids = keyResult.detectors.length > 0 ? keyResult.detectors.join(', ') : 'unspecified-detector';
+          childPath = `${path}[<redacted-key>]`;
+          diagnostics.push({
+            code: 'secret-detected',
+            path: childPath,
+            message: `Authored object key matched SEC-5 secret detector(s): ${ids}`,
+          });
+        } else {
+          childPath = `${path}.${k}`;
+        }
+        walk(child, childPath);
+      }
+    }
+  };
+
+  walk(value, rootPath);
+  return { stringsScreened, diagnostics };
+}
+
 export function validateEdition(
   raw: unknown,
   sources: Readonly<Record<string, PinnedSourceFile>>,
@@ -82,29 +162,12 @@ export function validateEdition(
 
   let stringsScreened = 0;
   if (options.screenText !== undefined) {
-    const screen = options.screenText;
-    const walkStrings = (value: unknown, path: string): void => {
-      if (typeof value === 'string') {
-        stringsScreened += 1;
-        const result = screen(path, value);
-        if (result.matched) {
-          const ids = result.detectors.length > 0 ? result.detectors.join(', ') : 'unspecified-detector';
-          // SEC-5: never echo the matched secret value in diagnostics.
-          fail('secret-detected', path, `Authored text matched SEC-5 secret detector(s): ${ids}`);
-        }
-        return;
-      }
-      if (Array.isArray(value)) {
-        value.forEach((item, index) => walkStrings(item, `${path}[${index}]`));
-        return;
-      }
-      if (isRecord(value)) {
-        for (const [k, v] of Object.entries(value)) {
-          walkStrings(v, `${path}.${k}`);
-        }
-      }
-    };
-    walkStrings(raw, '$');
+    const screened = screenValueTree(raw, '$', options.screenText);
+    stringsScreened = screened.stringsScreened;
+    if (screened.diagnostics.length > 0) {
+      // Short-circuit immediately so downstream schema diagnostics can never echo secret-bearing fields.
+      return { ok: false, diagnostics: screened.diagnostics };
+    }
   }
 
   if (!isRecord(raw)) {
@@ -114,6 +177,12 @@ export function validateEdition(
 
   if (raw['version'] !== FOLIO_EDITION_VERSION) {
     fail('schema-invalid', '$.version', `Expected edition version ${FOLIO_EDITION_VERSION}, got ${JSON.stringify(raw['version'])}`);
+  }
+
+  if (raw['collectionHref'] !== undefined) {
+    if (typeof raw['collectionHref'] !== 'string' || !isSafeRelativeHref(raw['collectionHref'])) {
+      fail('schema-invalid', '$.collectionHref', 'collectionHref must be a safe relative path without a URI scheme');
+    }
   }
 
   let anchorsChecked = 0;
@@ -181,6 +250,26 @@ export function validateEdition(
     checkAnchor(path, parsed);
   };
 
+  const checkOptionalStringArray = (
+    path: string,
+    val: unknown,
+    validSet?: ReadonlySet<string>,
+    danglingCode?: 'dangling-node-ref' | 'dangling-edge-ref',
+  ): void => {
+    if (val === undefined) return;
+    if (!Array.isArray(val)) {
+      fail('schema-invalid', path, `${path} must be an array of strings`);
+      return;
+    }
+    val.forEach((item, k) => {
+      if (typeof item !== 'string') {
+        fail('schema-invalid', `${path}[${k}]`, `Expected string at ${path}[${k}]`);
+      } else if (validSet !== undefined && danglingCode !== undefined && !validSet.has(item)) {
+        fail(danglingCode, `${path}[${k}]`, `Unknown id ${JSON.stringify(item)}`);
+      }
+    });
+  };
+
   // Validate subject
   const subject = raw['subject'];
   if (!isRecord(subject)) {
@@ -190,6 +279,12 @@ export function validateEdition(
       if (!isNonEmptyString(subject[field])) {
         fail('schema-invalid', `$.subject.${field}`, `subject.${field} must be a non-empty string`);
       }
+    }
+    if (subject['tag'] !== undefined && typeof subject['tag'] !== 'string') {
+      fail('schema-invalid', '$.subject.tag', 'subject.tag must be a string when present');
+    }
+    if (subject['scope'] !== undefined && typeof subject['scope'] !== 'string') {
+      fail('schema-invalid', '$.subject.scope', 'subject.scope must be a string when present');
     }
     if (!Array.isArray(subject['facts'])) {
       fail('schema-invalid', '$.subject.facts', 'subject.facts must be an array');
@@ -217,6 +312,9 @@ export function validateEdition(
       fail('schema-invalid', `${path}.caption`, 'Diagram caption must be a non-empty string');
     }
     if (kind === 'sequence') {
+      if (diagram['width'] !== undefined && (!isFiniteNum(diagram['width']) || diagram['width'] <= 0 || diagram['width'] > 10000)) {
+        fail('schema-invalid', `${path}.width`, 'Sequence diagram width must be a positive finite number <= 10000');
+      }
       const participants = diagram['participants'];
       const messages = diagram['messages'];
       if (!Array.isArray(participants) || participants.length < 2) {
@@ -226,6 +324,9 @@ export function validateEdition(
           if (!isRecord(p) || !isNonEmptyString(p['id']) || !isNonEmptyString(p['label'])) {
             fail('schema-invalid', `${path}.participants[${idx}]`, 'Participant requires non-empty id and label');
             return;
+          }
+          if (p['sub'] !== undefined && typeof p['sub'] !== 'string') {
+            fail('schema-invalid', `${path}.participants[${idx}].sub`, 'Participant sub must be a string when present');
           }
           if (nodeIds.has(p['id'])) fail('duplicate-id', `${path}.participants[${idx}].id`, `Duplicate participant id ${JSON.stringify(p['id'])}`);
           nodeIds.add(p['id']);
@@ -238,6 +339,9 @@ export function validateEdition(
           if (!isRecord(m) || !isNonEmptyString(m['id']) || !isNonEmptyString(m['from']) || !isNonEmptyString(m['to']) || !isNonEmptyString(m['label'])) {
             fail('schema-invalid', `${path}.messages[${idx}]`, 'Sequence message requires id, from, to, and label');
             return;
+          }
+          if (m['dashed'] !== undefined && typeof m['dashed'] !== 'boolean') {
+            fail('schema-invalid', `${path}.messages[${idx}].dashed`, 'Message dashed must be a boolean when present');
           }
           if (edgeIds.has(m['id'])) fail('duplicate-id', `${path}.messages[${idx}].id`, `Duplicate message id ${JSON.stringify(m['id'])}`);
           edgeIds.add(m['id']);
@@ -252,15 +356,38 @@ export function validateEdition(
       fail('schema-invalid', `${path}.kind`, `Unsupported diagram kind ${JSON.stringify(kind)}; expected flow, tree, state, or sequence`);
       return { nodeIds, edgeIds };
     }
+    if (diagram['viewBox'] !== undefined && typeof diagram['viewBox'] !== 'string') {
+      fail('schema-invalid', `${path}.viewBox`, 'Diagram viewBox must be a string when present');
+    }
     const nodes = diagram['nodes'];
     const edges = diagram['edges'];
     if (!Array.isArray(nodes) || nodes.length === 0) {
       fail('schema-invalid', `${path}.nodes`, 'Graph diagram requires at least 1 node');
     } else {
+      const maxRankAllowed = nodes.length;
       nodes.forEach((n, idx) => {
         if (!isRecord(n) || !isNonEmptyString(n['id']) || !isNonEmptyString(n['label'])) {
           fail('schema-invalid', `${path}.nodes[${idx}]`, 'Diagram node requires non-empty id and label');
           return;
+        }
+        if (n['sub'] !== undefined && typeof n['sub'] !== 'string') {
+          fail('schema-invalid', `${path}.nodes[${idx}].sub`, 'Node sub must be a string when present');
+        }
+        if (n['tone'] !== undefined && (typeof n['tone'] !== 'string' || !ALLOWED_NODE_TONES.has(n['tone'] as NodeTone))) {
+          fail('schema-invalid', `${path}.nodes[${idx}].tone`, `Invalid node tone ${JSON.stringify(n['tone'])}; expected default|ok|warn|muted|external`);
+        }
+        if (n['rank'] !== undefined && (!Number.isInteger(n['rank']) || (n['rank'] as number) < 0 || (n['rank'] as number) > maxRankAllowed)) {
+          fail('schema-invalid', `${path}.nodes[${idx}].rank`, `Node rank must be an integer within 0..${maxRankAllowed}`);
+        }
+        for (const coord of ['x', 'y'] as const) {
+          if (n[coord] !== undefined && !isFiniteNum(n[coord])) {
+            fail('schema-invalid', `${path}.nodes[${idx}].${coord}`, `Node ${coord} must be a finite number when present`);
+          }
+        }
+        for (const dim of ['w', 'h'] as const) {
+          if (n[dim] !== undefined && (!isFiniteNum(n[dim]) || (n[dim] as number) <= 0)) {
+            fail('schema-invalid', `${path}.nodes[${idx}].${dim}`, `Node ${dim} must be a positive finite number when present`);
+          }
         }
         if (nodeIds.has(n['id'])) fail('duplicate-id', `${path}.nodes[${idx}].id`, `Duplicate node id ${JSON.stringify(n['id'])}`);
         nodeIds.add(n['id']);
@@ -273,6 +400,18 @@ export function validateEdition(
         if (!isRecord(e) || !isNonEmptyString(e['from']) || !isNonEmptyString(e['to'])) {
           fail('schema-invalid', `${path}.edges[${idx}]`, 'Diagram edge requires non-empty from and to');
           return;
+        }
+        if (e['id'] !== undefined && !isNonEmptyString(e['id'])) {
+          fail('schema-invalid', `${path}.edges[${idx}].id`, 'Edge id must be a non-empty string when present');
+        }
+        if (e['label'] !== undefined && typeof e['label'] !== 'string') {
+          fail('schema-invalid', `${path}.edges[${idx}].label`, 'Edge label must be a string when present');
+        }
+        if (e['dashed'] !== undefined && typeof e['dashed'] !== 'boolean') {
+          fail('schema-invalid', `${path}.edges[${idx}].dashed`, 'Edge dashed must be a boolean when present');
+        }
+        if (e['curve'] !== undefined && (!isFiniteNum(e['curve']) || Math.abs(e['curve']) > 2000)) {
+          fail('schema-invalid', `${path}.edges[${idx}].curve`, 'Edge curve must be a finite number within [-2000, 2000]');
         }
         const eid = isNonEmptyString(e['id']) ? e['id'] : `e-${idx}`;
         if (edgeIds.has(eid)) fail('duplicate-id', `${path}.edges[${idx}].id`, `Duplicate edge id ${JSON.stringify(eid)}`);
@@ -304,28 +443,22 @@ export function validateEdition(
           fail('schema-invalid', `$.prelude.beats[${idx}]`, 'Each prelude beat requires title and text');
           return;
         }
+        if (beat['tab'] !== undefined && typeof beat['tab'] !== 'string') {
+          fail('schema-invalid', `$.prelude.beats[${idx}].tab`, 'Beat tab must be a string when present');
+        }
         if (beat['diagram'] !== undefined) {
           const ids = validateDiagram(`$.prelude.beats[${idx}].diagram`, beat['diagram']);
-          if (Array.isArray(beat['activeNodes'])) {
-            beat['activeNodes'].forEach((id, k) => {
-              if (typeof id !== 'string' || !ids.nodeIds.has(id)) {
-                fail('dangling-node-ref', `$.prelude.beats[${idx}].activeNodes[${k}]`, `Unknown node id ${JSON.stringify(id)}`);
-              }
-            });
-          }
-          if (Array.isArray(beat['activeEdges'])) {
-            beat['activeEdges'].forEach((id, k) => {
-              if (typeof id !== 'string' || !ids.edgeIds.has(id)) {
-                fail('dangling-edge-ref', `$.prelude.beats[${idx}].activeEdges[${k}]`, `Unknown edge/message id ${JSON.stringify(id)}`);
-              }
-            });
-          }
+          checkOptionalStringArray(`$.prelude.beats[${idx}].activeNodes`, beat['activeNodes'], ids.nodeIds, 'dangling-node-ref');
+          checkOptionalStringArray(`$.prelude.beats[${idx}].activeEdges`, beat['activeEdges'], ids.edgeIds, 'dangling-edge-ref');
+        } else {
+          checkOptionalStringArray(`$.prelude.beats[${idx}].activeNodes`, beat['activeNodes']);
+          checkOptionalStringArray(`$.prelude.beats[${idx}].activeEdges`, beat['activeEdges']);
         }
       });
     }
   }
 
-  // Validate groups
+  // Validate groups (first group must start at 0 so Prelude is included on the spine)
   const groupIds = new Set<string>();
   const groups = raw['groups'];
   const scenesRaw = raw['scenes'];
@@ -342,7 +475,9 @@ export function validateEdition(
       if (groupIds.has(g['id'])) fail('duplicate-id', `$.groups[${idx}].id`, `Duplicate group id ${JSON.stringify(g['id'])}`);
       groupIds.add(g['id']);
       const start = g['start'] as number;
-      if (start < 0 || start >= totalViews || start <= prevStart) {
+      if (idx === 0 && start !== 0) {
+        fail('schema-invalid', '$.groups[0].start', `First group must start at 0 (Prelude), got ${start}`);
+      } else if (start < 0 || start >= totalViews || start <= prevStart) {
         fail('schema-invalid', `$.groups[${idx}].start`, `Group start ${start} must be strictly ascending within 0..${totalViews - 1}`);
       }
       prevStart = start;
@@ -388,6 +523,17 @@ export function validateEdition(
       if (isNonEmptyString(sc['group']) && !groupIds.has(sc['group'])) {
         fail('dangling-group-ref', `${sp}.group`, `Scene references unknown group ${JSON.stringify(sc['group'])}`);
       }
+      if (sc['callStack'] !== undefined) {
+        if (!Array.isArray(sc['callStack']) || sc['callStack'].some((c) => !isNonEmptyString(c))) {
+          fail('schema-invalid', `${sp}.callStack`, 'callStack must be an array of non-empty strings');
+        }
+      }
+      if (sc['unknown'] !== undefined && sc['unknown'] !== null && typeof sc['unknown'] !== 'string') {
+        fail('schema-invalid', `${sp}.unknown`, 'Scene unknown must be a string or null when present');
+      }
+      if (sc['isCheckScene'] !== undefined && typeof sc['isCheckScene'] !== 'boolean') {
+        fail('schema-invalid', `${sp}.isCheckScene`, 'Scene isCheckScene must be a boolean when present');
+      }
       checkAnchor(`${sp}.anchor`, sc['anchor']);
       if (sc['compare'] !== undefined) {
         if (!isRecord(sc['compare']) || !isNonEmptyString(sc['compare']['label'])) {
@@ -414,6 +560,11 @@ export function validateEdition(
               fail('schema-invalid', scp, 'Scenario requires id, label, anchor, state object, and note');
               return;
             }
+            for (const [sk, sv] of Object.entries(s['state'])) {
+              if (typeof sv !== 'string') {
+                fail('schema-invalid', `${scp}.state.${sk}`, 'Scenario state values must be strings');
+              }
+            }
             if (scenIds.has(s['id'])) fail('duplicate-id', `${scp}.id`, `Duplicate scenario id ${JSON.stringify(s['id'])}`);
             scenIds.add(s['id']);
             checkAnchor(`${scp}.anchor`, s['anchor']);
@@ -422,25 +573,22 @@ export function validateEdition(
               if (!isRecord(pt) || !isNonEmptyString(pt['predicate'])) {
                 fail('schema-invalid', `${scp}.predicateTrace`, 'predicateTrace requires predicate, guardAnchor, and actionAnchor');
               } else {
+                if (pt['negated'] !== undefined && typeof pt['negated'] !== 'boolean') {
+                  fail('schema-invalid', `${scp}.predicateTrace.negated`, 'predicateTrace.negated must be a boolean');
+                }
+                if (pt['nonGatingHelper'] !== undefined && typeof pt['nonGatingHelper'] !== 'string') {
+                  fail('schema-invalid', `${scp}.predicateTrace.nonGatingHelper`, 'predicateTrace.nonGatingHelper must be a string');
+                }
                 checkAnchor(`${scp}.predicateTrace.guardAnchor`, pt['guardAnchor']);
                 checkAnchor(`${scp}.predicateTrace.actionAnchor`, pt['actionAnchor']);
               }
             }
             if (diagramIds !== null) {
-              if (Array.isArray(s['activeNodes'])) {
-                s['activeNodes'].forEach((id, k) => {
-                  if (typeof id !== 'string' || !diagramIds!.nodeIds.has(id)) {
-                    fail('dangling-node-ref', `${scp}.activeNodes[${k}]`, `Unknown node id ${JSON.stringify(id)}`);
-                  }
-                });
-              }
-              if (Array.isArray(s['activeEdges'])) {
-                s['activeEdges'].forEach((id, k) => {
-                  if (typeof id !== 'string' || !diagramIds!.edgeIds.has(id)) {
-                    fail('dangling-edge-ref', `${scp}.activeEdges[${k}]`, `Unknown edge/message id ${JSON.stringify(id)}`);
-                  }
-                });
-              }
+              checkOptionalStringArray(`${scp}.activeNodes`, s['activeNodes'], diagramIds.nodeIds, 'dangling-node-ref');
+              checkOptionalStringArray(`${scp}.activeEdges`, s['activeEdges'], diagramIds.edgeIds, 'dangling-edge-ref');
+            } else {
+              checkOptionalStringArray(`${scp}.activeNodes`, s['activeNodes']);
+              checkOptionalStringArray(`${scp}.activeEdges`, s['activeEdges']);
             }
           });
         }
@@ -581,6 +729,12 @@ export function validateEdition(
           if (!isRecord(pt) || !isNonEmptyString(pt['predicate'])) {
             fail('schema-invalid', `${cp}.predicateTrace`, 'predicateTrace requires predicate, guardAnchor, and actionAnchor');
           } else {
+            if (pt['negated'] !== undefined && typeof pt['negated'] !== 'boolean') {
+              fail('schema-invalid', `${cp}.predicateTrace.negated`, 'predicateTrace.negated must be a boolean');
+            }
+            if (pt['nonGatingHelper'] !== undefined && typeof pt['nonGatingHelper'] !== 'string') {
+              fail('schema-invalid', `${cp}.predicateTrace.nonGatingHelper`, 'predicateTrace.nonGatingHelper must be a string');
+            }
             checkAnchor(`${cp}.predicateTrace.guardAnchor`, pt['guardAnchor']);
             checkAnchor(`${cp}.predicateTrace.actionAnchor`, pt['actionAnchor']);
           }
@@ -603,4 +757,54 @@ export function validateEdition(
       stringsScreened,
     },
   };
+}
+
+/** Validates and SEC-5 screens Atlas entries before rendering an Atlas index. */
+export function validateAtlasInput(
+  rawEntries: unknown,
+  options: { readonly title?: string; readonly subtitle?: string; readonly screenText: TextScreener },
+): { readonly ok: true; readonly entries: readonly AtlasEntry[] } | { readonly ok: false; readonly diagnostics: readonly ValidationDiagnostic[] } {
+  const screened = screenValueTree(
+    { title: options.title, subtitle: options.subtitle, entries: rawEntries },
+    '$',
+    options.screenText,
+  );
+  if (screened.diagnostics.length > 0) {
+    return { ok: false, diagnostics: screened.diagnostics };
+  }
+  const diagnostics: ValidationDiagnostic[] = [];
+  if (!Array.isArray(rawEntries)) {
+    return { ok: false, diagnostics: [{ code: 'schema-invalid', path: '$.entries', message: 'Atlas entries must be an array' }] };
+  }
+  const seenSlugs = new Set<string>();
+  rawEntries.forEach((entry, idx) => {
+    const p = `$.entries[${idx}]`;
+    if (!isRecord(entry)) {
+      diagnostics.push({ code: 'schema-invalid', path: p, message: 'Atlas entry must be an object' });
+      return;
+    }
+    if (!isNonEmptyString(entry['slug']) || !isSafeAtlasSlug(entry['slug'])) {
+      diagnostics.push({ code: 'schema-invalid', path: `${p}.slug`, 'message': 'Atlas slug must match /^[A-Za-z0-9._-]+$/ without path traversal' });
+    } else if (seenSlugs.has(entry['slug'])) {
+      diagnostics.push({ code: 'duplicate-id', path: `${p}.slug`, message: `Duplicate atlas slug ${JSON.stringify(entry['slug'])}` });
+    } else {
+      seenSlugs.add(entry['slug']);
+    }
+    for (const f of ['name', 'commit', 'tagline', 'language'] as const) {
+      if (!isNonEmptyString(entry[f])) {
+        diagnostics.push({ code: 'schema-invalid', path: `${p}.${f}`, message: `Atlas entry ${f} must be a non-empty string` });
+      }
+    }
+    if (entry['tag'] !== undefined && typeof entry['tag'] !== 'string') {
+      diagnostics.push({ code: 'schema-invalid', path: `${p}.tag`, message: 'Atlas entry tag must be a string when present' });
+    }
+    if (!Number.isInteger(entry['scenes']) || (entry['scenes'] as number) < 0) {
+      diagnostics.push({ code: 'schema-invalid', path: `${p}.scenes`, message: 'Atlas entry scenes must be a non-negative integer' });
+    }
+    if (!Number.isInteger(entry['anchors']) || (entry['anchors'] as number) < 0) {
+      diagnostics.push({ code: 'schema-invalid', path: `${p}.anchors`, message: 'Atlas entry anchors must be a non-negative integer' });
+    }
+  });
+  if (diagnostics.length > 0) return { ok: false, diagnostics };
+  return { ok: true, entries: rawEntries as readonly AtlasEntry[] };
 }

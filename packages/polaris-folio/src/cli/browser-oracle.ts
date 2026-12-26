@@ -382,15 +382,23 @@ export async function measureFolioInChromium(
         if (m.threadNonEmpty) threadRendered = true;
       }
 
-      // Check Focused Lens whenever active file exceeds 240 lines
-      const lensCheck = await client.evalJson<{ isLong: boolean; hasFold: boolean }>(`(() => {
+      // Check Focused Lens folds distant lines AND interactively unfolds when clicked on >240-line files
+      const lensCheck = await client.evalJson<{ isLong: boolean; hasFold: boolean; unfolded: boolean }>(`(() => {
         const f = document.querySelector('#file-select')?.value;
         const src = f ? window.POLARIS_EDITION.sources[f] : null;
         const isLong = Boolean(src && src.lineCount > 240);
-        const hasFold = document.querySelectorAll('.code-fold').length > 0;
-        return { isLong, hasFold };
+        const fold = document.querySelector('.code-fold');
+        const hasFold = Boolean(fold);
+        let unfolded = false;
+        if (isLong && fold) {
+          fold.click();
+          unfolded = document.querySelectorAll('.code-fold').length === 0
+            && document.querySelectorAll('#code-lines .code-line').length === src.lineCount;
+          document.querySelector('#btn-lens')?.click();
+        }
+        return { isLong, hasFold, unfolded };
       })()`);
-      if (lensCheck.isLong && lensCheck.hasFold) {
+      if (lensCheck.isLong && lensCheck.hasFold && lensCheck.unfolded) {
         focusedLensVerified = true;
       }
     }
@@ -440,7 +448,7 @@ export async function measureFolioInChromium(
     await client.evalJson(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
     await delay(40);
 
-    // Mobile viewport check (390x844)
+    // Mobile viewport check (390x844) across Prelude and every scene
     await client.send('Emulation.setDeviceMetricsOverride', {
       width: 390,
       height: 844,
@@ -448,17 +456,15 @@ export async function measureFolioInChromium(
       mobile: true,
     });
     await delay(100);
-    await client.evalJson(`document.querySelector('.spine-seg[data-go="0"]')?.click()`);
-    await delay(80);
-    const mobilePreludeOverflow = await client.evalJson<boolean>(
-      'document.documentElement.scrollWidth > window.innerWidth + 1',
-    );
-    await client.evalJson(`document.querySelector('.spine-seg[data-go="1"]')?.click()`);
-    await delay(80);
-    const mobileSceneOverflow = await client.evalJson<boolean>(
-      'document.documentElement.scrollWidth > window.innerWidth + 1',
-    );
-    const mobileOverflow = mobilePreludeOverflow || mobileSceneOverflow;
+    let mobileOverflow = false;
+    for (let idx = 0; idx <= sceneCount; idx++) {
+      await client.evalJson(`document.querySelector('.spine-seg[data-go="${idx}"]')?.click()`);
+      await delay(60);
+      const ov = await client.evalJson<boolean>(
+        'document.documentElement.scrollWidth > window.innerWidth + 1',
+      );
+      if (ov) mobileOverflow = true;
+    }
 
     const passed =
       externalRequests.length === 0

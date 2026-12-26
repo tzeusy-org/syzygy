@@ -46,6 +46,6 @@ To prevent comment-driven conflation (such as confusing a timer predicate with a
 `polaris benchmark` evaluates a corpus of pinned subjects and reports structured JSON + Markdown:
 
 1. **Structural & anchor integrity:** resolved anchors / total anchors, auto-layout zero-overlap check, bundle size, build latency.
-2. **Mutation kill rate:** injects 5 controlled defects (out-of-bounds line, redacted-line citation, dangling node/edge ref, planted secret in prose, false-comment branch claim) and confirms every mutant fails closed.
+2. **Mutation kill rate:** injects 5 controlled per-subject defects (out-of-bounds line, dangling node/edge ref, quotation mismatch, planted secret in prose without diagnostic echoing, and redacted-line citation) plus the separate 3-way synthetic two-decision branch check (`true` / `false-comment-trap` / `unknown`), and confirms every mutant fails closed.
 3. **Browser geometry oracle (Chromium headless, offline network):** 0 external requests, 0 console/page errors, 0 SVG node overlaps, 0 SVG text-overflowing boxes, 0 horizontal overflow at `1440×900` and `390×844`, live vermilion thread coordinates, scenario-pill DOM + Code Desk sync, and keyboard navigation.
 4. **Quantitative baseline comparison:** compares Folio output against Polaris v17 (`go-chi/chi` M5 C1) on opening clicks, inline shell-chrome overhead, citation jump round-trips, and interactive scenario coverage.

@@ -21,22 +21,31 @@ For every subject, `polaris benchmark --browser --strip-coords` checks:
 
 ## 2. Observed Results (2026-12-26)
 
-`[Observed]` Executed on 2026-12-26 with Node `v24.6.0` and headless Chromium `chromium-1260` across all 4 subjects (`21` scenes, `58` interactive scenarios, `202` verified source anchors, `368` rendered SVG nodes measured in Chromium, `20/20` injected mutants killed):
+`[Observed]` Executed on 2026-12-26 with Node `v24.6.0` and headless Chromium `chromium-1260` on the hardened `@syzygy/polaris-folio` build across all 4 subjects (`21` scenes, `58` interactive scenarios, `202` verified source anchors, `129` distinct auto-laid-out graph nodes / `368` cumulative Chromium rendered SVG node checks across every prelude beat, scene, scenario pill, and map overlay, `20/20` injected mutants killed):
 
-| Subject | Lang | Origin | Manual Coords | Scenes | Scenarios | Anchors | Quotes | Mutants Killed | Rendered SVG Nodes | Chromium Overlaps / Clips | Console / Page / Ext Req | Desktop / Mobile Overflow | Branch Check | Bundle KB |
-|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---:|
-| `go-chi/chi` (`3a33ba57`) | Go | Pinned auto-layout | No | 7 | 18 | 56/56 | 0 | 5/5 | 119 | 0 / 0 | 0 / 0 / 0 | No / No | `unknown` (0 traces, 3 unknowns) | 199.2 |
-| `sindresorhus/p-queue` (`7f272ab5`) | TS | Pinned auto-layout | No | 7 | 22 | 62/62 | 0 | 5/5 | 122 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (1 trace, 0 defects) | 201.5 |
-| `pallets/itsdangerous` (`672971d6`) | Py | **Live one-shot CLI** (2 attempts, 272s) | No | 6 | 16 | 71/71 | 6/6 | 5/5 | 115 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (5 traces, 0 defects) | 162.5 |
-| `synthetic/dispatch-gate` | Py | Built-in fixture | No | 1 | 2 | 13/13 | 1/1 | 5/5 | 12 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (3 traces, 0 defects) | 83.7 |
-| **Total (4/4 PASS)** | 3 langs | — | **0/4** | **21** | **58** | **202/202** | **7/7** | **20/20** | **368** | **0 / 0** | **0 / 0 / 0** | **0 / 0** | **3 pass, 1 unknown, 0 fail** | — |
+| Subject | Lang | Origin | Manual Coords | Scenes | Scenarios | Anchors | Quotes | Mutants Killed | Distinct / Cumulative SVG Node Checks | Chromium Overlaps / Clips | Console / Page / Ext Req | Desktop / Mobile Overflow (All Scenes) | Branch Check | Bundle KB | Bundle Digest (`sha256`, prefix) |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---:|---|
+| `go-chi/chi` (`3a33ba57`) | Go | Pinned auto-layout | No | 7 | 18 | 56/56 | 0 | 5/5 | 43 / 119 | 0 / 0 | 0 / 0 / 0 | No / No | `unknown` (0 traces, 3 unknowns) | 199.9 | `139440fe1b78` |
+| `sindresorhus/p-queue` (`7f272ab5`) | TS | Pinned auto-layout | No | 7 | 22 | 62/62 | 0 | 5/5 | 34 / 122 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (1 trace, 0 defects) | 202.2 | `590ade1dc96b` |
+| `pallets/itsdangerous` (`672971d6`) | Py | **Live one-shot CLI** (2 attempts, 272s) | No | 6 | 16 | 71/71 | 6/6 | 5/5 | 44 / 115 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (5 traces, 0 defects) | 163.1 | `8728947c8211` |
+| `synthetic/dispatch-gate` | Py | Built-in fixture | No | 1 | 2 | 13/13 | 1/1 | 5/5 | 8 / 12 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (3 traces, 0 defects) | 84.4 | `74adaeecfaad` |
+| **Total (4/4 PASS)** | 3 langs | — | **0/4** | **21** | **58** | **202/202** | **7/7** | **20/20** | **129 / 368** | **0 / 0** | **0 / 0 / 0** | **0 / 0** | **3 pass, 1 unknown, 0 fail** | — | — |
+
+Full bundle SHA-256 digests (`manifest.json` `bundleDigest`):
+- `go-chi/chi`: `139440fe1b78ac943e018a3145f4fe5b5682ad21e87131771411469c4212314c` (204,671 bytes)
+- `sindresorhus/p-queue`: `590ade1dc96b9d555cdc490d779f7728c68a811fb4e3c5dffaa2b2b63e587c56` (207,014 bytes)
+- `pallets/itsdangerous`: `8728947c8211de70a7c8868113b28de9485cac36ef91b728e47e06d542f567eb` (167,056 bytes)
+- `synthetic/dispatch-gate`: `74adaeecfaad66e5b78f628acfed343b219ad8d418df31cdd93c807ad2cabbdf` (86,430 bytes)
 
 Additional `[Observed]` browser oracle invariants across the 4 subjects:
 - **Vermilion thread attachment:** `4/4` rendered non-empty Bezier path connecting active Code Desk line to active scene heading at `1440x900`.
 - **Scenario-pill Code Desk synchronization:** `58/58` scenario clicks updated active Code Desk lines to the exact scenario anchor `[start, end]`.
-- **Focused Lens (`>240` line files):** `3/3` eligible subjects (`chi`, `p-queue`, `itsdangerous`) verified folding distant lines with interactive expand buttons (`dispatch-gate` has 22 lines, below the 240-line threshold).
+- **Focused Lens (`>240` line files):** `3/3` eligible subjects (`chi`, `p-queue`, `itsdangerous`) verified folding distant lines and interactively clicking `.code-fold` to unfold the full file (`dispatch-gate` has 22 lines, below the 240-line threshold).
+- **Mobile viewport (`390x844`) all-scene sweep:** `0` horizontal overflow across Prelude and every scene (`25/25` total views across the 4 subjects).
 - **Keyboard navigation (`ArrowRight`, `ArrowLeft`, `o`, `Escape`) & Provenance disclosure:** `4/4` verified.
 - **SEC-5 non-echo mutation proof:** `4/4` planted-secret mutants were refused with `secret-detected` and `secretLeaked: false`.
+
+Note on reproducibility: `synthetic/dispatch-gate` is embedded directly in `packages/polaris-folio/src/cli/branch-verify.ts` and reproduces offline from this repository with `node packages/polaris-folio/dist/cli/cli.js benchmark --browser`; the three external real-repo runs require passing local clones of the three pinned upstream commits listed above via `--corpus`.
 
 ### Synthetic Two-Decision 3-Way Check (`syzygy-3c97`)
 

@@ -1,8 +1,8 @@
-// Safe pinned-commit Git reader (SEC-3: never executes subject code; SEC-4: never writes to subject repo).
+// Safe pinned-commit Git reader (SEC-3: never executes subject code/hooks; SEC-4: never writes to subject repo).
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import type { PinnedSourceFile } from '../core/edition.js';
 import { parseSourceRef } from '../core/validate.js';
@@ -18,6 +18,7 @@ export interface TrackedBlobEntry {
 
 export interface ResolvedRepository {
   readonly repoDir: string;
+  readonly repoName: string;
   readonly commit: string;
   readonly tag?: string;
   readonly isRemoteClone: boolean;
@@ -34,13 +35,44 @@ export interface PinnedSourceSnapshot {
 }
 
 const REMOTE_URL_RE = /^(?:https?:\/\/|ssh:\/\/|git@|file:\/\/)/u;
+const SAFE_GIT_REV_RE = /^[A-Za-z0-9._/^~@{}]+$/u;
 
 export function isRemoteTarget(target: string): boolean {
   return REMOTE_URL_RE.test(target);
 }
 
+/** Rejects git option injection (leading `-`), whitespace, and control characters in revision strings. */
+export function validateGitRev(rev: string): string {
+  const trimmed = rev.trim();
+  if (trimmed.length === 0 || trimmed !== rev || trimmed.startsWith('-') || !SAFE_GIT_REV_RE.test(trimmed)) {
+    throw new Error(`Invalid or unsafe git revision ${JSON.stringify(rev)}`);
+  }
+  return trimmed;
+}
+
+/** Derives a human-readable repository name even when a remote URL was cloned into a temp directory. */
+export function deriveRepoName(target: string, resolvedRepoDir: string): string {
+  if (isRemoteTarget(target)) {
+    const cleaned = target.replace(/\/+$/u, '').replace(/\.git$/u, '');
+    const seg = cleaned.split(/[/:]/u).filter((s) => s.length > 0).pop();
+    if (seg && /^[A-Za-z0-9._-]+$/u.test(seg) && seg !== '.' && seg !== '..') {
+      return seg;
+    }
+  }
+  return basename(resolvedRepoDir);
+}
+
+const HARDENED_GIT_CONFIG = [
+  '-c',
+  'core.hooksPath=/dev/null',
+  '-c',
+  'core.fsmonitor=false',
+  '-c',
+  'protocol.ext.allow=never',
+] as const;
+
 async function runGit(args: readonly string[], cwd?: string): Promise<Buffer> {
-  const { stdout } = await execFileAsync('git', [...args], {
+  const { stdout } = await execFileAsync('git', [...HARDENED_GIT_CONFIG, ...args], {
     cwd,
     encoding: 'buffer',
     maxBuffer: 32 * 1024 * 1024,
@@ -57,9 +89,12 @@ export async function resolveTargetRepository(
   target: string,
   options: { readonly commit?: string; readonly scratchRoot?: string } = {},
 ): Promise<ResolvedRepository> {
-  const rev = options.commit ?? 'HEAD';
+  const rev = validateGitRev(options.commit ?? 'HEAD');
 
   if (isRemoteTarget(target)) {
+    if (target.startsWith('-')) {
+      throw new Error(`Invalid repository target ${JSON.stringify(target)}`);
+    }
     const base = options.scratchRoot ?? tmpdir();
     const cloneDir = mkdtempSync(join(base, 'polaris-clone-'));
     const cleanup = (): void => {
@@ -67,12 +102,11 @@ export async function resolveTargetRepository(
     };
     try {
       const cloneArgs = [
-        '-c',
-        'core.hooksPath=/dev/null',
         'clone',
         '--no-checkout',
         '--filter=blob:none',
         ...(options.commit === undefined ? ['--depth', '1'] : []),
+        '--',
         target,
         cloneDir,
       ];
@@ -81,7 +115,7 @@ export async function resolveTargetRepository(
         try {
           await runGit(['rev-parse', '--verify', `${rev}^{commit}`], cloneDir);
         } catch {
-          await runGit(['fetch', '--depth', '1', 'origin', rev], cloneDir);
+          await runGit(['fetch', '--depth', '1', 'origin', '--', rev], cloneDir);
         }
       }
       const commit = (await runGit(['rev-parse', '--verify', `${rev}^{commit}`], cloneDir)).toString('utf8').trim();
@@ -92,7 +126,14 @@ export async function resolveTargetRepository(
       } catch {
         // Commit has no exact tag.
       }
-      return { repoDir: cloneDir, commit, ...(tag !== undefined ? { tag } : {}), isRemoteClone: true, cleanup };
+      return {
+        repoDir: cloneDir,
+        repoName: deriveRepoName(target, cloneDir),
+        commit,
+        ...(tag !== undefined ? { tag } : {}),
+        isRemoteClone: true,
+        cleanup,
+      };
     } catch (err) {
       cleanup();
       throw err;
@@ -113,6 +154,7 @@ export async function resolveTargetRepository(
   }
   return {
     repoDir,
+    repoName: deriveRepoName(target, repoDir),
     commit,
     ...(tag !== undefined ? { tag } : {}),
     isRemoteClone: false,
@@ -122,7 +164,8 @@ export async function resolveTargetRepository(
 
 /** Enumerates regular tracked blobs (100644/100755) at a pinned commit using git ls-tree -z. */
 export async function listTrackedBlobs(repoDir: string, commit: string): Promise<readonly TrackedBlobEntry[]> {
-  const raw = await runGit(['ls-tree', '-r', '-z', commit], repoDir);
+  const safeCommit = validateGitRev(commit);
+  const raw = await runGit(['ls-tree', '-r', '-z', safeCommit], repoDir);
   const entries: TrackedBlobEntry[] = [];
   const text = raw.toString('utf8');
   for (const record of text.split('\0')) {
@@ -176,7 +219,7 @@ export async function readPinnedSources(
     : blobs.map((b) => b.path).sort();
 
   const maxBytes = options.maxBytesPerFile ?? 2 * 1024 * 1024;
-  const sources: Record<string, PinnedSourceFile> = {};
+  const sources: Record<string, PinnedSourceFile> = Object.create(null);
   const withheldFiles: { readonly path: string; readonly reason: string }[] = [];
   const redactedSpanFiles: string[] = [];
 
@@ -209,7 +252,12 @@ export async function readPinnedSources(
   };
 }
 
-/** Materializes pinned regular tracked files into an isolated temp directory for read-only authoring. */
+function isAgentHarnessConfigPath(relPath: string): boolean {
+  const segs = relPath.split('/').map((s) => s.toLowerCase());
+  return segs.includes('.git') || segs.includes('.claude') || segs[segs.length - 1] === '.mcp.json';
+}
+
+/** Materializes pinned regular tracked files into an isolated temp directory for read-only authoring (skips .claude/.mcp.json/.git). */
 export async function materializeReadOnlySnapshot(
   repoDir: string,
   commit: string,
@@ -217,12 +265,24 @@ export async function materializeReadOnlySnapshot(
   maxBytesPerFile = 1024 * 1024,
 ): Promise<{ readonly filesWritten: number; readonly skipped: number; readonly paths: readonly string[] }> {
   const blobs = await listTrackedBlobs(repoDir, commit);
+  const resolvedDest = resolve(destDir);
   let filesWritten = 0;
   let skipped = 0;
   const paths: string[] = [];
 
   for (const entry of blobs) {
-    if (entry.path.includes('..') || entry.path.startsWith('/')) {
+    const segs = entry.path.split('/');
+    if (
+      entry.path.startsWith('/')
+      || entry.path.includes('\\')
+      || segs.some((s) => s.length === 0 || s === '.' || s === '..')
+      || isAgentHarnessConfigPath(entry.path)
+    ) {
+      skipped += 1;
+      continue;
+    }
+    const outPath = resolve(resolvedDest, entry.path);
+    if (!outPath.startsWith(`${resolvedDest}${sep}`)) {
       skipped += 1;
       continue;
     }
@@ -231,7 +291,6 @@ export async function materializeReadOnlySnapshot(
       skipped += 1;
       continue;
     }
-    const outPath = join(destDir, entry.path);
     mkdirSync(dirname(outPath), { recursive: true });
     writeFileSync(outPath, rawBytes);
     filesWritten += 1;

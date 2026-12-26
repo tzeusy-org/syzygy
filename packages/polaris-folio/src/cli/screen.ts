@@ -1,6 +1,6 @@
 // Fail-closed SEC-5 secret screening for pinned source files and authored Folio strings.
-// Reads the adopted policy JSON (.syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json)
-// and reuses @syzygy/three-surface-poc-core/screening primitives without weakening any check.
+// Strictly validates every required section of the adopted policy JSON (never falls back silently)
+// and enforces exact redactedClasses eligibility (code-content + project-documentation only).
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,8 +8,7 @@ import { sha256 } from '@syzygy/support';
 import {
   compileDetectors,
   deniedPathReason,
-  PWB_DENIED_PATH_RULES,
-  PWB_SECRET_POLICY,
+  type DeniedPathRules,
   type SecretDetector,
 } from '@syzygy/three-surface-poc-core/screening';
 import type { PinnedSourceFile, TextScreener } from '../core/edition.js';
@@ -19,6 +18,8 @@ export const DEFAULT_POLICY_RELATIVE_PATH =
 
 export const REDACTED_LINE_MARKER = '[REDACTED:SEC-5]';
 
+export type ContentClass = 'code-content' | 'project-documentation' | 'governance-text' | 'indeterminate';
+
 interface DetectorMatcher {
   readonly id: string;
   readonly raw: SecretDetector;
@@ -26,15 +27,60 @@ interface DetectorMatcher {
   readonly findMatchOffsets: (text: string) => readonly { readonly start: number; readonly end: number }[];
 }
 
+interface PathClassificationRules {
+  readonly sourceExtensions: readonly string[];
+  readonly governanceTextPaths: ReadonlySet<string>;
+  readonly rootStems: ReadonlySet<string>;
+  readonly documentSuffixes: readonly string[];
+  readonly docTreeRoots: ReadonlySet<string>;
+  readonly docTreeExtensions: readonly string[];
+  readonly docExcludedTokens: ReadonlySet<string>;
+  readonly docTokenSeparators: string;
+  readonly docTxtExcludedNames: ReadonlySet<string>;
+  readonly docTxtExcludedPrefixes: readonly string[];
+  readonly licenseTreeRoots: ReadonlySet<string>;
+  readonly licenseTreeSuffixes: readonly string[];
+}
+
 export interface LoadedScreeningPolicy {
   readonly policyPath: string;
   readonly policyId: string;
   readonly policyVersion: string;
   readonly detectors: readonly DetectorMatcher[];
+  readonly deniedPathRules: DeniedPathRules;
+  readonly redactedClasses: ReadonlySet<string>;
   readonly wholeArtifactDetectors: ReadonlySet<string>;
   readonly wholeArtifactLinePattern: RegExp;
   readonly wholeArtifactFragments: readonly string[];
   readonly guardLines: number;
+  readonly classification: PathClassificationRules;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function requireString(obj: Record<string, unknown>, key: string, ctx: string): string {
+  const val = obj[key];
+  if (typeof val !== 'string' || val.trim().length === 0) {
+    throw new Error(`SEC-5 fail-closed: ${ctx}.${key} must be a non-empty string`);
+  }
+  return val;
+}
+
+function requireStringArray(obj: Record<string, unknown>, key: string, ctx: string, allowEmpty = false): readonly string[] {
+  const val = obj[key];
+  if (!Array.isArray(val) || (!allowEmpty && val.length === 0) || val.some((x) => typeof x !== 'string')) {
+    throw new Error(`SEC-5 fail-closed: ${ctx}.${key} must be a ${allowEmpty ? '' : 'non-empty '}string array`);
+  }
+  return val as readonly string[];
+}
+
+function requireRecord(obj: Record<string, unknown>, key: string, ctx: string): Record<string, unknown> {
+  const val = obj[key];
+  if (!isRecord(val)) {
+    throw new Error(`SEC-5 fail-closed: ${ctx}.${key} must be an object`);
+  }
+  return val;
 }
 
 function findPolicyPath(startDir: string): string | null {
@@ -84,42 +130,50 @@ function buildOffsetFinder(detector: SecretDetector): (text: string) => readonly
     while ((m = re.exec(text)) !== null) {
       const len = Math.max(1, m[0].length);
       spans.push({ start: m.index, end: m.index + len });
-      // Advance by 1 to capture overlapping matches per policy rule.
       re.lastIndex = m.index + 1;
     }
     return spans;
   };
 }
 
-/** Loads and compiles the SEC-5 secret classification policy fail-closed. */
+/** Loads, strictly validates, and compiles the SEC-5 secret classification policy fail-closed. */
 export function loadScreeningPolicy(policyPath?: string): LoadedScreeningPolicy {
   const targetPath = policyPath ?? resolveDefaultPolicyPath();
   let parsed: Record<string, unknown>;
   try {
     const raw = readFileSync(targetPath, 'utf8');
     const obj: unknown = JSON.parse(raw);
-    if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) {
+    if (!isRecord(obj)) {
       throw new Error('policy root is not a JSON object');
     }
-    parsed = obj as Record<string, unknown>;
+    parsed = obj;
   } catch (err) {
     throw new Error(
       `SEC-5 fail-closed: cannot load secret classification policy ${targetPath}: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
 
-  const policyId = typeof parsed['policyId'] === 'string' ? parsed['policyId'] : PWB_SECRET_POLICY.policyId;
-  const policyVersion = typeof parsed['policyVersion'] === 'string' ? parsed['policyVersion'] : PWB_SECRET_POLICY.policyVersion;
+  const policyId = requireString(parsed, 'policyId', 'policy');
+  const policyVersion = requireString(parsed, 'policyVersion', 'policy');
 
-  const baseDetectors = Array.isArray(parsed['detectors'])
-    ? (parsed['detectors'] as readonly SecretDetector[])
-    : PWB_SECRET_POLICY.detectors;
+  if (!Array.isArray(parsed['detectors']) || parsed['detectors'].length === 0) {
+    throw new Error('SEC-5 fail-closed: policy.detectors must be a non-empty array');
+  }
+  const baseDetectors = parsed['detectors'] as readonly SecretDetector[];
 
-  const publicScope = parsed['publicSourceScope'] as Record<string, unknown> | undefined;
-  const scopeDetectorsObj = publicScope?.['scopeDetectors'] as Record<string, unknown> | undefined;
-  const scopeDetectors = Array.isArray(scopeDetectorsObj?.['detectors'])
-    ? (scopeDetectorsObj['detectors'] as readonly SecretDetector[])
-    : [];
+  const sourceAdmission = requireRecord(parsed, 'sourceAdmission', 'policy');
+  const deniedPathRules: DeniedPathRules = {
+    basenames: requireStringArray(sourceAdmission, 'deniedPathBasenames', 'policy.sourceAdmission'),
+    prefixes: requireStringArray(sourceAdmission, 'deniedPathPrefixes', 'policy.sourceAdmission'),
+    suffixes: requireStringArray(sourceAdmission, 'deniedPathSuffixes', 'policy.sourceAdmission'),
+  };
+
+  const publicScope = requireRecord(parsed, 'publicSourceScope', 'policy');
+  const scopeDetectorsObj = requireRecord(publicScope, 'scopeDetectors', 'policy.publicSourceScope');
+  if (!Array.isArray(scopeDetectorsObj['detectors']) || scopeDetectorsObj['detectors'].length === 0) {
+    throw new Error('SEC-5 fail-closed: policy.publicSourceScope.scopeDetectors.detectors must be a non-empty array');
+  }
+  const scopeDetectors = scopeDetectorsObj['detectors'] as readonly SecretDetector[];
 
   const combinedRaw: SecretDetector[] = [...baseDetectors, ...scopeDetectors];
   const compiled = compileDetectors({ detectors: combinedRaw });
@@ -130,42 +184,162 @@ export function loadScreeningPolicy(policyPath?: string): LoadedScreeningPolicy 
     findMatchOffsets: buildOffsetFinder(combinedRaw[idx]!),
   }));
 
-  const redaction = publicScope?.['secretRedaction'] as Record<string, unknown> | undefined;
-  const wholeArtifactDetectors = new Set<string>(
-    Array.isArray(redaction?.['wholeArtifactDetectors'])
-      ? (redaction['wholeArtifactDetectors'] as string[])
-      : ['private-key-material', 'known-token-formats', 'private-key-header', 'known-token-formats-extended'],
+  const redaction = requireRecord(publicScope, 'secretRedaction', 'policy.publicSourceScope');
+  const redactedClasses = new Set<string>(
+    requireStringArray(redaction, 'redactedClasses', 'policy.publicSourceScope.secretRedaction'),
   );
-  const wholePatternStr =
-    typeof redaction?.['wholeArtifactLinePattern'] === 'string'
-      ? redaction['wholeArtifactLinePattern']
-      : '^[ \\t]*-{4,}[ \\t]*BEGIN';
-  const wholeArtifactLinePattern = new RegExp(wholePatternStr);
-  const wholeArtifactFragments = Array.isArray(redaction?.['wholeArtifactFragments'])
-    ? (redaction['wholeArtifactFragments'] as string[])
-    : ['-----BEGIN ', '---- BEGIN ', 'LS0tLS1CRUdJT', 'LS0tLSBCRUdJT'];
-  const guardLines =
-    typeof redaction?.['guardLines'] === 'number' && Number.isInteger(redaction['guardLines']) && redaction['guardLines'] >= 0
-      ? redaction['guardLines']
-      : 1;
+  const wholeArtifactDetectors = new Set<string>(
+    requireStringArray(redaction, 'wholeArtifactDetectors', 'policy.publicSourceScope.secretRedaction'),
+  );
+  const wholePatternStr = requireString(redaction, 'wholeArtifactLinePattern', 'policy.publicSourceScope.secretRedaction');
+  let wholeArtifactLinePattern: RegExp;
+  try {
+    wholeArtifactLinePattern = new RegExp(wholePatternStr);
+  } catch (err) {
+    throw new Error(
+      `SEC-5 fail-closed: wholeArtifactLinePattern failed to compile: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  const wholeArtifactFragments = requireStringArray(
+    redaction,
+    'wholeArtifactFragments',
+    'policy.publicSourceScope.secretRedaction',
+  );
+  const guardLinesRaw = redaction['guardLines'];
+  if (typeof guardLinesRaw !== 'number' || !Number.isInteger(guardLinesRaw) || guardLinesRaw < 0) {
+    throw new Error('SEC-5 fail-closed: policy.publicSourceScope.secretRedaction.guardLines must be a non-negative integer');
+  }
+
+  const contentClassification = requireRecord(publicScope, 'contentClassification', 'policy.publicSourceScope');
+  const rulesRaw = contentClassification['rules'];
+  if (!Array.isArray(rulesRaw)) {
+    throw new Error('SEC-5 fail-closed: policy.publicSourceScope.contentClassification.rules must be an array');
+  }
+  const codeRule = rulesRaw.find((r) => isRecord(r) && r['class'] === 'code-content') as Record<string, unknown> | undefined;
+  const docRule = rulesRaw.find((r) => isRecord(r) && r['class'] === 'project-documentation') as Record<string, unknown> | undefined;
+  if (!codeRule || !docRule) {
+    throw new Error('SEC-5 fail-closed: policy contentClassification must declare code-content and project-documentation rules');
+  }
+
+  const classification: PathClassificationRules = {
+    sourceExtensions: requireStringArray(codeRule, 'sourceExtensions', 'contentClassification.code-content'),
+    governanceTextPaths: new Set(
+      requireStringArray(contentClassification, 'governanceTextPaths', 'contentClassification', true),
+    ),
+    rootStems: new Set(requireStringArray(docRule, 'rootStems', 'contentClassification.project-documentation')),
+    documentSuffixes: requireStringArray(docRule, 'documentSuffixes', 'contentClassification.project-documentation'),
+    docTreeRoots: new Set(requireStringArray(docRule, 'docTreeRoots', 'contentClassification.project-documentation')),
+    docTreeExtensions: requireStringArray(docRule, 'docTreeExtensions', 'contentClassification.project-documentation'),
+    docExcludedTokens: new Set(requireStringArray(docRule, 'docExcludedTokens', 'contentClassification.project-documentation')),
+    docTokenSeparators: requireString(docRule, 'docTokenSeparators', 'contentClassification.project-documentation'),
+    docTxtExcludedNames: new Set(requireStringArray(docRule, 'docTxtExcludedNames', 'contentClassification.project-documentation', true)),
+    docTxtExcludedPrefixes: requireStringArray(docRule, 'docTxtExcludedPrefixes', 'contentClassification.project-documentation', true),
+    licenseTreeRoots: new Set(requireStringArray(docRule, 'licenseTreeRoots', 'contentClassification.project-documentation')),
+    licenseTreeSuffixes: requireStringArray(docRule, 'licenseTreeSuffixes', 'contentClassification.project-documentation'),
+  };
 
   return {
     policyPath: targetPath,
     policyId,
     policyVersion,
     detectors,
+    deniedPathRules,
+    redactedClasses,
     wholeArtifactDetectors,
     wholeArtifactLinePattern,
     wholeArtifactFragments,
-    guardLines,
+    guardLines: guardLinesRaw,
+    classification,
   };
 }
 
+function foldAsciiLower(s: string): string {
+  return s.replace(/[A-Z]/gu, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
+}
+
+function splitTokens(name: string, seps: string): string[] {
+  const sepSet = new Set(seps.split(''));
+  const words: string[] = [];
+  let cur = '';
+  for (const ch of name) {
+    if (sepSet.has(ch)) {
+      if (cur.length > 0) words.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.length > 0) words.push(cur);
+  return words;
+}
+
+/** Classifies a repository-relative path into the policy's closed RFC5-14 content classes. */
+export function classifyPathForRedaction(relPath: string, policy: LoadedScreeningPolicy): ContentClass {
+  if (relPath.length === 0 || relPath.startsWith('/') || relPath.endsWith('/') || relPath.includes('\\')) {
+    return 'indeterminate';
+  }
+  const segs = relPath.split('/');
+  if (segs.some((s) => s.length === 0 || s === '.' || s === '..')) {
+    return 'indeterminate';
+  }
+  const rules = policy.classification;
+  const finalSeg = segs[segs.length - 1]!;
+  const foldedSegs = segs.map(foldAsciiLower);
+  const foldedFinal = foldedSegs[foldedSegs.length - 1]!;
+
+  const isCode = rules.sourceExtensions.some((ext) => finalSeg.endsWith(ext) && finalSeg.length > ext.length);
+  const isGov = segs.length === 1 && rules.governanceTextPaths.has(foldedFinal);
+
+  let isDoc = false;
+  if (segs.length === 1) {
+    let stem = foldedFinal;
+    if (/^[0-9]{2}-/u.test(stem)) stem = stem.slice(3);
+    for (const suf of rules.documentSuffixes) {
+      if (suf === '' ? rules.rootStems.has(stem) : stem.endsWith(suf) && rules.rootStems.has(stem.slice(0, -suf.length))) {
+        isDoc = true;
+        break;
+      }
+    }
+  } else if (rules.docTreeRoots.has(foldedSegs[0]!)) {
+    const ext = rules.docTreeExtensions.find((e) => foldedFinal.endsWith(e) && foldedFinal.length > e.length);
+    if (ext !== undefined) {
+      const txtExcluded =
+        ext === '.txt'
+        && (rules.docTxtExcludedNames.has(foldedFinal)
+          || rules.docTxtExcludedPrefixes.some((p) => foldedFinal.startsWith(p)));
+      if (!txtExcluded) {
+        const stem = foldedFinal.slice(0, -ext.length);
+        const dirsAfterRoot = foldedSegs.slice(1, -1);
+        const hasExcluded =
+          dirsAfterRoot.some((d) => splitTokens(d, rules.docTokenSeparators).some((w) => rules.docExcludedTokens.has(w)))
+          || splitTokens(stem, rules.docTokenSeparators).some((w) => rules.docExcludedTokens.has(w));
+        if (!hasExcluded) isDoc = true;
+      }
+    }
+  } else if (segs.length === 2 && rules.licenseTreeRoots.has(foldedSegs[0]!)) {
+    const ext = rules.licenseTreeSuffixes.find((e) => foldedFinal.endsWith(e) && foldedFinal.length > e.length);
+    if (ext !== undefined) {
+      const stem = foldedFinal.slice(0, -ext.length);
+      const hasExcluded = splitTokens(stem, rules.docTokenSeparators).some((w) => rules.docExcludedTokens.has(w));
+      if (!hasExcluded) isDoc = true;
+    }
+  }
+
+  const matches = [
+    ...(isCode ? (['code-content'] as const) : []),
+    ...(isDoc ? (['project-documentation'] as const) : []),
+    ...(isGov ? (['governance-text'] as const) : []),
+  ];
+  if (matches.length !== 1) return 'indeterminate';
+  return matches[0]!;
+}
+
 export type ScreenedFileOutcome =
-  | { readonly outcome: 'clean'; readonly file: PinnedSourceFile }
-  | { readonly outcome: 'redacted-span'; readonly detectors: readonly string[]; readonly file: PinnedSourceFile }
+  | { readonly outcome: 'clean'; readonly contentClass: ContentClass; readonly file: PinnedSourceFile }
+  | { readonly outcome: 'redacted-span'; readonly contentClass: ContentClass; readonly detectors: readonly string[]; readonly file: PinnedSourceFile }
   | {
       readonly outcome: 'withheld';
+      readonly contentClass?: ContentClass;
       readonly reason: 'denied-path' | 'contains-nul' | 'not-utf-8' | 'secret-matched' | 'secret-matched-rescreen';
       readonly detail?: string;
       readonly detectors?: readonly string[];
@@ -207,7 +381,7 @@ function lineForOffset(starts: readonly number[], offset: number): number {
     if (starts[mid]! <= offset) lo = mid;
     else hi = mid - 1;
   }
-  return lo + 1; // 1-based line number
+  return lo + 1;
 }
 
 function detectAll(policy: LoadedScreeningPolicy, text: string): { readonly detectors: string[]; readonly forceWhole: boolean } {
@@ -238,31 +412,31 @@ function detectAll(policy: LoadedScreeningPolicy, text: string): { readonly dete
   return { detectors: matched, forceWhole };
 }
 
-/** Screens a pinned file's exact Git blob bytes under SEC-5. */
+/** Screens a pinned file's exact Git blob bytes under SEC-5 (span redaction on eligible classes only). */
 export function screenPinnedFile(
   relPath: string,
   rawBytes: Uint8Array,
   policy: LoadedScreeningPolicy,
 ): ScreenedFileOutcome {
-  const denied = deniedPathReason(relPath, PWB_DENIED_PATH_RULES);
+  const denied = deniedPathReason(relPath, policy.deniedPathRules);
   if (denied !== undefined) {
     return { outcome: 'withheld', reason: 'denied-path', detail: denied };
   }
+  const contentClass = classifyPathForRedaction(relPath, policy);
   const digest = sha256(rawBytes);
   if (rawBytes.includes(0)) {
-    return { outcome: 'withheld', reason: 'contains-nul', sha256: digest };
+    return { outcome: 'withheld', contentClass, reason: 'contains-nul', sha256: digest };
   }
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(rawBytes);
   } catch {
-    return { outcome: 'withheld', reason: 'not-utf-8', sha256: digest };
+    return { outcome: 'withheld', contentClass, reason: 'not-utf-8', sha256: digest };
   }
 
-  // Screen the path itself first too.
   const pathHit = detectAll(policy, relPath);
   if (pathHit.detectors.length > 0) {
-    return { outcome: 'withheld', reason: 'secret-matched', detectors: pathHit.detectors, sha256: digest };
+    return { outcome: 'withheld', contentClass, reason: 'secret-matched', detectors: pathHit.detectors, sha256: digest };
   }
 
   const { lines, starts } = splitLinesWithOffsets(text);
@@ -270,6 +444,7 @@ export function screenPinnedFile(
   if (bodyHit.detectors.length === 0) {
     return {
       outcome: 'clean',
+      contentClass,
       file: {
         sha256: digest,
         lineCount: lines.length,
@@ -279,18 +454,18 @@ export function screenPinnedFile(
     };
   }
 
-  if (bodyHit.forceWhole) {
-    return { outcome: 'withheld', reason: 'secret-matched', detectors: bodyHit.detectors, sha256: digest };
+  // Span redaction applies ONLY to policy.redactedClasses (code-content and project-documentation).
+  // governance-text, indeterminate files, and whole-artifact detectors are withheld whole (fail closed).
+  if (bodyHit.forceWhole || !policy.redactedClasses.has(contentClass)) {
+    return { outcome: 'withheld', contentClass, reason: 'secret-matched', detectors: bodyHit.detectors, sha256: digest };
   }
 
-  // Span-redaction eligible: locate every touched line + guardLines before/after.
   const withheldLineSet = new Set<number>();
   for (const d of policy.detectors) {
     if (!bodyHit.detectors.includes(d.id)) continue;
     const spans = d.findMatchOffsets(text);
     if (spans.length === 0) {
-      // Fail closed if a match cannot be placed on lines.
-      return { outcome: 'withheld', reason: 'secret-matched', detectors: bodyHit.detectors, sha256: digest };
+      return { outcome: 'withheld', contentClass, reason: 'secret-matched', detectors: bodyHit.detectors, sha256: digest };
     }
     for (const span of spans) {
       const firstLine = lineForOffset(starts, span.start);
@@ -302,12 +477,12 @@ export function screenPinnedFile(
   }
 
   const redactedLines = [...withheldLineSet].sort((a, b) => a - b);
-  // Re-screen retained text with redacted lines replaced by empty lines.
   const rescreenText = lines.map((line, i) => (withheldLineSet.has(i + 1) ? '' : line)).join('\n');
   const rescreenHit = detectAll(policy, rescreenText);
   if (rescreenHit.detectors.length > 0) {
     return {
       outcome: 'withheld',
+      contentClass,
       reason: 'secret-matched-rescreen',
       detectors: rescreenHit.detectors,
       sha256: digest,
@@ -317,6 +492,7 @@ export function screenPinnedFile(
   const retainedLines = lines.map((line, i) => (withheldLineSet.has(i + 1) ? REDACTED_LINE_MARKER : line));
   return {
     outcome: 'redacted-span',
+    contentClass,
     detectors: bodyHit.detectors,
     file: {
       sha256: digest,

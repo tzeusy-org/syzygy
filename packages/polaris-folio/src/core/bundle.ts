@@ -15,7 +15,13 @@ import {
 import { escapeHtml } from './highlight.js';
 import { layoutDiagram, layoutModuleMap } from './layout.js';
 import { renderFolioCss, renderFolioHtml, renderFolioJs } from './reader.js';
-import { validateEdition, type ValidateEditionOptions } from './validate.js';
+import {
+  isSafeAtlasSlug,
+  isSafeRelativeHref,
+  screenValueTree,
+  validateEdition,
+  type ValidateEditionOptions,
+} from './validate.js';
 
 export interface FolioBundleFiles {
   readonly 'index.html': string;
@@ -82,7 +88,7 @@ function layoutEdition(
   disclosure: DisclosureRecord,
   collectionHref?: string,
 ): PolarisFolioEdition {
-  const sortedSources: Record<string, PinnedSourceFile> = {};
+  const sortedSources: Record<string, PinnedSourceFile> = Object.create(null);
   for (const key of Object.keys(sources).sort()) {
     sortedSources[key] = sources[key]!;
   }
@@ -125,7 +131,31 @@ export function bundleFolio(
     return { ok: false, diagnostics: validation.diagnostics };
   }
 
+  if (options.collectionHref !== undefined && !isSafeRelativeHref(options.collectionHref)) {
+    return {
+      ok: false,
+      diagnostics: [
+        {
+          code: 'schema-invalid',
+          path: '$.options.collectionHref',
+          message: 'collectionHref must be a safe relative path without a URI scheme',
+        },
+      ],
+    };
+  }
+
   const disclosure = options.disclosure ?? DEFAULT_DISCLOSURE;
+  if (options.screenText !== undefined) {
+    const optionScreen = screenValueTree(
+      { collectionHref: options.collectionHref, disclosure },
+      '$.options',
+      options.screenText,
+    );
+    if (optionScreen.diagnostics.length > 0) {
+      return { ok: false, diagnostics: optionScreen.diagnostics };
+    }
+  }
+
   const edition = layoutEdition(validation.edition, sources, disclosure, options.collectionHref);
 
   const indexHtml = renderFolioHtml(`${edition.subject.name} · Polaris`);
@@ -200,6 +230,9 @@ export function bundleAtlas(options: BundleAtlasOptions): string {
 
   const rows = options.entries
     .map((item) => {
+      if (!isSafeAtlasSlug(item.slug)) {
+        throw new Error(`Unsafe atlas entry slug: ${JSON.stringify(item.slug)}`);
+      }
       const safeSlug = encodeURIComponent(item.slug);
       const tagPart = item.tag !== undefined && item.tag.length > 0 ? `${item.tag} · ` : '';
       const meta = `${tagPart}${item.commit.slice(0, 7)} · ${item.language} · ${item.scenes} scenes · ${item.anchors} verified anchors`;

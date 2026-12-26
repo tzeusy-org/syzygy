@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FOLIO_EDITION_VERSION, type PolarisFolioEditionInput } from '../core/edition.js';
 import { runCli } from './cli.js';
-import { REDACTED_LINE_MARKER } from './screen.js';
+import { validateGitRev } from './git-pin.js';
+import { loadScreeningPolicy, REDACTED_LINE_MARKER, screenPinnedFile } from './screen.js';
 
 const tempDirs: string[] = [];
 
@@ -318,5 +319,62 @@ describe('polaris CLI end-to-end integration (PFOL-REQ-003, PFOL-REQ-007, PFOL-R
     expect(await runCli(['benchmark'], benchCap.io)).toBe(0);
     expect(benchCap.out.join('\n')).toContain('Overall verdict:** PASS');
     expect(benchCap.out.join('\n')).toContain('5/5');
+  });
+
+  it('enforces SEC-5 fail-closed policy loading, non-eligible class withholding, SEC-3 git rev guard, SEC-4 outDir guard, and non-destructive writes (F3, F4, F5, F6, N3)', async () => {
+    const { repoDir, commit } = createTempGitSubject();
+    const workDir = makeTempDir('polaris-harden-');
+
+    // F3: Malformed policy JSON `{}` must fail closed instead of falling back
+    const badPolicyPath = join(workDir, 'bad-policy.json');
+    writeFileSync(badPolicyPath, '{}', 'utf8');
+    expect(() => loadScreeningPolicy(badPolicyPath)).toThrow(/SEC-5 fail-closed/u);
+
+    // F3: Non-eligible classes (governance-text SECURITY.md, indeterminate settings.yaml) must be withheld WHOLE on credential-assignment match
+    const realPolicy = loadScreeningPolicy();
+    const credBody = new TextEncoder().encode(`password = "${SYNTHETIC_ASSIGNMENT_SECRET}"\n`);
+    expect(screenPinnedFile('SECURITY.md', credBody, realPolicy).outcome).toBe('withheld');
+    expect(screenPinnedFile('config/settings.yaml', credBody, realPolicy).outcome).toBe('withheld');
+    expect(screenPinnedFile('src/config.py', credBody, realPolicy).outcome).toBe('redacted-span');
+
+    // F4: git fetch option injection via --commit=--upload-pack=... must be refused
+    expect(() => validateGitRev('--upload-pack=echo')).toThrow(/Invalid or unsafe git revision/u);
+    const injCap = captureIo();
+    expect(await runCli([repoDir, '--commit=--upload-pack=echo'], injCap.io)).toBe(1);
+    expect(injCap.err.join('\n')).toContain('Invalid or unsafe git revision');
+
+    // F5: stand-in attempt 1 containing a secret aborts immediately (attempts === 1) with D11 disclosure
+    const standInSec = join(workDir, 'standin-sec');
+    mkdirSync(standInSec, { recursive: true });
+    const secretEd = makeEditionForCommit(commit);
+    (secretEd.scenes[0]!.prose as string[])[0] = `Leaked ${SYNTHETIC_AWS_TOKEN}`;
+    writeFileSync(join(standInSec, 'attempt-1.json'), JSON.stringify(secretEd), 'utf8');
+    writeFileSync(join(standInSec, 'repair.json'), JSON.stringify(makeEditionForCommit(commit)), 'utf8');
+    const secCap = captureIo();
+    expect(await runCli([repoDir, '--stand-in', standInSec, '--out', join(workDir, 'out-sec')], secCap.io)).toBe(1);
+    const secErr = JSON.parse(secCap.err.join('\n'));
+    expect(secErr.attempts).toBe(1);
+    expect(secErr.disclosure.authorReadUnscreenedTrackedFiles).toBe(true);
+    expect(secCap.err.join('\n')).not.toContain(SYNTHETIC_AWS_TOKEN);
+
+    // F6: --out inside local target repository must be refused (SEC-4); unrelated files in valid --out are preserved
+    const edPath = join(workDir, 'ok.json');
+    writeFileSync(edPath, JSON.stringify(makeEditionForCommit(commit)), 'utf8');
+    const inRepoCap = captureIo();
+    expect(await runCli(['build', edPath, '--repo', repoDir, '--out', join(repoDir, '.polaris-out')], inRepoCap.io)).toBe(1);
+    expect(inRepoCap.err.join('\n')).toContain('SEC-4 refusal');
+
+    const sharedOut = join(workDir, 'shared-out');
+    mkdirSync(sharedOut, { recursive: true });
+    writeFileSync(join(sharedOut, 'keep-me.txt'), 'untouched', 'utf8');
+    const keepCap = captureIo();
+    expect(await runCli(['build', edPath, '--repo', repoDir, '--out', sharedOut], keepCap.io)).toBe(0);
+    expect(readFileSync(join(sharedOut, 'keep-me.txt'), 'utf8')).toBe('untouched');
+
+    // N3: Unknown flags and invalid ports fail closed
+    const typoCap = captureIo();
+    expect(await runCli(['--typo-flag', repoDir], typoCap.io)).toBe(2);
+    const portCap = captureIo();
+    expect(await runCli([repoDir, '--serve', '--port', 'not-a-port'], portCap.io)).toBe(1);
   });
 });

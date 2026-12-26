@@ -1,5 +1,6 @@
 // Bounded authoring & 1-turn mechanical repair loop (PFOL-REQ-007).
-// Supports: --edition <json>, --stand-in <dir> (offline deterministic tests), and live Claude Code CLI.
+// Enforces SEC-3 (read-only tools, disabled repo settings/hooks/MCP), SEC-5 (screens prompts before egress,
+// aborts immediately without repair if secret-detected occurs), and D11 disclosure on both success and failure.
 import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -87,7 +88,7 @@ Hard rules:
 1. Return ONLY one valid JSON object matching version: 1 above (no prose outside JSON).
 2. OMIT all pixel coordinates (x, y, w, h, viewBox) on every flow/tree/state/map diagram — auto-layout computes overlap-free geometry.
 3. Inspect the actual files in the working directory before citing line numbers! Every { "file", "lines": [start, end] } anchor and "file:start-end" ref MUST be 1-based inclusive within the file's real line count, and every "quote" MUST appear verbatim (modulo whitespace) inside those lines.
-4. Note groups[*].start is strictly ascending in 0..scenes.length (view 0 is Prelude, views 1..N are scenes[0..N-1]). Every scene.group MUST match a group.id.
+4. Note groups[0].start MUST be 0 (Prelude), and subsequent starts strictly ascending in 1..scenes.length. Every scene.group MUST match a group.id.
 5. Verify executable code (not comments) on multi-decision gates and attach "predicateTrace" where helpful.
 6. Record genuinely unverified aspects in "unknowns" instead of guessing. Never include secrets or credentials in any string.
 7. Produce 2-3 prelude beats, 5-6 scenes (with final scene having "isCheckScene": true), 2-3 self-checks (each with exactly 1 choice having "correct": true).
@@ -107,17 +108,30 @@ ${previousJson}
 `;
 }
 
-/** Extracts a JSON object from raw model output (tolerates optional fenced ```json blocks). */
+/** Extracts a JSON object from raw model output (tries direct JSON.parse first so triple backticks inside JSON strings succeed). */
 export function extractJsonObject(raw: string): unknown {
   const trimmed = raw.trim();
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/u.exec(trimmed);
-  const candidate = fenced !== null ? fenced[1]!.trim() : trimmed;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+      return parsed;
+    }
+  } catch {
+    // Fall through to fence/brace extraction.
+  }
+
+  const fenceMatch = /^```(?:json)?\s*([\s\S]*?)\s*```$/u.exec(trimmed);
+  const candidate = fenceMatch !== null ? fenceMatch[1]!.trim() : trimmed;
   const firstBrace = candidate.indexOf('{');
   const lastBrace = candidate.lastIndexOf('}');
   if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
     throw new Error('Author output did not contain a JSON object');
   }
-  return JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
+  const parsed: unknown = JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('Author output root must be a JSON object');
+  }
+  return parsed;
 }
 
 export interface AuthorSessionOptions {
@@ -141,11 +155,13 @@ export type AuthorSessionResult =
       readonly attempts: number;
       readonly bundle: Extract<BundleFolioResult, { readonly ok: true }>;
       readonly snapshot: PinnedSourceSnapshot;
+      readonly disclosure: DisclosureRecord;
     }
   | {
       readonly ok: false;
       readonly attempts: number;
       readonly diagnostics: readonly ValidationDiagnostic[];
+      readonly disclosure: DisclosureRecord;
     };
 
 async function invokeClaudeOnce(
@@ -154,17 +170,53 @@ async function invokeClaudeOnce(
   cwd: string,
   timeoutMs: number,
   maxTurns: number,
-): Promise<string> {
+  policy: LoadedScreeningPolicy,
+): Promise<{ readonly ok: true; readonly stdout: string } | { readonly ok: false; readonly diagnostics: readonly ValidationDiagnostic[] }> {
+  // SEC-2/SEC-5: screen every prompt Syzygy constructs before egress to the model provider.
+  const screener = createEditionTextScreener(policy);
+  const promptHit = screener('$.prompt', prompt);
+  if (promptHit.matched) {
+    return {
+      ok: false,
+      diagnostics: [
+        {
+          code: 'secret-detected',
+          path: '$.prompt',
+          message: `Prompt matched SEC-5 secret detector(s) before egress: ${promptHit.detectors.join(', ')}`,
+        },
+      ],
+    };
+  }
+
+  // SEC-3 hardening: read-only built-in tools only, no project settings/hooks/MCP/slash commands/session persistence.
   const { stdout } = await execFileAsync(
     claudeBin,
-    ['-p', prompt, '--output-format', 'text', '--tools', 'Read,Glob,Grep', '--max-turns', String(maxTurns)],
+    [
+      '-p',
+      prompt,
+      '--output-format',
+      'text',
+      '--tools',
+      'Read,Glob,Grep',
+      '--setting-sources',
+      '',
+      '--strict-mcp-config',
+      '--disable-slash-commands',
+      '--no-session-persistence',
+      '--max-turns',
+      String(maxTurns),
+    ],
     {
       cwd,
       timeout: timeoutMs,
       maxBuffer: 16 * 1024 * 1024,
+      env: {
+        ...process.env,
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      },
     },
   );
-  return stdout;
+  return { ok: true, stdout };
 }
 
 async function bundleCandidate(
@@ -175,7 +227,7 @@ async function bundleCandidate(
   policy: LoadedScreeningPolicy,
   disclosureBase: Omit<DisclosureRecord, 'withheldFiles' | 'redactedSpanFiles'>,
   collectionHref?: string,
-): Promise<{ readonly bundle: BundleFolioResult; readonly snapshot: PinnedSourceSnapshot }> {
+): Promise<{ readonly bundle: BundleFolioResult; readonly snapshot: PinnedSourceSnapshot; readonly disclosure: DisclosureRecord }> {
   const referenced = collectReferencedPaths(candidate);
   const snapshot = await readPinnedSources(repoDir, commit, policy, {
     onlyPaths: referenced,
@@ -191,13 +243,18 @@ async function bundleCandidate(
     disclosure,
     ...(collectionHref !== undefined ? { collectionHref } : {}),
   });
-  return { bundle, snapshot };
+  return { bundle, snapshot, disclosure };
 }
 
 /** Runs supplied edition, stand-in author, or bounded Claude Code authoring with at most 1 repair turn. */
 export async function runAuthorSession(options: AuthorSessionOptions): Promise<AuthorSessionResult> {
   // Mode 1: Direct supplied edition.json (no external author session).
   if (options.editionPath !== undefined) {
+    const baseDisc = {
+      authorReadUnscreenedTrackedFiles: false,
+      provider: null,
+      statement: 'Bundled directly from supplied edition.json against SEC-5 screened pinned Git objects.',
+    };
     let rawObj: unknown;
     try {
       rawObj = JSON.parse(readFileSync(options.editionPath, 'utf8'));
@@ -212,43 +269,53 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
             message: `Cannot parse edition JSON ${options.editionPath}: ${err instanceof Error ? err.message : String(err)}`,
           },
         ],
+        disclosure: { ...baseDisc, withheldFiles: 0, redactedSpanFiles: 0 },
       };
     }
-    const { bundle, snapshot } = await bundleCandidate(
+    const { bundle, snapshot, disclosure } = await bundleCandidate(
       rawObj,
       options.repoDir,
       options.commit,
       options.tag,
       options.policy,
-      {
-        authorReadUnscreenedTrackedFiles: false,
-        provider: null,
-        statement: 'Bundled directly from supplied edition.json against SEC-5 screened pinned Git objects.',
-      },
+      baseDisc,
       options.collectionHref,
     );
-    if (bundle.ok) return { ok: true, attempts: 1, bundle, snapshot };
-    return { ok: false, attempts: 1, diagnostics: bundle.diagnostics };
+    if (bundle.ok) return { ok: true, attempts: 1, bundle, snapshot, disclosure };
+    return { ok: false, attempts: 1, diagnostics: bundle.diagnostics, disclosure };
   }
 
   // Mode 2: Deterministic stand-in directory (attempt-1.json + optional repair.json / attempt-2.json).
   if (options.standInDir !== undefined) {
-    const firstPath = join(options.standInDir, 'attempt-1.json');
-    if (!existsSync(firstPath)) {
-      return {
-        ok: false,
-        attempts: 1,
-        diagnostics: [{ code: 'schema-invalid', path: '$', message: `Stand-in missing ${firstPath}` }],
-      };
-    }
     const disclosureBase = {
       authorReadUnscreenedTrackedFiles: true,
       provider: 'stand-in',
       statement:
         'Authoring stand-in read tracked repository files directly (disclosed under D11 / OWNER-RULING-SYZYGY-SKILL-TRACKED-READS-2026-12-25); every emitted source file and authored string was screened fail-closed under SEC-5 before bundling.',
     };
-    const raw1 = readFileSync(firstPath, 'utf8');
-    const obj1 = JSON.parse(raw1);
+    const zeroDisc: DisclosureRecord = { ...disclosureBase, withheldFiles: 0, redactedSpanFiles: 0 };
+    const firstPath = join(options.standInDir, 'attempt-1.json');
+    if (!existsSync(firstPath)) {
+      return {
+        ok: false,
+        attempts: 1,
+        diagnostics: [{ code: 'schema-invalid', path: '$', message: `Stand-in missing ${firstPath}` }],
+        disclosure: zeroDisc,
+      };
+    }
+    let raw1: string;
+    let obj1: unknown;
+    try {
+      raw1 = readFileSync(firstPath, 'utf8');
+      obj1 = JSON.parse(raw1);
+    } catch (err) {
+      return {
+        ok: false,
+        attempts: 1,
+        diagnostics: [{ code: 'schema-invalid', path: '$', message: `Stand-in attempt-1 invalid JSON: ${err instanceof Error ? err.message : String(err)}` }],
+        disclosure: zeroDisc,
+      };
+    }
     const res1 = await bundleCandidate(
       obj1,
       options.repoDir,
@@ -259,19 +326,31 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
       options.collectionHref,
     );
     if (res1.bundle.ok) {
-      return { ok: true, attempts: 1, bundle: res1.bundle, snapshot: res1.snapshot };
+      return { ok: true, attempts: 1, bundle: res1.bundle, snapshot: res1.snapshot, disclosure: res1.disclosure };
+    }
+    // SEC-5: never re-send a secret-flagged draft to a repair turn.
+    if (res1.bundle.diagnostics.some((d) => d.code === 'secret-detected')) {
+      return { ok: false, attempts: 1, diagnostics: res1.bundle.diagnostics, disclosure: res1.disclosure };
     }
 
-    // Max 1 mechanical repair turn.
     const repairPath = existsSync(join(options.standInDir, 'repair.json'))
       ? join(options.standInDir, 'repair.json')
       : join(options.standInDir, 'attempt-2.json');
     if (!existsSync(repairPath)) {
-      return { ok: false, attempts: 1, diagnostics: res1.bundle.diagnostics };
+      return { ok: false, attempts: 1, diagnostics: res1.bundle.diagnostics, disclosure: res1.disclosure };
     }
-    // Verify repair prompt constructs cleanly with structured diagnostics.
     void buildRepairPrompt(raw1, res1.bundle.diagnostics);
-    const obj2 = JSON.parse(readFileSync(repairPath, 'utf8'));
+    let obj2: unknown;
+    try {
+      obj2 = JSON.parse(readFileSync(repairPath, 'utf8'));
+    } catch (err) {
+      return {
+        ok: false,
+        attempts: 2,
+        diagnostics: [{ code: 'schema-invalid', path: '$', message: `Stand-in repair invalid JSON: ${err instanceof Error ? err.message : String(err)}` }],
+        disclosure: res1.disclosure,
+      };
+    }
     const res2 = await bundleCandidate(
       obj2,
       options.repoDir,
@@ -282,9 +361,9 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
       options.collectionHref,
     );
     if (res2.bundle.ok) {
-      return { ok: true, attempts: 2, bundle: res2.bundle, snapshot: res2.snapshot };
+      return { ok: true, attempts: 2, bundle: res2.bundle, snapshot: res2.snapshot, disclosure: res2.disclosure };
     }
-    return { ok: false, attempts: 2, diagnostics: res2.bundle.diagnostics };
+    return { ok: false, attempts: 2, diagnostics: res2.bundle.diagnostics, disclosure: res2.disclosure };
   }
 
   // Mode 3: Live bounded Claude Code CLI authoring over a read-only materialized snapshot.
@@ -298,6 +377,7 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
     statement:
       'Author session read tracked files from a pinned read-only snapshot directly (disclosed under D11 / OWNER-RULING-SYZYGY-SKILL-TRACKED-READS-2026-12-25); every emitted source file and authored string was screened fail-closed under SEC-5 before bundling.',
   };
+  const zeroDisc: DisclosureRecord = { ...disclosureBase, withheldFiles: 0, redactedSpanFiles: 0 };
 
   try {
     const blobs = await listTrackedBlobs(options.repoDir, options.commit);
@@ -310,7 +390,12 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
       ...(options.journey !== undefined ? { journey: options.journey } : {}),
     });
 
-    const out1 = await invokeClaudeOnce(claudeBin, prompt1, snapDir, timeoutMs, maxTurns);
+    const call1 = await invokeClaudeOnce(claudeBin, prompt1, snapDir, timeoutMs, maxTurns, options.policy);
+    if (!call1.ok) {
+      return { ok: false, attempts: 1, diagnostics: call1.diagnostics, disclosure: zeroDisc };
+    }
+    const out1 = call1.stdout;
+
     let obj1: unknown;
     try {
       obj1 = extractJsonObject(out1);
@@ -318,8 +403,22 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
       const diag: ValidationDiagnostic[] = [
         { code: 'schema-invalid', path: '$', message: err instanceof Error ? err.message : String(err) },
       ];
-      const out2 = await invokeClaudeOnce(claudeBin, buildRepairPrompt(out1, diag), snapDir, timeoutMs, 4);
-      const obj2 = extractJsonObject(out2);
+      // invokeClaudeOnce screens prompt2 (which contains out1) fail-closed before egress.
+      const call2 = await invokeClaudeOnce(claudeBin, buildRepairPrompt(out1, diag), snapDir, timeoutMs, 4, options.policy);
+      if (!call2.ok) {
+        return { ok: false, attempts: 2, diagnostics: call2.diagnostics, disclosure: zeroDisc };
+      }
+      let obj2: unknown;
+      try {
+        obj2 = extractJsonObject(call2.stdout);
+      } catch (err2) {
+        return {
+          ok: false,
+          attempts: 2,
+          diagnostics: [{ code: 'schema-invalid', path: '$', message: err2 instanceof Error ? err2.message : String(err2) }],
+          disclosure: zeroDisc,
+        };
+      }
       const res2 = await bundleCandidate(
         obj2,
         options.repoDir,
@@ -329,8 +428,8 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
         disclosureBase,
         options.collectionHref,
       );
-      if (res2.bundle.ok) return { ok: true, attempts: 2, bundle: res2.bundle, snapshot: res2.snapshot };
-      return { ok: false, attempts: 2, diagnostics: res2.bundle.diagnostics };
+      if (res2.bundle.ok) return { ok: true, attempts: 2, bundle: res2.bundle, snapshot: res2.snapshot, disclosure: res2.disclosure };
+      return { ok: false, attempts: 2, diagnostics: res2.bundle.diagnostics, disclosure: res2.disclosure };
     }
 
     const res1 = await bundleCandidate(
@@ -342,12 +441,31 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
       disclosureBase,
       options.collectionHref,
     );
-    if (res1.bundle.ok) return { ok: true, attempts: 1, bundle: res1.bundle, snapshot: res1.snapshot };
+    if (res1.bundle.ok) {
+      return { ok: true, attempts: 1, bundle: res1.bundle, snapshot: res1.snapshot, disclosure: res1.disclosure };
+    }
 
-    // Bounded single mechanical repair pass.
+    // SEC-5: abort immediately if attempt 1 matched any secret detector — never re-transmit secret-bearing text.
+    if (res1.bundle.diagnostics.some((d) => d.code === 'secret-detected')) {
+      return { ok: false, attempts: 1, diagnostics: res1.bundle.diagnostics, disclosure: res1.disclosure };
+    }
+
     const prompt2 = buildRepairPrompt(JSON.stringify(obj1, null, 2), res1.bundle.diagnostics);
-    const out2 = await invokeClaudeOnce(claudeBin, prompt2, snapDir, timeoutMs, 4);
-    const obj2 = extractJsonObject(out2);
+    const call2 = await invokeClaudeOnce(claudeBin, prompt2, snapDir, timeoutMs, 4, options.policy);
+    if (!call2.ok) {
+      return { ok: false, attempts: 2, diagnostics: call2.diagnostics, disclosure: res1.disclosure };
+    }
+    let obj2: unknown;
+    try {
+      obj2 = extractJsonObject(call2.stdout);
+    } catch (err2) {
+      return {
+        ok: false,
+        attempts: 2,
+        diagnostics: [{ code: 'schema-invalid', path: '$', message: err2 instanceof Error ? err2.message : String(err2) }],
+        disclosure: res1.disclosure,
+      };
+    }
     const res2 = await bundleCandidate(
       obj2,
       options.repoDir,
@@ -357,8 +475,8 @@ export async function runAuthorSession(options: AuthorSessionOptions): Promise<A
       disclosureBase,
       options.collectionHref,
     );
-    if (res2.bundle.ok) return { ok: true, attempts: 2, bundle: res2.bundle, snapshot: res2.snapshot };
-    return { ok: false, attempts: 2, diagnostics: res2.bundle.diagnostics };
+    if (res2.bundle.ok) return { ok: true, attempts: 2, bundle: res2.bundle, snapshot: res2.snapshot, disclosure: res2.disclosure };
+    return { ok: false, attempts: 2, diagnostics: res2.bundle.diagnostics, disclosure: res2.disclosure };
   } finally {
     rmSync(snapDir, { recursive: true, force: true });
   }

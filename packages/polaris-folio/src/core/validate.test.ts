@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { parseSourceRef, quoteMatchesLines, validateEdition } from './validate.js';
+import {
+  isSafeAtlasSlug,
+  isSafeRelativeHref,
+  parseSourceRef,
+  quoteMatchesLines,
+  validateAtlasInput,
+  validateEdition,
+} from './validate.js';
 import {
   makeSampleSources,
   makeValidEdition,
@@ -108,5 +115,93 @@ describe('edition validator (PFOL-REQ-001, PFOL-REQ-002, PFOL-REQ-003)', () => {
     expect(parseSourceRef('pkg/a.go:0')).toBeNull();
     expect(quoteMatchesLines('if self.can_start_now(): […] return "queued"', ['  if   self.can_start_now():', '    self.running += 1', '  return "queued"'])).toBe(true);
     expect(quoteMatchesLines('[…]', ['anything'])).toBe(false);
+  });
+
+  it('refuses XSS payloads in node.tone, edge.curve, and collectionHref (F1)', () => {
+    const broken = structuredClone(makeValidEdition()) as unknown as Record<string, unknown>;
+    broken['collectionHref'] = 'javascript:alert(1)';
+    const scenes = broken['scenes'] as Record<string, unknown>[];
+    const diag = scenes[0]!['diagram'] as { nodes: Record<string, unknown>[]; edges: Record<string, unknown>[] };
+    diag.nodes[0]!['tone'] = '"><img src=x onerror=alert(1)>';
+    diag.edges[0]!['curve'] = '0"/><img src=x onerror=alert(2)>';
+
+    const res = validateEdition(broken, makeSampleSources(), { screenText: PASS_THROUGH_SCREENER });
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.diagnostics.some((d) => d.path === '$.collectionHref')).toBe(true);
+    expect(res.diagnostics.some((d) => d.path === '$.scenes[0].diagram.nodes[0].tone')).toBe(true);
+    expect(res.diagnostics.some((d) => d.path === '$.scenes[0].diagram.edges[0].curve')).toBe(true);
+    expect(isSafeRelativeHref('../index.html')).toBe(true);
+    expect(isSafeRelativeHref('javascript:alert(1)')).toBe(false);
+    expect(isSafeRelativeHref('//evil.example/x')).toBe(false);
+  });
+
+  it('screens object keys and short-circuits before diagnostics can echo secrets in refs/groups (F2)', () => {
+    const planted = 'AKIAIOSFODNN7EXAMPLE';
+
+    // Secret in object key (symbols + scenario.state)
+    const keyLeak = structuredClone(makeValidEdition()) as unknown as Record<string, unknown>;
+    (keyLeak['symbols'] as Record<string, unknown>)[planted] = {
+      kind: 'const',
+      summary: 'leaked key name',
+      ref: 'src/config.py:1',
+    };
+    const rKey = validateEdition(keyLeak, makeSampleSources(), { screenText: SYNTHETIC_SECRET_SCREENER });
+    expect(rKey.ok).toBe(false);
+    if (!rKey.ok) {
+      expect(rKey.diagnostics.some((d) => d.code === 'secret-detected')).toBe(true);
+      expect(JSON.stringify(rKey.diagnostics)).not.toContain(planted);
+    }
+
+    // Secret in invalid group & malformed ref must NOT be echoed in diagnostics
+    const fieldLeak = structuredClone(makeValidEdition());
+    (fieldLeak.scenes[0] as { group: string }).group = planted;
+    (fieldLeak.subject.facts as { label: string; value: string; ref: string }[])[0]!.ref = planted;
+    const rField = validateEdition(fieldLeak, makeSampleSources(), { screenText: SYNTHETIC_SECRET_SCREENER });
+    expect(rField.ok).toBe(false);
+    if (!rField.ok) {
+      expect(rField.diagnostics.every((d) => d.code === 'secret-detected')).toBe(true);
+      expect(JSON.stringify(rField.diagnostics)).not.toContain(planted);
+    }
+  });
+
+  it('rejects non-string sub, huge rank DoS, non-array callStack, and groups[0].start > 0 (F7, N4)', () => {
+    const broken = structuredClone(makeValidEdition()) as unknown as Record<string, unknown>;
+    const scenes = broken['scenes'] as Record<string, unknown>[];
+    scenes[0]!['callStack'] = 'not-an-array';
+    const diag = scenes[0]!['diagram'] as { nodes: Record<string, unknown>[] };
+    diag.nodes[0]!['sub'] = 12345;
+    diag.nodes[1]!['rank'] = 100_000_000;
+    ((broken['groups'] as Record<string, unknown>[])[0]!)['start'] = 1;
+
+    const res = validateEdition(broken, makeSampleSources(), { screenText: PASS_THROUGH_SCREENER });
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.diagnostics.some((d) => d.path === '$.scenes[0].callStack')).toBe(true);
+    expect(res.diagnostics.some((d) => d.path === '$.scenes[0].diagram.nodes[0].sub')).toBe(true);
+    expect(res.diagnostics.some((d) => d.path === '$.scenes[0].diagram.nodes[1].rank')).toBe(true);
+    expect(res.diagnostics.some((d) => d.path === '$.groups[0].start')).toBe(true);
+  });
+
+  it('validates and screens Atlas inputs against slug traversal and planted secrets (F2, N4)', () => {
+    expect(isSafeAtlasSlug('chi')).toBe(true);
+    expect(isSafeAtlasSlug('..')).toBe(false);
+    expect(isSafeAtlasSlug('../etc')).toBe(false);
+
+    const badSlug = validateAtlasInput(
+      [{ slug: '..', name: 'x', commit: 'abc', tagline: 't', scenes: 1, anchors: 1, language: 'go' }],
+      { screenText: SYNTHETIC_SECRET_SCREENER },
+    );
+    expect(badSlug.ok).toBe(false);
+
+    const secretTitle = validateAtlasInput([], {
+      title: 'Atlas AKIAIOSFODNN7EXAMPLE',
+      screenText: SYNTHETIC_SECRET_SCREENER,
+    });
+    expect(secretTitle.ok).toBe(false);
+    if (!secretTitle.ok) {
+      expect(secretTitle.diagnostics[0]?.code).toBe('secret-detected');
+      expect(JSON.stringify(secretTitle.diagnostics)).not.toContain('AKIAIOSFODNN7EXAMPLE');
+    }
   });
 });

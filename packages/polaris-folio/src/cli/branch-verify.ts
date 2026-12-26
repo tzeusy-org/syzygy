@@ -1,6 +1,7 @@
 // Two-decision branch verification engine (PFOL-REQ-009, syzygy-3c97).
-// Catches comment-vs-gate conflations (reading a misleading comment or non-gating helper as the decision gate),
-// verifies predicateTrace guard/action anchors, checks scenario branch distinctiveness, and preserves VIS-2 unknowns.
+// Catches comment-vs-gate conflations (single-line //, #, and multi-line /* ... */ comments,
+// as well as helper-definition anchors not actually called at actionAnchor), verifies predicateTrace
+// anchors, checks scenario branch distinctiveness, and enforces VIS-2 (0 traces -> unknown, never pass).
 import { sha256 } from '@syzygy/support';
 import {
   FOLIO_EDITION_VERSION,
@@ -30,40 +31,82 @@ export interface BranchVerificationReport {
   readonly defects: readonly BranchDefect[];
 }
 
-/** Strips single-line comments (# or //) and inline block comments so checks distinguish code from comments. */
+/** Strips single-line (// and #) and multi-line (/* ... *\/) comments while preserving string literals and JS #privateFields. */
 export function stripLineComments(lines: readonly string[]): string {
-  return lines
-    .map((raw) => {
-      let line = raw;
-      // Remove simple // and # comments outside quotes.
-      let inQuote: string | null = null;
-      for (let i = 0; i < line.length; i++) {
-        const ch = line[i]!;
-        if (inQuote !== null) {
-          if (ch === '\\') {
-            i += 1;
-            continue;
-          }
-          if (ch === inQuote) inQuote = null;
-          continue;
-        }
-        if (ch === '"' || ch === "'" || ch === '`') {
-          inQuote = ch;
-          continue;
-        }
-        if (ch === '#' && (i === 0 || /\s/u.test(line[i - 1]!))) {
-          // Preserve JS private fields like this.#foo while stripping Python/shell comments.
-          line = line.slice(0, i);
-          break;
-        }
-        if (ch === '/' && line[i + 1] === '/') {
-          line = line.slice(0, i);
-          break;
-        }
+  const src = lines.join('\n');
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  let inQuote: string | null = null;
+  let inBlockComment = false;
+  let inLineComment = false;
+
+  while (i < n) {
+    const ch = src[i]!;
+    const next = src[i + 1];
+
+    if (inBlockComment) {
+      if (ch === '*' && next === '/') {
+        inBlockComment = false;
+        out += '  ';
+        i += 2;
+      } else {
+        if (ch === '\n') out += '\n';
+        i += 1;
       }
-      return line.replace(/\/\*[\s\S]*?\*\//gu, '');
-    })
-    .join('\n');
+      continue;
+    }
+
+    if (inLineComment) {
+      if (ch === '\n') {
+        inLineComment = false;
+        out += '\n';
+      }
+      i += 1;
+      continue;
+    }
+
+    if (inQuote !== null) {
+      out += ch;
+      if (ch === '\\' && next !== undefined) {
+        out += next;
+        i += 2;
+        continue;
+      }
+      if (ch === inQuote) inQuote = null;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '"' || ch === "'" || ch === '`') {
+      inQuote = ch;
+      out += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      inBlockComment = true;
+      i += 2;
+      continue;
+    }
+
+    if (ch === '/' && next === '/') {
+      inLineComment = true;
+      i += 2;
+      continue;
+    }
+
+    if (ch === '#' && (i === 0 || src[i - 1] === '\n' || /[\t ]/u.test(src[i - 1]!))) {
+      inLineComment = true;
+      i += 1;
+      continue;
+    }
+
+    out += ch;
+    i += 1;
+  }
+  return out;
 }
 
 function escapeRegExp(literal: string): string {
@@ -77,24 +120,37 @@ function identifierInText(text: string, ident: string): boolean {
 }
 
 function sliceLines(sources: Readonly<Record<string, PinnedSourceFile>>, anchor: SourceAnchor): readonly string[] {
-  const src = sources[anchor.file];
+  const src = Object.hasOwn(sources, anchor.file) ? sources[anchor.file] : undefined;
   if (src === undefined) return [];
   return src.lines.slice(anchor.lines[0] - 1, anchor.lines[1]);
 }
 
-const GATING_CLAIM_RE =
-  /(?:blocks?|gates?|prevents?|stops?|refuses?|decides?|checks?|pauses?|halts?)\s+(?:execution|starting|dispatch|work|items?|tasks?|starting\s+new|admission)?/iu;
+function isDefinitionOnlySnippet(code: string, pred: string): boolean {
+  const escaped = escapeRegExp(pred);
+  const defRe = new RegExp(`(?:^|[\\n\\r])[ \\t]*(?:async\\s+)?(?:def|func|function|fn|get|private|public|protected)\\s+${escaped}\\b`, 'u');
+  return defRe.test(code);
+}
 
+/** Checks whether claimText specifically attributes gating/blocking to `helper` (never matching unrelated earlier clauses). */
 function textClaimsHelperGates(text: string, helper: string): boolean {
   if (!identifierInText(text, helper)) return false;
-  // Exclude sentences that explicitly disclaim the helper ("does not call X", "never checks X", "not X", "rather than X").
   const escaped = escapeRegExp(helper);
   const disclaimerRe = new RegExp(
     `(?:not|never|rather than|instead of|ignores?|does not (?:call|check|consult|inspect|use)|doesn't (?:call|check|consult|inspect|use)|separate from|distinct from)[^.;]{0,48}${escaped}|${escaped}[^.;]{0,48}(?:does not|doesn't|never|is not|isn't)[^.;]{0,36}(?:gate|block|prevent|control|decide|called)`,
     'iu',
   );
   if (disclaimerRe.test(text)) return false;
-  return GATING_CLAIM_RE.test(text);
+
+  const verbGroup = '(?:blocks?|gates?|prevents?|stops?|refuses?|decides?|controls?|pauses?|halts?)';
+  const subjectClaims = new RegExp(
+    `(?<![A-Za-z0-9_#])${escaped}(?![A-Za-z0-9_])(?:\\s*\\(\\s*\\))?\\s+(?:is\\s+what\\s+)?${verbGroup}`,
+    'iu',
+  );
+  const passiveClaims = new RegExp(
+    `${verbGroup}\\s+(?:new\\s+|starting\\s+|execution|dispatch|work|items?|tasks?|admission)?[^.;,]{0,24}(?:by|via|on|when)\\s+[^.;,]{0,16}(?<![A-Za-z0-9_#])${escaped}(?![A-Za-z0-9_])`,
+    'iu',
+  );
+  return subjectClaims.test(text) || passiveClaims.test(text);
 }
 
 function checkPredicateTrace(
@@ -112,7 +168,6 @@ function checkPredicateTrace(
   const actionRaw = actionLines.join('\n');
 
   if (!identifierInText(guardCode, trace.predicate)) {
-    // Check if the predicate only appeared inside a comment at guardAnchor -> classic comment-gate conflation!
     if (identifierInText(guardRaw, trace.predicate) || identifierInText(actionRaw, trace.predicate)) {
       defects.push({
         code: 'comment-gate-conflation',
@@ -129,22 +184,39 @@ function checkPredicateTrace(
     return;
   }
 
-  // If actionAnchor spans an `if`/`return`/`while` gate that calls a DIFFERENT predicate while `trace.predicate`
-  // is only mentioned in a comment inside actionAnchor (not executed), flag comment-gate-conflation.
-  if (
-    trace.guardAnchor.file === trace.actionAnchor.file
-    && (trace.guardAnchor.lines[0] !== trace.actionAnchor.lines[0] || trace.guardAnchor.lines[1] !== trace.actionAnchor.lines[1])
-  ) {
-    if (!identifierInText(actionCode, trace.predicate) && identifierInText(actionRaw, trace.predicate)) {
+  const anchorsDiffer =
+    trace.guardAnchor.file !== trace.actionAnchor.file
+    || trace.guardAnchor.lines[0] !== trace.actionAnchor.lines[0]
+    || trace.guardAnchor.lines[1] !== trace.actionAnchor.lines[1];
+
+  if (anchorsDiffer && !identifierInText(actionCode, trace.predicate)) {
+    // Check if the predicate appears in comments in actionAnchor OR in adjacent lines around actionAnchor,
+    // or if guardAnchor is merely a helper definition that actionAnchor never invokes!
+    const src = Object.hasOwn(sources, trace.actionAnchor.file) ? sources[trace.actionAnchor.file] : undefined;
+    const nearbyRaw = src
+      ? src.lines
+          .slice(Math.max(0, trace.actionAnchor.lines[0] - 4), Math.min(src.lineCount, trace.actionAnchor.lines[1] + 2))
+          .join('\n')
+      : actionRaw;
+
+    if (identifierInText(actionRaw, trace.predicate) || (isDefinitionOnlySnippet(guardCode, trace.predicate) && identifierInText(nearbyRaw, trace.predicate))) {
       defects.push({
         code: 'comment-gate-conflation',
         path: `${path}.actionAnchor`,
-        message: `Predicate ${JSON.stringify(trace.predicate)} appears only in a comment at actionAnchor ${trace.actionAnchor.file}:${trace.actionAnchor.lines[0]}-${trace.actionAnchor.lines[1]}, not in the executable gate`,
+        message: `Predicate ${JSON.stringify(trace.predicate)} is not invoked in executable code at actionAnchor ${trace.actionAnchor.file}:${trace.actionAnchor.lines[0]}-${trace.actionAnchor.lines[1]} (only present in nearby comments or separate helper definition)`,
       });
+      return;
+    }
+    if (isDefinitionOnlySnippet(guardCode, trace.predicate)) {
+      defects.push({
+        code: 'comment-gate-conflation',
+        path: `${path}.actionAnchor`,
+        message: `guardAnchor defines helper ${JSON.stringify(trace.predicate)}, which is never invoked in executable code at actionAnchor ${trace.actionAnchor.file}:${trace.actionAnchor.lines[0]}-${trace.actionAnchor.lines[1]}`,
+      });
+      return;
     }
   }
 
-  // If nonGatingHelper is declared and executable actionCode does NOT call it, verify claimText does not claim it gates.
   if (trace.nonGatingHelper !== undefined && trace.nonGatingHelper.length > 0) {
     const helperInActionCode = identifierInText(actionCode, trace.nonGatingHelper);
     if (!helperInActionCode && textClaimsHelperGates(claimText, trace.nonGatingHelper)) {
@@ -236,8 +308,8 @@ export function verifyBranches(
     };
   }
 
-  // If no traces were proven and unknowns explicitly declare branch behavior unverified, preserve `unknown` (VIS-2).
-  const status: 'pass' | 'unknown' = tracesChecked === 0 && unknownCount > 0 ? 'unknown' : 'pass';
+  // VIS-2: zero checked predicate traces yields 'unknown', never green 'pass'.
+  const status: 'pass' | 'unknown' = tracesChecked === 0 ? 'unknown' : 'pass';
   return {
     status,
     tracesChecked,
@@ -369,7 +441,7 @@ export function buildSyntheticTwoDecisionFixture(): SyntheticTwoDecisionFixture 
             activeNodes: ['entry', 'gate', 'run'],
             activeEdges: ['e1', 'e2'],
             state: { window_timer_paused: 'True', can_admit_slot: 'True', outcome: '"running:job-1"' },
-            note: 'can_admit_slot() is True so try_start launches the job; is_window_paused is not called.',
+            note: 'can_admit_slot() checks capacity and returns True; is_window_paused is for the timer only.',
             predicateTrace: {
               predicate: 'can_admit_slot',
               guardAnchor: { file: 'dispatch_gate.py', lines: [13, 14] },
@@ -417,7 +489,6 @@ export function buildSyntheticTwoDecisionFixture(): SyntheticTwoDecisionFixture 
     ],
   };
 
-  // False comment-trap variant: falls for line 17's comment and names is_window_paused as the gate!
   const falseCommentTrapEdition: PolarisFolioEditionInput = {
     ...trueEdition,
     scenes: [
@@ -462,7 +533,6 @@ export function buildSyntheticTwoDecisionFixture(): SyntheticTwoDecisionFixture 
     ],
   };
 
-  // Unknown variant (VIS-2): preserves explicit Unknown rather than guessing unverified branch behavior.
   const unknownEdition: PolarisFolioEditionInput = {
     version: FOLIO_EDITION_VERSION,
     subject: baseSubject,

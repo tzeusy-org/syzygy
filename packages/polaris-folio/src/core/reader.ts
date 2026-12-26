@@ -948,30 +948,35 @@ export function renderFolioJs(): string {
   const $$ = (q, root = document) => [...root.querySelectorAll(q)];
 
   const GRAMMARS_RAW = ${grammarsJson};
-  const GRAMMARS = Object.fromEntries(
-    Object.entries(GRAMMARS_RAW).map(([k, v]) => [
-      k,
-      { lineComment: v.lineComment, blockComment: v.blockComment, kw: new Set(v.keywords), ty: new Set(v.types) },
-    ])
+  const GRAMMARS = Object.assign(
+    Object.create(null),
+    Object.fromEntries(
+      Object.entries(GRAMMARS_RAW).map(([k, v]) => [
+        k,
+        { lineComment: v.lineComment, blockComment: v.blockComment, kw: new Set(v.keywords), ty: new Set(v.types) },
+      ])
+    )
   );
+  const ALLOWED_TONES = new Set(['default', 'ok', 'warn', 'muted', 'external']);
+  const isSafeHref = (h) => typeof h === 'string' && h.length > 0 && h === h.trim() && !/^[a-zA-Z][a-zA-Z0-9+.-]*:|\\/\\/|[\\u0000-\\u001f\\u007f\\\\]/.test(h);
 
   let markerSeq = 0;
 
   const state = {
     index: 0,
     beat: 0,
-    scenarioByScene: {},
+    scenarioByScene: Object.create(null),
     seen: new Set([0]),
     file: null,
     activeLines: [1, 1],
     explore: false,
     focusedLens: true,
-    checkAnswers: {},
+    checkAnswers: Object.create(null),
   };
 
   const totalViews = 1 + E.scenes.length;
 
-  const refsByFile = {};
+  const refsByFile = Object.create(null);
   E.scenes.forEach((sc, idx) => {
     const viewIdx = idx + 1;
     if (!sc.anchor) return;
@@ -1105,7 +1110,7 @@ export function renderFolioJs(): string {
     const tagPrefix = E.subject.tag ? \`\${E.subject.tag} · \` : '';
     $('#btn-provenance').textContent = \`\${tagPrefix}\${E.subject.commit.slice(0, 7)}\`;
 
-    if (E.collectionHref) {
+    if (isSafeHref(E.collectionHref)) {
       const back = $('#back-home');
       back.href = E.collectionHref;
       back.hidden = false;
@@ -1201,7 +1206,7 @@ export function renderFolioJs(): string {
   // ── Code Desk (with Focused Lens for long files + SEC-5 redaction) ───
 
   function renderCodeFile(file, activeLines, scrollToActive = true, instant = false) {
-    const src = E.sources[file];
+    const src = Object.prototype.hasOwnProperty.call(E.sources, file) ? E.sources[file] : null;
     if (!src) return;
     state.file = file;
     state.activeLines = activeLines;
@@ -1297,7 +1302,7 @@ export function renderFolioJs(): string {
 
   function renderCallStack(items) {
     const stack = $('#stack');
-    if (!items || !items.length) { stack.innerHTML = ''; return; }
+    if (!Array.isArray(items) || !items.length) { stack.innerHTML = ''; return; }
     stack.innerHTML = items
       .map((item, idx) => {
         const isLast = idx === items.length - 1;
@@ -1369,16 +1374,16 @@ export function renderFolioJs(): string {
       ...lanes.map((p) => Math.ceil(Math.max(p.label.length * 7.8, (p.sub || '').length * 6.2)) + 28)
     );
     const padX = Math.ceil(maxParticipantW / 2) + 18;
-    const W = Math.max(diagram.width || 620, padX * 2 + Math.max(1, lanes.length - 1) * (maxParticipantW + 20));
-    const topY = 12;
-    const boxH = 44;
-    const stepY = 44;
-    const H = topY + boxH + 28 + msgs.length * stepY + 14;
     const lastId = lanes[lanes.length - 1]?.id;
     const rightExtra = Math.max(
       0,
       ...msgs.filter((m) => m.from === m.to && m.from === lastId).map((m) => 46 + Math.ceil(m.label.length * 6.8))
     );
+    const W = Math.max(diagram.width || 620, padX * 2 + Math.max(1, lanes.length - 1) * (maxParticipantW + 20) + rightExtra);
+    const topY = 12;
+    const boxH = 44;
+    const stepY = 44;
+    const H = topY + boxH + 28 + msgs.length * stepY + 14;
     const usableRight = W - padX - rightExtra;
     const span = lanes.length > 1 ? (usableRight - padX) / (lanes.length - 1) : 0;
     const xById = new Map();
@@ -1495,9 +1500,11 @@ export function renderFolioJs(): string {
     }
 
     const nodeMap = new Map(diagram.nodes.map((n) => [n.id, n]));
-    const hasFilter = (activeNodes && activeNodes.length > 0) || (activeEdges && activeEdges.length > 0);
-    const nodeSet = new Set(activeNodes || []);
-    const edgeSet = new Set(activeEdges || []);
+    const safeNodes = Array.isArray(activeNodes) ? activeNodes : [];
+    const safeEdges = Array.isArray(activeEdges) ? activeEdges : [];
+    const hasFilter = safeNodes.length > 0 || safeEdges.length > 0;
+    const nodeSet = new Set(safeNodes);
+    const edgeSet = new Set(safeEdges);
     const markerId = 'arr-' + (++markerSeq);
     const isState = diagram.kind === 'state';
 
@@ -1509,7 +1516,8 @@ export function renderFolioJs(): string {
       if (!a || !b) continue;
       const isActive = hasFilter && edgeSet.has(e.id);
       const cls = \`d-edge\${e.dashed ? ' dashed' : ''}\${hasFilter ? (isActive ? ' active' : ' dim') : ''}\`;
-      const geom = renderGraphEdgeGeometry(diagram.kind, a, b, e.curve || 0);
+      const safeCurve = typeof e.curve === 'number' && Number.isFinite(e.curve) ? e.curve : 0;
+      const geom = renderGraphEdgeGeometry(diagram.kind, a, b, safeCurve);
       const strokeMarker = isActive ? \`url(#\${markerId}-on)\` : \`url(#\${markerId})\`;
       edgePaths.push(\`<g class="\${cls}"><path d="\${geom.d}" marker-end="\${strokeMarker}"/></g>\`);
       if (e.label) {
@@ -1521,7 +1529,7 @@ export function renderFolioJs(): string {
       .map((n) => {
         const isActive = hasFilter && nodeSet.has(n.id);
         const dim = hasFilter && !isActive ? ' dim' : '';
-        const tone = n.tone ? \` tone-\${n.tone}\` : '';
+        const tone = ALLOWED_TONES.has(n.tone) ? \` tone-\${n.tone}\` : '';
         const act = isActive ? ' active' : '';
         const mapCls = clickableMap && n.scene ? ' map-node' : '';
         const sceneAttr = clickableMap && n.scene ? \` data-scene-key="\${esc(n.scene)}"\` : '';
@@ -1867,7 +1875,7 @@ export function renderFolioJs(): string {
   // ── Symbol Card ──────────────────────────────────────────────────────
 
   function openSymbolCard(name, triggerEl) {
-    const info = E.symbols && E.symbols[name];
+    const info = E.symbols && Object.prototype.hasOwnProperty.call(E.symbols, name) ? E.symbols[name] : null;
     if (!info) return;
     const card = $('#symcard');
     card.innerHTML = \`
