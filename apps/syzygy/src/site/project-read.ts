@@ -44,10 +44,22 @@ type ProjectFileListResult =
   | {
       readonly ok: true;
       readonly files: readonly string[];
+      readonly symlinks?: readonly string[];
+      readonly submodules?: readonly string[];
+      readonly blobOids?: ReadonlyMap<string, string>;
       readonly withheldFiles?: readonly string[];
       readonly unreadableDirs?: readonly { readonly path: string; readonly reason: string }[];
       readonly complete: boolean;
     }
+  | { readonly ok: false; readonly error: string };
+
+type GitBatchBlobEntry =
+  | { readonly oid: string; readonly status: 'blob'; readonly size: number; readonly data: Buffer }
+  | { readonly oid: string; readonly status: 'too-large'; readonly size: number }
+  | { readonly oid: string; readonly status: 'missing' };
+
+type GitBatchResult =
+  | { readonly ok: true; readonly count: number }
   | { readonly ok: false; readonly error: string };
 
 const GIT_BASE_ARGS = [
@@ -250,6 +262,9 @@ export async function listTrackedFiles(projectPath: string, revision: string): P
   const raw = res.stdout.toString('utf8');
   const entries = raw.split('\0');
   const files: string[] = [];
+  const symlinks: string[] = [];
+  const submodules: string[] = [];
+  const blobOids = new Map<string, string>();
   for (let i = 0; i < entries.length; i += 1) {
     const entry = entries[i]!;
     if (entry.length === 0) continue;
@@ -257,19 +272,228 @@ export async function listTrackedFiles(projectPath: string, revision: string): P
     if (tab < 0) continue;
     const header = entry.slice(0, tab);
     const filePath = entry.slice(tab + 1);
+    if (filePath.length === 0) continue;
     const firstSpace = header.indexOf(' ');
     if (firstSpace < 0) continue;
     const mode = header.slice(0, firstSpace);
     const secondSpace = header.indexOf(' ', firstSpace + 1);
     if (secondSpace < 0) continue;
     const objectType = header.slice(firstSpace + 1, secondSpace);
-    // Include regular blobs only; skip symlinks (120000) and submodules (commit).
-    if (objectType === 'blob' && mode !== '120000' && filePath.length > 0) {
+    const oid = header.slice(secondSpace + 1).trim();
+    if (mode === '120000') {
+      symlinks.push(filePath);
+    } else if (objectType === 'commit' || mode === '160000') {
+      submodules.push(filePath);
+    } else if (objectType === 'blob') {
+      // Include regular blobs only; symlinks (120000) and submodules (160000/commit) stay separated.
       files.push(filePath);
+      if (oid.length > 0) blobOids.set(filePath, oid);
     }
   }
   files.sort();
-  return { ok: true, files, complete: true };
+  symlinks.sort();
+  submodules.sort();
+  return { ok: true, files, symlinks, submodules, blobOids, complete: true };
+}
+
+/**
+ * Stream git blob objects via a single async `git cat-file --batch` subprocess.
+ * Never buffers blobs larger than `maxBlobBytes` in memory and never spreads large arrays into call args.
+ */
+export function readGitBlobsBatch(
+  projectPath: string,
+  oids: readonly string[],
+  maxBlobBytes: number,
+  onEntry: (entry: GitBatchBlobEntry) => void,
+  timeoutMs = 60_000,
+): Promise<GitBatchResult> {
+  if (oids.length === 0) {
+    return Promise.resolve({ ok: true, count: 0 });
+  }
+  return new Promise((resolve) => {
+    const child = spawn('git', [...GIT_BASE_ARGS, 'cat-file', '--batch'], {
+      cwd: projectPath,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: cleanChildEnv(),
+    });
+
+    const errChunks: Buffer[] = [];
+    let settled = false;
+    let processedCount = 0;
+
+    // Incremental parser state for `git cat-file --batch` stdout.
+    let mode: 'header' | 'body' | 'skip-body' | 'trailing-nl' = 'header';
+    let headerBuf = Buffer.alloc(0);
+    let currentOid = '';
+    let currentSize = 0;
+    let remaining = 0;
+    let bodyChunks: Buffer[] = [];
+
+    const finish = (result: GitBatchResult): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
+
+    const fail = (message: string): void => {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // Ignore kill failures on already-exited child.
+      }
+      finish({ ok: false, error: message });
+    };
+
+    const timer = setTimeout(() => {
+      fail('git cat-file --batch timed out');
+    }, timeoutMs);
+
+    const processChunk = (chunk: Buffer): void => {
+      let offset = 0;
+      while (offset < chunk.length && !settled) {
+        if (mode === 'header') {
+          const nlIdx = chunk.indexOf(0x0a, offset);
+          if (nlIdx < 0) {
+            headerBuf = headerBuf.length === 0 ? Buffer.from(chunk.subarray(offset)) : Buffer.concat([headerBuf, chunk.subarray(offset)]);
+            if (headerBuf.length > 4096) {
+              fail('git cat-file --batch emitted an unexpectedly long header line');
+              return;
+            }
+            offset = chunk.length;
+            continue;
+          }
+          const linePart = chunk.subarray(offset, nlIdx);
+          const lineBuf = headerBuf.length === 0 ? linePart : Buffer.concat([headerBuf, linePart]);
+          headerBuf = Buffer.alloc(0);
+          offset = nlIdx + 1;
+
+          const line = lineBuf.toString('utf8').trim();
+          if (line.length === 0) continue;
+          const parts = line.split(' ');
+          if (parts.length >= 2 && parts[1] === 'missing') {
+            processedCount += 1;
+            onEntry({ oid: parts[0]!, status: 'missing' });
+            continue;
+          }
+          if (parts.length !== 3 || parts[1] !== 'blob' || !/^\d+$/u.test(parts[2]!)) {
+            fail(`unexpected git cat-file --batch header: ${line}`);
+            return;
+          }
+          const oid = parts[0]!;
+          const size = Number.parseInt(parts[2]!, 10);
+          if (!Number.isSafeInteger(size) || size < 0) {
+            fail(`invalid blob size in git cat-file --batch header: ${line}`);
+            return;
+          }
+          currentOid = oid;
+          currentSize = size;
+          remaining = size;
+          bodyChunks = [];
+          if (size === 0) {
+            processedCount += 1;
+            onEntry({ oid: currentOid, status: 'blob', size: 0, data: Buffer.alloc(0) });
+            mode = 'trailing-nl';
+          } else if (size > maxBlobBytes) {
+            mode = 'skip-body';
+          } else {
+            mode = 'body';
+          }
+        } else if (mode === 'body') {
+          const take = Math.min(remaining, chunk.length - offset);
+          bodyChunks.push(Buffer.from(chunk.subarray(offset, offset + take)));
+          offset += take;
+          remaining -= take;
+          if (remaining === 0) {
+            const data = bodyChunks.length === 1 ? bodyChunks[0]! : Buffer.concat(bodyChunks);
+            bodyChunks = [];
+            processedCount += 1;
+            onEntry({ oid: currentOid, status: 'blob', size: currentSize, data });
+            mode = 'trailing-nl';
+          }
+        } else if (mode === 'skip-body') {
+          const skip = Math.min(remaining, chunk.length - offset);
+          offset += skip;
+          remaining -= skip;
+          if (remaining === 0) {
+            processedCount += 1;
+            onEntry({ oid: currentOid, status: 'too-large', size: currentSize });
+            mode = 'trailing-nl';
+          }
+        } else {
+          // Consume single trailing '\n' after each object payload.
+          if (chunk[offset] === 0x0a) {
+            offset += 1;
+          }
+          mode = 'header';
+        }
+      }
+    };
+
+    child.stdout?.on('data', (chunk: Buffer) => {
+      if (settled) return;
+      try {
+        processChunk(chunk);
+      } catch (error) {
+        fail(`git cat-file --batch stream error: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    });
+    child.stderr?.on('data', (chunk: Buffer) => {
+      if (!settled) errChunks.push(chunk);
+    });
+    child.stdin?.on('error', () => {
+      // Handled via close/error events.
+    });
+    child.once('error', (error) => {
+      finish({ ok: false, error: `git cat-file --batch error: ${error.message}` });
+    });
+    child.once('close', (code) => {
+      if (settled) return;
+      if (code !== 0) {
+        const errText = Buffer.concat(errChunks).toString('utf8').trim();
+        finish({ ok: false, error: errText || `git cat-file --batch exited with code ${String(code)}` });
+        return;
+      }
+      if (mode === 'body' || mode === 'skip-body') {
+        finish({ ok: false, error: 'git cat-file --batch ended mid-object' });
+        return;
+      }
+      if (headerBuf.length > 0) {
+        finish({ ok: false, error: 'git cat-file --batch ended with an incomplete header line' });
+        return;
+      }
+      if (processedCount !== oids.length) {
+        finish({
+          ok: false,
+          error: `git cat-file --batch emitted ${processedCount} of ${oids.length} requested object(s)`,
+        });
+        return;
+      }
+      finish({ ok: true, count: processedCount });
+    });
+
+    // Feed OIDs in bounded batches respecting stream backpressure.
+    const BATCH_LINES = 512;
+    let idx = 0;
+    const writeNext = (): void => {
+      if (settled || child.stdin === null) return;
+      while (idx < oids.length) {
+        const end = Math.min(idx + BATCH_LINES, oids.length);
+        let block = '';
+        for (let i = idx; i < end; i += 1) {
+          block += `${oids[i]!}\n`;
+        }
+        idx = end;
+        const ok = child.stdin.write(block, 'utf8');
+        if (!ok) {
+          child.stdin.once('drain', writeNext);
+          return;
+        }
+      }
+      child.stdin.end();
+    };
+    writeNext();
+  });
 }
 
 /** List regular files inside a plain folder while enforcing symlink containment, credential withholding, and unreadability reporting. */

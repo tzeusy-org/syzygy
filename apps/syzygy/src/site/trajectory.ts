@@ -10,7 +10,10 @@ import { PWB_SECRET_POLICY, compileDetectors, detectSecrets } from '@syzygy/thre
 import { resolvePathIntent } from '../path-intent.js';
 import {
   SITE_CONTRACT_VERSION,
+  encodeContractSegment,
+  hasReadSource,
   isActiveGoal,
+  readBoundedJsonFile,
   unwrapFact,
   validateCaptureRecord,
   validateSurfaceRecord,
@@ -112,12 +115,10 @@ interface ParsedTrackerItem {
 }
 
 const DEFAULT_CLOSED_DAYS = 30;
-const MAX_JSON_FILE_BYTES = 32 * 1024 * 1024;
 const GH_LIST_LIMIT = 5000;
 const GIT_LOG_LIMIT = 100;
 const GIT_FALLBACK_WINDOW_CAP = 25;
 const GIT_FALLBACK_LATEST_CAP = 20;
-const SAFE_ID_CHAR_RE = /^[A-Za-z0-9._~/:-]$/u;
 const HEX_SHA_RE = /^[0-9a-f]{7,40}$/iu;
 const COMMIT_CUE_RE = /\b(?:commit|merged|landed|fixed\s+in|closed\s+by|sha|rev(?:ision)?|cherry-picked)\b/iu;
 const HEX_TOKEN_RE = /\b([0-9a-f]{7,40})\b/giu;
@@ -167,71 +168,12 @@ const STOP_WORDS = new Set([
   'issue', 'issues', 'feature', 'change', 'changes', 'code', 'file', 'files', 'test', 'tests',
 ]);
 
-function toWellFormedString(raw: string): string {
-  const maybe = (raw as string & { toWellFormed?: () => string }).toWellFormed;
-  if (typeof maybe === 'function') return maybe.call(raw);
-  let out = '';
-  for (let i = 0; i < raw.length; i += 1) {
-    const code = raw.charCodeAt(i);
-    if (code >= 0xd800 && code <= 0xdbff) {
-      const next = i + 1 < raw.length ? raw.charCodeAt(i + 1) : 0;
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        out += raw[i]! + raw[i + 1]!;
-        i += 1;
-      } else {
-        out += '\uFFFD';
-      }
-    } else if (code >= 0xdc00 && code <= 0xdfff) {
-      out += '\uFFFD';
-    } else {
-      out += raw[i]!;
-    }
-  }
-  return out;
-}
-
-/** Percent-encode characters outside `[A-Za-z0-9._~/:-]` per site-contract.md. */
-function encodeIdSegment(raw: string): string {
-  const wellFormed = toWellFormedString(raw);
-  let out = '';
-  for (const ch of wellFormed) {
-    out += SAFE_ID_CHAR_RE.test(ch) ? ch : encodeURIComponent(ch);
-  }
-  return out;
-}
-
 function defaultNow(): string {
   return new Date().toISOString().replace(/\.\d{3}Z$/u, 'Z');
 }
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-}
-
-function readJsonFromDisk(filePath: string): { readonly ok: true; readonly data: unknown } | { readonly ok: false; readonly error: string } {
-  let stats: fs.Stats;
-  try {
-    stats = fs.statSync(filePath);
-  } catch (cause) {
-    return { ok: false, error: `cannot inspect ${filePath} (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
-  }
-  if (!stats.isFile()) {
-    return { ok: false, error: `${filePath} is not a regular file` };
-  }
-  if (stats.size > MAX_JSON_FILE_BYTES) {
-    return { ok: false, error: `${filePath} exceeds the ${MAX_JSON_FILE_BYTES} byte read limit` };
-  }
-  let text: string;
-  try {
-    text = fs.readFileSync(filePath, 'utf8');
-  } catch (cause) {
-    return { ok: false, error: `cannot read ${filePath} (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
-  }
-  try {
-    return { ok: true, data: JSON.parse(text) };
-  } catch (cause) {
-    return { ok: false, error: `invalid JSON in ${filePath}: ${cause instanceof Error ? cause.message : String(cause)}` };
-  }
 }
 
 function loadValidatedCapture(
@@ -243,7 +185,7 @@ function loadValidatedCapture(
     return { ok: false, exitCode: 2, error: `output directory cannot be resolved (${outIntent.reason}): ${outIntent.detail}` };
   }
   const outReal = outIntent.realPath;
-  const captureRaw = readJsonFromDisk(path.join(outReal, 'data', 'capture.json'));
+  const captureRaw = readBoundedJsonFile(path.join(outReal, 'data', 'capture.json'));
   if (!captureRaw.ok) {
     return { ok: false, exitCode: 2, error: captureRaw.error };
   }
@@ -419,7 +361,7 @@ function readFixtureArray(
       rows: null,
     };
   }
-  const read = readJsonFromDisk(intent.realPath);
+  const read = readBoundedJsonFile(intent.realPath);
   if (!read.ok) {
     return {
       source: { id: sourceId, locator: filePath, status: 'unreadable', reason: read.error },
@@ -451,7 +393,7 @@ function parseBeadsItems(rows: readonly unknown[]): ParsedTrackerItem[] {
     if (!isRecord(row)) continue;
     const rawId = asNonEmptyString(row['id']);
     if (rawId === undefined) continue;
-    const entityId = `work:bd/${encodeIdSegment(rawId)}`;
+    const entityId = `work:bd/${encodeContractSegment(rawId)}`;
     if (seenIds.has(entityId)) continue;
     seenIds.add(entityId);
 
@@ -1555,13 +1497,12 @@ function readUsableSibling(
   surface: 'polaris' | 'orrery',
   expectedRevision: string | null,
 ): SurfaceRecord | null {
-  const raw = readJsonFromDisk(path.join(outReal, 'data', `${surface}.json`));
+  const raw = readBoundedJsonFile(path.join(outReal, 'data', `${surface}.json`));
   if (!raw.ok) return null;
   const validated = validateSurfaceRecord(raw.data, surface);
   if (!validated.ok) return null;
   if (validated.value.revision !== expectedRevision) return null;
-  const hasRead = validated.value.sources.some((s) => s.status === 'read' || s.status === 'partial');
-  return hasRead ? validated.value : null;
+  return hasReadSource(validated.value) ? validated.value : null;
 }
 
 function stemToken(token: string): string {
@@ -1729,7 +1670,7 @@ export async function linkTrajectory(projectPath: string, outDir: string): Promi
   const { outReal, capture } = loaded;
 
   const dataPath = path.join(outReal, 'data', 'trajectory.json');
-  const trajRaw = readJsonFromDisk(dataPath);
+  const trajRaw = readBoundedJsonFile(dataPath);
   if (!trajRaw.ok) return { ok: false, exitCode: 2, error: trajRaw.error };
   const trajValidated = validateSurfaceRecord(trajRaw.data, 'trajectory');
   if (!trajValidated.ok) {

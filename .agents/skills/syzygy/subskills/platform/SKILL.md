@@ -124,7 +124,55 @@ and follow the provider rules in
 `adapter` for any `launch`, `join`, or `check` stages it covers; otherwise run
 those steps directly.
 
-## Still to define
+## Shared visual system
 
-- One visual system for the four pages.
-- How two captures of the same project are compared.
+`syzygy site launch` materializes `<out>/assets/style.css` and
+`<out>/assets/shell.html` so all four pages (`index.html`, `polaris/index.html`,
+`trajectory/index.html`, and `orrery/index.html`) share one offline visual
+system:
+
+- **Zero network requests:** local stylesheet and inline SVGs only, opening
+  directly from disk and verified by Check 7 (`no-network-loads`).
+- **Accessible chrome:** skip link, sticky `.site-nav` highlighting
+  `aria-current="page"`, revision/capture metadata bar, stale/plain-folder
+  status banner, and an epistemic label key distinguishing `observed`,
+  `inferred`, and `unknown` by text, border style, and WCAG 2.2 AA (>= 4.5:1)
+  color tokens.
+- **Shared primitives:** consistent styles for `[data-headline]` panels,
+  `.entity` articles, `.link-list` and `.folded-links` (`> 10` items),
+  horizontally scrollable `.table-wrap` tables, and `<figure>` captions down to
+  320 px viewports with `prefers-reduced-motion` support.
+
+## Comparing two captures
+
+`syzygy site diff <outA> <outB> [--json]` resolves both output directories
+fail-closed, validates `capture.json` and all three surface records inside each
+capture (verifying matching revisions within each site), and reports:
+
+- capture metadata (`sameProject`, `projectA`/`projectB`, `revisionA`/`revisionB`,
+  `capturedAtA`/`capturedAtB`, `uncommittedDelta`, and `behindRemote` delta);
+- per-surface entity deltas (`added`, `removed`, `changed` with exact title,
+  label, and fact diffs) and link deltas (`addedLinks`, `removedLinks`) across
+  `polaris`, `orrery`, and `trajectory`;
+- all four contract gap deltas (`beforeCount`/`beforeTotal`,
+  `afterCount`/`afterTotal`, `countDelta`), preserving `"unknown"` whenever a
+  contributing surface was unread and never collapsing `"unknown"` into `0`.
+
+## One-command deterministic run
+
+`syzygy site run <project> --out <dir> [options]` runs the full deterministic
+pipeline end-to-end without invoking a model:
+
+1. `launch` (honoring `--allow-behind`, `--allow-folder`, `--no-remote`,
+   `--tool`, `--provider`)
+2. `record`: `polaris record`, `orrery record` (`--snapshot`), and
+   `trajectory record` (`--beads-file`, `--gh-issues-file`, `--gh-prs-file`,
+   `--no-live-trackers`, `--closed-days`)
+3. `link`: `orrery link` (`--snapshot`), then `trajectory link`
+4. `page`: `polaris page` (including the five reader-question checks),
+   `orrery page`, and `trajectory page`
+5. `join`: `<out>/index.html` and the four contract gaps
+6. `check`: all seven contract checks
+
+The command fails fast with the exact failing stage name, non-zero exit code,
+and full diagnostics if any stage, reader question, or contract check fails.

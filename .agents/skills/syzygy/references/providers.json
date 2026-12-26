@@ -8,20 +8,22 @@
       "stages": [
         "launch",
         "join",
-        "check"
+        "check",
+        "diff",
+        "run"
       ],
       "branch": "main",
       "entry": "apps/syzygy/dist/main.js",
       "source": "apps/syzygy/src/site/main.ts",
-      "command": "node apps/syzygy/dist/main.js site <launch|join|check> --help",
+      "command": "node apps/syzygy/dist/main.js site <launch|join|check|diff|run> --help",
       "optIn": false,
       "prerequisites": [
         "npm ci && npm run build in the Syzygy checkout"
       ],
       "observedAt": "2026-12-26",
-      "evidence": "syzygy-pz4k",
+      "evidence": "syzygy-pz4k, syzygy-5zi2",
       "trackingBead": "syzygy-pz4k",
-      "notes": "Implements launch (Git/folder pinning, capture.json, shared assets/style.css and assets/shell.html), join (index.html with front headline, four contract gaps, source coverage, and disclosure), check (all seven contract checks), and providers inspection."
+      "notes": "Implements launch (Git/folder pinning, capture.json, shared assets/style.css and assets/shell.html), join (index.html with front headline, four contract gaps, source coverage, and disclosure), check (all seven contract checks), diff (comparing two validated site captures), run (one-command end-to-end deterministic pipeline), and providers inspection."
     },
     "polaris": {
       "mode": "adapter",
@@ -64,25 +66,43 @@
       ]
     },
     "orrery": {
-      "mode": "helper",
-      "stages": [],
-      "helperFor": [
-        "record"
+      "mode": "adapter",
+      "stages": [
+        "record",
+        "link",
+        "page"
       ],
-      "branch": "Tzeusy/orrery",
-      "entry": "apps/orrery-study/orrery-cli.mjs",
-      "package": "packages/orrery-core",
-      "command": "node apps/orrery-study/orrery-cli.mjs init <project> --out <new-dir-outside-project>",
-      "produces": "snapshot.json",
+      "branch": "main",
+      "entry": "apps/syzygy/dist/main.js",
+      "source": "apps/syzygy/src/site/orrery.ts",
+      "command": "node apps/syzygy/dist/main.js site orrery <record|link|page> --help",
       "optIn": false,
       "prerequisites": [
-        "Git repository",
-        "Syzygy checkout containing apps/orrery-study/orrery-cli.mjs (not yet on main)"
+        "npm ci && npm run build in the Syzygy checkout"
       ],
       "observedAt": "2026-12-26",
-      "evidence": "Tzeusy/orrery@38f936806; absent on origin/main@63b30b1e9",
+      "evidence": "syzygy-5zi2",
       "trackingBead": "syzygy-5zi2",
-      "notes": "Reads a Git project without a model and writes snapshot.json with files, line counts, imports, last-change dates, and declared-capability mappings. Project those facts into orrery.json parts and goal links; do not start its live 3D server."
+      "notes": "Deterministic Orrery extractor (map-snapshot/1.0 consumer via --snapshot plus built-in Git-tree and plain-folder fallback), cross-surface realizes linker, and static spatial-map page renderer with neutral counted-line shading and equal text table.",
+      "supplements": [
+        {
+          "name": "orrery-study-cli",
+          "mode": "helper",
+          "branch": "Tzeusy/orrery",
+          "entry": "apps/orrery-study/orrery-cli.mjs",
+          "package": "packages/orrery-core",
+          "command": "node apps/orrery-study/orrery-cli.mjs init <project> --out <new-dir-outside-project>",
+          "produces": "snapshot.json",
+          "optIn": false,
+          "prerequisites": [
+            "Git repository",
+            "Syzygy checkout containing apps/orrery-study/orrery-cli.mjs (merge to main remains behind owner decision syzygy-ebpy)"
+          ],
+          "observedAt": "2026-12-26",
+          "evidence": "Tzeusy/orrery@38f936806; merge to main tracked under owner decision syzygy-ebpy",
+          "notes": "Optional snapshot generator on Tzeusy/orrery that emits map-snapshot/1.0 JSON consumable by `syzygy site orrery record --snapshot <path>` and `link --snapshot <path>`; merge of Tzeusy/orrery to main remains behind owner decision syzygy-ebpy. Do not start its live 3D server."
+        }
+      ]
     },
     "trajectory": {
       "mode": "adapter",

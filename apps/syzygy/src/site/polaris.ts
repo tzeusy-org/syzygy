@@ -6,6 +6,7 @@ import { isRecord } from '@syzygy/support';
 import { resolvePathIntent } from '../path-intent.js';
 import {
   SITE_CONTRACT_VERSION,
+  encodeContractSegment,
   unwrapFact,
   validateCaptureRecord,
   validateSurfaceRecord,
@@ -179,45 +180,6 @@ export interface GoalCandidate {
   readonly ordinalInFileAndKind: number;
 }
 
-const SAFE_ID_CHAR_RE = /^[A-Za-z0-9._~/:-]$/u;
-
-function toWellFormedString(raw: string): string {
-  const maybe = (raw as string & { toWellFormed?: () => string }).toWellFormed;
-  if (typeof maybe === 'function') return maybe.call(raw);
-  let out = '';
-  for (let i = 0; i < raw.length; i += 1) {
-    const code = raw.charCodeAt(i);
-    if (code >= 0xd800 && code <= 0xdbff) {
-      const next = i + 1 < raw.length ? raw.charCodeAt(i + 1) : 0;
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        out += raw[i]! + raw[i + 1]!;
-        i += 1;
-      } else {
-        out += '\uFFFD';
-      }
-    } else if (code >= 0xdc00 && code <= 0xdfff) {
-      out += '\uFFFD';
-    } else {
-      out += raw[i]!;
-    }
-  }
-  return out;
-}
-
-/** Percent-encode characters outside `[A-Za-z0-9._~/:-]` per site-contract.md. */
-function encodeIdSegment(raw: string): string {
-  const wellFormed = toWellFormedString(raw);
-  let out = '';
-  for (const ch of wellFormed) {
-    if (SAFE_ID_CHAR_RE.test(ch)) {
-      out += ch;
-    } else {
-      out += encodeURIComponent(ch);
-    }
-  }
-  return out;
-}
-
 /**
  * Format a Polaris goal identity (`goal:<slug>`) following site-contract.md:
  * lowercase words joined by hyphens, percent-encoding characters outside `[A-Za-z0-9._~/:-]`.
@@ -232,7 +194,7 @@ export function formatGoalId(raw: string): string {
     .replace(/[\s—–_,;:!?()[\]{}]+/gu, '-')
     .replace(/-+/gu, '-')
     .replace(/^-+|-+$/gu, '');
-  const encoded = encodeIdSegment(cleaned);
+  const encoded = encodeContractSegment(cleaned);
   return `goal:${encoded.length > 0 ? encoded : 'unnamed'}`;
 }
 

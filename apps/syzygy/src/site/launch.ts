@@ -278,17 +278,26 @@ export async function launchSite(options: LaunchOptions): Promise<LaunchResult> 
   }
 
   // Detect Git repository (refusing bare repositories instead of classifying them as plain folders).
-  const bareRes = await runGit(projectReal, ['rev-parse', '--is-bare-repository']);
-  if (bareRes.code === 0 && bareRes.stdout.trim() === 'true') {
-    return {
-      ok: false,
-      exitCode: 2,
-      code: 'git-error',
-      message: `Project ${projectReal} is a bare Git repository without a working tree; launch requires a checked-out working tree`,
-    };
+  // Skip spawning git when no enclosing Git repository or bare repository exists on disk,
+  // keeping plain-folder launch hermetic.
+  const projectEnclosing = findEnclosingGitRepo(projectReal);
+  let topRes: { readonly code: number | null; readonly stdout: string; readonly stderr: string } = {
+    code: 1,
+    stdout: '',
+    stderr: '',
+  };
+  if (projectEnclosing !== undefined) {
+    const bareRes = await runGit(projectReal, ['rev-parse', '--is-bare-repository']);
+    if (bareRes.code === 0 && bareRes.stdout.trim() === 'true') {
+      return {
+        ok: false,
+        exitCode: 2,
+        code: 'git-error',
+        message: `Project ${projectReal} is a bare Git repository without a working tree; launch requires a checked-out working tree`,
+      };
+    }
+    topRes = await runGit(projectReal, ['rev-parse', '--show-toplevel']);
   }
-
-  const topRes = await runGit(projectReal, ['rev-parse', '--show-toplevel']);
   let kind: 'git' | 'folder';
   let canonicalProjectPath = projectReal;
   let revision: string | null = null;

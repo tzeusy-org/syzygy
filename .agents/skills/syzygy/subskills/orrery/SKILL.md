@@ -86,8 +86,85 @@ checkout and project its snapshot into parts, measures, and goal links without
 starting any live server. If no provider is available, record it in `sources`
 and count directly with Git and ordinary commands.
 
-## Still to define
+## Deterministic projection (`map-snapshot/1.0` and Git-tree fallback)
 
-- Parts, measures and goal mapping taken from the Orrery snapshot by a program.
-- The spatial map: its layout rules, and a 3D view with an equal table.
-- History, and comparing two revisions.
+Without calling a model, `syzygy site orrery record <project> --out <dir>`
+verifies `<project>` against `<out>/data/capture.json` and writes
+`<out>/data/orrery.json`:
+
+1. **Snapshot mode (`--snapshot <path>`)** — validates the path via
+   `resolvePathIntent`, refuses credential-bearing raw or resolved paths
+   without opening them, enforces a regular file up to 32 MiB, checks
+   `schemaVersion === "map-snapshot/1.0"` and `Array.isArray(files)`, and
+   verifies revision alignment against `capture.revision` (exact or prefix
+   match on `evaluation.snapshotRevision`). Partitions `files[]` into coarse
+   parts (`part:<container>/<unit>` under `apps/`, `packages/`, `services/`,
+   `crates/`, `roster/`, `libs/`, `modules/`, `plugins/`, `cmd/`,
+   `part:<top-dir>` for other top-level directories, and `part:.` for root
+   files, percent-encoding characters outside `[A-Za-z0-9._~/:-]`). Collapsed
+   vault parcels (`resourceKind === "vault"`) add `vaultMemberCount` to `files`
+   and keep `lines: "unknown"` whenever any entry has `lineCount === null`
+   (never treating `null` as `0`). Non-zero or below-threshold
+   `secretExclusions` record a `withheld` source (`orrery-secret-exclusions`)
+   and an unknown; `suppressedBelowThreshold: true` sets `coverage.total` to
+   `null`. File-level `imports[]` project into deduplicated `observed`
+   `depends-on` links (`from !== to`).
+2. **Built-in Git-tree and folder fallback (when `--snapshot` is omitted)** —
+   in Git mode enumerates tracked regular blobs via
+   `git ls-tree -r -z --full-tree <revision>` (recording tracked `120000`
+   symlinks and `160000` submodules separately without misreading them as text
+   blobs) so `sum(part.facts.files) === trackedTotal` always holds. Counts text
+   lines in a single async `git cat-file --batch` stream, skipping credential
+   paths without opening them (`status: "withheld"`), binary/non-UTF-8 files,
+   and files over 2 MiB (marking affected parts `lines: "unknown"` rather than
+   estimating). Extracts `depends-on` links from `package.json`, `Cargo.toml`,
+   `pyproject.toml`, and static relative imports, and maps `lastChanged` in one
+   batched `git log -n 500 --format=%x1e%aI --name-only -z <revision>` pass. In
+   folder mode lists files with symlink containment, withholds credential paths,
+   attaches `sha256` digests to read manifest sources, sets `coverage.total` to
+   `null` when directories are unreadable, and reports `lastChanged: "unknown"`.
+3. **Deterministic linking (`syzygy site orrery link <project> --out <dir>`)**
+   — preserves internal `depends-on` links and idempotently recomputes
+   `realizes` links against active Polaris goals (`outcome` or `capability`,
+   not `retired`), skipping `docs`, `tests`, `examples`, `config`, and `assets`
+   unless an active goal explicitly targets them. Applies snapshot capability
+   mappings first (`observed` for `declared-map`, `inferred` with part-specific
+   `why` for `header-citation`), then exact declared unit-slug or
+   directory-locator matches (`observed`), then `>= 2` distinctive shared
+   tokens for product parts (`inferred` with part-specific `why`), screening
+   roles and rationales fail-closed under SEC-5.
+
+## Deterministic spatial map layout rules
+
+`syzygy site orrery page <out>` renders `<out>/orrery/index.html` using the
+shared page shell and a deterministic inline SVG spatial map paired with an
+equal text table (`data-orrery-table="parts-map"`):
+
+- **Stable grouping by id:** When Polaris has read sources, each active goal
+  gets its own group (ordered by `goal.id`) holding parts that realize only
+  that goal, keeping an explicit empty group (`"No part recorded realizing this
+  goal"`) when no part realizes it. Parts realizing two or more active goals
+  stand in `"Shared"`; parts realizing none stand in `"No goal recorded"`.
+  Within every group, parts are strictly ordered by `part.id`. When Polaris is
+  absent or unread, all parts stand in `"Goal mapping unknown"` with an
+  explicit `unknown` disclosure.
+- **One measure at a time, never health colors:** Tiles encode counted lines
+  using a five-step neutral monochromatic slate scale (`#f1f5f9` through
+  `#64748b` with WCAG-AA contrasting text). Parts with `lines: "unknown"` use a
+  warm hatched/dashed swatch distinct from `0 lines`. Red, amber, and green
+  health or completion colors are never placed on part tiles.
+- **Accessible markup and static offline scope:** The inline `<svg>` never
+  carries `id="part:..."` attributes (each `part:*` entity renders once as
+  `<article class="entity" id="part:...">` outside any closed `<details>`),
+  and the paired table carries every part's id, kind, map group, files, lines,
+  tests, `lastChanged`, realized goals count, and dependencies count. An
+  interactive 3D view remains outside static offline HTML and stays separate
+  from the contract site.
+
+## Comparing two captures
+
+To compare two Orrery captures across revisions or runs, run
+`syzygy site diff <outA> <outB> [--json]`. It validates both sites, reports
+added, removed, and changed parts (including `files`, `lines`, `tests`,
+`lastChanged`, and `depends-on` / `realizes` link deltas), and computes gap
+deltas without turning `unknown` into `0`.

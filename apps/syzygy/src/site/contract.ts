@@ -144,6 +144,71 @@ const COMMIT_HEX = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
 const ACTIVE_GOAL_KINDS = new Set(['outcome', 'capability']);
 const PRODUCT_PART_KINDS = new Set(['app', 'package', 'service']);
 const CLOSED_WORK_STATES = new Set(['closed', 'deferred']);
+const SAFE_ID_CHAR_RE = /^[A-Za-z0-9._~/:-]$/u;
+const DEFAULT_MAX_JSON_BYTES = 32 * 1024 * 1024;
+
+function toWellFormedString(raw: string): string {
+  const maybe = (raw as string & { toWellFormed?: () => string }).toWellFormed;
+  if (typeof maybe === 'function') return maybe.call(raw);
+  let out = '';
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < raw.length ? raw.charCodeAt(i + 1) : 0;
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += raw[i]! + raw[i + 1]!;
+        i += 1;
+      } else {
+        out += '\uFFFD';
+      }
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      out += '\uFFFD';
+    } else {
+      out += raw[i]!;
+    }
+  }
+  return out;
+}
+
+/** Percent-encode characters outside `[A-Za-z0-9._~/:-]` with surrogate-safe well-formedness per site-contract.md. */
+export function encodeContractSegment(raw: string): string {
+  const wellFormed = toWellFormedString(raw);
+  let out = '';
+  for (const ch of wellFormed) {
+    out += SAFE_ID_CHAR_RE.test(ch) ? ch : encodeURIComponent(ch);
+  }
+  return out;
+}
+
+/** Read and parse a regular JSON file up to `maxBytes` (default 32 MiB). */
+export function readBoundedJsonFile(
+  filePath: string,
+  maxBytes = DEFAULT_MAX_JSON_BYTES,
+): { readonly ok: true; readonly data: unknown } | { readonly ok: false; readonly error: string } {
+  let stats: fs.Stats;
+  try {
+    stats = fs.statSync(filePath);
+  } catch (cause) {
+    return { ok: false, error: `cannot inspect ${filePath} (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
+  }
+  if (!stats.isFile()) {
+    return { ok: false, error: `${filePath} is not a regular file` };
+  }
+  if (stats.size > maxBytes) {
+    return { ok: false, error: `${filePath} exceeds the ${maxBytes} byte read limit` };
+  }
+  let text: string;
+  try {
+    text = fs.readFileSync(filePath, 'utf8');
+  } catch (cause) {
+    return { ok: false, error: `cannot read ${filePath} (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
+  }
+  try {
+    return { ok: true, data: JSON.parse(text) };
+  } catch (cause) {
+    return { ok: false, error: `invalid JSON in ${filePath}: ${cause instanceof Error ? cause.message : String(cause)}` };
+  }
+}
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
@@ -356,8 +421,9 @@ export function validateSurfaceRecord(raw: unknown, expectedSurface?: SurfaceNam
   return { ok: true, value: raw as unknown as SurfaceRecord };
 }
 
-function hasReadSource(record: SurfaceRecord): boolean {
-  return record.sources.some((source) => source.status === 'read' || source.status === 'partial');
+/** Whether a surface record has at least one `read` or `partial` source. */
+export function hasReadSource(record: SurfaceRecord | null): boolean {
+  return record !== null && record.sources.some((source) => source.status === 'read' || source.status === 'partial');
 }
 
 function unknownSurfaceReason(missing: readonly SurfaceName[]): string {

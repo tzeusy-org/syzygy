@@ -1016,12 +1016,19 @@ Render missing evidence as unknown rather than zero.
     expect(retryOutcome!.targets).toContain(demo3!.uri);
     expect(vis2Outcome!.required).toContain(demo5!.uri);
 
-    // A2: Verify repo providers.json lists trajectory as adapter (works on clean unbuilt checkouts too).
+    // A2: Verify repo providers.json lists trajectory, platform (with diff/run), and orrery as adapters.
     const repoProviders = await runCompiledSiteCli(['providers', '--root', REPO_ROOT, '--json'], scratch);
     expect(repoProviders.code).toBe(0);
     const repoProvData = JSON.parse(repoProviders.stdout) as {
       ok: true;
-      surfaces: { surface: string; mode: string; stages: string[]; entryAvailable: boolean; sourceAvailable: boolean }[];
+      surfaces: {
+        surface: string;
+        mode: string;
+        stages: string[];
+        entryAvailable: boolean;
+        sourceAvailable: boolean;
+        supplements?: { name: string; mode: string; branch: string | null }[];
+      }[];
     };
     const trajProv = repoProvData.surfaces.find((s) => s.surface === 'trajectory');
     expect(trajProv).toEqual(
@@ -1033,5 +1040,284 @@ Render missing evidence as unknown rather than zero.
         sourceAvailable: true,
       }),
     );
+    const orreryProv = repoProvData.surfaces.find((s) => s.surface === 'orrery');
+    expect(orreryProv).toEqual(
+      expect.objectContaining({
+        surface: 'orrery',
+        mode: 'adapter',
+        stages: ['record', 'link', 'page'],
+        entryAvailable: fs.existsSync(COMPILED_CLI),
+        sourceAvailable: true,
+      }),
+    );
+    expect(orreryProv?.supplements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'orrery-study-cli', mode: 'helper', branch: 'Tzeusy/orrery' }),
+      ]),
+    );
+    const platformProv = repoProvData.surfaces.find((s) => s.surface === 'platform');
+    expect(platformProv?.stages).toEqual(['launch', 'join', 'check', 'diff', 'run']);
+  });
+
+  it('runs syzygy site run end-to-end on a real Git repo (proving exact tracked file partition, git cat-file --batch binary/symlink/credential skipping, cross-surface links, 7/7 check) and diffs two revisions via syzygy site diff', async () => {
+    const scratch = makeTempDir('syzygy-site-run-diff-');
+    const repo = path.join(scratch, 'relay-e2e');
+    const outA = path.join(scratch, 'site-a');
+    const outB = path.join(scratch, 'site-b');
+    fs.mkdirSync(repo);
+    await git(repo, ['init', '-b', 'main']);
+
+    // Commit 1: doctrine, openspec, two product parts (packages/core + apps/cli), docs, binary asset,
+    // tracked 120000 symlink, and tracked credential .env file.
+    writeFileAtomic(
+      path.join(repo, 'VISION.md'),
+      `# Relay E2E
+
+Deliver local operational messages reliably with full traceability.
+
+## Problem
+
+Restarts drop pending messages when storage is only kept in memory.
+
+## Retry Queue
+
+Persist queued messages and retry failed deliveries with backoff.
+
+## Delivery Reporter
+
+Summarize delivery counts and unresolved failures locally.
+
+## Non-goals
+
+- **No hosted cloud service.** Stay strictly local.
+`,
+    );
+    writeJsonAtomic(path.join(repo, 'packages', 'core', 'package.json'), {
+      name: '@e2e/core',
+      description: 'Core retry queue persistence and delivery scheduler.',
+    });
+    writeFileAtomic(
+      path.join(repo, 'packages', 'core', 'src', 'queue.ts'),
+      'export function scheduleRetry(id: string): string {\n  return id;\n}\n',
+    );
+    writeFileAtomic(
+      path.join(repo, 'packages', 'core', 'src', 'queue.test.ts'),
+      'import { scheduleRetry } from "./queue.js";\nvoid scheduleRetry("a");\n',
+    );
+    writeJsonAtomic(path.join(repo, 'apps', 'cli', 'package.json'), {
+      name: '@e2e/cli',
+      description: 'CLI entrypoint for local retry queue execution.',
+      dependencies: { '@e2e/core': '0.0.0' },
+    });
+    writeFileAtomic(
+      path.join(repo, 'apps', 'cli', 'src', 'main.ts'),
+      'import { scheduleRetry } from "../../../packages/core/src/queue.js";\nconsole.log(scheduleRetry("cli"));\n',
+    );
+    writeFileAtomic(path.join(repo, 'docs', 'guide.md'), '# Usage Guide\n\nLocal CLI usage.\n');
+    // Binary blob (contains NUL bytes) in assets/
+    fs.mkdirSync(path.join(repo, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'assets', 'icon.bin'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01, 0x02]));
+    // Tracked credential file (.env) -> counted in root part files, NEVER opened, makes root lines 'unknown'!
+    writeFileAtomic(path.join(repo, '.env'), 'SECRET_KEY=must-never-be-opened\n');
+    // Tracked 120000 symlink -> excluded from regular blobs and disclosed in leftOut/unknowns.
+    fs.symlinkSync('docs/guide.md', path.join(repo, 'GUIDE-LINK.md'));
+
+    await git(repo, ['add', '.']);
+    await git(repo, ['commit', '-m', 'Initial relay packages for e2e-1']);
+    const rev1 = await git(repo, ['rev-parse', 'HEAD']);
+
+    const beadsPath1 = path.join(scratch, 'beads-1.json');
+    const nowIso = new Date().toISOString();
+    writeJsonAtomic(beadsPath1, [
+      {
+        id: 'e2e-1',
+        title: 'Implement retry queue persistence',
+        status: 'in_progress',
+        description: 'Build durable retry queue storage in packages/core.',
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: 'e2e-2',
+        title: 'Build delivery reporter package',
+        status: 'open',
+        description: 'Add delivery reporter summarizing counts and unresolved failures.',
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    ]);
+
+    // Verify help outputs for new CLI commands.
+    for (const helpArgs of [
+      ['orrery', '--help'],
+      ['diff', '--help'],
+      ['run', '--help'],
+    ] as const) {
+      const help = await runCompiledSiteCli(helpArgs, scratch);
+      expect(help.code).toBe(0);
+      expect(help.stdout.length).toBeGreaterThan(40);
+    }
+
+    // Run 1: end-to-end deterministic `syzygy site run`
+    const run1 = await runCompiledSiteCli(
+      ['run', repo, '--out', outA, '--no-remote', '--beads-file', beadsPath1, '--no-live-trackers', '--json'],
+      scratch,
+    );
+    expect(run1.code).toBe(0);
+    const run1Data = JSON.parse(run1.stdout) as {
+      ok: true;
+      orreryMode: string;
+      capture: CaptureRecord;
+      check: { passed: boolean; checks: { id: number; passed: boolean; checked: number }[] };
+    };
+    expect(run1Data.orreryMode).toBe('git');
+    expect(run1Data.capture.revision).toBe(rev1);
+    expect(run1Data.check.passed).toBe(true);
+    expect(run1Data.check.checks).toHaveLength(7);
+    expect(run1Data.check.checks.every((c) => c.passed && c.checked > 0)).toBe(true);
+
+    // Assert exact tracked regular blob partition: sum(part.facts.files) === trackedTotal!
+    const tracked1 = await listTrackedFiles(repo, rev1);
+    expect(tracked1.ok).toBe(true);
+    if (!tracked1.ok) return;
+    const orrery1 = JSON.parse(fs.readFileSync(path.join(outA, 'data', 'orrery.json'), 'utf8')) as SurfaceRecord;
+    const sumFiles1 = orrery1.entities.reduce((sum, e) => sum + Number(unwrapFact(e.facts['files'])), 0);
+    expect(sumFiles1).toBe(tracked1.files.length);
+
+    const parts1 = new Map(orrery1.entities.map((e) => [e.id, e]));
+    // Binary-only assets/ reports lines: 'unknown'; root with .env reports lines: 'unknown' and never leaks secret!
+    expect(unwrapFact(parts1.get('part:assets')!.facts['lines'])).toBe('unknown');
+    expect(unwrapFact(parts1.get('part:.')!.facts['lines'])).toBe('unknown');
+    expect(JSON.stringify(orrery1)).not.toContain('must-never-be-opened');
+    expect(orrery1.sources).toContainEqual(expect.objectContaining({ id: 'credential-paths', status: 'withheld' }));
+    expect(orrery1.unknowns.some((u) => u.reason.includes('symlink'))).toBe(true);
+
+    // packages/core has exact line count (package.json + queue.ts + queue.test.ts), tests: true, ISO lastChanged!
+    const core1 = parts1.get('part:packages/core')!;
+    expect(typeof unwrapFact(core1.facts['lines'])).toBe('number');
+    expect(Number(unwrapFact(core1.facts['lines']))).toBeGreaterThan(5);
+    expect(unwrapFact(core1.facts['tests'])).toBe(true);
+    expect(String(unwrapFact(core1.facts['lastChanged']))).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+
+    // Cross-surface links across all 3 surfaces!
+    expect(orrery1.links).toContainEqual(
+      expect.objectContaining({ from: 'part:apps/cli', relation: 'depends-on', to: 'part:packages/core', label: 'observed' }),
+    );
+    expect(orrery1.links).toContainEqual(
+      expect.objectContaining({ from: 'part:packages/core', relation: 'realizes', to: 'goal:retry-queue' }),
+    );
+    const traj1 = JSON.parse(fs.readFileSync(path.join(outA, 'data', 'trajectory.json'), 'utf8')) as SurfaceRecord;
+    expect(traj1.links).toContainEqual(
+      expect.objectContaining({ from: 'work:bd/e2e-1', relation: 'touches', to: 'part:packages/core', label: 'observed' }),
+    );
+    expect(traj1.links).toContainEqual(
+      expect.objectContaining({ from: 'work:bd/e2e-1', relation: 'serves', to: 'goal:retry-queue' }),
+    );
+
+    // Commit 2: add packages/delivery-reporter and close bead e2e-2.
+    writeJsonAtomic(path.join(repo, 'packages', 'delivery-reporter', 'package.json'), {
+      name: '@e2e/delivery-reporter',
+      description: 'Summarizes delivery counts and unresolved failures locally.',
+      dependencies: { '@e2e/core': '0.0.0' },
+    });
+    writeFileAtomic(
+      path.join(repo, 'packages', 'delivery-reporter', 'src', 'report.ts'),
+      'export const formatReport = (n: number): string => `deliveries:${n}`;\n',
+    );
+    await git(repo, ['add', 'packages/delivery-reporter']);
+    await git(repo, ['commit', '-m', 'Add delivery reporter package for e2e-2']);
+    const rev2 = await git(repo, ['rev-parse', 'HEAD']);
+
+    const beadsPath2 = path.join(scratch, 'beads-2.json');
+    writeJsonAtomic(beadsPath2, [
+      {
+        id: 'e2e-1',
+        title: 'Implement retry queue persistence',
+        status: 'in_progress',
+        description: 'Build durable retry queue storage in packages/core.',
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: 'e2e-2',
+        title: 'Build delivery reporter package',
+        status: 'closed',
+        closed_at: nowIso,
+        close_reason: `Implemented in commit ${rev2}`,
+        description: 'Add delivery reporter summarizing counts and unresolved failures.',
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    ]);
+
+    // Run 2 on Commit 2
+    const run2 = await runCompiledSiteCli(
+      ['run', repo, '--out', outB, '--no-remote', '--beads-file', beadsPath2, '--no-live-trackers', '--json'],
+      scratch,
+    );
+    expect(run2.code).toBe(0);
+    const run2Data = JSON.parse(run2.stdout) as { ok: true; check: { passed: boolean } };
+    expect(run2Data.check.passed).toBe(true);
+
+    // Diff outA -> outB via compiled CLI
+    const diffRes = await runCompiledSiteCli(['diff', outA, outB, '--json'], scratch);
+    expect(diffRes.code).toBe(0);
+    const diffData = JSON.parse(diffRes.stdout) as {
+      ok: true;
+      sameProject: boolean;
+      revisionA: string;
+      revisionB: string;
+      surfaces: {
+        orrery: {
+          added: { id: string; title: string }[];
+          addedLinks: { from: string; relation: string; to: string }[];
+        };
+        trajectory: {
+          changed: { id: string; changes: string[] }[];
+        };
+      };
+      gaps: { key: string; beforeCount: number | 'unknown'; afterCount: number | 'unknown'; countDelta: number | 'unknown' }[];
+    };
+    expect(diffData.ok).toBe(true);
+    expect(diffData.sameProject).toBe(true);
+    expect(diffData.revisionA).toBe(rev1);
+    expect(diffData.revisionB).toBe(rev2);
+    expect(diffData.surfaces.orrery.added).toContainEqual({
+      id: 'part:packages/delivery-reporter',
+      title: 'packages/delivery-reporter',
+    });
+    expect(diffData.surfaces.orrery.addedLinks).toContainEqual(
+      expect.objectContaining({
+        from: 'part:packages/delivery-reporter',
+        relation: 'realizes',
+        to: 'goal:delivery-reporter',
+      }),
+    );
+    const changedE2e2 = diffData.surfaces.trajectory.changed.find((c) => c.id === 'work:bd/e2e-2');
+    expect(changedE2e2).toBeDefined();
+    expect(changedE2e2!.changes.some((c) => c.includes('fact.state:') && c.includes('"closed"'))).toBe(true);
+
+    // Gap goals-without-parts dropped by 1 (delivery-reporter is now realized)!
+    const gwpGap = diffData.gaps.find((g) => g.key === 'goals-without-parts')!;
+    expect(gwpGap.countDelta).toBe(-1);
+    // Gap goals-without-open-work increased by 1 (e2e-2 closed, so delivery-reporter has no open work serving it)!
+    const gwowGap = diffData.gaps.find((g) => g.key === 'goals-without-open-work')!;
+    expect(gwowGap.countDelta).toBe(1);
+
+    // B2 regression: invoking `syzygy site run` with a Git repository SUBDIRECTORY resolves the repo root cleanly and passes 7/7!
+    const outSub = path.join(scratch, 'site-subdir');
+    const subdirRun = await runCompiledSiteCli(
+      ['run', path.join(repo, 'packages', 'core'), '--out', outSub, '--no-remote', '--beads-file', beadsPath2, '--no-live-trackers', '--json'],
+      scratch,
+    );
+    expect(subdirRun.code).toBe(0);
+    const subdirData = JSON.parse(subdirRun.stdout) as {
+      ok: true;
+      capture: CaptureRecord;
+      check: { passed: boolean; checks: { id: number; passed: boolean; checked: number }[] };
+    };
+    expect(subdirData.capture.project.path).toBe(fs.realpathSync(repo));
+    expect(subdirData.check.passed).toBe(true);
+    expect(subdirData.check.checks).toHaveLength(7);
   });
 });

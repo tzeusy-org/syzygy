@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { resolvePathIntent } from '../path-intent.js';
 import {
+  hasReadSource,
   isActiveGoal,
   isWithinPath,
   unwrapFact,
@@ -254,10 +255,6 @@ interface GoalBuckets {
   readonly limits: readonly SurfaceEntity[];
   readonly retiredGoals: readonly SurfaceEntity[];
   readonly otherGoals: readonly SurfaceEntity[];
-}
-
-function hasReadSource(record: SurfaceRecord | null): boolean {
-  return record !== null && record.sources.some((s) => s.status === 'read' || s.status === 'partial');
 }
 
 function partitionGoals(entities: readonly SurfaceEntity[]): GoalBuckets {

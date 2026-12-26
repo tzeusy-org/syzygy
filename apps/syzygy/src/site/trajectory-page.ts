@@ -2,11 +2,12 @@
 // plus optional `data/polaris.json` and `data/orrery.json` siblings.
 // Zero network loads; accessible inline SVG dependency path + text-equivalent table;
 // never labels closed/merged items as "done", "complete", or "verified".
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { resolvePathIntent } from '../path-intent.js';
 import {
+  hasReadSource,
   isActiveGoal,
+  readBoundedJsonFile,
   unwrapFact,
   validateCaptureRecord,
   validateSurfaceRecord,
@@ -35,7 +36,6 @@ interface TrajectoryPageError {
 }
 
 const FOLD_THRESHOLD = 10;
-const MAX_JSON_FILE_BYTES = 32 * 1024 * 1024;
 const FORBIDDEN_CLOSED_STATUS_RE = /\b(?:done|complete|completed|verified)\b/iu;
 
 const TRAJECTORY_PAGE_STYLE = `<style>
@@ -165,47 +165,17 @@ function normalizeLabel(label: string): EpistemicLabel {
   return 'unknown';
 }
 
-function readJsonFile(filePath: string): { readonly ok: true; readonly data: unknown } | { readonly ok: false; readonly error: string } {
-  let stats: fs.Stats;
-  try {
-    stats = fs.statSync(filePath);
-  } catch (cause) {
-    return { ok: false, error: `cannot inspect ${filePath} (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
-  }
-  if (!stats.isFile()) {
-    return { ok: false, error: `${filePath} is not a regular file` };
-  }
-  if (stats.size > MAX_JSON_FILE_BYTES) {
-    return { ok: false, error: `${filePath} exceeds the ${MAX_JSON_FILE_BYTES} byte read limit` };
-  }
-  let text: string;
-  try {
-    text = fs.readFileSync(filePath, 'utf8');
-  } catch (cause) {
-    return { ok: false, error: `cannot read ${filePath} (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
-  }
-  try {
-    return { ok: true, data: JSON.parse(text) };
-  } catch (cause) {
-    return { ok: false, error: `invalid JSON in ${filePath}: ${cause instanceof Error ? cause.message : String(cause)}` };
-  }
-}
-
 function readOptionalSurface(
   outReal: string,
   surface: 'polaris' | 'orrery',
   expectedRevision: string | null,
 ): SurfaceRecord | null {
-  const raw = readJsonFile(path.join(outReal, 'data', `${surface}.json`));
+  const raw = readBoundedJsonFile(path.join(outReal, 'data', `${surface}.json`));
   if (!raw.ok) return null;
   const validated = validateSurfaceRecord(raw.data, surface);
   if (!validated.ok) return null;
   if (validated.value.revision !== expectedRevision) return null;
   return validated.value;
-}
-
-function hasReadSource(record: SurfaceRecord | null): boolean {
-  return record !== null && record.sources.some((s) => s.status === 'read' || s.status === 'partial');
 }
 
 function factText(entity: SurfaceEntity, key: string): string {
@@ -815,7 +785,7 @@ export function renderTrajectoryPage(outDir: string): TrajectoryPageResult | Tra
   }
   const outReal = outIntent.realPath;
 
-  const captureRaw = readJsonFile(path.join(outReal, 'data', 'capture.json'));
+  const captureRaw = readBoundedJsonFile(path.join(outReal, 'data', 'capture.json'));
   if (!captureRaw.ok) return captureRaw;
   const captureValidated = validateCaptureRecord(captureRaw.data);
   if (!captureValidated.ok) {
@@ -823,7 +793,7 @@ export function renderTrajectoryPage(outDir: string): TrajectoryPageResult | Tra
   }
   const capture = captureValidated.value;
 
-  const trajRaw = readJsonFile(path.join(outReal, 'data', 'trajectory.json'));
+  const trajRaw = readBoundedJsonFile(path.join(outReal, 'data', 'trajectory.json'));
   if (!trajRaw.ok) return trajRaw;
   const trajValidated = validateSurfaceRecord(trajRaw.data, 'trajectory');
   if (!trajValidated.ok) {
