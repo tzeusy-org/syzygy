@@ -19,7 +19,7 @@ import { tempDir } from '@syzygy/test-kit';
 import { filesUnder, listing, makeTrap, readJson, runExplain, scratchWithSubject, sha256Hex, writeDeclaration } from './fixtures.testkit.js';
 import { SHIPPED_CONSTRUCTS } from './publication-fixtures.testkit.js';
 import { PLANTED_ASSIGNMENT, declaredDependencies, toolResult, writeSessionRecipe } from './sessions.testkit.js';
-import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, authorView, namespaceDigest, realLauncher, shownNamespaceVersion, standInLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
+import { CLAUDE_CODE, SESSION_ENVIRONMENT, authorStep, authorView, isTransientBwrapMountRace, namespaceDigest, realLauncher, shownNamespaceVersion, standInLauncher, unprovenVersion, type AgentTool, type SessionLauncher } from './session-runner.js';
 
 // The launcher hides the user's own home from the tool and refuses a HOME that names anywhere else. These tests need that real
 // home whatever HOME the runner was given: the gate gives an empty one (CC-LAND-2).
@@ -1476,5 +1476,164 @@ describe('the real launcher: an author given the author\'s view reads the pinned
     };
     expect((await runExplain(args, declaredDependencies(sessions))).status).toBe(0);
     expect(caught).toBe("cannot give the repair attempt of round 1 the author's view: the run record did not disclose authorReadsUnscreenedClone (PEX-REQ-004)");
+  });
+});
+
+describe('bubblewrap setup_newroot vanishing-submount race recovery', () => {
+  const RACE_LINE = 'bwrap: Can\'t bind mount /oldroot/ on /newroot/: Unable to apply mount flags: remount "/newroot/run/k3s/containerd/io.containerd.runtime.v2.task/k8s.io/abc/rootfs": No such file or directory\n';
+
+  function flakyBwrap(scratch: string, name: string, body: string): { readonly file: string; readonly countFile: string } {
+    const file = join(scratch, name);
+    const countFile = join(scratch, `${name}.count`);
+    writeFileSync(file, [
+      `#!${process.execPath}`,
+      "const { spawn } = require('node:child_process');",
+      "const { readFileSync, writeFileSync, writeSync } = require('node:fs');",
+      `const countFile = ${JSON.stringify(countFile)};`,
+      "let count = 0; try { count = Number(readFileSync(countFile, 'utf8')); } catch {}",
+      'count += 1;',
+      "writeFileSync(countFile, String(count));",
+      body,
+      "spawn('/usr/bin/bwrap', process.argv.slice(2), { stdio: 'inherit' }).on('exit', (code, signal) => { if (signal) process.kill(process.pid, signal); process.exit(code ?? 1); });",
+    ].join('\n'));
+    chmodSync(file, 0o755);
+    return { file, countFile };
+  }
+
+  it('recognises only bubblewrap\'s exact single-line setup_newroot remount-ENOENT diagnostic', () => {
+    expect(isTransientBwrapMountRace(RACE_LINE)).toBe(true);
+    expect(isTransientBwrapMountRace('bwrap: Can\'t bind mount /oldroot/ on /newroot/: Unable to apply mount flags: remount "/newroot/run/netns/cni-123": No such file or directory')).toBe(true);
+    expect(isTransientBwrapMountRace('')).toBe(false);
+    expect(isTransientBwrapMountRace('bwrap: execvp failed: No such file or directory\n')).toBe(false);
+    expect(isTransientBwrapMountRace(`${RACE_LINE}extra line\n`)).toBe(false);
+    expect(isTransientBwrapMountRace('bwrap: Can\'t bind mount /oldroot/ on /newroot/: Unable to apply mount flags: remount "/newroot/run/k3s/x": Permission denied\n')).toBe(false);
+  });
+
+  it('recovers when bwrap aborts once in preflight and once in launch on a vanishing host submount', async () => {
+    const { scratch } = scratchWithSubject();
+    const hitFile = join(scratch, 'hits.log');
+    // Inject the race on the first preflight probe (count === 1) and the first launch call (when argv ends with the stub's mode 'success').
+    const { file, countFile } = flakyBwrap(scratch, 'bwrap-once', [
+      "const { appendFileSync } = require('node:fs');",
+      `const hitFile = ${JSON.stringify(hitFile)};`,
+      `const isLaunch = process.argv.includes('success');`,
+      `const seen = (() => { try { return readFileSync(hitFile, 'utf8'); } catch { return ''; } })();`,
+      `if (count === 1) { appendFileSync(hitFile, 'preflight\\n'); writeSync(2, ${JSON.stringify(RACE_LINE)}); process.exit(1); }`,
+      `if (isLaunch && !seen.includes('launch')) { appendFileSync(hitFile, 'launch\\n'); writeSync(2, ${JSON.stringify(RACE_LINE)}); process.exit(1); }`,
+    ].join('\n'));
+    const tool = provenAsBuilt(stubTool(scratch, 'success', 'fixture-provider', STUB_VERSION, file));
+    const launcher = realLauncher(tool);
+    expect(await launcher.preflight!(scratch)).toBeUndefined();
+    const launched = await launcher.launch(request(scratch));
+    expect(launched.report.end).toBe('completed');
+    expect(readFileSync(hitFile, 'utf8').trim().split('\n')).toEqual(['preflight', 'launch']);
+    expect(Number(readFileSync(countFile, 'utf8'))).toBeGreaterThanOrEqual(6);
+  });
+
+  it('still fails closed after the bounded retries when the bwrap remount error persists in preflight or launch', async () => {
+    const { scratch: s1 } = scratchWithSubject();
+    const { file: alwaysFile, countFile: alwaysCount } = flakyBwrap(s1, 'bwrap-always', [
+      `writeSync(2, ${JSON.stringify(RACE_LINE)}); process.exit(1);`,
+    ].join('\n'));
+    const launcher1 = realLauncher(provenAsBuilt(stubTool(s1, 'success', 'fixture-provider', STUB_VERSION, alwaysFile)));
+    expect(await launcher1.preflight!(s1)).toBe(`the namespace a session runs in (${alwaysFile}) cannot be set up: its check ended with exit code 1: no session was started`);
+    expect(Number(readFileSync(alwaysCount, 'utf8'))).toBe(5);
+
+    const { scratch: s2 } = scratchWithSubject();
+    const launchCountFile = join(s2, 'launch.count');
+    const { file: launchFailFile } = flakyBwrap(s2, 'bwrap-launch-always', [
+      `if (process.argv.includes('success')) {`,
+      `  const f = ${JSON.stringify(launchCountFile)};`,
+      `  let n = 0; try { n = Number(readFileSync(f, 'utf8')); } catch {}`,
+      `  writeFileSync(f, String(n + 1));`,
+      `  writeSync(2, ${JSON.stringify(RACE_LINE)}); process.exit(1);`,
+      `}`,
+    ].join('\n'));
+    const launcher2 = realLauncher(provenAsBuilt(stubTool(s2, 'success', 'fixture-provider', STUB_VERSION, launchFailFile)));
+    expect(await launcher2.preflight!(s2)).toBeUndefined();
+    const launched = await launcher2.launch(request(s2));
+    expect([launched.report.end, launched.exit]).toEqual(['tool-error', { code: 1, signal: null }]);
+    expect(Number(readFileSync(launchCountFile, 'utf8'))).toBe(5);
+    // Unscreened stderr must never reach the attempt record (PEX-REQ-002).
+    const serialized = JSON.stringify(launched);
+    expect(serialized).not.toContain('Can\'t bind mount');
+    expect(serialized).not.toContain('/newroot/run/k3s/');
+  });
+
+  it('never retries preflight on non-matching stderr, stdout output, stderr overflow, exit 2, or bwrap --version', async () => {
+    const cases: readonly (readonly [string, string, number])[] = [
+      ['other', "writeSync(2, 'bwrap: setting up uid map: Permission denied\\n'); process.exit(1);", 1],
+      ['noisy', `writeSync(1, 'partial'); writeSync(2, ${JSON.stringify(RACE_LINE)}); process.exit(1);`, 1],
+      ['overflow', `writeSync(2, ${JSON.stringify(RACE_LINE)}); writeSync(2, 'x'.repeat(2048)); process.exit(1);`, 1],
+      ['exit-2', `writeSync(2, ${JSON.stringify(RACE_LINE)}); process.exit(2);`, 1],
+    ];
+    for (const [label, body, expectedCalls] of cases) {
+      const { scratch } = scratchWithSubject();
+      const { file, countFile } = flakyBwrap(scratch, `bwrap-${label}`, body);
+      const launcher = realLauncher(provenAsBuilt(stubTool(scratch, 'success', 'fixture-provider', STUB_VERSION, file)));
+      expect(await launcher.preflight!(scratch), label).toBeDefined();
+      expect(Number(readFileSync(countFile, 'utf8')), label).toBe(expectedCalls);
+    }
+    // `bwrap --version` never creates a namespace and must never retry even on matching stderr.
+    const { scratch: vs } = scratchWithSubject();
+    const { file: vFile, countFile: vCount } = flakyBwrap(vs, 'bwrap-version-race', [
+      `writeSync(2, ${JSON.stringify(RACE_LINE)}); process.exit(1);`,
+    ].join('\n'));
+    const vStub = stubTool(vs, 'success', 'fixture-provider', STUB_VERSION, vFile);
+    const vTool: AgentTool = { ...vStub, namespace: { ...vStub.namespace, version: 'bubblewrap 0.11.1' } };
+    expect(await realLauncher(provenAsBuilt(vTool)).preflight!(vs)).toContain('is not the one its proofs ran in');
+    expect(Number(readFileSync(vCount, 'utf8'))).toBe(1);
+  });
+
+  it('never retries launch on non-matching stderr, stdout output, stderr overflow, exit 2, or mutated out/ or TMPDIR', async () => {
+    const cases: readonly (readonly [string, string])[] = [
+      ['other', "writeSync(2, 'bwrap: setting up uid map: Permission denied\\n'); process.exit(1);"],
+      ['noisy', `writeSync(1, 'partial'); writeSync(2, ${JSON.stringify(RACE_LINE)}); process.exit(1);`],
+      ['overflow', `writeSync(2, ${JSON.stringify(RACE_LINE)}); writeSync(2, 'x'.repeat(2048)); process.exit(1);`],
+      ['exit-2', `writeSync(2, ${JSON.stringify(RACE_LINE)}); process.exit(2);`],
+      ['wrote-out', `const { mkdirSync } = require('node:fs'); mkdirSync('out', { recursive: true }); writeFileSync('out/partial.txt', 'x'); writeSync(2, ${JSON.stringify(RACE_LINE)}); process.exit(1);`],
+      ['wrote-tmp', `writeFileSync(process.env.TMPDIR + '/side.txt', 'x'); writeSync(2, ${JSON.stringify(RACE_LINE)}); process.exit(1);`],
+    ];
+    for (const [label, body] of cases) {
+      const { scratch } = scratchWithSubject();
+      const launchCountFile = join(scratch, `launch-${label}.count`);
+      const { file } = flakyBwrap(scratch, `bwrap-launch-${label}`, [
+        "if (process.argv.includes('success')) {",
+        `  const f = ${JSON.stringify(launchCountFile)};`,
+        "  let n = 0; try { n = Number(readFileSync(f, 'utf8')); } catch {}",
+        '  writeFileSync(f, String(n + 1));',
+        `  ${body}`,
+        '}',
+      ].join('\n'));
+      const launcher = realLauncher(provenAsBuilt(stubTool(scratch, 'success', 'fixture-provider', STUB_VERSION, file)));
+      expect(await launcher.preflight!(scratch), label).toBeUndefined();
+      const launched = await launcher.launch(request(scratch));
+      expect(launched.report.end, label).toBe(label === 'noisy' ? 'unreadable-result' : 'tool-error');
+      expect(Number(readFileSync(launchCountFile, 'utf8')), label).toBe(1);
+    }
+  });
+
+  it('bounds launch retries to the step\'s single shared wall-clock deadline', async () => {
+    const { scratch } = scratchWithSubject();
+    const launchCountFile = join(scratch, 'launch-deadline.count');
+    // Sleep 200 ms before emitting RACE_LINE under a 0.25 s wall clock: after attempt 1, remaining time <= 50 ms, so it must
+    // stop well before 5 tries instead of resetting the wall clock per retry.
+    const { file } = flakyBwrap(scratch, 'bwrap-launch-deadline', [
+      "if (process.argv.includes('success')) {",
+      `  const f = ${JSON.stringify(launchCountFile)};`,
+      "  let n = 0; try { n = Number(readFileSync(f, 'utf8')); } catch {}",
+      '  writeFileSync(f, String(n + 1));',
+      `  setTimeout(() => { writeSync(2, ${JSON.stringify(RACE_LINE)}); process.exit(1); }, 200);`,
+      '  return;',
+      '}',
+    ].join('\n'));
+    const launcher = realLauncher(provenAsBuilt(stubTool(scratch, 'success', 'fixture-provider', STUB_VERSION, file)));
+    expect(await launcher.preflight!(scratch)).toBeUndefined();
+    const asked = request(scratch);
+    const launched = await launcher.launch({ ...asked, limits: { ...asked.limits, wallClockSeconds: 0.25 } });
+    expect(['tool-error', 'wall-clock-limit']).toContain(launched.report.end);
+    const attempts = Number(readFileSync(launchCountFile, 'utf8'));
+    expect(attempts).toBeGreaterThanOrEqual(1);
+    expect(attempts).toBeLessThan(5);
   });
 });

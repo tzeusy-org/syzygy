@@ -726,6 +726,36 @@ class TestRunnerVerdict(unittest.TestCase):
             with self.subTest(name):
                 self.assertNotEqual(self.judge(expected, runs)["problems"], [])
 
+    def test_vitest_args_forwards_positive_max_workers(self) -> None:
+        script = (
+            f"const {{ vitestArgs }} = await import({json.dumps((PACKAGE / 'run_tests.mjs').as_uri())});"
+            "const envDefault = vitestArgs(['--config', 'packages/cap1-system/vitest.config.ts'], '/tmp/r.json');"
+            "delete process.env.VITEST_MAX_WORKERS;"
+            "console.log(JSON.stringify({"
+            "  envDefault,"
+            "  two: vitestArgs(['--project', 'unit'], '/tmp/r.json', '2'),"
+            "  unset: vitestArgs(['--project', 'unit'], '/tmp/r.json'),"
+            "  empty: vitestArgs(['--project', 'unit'], '/tmp/r.json', ''),"
+            "  zero: vitestArgs(['--project', 'unit'], '/tmp/r.json', '0'),"
+            "  leadingZero: vitestArgs(['--project', 'unit'], '/tmp/r.json', '02'),"
+            "  negative: vitestArgs(['--project', 'unit'], '/tmp/r.json', '-1'),"
+            "  bad: vitestArgs(['--project', 'unit'], '/tmp/r.json', '2x'),"
+            "}));"
+        )
+        done = subprocess.run(
+            ["node", "--input-type=module", "-e", script],
+            env={**os.environ, "VITEST_MAX_WORKERS": "3"},
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        got = json.loads(done.stdout)
+        self.assertIn("--maxWorkers", got["envDefault"])
+        self.assertEqual(got["envDefault"][got["envDefault"].index("--maxWorkers") + 1], "3")
+        self.assertIn("--maxWorkers", got["two"])
+        self.assertEqual(got["two"][got["two"].index("--maxWorkers") + 1], "2")
+        for key in ("unset", "empty", "zero", "leadingZero", "negative", "bad"):
+            self.assertNotIn("--maxWorkers", got[key], key)
+
 
 if __name__ == "__main__":
     unittest.main()

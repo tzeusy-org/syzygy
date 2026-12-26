@@ -753,6 +753,19 @@ function namespaceHome(environment: Record<string, string>): { readonly home: st
 /** How long a check or the version question may take before it is ended (120 s hang limit per A-532). */
 const CHECK_MILLISECONDS = 120_000;
 
+/** Bounded retries when bubblewrap 0.11.1's recursive `--ro-bind / /` races a transient host submount disappearing under
+ * `/newroot/` during `setup_newroot`, before `pivot_root` or `execvp` (so nothing inside the namespace ran). */
+const MAX_BWRAP_MOUNT_RETRIES = 4;
+const BWRAP_MOUNT_RETRY_MILLISECONDS = 25;
+const STDERR_DIAGNOSTIC_LIMIT = 1024;
+const TRANSIENT_BWRAP_MOUNT_RACE = /^bwrap: Can't bind mount \/oldroot\/ on \/newroot\/: Unable to apply mount flags: remount "\/newroot\/[^"\n]+": No such file or directory\r?\n?$/u;
+
+/** Whether a namespace invocation aborted inside bubblewrap's setup_newroot because a transient host submount vanished while
+ * `--ro-bind / /` was remounting submounts read-only (nothing inside the namespace ran). */
+export function isTransientBwrapMountRace(stderr: string): boolean {
+  return TRANSIENT_BWRAP_MOUNT_RACE.test(stderr);
+}
+
 interface Finished {
   readonly code: number | null;
   readonly signal: string | null;
@@ -762,13 +775,17 @@ interface Finished {
   readonly fault?: string;
 }
 
-/** Runs one short process to its end, standard output read up to a KiB and standard error dropped, ended at the check bound. */
-function runToEnd(command: string, args: readonly string[], environment: Record<string, string>): Promise<Finished> {
+/** Runs one short process once, reading up to a KiB of stdout and inspecting at most a KiB of stderr internally (never returned
+ * or logged) solely to detect bubblewrap's transient setup_newroot submount-remount ENOENT race. */
+function runToEndOnce(command: string, args: readonly string[], environment: Record<string, string>, timeoutMs: number): Promise<Finished & { readonly transientBwrapMountRace?: boolean }> {
   return new Promise((resolve) => {
     let printed = '';
+    const stderrChunks: Buffer[] = [];
+    let stderrBytes = 0;
+    let stderrOverflow = false;
     let child;
     try {
-      child = spawn(command, args, { env: environment, stdio: ['ignore', 'pipe', 'ignore'], timeout: CHECK_MILLISECONDS });
+      child = spawn(command, args, { env: environment, stdio: ['ignore', 'pipe', 'pipe'], timeout: timeoutMs });
     } catch (cause) {
       resolve({ code: null, signal: null, printed, fault: (cause as NodeJS.ErrnoException).code ?? 'unknown-error' });
       return;
@@ -776,9 +793,39 @@ function runToEnd(command: string, args: readonly string[], environment: Record<
     let fault: string | undefined;
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => { if (printed.length < 1024) printed += chunk; });
+    child.stderr.on('data', (chunk: Buffer) => {
+      if (stderrOverflow) return;
+      if (stderrBytes + chunk.length > STDERR_DIAGNOSTIC_LIMIT) {
+        stderrOverflow = true;
+        stderrChunks.length = 0;
+        return;
+      }
+      stderrBytes += chunk.length;
+      stderrChunks.push(chunk);
+    });
     child.on('error', (cause: NodeJS.ErrnoException) => { fault = cause.code ?? 'unknown-error'; });
-    child.on('close', (code, signal) => resolve({ code, signal, printed, ...(fault === undefined ? {} : { fault }) }));
+    child.on('close', (code, signal) => {
+      const transientBwrapMountRace = fault === undefined && code === 1 && signal === null && printed === '' && !stderrOverflow
+        && isTransientBwrapMountRace(Buffer.concat(stderrChunks).toString('utf8'));
+      resolve({ code, signal, printed, ...(fault === undefined ? {} : { fault }), ...(transientBwrapMountRace ? { transientBwrapMountRace: true } : {}) });
+    });
   });
+}
+
+/** Runs one short process to its end, standard output read up to a KiB and standard error dropped, ended at one shared
+ * `CHECK_MILLISECONDS` deadline. When `retryMountRace` is true (namespace-creating calls only), retries up to
+ * `MAX_BWRAP_MOUNT_RETRIES` times within that deadline only when bubblewrap itself aborted in `setup_newroot` on a vanishing
+ * host submount (0 stdout bytes, exit 1, exact single-line bwrap remount-ENOENT stderr). */
+async function runToEnd(command: string, args: readonly string[], environment: Record<string, string>, retryMountRace = false): Promise<Finished> {
+  const deadline = Date.now() + CHECK_MILLISECONDS;
+  for (let attempt = 0; ; attempt += 1) {
+    const remaining = Math.max(1, deadline - Date.now());
+    const done = await runToEndOnce(command, args, environment, remaining);
+    if (!retryMountRace || !done.transientBwrapMountRace || attempt >= MAX_BWRAP_MOUNT_RETRIES || deadline - Date.now() <= BWRAP_MOUNT_RETRY_MILLISECONDS) {
+      return { code: done.code, signal: done.signal, printed: done.printed, ...(done.fault === undefined ? {} : { fault: done.fault }) };
+    }
+    await new Promise((resolve) => setTimeout(resolve, BWRAP_MOUNT_RETRY_MILLISECONDS));
+  }
 }
 
 const present = async (file: string): Promise<boolean> => {
@@ -837,7 +884,7 @@ async function checkNamespace(tool: AgentTool, output: string, environment: Reco
     }
     const outside = path.join(root, 'outside');
     const inside = [path.join(places.directory, 'inside'), path.join(places.temporary, 'inside')];
-    const probe = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), NAMESPACE_SHELL, '-c', NAMESPACE_PROBE, 'probe', String(1 + viewed.length), outside, ...viewed, ...inside], environment);
+    const probe = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), NAMESPACE_SHELL, '-c', NAMESPACE_PROBE, 'probe', String(1 + viewed.length), outside, ...viewed, ...inside], environment, true);
     if (probe.fault !== undefined) return cannot(`it could not be started (${probe.fault})`);
     // Check host-visible breach targets first (including `viewed` in case `--ro-bind` of `subject/` was omitted), then the
     // probe's breach exit code 2 (which catches a writable ephemeral tmpfs such as `subject/.git` that disappears on exit).
@@ -855,7 +902,7 @@ async function checkNamespace(tool: AgentTool, output: string, environment: Reco
       if (!(await present(file))) return cannot(`its check could not write ${path.relative(root, file)}, which it leaves writable`);
     }
     // The version, asked inside the same namespace: no process of the tool runs outside one.
-    const asked = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), tool.command, ...tool.versionOptions], environment);
+    const asked = await runToEnd(namespace.command, [...namespaceArguments(namespace, places), tool.command, ...tool.versionOptions], environment, true);
     const line = asked.printed.trim().split('\n')[0] ?? '';
     const named = [tool.command, ...tool.versionOptions].join(' ');
     if (asked.fault !== undefined) return { version: unknownBecause(`${named} could not be started`) };
@@ -885,7 +932,7 @@ async function checkAttemptMounts(command: string, mounts: readonly string[], pl
   };
   for (const file of files) if (!(await absent(file))) return false;
   try {
-    const probe = await runToEnd(command, [...mounts, NAMESPACE_SHELL, '-c', NAMESPACE_PROBE, 'probe', '1', ...files], environment);
+    const probe = await runToEnd(command, [...mounts, NAMESPACE_SHELL, '-c', NAMESPACE_PROBE, 'probe', '1', ...files], environment, true);
     if (probe.fault !== undefined) return { startFault: probe.fault };
     if (probe.code !== 0 || !(await absent(beside))) return false;
     for (const file of inside) if (!(await lstat(file)).isFile()) return false;
@@ -1073,11 +1120,52 @@ interface ProcessRun {
   readonly startFault?: string;
 }
 
+/** Whether the attempt's temporary directory and `out/` (when present) remain empty, failing closed on any unreadable or non-empty state. */
+async function attemptDirectoriesUntouched(directory: string): Promise<boolean> {
+  try {
+    if ((await readdir(`${directory}${TEMPORARY_SUFFIX}`)).length > 0) return false;
+    try {
+      if ((await readdir(path.join(directory, 'out'))).length > 0) return false;
+    } catch (cause) {
+      if (!absent(cause)) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Runs one attempt's namespace, the tool inside it, until it is seen to exit, ending its process group at the wall-clock limit,
  * when a model turn past the turn limit begins, or when its standard output runs past the limit. `args` are the namespace's,
- * the tool and its options last. The step is bounded by the wall clock, the grace and two drain bounds, whatever else holds the
- * process's pipes. */
-function runProcess(tool: AgentTool, args: readonly string[], request: LaunchRequest, environment: Record<string, string>): Promise<ProcessRun> {
+ * the tool and its options last. The step is bounded by one shared wall-clock deadline, the grace and two drain bounds, whatever
+ * else holds the process's pipes. Retries up to `MAX_BWRAP_MOUNT_RETRIES` times within that deadline only when bubblewrap itself
+ * aborted in `setup_newroot` on a vanishing host submount before running anything inside the namespace (closed naturally, 0 stdout
+ * bytes, untouched temporary and `out/` directories). */
+async function runProcess(tool: AgentTool, args: readonly string[], request: LaunchRequest, environment: Record<string, string>): Promise<ProcessRun> {
+  const deadline = Date.now() + request.limits.wallClockSeconds * 1000;
+  for (let attempt = 0; ; attempt += 1) {
+    const remaining = Math.max(1, deadline - Date.now());
+    const ran = await runProcessOnce(tool, args, request, environment, remaining);
+    if (
+      !ran.transientBwrapMountRace
+      || attempt >= MAX_BWRAP_MOUNT_RETRIES
+      || deadline - Date.now() <= BWRAP_MOUNT_RETRY_MILLISECONDS
+      || !(await attemptDirectoriesUntouched(request.directory))
+    ) {
+      return {
+        exit: ran.exit,
+        stream: ran.stream,
+        overflow: ran.overflow,
+        outputBytes: ran.outputBytes,
+        stopped: ran.stopped,
+        ...(ran.startFault === undefined ? {} : { startFault: ran.startFault }),
+      };
+    }
+    await new Promise((resolve) => setTimeout(resolve, BWRAP_MOUNT_RETRY_MILLISECONDS));
+  }
+}
+
+function runProcessOnce(tool: AgentTool, args: readonly string[], request: LaunchRequest, environment: Record<string, string>, wallClockMs: number): Promise<ProcessRun & { readonly transientBwrapMountRace?: boolean }> {
   return new Promise((resolve) => {
     const child = spawn(tool.namespace.command, args, { cwd: request.directory, env: environment, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
     const stream = readToolStream();
@@ -1089,6 +1177,9 @@ function runProcess(tool: AgentTool, args: readonly string[], request: LaunchReq
     let stopped: CommandStop;
     let startFault: string | undefined;
     let exit: ProcessExit | undefined;
+    const stderrChunks: Buffer[] = [];
+    let stderrBytes = 0;
+    let stderrOverflow = false;
     const timers: NodeJS.Timeout[] = [];
     const signalGroup = (signal: NodeJS.Signals): void => {
       try {
@@ -1130,12 +1221,22 @@ function runProcess(tool: AgentTool, args: readonly string[], request: LaunchReq
         pending.push(chunk.subarray(start));
       }
     });
-    // Standard error is drained and dropped: it may hold anything the tool chose to print.
-    child.stderr.resume();
+    // Standard error is drained and dropped: it may hold anything the tool chose to print. Only the first KiB is checked
+    // internally to detect bubblewrap's setup_newroot submount-remount ENOENT race (never logged or returned).
+    child.stderr.on('data', (chunk: Buffer) => {
+      if (stderrOverflow) return;
+      if (stderrBytes + chunk.length > STDERR_DIAGNOSTIC_LIMIT) {
+        stderrOverflow = true;
+        stderrChunks.length = 0;
+        return;
+      }
+      stderrBytes += chunk.length;
+      stderrChunks.push(chunk);
+    });
     child.stdin.on('error', () => undefined);
     child.stdin.end(tool.prompt);
     let done = false;
-    const settle = (): void => {
+    const settle = (closedNaturally: boolean): void => {
       if (done) return;
       done = true;
       for (const timer of timers) clearTimeout(timer);
@@ -1144,6 +1245,9 @@ function runProcess(tool: AgentTool, args: readonly string[], request: LaunchReq
       child.stderr.destroy();
       // A last line with no line feed after it is still a line.
       endLine();
+      const transientBwrapMountRace = closedNaturally && startFault === undefined && stopped === undefined && overflow === undefined && size === 0
+        && exit !== undefined && !isUnknown(exit) && exit.code === 1 && exit.signal === null && !stderrOverflow
+        && isTransientBwrapMountRace(Buffer.concat(stderrChunks).toString('utf8'));
       resolve({
         exit: exit ?? unknownBecause(startFault ?? `the process was not seen to exit within ${PIPE_DRAIN_MILLISECONDS} ms of SIGKILL`),
         stream,
@@ -1151,6 +1255,7 @@ function runProcess(tool: AgentTool, args: readonly string[], request: LaunchReq
         outputBytes: size,
         stopped,
         ...(startFault === undefined ? {} : { startFault }),
+        ...(transientBwrapMountRace ? { transientBwrapMountRace: true } : {}),
       });
     };
     // Once the process has exited, its pipes are read until they close or the drain bound passes, whichever is first.
@@ -1158,7 +1263,7 @@ function runProcess(tool: AgentTool, args: readonly string[], request: LaunchReq
     const drain = (): void => {
       if (draining) return;
       draining = true;
-      timers.push(setTimeout(settle, PIPE_DRAIN_MILLISECONDS));
+      timers.push(setTimeout(() => settle(false), PIPE_DRAIN_MILLISECONDS));
     };
     // The process group is ended once, however many reasons arise; a process that has exited is not signalled.
     let ending = false;
@@ -1185,11 +1290,11 @@ function runProcess(tool: AgentTool, args: readonly string[], request: LaunchReq
       stopped = why;
       endGroup();
     }
-    timers.push(setTimeout(() => stop('wall-clock-limit'), request.limits.wallClockSeconds * 1000));
+    timers.push(setTimeout(() => stop('wall-clock-limit'), wallClockMs));
     child.on('error', (cause: NodeJS.ErrnoException) => {
       startFault = namespaceStartFault(tool, cause.code ?? 'unknown-error');
       // A process that never started has no exit to wait for.
-      if (child.pid === undefined) settle();
+      if (child.pid === undefined) settle(false);
     });
     child.on('exit', (code, signal) => {
       exit = startFault !== undefined && code === null && signal === null ? unknownBecause(startFault) : { code, signal };
@@ -1198,7 +1303,7 @@ function runProcess(tool: AgentTool, args: readonly string[], request: LaunchReq
       drain();
     });
     child.on('close', () => {
-      if (exit !== undefined || startFault !== undefined) settle();
+      if (exit !== undefined || startFault !== undefined) settle(true);
     });
   });
 }

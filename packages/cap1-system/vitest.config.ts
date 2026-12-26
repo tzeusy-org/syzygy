@@ -17,6 +17,8 @@ export default defineConfig({
   // invoked from (the root `test:system` script passes --config).
   root: dirname(fileURLToPath(import.meta.url)),
   test: {
+    // Half the cores (syzygy-w90k), matching root vitest.config.ts so system tests never oversubscribe a shared host.
+    maxWorkers: '50%',
     include: ['src/**/*.system.test.ts'],
     globalSetup: [fileURLToPath(new URL('../../vitest.run-tmpdir.global-setup.ts', import.meta.url))],
     // Real process spawns and real filesystem fixtures: generous

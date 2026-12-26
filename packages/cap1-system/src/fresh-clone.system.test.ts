@@ -8,7 +8,7 @@
 // Guarded: runs only when SYZYGY_FRESH_CLONE=1 (a full clone + install
 // + build is minutes, not seconds); skipped otherwise.
 
-import { execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -22,6 +22,24 @@ import {
   writeCompleteFixture,
   type WireFact,
 } from './harness.js';
+
+/** Runs a child process asynchronously with closed stdin (`ignore`) so the Vitest worker event loop stays responsive under load (syzygy-w90k). */
+function runAsync(command: string, args: readonly string[], cwd?: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { ...(cwd === undefined ? {} : { cwd }), stdio: ['ignore', 'pipe', 'pipe'] });
+    const stdout: Buffer[] = [];
+    const stderr: Buffer[] = [];
+    child.stdout.on('data', (chunk: Buffer) => { stdout.push(chunk); });
+    child.stderr.on('data', (chunk: Buffer) => { stderr.push(chunk); });
+    child.once('error', reject);
+    child.once('close', (code, signal) => {
+      const out = Buffer.concat(stdout).toString('utf8');
+      if (code === 0) { resolve(out); return; }
+      const err = Buffer.concat(stderr).toString('utf8').trim();
+      reject(new Error(`${command} ${args.join(' ')} failed (${code === null ? `signal ${signal}` : `exit ${code}`})${err ? `: ${err}` : ''}`));
+    });
+  });
+}
 
 const RUN_FRESH_CLONE = process.env['SYZYGY_FRESH_CLONE'] === '1';
 
@@ -42,32 +60,27 @@ describe('RT6 — fresh-clone demonstration', () => {
       const cloneDir = join(base, 'clone');
 
       // Fresh clone of THIS repository (committed bytes only).
-      execFileSync('git', ['clone', '--quiet', REPO_ROOT, cloneDir], {
-        stdio: 'pipe',
-      });
+      await runAsync('git', ['clone', '--quiet', REPO_ROOT, cloneDir]);
       // Fresh install and build inside the clone — no prior state.
-      execFileSync('npm', ['ci', '--no-audit', '--no-fund'], {
-        cwd: cloneDir,
-        stdio: 'pipe',
-      });
+      await runAsync('npm', ['ci', '--no-audit', '--no-fund'], cloneDir);
 
       // The clone starts with no generated output. The package runtime
       // resolution proof below must therefore use the outputs of this build,
       // not an ignored local artifact carried into the clone.
       expect(existsSync(join(cloneDir, 'apps', 'syzygy', 'dist'))).toBe(false);
 
-      execFileSync('npm', ['run', 'build'], { cwd: cloneDir, stdio: 'pipe' });
+      await runAsync('npm', ['run', 'build'], cloneDir);
 
       // Node consumers resolve the workspace packages through their built
       // conditional exports, independently of the app's composition root.
-      const resolvedExports = execFileSync(
+      const resolvedExports = await runAsync(
         process.execPath,
         [
           '--input-type=module',
           '-e',
           "console.log(await import.meta.resolve('@syzygy/cap1-core')); console.log(await import.meta.resolve('@syzygy/cap1-daemon'));",
         ],
-        { cwd: cloneDir, encoding: 'utf8' },
+        cloneDir,
       );
       expect(resolvedExports).toContain(
         join('packages', 'cap1-core', 'dist', 'index.js'),

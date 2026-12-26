@@ -63,12 +63,18 @@ export function judge(expected, reports, allowedSkips) {
   return { counts, problems, usedSkips: [...usedSkips] };
 }
 
+/** Vitest CLI arguments for one run, forwarding `VITEST_MAX_WORKERS` when set to a positive integer. */
+export function vitestArgs(args, output, maxWorkers = process.env['VITEST_MAX_WORKERS']) {
+  const workerFlag = typeof maxWorkers === 'string' && /^[1-9]\d*$/u.test(maxWorkers) ? ['--maxWorkers', maxWorkers] : [];
+  return [VITEST, 'run', ...args, ...workerFlag, '--allowOnly=false', '--passWithNoTests=false', '--retry=0',
+    '--reporter=default', '--reporter=json', `--outputFile.json=${output}`];
+}
+
 function vitest(args) {
   const directory = mkdtempSync(join(tmpdir(), 'gate-tests-'));
   const output = join(directory, 'report.json');
   try {
-    const done = spawnSync(process.execPath, [VITEST, 'run', ...args, '--allowOnly=false', '--passWithNoTests=false', '--retry=0',
-      '--reporter=default', '--reporter=json', `--outputFile.json=${output}`], { cwd: ROOT, stdio: 'inherit' });
+    const done = spawnSync(process.execPath, vitestArgs(args, output), { cwd: ROOT, stdio: 'inherit' });
     let report = null;
     try { report = JSON.parse(readFileSync(output, 'utf8')); } catch { /* judged as a run without a report */ }
     for (const file of report?.testResults ?? []) file.name = relative(ROOT, file.name);

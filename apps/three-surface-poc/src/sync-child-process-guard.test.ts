@@ -200,6 +200,14 @@ describe('suite child processes and the vitest worker RPC', () => {
     expect(Object.keys(EXEMPT).filter((key) => !found.some((call) => call.key === key))).toEqual([]);
   });
 
+  it('keeps fresh-clone.system.test.ts and its imports free of long synchronous child processes (syzygy-w90k)', () => {
+    const sources = trackedTypeScript();
+    const modules = importClosure(['packages/cap1-system/src/fresh-clone.system.test.ts'], (path) => sources.get(path));
+    expect(modules).toContain('packages/cap1-system/src/harness.ts');
+    const found = modules.flatMap((path) => longSyncCalls(sources.get(path)!).map(({ line, command }) => `${path}:${line} ${command}`));
+    expect(found).toEqual([]);
+  });
+
   it('flags an install, a build or a computed command and leaves async and short tools alone', () => {
     const named = "import { execFileSync, execSync, spawnSync, execFile } from 'node:child_process';\n";
     const commands = (body: string): string[] => longSyncCalls(named + body).map(({ command }) => command);
