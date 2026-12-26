@@ -125,6 +125,7 @@ export const E2E_TESTS: readonly string[] = [
   'apps/three-surface-poc/src/surface-routes.test.ts',
   'apps/three-surface-poc/src/trajectory-narrowing.browser.test.ts',
   'apps/three-surface-poc/src/tuple-encoding.test.ts',
+  'packages/polaris-folio/src/cli/folio.browser.test.ts',
 ];
 export const LIVE_TESTS: readonly string[] = [
   'apps/three-surface-poc/src/project-shape-discovery.live.test.ts',

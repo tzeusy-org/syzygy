@@ -2,9 +2,9 @@
 // Uses Node 24 native WebSocket + Chromium DevTools Protocol to measure real rendered SVG boxes,
 // text clipping, mobile/desktop overflow, zero external requests, and interactive Code Desk sync.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readlinkSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export interface BrowserGeometryMetrics {
@@ -29,8 +29,15 @@ export interface BrowserGeometryMetrics {
 
 /** Finds a local Chromium/Chrome executable without downloading anything. */
 export function findChromiumExecutable(): string | null {
-  const fromEnv = process.env['POLARIS_CHROME_BIN'] ?? process.env['CHROME_BIN'];
+  const fromEnv =
+    process.env['POLARIS_CHROME_BIN']
+    ?? process.env['SYZYGY_POC_BROWSER']
+    ?? process.env['CHROME_BIN'];
   if (fromEnv && existsSync(fromEnv)) return fromEnv;
+
+  for (const bin of ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']) {
+    if (existsSync(bin)) return bin;
+  }
 
   const pwCache = join(homedir(), '.cache', 'ms-playwright');
   if (existsSync(pwCache)) {
@@ -44,10 +51,6 @@ export function findChromiumExecutable(): string | null {
         if (existsSync(candidate)) return candidate;
       }
     }
-  }
-
-  for (const bin of ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome']) {
-    if (existsSync(bin)) return bin;
   }
   return null;
 }
@@ -218,14 +221,26 @@ export async function measureFolioInChromium(
       '--headless=new',
       '--no-sandbox',
       '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-crash-reporter',
       '--disable-dev-shm-usage',
       '--disable-background-networking',
+      '--disable-component-update',
       '--disable-extensions',
       '--remote-debugging-port=0',
       `--user-data-dir=${profileDir}`,
       'about:blank',
     ],
-    { stdio: ['ignore', 'ignore', 'pipe'] },
+    {
+      stdio: ['ignore', 'ignore', 'pipe'],
+      env: {
+        ...process.env,
+        HOME: profileDir,
+        XDG_CONFIG_HOME: profileDir,
+        XDG_CACHE_HOME: profileDir,
+      },
+    },
   );
 
   let client: CdpClient | null = null;
@@ -477,8 +492,35 @@ export async function measureFolioInChromium(
       passed,
     };
   } finally {
-    client?.close();
-    proc.kill('SIGKILL');
+    let singletonDir: string | null = null;
+    try {
+      const link = readlinkSync(join(profileDir, 'SingletonSocket'));
+      const dir = dirname(link);
+      const name = basename(dir);
+      if (name.startsWith('org.chromium.Chromium.') || name.startsWith('.com.google.Chrome.') || name.startsWith('com.google.Chrome.')) {
+        singletonDir = dir;
+      }
+    } catch {
+      // No SingletonSocket symlink present.
+    }
+    if (client !== null) {
+      try {
+        await Promise.race([client.send('Browser.close'), delay(1500)]);
+      } catch {
+        // ignore close race
+      }
+      client.close();
+    }
+    if (proc.exitCode === null && proc.signalCode === null) {
+      proc.kill('SIGKILL');
+    }
+    await new Promise<void>((r) => {
+      if (proc.exitCode !== null || proc.signalCode !== null) r();
+      else proc.once('exit', () => r());
+    });
     rmSync(profileDir, { recursive: true, force: true });
+    if (singletonDir !== null) {
+      rmSync(singletonDir, { recursive: true, force: true });
+    }
   }
 }

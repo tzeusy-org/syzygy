@@ -42,14 +42,55 @@ ${journeyLine}
 Tracked files in this read-only pinned snapshot (${input.trackedFiles.length} total):
 ${sampleFiles}${truncatedNote}
 
+Exact JSON schema (version 1):
+{
+  "version": 1,
+  "subject": {
+    "name": "org/repo", "shortName": "repo", "tagline": "one-line summary",
+    "commit": "${input.commit}", "language": "py|go|ts|rs|...", "scope": "files covered",
+    "facts": [{ "label": "Fact name", "value": "short value", "ref": "path/file.ext:10-15" }]
+  },
+  "prelude": {
+    "example": { "caption": "short caption", "code": "2-4 line realistic snippet", "ref": "path/file.ext:10-20" },
+    "beats": [{
+      "tab": "1-2 word tab", "title": "beat heading", "text": "1-2 sentence explanation",
+      "diagram": { "kind": "flow|tree|state", "caption": "...", "nodes": [{"id":"a","label":"...","sub":"...","tone":"default|ok|warn|muted|external"}], "edges": [{"id":"e1","from":"a","to":"b","label":"...","dashed":false}] },
+      "activeNodes": ["a"], "activeEdges": ["e1"]
+    }]
+  },
+  "groups": [{ "id": "intro", "label": "Intro", "start": 0 }, { "id": "core", "label": "Core", "start": 1 }],
+  "scenes": [{
+    "key": "unique-slug", "group": "core", "label": "short nav label", "takeaway": "one sentence",
+    "location": "Core · 1 of 6", "title": "Scene title",
+    "anchor": { "file": "path/file.ext", "lines": [10, 25], "quote": "exact substring from those lines" },
+    "callStack": ["entry()", "callee()"],
+    "prose": ["Paragraph referencing \`symbol\` in backticks."],
+    "diagram": { "kind": "flow|tree|state|sequence", "caption": "...", ... },
+    "scenarios": [{
+      "id": "s1", "label": "Pill label", "anchor": { "file": "path/file.ext", "lines": [12, 18] },
+      "activeNodes": ["a"], "activeEdges": ["e1"],
+      "state": { "var": "value" }, "note": "what happens on this path",
+      "predicateTrace": { "predicate": "fn_or_field", "guardAnchor": {"file":"...","lines":[1,2]}, "actionAnchor": {"file":"...","lines":[3,4]}, "nonGatingHelper": "optional" }
+    }],
+    "asides": [{ "ask": "Question?", "answer": "Answer.", "anchor": {"file":"...","lines":[1,5]} }],
+    "tensionRef": "optional-tension-id", "unknown": null, "isCheckScene": false
+  }],
+  "symbols": { "SymbolName": { "kind": "class|function|method", "summary": "1 sentence", "ref": "path/file.ext:10-12" } },
+  "map": { "caption": "Module map", "nodes": [{"id":"m1","label":"file.ext","sub":"role","scene":"scene-key"}], "edges": [{"id":"me1","from":"m1","to":"m2","label":"calls"}] },
+  "tensions": [{ "id": "t1", "title": "...", "declared": {"text":"...","file":"...","lines":[1,2]}, "reality": {"text":"...","file":"...","lines":[3,4]}, "scene": "scene-key" }],
+  "unknowns": [{ "text": "Unverified aspect", "reason": "Why it is unknown in this static snapshot" }],
+  "checks": [{ "id": "c1", "prompt": "Predict the outcome...", "choices": [{"id":"a","label":"...","correct":true},{"id":"b","label":"..."}], "explanation": "...", "anchor": {"file":"...","lines":[1,5]}, "scene": "scene-key" }]
+}
+For "kind": "sequence" diagrams use { "kind": "sequence", "caption": "...", "participants": [{"id":"p1","label":"...","sub":"..."}], "messages": [{"id":"m1","from":"p1","to":"p2","label":"...","dashed":false}] } (scenarios highlight message ids via activeEdges).
+
 Hard rules:
-1. Return ONLY one valid JSON object matching version: 1 of PolarisFolioEditionInput (no markdown fences or commentary outside JSON).
-2. OMIT all pixel coordinates (x, y, w, h, viewBox) on flow/tree/state/map diagrams — the layout engine computes overlap-free geometry automatically.
-3. Every { "file", "lines": [start, end] } anchor and "file:start-end" ref MUST resolve to exact 1-based line numbers in the snapshot. Include exact short "quote" strings on key anchors.
-4. For every non-trivial decision gate where comments or helper names might mislead a reader, verify the executable code (not comments) and attach "predicateTrace": { "predicate", "guardAnchor", "actionAnchor", "nonGatingHelper" }.
-5. Record genuinely unverified behavior in "unknowns" rather than guessing.
-6. Never include secrets, tokens, or credentials in any string.
-7. Include: subject (with facts), prelude (example + 2-3 beats with diagrams), groups, 5-8 scenes (with scenarios, diagrams using flow/tree/state/sequence, asides, and a final check scene with isCheckScene: true), symbols, map, tensions, unknowns, and 2-3 self-checks (each with exactly one correct choice).
+1. Return ONLY one valid JSON object matching version: 1 above (no prose outside JSON).
+2. OMIT all pixel coordinates (x, y, w, h, viewBox) on every flow/tree/state/map diagram — auto-layout computes overlap-free geometry.
+3. Inspect the actual files in the working directory before citing line numbers! Every { "file", "lines": [start, end] } anchor and "file:start-end" ref MUST be 1-based inclusive within the file's real line count, and every "quote" MUST appear verbatim (modulo whitespace) inside those lines.
+4. Note groups[*].start is strictly ascending in 0..scenes.length (view 0 is Prelude, views 1..N are scenes[0..N-1]). Every scene.group MUST match a group.id.
+5. Verify executable code (not comments) on multi-decision gates and attach "predicateTrace" where helpful.
+6. Record genuinely unverified aspects in "unknowns" instead of guessing. Never include secrets or credentials in any string.
+7. Produce 2-3 prelude beats, 5-6 scenes (with final scene having "isCheckScene": true), 2-3 self-checks (each with exactly 1 choice having "correct": true).
 `;
 }
 
@@ -116,7 +157,7 @@ async function invokeClaudeOnce(
 ): Promise<string> {
   const { stdout } = await execFileAsync(
     claudeBin,
-    ['-p', prompt, '--output-format', 'text', '--max-turns', String(maxTurns)],
+    ['-p', prompt, '--output-format', 'text', '--tools', 'Read,Glob,Grep', '--max-turns', String(maxTurns)],
     {
       cwd,
       timeout: timeoutMs,

@@ -1144,16 +1144,17 @@ export function renderFolioJs(): string {
     });
 
     document.addEventListener('click', (ev) => {
-      const symBtn = ev.target.closest('.sym-trigger');
+      const target = ev.target && typeof ev.target.closest === 'function' ? ev.target : null;
+      const symBtn = target ? target.closest('.sym-trigger') : null;
       if (symBtn) {
         openSymbolCard(symBtn.dataset.sym, symBtn);
         return;
       }
-      if (!ev.target.closest('#symcard')) closeSymbolCard();
+      if (!target || !target.closest('#symcard')) closeSymbolCard();
     });
 
     document.addEventListener('keydown', (ev) => {
-      if (ev.target.matches('input, textarea, select')) return;
+      if (ev.target && typeof ev.target.matches === 'function' && ev.target.matches('input, textarea, select')) return;
       if (ev.key === 'Escape') {
         if (!$('#overlay').hidden) { closeOverlay(); return; }
         if (!$('#symcard').hidden) { closeSymbolCard(); return; }

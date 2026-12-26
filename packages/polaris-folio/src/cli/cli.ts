@@ -29,7 +29,7 @@ function usage(): string {
   return `polaris ${POLARIS_CLI_VERSION} — One-shot Polaris Folio CLI
 
 Usage:
-  polaris <repo-or-url> [--commit <rev>] [--journey <topic>] [--out <dir>]
+  polaris <repo-or-url> [--commit <rev>] [--journey <topic>] [--out <dir>] [--save-edition <json>]
                         [--edition <json> | --stand-in <dir>] [--collection-href <href>]
                         [--serve] [--host <ip>] [--port <n>] [--policy <path>]
   polaris build <edition.json> --repo <path> [--commit <rev>] --out <dir> [--collection-href <href>]
@@ -98,12 +98,12 @@ function writeBundleDir(outDir: string, files: FolioBundleFiles): void {
 export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): Promise<number> {
   const { positionals, flags } = parseArgv(argv);
 
-  if (flags['help'] === true || positionals.length === 0) {
-    io.stdout(usage());
-    return 0;
-  }
   if (flags['version'] === true) {
     io.stdout(`polaris ${POLARIS_CLI_VERSION}`);
+    return 0;
+  }
+  if (flags['help'] === true || positionals.length === 0) {
+    io.stdout(usage());
     return 0;
   }
 
@@ -180,6 +180,11 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
           return 1;
         }
         writeBundleDir(outDir, session.bundle.files);
+      const saveEdition = strFlag(flags, 'save-edition');
+      if (saveEdition !== undefined) {
+        const { sources: _s, disclosure: _d, ...authoredEdition } = session.bundle.edition;
+        writeFileSync(resolve(saveEdition), `${JSON.stringify(authoredEdition, null, 2)}\n`, 'utf8');
+      }
         io.stdout(
           JSON.stringify(
             {
@@ -322,6 +327,11 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
       }
 
       writeBundleDir(outDir, session.bundle.files);
+      const saveEdition = strFlag(flags, 'save-edition');
+      if (saveEdition !== undefined) {
+        const { sources: _s, disclosure: _d, ...authoredEdition } = session.bundle.edition;
+        writeFileSync(resolve(saveEdition), `${JSON.stringify(authoredEdition, null, 2)}\n`, 'utf8');
+      }
       io.stdout(
         JSON.stringify(
           {
