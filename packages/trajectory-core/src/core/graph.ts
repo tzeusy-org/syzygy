@@ -5,6 +5,8 @@ export function isClosed(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
 }
 
 export interface DependencyIndex {
+  /** Bound snapshot items reference so callers cannot accidentally mix an index from a different snapshot. */
+  readonly itemsRef: readonly WorkItem[];
   byId: Map<string, WorkItem>;
   live: WorkItem[];
   closed: WorkItem[];
@@ -16,12 +18,22 @@ export interface DependencyIndex {
   clearsById: Map<string, number>;
   /** Count of distinct transitive live dependents of each live item ID (cycle-safe). */
   reachCountById: Map<string, number>;
-  /** Sorted queue: decisions, blocked items, or items with at least one live dependent. */
+  /** Sorted queue: decisions, blocked/waiting items, or items with at least one live dependent. */
   queue: WorkItem[];
-  /** Blocked live items with zero live local prerequisites. */
+  /** Blocked live items with zero live local prerequisites and zero unresolved links. */
   unlinkedBlocked: WorkItem[];
   /** Total detected back-edges among live items. */
   cycleCount: number;
+}
+
+/** Single authoritative blocking predicate reused across Dependency lab, site-contract, overlay, and CLI status. */
+export function isBlocked(item: WorkItem, index: Pick<DependencyIndex, 'pendingById'>): boolean {
+  return (
+    !isClosed(item) &&
+    (item.status === 'blocked' ||
+      (index.pendingById.get(item.id)?.length ?? 0) > 0 ||
+      (item.unresolvedRequires ?? 0) > 0)
+  );
 }
 
 function popcount32(x: number): number {
@@ -32,29 +44,48 @@ function popcount32(x: number): number {
 
 /**
  * Exact transitive reach counts over any directed graph (cyclic or acyclic) via
- * iterative Tarjan SCC condensation + striped 32-bit bitset DP.
- *
- * Complexity: O((V + E) * ceil(V / 32)) bit operations with bounded peak RAM
- * (at most 2,048 nodes = 256 bytes/SCC per stripe), avoiding both recursion limits
- * and O(V * (V + E)) traversal on deep chains.
+ * iterative Tarjan SCC condensation + striped 32-bit bitset DP restricted to active
+ * vertices participating in >= 1 edge (so large mostly isolated graphs stay O(V_active)).
  */
 function computeReachCounts(liveCount: number, adj: number[][]): Int32Array {
   const reach = new Int32Array(liveCount);
   if (liveCount === 0) return reach;
 
+  // Compact to only vertices with in-degree > 0 or out-degree > 0.
+  const activeFlag = new Uint8Array(liveCount);
+  for (let v = 0; v < liveCount; v++) {
+    const edges = adj[v]!;
+    if (edges.length > 0) {
+      activeFlag[v] = 1;
+      for (const w of edges) activeFlag[w] = 1;
+    }
+  }
+  const activeOrig: number[] = [];
+  const origToCompact = new Int32Array(liveCount).fill(-1);
+  for (let v = 0; v < liveCount; v++) {
+    if (activeFlag[v]) {
+      origToCompact[v] = activeOrig.length;
+      activeOrig.push(v);
+    }
+  }
+  const n = activeOrig.length;
+  if (n === 0) return reach;
+
+  const cAdj: number[][] = Array.from({ length: n }, (_, ci) => adj[activeOrig[ci]!]!.map((w) => origToCompact[w]!));
+
   // Iterative Tarjan SCC algorithm (emits SCCs in reverse topological order: sinks first).
-  const index = new Int32Array(liveCount).fill(-1);
-  const lowlink = new Int32Array(liveCount);
-  const onStack = new Uint8Array(liveCount);
+  const index = new Int32Array(n).fill(-1);
+  const lowlink = new Int32Array(n);
+  const onStack = new Uint8Array(n);
   const tarjanStack: number[] = [];
-  const sccOf = new Int32Array(liveCount).fill(-1);
+  const sccOf = new Int32Array(n).fill(-1);
   let nextIndex = 0;
   let sccCount = 0;
 
   const callNode: number[] = [];
   const callEdge: number[] = [];
 
-  for (let start = 0; start < liveCount; start++) {
+  for (let start = 0; start < n; start++) {
     if (index[start] !== -1) continue;
     index[start] = lowlink[start] = nextIndex++;
     tarjanStack.push(start);
@@ -66,7 +97,7 @@ function computeReachCounts(liveCount: number, adj: number[][]): Int32Array {
       const depth = callNode.length - 1;
       const v = callNode[depth]!;
       const ei = callEdge[depth]!;
-      const edges = adj[v]!;
+      const edges = cAdj[v]!;
       if (ei < edges.length) {
         callEdge[depth] = ei + 1;
         const w = edges[ei]!;
@@ -103,13 +134,13 @@ function computeReachCounts(liveCount: number, adj: number[][]): Int32Array {
   // every edge c -> d in the condensed DAG satisfies d < c.
   const sccNodes: number[][] = Array.from({ length: sccCount }, () => []);
   const sccAdj: number[][] = Array.from({ length: sccCount }, () => []);
-  for (let v = 0; v < liveCount; v++) sccNodes[sccOf[v]!]!.push(v);
+  for (let v = 0; v < n; v++) sccNodes[sccOf[v]!]!.push(v);
 
   const seenTarget = new Int32Array(sccCount).fill(-1);
   for (let c = 0; c < sccCount; c++) {
     const out = sccAdj[c]!;
     for (const v of sccNodes[c]!) {
-      for (const w of adj[v]!) {
+      for (const w of cAdj[v]!) {
         const d = sccOf[w]!;
         if (d !== c && seenTarget[d] !== c) {
           seenTarget[d] = c;
@@ -119,11 +150,11 @@ function computeReachCounts(liveCount: number, adj: number[][]): Int32Array {
     }
   }
 
-  // Striped bitset DP across chunks of STRIPE_BITS nodes to bound RAM while staying fast.
+  // Striped bitset DP across chunks of STRIPE_BITS active nodes to bound RAM while staying fast.
   const STRIPE_BITS = 2048;
   const sccReachTotal = new Int32Array(sccCount);
-  for (let stripeStart = 0; stripeStart < liveCount; stripeStart += STRIPE_BITS) {
-    const stripeLen = Math.min(STRIPE_BITS, liveCount - stripeStart);
+  for (let stripeStart = 0; stripeStart < n; stripeStart += STRIPE_BITS) {
+    const stripeLen = Math.min(STRIPE_BITS, n - stripeStart);
     const words = (stripeLen + 31) >>> 5;
     const bits = new Uint32Array(sccCount * words);
 
@@ -150,15 +181,15 @@ function computeReachCounts(liveCount: number, adj: number[][]): Int32Array {
     }
   }
 
-  for (let v = 0; v < liveCount; v++) {
+  for (let cv = 0; cv < n; cv++) {
     // Subtract 1 to exclude v itself (handles both acyclic nodes and multi-node cycles accurately).
-    reach[v] = Math.max(0, (sccReachTotal[sccOf[v]!] ?? 1) - 1);
+    reach[activeOrig[cv]!] = Math.max(0, (sccReachTotal[sccOf[cv]!] ?? 1) - 1);
   }
   return reach;
 }
 
 /**
- * Compute dependency index with iterative cycle detection and SCC-bitset transitive reach.
+ * Compute dependency index with iterative cycle detection and active-vertex SCC-bitset transitive reach.
  */
 export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
   const byId = new Map<string, WorkItem>();
@@ -202,30 +233,32 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
 
   // Iterative 3-color DFS back-edge counter on live items.
   let cycleCount = 0;
-  const color = new Uint8Array(live.length);
-  for (let start = 0; start < live.length; start++) {
-    if (color[start] !== 0) continue;
-    const stackNode = [start];
-    const stackEdge = [0];
-    color[start] = 1;
-    while (stackNode.length > 0) {
-      const d = stackNode.length - 1;
-      const v = stackNode[d]!;
-      const ei = stackEdge[d]!;
-      const edges = adj[v]!;
-      if (ei >= edges.length) {
-        color[v] = 2;
-        stackNode.pop();
-        stackEdge.pop();
-        continue;
-      }
-      stackEdge[d] = ei + 1;
-      const w = edges[ei]!;
-      if (color[w] === 1) cycleCount++;
-      else if (color[w] === 0) {
-        color[w] = 1;
-        stackNode.push(w);
-        stackEdge.push(0);
+  if (edgeCount > 0) {
+    const color = new Uint8Array(live.length);
+    for (let start = 0; start < live.length; start++) {
+      if (color[start] !== 0 || adj[start]!.length === 0) continue;
+      const stackNode = [start];
+      const stackEdge = [0];
+      color[start] = 1;
+      while (stackNode.length > 0) {
+        const d = stackNode.length - 1;
+        const v = stackNode[d]!;
+        const ei = stackEdge[d]!;
+        const edges = adj[v]!;
+        if (ei >= edges.length) {
+          color[v] = 2;
+          stackNode.pop();
+          stackEdge.pop();
+          continue;
+        }
+        stackEdge[d] = ei + 1;
+        const w = edges[ei]!;
+        if (color[w] === 1) cycleCount++;
+        else if (color[w] === 0) {
+          color[w] = 1;
+          stackNode.push(w);
+          stackEdge.push(0);
+        }
       }
     }
   }
@@ -241,7 +274,7 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     const pending = pendingById.get(item.id)!;
     let clears = 0;
     for (const child of kids) {
-      // Only count a child as directly cleared when this is its sole open prerequisite AND it has no unresolved external links.
+      // Only count a child as directly cleared when this is its sole open prerequisite AND it has no unresolved links.
       if ((pendingById.get(child.id)?.length ?? 0) === 1 && !(child.unresolvedRequires && child.unresolvedRequires > 0)) {
         clears++;
       }
@@ -253,8 +286,17 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     }
   }
 
+  // Include every decision, every blocked/waiting item (including open leaves with pending/unresolved prereqs),
+  // and every item with >= 1 live dependent so Next bets "Blocked work" and Dependency lab always agree.
   const queue = live
-    .filter((t) => t.kind === 'decision' || t.status === 'blocked' || (childrenById.get(t.id)?.length ?? 0) > 0)
+    .filter(
+      (t) =>
+        t.kind === 'decision' ||
+        t.status === 'blocked' ||
+        (pendingById.get(t.id)?.length ?? 0) > 0 ||
+        (t.unresolvedRequires ?? 0) > 0 ||
+        (childrenById.get(t.id)?.length ?? 0) > 0,
+    )
     .sort((a, b) =>
       (clearsById.get(b.id) ?? 0) - (clearsById.get(a.id) ?? 0) ||
       (reachCountById.get(b.id) ?? 0) - (reachCountById.get(a.id) ?? 0) ||
@@ -262,44 +304,5 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
       compareText(a.id, b.id),
     );
 
-  return { byId, live, closed, childrenById, pendingById, clearsById, reachCountById, queue, unlinkedBlocked, cycleCount };
-}
-
-export function reachItems(index: DependencyIndex, rootId: string): WorkItem[] {
-  const visited = new Set<string>([rootId]);
-  const out: WorkItem[] = [];
-  const queue: string[] = [rootId];
-  let head = 0;
-  while (head < queue.length) {
-    const cur = queue[head++]!;
-    for (const child of index.childrenById.get(cur) ?? []) {
-      if (!visited.has(child.id)) {
-        visited.add(child.id);
-        out.push(child);
-        queue.push(child.id);
-      }
-    }
-  }
-  return out;
-}
-
-/**
- * Pure what-if simulation: returns items losing their last open local prerequisite
- * if every ID in `assumedResolved` were completed. Does not mutate source items.
- */
-export function simulateResolution(index: DependencyIndex, assumedResolved: ReadonlySet<string>): {
-  released: WorkItem[];
-  remainingById: Record<string, string[]>;
-} {
-  const released: WorkItem[] = [];
-  const remainingById: Record<string, string[]> = {};
-  for (const item of index.live) {
-    if (assumedResolved.has(item.id)) continue;
-    const pending = index.pendingById.get(item.id) ?? [];
-    if (pending.length === 0) continue;
-    const remaining = pending.filter((p) => !assumedResolved.has(p.id)).map((p) => p.id);
-    remainingById[item.id] = remaining;
-    if (remaining.length === 0 && !(item.unresolvedRequires && item.unresolvedRequires > 0)) released.push(item);
-  }
-  return { released, remainingById };
+  return { itemsRef: items, byId, live, closed, childrenById, pendingById, clearsById, reachCountById, queue, unlinkedBlocked, cycleCount };
 }

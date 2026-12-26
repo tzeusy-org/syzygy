@@ -4,7 +4,7 @@ import { assignAreas } from '../core/areas.js';
 import { buildDependencyIndex } from '../core/graph.js';
 import { renderTrajectoryHtml } from '../core/render.js';
 import { toSiteContract } from '../core/site-contract.js';
-import { compareText, TRAJECTORY_SCHEMA, type TrajectorySnapshot, type WorkDetail, type WorkItem } from '../core/types.js';
+import { compareText, TRAJECTORY_SCHEMA, type SourceStatus, type TrajectorySnapshot, type WorkDetail, type WorkItem } from '../core/types.js';
 import { validateSnapshot } from '../core/validate.js';
 import { buildSnapshot, type TrackerMode } from './build.js';
 import { createScreener } from './screen.js';
@@ -14,6 +14,8 @@ export interface BenchmarkRow {
   kind: 'synthetic' | 'real-repo';
   sha: string;
   digest: string;
+  trackerStatus: SourceStatus;
+  populationComplete: boolean;
   items: number;
   liveItems: number;
   blockedItems: number;
@@ -22,10 +24,12 @@ export interface BenchmarkRow {
   commitsScanned: number;
   commitsMatched: number;
   itemsWithCommits: number;
+  withheldCommitSubjects: number;
   withheldFields: number;
   withheldTitles: number;
   validationIssues: number;
   reachCheckOk: boolean;
+  collectionOk: boolean;
   siteEntities: number;
   siteLinks: number;
   htmlBytes: number;
@@ -227,6 +231,7 @@ function measureSnapshot(
   collectMs: number,
   precomputedAreasMs?: number,
   expectedChainLength?: number,
+  requestedTracker: TrackerMode = 'auto',
 ): BenchmarkRow {
   const screener = createScreener();
   const screenedLabel = screener.short(rawLabel);
@@ -245,7 +250,6 @@ function measureSnapshot(
   const index = buildDependencyIndex(snapshot.items);
   const graphMs = performance.now() - tGraph0;
 
-  // Verify exact transitive reach counts when measuring synthetic live chains.
   let reachCheckOk = true;
   if (expectedChainLength && expectedChainLength > 0) {
     const first = `chain-${String(0).padStart(5, '0')}`;
@@ -273,19 +277,25 @@ function measureSnapshot(
   const gzipBuf = gzipSync(htmlBuf);
   const totalMs = collectMs + areasMs + graphMs + validateMs + siteExportMs + renderMs;
   const currentRssMb = Math.round((process.memoryUsage().rss / (1024 * 1024)) * 10) / 10;
-  // On Linux, resourceUsage().maxRSS is in kilobytes (true OS process high-water mark).
   const osMaxRssMb = Math.round((process.resourceUsage().maxRSS / 1024) * 10) / 10;
 
   const scriptCount = (html.match(/<\/script>/gi) ?? []).length;
-  // Strip ONLY the embedded JSON data payload; scan static HTML, CSS, AND client JS for external asset URLs.
   const withoutData = html.replace(/<script id="trajectory-data"[\s\S]*?<\/script>/i, '');
   const hasExternalAsset = /(?:src|href)=["'](?:https?:)?\/\/|url\(["']?(?:https?:)?\/\//i.test(withoutData);
+
+  // Disclose collection status honestly: unreadable tracker never counts as collectionOk (R3-28).
+  const collectionOk =
+    requestedTracker === 'git-only'
+      ? snapshot.coverage.gitStatus === 'read' || snapshot.coverage.gitStatus === 'partial'
+      : snapshot.coverage.trackerStatus !== 'unreadable' && snapshot.coverage.trackerStatus !== 'withheld';
 
   return {
     label,
     kind,
     sha: snapshot.sha ? snapshot.sha.slice(0, 12) : 'none',
     digest: snapshot.digest ? snapshot.digest.slice(0, 12) : 'synthetic',
+    trackerStatus: snapshot.coverage.trackerStatus,
+    populationComplete: snapshot.coverage.populationComplete,
     items: snapshot.items.length,
     liveItems: index.live.length,
     blockedItems: index.live.filter((t) => t.status === 'blocked').length,
@@ -294,10 +304,12 @@ function measureSnapshot(
     commitsScanned: snapshot.coverage.totalCommitsScanned,
     commitsMatched: snapshot.coverage.commitsMatchingItems,
     itemsWithCommits: snapshot.coverage.itemsWithCommits,
+    withheldCommitSubjects: snapshot.coverage.withheldCommitSubjects ?? 0,
     withheldFields: snapshot.coverage.withheldFields,
     withheldTitles: snapshot.coverage.withheldTitles,
     validationIssues: issues.length,
     reachCheckOk,
+    collectionOk,
     siteEntities: site.entities.length,
     siteLinks: site.links.length,
     htmlBytes: htmlBuf.length,
@@ -338,10 +350,11 @@ export async function benchmarkRepo(
 ): Promise<BenchmarkRow> {
   let collectMs = 0;
   let areasMs = 0;
+  const tracker = options?.tracker ?? 'auto';
   const snapshot = await buildSnapshot({
     repoPath,
     projectName: label,
-    tracker: options?.tracker ?? 'auto',
+    tracker,
     maxCommits: options?.maxCommits ?? 10_000,
     withHistory: options?.withHistory ?? false,
     onTimings: (t) => {
@@ -349,7 +362,7 @@ export async function benchmarkRepo(
       areasMs = t.areasMs;
     },
   });
-  return measureSnapshot(snapshot.project.name, 'real-repo', snapshot, collectMs, areasMs);
+  return measureSnapshot(snapshot.project.name, 'real-repo', snapshot, collectMs, areasMs, undefined, tracker);
 }
 
 export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: string): string {
@@ -357,15 +370,15 @@ export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: strin
     '# Trajectory Core CLI — Benchmark Report',
     '',
     `[Observed] Generated at \`${generatedAt}\` on Node \`${process.version}\`. Read-only collection (` +
-      'metadata mode without per-item `bd history` loops unless requested). `OS MaxRSS` is true process high-water mark (`process.resourceUsage().maxRSS`, cumulative across rows in one process); `Cycles` counts DFS back-edges; `Stage Total` sums collect + areas + graph + validate + siteExport + render (reusing one DependencyIndex); `Static Scan` checks for external asset URLs and exact `</script>` tag count (`2`), not complete XSS proof.',
+      'metadata mode without per-item `bd history` loops unless requested). `OS MaxRSS` is true process high-water mark (`process.resourceUsage().maxRSS`, cumulative across rows in one process); `Cycles` counts DFS back-edges; `Stage Total` sums collect + areas + graph + validate + siteExport + render (reusing one DependencyIndex); sizes are KiB (`bytes / 1024`); `Checks` requires collection success, 0 validation issues, exact chain reach assertions, 0 external static asset URLs, and 2 `</script>` tags.',
     '',
-    '| Subject | Kind | Rev / Digest | Items | Live | Blocked (unlinked) | Cycles | Commits (matched / items) | Withheld (fields+titles) | Collect ms | Graph ms | Render ms | Stage Total ms | HTML KB | Gzip KB | Cur/Max RSS MB | Checks |',
-    '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|',
+    '| Subject | Kind | Tracker (complete) | Rev / Digest | Items | Live | Blocked (unlinked) | Cycles | Commits (matched / items / withheld) | Withheld (fields+titles) | Collect ms | Graph ms | Render ms | Stage Total ms | HTML KiB | Gzip KiB | Cur/Max RSS MiB | Checks |',
+    '|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|',
   ];
   for (const r of rows) {
-    const ok = r.validationIssues === 0 && r.reachCheckOk && r.offlineAssetClean && r.noScriptBreakout;
+    const ok = r.collectionOk && r.validationIssues === 0 && r.reachCheckOk && r.offlineAssetClean && r.noScriptBreakout;
     lines.push(
-      `| ${r.label} | ${r.kind} | \`${r.sha}\` / \`${r.digest}\` | ${r.items} | ${r.liveItems} | ${r.blockedItems} (${r.unlinkedBlocked}) | ${r.cycles} | ${r.commitsScanned} (${r.commitsMatched} / ${r.itemsWithCommits}) | ${r.withheldFields + r.withheldTitles} (${r.withheldFields}+${r.withheldTitles}) | ${r.timingsMs.collect} | ${r.timingsMs.graph} | ${r.timingsMs.render} | ${r.timingsMs.total} | ${(r.htmlBytes / 1024).toFixed(1)} | ${(r.gzipBytes / 1024).toFixed(1)} | ${r.currentRssMb}/${r.osMaxRssMb} | ${ok ? 'PASS' : 'FAIL'} |`,
+      `| ${r.label} | ${r.kind} | ${r.trackerStatus} (${r.populationComplete ? 'yes' : 'no'}) | \`${r.sha}\` / \`${r.digest}\` | ${r.items} | ${r.liveItems} | ${r.blockedItems} (${r.unlinkedBlocked}) | ${r.cycles} | ${r.commitsScanned} (${r.commitsMatched} / ${r.itemsWithCommits} / ${r.withheldCommitSubjects}) | ${r.withheldFields + r.withheldTitles} (${r.withheldFields}+${r.withheldTitles}) | ${r.timingsMs.collect} | ${r.timingsMs.graph} | ${r.timingsMs.render} | ${r.timingsMs.total} | ${(r.htmlBytes / 1024).toFixed(1)} | ${(r.gzipBytes / 1024).toFixed(1)} | ${r.currentRssMb}/${r.osMaxRssMb} | ${ok ? 'PASS' : 'FAIL'} |`,
     );
   }
   lines.push('');

@@ -8,12 +8,14 @@ import {
   type WorkEvent,
   type WorkItem,
 } from '../core/types.js';
+import { resolveTrustedExecutable } from './paths.js';
 import type { Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
 
 const GH_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const NEGATED_LABEL_RE = /\b(?:not|non|no)\s*[-:/]?\s*(?:blocked|on[- ]hold|waiting|critical|high|medium|low|urgent|in[- ]progress|wip|deferred|bug|feature|epic|decision)\b|\bunblocked\b/i;
+const NEGATED_LABEL_RE =
+  /\b(?:not|non|no)\s*[-:/]?\s*(?:blocked|on[- ]hold|waiting|critical|high|medium|low|urgent|p[0-4]|sev0|in[- ]progress|wip|deferred|wontfix|later|backlog|bug|feature|epic|decision)\b|\bunblocked\b/i;
 
 export interface RawGitHubActor {
   login?: string;
@@ -46,6 +48,8 @@ export interface GitHubFixture {
   prs?: RawGitHubPr[];
   maxIssues?: number;
   maxPrs?: number;
+  reportedIssueCount?: number | null;
+  reportedPrCount?: number | null;
 }
 
 export interface GitHubCollectionResult {
@@ -133,7 +137,14 @@ export function normalizeGitHubItems(
   rawIssues: RawGitHubIssue[],
   rawPrs: RawGitHubPr[],
   screener: Screener,
-  options: { tracker: 'github' | 'fixture'; repoUrl?: string; maxIssues?: number; maxPrs?: number },
+  options: {
+    tracker: 'github' | 'fixture';
+    repoUrl?: string;
+    maxIssues?: number;
+    maxPrs?: number;
+    reportedIssueCount?: number | null;
+    reportedPrCount?: number | null;
+  },
 ): GitHubCollectionResult {
   const items: WorkItem[] = [];
   const details: Record<string, WorkDetail> = {};
@@ -155,7 +166,6 @@ export function normalizeGitHubItems(
     seen.add(id);
 
     const t = screener.title(raw.title);
-    // Screen labels FIRST (SEC-5): withheld labels must never influence observable classification.
     const screenedLabels: Array<string | null> = rawLabelNames(raw.labels)
       .map((l) => screener.short(l))
       .filter((l): l is string | null => l !== undefined);
@@ -174,7 +184,13 @@ export function normalizeGitHubItems(
       } else if (stateUp === 'MERGED' || stateUp === 'CLOSED') {
         status = 'closed';
       } else if (stateUp === 'OPEN') {
-        status = raw.isDraft ? 'proposed' : 'review';
+        if (raw.isDraft) {
+          status = 'proposed';
+          // Draft PR alone does not prove nobody accepted the work -> mark state as inferred (R3-12).
+          statusInferred = true;
+        } else {
+          status = 'review';
+        }
       } else {
         status = 'unknown';
       }
@@ -184,7 +200,6 @@ export function normalizeGitHubItems(
       statusInferred = derived.inferred;
     }
 
-    // Never invent a closure timestamp from updatedAt/createdAt/epoch when closedAt/mergedAt is absent (VIS-2).
     const closed = status === 'closed'
       ? (toIso(raw.mergedAt) ?? toIso(raw.closedAt))
       : undefined;
@@ -222,7 +237,6 @@ export function normalizeGitHubItems(
       created,
       ...(updated ? { updated } : {}),
       ...(closed ? { closed } : {}),
-      // GitHub issue lists do not carry structured blocking graphs -> readiness is Unknown (VIS-2).
       ready: null,
       requires: [],
       area: 0,
@@ -256,7 +270,21 @@ export function normalizeGitHubItems(
   if (prsCapped) reasons.push(`pull requests hit limit (${maxPrs})`);
   if (malformedCount > 0) reasons.push(`${malformedCount} malformed row(s) skipped`);
   if (duplicateCount > 0) reasons.push(`${duplicateCount} duplicate record(s) dropped`);
-  const complete = !truncated && malformedCount === 0 && duplicateCount === 0;
+  let countVerified = true;
+  if (options.reportedIssueCount === null || options.reportedPrCount === null) {
+    countVerified = false;
+    reasons.push('independent GitHub totalCount query failed');
+  } else {
+    if (typeof options.reportedIssueCount === 'number' && options.reportedIssueCount !== rawIssues.length) {
+      countVerified = false;
+      reasons.push(`GitHub reported ${options.reportedIssueCount} issues vs ${rawIssues.length} returned`);
+    }
+    if (typeof options.reportedPrCount === 'number' && options.reportedPrCount !== rawPrs.length) {
+      countVerified = false;
+      reasons.push(`GitHub reported ${options.reportedPrCount} PRs vs ${rawPrs.length} returned`);
+    }
+  }
+  const complete = !truncated && countVerified && malformedCount === 0 && duplicateCount === 0;
 
   return {
     tracker: options.tracker,
@@ -273,7 +301,8 @@ export function normalizeGitHubItems(
 }
 
 async function runGhJson(args: string[]): Promise<unknown> {
-  const { stdout } = await execFileAsync('gh', args, {
+  const ghBin = resolveTrustedExecutable('gh');
+  const { stdout } = await execFileAsync(ghBin, args, {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
     timeout: 60_000,
@@ -293,14 +322,17 @@ export async function collectGitHub(
       repoUrl,
       maxIssues: options.fixture.maxIssues ?? options.maxIssues,
       maxPrs: options.fixture.maxPrs ?? options.maxPrs,
+      reportedIssueCount: options.fixture.reportedIssueCount,
+      reportedPrCount: options.fixture.reportedPrCount,
     });
   }
   const slug = parseGitHubSlug(repoUrl);
   if (!slug) return null;
 
+  const [owner, name] = slug.split('/') as [string, string];
   const maxIssues = options?.maxIssues ?? 5000;
   const maxPrs = options?.maxPrs ?? 1000;
-  const [rawIssues, rawPrs] = await Promise.all([
+  const [rawIssues, rawPrs, countResult] = await Promise.all([
     runGhJson([
       'issue', 'list', '--repo', slug, '--state', 'all', '--limit', String(maxIssues),
       '--json', 'number,title,state,labels,assignees,author,body,createdAt,updatedAt,closedAt',
@@ -309,6 +341,25 @@ export async function collectGitHub(
       'pr', 'list', '--repo', slug, '--state', 'all', '--limit', String(maxPrs),
       '--json', 'number,title,state,isDraft,labels,assignees,author,body,createdAt,updatedAt,closedAt,mergedAt',
     ]),
+    (async (): Promise<{ issues: number | null; prs: number | null }> => {
+      try {
+        const res = await runGhJson([
+          'api', 'graphql',
+          '-f', 'query=query($o:String!,$n:String!){repository(owner:$o,name:$n){issues{totalCount} pullRequests{totalCount}}}',
+          '-f', `o=${owner}`,
+          '-f', `n=${name}`,
+        ]);
+        const repoObj = (res as { data?: { repository?: { issues?: { totalCount?: unknown }; pullRequests?: { totalCount?: unknown } } } })?.data?.repository;
+        const ic = repoObj?.issues?.totalCount;
+        const pc = repoObj?.pullRequests?.totalCount;
+        return {
+          issues: typeof ic === 'number' && Number.isInteger(ic) && ic >= 0 ? ic : null,
+          prs: typeof pc === 'number' && Number.isInteger(pc) && pc >= 0 ? pc : null,
+        };
+      } catch {
+        return { issues: null, prs: null };
+      }
+    })(),
   ]);
 
   if (!Array.isArray(rawIssues) || !Array.isArray(rawPrs)) {
@@ -319,5 +370,7 @@ export async function collectGitHub(
     repoUrl,
     maxIssues,
     maxPrs,
+    reportedIssueCount: countResult.issues,
+    reportedPrCount: countResult.prs,
   });
 }

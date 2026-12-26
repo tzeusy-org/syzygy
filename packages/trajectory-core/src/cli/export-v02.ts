@@ -63,9 +63,9 @@ function safeLiteral(raw: string, fallback: string, screener: Screener, maxLen =
  * Guarantees:
  * - Every IRI and literal passes SEC-5 screening and stays well under the 500-char term limit.
  * - Enforces <= 900 triples, <= 100 items, and <= 500,000 chars wire bounds.
- * - Uses display-name-independent issuer identity when repoUrl is present, durable `nativeKind`
- *   ('beads-item' / 'issue' / 'pr'), and slice-bound capture IRI + sourceRevision so different
- *   `--max-items` slices or repeated captures never collide.
+ * - Uses stable project identity (`repoUrl` or `project.id`) for display-name-independent issuers.
+ * - Derives BOTH capture IRI and `sourceRevision` directly from canonical exported facts + coverage
+ *   (independent of optional snapshot.digest), so any change in coverage, facts, or slice gets distinct identity (R3-09).
  */
 export function exportProfile02(
   snapshot: TrajectorySnapshot,
@@ -80,8 +80,10 @@ export function exportProfile02(
   }
   const observedAt = new Date(parsedAt).toISOString();
 
-  // Prioritize live blockers/decisions, then other live items, then recently closed items.
-  const index = options?.index ?? buildDependencyIndex(snapshot.items);
+  // Only reuse caller-provided DependencyIndex when bound to this exact snapshot.items reference (R3-14).
+  const index = options?.index && options.index.itemsRef === snapshot.items
+    ? options.index
+    : buildDependencyIndex(snapshot.items);
   const liveOrder = new Map<string, number>();
   index.queue.forEach((item, idx) => liveOrder.set(item.id, idx));
   const ranked: WorkItem[] = [...snapshot.items].sort((a, b) => {
@@ -89,8 +91,8 @@ export function exportProfile02(
     const bClosed = isClosed(b) ? 1 : 0;
     if (aClosed !== bClosed) return aClosed - bClosed;
     if (!aClosed) {
-      const qa = liveOrder.get(a.id) ?? 1e9;
-      const qb = liveOrder.get(b.id) ?? 1e9;
+      const qa = liveOrder.get(a.id) ?? Number.POSITIVE_INFINITY;
+      const qb = liveOrder.get(b.id) ?? Number.POSITIVE_INFINITY;
       if (qa !== qb) return qa - qb;
       return prioritySortKey(a.priority) - prioritySortKey(b.priority) || compareText(a.id, b.id);
     }
@@ -119,35 +121,68 @@ export function exportProfile02(
     tripleBudget += cost;
   }
 
-  const tracker = safeSlug(snapshot.project.tracker, 'tracker', screener, 24);
-  // Stable issuer & scope: derive from repoUrl + tracker when repoUrl exists so display-name renames never shift canonical IDs.
-  const issuerSeed = snapshot.project.repoUrl
-    ? `url\0${snapshot.project.repoUrl}\0${snapshot.project.tracker}`
-    : `name\0${snapshot.project.name}\0${snapshot.project.tracker}`;
-  const issuerHash = createHash('sha256').update(issuerSeed).digest('hex').slice(0, 16);
-  const sliceHash = createHash('sha256').update(selected.map((i) => i.id).join('\0')).digest('hex').slice(0, 8);
-  const captureHash = createHash('sha256')
-    .update(`${issuerSeed}\0${snapshot.digest ?? ''}\0${observedAt}\0${selected.length}\0${sliceHash}`)
-    .digest('hex')
-    .slice(0, 16);
+  const trackerUnavailable = isTrackerUnavailable(snapshot.coverage.trackerStatus);
+  const hasAnyUnresolved =
+    snapshot.coverage.unresolvedRequiresCount > 0 ||
+    snapshot.items.some((i) => (i.unresolvedRequires ?? 0) > 0);
+  const coverage: Profile02Export['coverage'] = trackerUnavailable
+    ? 'Unknown'
+    : snapshot.coverage.populationComplete && !hasAnyUnresolved && selected.length === snapshot.items.length
+      ? 'Complete'
+      : 'Partial';
 
-  const capture = `${BASE}/captures/${tracker}-${issuerHash}/${captureHash}`;
-  const activity = `${capture}/activity`;
+  const tracker = safeSlug(snapshot.project.tracker, 'tracker', screener, 24);
+  const issuerHash = snapshot.project.repoUrl
+    ? createHash('sha256').update(`url\0${snapshot.project.repoUrl}\0${snapshot.project.tracker}`).digest('hex').slice(0, 16)
+    : snapshot.project.id && /^[0-9a-f]{64}$/.test(snapshot.project.id)
+      ? snapshot.project.id.slice(0, 16)
+      : createHash('sha256').update(`name\0${snapshot.project.name}\0${snapshot.project.tracker}`).digest('hex').slice(0, 16);
+
   const scope = `${BASE}/scopes/${tracker}/${issuerHash}`;
   const issuer = `${BASE}/issuers/${tracker}/${issuerHash}`;
   const identity = safeLiteral(`${tracker}-${issuerHash}`, `${tracker}-${issuerHash}`, screener, 80);
-  const revBase = safeSlug(snapshot.sha || snapshot.digest || 'unknown', 'unknown', screener, 40);
-  const sliceSuffix = selected.length < snapshot.items.length ? `#s${selected.length}-${sliceHash}` : '';
-  const revision = safeLiteral(`${revBase}@${observedAt}${sliceSuffix}`, `rev-${captureHash}`, screener, 140);
 
-  const trackerUnavailable = isTrackerUnavailable(snapshot.coverage.trackerStatus);
-  const coverage: Profile02Export['coverage'] = trackerUnavailable
-    ? 'Unknown'
-    : snapshot.coverage.populationComplete &&
-        snapshot.coverage.unresolvedRequiresCount === 0 &&
-        selected.length === snapshot.items.length
-      ? 'Complete'
-      : 'Partial';
+  // Prepare canonical exported item facts + relations FIRST so capture IRI & sourceRevision hash exact exported content (R3-09).
+  const usedBindings = new Set<string>();
+  const preparedItems = selected.map((item, idx) => {
+    const defaultNative = snapshot.project.tracker === 'beads' ? 'beads-item' : item.kind;
+    const nativeKind = safeLiteral(item.nativeKind ?? defaultNative, 'work-item', screener, 64);
+    let nativeId = safeLiteral(item.id, `item-${idx + 1}`, screener, 128);
+    let bindKey = `${nativeKind}\0${nativeId}`;
+    if (usedBindings.has(bindKey)) {
+      const suffix = createHash('sha256').update(`${idx}:${item.id}`).digest('hex').slice(0, 8);
+      nativeId = `${nativeId.slice(0, 118)}-${suffix}`;
+      bindKey = `${nativeKind}\0${nativeId}`;
+    }
+    usedBindings.add(bindKey);
+
+    const title = item.titleWithheld ? 'Title withheld' : safeLiteral(item.name, 'Title withheld', screener, 320);
+    const statusSlug = safeSlug(item.status || 'unknown', 'unknown', screener, 32);
+    const priority = item.priority !== null && Number.isInteger(item.priority) && item.priority >= 0 && item.priority <= 9999
+      ? item.priority
+      : null;
+    return { origId: item.id, idx, nativeKind, nativeId, title, statusSlug, priority };
+  });
+
+  const idxByOrigId = new Map(preparedItems.map((p) => [p.origId, p.idx]));
+  const preparedRels: Array<{ fromIdx: number; toIdx: number }> = [];
+  for (const item of selected) {
+    const fromIdx = idxByOrigId.get(item.id)!;
+    for (const reqId of new Set(item.requires)) {
+      if (reqId === item.id) continue;
+      const toIdx = idxByOrigId.get(reqId);
+      if (toIdx !== undefined) preparedRels.push({ fromIdx, toIdx });
+    }
+  }
+
+  const contentHash = createHash('sha256')
+    .update(JSON.stringify({ issuer, observedAt, coverage, items: preparedItems, rels: preparedRels }))
+    .digest('hex');
+  const captureHash = contentHash.slice(0, 16);
+  const capture = `${BASE}/captures/${tracker}-${issuerHash}/${captureHash}`;
+  const activity = `${capture}/activity`;
+  const revBase = safeSlug(snapshot.sha || 'nohead', 'nohead', screener, 40);
+  const revision = safeLiteral(`${revBase}@${observedAt}#${contentHash.slice(0, 10)}`, `rev-${captureHash}`, screener, 140);
 
   const lines: string[] = [];
   const iri = (s: string, p: string, o: string) => lines.push(`<${s}> <${p}> <${o}> .`);
@@ -166,60 +201,36 @@ export function exportProfile02(
   lit(activity, `${OP}sourceIdentity`, identity);
   lit(activity, `${OP}sourceRevision`, revision);
 
-  const handleById = new Map<string, string>();
-  const usedBindings = new Set<string>();
-  selected.forEach((item, idx) => {
-    const itemHandle = `${capture}/item/${idx + 1}`;
-    const obsHandle = `${capture}/obs/${idx + 1}`;
-    handleById.set(item.id, itemHandle);
-
-    const defaultNative = snapshot.project.tracker === 'beads' ? 'beads-item' : item.kind;
-    const nativeKind = safeLiteral(item.nativeKind ?? defaultNative, 'work-item', screener, 64);
-    let nativeId = safeLiteral(item.id, `item-${idx + 1}`, screener, 128);
-    // Guarantee unique (nativeKind, nativeId) binding even after fallback/whitespace normalization.
-    let bindKey = `${nativeKind}\0${nativeId}`;
-    if (usedBindings.has(bindKey)) {
-      const suffix = createHash('sha256').update(`${idx}:${item.id}`).digest('hex').slice(0, 8);
-      nativeId = `${nativeId.slice(0, 118)}-${suffix}`;
-      bindKey = `${nativeKind}\0${nativeId}`;
-    }
-    usedBindings.add(bindKey);
-
-    const title = item.titleWithheld ? 'Title withheld' : safeLiteral(item.name, 'Title withheld', screener, 320);
-    const statusSlug = safeSlug(item.status || 'unknown', 'unknown', screener, 32);
+  for (const p of preparedItems) {
+    const itemHandle = `${capture}/item/${p.idx + 1}`;
+    const obsHandle = `${capture}/obs/${p.idx + 1}`;
 
     iri(itemHandle, RDF_TYPE, `${W}WorkItem`);
     iri(itemHandle, `${W}issuer`, issuer);
-    lit(itemHandle, `${W}nativeId`, nativeId);
-    lit(itemHandle, `${W}nativeKind`, nativeKind);
+    lit(itemHandle, `${W}nativeId`, p.nativeId);
+    lit(itemHandle, `${W}nativeKind`, p.nativeKind);
 
     iri(obsHandle, RDF_TYPE, `${W}Observation`);
     iri(obsHandle, `${W}snapshot`, capture);
     iri(obsHandle, `${W}context`, scope);
     iri(obsHandle, `${W}subject`, itemHandle);
-    lit(obsHandle, RDFS_LABEL, title);
-    lit(obsHandle, `${W}displayKey`, nativeId);
-    iri(obsHandle, `${W}status`, `${BASE}/options/status/${statusSlug}`);
-    if (item.priority !== null && Number.isInteger(item.priority) && item.priority >= 0 && item.priority <= 9999) {
-      iri(obsHandle, `${W}priority`, `${BASE}/options/priority/P${item.priority}`);
+    lit(obsHandle, RDFS_LABEL, p.title);
+    lit(obsHandle, `${W}displayKey`, p.nativeId);
+    iri(obsHandle, `${W}status`, `${BASE}/options/status/${p.statusSlug}`);
+    if (p.priority !== null) {
+      iri(obsHandle, `${W}priority`, `${BASE}/options/priority/P${p.priority}`);
     }
-  });
+  }
 
   let relSeq = 0;
-  for (const item of selected) {
-    const from = handleById.get(item.id)!;
-    for (const reqId of new Set(item.requires)) {
-      if (reqId === item.id) continue;
-      const to = handleById.get(reqId);
-      if (!to) continue;
-      const relHandle = `${capture}/rel/${++relSeq}`;
-      iri(relHandle, RDF_TYPE, `${W}Relation`);
-      iri(relHandle, `${W}snapshot`, capture);
-      iri(relHandle, `${W}context`, scope);
-      iri(relHandle, `${W}from`, from);
-      iri(relHandle, `${W}to`, to);
-      iri(relHandle, `${W}kind`, `${W}Requires`);
-    }
+  for (const rel of preparedRels) {
+    const relHandle = `${capture}/rel/${++relSeq}`;
+    iri(relHandle, RDF_TYPE, `${W}Relation`);
+    iri(relHandle, `${W}snapshot`, capture);
+    iri(relHandle, `${W}context`, scope);
+    iri(relHandle, `${W}from`, `${capture}/item/${rel.fromIdx + 1}`);
+    iri(relHandle, `${W}to`, `${capture}/item/${rel.toIdx + 1}`);
+    iri(relHandle, `${W}kind`, `${W}Requires`);
   }
 
   const ntriples = lines.join('\n') + '\n';
@@ -230,7 +241,7 @@ export function exportProfile02(
   return {
     ntriples,
     authority: { capture, identity, issuers: [issuer] },
-    includedItems: selected.length,
+    includedItems: preparedItems.length,
     totalItems: snapshot.items.length,
     tripleCount: lines.length,
     coverage,

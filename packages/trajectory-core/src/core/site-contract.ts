@@ -1,4 +1,4 @@
-import { buildDependencyIndex, isClosed, type DependencyIndex } from './graph.js';
+import { buildDependencyIndex, isBlocked, isClosed, type DependencyIndex } from './graph.js';
 import {
   isOpenWork,
   isTrackerUnavailable,
@@ -28,14 +28,12 @@ function mapState(item: WorkItem, index: DependencyIndex): SiteContractState {
   if (item.status === 'unknown') return 'unknown';
   if (isClosed(item)) return 'closed';
   if (item.status === 'deferred') return 'deferred';
-  if (item.status === 'blocked') return 'blocked';
-  if ((index.pendingById.get(item.id)?.length ?? 0) > 0 || (item.unresolvedRequires ?? 0) > 0) return 'blocked';
+  if (isBlocked(item, index)) return 'blocked';
   if (item.status === 'in_progress') return 'active';
   if (item.status === 'review') return 'review';
   if (item.status === 'proposed') return 'proposed';
   if (item.ready === true) return 'ready';
-  // Only map open -> planned when the tracker explicitly reported readiness=false; open with unknown readiness stays unknown (VIS-2).
-  if (item.status === 'open' && item.ready === false) return 'planned';
+  // Neither acceptance into a plan nor readiness was established when ready is false/null without a blocker (VIS-2).
   return 'unknown';
 }
 
@@ -49,11 +47,17 @@ function workEntityId(tracker: string, id: string): string {
   return `work:${encodeSegment(tracker)}/${encodeSegment(id)}`;
 }
 
+/** Extract the first non-heading prose sentence from a description, or 'unknown' when absent. */
 function firstSentence(text: string | null | undefined): string {
   if (!text) return 'unknown';
-  const line = text.split('\n').map((l) => l.trim()).find(Boolean);
-  if (!line) return 'unknown';
-  return line.length > 180 ? `${line.slice(0, 179).trimEnd()}…` : line;
+  const lines = text.split('\n').map((l) => l.trim());
+  const proseLine = lines.find(
+    (l) => l.length > 0 && !/^#{1,6}\s/.test(l) && !/^[-=*_]{3,}$/.test(l) && !/^```/.test(l),
+  );
+  if (!proseLine) return 'unknown';
+  const cleaned = proseLine.replace(/^[-*+]\s+/, '').trim();
+  if (!cleaned) return 'unknown';
+  return cleaned.length > 180 ? `${cleaned.slice(0, 179).trimEnd()}…` : cleaned;
 }
 
 /**
@@ -67,13 +71,18 @@ export function toSiteContract(
   const closedWindowDays = options?.closedWindowDays ?? 30;
   const captureMs = Date.parse(snapshot.at);
   const cutoffMs = captureMs - closedWindowDays * 86_400_000;
-  const index = options?.index ?? buildDependencyIndex(snapshot.items);
+  // Only reuse a caller-provided DependencyIndex when it was built for this exact snapshot.items reference (R3-14).
+  const index = options?.index && options.index.itemsRef === snapshot.items
+    ? options.index
+    : buildDependencyIndex(snapshot.items);
   const cov = snapshot.coverage;
   const trackerMissing = isTrackerUnavailable(cov.trackerStatus);
   const gitReadable = cov.gitStatus === 'read' || cov.gitStatus === 'partial';
+  const gitHasWithheldMatches = (cov.withheldCommitSubjects ?? 0) > 0;
 
   const included: WorkItem[] = [];
   let leftOutEarlierClosed = 0;
+  let leftOutFutureClosed = 0;
   let undatedClosed = 0;
   for (const item of snapshot.items) {
     if (!isClosed(item)) {
@@ -81,14 +90,15 @@ export function toSiteContract(
       continue;
     }
     if (!item.closed) {
-      // Closed item with unknown closure date: keep visible rather than guessing old or recent.
       undatedClosed++;
       included.push(item);
       continue;
     }
     const closedMs = Date.parse(item.closed);
-    if (Number.isFinite(closedMs) && closedMs >= cutoffMs) {
+    if (Number.isFinite(closedMs) && closedMs >= cutoffMs && closedMs <= captureMs) {
       included.push(item);
+    } else if (Number.isFinite(closedMs) && closedMs > captureMs) {
+      leftOutFutureClosed++;
     } else {
       leftOutEarlierClosed++;
     }
@@ -110,19 +120,27 @@ export function toSiteContract(
       ? { reason: cov.trackerReason ?? 'Tracker coverage is incomplete or unavailable.' }
       : {}),
   });
+  const effectiveGitStatus = gitReadable && gitHasWithheldMatches ? 'partial' : cov.gitStatus;
   sources.push({
     id: 'git',
     locator: snapshot.sha ? `Git history at ${snapshot.sha.slice(0, 12)}` : 'Git history',
-    status: cov.gitStatus,
+    status: effectiveGitStatus,
     ...(gitReadable ? { readAt: snapshot.at } : {}),
-    ...(cov.gitStatus !== 'read' ? { reason: cov.gitReason ?? 'Git history could not be read.' } : {}),
+    ...(effectiveGitStatus !== 'read'
+      ? {
+          reason: [
+            cov.gitReason,
+            gitHasWithheldMatches ? `${cov.withheldCommitSubjects} commit subject(s) matching work IDs were withheld by SEC-5 screening.` : undefined,
+          ].filter(Boolean).join(' ') || 'Git history could not be read.',
+        }
+      : {}),
   });
-  if (cov.withheldFields > 0 || cov.withheldTitles > 0) {
+  if (cov.withheldFields > 0 || cov.withheldTitles > 0 || gitHasWithheldMatches) {
     sources.push({
       id: 'sec5-screening',
       locator: 'SEC-5 screening policy',
       status: 'withheld',
-      reason: `${cov.withheldTitles} title(s) and ${cov.withheldFields} text field(s) withheld by secret/active-content screening.`,
+      reason: `${cov.withheldTitles} title(s), ${cov.withheldFields} text field(s)${gitHasWithheldMatches ? `, and ${cov.withheldCommitSubjects} matching commit subject(s)` : ''} withheld by secret/active-content screening.`,
     });
   }
 
@@ -135,9 +153,7 @@ export function toSiteContract(
       : item.titleMissing
         ? 'Title not supplied by tracker.'
         : undefined;
-    // Never trust a potentially tampered item.name when titleWithheld is set (SEC-5).
     const safeTitle = item.titleWithheld ? 'Title withheld' : item.name;
-    // Preserve raw screened tracker state verbatim; never substitute normalized state (VIS-2).
     const rawTrackerState = typeof item.trackerState === 'string' && item.trackerState ? item.trackerState : 'unknown';
     const det = snapshot.details[item.id];
     const mappedState = mapState(item, index);
@@ -154,6 +170,13 @@ export function toSiteContract(
         ? { value: item.priority, label: 'inferred', sources: [`tracker#${item.id}`] }
         : item.priority;
 
+    // When commit subjects matching IDs were withheld by SEC-5, a zero count cannot prove zero commits (VIS-2).
+    const commitMentions: number | 'unknown' = !gitReadable
+      ? 'unknown'
+      : gitHasWithheldMatches && item.refs.length === 0
+        ? 'unknown'
+        : item.refs.length;
+
     return {
       id: workId(item.id),
       title: safeTitle,
@@ -164,16 +187,15 @@ export function toSiteContract(
         state: stateFact,
         trackerState: rawTrackerState,
         reason: firstSentence(det?.description),
-        waitsOn: (item.unresolvedRequires ?? 0) > 0
-          ? `${item.unresolvedRequires} unresolved external prerequisite(s)`
-          : 'unknown',
+        // Per trajectory/SKILL.md: waitsOn is a named external person/decision/event; unresolved tracker IDs are disclosed under unknowns.
+        waitsOn: 'unknown',
         kind: kindFact,
         priority: priorityFact,
         opened: item.created ?? 'unknown',
         changed: item.updated ?? 'unknown',
         closed: item.closed ?? 'unknown',
         inRevision: 'unknown',
-        commitMentions: gitReadable ? item.refs.length : 'unknown',
+        commitMentions,
         cost: 'unknown',
         verified: 'unknown',
         ...(item.titleWithheld ? { titleWithheld: true } : {}),
@@ -202,9 +224,8 @@ export function toSiteContract(
   // Per site-contract.md §Gaps: Open work excludes both closed and deferred items.
   const openItems = index.live.filter(isOpenWork);
   const openCount = openItems.length;
-  const blockedCount = openItems.filter(
-    (i) => i.status === 'blocked' || (index.pendingById.get(i.id)?.length ?? 0) > 0 || (i.unresolvedRequires ?? 0) > 0,
-  ).length;
+  const blockedCount = openItems.filter((i) => isBlocked(i, index)).length;
+  const headlineUsesInference = index.live.some((i) => i.statusInferred);
   const top = index.queue[0];
 
   const headline: SiteContractRecord['headline'] = trackerMissing
@@ -229,7 +250,7 @@ export function toSiteContract(
               : cov.dependenciesCollected
                 ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked) in ${snapshot.project.name}.`
                 : `${openCount} open item${openCount === 1 ? '' : 's'} in ${snapshot.project.name} (structured blocking dependencies unknown).`,
-          label: 'observed',
+          label: headlineUsesInference ? 'inferred' : 'observed',
           sources: ['tracker'],
         };
 
@@ -258,7 +279,7 @@ export function toSiteContract(
         : cov.historySkippedReason === 'item-limit'
           ? 'Per-item history was skipped automatically above the 500-item default cutoff.'
           : cov.historySkippedReason === 'partial-error'
-            ? 'One or more per-item history/comment reads failed or hit the collection time budget.'
+            ? 'One or more per-item history/comment reads failed or hit the collection budget.'
             : 'This tracker adapter does not fetch per-item event/comment timelines.',
     });
   }
@@ -274,10 +295,19 @@ export function toSiteContract(
       reason: `${undatedClosed} closed item(s) had no closure timestamp recorded at the source.`,
     });
   }
+  if (gitHasWithheldMatches) {
+    unknowns.push({
+      question: 'Which work items were referenced in SEC-5 withheld commit subjects?',
+      reason: `${cov.withheldCommitSubjects} commit subject(s) matched a work item ID but were excluded fail-closed by SEC-5 screening.`,
+    });
+  }
 
   const leftOut: Array<{ what: string; why: string }> = [];
   if (leftOutEarlierClosed > 0) {
     leftOut.push({ what: `${leftOutEarlierClosed} items`, why: `Closed more than ${closedWindowDays} days before capture.` });
+  }
+  if (leftOutFutureClosed > 0) {
+    leftOut.push({ what: `${leftOutFutureClosed} items`, why: 'Closure timestamp is after the capture timestamp.' });
   }
   if (!cov.populationComplete && !trackerMissing) {
     leftOut.push({ what: 'unknown additional items', why: cov.trackerReason ?? 'Tracker list hit fetch cap or returned partial data.' });
@@ -292,7 +322,7 @@ export function toSiteContract(
     coverage: {
       shown: included.length,
       total: cov.populationComplete ? snapshot.items.length : null,
-      rule: `all open items, undated closures, and items closed in the last ${closedWindowDays} days`,
+      rule: `all open items, undated closures, and items closed in the last ${closedWindowDays} days through capture`,
       leftOut,
     },
     entities,

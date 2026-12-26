@@ -50,9 +50,13 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const maxDays = options?.maxDays ?? 16;
   const compactClosedDays = options?.compactClosedDays ?? (snapshot.items.length > 1000 ? 30 : 0);
 
-  const index = options?.index ?? buildDependencyIndex(snapshot.items);
-  const bets = resolveBets(snapshot.items, index, overlay);
-  const days = deriveDayAxis(snapshot.items, snapshot.at, maxDays);
+  // Canonicalize withheld titles BEFORE deriving bets or rendering (R3-14).
+  const safeItems = snapshot.items.map((item) => (item.titleWithheld ? { ...item, name: 'Title withheld' } : item));
+  const index = options?.index && options.index.itemsRef === snapshot.items
+    ? options.index
+    : buildDependencyIndex(safeItems);
+  const bets = resolveBets(safeItems, index, overlay, { dependenciesCollected: snapshot.coverage.dependenciesCollected });
+  const days = deriveDayAxis(safeItems, snapshot.at, maxDays);
 
   let renderedDetails = snapshot.details;
   let compactedClosedCount = 0;
@@ -93,7 +97,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const projectName = snapshot.project.name;
   const safeRepoUrl = snapshot.project.repoUrl && /^https?:\/\//i.test(snapshot.project.repoUrl) ? snapshot.project.repoUrl : undefined;
   const trackerUnavailable = isTrackerUnavailable(snapshot.coverage.trackerStatus);
-  const windowSummary = computeWindowSummary(snapshot.items, snapshot.previous, snapshot.priorUnfinishedCount);
+  const windowSummary = computeWindowSummary(safeItems, snapshot.previous, snapshot.priorUnfinishedCount, snapshot.at);
 
   const clearsObj: Record<string, number> = {};
   const reachObj: Record<string, number> = {};
@@ -110,7 +114,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     digest: snapshot.digest ?? null,
     areas: snapshot.areas,
     areaSource: snapshot.areaSource,
-    items: snapshot.items.map((item) => (item.titleWithheld ? { ...item, name: 'Title withheld' } : item)),
+    items: safeItems,
     details: renderedDetails,
     gitrefs: snapshot.gitrefs,
     recentCommits: snapshot.recentCommits ?? [],

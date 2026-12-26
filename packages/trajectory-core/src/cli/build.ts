@@ -14,6 +14,7 @@ import {
 import { collectBeads, type BeadsCollectionOptions, type BeadsCollectionResult } from './collect-beads.js';
 import { collectGit, inspectGitHead } from './collect-git.js';
 import { collectGitHub, parseGitHubSlug, type GitHubCollectionResult, type GitHubFixture } from './collect-github.js';
+import { computeProjectId } from './paths.js';
 import { createScreener, sanitizeDiagnostic, screenOverlay } from './screen.js';
 
 export type TrackerMode = 'auto' | 'beads' | 'github' | 'git-only';
@@ -96,7 +97,6 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
     }
     collected = gh;
   } else {
-    // Auto mode: prefer local Beads, then GitHub via gh if available; degrade cleanly to unreadable on tool failure.
     if (existsSync(join(repoPath, '.beads'))) {
       try {
         collected = await collectBeads(repoPath, screener, {
@@ -152,11 +152,17 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
     const screenedName = screener.short(rawName);
     name = typeof screenedName === 'string' && screenedName.length > 0 ? screenedName : 'Project (name withheld)';
   }
+  const projectId = computeProjectId({
+    repoUrl: git.repoUrl,
+    repoPath,
+    name,
+    tracker: collected.tracker,
+  });
 
   // Compute canonical content digest BEFORE attaching --since comparison fields (VIS-7 determinism).
   const sortedDetails = Object.fromEntries(collected.items.map((item) => [item.id, collected.details[item.id]!]));
   const canonical = JSON.stringify({
-    project: { name, repoUrl: git.repoUrl, tracker: collected.tracker },
+    project: { id: projectId, name, repoUrl: git.repoUrl, tracker: collected.tracker },
     sha: git.sha,
     areas,
     items: collected.items,
@@ -166,15 +172,21 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
   });
   const digest = createHash('sha256').update(canonical).digest('hex');
 
-  // Attach comparison delta ONLY across comparable, complete tracker populations (VIS-2).
+  // Attach comparison delta ONLY across same-project, chronological, complete tracker populations (VIS-2, R3-10).
   let previous: string | undefined;
   let priorHead: string | undefined;
   let priorUnfinishedCount: number | undefined;
   if (options.sinceSnapshot) {
     const prior = options.sinceSnapshot;
-    const sameRepoUrl = !prior.project.repoUrl || !git.repoUrl || prior.project.repoUrl === git.repoUrl;
+    const sameIdentity = prior.project.id
+      ? prior.project.id === projectId
+      : prior.project.repoUrl || git.repoUrl
+        ? Boolean(prior.project.repoUrl && git.repoUrl && prior.project.repoUrl === git.repoUrl)
+        : prior.project.name === name;
+    const chronological = Date.parse(prior.at) <= Date.parse(at);
     const comparable =
-      sameRepoUrl &&
+      sameIdentity &&
+      chronological &&
       prior.project.tracker === collected.tracker &&
       !isTrackerUnavailable(prior.coverage.trackerStatus) &&
       !trackerUnavailable &&
@@ -183,7 +195,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
 
     if (!comparable) {
       process.stderr.write(
-        `warning: skipping --since comparison because populations are not comparable (prior=${prior.project.tracker}/${prior.coverage.trackerStatus}/complete=${prior.coverage.populationComplete}, current=${collected.tracker}/${collected.trackerStatus}/complete=${collected.populationComplete}).\n`,
+        `warning: skipping --since comparison because populations are not comparable (sameIdentity=${sameIdentity}, chronological=${chronological}, prior=${prior.project.tracker}/${prior.coverage.trackerStatus}/complete=${prior.coverage.populationComplete}, current=${collected.tracker}/${collected.trackerStatus}/complete=${collected.populationComplete}).\n`,
       );
     } else {
       const sameContent = prior.digest !== undefined && prior.digest === digest;
@@ -213,8 +225,9 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
   return {
     schema: TRAJECTORY_SCHEMA,
     project: {
+      id: projectId,
       name,
-      repoUrl: git.repoUrl,
+      ...(git.repoUrl ? { repoUrl: git.repoUrl } : {}),
       tracker: collected.tracker,
     },
     sha: git.sha,
@@ -239,6 +252,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
       totalCommitsScanned: git.totalCommitsScanned,
       commitsMatchingItems: Object.keys(git.gitrefs).length,
       itemsWithCommits: collected.items.filter((t) => t.refs.length > 0).length,
+      ...(git.withheldCommitSubjects > 0 ? { withheldCommitSubjects: git.withheldCommitSubjects } : {}),
       totalItems: collected.items.length,
       withheldFields: screener.counts.withheldFields,
       withheldTitles: screener.counts.withheldTitles,

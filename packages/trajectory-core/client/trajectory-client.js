@@ -1,4 +1,9 @@
 (() => {
+// Strip any bootstrap query token from the address bar immediately while preserving the current hash.
+if (typeof location !== 'undefined' && location.search && typeof history !== 'undefined' && history.replaceState) {
+  try { history.replaceState(history.state, '', location.pathname + location.hash); } catch {}
+}
+
 const data = JSON.parse(document.getElementById('trajectory-data').textContent);
 const items = data.items;
 const areas = data.areas;
@@ -8,9 +13,11 @@ const cov = data.coverage;
 const repoUrl = typeof data.project.repoUrl === 'string' && /^https?:\/\//i.test(data.project.repoUrl) ? data.project.repoUrl : '';
 const trackerUnavailable = typeof data.trackerUnavailable === 'boolean'
   ? data.trackerUnavailable
-  : ['absent', 'unreadable', 'not-attempted'].includes(cov.trackerStatus);
+  : ['absent', 'unreadable', 'not-attempted', 'withheld'].includes(cov.trackerStatus);
 const gitReadable = cov.gitStatus === 'read' || cov.gitStatus === 'partial';
+const gitHasWithheldMatches = (cov.withheldCommitSubjects || 0) > 0;
 const depsCollected = cov.dependenciesCollected !== false;
+const captureMs = Number.isFinite(Date.parse(data.at)) ? Date.parse(data.at) : Number.POSITIVE_INFINITY;
 
 const by = new Map(items.map(t => [t.id, t]));
 const get = id => by.get(id);
@@ -22,15 +29,26 @@ const isOpenWork = t => !isClosed(t) && t.status !== 'deferred';
 const live = items.filter(t => !isClosed(t));
 const closed = items.filter(isClosed);
 
-const captureYear = Number.isFinite(Date.parse(data.at)) ? new Date(Date.parse(data.at)).getUTCFullYear() : null;
+const captureYear = Number.isFinite(captureMs) ? new Date(captureMs).getUTCFullYear() : null;
 const multiYear = (() => {
   const years = new Set();
+  const addYear = iso => {
+    if (!iso) return false;
+    const ms = Date.parse(iso);
+    if (Number.isFinite(ms)) years.add(new Date(ms).getUTCFullYear());
+    return years.size > 1;
+  };
   if (captureYear !== null) years.add(captureYear);
-  if (data.previous && Number.isFinite(Date.parse(data.previous))) years.add(new Date(Date.parse(data.previous)).getUTCFullYear());
+  if (addYear(data.previous)) return true;
+  for (const c of (data.recentCommits || [])) if (addYear(c.time)) return true;
+  for (const ref of Object.values(data.gitrefs || {})) if (ref && addYear(ref.time)) return true;
   for (const t of items) {
-    if (t.created && Number.isFinite(Date.parse(t.created))) years.add(new Date(Date.parse(t.created)).getUTCFullYear());
-    if (t.closed && Number.isFinite(Date.parse(t.closed))) years.add(new Date(Date.parse(t.closed)).getUTCFullYear());
-    if (years.size > 1) return true;
+    if (addYear(t.created) || addYear(t.closed)) return true;
+    const d = details[t.id];
+    if (d) {
+      for (const e of (d.events || [])) if (addYear(e.time)) return true;
+      for (const c of (d.comments || [])) if (addYear(c.time)) return true;
+    }
   }
   return years.size > 1;
 })();
@@ -186,14 +204,14 @@ const assigneeOpts = cur => '<option value="all">All assignees</option><option v
   (facets.withheldAssignee ? '<option value="__withheld__" ' + (cur === '__withheld__' ? 'selected' : '') + '>Withheld by screening (' + facets.withheldAssignee + ')</option>' : '') +
   facets.assignees.map(([k, n]) => '<option value="v:' + esc(k) + '" ' + (cur === 'v:' + k ? 'selected' : '') + '>' + esc(k) + ' (' + n + ')</option>').join('');
 
-// State
+// State (separate replaceable labDrill map avoids unbounded drill[] growth on incremental queue search, R3-23)
 const tabs = ['bets', 'mix', 'gates', 'changes'], tabNames = ['Next bets', 'Work mix', 'Dependency lab', 'Change review'];
 const app = document.getElementById('app'), modal = document.getElementById('modal');
 const $ = s => document.querySelector(s);
 const defaultQueueMode = queue.some(t => t.kind === 'decision') ? 'decisions' : queue.some(t => t.kind !== 'decision') ? 'work' : 'all';
-let pos = 0, lastTab = 'bets', bet = 0, drill = [], back = null, lastTrigger = null, activeItem = null, activeTab = 'Overview', previousItems = [];
+let pos = 0, lastTab = 'bets', bet = 0, drill = new Map(), drillSeq = 0, back = null, lastTrigger = null, activeItem = null, activeTab = 'Overview', previousItems = [];
 let metric = 'closed', kind = 'all', mixStatus = 'all', mixPrio = 'all', mixArea = 'all', mixLabel = 'all', mixAssignee = 'all', mixQuery = '';
-let queueMode = defaultQueueMode, current = queue.find(t => defaultQueueMode === 'decisions' ? t.kind === 'decision' : true) || queue[0] || null, sort = 'impact', qArea = 'all', qBlock = 'all', qSearch = '', sim = new Set();
+let queueMode = defaultQueueMode, current = queue.find(t => defaultQueueMode === 'decisions' ? t.kind === 'decision' : true) || queue[0] || null, sort = 'impact', qArea = 'all', qBlock = 'all', qSearch = '', sim = new Set(), simShowAll = false;
 let entire = !data.previous, category = 'area', sample = false, modelEffort = false;
 const defaultHours = { ...data.defaultHours };
 const hours = { ...defaultHours };
@@ -217,9 +235,10 @@ setTheme();
 
 const logo = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M3 18 9 12M10 20 20 10M5 9 10 4M16 4H21V9"/></svg>';
 const hero = (title, desc, extra = '') => '<div class="hero"><div><div class="over">' + esc(data.project.name) + ' &nbsp; / &nbsp; ' + tabNames[pos] + '</div><h1>' + esc(title) + '</h1><p>' + esc(desc) + '</p></div>' + extra + '</div>';
-const group = (label, arr, cls = 'action', text = label, aria = '') => {
-  const i = drill.push([label, arr]) - 1;
-  return '<button class="' + cls + '" data-group="' + i + '"' + (aria ? ' aria-label="' + esc(aria) + '"' : '') + '>' + text + '</button>';
+const group = (label, arr, cls = 'action', text = label, aria = '', keyOverride = '') => {
+  const key = keyOverride || ('g' + (++drillSeq));
+  drill.set(key, [label, arr]);
+  return '<button class="' + cls + '" data-group="' + esc(key) + '"' + (aria ? ' aria-label="' + esc(aria) + '"' : '') + '>' + text + '</button>';
 };
 const itemRow = (t, note) => {
   if (!t) return '';
@@ -255,7 +274,7 @@ const historySkipNote = (kindLabel) => {
   if (cov.historySkippedReason === 'flag') return kindLabel + ' skipped in this capture (--no-history).';
   if (cov.historySkippedReason === 'item-limit') return kindLabel + ' skipped automatically because this repository exceeds 500 items.';
   if (cov.historySkippedReason === 'tracker-unsupported') return 'Per-item ' + kindLabel.toLowerCase() + ' are not collected by the ' + esc(data.project.tracker) + ' adapter.';
-  if (cov.historySkippedReason === 'partial-error') return 'Some per-item ' + kindLabel.toLowerCase() + ' reads failed or hit the collection time budget.';
+  if (cov.historySkippedReason === 'partial-error') return 'Some per-item ' + kindLabel.toLowerCase() + ' reads failed or hit the collection budget.';
   return 'No ' + kindLabel.toLowerCase() + ' recorded at capture.';
 };
 
@@ -297,7 +316,6 @@ function syncFeedbackUi() {
     if (statusEl) statusEl.textContent = notice.get(id) || readState;
     const histEl = box.querySelector('[data-fb-history]');
     if (histEl) histEl.innerHTML = historyOf(t) || (scope === 'detail' && !readState ? '<p class="hush">No Trajectory notes yet.</p>' : '');
-    // Reconcile peer textarea/select if the same item is visible in another form and not currently focused.
     const d = getDraft(id);
     const ta = box.querySelector('[data-fb-text]');
     if (ta && document.activeElement !== ta && ta.value !== d.text) ta.value = d.text;
@@ -309,7 +327,6 @@ function syncFeedbackUi() {
     const dc = discussionCount(activeItem);
     if (dc !== null) discCount.textContent = String(dc);
   }
-  // Refresh queue row note badges in-place.
   for (const qr of document.querySelectorAll('.qr[data-select]')) {
     const item = get(qr.dataset.select);
     const meta = qr.querySelector('small');
@@ -325,7 +342,6 @@ function updateDraftFromBox(box, syncPeers = false) {
   if (!ta || !sel) return id;
   const prev = getDraft(id);
   const changed = ta.value !== prev.text || sel.value !== prev.intent;
-  // Preserve idempotency `request` key across retries ONLY while text & intent are unchanged!
   drafts.set(id, {
     text: ta.value,
     intent: sel.value,
@@ -346,9 +362,8 @@ function betsView() {
   const openNonEpic = live.filter(t => isOpenWork(t) && t.kind !== 'epic');
   const readyWork = live.filter(t => t.ready === true && t.kind !== 'epic');
   const waitingDecs = live.filter(t => t.kind === 'decision');
-  const allBlocked = live.filter(isBlockedItem);
-  const otherBlocked = allBlocked.filter(t => t.kind !== 'decision');
-  const hiddenHolds = live.filter(t => t.status === 'blocked' && !pending(t).length && !(t.unresolvedRequires > 0));
+  const otherBlocked = live.filter(t => t.kind !== 'decision' && isBlockedItem(t));
+  const otherHiddenHolds = otherBlocked.filter(t => t.status === 'blocked' && !pending(t).length && !(t.unresolvedRequires > 0));
   const readinessUnknown = live.length > 0 && live.every(t => t.ready === null);
 
   const slot1 = inReview.length && inProg.length
@@ -363,9 +378,9 @@ function betsView() {
       ? group('Open work (non-deferred)', openNonEpic, '', '<b>' + openNonEpic.length + '</b><span>Open items ↗</span><small>Dependency readiness not structured</small>')
       : group('Ready to start · non-epic', readyWork, '', '<b>' + readyWork.length + '</b><span>Ready to start ↗</span><small>Marked ready by tracker</small>')) +
     '<button data-goto-queue="decisions"><b>' + waitingDecs.length + '</b><span>Decisions waiting →</span><small>Open decisions in Dependency lab</small></button>' +
-    '<button data-goto-queue="blocked"><b>' + otherBlocked.length + '</b><span>Blocked work →</span><small>' + (depsCollected ? (hiddenHolds.length + ' of ' + allBlocked.length + ' blocked lack listed prereq') : 'Structured dependencies not collected') + '</small></button></div>';
+    '<button data-goto-queue="blocked"><b>' + otherBlocked.length + '</b><span>Blocked work →</span><small>' + (depsCollected ? (otherHiddenHolds.length + ' of ' + otherBlocked.length + ' blocked lack listed prereq') : 'Structured dependencies not collected') + '</small></button></div>';
 
-  const activeEpics = live.filter(t => t.kind === 'epic').map(e => {
+  const activeEpics = live.filter(t => t.kind === 'epic' && isOpenWork(t)).map(e => {
     const kids = epicKidsMap.get(e.id) || [];
     const closedK = kids.filter(isClosed).length;
     const blockedK = kids.filter(isBlockedItem).length;
@@ -449,11 +464,23 @@ function heatBucketClass(count, peak) {
 function mixResultsHtml() {
   const f = { status: mixStatus, kind, priority: mixPrio, area: mixArea, label: mixLabel, assignee: mixAssignee, text: mixQuery.trim() };
   const source = items.filter(t => Boolean(t[metric]) && matchesFacet(t, f));
-  const cols = days.map(d => source.filter(t => dayKey(t[metric]) === d));
+  const undatedMetric = metric === 'closed'
+    ? items.filter(t => isClosed(t) && !t.closed && matchesFacet(t, f))
+    : items.filter(t => !t.created && matchesFacet(t, f));
+  const cols = days.map(d => source.filter(t => {
+    const ts = t[metric];
+    if (!ts) return false;
+    const ms = Date.parse(ts);
+    return Number.isFinite(ms) && ms <= captureMs && dayKey(ts) === d;
+  }));
   const inWindow = cols.flat();
   const firstDay = days[0], lastDay = days[days.length - 1];
   const earlierOutside = source.filter(t => { const k = dayKey(t[metric]); return Boolean(k) && k < firstDay; });
-  const laterOutside = source.filter(t => { const k = dayKey(t[metric]); return Boolean(k) && k > lastDay; });
+  const laterOutside = source.filter(t => {
+    const ts = t[metric];
+    const ms = ts ? Date.parse(ts) : NaN;
+    return Number.isFinite(ms) && ms > captureMs;
+  });
   const mx = Math.max(1, ...cols.map(x => x.length));
   const cells = areas.map((_, i) => cols.map(c => c.filter(t => t.area === i)));
   const peak = Math.max(1, ...cells.flat().map(c => c.length));
@@ -473,14 +500,15 @@ function mixResultsHtml() {
     cells[i].map((c, k) => {
       if (!c.length) return '<span class="empty"></span>';
       const cls = heatBucketClass(c.length, peak);
-      return '<button class="' + cls + '" title="' + esc(areas[i]) + ' · ' + dateFmt(days[k]) + '" aria-label="' + esc(areas[i]) + ', ' + dateFmt(days[k]) + ', ' + c.length + ' ' + metric + '" data-group="' + (drill.push([areas[i] + ' · ' + dateFmt(days[k]) + ' · ' + metric, c]) - 1) + '">' + c.length + '</button>';
+      const gk = 'h_' + i + '_' + k;
+      drill.set(gk, [areas[i] + ' · ' + dateFmt(days[k]) + ' · ' + metric, c]);
+      return '<button class="' + cls + '" title="' + esc(areas[i]) + ' · ' + dateFmt(days[k]) + '" aria-label="' + esc(areas[i]) + ', ' + dateFmt(days[k]) + ', ' + c.length + ' ' + metric + '" data-group="' + gk + '">' + c.length + '</button>';
     }).join('') + '<b>' + totals[i].length + '</b></div>').join('');
   const last = cols[lastIdx] || [];
   const topLast = Math.max(0, ...visibleAreas.map(i => cells[i][lastIdx].length));
   const topAreas = visibleAreas.filter(i => topLast > 0 && cells[i][lastIdx].length === topLast);
   const peakDayIdx = cols.reduce((best, c, k) => c.length > cols[best].length ? k : best, 0);
   const lastNote = !last.length ? 'No matching timestamps on this partial day.' : topAreas.length === 1 ? areas[topAreas[0]] + ' accounts for ' + topLast + ' of these ' + metric + ' records.' : topAreas.length + ' areas tied at ' + topLast + ' each (' + topAreas.slice(0, 3).map(i => areas[i]).join(', ') + (topAreas.length > 3 ? '…' : '') + ').';
-  // Respect active filters strictly (including Status=Closed) so "Still open" never contradicts active filter state.
   const openByArea = visibleAreas.map(i => {
     const a = live.filter(t => t.area === i && matchesFacet(t, f));
     return { i, a, blk: a.filter(isBlockedItem).length };
@@ -490,13 +518,16 @@ function mixResultsHtml() {
     ? ' · ' + group('Earlier matching ' + metric + ' records (before ' + dateFmt(firstDay) + ')', earlierOutside, 'action', '+' + earlierOutside.length + ' earlier outside ' + days.length + '-day chart ↗')
     : '';
   const laterDisclosure = laterOutside.length
-    ? ' · ' + group('Later matching ' + metric + ' records (after ' + dateFmt(lastDay) + ')', laterOutside, 'action', '+' + laterOutside.length + ' dated after capture ↗')
+    ? ' · ' + group('Later matching ' + metric + ' records (after capture)', laterOutside, 'action', '+' + laterOutside.length + ' dated after capture ↗')
+    : '';
+  const undatedDisclosure = undatedMetric.length
+    ? ' · ' + group(metric === 'closed' ? 'Closed without recorded date' : 'Without recorded creation date', undatedMetric, 'action', '+' + undatedMetric.length + (metric === 'closed' ? ' closed without date ↗' : ' without created date ↗'))
     : '';
   const compactSearchNote = data.compactedClosedCount && f.text
     ? ' Note: text search skips prose compacted from ' + data.compactedClosedCount + ' older closed items (full text in snapshot.json).'
     : '';
 
-  return '<div class="split"><div class="panel"><div class="scrolldesc small">Swipe across the chart for earlier days.</div><div class="scroll heatScroll" tabindex="0" aria-label="Daily activity by area"><div class="graph"><div class="bargrid" style="' + gridCols + '"><div><div class="measure">' + inWindow.length + '</div><small>' + metric + ' in ' + days.length + 'd · UTC</small></div>' + bar + '</div><div class="heat" style="' + gridCols + '"><small>' + dateFmt(firstDay) + ' — ' + dateFmt(lastDay) + '</small>' + days.map((d, k) => '<span class="day">' + d.slice(8) + (k === lastIdx ? '*' : '') + '</span>').join('') + '<b>Total</b></div>' + heat + '</div></div><div class="proof">Stronger cell contrast indicates more records. Blank cells have no matching timestamps. *' + dateFmt(lastDay) + ' through ' + clockFmt(data.at) + ' UTC.' + earlierDisclosure + laterDisclosure + compactSearchNote + '</div></div>' +
+  return '<div class="split"><div class="panel"><div class="scrolldesc small">Swipe across the chart for earlier days.</div><div class="scroll heatScroll" tabindex="0" aria-label="Daily activity by area"><div class="graph"><div class="bargrid" style="' + gridCols + '"><div><div class="measure">' + inWindow.length + '</div><small>' + metric + ' in ' + days.length + 'd · UTC</small></div>' + bar + '</div><div class="heat" style="' + gridCols + '"><small>' + dateFmt(firstDay) + ' — ' + dateFmt(lastDay) + '</small>' + days.map((d, k) => '<span class="day">' + d.slice(8) + (k === lastIdx ? '*' : '') + '</span>').join('') + '<b>Total</b></div>' + heat + '</div></div><div class="proof">Stronger cell contrast indicates more records. Blank cells have no matching timestamps. *' + dateFmt(lastDay) + ' through ' + clockFmt(data.at) + ' UTC.' + earlierDisclosure + laterDisclosure + undatedDisclosure + compactSearchNote + '</div></div>' +
     '<div class="side"><div class="panel pad night"><div class="over">' + dateFmt(lastDay) + ' · partial day</div><div class="measure">' + last.length + '</div><p>' + esc(lastNote) + '</p>' + (cols[peakDayIdx]?.length ? '<small style="display:block;margin:-8px 0 14px">Peak in view · ' + dateFmt(days[peakDayIdx]) + ' (' + cols[peakDayIdx].length + ' ' + metric + ')</small>' : '') + group(dateFmt(lastDay) + ' · ' + metric, last, 'action', 'Inspect the day ↗') + '</div>' +
     '<div class="panel pad"><div class="spread"><h2>Still open</h2><small>' + openTotal + ' unfinished</small></div><p class="small">Sorted by unfinished count for active filters.</p>' + (openByArea.map(({ i, a, blk }) => group(areas[i] + ' · unfinished', a, 'smallrow', '<span><strong>' + esc(areas[i]) + '</strong>' + (blk ? '<span class="openTag">' + blk + ' blocked</span>' : '') + '</span><b>' + a.length + ' ↗</b>')).join('') || '<p class="small">' + (mixStatus === 'Closed' ? 'Status filter is set to Closed; clear it to view unfinished work.' : 'No unfinished items match these filters.') + '</p>') + '</div></div></div>';
 }
@@ -533,7 +564,7 @@ function qSubset() {
       if (!hay.includes(qSearch.trim().toLowerCase())) return false;
     }
     return true;
-  }).sort((a, b) => sort === 'priority' ? ((a.priority ?? 999) - (b.priority ?? 999)) : 0);
+  }).sort((a, b) => sort === 'priority' ? ((a.priority ?? Infinity) - (b.priority ?? Infinity)) : 0);
 }
 const qRowMeta = a => {
   const cnt = notes.filter(n => n.id === a.id).length;
@@ -557,7 +588,7 @@ function labBodyHtml() {
       detailHtml: '<h2>No constraint selected</h2><p class="intro">Adjust the queue toggle or filters to inspect a decision or blocker.</p>',
     };
   }
-  if (!current || !set.includes(current)) current = set[0];
+  if (!current || !set.includes(current)) { current = set[0]; simShowAll = false; }
   const t = current, g = guideFor(t), label = g?.title || t.name;
   const ask = g?.ask || (pending(t).length ? 'Resolve the listed prerequisites, then confirm remaining work with the assignee.' : 'Confirm the source of the block and what evidence would resolve it.');
   const afterHtml = g?.after ? esc(g.after) : titleDisplay(t);
@@ -570,21 +601,24 @@ function labBodyHtml() {
   const holdBlock = t.kind !== 'decision' && t.status === 'blocked' && !pre.length && !(t.unresolvedRequires > 0)
     ? '<div class="holdNote"><strong>No open local prerequisite recorded</strong> · Marked blocked with 0 pending local links — confirm the unrecorded or external hold.</div>'
     : t.unresolvedRequires
-      ? '<div class="holdNote"><strong>Unresolved external prerequisites · ' + t.unresolvedRequires + '</strong> · This record cites ' + t.unresolvedRequires + ' blocking ID(s) outside the loaded capture; resolving local prerequisites alone will not clear it.</div>'
+      ? '<div class="holdNote"><strong>Unresolved recorded prerequisites · ' + t.unresolvedRequires + '</strong> · This record cites ' + t.unresolvedRequires + ' blocking ID(s) outside the loaded capture; resolving local prerequisites alone will not clear it.</div>'
       : '';
   const ctxBlock = det.description === null ? '<div class="ctxQuote"><strong>Tracker description</strong><span class="withheld">Withheld by screening</span></div>' : det.description ? '<div class="ctxQuote"><strong>Tracker context</strong>' + esc(det.description.length > 240 ? det.description.slice(0, 239).trimEnd() + '…' : det.description) + '</div>' : '';
   const simItem = x => {
     const remIds = pending(x).filter(v => !sim.has(v.id)).map(v => esc(v.id)).join(' + ');
-    const unresSuffix = x.unresolvedRequires ? (remIds ? ' + ' : '') + x.unresolvedRequires + ' unresolved external' : '';
+    const unresSuffix = x.unresolvedRequires ? (remIds ? ' + ' : '') + x.unresolvedRequires + ' unresolved link(s)' : '';
     const simNote = sim.has(x.id) ? 'Assumed resolved' : releasedSet.has(x.id) ? 'Last listed prerequisite cleared' : (remIds + unresSuffix) || esc(statusLabel(x));
     return '<div class="simrow"><input aria-label="Assume ' + esc(x.id) + ' resolved" type="checkbox" data-sim="' + esc(x.id) + '" ' + (sim.has(x.id) ? 'checked' : '') + '><button data-item="' + esc(x.id) + '">' + titleDisplay(x) + '<small>' + simNote + '</small></button></div>';
   };
+  const simCap = simShowAll ? affected.length : 60;
+  const simOverflow = !simShowAll && (direct.length > 60 || further.length > 60);
   const simSection = affected.length
-    ? '<details class="scenario" ' + (sim.size ? 'open' : '') + '><summary>Test a resolution · ' + affected.length + ' downstream</summary><small>Check a step to assume it is complete. This never changes the tracker.</small>' +
+    ? '<details class="scenario" ' + (sim.size || simShowAll ? 'open' : '') + '><summary>Test a resolution · ' + affected.length + ' downstream</summary><small>Check a step to assume it is complete. This never changes the tracker.</small>' +
       (sim.size ? '<div class="simBanner">What-if active (' + sim.size + ' assumed resolved) · source tracker unchanged</div>' : '') +
       '<div class="simGroup">Selected constraint</div>' + simItem(t) +
-      (direct.length ? '<div class="simGroup">Direct dependents · ' + direct.length + '</div>' + direct.slice(0, 60).map(simItem).join('') + (direct.length > 60 ? '<p class="small">+' + (direct.length - 60) + ' more direct dependents</p>' : '') : '') +
-      (further.length ? '<div class="simGroup">Further downstream · ' + further.length + '</div>' + further.slice(0, 60).map(simItem).join('') + (further.length > 60 ? '<p class="small">+' + (further.length - 60) + ' more downstream items</p>' : '') : '') +
+      (direct.length ? '<div class="simGroup">Direct dependents · ' + direct.length + '</div>' + direct.slice(0, simCap).map(simItem).join('') : '') +
+      (further.length ? '<div class="simGroup">Further downstream · ' + further.length + '</div>' + further.slice(0, simCap).map(simItem).join('') : '') +
+      (simOverflow ? '<p style="margin-top:8px"><button class="action" data-do="simExpand">Show all ' + affected.length + ' downstream simulation controls</button></p>' : '') +
       '<div class="spread" style="margin-top:10px"><b>' + released.length + ' losing their last link</b><div class="row">' + (!sim.has(t.id) ? '<button class="action" data-sim-one="' + esc(t.id) + '">Simulate resolving ' + esc(t.id) + '</button>' : '') + '<button class="action" data-do="reset">Reset</button></div></div></details>'
     : '<div class="ctxQuote" style="margin-top:14px"><strong>Downstream reach · ' + (depsCollected ? '0 recorded' : 'Unknown (not collected)') + '</strong>' + (depsCollected ? 'No unfinished items cite this record via a recorded blocking link.' : 'The ' + esc(data.project.tracker) + ' adapter does not collect structured blocking links.') + '</div>';
 
@@ -601,11 +635,11 @@ function labBodyHtml() {
     if (others === 0 && ext === 0) return 'Last listed blocker';
     const parts = [];
     if (others > 0) parts.push(others + ' other pending');
-    if (ext > 0) parts.push(ext + ' unresolved external');
+    if (ext > 0) parts.push(ext + ' unresolved link(s)');
     return parts.join(' + ');
   };
   const directHtml = direct.length
-    ? '<div class="direct"><div class="spread"><small>Direct dependents · ' + direct.length + '</small>' + (direct.length > 60 ? group(t.id + ' · direct dependents', direct, 'action', 'Browse all ' + direct.length + ' ↗') : '') + '</div>' + direct.slice(0, 60).map(x => itemRow(x, directNote(x))).join('') + '</div>'
+    ? '<div class="direct"><div class="spread"><small>Direct dependents · ' + direct.length + '</small>' + (direct.length > 60 ? group(t.id + ' · direct dependents', direct, 'action', 'Browse all ' + direct.length + ' ↗', '', 'lab-direct') : '') + '</div>' + direct.slice(0, 60).map(x => itemRow(x, directNote(x))).join('') + '</div>'
     : '';
 
   const detailHtml = '<div class="spread"><span class="over">Suggested next step</span><button class="action" data-item="' + esc(t.id) + '">' + esc(t.id) + ' ↗</button></div><h2>' + (t.titleWithheld && !g?.title ? titleHtml(t) : esc(label)) + '</h2>' +
@@ -627,7 +661,7 @@ function labView() {
   const workCount = queue.length - decCount;
   const qAreas = [...new Set(queue.map(t => t.area))].sort((a, b) => (areas[a] || '').localeCompare(areas[b] || ''));
   const controls = '<div class="seg" role="group" aria-label="Queue scope">' +
-    [['decisions', 'Decisions (' + decCount + ')'], ['work', 'Enabling work (' + workCount + ')'], ['all', 'All (' + queue.length + ')']].map(([k, n]) =>
+    [['decisions', 'Decisions (' + decCount + ')'], ['work', 'Enabling & blocked (' + workCount + ')'], ['all', 'All (' + queue.length + ')']].map(([k, n]) =>
       '<button class="' + (queueMode === k ? 'on' : '') + '" aria-pressed="' + (queueMode === k) + '" data-queue="' + k + '">' + n + '</button>'
     ).join('') + '</div>';
   const { headText, qFiltered, listHtml, detailHtml } = labBodyHtml();
@@ -675,17 +709,27 @@ function demoUsage() {
     toolRows.map(r => '<tr><th class="mono">' + esc(r.tool) + '</th><td>' + r.total + '</td><td>' + r.ok + '</td><td class="' + (r.fail ? 'toolFail' : '') + '">' + (r.fail || '0') + '</td></tr>').join('') + '</tbody></table></div></div>';
 }
 
+function inCaptureWindow(iso, prevMs) {
+  if (!iso) return false;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) && ms > prevMs && ms <= captureMs;
+}
+
 let _changeGroups = [];
 function changesView() {
   if (trackerUnavailable) return trackerUnknownView('What changed in ' + data.project.name + '?');
   const prevMs = data.previous ? Date.parse(data.previous) : null;
   const windowed = !entire && prevMs !== null;
-  const added = prevMs !== null ? items.filter(t => t.created && Date.parse(t.created) > prevMs) : items.filter(t => Boolean(t.created));
-  const finished = prevMs !== null ? closed.filter(t => t.closed && Date.parse(t.closed) > prevMs) : closed;
+  const added = prevMs !== null ? items.filter(t => inCaptureWindow(t.created, prevMs)) : items.filter(t => Boolean(t.created));
+  const finishedDated = prevMs !== null ? closed.filter(t => inCaptureWindow(t.closed, prevMs)) : closed;
+  const finishedUndated = prevMs !== null
+    ? closed.filter(t => !t.closed && ((t.old && t.old !== 'closed') || inCaptureWindow(t.created, prevMs)))
+    : [];
+  const finished = prevMs !== null ? [...finishedDated, ...finishedUndated] : closed;
   const earlierCount = prevMs !== null
     ? (typeof data.priorUnfinishedCount === 'number' ? data.priorUnfinishedCount : items.filter(t => t.old && t.old !== 'closed').length)
     : 0;
-  const both = prevMs !== null ? added.filter(t => isClosed(t) && t.closed && Date.parse(t.closed) > prevMs) : [];
+  const both = prevMs !== null ? added.filter(t => inCaptureWindow(t.closed, prevMs) || (isClosed(t) && !t.closed)) : [];
   const createdScope = windowed ? added : items.filter(t => Boolean(t.created));
   const scope = windowed ? added : items;
   const list = windowed ? finished : closed;
@@ -703,19 +747,20 @@ function changesView() {
   _changeGroups = groups;
   const maxG = groups.length ? Math.max(1, groups[0].a.length) : 1;
   const net = live.length - earlierCount;
-  const otherDelta = live.length - (earlierCount + added.length - finished.length);
+  const otherDelta = live.length - (earlierCount + added.length - finishedDated.length - finishedUndated.length);
+  const undatedPart = finishedUndated.length ? ' − ' + finishedUndated.length + ' closed (date unknown)' : '';
   const adjustPart = otherDelta !== 0 ? (otherDelta > 0 ? ' + ' + otherDelta : ' − ' + Math.abs(otherDelta)) + ' reopened/adjusted' : '';
   const flowLine = windowed
-    ? '<div class="flowNote"><span><strong>Queue flow:</strong> ' + earlierCount + ' earlier + ' + added.length + ' created − ' + finished.length + ' closed' + adjustPart + ' = <strong>' + live.length + ' unfinished</strong> (' + (net >= 0 ? '+' : '') + net + ' net)</span>' + group('Created and closed in window', both, 'action', both.length + ' created &amp; closed in window ↗') + '</div>'
+    ? '<div class="flowNote"><span><strong>Queue flow:</strong> ' + earlierCount + ' earlier + ' + added.length + ' created − ' + finishedDated.length + ' closed' + undatedPart + adjustPart + ' = <strong>' + live.length + ' unfinished</strong> (' + (net >= 0 ? '+' : '') + net + ' net)</span>' + group('Created and closed in window', both, 'action', both.length + ' created &amp; closed in window ↗') + '</div>'
     : '';
   const windowToggle = prevMs !== null
-    ? '<div class="seg" role="group" aria-label="Change window"><button data-window="recent" class="' + (entire ? '' : 'on') + '" aria-pressed="' + (!entire) + '">Since last capture</button><button data-window="all" class="' + (entire ? 'on' : '') + '" aria-pressed="' + entire + '">All work</button></div>'
+    ? '<div class="seg" role="group" aria-label="Change window"><button data-window="recent" class="' + (entire ? '' : 'on') + '" aria-pressed="' + (!entire) + '">Since ' + esc(dateFmt(data.previous)) + '</button><button data-window="all" class="' + (entire ? 'on' : '') + '" aria-pressed="' + entire + '">All work</button></div>'
     : '';
   const desc = !windowed
     ? 'All captured work through ' + dateFmt(data.at) + ', ' + clockFmt(data.at) + ' UTC.'
     : dateFmt(data.previous) + ' ' + clockFmt(data.previous) + ' → ' + dateFmt(data.at) + ' ' + clockFmt(data.at) + ' UTC. Unfinished queue moved from ' + earlierCount + ' to ' + live.length + '.';
   const commitMetricHtml = gitReadable
-    ? metricBox('With commit references', list.filter(t => t.refs.length))
+    ? metricBox(gitHasWithheldMatches ? 'With admitted commits' : 'With commit references', list.filter(t => t.refs.length))
     : '<button data-do="sources"><b>Unknown</b><small>Git commits (' + esc(cov.gitStatus) + ') ↗</small></button>';
   const deltaCards = [
     [windowed ? 'New and unfinished' : 'Unfinished records', scope.filter(t => !isClosed(t))],
@@ -790,10 +835,11 @@ function openItem(t, tab = 'Overview', via = false) {
   activeItem = t; activeTab = tab;
   const x = detailOf(t), rel = relatedOf(t), inLab = queueSet.has(t.id);
   const histKnown = cov.historyCollected && !x.compacted;
+  const commitBadge = !gitReadable ? null : (gitHasWithheldMatches && t.refs.length === 0) ? null : t.refs.length;
   const counts = [
     null,
     histKnown ? (x.events?.length || 0) + (x.comments?.length || 0) : null,
-    gitReadable ? t.refs.length : null,
+    commitBadge,
     discussionCount(t),
     null,
     depsCollected ? rel.reduce((s, [, v]) => s + v.length, 0) : null,
@@ -809,14 +855,19 @@ function openItem(t, tab = 'Overview', via = false) {
   } else if (tab === 'Timeline') {
     body = '<div class="spread"><h3>Activity · newest first</h3><small>UTC · tracker events</small></div>' + timelineHtml(x);
   } else if (tab === 'Evidence') {
+    const commitHeading = !gitReadable
+      ? 'Referenced commits · Unknown'
+      : gitHasWithheldMatches && t.refs.length === 0
+        ? 'Referenced commits · Unknown (matching subjects withheld)'
+        : 'Referenced commits · ' + t.refs.length + (gitHasWithheldMatches ? ' admitted' : '');
     const commits = !gitReadable
       ? '<p class="hush">Git commit history is ' + esc(cov.gitStatus) + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '. Commit references are Unknown.</p>'
       : t.refs.length ? t.refs.map(h => {
         const info = data.gitrefs[h] || {};
         const inner = '<div class="spread"><strong class="mono">' + esc(h.slice(0, 9)) + (repoUrl ? ' ↗' : '') + '</strong><small>' + stampFmt(info.time) + '</small></div><p>' + clean(info.subject) + '</p>';
         return repoUrl ? '<a class="commit" href="' + esc(repoUrl) + '/commit/' + esc(h) + '" target="_blank" rel="noreferrer noopener">' + inner + '</a>' : '<div class="commit">' + inner + '</div>';
-      }).join('') : '<p class="hush">No matching work ID in the captured commit subjects. Other evidence may exist.</p>';
-    body = displayField('Closure reason', x.close_reason, isClosed(t) ? 'No closure text supplied.' : 'Work was still open at capture.', x.compacted) + '<h3>Referenced commits' + (gitReadable ? ' · ' + t.refs.length : ' · Unknown') + '</h3><p class="hush">Token-matched work IDs in admitted commit subjects (exact or unambiguous case-insensitive). A mention alone cannot establish verification or release.</p>' + commits + '<h3>Verification</h3><p class="hush">Independent test evidence was not collected in this capture.</p>';
+      }).join('') : '<p class="hush">' + (gitHasWithheldMatches ? 'No admitted commit subjects matched this ID; ' + cov.withheldCommitSubjects + ' matching commit subject(s) in this repo were withheld by SEC-5 screening.' : 'No matching work ID in the captured commit subjects. Other evidence may exist.') + '</p>';
+    body = displayField('Closure reason', x.close_reason, isClosed(t) ? 'No closure text supplied.' : 'Work was still open at capture.', x.compacted) + '<h3>' + commitHeading + '</h3><p class="hush">Token-matched work IDs in admitted commit subjects (exact or unambiguous case-insensitive). A mention alone cannot establish verification or release.</p>' + commits + '<h3>Verification</h3><p class="hush">Independent test evidence was not collected in this capture.</p>';
   } else if (tab === 'Discussion') {
     const commentHdr = histKnown ? 'Source comments · ' + (x.comments?.length || 0) : 'Source comments';
     body = '<section>' + renderFeedbackBox(t, 'detail') + '</section><div class="divider"></div>' + displayField('Source notes', x.notes, 'No notes supplied by the tracker.', x.compacted) + '<h3>' + commentHdr + '</h3>' + ((x.comments || []).map(c => '<div class="past"><small>' + clean(c.actor) + ' · ' + stampFmt(c.time) + '</small><p class="prose">' + clean(c.text) + '</p></div>').join('') || '<p class="hush">' + (x.compacted ? 'Non-withheld comments omitted in compact HTML; see snapshot.json.' : !cov.historyCollected ? historySkipNote('Comments') : 'No comments recorded at capture.') + '</p>');
@@ -828,7 +879,16 @@ function openItem(t, tab = 'Overview', via = false) {
   } else {
     body = '<p class="hush">Recorded links at capture. Parentage and dependency are separate relationships.' + (!depsCollected ? ' Structured blocking links were not collected by the ' + esc(data.project.tracker) + ' adapter.' : '') + '</p>' +
       (inLab ? '<div class="detailActions" style="margin:12px 0 18px"><button class="action" data-jump="' + esc(t.id) + '">Inspect in Dependency lab →</button></div>' : '') +
-      rel.map(([k, v]) => '<section class="fieldText"><h3>' + k + ' · ' + v.length + (k === 'Requires' && t.unresolvedRequires ? ' (+' + t.unresolvedRequires + ' unresolved external)' : '') + '</h3>' + (v.length ? records(v) : '<small>No recorded links</small>') + '</section>').join('');
+      rel.map(([k, v]) => {
+        const isDepSection = k === 'Requires' || k === 'Dependents';
+        const heading = isDepSection && !depsCollected
+          ? k + ' · Unknown (not collected)'
+          : k + ' · ' + v.length + (k === 'Requires' && t.unresolvedRequires ? ' (+' + t.unresolvedRequires + ' unresolved link(s))' : '');
+        const emptyText = isDepSection && !depsCollected
+          ? 'Structured blocking dependencies were not collected by this tracker adapter.'
+          : 'No recorded links';
+        return '<section class="fieldText"><h3>' + heading + '</h3>' + (v.length ? records(v) : '<small>' + emptyText + '</small>') + '</section>';
+      }).join('');
   }
   show(t.id, '<article class="workDetail"><div class="spread"><div class="row">' + badge(t) + '<small>' + prioText(t) + ' · ' + esc(t.kind) + ' · ' + esc(areas[t.area] || '') + '</small></div><small>' + dateFmt(data.at) + ' · ' + clockFmt(data.at) + ' UTC</small></div><h2 class="workTitle">' + titleHtml(t) + '</h2><nav class="detailTabs" aria-label="Work detail">' + tabLabels.map((name, i) => '<button data-pane="' + name + '" aria-pressed="' + (name === tab) + '">' + name + (counts[i] === null ? '' : ' <span>' + counts[i] + '</span>') + '</button>').join('') + '</nav><div class="tabContent">' + (x.compacted ? '<p class="ctxQuote"><strong>Compact HTML view</strong>Prose and non-withheld comments/events omitted for items closed more than ' + data.compactClosedDays + ' days before capture (withheld markers preserved). See <code>snapshot.json</code> for full text.</p>' : '') + body + '</div></article>');
   const top = modal.querySelector('.sticky h2');
@@ -845,11 +905,11 @@ function sourcesModal() {
       ? cov.totalItems + ' work items (' + closed.length + ' closed, ' + live.length + ' unfinished).'
       : cov.totalItems + ' work items shown (' + closed.length + ' closed, ' + live.length + ' unfinished); full population total is Unknown (' + esc(cov.trackerReason || 'partial collection') + ').');
   const gitSummary = gitReadable
-    ? cov.commitsMatchingItems + ' commit(s) matched ' + cov.itemsWithCommits + ' work item(s) across ' + cov.totalCommitsScanned + ' scanned commit subject(s)' + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '.'
+    ? cov.commitsMatchingItems + ' admitted commit(s) matched ' + cov.itemsWithCommits + ' work item(s) across ' + cov.totalCommitsScanned + ' scanned commit subject(s)' + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '.'
     : 'Git history: ' + esc(cov.gitStatus) + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '.';
   show('Sources and limits', '<div class="proposal"><h3>Capture</h3><p>' + esc(data.project.name) + ' · tracker: ' + esc(data.project.tracker) + ' (' + esc(cov.trackerStatus) + ')' + (data.sha ? ' · HEAD ' + esc(data.sha.slice(0, 12)) : ' · no Git revision') + ' · captured ' + dateFmt(data.at) + ' ' + clockFmt(data.at) + ' UTC.</p>' +
     '<p>' + itemSummary + ' ' + gitSummary + ' Mentions and closures never prove delivery or verification.</p>' +
-    '<h3>Screening &amp; epistemic honesty (SEC-5, VIS-2)</h3><p>' + cov.withheldTitles + ' title(s) and ' + cov.withheldFields + ' text field(s) were withheld by secret/active-content screening. ' + (cov.unresolvedRequiresCount ? cov.unresolvedRequiresCount + ' recorded blocking link(s) referenced targets outside this capture. ' : '') + (!depsCollected && !trackerUnavailable ? 'Structured blocking dependencies were not collected by this tracker adapter. ' : '') + (data.compactedClosedCount ? data.compactedClosedCount + ' older closed item(s) (&gt;' + data.compactClosedDays + ' days) compacted in HTML (lossless in snapshot.json). ' : '') + 'Missing effort, cost, and AI usage remain Unknown.</p>' +
+    '<h3>Screening &amp; epistemic honesty (SEC-5, VIS-2)</h3><p>' + cov.withheldTitles + ' title(s) and ' + cov.withheldFields + ' text field(s) were withheld by secret/active-content screening. ' + (gitHasWithheldMatches ? cov.withheldCommitSubjects + ' matching commit subject(s) were withheld. ' : '') + (cov.unresolvedRequiresCount ? cov.unresolvedRequiresCount + ' recorded blocking link(s) referenced targets outside this capture. ' : '') + (!depsCollected && !trackerUnavailable ? 'Structured blocking dependencies were not collected by this tracker adapter. ' : '') + (data.compactedClosedCount ? data.compactedClosedCount + ' older closed item(s) (&gt;' + data.compactClosedDays + ' days) compacted in HTML (lossless in snapshot.json). ' : '') + 'Missing effort, cost, and AI usage remain Unknown.</p>' +
     '<h3>Classification</h3><p>Workstream areas are ' + (data.areaSource === 'overlay' ? 'configured via overlay' : 'auto-derived from epics and labels') + '. Bets are ' + (data.bets.some(b => b.origin === 'editorial') ? 'editorial proposals' : 'auto-grouped candidates') + ', never tracker commitments.</p>' +
     (data.digest ? '<small class="mono" style="overflow-wrap:anywhere">Content SHA-256 · ' + esc(data.digest) + '</small>' : '') + '</div>');
 }
@@ -857,9 +917,21 @@ function sourcesModal() {
 // Feedback API (active only when --serve)
 function isValidNoteAck(obj, expectedBody) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
-  if (typeof obj.request !== 'string' || typeof obj.id !== 'string' || typeof obj.intent !== 'string' || typeof obj.text !== 'string' || typeof obj.at !== 'string') return false;
+  if (
+    typeof obj.request !== 'string' ||
+    typeof obj.id !== 'string' ||
+    typeof obj.intent !== 'string' ||
+    typeof obj.text !== 'string' ||
+    typeof obj.at !== 'string' ||
+    !Number.isFinite(Date.parse(obj.at))
+  ) return false;
   if (expectedBody) {
-    if (obj.request !== expectedBody.request || obj.id !== expectedBody.id || obj.intent !== expectedBody.intent) return false;
+    if (
+      obj.request !== expectedBody.request ||
+      obj.id !== expectedBody.id ||
+      obj.intent !== expectedBody.intent ||
+      obj.text !== expectedBody.text
+    ) return false;
   }
   return true;
 }
@@ -931,7 +1003,8 @@ function render(restoreSelector = null) {
   pos = Math.max(0, tabs.indexOf(effectiveHash));
   if (!hash.startsWith('work/')) lastTab = tabs[pos];
   document.title = 'Trajectory · ' + data.project.name + ' · ' + tabNames[pos];
-  drill = [];
+  drill = new Map();
+  drillSeq = 0;
   const body = [betsView, mixView, labView, changesView][pos]();
   const topBrowse = trackerUnavailable
     ? '<button data-do="sources" class="btn corpus">Tracker unknown · Sources</button>'
@@ -959,7 +1032,12 @@ function dismiss() { clearDirect(); if (modal.open) modal.close(); }
 
 function syncEffort() {
   const prevMs = data.previous ? Date.parse(data.previous) : null;
-  const list = entire || prevMs === null ? closed : closed.filter(t => t.closed && Date.parse(t.closed) > prevMs);
+  const list = entire || prevMs === null
+    ? closed
+    : [
+        ...closed.filter(t => inCaptureWindow(t.closed, prevMs)),
+        ...closed.filter(t => !t.closed && ((t.old && t.old !== 'closed') || inCaptureWindow(t.created, prevMs))),
+      ];
   if ($('#effortTotal')) $('#effortTotal').textContent = effortLabel(list);
   if ($('#effortFormula')) $('#effortFormula').textContent = effortFormula(list);
   for (const el of document.querySelectorAll('[data-effort-row]')) {
@@ -972,7 +1050,8 @@ function updateMixIncremental() {
   if (!host) { render(); return; }
   const prevHeat = $('.heatScroll');
   const prevScroll = prevHeat ? prevHeat.scrollLeft : null;
-  drill = [];
+  drill = new Map();
+  drillSeq = 0;
   host.innerHTML = mixResultsHtml();
   const nextHeat = $('.heatScroll');
   if (nextHeat) {
@@ -1018,12 +1097,12 @@ document.addEventListener('click', e => {
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(id).then(() => doneCopy(true), () => doneCopy(fb())); else doneCopy(fb());
     return;
   }
-  if (d.group !== undefined) { const g = drill[Number(d.group)]; if (g) browse(g[0], g[1]); return; }
+  if (d.group !== undefined) { const g = drill.get(d.group); if (g) browse(g[0], g[1]); return; }
   if (d.bet !== undefined) { bet = Number(d.bet); render('[data-bet="' + bet + '"]'); return; }
   if (d.metric) { metric = d.metric; render('[data-metric="' + metric + '"]'); return; }
   if (d.jump) {
     const target = get(d.jump);
-    if (target) { current = target; queueMode = target.kind === 'decision' ? 'decisions' : 'work'; qArea = 'all'; qBlock = 'all'; qSearch = ''; sim.clear(); }
+    if (target) { current = target; queueMode = target.kind === 'decision' ? 'decisions' : 'work'; qArea = 'all'; qBlock = 'all'; qSearch = ''; sim.clear(); simShowAll = false; }
     if (modal.open) modal.close();
     if (location.hash === '#gates') render('#question'); else location.hash = 'gates';
     return;
@@ -1034,13 +1113,13 @@ document.addEventListener('click', e => {
     } else {
       queueMode = d.gotoQueue; qBlock = 'all';
     }
-    qArea = 'all'; qSearch = ''; sim.clear();
+    qArea = 'all'; qSearch = ''; sim.clear(); simShowAll = false;
     if (location.hash === '#gates') render('[data-queue="' + queueMode + '"]'); else location.hash = 'gates';
     return;
   }
   if (d.mixArea !== undefined) { mixArea = String(d.mixArea); mixStatus = 'all'; mixPrio = 'all'; mixLabel = 'all'; mixAssignee = 'all'; mixQuery = ''; kind = 'all'; if (location.hash === '#mix') render('#mixArea'); else location.hash = 'mix'; return; }
-  if (d.select) { current = get(d.select); sim.clear(); const y = $('.qscroll')?.scrollTop || 0; render(); const qs = $('.qscroll'); if (qs) qs.scrollTop = y; $('#question')?.focus({ preventScroll: true }); if (innerWidth <= 1000) $('#question')?.scrollIntoView(); return; }
-  if (d.queue) { queueMode = d.queue; sim.clear(); render('[data-queue="' + queueMode + '"]'); return; }
+  if (d.select) { current = get(d.select); sim.clear(); simShowAll = false; const y = $('.qscroll')?.scrollTop || 0; render(); const qs = $('.qscroll'); if (qs) qs.scrollTop = y; $('#question')?.focus({ preventScroll: true }); if (innerWidth <= 1000) $('#question')?.scrollIntoView(); return; }
+  if (d.queue) { queueMode = d.queue; sim.clear(); simShowAll = false; render('[data-queue="' + queueMode + '"]'); return; }
   if (d.window) { entire = d.window === 'all'; render('[data-window="' + d.window + '"]'); return; }
   if (d.simOne) { sim.add(d.simOne); render(); const sc = $('.scenario'); if (sc) sc.open = true; $('[data-sim="' + escSel(d.simOne) + '"]')?.focus({ preventScroll: true }); return; }
   switch (d.do) {
@@ -1049,7 +1128,8 @@ document.addEventListener('click', e => {
     case 'sources': sourcesModal(); break;
     case 'sample': sample = !sample; render('[data-do="sample"]'); break;
     case 'close': dismiss(); break;
-    case 'reset': sim.clear(); render('.scenario summary'); break;
+    case 'simExpand': simShowAll = true; render('.scenario summary'); break;
+    case 'reset': sim.clear(); simShowAll = false; render('.scenario summary'); break;
     case 'resetMix': kind = 'all'; mixStatus = 'all'; mixPrio = 'all'; mixLabel = 'all'; mixAssignee = 'all'; mixArea = 'all'; mixQuery = ''; render('#kind'); break;
     case 'resetQueue': qArea = 'all'; qBlock = 'all'; qSearch = ''; render('#qSearch'); break;
     case 'resetHours': Object.assign(hours, defaultHours); render('#loe'); break;
@@ -1077,7 +1157,6 @@ document.addEventListener('change', e => {
 });
 
 document.addEventListener('input', e => {
-  // Targeted DOM updates for search boxes keep <input> mounted (preserves IME, selection & undo).
   if (e.target.id === 'mixQuery') { mixQuery = e.target.value; updateMixIncremental(); }
   else if (e.target.id === 'qSearch') { qSearch = e.target.value; sim.clear(); updateLabIncremental(); }
   else if (e.target.matches('[data-fb-text]')) { updateDraftFromBox(e.target.closest('.fb-box'), true); }
@@ -1093,8 +1172,9 @@ document.addEventListener('submit', async e => {
   const id = updateDraftFromBox(box, false);
   if (!id) return;
   const d = getDraft(id);
-  const text = d.text.trim().replace(/[\r\n\t]+/g, ' ');
+  const text = d.text.replace(/\r\n?/g, '\n').replace(/\t/g, '  ').trim();
   if (!text) { notice.set(id, 'Enter a note first.'); syncFeedbackUi(); return; }
+  if (text.length > 450) { notice.set(id, 'Note exceeds 450 characters after whitespace normalization.'); syncFeedbackUi(); return; }
   if (!d.request) {
     d.request = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
     drafts.set(id, d);
@@ -1107,7 +1187,6 @@ document.addEventListener('submit', async e => {
   try {
     const saved = await endpoint({ id, text, intent: d.intent, request: reqId });
     mergeNotes([saved]);
-    // Preserve any newer edits typed while the save was in flight, and label the acknowledged revision honestly.
     const latest = drafts.get(id);
     if (!latest || latest.rev === submittedRev) {
       drafts.delete(id);
@@ -1117,21 +1196,28 @@ document.addEventListener('submit', async e => {
       notice.set(id, 'Previous revision saved locally; newer edits remain in draft.');
     }
   } catch (err) {
+    const latest = drafts.get(id);
+    const editedWhileSaving = Boolean(latest && latest.rev !== submittedRev);
+    const revSuffix = editedWhileSaving ? ' Newer edits remain in draft.' : '';
     const status = err && typeof err.status === 'number' ? err.status : 0;
     if (status === 422) {
-      notice.set(id, 'Note withheld by SEC-5 screening. Remove sensitive content, then retry.');
+      notice.set(id, 'Note withheld by SEC-5 screening. Remove sensitive content, then retry.' + revSuffix);
     } else if (status === 401) {
-      notice.set(id, 'Session authentication rejected (401). Reload the served page to refresh token.');
+      notice.set(id, 'Session authentication rejected (401). Open the tokenized URL from your terminal.' + revSuffix);
     } else if (status === 409) {
-      const cur = drafts.get(id);
-      if (cur && cur.request === reqId) drafts.set(id, { ...cur, request: null });
-      notice.set(id, 'Retry key conflicted with a previous note. Submit again to send as a new note.');
+      if (latest && latest.request === reqId) drafts.set(id, { ...latest, request: null });
+      notice.set(id, 'Retry key conflicted with a previous note. Submit again to send as a new note.' + revSuffix);
     } else if (status === 500 || status === 507) {
-      notice.set(id, 'Local feedback store error (' + (err.message || status) + '). Existing notes preserved.');
+      notice.set(id, 'Local feedback store error (' + (err.message || status) + '). Existing notes preserved.' + revSuffix);
     } else if (status === 400 || status === 403 || status === 413 || status === 415) {
-      notice.set(id, 'Request rejected (' + (err.message || status) + ').');
+      notice.set(id, 'Request rejected (' + (err.message || status) + ').' + revSuffix);
     } else {
-      notice.set(id, 'Save unconfirmed (server unreachable or invalid response). Retrying unchanged text reuses the same request ID safely.');
+      notice.set(
+        id,
+        editedWhileSaving
+          ? 'Previous save unconfirmed. Newer edits remain in draft and will use a new request ID.'
+          : 'Save unconfirmed (server unreachable or invalid response). Retrying unchanged text reuses the same request ID safely.',
+      );
     }
   } finally {
     saving = null;
@@ -1151,7 +1237,7 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     const rows = [...document.querySelectorAll('.qr[data-select]')];
     const next = rows[rows.indexOf(qr) + (e.key === 'ArrowDown' ? 1 : -1)];
-    if (next) { current = get(next.dataset.select); sim.clear(); const y = $('.qscroll')?.scrollTop || 0; render(); const qs = $('.qscroll'); if (qs) qs.scrollTop = y; const btn = document.querySelector('.qr[data-select="' + escSel(current.id) + '"]'); btn?.focus({ preventScroll: true }); btn?.scrollIntoView({ block: 'nearest' }); }
+    if (next) { current = get(next.dataset.select); sim.clear(); simShowAll = false; const y = $('.qscroll')?.scrollTop || 0; render(); const qs = $('.qscroll'); if (qs) qs.scrollTop = y; const btn = document.querySelector('.qr[data-select="' + escSel(current.id) + '"]'); btn?.focus({ preventScroll: true }); btn?.scrollIntoView({ block: 'nearest' }); }
     return;
   }
   const tabBtn = e.target.closest?.('.detailTabs button[data-pane]');

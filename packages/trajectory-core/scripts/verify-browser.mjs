@@ -5,9 +5,10 @@
  * Verifies generated sites across desktop (1440x900) and mobile (390x844):
  * - Zero console/page errors, zero external network requests
  * - Zero horizontal overflow on ALL 4 tabs at BOTH desktop and mobile widths
- * - Real commit link hrefs (required whenever snapshot has commits + repoUrl)
- * - Dark mode toggle, keyboard tab focus restoration on hashchange, "/" Browse modal
- * - Live --serve feedback save + dropped-confirmation retry idempotency + reload
+ * - Real commit link hrefs matching the exact snapshot repoUrl + commit SHA
+ * - Dark mode toggle + persistence across reload, keyboard tab focus restoration on ALL 4 tabs, "/" Browse modal
+ * - Live --serve unauthenticated 401 gate, tokenized URL bootstrap (token stripped from address bar),
+ *   and dropped-confirmation feedback retry idempotency + reload
  *
  * Prerequisites:
  *   playwright-core resolvable on NODE_PATH or via PLAYWRIGHT_CORE_PATH,
@@ -53,6 +54,21 @@ function loadPlaywright() {
   throw new Error('playwright-core not found; install playwright-core or set PLAYWRIGHT_CORE_PATH');
 }
 
+function stopChild(proc) {
+  return new Promise((res) => {
+    if (!proc || proc.exitCode !== null || proc.killed) {
+      res();
+      return;
+    }
+    const timer = setTimeout(() => {
+      try { proc.kill('SIGKILL'); } catch {}
+      res();
+    }, 5_000);
+    proc.once('exit', () => { clearTimeout(timer); res(); });
+    proc.kill('SIGTERM');
+  });
+}
+
 const repoArgs = process.argv.slice(2);
 if (repoArgs.length === 0) {
   process.stderr.write('Usage: node verify-browser.mjs <repo1> [repo2 ...]\n');
@@ -67,14 +83,12 @@ const targets = [
     dirName: `${idx}-${basename(resolve(r))}`,
     repo: resolve(r),
     extra: ['--no-history'],
-    gitOnly: false,
   })),
   {
     name: `${basename(resolve(repoArgs[0]))}-git-only`,
     dirName: `git-only-${basename(resolve(repoArgs[0]))}`,
     repo: resolve(repoArgs[0]),
     extra: ['--tracker', 'git-only', '--no-history'],
-    gitOnly: true,
   },
 ];
 
@@ -95,10 +109,25 @@ try {
     const outDir = join(tmp, t.dirName);
     const htmlPath = join(outDir, 'index.html');
     const snap = JSON.parse(readFileSync(join(outDir, 'snapshot.json'), 'utf8'));
-    const hasRepoUrl = typeof snap.project?.repoUrl === 'string' && /^https?:\/\//i.test(snap.project.repoUrl);
-    const expectsCommitLinks = hasRepoUrl && (t.gitOnly ? (snap.recentCommits?.length || 0) > 0 : (snap.coverage?.itemsWithCommits || 0) > 0);
-    if (!feedbackRepo && !t.gitOnly && Array.isArray(snap.items) && snap.items.some((i) => !i.closed && i.status !== 'closed')) {
-      feedbackRepo = t.repo;
+    const trackerUnavailable = ['absent', 'unreadable', 'not-attempted', 'withheld'].includes(snap.coverage?.trackerStatus);
+    const repoUrl = typeof snap.project?.repoUrl === 'string' && /^https?:\/\//i.test(snap.project.repoUrl) ? snap.project.repoUrl : '';
+    const closedWithRefs = Array.isArray(snap.items)
+      ? snap.items.some((i) => (Boolean(i.closed) || i.status === 'closed') && Array.isArray(i.refs) && i.refs.length > 0)
+      : false;
+    const expectsCommitLinks = Boolean(repoUrl) && (trackerUnavailable ? (snap.recentCommits?.length || 0) > 0 : closedWithRefs);
+
+    // Select first repo whose actual constraint queue (decisions, blocked/waiting, or has dependents) is non-empty.
+    if (!feedbackRepo && !trackerUnavailable && Array.isArray(snap.items)) {
+      const liveIds = new Set(snap.items.filter((i) => !i.closed && i.status !== 'closed').map((i) => i.id));
+      const hasQueueItem = snap.items.some(
+        (i) =>
+          liveIds.has(i.id) &&
+          (i.kind === 'decision' ||
+            i.status === 'blocked' ||
+            (i.unresolvedRequires || 0) > 0 ||
+            (Array.isArray(i.requires) && i.requires.some((r) => liveIds.has(r)))),
+      );
+      if (hasQueueItem) feedbackRepo = t.repo;
     }
 
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -113,25 +142,23 @@ try {
     await page.waitForSelector('#app nav.tabs');
     const loadMs = Date.now() - t0;
 
-    // Measure desktop overflow on ALL 4 tabs + check keyboard focus restoration on hashchange.
+    // Measure desktop overflow AND keyboard tab focus restoration across ALL 4 tabs (including return to #bets).
     let desktopOverflow = false;
     let tabFocusOk = true;
-    for (const hash of ['bets', 'mix', 'gates', 'changes']) {
+    for (const hash of ['mix', 'gates', 'changes', 'bets']) {
       await page.evaluate((h) => { location.hash = h; }, hash);
       await page.waitForTimeout(40);
       const ov = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       if (ov) desktopOverflow = true;
-      if (hash !== 'bets') {
-        const focusedActive = await page.evaluate(() => Boolean(document.activeElement?.matches('.tabs a.active')));
-        if (!focusedActive) tabFocusOk = false;
-      }
+      const focusedActive = await page.evaluate(() => Boolean(document.activeElement?.matches('.tabs a.active')));
+      if (!focusedActive) tabFocusOk = false;
     }
 
-    // Check commit hrefs: on git-only check recentCommits on #bets; on tracker repos open an item with commit refs in #changes -> Evidence tab.
-    await page.evaluate((h) => { location.hash = h; }, t.gitOnly ? 'bets' : 'changes');
+    // Check commit hrefs against exact snapshot repoUrl + commit SHA.
+    await page.evaluate((h) => { location.hash = h; }, trackerUnavailable ? 'bets' : 'changes');
     await page.waitForTimeout(40);
-    if (!t.gitOnly) {
-      const refMetric = page.locator('.metricbar button', { hasText: 'With commit references' });
+    if (!trackerUnavailable) {
+      const refMetric = page.locator('.metricbar button', { hasText: /With (?:admitted )?commit/ });
       if ((await refMetric.count()) > 0) {
         await refMetric.click();
         const firstRec = page.locator('#modal .results .record').first();
@@ -142,17 +169,29 @@ try {
         }
       }
     }
-    const commitCheck = await page.evaluate(() => {
+    const commitCheck = await page.evaluate((expectedPrefix) => {
       const links = [...document.querySelectorAll('a.commit')].map((a) => a.getAttribute('href') || '');
-      return { count: links.length, bad: links.find((h) => !/^https?:\/\/[^/]+\/.+\/commit\/[0-9a-f]+/i.test(h)) || null };
-    });
+      const bad = links.find((h) => {
+        if (!expectedPrefix) return true;
+        if (!h.startsWith(expectedPrefix + '/commit/')) return true;
+        const sha = h.slice((expectedPrefix + '/commit/').length);
+        return !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(sha);
+      }) || null;
+      return { count: links.length, bad };
+    }, repoUrl);
     const checkedCommitLinks = commitCheck.count;
     const badCommitHref = commitCheck.bad;
     await page.keyboard.press('Escape');
 
+    // Verify dark mode toggle AND persistence across page reload (R3-27).
     await page.selectOption('[data-theme-choice]', 'dark');
-    const isDark = await page.evaluate(() => document.documentElement.hasAttribute('data-dark'));
-    if (!t.gitOnly) {
+    const isDarkNow = await page.evaluate(() => document.documentElement.hasAttribute('data-dark'));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#app nav.tabs');
+    const isDarkAfterReload = await page.evaluate(() => document.documentElement.hasAttribute('data-dark'));
+    const isDark = isDarkNow && isDarkAfterReload;
+
+    if (!trackerUnavailable) {
       await page.keyboard.press('/');
       const modalOpen = await page.evaluate(() => document.getElementById('modal').open);
       if (!modalOpen) errors.push('Browse shortcut / did not open modal');
@@ -188,15 +227,17 @@ try {
     await page.close();
   }
 
-  // Live --serve feedback round-trip + dropped-confirmation retry idempotency test on first eligible repo
-  if (feedbackRepo) {
+  // Live --serve unauthenticated 401 gate + tokenized bootstrap + feedback retry idempotency test.
+  if (!feedbackRepo) {
+    results.push({ name: 'live-serve-retry-idempotency', serveErrors: ['No repository with non-empty constraint queue found for live feedback test'], idempotent: false });
+  } else {
     const serveOut = join(tmp, 'live-serve');
     serveProc = spawn('node', [cli, 'open', feedbackRepo, '--out', serveOut, '--no-history', '--host', '127.0.0.1', '--port', '0'], {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    const url = await new Promise((res, rej) => {
+    const authUrl = await new Promise((res, rej) => {
       let buf = '';
-      const timer = setTimeout(() => rej(new Error(`timeout waiting for serve URL: ${buf}`)), 30_000);
+      const timer = setTimeout(() => rej(new Error(`timeout waiting for serve URL: ${buf}`)), 60_000);
       serveProc.stdout.on('data', (d) => {
         buf += d.toString();
         const m = /serving:\s+(http:\/\/[^\s]+)/.exec(buf);
@@ -206,8 +247,15 @@ try {
       serveProc.on('exit', (code) => { clearTimeout(timer); rej(new Error(`serve exited ${code}: ${buf}`)); });
     });
 
+    const baseUrl = authUrl.split('?')[0];
+    // Verify unauthenticated GET / returns 401 and leaks neither project data nor session token (SEC-1, R3-02).
+    const unauthRes = await fetch(baseUrl);
+    const unauthText = await unauthRes.text();
+    const unauthBlocked = unauthRes.status === 401 && !unauthText.includes('feedbackToken');
+
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const serveErrors = [];
+    if (!unauthBlocked) serveErrors.push(`Expected unauthenticated GET / -> 401 without token, got ${unauthRes.status}`);
     page.on('pageerror', (e) => serveErrors.push(String(e)));
     let expectAbortErr = false;
     page.on('console', (m) => {
@@ -237,24 +285,26 @@ try {
       await route.continue();
     });
 
-    await page.goto(`${url}#gates`, { waitUntil: 'networkidle' });
+    await page.goto(`${authUrl}#gates`, { waitUntil: 'networkidle' });
+    const urlStripped = await page.evaluate(() => location.search === '');
+    if (!urlStripped) serveErrors.push('Bootstrap ?token= query parameter was not stripped from address bar');
+
     await page.click('[data-queue="all"]');
-    if ((await page.locator('[data-fb-text]').count()) > 0) {
-      await page.fill('[data-fb-text]', 'Playwright retry idempotency check.');
-      await page.click('[data-fb-submit]');
-      await page.waitForFunction(() => (document.querySelector('[data-fb-status]')?.textContent || '').includes('Save unconfirmed'));
-      await page.click('[data-fb-submit]');
-      await page.waitForFunction(() => (document.querySelector('[data-fb-status]')?.textContent || '').includes('Saved locally'));
-      await page.reload({ waitUntil: 'networkidle' });
-      await page.click('[data-queue="all"]');
-      const persistedCount = await page.locator('[data-fb-history] .past').count();
-      const idempotent = seenRequestIds.length === 2 && seenRequestIds[0] === seenRequestIds[1] && persistedCount === 1;
-      results.push({ name: 'live-serve-retry-idempotency', serveErrors, idempotent, seenRequestIds, persistedCount });
-    }
+    await page.waitForSelector('[data-fb-text]');
+    await page.fill('[data-fb-text]', 'Playwright retry idempotency check.');
+    await page.click('[data-fb-submit]');
+    await page.waitForFunction(() => (document.querySelector('[data-fb-status]')?.textContent || '').includes('Save unconfirmed'));
+    await page.click('[data-fb-submit]');
+    await page.waitForFunction(() => (document.querySelector('[data-fb-status]')?.textContent || '').includes('Saved locally'));
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('[data-queue="all"]');
+    const persistedCount = await page.locator('[data-fb-history] .past').count();
+    const idempotent = unauthBlocked && urlStripped && seenRequestIds.length === 2 && seenRequestIds[0] === seenRequestIds[1] && persistedCount === 1;
+    results.push({ name: 'live-serve-retry-idempotency', serveErrors, unauthBlocked, urlStripped, idempotent, seenRequestIds, persistedCount });
     await page.close();
   }
 } finally {
-  if (serveProc && !serveProc.killed) serveProc.kill('SIGTERM');
+  await stopChild(serveProc);
   if (browser) await browser.close();
   rmSync(tmp, { recursive: true, force: true });
 }

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { GitRef, RecentCommit } from '../core/types.js';
-import { resolveRealPath, sanitizeRepoUrl } from './paths.js';
+import { resolveRealPath, resolveTrustedExecutable, sanitizeRepoUrl } from './paths.js';
 import type { Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
@@ -38,6 +38,7 @@ export interface GitCollectionResult {
   gitStatus: 'read' | 'partial' | 'absent' | 'unreadable';
   gitReason?: string;
   totalCommitsScanned: number;
+  withheldCommitSubjects: number;
   refsByItemId: Map<string, string[]>;
   gitrefs: Record<string, GitRef>;
   recentCommits: RecentCommit[];
@@ -59,15 +60,18 @@ function safeGitEnv(repoPath: string): NodeJS.ProcessEnv {
   };
 }
 
-function classifyGitError(err: unknown): { status: 'absent' | 'unreadable'; reason: string } {
+function classifyGitError(err: unknown): { status: 'absent' | 'unreadable' | 'bare-retry'; reason: string } {
   const e = err as NodeJS.ErrnoException & { stderr?: string; killed?: boolean };
   if (e?.code === 'ENOENT') {
-    return { status: 'unreadable', reason: 'Git executable was not found on PATH.' };
+    return { status: 'unreadable', reason: 'Git executable was not found on trusted PATH.' };
   }
   if (e?.killed || e?.code === 'ETIMEDOUT') {
     return { status: 'unreadable', reason: 'Git command timed out.' };
   }
   const stderr = typeof e?.stderr === 'string' ? e.stderr : '';
+  if (/must be run in a work tree/i.test(stderr)) {
+    return { status: 'bare-retry', reason: 'Bare repository requires git-dir inspection.' };
+  }
   if (/dubious ownership/i.test(stderr)) {
     return { status: 'unreadable', reason: 'Git refused repository access due to dubious ownership.' };
   }
@@ -81,7 +85,9 @@ function classifyGitError(err: unknown): { status: 'absent' | 'unreadable'; reas
 }
 
 async function runGit(repoPath: string, args: string[], maxBuffer = 24 * 1024 * 1024): Promise<string> {
-  const { stdout } = await execFileAsync('git', [...SAFE_GIT_ARGS, ...args], {
+  // Resolve git binary from trusted absolute PATH entries outside target repo (SEC-3, R3-07).
+  const gitBin = resolveTrustedExecutable('git', repoPath);
+  const { stdout } = await execFileAsync(gitBin, [...SAFE_GIT_ARGS, ...args], {
     cwd: resolve(repoPath),
     encoding: 'utf8',
     maxBuffer,
@@ -93,7 +99,7 @@ async function runGit(repoPath: string, args: string[], maxBuffer = 24 * 1024 * 
 
 /**
  * Inspect Git repository identity and HEAD strictly at the named path (never climbing above it).
- * Distinguishes absent non-repos / unborn HEAD from unreadable Git failures (missing git, dubious ownership, EACCES).
+ * Handles normal checkouts, linked worktrees, bare repositories, unborn HEADs, and unreadable failures honestly (R3-15).
  */
 export async function inspectGitHead(repoPath: string, screener?: Screener): Promise<GitHeadInfo> {
   const real = resolveRealPath(repoPath);
@@ -112,6 +118,7 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
     if (first.status === 'unreadable') {
       return { sha: '', isGitRepo: false, headStatus: 'unreadable', headReason: first.reason };
     }
+    // Check bare repository (`--show-toplevel` fails with "must be run in a work tree" -> `bare-retry`).
     try {
       const gitDir = (await runGit(repoPath, ['rev-parse', '--absolute-git-dir'])).trim();
       if (gitDir && resolveRealPath(gitDir) === real) {
@@ -120,7 +127,8 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
         failure = { status: 'absent', reason: 'Target path is not a Git repository root.' };
       }
     } catch (err2) {
-      failure = classifyGitError(err2);
+      const c2 = classifyGitError(err2);
+      failure = { status: c2.status === 'absent' ? 'absent' : 'unreadable', reason: c2.reason };
     }
   }
 
@@ -153,18 +161,30 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
     if (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(rev)) {
       sha = rev;
     } else {
-      headStatus = 'absent';
-      headReason = 'Git HEAD does not resolve to a commit (repository may have no commits yet).';
+      headStatus = 'unreadable';
+      headReason = 'Git HEAD returned an unexpected revision format.';
     }
   } catch (err) {
-    const e = err as NodeJS.ErrnoException & { stderr?: string };
-    const stderr = typeof e?.stderr === 'string' ? e.stderr : '';
-    if (e?.code === 'ENOENT' || /dubious ownership|permission denied|fatal: bad object/i.test(stderr)) {
+    // Distinguish a verified unborn HEAD (symbolic-ref HEAD succeeds) from execution/corruption failure (R3-15).
+    const classified = classifyGitError(err);
+    const e = err as NodeJS.ErrnoException & { killed?: boolean };
+    if (e?.code === 'ENOENT' || e?.killed || e?.code === 'ETIMEDOUT') {
       headStatus = 'unreadable';
-      headReason = classifyGitError(err).reason;
+      headReason = classified.reason;
     } else {
-      headStatus = 'absent';
-      headReason = 'Git HEAD does not resolve to a commit (repository may have no commits yet).';
+      try {
+        const sym = (await runGit(repoPath, ['symbolic-ref', '--quiet', 'HEAD'])).trim();
+        if (sym.startsWith('refs/')) {
+          headStatus = 'absent';
+          headReason = 'Git HEAD is on an unborn branch with no commits yet.';
+        } else {
+          headStatus = 'unreadable';
+          headReason = classified.reason;
+        }
+      } catch {
+        headStatus = 'unreadable';
+        headReason = classified.reason;
+      }
     }
   }
   return { sha, repoUrl, isGitRepo: true, headStatus, headReason };
@@ -238,13 +258,13 @@ export async function collectGit(
       gitStatus: head.headStatus === 'unreadable' ? 'unreadable' : 'absent',
       gitReason: head.headReason ?? 'Git history is unavailable.',
       totalCommitsScanned: 0,
+      withheldCommitSubjects: 0,
       refsByItemId: new Map(),
       gitrefs: {},
       recentCommits: [],
     };
   }
 
-  // Case-insensitive lookup map for unambiguous IDs (null marks collision -> exact match only).
   const lowerToId = new Map<string, string | null>();
   for (const id of itemIds) {
     const low = id.toLowerCase();
@@ -255,10 +275,10 @@ export async function collectGit(
   const gitrefs: Record<string, GitRef> = {};
   const recentCommits: RecentCommit[] = [];
   const matchHashNumbers = options?.matchHashNumbers === true;
+  let withheldCommitSubjects = 0;
 
   let rawLog = '';
   try {
-    // Request maxCommits + 1 so we detect whether history exceeded the scan cap honestly.
     rawLog = await runGit(repoPath, ['log', '-n', String(maxCommits + 1), '--format=%H%x09%cI%x09%s', head.sha]);
   } catch (err) {
     const classified = classifyGitError(err);
@@ -268,6 +288,7 @@ export async function collectGit(
       gitStatus: 'unreadable',
       gitReason: classified.reason,
       totalCommitsScanned: 0,
+      withheldCommitSubjects: 0,
       refsByItemId,
       gitrefs,
       recentCommits,
@@ -308,7 +329,11 @@ export async function collectGit(
     if (candidateIds.size === 0) continue;
 
     const admittedSubject = getScreenedSubject();
-    if (typeof admittedSubject !== 'string') continue;
+    if (typeof admittedSubject !== 'string') {
+      // Disclose withheld matching commits instead of silently pretending zero commits matched (VIS-2, Claude #5).
+      withheldCommitSubjects++;
+      continue;
+    }
     const matchedIds = matchSubjectItemIds(admittedSubject, itemIds, lowerToId, matchHashNumbers);
     if (matchedIds.size === 0) continue;
 
@@ -326,12 +351,19 @@ export async function collectGit(
     }
   }
 
+  const reasons: string[] = [];
+  if (truncated) reasons.push(`Commit scan capped at ${maxCommits} commits (--max-commits).`);
+  if (withheldCommitSubjects > 0) {
+    reasons.push(`${withheldCommitSubjects} matching commit subject(s) withheld by SEC-5 screening.`);
+  }
+
   return {
     sha: head.sha,
     repoUrl: head.repoUrl,
-    gitStatus: truncated ? 'partial' : 'read',
-    ...(truncated ? { gitReason: `Commit scan capped at ${maxCommits} commits (--max-commits).` } : {}),
+    gitStatus: truncated || withheldCommitSubjects > 0 ? 'partial' : 'read',
+    ...(reasons.length > 0 ? { gitReason: reasons.join(' ') } : {}),
     totalCommitsScanned: lines.length,
+    withheldCommitSubjects,
     refsByItemId,
     gitrefs,
     recentCommits,

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { buildDependencyIndex, isClosed } from '../core/graph.js';
+import { buildDependencyIndex, isBlocked, isClosed } from '../core/graph.js';
 import { renderTrajectoryHtml } from '../core/render.js';
 import { toSiteContract } from '../core/site-contract.js';
 import { isOpenWork, isTrackerUnavailable, type EditorialOverlay, type TrajectorySnapshot } from '../core/types.js';
@@ -11,23 +11,39 @@ import { buildSnapshot, type BuildSnapshotOptions, type TrackerMode } from './bu
 import { exportProfile02 } from './export-v02.js';
 import {
   assertOutsideAnyGitRepo,
-  assertOutsideRepo,
+  computeProjectId,
   defaultOutputDir,
   resolvePathFailClosed,
   trajectoryStateRoot,
 } from './paths.js';
 import { createScreener, sanitizeDiagnostic, screenImportedSnapshot, screenOverlay } from './screen.js';
-import { acquireDirLock, generateSessionToken, isAllowedBindHost, startLocalServer, writeFileAtomic } from './serve.js';
+import {
+  acquireDirLock,
+  assertDirIdentity,
+  captureDirIdentity,
+  generateSessionToken,
+  isAllowedBindHost,
+  startLocalServer,
+  writeFileAtomic,
+} from './serve.js';
 
 export { buildSnapshot, type BuildSnapshotOptions, type TrackerMode };
 
 const VALID_TRACKERS = new Set<TrackerMode>(['auto', 'beads', 'github', 'git-only']);
 
+/** Fixed multiline usage error printed verbatim (never truncated to one line by diagnostic screening, R3-29). */
+class UsageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UsageError';
+  }
+}
+
 function usage(): string {
   return [
     'Usage:',
     '  trajectory <repo-path> [options]          Generate offline Trajectory site + snapshot.json',
-    '  trajectory open <repo-path> [options]     Generate and serve on loopback (SEC-1)',
+    '  trajectory open <repo-path> [options]     Generate and serve on loopback with tokenized auth (SEC-1)',
     '  trajectory status <repo-path> [--out dir] Show summary of latest generated snapshot',
     '  trajectory list                           List generated Trajectory sites in XDG state dir',
     '  trajectory validate <snapshot.json>       Validate snapshot schema and graph invariants',
@@ -36,18 +52,25 @@ function usage(): string {
     '  trajectory benchmark [--synthetic] [--repos <dir1,dir2>] [--tracker <mode>] [--max-commits <n>] [--out <file>]',
     '',
     'Options:',
-    '  --out <dir>            Output directory (default: XDG state dir outside target repo)',
-    '  --tracker <mode>       auto | beads | github | git-only (default: auto)',
+    '  --out <dir>            Output directory outside any Git checkout (default: XDG state dir)',
+    '  --tracker <mode>       auto | beads | github | git-only (default: auto; auto uses local .beads,',
+    '                         else queries GitHub via gh over network if origin is github.com;',
+    '                         use --tracker git-only or --tracker beads for strictly offline runs)',
     '  --since <snapshot>     Explicit prior snapshot.json for Change review deltas',
-    '  --no-since             Disable automatic delta loading from prior output snapshot.json',
+    '  --no-since             Disable automatic delta loading from prior output snapshot',
     '  --overlay <file>       Editorial overlay JSON (bets, guidance, area rules, capability labels)',
-    '  --site-json <file>     Also write site-contract v1 trajectory.json',
+    '  --site-json <file>     Also write site-contract v1 trajectory.json (outside any Git checkout)',
+    '  --max-items <n>        Max items for export-v02 slice (default: 50, max: 65)',
     '  --no-history           Skip per-item bd history/comments loops (auto-skipped >500 items)',
     '  --full-html            Disable >30d closed-item HTML prose compaction (auto-enabled >1000 items)',
     '  --max-commits <n>      Max commits to scan (default: 10000)',
-    '  --serve                Start SEC-1 loopback preview server with authenticated advisory /feedback API',
+    '  --serve                Start SEC-1 loopback preview server (prints tokenized URL required for access)',
     '  --host <host>          Bind host for --serve: loopback only (127.0.0.1, localhost, or ::1)',
     '  --port <n>             Bind port for --serve (default: 0 ephemeral)',
+    '',
+    'Safety notes:',
+    '  - Generated index.html is strictly offline (zero external assets).',
+    '  - All write commands refuse writing inside any Git checkout (SEC-4).',
     '',
   ].join('\n');
 }
@@ -73,8 +96,9 @@ function parseStrictInt(raw: string | undefined, name: string, fallback: number,
 }
 
 /**
- * Shared canonical admission boundary: reads JSON, validates TrajectorySnapshot invariants,
- * and re-screens all outward-facing strings fail-closed (SEC-5).
+ * Shared canonical admission boundary (SEC-5, R3-04):
+ * reads JSON, validates raw shape/invariants, rebuilds strictly allowlisted & screened snapshot,
+ * and re-validates the canonical result before returning.
  */
 function loadValidatedSnapshot(filePath: string, label = 'snapshot'): TrajectorySnapshot {
   let raw: string;
@@ -90,39 +114,40 @@ function loadValidatedSnapshot(filePath: string, label = 'snapshot'): Trajectory
   } catch {
     throw new Error(`Invalid JSON syntax in ${label} "${filePath}"`);
   }
-  const snapshot = parsed as TrajectorySnapshot;
-  const issues = validateSnapshot(snapshot);
-  if (issues.length > 0) {
-    throw new Error(`Invalid ${label} "${filePath}": ${issues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
+  const initial = parsed as TrajectorySnapshot;
+  const preIssues = validateSnapshot(initial);
+  if (preIssues.length > 0) {
+    throw new Error(`Invalid ${label} "${filePath}": ${preIssues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
   }
-  return screenImportedSnapshot(snapshot, createScreener());
+  const admitted = screenImportedSnapshot(initial, createScreener());
+  const postIssues = validateSnapshot(admitted);
+  if (postIssues.length > 0) {
+    throw new Error(`Admitted ${label} "${filePath}" failed post-screening invariants: ${postIssues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
+  }
+  return admitted;
 }
 
 function loadCompatiblePriorSnapshot(
-  snapPath: string,
+  outDir: string,
   expectedProject: string,
   requestedTracker: TrackerMode,
 ): TrajectorySnapshot | undefined {
-  if (!existsSync(snapPath)) return undefined;
-  try {
-    const prior = loadValidatedSnapshot(snapPath, 'prior snapshot');
-    if (prior.project.name !== expectedProject) {
-      process.stderr.write(`warning: ignoring prior snapshot for different project "${prior.project.name}"\n`);
-      return undefined;
+  // Try latest snapshot.json first; if it was git-only/incomplete, fall back to last comparable baseline-snapshot.json.
+  for (const filename of ['snapshot.json', 'baseline-snapshot.json']) {
+    const snapPath = join(outDir, filename);
+    if (!existsSync(snapPath)) continue;
+    try {
+      const prior = loadValidatedSnapshot(snapPath, `prior ${filename}`);
+      if (prior.project.name !== expectedProject) continue;
+      if (requestedTracker !== 'auto' && prior.project.tracker !== requestedTracker) continue;
+      if (isTrackerUnavailable(prior.coverage.trackerStatus) || !prior.coverage.populationComplete) continue;
+      if (Date.parse(prior.at) > Date.now() + 60_000) continue;
+      return prior;
+    } catch (err) {
+      process.stderr.write(`warning: ignoring prior ${filename} (${sanitizeDiagnostic(err)})\n`);
     }
-    if (requestedTracker !== 'auto' && prior.project.tracker !== requestedTracker) {
-      process.stderr.write(`warning: ignoring prior snapshot from different tracker "${prior.project.tracker}"\n`);
-      return undefined;
-    }
-    if (Date.parse(prior.at) > Date.now() + 60_000) {
-      process.stderr.write(`warning: ignoring future-dated prior snapshot (${prior.at})\n`);
-      return undefined;
-    }
-    return prior;
-  } catch (err) {
-    process.stderr.write(`warning: ignoring prior snapshot (${sanitizeDiagnostic(err)})\n`);
-    return undefined;
   }
+  return undefined;
 }
 
 function loadOverlay(filePath: string): EditorialOverlay {
@@ -156,7 +181,7 @@ async function runCliInner(argv: string[]): Promise<number> {
   if (cmd === 'validate') {
     const parsed = parseArgs({ args: argv.slice(1), allowPositionals: true, strict: true });
     if (parsed.positionals.length !== 1) {
-      throw new Error('Usage: trajectory validate <snapshot.json>');
+      throw new UsageError('Usage: trajectory validate <snapshot.json>\n');
     }
     const snapshot = loadValidatedSnapshot(parsed.positionals[0]!);
     process.stdout.write(`valid: ${snapshot.items.length} items, ${snapshot.areas.length} areas\n`);
@@ -176,13 +201,11 @@ async function runCliInner(argv: string[]): Promise<number> {
     const file = parsed.positionals[0];
     const out = parsed.values.out;
     if (!file || !out || parsed.positionals.length !== 1) {
-      throw new Error('Usage: trajectory export-site <snapshot.json> --out <trajectory.json> [--repo <dir>]');
+      throw new UsageError('Usage: trajectory export-site <snapshot.json> --out <trajectory.json> [--repo <dir>]\n');
     }
     const snapshot = loadValidatedSnapshot(file);
     assertOutsideAnyGitRepo(out, parsed.values.repo);
-    const resolvedIn = resolvePathFailClosed(file);
-    const resolvedOut = resolvePathFailClosed(out);
-    if (resolvedIn === resolvedOut) {
+    if (resolvePathFailClosed(file) === resolvePathFailClosed(out)) {
       throw new Error(`Refusing to overwrite input snapshot file: ${out}`);
     }
     const record = toSiteContract(snapshot);
@@ -208,7 +231,7 @@ async function runCliInner(argv: string[]): Promise<number> {
     const file = parsed.positionals[0];
     const outDir = parsed.values.out;
     if (!file || !outDir || parsed.positionals.length !== 1) {
-      throw new Error('Usage: trajectory export-v02 <snapshot.json> --out <dir> [--max-items <n>] [--repo <dir>]');
+      throw new UsageError('Usage: trajectory export-v02 <snapshot.json> --out <dir> [--max-items <n>] [--repo <dir>]\n');
     }
     const maxItems = parseStrictInt(parsed.values['max-items'], '--max-items', 50, 1, 65);
     const snapshot = loadValidatedSnapshot(file);
@@ -238,7 +261,7 @@ async function runCliInner(argv: string[]): Promise<number> {
       options: { out: { type: 'string' } },
     });
     if (parsed.positionals.length !== 1) {
-      throw new Error('Usage: trajectory status <repo-path> [--out <dir>]');
+      throw new UsageError('Usage: trajectory status <repo-path> [--out <dir>]\n');
     }
     const outDir = resolve(parsed.values.out ?? defaultOutputDir(resolve(parsed.positionals[0]!)));
     const snapPath = join(outDir, 'snapshot.json');
@@ -250,10 +273,11 @@ async function runCliInner(argv: string[]): Promise<number> {
     const index = buildDependencyIndex(snap.items);
     const openItems = index.live.filter(isOpenWork);
     const deferredCount = index.live.length - openItems.length;
-    const blockedCount = openItems.filter(
-      (t) => t.status === 'blocked' || (index.pendingById.get(t.id)?.length ?? 0) > 0 || (t.unresolvedRequires ?? 0) > 0,
-    ).length;
-    const countPart = `${openItems.length} open${deferredCount ? `, ${deferredCount} deferred` : ''}, ${blockedCount} blocked`;
+    const blockedCount = openItems.filter((t) => isBlocked(t, index)).length;
+    const blockedPart = cov.dependenciesCollected
+      ? `${blockedCount} blocked`
+      : `${blockedCount} marked blocked (dependencies not collected)`;
+    const countPart = `${openItems.length} open${deferredCount ? `, ${deferredCount} deferred` : ''}, ${blockedPart}`;
     const itemsLine = isTrackerUnavailable(cov.trackerStatus)
       ? `unknown (${cov.trackerStatus}: ${cov.trackerReason ?? 'no tracker read'})`
       : cov.populationComplete
@@ -336,7 +360,8 @@ async function runCliInner(argv: string[]): Promise<number> {
     }
     const outFile = parsed.values.out;
     if (outFile) {
-      for (const r of repoPaths) assertOutsideRepo(outFile, r);
+      assertOutsideAnyGitRepo(outFile);
+      for (const r of repoPaths) assertOutsideAnyGitRepo(outFile, r);
     }
     const rows: BenchmarkRow[] = [];
     if (parsed.values.synthetic || repoPaths.length === 0) {
@@ -351,14 +376,17 @@ async function runCliInner(argv: string[]): Promise<number> {
       : formatBenchmarkMarkdown(rows, now);
     if (outFile) {
       const absOut = resolve(outFile);
-      for (const r of repoPaths) assertOutsideRepo(absOut, r);
+      assertOutsideAnyGitRepo(absOut);
+      for (const r of repoPaths) assertOutsideAnyGitRepo(absOut, r);
       mkdirSync(dirname(absOut), { recursive: true, mode: 0o755 });
       writeFileAtomic(absOut, report, 0o644);
       process.stdout.write(`benchmark report written -> ${absOut}\n`);
     } else {
       process.stdout.write(report);
     }
-    const failed = rows.filter((r) => r.validationIssues > 0 || !r.reachCheckOk || !r.offlineAssetClean || !r.noScriptBreakout);
+    const failed = rows.filter(
+      (r) => !r.collectionOk || r.validationIssues > 0 || !r.reachCheckOk || !r.offlineAssetClean || !r.noScriptBreakout,
+    );
     return failed.length > 0 ? 1 : 0;
   }
 
@@ -385,7 +413,7 @@ async function runCliInner(argv: string[]): Promise<number> {
   });
 
   if (parsed.positionals.length !== 1) {
-    throw new Error(usage());
+    throw new UsageError(usage());
   }
   const repoPath = parsed.positionals[0]!;
   const tracker = parseTrackerMode(parsed.values.tracker);
@@ -406,31 +434,34 @@ async function runCliInner(argv: string[]): Promise<number> {
     throw new Error(`Target path does not exist: ${absRepo}`);
   }
   const outDir = resolve(parsed.values.out ?? defaultOutputDir(absRepo));
-  assertOutsideRepo(outDir, absRepo);
+  // Unified SEC-4 containment rule: refuses writing inside ANY Git checkout (submodule, worktree, sibling, bare).
+  assertOutsideAnyGitRepo(outDir, absRepo);
 
   const siteJsonFlag = parsed.values['site-json'];
   if (siteJsonFlag) {
-    assertOutsideRepo(siteJsonFlag, absRepo);
+    assertOutsideAnyGitRepo(siteJsonFlag, absRepo);
     const resolvedSite = resolvePathFailClosed(siteJsonFlag);
     const resolvedOut = resolvePathFailClosed(outDir);
-    for (const reserved of ['index.html', 'snapshot.json', 'feedback-notes.json', 'feedback-notes.lock']) {
-      if (resolvedSite === join(resolvedOut, reserved)) {
-        throw new Error(`--site-json collides with reserved output file ${join(outDir, reserved)}`);
-      }
+    const siteBase = basename(resolvedSite);
+    if (
+      dirname(resolvedSite) === resolvedOut &&
+      (['index.html', 'snapshot.json', 'baseline-snapshot.json', 'feedback-notes.json', 'feedback-notes.lock'].includes(siteBase) ||
+        /^feedback-notes-[0-9a-f]+\.json$/.test(siteBase))
+    ) {
+      throw new Error(`--site-json collides with reserved output file ${join(outDir, siteBase)}`);
     }
   }
 
-  // Acquire single-writer directory ownership BEFORE writing snapshot/HTML when serving (R2-21).
-  let releaseLock: (() => void) | undefined;
+  // Acquire single-writer directory ownership for ALL generations (both static and served) to prevent overlapping writes (R3-06).
+  mkdirSync(outDir, { recursive: true, mode: 0o700 });
+  const dirIdentity = captureDirIdentity(outDir);
+  const releaseLock = acquireDirLock(join(outDir, 'feedback-notes.lock'));
   let lockTransferred = false;
-  if (serve) {
-    mkdirSync(outDir, { recursive: true, mode: 0o700 });
-    releaseLock = acquireDirLock(join(outDir, 'feedback-notes.lock'));
-  }
 
   try {
     const overlay = parsed.values.overlay ? loadOverlay(parsed.values.overlay) : undefined;
     const snapPath = join(outDir, 'snapshot.json');
+    const baselinePath = join(outDir, 'baseline-snapshot.json');
     const screener = createScreener();
     const expectedRaw = overlay?.projectName || basename(absRepo);
     const expectedScreened = screener.short(expectedRaw);
@@ -443,7 +474,7 @@ async function runCliInner(argv: string[]): Promise<number> {
     if (parsed.values.since) {
       sinceSnapshot = loadValidatedSnapshot(parsed.values.since, '--since snapshot');
     } else if (!parsed.values['no-since']) {
-      sinceSnapshot = loadCompatiblePriorSnapshot(snapPath, expectedProject, tracker);
+      sinceSnapshot = loadCompatiblePriorSnapshot(outDir, expectedProject, tracker);
       autoSince = Boolean(sinceSnapshot);
     }
 
@@ -462,17 +493,21 @@ async function runCliInner(argv: string[]): Promise<number> {
       throw new Error(`Generated snapshot failed validation: ${issues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
     }
 
-    // Re-check SEC-4 containment right before publishing outputs (closing collection-time TOCTOU window).
-    assertOutsideRepo(outDir, absRepo);
-    if (siteJsonFlag) assertOutsideRepo(siteJsonFlag, absRepo);
+    // Re-verify SEC-4 containment and directory inode identity right before publishing outputs (R3-06).
+    assertOutsideAnyGitRepo(outDir, absRepo);
+    assertDirIdentity(outDir, dirIdentity);
+    if (siteJsonFlag) assertOutsideAnyGitRepo(siteJsonFlag, absRepo);
 
     const index = buildDependencyIndex(snapshot.items);
-    mkdirSync(outDir, { recursive: true, mode: 0o700 });
     const renderOpts = { overlay, index, ...(parsed.values['full-html'] ? { compactClosedDays: 0 } : {}) };
-    // Disk index.html is ALWAYS clean offline static HTML (feedback & session token omitted).
     const staticHtml = renderTrajectoryHtml(snapshot, { ...renderOpts, enableFeedback: false });
     const htmlPath = join(outDir, 'index.html');
-    writeFileAtomic(snapPath, JSON.stringify(snapshot), 0o600);
+    const snapJson = JSON.stringify(snapshot);
+    writeFileAtomic(snapPath, snapJson, 0o600);
+    // Preserve last comparable complete snapshot separately so a temporary git-only/failed-tracker run never loses the baseline.
+    if (!isTrackerUnavailable(snapshot.coverage.trackerStatus) && snapshot.coverage.populationComplete) {
+      writeFileAtomic(baselinePath, snapJson, 0o600);
+    }
     writeFileAtomic(htmlPath, staticHtml, 0o600);
 
     if (siteJsonFlag) {
@@ -493,17 +528,24 @@ async function runCliInner(argv: string[]): Promise<number> {
     if (serve) {
       const feedbackToken = generateSessionToken();
       const liveHtml = renderTrajectoryHtml(snapshot, { ...renderOpts, enableFeedback: true, feedbackToken });
-      lockTransferred = true;
+      const projectId = snapshot.project.id ?? computeProjectId({
+        repoUrl: snapshot.project.repoUrl,
+        repoPath: absRepo,
+        name: snapshot.project.name,
+        tracker: snapshot.project.tracker,
+      });
       const started = await startLocalServer({
         html: liveHtml,
         outDir,
         validIds: new Set(snapshot.items.map((t) => t.id)),
+        projectId,
         host,
         port,
         token: feedbackToken,
         releaseLock,
       });
-      process.stdout.write(`serving: ${started.url}\n`);
+      lockTransferred = true;
+      process.stdout.write(`serving: ${started.authUrl}\n`);
       await new Promise<void>((res) => {
         const stop = () => {
           started.server.closeAllConnections?.();
@@ -515,7 +557,7 @@ async function runCliInner(argv: string[]): Promise<number> {
     }
     return 0;
   } finally {
-    if (releaseLock && !lockTransferred) {
+    if (!lockTransferred) {
       releaseLock();
     }
   }
@@ -525,6 +567,10 @@ export async function runCli(argv: string[]): Promise<number> {
   try {
     return await runCliInner(argv);
   } catch (err) {
+    if (err instanceof UsageError) {
+      process.stderr.write(err.message.endsWith('\n') ? err.message : `${err.message}\n`);
+      return 1;
+    }
     const msg = sanitizeDiagnostic(err);
     process.stderr.write(`${msg.endsWith('\n') ? msg : msg + '\n'}`);
     return 1;

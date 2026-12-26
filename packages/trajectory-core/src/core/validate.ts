@@ -8,6 +8,12 @@ export interface ValidationIssue {
 
 const SOURCE_STATUSES = new Set<SourceStatus>(['read', 'partial', 'absent', 'unreadable', 'withheld', 'not-attempted']);
 const GIT_STATUSES = new Set(['read', 'partial', 'absent', 'unreadable']);
+const GIT_SHA_RE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
+const HEX_64_RE = /^[0-9a-f]{64}$/u;
+
+function isValidIso(val: unknown): val is string {
+  return typeof val === 'string' && val.length > 0 && Number.isFinite(Date.parse(val));
+}
 
 export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
@@ -20,6 +26,9 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
   if (!snapshot.project || typeof snapshot.project !== 'object' || Array.isArray(snapshot.project)) {
     issues.push({ code: 'PROJECT', message: 'Missing project object' });
   } else {
+    if (snapshot.project.id !== undefined && (typeof snapshot.project.id !== 'string' || !HEX_64_RE.test(snapshot.project.id))) {
+      issues.push({ code: 'PROJECT_ID', message: 'project.id must be a 64-character lowercase hex string when present' });
+    }
     if (typeof snapshot.project.name !== 'string' || !snapshot.project.name.trim()) {
       issues.push({ code: 'PROJECT_NAME', message: 'Missing project.name' });
     }
@@ -30,14 +39,17 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
       issues.push({ code: 'PROJECT_REPO_URL', message: 'project.repoUrl must be a string when present' });
     }
   }
-  if (typeof snapshot.sha !== 'string') {
-    issues.push({ code: 'SHA', message: 'snapshot.sha must be a string' });
+  if (typeof snapshot.sha !== 'string' || (snapshot.sha !== '' && !GIT_SHA_RE.test(snapshot.sha))) {
+    issues.push({ code: 'SHA', message: 'snapshot.sha must be an empty string or a valid 40/64-char hex Git SHA' });
   }
-  if (typeof snapshot.at !== 'string' || !Number.isFinite(Date.parse(snapshot.at))) {
-    issues.push({ code: 'CAPTURE_TIME', message: `Invalid snapshot.at timestamp: ${String(snapshot.at)}` });
+  if (snapshot.priorHead !== undefined && (typeof snapshot.priorHead !== 'string' || !GIT_SHA_RE.test(snapshot.priorHead))) {
+    issues.push({ code: 'PRIOR_HEAD', message: 'snapshot.priorHead must be a valid 40/64-char hex Git SHA when present' });
   }
-  if (snapshot.previous !== undefined && (typeof snapshot.previous !== 'string' || !Number.isFinite(Date.parse(snapshot.previous)))) {
-    issues.push({ code: 'PREVIOUS_TIME', message: `Invalid snapshot.previous timestamp: ${String(snapshot.previous)}` });
+  if (!isValidIso(snapshot.at)) {
+    issues.push({ code: 'CAPTURE_TIME', message: 'Invalid snapshot.at timestamp' });
+  }
+  if (snapshot.previous !== undefined && !isValidIso(snapshot.previous)) {
+    issues.push({ code: 'PREVIOUS_TIME', message: 'Invalid snapshot.previous timestamp' });
   }
   if (
     snapshot.priorUnfinishedCount !== undefined &&
@@ -45,7 +57,7 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
   ) {
     issues.push({ code: 'PRIOR_UNFINISHED', message: 'snapshot.priorUnfinishedCount must be a non-negative integer' });
   }
-  if (snapshot.digest !== undefined && (typeof snapshot.digest !== 'string' || !/^[0-9a-f]{64}$/.test(snapshot.digest))) {
+  if (snapshot.digest !== undefined && (typeof snapshot.digest !== 'string' || !HEX_64_RE.test(snapshot.digest))) {
     issues.push({ code: 'DIGEST', message: 'snapshot.digest must be a 64-character lowercase hex SHA-256 string when present' });
   }
   if (!Array.isArray(snapshot.areas) || snapshot.areas.length === 0 || !snapshot.areas.every((a) => typeof a === 'string')) {
@@ -53,9 +65,29 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
   }
   if (!snapshot.gitrefs || typeof snapshot.gitrefs !== 'object' || Array.isArray(snapshot.gitrefs)) {
     issues.push({ code: 'GITREFS', message: 'snapshot.gitrefs must be an object' });
+  } else {
+    for (const [sha, ref] of Object.entries(snapshot.gitrefs)) {
+      if (!GIT_SHA_RE.test(sha)) {
+        issues.push({ code: 'GITREF_SHA', message: 'snapshot.gitrefs contains an invalid commit SHA key' });
+        break;
+      }
+      if (!ref || typeof ref !== 'object' || Array.isArray(ref) || !isValidIso(ref.time)) {
+        issues.push({ code: 'GITREF_SHAPE', message: `Invalid gitref entry for ${sha}` });
+        break;
+      }
+    }
   }
-  if (snapshot.recentCommits !== undefined && !Array.isArray(snapshot.recentCommits)) {
-    issues.push({ code: 'RECENT_COMMITS', message: 'snapshot.recentCommits must be an array when present' });
+  if (snapshot.recentCommits !== undefined) {
+    if (!Array.isArray(snapshot.recentCommits)) {
+      issues.push({ code: 'RECENT_COMMITS', message: 'snapshot.recentCommits must be an array when present' });
+    } else {
+      for (const rc of snapshot.recentCommits) {
+        if (!rc || typeof rc !== 'object' || Array.isArray(rc) || typeof rc.sha !== 'string' || !GIT_SHA_RE.test(rc.sha) || !isValidIso(rc.time)) {
+          issues.push({ code: 'RECENT_COMMIT_SHAPE', message: 'snapshot.recentCommits entries must be objects with valid sha and time' });
+          break;
+        }
+      }
+    }
   }
   if (!snapshot.coverage || typeof snapshot.coverage !== 'object' || Array.isArray(snapshot.coverage)) {
     issues.push({ code: 'COVERAGE', message: 'snapshot.coverage must be an object' });
@@ -66,6 +98,12 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
     }
     if (!GIT_STATUSES.has(c.gitStatus)) {
       issues.push({ code: 'COVERAGE_GIT_STATUS', message: `Invalid coverage.gitStatus: ${String(c.gitStatus)}` });
+    }
+    if (c.trackerReason !== undefined && typeof c.trackerReason !== 'string') {
+      issues.push({ code: 'COVERAGE_REASON', message: 'coverage.trackerReason must be a string when present' });
+    }
+    if (c.gitReason !== undefined && typeof c.gitReason !== 'string') {
+      issues.push({ code: 'COVERAGE_REASON', message: 'coverage.gitReason must be a string when present' });
     }
     if (typeof c.populationComplete !== 'boolean') {
       issues.push({ code: 'COVERAGE_POPULATION', message: 'coverage.populationComplete must be a boolean' });
@@ -80,6 +118,9 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
       if (!Number.isInteger(val) || val < 0) {
         issues.push({ code: 'COVERAGE_COUNT', message: `coverage.${key} must be a non-negative integer` });
       }
+    }
+    if (c.withheldCommitSubjects !== undefined && (!Number.isInteger(c.withheldCommitSubjects) || c.withheldCommitSubjects < 0)) {
+      issues.push({ code: 'COVERAGE_COUNT', message: 'coverage.withheldCommitSubjects must be a non-negative integer when present' });
     }
   }
   if (!Array.isArray(snapshot.items)) {
@@ -97,6 +138,7 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
   const gitrefsObj = snapshot.gitrefs && typeof snapshot.gitrefs === 'object' && !Array.isArray(snapshot.gitrefs)
     ? snapshot.gitrefs
     : {};
+  let sumItemUnresolved = 0;
 
   for (const item of snapshot.items) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
@@ -135,7 +177,6 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
     if (item.ready !== null && typeof item.ready !== 'boolean') {
       issues.push({ code: 'ITEM_READY', message: `Item ${item.id} ready must be boolean or null`, itemId: item.id });
     }
-    // Open items cannot carry a closure timestamp; closed items may omit `closed` when the tracker supplied no date (VIS-2).
     if (item.closed !== undefined && item.status !== 'closed') {
       issues.push({
         code: 'CLOSED_STATUS_MISMATCH',
@@ -150,29 +191,36 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
         itemId: item.id,
       });
     }
-    if (item.created !== null && (typeof item.created !== 'string' || !Number.isFinite(Date.parse(item.created)))) {
+    if (item.created !== null && !isValidIso(item.created)) {
       issues.push({ code: 'ITEM_CREATED', message: `Item ${item.id} has invalid created date`, itemId: item.id });
     }
-    if (item.updated !== undefined && (typeof item.updated !== 'string' || !Number.isFinite(Date.parse(item.updated)))) {
+    if (item.updated !== undefined && !isValidIso(item.updated)) {
       issues.push({ code: 'ITEM_UPDATED', message: `Item ${item.id} has invalid updated date`, itemId: item.id });
     }
-    if (item.closed !== undefined && (typeof item.closed !== 'string' || !Number.isFinite(Date.parse(item.closed)))) {
+    if (item.closed !== undefined && !isValidIso(item.closed)) {
       issues.push({ code: 'ITEM_CLOSED', message: `Item ${item.id} has invalid closed date`, itemId: item.id });
+    }
+    if (item.defer !== undefined && !isValidIso(item.defer)) {
+      issues.push({ code: 'ITEM_DEFER', message: `Item ${item.id} has invalid defer date`, itemId: item.id });
+    }
+    if (item.due !== undefined && !isValidIso(item.due)) {
+      issues.push({ code: 'ITEM_DUE', message: `Item ${item.id} has invalid due date`, itemId: item.id });
     }
     if (!Array.isArray(item.requires) || !item.requires.every((r) => typeof r === 'string')) {
       issues.push({ code: 'REQUIRES_SHAPE', message: `Item ${item.id} requires must be an array of strings`, itemId: item.id });
     }
-    if (
-      item.unresolvedRequires !== undefined &&
-      (!Number.isInteger(item.unresolvedRequires) || item.unresolvedRequires < 0)
-    ) {
-      issues.push({ code: 'UNRESOLVED_REQUIRES', message: `Item ${item.id} unresolvedRequires must be a non-negative integer`, itemId: item.id });
+    if (item.unresolvedRequires !== undefined) {
+      if (!Number.isInteger(item.unresolvedRequires) || item.unresolvedRequires < 0) {
+        issues.push({ code: 'UNRESOLVED_REQUIRES', message: `Item ${item.id} unresolvedRequires must be a non-negative integer`, itemId: item.id });
+      } else {
+        sumItemUnresolved += item.unresolvedRequires;
+      }
     }
     if (!Array.isArray(item.refs) || !item.refs.every((r) => typeof r === 'string')) {
       issues.push({ code: 'REFS_SHAPE', message: `Item ${item.id} refs must be an array of strings`, itemId: item.id });
     } else {
       for (const ref of item.refs) {
-        if (!Object.hasOwn(gitrefsObj, ref)) {
+        if (!Object.hasOwn(gitrefsObj, ref) || !gitrefsObj[ref] || typeof gitrefsObj[ref] !== 'object') {
           issues.push({ code: 'DANGLING_GITREF', message: `Item ${item.id} references missing gitref ${ref}`, itemId: item.id });
         }
       }
@@ -216,6 +264,9 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
       if (!det || typeof det !== 'object' || Array.isArray(det)) {
         issues.push({ code: 'DETAIL_SHAPE', message: `Detail for ${item.id} must be an object`, itemId: item.id });
       } else {
+        if (det.started !== undefined && !isValidIso(det.started)) {
+          issues.push({ code: 'DETAIL_STARTED', message: `Detail started date for ${item.id} is invalid`, itemId: item.id });
+        }
         if (!Array.isArray(det.labels) || !det.labels.every((l) => l === null || typeof l === 'string')) {
           issues.push({ code: 'DETAIL_LABELS', message: `Detail labels for ${item.id} must be Array<string | null>`, itemId: item.id });
         }
@@ -226,7 +277,7 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
               Boolean(c) &&
               typeof c === 'object' &&
               !Array.isArray(c) &&
-              (c.time === null || (typeof c.time === 'string' && Number.isFinite(Date.parse(c.time)))),
+              (c.time === null || isValidIso(c.time)),
           )
         ) {
           issues.push({ code: 'DETAIL_COMMENTS', message: `Detail comments for ${item.id} must be an array of valid comment objects`, itemId: item.id });
@@ -238,7 +289,7 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
               Boolean(e) &&
               typeof e === 'object' &&
               !Array.isArray(e) &&
-              (e.time === null || (typeof e.time === 'string' && Number.isFinite(Date.parse(e.time)))),
+              (e.time === null || isValidIso(e.time)),
           )
         ) {
           issues.push({ code: 'DETAIL_EVENTS', message: `Detail events for ${item.id} must be an array of valid event objects`, itemId: item.id });
@@ -259,6 +310,12 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
     const actualGitrefs = Object.keys(gitrefsObj).length;
     if (Number.isInteger(c.commitsMatchingItems) && c.commitsMatchingItems !== actualGitrefs) {
       issues.push({ code: 'COVERAGE_COMMITS_MATCHED', message: `coverage.commitsMatchingItems (${c.commitsMatchingItems}) does not match gitrefs count (${actualGitrefs})` });
+    }
+    if (Number.isInteger(c.unresolvedRequiresCount) && c.unresolvedRequiresCount < sumItemUnresolved) {
+      issues.push({
+        code: 'COVERAGE_UNRESOLVED_MISMATCH',
+        message: `coverage.unresolvedRequiresCount (${c.unresolvedRequiresCount}) is less than item unresolvedRequires sum (${sumItemUnresolved})`,
+      });
     }
   }
 

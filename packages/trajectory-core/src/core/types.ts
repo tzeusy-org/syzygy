@@ -17,14 +17,14 @@ export function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Sort key for nullable priorities (smaller number = higher priority; null sorts last). */
+/** Sort key for nullable priorities (smaller number = higher priority; null sorts strictly last after 0..9999). */
 export function prioritySortKey(priority: number | null): number {
-  return typeof priority === 'number' && Number.isFinite(priority) ? priority : 999;
+  return typeof priority === 'number' && Number.isFinite(priority) ? priority : Number.POSITIVE_INFINITY;
 }
 
 /** Single authoritative predicate for unavailable tracker coverage across CLI, exporters, and browser UI. */
 export function isTrackerUnavailable(status: SourceStatus): boolean {
-  return status === 'absent' || status === 'unreadable' || status === 'not-attempted';
+  return status === 'absent' || status === 'unreadable' || status === 'not-attempted' || status === 'withheld';
 }
 
 /** Per site-contract.md §Gaps: Open work excludes closed and deferred items. */
@@ -72,7 +72,7 @@ export interface WorkItem {
   nativeKind?: string;
   /** Normalized status (open, in_progress, blocked, review, proposed, deferred, closed, unknown). */
   status: string;
-  /** True when status was inferred from labels rather than a structured tracker state. */
+  /** True when status was inferred from labels or draft state rather than a structured tracker state. */
   statusInferred?: boolean;
   /** Tracker's own screened status string, when present. */
   trackerState?: ScreenedText;
@@ -146,6 +146,8 @@ export interface AreaRule {
 }
 
 export interface TrajectoryProject {
+  /** Stable SHA-256 hex project identity (derived from repoUrl or canonical repo root + tracker). */
+  id?: string;
   name: string;
   /** Public or local repository locator (credentials stripped and SEC-5 screened). */
   repoUrl?: string;
@@ -163,10 +165,12 @@ export interface CoverageSummary {
   gitStatus: 'read' | 'partial' | 'absent' | 'unreadable';
   gitReason?: string;
   totalCommitsScanned: number;
-  /** Number of distinct Git commits whose subject matched at least one work item ID. */
+  /** Number of distinct Git commits whose admitted subject matched at least one work item ID. */
   commitsMatchingItems: number;
-  /** Number of work items referenced by at least one scanned Git commit. */
+  /** Number of work items referenced by at least one scanned admitted Git commit. */
   itemsWithCommits: number;
+  /** Number of scanned commits matching an item ID whose subject was withheld by SEC-5 screening. */
+  withheldCommitSubjects?: number;
   totalItems: number;
   withheldFields: number;
   withheldTitles: number;
@@ -292,7 +296,6 @@ export interface SiteContractSource {
 }
 
 export type InferredFact<T> = { value: T; label: 'inferred'; sources: string[] };
-
 export type SiteContractState = 'proposed' | 'planned' | 'ready' | 'active' | 'blocked' | 'review' | 'deferred' | 'closed' | 'unknown';
 
 export interface SiteContractEntity {

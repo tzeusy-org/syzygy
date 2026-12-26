@@ -12,7 +12,7 @@ import { inspectGitHead, matchSubjectItemIds } from './collect-git.js';
 import { normalizeGitHubItems, parseGitHubSlug } from './collect-github.js';
 import { exportProfile02 } from './export-v02.js';
 import { buildSnapshot, runCli } from './main.js';
-import { assertOutsideAnyGitRepo, assertOutsideRepo, defaultOutputDir, sanitizeRepoUrl } from './paths.js';
+import { assertOutsideAnyGitRepo, computeProjectId, defaultOutputDir, resolvePathFailClosed, resolveTrustedExecutable, sanitizeRepoUrl } from './paths.js';
 import { createScreener, screenImportedSnapshot, screenOverlay } from './screen.js';
 import { acquireDirLock, isAllowedBindHost, startLocalServer, writeFileAtomic } from './serve.js';
 
@@ -67,26 +67,35 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       writeFileSync(outsideFile, '{}');
 
       // Direct inside repo refused.
-      expect(() => assertOutsideRepo(join(repo, 'out'), repo)).toThrow(/SEC-4/);
+      expect(() => assertOutsideAnyGitRepo(join(repo, 'out'), repo)).toThrow(/SEC-4/);
       // Subfolder target -> sibling inside enclosing Git repo refused.
-      expect(() => assertOutsideRepo(join(repo, 'site'), subDir)).toThrow(/SEC-4/);
+      expect(() => assertOutsideAnyGitRepo(join(repo, 'site'), subDir)).toThrow(/SEC-4/);
       // Symlink inside repo pointing outside refused (parent dir is inside repo -> atomic temp file hazard).
       const inRepoLink = join(repo, 'site.json');
       symlinkSync(outsideFile, inRepoLink);
-      expect(() => assertOutsideRepo(inRepoLink, repo)).toThrow(/SEC-4/);
+      expect(() => assertOutsideAnyGitRepo(inRepoLink, repo)).toThrow(/SEC-4/);
       // Dangling symlink outside repo pointing into repo refused.
       const danglingToRepo = join(outside, 'to-repo');
       symlinkSync(join(repo, 'nonexistent-dir'), danglingToRepo);
-      expect(() => assertOutsideRepo(danglingToRepo, repo)).toThrow(/SEC-4/);
-      expect(() => assertOutsideRepo(join(danglingToRepo, 'sub'), repo)).toThrow(/SEC-4/);
+      expect(() => assertOutsideAnyGitRepo(danglingToRepo, repo)).toThrow(/SEC-4/);
+      expect(() => assertOutsideAnyGitRepo(join(danglingToRepo, 'sub'), repo)).toThrow(/SEC-4/);
 
-      // Chained relative symlink with `..` after symlink segment (R2-01 / R2-E1):
+      // Chained relative symlink with `..` after symlink segment (R2-01 / R2-E1 / R3-08):
       // outside/dir1/link2 -> repo/a/b, outside/link1 -> dir1/link2/.. (kernel resolves to repo/a!).
       symlinkSync(nestedInside, join(outside, 'dir1', 'link2'));
       const chainedLink = join(outside, 'link1');
       symlinkSync('dir1/link2/..', chainedLink);
-      expect(() => assertOutsideRepo(chainedLink, repo)).toThrow(/SEC-4/);
-      expect(() => assertOutsideRepo(join(chainedLink, 'out'), repo)).toThrow(/SEC-4/);
+      expect(() => assertOutsideAnyGitRepo(chainedLink, repo)).toThrow(/SEC-4/);
+      expect(() => assertOutsideAnyGitRepo(join(chainedLink, 'out'), repo)).toThrow(/SEC-4/);
+      // Direct `resolvePathFailClosed` without prior lexical path.resolve keeps `..` after symlink!
+      expect(resolvePathFailClosed(`${outside}/dir1/link2/../c`)).toBe(join(repo, 'a', 'c'));
+      expect(() => assertOutsideAnyGitRepo(`${outside}/dir1/link2/../c`, repo)).toThrow(/SEC-4/);
+
+      // Sibling Git checkout containment (R3-08): refuses writing into any OTHER Git checkout too.
+      const siblingRepo = join(root, 'sibling-repo');
+      mkdirSync(siblingRepo, { recursive: true });
+      execFileSync('git', ['init', '-b', 'main'], { cwd: siblingRepo, encoding: 'utf8' });
+      expect(() => assertOutsideAnyGitRepo(join(siblingRepo, 'out'), repo)).toThrow(/SEC-4/);
 
       // Bare Git repository containment (R2-02).
       const bareRepo = join(root, 'bare.git');
@@ -94,7 +103,19 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(() => assertOutsideAnyGitRepo(join(bareRepo, 'exported.json'))).toThrow(/SEC-4/);
 
       // Legitimate outside path allowed.
-      expect(() => assertOutsideRepo(join(outside, 'clean-out'), repo)).not.toThrow();
+      expect(() => assertOutsideAnyGitRepo(join(outside, 'clean-out'), repo)).not.toThrow();
+
+      // SEC-3 trusted executable resolver: ignores empty/relative PATH and rejects binaries inside target repo (R3-07).
+      const repoBin = join(repo, 'fake-bin');
+      const safeBin = join(outside, 'safe-bin');
+      mkdirSync(repoBin, { recursive: true });
+      mkdirSync(safeBin, { recursive: true });
+      const evilTool = join(repoBin, 'traj-test-bin');
+      const safeTool = join(safeBin, 'traj-test-bin');
+      writeFileSync(evilTool, '#!/bin/sh\necho evil\n', { mode: 0o755 });
+      writeFileSync(safeTool, '#!/bin/sh\necho safe\n', { mode: 0o755 });
+      expect(() => resolveTrustedExecutable('traj-test-bin', repo, `:${repoBin}:.`)).toThrow(/ENOENT|not found/i);
+      expect(resolveTrustedExecutable('traj-test-bin', repo, `:${repoBin}:.:${safeBin}`)).toBe(safeTool);
 
       // Default output dir screens secret-like repository directory names (R2-34).
       const secretDir = join(outside, 'api_key=sk-secret999999');
@@ -165,13 +186,58 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     const roundtrip = JSON.parse(JSON.stringify(norm.details['ok-1']!.labels)) as Array<string | null>;
     expect(roundtrip).toEqual([null, 'core']);
 
-    // Imported snapshot re-screening withholds newly injected unscreened secrets (R2-07).
+    // Independent tracker count disagreement marks population incomplete/partial (R3-11 / trajectory/SKILL.md).
+    const countMismatch = normalizeBeadsIssues(
+      [{ id: 'ok-1', title: 'Valid item', status: 'open' }],
+      new Set(['ok-1']),
+      sc2,
+      { tracker: 'fixture', reportedCount: 5 },
+    );
+    expect(countMismatch.populationComplete).toBe(false);
+    expect(countMismatch.trackerStatus).toBe('partial');
+    expect(countMismatch.trackerReason).toMatch(/disagrees/i);
+
+    const ghCountMismatch = normalizeGitHubItems(
+      [{ number: 1, title: 'Only one returned', state: 'OPEN' }],
+      [],
+      sc2,
+      { tracker: 'fixture', reportedIssueCount: 10, reportedPrCount: 0 },
+    );
+    expect(ghCountMismatch.populationComplete).toBe(false);
+    expect(ghCountMismatch.trackerStatus).toBe('partial');
+    expect(ghCountMismatch.trackerReason).toMatch(/10 issues vs 1 returned/i);
+
+    // Imported snapshot strict allowlist re-screening (ZERO object spreads, R3-04):
+    // strips unexpected keys and screens nativeKind, old, tracker, events[].fields, and coverage reasons.
     const syn = buildSyntheticSnapshot(5);
     syn.project.name = 'Bearer leaked_import_token_999';
+    syn.items[0]!.nativeKind = 'api_key=sk-nativekind999';
+    syn.items[0]!.old = 'password=leaked_old_999';
+    syn.items[0]!.tracker = 'Bearer leaked_tracker_999';
+    syn.items[0]!.titleWithheld = true;
+    syn.items[0]!.titleMissing = true;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (syn.items[0] as any).extraSecret = 'api_key=sk-extra_item_999';
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (syn as any).topSecret = 'api_key=sk-extra_top_999';
     syn.details[syn.items[0]!.id]!.description = 'password=leaked_import_pw';
+    syn.details[syn.items[0]!.id]!.events = [
+      { type: 'updated', time: '2026-12-02T00:00:00.000Z', actor: 'alice', fields: ['api_key=sk-field_leak_999', 'status'] },
+    ];
     const reScreened = screenImportedSnapshot(syn);
+    const reJson = JSON.stringify(reScreened);
     expect(reScreened.project.name).toBe('Project (name withheld)');
     expect(reScreened.details[syn.items[0]!.id]!.description).toBeNull();
+    expect(reScreened.items[0]!.titleWithheld).toBe(true);
+    expect(reScreened.items[0]!.titleMissing).toBeUndefined();
+    expect(reJson).not.toContain('leaked_import_token_999');
+    expect(reJson).not.toContain('sk-nativekind999');
+    expect(reJson).not.toContain('leaked_old_999');
+    expect(reJson).not.toContain('leaked_tracker_999');
+    expect(reJson).not.toContain('sk-extra_item_999');
+    expect(reJson).not.toContain('sk-extra_top_999');
+    expect(reJson).not.toContain('sk-field_leak_999');
+    expect(reJson).not.toContain('leaked_import_pw');
   });
 
   it('builds deterministic snapshots, matches slash/colon/withheld commits, enforces comparable --since, and guards exports after HEAD moves', async () => {
@@ -191,9 +257,25 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(nonRepoHead.isGitRepo).toBe(false);
       expect(nonRepoHead.headStatus).toBe('absent');
 
+      // Unborn HEAD (empty git repo) -> isGitRepo: true, headStatus: 'absent' (R3-15).
+      const unbornRepo = join(root, 'unborn-repo');
+      mkdirSync(unbornRepo);
+      execFileSync('git', ['init', '-b', 'main'], { cwd: unbornRepo, encoding: 'utf8' });
+      const unbornHead = await inspectGitHead(unbornRepo);
+      expect(unbornHead.isGitRepo).toBe(true);
+      expect(unbornHead.headStatus).toBe('absent');
+
       const repo = createTempGitRepo(root);
+      // Bare clone inspection succeeds cleanly (`bare-retry` to `--absolute-git-dir`, R3-15).
+      const bareClone = join(root, 'cloned-bare.git');
+      execFileSync('git', ['clone', '--bare', repo, bareClone], { encoding: 'utf8' });
+      const bareHead = await inspectGitHead(bareClone);
+      expect(bareHead.isGitRepo).toBe(true);
+      expect(bareHead.headStatus).toBe('read');
+      expect(bareHead.sha).toMatch(/^[0-9a-f]{40}$/);
+
       const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
-      // Add a commit whose subject contains BOTH an ID and a secret -> must NOT link to the item (R2-18).
+      // Add a commit whose subject contains BOTH an ID and a secret -> must NOT link to the item AND records withheldCommitSubjects (R2-18 / R3-19).
       writeFileSync(join(repo, 'secret-note.txt'), 'x\n');
       git('add', 'secret-note.txt');
       git('commit', '-m', 'proj-e1 api_key=sk-supersecretvalue999');
@@ -206,37 +288,80 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
           { id: 'PROJ-7', title: 'Uppercase ID item', issue_type: 'task', status: 'open', created_at: '2026-12-03T00:00:00Z' },
         ],
         readyIds: ['proj-1'],
+        eventsById: {
+          'proj-1': Array.from({ length: 505 }, (_, i) => ({
+            event_type: 'updated',
+            created_at: new Date(Date.parse('2026-12-01T00:00:00.000Z') + (505 - i) * 60_000).toISOString(),
+            actor: 'chron-bot',
+          })),
+        },
       };
-      const snapA = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-10T00:00:00.000Z', fixture });
-      const snapA2 = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-10T00:00:00.000Z', fixture: { ...fixture, issues: [...fixture.issues].reverse() } });
+      const snapA = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-10T00:00:00.000Z', fixture, withHistory: true });
+      const snapA2 = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-10T00:00:00.000Z', fixture: { ...fixture, issues: [...fixture.issues].reverse() }, withHistory: true });
       const snapB = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-11T00:00:00.000Z', fixture, sinceSnapshot: snapA });
       // Explicit --since B on unchanged C must keep B.at (NOT silently fall back to A.at; R2-13).
       const snapCExplicit = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-12T00:00:00.000Z', fixture, sinceSnapshot: snapB, autoSince: false });
       const snapCAuto = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-12T00:00:00.000Z', fixture, sinceSnapshot: snapB, autoSince: true });
       expect(snapA.digest).toBe(snapA2.digest);
+      expect(snapA.project.id).toMatch(/^[0-9a-f]{64}$/);
       expect(snapB.digest).toBe(snapA.digest);
       expect(snapCExplicit.previous).toBe(snapB.at);
       expect(snapCAuto.previous).toBe(snapA.at);
-      // Secret-bearing commit mentioning proj-e1 was withheld BEFORE association!
+      // Chronological history cap (R3-18): 505 reverse-ordered events retain the 500 newest chronologically.
+      expect(snapA.details['proj-1']!.events).toHaveLength(500);
+      expect(snapA.details['proj-1']!.events[0]!.time).toBe(new Date(Date.parse('2026-12-01T00:00:00.000Z') + 6 * 60_000).toISOString());
+      // Secret-bearing commit mentioning proj-e1 was withheld BEFORE association and disclosed via withheldCommitSubjects (R3-19).
       expect(snapA.items.find((i) => i.id === 'proj-e1')?.refs).toEqual([]);
+      expect(snapA.coverage.withheldCommitSubjects).toBe(1);
+      expect(snapA.coverage.gitStatus).toBe('partial');
       expect(snapA.coverage.commitsMatchingItems).toBe(1);
       expect(snapA.coverage.itemsWithCommits).toBe(3);
       expect(snapA.items.find((i) => i.id === 'my-project-ab1')?.refs).toHaveLength(1);
       expect(snapA.items.find((i) => i.id === 'PROJ-7')?.refs).toHaveLength(1);
 
-      // Incomparable git-only prior -> fixture tracker must NOT fabricate "0 -> 4" growth (R2-13 / Claude #3).
+      // Strict identity & chronological guards on --since (R3-10):
+      // 1) Incomparable git-only prior -> fixture tracker must NOT fabricate "0 -> 4" growth.
       const gitOnlyPrior = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-09T00:00:00.000Z', tracker: 'git-only' });
       const afterRecovery = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-10T00:00:00.000Z', fixture, sinceSnapshot: gitOnlyPrior });
       expect(afterRecovery.previous).toBeUndefined();
       expect(afterRecovery.priorUnfinishedCount).toBeUndefined();
+      // 2) One-sided repoUrl / mismatched project.id refused.
+      const foreignPrior = { ...snapA, project: { ...snapA.project, id: 'f'.repeat(64), repoUrl: undefined } };
+      const afterForeign = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-11T00:00:00.000Z', fixture, sinceSnapshot: foreignPrior });
+      expect(afterForeign.previous).toBeUndefined();
+      // 3) Future prior (prior.at > asOfIso) refused.
+      const futurePrior = { ...snapA, at: '2026-12-15T00:00:00.000Z' };
+      const afterFuture = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-11T00:00:00.000Z', fixture, sinceSnapshot: futurePrior });
+      expect(afterFuture.previous).toBeUndefined();
 
       const outDir = join(root, 'out');
+      // Seed baseline-snapshot.json, then run git-only -> baseline-snapshot.json must remain intact (R3-28).
+      mkdirSync(outDir, { recursive: true });
+      const baselineFile = join(outDir, 'baseline-snapshot.json');
+      writeFileSync(baselineFile, JSON.stringify(snapA));
       const code = await runCli([repo, '--tracker', 'git-only', '--out', outDir, '--no-history', '--site-json', join(outDir, 'trajectory.json')]);
       expect(code).toBe(0);
       expect(existsSync(join(outDir, 'index.html'))).toBe(true);
       expect(existsSync(join(outDir, 'snapshot.json'))).toBe(true);
       expect(existsSync(join(outDir, 'trajectory.json'))).toBe(true);
+      expect(JSON.parse(readFileSync(baselineFile, 'utf8')).digest).toBe(snapA.digest);
       expect(execFileSync('git', ['status', '--porcelain'], { cwd: repo, encoding: 'utf8' }).trim()).toBe('');
+
+      // UsageError prints full multiline usage text (not collapsed to one line by sanitizeDiagnostic, R3-29).
+      const origErrWrite = process.stderr.write.bind(process.stderr);
+      let capturedUsage = '';
+      process.stderr.write = ((chunk: string | Uint8Array) => {
+        capturedUsage += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        return true;
+      }) as typeof process.stderr.write;
+      try {
+        expect(await runCli(['extra-pos-1', 'extra-pos-2'])).toBe(1);
+      } finally {
+        process.stderr.write = origErrWrite;
+      }
+      expect(capturedUsage).toContain('Usage:\n');
+      expect(capturedUsage).toContain('--tracker <mode>');
+      expect(capturedUsage).toContain('Safety notes:');
 
       // Advance HEAD in target repo AFTER capture -> export-site & export-v02 into repo MUST STILL BE REFUSED (R2-02 / Claude #2).
       writeFileSync(join(repo, 'later.txt'), 'moved head\n');
@@ -268,12 +393,12 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(parseGitHubSlug('https://gitlab.com/acme/widget')).toBeUndefined();
     expect(parseGitHubSlug('https://github.com/--bad/repo')).toBeUndefined();
 
-    // Direct GitHub normalization checks for withheld/missing state and negated labels (R2-09 / R2-E4).
+    // Direct GitHub normalization checks for withheld/missing state and expanded negated labels (R2-09 / R3-20).
     const ghSc = createScreener();
     const ghEdge = normalizeGitHubItems(
       [
-        { number: 1, title: 'Withheld state issue', state: 'api_key=sk-secret99999', labels: [{ name: 'not blocked' }, { name: 'non-critical' }] },
-        { number: 2, title: 'Missing state issue', labels: [{ name: 'unblocked' }] },
+        { number: 1, title: 'Withheld state issue', state: 'api_key=sk-secret99999', labels: [{ name: 'not blocked' }, { name: 'non-critical' }, { name: 'not P0' }, { name: 'not later' }] },
+        { number: 2, title: 'Missing state issue', labels: [{ name: 'unblocked' }, { name: 'no-backlog' }] },
         { number: 3, title: 'Closed without date', state: 'CLOSED', updatedAt: '2026-12-09T00:00:00Z' },
       ],
       [
@@ -353,6 +478,8 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(snap.items.find((i) => i.id === 'gh-43')?.priority).toBeNull();
       expect(snap.items.find((i) => i.id === 'gh-43')?.status).toBe('open');
       expect(snap.items.find((i) => i.id === 'pr-7')?.titleWithheld).toBe(true);
+      expect(snap.items.find((i) => i.id === 'pr-8')?.status).toBe('proposed');
+      expect(snap.items.find((i) => i.id === 'pr-8')?.statusInferred).toBe(true);
 
       // Site contract discloses missing GitHub dependencies, inferred priority/state/kind, and untriaged open -> state 'unknown'.
       const site = toSiteContract(snap);
@@ -370,7 +497,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
         resolve(rows: unknown[], authority: { capture: string; identity: string; issuers: string[] }): { rows: unknown[] };
       };
       const v02Project = (await import(v02ProjectUrl)) as {
-        project02(rows: unknown[]): { profile: string; coverage: string; items: Array<{ id: string }>; revision: string };
+        project02(rows: unknown[]): { profile: string; coverage: string; items: Array<{ id: string; uri: string }>; revision: string };
       };
 
       const exported = exportProfile02(snap);
@@ -381,20 +508,37 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(projected.coverage).toBe('Complete');
       expect(projected.items).toHaveLength(4);
 
-      // Display-name rename with same repoUrl preserves exact issuer & canonical entity IDs (R2-14).
+      // Display-name rename with same repoUrl preserves exact issuer, canonical entity URIs, AND display IDs (R2-14 / R3-09).
       const renamedExport = exportProfile02({ ...snap, project: { ...snap.project, name: 'Totally Renamed Project' } });
       expect(renamedExport.authority.issuers).toEqual(exported.authority.issuers);
       const renamedProj = v02Project.project02(v02Input.resolve(v02Input.native(renamedExport.ntriples), renamedExport.authority).rows);
       expect(renamedProj.items.map((i) => i.id).sort()).toEqual(projected.items.map((i) => i.id).sort());
+      expect(renamedProj.items.map((i) => i.uri).sort()).toEqual(projected.items.map((i) => i.uri).sort());
+      expect(projected.items.every((i) => typeof i.uri === 'string' && i.uri.length > 0)).toBe(true);
 
-      // Exporting the same snapshot with different --max-items slices yields distinct capture IRIs and revisions (R2-14).
+      // Exporting the same snapshot with different --max-items slices OR different exported facts/coverage
+      // (even if snapshot.digest is unchanged) yields distinct capture IRIs and sourceRevision (R2-14 / R3-22).
       const slice2 = exportProfile02(snap, { maxItems: 2 });
       expect(slice2.coverage).toBe('Partial');
       expect(slice2.authority.capture).not.toBe(exported.authority.capture);
+      const titleMutated = {
+        ...snap,
+        items: snap.items.map((i) => (i.id === 'gh-42' ? { ...i, name: 'Updated title only' } : i)),
+      };
+      const titleExport = exportProfile02(titleMutated);
+      expect(titleExport.authority.capture).not.toBe(exported.authority.capture);
+      const titleProj = v02Project.project02(v02Input.resolve(v02Input.native(titleExport.ntriples), titleExport.authority).rows);
+      expect(titleProj.revision).not.toBe(projected.revision);
 
-      // Unresolved requires prevents claiming Complete in Profile 0.2 (R2-15).
+      // Unresolved requires (aggregate OR per-item) prevents claiming Complete in Profile 0.2 (R2-15 / R3-22).
       const unresExport = exportProfile02({ ...snap, coverage: { ...snap.coverage, unresolvedRequiresCount: 1 } });
       expect(unresExport.coverage).toBe('Partial');
+      const perItemUnres = exportProfile02({
+        ...snap,
+        items: snap.items.map((i) => (i.id === 'gh-42' ? { ...i, unresolvedRequires: 1 } : i)),
+      });
+      expect(perItemUnres.coverage).toBe('Partial');
+      expect(perItemUnres.authority.capture).not.toBe(exported.authority.capture);
 
       // Boundary stress: >500 char project name + secret in name/status + 120 items must still pass real verifier!
       const stressSnap = buildSyntheticSnapshot(120);
@@ -420,23 +564,53 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     }
   });
 
-  it('hardens preview server (SEC-1 token auth, Origin, exact Content-Type, canonical 5-key store, linkSync lock) and benchmarks chains', async () => {
+  it('hardens preview server (SEC-1 page+API auth, tab/byte caps, project isolation, recoverable .evict lock) and benchmarks chains', async () => {
     const root = mkdtempSync(join(tmpdir(), 'traj-srv-'));
     try {
-      // Lockfile safety (R2-04 / R2-M1): empty/corrupt lock is NOT evicted as dead PID 0; dead-PID lock IS recovered.
+      // Lockfile safety (R2-04 / R3-16): empty/corrupt lock is NOT evicted; dead-PID lock + dead `.evict` IS recovered; live `.evict` refuses.
       const testLock = join(root, 'test.lock');
       writeFileSync(testLock, '');
       expect(() => acquireDirLock(testLock)).toThrow(/Unrecognized preview lock/i);
       writeFileSync(testLock, '99999999:0123456789abcdef\n');
+      writeFileSync(`${testLock}.evict`, '99999999:fedcba9876543210\n');
       const releaseRecovered = acquireDirLock(testLock);
       expect(readFileSync(testLock, 'utf8')).toMatch(new RegExp(`^${process.pid}:[0-9a-f]{16}\n$`));
       releaseRecovered();
       expect(existsSync(testLock)).toBe(false);
+      expect(existsSync(`${testLock}.evict`)).toBe(false);
+
+      // Live PID owning `.evict` prevents concurrent eviction.
+      writeFileSync(testLock, '99999999:0123456789abcdef\n');
+      writeFileSync(`${testLock}.evict`, `${process.pid}:fedcba9876543210\n`);
+      expect(() => acquireDirLock(testLock)).toThrow(/Another process is recovering|lock/i);
+      rmSync(testLock, { force: true });
+      rmSync(`${testLock}.evict`, { force: true });
+
+      // Pre-acquired lock passed into startLocalServer is released if startup validation fails (R3-16).
+      const preLockPath = join(root, 'pre.lock');
+      const preRelease = acquireDirLock(preLockPath);
+      await expect(
+        startLocalServer({
+          html: '<!doctype html>',
+          outDir: root,
+          validIds: new Set(['proj-1']),
+          projectId: computeProjectId({ name: 'proj-a', tracker: 'fixture' }),
+          host: '0.0.0.0',
+          port: 0,
+          releaseLock: preRelease,
+        }),
+      ).rejects.toThrow(/SEC-1/);
+      expect(existsSync(preLockPath)).toBe(false);
+
+      const projectIdA = computeProjectId({ name: 'proj-a', tracker: 'fixture' });
+      const projectIdB = computeProjectId({ name: 'proj-b', tracker: 'fixture' });
+      const notesFileA = join(root, `feedback-notes-${projectIdA.slice(0, 12)}.json`);
 
       const started = await startLocalServer({
         html: '<!doctype html><title>ok</title>',
         outDir: root,
         validIds: new Set(['proj-1']),
+        projectId: projectIdA,
         host: '127.0.0.1',
         port: 0,
       });
@@ -444,13 +618,29 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       try {
         // Second server on same outDir is rejected by single-writer lockfile.
         await expect(
-          startLocalServer({ html: '<!doctype html>', outDir: root, validIds: new Set(['proj-1']), host: '127.0.0.1', port: 0 }),
+          startLocalServer({
+            html: '<!doctype html>',
+            outDir: root,
+            validIds: new Set(['proj-1']),
+            projectId: projectIdA,
+            host: '127.0.0.1',
+            port: 0,
+          }),
         ).rejects.toThrow(/already owns|lock/i);
 
-        // Query string on / works and carries CSP.
-        const pageRes = await fetch(`${started.url}?tab=mix`);
-        expect(pageRes.status).toBe(200);
-        expect(pageRes.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+        // SEC-1 authenticated loopback page bootstrap (R3-03):
+        // Unauthenticated GET / -> 401; tokenized URL -> 200 + HttpOnly SameSite=Strict cookie; cookie reload -> 200.
+        expect((await fetch(started.url)).status).toBe(401);
+        expect((await fetch(`${started.url}?token=wrong`)).status).toBe(401);
+        const bootRes = await fetch(started.authUrl);
+        expect(bootRes.status).toBe(200);
+        expect(bootRes.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+        const setCookie = bootRes.headers.get('set-cookie') ?? '';
+        expect(setCookie).toContain('HttpOnly');
+        expect(setCookie).toContain('SameSite=Strict');
+        const cookiePair = setCookie.split(';')[0]!;
+        const cookiePageRes = await fetch(`${started.url}?tab=mix`, { headers: { Cookie: cookiePair } });
+        expect(cookiePageRes.status).toBe(200);
 
         // Cross-origin request is rejected with 403 (SEC-1).
         const badOrigin = await fetch(`${started.url}feedback`, {
@@ -458,10 +648,11 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
         });
         expect(badOrigin.status).toBe(403);
 
-        // Missing custom header -> 403; missing/wrong session token -> 401 (SEC-1 machine-client auth).
+        // Missing custom header -> 403; missing/wrong/non-ASCII session token -> 401 (never crashes timingSafeEqual, R3-03).
         expect((await fetch(`${started.url}feedback`)).status).toBe(403);
         expect((await fetch(`${started.url}feedback`, { headers: { 'X-Trajectory': 'feedback-v1' } })).status).toBe(401);
         expect((await fetch(`${started.url}feedback`, { headers: { 'X-Trajectory': 'feedback-v1', 'X-Trajectory-Token': 'wrong' } })).status).toBe(401);
+        expect((await fetch(`${started.url}feedback`, { headers: { 'X-Trajectory': 'feedback-v1', 'X-Trajectory-Token': 'é'.repeat(48) } })).status).toBe(401);
 
         // Exact Content-Type check: lookalike `application/jsonx` rejected with 415; `application/json; charset=utf-8` admitted.
         const lookalikeCt = await fetch(`${started.url}feedback`, {
@@ -477,6 +668,20 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
           body: JSON.stringify({ text: 'x'.repeat(5000) }),
         });
         expect(oversize.status).toBe(413);
+
+        // Tab-expansion self-DoS fix (R3-01): 450 raw chars expanding to 460 post-screen returns 400 and keeps store healthy!
+        const tabOverflow = await fetch(`${started.url}feedback`, {
+          method: 'POST',
+          headers: { ...authHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: 'proj-1',
+            intent: 'Question',
+            request: '9'.repeat(32),
+            text: `${'a'.repeat(439)}${'\t'.repeat(10)}b`,
+          }),
+        });
+        expect(tabOverflow.status).toBe(400);
+        expect((await fetch(`${started.url}feedback`, { headers: authHeaders })).status).toBe(200);
 
         const withheld = await fetch(`${started.url}feedback`, {
           method: 'POST',
@@ -518,42 +723,117 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
             body: JSON.stringify({ id: 'proj-1', intent: 'Context', request: 'c'.repeat(32), text: 'Should return 500 cleanly.' }),
           });
           expect(ioErr.status).toBe(500);
-          expect((await fetch(started.url)).status).toBe(200);
+          expect((await fetch(started.url, { headers: { Cookie: cookiePair } })).status).toBe(200);
         } finally {
           chmodSync(root, 0o700);
         }
 
-        // Foreign valid ID is scoped out of GET /feedback (R2-05).
+        // Serialized 512 KiB byte cap (R3-01): 3-byte UTF-8 notes crossing 512 KiB return 507 without corrupting the store!
+        const utf8SeedNotes: Array<{ request: string; id: string; intent: string; text: string; at: string }> = [];
+        const noteText = '中'.repeat(440);
+        for (let i = 0; i < 450; i++) {
+          const candidate = [
+            ...utf8SeedNotes,
+            {
+              request: i.toString(16).padStart(32, '0'),
+              id: 'proj-1',
+              intent: 'Context',
+              text: noteText,
+              at: '2026-12-10T00:00:00.000Z',
+            },
+          ];
+          const serialized = JSON.stringify({ schema: 'trajectory-feedback/v1', projectId: projectIdA, notes: candidate }, null, 2);
+          if (Buffer.byteLength(serialized, 'utf8') > 512 * 1024 - 200) break;
+          utf8SeedNotes.push(candidate[candidate.length - 1]!);
+        }
+        const seedJson = JSON.stringify({ schema: 'trajectory-feedback/v1', projectId: projectIdA, notes: utf8SeedNotes }, null, 2);
+        expect(Buffer.byteLength(seedJson, 'utf8')).toBeLessThanOrEqual(512 * 1024);
+        writeFileSync(notesFileA, seedJson);
+        const byteCapRes = await fetch(`${started.url}feedback`, {
+          method: 'POST',
+          headers: { ...authHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: 'proj-1', intent: 'Context', request: 'f'.repeat(32), text: noteText }),
+        });
+        expect(byteCapRes.status).toBe(507);
+        const afterCap = (await (await fetch(`${started.url}feedback`, { headers: authHeaders })).json()) as unknown[];
+        expect(afterCap).toHaveLength(utf8SeedNotes.length);
+
+        // Foreign valid ID inside same project envelope is scoped out of GET /feedback (R2-05).
         writeFileSync(
-          join(root, 'feedback-notes.json'),
-          JSON.stringify([
-            { request: 'd'.repeat(32), id: 'other-proj-9', intent: 'Context', text: 'Foreign project note', at: '2026-12-10T00:00:00.000Z' },
-          ]),
+          notesFileA,
+          JSON.stringify({
+            schema: 'trajectory-feedback/v1',
+            projectId: projectIdA,
+            notes: [
+              { request: 'd'.repeat(32), id: 'other-proj-9', intent: 'Context', text: 'Foreign project note', at: '2026-12-10T00:00:00.000Z' },
+            ],
+          }),
         );
         const scoped = (await (await fetch(`${started.url}feedback`, { headers: authHeaders })).json()) as unknown[];
         expect(scoped).toEqual([]);
 
-        // Extra field, secret in id, and corrupt `[null]` all fail visibly (500) without overwriting (R2-05 / R2-M1).
+        // Extra field, secret in id/text, wrong projectId, and corrupt `[null]` all fail visibly (500) without overwriting (R2-05 / R3-17).
         for (const badStore of [
-          JSON.stringify([{ request: 'e'.repeat(32), id: 'proj-1', intent: 'Question', text: 'hi', at: '2026-12-10T00:00:00.000Z', extra: 'api_key=sk-leak999' }]),
-          JSON.stringify([{ request: 'f'.repeat(32), id: 'api_key=sk-1234567890', intent: 'Question', text: 'hi', at: '2026-12-10T00:00:00.000Z' }]),
+          JSON.stringify({
+            schema: 'trajectory-feedback/v1',
+            projectId: projectIdA,
+            notes: [{ request: 'e'.repeat(32), id: 'proj-1', intent: 'Question', text: 'hi', at: '2026-12-10T00:00:00.000Z', extra: 'api_key=sk-leak999' }],
+          }),
+          JSON.stringify({
+            schema: 'trajectory-feedback/v1',
+            projectId: projectIdA,
+            notes: [{ request: 'f'.repeat(32), id: 'proj-1', intent: 'Question', text: 'api_key=sk-storedsecret999', at: '2026-12-10T00:00:00.000Z' }],
+          }),
+          JSON.stringify({
+            schema: 'trajectory-feedback/v1',
+            projectId: projectIdB,
+            notes: [],
+          }),
           '[null]',
         ]) {
-          writeFileSync(join(root, 'feedback-notes.json'), badStore);
+          writeFileSync(notesFileA, badStore);
           expect((await fetch(`${started.url}feedback`, { headers: authHeaders })).status).toBe(500);
-          expect(readFileSync(join(root, 'feedback-notes.json'), 'utf8')).toBe(badStore);
+          expect(readFileSync(notesFileA, 'utf8')).toBe(badStore);
         }
       } finally {
         await new Promise<void>((res) => started.server.close(() => res()));
       }
       expect(existsSync(join(root, 'feedback-notes.lock'))).toBe(false);
 
+      // Project-scoped feedback isolation across overlapping item ID `proj-1` sharing one outDir (R3-05).
+      writeFileSync(
+        notesFileA,
+        JSON.stringify({
+          schema: 'trajectory-feedback/v1',
+          projectId: projectIdA,
+          notes: [{ request: '1'.repeat(32), id: 'proj-1', intent: 'Context', text: 'Only project A', at: '2026-12-10T00:00:00.000Z' }],
+        }),
+      );
+      const startedB = await startLocalServer({
+        html: '<!doctype html><title>B</title>',
+        outDir: root,
+        validIds: new Set(['proj-1']),
+        projectId: projectIdB,
+        host: '127.0.0.1',
+        port: 0,
+      });
+      try {
+        const listB = (await (
+          await fetch(`${startedB.url}feedback`, {
+            headers: { 'X-Trajectory': 'feedback-v1', 'X-Trajectory-Token': startedB.token },
+          })
+        ).json()) as unknown[];
+        expect(listB).toEqual([]);
+      } finally {
+        await new Promise<void>((res) => startedB.server.close(() => res()));
+      }
+
       // Invalid CLI flags are rejected loudly without crashing.
       expect(await runCli(['benchmark', '--max-commits', 'abc'])).toBe(1);
 
       const rows = await benchmarkSynthetic([100, 1000, 5000]);
       expect(rows.some((r) => r.label === 'live-chain-4000' && r.reachCheckOk)).toBe(true);
-      expect(rows.every((r) => r.validationIssues === 0 && r.reachCheckOk && r.offlineAssetClean && r.noScriptBreakout)).toBe(true);
+      expect(rows.every((r) => r.validationIssues === 0 && r.reachCheckOk && r.collectionOk && r.offlineAssetClean && r.noScriptBreakout)).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

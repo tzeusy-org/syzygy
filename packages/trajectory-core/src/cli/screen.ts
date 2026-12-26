@@ -1,21 +1,26 @@
 import { compileDetectors, detectSecrets, PWB_SECRET_POLICY, scanActiveContent } from '@syzygy/three-surface-poc-core/screening';
-import type {
-  AreaRule,
-  BetProposal,
-  CapabilityRule,
-  EditorialOverlay,
-  GuidanceEntry,
-  SyntheticUsageCall,
-  SyntheticUsageReport,
-  TrajectorySnapshot,
-  WorkDetail,
-  WorkItem,
+import {
+  TRAJECTORY_SCHEMA,
+  type AreaRule,
+  type BetProposal,
+  type CapabilityRule,
+  type CoverageSummary,
+  type EditorialOverlay,
+  type GuidanceEntry,
+  type RecentCommit,
+  type SyntheticUsageCall,
+  type SyntheticUsageReport,
+  type TrajectorySnapshot,
+  type WorkDetail,
+  type WorkItem,
 } from '../core/types.js';
 import { sanitizeRepoUrl } from './paths.js';
 
 const CONTROL_CHAR_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
 const SECRET_KV_RE = /(?:^|[\s"'({\[:,])(?:Bearer\s+[^\s"']{4,}|[a-z0-9_.-]*(?:password|api[_-]?key|secret|access[_-]?token|private[_-]?key)["']?\s*[:=]\s*["']?[^\s"',}]{4,})/i;
 const SAFE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
+const GIT_SHA_RE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
+const HEX_64_RE = /^[0-9a-f]{64}$/u;
 const MAX_PROSE_LEN = 60_000;
 const MAX_SHORT_LEN = 500;
 
@@ -117,6 +122,12 @@ function screenRequiredText(value: unknown, screener: Screener, fallback: string
   const screened = isShort ? screener.short(value) : screener.prose(value);
   if (screened === null) return fallback;
   return screened ?? '';
+}
+
+function toIsoStrict(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value) return undefined;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined;
 }
 
 /**
@@ -264,15 +275,21 @@ export function screenOverlay(raw: EditorialOverlay, screener: Screener = create
 }
 
 /**
- * Re-screen every outward-facing string of an imported TrajectorySnapshot fail-closed (SEC-5).
- * Rejects snapshots containing inadmissible work item IDs, and withholds any unscreened text.
+ * Rebuild an imported TrajectorySnapshot strictly from allowlisted, SEC-5-screened fields (ZERO object spreads).
+ * Rejects snapshots with inadmissible IDs or invalid revision identifiers, strips unknown properties,
+ * and withholds any unscreened text fail-closed (R3-04 / Neon #1 / Claude #2).
  */
 export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: Screener = createScreener()): TrajectorySnapshot {
   const beforeFields = screener.counts.withheldFields;
   const beforeTitles = screener.counts.withheldTitles;
 
+  const projectId = typeof snapshot.project.id === 'string' && HEX_64_RE.test(snapshot.project.id)
+    ? snapshot.project.id
+    : undefined;
   const screenedProjName = screener.short(snapshot.project.name);
-  const projectName = typeof screenedProjName === 'string' && screenedProjName.length > 0 ? screenedProjName : 'Project (name withheld)';
+  const projectName = typeof screenedProjName === 'string' && screenedProjName.length > 0
+    ? screenedProjName
+    : 'Project (name withheld)';
   let repoUrl: string | undefined;
   if (snapshot.project.repoUrl) {
     const cleaned = sanitizeRepoUrl(snapshot.project.repoUrl);
@@ -282,22 +299,74 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
   const screenedTracker = screener.short(snapshot.project.tracker);
   const tracker = typeof screenedTracker === 'string' && screenedTracker.length > 0 ? screenedTracker : 'unknown';
 
+  const sha = typeof snapshot.sha === 'string' && GIT_SHA_RE.test(snapshot.sha) ? snapshot.sha : '';
+  const at = toIsoStrict(snapshot.at);
+  if (!at) throw new Error('Imported snapshot has invalid capture timestamp');
+  const previous = toIsoStrict(snapshot.previous);
+  const priorHead = typeof snapshot.priorHead === 'string' && GIT_SHA_RE.test(snapshot.priorHead)
+    ? snapshot.priorHead
+    : undefined;
+  const priorUnfinishedCount =
+    typeof snapshot.priorUnfinishedCount === 'number' &&
+    Number.isInteger(snapshot.priorUnfinishedCount) &&
+    snapshot.priorUnfinishedCount >= 0
+      ? snapshot.priorUnfinishedCount
+      : undefined;
+  const digest = typeof snapshot.digest === 'string' && HEX_64_RE.test(snapshot.digest)
+    ? snapshot.digest
+    : undefined;
+
   const areas = snapshot.areas.map((a) => {
     const s = screener.short(a);
     return typeof s === 'string' && s.length > 0 ? s : 'Area (name withheld)';
   });
+  const areaSource: 'overlay' | 'auto-derived' = snapshot.areaSource === 'overlay' ? 'overlay' : 'auto-derived';
+
+  // Screen gitrefs first so item.refs only keeps keys present in canonical gitrefs.
+  const gitrefs: TrajectorySnapshot['gitrefs'] = {};
+  for (const [refSha, ref] of Object.entries(snapshot.gitrefs)) {
+    if (!GIT_SHA_RE.test(refSha) || !ref || typeof ref !== 'object' || Array.isArray(ref)) continue;
+    const refTime = toIsoStrict(ref.time);
+    if (!refTime) continue;
+    gitrefs[refSha] = {
+      time: refTime,
+      subject: ref.subject === null ? null : screener.short(ref.subject),
+      ...(typeof ref.inRevision === 'boolean' ? { inRevision: ref.inRevision } : {}),
+    };
+  }
+
+  let recentCommits: RecentCommit[] | undefined;
+  if (Array.isArray(snapshot.recentCommits)) {
+    recentCommits = [];
+    for (const c of snapshot.recentCommits) {
+      if (!c || typeof c !== 'object' || Array.isArray(c)) continue;
+      if (typeof c.sha !== 'string' || !GIT_SHA_RE.test(c.sha)) continue;
+      const t = toIsoStrict(c.time);
+      if (!t) continue;
+      recentCommits.push({
+        sha: c.sha,
+        time: t,
+        subject: c.subject === null ? null : screener.short(c.subject),
+      });
+    }
+  }
 
   const items: WorkItem[] = [];
   const details: Record<string, WorkDetail> = {};
+  const screenText = (val: unknown, prose: boolean): string | null | undefined => {
+    if (val === null) return null;
+    if (val === undefined) return undefined;
+    return prose ? screener.prose(val) : screener.short(val);
+  };
 
   for (const item of snapshot.items) {
     const cleanId = screener.id(item.id);
     if (!cleanId) {
       throw new Error('Imported snapshot contains a work item ID that fails SEC-5 screening');
     }
-    let name = item.name;
+    let name: string;
     let titleWithheld = Boolean(item.titleWithheld);
-    let titleMissing = Boolean(item.titleMissing);
+    let titleMissing = false;
     if (titleWithheld) {
       name = 'Title withheld';
     } else {
@@ -305,8 +374,7 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
       if (t.withheld) {
         name = 'Title withheld';
         titleWithheld = true;
-        titleMissing = false;
-      } else if (t.missing) {
+      } else if (t.missing || item.titleMissing) {
         name = 'Untitled';
         titleMissing = true;
       } else {
@@ -318,100 +386,147 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
     const screenedNative = item.nativeKind !== undefined ? screener.short(item.nativeKind) : undefined;
     const screenedStatus = screener.short(item.status);
     const status = typeof screenedStatus === 'string' && screenedStatus.length > 0 ? screenedStatus : 'unknown';
-    const trackerState = item.trackerState === null ? null : screener.short(item.trackerState);
+    const trackerState = screenText(item.trackerState, false);
     const screenedUri = screener.short(item.uri);
-    const uri = typeof screenedUri === 'string' && screenedUri.length > 0 ? screenedUri : `urn:trajectory:item/${encodeURIComponent(cleanId)}`;
+    const uri = typeof screenedUri === 'string' && screenedUri.length > 0
+      ? screenedUri
+      : `urn:trajectory:item/${encodeURIComponent(cleanId)}`;
+    const screenedOld = item.old !== undefined ? screener.short(item.old) : undefined;
+    const screenedItemTracker = item.tracker !== undefined ? screener.short(item.tracker) : undefined;
+    const created = item.created === null ? null : (toIsoStrict(item.created) ?? null);
+    const updated = toIsoStrict(item.updated);
+    const closed = status === 'closed' ? toIsoStrict(item.closed) : undefined;
+    const defer = toIsoStrict(item.defer);
+    const due = toIsoStrict(item.due);
+    const parent = item.parent !== undefined ? screener.id(item.parent) : null;
+    const requires = item.requires
+      .map((r) => screener.id(r))
+      .filter((r): r is string => r !== null && r !== cleanId);
+    const refs = item.refs.filter((r) => Object.hasOwn(gitrefs, r));
 
     items.push({
-      ...item,
       id: cleanId,
       uri,
       name,
       ...(titleWithheld ? { titleWithheld: true } : {}),
-      ...(titleMissing ? { titleMissing: true } : {}),
+      ...(!titleWithheld && titleMissing ? { titleMissing: true } : {}),
       kind,
+      ...(item.kindInferred === true ? { kindInferred: true } : {}),
       ...(typeof screenedNative === 'string' && screenedNative.length > 0 ? { nativeKind: screenedNative } : {}),
       status,
-      trackerState,
+      ...(item.statusInferred === true ? { statusInferred: true } : {}),
+      ...(trackerState !== undefined ? { trackerState } : {}),
+      priority: item.priority,
+      ...(item.priorityInferred === true ? { priorityInferred: true } : {}),
+      created,
+      ...(updated ? { updated } : {}),
+      ...(closed ? { closed } : {}),
+      ...(defer ? { defer } : {}),
+      ...(due ? { due } : {}),
+      ready: item.ready,
+      ...(parent ? { parent } : {}),
+      requires,
+      ...(typeof item.unresolvedRequires === 'number' && Number.isInteger(item.unresolvedRequires) && item.unresolvedRequires > 0
+        ? { unresolvedRequires: item.unresolvedRequires }
+        : {}),
+      area: item.area,
+      refs,
+      ...(typeof screenedOld === 'string' && screenedOld.length > 0 ? { old: screenedOld } : {}),
+      ...(typeof screenedItemTracker === 'string' && screenedItemTracker.length > 0 ? { tracker: screenedItemTracker } : {}),
     });
 
     const det = snapshot.details[item.id]!;
-    const screenText = (val: string | null | undefined, prose: boolean): string | null | undefined => {
-      if (val === null) return null;
-      return prose ? screener.prose(val) : screener.short(val);
-    };
+    const started = toIsoStrict(det.started);
     details[cleanId] = {
-      description: screenText(det.description, true),
-      acceptance_criteria: screenText(det.acceptance_criteria, true),
-      design: screenText(det.design, true),
-      notes: screenText(det.notes, true),
-      close_reason: screenText(det.close_reason, true),
-      assignee: screenText(det.assignee, false),
-      created_by: screenText(det.created_by, false),
-      ...(det.started ? { started: det.started } : {}),
+      ...(det.description !== undefined ? { description: screenText(det.description, true) } : {}),
+      ...(det.acceptance_criteria !== undefined ? { acceptance_criteria: screenText(det.acceptance_criteria, true) } : {}),
+      ...(det.design !== undefined ? { design: screenText(det.design, true) } : {}),
+      ...(det.notes !== undefined ? { notes: screenText(det.notes, true) } : {}),
+      ...(det.close_reason !== undefined ? { close_reason: screenText(det.close_reason, true) } : {}),
+      ...(det.assignee !== undefined ? { assignee: screenText(det.assignee, false) } : {}),
+      ...(det.created_by !== undefined ? { created_by: screenText(det.created_by, false) } : {}),
+      ...(started ? { started } : {}),
       labels: det.labels
         .map((l) => (l === null ? null : screener.short(l)))
         .filter((l): l is string | null => l !== undefined),
       comments: det.comments.map((c) => ({
-        actor: screenText(c.actor, false),
-        time: c.time ?? null,
-        text: screenText(c.text, true),
+        ...(c.actor !== undefined ? { actor: screenText(c.actor, false) } : {}),
+        time: c.time === null ? null : (toIsoStrict(c.time) ?? null),
+        ...(c.text !== undefined ? { text: screenText(c.text, true) } : {}),
       })),
       events: det.events.map((e) => {
         const st = screener.short(e.type);
+        const fields = Array.isArray(e.fields)
+          ? e.fields
+              .map((f) => screener.short(f))
+              .filter((f): f is string => typeof f === 'string' && f.length > 0)
+          : undefined;
+        const related = typeof e.related === 'string' ? screener.id(e.related) : null;
         return {
           type: st === null ? 'withheld' : (st ?? 'updated'),
-          time: e.time ?? null,
-          actor: screenText(e.actor, false),
-          ...(Array.isArray(e.fields) ? { fields: e.fields.filter((f): f is string => typeof f === 'string') } : {}),
+          time: e.time === null ? null : (toIsoStrict(e.time) ?? null),
+          ...(e.actor !== undefined ? { actor: screenText(e.actor, false) } : {}),
+          ...(fields && fields.length > 0 ? { fields } : {}),
           ...(e.from !== undefined ? { from: screenText(e.from, false) } : {}),
           ...(e.to !== undefined ? { to: screenText(e.to, false) } : {}),
-          ...(typeof e.related === 'string' && screener.id(e.related) ? { related: e.related } : {}),
+          ...(related ? { related } : {}),
         };
       }),
     };
   }
 
-  const gitrefs: TrajectorySnapshot['gitrefs'] = {};
-  for (const [sha, ref] of Object.entries(snapshot.gitrefs)) {
-    if (!ref || typeof ref !== 'object') continue;
-    gitrefs[sha] = {
-      time: ref.time,
-      subject: ref.subject === null ? null : screener.short(ref.subject),
-      ...(ref.inRevision !== undefined ? { inRevision: ref.inRevision } : {}),
-    };
-  }
-
-  const recentCommits = snapshot.recentCommits?.map((c) => ({
-    sha: c.sha,
-    time: c.time,
-    subject: c.subject === null ? null : screener.short(c.subject),
-  }));
-
-  const trackerReason = snapshot.coverage.trackerReason !== undefined
-    ? screenRequiredText(snapshot.coverage.trackerReason, screener, 'Tracker reason withheld by screening.', true)
+  const c = snapshot.coverage;
+  const trackerReason = c.trackerReason !== undefined
+    ? screenRequiredText(c.trackerReason, screener, 'Tracker reason withheld by screening.', true) || undefined
     : undefined;
-  const gitReason = snapshot.coverage.gitReason !== undefined
-    ? screenRequiredText(snapshot.coverage.gitReason, screener, 'Git reason withheld by screening.', true)
+  const gitReason = c.gitReason !== undefined
+    ? screenRequiredText(c.gitReason, screener, 'Git reason withheld by screening.', true) || undefined
     : undefined;
 
   const addedFields = screener.counts.withheldFields - beforeFields;
   const addedTitles = screener.counts.withheldTitles - beforeTitles;
 
+  const coverage: CoverageSummary = {
+    trackerStatus: c.trackerStatus,
+    ...(trackerReason ? { trackerReason } : {}),
+    populationComplete: c.populationComplete,
+    dependenciesCollected: c.dependenciesCollected,
+    gitStatus: c.gitStatus,
+    ...(gitReason ? { gitReason } : {}),
+    totalCommitsScanned: c.totalCommitsScanned,
+    commitsMatchingItems: Object.keys(gitrefs).length,
+    itemsWithCommits: items.filter((t) => t.refs.length > 0).length,
+    ...(typeof c.withheldCommitSubjects === 'number' && Number.isInteger(c.withheldCommitSubjects) && c.withheldCommitSubjects > 0
+      ? { withheldCommitSubjects: c.withheldCommitSubjects }
+      : {}),
+    totalItems: items.length,
+    withheldFields: c.withheldFields + addedFields,
+    withheldTitles: c.withheldTitles + addedTitles,
+    unresolvedRequiresCount: c.unresolvedRequiresCount,
+    historyCollected: c.historyCollected,
+    ...(c.historySkippedReason ? { historySkippedReason: c.historySkippedReason } : {}),
+  };
+
   return {
-    ...snapshot,
-    project: { name: projectName, ...(repoUrl ? { repoUrl } : {}), tracker },
+    schema: TRAJECTORY_SCHEMA,
+    project: {
+      ...(projectId ? { id: projectId } : {}),
+      name: projectName,
+      ...(repoUrl ? { repoUrl } : {}),
+      tracker,
+    },
+    sha,
+    at,
+    ...(previous ? { previous } : {}),
+    ...(priorHead ? { priorHead } : {}),
+    ...(priorUnfinishedCount !== undefined ? { priorUnfinishedCount } : {}),
+    ...(digest ? { digest } : {}),
     areas,
+    areaSource,
     items,
     details,
     gitrefs,
     ...(recentCommits ? { recentCommits } : {}),
-    coverage: {
-      ...snapshot.coverage,
-      ...(trackerReason ? { trackerReason } : {}),
-      ...(gitReason ? { gitReason } : {}),
-      withheldFields: snapshot.coverage.withheldFields + addedFields,
-      withheldTitles: snapshot.coverage.withheldTitles + addedTitles,
-    },
+    coverage,
   };
 }
