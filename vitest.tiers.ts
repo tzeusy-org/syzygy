@@ -106,6 +106,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'packages/three-surface-poc-core/src/owner-act-record.test.ts',
   'packages/three-surface-poc-core/src/work-items.test.ts',
   'packages/three-surface-poc-core/src/worker-change-observation.test.ts',
+  'packages/trajectory-core/src/cli/trajectory-cli.test.ts',
 ];
 export const E2E_TESTS: readonly string[] = [
   'apps/syzygy/src/explain/capture.test.ts',

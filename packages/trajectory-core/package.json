@@ -1,0 +1,21 @@
+{
+  "name": "@syzygy/trajectory-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Generic, data-independent Trajectory core interface, site-contract exporter, self-contained HTML renderer, and read-only one-shot CLI for Git + Beads repositories.",
+  "bin": {
+    "trajectory": "./bin/trajectory.mjs"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/core/index.ts",
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js",
+      "default": "./dist/core/index.js"
+    }
+  },
+  "dependencies": {
+    "@syzygy/three-surface-poc-core": "0.0.0"
+  }
+}
