@@ -73,20 +73,20 @@ export function computeModeledEffort(items: WorkItem[], hoursByKind: Record<stri
 }
 
 /**
- * Derive a compact day-column axis (SGT UTC+8) from actual item timestamps.
- * Never hardcodes calendar dates; clamps cleanly to at most `maxDays` trailing days.
+ * Derive a compact UTC day-column axis from actual item timestamps.
+ * Never hardcodes calendar dates or host timezones; clamps cleanly to at most `maxDays` trailing days.
  */
 export function deriveDayAxis(items: WorkItem[], captureAt: string, maxDays = 16): string[] {
-  const toSgtDay = (iso: string): string | undefined => {
+  const toUtcDay = (iso: string): string | undefined => {
     const ms = Date.parse(iso);
-    return Number.isFinite(ms) ? new Date(ms + 28_800_000).toISOString().slice(0, 10) : undefined;
+    return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : undefined;
   };
-  const endDay = toSgtDay(captureAt) ?? new Date(Date.now() + 28_800_000).toISOString().slice(0, 10);
+  const endDay = toUtcDay(captureAt) ?? new Date().toISOString().slice(0, 10);
   let minMs = Date.parse(`${endDay}T00:00:00Z`);
   for (const item of items) {
     for (const ts of [item.created, item.closed]) {
       if (!ts) continue;
-      const d = toSgtDay(ts);
+      const d = toUtcDay(ts);
       if (!d) continue;
       const ms = Date.parse(`${d}T00:00:00Z`);
       if (Number.isFinite(ms) && ms < minMs) minMs = ms;

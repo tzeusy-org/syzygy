@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import type { GitRef } from '../core/types.js';
+import type { GitRef, RecentCommit } from '../core/types.js';
 import { sanitizeRepoUrl } from './paths.js';
 import type { Screener } from './screen.js';
 
@@ -15,12 +15,20 @@ const SAFE_GIT_ARGS = [
   '-c', 'core.pager=cat',
 ] as const;
 
+const GH_NUM_MENTION_RE = /(?<![a-zA-Z0-9_])#([1-9][0-9]*)(?![0-9])/g;
+
+export interface GitHeadInfo {
+  sha: string;
+  repoUrl?: string;
+}
+
 export interface GitCollectionResult {
   sha: string;
   repoUrl?: string;
   totalCommitsScanned: number;
   refsByItemId: Map<string, string[]>;
   gitrefs: Record<string, GitRef>;
+  recentCommits: RecentCommit[];
 }
 
 async function runGit(repoPath: string, args: string[], maxBuffer = 24 * 1024 * 1024): Promise<string> {
@@ -32,6 +40,24 @@ async function runGit(repoPath: string, args: string[], maxBuffer = 24 * 1024 * 
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
   });
   return stdout;
+}
+
+/** Read Git HEAD SHA and sanitized origin remote URL without scanning full history. */
+export async function inspectGitHead(repoPath: string): Promise<GitHeadInfo> {
+  let sha = '';
+  try {
+    sha = (await runGit(repoPath, ['rev-parse', 'HEAD'])).trim();
+  } catch {
+    return { sha: '' };
+  }
+  let repoUrl: string | undefined;
+  try {
+    const rawOrigin = (await runGit(repoPath, ['remote', 'get-url', 'origin'])).trim();
+    repoUrl = sanitizeRepoUrl(rawOrigin);
+  } catch {
+    repoUrl = undefined;
+  }
+  return { sha, repoUrl };
 }
 
 export function buildIdMentionRegex(prefixes: string[]): RegExp | null {
@@ -46,33 +72,26 @@ export async function collectGit(
   itemIds: ReadonlySet<string>,
   idPrefixes: string[],
   screener: Screener,
-  options?: { maxCommits?: number },
+  options?: { maxCommits?: number; matchHashNumbers?: boolean; captureRecentCount?: number; head?: GitHeadInfo },
 ): Promise<GitCollectionResult> {
   const maxCommits = options?.maxCommits ?? 10_000;
-  let sha = '';
-  try {
-    sha = (await runGit(repoPath, ['rev-parse', 'HEAD'])).trim();
-  } catch {
-    return { sha: '', totalCommitsScanned: 0, refsByItemId: new Map(), gitrefs: {} };
-  }
-
-  let repoUrl: string | undefined;
-  try {
-    const rawOrigin = (await runGit(repoPath, ['remote', 'get-url', 'origin'])).trim();
-    repoUrl = sanitizeRepoUrl(rawOrigin);
-  } catch {
-    repoUrl = undefined;
+  const captureRecentCount = options?.captureRecentCount ?? 0;
+  const head = options?.head ?? (await inspectGitHead(repoPath));
+  if (!head.sha) {
+    return { sha: '', totalCommitsScanned: 0, refsByItemId: new Map(), gitrefs: {}, recentCommits: [] };
   }
 
   const refsByItemId = new Map<string, string[]>();
   const gitrefs: Record<string, GitRef> = {};
+  const recentCommits: RecentCommit[] = [];
   const idRegex = buildIdMentionRegex(idPrefixes);
+  const matchHashNumbers = options?.matchHashNumbers === true;
 
   let rawLog = '';
   try {
-    rawLog = await runGit(repoPath, ['log', `-n`, String(maxCommits), '--format=%H%x09%cI%x09%s', sha]);
+    rawLog = await runGit(repoPath, ['log', '-n', String(maxCommits), '--format=%H%x09%cI%x09%s', head.sha]);
   } catch {
-    return { sha, repoUrl, totalCommitsScanned: 0, refsByItemId, gitrefs };
+    return { sha: head.sha, repoUrl: head.repoUrl, totalCommitsScanned: 0, refsByItemId, gitrefs, recentCommits };
   }
 
   const lines = rawLog.split('\n').filter(Boolean);
@@ -83,27 +102,56 @@ export async function collectGit(
     const hash = line.slice(0, firstTab);
     const timeRaw = line.slice(firstTab + 1, secondTab);
     const subjectRaw = line.slice(secondTab + 1);
-    if (!idRegex || itemIds.size === 0) continue;
-    idRegex.lastIndex = 0;
-    const matches = subjectRaw.match(idRegex);
-    if (!matches) continue;
-    let matchedAny = false;
-    for (const id of new Set(matches)) {
-      if (!itemIds.has(id)) continue;
-      matchedAny = true;
+    const parsedTime = Date.parse(timeRaw);
+    const isoTime = Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : timeRaw;
+
+    if (recentCommits.length < captureRecentCount) {
+      recentCommits.push({ sha: hash, time: isoTime, subject: screener.short(subjectRaw) });
+    }
+
+    if (itemIds.size === 0 || (!idRegex && !matchHashNumbers)) continue;
+
+    const matchedIds = new Set<string>();
+    if (idRegex) {
+      idRegex.lastIndex = 0;
+      const matches = subjectRaw.match(idRegex);
+      if (matches) {
+        for (const id of matches) {
+          if (itemIds.has(id)) matchedIds.add(id);
+        }
+      }
+    }
+    if (matchHashNumbers) {
+      GH_NUM_MENTION_RE.lastIndex = 0;
+      for (const m of subjectRaw.matchAll(GH_NUM_MENTION_RE)) {
+        const num = m[1];
+        if (!num) continue;
+        if (itemIds.has(`pr-${num}`)) matchedIds.add(`pr-${num}`);
+        if (itemIds.has(`gh-${num}`)) matchedIds.add(`gh-${num}`);
+      }
+    }
+    if (matchedIds.size === 0) continue;
+
+    for (const id of matchedIds) {
       const arr = refsByItemId.get(id) ?? [];
       arr.push(hash);
       refsByItemId.set(id, arr);
     }
-    if (matchedAny && !gitrefs[hash]) {
-      const parsedTime = Date.parse(timeRaw);
+    if (!gitrefs[hash]) {
       gitrefs[hash] = {
-        time: Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : timeRaw,
+        time: isoTime,
         subject: screener.short(subjectRaw),
         inRevision: true,
       };
     }
   }
 
-  return { sha, repoUrl, totalCommitsScanned: lines.length, refsByItemId, gitrefs };
+  return {
+    sha: head.sha,
+    repoUrl: head.repoUrl,
+    totalCommitsScanned: lines.length,
+    refsByItemId,
+    gitrefs,
+    recentCommits,
+  };
 }

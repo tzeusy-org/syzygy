@@ -2,7 +2,7 @@
 
 [Observed] Measured on `2026-12-26` on Node `v24.6.0` using `packages/trajectory-core/bin/trajectory.mjs benchmark --synthetic --repos ...` (read-only `bd --readonly --sandbox` + `git --no-optional-locks`; metadata mode without per-item `bd history` loops).
 
-## Baseline (before compact HTML & O(1) dependents map)
+## Baseline (before compact HTML, O(1) dependents map & screener deduplication)
 
 | Subject | Kind | Items | Live | Blocked (unlinked) | Cycles | Commits (matched) | Withheld | Collect ms | Graph ms | Render ms | Total ms | HTML KB | Gzip KB | RSS MB | Issues | Offline |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -20,26 +20,31 @@
 - `syzygy`: 1,997 items (1,153 closed >30d) — `items` 1,010 KB, `details` 7,876 KB (**4,092 KB** from >30d closed prose), `gitrefs` 1,147 KB
 - `butlers`: 11,915 items (10,374 closed >30d) — `items` 4,454 KB, `details` 32,695 KB (**25,761 KB** from >30d closed prose), `gitrefs` 1,014 KB
 
-## After compact-closed HTML (`compactClosedDays: 30` default when `items > 1000`, lossless `snapshot.json`, `null` withheld markers preserved) + O(1) `allDependentsMap`
+## Current (compact-closed HTML + O(1) `allDependentsMap` + `screen.ts` hot-path deduplication + disjoint withheld counts)
 
-| Subject | Kind | Items | Live | Blocked (unlinked) | Cycles | Commits (matched) | Withheld | Collect ms | Graph ms | Render ms | Total ms | HTML KB | Gzip KB | RSS MB | Issues | Offline |
+Measured `2026-12-26T07:03:33Z` on Node `v24.6.0` (note: `Withheld = withheldFields + withheldTitles` with disjoint counting; RSS is process-cumulative high-water mark):
+
+| Subject | Kind | Items | Live | Blocked (unlinked) | Cycles | Commits (matched) | Withheld (fields+titles) | Collect ms | Graph ms | Render ms | Total ms | HTML KB | Gzip KB | RSS MB | Issues | Offline |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| synthetic-100 | synthetic | 100 | 31 | 2 (1) | 1 | 0 (0) | 1 | 0 | 0.54 | 1.44 | 5 | 143.6 | 31.5 | 73.9 | 0 | PASS |
-| synthetic-1000 | synthetic | 1000 | 286 | 26 (14) | 1 | 0 (0) | 1 | 0 | 0.6 | 5.75 | 10.66 | 593.7 | 64.5 | 83.5 | 0 | PASS |
-| synthetic-5000 | synthetic | 5000 | 1406 | 127 (72) | 1 | 0 (0) | 1 | 0 | 2.87 | 36.87 | 57.34 | 2615.0 | 194.7 | 122.5 | 0 | PASS |
-| ontological | real-repo | 1309 | 113 | 20 (15) | 0 | 1325 (915) | 56 | 1585.29 | 0.57 | 17.76 | 1612.03 | 3041.7 | 894.7 | 195.7 | 0 | PASS |
-| syzygy | real-repo | 1997 | 152 | 37 (33) | 0 | 7475 (1000) | 234 | 6320.49 | 0.79 | 42.68 | 6372.9 | 6263.8 | 1848.0 | 349.4 | 0 | PASS |
-| butlers | real-repo | 11915 | 76 | 12 (12) | 0 | 9131 (4873) | 1448 | 20391.86 | 4.9 | 147.46 | 20609.07 | 14256.1 | 3755.6 | 416.3 | 0 | PASS |
-| homelab | real-repo | 297 | 88 | 7 (6) | 0 | 1133 (58) | 5 | 678.77 | 0.24 | 3.58 | 684.38 | 747.4 | 219.0 | 424 | 0 | PASS |
+| synthetic-100 | synthetic | 100 | 31 | 2 (1) | 1 | 0 (0) | 1 (1+0) | 0 | 0.47 | 1.32 | 4.50 | 147.4 | 32.5 | 74.3 | 0 | PASS |
+| synthetic-1000 | synthetic | 1000 | 286 | 26 (14) | 1 | 0 (0) | 1 (1+0) | 0 | 0.88 | 6.04 | 11.44 | 597.5 | 65.5 | 83.1 | 0 | PASS |
+| synthetic-5000 | synthetic | 5000 | 1406 | 127 (72) | 1 | 0 (0) | 1 (1+0) | 0 | 3.81 | 27.94 | 48.72 | 2618.8 | 195.7 | 118.7 | 0 | PASS |
+| homelab | real-repo | 297 | 88 | 7 (6) | 0 | 1133 (58) | 5 (5+0) | 760.62 | 0.29 | 3.86 | 766.63 | 751.4 | 221.6 | 133.9 | 0 | PASS |
+| ontological | real-repo | 1312 | 112 | 17 (12) | 0 | 1325 (915) | 55 (54+1) | 1443.44 | 0.38 | 14.03 | 1463.70 | 3049.8 | 897.1 | 229.8 | 0 | PASS |
+| syzygy | real-repo | 1997 | 151 | 37 (33) | 0 | 7475 (1000) | 228 (221+7) | 5354.62 | 1.03 | 37.83 | 5401.58 | 6266.2 | 1849.1 | 313.5 | 0 | PASS |
+| butlers | real-repo | 11915 | 75 | 11 (11) | 0 | 9131 (4873) | 1369 (1290+79) | 14476.05 | 3.38 | 119.82 | 14641.01 | 14267.9 | 3757.6 | 448.4 | 0 | PASS |
 
-## Key Measured Deltas
+## Key Measured Deltas (Baseline → Current)
 
-- **`butlers` (11,915 items):** HTML `38.3 MB → 14.3 MB` (**−62.8%**), Gzip `11.2 MB → 3.8 MB` (**−66.4%**), Render `224.5 → 147.5 ms` (**−34.3%**), RSS `604.7 → 416.3 MB` (**−31.2%**; note RSS is process-cumulative high-water mark, so `homelab` inherits `butlers`' peak RSS).
-- **`syzygy` (1,997 items):** HTML `10.1 MB → 6.3 MB` (**−38.2%**), Gzip `3.1 MB → 1.8 MB` (**−40.0%**), Render `57.7 → 42.7 ms` (**−26.1%**).
-- **Graph analysis:** `≤ 4.9 ms` even at **11,915 items** (O(V+E) adjacency maps + timestamped reach traversal; `Cycles` counts DFS back-edges, with 1 intentional cycle detected safely on synthetic benchmarks).
-- **Correction after independent review:** Pre-fix `Withheld` counts above double-counted withheld titles inside `withheldFields` (`ontological`: 1 title, `syzygy`: 7 titles, `butlers`: 79 titles); fixed in `src/cli/screen.ts` so `withheldFields` and `withheldTitles` are disjoint, and compact HTML now preserves any comment/event containing a `null` withheld marker.
-- **Remaining bottleneck:** Collection (`bd list --all` + SEC-5 secret/active-content screening over 11.9k items) dominates wall-clock time (`20.4 s` on `butlers`, `6.3 s` on `syzygy`, `1.6 s` on `ontological`, `0.7 s` on `homelab`).
-- **Pass criteria:** All 7 subjects pass `0` validation issues, `0` `</script>` breakouts, and `0` external network URLs.
+- **`butlers` (11,915 items):**
+  - Collection: `20,469 → 14,476 ms` (**−29.3%** via `screen.ts` deduplication of identical `[value, normalized, flattened]` variants)
+  - HTML payload: `38.3 → 14.3 MB` (**−62.8%**), Gzip: `11.2 → 3.8 MB` (**−66.4%**)
+  - Render: `224.5 → 119.8 ms` (**−46.6%**), RSS: `604.7 → 448.4 MB` (**−25.8%**)
+- **`syzygy` (1,997 items):** HTML `10.1 → 6.3 MB` (**−38.2%**), Gzip `3.1 → 1.8 MB` (**−40.0%**), Render `57.7 → 37.8 ms` (**−34.5%**).
+- **`ontological` (1,312 items):** Collection `2,076 → 1,443 ms` (**−30.5%**), Render `20.3 → 14.0 ms` (**−30.9%**).
+- **Graph analysis:** `≤ 3.8 ms` at 5,000 synthetic items and `3.38 ms` at **11,915 real items** (O(V+E) adjacency maps + timestamped reach traversal; `Cycles` counts iterative DFS back-edges).
+- **Headless Chromium E2E load times (`chromium-1260`, 1440×900 & 390×844):** `homelab` `92 ms`, `ontological` `102 ms`, `syzygy` `153 ms`, `butlers` (11,915 items) `283 ms`, `homelab-git-only` `57 ms` — all with `0` console/page errors, `0` external network requests, `0` horizontal overflow, and verified live `--serve` advisory feedback save/reload on loopback.
+- **Pass criteria:** All 7 benchmark subjects pass `0` validation issues, `0` `</script>` breakouts, and `0` external network URLs.
 
 ## Reproduce
 

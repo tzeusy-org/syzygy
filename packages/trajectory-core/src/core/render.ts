@@ -83,6 +83,9 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     renderedDetails = nextDetails;
   }
 
+  const hasPrs = snapshot.items.some((t) => t.kind === 'pr');
+  const defaultHours = hasPrs ? { ...DEFAULT_EFFORT_HOURS, pr: 2 } : DEFAULT_EFFORT_HOURS;
+
   const projectName = overlay?.projectName?.trim() || snapshot.project.name;
   const safeRepoUrl = snapshot.project.repoUrl && /^https?:\/\//i.test(snapshot.project.repoUrl) ? snapshot.project.repoUrl : undefined;
   const payload = {
@@ -97,6 +100,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     items: snapshot.items,
     details: renderedDetails,
     gitrefs: snapshot.gitrefs,
+    recentCommits: snapshot.recentCommits ?? [],
     lost: snapshot.lost,
     coverage: snapshot.coverage,
     bets,
@@ -108,7 +112,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     cycleCount: index.cycleCount,
     compactClosedDays,
     compactedClosedCount,
-    defaultHours: DEFAULT_EFFORT_HOURS,
+    defaultHours,
   };
 
   const csp = enableFeedback
@@ -403,15 +407,17 @@ const fmt = x => Number(x).toLocaleString('en-US',{maximumFractionDigits:2});
 const isClosed = t => Boolean(t.closed) || t.status === 'closed';
 const live = items.filter(t => !isClosed(t));
 const closed = items.filter(isClosed);
-const dayKey = iso => new Date(Date.parse(iso) + 28800000).toISOString().slice(0,10);
-const dateFmt = iso => new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'Asia/Singapore'});
-const clockFmt = iso => new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Singapore'});
-const stampFmt = iso => iso ? dateFmt(iso) + ' · ' + new Date(iso).toLocaleTimeString('en-GB',{hour12:false,timeZone:'Asia/Singapore'}) : '<span class="missing">Not recorded</span>';
+const dayKey = iso => new Date(Date.parse(iso)).toISOString().slice(0,10);
+const dateFmt = iso => new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+const clockFmt = iso => new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'UTC'});
+const stampFmt = iso => iso ? dateFmt(iso) + ' · ' + new Date(iso).toLocaleTimeString('en-GB',{hour12:false,timeZone:'UTC'}) + ' UTC' : '<span class="missing">Not recorded</span>';
 const clean = (v, missing='Not recorded') => v === null ? '<span class="withheld">Withheld by screening</span>' : v ? esc(v) : '<span class="missing">' + esc(missing) + '</span>';
 const titleHtml = t => t.titleWithheld ? '<span class="withheld">Title withheld</span>' : esc(t.name);
 const detailOf = t => Object.hasOwn(details, t.id) ? details[t.id] : {labels:[],events:[],comments:[]};
 const labelsOf = t => (detailOf(t).labels || []).filter(v => typeof v === 'string' && v.length > 0);
+const hasWithheldLabel = t => (detailOf(t).labels || []).some(v => v === null);
 const assigneeOf = t => { const a = detailOf(t).assignee; return typeof a === 'string' ? a : ''; };
+const hasWithheldAssignee = t => detailOf(t).assignee === null;
 
 // Precompute dependency adjacency maps in O(V+E) for smooth 10k-item responsiveness.
 const pendingMap = new Map(), childrenMap = new Map(), clearsMap = new Map(), reachMap = new Map(), epicKidsMap = new Map(), allDepsMap = new Map();
@@ -479,6 +485,7 @@ const guideFor = t => {
   return g[t.id] || g[suffix] || null;
 };
 const titleOf = t => guideFor(t)?.title || t.name;
+const titleDisplay = t => t.titleWithheld && !guideFor(t)?.title ? '<span class="withheld">Title withheld</span>' : esc(titleOf(t));
 
 // Facet catalog
 const countBy = fn => {
@@ -489,8 +496,10 @@ const countBy = fn => {
 const facets = {
   labels: countBy(labelsOf),
   assignees: countBy(t => assigneeOf(t) ? [assigneeOf(t)] : []),
-  unassigned: items.filter(t => !assigneeOf(t)).length,
-  unlabeled: items.filter(t => !labelsOf(t).length).length,
+  unassigned: items.filter(t => !assigneeOf(t) && !hasWithheldAssignee(t)).length,
+  withheldAssignee: items.filter(hasWithheldAssignee).length,
+  unlabeled: items.filter(t => !labelsOf(t).length && !hasWithheldLabel(t)).length,
+  withheldLabel: items.filter(hasWithheldLabel).length,
 };
 const kindsPresent = [...new Set(['feature','task','bug','decision','epic',...items.map(t => t.kind)])];
 const priosPresent = [...new Set([1,2,3,4,...items.map(t => t.priority)])].sort((a,b)=>a-b);
@@ -499,8 +508,14 @@ function matchesFacet(t, f) {
   if (f.kind && f.kind !== 'all' && t.kind !== f.kind) return false;
   if (f.priority && f.priority !== 'all' && String(t.priority) !== String(f.priority)) return false;
   if (f.area && f.area !== 'all' && String(t.area) !== String(f.area)) return false;
-  if (f.label && f.label !== 'all') { const ls = labelsOf(t); if (f.label === '__none__' ? ls.length : !ls.includes(f.label)) return false; }
-  if (f.assignee && f.assignee !== 'all') { const a = assigneeOf(t); if (f.assignee === '__none__' ? a : a !== f.assignee) return false; }
+  if (f.label && f.label !== 'all') {
+    const ls = labelsOf(t);
+    if (f.label === '__none__' ? (ls.length || hasWithheldLabel(t)) : f.label === '__withheld__' ? !hasWithheldLabel(t) : !ls.includes(f.label)) return false;
+  }
+  if (f.assignee && f.assignee !== 'all') {
+    const a = assigneeOf(t);
+    if (f.assignee === '__none__' ? (a || hasWithheldAssignee(t)) : f.assignee === '__withheld__' ? !hasWithheldAssignee(t) : a !== f.assignee) return false;
+  }
   if (f.text) {
     const x = detailOf(t);
     const hay = [t.id, t.kind, t.name, areas[t.area] || '', x.description || '', x.notes || '', x.acceptance_criteria || '', x.assignee || '', x.created_by || '', ...labelsOf(t)].join(' ').toLowerCase();
@@ -508,8 +523,8 @@ function matchesFacet(t, f) {
   }
   return true;
 }
-const labelOpts = cur => '<option value="all">All tags</option><option value="__none__" ' + (cur==='__none__'?'selected':'') + '>No tag (' + facets.unlabeled + ')</option>' + facets.labels.map(([k,n]) => '<option value="' + esc(k) + '" ' + (cur===k?'selected':'') + '>' + esc(k) + ' (' + n + ')</option>').join('');
-const assigneeOpts = cur => '<option value="all">All assignees</option><option value="__none__" ' + (cur==='__none__'?'selected':'') + '>Unassigned (' + facets.unassigned + ')</option>' + facets.assignees.map(([k,n]) => '<option value="' + esc(k) + '" ' + (cur===k?'selected':'') + '>' + esc(k) + ' (' + n + ')</option>').join('');
+const labelOpts = cur => '<option value="all">All tags</option><option value="__none__" ' + (cur==='__none__'?'selected':'') + '>No tag (' + facets.unlabeled + ')</option>' + (facets.withheldLabel ? '<option value="__withheld__" ' + (cur==='__withheld__'?'selected':'') + '>Withheld by screening (' + facets.withheldLabel + ')</option>' : '') + facets.labels.map(([k,n]) => '<option value="' + esc(k) + '" ' + (cur===k?'selected':'') + '>' + esc(k) + ' (' + n + ')</option>').join('');
+const assigneeOpts = cur => '<option value="all">All assignees</option><option value="__none__" ' + (cur==='__none__'?'selected':'') + '>Unassigned (' + facets.unassigned + ')</option>' + (facets.withheldAssignee ? '<option value="__withheld__" ' + (cur==='__withheld__'?'selected':'') + '>Withheld by screening (' + facets.withheldAssignee + ')</option>' : '') + facets.assignees.map(([k,n]) => '<option value="' + esc(k) + '" ' + (cur===k?'selected':'') + '>' + esc(k) + ' (' + n + ')</option>').join('');
 
 // State
 const tabs = ['bets','mix','gates','changes'], tabNames = ['Next bets','Work mix','Dependency lab','Change review'];
@@ -543,12 +558,21 @@ const group = (label, arr, cls='action', text=label) => {
   const i = drill.push([label, arr]) - 1;
   return '<button class="' + cls + '" data-group="' + i + '">' + text + '</button>';
 };
-const row = (id, headline, note) => {
-  const t = get(id); if (!t) return '';
-  return '<button class="smallrow" data-item="' + esc(t.id) + '"><span><strong>' + esc(headline) + '</strong><small>' + esc(note) + '</small></span><span>↗</span></button>';
+const itemRow = (t, note) => {
+  if (!t) return '';
+  return '<button class="smallrow" data-item="' + esc(t.id) + '"><span><strong>' + titleDisplay(t) + '</strong><small>' + esc(note) + '</small></span><span>↗</span></button>';
 };
-const records = arr => arr.slice(0, 300).map(t => '<button class="record" data-item="' + esc(t.id) + '"><div class="spread"><small>' + esc(t.id) + ' · ' + esc(t.kind) + ' · P' + t.priority + ' · ' + esc(areas[t.area]||'') + '</small>' + badge(t) + '</div><strong>' + esc(t.name) + '</strong><small>Created ' + dateFmt(t.created) + (t.closed ? ' · Closed ' + dateFmt(t.closed) : '') + '</small></button>').join('') + (arr.length > 300 ? '<p class="small" style="padding:12px 0">Showing first 300 of ' + arr.length + ' matching records. Narrow your filters to see specific items.</p>' : '');
+const records = arr => arr.slice(0, 300).map(t => '<button class="record" data-item="' + esc(t.id) + '"><div class="spread"><small>' + esc(t.id) + ' · ' + esc(t.kind) + ' · P' + t.priority + ' · ' + esc(areas[t.area]||'') + '</small>' + badge(t) + '</div><strong>' + titleHtml(t) + '</strong><small>Created ' + dateFmt(t.created) + (t.closed ? ' · Closed ' + dateFmt(t.closed) : '') + '</small></button>').join('') + (arr.length > 300 ? '<p class="small" style="padding:12px 0">Showing first 300 of ' + arr.length + ' matching records. Narrow your filters to see specific items.</p>' : '');
 const metricBox = (label, list) => group(label, list, '', '<b>' + list.length + '</b><small>' + esc(label) + ' ↗</small>');
+const recentCommitsPanel = () => {
+  const rc = data.recentCommits || [];
+  if (!rc.length) return '';
+  return '<section class="panel pad" style="margin-top:20px"><div class="spread"><div><h3>Recent Git commits · ' + rc.length + ' shown</h3><p class="small">Observed from Git history only (no issue tracker detected; work item counts remain Unknown).</p></div><small class="mono">' + esc((data.sha||'').slice(0,12)) + '</small></div><div style="margin-top:10px">' +
+    rc.slice(0, 15).map(c => {
+      const inner = '<div class="spread"><strong class="mono">' + esc(c.sha.slice(0,9)) + (repoUrl ? ' ↗' : '') + '</strong><small>' + stampFmt(c.time) + '</small></div><p>' + clean(c.subject) + '</p>';
+      return repoUrl ? '<a class="commit" href="' + esc(repoUrl) + '/commit/' + esc(c.sha) + '" target="_blank" rel="noreferrer noopener">' + inner + '</a>' : '<div class="commit">' + inner + '</div>';
+    }).join('') + '</div></section>';
+};
 
 function betsView() {
   const inProg = live.filter(t => t.status === 'in_progress');
@@ -572,11 +596,14 @@ function betsView() {
   const epicsHtml = allEpics.length ? '<section class="panel pad epicsPanel"><div class="spread"><div><h3>Active epics · ' + activeEpics.length + '</h3><p class="small">Optional product tracks. Counts show closed child records, not verified delivery.</p></div><button class="action" data-do="epics">All ' + allEpics.length + ' epics ↗</button></div><div class="epicGrid">' +
     (activeEpics.slice(0, 8).map(({e,kids,closedK,blockedK,rem}) => {
       const pct = kids.length ? Math.round(100 * closedK / kids.length) : 0;
-      return '<button class="epicCard" data-item="' + esc(e.id) + '"><div class="spread"><small class="mono">' + esc(e.id) + '</small>' + badge(e) + '</div><b>' + esc(e.name) + '</b><div class="epicBar"><i style="width:' + pct + '%"></i></div><small>' + closedK + ' of ' + kids.length + ' closed' + (rem ? ' · ' + rem + ' left' : '') + (blockedK ? ' (' + blockedK + ' blocked)' : '') + '</small></button>';
+      return '<button class="epicCard" data-item="' + esc(e.id) + '"><div class="spread"><small class="mono">' + esc(e.id) + '</small>' + badge(e) + '</div><b>' + titleHtml(e) + '</b><div class="epicBar"><i style="width:' + pct + '%"></i></div><small>' + closedK + ' of ' + kids.length + ' closed' + (rem ? ' · ' + rem + ' left' : '') + (blockedK ? ' (' + blockedK + ' blocked)' : '') + '</small></button>';
     }).join('') || '<p class="small">No open epics at this capture.</p>') + '</div></section>' : '';
 
   if (!data.bets.length) {
-    return hero('What should we invest in next?', 'No open work items or bets were recorded in this capture.') + posture + epicsHtml;
+    const emptyDesc = data.project.tracker === 'git-only'
+      ? 'No issue tracker was detected in this repository; work item counts remain Unknown. Showing observed Git history below.'
+      : 'No open work items or bets were recorded in this capture.';
+    return hero('What should we invest in next?', emptyDesc) + (data.project.tracker === 'git-only' ? recentCommitsPanel() : posture + epicsHtml);
   }
   if (bet >= data.bets.length) bet = 0;
   const b = data.bets[bet], focusItem = get(b.focus), epicItem = b.epic ? get(b.epic) : null;
@@ -586,17 +613,17 @@ function betsView() {
     const act = nxt.filter(t => t.status === 'in_progress').length;
     const blk = [...nxt, ...rsk].filter(t => t.status === 'blocked').length;
     const fg = get(x.focus);
-    return '<span class="betMeta"><span><strong>' + x.was.length + '</strong> closed</span><span><strong>' + x.next.length + '</strong> queued</span>' + (act ? '<span><strong>' + act + '</strong> active</span>' : '') + '<span><strong>' + blk + '</strong> blocked</span></span>' + (fg ? '<span class="betGate">Next gate · ' + esc(titleOf(fg)) + '</span>' : '');
+    return '<span class="betMeta"><span><strong>' + x.was.length + '</strong> closed</span><span><strong>' + x.next.length + '</strong> queued</span>' + (act ? '<span><strong>' + act + '</strong> active</span>' : '') + '<span><strong>' + blk + '</strong> blocked</span></span>' + (fg ? '<span class="betGate">Next gate · ' + titleDisplay(fg) + '</span>' : '');
   };
   const col = (key, title, cap) => {
     const list = (b[key] || []).map(get).filter(Boolean);
     return '<div class="panel pad choice"><div class="over">' + title + ' · ' + list.length + '</div><p class="small">' + cap + '</p>' +
-      (list.map(t => '<button class="record" data-item="' + esc(t.id) + '"><div class="spread">' + badge(t) + '<small>' + esc(t.id) + ' ↗</small></div><b>' + esc(titleOf(t)) + '</b></button>').join('') || '<p class="small">None recorded.</p>') + '</div>';
+      (list.map(t => '<button class="record" data-item="' + esc(t.id) + '"><div class="spread">' + badge(t) + '<small>' + esc(t.id) + ' ↗</small></div><b>' + titleDisplay(t) + '</b></button>').join('') || '<p class="small">None recorded.</p>') + '</div>';
   };
   return hero('What should we invest in next?', isAuto ? 'Auto-grouped candidate tracks from active epics and top blockers. Supply an editorial overlay for authored bets.' : 'Compare possible outcomes, the work behind them and the next constraint to resolve.') + posture +
     '<div class="options">' + data.bets.map((x,i) => '<button class="panel pad" data-bet="' + i + '" aria-pressed="' + (i===bet) + '"><span class="row"><b>' + esc(x.title) + '</b></span><span class="explain">' + esc(x.why) + '</span>' + betStats(x) + '</button>').join('') + '</div>' +
     '<div class="panel pad night bet"><div><div class="over">' + (isAuto ? 'Auto-grouped candidate' : 'Proposed outcome') + '</div><h2>' + esc(b.goal) + '</h2><div class="opts">' +
-    (focusItem ? '<button class="action" data-jump="' + esc(focusItem.id) + '">Review next gate · ' + esc(titleOf(focusItem)) + ' →</button>' : '') +
+    (focusItem ? '<button class="action" data-jump="' + esc(focusItem.id) + '">Review next gate · ' + titleDisplay(focusItem) + ' →</button>' : '') +
     (epicItem ? '<button class="sublink" data-item="' + esc(epicItem.id) + '">Epic ' + esc(epicItem.id) + ' ↗</button>' : '') +
     (b.area !== undefined && areas[b.area] ? '<button class="sublink" data-mix-area="' + b.area + '">' + esc(areas[b.area]) + ' in Work mix →</button>' : '') +
     '</div></div><div><h3>What would count as progress?</h3><p>' + esc(b.test) + '</p></div><div><h3>Trade-off</h3><p>' + esc(b.cost) + '</p></div></div>' +
@@ -648,7 +675,7 @@ function mixView() {
     '<select id="mixAssignee" aria-label="Assignee filter">' + assigneeOpts(mixAssignee) + '</select>' +
     '<input id="mixQuery" type="search" aria-label="Filter work mix by text" placeholder="Filter by ID, title, notes…" value="' + esc(mixQuery) + '">' +
     (hasFilter ? '<span class="fsum"><span>' + source.length + ' ' + metric + '</span><button class="action" data-do="resetMix">Reset filters</button></span>' : '') + '</div>' +
-    '<div class="split"><div class="panel"><div class="scrolldesc small">Swipe across the chart for earlier days.</div><div class="scroll" tabindex="0" aria-label="Daily activity by area"><div class="graph"><div class="bargrid" style="' + gridCols + '"><div><div class="measure">' + source.length + '</div><small>' + metric + ' · SGT</small></div>' + bar + '</div><div class="heat" style="' + gridCols + '"><small>' + dateFmt(days[0]) + ' — ' + dateFmt(days[lastIdx]) + '</small>' + days.map((d,k) => '<span class="day">' + d.slice(8) + (k===lastIdx?'*':'') + '</span>').join('') + '<b>Total</b></div>' + heat + '</div></div><div class="proof">Darker cells contain more records. Blank cells have no matching timestamps. *' + dateFmt(days[lastIdx]) + ' through ' + clockFmt(data.at) + ' SGT. Select a bar, cell or row name to inspect it.</div></div>' +
+    '<div class="split"><div class="panel"><div class="scrolldesc small">Swipe across the chart for earlier days.</div><div class="scroll" tabindex="0" aria-label="Daily activity by area"><div class="graph"><div class="bargrid" style="' + gridCols + '"><div><div class="measure">' + source.length + '</div><small>' + metric + ' · UTC</small></div>' + bar + '</div><div class="heat" style="' + gridCols + '"><small>' + dateFmt(days[0]) + ' — ' + dateFmt(days[lastIdx]) + '</small>' + days.map((d,k) => '<span class="day">' + d.slice(8) + (k===lastIdx?'*':'') + '</span>').join('') + '<b>Total</b></div>' + heat + '</div></div><div class="proof">Darker cells contain more records. Blank cells have no matching timestamps. *' + dateFmt(days[lastIdx]) + ' through ' + clockFmt(data.at) + ' UTC. Select a bar, cell or row name to inspect it.</div></div>' +
     '<div class="side"><div class="panel pad night"><div class="over">' + dateFmt(days[lastIdx]) + ' · partial day</div><div class="measure">' + last.length + '</div><p>' + esc(lastNote) + '</p>' + (cols[peakDayIdx]?.length ? '<small style="display:block;margin:-8px 0 14px">Peak in view · ' + dateFmt(days[peakDayIdx]) + ' (' + cols[peakDayIdx].length + ' ' + metric + ')</small>' : '') + group(dateFmt(days[lastIdx]) + ' · ' + metric, last, 'action', 'Inspect the day ↗') + '</div>' +
     '<div class="panel pad"><div class="spread"><h2>Still open</h2><small>' + openTotal + ' unfinished</small></div><p class="small">Sorted by unfinished count for active filters.</p>' + (openByArea.map(({i,a,blk}) => group(areas[i]+' · unfinished', a, 'smallrow', '<span><strong>' + esc(areas[i]) + '</strong>' + (blk ? '<span class="openTag">' + blk + ' blocked</span>' : '') + '</span><b>' + a.length + ' ↗</b>')).join('') || '<p class="small">No unfinished items match these filters.</p>') + '</div></div></div>';
 }
@@ -672,7 +699,7 @@ const qRowMeta = a => {
   const hold = a.kind !== 'decision' && a.status === 'blocked' && !pending(a).length ? ' · No listed prereq' : '';
   return a.id + ' · ' + (areas[a.area]||'') + hold + (cnt ? ' · Notes ' + cnt : '');
 };
-const historyOf = t => notes.filter(n => n.id === t.id).map(n => '<div class="past"><small>' + esc(n.intent) + ' · ' + dateFmt(n.at) + ' ' + clockFmt(n.at) + ' SGT</small><p>' + esc(n.text) + '</p></div>').join('');
+const historyOf = t => notes.filter(n => n.id === t.id).map(n => '<div class="past"><small>' + esc(n.intent) + ' · ' + dateFmt(n.at) + ' ' + clockFmt(n.at) + ' UTC</small><p>' + esc(n.text) + '</p></div>').join('');
 function labView() {
   const modeTotal = queue.filter(t => queueMode==='all' || (queueMode==='decisions' ? t.kind==='decision' : t.kind!=='decision')).length;
   const set = qSubset();
@@ -691,7 +718,7 @@ function labView() {
   const det = detailOf(t), tags = labelsOf(t), draft = drafts.get(t.id) || {text:'', intent:'Question'};
   const holdBlock = t.kind!=='decision' && t.status==='blocked' && !pre.length ? '<div class="holdNote"><strong>No open local prerequisite recorded</strong> · Marked blocked with 0 pending local links — confirm the unrecorded or external hold.</div>' : '';
   const ctxBlock = det.description === null ? '<div class="ctxQuote"><strong>Tracker description</strong><span class="withheld">Withheld by screening</span></div>' : det.description ? '<div class="ctxQuote"><strong>Tracker context</strong>' + esc(det.description.length > 240 ? det.description.slice(0,239).trimEnd() + '…' : det.description) + '</div>' : '';
-  const simItem = x => '<div class="simrow"><input aria-label="Assume ' + esc(x.id) + ' resolved" type="checkbox" data-sim="' + esc(x.id) + '" ' + (sim.has(x.id)?'checked':'') + '><button data-item="' + esc(x.id) + '">' + esc(titleOf(x)) + '<small>' + (sim.has(x.id)?'Assumed resolved':released.includes(x)?'Last listed prerequisite cleared':pending(x).filter(v=>!sim.has(v.id)).map(v=>v.id).join(' + ')||statusLabel(x)) + '</small></button></div>';
+  const simItem = x => '<div class="simrow"><input aria-label="Assume ' + esc(x.id) + ' resolved" type="checkbox" data-sim="' + esc(x.id) + '" ' + (sim.has(x.id)?'checked':'') + '><button data-item="' + esc(x.id) + '">' + titleDisplay(x) + '<small>' + (sim.has(x.id)?'Assumed resolved':released.includes(x)?'Last listed prerequisite cleared':pending(x).filter(v=>!sim.has(v.id)).map(v=>v.id).join(' + ')||statusLabel(x)) + '</small></button></div>';
   const simSection = affected.length ? '<details class="scenario" ' + (sim.size?'open':'') + '><summary>Test a resolution · ' + affected.length + ' downstream</summary><small>Check a step to assume it is complete. This never changes the tracker.</small>' +
     (sim.size ? '<div class="simBanner">What-if active (' + sim.size + ' assumed resolved) · source tracker unchanged</div>' : '') +
     '<div class="simGroup">Selected constraint</div>' + simItem(t) +
@@ -702,15 +729,15 @@ function labView() {
   return hero('What will unblock development?', 'Ranked by work losing its last listed prerequisite, then downstream reach and tracker priority. Counts exclude closed work.', controls) +
     '<div class="queue"><section class="panel"><div class="spread qhead"><h3>' + (qFiltered ? set.length+' of '+modeTotal : set.length) + ' ' + (queueMode==='decisions'?'decisions':'items') + '</h3><select id="sort" aria-label="Rank by"><option value="impact">Impact first</option><option value="priority" ' + (sort==='priority'?'selected':'') + '>Priority first</option></select></div>' + filterStrip +
     '<div class="qscroll" role="region" aria-label="Constraint queue"><div class="qr cap"><span>Prio</span><span>Question or task</span><span>Clears</span><span>Reach</span></div>' +
-    set.slice(0, 250).map(a => '<button class="qr" aria-pressed="' + (a===t) + '" data-select="' + esc(a.id) + '"><span class="mono">P' + a.priority + '</span><span><b>' + esc(titleOf(a)) + '</b><small>' + esc(qRowMeta(a)) + '</small></span><strong>' + (clearsMap.get(a.id)||0) + '</strong><strong>' + (reachMap.get(a.id)||0) + '</strong></button>').join('') +
+    set.slice(0, 250).map(a => '<button class="qr" aria-pressed="' + (a===t) + '" data-select="' + esc(a.id) + '"><span class="mono">P' + a.priority + '</span><span><b>' + titleDisplay(a) + '</b><small>' + esc(qRowMeta(a)) + '</small></span><strong>' + (clearsMap.get(a.id)||0) + '</strong><strong>' + (reachMap.get(a.id)||0) + '</strong></button>').join('') +
     (set.length>250?'<p class="small" style="padding:12px">Showing first 250 of ' + set.length + ' items. Narrow queue filters to inspect the rest.</p>':'') + '</div>' +
     '<div class="proof">Clears counts direct dependents with no other pending link. Reach includes longer paths. Use ↑/↓ arrows to triage.' + (data.cycleCount ? ' ' + data.cycleCount + ' dependency cycle edge(s) detected and handled safely.' : '') + '</div></section>' +
-    '<section id="question" tabindex="-1" class="panel pad"><div class="spread"><span class="over">Suggested next step</span><button class="action" data-item="' + esc(t.id) + '">' + esc(t.id) + ' ↗</button></div><h2>' + esc(label) + '</h2>' +
+    '<section id="question" tabindex="-1" class="panel pad"><div class="spread"><span class="over">Suggested next step</span><button class="action" data-item="' + esc(t.id) + '">' + esc(t.id) + ' ↗</button></div><h2>' + (t.titleWithheld && !g?.title ? titleHtml(t) : esc(label)) + '</h2>' +
     '<div class="impacts">' + badge(t) + '<span class="pill">P' + t.priority + '</span><span class="pill">' + esc(areas[t.area]||'') + '</span><span class="pill ' + ((clearsMap.get(t.id)||0)?'teal':'') + '">Clears ' + (clearsMap.get(t.id)||0) + ' directly</span><span class="pill">Reach ' + affected.length + '</span>' + tags.map(l => '<span class="pill">' + esc(l) + '</span>').join('') + '</div>' +
     '<p class="intro">' + esc(ask) + '</p>' + holdBlock + ctxBlock +
-    (pre.length ? '<h3>First resolve</h3>' + pre.map(x => row(x.id, titleOf(x), statusLabel(x))).join('') : '') +
+    (pre.length ? '<h3>First resolve</h3>' + pre.map(x => itemRow(x, statusLabel(x))).join('') : '') +
     '<div class="todo"><b>What follows</b><p>' + esc(after) + '</p></div>' +
-    (direct.length ? '<div class="direct"><small>Direct dependents · ' + direct.length + '</small>' + direct.map(x => row(x.id, titleOf(x), pending(x).length===1?'Last listed blocker':(pending(x).length-1)+' other pending')).join('') + '</div>' : '') +
+    (direct.length ? '<div class="direct"><small>Direct dependents · ' + direct.length + '</small>' + direct.map(x => itemRow(x, pending(x).length===1?'Last listed blocker':(pending(x).length-1)+' other pending')).join('') + '</div>' : '') +
     simSection +
     '<div class="divider"></div><div class="spread"><h3>Feedback</h3><select id="intentNote" aria-label="Feedback type">' + ['Question','Suggestion','Concern','Context'].map(k => '<option ' + (draft.intent===k?'selected':'') + '>' + k + '</option>').join('') + '</select></div>' +
     '<form id="note"><textarea class="noteBox" maxlength="450" id="thought" required aria-label="Your feedback" placeholder="Add an advisory note. Omit secrets.">' + esc(draft.text) + '</textarea><div class="spread"><small>' + (data.enableFeedback ? 'Local advisory note · never modifies source tracker' : 'Run with --serve to enable local feedback notes') + '</small><button class="btn dark" type="submit" ' + (saving||!data.enableFeedback?'disabled':'') + '>' + (saving===t.id?'Recording…':'Save feedback') + '</button></div></form>' +
@@ -765,7 +792,7 @@ function changesView() {
   const net = live.length - earlier.length;
   const flowLine = (!entire && prevMs !== null) ? '<div class="flowNote"><span><strong>Queue flow:</strong> ' + earlier.length + ' earlier + ' + added.length + ' created − ' + finished.length + ' closed = <strong>' + live.length + ' unfinished</strong> (' + (net>=0?'+':'') + net + ' net)</span>' + group('Created and closed in window', both, 'action', both.length + ' created &amp; closed in window ↗') + '</div>' : '';
   const windowToggle = prevMs !== null ? '<div class="seg"><button data-window="recent" class="' + (entire?'':'on') + '">Since last capture</button><button data-window="all" class="' + (entire?'on':'') + '">All work</button></div>' : '';
-  const desc = entire || prevMs === null ? 'All captured work through ' + dateFmt(data.at) + ', ' + clockFmt(data.at) + ' SGT.' : dateFmt(data.previous) + ' ' + clockFmt(data.previous) + ' → ' + dateFmt(data.at) + ' ' + clockFmt(data.at) + ' SGT. Unfinished queue moved from ' + earlier.length + ' to ' + live.length + '.';
+  const desc = entire || prevMs === null ? 'All captured work through ' + dateFmt(data.at) + ', ' + clockFmt(data.at) + ' UTC.' : dateFmt(data.previous) + ' ' + clockFmt(data.previous) + ' → ' + dateFmt(data.at) + ' ' + clockFmt(data.at) + ' UTC. Unfinished queue moved from ' + earlier.length + ' to ' + live.length + '.';
   return hero('What changed in ' + data.project.name + '?', desc, windowToggle) +
     '<div class="panel pad metricbar">' + metricBox('Created', scope) + metricBox('Closed records', list) + metricBox('Closed features', list.filter(t=>t.kind==='feature')) + metricBox('With commit references', list.filter(t=>t.refs.length)) + metricBox('Unfinished now', live) + '</div>' + flowLine +
     '<div class="review"><div class="panel pad"><div class="spread"><h2>Completed work</h2>' + (capRule ? '<select id="category" aria-label="Group completions by"><option value="area">Workstream area</option><option value="cap" ' + (category==='cap'?'selected':'') + '>Capability ID</option></select>' : '<small>By workstream area</small>') + '</div><div class="types">' + kindsPresent.map(k => { const a = list.filter(t => t.kind===k); return a.length ? group(k+' · closed', a, 'chip', esc(k) + ' · ' + a.length + ' ↗') : ''; }).join('') + '</div><div class="matrixRow cap"><span>' + (category==='area'?'Area':'Capability') + '</span><span>Closures</span><span>Items</span><span>' + (modelEffort?'Modeled':'Est. effort') + '</span></div>' +
@@ -775,7 +802,7 @@ function changesView() {
     (modelEffort ? '<div class="assume"><div class="spread"><small>Illustrative hours per record · updates live</small><button type="button" class="action" data-do="resetHours">Reset defaults</button></div><form id="hours">' + Object.entries(hours).map(([k,v]) => '<label>' + esc(k) + '<input required type="number" min="0" max="10000" step="0.25" name="' + esc(k) + '" value="' + v + '"></label>').join('') + '<button class="btn dark">Apply</button></form><div class="formula" id="effortFormula">' + effortFormula(list) + '</div><small style="display:block;margin-top:8px">Scenario only. No measured labor or elapsed time is used.</small></div>' : '') + '</div>' +
     '<div class="panel pad"><div class="spread"><h2>AI usage</h2><small>Unknown · no linked runs</small></div><div class="telemetry">' + ['Models','Input / output','Cache read / write','Est. cost'].map(l => '<div><small>' + l + '</small><b>—</b></div>').join('') + '</div><p class="small intro">Usage, model rates and tool calls were not part of this capture. Missing totals stay unknown.</p>' +
     (data.syntheticUsage ? '<button class="action" data-do="sample">' + (sample?'Hide synthetic example':'Show synthetic usage example') + ' →</button>' + (sample?demoUsage():'') : '') + '</div></div></div>' +
-    '<div class="delta">' + [['New and unfinished', scope.filter(t=>!isClosed(t))],['Recently closed', list],['In progress now', live.filter(t=>t.status==='in_progress')]].map(([l,a]) => '<div class="panel pad"><h3>' + l + '</h3>' + ([...a].sort((x,y)=>(y.closed||y.created).localeCompare(x.closed||x.created)).slice(0,3).map(t => row(t.id, t.name, t.id)).join('') || '<p class="small">None in this window.</p>') + group(l, a, 'action', 'See ' + a.length + ' records ↗') + '</div>').join('') + '</div>';
+    (data.project.tracker === 'git-only' && !items.length ? recentCommitsPanel() : '<div class="delta">' + [['New and unfinished', scope.filter(t=>!isClosed(t))],['Recently closed', list],['In progress now', live.filter(t=>t.status==='in_progress')]].map(([l,a]) => '<div class="panel pad"><h3>' + l + '</h3>' + ([...a].sort((x,y)=>(y.closed||y.created).localeCompare(x.closed||x.created)).slice(0,3).map(t => itemRow(t, t.id)).join('') || '<p class="small">None in this window.</p>') + group(l, a, 'action', 'See ' + a.length + ' records ↗') + '</div>').join('') + '</div>');
 }
 
 // Modal, Browse & Work Detail
@@ -837,7 +864,7 @@ function openItem(t, tab='Overview', via=false) {
       (t.parent ? pairOf('Parent', '<button data-item="' + esc(t.parent) + '" class="action">' + esc(t.parent) + ' ↗</button>') : '') +
       '</dl><div class="divider"></div><h3>Recent activity</h3>' + timelineHtml(x, true) + '<button class="action" data-pane="Timeline">Full timeline →</button></aside></div>';
   } else if (tab === 'Timeline') {
-    body = '<div class="spread"><h3>Activity · newest first</h3><small>Singapore time · tracker events</small></div>' + timelineHtml(x);
+    body = '<div class="spread"><h3>Activity · newest first</h3><small>UTC · tracker events</small></div>' + timelineHtml(x);
   } else if (tab === 'Evidence') {
     const commits = t.refs.length ? t.refs.map(h => {
       const info = data.gitrefs[h] || {};
@@ -856,7 +883,7 @@ function openItem(t, tab='Overview', via=false) {
   } else {
     body = '<p class="hush">Recorded links at capture. Parentage and dependency are separate relationships.</p>' + (inLab ? '<div class="detailActions" style="margin:12px 0 18px"><button class="action" data-jump="' + esc(t.id) + '">Inspect in Dependency lab →</button></div>' : '') + rel.map(([k,v]) => '<section class="fieldText"><h3>' + k + ' · ' + v.length + '</h3>' + (v.length ? records(v) : '<small>No recorded links</small>') + '</section>').join('');
   }
-  show(t.id, '<article class="workDetail"><div class="spread"><div class="row">' + badge(t) + '<small>P' + t.priority + ' · ' + esc(t.kind) + ' · ' + esc(areas[t.area]||'') + '</small></div><small>' + dateFmt(data.at) + ' · ' + clockFmt(data.at) + ' SGT</small></div><h2 class="workTitle">' + titleHtml(t) + '</h2><nav class="detailTabs" aria-label="Work detail">' + tabLabels.map((name,i) => '<button data-pane="' + name + '" aria-pressed="' + (name===tab) + '">' + name + (counts[i]===null?'':' <span>'+counts[i]+'</span>') + '</button>').join('') + '</nav><div class="tabContent">' + (data.lost.includes(t.id)?'<p class="holdNote">State could not be reconstructed as of capture cutoff.</p>':'') + (x.compacted?'<p class="ctxQuote"><strong>Compact HTML view</strong>Prose omitted for items closed more than ' + data.compactClosedDays + ' days before capture (withheld markers preserved). See <code>snapshot.json</code> for full text.</p>':'') + body + '</div></article>');
+  show(t.id, '<article class="workDetail"><div class="spread"><div class="row">' + badge(t) + '<small>P' + t.priority + ' · ' + esc(t.kind) + ' · ' + esc(areas[t.area]||'') + '</small></div><small>' + dateFmt(data.at) + ' · ' + clockFmt(data.at) + ' UTC</small></div><h2 class="workTitle">' + titleHtml(t) + '</h2><nav class="detailTabs" aria-label="Work detail">' + tabLabels.map((name,i) => '<button data-pane="' + name + '" aria-pressed="' + (name===tab) + '">' + name + (counts[i]===null?'':' <span>'+counts[i]+'</span>') + '</button>').join('') + '</nav><div class="tabContent">' + (data.lost.includes(t.id)?'<p class="holdNote">State could not be reconstructed as of capture cutoff.</p>':'') + (x.compacted?'<p class="ctxQuote"><strong>Compact HTML view</strong>Prose omitted for items closed more than ' + data.compactClosedDays + ' days before capture (withheld markers preserved). See <code>snapshot.json</code> for full text.</p>':'') + body + '</div></article>');
   const top = modal.querySelector('.sticky h2');
   top.insertAdjacentHTML('beforebegin', '<button data-do="detailBack" class="action">' + (previousItems.length?'← Previous item':back?'← Results':'← Return') + '</button>');
   top.insertAdjacentHTML('afterend', '<button class="copyBtn" data-copy-id="' + esc(t.id) + '" aria-label="Copy ID ' + esc(t.id) + '">Copy ID</button><a class="mono directLink" href="#work/' + encodeURIComponent(t.id) + '" target="_blank" rel="noopener">Open link ↗</a>');
@@ -865,7 +892,7 @@ function openItem(t, tab='Overview', via=false) {
 }
 function sourcesModal() {
   const c = data.coverage;
-  show('Sources and limits', '<div class="proposal"><h3>Capture</h3><p>' + esc(data.project.name) + ' · tracker: ' + esc(data.project.tracker) + (data.sha ? ' · HEAD ' + esc(data.sha.slice(0,12)) : ' · no Git revision') + ' · captured ' + dateFmt(data.at) + ' ' + clockFmt(data.at) + ' SGT.</p>' +
+  show('Sources and limits', '<div class="proposal"><h3>Capture</h3><p>' + esc(data.project.name) + ' · tracker: ' + esc(data.project.tracker) + (data.sha ? ' · HEAD ' + esc(data.sha.slice(0,12)) : ' · no Git revision') + ' · captured ' + dateFmt(data.at) + ' ' + clockFmt(data.at) + ' UTC.</p>' +
     '<p>' + c.totalItems + ' work items (' + closed.length + ' closed, ' + live.length + ' unfinished). ' + c.commitsMatchingItems + ' item(s) matched IDs across ' + c.totalCommitsScanned + ' scanned commit subject(s). Mentions and closures never prove delivery or verification.</p>' +
     '<h3>Screening &amp; epistemic honesty (SEC-5, VIS-2)</h3><p>' + c.withheldTitles + ' title(s) and ' + c.withheldFields + ' text field(s) were withheld by secret/active-content screening. ' + (c.reconstructedItems ? c.reconstructedItems + ' record(s) reconstructed as of cutoff; ' : '') + (c.missingHistoryItems ? c.missingHistoryItems + ' missing history. ' : '') + (data.compactedClosedCount ? data.compactedClosedCount + ' older closed item(s) (&gt;' + data.compactClosedDays + ' days) compacted in HTML (lossless in snapshot.json). ' : '') + 'Missing effort, cost, and AI usage remain Unknown.</p>' +
     '<h3>Classification</h3><p>Workstream areas are ' + (data.areaSource==='overlay'?'configured via overlay':'auto-derived from epics and labels') + '. Bets are ' + (data.bets.some(b=>b.origin==='editorial')?'editorial proposals':'auto-grouped candidates') + ', never tracker commitments.</p>' +
@@ -907,9 +934,9 @@ function render() {
   document.title = 'Trajectory · ' + data.project.name + ' · ' + tabNames[pos];
   drill = [];
   const body = [betsView, mixView, labView, changesView][pos]();
-  app.innerHTML = '<div class="top"><div class="wrap"><div class="brand">' + logo + 'Trajectory</div><span class="project">' + esc(data.project.name) + '</span><small class="hide">' + dateFmt(data.at) + ' · ' + clockFmt(data.at) + ' SGT</small><div class="tools row">' + themeControl() + '<button data-do="all" class="btn corpus">Browse ' + items.length + ' records <kbd aria-hidden="true">/</kbd></button><button class="action" data-do="sources">Sources</button></div></div></div>' +
+  app.innerHTML = '<div class="top"><div class="wrap"><div class="brand">' + logo + 'Trajectory</div><span class="project">' + esc(data.project.name) + '</span><small class="hide">' + dateFmt(data.at) + ' · ' + clockFmt(data.at) + ' UTC</small><div class="tools row">' + themeControl() + '<button data-do="all" class="btn corpus">Browse ' + items.length + ' records <kbd aria-hidden="true">/</kbd></button><button class="action" data-do="sources">Sources</button></div></div></div>' +
     '<main class="wrap"><nav class="tabs" aria-label="Project views">' + tabs.map((h,i) => '<a href="#' + h + '" ' + (i===pos?'class="active" aria-current="page"':'') + '>' + tabNames[i] + '</a>').join('') + '</nav>' + body +
-    '<footer class="spread"><div class="row">' + (items.some(t=>t.kind==='epic')?'<button class="action" data-do="epics">Browse epics</button>':'') + '<button data-do="sources">Sources &amp; limits</button></div><span>' + (data.enableFeedback?'Local served study':'Offline snapshot') + ' · ' + dateFmt(data.at) + ' · ' + clockFmt(data.at) + ' SGT</span><a class="action" href="#' + tabs[(pos+1)%4] + '">Next · ' + tabNames[(pos+1)%4] + ' →</a></footer></main>';
+    '<footer class="spread"><div class="row">' + (items.some(t=>t.kind==='epic')?'<button class="action" data-do="epics">Browse epics</button>':'') + '<button data-do="sources">Sources &amp; limits</button></div><span>' + (data.enableFeedback?'Local served study':'Offline snapshot') + ' · ' + dateFmt(data.at) + ' · ' + clockFmt(data.at) + ' UTC</span><a class="action" href="#' + tabs[(pos+1)%4] + '">Next · ' + tabNames[(pos+1)%4] + ' →</a></footer></main>';
   if ($('.scroll') && innerWidth <= 760) $('.scroll').scrollLeft = $('.scroll').scrollWidth;
 }
 function showDirect() {

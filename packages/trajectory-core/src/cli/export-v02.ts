@@ -1,0 +1,190 @@
+import { createHash } from 'node:crypto';
+import { buildDependencyIndex, isClosed } from '../core/graph.js';
+import type { TrajectorySnapshot, WorkItem } from '../core/types.js';
+import { createScreener, type Screener } from './screen.js';
+
+const W = 'https://ontological.tze.how/namespaces/syzygy/work#';
+const OP = 'https://ontological.tze.how/namespaces/core/provenance#';
+const PROV = 'http://www.w3.org/ns/prov#';
+const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+const RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
+const XSD_DATETIME = 'http://www.w3.org/2001/XMLSchema#dateTime';
+const BASE = 'https://trajectory.syzygy.local';
+const MAX_TRIPLES = 890; // Profile 0.2 wire limit is 900 triples.
+const MAX_ITEMS = 65;
+
+export interface Profile02Export {
+  ntriples: string;
+  authority: {
+    capture: string;
+    identity: string;
+    issuers: string[];
+  };
+  includedItems: number;
+  totalItems: number;
+  tripleCount: number;
+  coverage: 'Complete' | 'Partial' | 'Unknown';
+}
+
+function slugify(raw: string): string {
+  const s = raw.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+  return s || 'project';
+}
+
+function escapeNtLiteral(raw: string): string {
+  return raw
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replaceAll('\\', '\\\\')
+    .replaceAll('"', '\\"');
+}
+
+function safeLiteral(raw: string, fallback: string, screener: Screener): string {
+  const cleaned = raw.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 480);
+  if (!cleaned) return fallback;
+  const screened = screener.short(cleaned);
+  return typeof screened === 'string' && screened.length > 0 ? screened : fallback;
+}
+
+/**
+ * Export a TrajectorySnapshot to a Profile 0.2 native N-Triples slice compatible with
+ * `apps/trajectory-study/v02/input.mjs` (`native`, `resolve`) and `project.mjs` (`project02`).
+ *
+ * Enforces the 900-triple / 100-item / 500 KB Profile 0.2 wire bounds by selecting
+ * highest-leverage live work items first and marking coverage honestly as Complete, Partial, or Unknown.
+ */
+export function exportProfile02(
+  snapshot: TrajectorySnapshot,
+  options?: { maxItems?: number },
+): Profile02Export {
+  const screener = createScreener();
+  const limit = Math.max(1, Math.min(MAX_ITEMS, options?.maxItems ?? 50));
+  const slug = slugify(snapshot.project.name);
+  const tracker = slugify(snapshot.project.tracker);
+  const shortDigest = (
+    snapshot.digest || createHash('sha256').update(`${snapshot.project.name}:${snapshot.at}:${snapshot.items.length}`).digest('hex')
+  ).slice(0, 16);
+
+  const capture = `${BASE}/captures/${slug}/${shortDigest}`;
+  const activity = `${capture}/activity`;
+  const scope = `${BASE}/scopes/${slug}`;
+  const issuer = `${BASE}/issuers/${slug}/${tracker}`;
+  const identity = safeLiteral(snapshot.project.name, slug, screener);
+  const revision = safeLiteral(snapshot.sha || snapshot.digest || 'unknown', 'unknown', screener);
+  const observedAt = new Date(Date.parse(snapshot.at)).toISOString();
+
+  // Prioritize live blockers/decisions, then other live items, then recently closed items.
+  const index = buildDependencyIndex(snapshot.items);
+  const liveOrder = new Map<string, number>();
+  index.queue.forEach((item, idx) => liveOrder.set(item.id, idx));
+  const ranked: WorkItem[] = [...snapshot.items].sort((a, b) => {
+    const aClosed = isClosed(a) ? 1 : 0;
+    const bClosed = isClosed(b) ? 1 : 0;
+    if (aClosed !== bClosed) return aClosed - bClosed;
+    if (!aClosed) {
+      const qa = liveOrder.get(a.id) ?? 1e9;
+      const qb = liveOrder.get(b.id) ?? 1e9;
+      if (qa !== qb) return qa - qb;
+      return a.priority - b.priority || a.id.localeCompare(b.id);
+    }
+    return (b.closed ?? b.created).localeCompare(a.closed ?? a.created) || a.id.localeCompare(b.id);
+  });
+
+  // 9 header triples + 12 triples per item + 6 triples per included Requires relation.
+  const selected: WorkItem[] = [];
+  const selectedSet = new Set<string>();
+  let tripleBudget = 9;
+  for (const item of ranked) {
+    if (selected.length >= limit) break;
+    // Count edges this item would add to already-selected items (both directions).
+    let addedEdges = 0;
+    for (const r of new Set(item.requires)) {
+      if (r !== item.id && selectedSet.has(r)) addedEdges++;
+    }
+    for (const prev of selected) {
+      if (prev.requires.includes(item.id) && prev.id !== item.id) addedEdges++;
+    }
+    const cost = 12 + addedEdges * 6;
+    if (tripleBudget + cost > MAX_TRIPLES) break;
+    selected.push(item);
+    selectedSet.add(item.id);
+    tripleBudget += cost;
+  }
+
+  const coverage: Profile02Export['coverage'] = snapshot.project.tracker === 'git-only'
+    ? 'Unknown'
+    : selected.length === snapshot.items.length
+      ? 'Complete'
+      : 'Partial';
+
+  const lines: string[] = [];
+  const iri = (s: string, p: string, o: string) => lines.push(`<${s}> <${p}> <${o}> .`);
+  const lit = (s: string, p: string, o: string, dt?: string) =>
+    lines.push(`<${s}> <${p}> "${escapeNtLiteral(o)}"${dt ? `^^<${dt}>` : ''} .`);
+
+  // Snapshot + Activity header (9 triples)
+  iri(capture, RDF_TYPE, `${W}Snapshot`);
+  lit(capture, `${W}profile`, '0.2');
+  iri(capture, `${W}scope`, scope);
+  iri(capture, `${W}coverage`, `${W}${coverage}`);
+  lit(capture, `${W}observedAt`, observedAt, XSD_DATETIME);
+  iri(capture, `${PROV}wasGeneratedBy`, activity);
+
+  iri(activity, RDF_TYPE, `${PROV}Activity`);
+  lit(activity, `${OP}sourceIdentity`, identity);
+  lit(activity, `${OP}sourceRevision`, revision);
+
+  const handleById = new Map<string, string>();
+  selected.forEach((item, idx) => {
+    const itemHandle = `${capture}/item/${idx + 1}`;
+    const obsHandle = `${capture}/obs/${idx + 1}`;
+    handleById.set(item.id, itemHandle);
+
+    const nativeId = safeLiteral(item.id, `item-${idx + 1}`, screener);
+    const nativeKind = safeLiteral(item.kind, 'task', screener);
+    const title = item.titleWithheld ? 'Title withheld' : safeLiteral(item.name, 'Title withheld', screener);
+    const statusSlug = slugify(item.status || 'unknown');
+    const prioSlug = `P${Number.isFinite(item.priority) ? Math.max(0, Math.round(item.priority)) : 2}`;
+
+    iri(itemHandle, RDF_TYPE, `${W}WorkItem`);
+    iri(itemHandle, `${W}issuer`, issuer);
+    lit(itemHandle, `${W}nativeId`, nativeId);
+    lit(itemHandle, `${W}nativeKind`, nativeKind);
+
+    iri(obsHandle, RDF_TYPE, `${W}Observation`);
+    iri(obsHandle, `${W}snapshot`, capture);
+    iri(obsHandle, `${W}context`, scope);
+    iri(obsHandle, `${W}subject`, itemHandle);
+    lit(obsHandle, RDFS_LABEL, title);
+    lit(obsHandle, `${W}displayKey`, nativeId);
+    iri(obsHandle, `${W}status`, `${BASE}/options/status/${statusSlug}`);
+    iri(obsHandle, `${W}priority`, `${BASE}/options/priority/${prioSlug}`);
+  });
+
+  let relSeq = 0;
+  for (const item of selected) {
+    const from = handleById.get(item.id)!;
+    for (const reqId of new Set(item.requires)) {
+      if (reqId === item.id) continue;
+      const to = handleById.get(reqId);
+      if (!to) continue;
+      const relHandle = `${capture}/rel/${++relSeq}`;
+      iri(relHandle, RDF_TYPE, `${W}Relation`);
+      iri(relHandle, `${W}snapshot`, capture);
+      iri(relHandle, `${W}context`, scope);
+      iri(relHandle, `${W}from`, from);
+      iri(relHandle, `${W}to`, to);
+      iri(relHandle, `${W}kind`, `${W}Requires`);
+    }
+  }
+
+  return {
+    ntriples: lines.join('\n') + '\n',
+    authority: { capture, identity, issuers: [issuer] },
+    includedItems: selected.length,
+    totalItems: snapshot.items.length,
+    tripleCount: lines.length,
+    coverage,
+  };
+}

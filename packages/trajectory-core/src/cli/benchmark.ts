@@ -6,9 +6,7 @@ import { renderTrajectoryHtml } from '../core/render.js';
 import { toSiteContract } from '../core/site-contract.js';
 import { TRAJECTORY_SCHEMA, type TrajectorySnapshot, type WorkDetail, type WorkItem } from '../core/types.js';
 import { validateSnapshot } from '../core/validate.js';
-import { collectBeads } from './collect-beads.js';
-import { collectGit } from './collect-git.js';
-import { createScreener } from './screen.js';
+import { buildSnapshot, type TrackerMode } from './build.js';
 
 export interface BenchmarkRow {
   label: string;
@@ -155,12 +153,21 @@ export function buildSyntheticSnapshot(count: number): TrajectorySnapshot {
   };
 }
 
-function measureSnapshot(label: string, kind: 'synthetic' | 'real-repo', snapshot: TrajectorySnapshot, collectMs: number): BenchmarkRow {
-  const tAreas0 = performance.now();
-  const { areas, areaSource } = assignAreas(snapshot.items, snapshot.details);
-  snapshot.areas = areas;
-  snapshot.areaSource = areaSource;
-  const areasMs = performance.now() - tAreas0;
+function measureSnapshot(
+  label: string,
+  kind: 'synthetic' | 'real-repo',
+  snapshot: TrajectorySnapshot,
+  collectMs: number,
+  precomputedAreasMs?: number,
+): BenchmarkRow {
+  let areasMs = precomputedAreasMs ?? 0;
+  if (precomputedAreasMs === undefined) {
+    const tAreas0 = performance.now();
+    const { areas, areaSource } = assignAreas(snapshot.items, snapshot.details);
+    snapshot.areas = areas;
+    snapshot.areaSource = areaSource;
+    areasMs = performance.now() - tAreas0;
+  }
 
   const tGraph0 = performance.now();
   const index = buildDependencyIndex(snapshot.items);
@@ -230,48 +237,25 @@ export async function benchmarkSynthetic(sizes: number[] = [100, 1000, 5000]): P
   return sizes.map((size) => measureSnapshot(`synthetic-${size}`, 'synthetic', buildSyntheticSnapshot(size), 0));
 }
 
-export async function benchmarkRepo(repoPath: string, label: string, options?: { maxCommits?: number; withHistory?: boolean }): Promise<BenchmarkRow> {
-  const t0 = performance.now();
-  const screener = createScreener();
-  const beads = await collectBeads(repoPath, screener, { withHistory: options?.withHistory ?? false });
-  const itemIds = new Set(beads.items.map((t) => t.id));
-  const git = await collectGit(repoPath, itemIds, beads.idPrefixes, screener, { maxCommits: options?.maxCommits ?? 10_000 });
-  for (const item of beads.items) {
-    item.refs = git.refsByItemId.get(item.id) ?? [];
-    if (git.repoUrl) {
-      item.uri = `${git.repoUrl}/beads/${encodeURIComponent(item.id)}`;
-    }
-  }
-  const collectMs = performance.now() - t0;
-  const snapshot: TrajectorySnapshot = {
-    schema: TRAJECTORY_SCHEMA,
-    project: {
-      name: label,
-      repoUrl: git.repoUrl,
-      idPrefixes: beads.idPrefixes,
-      tracker: beads.tracker,
+export async function benchmarkRepo(
+  repoPath: string,
+  label: string,
+  options?: { maxCommits?: number; withHistory?: boolean; tracker?: TrackerMode },
+): Promise<BenchmarkRow> {
+  let collectMs = 0;
+  let areasMs = 0;
+  const snapshot = await buildSnapshot({
+    repoPath,
+    projectName: label,
+    tracker: options?.tracker ?? 'auto',
+    maxCommits: options?.maxCommits ?? 10_000,
+    withHistory: options?.withHistory ?? false,
+    onTimings: (t) => {
+      collectMs = t.collectMs;
+      areasMs = t.areasMs;
     },
-    sha: git.sha,
-    at: new Date().toISOString(),
-    areas: [],
-    areaSource: 'auto-derived',
-    items: beads.items,
-    details: beads.details,
-    gitrefs: git.gitrefs,
-    lost: beads.lost,
-    coverage: {
-      totalCommitsScanned: git.totalCommitsScanned,
-      commitsMatchingItems: beads.items.filter((t) => t.refs.length > 0).length,
-      totalItems: beads.items.length,
-      withheldFields: screener.counts.withheldFields,
-      withheldTitles: screener.counts.withheldTitles,
-      reconstructedItems: beads.reconstructedItems,
-      missingHistoryItems: beads.lost.length,
-      effortReported: false,
-      usageReported: false,
-    },
-  };
-  return measureSnapshot(label, 'real-repo', snapshot, collectMs);
+  });
+  return measureSnapshot(label, 'real-repo', snapshot, collectMs, areasMs);
 }
 
 export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: string): string {

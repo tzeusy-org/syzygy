@@ -3,6 +3,12 @@ import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 
+/** Root XDG state directory where one-shot Trajectory outputs live. */
+export function trajectoryStateRoot(): string {
+  const stateHome = process.env['XDG_STATE_HOME']?.trim() || join(homedir(), '.local', 'state');
+  return join(stateHome, 'syzygy', 'trajectory');
+}
+
 /**
  * Collision-safe XDG default state directory outside the target repository.
  */
@@ -10,8 +16,7 @@ export function defaultOutputDir(repoPath: string): string {
   const real = resolveRealPath(repoPath);
   const slug = basename(real).replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'repo';
   const hash = createHash('sha256').update(real).digest('hex').slice(0, 8);
-  const stateHome = process.env['XDG_STATE_HOME']?.trim() || join(homedir(), '.local', 'state');
-  return join(stateHome, 'syzygy', 'trajectory', `${slug}-${hash}`);
+  return join(trajectoryStateRoot(), `${slug}-${hash}`);
 }
 
 export function resolveRealPath(target: string): string {

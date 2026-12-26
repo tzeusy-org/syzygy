@@ -264,23 +264,37 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(site.disagreements).toEqual([]);
     expect(site.links.filter((l) => l.from === 'work:bd/app-t1' && l.to === 'work:bd/app-d1')).toHaveLength(1);
 
-    // git-only absent tracker reports total: null and unknown headline.
-    const gitOnly: TrajectorySnapshot = { ...snap, project: { ...snap.project, tracker: 'git-only' }, items: [], details: {} };
+    // git-only absent tracker reports total: null, unknown headline, and renders observed recent commits honestly.
+    const gitOnly: TrajectorySnapshot = {
+      ...snap,
+      project: { ...snap.project, tracker: 'git-only' },
+      items: [],
+      details: {},
+      recentCommits: [{ sha: 'c'.repeat(40), time: '2026-12-09T12:00:00.000Z', subject: 'chore: bootstrap repo' }],
+    };
     const goSite = toSiteContract(gitOnly);
     expect(goSite.coverage.total).toBeNull();
     expect(goSite.headline.label).toBe('unknown');
     expect(goSite.headline.reason).toBeTruthy();
+    const goHtml = renderTrajectoryHtml(gitOnly, { enableFeedback: false });
+    expect(goHtml).toContain('chore: bootstrap repo');
+    expect(goHtml).not.toContain('Asia/Singapore');
 
-    // Unsafe repoUrl scheme must not emit an anchor href.
+    // Unsafe repoUrl scheme must not emit an anchor href, and withheld facets stay distinct from missing.
+    snap.details['app-t2']!.labels = [null];
+    snap.details['app-t2']!.assignee = null;
     const unsafe = { ...snap, project: { ...snap.project, repoUrl: 'javascript:alert(1)' } };
     const html = renderTrajectoryHtml(unsafe, { enableFeedback: false });
     expect(html).toContain('<!doctype html>');
     expect(html).toContain('Trajectory · demo-app');
     expect(html).toContain('\\u003c/script\\u003e');
     expect((html.match(/<\/script>/gi) ?? []).length).toBe(2);
-    expect(html).not.toMatch(/previous\.html|Ontological|ont-ilfj|Atlas Pro/);
+    expect(html).not.toMatch(/previous\.html|Ontological|ont-ilfj|Atlas Pro|Asia\/Singapore/);
     expect(html).not.toMatch(/(?:src|href)=["']https?:\/\//i);
     expect(html).not.toContain('javascript:alert(1)"');
+    expect(html).toContain('hasWithheldLabel');
+    expect(html).toContain('hasWithheldAssignee');
+    expect(html).toContain('titleDisplay');
 
     // Compact mode strips old closed prose while preserving open prose and withheld markers (including comments/events).
     const oldItem = snap.items.find((i) => i.id === 'app-old-closed')!;

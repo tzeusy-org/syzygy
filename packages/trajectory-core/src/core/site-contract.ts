@@ -70,7 +70,11 @@ export function toSiteContract(
   const trackerSourceId = trackerAbsent ? 'git-log' : 'tracker';
   sources.push({
     id: trackerSourceId,
-    locator: snapshot.project.tracker === 'beads' ? 'Beads (bd --readonly --sandbox)' : snapshot.project.tracker,
+    locator: snapshot.project.tracker === 'beads'
+      ? 'Beads (bd --readonly --sandbox)'
+      : snapshot.project.tracker === 'github'
+        ? 'GitHub Issues & PRs (gh read-only)'
+        : snapshot.project.tracker,
     status: trackerAbsent ? 'absent' : 'read',
     ...(trackerAbsent
       ? { reason: 'No issue tracker detected in this repository.' }
@@ -91,7 +95,7 @@ export function toSiteContract(
     });
   }
 
-  const trackerPrefix = snapshot.project.tracker === 'beads' ? 'bd' : snapshot.project.tracker;
+  const trackerPrefix = snapshot.project.tracker === 'beads' ? 'bd' : snapshot.project.tracker === 'github' ? 'gh' : snapshot.project.tracker;
   const workId = (id: string) => `work:${trackerPrefix}/${encodeSegment(id)}`;
 
   const entities: SiteContractEntity[] = included.map((item) => {

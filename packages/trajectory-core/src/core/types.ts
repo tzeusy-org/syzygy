@@ -124,6 +124,12 @@ export interface CoverageSummary {
   usageReported: boolean;
 }
 
+export interface RecentCommit {
+  sha: string;
+  time: string;
+  subject?: ScreenedText;
+}
+
 export interface TrajectorySnapshot {
   schema: typeof TRAJECTORY_SCHEMA;
   project: TrajectoryProject;
@@ -147,6 +153,8 @@ export interface TrajectorySnapshot {
   details: Record<string, WorkDetail>;
   /** Screened commit subject info keyed by commit SHA. */
   gitrefs: Record<string, GitRef>;
+  /** Optional bounded recent screened commits (populated for git-only context without inventing work items). */
+  recentCommits?: RecentCommit[];
   /** IDs whose state could not be reconstructed as of `at`. */
   lost: string[];
   coverage: CoverageSummary;
