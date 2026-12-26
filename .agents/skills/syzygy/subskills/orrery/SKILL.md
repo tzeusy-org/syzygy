@@ -7,7 +7,7 @@ metadata:
     - tze
     - Claude Opus 5.6
   status: draft
-  last_reviewed: "2026-12-25"
+  last_reviewed: "2026-12-26"
 ---
 
 # Orrery
@@ -76,15 +76,15 @@ Present means present, not working.
 4. Each part: role, facts, dependencies, then the goals it realizes and the
    work that touches it.
 
-## Deterministic help
+## Provider
 
-If a Syzygy checkout has `apps/orrery-study/orrery-cli.mjs`, its
-`init <project> --out <new directory outside the project>` reads a Git project
-without a model. It writes a `snapshot.json` with files, line counts, imports,
-last-change ages and a mapping from files to declared capabilities. Add these
-up into parts, and match its capabilities to goals by declared name. Serving
-its live 3D map is a separate step that this site does not need. Without it,
-count with Git and ordinary commands.
+Check `surfaces.orrery` in [providers.json](../../references/providers.json)
+and follow the provider rules in
+[site-contract.md](../../references/site-contract.md#surface-providers). Run an
+`adapter` for the stages it covers, or a `helper` when available in the active
+checkout and project its snapshot into parts, measures, and goal links without
+starting any live server. If no provider is available, record it in `sources`
+and count directly with Git and ordinary commands.
 
 ## Still to define
 

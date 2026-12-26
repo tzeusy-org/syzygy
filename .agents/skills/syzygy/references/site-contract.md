@@ -59,6 +59,35 @@ written, because others read it while you work. An agent can answer from the dat
 | Page | all three specialists, in parallel | All links exist | The three pages |
 | Join | platform | All pages exist | Front page, checks, hand-over |
 
+## Surface providers
+
+This skill defines the interface; current reference implementations live in one
+pointer file, [`providers.json`](providers.json). Each surface looks up its
+entry under `surfaces.<name>` before starting work, so implementations can move
+or graduate to deterministic adapters without editing the subskills.
+
+| `mode` | Meaning | What the surface does |
+|---|---|---|
+| `adapter` | Emits contract-valid files directly for the stages listed in `stages` | Run it for those stages; handle any remaining stages under this contract |
+| `helper` | Produces structured source data (`produces`) that does not yet match this contract | Run it when available and project its output into the surface's contract files |
+| `supplement` | Builds a separate artifact copied into `targetDir` and linked from the page | Never use it to supply the surface's own entities; obey `optIn` |
+| `reference` | Prepared-example study or layout model only | Do not run it as a generator for an arbitrary project |
+| `none` | No implementation wired yet | Follow the surface's subskill directly |
+
+Provider rules:
+
+- **Opt-in gates hold.** If `optIn` is `true`, offer the provider and run it
+  only if the user agrees.
+- **Fail closed on availability.** If `entry` is absent in the active Syzygy
+  checkout (for example, still on another `branch`) or its `prerequisites` do
+  not hold, record it in `sources` with `status: "absent"` or `"not-attempted"`
+  and a `reason`, then complete the stage under this contract directly.
+- **No bypass of `Check`.** Output written by an `adapter` or derived from a
+  `helper` obeys every rule in this contract and goes through the same checks.
+- **Living pointer.** When a run discovers a provider has moved, landed on
+  `main`, or broken, note the drift and update `providers.json` (with
+  `observedAt` and `evidence`), not the subskills.
+
 ## Capture
 
 ```json

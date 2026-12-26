@@ -203,8 +203,12 @@ The [`syzygy` skill](.agents/skills/syzygy/SKILL.md) guides an agent session
 through one local website for an existing repository or folder. Its three
 cross-linked pages are Polaris (the north star), Trajectory (the work in
 progress) and Orrery (the current state). It is separate from the POC and
-defines the interface first. Most facts are still gathered by the agent
-rather than by a program.
+defines the interface first: platform capture, cross-surface joining, and the
+seven contract checks run through the deterministic CLI
+(`node apps/syzygy/dist/main.js site launch|join|check|providers`, configured
+by [`references/providers.json`](.agents/skills/syzygy/references/providers.json)),
+while the three surface extractors still default to agent-run adapters until
+their deterministic providers land.
 
 In this checkout, type `/syzygy <project path>` in Claude Code, or ask Codex to
 use the `syzygy` skill. To use it from any project, link it once:

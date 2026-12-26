@@ -487,12 +487,17 @@ describe('the command and the daemon share a binary, not a code path', () => {
     expect(reachable.filter((module) => module.startsWith(`${COMMAND}/`) || module.startsWith(`${CORE}/`) || module === DISPATCHER)).toEqual([]);
   });
 
-  it('the dispatcher imports neither statically, and loads exactly the two entries by literal name', () => {
+  it('the dispatcher imports none statically, and loads only the literal subcommand entries', () => {
     const references = referencesOf(DISPATCHER, readModule(DISPATCHER));
     expect(references).toEqual([
       { specifier: './explain/main.js', form: 'dynamic' },
+      { specifier: './site/main.js', form: 'dynamic' },
       { specifier: './daemon.js', form: 'dynamic' },
     ]);
-    expect(references.map((reference) => resolve(DISPATCHER, reference.specifier))).toEqual([COMMAND_ENTRY, DAEMON_ENTRY]);
+    expect(references.map((reference) => resolve(DISPATCHER, reference.specifier))).toEqual([
+      COMMAND_ENTRY,
+      'apps/syzygy/src/site/main.ts',
+      DAEMON_ENTRY,
+    ]);
   });
 });

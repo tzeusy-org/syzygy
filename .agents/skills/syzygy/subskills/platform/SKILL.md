@@ -7,7 +7,7 @@ metadata:
     - tze
     - Claude Opus 5.6
   status: draft
-  last_reviewed: "2026-12-25"
+  last_reviewed: "2026-12-26"
 ---
 
 # Platform
@@ -49,7 +49,8 @@ in order yourself, loading each specialist's subskill when its turn comes.
 
 Brief each with:
 
-- the absolute paths of its subskill and the site contract, to read in full;
+- the absolute paths of its subskill, the site contract, and
+  `references/providers.json`, to read in full;
 - the project path, the pinned revision and the output directory;
 - the stage to do, and to stop after it;
 - anything the user asked to emphasize;
@@ -115,8 +116,15 @@ two pages as "Not generated". Links and gaps that depend on them are Unknown.
 Give the path of `index.html`, the three headlines, the front page's gap, and
 what could not be read. Say which checks ran and which did not.
 
+## Provider
+
+Check `surfaces.platform` in [providers.json](../../references/providers.json)
+and follow the provider rules in
+[site-contract.md](../../references/site-contract.md#surface-providers). Run an
+`adapter` for any `launch`, `join`, or `check` stages it covers; otherwise run
+those steps directly.
+
 ## Still to define
 
-- A shared program that builds the shell and front page and runs the checks.
 - One visual system for the four pages.
 - How two captures of the same project are compared.

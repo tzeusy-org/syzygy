@@ -7,7 +7,7 @@ metadata:
     - tze
     - Claude Opus 5.6
   status: draft
-  last_reviewed: "2026-12-25"
+  last_reviewed: "2026-12-26"
 ---
 
 # Trajectory
@@ -92,14 +92,18 @@ forecast a date or invent a priority.
 4. What changed recently, and whether anything shows that it met its goal.
 5. Work that serves no recorded goal.
 
-## Deterministic help
+## Provider
 
-No Syzygy program turns an arbitrary project into this record yet. The atlas in
-a Syzygy checkout's `apps/trajectory-study/` is a study over prepared examples.
-Use it as a model for the page, not as a generator. Read trackers with their
-own command-line tools and structured output. Their defaults hide items, so
-raise the limit and include closed ones, then compare the number of rows with
-the tracker's own count. For example:
+Check `surfaces.trajectory` in [providers.json](../../references/providers.json)
+and follow the provider rules in
+[site-contract.md](../../references/site-contract.md#surface-providers). Run an
+`adapter` or `helper` for the stages it covers; treat a `reference` entry as a
+layout and vocabulary model only, not a generator for an arbitrary project.
+
+When reading trackers directly, use their own read-only command-line tools with
+structured output. Their defaults hide items, so raise the limit and include
+closed ones, then compare the number of rows with the tracker's own count. For
+example:
 
 ```bash
 gh issue list --state all --limit 5000 --json number,title,state,labels,createdAt,updatedAt,closedAt

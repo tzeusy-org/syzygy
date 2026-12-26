@@ -7,7 +7,7 @@ metadata:
     - tze
     - Claude Opus 5.6
   status: draft
-  last_reviewed: "2026-12-25"
+  last_reviewed: "2026-12-26"
 ---
 
 # Polaris
@@ -74,13 +74,15 @@ surfaces, and the links carry it.
 Write an argument a person can follow from top to bottom, with exact wording
 one step away.
 
-## Deterministic help
+## Provider
 
-A Syzygy checkout can also explain how the code works, as a separate site with
-checked citations: `node apps/syzygy/dist/main.js explain --help`. It needs a
-Git clone, `npm ci && npm run build` in that checkout first, and a model budget, so offer it and run it only if the user
-agrees. Copy the published site unchanged into `polaris/explanation/` and link
-to it. It supplements this page and does not supply goals.
+Check `surfaces.polaris` in [providers.json](../../references/providers.json)
+and follow the provider rules in
+[site-contract.md](../../references/site-contract.md#surface-providers). Run an
+`adapter` for the stages it covers. If the entry is an `optIn` `supplement`,
+offer it and run it only if the user agrees, copying its output unchanged into
+its `targetDir` and linking to it — a supplement never supplies `polaris.json`
+goals. Otherwise author `polaris.json` and `polaris/index.html` directly.
 
 ## Still to define
 

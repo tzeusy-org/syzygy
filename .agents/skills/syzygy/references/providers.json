@@ -1,0 +1,86 @@
+{
+  "contract": 1,
+  "updatedAt": "2026-12-26",
+  "maintenance": "Update only this file when a surface implementation lands, moves branches, gains adapter stages, or retires. Record observedAt and evidence (branch/commit or bead) on the changed surface. Leave SKILL.md and subskills untouched unless references/site-contract.md changes.",
+  "surfaces": {
+    "platform": {
+      "mode": "adapter",
+      "stages": [
+        "launch",
+        "join",
+        "check"
+      ],
+      "branch": "main",
+      "entry": "apps/syzygy/dist/main.js",
+      "source": "apps/syzygy/src/site/main.ts",
+      "command": "node apps/syzygy/dist/main.js site <launch|join|check> --help",
+      "optIn": false,
+      "prerequisites": [
+        "npm ci && npm run build in the Syzygy checkout"
+      ],
+      "observedAt": "2026-12-26",
+      "evidence": "syzygy-pz4k",
+      "trackingBead": "syzygy-pz4k",
+      "notes": "Implements launch (Git/folder pinning, capture.json, shared assets/style.css and assets/shell.html), join (index.html with front headline, four contract gaps, source coverage, and disclosure), check (all seven contract checks), and providers inspection."
+    },
+    "polaris": {
+      "mode": "supplement",
+      "stages": [],
+      "branch": "main",
+      "entry": "apps/syzygy/dist/main.js",
+      "source": "apps/syzygy/src/explain/main.ts",
+      "package": "packages/polaris-explanation",
+      "command": "node apps/syzygy/dist/main.js explain --help",
+      "targetDir": "polaris/explanation/",
+      "optIn": true,
+      "prerequisites": [
+        "Git clone of the target project",
+        "npm ci && npm run build in the Syzygy checkout",
+        "Model budget and explicit user agreement"
+      ],
+      "observedAt": "2026-12-26",
+      "evidence": "origin/main@63b30b1e9",
+      "trackingBead": "syzygy-md2e",
+      "notes": "Explains how code works as a separate checked-citation site copied unchanged into polaris/explanation/ and linked from polaris/index.html. Supplements Polaris and does not supply polaris.json goals."
+    },
+    "orrery": {
+      "mode": "helper",
+      "stages": [],
+      "helperFor": [
+        "record"
+      ],
+      "branch": "Tzeusy/orrery",
+      "entry": "apps/orrery-study/orrery-cli.mjs",
+      "package": "packages/orrery-core",
+      "command": "node apps/orrery-study/orrery-cli.mjs init <project> --out <new-dir-outside-project>",
+      "produces": "snapshot.json",
+      "optIn": false,
+      "prerequisites": [
+        "Git repository",
+        "Syzygy checkout containing apps/orrery-study/orrery-cli.mjs (not yet on main)"
+      ],
+      "observedAt": "2026-12-26",
+      "evidence": "Tzeusy/orrery@38f936806; absent on origin/main@63b30b1e9",
+      "trackingBead": "syzygy-5zi2",
+      "notes": "Reads a Git project without a model and writes snapshot.json with files, line counts, imports, last-change dates, and declared-capability mappings. Project those facts into orrery.json parts and goal links; do not start its live 3D server."
+    },
+    "trajectory": {
+      "mode": "reference",
+      "stages": [],
+      "referenceFor": [
+        "page",
+        "record"
+      ],
+      "branch": "main",
+      "entry": "apps/trajectory-study/v02/build.mjs",
+      "docs": "apps/trajectory-study/v02/README.md",
+      "command": null,
+      "optIn": false,
+      "prerequisites": [],
+      "observedAt": "2026-12-26",
+      "evidence": "origin/main@63b30b1e9",
+      "trackingBead": "syzygy-7yod",
+      "notes": "Prepared-example RDF atlas study (profile 0.2), not a generator for arbitrary projects. Use its layout and vocabulary as a reference; read live trackers directly with their read-only CLIs."
+    }
+  }
+}

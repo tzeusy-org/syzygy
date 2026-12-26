@@ -750,8 +750,8 @@ function namespaceHome(environment: Record<string, string>): { readonly home: st
   return { home: path.resolve(home) };
 }
 
-/** How long a check or the version question may take before it is ended. */
-const CHECK_MILLISECONDS = 30_000;
+/** How long a check or the version question may take before it is ended (120 s hang limit per A-532). */
+const CHECK_MILLISECONDS = 120_000;
 
 interface Finished {
   readonly code: number | null;

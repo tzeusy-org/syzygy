@@ -13,7 +13,7 @@ metadata:
     - tze
     - Claude Opus 5.6
   status: draft
-  last_reviewed: "2026-12-25"
+  last_reviewed: "2026-12-26"
 ---
 
 # Syzygy
@@ -62,10 +62,13 @@ complete brief for a subagent that works on one domain and nothing else.
 - **Launching a site, or one page of it:** load platform only. It hands each
   specialist its own subskill. Do not read the specialists' files yourself
   when subagents will.
-- **Sent here as a specialist:** load your one subskill and the
-  [site contract](references/site-contract.md), and nothing else here.
+- **Sent here as a specialist:** load your one subskill, the
+  [site contract](references/site-contract.md), and your surface's entry in
+  [providers.json](references/providers.json), and nothing else here.
 - **A question that needs no site:** answer it directly.
 
 The [site contract](references/site-contract.md) is the interface between all
 four: files and their owners, identities, labels, links and the rules everyone
-follows.
+follows. Current reference implementations for each surface live in
+[providers.json](references/providers.json); update that pointer rather than
+the subskills when an implementation moves or adds adapter stages.

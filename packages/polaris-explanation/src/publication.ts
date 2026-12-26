@@ -255,6 +255,8 @@ export const SHELL_CSS = [
   // paints above them (#1205 recheck B1b). An authored position, z-index, opacity, transform or filter is refused, so nothing
   // authored competes.
   `[${SHELL_ATTRIBUTE}] { position: relative !important; z-index: 1 !important; }`,
+  // Keep 6px inside route/evidence-routes blocks so a later sibling shell block's opaque background never covers the bottom focus ring of the last link (Noto Sans 22px glyph box inside 24px line box).
+  `[${SHELL_ATTRIBUTE}="route"], [${SHELL_ATTRIBUTE}="evidence-routes"] { padding-bottom: 6px !important; }`,
   `[${SHELL_ATTRIBUTE}="failed-check"] { border-left: 4px solid #b3261e !important; padding-left: 0.5rem !important; }`,
   '',
 ].join('\n');
