@@ -405,6 +405,7 @@ class OrreryStudyApp {
         }
       }
     }
+    this.seedRepoAwareDrafts();
     this.headHomeBaseline = captureLayoutBaseline(
       projectCity(this.headSnapshot, { viewId: "home-capability", includeDocs: true, includeVaults: true, includeTests: false })
     );
@@ -421,12 +422,15 @@ class OrreryStudyApp {
     }
     window.__ORRERY_DEBUG__ = {
       getState: () => {
-        const samplePaths = [
-          "core/engine/src/commit.rs",
-          "core/engine/src/engine.rs",
-          "core/engine/src/load.rs",
-          "core/projection/src/projection.rs"
-        ];
+        const samplePaths =
+          this.snapshot?.projectId === "ontological"
+            ? [
+                "core/engine/src/commit.rs",
+                "core/engine/src/engine.rs",
+                "core/engine/src/load.rs",
+                "core/projection/src/projection.rs"
+              ]
+            : this.projection.buildings.slice(0, 4).map((x) => x.path);
         const sampleCoords = {};
         for (const p of samplePaths) {
           const b = this.projection.buildings.find((x) => x.path === p);
@@ -3455,6 +3459,7 @@ class OrreryStudyApp {
     const diffSectionHtml = this.timelapseOpen && this.timelapseDiff
       ? `<section class="parity-section" aria-label="Historical A to B Diff and External Forge Provenance">
           <h4>Historical A \u2192 B Visual Diff &amp; Provenance (RFC9-57 / RFC9-46)</h4>
+          ${this.timelapse?.declaredCommitRange && this.timelapse.declaredCommitRange.omittedOlderCommits > 0 ? `<p class="muted" id="table-declared-range"><strong>Declared history scope (RFC9-49 / RFC9-57):</strong> commits #${this.timelapse.frames[0]?.commitNumber ?? 1}..#${this.timelapse.frames[this.timelapse.frames.length - 1]?.commitNumber ?? this.timelapse.totalCommits} of ${this.timelapse.declaredCommitRange.totalAvailableCommits} (${this.timelapse.declaredCommitRange.omittedOlderCommits} older commits omitted; zero silent downsampling).</p>` : ""}
           ${this.timelapseDiff.provenanceTarget ? `<p class="muted">
             Commit <strong>#${this.timelapseDiff.provenanceTarget.commitNumber}</strong>
             (<span class="mono">${esc(this.timelapseDiff.provenanceTarget.shortSha)}</span> · ${esc(this.timelapseDiff.provenanceTarget.day)}) ·
@@ -3524,6 +3529,7 @@ class OrreryStudyApp {
         <button type="button" class="btn" id="btn-back-3d">Switch to 3D (T)</button>
       </div>
       ${personalHighlightBannerHtml}
+      ${!this.timelapseOpen && this.timelapse?.declaredCommitRange && this.timelapse.declaredCommitRange.omittedOlderCommits > 0 ? `<div class="muted" id="table-declared-range" style="font-size:11.5px;padding:4px 0;"><strong>Declared history scope (RFC9-49 / RFC9-57):</strong> commits #${this.timelapse.frames[0]?.commitNumber ?? 1}..#${this.timelapse.frames[this.timelapse.frames.length - 1]?.commitNumber ?? this.timelapse.totalCommits} of ${this.timelapse.declaredCommitRange.totalAvailableCommits} (${this.timelapse.declaredCommitRange.omittedOlderCommits} older commits omitted; zero silent downsampling).</div>` : ""}
       <table class="data-table">
         <thead>
           <tr>
@@ -3922,9 +3928,85 @@ class OrreryStudyApp {
       this.renderAll();
     }
   }
+  seedRepoAwareDrafts() {
+    if (!this.headSnapshot || this.headSnapshot.projectId === "ontological") return;
+    const codeFiles = (this.headSnapshot.files || [])
+      .filter((f) => f.resourceKind === "code" && typeof f.path === "string" && f.path.length > 0)
+      .slice(0, 3);
+    if (codeFiles.length === 0) {
+      this.composerDraft = "1. src/main.ts:1 # Entry module\n2. src/worker.ts:1 # Downstream call (Inferred hop)";
+      this.proposalComposerDraft = JSON.stringify(
+        {
+          title: `Estimated: ${this.headSnapshot.projectName || this.headSnapshot.projectId} Change`,
+          workState: "proposed",
+          exclusivityGroup: "candidate-a",
+          author: "interactive-estimator",
+          items: [
+            {
+              kind: "new-file",
+              path: "src/proposed_module.ts",
+              estimatedLines: 120,
+              confidence: "medium",
+              rationale: "Proposed helper module (Inferred estimate)."
+            }
+          ]
+        },
+        null,
+        2
+      );
+      return;
+    }
+    const f0 = codeFiles[0];
+    const f1 = codeFiles[1] || f0;
+    const line0 = Math.min(Math.max(1, Math.floor((f0.lineCount || 20) / 4)), f0.lineCount || 1);
+    const line1 = Math.min(Math.max(1, Math.floor((f1.lineCount || 20) / 3)), f1.lineCount || 1);
+    this.composerDraft = [
+      `1. ${f0.path}:${line0} # Entry module`,
+      ...(f1.path !== f0.path ? [`2. ${f1.path}:${line1} # Downstream call (Inferred hop)`] : [])
+    ].join("\n");
+    const dir = f0.path.includes("/") ? f0.path.slice(0, f0.path.lastIndexOf("/")) : "src";
+    const base = f0.path.includes("/") ? f0.path.slice(f0.path.lastIndexOf("/") + 1) : f0.path;
+    const dotIdx = base.lastIndexOf(".");
+    const ext = dotIdx > 0 ? base.slice(dotIdx) : ".ts";
+    this.proposalComposerDraft = JSON.stringify(
+      {
+        title: `Estimated: ${this.headSnapshot.projectName || this.headSnapshot.projectId} Change`,
+        workState: "proposed",
+        exclusivityGroup: "candidate-a",
+        author: "interactive-estimator",
+        items: [
+          {
+            kind: "new-file",
+            path: `${dir}/proposed_module${ext}`,
+            nearPath: f0.path,
+            estimatedLines: 180,
+            confidence: "medium",
+            rationale: "Proposed helper module (Inferred estimate).",
+            estimatedImports: [f0.path]
+          },
+          {
+            kind: "modify-file",
+            path: f0.path,
+            estimatedDeltaLines: 45,
+            confidence: "high",
+            rationale: "Wire new helper entry point."
+          }
+        ]
+      },
+      null,
+      2
+    );
+  }
   loadSamplePr() {
     if (this.mode === "live" && this.prs.some((p) => p.id === "sample-pr-42")) {
       void this.activatePrById("sample-pr-42");
+      return;
+    }
+    if (this.snapshot?.projectId !== "ontological") {
+      this.drawerOpen = true;
+      this.drawerTab = "pr";
+      this.showToast("Enter base/head Git refs or submit a PR via `orrery pr` / MCP for this repository.");
+      this.renderAll();
       return;
     }
     const sampleInput = buildSampleOntologicalPrDiff(this.snapshot);
@@ -4256,7 +4338,7 @@ class OrreryStudyApp {
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn-primary" id="btn-pr-load-git" ${this.mode !== "live" ? "disabled" : ""}>Render Git PR Diff</button>
-          <button type="button" class="btn" id="btn-pr-load-sample">Load Sample PR #42</button>
+          ${this.snapshot?.projectId === "ontological" ? `<button type="button" class="btn" id="btn-pr-load-sample">Load Sample PR #42</button>` : ""}
         </div>
         ${!this.hasTargetRepo && this.mode === "live" ? `<div class="muted" style="font-size:11px;margin-top:5px;">Tip: Start via <code>orrery serve &lt;instanceDir&gt;</code> to bind a local Git repo, or push PRs via MCP <code>orrery_render_pr</code>.</div>` : ""}
       </div>
@@ -4598,9 +4680,12 @@ class OrreryStudyApp {
       `;
     }
     const origin = this.mode === "live" ? `${window.location.origin}${this.basePath}` : "http://127.0.0.1:4173";
+    const sampleCodeFiles = (this.snapshot?.files || []).filter((f) => f.resourceKind === "code").slice(0, 2);
+    const exA = sampleCodeFiles[0]?.path || "src/main.ts";
+    const exB = sampleCodeFiles[1]?.path || exA;
     const curlExample = `curl -s -X POST "${origin}/api/stories/shorthand?title=Agent+Trace" \\
   -H "Content-Type: text/plain" \\
-  --data-binary $'core/engine/src/engine.rs:584 # Engine::commit\\ncore/engine/src/commit.rs:328 # Inner::attempt_inner'`;
+  --data-binary $'${exA}:1 # Entry point\\n${exB}:1 # Next step'`;
     const traceButtonsHtml = this.traces.map((tr) => {
       const isAct = this.activeTrace?.id === tr.id;
       return `<button type="button" class="btn btn-wrap ${isAct ? "btn-primary" : ""}" style="width:100%;" data-trace-id="${esc(tr.id)}">
@@ -4608,6 +4693,10 @@ class OrreryStudyApp {
         <div style="font-size:10px;opacity:0.85;margin-top:2px;">${tr.syntheticSample ? "Synthetic sample \xB7 " : ""}${tr.spanCount} spans \xB7 ${tr.totalDurationMs}ms (${tr.mappedObservedCount} Obs / ${tr.mappedInferredCount} Inf / ${tr.externalUnmappedCount} Ext)</div>
       </button>`;
     }).join("");
+    const emptyTraceHtml =
+      this.snapshot?.projectId === "ontological"
+        ? `<button type="button" class="btn" id="btn-load-sample-trace">\u25B6 Load Sample OTLP Trace (Synthetic Demo)</button>`
+        : `<div style="font-size:11px;color:var(--muted);">No traces loaded yet — paste OTLP JSON or fetch a Tempo traceId below.</div>`;
     const tracesSectionHtml = `
       <div class="section-card">
         <h3>
@@ -4618,7 +4707,7 @@ class OrreryStudyApp {
           Translates OTLP JSON span hierarchies into a floating flamegraph + 3D runtime replay (<code>code.filepath:lineno</code> = Observed, symbol match = Inferred, external/DB = flamegraph-only; SEC-5 screened).
         </div>
         <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;">
-          ${traceButtonsHtml || `<button type="button" class="btn" id="btn-load-sample-trace">\u25B6 Load Sample OTLP Trace (Synthetic Demo)</button>`}
+          ${traceButtonsHtml || emptyTraceHtml}
         </div>
         <details>
           <summary style="cursor:pointer;font-size:11.5px;font-weight:600;color:var(--accent);">Import OTLP JSON or Pull from Tempo</summary>
@@ -4639,11 +4728,15 @@ class OrreryStudyApp {
         </details>
       </div>
     `;
+    const projectStoriesTitle =
+      this.snapshot?.projectId === "ontological"
+        ? "Verified Ontological Stories"
+        : `${this.snapshot?.projectName || this.snapshot?.projectId || "Project"} Stories`;
     this.drawerBodyEl.innerHTML = `
       ${tracesSectionHtml}
       <div class="section-card">
-        <h3>Verified Ontological Stories</h3>
-        <div style="display:flex;flex-direction:column;gap:5px;">${presetButtons}</div>
+        <h3>${esc(projectStoriesTitle)}</h3>
+        <div style="display:flex;flex-direction:column;gap:5px;">${presetButtons || `<div style="font-size:11px;color:var(--muted);">No stories submitted yet — emit a <code>file:line_number</code> chain below or via MCP <code>orrery_render_story</code>.</div>`}</div>
       </div>
       ${activeStoryHtml}
       <div class="section-card">
@@ -5185,6 +5278,10 @@ class OrreryStudyApp {
     const eraBadgeHtml = activeMilestone
       ? `<span class="badge badge-observed" id="tl-era-badge" title="${esc(activeMilestone.detail)}">Milestone: ${esc(activeMilestone.label)}</span>`
       : "";
+    const dRange = this.timelapse.declaredCommitRange;
+    const narrowedRangeBadgeHtml = dRange && dRange.omittedOlderCommits > 0
+      ? `<span class="badge badge-neutral" id="tl-narrowed-badge" title="Declared RFC9-49 commit-range narrowing: ${dRange.capturedCommits} of ${dRange.totalAvailableCommits} branch commits captured (${dRange.omittedOlderCommits} older commits omitted; zero silent downsampling)">Range: #${frames[0].commitNumber}..#${frames[frames.length - 1].commitNumber} of ${dRange.totalAvailableCommits} (${dRange.omittedOlderCommits} older omitted)</span>`
+      : "";
     const metaEl = this.timelapseBarEl.querySelector("#tl-meta");
     if (metaEl) {
       metaEl.innerHTML = `
@@ -5192,6 +5289,7 @@ class OrreryStudyApp {
         <span class="mono">#${barProv.commitNumber}/${this.timelapse.totalCommits}</span>
         ${shaHtml}
         ${eraBadgeHtml}
+        ${narrowedRangeBadgeHtml}
         <span style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);" title="${esc(barProv.subject || "")}">${esc(barProv.subject || "")}</span>
         <span style="color:var(--muted);">${frame.codeFilesCount} code · ${(frame.codeLoc ?? 0).toLocaleString()} LOC · ${specCount} specs</span>
         ${statusBadge}

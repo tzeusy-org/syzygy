@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Read-only, zero-execution Git snapshot observer for Orrery Study (SEC-3, SEC-4, SEC-5, VIS-7).
+ * Read-only, zero-execution Git snapshot observer for Orrery (SEC-3, SEC-4, SEC-5, VIS-2, VIS-7).
  *
  * Uses isolated Git commands (`ls-tree -r -z -l`, `cat-file --batch`,
- * `git log -m --first-parent --no-renames -z --numstat`) so the target repository
+ * `git log -m --first-parent --no-renames -z --name-only`) so the target repository
  * is NEVER mutated, hooks/config NEVER execute, and metrics are strictly pinned
  * to `evaluation.asOfInstant` (never wall-clock Date.now()).
  */
@@ -14,14 +14,27 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  buildObserverImportIndex,
   classifyObservedFileRole,
   deriveObservedCrateOrGroup,
   detectUnclassifiableContent,
+  extractGoImportPaths,
+  extractPythonImportSpecs,
+  extractRustImportSpecs,
+  extractTsImportSpecifiers,
   hasSecretContent as coreHasSecretContent,
   isIgnoredObserverPath,
   isSecretExcludedPath,
+  isTestLinkageObservedLanguage,
   languageForObservedPath,
+  parseGoModModulePath,
+  parsePackageJsonDecl,
   parseRustSourceLocation,
+  parseTsConfigAliases,
+  resolveGoImports,
+  resolvePythonImports,
+  resolveRustImports,
+  resolveTsImports,
   screenTextFailClosed,
   vaultGroupForObservedPath,
 } from '../../packages/orrery-core/dist/index.js';
@@ -62,6 +75,8 @@ const SANITIZED_ENV = {
   GIT_TERMINAL_PROMPT: '0',
 };
 
+const MANIFEST_PATH_RE = /(?:^|\/)(?:Cargo\.toml|go\.mod|package\.json|tsconfig(?:\.[^/]+)?\.json)$/u;
+
 function safeDirectoryArgs(repo) {
   const trimmed = String(repo || '').trim();
   if (!trimmed || trimmed === '*') return [];
@@ -86,7 +101,7 @@ function gitBuf(repo, args, input) {
   return execFileSync('git', [...ISOLATED_GIT_ARGS, ...safeDirectoryArgs(repo), '-C', repo, ...args], {
     env: SANITIZED_ENV,
     input,
-    maxBuffer: 128 * 1024 * 1024,
+    maxBuffer: 256 * 1024 * 1024,
   });
 }
 
@@ -107,12 +122,16 @@ function hasSecretContent(text) {
   return detectUnclassifiableContent(text).unclassifiable || coreHasSecretContent(text);
 }
 
+function isManifestPath(path) {
+  return !isIgnoredObserverPath(path) && vaultGroupForObservedPath(path) === null && MANIFEST_PATH_RE.test(path);
+}
+
 function needsBlobRead(path) {
   if (isSecretPath(path)) return false;
   if (path === '.syzygy/map/file-identities.json' || path === 'openspec/unbuilt') return true;
   if (isIgnoredObserverPath(path)) return false;
   if (vaultGroupForObservedPath(path) !== null) return false;
-  return classifyObservedFileRole(path) !== null || /(?:^|\/)Cargo\.toml$/u.test(path);
+  return classifyObservedFileRole(path) !== null || MANIFEST_PATH_RE.test(path);
 }
 
 function parseLsTree(repo, rev) {
@@ -140,11 +159,17 @@ function parseLsTree(repo, rev) {
   return entries;
 }
 
-function readBlobsBatch(repo, entries, chunkSize = 2000) {
+const MAX_CAT_FILE_BATCH_BYTES = 48 * 1024 * 1024;
+const MAX_SINGLE_BLOB_BYTES = 32 * 1024 * 1024;
+
+function readBlobsBatch(repo, entries, maxEntriesPerChunk = 1500) {
   if (entries.length === 0) return new Map();
   const map = new Map();
-  for (let start = 0; start < entries.length; start += chunkSize) {
-    const chunk = entries.slice(start, start + chunkSize);
+  let chunk = [];
+  let chunkBytes = 0;
+
+  const flushChunk = () => {
+    if (chunk.length === 0) return;
     const input = chunk.map((e) => e.oid).join('\n') + '\n';
     const out = gitBuf(repo, ['cat-file', '--batch'], input);
     let offset = 0;
@@ -160,13 +185,30 @@ function readBlobsBatch(repo, entries, chunkSize = 2000) {
       offset += size + 1; // trailing newline
       map.set(entry.path, body);
     }
+    chunk = [];
+    chunkBytes = 0;
+  };
+
+  for (const entry of entries) {
+    const est = Math.max(0, entry.size || 0) + 96;
+    if (entry.size > MAX_SINGLE_BLOB_BYTES) {
+      // Fail closed on giant >32 MiB blobs without blowing maxBuffer (treated as unclassifiable/excluded).
+      continue;
+    }
+    if (chunk.length > 0 && (chunk.length >= maxEntriesPerChunk || chunkBytes + est > MAX_CAT_FILE_BATCH_BYTES)) {
+      flushChunk();
+    }
+    chunk.push(entry);
+    chunkBytes += est;
   }
+  flushChunk();
   return map;
 }
 
 function parseGitHistoryNoRenames(repo, rev) {
-  // V1 verified: `--no-renames` prevents 132/1,098 files from falsely reporting 0 commits.
-  const buf = gitBuf(repo, ['log', '-m', '--first-parent', '--no-renames', '-z', '--numstat', '--format=%x1e%ct%x00', rev]);
+  // Fast tree-only `--name-only` pass (10-50x faster than `--numstat` with bit-identical commit counts & epochs;
+  // `--no-renames` prevents files from falsely reporting 0 commits).
+  const buf = gitBuf(repo, ['log', '-m', '--first-parent', '--no-renames', '-z', '--name-only', '--format=%x1e%ct%x00', rev]);
   const text = buf.toString('utf8');
   const stats = new Map(); // path -> { commits, lastEpoch }
   const chunks = text.split('\x1e');
@@ -177,14 +219,8 @@ function parseGitHistoryNoRenames(repo, rev) {
     if (!Number.isFinite(epoch)) continue;
     const seenInCommit = new Set();
     for (let i = 1; i < tokens.length; i += 1) {
-      const tok = tokens[i];
-      if (!tok) continue;
-      // Numstat line: "<added>\t<deleted>\t<path>" (leading \n possible on first entry)
-      const cleaned = tok.replace(/^\r?\n+/u, '');
-      const m = /^(\d+|-)\t(\d+|-)\t(.+)$/u.exec(cleaned);
-      if (!m) continue;
-      const filePath = m[3];
-      if (seenInCommit.has(filePath)) continue;
+      const filePath = tokens[i].replace(/^\r?\n+/u, '');
+      if (!filePath || seenInCommit.has(filePath)) continue;
       seenInCommit.add(filePath);
       const cur = stats.get(filePath);
       if (cur === undefined) {
@@ -201,179 +237,20 @@ function parseGitHistoryNoRenames(repo, rev) {
 function countLines(text) {
   if (!text) return 0;
   const lines = text.split(/\r?\n/u);
-  // Match standard editor/wc line count (if trailing newline, drop last empty element).
   if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
   return lines.length;
 }
 
-function languageForPath(path) {
-  return languageForObservedPath(path);
-}
-
-function vaultGroupForPath(path) {
-  return vaultGroupForObservedPath(path);
-}
-
-function classifyRole(path) {
-  return classifyObservedFileRole(path);
-}
-
-function stripRustComments(src) {
-  // Strip line comments & block comments so commented-out `use` lines aren't counted.
-  return src
-    .replace(/\/\*[\s\S]*?\*\//gu, ' ')
-    .replace(/\/\/[^\n]*/gu, ' ');
-}
-
-function expandRustUseTree(prefix, body) {
-  // Expands simple nested `use a::{b, c::{d, e}, self}` into normalized module paths.
-  const results = [];
-  const trimmed = body.trim();
-  const braceStart = trimmed.indexOf('{');
-  if (braceStart === -1) {
-    const clean = trimmed.replace(/\s+as\s+[A-Za-z0-9_]+$/u, '').trim();
-    if (clean && clean !== '*') results.push(prefix ? `${prefix}::${clean}` : clean);
-    return results;
-  }
-  const head = trimmed.slice(0, braceStart).replace(/::\s*$/u, '').trim();
-  const fullPrefix = head ? (prefix ? `${prefix}::${head}` : head) : prefix;
-  const braceEnd = trimmed.lastIndexOf('}');
-  const inner = braceEnd > braceStart ? trimmed.slice(braceStart + 1, braceEnd) : trimmed.slice(braceStart + 1);
-  // Split top-level commas respecting nested braces.
-  const parts = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < inner.length; i += 1) {
-    const ch = inner[i];
-    if (ch === '{') depth += 1;
-    else if (ch === '}') depth -= 1;
-    else if (ch === ',' && depth === 0) {
-      parts.push(inner.slice(start, i));
-      start = i + 1;
-    }
-  }
-  parts.push(inner.slice(start));
-  for (const part of parts) {
-    const p = part.trim();
-    if (!p) continue;
-    if (p === 'self') {
-      if (fullPrefix) results.push(fullPrefix);
-    } else if (p.includes('{')) {
-      results.push(...expandRustUseTree(fullPrefix, p));
-    } else {
-      const clean = p.replace(/\s+as\s+[A-Za-z0-9_]+$/u, '').trim();
-      if (clean && clean !== '*') results.push(fullPrefix ? `${fullPrefix}::${clean}` : clean);
-    }
-  }
-  return results;
-}
-
-function extractRustImports(filePath, src, allPathSet, crateRootByName) {
-  const loc = parseRustSourceLocation(filePath);
-  if (!loc) return [];
-  const relInsideSrc = loc.relInsideSrc;
-  const crateSrcDir = loc.srcDir;
-  const curDir = filePath.includes('/') ? filePath.slice(0, filePath.lastIndexOf('/')) : '';
-  const cleaned = stripRustComments(src);
-  const targets = new Set();
-
-  const resolveModInDir = (baseDir, modName) => {
-    const direct = `${baseDir}/${modName}.rs`;
-    if (allPathSet.has(direct)) return direct;
-    const nested = `${baseDir}/${modName}/mod.rs`;
-    if (allPathSet.has(nested)) return nested;
+function decodeSafeUtf8(buf) {
+  if (!buf || buf.includes(0)) return null;
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch {
     return null;
-  };
-
-  // 1. `mod foo;` declarations
-  for (const modMatch of cleaned.matchAll(/\b(?:pub(?:\([^)]*\))?\s+)?mod\s+([a-zA-Z0-9_]+)\s*;/gu)) {
-    const modName = modMatch[1];
-    const hit = resolveModInDir(curDir, modName);
-    if (hit && hit !== filePath) targets.add(hit);
-    // Also check <stem>/<modName>.rs for non-mod.rs submodules
-    const stem = relInsideSrc.replace(/\.rs$/u, '');
-    if (stem !== 'lib' && stem !== 'main' && !stem.endsWith('/mod')) {
-      const subHit = resolveModInDir(`${crateSrcDir}/${stem}`, modName);
-      if (subHit && subHit !== filePath) targets.add(subHit);
-    }
   }
-
-  // 2. `use ...;` statements (including multi-line braces)
-  for (const useMatch of cleaned.matchAll(/\b(?:pub(?:\([^)]*\))?\s+)?use\s+([\s\S]*?);/gu)) {
-    const rawTree = useMatch[1].replace(/\s+/gu, ' ').trim();
-    const expanded = expandRustUseTree('', rawTree);
-    for (const item of expanded) {
-      const segs = item.split('::').filter(Boolean);
-      if (segs.length === 0) continue;
-      if (segs[0] === 'crate' && segs.length >= 2) {
-        const hit =
-          resolveModInDir(crateSrcDir, segs[1]) ||
-          (segs.length >= 3 ? resolveModInDir(`${crateSrcDir}/${segs[1]}`, segs[2]) : null);
-        if (hit && hit !== filePath) targets.add(hit);
-      } else if (segs[0] === 'super' && segs.length >= 2) {
-        const parentDir = curDir.includes('/') ? curDir.slice(0, curDir.lastIndexOf('/')) : curDir;
-        const hit =
-          resolveModInDir(parentDir, segs[1]) ||
-          resolveModInDir(curDir, segs[1]) ||
-          (allPathSet.has(`${parentDir}/lib.rs`) ? `${parentDir}/lib.rs` : null);
-        if (hit && hit !== filePath) targets.add(hit);
-      } else if (crateRootByName.has(segs[0])) {
-        const targetCrateDir = crateRootByName.get(segs[0]);
-        let hit = null;
-        if (segs.length >= 2) {
-          hit = resolveModInDir(targetCrateDir, segs[1]);
-        }
-        if (hit === null && allPathSet.has(`${targetCrateDir}/lib.rs`)) {
-          hit = `${targetCrateDir}/lib.rs`;
-        }
-        if (hit && hit !== filePath) targets.add(hit);
-      }
-    }
-  }
-
-  return [...targets].sort();
-}
-
-function extractTsRelativeSpecifiers(src) {
-  const cleaned = stripRustComments(src);
-  const specs = new Set();
-  for (const m of cleaned.matchAll(/\b(?:import|export)\s+(?:[^'"\n]*?\s+from\s+)?['"](\.[^'"]+)['"]/gu)) {
-    specs.add(m[1]);
-  }
-  return [...specs];
-}
-
-function resolveTsRelativeImports(filePath, specifiers, allPathSet) {
-  const baseDir = filePath.includes('/') ? filePath.slice(0, filePath.lastIndexOf('/')) : '';
-  const targets = new Set();
-  for (const spec of specifiers) {
-    const parts = (baseDir ? `${baseDir}/${spec}` : spec).split('/');
-    const norm = [];
-    for (const seg of parts) {
-      if (!seg || seg === '.') continue;
-      if (seg === '..') norm.pop();
-      else norm.push(seg);
-    }
-    const rel = norm.join('/');
-    const stripped = rel.replace(/\.(?:js|mjs|cjs|ts|tsx|jsx)$/u, '');
-    const candidates = [
-      rel,
-      `${stripped}.ts`,
-      `${stripped}.tsx`,
-      `${stripped}.js`,
-      `${stripped}.jsx`,
-      `${stripped}/index.ts`,
-      `${stripped}/index.tsx`,
-      `${stripped}/index.js`,
-    ];
-    for (const cand of candidates) {
-      if (cand !== filePath && allPathSet.has(cand)) {
-        targets.add(cand);
-        break;
-      }
-    }
-  }
-  return [...targets].sort();
+  if (hasSecretContent(text)) return null;
+  return text;
 }
 
 function main() {
@@ -390,45 +267,60 @@ function main() {
   );
   const history = parseGitHistoryNoRenames(TARGET_REPO, 'HEAD');
 
-  // Discover Cargo workspace crates under any Cargo.toml (core/*, crates/*, app/*, root).
+  // Discover Cargo crates, Go modules, workspace package.json entries, and tsconfig.json path aliases (SEC-5 screened).
   const crateRootByName = new Map();
+  const goModules = [];
+  const workspacePackages = [];
+  const tsPathAliases = [];
+
   for (const entry of treeEntries) {
-    if (isIgnoredObserverPath(entry.path) || !/(?:^|\/)Cargo\.toml$/u.test(entry.path)) continue;
-    const crateDir = entry.path === 'Cargo.toml' ? '' : entry.path.slice(0, -'/Cargo.toml'.length);
-    const dirSlug = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
-    const srcDir = crateDir ? `${crateDir}/src` : 'src';
-    const text = (blobMap.get(entry.path) ?? Buffer.alloc(0)).toString('utf8');
-    const nameMatch = /^\s*name\s*=\s*"([^"]+)"/mu.exec(text);
-    const crateName = (nameMatch ? nameMatch[1] : dirSlug).replaceAll('-', '_');
-    crateRootByName.set(crateName, srcDir);
-    if (dirSlug) crateRootByName.set(dirSlug.replaceAll('-', '_'), srcDir);
+    if (!isManifestPath(entry.path)) continue;
+    const text = decodeSafeUtf8(blobMap.get(entry.path));
+    if (text === null) continue;
+
+    if (/(?:^|\/)Cargo\.toml$/u.test(entry.path)) {
+      const crateDir = entry.path === 'Cargo.toml' ? '' : entry.path.slice(0, -'/Cargo.toml'.length);
+      const dirSlug = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
+      const srcDir = crateDir ? `${crateDir}/src` : 'src';
+      const nameMatch = /^\s*name\s*=\s*"([^"]+)"/mu.exec(text);
+      const crateName = (nameMatch ? nameMatch[1] : dirSlug).replaceAll('-', '_');
+      crateRootByName.set(crateName, srcDir);
+      if (dirSlug) crateRootByName.set(dirSlug.replaceAll('-', '_'), srcDir);
+    } else if (/(?:^|\/)go\.mod$/u.test(entry.path)) {
+      const modPath = parseGoModModulePath(text);
+      if (modPath) {
+        const rootDir = entry.path === 'go.mod' ? '' : entry.path.slice(0, -'/go.mod'.length);
+        goModules.push({ modulePath: modPath, rootDir });
+      }
+    } else if (/(?:^|\/)package\.json$/u.test(entry.path)) {
+      const decl = parsePackageJsonDecl(entry.path, text);
+      if (decl && decl.dir) workspacePackages.push(decl);
+    } else if (/(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/u.test(entry.path)) {
+      tsPathAliases.push(...parseTsConfigAliases(entry.path, text));
+    }
   }
 
   // Optional refactor-stable adapter identity map (`.syzygy/map/file-identities.json`) so path renames preserve file.id (RFC9-17).
-  // SEC-5: fail closed on NUL/binary bytes, secret content, secret paths, or duplicate IDs across paths.
   const stableIdByPath = new Map();
-  const idMapBuf = blobMap.get('.syzygy/map/file-identities.json');
-  if (idMapBuf && !idMapBuf.includes(0)) {
-    const rawIdText = idMapBuf.toString('utf8');
-    if (!hasSecretContent(rawIdText)) {
-      try {
-        const parsed = JSON.parse(rawIdText);
-        const entries = parsed && typeof parsed === 'object' ? (parsed.byPath ?? parsed) : null;
-        if (entries && typeof entries === 'object') {
-          const seenIds = new Set();
-          const candidatePairs = Object.entries(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-          for (const [p, fid] of candidatePairs) {
-            if (typeof p !== 'string' || typeof fid !== 'string') continue;
-            const trimmedId = fid.trim();
-            if (!trimmedId || isSecretPath(p) || hasSecretContent(p) || hasSecretContent(trimmedId)) continue;
-            if (seenIds.has(trimmedId)) continue;
-            seenIds.add(trimmedId);
-            stableIdByPath.set(p, trimmedId);
-          }
+  const idMapText = decodeSafeUtf8(blobMap.get('.syzygy/map/file-identities.json'));
+  if (idMapText !== null) {
+    try {
+      const parsed = JSON.parse(idMapText);
+      const entries = parsed && typeof parsed === 'object' ? (parsed.byPath ?? parsed) : null;
+      if (entries && typeof entries === 'object') {
+        const seenIds = new Set();
+        const candidatePairs = Object.entries(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+        for (const [p, fid] of candidatePairs) {
+          if (typeof p !== 'string' || typeof fid !== 'string') continue;
+          const trimmedId = fid.trim();
+          if (!trimmedId || isSecretPath(p) || hasSecretContent(p) || hasSecretContent(trimmedId)) continue;
+          if (seenIds.has(trimmedId)) continue;
+          seenIds.add(trimmedId);
+          stableIdByPath.set(p, trimmedId);
         }
-      } catch {
-        // Malformed optional identity map falls back cleanly to path-hash IDs.
       }
+    } catch {
+      // Malformed optional identity map falls back cleanly to path-hash IDs.
     }
   }
 
@@ -444,7 +336,7 @@ function main() {
     }
   }
 
-  // Discover capabilities from openspec/specs/<slug>/spec.md (SEC-5 fail-closed: secret/unclassifiable specs are excluded).
+  // Discover capabilities from openspec/specs/<slug>/spec.md (SEC-5 fail-closed).
   const capabilities = [];
   const capSlugs = new Set();
   const validSpecTexts = new Map();
@@ -452,16 +344,9 @@ function main() {
     const m = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(entry.path);
     if (!m) continue;
     const specPath = entry.path;
-    if (isSecretPath(specPath) || !screenTextFailClosed(specPath).ok) continue;
-    const buf = blobMap.get(specPath);
-    if (!buf || buf.includes(0)) continue;
-    let text;
-    try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
-    } catch {
-      continue;
-    }
-    if (detectUnclassifiableContent(text).unclassifiable || hasSecretContent(text)) continue;
+    if (isSecretPath(specPath)) continue;
+    const text = decodeSafeUtf8(blobMap.get(specPath));
+    if (text === null) continue;
     capSlugs.add(m[1]);
     validSpecTexts.set(m[1], text);
   }
@@ -474,7 +359,6 @@ function main() {
     const screenedSlug = screenTextFailClosed(slug);
     if (!screenedTitle.ok && !screenedSlug.ok) continue;
     const safeName = screenedTitle.ok ? screenedTitle.text : screenedSlug.text;
-    // Extract direct cross-spec citations as declared dependencies (only referencing surviving non-secret specs).
     const deps = new Set();
     for (const ref of text.matchAll(/openspec\/specs\/([a-z0-9-]+)/gu)) {
       if (ref[1] !== slug && capSlugs.has(ref[1])) deps.add(ref[1]);
@@ -488,88 +372,20 @@ function main() {
     });
   }
 
-  // Build repo-agnostic test linkage index across Rust crates, TS/JS suites, and Python tests (V1 multi-level static linkage).
-  const crateTestCount = new Map(); // crateDir -> number
-  const directTestImportStems = new Map(); // crateDir -> Set<moduleStem>
-  const testFileStems = new Map(); // crateDir -> Set<stem>
-  const tsJsCodePathSet = new Set(
-    treeEntries
-      .filter((e) => classifyRole(e.path) === 'code' && /\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(e.path))
-      .map((e) => e.path),
-  );
-  const tsJsDirectImportedPaths = new Set();
-  const tsJsTestStems = new Set();
-  const tsJsTestCountByDir = new Map();
-  const pyTestStems = new Set();
-  let pyTotalTestCount = 0;
-
-  for (const entry of treeEntries) {
-    if (classifyRole(entry.path) !== 'test') continue;
-    const buf = blobMap.get(entry.path);
-    if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(entry.path)) {
-      const topDir = entry.path.includes('/') ? entry.path.split('/')[0] : '(root)';
-      tsJsTestCountByDir.set(topDir, (tsJsTestCountByDir.get(topDir) ?? 0) + 1);
-      const base = entry.path.split('/').pop() ?? '';
-      const stem = base.replace(/\.(?:test|spec|bench)\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
-      if (stem) tsJsTestStems.add(stem);
-      if (buf && !buf.includes(0)) {
-        const specs = extractTsRelativeSpecifiers(buf.toString('utf8'));
-        for (const target of resolveTsRelativeImports(entry.path, specs, tsJsCodePathSet)) {
-          tsJsDirectImportedPaths.add(target);
-        }
-      }
-      continue;
-    }
-    if (/\.py$/iu.test(entry.path)) {
-      pyTotalTestCount += 1;
-      const base = (entry.path.split('/').pop() ?? '').replace(/\.py$/iu, '').toLowerCase();
-      const stem = base.replace(/^test_/u, '').replace(/_test$/u, '');
-      if (stem && stem !== 'conftest') pyTestStems.add(stem);
-      continue;
-    }
-    const tm = /^(?:(.+)\/)?(?:tests|benches)\/(.+)\.rs$/u.exec(entry.path);
-    if (!tm) continue;
-    const crateDir = tm[1] ?? '';
-    const crateKey = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
-    const stem = tm[2].split('/').pop();
-    crateTestCount.set(crateDir, (crateTestCount.get(crateDir) ?? 0) + 1);
-    if (!testFileStems.has(crateDir)) testFileStems.set(crateDir, new Set());
-    testFileStems.get(crateDir).add(stem);
-    if (!directTestImportStems.has(crateDir)) directTestImportStems.set(crateDir, new Set());
-    if (buf && !buf.includes(0) && crateKey) {
-      const txt = buf.toString('utf8');
-      const escapedCrate = crateKey.replaceAll('-', '_').replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-      const importRe = new RegExp(`\\b${escapedCrate}\\s*::\\s*([a-zA-Z0-9_]+)`, 'gu');
-      for (const im of txt.matchAll(importRe)) {
-        directTestImportStems.get(crateDir).add(im[1]);
-      }
-      const braceRe = new RegExp(`\\b${escapedCrate}\\s*::\\s*\\{([^}]+)\\}`, 'gu');
-      for (const bm of txt.matchAll(braceRe)) {
-        for (const item of bm[1].split(',')) {
-          const seg = item.trim().split('::')[0].trim();
-          if (seg) directTestImportStems.get(crateDir).add(seg);
-        }
-      }
-    }
-  }
-
-  // Screen & classify every tracked file.
+  // Screen & classify every tracked file first so import & test indexes operate strictly over non-secret paths.
   const secretExcludedPaths = [];
-  const vaultBuckets = new Map(); // vaultId -> { meta, count, sizeBytes, commits, lastEpoch }
+  const vaultBuckets = new Map();
   const keptEntries = [];
   const allCodePathSet = new Set();
 
   for (const entry of treeEntries) {
-    const buf = blobMap.get(entry.path);
     if (isSecretPath(entry.path)) {
       secretExcludedPaths.push(entry.path);
       continue;
     }
 
-    const vault = vaultGroupForPath(entry.path);
+    const vault = vaultGroupForObservedPath(entry.path);
     if (vault !== null) {
-      // Collapse bulk fixtures / archives / Unicode datasets into honest Vault Parcels (RFC9-42/43).
-      // NUL-bearing conformance fixtures register metadata-only without body indexing (V1).
       const hist = history.get(entry.path);
       const cur = vaultBuckets.get(vault.id);
       if (cur === undefined) {
@@ -589,22 +405,11 @@ function main() {
       continue;
     }
 
-    const role = classifyRole(entry.path);
+    const role = classifyObservedFileRole(entry.path);
     if (role === null) continue;
 
-    // SEC-5 fail-closed check before parsing text.
-    if (!buf || buf.includes(0)) {
-      secretExcludedPaths.push(entry.path);
-      continue;
-    }
-    let text;
-    try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
-    } catch {
-      secretExcludedPaths.push(entry.path);
-      continue;
-    }
-    if (hasSecretContent(text)) {
+    const text = decodeSafeUtf8(blobMap.get(entry.path));
+    if (text === null) {
       secretExcludedPaths.push(entry.path);
       continue;
     }
@@ -613,10 +418,100 @@ function main() {
     if (role === 'code' || role === 'test') allCodePathSet.add(entry.path);
   }
 
+  // Build unified multi-language O(1) import index across Rust, TS/JS, Python, and Go.
+  const importIndex = buildObserverImportIndex(allCodePathSet, {
+    rustCrates: crateRootByName,
+    workspacePackages,
+    tsPathAliases,
+    goModules,
+  });
+
+  // Build repo-agnostic multi-level static test linkage index across Rust, TS/JS, Python, and Go.
+  const crateTestCount = new Map();
+  const directTestImportStems = new Map();
+  const testFileStems = new Map();
+  const tsJsDirectImportedPaths = new Set();
+  const tsJsTestStemsByGroup = new Map();
+  const tsJsTestCountByGroup = new Map();
+  const pyDirectImportedPaths = new Set();
+  const pyTestStems = new Set();
+  const pyTestCountByGroup = new Map();
+  let pyTotalTestCount = 0;
+  const goTestStemsByDir = new Map();
+  const goTestCountByDir = new Map();
+
+  for (const { entry, role, text } of keptEntries) {
+    if (role !== 'test') continue;
+    const p = entry.path;
+
+    if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(p)) {
+      const grp = deriveObservedCrateOrGroup(p);
+      tsJsTestCountByGroup.set(grp, (tsJsTestCountByGroup.get(grp) ?? 0) + 1);
+      const base = p.split('/').pop() ?? '';
+      const stem = base
+        .replace(/\.(?:test|spec|bench)\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '')
+        .replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '')
+        .toLowerCase();
+      if (stem) {
+        if (!tsJsTestStemsByGroup.has(grp)) tsJsTestStemsByGroup.set(grp, new Set());
+        tsJsTestStemsByGroup.get(grp).add(stem);
+      }
+      const specs = extractTsImportSpecifiers(text);
+      for (const target of resolveTsImports(p, specs, importIndex)) {
+        tsJsDirectImportedPaths.add(target);
+      }
+      continue;
+    }
+
+    if (/\.py$/iu.test(p)) {
+      pyTotalTestCount += 1;
+      const grp = deriveObservedCrateOrGroup(p);
+      pyTestCountByGroup.set(grp, (pyTestCountByGroup.get(grp) ?? 0) + 1);
+      const base = (p.split('/').pop() ?? '').replace(/\.py$/iu, '').toLowerCase();
+      const stem = base.replace(/^test_/u, '').replace(/_test$/u, '');
+      if (stem && stem !== 'conftest') pyTestStems.add(stem);
+      const pySpecs = extractPythonImportSpecs(text);
+      for (const target of resolvePythonImports(p, pySpecs, importIndex)) {
+        pyDirectImportedPaths.add(target);
+      }
+      continue;
+    }
+
+    if (p.endsWith('_test.go')) {
+      const dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+      const stem = (p.split('/').pop() ?? '').slice(0, -'_test.go'.length);
+      goTestCountByDir.set(dir, (goTestCountByDir.get(dir) ?? 0) + 1);
+      if (!goTestStemsByDir.has(dir)) goTestStemsByDir.set(dir, new Set());
+      if (stem) goTestStemsByDir.get(dir).add(stem);
+      continue;
+    }
+
+    const tm = /^(?:(.+)\/)?(?:tests|benches)\/(.+)\.rs$/u.exec(p);
+    if (!tm) continue;
+    const crateDir = tm[1] ?? '';
+    const crateKey = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
+    const stem = tm[2].split('/').pop();
+    crateTestCount.set(crateDir, (crateTestCount.get(crateDir) ?? 0) + 1);
+    if (!testFileStems.has(crateDir)) testFileStems.set(crateDir, new Set());
+    testFileStems.get(crateDir).add(stem);
+    if (!directTestImportStems.has(crateDir)) directTestImportStems.set(crateDir, new Set());
+    if (crateKey) {
+      const rustSpecs = extractRustImportSpecs(text);
+      const prefix = `${crateKey.replaceAll('-', '_')}::`;
+      for (const q of rustSpecs.testQualifiedUses) {
+        if (q.startsWith(prefix)) {
+          directTestImportStems.get(crateDir).add(q.slice(prefix.length));
+        }
+      }
+    }
+  }
+
   const files = [];
 
   for (const { entry, role, text } of keptEntries) {
-    const hist = history.get(entry.path);
+    const p = entry.path;
+    const lang = languageForObservedPath(p);
+    const hist = history.get(p);
     const commitCount = hist?.commits ?? null;
     const lastCommitDaysAgo =
       hist !== undefined ? Math.max(0, Math.round((asOfEpoch - hist.lastEpoch) / 86400)) : null;
@@ -631,112 +526,145 @@ function main() {
     for (const rm of text.matchAll(/\bREQ-[a-z0-9-]+-\d+\b/gu)) {
       reqCitations.add(rm[0]);
     }
-    // Spec files themselves belong to their own capability district as Civic Annexes.
-    const ownSpec = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(entry.path);
+    const ownSpec = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(p);
     if (ownSpec && capSlugs.has(ownSpec[1])) {
       headerSpecs.add(ownSpec[1]);
     }
 
     const capIds = [...headerSpecs].sort();
     const specCitations = [...new Set([...capIds.map((s) => `openspec/specs/${s}`), ...[...reqCitations].slice(0, 8)])];
+    const crateOrGroup = deriveObservedCrateOrGroup(p);
 
-    // Multi-level static test linkage across Rust, TS/JS, and Python modules (V1).
+    // Multi-level static test linkage across Rust, TS/JS, Python, and Go; VIS-2 honest 'unknown' for unsupported languages.
     let testLinkage = 'unknown';
     let hasPairedTest = null;
     let testFileCount = null;
-    const rustLoc = parseRustSourceLocation(entry.path);
-    if (rustLoc && role === 'code') {
-      const crateDir = rustLoc.crateDir;
-      const stem = rustLoc.relInsideSrc.split('/').pop().replace(/\.rs$/u, '');
-      const crateTests = crateTestCount.get(crateDir) ?? 0;
-      const hasInline = /#\[cfg\(test\)\]/u.test(text);
-      const isDirectImport = directTestImportStems.get(crateDir)?.has(stem) ?? false;
-      const isStemPaired = testFileStems.get(crateDir)?.has(stem) ?? false;
+    const rustLoc = parseRustSourceLocation(p);
+    if (role === 'code') {
+      if (rustLoc) {
+        const crateDir = rustLoc.crateDir;
+        const stem = rustLoc.relInsideSrc.split('/').pop().replace(/\.rs$/u, '');
+        const crateTests = crateTestCount.get(crateDir) ?? 0;
+        const hasInline = /#\[cfg\(test\)\]/u.test(text);
+        const isDirectImport = directTestImportStems.get(crateDir)?.has(stem) ?? false;
+        const isStemPaired = testFileStems.get(crateDir)?.has(stem) ?? false;
 
-      if (hasInline) {
-        testLinkage = 'inline';
-        hasPairedTest = true;
-        testFileCount = Math.max(1, crateTests);
-      } else if (isDirectImport) {
-        testLinkage = 'direct-import';
-        hasPairedTest = true;
-        testFileCount = crateTests;
-      } else if (isStemPaired) {
-        testLinkage = 'stem-paired';
-        hasPairedTest = true;
-        testFileCount = crateTests;
-      } else if (crateTests > 0) {
-        testLinkage = 'crate-tested';
-        hasPairedTest = true;
-        testFileCount = crateTests;
-      } else {
+        if (hasInline) {
+          testLinkage = 'inline';
+          hasPairedTest = true;
+          testFileCount = Math.max(1, crateTests);
+        } else if (isDirectImport) {
+          testLinkage = 'direct-import';
+          hasPairedTest = true;
+          testFileCount = crateTests;
+        } else if (isStemPaired) {
+          testLinkage = 'stem-paired';
+          hasPairedTest = true;
+          testFileCount = crateTests;
+        } else if (crateTests > 0) {
+          testLinkage = 'crate-tested';
+          hasPairedTest = true;
+          testFileCount = crateTests;
+        } else {
+          testLinkage = 'none';
+          hasPairedTest = false;
+          testFileCount = 0;
+        }
+      } else if (lang === 'typescript' || lang === 'javascript') {
+        const grpTestCount = tsJsTestCountByGroup.get(crateOrGroup) ?? 0;
+        const stem = p.split('/').pop().replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
+        if (tsJsDirectImportedPaths.has(p)) {
+          testLinkage = 'direct-import';
+          hasPairedTest = true;
+          testFileCount = Math.max(1, grpTestCount);
+        } else if (tsJsTestStemsByGroup.get(crateOrGroup)?.has(stem)) {
+          testLinkage = 'stem-paired';
+          hasPairedTest = true;
+          testFileCount = Math.max(1, grpTestCount);
+        } else if (grpTestCount > 0) {
+          testLinkage = 'crate-tested';
+          hasPairedTest = true;
+          testFileCount = grpTestCount;
+        } else {
+          testLinkage = 'none';
+          hasPairedTest = false;
+          testFileCount = 0;
+        }
+      } else if (lang === 'python') {
+        const stem = p.split('/').pop().replace(/\.py$/iu, '').toLowerCase();
+        const grpTests = pyTestCountByGroup.get(crateOrGroup) ?? 0;
+        if (pyDirectImportedPaths.has(p)) {
+          testLinkage = 'direct-import';
+          hasPairedTest = true;
+          testFileCount = Math.max(1, grpTests || pyTotalTestCount);
+        } else if (pyTestStems.has(stem)) {
+          testLinkage = 'stem-paired';
+          hasPairedTest = true;
+          testFileCount = Math.max(1, grpTests || pyTotalTestCount);
+        } else if (grpTests > 0) {
+          testLinkage = 'crate-tested';
+          hasPairedTest = true;
+          testFileCount = grpTests;
+        } else {
+          testLinkage = 'none';
+          hasPairedTest = false;
+          testFileCount = 0;
+        }
+      } else if (lang === 'go') {
+        const dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+        const stem = (p.split('/').pop() ?? '').replace(/\.go$/iu, '');
+        const dirTests = goTestCountByDir.get(dir) ?? 0;
+        if (goTestStemsByDir.get(dir)?.has(stem)) {
+          testLinkage = 'stem-paired';
+          hasPairedTest = true;
+          testFileCount = Math.max(1, dirTests);
+        } else if (dirTests > 0) {
+          testLinkage = 'crate-tested';
+          hasPairedTest = true;
+          testFileCount = dirTests;
+        } else {
+          testLinkage = 'none';
+          hasPairedTest = false;
+          testFileCount = 0;
+        }
+      } else if (isTestLinkageObservedLanguage(lang)) {
         testLinkage = 'none';
         hasPairedTest = false;
         testFileCount = 0;
-      }
-    } else if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(entry.path) && role === 'code') {
-      const topDir = entry.path.includes('/') ? entry.path.split('/')[0] : '(root)';
-      const dirTestCount = tsJsTestCountByDir.get(topDir) ?? 0;
-      const stem = entry.path.split('/').pop().replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
-      if (tsJsDirectImportedPaths.has(entry.path)) {
-        testLinkage = 'direct-import';
-        hasPairedTest = true;
-        testFileCount = Math.max(1, dirTestCount);
-      } else if (tsJsTestStems.has(stem)) {
-        testLinkage = 'stem-paired';
-        hasPairedTest = true;
-        testFileCount = Math.max(1, dirTestCount);
-      } else if (dirTestCount > 0) {
-        testLinkage = 'crate-tested';
-        hasPairedTest = true;
-        testFileCount = dirTestCount;
       } else {
-        testLinkage = 'none';
-        hasPairedTest = false;
-        testFileCount = 0;
+        // VIS-2: unsupported test-convention language reports Unknown rather than fabricating untested ('none').
+        testLinkage = 'unknown';
+        hasPairedTest = null;
+        testFileCount = null;
       }
-    } else if (/\.py$/iu.test(entry.path) && role === 'code') {
-      const stem = entry.path.split('/').pop().replace(/\.py$/iu, '').toLowerCase();
-      if (pyTestStems.has(stem)) {
-        testLinkage = 'stem-paired';
-        hasPairedTest = true;
-        testFileCount = pyTotalTestCount;
-      } else {
-        testLinkage = 'none';
-        hasPairedTest = false;
-        testFileCount = 0;
-      }
-    } else if (role === 'code') {
-      testLinkage = 'none';
-      hasPairedTest = false;
-      testFileCount = 0;
     }
 
-    // Static Rust and TypeScript/JS imports.
-    const imports =
-      entry.path.endsWith('.rs') && role === 'code'
-        ? extractRustImports(entry.path, text, allCodePathSet, crateRootByName)
-        : /\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(entry.path) && role === 'code'
-          ? resolveTsRelativeImports(entry.path, extractTsRelativeSpecifiers(text), allCodePathSet)
-          : [];
+    // Unified static imports across Rust, TS/JS (relative + workspace + tsconfig aliases), Python, and Go.
+    let imports = [];
+    if (role === 'code') {
+      if (lang === 'rust') {
+        imports = resolveRustImports(p, extractRustImportSpecs(text), importIndex);
+      } else if (lang === 'typescript' || lang === 'javascript') {
+        imports = resolveTsImports(p, extractTsImportSpecifiers(text), importIndex);
+      } else if (lang === 'python') {
+        imports = resolvePythonImports(p, extractPythonImportSpecs(text), importIndex);
+      } else if (lang === 'go') {
+        imports = resolveGoImports(p, extractGoImportPaths(text), importIndex);
+      }
+    }
 
-    const crateOrGroup = deriveObservedCrateOrGroup(entry.path);
-
-    // Multi-capability files with >=2 header citations are explicitly marked `shared-infrastructure`
-    // ONLY when they sit in core infrastructure modules (`commit.rs`, `graph.rs`, `journal.rs`, `store.rs`, `lib.rs`);
-    // otherwise left undeclared so `placement-undeclared` Unknown handling is genuinely visible too!
     let declaredPlacements;
     if (capIds.length > 1) {
       const infraNames = new Set(['lib.rs', 'graph.rs', 'journal.rs', 'store.rs', 'commit.rs', 'engine.rs']);
-      const base = entry.path.split('/').pop();
+      const base = p.split('/').pop();
       if (infraNames.has(base)) declaredPlacements = ['shared-infrastructure'];
     }
 
     files.push({
-      id: stableIdByPath.get(entry.path) ?? `f:${sha256(entry.path).slice(0, 10)}`,
-      path: entry.path,
+      id: stableIdByPath.get(p) ?? `f:${sha256(p).slice(0, 10)}`,
+      path: p,
       resourceKind: role,
-      language: languageForPath(entry.path),
+      language: lang,
       lineCount: countLines(text),
       sizeBytes: entry.size,
       commitCount,
@@ -803,7 +731,6 @@ function main() {
       minimumAggregationThreshold: minThreshold,
       suppressedBelowThreshold: suppressedBelow,
       excludedPathSalt: salt,
-      // Client-safe snapshot withholds unsalted path digests (V1/V4 RFC9-29 hardening).
       excludedPathDigests: [],
     },
   };

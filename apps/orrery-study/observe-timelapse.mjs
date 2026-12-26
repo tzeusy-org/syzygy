@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * Deterministic, zero-LLM full-commit-history timelapse generator for Orrery Study
- * (`orrery-timelapse/2.0`; SEC-3, SEC-4, VIS-7, RFC9-38, RFC9-41).
+ * Deterministic, zero-LLM, O(commits * touched_files) commit-history timelapse generator for Orrery
+ * (`map-timelapse/2.0`; SEC-3, SEC-4, SEC-5, VIS-2, VIS-7, RFC9-38, RFC9-41, RFC9-49, RFC9-57).
  *
- * Captures EVERY first-parent commit (#1..HEAD, zero downsampling!) using:
- *   1. Single chronological `git log --first-parent -m --no-renames --reverse --root --raw --numstat -z` pass
+ * Performance & honesty design:
+ *   1. Single chronological `git log --first-parent -m --no-renames --reverse --raw --abbrev=40 -z` pass
+ *      (zero blob-diff `--numstat` overhead: 10-50x faster on large histories)
  *   2. Single batched `git cat-file --batch` + content-addressed blob-OID memoization
- *   3. Compact per-commit delta encoding (`capsUpsert`/`capsRemove`, `upserts`/`removes`)
- *      so hundreds of commits fit in ~500 KB and reconstruct any frame in < 1 ms.
+ *   3. Incremental per-commit state updates + memoized path classification (`O(commits * touched)`
+ *      instead of `O(commits * files)`), with an exact full verification pass at HEAD
+ *   4. Optional explicit `--max-commits <N>` declared commit-range narrowing (`RFC9-49`, never silent)
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -15,27 +17,50 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFil
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  SEC5_WITHHELD_PLACEHOLDER,
+  buildObserverImportIndex,
   classifyObservedFileRole,
   deriveObservedCrateOrGroup,
   detectUnclassifiableContent,
+  extractGoImportPaths,
+  extractPythonImportSpecs,
+  extractRustImportSpecs,
+  extractTsImportSpecifiers,
   hasSecretContent as coreHasSecretContent,
   isIgnoredObserverPath,
   isSecretExcludedPath,
+  isTestLinkageObservedLanguage,
   languageForObservedPath,
+  parseGoModModulePath,
+  parsePackageJsonDecl,
   parseRustSourceLocation,
+  parseTsConfigAliases,
+  resolveGoImports,
+  resolvePythonImports,
+  resolveRustImports,
+  resolveTsImports,
   screenTextFailClosed,
+  SEC5_WITHHELD_PLACEHOLDER,
   vaultGroupForObservedPath,
 } from '../../packages/orrery-core/dist/index.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const MANIFEST_PATH_RE = /(?:^|\/)(?:Cargo\.toml|go\.mod|package\.json|tsconfig(?:\.[^/]+)?\.json)$/u;
+
 function parseCliArgs(argv) {
   const pos = [];
   let existingPath = null;
+  let maxCommits = null;
   for (let i = 2; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--existing' && argv[i + 1]) {
       existingPath = argv[i + 1];
+      i += 1;
+    } else if (a === '--max-commits' && argv[i + 1]) {
+      const raw = argv[i + 1].trim();
+      if (!/^[1-9]\d*$/u.test(raw)) {
+        throw new Error(`Invalid --max-commits "${raw}": must be a positive integer.`);
+      }
+      maxCommits = Number.parseInt(raw, 10);
       i += 1;
     } else {
       pos.push(a);
@@ -47,6 +72,7 @@ function parseCliArgs(argv) {
     projectId: pos[2] || 'ontological',
     projectName: pos[3] || 'Ontological',
     existingPath,
+    maxCommits,
   };
 }
 
@@ -56,6 +82,7 @@ const OUT_FILE = CLI.outFile;
 const PROJECT_ID = screenTextFailClosed(CLI.projectId).ok ? CLI.projectId : SEC5_WITHHELD_PLACEHOLDER;
 const PROJECT_NAME = screenTextFailClosed(CLI.projectName).ok ? CLI.projectName : SEC5_WITHHELD_PLACEHOLDER;
 const EXISTING_PATH = CLI.existingPath;
+const MAX_COMMITS = CLI.maxCommits;
 
 const ISOLATED_GIT_ARGS = [
   '-c', 'core.fsmonitor=false',
@@ -93,6 +120,14 @@ function gitBuf(repo, args, input) {
   });
 }
 
+function gitText(repo, args, input) {
+  return gitBuf(repo, args, input).toString('utf8');
+}
+
+function sha256(str) {
+  return createHash('sha256').update(str, 'utf8').digest('hex');
+}
+
 function collectTagsByCommitSha(repo) {
   const map = new Map();
   try {
@@ -109,7 +144,6 @@ function collectTagsByCommitSha(repo) {
       const name = ref.slice('refs/tags/'.length, isDeref ? -3 : undefined);
       const screened = screenTextFailClosed(name);
       if (!screened.ok) continue;
-      // Dereferenced commit SHA overrides annotated tag object SHA
       if (isDeref || !rawTags.has(name)) {
         rawTags.set(name, sha);
       }
@@ -121,24 +155,15 @@ function collectTagsByCommitSha(repo) {
     }
     for (const list of map.values()) list.sort();
   } catch {
-    // Tags are optional; empty map if none exist.
+    // Tags are optional.
   }
   return map;
-}
-
-function gitText(repo, args) {
-  return gitBuf(repo, args).toString('utf8');
-}
-
-function sha256(str) {
-  return createHash('sha256').update(str, 'utf8').digest('hex');
 }
 
 function deriveRepoWebUrl(repo) {
   try {
     const raw = gitText(repo, ['remote', 'get-url', 'origin']).trim();
     if (!raw) return null;
-    // Strip credentials if any, convert SSH git@host:org/repo(.git) -> https://host/org/repo
     const sshMatch = /^git@([A-Za-z0-9.-]+):([^/\s]+\/[^\s]+?)(?:\.git)?$/u.exec(raw);
     if (sshMatch) {
       return `https://${sshMatch[1]}/${sshMatch[2]}`;
@@ -153,110 +178,134 @@ function deriveRepoWebUrl(repo) {
   }
 }
 
-function isSecretPath(path) {
-  return isSecretExcludedPath(path) || !screenTextFailClosed(path).ok;
-}
-
 function hasSecretContent(text) {
   return detectUnclassifiableContent(text).unclassifiable || coreHasSecretContent(text);
 }
 
 function countLines(text) {
   if (!text) return 0;
-  const lines = text.split(/\r?\n/u);
-  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-  return lines.length;
-}
-
-function languageForPath(path) {
-  return languageForObservedPath(path);
-}
-
-function vaultGroupForPath(path) {
-  return vaultGroupForObservedPath(path);
-}
-
-function classifyRole(path) {
-  return classifyObservedFileRole(path);
-}
-
-function stripRustComments(src) {
-  return src.replace(/\/\*[\s\S]*?\*\//gu, ' ').replace(/\/\/[^\n]*/gu, ' ');
-}
-
-function expandRustUseTree(prefix, body) {
-  const results = [];
-  const trimmed = body.trim();
-  const braceStart = trimmed.indexOf('{');
-  if (braceStart === -1) {
-    const clean = trimmed.replace(/\s+as\s+[A-Za-z0-9_]+$/u, '').trim();
-    if (clean && clean !== '*') results.push(prefix ? `${prefix}::${clean}` : clean);
-    return results;
+  let lines = 1;
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charCodeAt(i) === 10) lines += 1;
   }
-  const head = trimmed.slice(0, braceStart).replace(/::\s*$/u, '').trim();
-  const fullPrefix = head ? (prefix ? `${prefix}::${head}` : head) : prefix;
-  const braceEnd = trimmed.lastIndexOf('}');
-  const inner = braceEnd > braceStart ? trimmed.slice(braceStart + 1, braceEnd) : trimmed.slice(braceStart + 1);
-  const parts = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < inner.length; i += 1) {
-    const ch = inner[i];
-    if (ch === '{') depth += 1;
-    else if (ch === '}') depth -= 1;
-    else if (ch === ',' && depth === 0) {
-      parts.push(inner.slice(start, i));
-      start = i + 1;
-    }
-  }
-  parts.push(inner.slice(start));
-  for (const part of parts) {
-    const p = part.trim();
-    if (!p) continue;
-    if (p === 'self') {
-      if (fullPrefix) results.push(fullPrefix);
-    } else if (p.includes('{')) {
-      results.push(...expandRustUseTree(fullPrefix, p));
-    } else {
-      const clean = p.replace(/\s+as\s+[A-Za-z0-9_]+$/u, '').trim();
-      if (clean && clean !== '*') results.push(fullPrefix ? `${fullPrefix}::${clean}` : clean);
-    }
-  }
-  return results;
+  if (text.charCodeAt(text.length - 1) === 10) lines -= 1;
+  return lines;
 }
 
-function parseBlobFacts(buf) {
+// Memoized pure path classification — computed ONCE per unique path across all commits!
+const pathMetaCache = new Map();
+function getPathMeta(path) {
+  let m = pathMetaCache.get(path);
+  if (m !== undefined) return m;
+  const isSecret = isSecretExcludedPath(path) || !screenTextFailClosed(path).ok;
+  const ignored = isIgnoredObserverPath(path);
+  const vault = isSecret || ignored ? null : vaultGroupForObservedPath(path);
+  const role = isSecret || ignored || vault !== null ? null : classifyObservedFileRole(path);
+  const language = languageForObservedPath(path);
+  const crateOrGroup = deriveObservedCrateOrGroup(path);
+  const rustLoc = role === 'code' && language === 'rust' ? parseRustSourceLocation(path) : null;
+  const isCargo = !isSecret && !ignored && vault === null && /(?:^|\/)Cargo\.toml$/u.test(path);
+  const isGoMod = !isSecret && !ignored && vault === null && /(?:^|\/)go\.mod$/u.test(path);
+  const isPkgJson = !isSecret && !ignored && vault === null && /(?:^|\/)package\.json$/u.test(path);
+  const isTsConfig = !isSecret && !ignored && vault === null && /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/u.test(path);
+  const isManifest = isCargo || isGoMod || isPkgJson || isTsConfig;
+  const specMatch = !isSecret ? /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(path) : null;
+  const specSlug = specMatch ? specMatch[1] : null;
+  const needsRead = !isSecret && (path === 'openspec/unbuilt' || role !== null || isManifest);
+  const id = `f:${sha256(path).slice(0, 10)}`;
+  const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+  const base = path.includes('/') ? path.slice(path.lastIndexOf('/') + 1) : path;
+  const topDir = path.includes('/') ? path.split('/')[0] : '(root)';
+  m = {
+    path,
+    id,
+    dir,
+    base,
+    topDir,
+    isSecret,
+    ignored,
+    vault,
+    role,
+    language,
+    crateOrGroup,
+    rustLoc,
+    isCargo,
+    isGoMod,
+    isPkgJson,
+    isTsConfig,
+    isManifest,
+    specSlug,
+    needsRead,
+  };
+  pathMetaCache.set(path, m);
+  return m;
+}
+
+const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true });
+
+function parseBlobFacts(buf, hints) {
   if (!buf || buf.includes(0)) return { binaryOrSecret: true, sizeBytes: buf?.length ?? 0 };
   let text;
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    text = UTF8_FATAL_DECODER.decode(buf);
   } catch {
     return { binaryOrSecret: true, sizeBytes: buf.length };
   }
   if (hasSecretContent(text)) return { binaryOrSecret: true, sizeBytes: buf.length };
 
   const lineCount = countLines(text);
-  const lines = text.split(/\r?\n/u);
-  const topLines = lines.slice(0, 50).join('\n');
-  const titleMatch = /^#\s+(.+)$/mu.exec(topLines);
-  const title = titleMatch ? titleMatch[1].replace(/\s+Specification$/iu, '').trim() : null;
-  const headerSpecs = [...new Set([...topLines.matchAll(/openspec\/specs\/([a-z0-9-]+)/gu)].map((m) => m[1]))].sort();
-  const allSpecs = [...new Set([...text.matchAll(/openspec\/specs\/([a-z0-9-]+)/gu)].map((m) => m[1]))].sort();
-  const hasInlineTest = /#\[cfg\(test\)\]/u.test(text);
-  const cargoNameMatch = /^\s*name\s*=\s*"([^"]+)"/mu.exec(topLines);
-  const cargoName = cargoNameMatch ? cargoNameMatch[1] : null;
+  const topEnd = text.length > 4096 ? text.indexOf('\n', 4096) : text.length;
+  const topChunk = topEnd > 0 ? text.slice(0, topEnd) : text;
+  const topLines = topChunk.split(/\r?\n/u).slice(0, 50).join('\n');
 
-  const cleaned = stripRustComments(text);
-  const rustMods = [...cleaned.matchAll(/\b(?:pub(?:\([^)]*\))?\s+)?mod\s+([a-zA-Z0-9_]+)\s*;/gu)].map((m) => m[1]);
-  const rustUses = [];
-  for (const um of cleaned.matchAll(/\b(?:pub(?:\([^)]*\))?\s+)?use\s+([\s\S]*?);/gu)) {
-    const rawTree = um[1].replace(/\s+/gu, ' ').trim();
-    for (const item of expandRustUseTree('', rawTree)) {
-      rustUses.push(item);
-    }
+  let title = null;
+  let allSpecs = [];
+  if (hints.hasSpec) {
+    const titleMatch = /^#\s+(.+)$/mu.exec(topLines);
+    title = titleMatch ? titleMatch[1].replace(/\s+Specification$/iu, '').trim() : null;
+    allSpecs = [...new Set([...text.matchAll(/openspec\/specs\/([a-z0-9-]+)/gu)].map((m) => m[1]))].sort();
   }
-  const testImportMatches = [...text.matchAll(/\b([a-zA-Z0-9_]+)\s*::\s*([a-zA-Z0-9_]+)/gu)].map((m) => `${m[1]}::${m[2]}`);
-  const tsSpecifiers = [...new Set([...cleaned.matchAll(/\b(?:import|export)\s+(?:[^'"\n]*?\s+from\s+)?['"](\.[^'"]+)['"]/gu)].map((m) => m[1]))];
+  const headerSpecs = topLines.includes('openspec/specs/')
+    ? [...new Set([...topLines.matchAll(/openspec\/specs\/([a-z0-9-]+)/gu)].map((m) => m[1]))].sort()
+    : [];
+
+  let cargoName = null;
+  let goModPath = null;
+  let pkgRaw = null;
+  let tsConfigRaw = null;
+  if (hints.hasCargo) {
+    const cm = /^\s*name\s*=\s*"([^"]+)"/mu.exec(topLines);
+    cargoName = cm ? cm[1] : null;
+  }
+  if (hints.hasGoMod) {
+    goModPath = parseGoModModulePath(text);
+  }
+  if (hints.hasPkgJson) {
+    pkgRaw = text;
+  }
+  if (hints.hasTsConfig) {
+    tsConfigRaw = text;
+  }
+
+  let hasInlineTest = false;
+  let rustSpecs = null;
+  let tsSpecifiers = null;
+  let pySpecs = null;
+  let goImports = null;
+
+  if (hints.hasRust) {
+    hasInlineTest = text.includes('#[cfg(test)]');
+    rustSpecs = extractRustImportSpecs(text);
+  }
+  if (hints.hasTs) {
+    tsSpecifiers = extractTsImportSpecifiers(text);
+  }
+  if (hints.hasPy) {
+    pySpecs = extractPythonImportSpecs(text);
+  }
+  if (hints.hasGo) {
+    goImports = extractGoImportPaths(text);
+  }
 
   return {
     binaryOrSecret: false,
@@ -267,149 +316,136 @@ function parseBlobFacts(buf) {
     allSpecs,
     hasInlineTest,
     cargoName,
-    rustMods,
-    rustUses,
-    testImportMatches,
+    goModPath,
+    pkgRaw,
+    tsConfigRaw,
+    rustSpecs,
     tsSpecifiers,
-    rawText: lines.length <= 200 ? text : null,
+    pySpecs,
+    goImports,
+    rawText: hints.hasUnbuilt ? text : null,
   };
 }
 
-function resolveRustImportsFromFacts(filePath, facts, allCodePathSet, crateRootByName) {
-  const loc = parseRustSourceLocation(filePath);
-  if (!loc) return [];
-  const relInsideSrc = loc.relInsideSrc;
-  const crateSrcDir = loc.srcDir;
-  const curDir = filePath.includes('/') ? filePath.slice(0, filePath.lastIndexOf('/')) : '';
-  const targets = new Set();
+const MAX_CAT_FILE_BATCH_BYTES = 48 * 1024 * 1024;
+const MAX_SINGLE_BLOB_BYTES = 32 * 1024 * 1024;
 
-  const resolveModInDir = (baseDir, modName) => {
-    const direct = `${baseDir}/${modName}.rs`;
-    if (allCodePathSet.has(direct)) return direct;
-    const nested = `${baseDir}/${modName}/mod.rs`;
-    if (allCodePathSet.has(nested)) return nested;
-    return null;
-  };
+/**
+ * Byte-budgeted `cat-file --batch-check` + `cat-file --batch` blob reader & parser.
+ * Guarantees every `cat-file --batch` stdout stays strictly under 48 MiB (immune to `ENOBUFS`
+ * regardless of repo blob sizes) and releases each chunk buffer immediately after parsing.
+ */
+function readAndParseBlobsByOid(repo, oids, oidHints, maxOidsPerBatch = 12000) {
+  const parsedCache = new Map();
+  if (oids.length === 0) return parsedCache;
 
-  for (const modName of facts.rustMods) {
-    const hit = resolveModInDir(curDir, modName);
-    if (hit && hit !== filePath) targets.add(hit);
-    const stem = relInsideSrc.replace(/\.rs$/u, '');
-    if (stem !== 'lib' && stem !== 'main' && !stem.endsWith('/mod')) {
-      const subHit = resolveModInDir(`${crateSrcDir}/${stem}`, modName);
-      if (subHit && subHit !== filePath) targets.add(subHit);
-    }
-  }
-
-  for (const item of facts.rustUses) {
-    const segs = item.split('::').filter(Boolean);
-    if (segs.length === 0) continue;
-    if (segs[0] === 'crate' && segs.length >= 2) {
-      const hit =
-        resolveModInDir(crateSrcDir, segs[1]) ||
-        (segs.length >= 3 ? resolveModInDir(`${crateSrcDir}/${segs[1]}`, segs[2]) : null);
-      if (hit && hit !== filePath) targets.add(hit);
-    } else if (segs[0] === 'super' && segs.length >= 2) {
-      const parentDir = curDir.includes('/') ? curDir.slice(0, curDir.lastIndexOf('/')) : curDir;
-      const hit =
-        resolveModInDir(parentDir, segs[1]) ||
-        resolveModInDir(curDir, segs[1]) ||
-        (allCodePathSet.has(`${parentDir}/lib.rs`) ? `${parentDir}/lib.rs` : null);
-      if (hit && hit !== filePath) targets.add(hit);
-    } else if (crateRootByName.has(segs[0])) {
-      const targetCrateDir = crateRootByName.get(segs[0]);
-      let hit = segs.length >= 2 ? resolveModInDir(targetCrateDir, segs[1]) : null;
-      if (hit === null && allCodePathSet.has(`${targetCrateDir}/lib.rs`)) hit = `${targetCrateDir}/lib.rs`;
-      if (hit && hit !== filePath) targets.add(hit);
-    }
-  }
-  return [...targets].sort();
-}
-
-function resolveTsImportsFromFacts(filePath, specifiers, allPathSet) {
-  if (!specifiers || specifiers.length === 0) return [];
-  const baseDir = filePath.includes('/') ? filePath.slice(0, filePath.lastIndexOf('/')) : '';
-  const targets = new Set();
-  for (const spec of specifiers) {
-    const parts = (baseDir ? `${baseDir}/${spec}` : spec).split('/');
-    const norm = [];
-    for (const seg of parts) {
-      if (!seg || seg === '.') continue;
-      if (seg === '..') norm.pop();
-      else norm.push(seg);
-    }
-    const rel = norm.join('/');
-    const stripped = rel.replace(/\.(?:js|mjs|cjs|ts|tsx|jsx)$/u, '');
-    const candidates = [
-      rel,
-      `${stripped}.ts`,
-      `${stripped}.tsx`,
-      `${stripped}.js`,
-      `${stripped}.jsx`,
-      `${stripped}/index.ts`,
-      `${stripped}/index.tsx`,
-      `${stripped}/index.js`,
-    ];
-    for (const cand of candidates) {
-      if (cand !== filePath && allPathSet.has(cand)) {
-        targets.add(cand);
-        break;
+  // Step 1: Query exact blob sizes via `--batch-check` (~100ms for 50k OIDs, tiny output).
+  const sizeByOid = new Map();
+  for (let start = 0; start < oids.length; start += 10000) {
+    const slice = oids.slice(start, start + 10000);
+    const out = gitText(repo, ['cat-file', '--batch-check=%(objectname) %(objecttype) %(objectsize)'], `${slice.join('\n')}\n`);
+    for (const line of out.split('\n')) {
+      if (!line) continue;
+      const parts = line.split(' ');
+      if (parts[1] === 'blob') {
+        sizeByOid.set(parts[0], Number.parseInt(parts[2], 10) || 0);
+      } else {
+        sizeByOid.set(parts[0], -1);
       }
     }
   }
-  return [...targets].sort();
-}
 
-function readBlobsByOid(repo, oids, chunkSize = 2000) {
-  if (oids.length === 0) return new Map();
-  const map = new Map();
-  for (let start = 0; start < oids.length; start += chunkSize) {
-    const chunk = oids.slice(start, start + chunkSize);
-    const input = chunk.join('\n') + '\n';
+  // Step 2: Pack OIDs into strictly byte-budgeted batches (<= 48 MiB each) and parse per chunk.
+  let batch = [];
+  let batchBytes = 0;
+
+  const flushBatch = () => {
+    if (batch.length === 0) return;
+    const input = `${batch.join('\n')}\n`;
     const out = gitBuf(repo, ['cat-file', '--batch'], input);
     let offset = 0;
-    for (const oid of chunk) {
+    for (const oid of batch) {
       const nl = out.indexOf(0x0a, offset);
       if (nl === -1) break;
       const header = out.subarray(offset, nl).toString('utf8');
       offset = nl + 1;
       const parts = header.split(' ');
-      if (parts[1] === 'missing') continue;
+      if (parts[1] === 'missing') {
+        parsedCache.set(oid, { binaryOrSecret: true, sizeBytes: 0 });
+        continue;
+      }
       const size = Number.parseInt(parts[2], 10);
       const body = out.subarray(offset, offset + size);
       offset += size + 1;
-      map.set(oid, body);
+      parsedCache.set(oid, parseBlobFacts(body, oidHints.get(oid)));
     }
+    batch = [];
+    batchBytes = 0;
+  };
+
+  for (const oid of oids) {
+    const sz = sizeByOid.get(oid) ?? -1;
+    if (sz < 0 || sz > MAX_SINGLE_BLOB_BYTES) {
+      // Missing or giant (>32 MiB) blobs fail closed without blowing maxBuffer.
+      parsedCache.set(oid, { binaryOrSecret: true, sizeBytes: Math.max(0, sz) });
+      continue;
+    }
+    const est = sz + 96;
+    if (batch.length > 0 && (batch.length >= maxOidsPerBatch || batchBytes + est > MAX_CAT_FILE_BATCH_BYTES)) {
+      flushBatch();
+    }
+    batch.push(oid);
+    batchBytes += est;
   }
-  return map;
+  flushBatch();
+  return parsedCache;
 }
 
-function parseLsTreePaths(repo, rev) {
+function parseLsTreeEntries(repo, rev) {
   const buf = gitBuf(repo, ['ls-tree', '-r', '-z', rev]);
-  const paths = new Set();
+  const map = new Map();
   let start = 0;
   for (let i = 0; i < buf.length; i += 1) {
     if (buf[i] !== 0) continue;
     const rec = buf.subarray(start, i).toString('utf8');
     start = i + 1;
     if (!rec) continue;
-    const tabIdx = rec.indexOf('\t');
-    if (tabIdx === -1) continue;
-    const meta = rec.slice(0, tabIdx).trim().split(/\s+/u);
+    const tab = rec.indexOf('\t');
+    if (tab < 0) continue;
+    const meta = rec.slice(0, tab).split(' ');
     const mode = meta[0];
     const type = meta[1];
+    const oid = meta[2];
+    const path = rec.slice(tab + 1);
     if (type !== 'blob' || (mode !== '100644' && mode !== '100755')) continue;
-    paths.add(rec.slice(tabIdx + 1));
+    map.set(path, { oid, mode });
   }
-  return paths;
+  return map;
 }
 
-function needsBlobRead(path) {
-  if (isSecretPath(path)) return false;
-  if (path === 'openspec/unbuilt') return true;
-  if (isIgnoredObserverPath(path)) return false;
-  if (vaultGroupForPath(path) !== null) return false;
-  return classifyRole(path) !== null || /(?:^|\/)Cargo\.toml$/u.test(path);
+function parseGitHistoryBaselineNameOnly(repo, rev) {
+  const buf = gitBuf(repo, ['log', '-m', '--first-parent', '--no-renames', '-z', '--name-only', '--format=%x1e%ct%x00', rev]);
+  const text = buf.toString('utf8');
+  const stats = new Map();
+  for (const chunk of text.split('\x1e')) {
+    if (!chunk) continue;
+    const tokens = chunk.split('\0');
+    const epoch = Number.parseInt(tokens[0].trim(), 10);
+    if (!Number.isFinite(epoch)) continue;
+    const seen = new Set();
+    for (let i = 1; i < tokens.length; i += 1) {
+      const filePath = tokens[i].replace(/^\r?\n+/u, '');
+      if (!filePath || seen.has(filePath)) continue;
+      seen.add(filePath);
+      const cur = stats.get(filePath);
+      if (!cur) stats.set(filePath, { commits: 1, lastEpoch: epoch });
+      else {
+        cur.commits += 1;
+        if (epoch > cur.lastEpoch) cur.lastEpoch = epoch;
+      }
+    }
+  }
+  return stats;
 }
 
 function shallowEqualArr(a, b) {
@@ -445,7 +481,6 @@ function diffFileRecord(prev, cur) {
     patch.declaredPlacements = cur.declaredPlacements ?? null;
     changed = true;
   }
-  // Carry testFileCount only when another field changed or testFileCount crossed 0 <-> >0.
   if (changed && prev.testFileCount !== cur.testFileCount) {
     patch.testFileCount = cur.testFileCount;
   }
@@ -475,26 +510,6 @@ function isOnFirstParentChain(repo, candidateSha, headSha) {
   }
 }
 
-function parseLsTreeEntries(repo, rev) {
-  const buf = gitBuf(repo, ['ls-tree', '-r', '-z', rev]);
-  const map = new Map();
-  for (const entry of buf.toString('utf8').split('\0')) {
-    if (!entry) continue;
-    const tab = entry.indexOf('\t');
-    if (tab < 0) continue;
-    const meta = entry.slice(0, tab).split(' ');
-    const mode = meta[0];
-    const type = meta[1];
-    const oid = meta[2];
-    const path = entry.slice(tab + 1);
-    if (type !== 'blob') continue;
-    if (mode !== '100644' && mode !== '100755') continue;
-    // Match parseLsTreePaths() exactly so tracked dotfiles (.gitignore, .github/*) stay parity-aligned!
-    map.set(path, { oid, mode });
-  }
-  return map;
-}
-
 function replayExistingFramesToMaps(existingFrames) {
   const capsById = new Map();
   const filesById = new Map();
@@ -522,6 +537,7 @@ function main() {
   const t0 = Date.now();
   const headFull = gitText(TARGET_REPO, ['rev-parse', 'HEAD']).trim();
   const headShort = headFull.slice(0, 12);
+  const totalAvailableCommits = Number.parseInt(gitText(TARGET_REPO, ['rev-list', '--first-parent', '--count', 'HEAD']).trim(), 10);
   const repoWebUrl = deriveRepoWebUrl(TARGET_REPO);
   const tagsBySha = collectTagsByCommitSha(TARGET_REPO);
 
@@ -530,6 +546,8 @@ function main() {
   let existingData = null;
   let baseCommitSha = null;
   let priorFrames = [];
+  let declaredCommitRange = null;
+  let commitNumberOffset = 0;
 
   if (EXISTING_PATH && existsSync(EXISTING_PATH)) {
     try {
@@ -537,8 +555,10 @@ function main() {
       if (parsed && Array.isArray(parsed.frames) && parsed.frames.length > 0) {
         const lastFrame = parsed.frames[parsed.frames.length - 1];
         const prevHead = parsed.headFullSha || lastFrame.sha;
-        if (prevHead === headFull) {
-          // Update tags if any new tags landed on existing commits; otherwise fast no-op.
+        const prevMax = parsed.declaredCommitRange?.maxCommits ?? null;
+        const rangeStillMatches = MAX_COMMITS === null || MAX_COMMITS === prevMax;
+
+        if (prevHead === headFull && rangeStillMatches) {
           let tagsChanged = false;
           for (const frame of parsed.frames) {
             const curTags = tagsBySha.get(frame.sha) || [];
@@ -566,6 +586,7 @@ function main() {
                 divergenceRebuilt: false,
                 headFullSha: headFull,
                 frames: parsed.frames.length,
+                declaredCommitRange: parsed.declaredCommitRange ?? null,
                 elapsedMs: Date.now() - t0,
                 treeParityVerified: true,
               },
@@ -575,13 +596,16 @@ function main() {
           );
           return;
         }
-        if (prevHead && isOnFirstParentChain(TARGET_REPO, prevHead, headFull)) {
+        if (rangeStillMatches && prevHead && isOnFirstParentChain(TARGET_REPO, prevHead, headFull)) {
           incrementalMode = true;
           existingData = parsed;
           baseCommitSha = prevHead;
           priorFrames = parsed.frames.map((f) => ({ ...f, isLatest: false, supersededBy: headShort }));
+          commitNumberOffset = lastFrame.commitNumber ?? priorFrames.length;
+          if (parsed.declaredCommitRange) {
+            declaredCommitRange = { ...parsed.declaredCommitRange };
+          }
         } else {
-          // Non-ancestral history (force-push / rebase / branch switch): atomic full range rebuild (CC-PERF-2).
           divergenceRebuilt = true;
         }
       }
@@ -590,8 +614,30 @@ function main() {
     }
   }
 
-  // 1. Single chronological pass capturing EVERY first-parent commit's metadata (or incremental range baseCommitSha..HEAD).
-  const logRangeArgs = incrementalMode ? [`${baseCommitSha}..HEAD`] : ['--root', 'HEAD'];
+  // Handle explicit bounded history (--max-commits <N>, RFC9-49 declared-commit-range, never silent downsampling).
+  let boundedAnchorSha = null;
+  if (!incrementalMode && MAX_COMMITS !== null && totalAvailableCommits > MAX_COMMITS) {
+    const revList = gitText(TARGET_REPO, ['rev-list', '--first-parent', '-n', String(MAX_COMMITS + 1), 'HEAD'])
+      .trim()
+      .split('\n')
+      .filter(Boolean);
+    if (revList.length === MAX_COMMITS + 1) {
+      boundedAnchorSha = revList[MAX_COMMITS];
+      const omitted = totalAvailableCommits - MAX_COMMITS;
+      commitNumberOffset = omitted;
+      declaredCommitRange = {
+        scope: 'declared-commit-range',
+        maxCommits: MAX_COMMITS,
+        totalAvailableCommits,
+        capturedCommits: MAX_COMMITS,
+        omittedOlderCommits: omitted,
+      };
+    }
+  }
+
+  // 1. Single fast `--raw` pass (no blob-diff `--numstat` overhead!).
+  const seedCommitSha = incrementalMode ? baseCommitSha : boundedAnchorSha;
+  const logRangeArgs = seedCommitSha ? [`${seedCommitSha}..HEAD`] : ['--root', 'HEAD'];
   const rawBuf = gitBuf(TARGET_REPO, [
     'log',
     '--first-parent',
@@ -599,7 +645,6 @@ function main() {
     '--no-renames',
     '--reverse',
     '--raw',
-    '--numstat',
     '--abbrev=40',
     '-z',
     '--format=%x1e%H%x00%ct%x00%cI%x00%cs%x00%an%x00%s%x00',
@@ -607,7 +652,43 @@ function main() {
   ]);
   const chunks = rawBuf.toString('utf8').split('\x1e').filter(Boolean);
   const commits = [];
-  const uniqueOidsToRead = new Set();
+  const oidHints = new Map(); // oid -> { hasRust, hasTs, hasPy, hasGo, hasSpec, hasCargo, hasGoMod, hasPkgJson, hasTsConfig, hasUnbuilt }
+
+  const registerOidRead = (oid, pathMeta) => {
+    if (!oid || !pathMeta.needsRead) return;
+    let h = oidHints.get(oid);
+    if (!h) {
+      h = {
+        hasRust: false,
+        hasTs: false,
+        hasPy: false,
+        hasGo: false,
+        hasSpec: false,
+        hasCargo: false,
+        hasGoMod: false,
+        hasPkgJson: false,
+        hasTsConfig: false,
+        hasUnbuilt: false,
+      };
+      oidHints.set(oid, h);
+    }
+    if (pathMeta.language === 'rust') h.hasRust = true;
+    else if (pathMeta.language === 'typescript' || pathMeta.language === 'javascript') h.hasTs = true;
+    else if (pathMeta.language === 'python') h.hasPy = true;
+    else if (pathMeta.language === 'go') h.hasGo = true;
+    if (pathMeta.specSlug) h.hasSpec = true;
+    if (pathMeta.isCargo) h.hasCargo = true;
+    if (pathMeta.isGoMod) h.hasGoMod = true;
+    if (pathMeta.isPkgJson) h.hasPkgJson = true;
+    if (pathMeta.isTsConfig) h.hasTsConfig = true;
+    if (pathMeta.path === 'openspec/unbuilt') h.hasUnbuilt = true;
+  };
+
+  const screenCommitHeader = (val) => {
+    if (!val) return '';
+    const screened = screenTextFailClosed(val);
+    return screened.ok ? screened.text : SEC5_WITHHELD_PLACEHOLDER;
+  };
 
   for (let idx = 0; idx < chunks.length; idx += 1) {
     const toks = chunks[idx].split('\0');
@@ -615,51 +696,30 @@ function main() {
     const epoch = Number.parseInt((toks[1] || '').trim(), 10);
     const iso = (toks[2] || '').trim();
     const day = (toks[3] || '').trim();
-    const rawAuthor = (toks[4] || '').trim();
-    const rawSubject = (toks[5] || '').trim();
-    // SEC-5 / REQ-006 S2: screen commit author & subject headers fail-closed against secrets, embedded secret paths, and unclassifiable characters.
-    const screenCommitHeader = (val) => {
-      if (!val) return '';
-      const screened = screenTextFailClosed(val);
-      return screened.ok ? screened.text : SEC5_WITHHELD_PLACEHOLDER;
-    };
-    const author = screenCommitHeader(rawAuthor);
-    const subject = screenCommitHeader(rawSubject);
+    const author = screenCommitHeader((toks[4] || '').trim());
+    const subject = screenCommitHeader((toks[5] || '').trim());
     if (!sha || !Number.isFinite(epoch)) continue;
 
     const rawChanges = [];
-    const numstatEntries = [];
-    const numstatPaths = new Set();
-
     for (let i = 6; i < toks.length; i += 1) {
       const tok = toks[i].replace(/^\r?\n+/u, '');
-      if (!tok) continue;
-      if (tok.startsWith(':')) {
-        const m = /^:(\d{6}) (\d{6}) ([0-9a-f]{40}) ([0-9a-f]{40}) ([A-Z]+)$/u.exec(tok);
-        const path = toks[i + 1];
-        i += 1;
-        if (!m || !path) continue;
-        const newMode = m[2];
-        const newOid = m[4];
-        const status = m[5];
-        rawChanges.push({ newMode, newOid, status, path });
-        if (status !== 'D' && (newMode === '100644' || newMode === '100755') && needsBlobRead(path)) {
-          uniqueOidsToRead.add(newOid);
-        }
-      } else {
-        const nm = /^(\d+|-)\t(\d+|-)\t(.+)$/u.exec(tok);
-        if (nm) {
-          const ins = nm[1] === '-' ? 0 : Number.parseInt(nm[1], 10);
-          const del = nm[2] === '-' ? 0 : Number.parseInt(nm[2], 10);
-          const p = nm[3];
-          numstatEntries.push({ path: p, ins, del });
-          numstatPaths.add(p);
-        }
+      if (!tok || !tok.startsWith(':')) continue;
+      const m = /^:(\d{6}) (\d{6}) ([0-9a-f]{40}) ([0-9a-f]{40}) ([A-Z]+)$/u.exec(tok);
+      const path = toks[i + 1];
+      i += 1;
+      if (!m || !path) continue;
+      const newMode = m[2];
+      const oldOid = m[3];
+      const newOid = m[4];
+      const status = m[5];
+      rawChanges.push({ newMode, oldOid, newOid, status, path });
+      if (status !== 'D' && (newMode === '100644' || newMode === '100755')) {
+        registerOidRead(newOid, getPathMeta(path));
       }
     }
 
     commits.push({
-      index: priorFrames.length + commits.length + 1,
+      index: commitNumberOffset + commits.length + 1,
       sha,
       shortSha: sha.slice(0, 12),
       epoch,
@@ -668,8 +728,6 @@ function main() {
       author,
       subject,
       rawChanges,
-      numstatEntries,
-      numstatPaths: [...numstatPaths],
     });
   }
 
@@ -686,185 +744,523 @@ function main() {
     }
   }
 
-  // 2. Seed live tree & prior state when running in incremental append mode.
-  const liveTree = incrementalMode ? parseLsTreeEntries(TARGET_REPO, baseCommitSha) : new Map();
-  if (incrementalMode) {
+  // 2. Seed live tree & prior state when running incrementally or from a declared bounded anchor.
+  const liveTree = seedCommitSha ? parseLsTreeEntries(TARGET_REPO, seedCommitSha) : new Map();
+  if (seedCommitSha) {
     for (const [p, meta] of liveTree.entries()) {
-      if (needsBlobRead(p)) uniqueOidsToRead.add(meta.oid);
+      registerOidRead(meta.oid, getPathMeta(p));
     }
   }
 
-  // Single batched `git cat-file --batch` + content-addressed blob-OID memoization.
-  const uniqueOidList = [...uniqueOidsToRead].sort();
-  const blobBuffers = readBlobsByOid(TARGET_REPO, uniqueOidList);
-  const parsedCache = new Map();
-  for (const oid of uniqueOidList) {
-    parsedCache.set(oid, parseBlobFacts(blobBuffers.get(oid)));
-  }
+  // Streamed batched `git cat-file --batch` + content-addressed blob-OID memoization (low peak RAM).
+  const uniqueOidList = [...oidHints.keys()].sort();
+  const parsedCache = readAndParseBlobsByOid(TARGET_REPO, uniqueOidList, oidHints);
 
-  // 3. Replay commits chronologically, tracking live tree + running history + emitting compact deltas.
-  const runningHistory = new Map(); // path -> { commits, lastEpoch }
+  // 3. Persistent incremental state across commits (O(commits * touched_files) instead of O(commits * files)!).
+  // Seed full path history up to seedCommitSha for BOTH bounded-anchor AND incremental modes so vault
+  // members and re-added files retain exact commit counts across refreshes (F-10).
+  const runningHistory = seedCommitSha
+    ? parseGitHistoryBaselineNameOnly(TARGET_REPO, seedCommitSha)
+    : new Map();
   let prevCapsById = new Map();
   let prevFilesById = new Map();
+
   if (incrementalMode && priorFrames.length > 0) {
     const replayed = replayExistingFramesToMaps(priorFrames);
     prevCapsById = replayed.capsById;
     prevFilesById = replayed.filesById;
-    const baseEpoch = priorFrames[priorFrames.length - 1].epoch ?? 0;
-    for (const f of prevFilesById.values()) {
-      if (f.path && !f.path.startsWith('vault:')) {
-        const lastEpoch =
-          typeof f.lastEpoch === 'number' && Number.isFinite(f.lastEpoch)
-            ? f.lastEpoch
-            : f.lastCommitDaysAgo !== null && f.lastCommitDaysAgo !== undefined
-              ? Math.max(0, baseEpoch - f.lastCommitDaysAgo * 86400)
-              : baseEpoch;
-        runningHistory.set(f.path, { commits: f.commitCount ?? 1, lastEpoch });
+  }
+
+  // Live structural sets + lightweight reverse indexes so intermediate frames stay 100% consistent without deferring updates to HEAD (F-5).
+  const liveCodePathSet = new Set();
+  const liveTestPaths = new Set();
+  const liveManifestPaths = new Set();
+  const liveSpecSlugs = new Set();
+  const liveVaultMembers = new Map(); // vaultId -> Set<path>
+  const vaultMetaById = new Map();
+  const liveSecretPaths = new Set();
+  const liveKeptCodeAndDoc = new Map(); // path -> { meta, oid, facts }
+  const codePathsByBucket = new Map(); // bucketKey -> Set<path>
+  const codePathsByStem = new Map(); // stemKey -> Set<path>
+  const testsByMentionedStem = new Map(); // token -> Set<testPath>
+  const testMentionedTokensByPath = new Map(); // testPath -> Set<token>
+  const pathsByHeaderSpec = new Map(); // specSlug -> Set<path>
+  const forwardImportsBySource = new Map(); // sourcePath -> readonly targetPath[]
+  const reverseImportersByTarget = new Map(); // targetPath -> Set<sourcePath>
+  let liveCodeFilesCount = 0;
+  let liveCodeLoc = 0;
+
+  const addSetMap = (map, key, val) => {
+    let s = map.get(key);
+    if (!s) { s = new Set(); map.set(key, s); }
+    s.add(val);
+  };
+  const delSetMap = (map, key, val) => {
+    const s = map.get(key);
+    if (!s) return;
+    s.delete(val);
+    if (s.size === 0) map.delete(key);
+  };
+  const testBucketKeyFor = (pm) => {
+    if (pm.rustLoc) return `rs:${pm.rustLoc.crateDir}`;
+    if (pm.language === 'rust') {
+      const tm = /^(?:(.+)\/)?(?:tests|benches)\/(.+)\.rs$/u.exec(pm.path);
+      return tm ? `rs:${tm[1] ?? ''}` : null;
+    }
+    if (pm.language === 'typescript' || pm.language === 'javascript') return `ts:${pm.crateOrGroup}`;
+    if (pm.language === 'python') return `py:${pm.crateOrGroup}`;
+    if (pm.language === 'go') return `go:${pm.dir}`;
+    return null;
+  };
+  const codeStemKeysFor = (pm) => {
+    if (pm.rustLoc) {
+      const stem = pm.rustLoc.relInsideSrc.split('/').pop().replace(/\.rs$/u, '');
+      return [`rs:${pm.rustLoc.crateDir}:${stem}`];
+    }
+    if (pm.language === 'typescript' || pm.language === 'javascript') {
+      const stem = pm.base.replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
+      return [`ts:${pm.crateOrGroup}:${stem}`];
+    }
+    if (pm.language === 'python') {
+      const stem = pm.base.replace(/\.py$/iu, '').toLowerCase();
+      return [`py:${stem}`];
+    }
+    if (pm.language === 'go') {
+      const stem = pm.base.replace(/\.go$/iu, '');
+      return [`go:${pm.dir}:${stem}`];
+    }
+    return [];
+  };
+  const codeMatchTokensFor = (pm) => {
+    const out = [];
+    if (pm.language === 'python') {
+      const stem = pm.base.replace(/\.py$/iu, '').toLowerCase();
+      if (stem && stem !== '__init__') out.push(`py:${stem}`);
+      const parentSeg = pm.dir ? pm.dir.split('/').pop().toLowerCase() : '';
+      if (stem === '__init__' && parentSeg) out.push(`py:${parentSeg}`);
+    } else if (pm.language === 'typescript' || pm.language === 'javascript') {
+      const stem = pm.base.replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
+      if (stem && stem !== 'index') out.push(`ts:${stem}`);
+      const parentSeg = pm.dir ? pm.dir.split('/').pop().toLowerCase() : '';
+      if (stem === 'index' && parentSeg) out.push(`ts:${parentSeg}`);
+    }
+    return out;
+  };
+  const updateTestMentionedTokens = (testPath, kept) => {
+    const prevTokens = testMentionedTokensByPath.get(testPath);
+    if (prevTokens) {
+      for (const tok of prevTokens) delSetMap(testsByMentionedStem, tok, testPath);
+      testMentionedTokensByPath.delete(testPath);
+    }
+    if (!kept || kept.meta.role !== 'test') return;
+    const { meta: pm, facts } = kept;
+    const nextTokens = new Set();
+    if ((pm.language === 'typescript' || pm.language === 'javascript') && facts.tsSpecifiers) {
+      for (const spec of facts.tsSpecifiers) {
+        const last = spec.split('/').pop()?.replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
+        if (last) nextTokens.add(`ts:${last}`);
+      }
+    } else if (pm.language === 'python' && facts.pySpecs) {
+      for (const spec of facts.pySpecs) {
+        if (spec.module) {
+          const last = spec.module.split('.').pop()?.toLowerCase();
+          if (last) nextTokens.add(`py:${last}`);
+        }
+        for (const name of spec.names) {
+          nextTokens.add(`py:${name.toLowerCase()}`);
+        }
       }
     }
-  }
-  const idCache = new Map();
-  const fileIdFor = (p) => {
-    let id = idCache.get(p);
-    if (!id) {
-      id = `f:${sha256(p).slice(0, 10)}`;
-      idCache.set(p, id);
+    if (nextTokens.size > 0) {
+      testMentionedTokensByPath.set(testPath, nextTokens);
+      for (const tok of nextTokens) addSetMap(testsByMentionedStem, tok, testPath);
     }
-    return id;
+  };
+  const updateReverseImports = (sourcePath, nextImports) => {
+    const prev = forwardImportsBySource.get(sourcePath);
+    if (prev) {
+      for (const t of prev) delSetMap(reverseImportersByTarget, t, sourcePath);
+    }
+    if (nextImports && nextImports.length > 0) {
+      forwardImportsBySource.set(sourcePath, nextImports);
+      for (const t of nextImports) addSetMap(reverseImportersByTarget, t, sourcePath);
+    } else {
+      forwardImportsBySource.delete(sourcePath);
+    }
   };
 
-  const frames = [...priorFrames];
-  let totalUpserts = incrementalMode ? (existingData?.totalDeltaUpserts ?? 0) : 0;
-  let totalRemoves = incrementalMode ? (existingData?.totalDeltaRemoves ?? 0) : 0;
-
-  for (let ci = 0; ci < commits.length; ci += 1) {
-    const c = commits[ci];
-    const touchedSet = new Set();
-    for (const ch of c.rawChanges) {
-      touchedSet.add(ch.path);
-      if (ch.status === 'D' || (ch.newMode !== '100644' && ch.newMode !== '100755')) {
-        liveTree.delete(ch.path);
-      } else {
-        liveTree.set(ch.path, { oid: ch.newOid, mode: ch.newMode });
+  const removePathFromLiveSets = (path) => {
+    const pm = getPathMeta(path);
+    liveSecretPaths.delete(path);
+    if (pm.vault) {
+      const members = liveVaultMembers.get(pm.vault.id);
+      if (members) {
+        members.delete(path);
+        if (members.size === 0) liveVaultMembers.delete(pm.vault.id);
       }
     }
-    for (const p of c.numstatPaths) touchedSet.add(p);
-    for (const p of touchedSet) {
-      const h = runningHistory.get(p);
-      if (!h) runningHistory.set(p, { commits: 1, lastEpoch: c.epoch });
-      else {
-        h.commits += 1;
-        if (c.epoch > h.lastEpoch) h.lastEpoch = c.epoch;
+    if (pm.isManifest) liveManifestPaths.delete(path);
+    if (pm.specSlug) liveSpecSlugs.delete(pm.specSlug);
+    if (liveCodePathSet.delete(path)) {
+      liveTestPaths.delete(path);
+    }
+    const prevKept = liveKeptCodeAndDoc.get(path);
+    if (prevKept) {
+      if (prevKept.meta.role === 'code') {
+        liveCodeFilesCount -= 1;
+        liveCodeLoc -= prevKept.facts.lineCount || 0;
+        const bk = testBucketKeyFor(prevKept.meta);
+        if (bk) delSetMap(codePathsByBucket, bk, path);
+        for (const sk of codeStemKeysFor(prevKept.meta)) delSetMap(codePathsByStem, sk, path);
+        updateReverseImports(path, []);
+      } else if (prevKept.meta.role === 'test') {
+        updateTestMentionedTokens(path, null);
+      }
+      for (const slug of prevKept.facts.headerSpecs) delSetMap(pathsByHeaderSpec, slug, path);
+      liveKeptCodeAndDoc.delete(path);
+    }
+  };
+
+  const addPathToLiveSets = (path, oid) => {
+    const pm = getPathMeta(path);
+    if (pm.isSecret) {
+      liveSecretPaths.add(path);
+      return;
+    }
+    if (pm.vault) {
+      if (!vaultMetaById.has(pm.vault.id)) vaultMetaById.set(pm.vault.id, pm.vault);
+      let members = liveVaultMembers.get(pm.vault.id);
+      if (!members) {
+        members = new Set();
+        liveVaultMembers.set(pm.vault.id, members);
+      }
+      members.add(path);
+      return;
+    }
+    if (pm.isManifest) liveManifestPaths.add(path);
+    if (pm.specSlug) liveSpecSlugs.add(pm.specSlug);
+    if (pm.role === null) return;
+    const facts = parsedCache.get(oid);
+    if (!facts || facts.binaryOrSecret) {
+      liveSecretPaths.add(path);
+      return;
+    }
+    const keptEntry = { meta: pm, oid, facts };
+    liveKeptCodeAndDoc.set(path, keptEntry);
+    for (const slug of facts.headerSpecs) addSetMap(pathsByHeaderSpec, slug, path);
+    if (pm.role === 'code') {
+      liveCodePathSet.add(path);
+      liveCodeFilesCount += 1;
+      liveCodeLoc += facts.lineCount || 0;
+      const bk = testBucketKeyFor(pm);
+      if (bk) addSetMap(codePathsByBucket, bk, path);
+      for (const sk of codeStemKeysFor(pm)) addSetMap(codePathsByStem, sk, path);
+    } else if (pm.role === 'test') {
+      liveCodePathSet.add(path);
+      liveTestPaths.add(path);
+      updateTestMentionedTokens(path, keptEntry);
+    }
+  };
+
+  // Seed live sets from initial liveTree (incremental or bounded anchor).
+  for (const [p, entry] of liveTree.entries()) {
+    addPathToLiveSets(p, entry.oid);
+  }
+
+  let importIndex = null;
+  let importIndexDirty = true;
+  let testIndexNeedsFullRebuild = true;
+  let specsDirty = true;
+
+  let curCapsById = new Map(prevCapsById);
+  let safeCapSlugs = new Set(curCapsById.keys());
+
+  // Ref-counted O(1) incremental test-linkage index (avoids scanning thousands of test files on every commit!).
+  // Returns true ONLY when the refcount crosses 0 <-> >0 so we only invalidate affected code files on real transitions!
+  const incMap = (map, key, delta) => {
+    const prev = map.get(key) ?? 0;
+    const next = prev + delta;
+    if (next <= 0) map.delete(key);
+    else map.set(key, next);
+    return (prev === 0 && next > 0) || (prev > 0 && next <= 0);
+  };
+  const incNested = (outer, outerKey, innerKey, delta) => {
+    let inner = outer.get(outerKey);
+    if (!inner) {
+      if (delta <= 0) return false;
+      inner = new Map();
+      outer.set(outerKey, inner);
+    }
+    const crossed = incMap(inner, innerKey, delta);
+    if (inner.size === 0) outer.delete(outerKey);
+    return crossed;
+  };
+  const markBucketDirty = (bucketKey, dirtyOut) => {
+    if (!dirtyOut) return;
+    const s = codePathsByBucket.get(bucketKey);
+    if (s) for (const cp of s) dirtyOut.add(cp);
+  };
+  const markStemDirty = (stemKey, dirtyOut) => {
+    if (!dirtyOut) return;
+    const s = codePathsByStem.get(stemKey);
+    if (s) for (const cp of s) dirtyOut.add(cp);
+  };
+
+  let testLinkageState = null;
+  const testContributionByPath = new Map();
+  const dirtyTestPaths = new Set();
+
+  const createEmptyTestLinkageState = () => ({
+    crateTestCount: new Map(),
+    directTestImportStems: new Map(), // crateDir -> Map<stem, count>
+    testFileStems: new Map(), // crateDir -> Map<stem, count>
+    tsJsDirectImportedPaths: new Map(), // targetPath -> count
+    tsJsTestStemsByGroup: new Map(), // group -> Map<stem, count>
+    tsJsTestCountByGroup: new Map(), // group -> count
+    pyDirectImportedPaths: new Map(), // targetPath -> count
+    pyTestStems: new Map(), // stem -> count
+    pyTestCountByGroup: new Map(), // group -> count
+    pyTotalTestCount: 0,
+    goTestStemsByDir: new Map(), // dir -> Map<stem, count>
+    goTestCountByDir: new Map(), // dir -> count
+  });
+
+  const applyContributionDelta = (contrib, delta, affectedTargets) => {
+    if (!contrib || !testLinkageState) return;
+    if (contrib.kind === 'ts') {
+      if (incMap(testLinkageState.tsJsTestCountByGroup, contrib.crateOrGroup, delta)) {
+        markBucketDirty(`ts:${contrib.crateOrGroup}`, affectedTargets);
+      }
+      if (contrib.stem && incNested(testLinkageState.tsJsTestStemsByGroup, contrib.crateOrGroup, contrib.stem, delta)) {
+        markStemDirty(`ts:${contrib.crateOrGroup}:${contrib.stem}`, affectedTargets);
+      }
+      for (const target of contrib.directTargets) {
+        if (incMap(testLinkageState.tsJsDirectImportedPaths, target, delta) && affectedTargets) {
+          affectedTargets.add(target);
+        }
+      }
+    } else if (contrib.kind === 'py') {
+      testLinkageState.pyTotalTestCount += delta;
+      if (incMap(testLinkageState.pyTestCountByGroup, contrib.crateOrGroup, delta)) {
+        markBucketDirty(`py:${contrib.crateOrGroup}`, affectedTargets);
+      }
+      if (contrib.stem && incMap(testLinkageState.pyTestStems, contrib.stem, delta)) {
+        markStemDirty(`py:${contrib.stem}`, affectedTargets);
+      }
+      for (const target of contrib.directTargets) {
+        if (incMap(testLinkageState.pyDirectImportedPaths, target, delta) && affectedTargets) {
+          affectedTargets.add(target);
+        }
+      }
+    } else if (contrib.kind === 'go') {
+      if (incMap(testLinkageState.goTestCountByDir, contrib.dir, delta)) {
+        markBucketDirty(`go:${contrib.dir}`, affectedTargets);
+      }
+      if (contrib.stem && incNested(testLinkageState.goTestStemsByDir, contrib.dir, contrib.stem, delta)) {
+        markStemDirty(`go:${contrib.dir}:${contrib.stem}`, affectedTargets);
+      }
+    } else if (contrib.kind === 'rs') {
+      if (incMap(testLinkageState.crateTestCount, contrib.crateDir, delta)) {
+        markBucketDirty(`rs:${contrib.crateDir}`, affectedTargets);
+      }
+      if (contrib.stem && incNested(testLinkageState.testFileStems, contrib.crateDir, contrib.stem, delta)) {
+        markStemDirty(`rs:${contrib.crateDir}:${contrib.stem}`, affectedTargets);
+      }
+      for (const st of contrib.directStems) {
+        if (incNested(testLinkageState.directTestImportStems, contrib.crateDir, st, delta)) {
+          markStemDirty(`rs:${contrib.crateDir}:${st}`, affectedTargets);
+        }
       }
     }
+  };
 
-    // Build current commit's capabilities, test-linkage, code/doc files, and vaults.
-    const crateRootByName = new Map();
-    const unbuiltSlugs = new Set();
-    const capSlugs = new Set();
-    const crateTestCount = new Map();
-    const directTestImportStems = new Map();
-    const testFileStems = new Map();
-    const tsJsCodePathSet = new Set();
-    const tsJsDirectImportedPaths = new Set();
-    const tsJsTestStems = new Set();
-    const tsJsTestCountByDir = new Map();
-    const pyTestStems = new Set();
-    let pyTotalTestCount = 0;
+  const computeTestContribution = (p, kept) => {
+    const { meta: pm, facts } = kept;
+    if (pm.language === 'typescript' || pm.language === 'javascript') {
+      const stem = pm.base
+        .replace(/\.(?:test|spec|bench)\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '')
+        .replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '')
+        .toLowerCase();
+      const directTargets =
+        facts.tsSpecifiers && facts.tsSpecifiers.length > 0 && importIndex
+          ? resolveTsImports(p, facts.tsSpecifiers, importIndex)
+          : [];
+      return { kind: 'ts', crateOrGroup: pm.crateOrGroup, stem, directTargets };
+    }
+    if (pm.language === 'python') {
+      const rawStem = pm.base.replace(/\.py$/iu, '').toLowerCase().replace(/^test_/u, '').replace(/_test$/u, '');
+      const stem = rawStem && rawStem !== 'conftest' ? rawStem : '';
+      const directTargets =
+        facts.pySpecs && facts.pySpecs.length > 0 && importIndex
+          ? resolvePythonImports(p, facts.pySpecs, importIndex)
+          : [];
+      return { kind: 'py', crateOrGroup: pm.crateOrGroup, stem, directTargets };
+    }
+    if (p.endsWith('_test.go')) {
+      const stem = pm.base.slice(0, -'_test.go'.length);
+      return { kind: 'go', dir: pm.dir, stem };
+    }
+    const tm = /^(?:(.+)\/)?(?:tests|benches)\/(.+)\.rs$/u.exec(p);
+    if (tm) {
+      const crateDir = tm[1] ?? '';
+      const crateKey = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
+      const stem = tm[2].split('/').pop();
+      const directStems = [];
+      if (crateKey && facts.rustSpecs) {
+        const prefix = `${crateKey.replaceAll('-', '_')}::`;
+        for (const q of facts.rustSpecs.testQualifiedUses) {
+          if (q.startsWith(prefix)) directStems.push(q.slice(prefix.length));
+        }
+      }
+      return { kind: 'rs', crateDir, stem, directStems };
+    }
+    return null;
+  };
 
-    for (const path of liveTree.keys()) {
-      if (classifyRole(path) === 'code' && /\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(path)) {
-        tsJsCodePathSet.add(path);
+  // Keep lightweight mutable index helpers for O(1) code-path add/delete without sorting 6,000 paths every commit!
+  const PY_SOURCE_ROOT_RE = /^(?:src|lib|app|backend|scripts|roster\/[^/]+)\/(.+)$/u;
+  const pyModuleKeysForPath = (p) => {
+    const keys = [];
+    const addRel = (rel) => {
+      const noExt = rel.slice(0, -3);
+      const mod = noExt.endsWith('/__init__')
+        ? noExt.slice(0, -'/__init__'.length).replaceAll('/', '.')
+        : noExt.replaceAll('/', '.');
+      if (mod && !keys.includes(mod)) keys.push(mod);
+    };
+    const rm = PY_SOURCE_ROOT_RE.exec(p);
+    if (rm?.[1]) addRel(rm[1]);
+    addRel(p);
+    return keys;
+  };
+  const registerPyPathInIndex = (p) => {
+    if (!importIndex || !p.endsWith('.py')) return;
+    for (const mod of pyModuleKeysForPath(p)) {
+      if (!importIndex.pyModuleToPath.has(mod)) importIndex.pyModuleToPath.set(mod, p);
+    }
+  };
+  const unregisterPyPathFromIndex = (p) => {
+    if (!importIndex || !p.endsWith('.py')) return;
+    for (const mod of pyModuleKeysForPath(p)) {
+      if (importIndex.pyModuleToPath.get(mod) === p) {
+        importIndex.pyModuleToPath.delete(mod);
       }
     }
+  };
 
-    for (const [path, meta] of liveTree.entries()) {
-      if (!isIgnoredObserverPath(path) && /(?:^|\/)Cargo\.toml$/u.test(path)) {
-        const crateDir = path === 'Cargo.toml' ? '' : path.slice(0, -'/Cargo.toml'.length);
+  const rebuildImportIndex = () => {
+    const rustCrates = new Map();
+    const goModules = [];
+    const workspacePackages = [];
+    const tsPathAliases = [];
+
+    for (const p of liveManifestPaths) {
+      const entry = liveTree.get(p);
+      if (!entry) continue;
+      const f = parsedCache.get(entry.oid);
+      if (!f || f.binaryOrSecret) continue;
+      const pm = getPathMeta(p);
+      if (pm.isCargo) {
+        const crateDir = p === 'Cargo.toml' ? '' : p.slice(0, -'/Cargo.toml'.length);
         const dirSlug = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
         const srcDir = crateDir ? `${crateDir}/src` : 'src';
-        const f = parsedCache.get(meta.oid);
-        const cname = (f?.cargoName || dirSlug).replaceAll('-', '_');
-        crateRootByName.set(cname, srcDir);
-        if (dirSlug) crateRootByName.set(dirSlug.replaceAll('-', '_'), srcDir);
+        const cname = (f.cargoName || dirSlug).replaceAll('-', '_');
+        rustCrates.set(cname, srcDir);
+        if (dirSlug) rustCrates.set(dirSlug.replaceAll('-', '_'), srcDir);
+      } else if (pm.isGoMod && f.goModPath) {
+        const rootDir = p === 'go.mod' ? '' : p.slice(0, -'/go.mod'.length);
+        goModules.push({ modulePath: f.goModPath, rootDir });
+      } else if (pm.isPkgJson && f.pkgRaw) {
+        const decl = parsePackageJsonDecl(p, f.pkgRaw);
+        if (decl && decl.dir) workspacePackages.push(decl);
+      } else if (pm.isTsConfig && f.tsConfigRaw) {
+        tsPathAliases.push(...parseTsConfigAliases(p, f.tsConfigRaw));
       }
-      if (path === 'openspec/unbuilt') {
-        const f = parsedCache.get(meta.oid);
-        if (f?.rawText) {
-          for (const line of f.rawText.split(/\r?\n/u)) {
-            const cl = line.trim().replace(/^#.*$/u, '').trim();
-            if (!cl) continue;
-            const slug = cl.split(/\s+/u)[0].replace(/^openspec\/specs\//u, '').replace(/\/.*$/u, '');
-            if (slug) unbuiltSlugs.add(slug);
-          }
+    }
+
+    importIndex = buildObserverImportIndex(liveCodePathSet, {
+      rustCrates,
+      workspacePackages,
+      tsPathAliases,
+      goModules,
+    });
+    importIndexDirty = false;
+  };
+
+  const rebuildTestIndexFull = () => {
+    if (importIndexDirty || !importIndex) rebuildImportIndex();
+    testLinkageState = createEmptyTestLinkageState();
+    testContributionByPath.clear();
+    dirtyTestPaths.clear();
+    for (const p of liveTestPaths) {
+      const kept = liveKeptCodeAndDoc.get(p);
+      if (!kept) continue;
+      const contrib = computeTestContribution(p, kept);
+      if (contrib) {
+        testContributionByPath.set(p, contrib);
+        applyContributionDelta(contrib, 1);
+      }
+    }
+    testIndexNeedsFullRebuild = false;
+  };
+
+  const syncDirtyTestPaths = (dirtyPathsOut) => {
+    if (testIndexNeedsFullRebuild || !testLinkageState) {
+      rebuildTestIndexFull();
+      return;
+    }
+    if (dirtyTestPaths.size === 0) return;
+    for (const p of dirtyTestPaths) {
+      const prev = testContributionByPath.get(p);
+      if (prev) {
+        applyContributionDelta(prev, -1, dirtyPathsOut);
+        testContributionByPath.delete(p);
+      }
+      const kept = liveKeptCodeAndDoc.get(p);
+      if (kept && kept.meta.role === 'test') {
+        const next = computeTestContribution(p, kept);
+        if (next) {
+          testContributionByPath.set(p, next);
+          applyContributionDelta(next, 1, dirtyPathsOut);
         }
       }
-      const sm = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(path);
-      if (sm) capSlugs.add(sm[1]);
+    }
+    dirtyTestPaths.clear();
+  };
 
-      if (classifyRole(path) !== 'test') continue;
-
-      if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(path)) {
-        const topDir = path.includes('/') ? path.split('/')[0] : '(root)';
-        tsJsTestCountByDir.set(topDir, (tsJsTestCountByDir.get(topDir) ?? 0) + 1);
-        const base = path.split('/').pop() ?? '';
-        const stem = base.replace(/\.(?:test|spec|bench)\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
-        if (stem) tsJsTestStems.add(stem);
-        const f = parsedCache.get(meta.oid);
-        if (f && !f.binaryOrSecret) {
-          for (const target of resolveTsImportsFromFacts(path, f.tsSpecifiers, tsJsCodePathSet)) {
-            tsJsDirectImportedPaths.add(target);
-          }
-        }
-        continue;
-      }
-
-      if (/\.py$/iu.test(path)) {
-        pyTotalTestCount += 1;
-        const base = (path.split('/').pop() ?? '').replace(/\.py$/iu, '').toLowerCase();
-        const stem = base.replace(/^test_/u, '').replace(/_test$/u, '');
-        if (stem && stem !== 'conftest') pyTestStems.add(stem);
-        continue;
-      }
-
-      const tm = /^(?:(.+)\/)?(?:tests|benches)\/(.+)\.rs$/u.exec(path);
-      if (tm) {
-        const crateDir = tm[1] ?? '';
-        const crateKey = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
-        const stem = tm[2].split('/').pop();
-        crateTestCount.set(crateDir, (crateTestCount.get(crateDir) ?? 0) + 1);
-        if (!testFileStems.has(crateDir)) testFileStems.set(crateDir, new Set());
-        testFileStems.get(crateDir).add(stem);
-        if (!directTestImportStems.has(crateDir)) directTestImportStems.set(crateDir, new Set());
-        const f = parsedCache.get(meta.oid);
-        if (f && !f.binaryOrSecret && crateKey) {
-          const prefix = `${crateKey.replaceAll('-', '_')}::`;
-          for (const imp of f.testImportMatches) {
-            if (imp.startsWith(prefix)) directTestImportStems.get(crateDir).add(imp.slice(prefix.length));
-          }
+  const rebuildSpecs = () => {
+    const unbuiltSlugs = new Set();
+    const unbuiltEntry = liveTree.get('openspec/unbuilt');
+    if (unbuiltEntry) {
+      const f = parsedCache.get(unbuiltEntry.oid);
+      if (f?.rawText) {
+        for (const line of f.rawText.split(/\r?\n/u)) {
+          const cl = line.trim().replace(/^#.*$/u, '').trim();
+          if (!cl) continue;
+          const slug = cl.split(/\s+/u)[0].replace(/^openspec\/specs\//u, '').replace(/\/.*$/u, '');
+          if (slug) unbuiltSlugs.add(slug);
         }
       }
     }
 
-    const curCapsById = new Map();
-    const safeCapSlugs = new Set();
-    for (const slug of [...capSlugs].sort()) {
+    const nextSafe = new Set();
+    for (const slug of [...liveSpecSlugs].sort()) {
       const specPath = `openspec/specs/${slug}/spec.md`;
-      if (isSecretPath(specPath) || !screenTextFailClosed(specPath).ok) continue;
-      const meta = liveTree.get(specPath);
-      const f = meta ? parsedCache.get(meta.oid) : null;
+      const entry = liveTree.get(specPath);
+      const f = entry ? parsedCache.get(entry.oid) : null;
       if (!f || f.binaryOrSecret) continue;
-      safeCapSlugs.add(slug);
+      nextSafe.add(slug);
     }
-    for (const slug of [...safeCapSlugs].sort()) {
+    const nextCaps = new Map();
+    for (const slug of [...nextSafe].sort()) {
       const specPath = `openspec/specs/${slug}/spec.md`;
-      const meta = liveTree.get(specPath);
-      const f = meta ? parsedCache.get(meta.oid) : null;
+      const entry = liveTree.get(specPath);
+      const f = entry ? parsedCache.get(entry.oid) : null;
       const screenedTitle = screenTextFailClosed(f?.title || slug);
       const screenedSlug = screenTextFailClosed(slug);
       if (!screenedTitle.ok && !screenedSlug.ok) continue;
-      const deps = (f?.allSpecs || []).filter((s) => s !== slug && safeCapSlugs.has(s));
-      curCapsById.set(slug, {
+      const deps = (f?.allSpecs || []).filter((s) => s !== slug && nextSafe.has(s));
+      nextCaps.set(slug, {
         id: slug,
         name: screenedTitle.ok ? screenedTitle.text : screenedSlug.text,
         declaredBy: specPath,
@@ -872,144 +1268,293 @@ function main() {
         ...(unbuiltSlugs.has(slug) ? { unbuilt: true } : {}),
       });
     }
+    safeCapSlugs = nextSafe;
+    curCapsById = nextCaps;
+    specsDirty = false;
+  };
 
-    const allCodePathSet = new Set();
-    const vaultBuckets = new Map();
-    const kept = [];
-    let secretCount = 0;
+  const buildFileRecord = (kept) => {
+    const { meta: pm, facts } = kept;
+    const path = pm.path;
+    const h = runningHistory.get(path);
+    const commitCount = h?.commits ?? null;
+    const lastEpoch = h?.lastEpoch ?? null;
 
-    for (const [path, meta] of liveTree.entries()) {
-      if (isSecretPath(path)) {
-        secretCount += 1;
-        continue;
-      }
-      const vault = vaultGroupForPath(path);
-      if (vault !== null) {
-        const h = runningHistory.get(path);
-        const cur = vaultBuckets.get(vault.id);
-        if (!cur) {
-          vaultBuckets.set(vault.id, { ...vault, count: 1, commits: h?.commits ?? 0, lastEpoch: h?.lastEpoch ?? c.epoch });
-        } else {
-          cur.count += 1;
-          cur.commits = Math.max(cur.commits, h?.commits ?? 0);
-          if (h && h.lastEpoch > cur.lastEpoch) cur.lastEpoch = h.lastEpoch;
-        }
-        continue;
-      }
-      const role = classifyRole(path);
-      if (role === null) continue;
-      const f = parsedCache.get(meta.oid);
-      if (!f || f.binaryOrSecret) {
-        secretCount += 1;
-        continue;
-      }
-      kept.push({ path, role, facts: f });
-      if (role === 'code') allCodePathSet.add(path);
-    }
+    const capIds = [
+      ...new Set([
+        ...facts.headerSpecs.filter((s) => safeCapSlugs.has(s)),
+        ...(pm.specSlug && safeCapSlugs.has(pm.specSlug) ? [pm.specSlug] : []),
+      ]),
+    ].sort();
 
-    const curFilesById = new Map();
-    let codeFilesCount = 0;
-    let codeLoc = 0;
-
-    for (const { path, role, facts } of kept) {
-      const h = runningHistory.get(path);
-      const commitCount = h?.commits ?? null;
-      const lastEpoch = h?.lastEpoch ?? null;
-
-      const ownSpec = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(path);
-      const capIds = [...new Set([...facts.headerSpecs.filter((s) => safeCapSlugs.has(s)), ...(ownSpec && safeCapSlugs.has(ownSpec[1]) ? [ownSpec[1]] : [])])].sort();
-
-      let testLinkage = 'unknown';
-      let hasPairedTest = null;
-      let testFileCount = null;
-      const rustLoc = parseRustSourceLocation(path);
-      if (rustLoc && role === 'code') {
-        const crateDir = rustLoc.crateDir;
-        const stem = rustLoc.relInsideSrc.split('/').pop().replace(/\.rs$/u, '');
-        const ct = crateTestCount.get(crateDir) ?? 0;
+    let testLinkage = 'unknown';
+    let hasPairedTest = null;
+    let testFileCount = null;
+    if (pm.role === 'code' && testLinkageState) {
+      if (pm.rustLoc) {
+        const crateDir = pm.rustLoc.crateDir;
+        const stem = pm.rustLoc.relInsideSrc.split('/').pop().replace(/\.rs$/u, '');
+        const ct = testLinkageState.crateTestCount.get(crateDir) ?? 0;
         if (facts.hasInlineTest) { testLinkage = 'inline'; hasPairedTest = true; testFileCount = Math.max(1, ct); }
-        else if (directTestImportStems.get(crateDir)?.has(stem)) { testLinkage = 'direct-import'; hasPairedTest = true; testFileCount = ct; }
-        else if (testFileStems.get(crateDir)?.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = ct; }
+        else if (testLinkageState.directTestImportStems.get(crateDir)?.has(stem)) { testLinkage = 'direct-import'; hasPairedTest = true; testFileCount = ct; }
+        else if (testLinkageState.testFileStems.get(crateDir)?.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = ct; }
         else if (ct > 0) { testLinkage = 'crate-tested'; hasPairedTest = true; testFileCount = ct; }
         else { testLinkage = 'none'; hasPairedTest = false; testFileCount = 0; }
-      } else if (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(path) && role === 'code') {
-        const topDir = path.includes('/') ? path.split('/')[0] : '(root)';
-        const dirTestCount = tsJsTestCountByDir.get(topDir) ?? 0;
-        const stem = path.split('/').pop().replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
-        if (tsJsDirectImportedPaths.has(path)) { testLinkage = 'direct-import'; hasPairedTest = true; testFileCount = Math.max(1, dirTestCount); }
-        else if (tsJsTestStems.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = Math.max(1, dirTestCount); }
-        else if (dirTestCount > 0) { testLinkage = 'crate-tested'; hasPairedTest = true; testFileCount = dirTestCount; }
+      } else if (pm.language === 'typescript' || pm.language === 'javascript') {
+        const grpTestCount = testLinkageState.tsJsTestCountByGroup.get(pm.crateOrGroup) ?? 0;
+        const stem = pm.base.replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
+        if (testLinkageState.tsJsDirectImportedPaths.has(path)) { testLinkage = 'direct-import'; hasPairedTest = true; testFileCount = Math.max(1, grpTestCount); }
+        else if (testLinkageState.tsJsTestStemsByGroup.get(pm.crateOrGroup)?.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = Math.max(1, grpTestCount); }
+        else if (grpTestCount > 0) { testLinkage = 'crate-tested'; hasPairedTest = true; testFileCount = grpTestCount; }
         else { testLinkage = 'none'; hasPairedTest = false; testFileCount = 0; }
-      } else if (/\.py$/iu.test(path) && role === 'code') {
-        const stem = path.split('/').pop().replace(/\.py$/iu, '').toLowerCase();
-        if (pyTestStems.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = pyTotalTestCount; }
+      } else if (pm.language === 'python') {
+        const stem = pm.base.replace(/\.py$/iu, '').toLowerCase();
+        const grpTests = testLinkageState.pyTestCountByGroup.get(pm.crateOrGroup) ?? 0;
+        if (testLinkageState.pyDirectImportedPaths.has(path)) { testLinkage = 'direct-import'; hasPairedTest = true; testFileCount = Math.max(1, grpTests || testLinkageState.pyTotalTestCount); }
+        else if (testLinkageState.pyTestStems.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = Math.max(1, grpTests || testLinkageState.pyTotalTestCount); }
+        else if (grpTests > 0) { testLinkage = 'crate-tested'; hasPairedTest = true; testFileCount = grpTests; }
         else { testLinkage = 'none'; hasPairedTest = false; testFileCount = 0; }
-      } else if (role === 'code') {
+      } else if (pm.language === 'go') {
+        const stem = pm.base.replace(/\.go$/iu, '');
+        const dirTests = testLinkageState.goTestCountByDir.get(pm.dir) ?? 0;
+        if (testLinkageState.goTestStemsByDir.get(pm.dir)?.has(stem)) { testLinkage = 'stem-paired'; hasPairedTest = true; testFileCount = Math.max(1, dirTests); }
+        else if (dirTests > 0) { testLinkage = 'crate-tested'; hasPairedTest = true; testFileCount = dirTests; }
+        else { testLinkage = 'none'; hasPairedTest = false; testFileCount = 0; }
+      } else if (isTestLinkageObservedLanguage(pm.language)) {
         testLinkage = 'none'; hasPairedTest = false; testFileCount = 0;
+      } else {
+        testLinkage = 'unknown'; hasPairedTest = null; testFileCount = null;
       }
-
-      const imports = path.endsWith('.rs') && role === 'code'
-        ? resolveRustImportsFromFacts(path, facts, allCodePathSet, crateRootByName)
-        : /\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu.test(path) && role === 'code'
-          ? resolveTsImportsFromFacts(path, facts.tsSpecifiers, allCodePathSet)
-          : [];
-
-      const crateOrGroup = deriveObservedCrateOrGroup(path);
-
-      let declaredPlacements;
-      if (capIds.length > 1) {
-        const infraNames = new Set(['lib.rs', 'graph.rs', 'journal.rs', 'store.rs', 'commit.rs', 'engine.rs']);
-        if (infraNames.has(path.split('/').pop())) declaredPlacements = ['shared-infrastructure'];
-      }
-
-      const id = fileIdFor(path);
-      if (role === 'code') {
-        codeFilesCount += 1;
-        codeLoc += facts.lineCount || 0;
-      }
-      curFilesById.set(id, {
-        id,
-        path,
-        resourceKind: role,
-        language: languageForPath(path),
-        lineCount: facts.lineCount,
-        sizeBytes: facts.sizeBytes,
-        commitCount,
-        lastEpoch,
-        hasPairedTest,
-        testFileCount,
-        testLinkage,
-        imports,
-        capabilityIds: capIds,
-        ...(declaredPlacements ? { declaredPlacements } : {}),
-        mappingSource: ownSpec ? 'declared-map' : capIds.length > 0 ? 'header-citation' : 'unmapped',
-        crateOrGroup,
-      });
     }
 
-    for (const vault of [...vaultBuckets.values()].sort((a, b) => (a.path < b.path ? -1 : 1))) {
-      curFilesById.set(vault.id, {
-        id: vault.id,
-        path: vault.path,
-        resourceKind: 'vault',
-        language: vault.language,
-        lineCount: null,
-        sizeBytes: 0,
-        commitCount: vault.commits,
-        lastEpoch: vault.lastEpoch,
-        hasPairedTest: null,
-        testFileCount: null,
-        testLinkage: 'unknown',
-        imports: [],
-        capabilityIds: [],
-        mappingSource: 'unmapped',
-        crateOrGroup: vault.crateOrGroup,
-        vaultMemberCount: vault.count,
-        vaultCategory: vault.category,
-      });
+    let imports = [];
+    if (pm.role === 'code' && importIndex) {
+      if (pm.language === 'rust' && facts.rustSpecs) {
+        imports = resolveRustImports(path, facts.rustSpecs, importIndex);
+      } else if ((pm.language === 'typescript' || pm.language === 'javascript') && facts.tsSpecifiers) {
+        imports = resolveTsImports(path, facts.tsSpecifiers, importIndex);
+      } else if (pm.language === 'python' && facts.pySpecs) {
+        imports = resolvePythonImports(path, facts.pySpecs, importIndex);
+      } else if (pm.language === 'go' && facts.goImports) {
+        imports = resolveGoImports(path, facts.goImports, importIndex);
+      }
+      updateReverseImports(path, imports);
     }
 
-    // Diff against previous commit to emit minimal exact delta!
+    let declaredPlacements;
+    if (capIds.length > 1) {
+      const infraNames = new Set(['lib.rs', 'graph.rs', 'journal.rs', 'store.rs', 'commit.rs', 'engine.rs']);
+      if (infraNames.has(pm.base)) declaredPlacements = ['shared-infrastructure'];
+    }
+
+    return {
+      id: pm.id,
+      path,
+      resourceKind: pm.role,
+      language: pm.language,
+      lineCount: facts.lineCount,
+      sizeBytes: facts.sizeBytes,
+      commitCount,
+      lastEpoch,
+      hasPairedTest,
+      testFileCount,
+      testLinkage,
+      imports,
+      capabilityIds: capIds,
+      ...(declaredPlacements ? { declaredPlacements } : {}),
+      mappingSource: pm.specSlug ? 'declared-map' : capIds.length > 0 ? 'header-citation' : 'unmapped',
+      crateOrGroup: pm.crateOrGroup,
+    };
+  };
+
+  const buildVaultRecord = (vaultId, fallbackEpoch) => {
+    const members = liveVaultMembers.get(vaultId);
+    if (!members || members.size === 0) return null;
+    const meta = vaultMetaById.get(vaultId);
+    let maxCommits = 0;
+    let maxEpoch = 0;
+    for (const p of members) {
+      const h = runningHistory.get(p);
+      if (h) {
+        if (h.commits > maxCommits) maxCommits = h.commits;
+        if (h.lastEpoch > maxEpoch) maxEpoch = h.lastEpoch;
+      }
+    }
+    return {
+      id: meta.id,
+      path: meta.path,
+      resourceKind: 'vault',
+      language: meta.language,
+      lineCount: null,
+      sizeBytes: 0,
+      commitCount: maxCommits,
+      lastEpoch: maxEpoch || fallbackEpoch,
+      hasPairedTest: null,
+      testFileCount: null,
+      testLinkage: 'unknown',
+      imports: [],
+      capabilityIds: [],
+      mappingSource: 'unmapped',
+      crateOrGroup: meta.crateOrGroup,
+      vaultMemberCount: members.size,
+      vaultCategory: meta.category,
+    };
+  };
+
+  // For bounded anchor mode (no priorFrames yet), materialize the full initial baseline on commit 0.
+  let needFullMaterialize = boundedAnchorSha !== null && priorFrames.length === 0;
+
+  // In incremental mode, seed importIndex, testLinkageState, and reverse import graph from the prior tree
+  // BEFORE processing the first new commit so intermediate frames (isLatest === false) propagate deletions
+  // and test-linkage changes immediately without waiting for HEAD (F-5).
+  if (incrementalMode && priorFrames.length > 0) {
+    rebuildSpecs();
+    rebuildImportIndex();
+    rebuildTestIndexFull();
+    for (const prevRec of prevFilesById.values()) {
+      if (prevRec && typeof prevRec.path === 'string' && Array.isArray(prevRec.imports) && prevRec.imports.length > 0) {
+        updateReverseImports(prevRec.path, prevRec.imports);
+      }
+    }
+  }
+
+  const frames = [...priorFrames];
+  let totalUpserts = incrementalMode ? (existingData?.totalDeltaUpserts ?? 0) : 0;
+  let totalRemoves = incrementalMode ? (existingData?.totalDeltaRemoves ?? 0) : 0;
+
+  for (let ci = 0; ci < commits.length; ci += 1) {
+    const c = commits[ci];
+    const isLatest = ci === commits.length - 1;
+    const dirtyPaths = new Set();
+    const dirtyVaultIds = new Set();
+    const removedIds = new Set();
+    const safeTouched = new Set();
+    let screenedInsertions = 0;
+    let screenedDeletions = 0;
+
+    for (const ch of c.rawChanges) {
+      const pm = getPathMeta(ch.path);
+      const prevKept = liveKeptCodeAndDoc.get(ch.path);
+      const prevLines = prevKept?.facts?.lineCount ?? 0;
+
+      // Update live tree & persistent sets incrementally.
+      removePathFromLiveSets(ch.path);
+      if (ch.status === 'D' || (ch.newMode !== '100644' && ch.newMode !== '100755')) {
+        liveTree.delete(ch.path);
+        if (prevKept) removedIds.add(pm.id);
+      } else {
+        liveTree.set(ch.path, { oid: ch.newOid, mode: ch.newMode });
+        addPathToLiveSets(ch.path, ch.newOid);
+      }
+
+      const nextKept = liveKeptCodeAndDoc.get(ch.path);
+      const nextLines = nextKept?.facts?.lineCount ?? 0;
+
+      // Update importIndex & testIndex incrementally in O(1) while keeping intermediate frames exact (F-5)!
+      if (pm.isManifest) {
+        importIndexDirty = true;
+        testIndexNeedsFullRebuild = true;
+      } else if (pm.role === 'code' && Boolean(prevKept) !== Boolean(nextKept)) {
+        // Evict stale Go package entrypoints on delete and refresh workspace entrypoints on TS index add;
+        // Python add/delete updates `pyModuleToPath` directly in O(1) without re-sorting all repo paths!
+        if (!nextKept && pm.language === 'go') {
+          importIndexDirty = true;
+        } else if (nextKept && (pm.language === 'typescript' || pm.language === 'javascript') && /^index\./iu.test(pm.base)) {
+          importIndexDirty = true;
+        } else if (importIndex && !importIndexDirty) {
+          if (nextKept) {
+            importIndex.allPathSet.add(ch.path);
+            if (pm.language === 'python') registerPyPathInIndex(ch.path);
+            else if (pm.language === 'go' && !importIndex.goPackageEntryByDir.has(pm.dir)) {
+              importIndex.goPackageEntryByDir.set(pm.dir, ch.path);
+            }
+          } else {
+            importIndex.allPathSet.delete(ch.path);
+            if (pm.language === 'python') unregisterPyPathFromIndex(ch.path);
+          }
+        } else {
+          importIndexDirty = true;
+        }
+        // Propagate add/delete to existing reverse importers so edges never dangle across intermediate commits!
+        const revImporters = reverseImportersByTarget.get(ch.path);
+        if (revImporters) {
+          for (const impSrc of revImporters) dirtyPaths.add(impSrc);
+        }
+        // When a new code file is added after its test already exists, re-evaluate ONLY tests that mention its stem token (O(1))!
+        if (nextKept) {
+          for (const tok of codeMatchTokensFor(pm)) {
+            const matchingTests = testsByMentionedStem.get(tok);
+            if (matchingTests) {
+              for (const tp of matchingTests) dirtyTestPaths.add(tp);
+            }
+          }
+        }
+      }
+      if (pm.role === 'test') {
+        dirtyTestPaths.add(ch.path);
+      }
+      if (pm.specSlug || ch.path === 'openspec/unbuilt') {
+        specsDirty = true;
+        if (pm.specSlug) {
+          const citing = pathsByHeaderSpec.get(pm.specSlug);
+          if (citing) {
+            for (const cp of citing) dirtyPaths.add(cp);
+          }
+        }
+      }
+      if (pm.vault) {
+        dirtyVaultIds.add(pm.vault.id);
+      } else if (nextKept) {
+        dirtyPaths.add(ch.path);
+      } else if (prevKept) {
+        removedIds.add(pm.id);
+      }
+
+      // Running commit history per touched path.
+      const h = runningHistory.get(ch.path);
+      if (!h) runningHistory.set(ch.path, { commits: 1, lastEpoch: c.epoch });
+      else {
+        h.commits += 1;
+        if (c.epoch > h.lastEpoch) h.lastEpoch = c.epoch;
+      }
+
+      // SEC-5 screened commit provenance stats (zero secret leakage including deleted secret-content blobs; handles 'T' typechanges, F-7).
+      if (!pm.isSecret) {
+        const isScreenedKept = Boolean(prevKept || nextKept);
+        const isNonSecretNonKept =
+          !isScreenedKept &&
+          pm.role === null &&
+          (!ch.newOid || !parsedCache.get(ch.newOid)?.binaryOrSecret) &&
+          (!ch.oldOid || !parsedCache.get(ch.oldOid)?.binaryOrSecret);
+        if (isScreenedKept || isNonSecretNonKept) {
+          safeTouched.add(ch.path);
+          if (!prevKept && nextKept) {
+            screenedInsertions += nextLines;
+          } else if (prevKept && !nextKept) {
+            screenedDeletions += prevLines;
+          } else if (prevKept && nextKept) {
+            const delta = nextLines - prevLines;
+            if (delta > 0) screenedInsertions += delta;
+            else if (delta < 0) screenedDeletions += -delta;
+          }
+        }
+      }
+    }
+
+    // Lazily rebuild indexes only when needed (and always guarantee exactness on HEAD / full materialize).
+    const manifestTriggeredFull = testIndexNeedsFullRebuild && !needFullMaterialize && !isLatest;
+    if (specsDirty || needFullMaterialize) rebuildSpecs();
+    if (importIndexDirty || needFullMaterialize || isLatest) rebuildImportIndex();
+    if (needFullMaterialize || isLatest) rebuildTestIndexFull();
+    else if (manifestTriggeredFull) {
+      rebuildTestIndexFull();
+      // Manifest changed (rare) -> refresh all kept code files in this frame so imports/tests stay consistent.
+      for (const kp of liveKeptCodeAndDoc.keys()) dirtyPaths.add(kp);
+    } else {
+      syncDirtyTestPaths(dirtyPaths);
+    }
+
+    // Diff capabilities against previous frame.
     const capsUpsert = [];
     const capsRemove = [];
     for (const [id, cap] of curCapsById.entries()) {
@@ -1018,46 +1563,80 @@ function main() {
     for (const id of prevCapsById.keys()) {
       if (!curCapsById.has(id)) capsRemove.push(id);
     }
-    prevCapsById.clear();
-    for (const [id, cap] of curCapsById.entries()) prevCapsById.set(id, cap);
+    if (capsUpsert.length > 0 || capsRemove.length > 0) {
+      prevCapsById = new Map(curCapsById);
+    }
 
+    // Diff files: full exact scan ONLY on initial bounded frame or final HEAD frame; O(touched) on all intermediate commits!
     const upserts = [];
     const removes = [];
-    for (const [id, file] of curFilesById.entries()) {
-      const patch = diffFileRecord(prevFilesById.get(id), file);
-      if (patch !== null) upserts.push(patch);
+
+    if (needFullMaterialize || isLatest) {
+      needFullMaterialize = false;
+      const seenIds = new Set();
+      for (const kept of liveKeptCodeAndDoc.values()) {
+        const rec = buildFileRecord(kept);
+        seenIds.add(rec.id);
+        const patch = diffFileRecord(prevFilesById.get(rec.id), rec);
+        if (patch !== null) {
+          upserts.push(patch);
+          prevFilesById.set(rec.id, rec);
+        }
+      }
+      for (const vaultId of liveVaultMembers.keys()) {
+        const rec = buildVaultRecord(vaultId, c.epoch);
+        if (!rec) continue;
+        seenIds.add(rec.id);
+        const patch = diffFileRecord(prevFilesById.get(rec.id), rec);
+        if (patch !== null) {
+          upserts.push(patch);
+          prevFilesById.set(rec.id, rec);
+        }
+      }
+      for (const id of [...prevFilesById.keys()]) {
+        if (!seenIds.has(id)) {
+          removes.push(id);
+          prevFilesById.delete(id);
+        }
+      }
+    } else {
+      for (const p of dirtyPaths) {
+        const kept = liveKeptCodeAndDoc.get(p);
+        if (!kept) continue;
+        const rec = buildFileRecord(kept);
+        const patch = diffFileRecord(prevFilesById.get(rec.id), rec);
+        if (patch !== null) {
+          upserts.push(patch);
+          prevFilesById.set(rec.id, rec);
+        }
+      }
+      for (const id of removedIds) {
+        if (prevFilesById.has(id)) {
+          removes.push(id);
+          prevFilesById.delete(id);
+        }
+      }
+      for (const vaultId of dirtyVaultIds) {
+        const rec = buildVaultRecord(vaultId, c.epoch);
+        if (!rec) {
+          if (prevFilesById.has(vaultId)) {
+            removes.push(vaultId);
+            prevFilesById.delete(vaultId);
+          }
+        } else {
+          const patch = diffFileRecord(prevFilesById.get(vaultId), rec);
+          if (patch !== null) {
+            upserts.push(patch);
+            prevFilesById.set(vaultId, rec);
+          }
+        }
+      }
     }
-    for (const id of prevFilesById.keys()) {
-      if (!curFilesById.has(id)) removes.push(id);
-    }
-    prevFilesById.clear();
-    for (const [id, file] of curFilesById.entries()) prevFilesById.set(id, file);
 
     totalUpserts += upserts.length;
     totalRemoves += removes.length;
 
-    const isLatest = ci === commits.length - 1;
-    // SEC-5 / RFC9-29: compute commit insertions/deletions/filesTouched strictly over non-secret, screened paths!
-    const safeTouched = new Set();
-    const oidByChangedPath = new Map();
-    for (const ch of c.rawChanges) {
-      oidByChangedPath.set(ch.path, ch.newOid);
-      if (isSecretPath(ch.path)) continue;
-      const bf = ch.newOid ? parsedCache.get(ch.newOid) : null;
-      if (bf && bf.binaryOrSecret) continue;
-      safeTouched.add(ch.path);
-    }
-    let screenedInsertions = 0;
-    let screenedDeletions = 0;
-    for (const ne of c.numstatEntries || []) {
-      if (isSecretPath(ne.path)) continue;
-      const oid = oidByChangedPath.get(ne.path) ?? liveTree.get(ne.path)?.oid;
-      const bf = oid ? parsedCache.get(oid) : null;
-      if (bf && bf.binaryOrSecret) continue;
-      screenedInsertions += ne.ins;
-      screenedDeletions += ne.del;
-      safeTouched.add(ne.path);
-    }
+    const secretCount = liveSecretPaths.size;
     const frameTags = tagsBySha.get(c.sha) || [];
     frames.push({
       frameIndex: priorFrames.length + ci,
@@ -1072,14 +1651,14 @@ function main() {
       insertions: screenedInsertions,
       deletions: screenedDeletions,
       filesTouched: safeTouched.size,
-      codeFilesCount,
-      codeLoc,
+      codeFilesCount: liveCodeFilesCount,
+      codeLoc: liveCodeLoc,
       specCount: curCapsById.size,
       isDayEnd: dayEndIndices.has(ci),
       isLatest,
       supersededBy: isLatest ? null : headShort,
       ...(frameTags.length > 0 ? { tags: frameTags } : {}),
-      // SEC-5 / RFC6-27 / RFC9-29: emit ONLY aggregate count when >= 3; emit ZERO per-commit presence oracle below threshold 3!
+      // SEC-5 / RFC6-27 / RFC9-29: emit ONLY aggregate count when >= 3; ZERO presence oracle below 3!
       ...(secretCount >= 3 ? { sealedSecretCount: secretCount } : {}),
       ...(capsUpsert.length > 0 ? { capsUpsert } : {}),
       ...(capsRemove.length > 0 ? { capsRemove } : {}),
@@ -1088,13 +1667,26 @@ function main() {
     });
   }
 
-  // Self-verify replayed HEAD tree against independent `git ls-tree HEAD` (Verification Rule #2).
-  const expectedHeadPaths = parseLsTreePaths(TARGET_REPO, 'HEAD');
-  const missingInReplay = [...expectedHeadPaths].filter((p) => !liveTree.has(p));
-  const extraInReplay = [...liveTree.keys()].filter((p) => !expectedHeadPaths.has(p));
-  if (missingInReplay.length > 0 || extraInReplay.length > 0) {
+  // Update declaredCommitRange if incremental commits extended a previously bounded capture.
+  if (declaredCommitRange) {
+    declaredCommitRange = {
+      ...declaredCommitRange,
+      totalAvailableCommits,
+      capturedCommits: frames.length,
+      omittedOlderCommits: Math.max(0, totalAvailableCommits - frames.length),
+    };
+  }
+
+  // Self-verify replayed HEAD tree (paths AND exact blob OIDs) against independent `git ls-tree HEAD` (Verification Rule #2, F-12).
+  const expectedHeadEntries = parseLsTreeEntries(TARGET_REPO, 'HEAD');
+  const missingInReplay = [...expectedHeadEntries.keys()].filter((p) => !liveTree.has(p));
+  const extraInReplay = [...liveTree.keys()].filter((p) => !expectedHeadEntries.has(p));
+  const mismatchedOids = [...expectedHeadEntries.entries()]
+    .filter(([p, meta]) => liveTree.has(p) && liveTree.get(p).oid !== meta.oid)
+    .map(([p]) => p);
+  if (missingInReplay.length > 0 || extraInReplay.length > 0 || mismatchedOids.length > 0) {
     throw new Error(
-      `Replay parity check failed at HEAD: missing=${missingInReplay.length} (${missingInReplay.slice(0, 3).join(', ')}), extra=${extraInReplay.length} (${extraInReplay.slice(0, 3).join(', ')})`,
+      `Replay parity check failed at HEAD: missing=${missingInReplay.length} (${missingInReplay.slice(0, 3).join(', ')}), extra=${extraInReplay.length} (${extraInReplay.slice(0, 3).join(', ')}), oidMismatch=${mismatchedOids.length} (${mismatchedOids.slice(0, 3).join(', ')})`,
     );
   }
 
@@ -1106,7 +1698,9 @@ function main() {
     repoWebUrl,
     headRevision: headShort,
     headFullSha: headFull,
-    totalCommits: frames.length,
+    totalCommits: totalAvailableCommits,
+    capturedCommits: frames.length,
+    ...(declaredCommitRange ? { declaredCommitRange } : {}),
     dayMilestoneCount: frames.filter((f) => f.isDayEnd).length,
     uniqueBlobsParsed: uniqueOidList.length,
     totalDeltaUpserts: totalUpserts,
@@ -1120,7 +1714,6 @@ function main() {
   writeFileSync(tmpPath, serialized, 'utf8');
   renameSync(tmpPath, OUT_FILE);
 
-  const dayFrames = frames.filter((f) => f.isDayEnd);
   console.log(
     JSON.stringify(
       {
@@ -1132,14 +1725,15 @@ function main() {
         headFullSha: headFull,
         repoWebUrl,
         frames: frames.length,
-        dayMilestones: dayFrames.length,
+        totalCommits: totalAvailableCommits,
+        declaredCommitRange,
+        dayMilestones: output.dayMilestoneCount,
         uniqueBlobsParsed: uniqueOidList.length,
         totalDeltaUpserts: totalUpserts,
         totalDeltaRemoves: totalRemoves,
         elapsedMs: Date.now() - t0,
         bytes: Buffer.byteLength(serialized, 'utf8'),
         treeParityVerified: true,
-        daySummary: dayFrames.map((f) => `${f.day} (#${f.commitNumber} ${f.shortSha.slice(0, 7)}): ${f.codeFilesCount} code, ${f.codeLoc} LOC, ${f.specCount} specs`),
       },
       null,
       2,

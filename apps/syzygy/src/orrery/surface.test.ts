@@ -2363,6 +2363,295 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
     }
   });
 
+  it('REQ-orrery-map-surface-016: supports one-shot `orrery <repo>` via symlinked bin, collision-safe XDG home, declared --max-commits, `orrery pr`, and VIS-2 multi-language observers', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'orrery-oneshot-cli-'));
+    try {
+      const orreryHome = join(work, 'xdg-home');
+      const repoA = join(work, 'team-a', 'service');
+      const repoB = join(work, 'team-b', 'service');
+      mkdirSync(join(repoA, 'src', 'app'), { recursive: true });
+      mkdirSync(join(repoA, 'tests'), { recursive: true });
+      mkdirSync(join(repoA, 'bridge', 'store'), { recursive: true });
+      mkdirSync(join(repoA, 'scripts'), { recursive: true });
+      mkdirSync(join(repoB, 'src'), { recursive: true });
+
+      const gitAt = (cwd: string, args: string[]) =>
+        execFileSync('git', args, {
+          cwd,
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            GIT_AUTHOR_NAME: 'Test',
+            GIT_AUTHOR_EMAIL: 'test@example.com',
+            GIT_COMMITTER_NAME: 'Test',
+            GIT_COMMITTER_EMAIL: 'test@example.com',
+          },
+        });
+
+      // Multi-language repo A (Python + Go + Shell) with 3 commits + feature branch for `orrery pr`
+      gitAt(repoA, ['init', '-b', 'main']);
+      writeFileSync(join(repoA, 'src', 'app', '__init__.py'), '', 'utf8');
+      writeFileSync(join(repoA, 'src', 'app', 'models.py'), 'class Item:\n    pass\n', 'utf8');
+      writeFileSync(join(repoA, 'src', 'app', 'service.py'), 'from app import models\n\ndef run():\n    return models.Item()\n', 'utf8');
+      writeFileSync(join(repoA, 'tests', 'test_service.py'), 'from app import service\n\ndef test_run():\n    assert service.run() is not None\n', 'utf8');
+      writeFileSync(join(repoA, 'bridge', 'go.mod'), 'module github.com/acme/service\n\ngo 1.22\n', 'utf8');
+      writeFileSync(join(repoA, 'bridge', 'main.go'), 'package main\nimport "github.com/acme/service/store"\nfunc main() { _ = store.Open }\n', 'utf8');
+      writeFileSync(join(repoA, 'bridge', 'store', 'store.go'), 'package store\nfunc Open() {}\n', 'utf8');
+      writeFileSync(join(repoA, 'bridge', 'store', 'store_test.go'), 'package store\nimport "testing"\nfunc TestOpen(t *testing.T) { Open() }\n', 'utf8');
+      writeFileSync(join(repoA, 'scripts', 'deploy.sh'), '#!/bin/sh\necho ok\n', 'utf8');
+      gitAt(repoA, ['add', '.']);
+      gitAt(repoA, ['commit', '-m', 'feat: initial multi-lang service']);
+
+      writeFileSync(join(repoA, 'src', 'app', 'models.py'), 'class Item:\n    id: int = 1\n', 'utf8');
+      gitAt(repoA, ['add', '.']);
+      gitAt(repoA, ['commit', '-m', 'feat: add Item.id']);
+
+      writeFileSync(join(repoA, 'src', 'app', 'service.py'), 'from app import models\n\ndef run():\n    return models.Item().id\n', 'utf8');
+      gitAt(repoA, ['add', '.']);
+      gitAt(repoA, ['commit', '-m', 'feat: return item id']);
+
+      // Feature branch for `orrery pr` regression check (positional vs positionals fix)
+      gitAt(repoA, ['checkout', '-b', 'feat/add-helper']);
+      writeFileSync(join(repoA, 'src', 'app', 'helper.py'), 'def help_me():\n    return 42\n', 'utf8');
+      gitAt(repoA, ['add', '.']);
+      gitAt(repoA, ['commit', '-m', 'feat: add helper']);
+      gitAt(repoA, ['checkout', 'main']);
+
+      // Distinct repo B sharing basename `service`
+      gitAt(repoB, ['init', '-b', 'main']);
+      writeFileSync(join(repoB, 'src', 'index.ts'), 'export const b = 2;\n', 'utf8');
+      gitAt(repoB, ['add', '.']);
+      gitAt(repoB, ['commit', '-m', 'feat: repo b']);
+
+      // Invoke CLI through a symlink (simulating global `npm link` bin/orrery!) from INSIDE repoA!
+      const cliRealPath = resolve(REPO_ROOT, 'apps/orrery-study/orrery-cli.mjs');
+      const symlinkBin = join(work, 'orrery');
+      symlinkSync(cliRealPath, symlinkBin);
+
+      // 1. Fail-closed invalid --max-commits produces zero partial directory writes
+      const badMax = spawnSync(process.execPath, [symlinkBin, repoA, '--home', orreryHome, '--max-commits', '0', '--no-serve'], {
+        encoding: 'utf8',
+      });
+      expect(badMax.status).not.toBe(0);
+      expect(badMax.stderr).toMatch(/--max-commits/u);
+      expect(existsSync(orreryHome)).toBe(false);
+
+      // 2. One-shot `orrery . --max-commits 2 --no-serve` run FROM INSIDE repoA writes strictly outside repoA under XDG home!
+      const open1Out = execFileSync(
+        process.execPath,
+        [symlinkBin, '.', '--home', orreryHome, '--max-commits', '2', '--no-serve'],
+        { cwd: repoA, encoding: 'utf8' },
+      );
+      const open1 = JSON.parse(open1Out);
+      expect(open1.ok).toBe(true);
+      expect(open1.command).toBe('open');
+      expect(open1.action).toBe('initialized');
+      expect(open1.instanceName).toBe('orrery-service');
+      expect(open1.timelapseFrames).toBe(2);
+      expect(open1.declaredCommitRange).toEqual({
+        scope: 'declared-commit-range',
+        maxCommits: 2,
+        totalAvailableCommits: 3,
+        capturedCommits: 2,
+        omittedOlderCommits: 1,
+      });
+
+      // Verify multi-language static imports & VIS-2 honest unknown testLinkage for shell
+      const snapA = JSON.parse(readFileSync(join(open1.instanceDir, 'snapshot.json'), 'utf8')) as {
+        files: Array<{ path: string; imports: string[]; testLinkage: string; hasPairedTest: boolean | null }>;
+      };
+      const pySvc = snapA.files.find((f) => f.path === 'src/app/service.py');
+      expect(pySvc?.imports).toEqual(['src/app/models.py']);
+      expect(pySvc?.testLinkage).toBe('direct-import');
+      const goMain = snapA.files.find((f) => f.path === 'bridge/main.go');
+      expect(goMain?.imports).toEqual(['bridge/store/store.go']);
+      const goStore = snapA.files.find((f) => f.path === 'bridge/store/store.go');
+      expect(goStore?.testLinkage).toBe('stem-paired');
+      const shDeploy = snapA.files.find((f) => f.path === 'scripts/deploy.sh');
+      expect(shDeploy?.testLinkage).toBe('unknown');
+      expect(shDeploy?.hasPairedTest).toBeNull();
+
+      // Verify bounded timelapse numbers commits honestly (2 and 3 out of 3, never pretending to be #1!)
+      const tlA = JSON.parse(readFileSync(join(open1.instanceDir, 'timelapse.json'), 'utf8')) as {
+        totalCommits: number;
+        frames: Array<{ commitNumber: number }>;
+      };
+      expect(tlA.totalCommits).toBe(3);
+      expect(tlA.frames.map((f) => f.commitNumber)).toEqual([2, 3]);
+
+      // 3. Repeat one-shot `orrery . --no-serve` hits idempotent unchanged fast-path!
+      const open2 = JSON.parse(
+        execFileSync(process.execPath, [symlinkBin, '.', '--home', orreryHome, '--no-serve'], {
+          cwd: repoA,
+          encoding: 'utf8',
+        }),
+      );
+      expect(open2.ok).toBe(true);
+      expect(open2.action).toBe('refreshed');
+      expect(open2.unchangedFastPath).toBe(true);
+      expect(open2.instanceDir).toBe(open1.instanceDir);
+
+      // 4. Distinct repoB with same basename `service` disambiguates deterministically without clobbering repoA!
+      const openB = JSON.parse(
+        execFileSync(process.execPath, [symlinkBin, repoB, '--home', orreryHome, '--no-serve'], {
+          encoding: 'utf8',
+        }),
+      );
+      expect(openB.ok).toBe(true);
+      expect(openB.collisionDisambiguated).toBe(true);
+      expect(openB.instanceName).toMatch(/^orrery-service-[0-9a-f]{8}$/u);
+      expect(openB.instanceDir).not.toBe(open1.instanceDir);
+
+      // 5. `orrery list` & `orrery status` work cleanly against both managed instances
+      const listed = JSON.parse(
+        execFileSync(process.execPath, [symlinkBin, 'list', '--home', orreryHome], { encoding: 'utf8' }),
+      );
+      expect(listed.count).toBe(2);
+      const statusA = JSON.parse(
+        execFileSync(process.execPath, [symlinkBin, 'status', repoA, '--home', orreryHome], { encoding: 'utf8' }),
+      );
+      expect(statusA.upToDateWithHead).toBe(true);
+
+      // 6. Regression test: `orrery pr` succeeds via repo path OR instanceDir (fixes `positional` vs `positionals` crash!)
+      const prSummary = JSON.parse(
+        execFileSync(
+          process.execPath,
+          [symlinkBin, 'pr', repoA, '--home', orreryHome, '--base', 'main', '--head', 'feat/add-helper'],
+          { encoding: 'utf8' },
+        ),
+      );
+      expect(prSummary.ok).toBe(true);
+      expect(prSummary.summary.addedFiles).toBe(1);
+
+      // 7. F-1 & F-12 SEC-4 guards: relative symlink inside symlinked parent dir (`--out`) and `orrery pr --out` inside repo fail closed!
+      const realHolder = join(work, 'holder-dir');
+      mkdirSync(realHolder, { recursive: true });
+      symlinkSync('../team-a/service', join(realHolder, 'rel-link'));
+      const aliasHolder = join(work, 'nested', 'alias-dir');
+      mkdirSync(join(work, 'nested'), { recursive: true });
+      symlinkSync(realHolder, aliasHolder);
+      const symEscape = spawnSync(
+        process.execPath,
+        [symlinkBin, 'init', repoA, '--out', join(aliasHolder, 'rel-link', 'evil-out'), '--no-timelapse'],
+        { encoding: 'utf8' },
+      );
+      expect(symEscape.status).not.toBe(0);
+      expect(symEscape.stderr).toMatch(/SEC-4/u);
+      expect(existsSync(join(repoA, 'evil-out'))).toBe(false);
+
+      const prOutInside = spawnSync(
+        process.execPath,
+        [symlinkBin, 'pr', repoA, '--home', orreryHome, '--base', 'main', '--head', 'feat/add-helper', '--out', join(repoA, 'pr-leak.json')],
+        { encoding: 'utf8' },
+      );
+      expect(prOutInside.status).not.toBe(0);
+      expect(prOutInside.stderr).toMatch(/SEC-4/u);
+      expect(existsSync(join(repoA, 'pr-leak.json'))).toBe(false);
+
+      // 8. F-8 strict flag validation & `--version`
+      for (const badArgs of [
+        [symlinkBin, 'init', repoA, '--out', '--force'],
+        [symlinkBin, 'init', repoA, '--bogus-flag'],
+        [symlinkBin, 'serve', open1.instanceDir, '--port', '4173abc'],
+      ]) {
+        const res = spawnSync(process.execPath, badArgs, { encoding: 'utf8' });
+        expect(res.status).not.toBe(0);
+      }
+      const verOut = execFileSync(process.execPath, [symlinkBin, '--version'], { encoding: 'utf8' }).trim();
+      expect(verOut).toMatch(/^orrery-cli\s+\d+\.\d+\.\d+/u);
+
+      // 9. F-2 bounded timelapse serving via HTTP preserves declaredCommitRange, supports stride, and fails closed on omitted commits
+      const boundedDaemon = await createConsolidatedOrreryDaemon({
+        port: 0,
+        stateDir: join(open1.instanceDir, 'state'),
+        snapshotPath: join(open1.instanceDir, 'snapshot.json'),
+        timelapsePath: join(open1.instanceDir, 'timelapse.json'),
+        classifierPath: join(open1.instanceDir, 'classifier.json'),
+        targetRepo: repoA,
+      });
+      runningDaemons.push(boundedDaemon);
+      const bBase = `http://${boundedDaemon.daemon.host}:${boundedDaemon.daemon.port}`;
+      const bToken = readFileSync(boundedDaemon.credentialPath, 'utf8').trim();
+      const bHeaders = { authorization: `Bearer ${bToken}` };
+
+      const tlFullRes = await fetch(`${bBase}/api/timelapse`, { headers: bHeaders });
+      expect(tlFullRes.status).toBe(200);
+      const tlFullBody = (await tlFullRes.json()) as {
+        declaredCommitRange?: { capturedCommits: number; omittedOlderCommits: number };
+        declaredScope: { mode: string; fromCommitIndex: number; toCommitIndex: number; totalCommitsInBranch: number; omittedCommitCount: number };
+      };
+      expect(tlFullBody.declaredCommitRange?.capturedCommits).toBe(2);
+      expect(tlFullBody.declaredCommitRange?.omittedOlderCommits).toBe(1);
+      expect(tlFullBody.declaredScope.fromCommitIndex).toBe(2);
+      expect(tlFullBody.declaredScope.toCommitIndex).toBe(3);
+      expect(tlFullBody.declaredScope.totalCommitsInBranch).toBe(3);
+      expect(tlFullBody.declaredScope.omittedCommitCount).toBe(1);
+
+      const tlStrideRes = await fetch(`${bBase}/api/timelapse?stride=2`, { headers: bHeaders });
+      expect(tlStrideRes.status).toBe(200);
+      const tlStrideBody = (await tlStrideRes.json()) as {
+        declaredCommitRange?: { capturedCommits: number };
+        selectedFrames: Array<{ commitNumber: number }>;
+      };
+      expect(tlStrideBody.declaredCommitRange?.capturedCommits).toBe(2);
+      expect(tlStrideBody.selectedFrames.length).toBeGreaterThanOrEqual(1);
+
+      const tlOmittedRes = await fetch(`${bBase}/api/timelapse?fromCommit=1&toCommit=2`, { headers: bHeaders });
+      expect(tlOmittedRes.status).toBe(400);
+      await boundedDaemon.close();
+      runningDaemons.pop();
+
+      // 10. F-6 & F-5: expanding `--max-commits` clears stale `declaredCommitRange`, and deleting imported/test files
+      // updates affected reverse-dependents cleanly in incremental timelapse frames without stale links!
+      const expanded = JSON.parse(
+        execFileSync(
+          process.execPath,
+          [symlinkBin, 'refresh', repoA, '--home', orreryHome, '--max-commits', '10', '--force'],
+          { encoding: 'utf8' },
+        ),
+      );
+      expect(expanded.ok).toBe(true);
+      expect(expanded.declaredCommitRange).toBeNull();
+      const manifestAfterExpand = JSON.parse(readFileSync(join(open1.instanceDir, 'orrery.instance.json'), 'utf8')) as {
+        declaredCommitRange?: unknown;
+      };
+      expect(manifestAfterExpand.declaredCommitRange).toBeUndefined();
+
+      rmSync(join(repoA, 'src', 'app', 'models.py'));
+      rmSync(join(repoA, 'tests', 'test_service.py'));
+      gitAt(repoA, ['add', '-A']);
+      gitAt(repoA, ['commit', '-m', 'refactor: remove models and service test']);
+
+      // Add a 5th commit so commit 4 is an INTERMEDIATE frame (isLatest === false) during incremental refresh!
+      writeFileSync(join(repoA, 'README.md'), '# service\n', 'utf8');
+      gitAt(repoA, ['add', 'README.md']);
+      gitAt(repoA, ['commit', '-m', 'docs: add README']);
+
+      const refreshedDel = JSON.parse(
+        execFileSync(process.execPath, [symlinkBin, 'refresh', repoA, '--home', orreryHome], { encoding: 'utf8' }),
+      );
+      expect(refreshedDel.ok).toBe(true);
+      expect(refreshedDel.timelapseFrames).toBe(5);
+      const tlAfterDel = JSON.parse(readFileSync(join(open1.instanceDir, 'timelapse.json'), 'utf8')) as {
+        frames: Array<{
+          commitNumber: number;
+          isLatest?: boolean;
+          upserts?: Array<{ id: string; path?: string; imports?: string[]; testLinkage?: string }>;
+        }>;
+      };
+      const svcId = tlAfterDel.frames[0]?.upserts?.find((u) => u.path === 'src/app/service.py')?.id;
+      expect(svcId).toBeTruthy();
+      const frame4 = tlAfterDel.frames.find((f) => f.commitNumber === 4);
+      expect(frame4?.isLatest).toBe(false);
+      const svcPatch = frame4?.upserts?.find((u) => u.id === svcId);
+      // `from app import models` immediately drops deleted `src/app/models.py` and resolves to package `src/app/__init__.py`!
+      expect(svcPatch?.imports).toEqual(['src/app/__init__.py']);
+      expect(svcPatch?.testLinkage).toBe('none');
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
   it('REQ-orrery-map-surface-018: ingests OTLP traces, enforces SEC-5 span screening and SEC-1 Tempo URL confinement, and pulls from loopback Tempo', async () => {
     const work = mkdtempSync(join(tmpdir(), 'orrery-otlp-test-'));
     const tempoServer = createHttpServer((req, res) => {

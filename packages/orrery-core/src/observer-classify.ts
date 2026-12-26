@@ -104,6 +104,39 @@ export function vaultGroupForObservedPath(rawPath: string): ObservedVaultMeta | 
       crateOrGroup: 'core/valuefunctions',
     };
   }
+  const vendorMatch = /^((?:[^/]+\/)*?(?:vendor|third_party))\//iu.exec(path);
+  if (vendorMatch?.[1]) {
+    const dir = vendorMatch[1];
+    return {
+      id: `vault:vendored:${dir}`,
+      path: dir,
+      category: 'Vendored third-party libraries',
+      language: 'text',
+      crateOrGroup: dir,
+    };
+  }
+  const testdataMatch = /^((?:[^/]+\/)*?(?:testdata|__snapshots__))\//iu.exec(path);
+  if (testdataMatch?.[1]) {
+    const dir = testdataMatch[1];
+    return {
+      id: `vault:fixtures:${dir}`,
+      path: dir,
+      category: 'Testdata & snapshot fixtures',
+      language: 'text',
+      crateOrGroup: dir,
+    };
+  }
+  const fixtureDataMatch = /^((?:[^/]+\/)*?fixtures)\//iu.exec(path);
+  if (fixtureDataMatch?.[1] && !CODE_EXTENSION_RE.test(path)) {
+    const dir = fixtureDataMatch[1];
+    return {
+      id: `vault:fixtures:${dir}`,
+      path: dir,
+      category: 'Testdata & fixture corpora',
+      language: 'text',
+      crateOrGroup: dir,
+    };
+  }
   if (path.endsWith('.jsonl') || (path.endsWith('.txt') && path.includes('data/'))) {
     const dir = path.split('/').slice(0, 2).join('/');
     return {

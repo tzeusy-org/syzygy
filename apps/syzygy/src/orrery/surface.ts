@@ -1033,6 +1033,7 @@ export function screenTimelapseAtIngest(tl: TimelapseDatasetLike): TimelapseData
   };
   for (const numKey of [
     'totalCommits',
+    'capturedCommits',
     'dayMilestoneCount',
     'uniqueBlobsParsed',
     'totalDeltaUpserts',
@@ -1041,6 +1042,34 @@ export function screenTimelapseAtIngest(tl: TimelapseDatasetLike): TimelapseData
   ]) {
     if (typeof rawTl[numKey] === 'number' && Number.isFinite(rawTl[numKey])) {
       safeTop[numKey] = rawTl[numKey];
+    }
+  }
+  // Preserve validated RFC9-49 / RFC9-57 declaredCommitRange narrowing metadata (never silently drop!).
+  const rawRange = rawTl['declaredCommitRange'];
+  if (rawRange && typeof rawRange === 'object') {
+    const r = rawRange as Record<string, unknown>;
+    if (
+      r['scope'] === 'declared-commit-range' &&
+      typeof r['maxCommits'] === 'number' &&
+      Number.isInteger(r['maxCommits']) &&
+      r['maxCommits'] >= 1 &&
+      typeof r['totalAvailableCommits'] === 'number' &&
+      Number.isInteger(r['totalAvailableCommits']) &&
+      r['totalAvailableCommits'] >= 1 &&
+      typeof r['capturedCommits'] === 'number' &&
+      Number.isInteger(r['capturedCommits']) &&
+      r['capturedCommits'] >= 0 &&
+      typeof r['omittedOlderCommits'] === 'number' &&
+      Number.isInteger(r['omittedOlderCommits']) &&
+      r['omittedOlderCommits'] >= 0
+    ) {
+      safeTop['declaredCommitRange'] = {
+        scope: 'declared-commit-range',
+        maxCommits: r['maxCommits'],
+        totalAvailableCommits: r['totalAvailableCommits'],
+        capturedCommits: r['capturedCommits'],
+        omittedOlderCommits: r['omittedOlderCommits'],
+      };
     }
   }
   return safeTop as unknown as TimelapseDatasetLike;
@@ -2691,7 +2720,15 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         if (!timelapse) {
           return jsonResponse(404, { error: 'Timelapse dataset not built. Run: node apps/orrery-study/observe-timelapse.mjs' });
         }
-        const total = Array.isArray(timelapse.frames) ? timelapse.frames.length : 0;
+        const framesList = Array.isArray(timelapse.frames) ? timelapse.frames : [];
+        const minCapturedCommit = framesList.length > 0 ? framesList[0]!.commitNumber : 1;
+        const maxCapturedCommit = framesList.length > 0 ? framesList[framesList.length - 1]!.commitNumber : framesList.length;
+        const rawTotalCommits =
+          typeof timelapse['totalCommits'] === 'number' && Number.isInteger(timelapse['totalCommits'])
+            ? (timelapse['totalCommits'] as number)
+            : framesList.length;
+        const branchTotal = Math.max(rawTotalCommits, maxCapturedCommit, framesList.length);
+
         const fromParsed = parseStrictIntParam(ctx.request.query.get('fromCommit'));
         const toParsed = parseStrictIntParam(ctx.request.query.get('toCommit'));
         const strideParsed = parseStrictIntParam(ctx.request.query.get('stride'));
@@ -2702,19 +2739,32 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             error: 'fromCommit, toCommit, and stride must be exact base-10 integers.',
           });
         }
+        // Fail closed if caller requests commits older than the declared captured window (RFC9-49 / RFC9-57).
+        if (
+          (fromParsed.present && (fromParsed.value < minCapturedCommit || fromParsed.value > maxCapturedCommit)) ||
+          (toParsed.present && (toParsed.value < minCapturedCommit || toParsed.value > maxCapturedCommit))
+        ) {
+          return jsonResponse(400, {
+            ok: false,
+            code: 'invalid-history-scope',
+            error: `Requested commit range lies outside declared captured window [#${minCapturedCommit}..#${maxCapturedCommit}] of ${branchTotal} branch commits.`,
+          });
+        }
+        const effectiveFrom = fromParsed.present ? fromParsed.value : minCapturedCommit;
+        const effectiveTo = toParsed.present ? toParsed.value : maxCapturedCommit;
         const rawChangedOnly = ctx.request.query.get('changedOnly');
         const changedOnly = rawChangedOnly !== null ? parseBoolParam(rawChangedOnly, false) : false;
         const hasScopeParams = fromParsed.present || toParsed.present || strideParsed.present || rawChangedOnly !== null;
         const changedCommitNumbers = changedOnly
-          ? timelapse.frames
+          ? framesList
               .filter((fr) => (fr.upserts?.length || 0) + (fr.removes?.length || 0) > 0 || fr.isLatest)
               .map((fr) => fr.commitNumber)
           : undefined;
         const scopeRes = buildDeclaredHistoryScope(
-          total,
+          branchTotal,
           {
-            ...(fromParsed.present ? { fromCommit: fromParsed.value } : {}),
-            ...(toParsed.present ? { toCommit: toParsed.value } : {}),
+            fromCommit: effectiveFrom,
+            toCommit: effectiveTo,
             ...(strideParsed.present ? { stride: strideParsed.value } : {}),
             ...(rawChangedOnly !== null ? { changedOnly } : {}),
           },
@@ -2724,7 +2774,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           return jsonResponse(400, { ok: false, code: scopeRes.code, error: scopeRes.error });
         }
         if (!hasScopeParams) {
-          const screenedFrames = timelapse.frames.map((fr) => {
+          const screenedFrames = framesList.map((fr) => {
             const prov = buildScreenedCommitProvenance(fr, {
               repoWebUrl: timelapse!.repoWebUrl ?? null,
               headRevision: timelapse!.headRevision ?? null,
@@ -2734,7 +2784,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           return jsonResponse(200, { ...timelapse, frames: screenedFrames, declaredScope: scopeRes.scope });
         }
         const selectedSet = new Set(scopeRes.scope.selectedCommitIndices);
-        const selectedFrames = timelapse.frames
+        const selectedFrames = framesList
           .filter((fr) => selectedSet.has(fr.commitNumber))
           .map((fr) => ({
             frameIndex: fr.frameIndex,
@@ -2761,7 +2811,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           projectName: timelapse.projectName,
           repoWebUrl: timelapse.repoWebUrl ?? null,
           headRevision: timelapse.headRevision,
-          totalCommits: total,
+          totalCommits: branchTotal,
+          capturedCommits: framesList.length,
+          ...(timelapse['declaredCommitRange'] ? { declaredCommitRange: timelapse['declaredCommitRange'] } : {}),
           declaredScope: scopeRes.scope,
           selectedFrames,
         });

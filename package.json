@@ -1,6 +1,9 @@
 {
   "name": "syzygy-workspace",
   "private": true,
+  "bin": {
+    "orrery": "./apps/orrery-study/orrery-cli.mjs"
+  },
   "engines": {
     "node": ">=22.15"
   },

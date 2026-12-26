@@ -31,6 +31,24 @@ export const SECRET_CONTENT_PATTERNS: readonly RegExp[] = [
   /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp):\/\/[^/\s:@]+:[^/\s@]+@/iu,
 ];
 
+const UNCLASSIFIABLE_OR_SURROGATE_FAST_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd\ud800-\udfff]/;
+
+/**
+ * Compile combined fast-path regexes directly from `SECRET_CONTENT_PATTERNS` grouped by flags
+ * so `hasSecretContent()` stays 100% mathematically equivalent with zero manual drift risk (VIS-4 Owner-Class 2).
+ */
+const SECRET_CONTENT_COMPILED_RES: readonly RegExp[] = (() => {
+  const byFlags = new Map<string, string[]>();
+  for (const re of SECRET_CONTENT_PATTERNS) {
+    const list = byFlags.get(re.flags);
+    if (list) list.push(re.source);
+    else byFlags.set(re.flags, [re.source]);
+  }
+  return [...byFlags.entries()].map(([flags, sources]) => new RegExp(sources.join('|'), flags));
+})();
+
+const FATAL_UTF8_DECODER = new TextDecoder('utf-8', { fatal: true });
+
 export interface UnclassifiableCheckResult {
   readonly unclassifiable: boolean;
   readonly reason: string | null;
@@ -49,11 +67,17 @@ export function detectUnclassifiableContent(input: string | Uint8Array): Unclass
       }
     }
     try {
-      const decoded = new TextDecoder('utf-8', { fatal: true }).decode(input);
+      const decoded = FATAL_UTF8_DECODER.decode(input);
       return detectUnclassifiableContent(decoded);
     } catch {
       return { unclassifiable: true, reason: 'invalid-utf8-bytes' };
     }
+  }
+
+  // Exact equivalence fast-path: if no C0 control (other than \t/\n/\r), U+FFFD, or UTF-16 surrogate code unit exists,
+  // the string is mathematically guaranteed classifiable without per-char JS iteration.
+  if (!UNCLASSIFIABLE_OR_SURROGATE_FAST_RE.test(input)) {
+    return { unclassifiable: false, reason: null };
   }
 
   for (let i = 0; i < input.length; i += 1) {
@@ -79,7 +103,10 @@ export function detectUnclassifiableContent(input: string | Uint8Array): Unclass
 }
 
 export function hasSecretContent(text: string): boolean {
-  return SECRET_CONTENT_PATTERNS.some((re) => re.test(text));
+  for (let i = 0; i < SECRET_CONTENT_COMPILED_RES.length; i += 1) {
+    if (SECRET_CONTENT_COMPILED_RES[i]!.test(text)) return true;
+  }
+  return false;
 }
 
 export function matchesSecretPathText(text: string): boolean {

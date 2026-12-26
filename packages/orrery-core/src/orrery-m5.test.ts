@@ -13,15 +13,37 @@ import {
   buildClassifierRefinementPrompt,
   buildInstanceMcpConfig,
   buildK3sEnvoyAuthentikManifest,
+  buildObserverImportIndex,
   buildSampleOntologicalOtlpTrace,
+  classifyObservedFileRole,
   compileOtlpTrace,
   computeLivingCityCues,
   computeTimelapseMilestones,
   deriveInstanceSlug,
+  detectUnclassifiableContent,
+  extractGoImportPaths,
+  extractPythonImportSpecs,
+  extractRustImportSpecs,
+  extractTsImportSpecifiers,
+  hasSecretContent,
+  isTestLinkageObservedLanguage,
+  parseGoModModulePath,
+  parsePackageJsonDecl,
+  parseTsConfigAliases,
   projectCity,
   requireRegisteredChannel,
+  resolveDefaultOrreryHome,
+  resolveGoImports,
+  resolveManagedInstanceLocation,
+  resolvePythonImports,
+  resolveRustImports,
+  resolveTsImports,
   SEC5_WITHHELD_PLACEHOLDER,
+  SECRET_CONTENT_PATTERNS,
+  sha256Hex,
+  sha256HexPureJs,
   validateTempoBaseUrl,
+  vaultGroupForObservedPath,
   type OrrerySnapshot,
 } from './index.js';
 
@@ -207,6 +229,176 @@ describe('REQ-orrery-map-surface-016: Per-codebase instance generation & classif
     expect(k3s).toContain('127.0.0.1');
     expect(k3s).toContain('envoy-authentik');
     expect(k3s).toContain('does NOT deploy');
+  });
+
+  it('resolves XDG default Orrery home and deterministically disambiguates colliding repo basenames', () => {
+    expect(resolveDefaultOrreryHome({ ORRERY_HOME: '/srv/orrery/' }, '/home/dev')).toBe('/srv/orrery');
+    expect(resolveDefaultOrreryHome({ XDG_DATA_HOME: '/home/dev/.data/' }, '/home/dev')).toBe('/home/dev/.data/orrery');
+    expect(resolveDefaultOrreryHome({}, '/home/dev')).toBe('/home/dev/.local/share/orrery');
+
+    const registry = new Map<string, string>();
+    const reader = (dir: string) => registry.get(dir) ?? null;
+
+    const first = resolveManagedInstanceLocation({
+      orreryHome: '/home/dev/.local/share/orrery',
+      realToplevel: '/work/team-a/api',
+      readTargetRepoPathAt: reader,
+    });
+    expect(first).toEqual({
+      projectSlug: 'api',
+      instanceName: 'orrery-api',
+      instanceDir: '/home/dev/.local/share/orrery/orrery-api',
+      alreadyInitialized: false,
+      collisionDisambiguated: false,
+    });
+    registry.set(first.instanceDir, '/work/team-a/api');
+
+    // Re-running on same repo reuses primary instance cleanly
+    const repeat = resolveManagedInstanceLocation({
+      orreryHome: '/home/dev/.local/share/orrery',
+      realToplevel: '/work/team-a/api',
+      readTargetRepoPathAt: reader,
+    });
+    expect(repeat.alreadyInitialized).toBe(true);
+    expect(repeat.collisionDisambiguated).toBe(false);
+    expect(repeat.instanceDir).toBe(first.instanceDir);
+
+    // Distinct repo sharing basename disambiguates with deterministic 8-hex hash
+    const second = resolveManagedInstanceLocation({
+      orreryHome: '/home/dev/.local/share/orrery',
+      realToplevel: '/work/team-b/api',
+      readTargetRepoPathAt: reader,
+    });
+    expect(second.alreadyInitialized).toBe(false);
+    expect(second.collisionDisambiguated).toBe(true);
+    expect(second.instanceDir).toMatch(/^\/home\/dev\/\.local\/share\/orrery\/orrery-api-[0-9a-f]{8}$/u);
+    expect(second.instanceDir).not.toBe(first.instanceDir);
+  });
+
+  it('resolves multi-language static imports (Rust, TS workspace/tsconfig, Python, Go), VIS-2 observed test languages, and generic vaults', () => {
+    const repoPaths = [
+      'core/engine/src/lib.rs',
+      'core/engine/src/commit.rs',
+      'packages/shared/src/index.ts',
+      'packages/shared/src/math.ts',
+      'frontend/src/App.tsx',
+      'frontend/src/components/Button.tsx',
+      'src/app/__init__.py',
+      'src/app/service.py',
+      'src/app/models.py',
+      'src/app/utils/format.py',
+      'bridge/main.go',
+      'bridge/internal/store/store.go',
+    ];
+    const pkgDecl = parsePackageJsonDecl('packages/shared/package.json', JSON.stringify({ name: '@acme/shared', main: './dist/index.js' }));
+    const tsAliases = parseTsConfigAliases(
+      'frontend/tsconfig.json',
+      `{ /* jsonc comment */ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"], "exact-btn": ["src/components/Button"], }, } }`,
+    );
+    const goModPath = parseGoModModulePath('module github.com/acme/bridge\n\ngo 1.22\n');
+    expect(goModPath).toBe('github.com/acme/bridge');
+
+    const index = buildObserverImportIndex(repoPaths, {
+      rustCrates: new Map([['engine', 'core/engine/src']]),
+      workspacePackages: pkgDecl ? [pkgDecl] : [],
+      tsPathAliases: tsAliases,
+      goModules: goModPath ? [{ modulePath: goModPath, rootDir: 'bridge' }] : [],
+    });
+
+    const rustSpecs = extractRustImportSpecs('mod commit;\nuse crate::commit::run;\n');
+    expect(resolveRustImports('core/engine/src/lib.rs', rustSpecs, index)).toEqual(['core/engine/src/commit.rs']);
+
+    // Multi-line TS imports + glob/URL string literals must never be eaten by comment stripping (F-3),
+    // and exact non-wildcard tsconfig aliases must not match longer prefixes (F-9).
+    const tsSpecs = extractTsImportSpecifiers(
+      [
+        `const globA = "src/*";`,
+        `const url = "https://example.com/a/*b*/c";`,
+        `import {`,
+        `  x,`,
+        `  type Foo,`,
+        `} from '@acme/shared';`,
+        `const globB = "*/end";`,
+        `import { add } from '@acme/shared/math';`,
+        `import { Button } from '@/components/Button';`,
+        `import { Ignored } from 'exact-btn-extra';`,
+      ].join('\n'),
+    );
+    expect(resolveTsImports('frontend/src/App.tsx', tsSpecs, index)).toEqual([
+      'frontend/src/components/Button.tsx',
+      'packages/shared/src/index.ts',
+      'packages/shared/src/math.ts',
+    ]);
+    expect(resolveTsImports('frontend/src/App.tsx', ['exact-btn'], index)).toEqual(['frontend/src/components/Button.tsx']);
+
+    // Backslash-continued Python imports + triple-quoted docstring skip (F-9).
+    const pySpecs = extractPythonImportSpecs(
+      [
+        '"""',
+        'from app.ignored import fake',
+        '"""',
+        'from app import \\',
+        '    models',
+        'from .utils import (',
+        '    format as fmt,',
+        ')',
+      ].join('\n'),
+    );
+    expect(resolvePythonImports('src/app/service.py', pySpecs, index)).toEqual([
+      'src/app/models.py',
+      'src/app/utils/format.py',
+    ]);
+
+    const goImps = extractGoImportPaths('package main\nimport (\n  "fmt"\n  "github.com/acme/bridge/internal/store"\n)\n');
+    expect(resolveGoImports('bridge/main.go', goImps, index)).toEqual(['bridge/internal/store/store.go']);
+
+    expect(isTestLinkageObservedLanguage('python')).toBe(true);
+    expect(isTestLinkageObservedLanguage('go')).toBe(true);
+    expect(isTestLinkageObservedLanguage('java')).toBe(false);
+    expect(isTestLinkageObservedLanguage('cpp')).toBe(false);
+
+    // Generic vault collapse rules (non-greedy outermost vendor & constant language='text', F-10) vs real code under fixtures/
+    expect(vaultGroupForObservedPath('vendor/github.com/pkg/errors/errors.go')?.id).toBe('vault:vendored:vendor');
+    const nestedVendor = vaultGroupForObservedPath('a/vendor/b/vendor/c.go');
+    expect(nestedVendor?.id).toBe('vault:vendored:a/vendor');
+    expect(nestedVendor?.language).toBe('text');
+    expect(vaultGroupForObservedPath('third_party/zlib/deflate.c')?.id).toBe('vault:vendored:third_party');
+    expect(vaultGroupForObservedPath('pkg/parser/testdata/corpus.txt')?.id).toBe('vault:fixtures:pkg/parser/testdata');
+    expect(vaultGroupForObservedPath('frontend/src/__snapshots__/app.snap')?.id).toBe('vault:fixtures:frontend/src/__snapshots__');
+    expect(vaultGroupForObservedPath('tests/fixtures/sample.json')?.id).toBe('vault:fixtures:tests/fixtures');
+    expect(vaultGroupForObservedPath('tests/fixtures/helpers.py')).toBeNull();
+    expect(classifyObservedFileRole('tests/fixtures/helpers.py')).toBe('test');
+
+    // Verify native Node SHA-256 and pure JS browser SHA-256 produce bit-identical digests across ASCII + multi-byte UTF-8
+    for (const sample of ['', 'orrery-grid-v2', 'héllo 🌍 ' + 'x'.repeat(250)]) {
+      expect(sha256Hex(sample)).toBe(sha256HexPureJs(sample));
+    }
+
+    // Verify optimized SEC-5 fast-paths match exact reference predicates without any weakening (VIS-4 Owner-Class 2)
+    const secSamples = [
+      'normal TypeScript source\t\r\nexport const x = 1;',
+      'valid emoji surrogate pair 🚀 and unicode café',
+      '-----BEGIN OPENSSH PRIVATE KEY-----',
+      'token ghp_1234567890abcdefghijklmnop',
+      'github_pat_1234567890abcdefghijkl',
+      'AKIAIOSFODNN7EXAMPLE',
+      'ASIAIOSFODNN7EXAMPLE',
+      'sk-ant-api03-1234567890abcdef1234',
+      'xoxb-123456789012345678',
+      'Bearer abcdefghijklmnopqrstuvwxyz1234',
+      'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c',
+      'POSTGRES://admin:hunter2@db.local:5432/app',
+      'ghp_short',
+    ];
+    for (const s of secSamples) {
+      expect(hasSecretContent(s), s).toBe(SECRET_CONTENT_PATTERNS.some((re) => re.test(s)));
+    }
+    expect(detectUnclassifiableContent('clean text 🚀\t\n\r').unclassifiable).toBe(false);
+    expect(detectUnclassifiableContent('nul\u0000byte').reason).toBe('nul-character');
+    expect(detectUnclassifiableContent('bad\ufffdchar').reason).toBe('utf8-replacement-char');
+    expect(detectUnclassifiableContent('ctrl\u0007bell').reason).toBe('binary-control-char');
+    expect(detectUnclassifiableContent('lone\ud800high').reason).toBe('lone-high-surrogate');
+    expect(detectUnclassifiableContent('lone\udc00low').reason).toBe('lone-low-surrogate');
   });
 });
 

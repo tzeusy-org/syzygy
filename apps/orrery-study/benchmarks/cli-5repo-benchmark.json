@@ -1,0 +1,281 @@
+{
+  "schemaVersion": "map-benchmark-cli/1.0",
+  "epistemicStatus": "Observed",
+  "purpose": "Read-only multi-repository CLI latency and multi-language signal-quality benchmark (REQ-orrery-map-surface-016, CC-PERF-3, SEC-3).",
+  "recordedAt": "2026-12-26T07:24:00.971Z",
+  "runtime": {
+    "nodeVersion": "v24.6.0",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "options": {
+    "maxCommits": 300,
+    "timeoutMs": 180000,
+    "zeroObservedCodeExecution": true
+  },
+  "results": [
+    {
+      "slug": "tze-hud",
+      "fastOpenMs": 7207.8,
+      "fastOpenOk": true,
+      "fastOpenErr": null,
+      "boundedOpenMs": 43299.7,
+      "boundedOpenOk": true,
+      "boundedOpenErr": null,
+      "boundedFrames": 300,
+      "boundedDeclaredRange": {
+        "scope": "declared-commit-range",
+        "maxCommits": 300,
+        "totalAvailableCommits": 2177,
+        "capturedCommits": 300,
+        "omittedOlderCommits": 1877
+      },
+      "boundedTimelapseBytes": 793504,
+      "fullOpenMs": 97627.6,
+      "fullOpenOk": true,
+      "fullOpenErr": null,
+      "fullFrames": 2177,
+      "fullTimelapseBytes": 2883714,
+      "warmRepeatOpenMs": 1631.2,
+      "warmRepeatOpenOk": true,
+      "warmRepeatUnchangedFastPath": true,
+      "snapshotBytes": 294935,
+      "projectCityMs": 92,
+      "bootstrapCoveragePct": 100,
+      "quality": {
+        "codeFiles": 329,
+        "testFiles": 118,
+        "vaultParcels": 2,
+        "vaultCollapsed": 5,
+        "capabilities": 18,
+        "districtsProjected": 21,
+        "staticImportEdges": 1244,
+        "codeFilesWithImportsPct": 76.6,
+        "byLang": {
+          "rust": 297,
+          "python": 25,
+          "shell": 7
+        },
+        "byTestLinkage": {
+          "none": 9,
+          "inline": 204,
+          "crate-tested": 85,
+          "stem-paired": 20,
+          "direct-import": 4,
+          "unknown": 7
+        }
+      }
+    },
+    {
+      "slug": "property-agent",
+      "fastOpenMs": 2330,
+      "fastOpenOk": true,
+      "fastOpenErr": null,
+      "boundedOpenMs": 3259.5,
+      "boundedOpenOk": true,
+      "boundedOpenErr": null,
+      "boundedFrames": 300,
+      "boundedDeclaredRange": {
+        "scope": "declared-commit-range",
+        "maxCommits": 300,
+        "totalAvailableCommits": 608,
+        "capturedCommits": 300,
+        "omittedOlderCommits": 308
+      },
+      "boundedTimelapseBytes": 631833,
+      "fullOpenMs": 4462.8,
+      "fullOpenOk": true,
+      "fullOpenErr": null,
+      "fullFrames": 608,
+      "fullTimelapseBytes": 910309,
+      "warmRepeatOpenMs": 790.6,
+      "warmRepeatOpenOk": true,
+      "warmRepeatUnchangedFastPath": true,
+      "snapshotBytes": 504338,
+      "projectCityMs": 128.2,
+      "bootstrapCoveragePct": 100,
+      "quality": {
+        "codeFiles": 444,
+        "testFiles": 251,
+        "vaultParcels": 3,
+        "vaultCollapsed": 132,
+        "capabilities": 63,
+        "districtsProjected": 67,
+        "staticImportEdges": 1118,
+        "codeFilesWithImportsPct": 64.4,
+        "byLang": {
+          "javascript": 25,
+          "typescript": 140,
+          "python": 275,
+          "shell": 4
+        },
+        "byTestLinkage": {
+          "crate-tested": 102,
+          "stem-paired": 25,
+          "direct-import": 245,
+          "unknown": 4,
+          "none": 68
+        }
+      }
+    },
+    {
+      "slug": "ontological",
+      "fastOpenMs": 2478.3,
+      "fastOpenOk": true,
+      "fastOpenErr": null,
+      "boundedOpenMs": 9122.2,
+      "boundedOpenOk": true,
+      "boundedOpenErr": null,
+      "boundedFrames": 300,
+      "boundedDeclaredRange": {
+        "scope": "declared-commit-range",
+        "maxCommits": 300,
+        "totalAvailableCommits": 1181,
+        "capturedCommits": 300,
+        "omittedOlderCommits": 881
+      },
+      "boundedTimelapseBytes": 1266997,
+      "fullOpenMs": 18307.4,
+      "fullOpenOk": true,
+      "fullOpenErr": null,
+      "fullFrames": 1181,
+      "fullTimelapseBytes": 2542424,
+      "warmRepeatOpenMs": 684.7,
+      "warmRepeatOpenOk": true,
+      "warmRepeatUnchangedFastPath": true,
+      "snapshotBytes": 964505,
+      "projectCityMs": 77.2,
+      "bootstrapCoveragePct": 100,
+      "quality": {
+        "codeFiles": 545,
+        "testFiles": 722,
+        "vaultParcels": 10,
+        "vaultCollapsed": 971,
+        "capabilities": 52,
+        "districtsProjected": 57,
+        "staticImportEdges": 2957,
+        "codeFilesWithImportsPct": 80.2,
+        "byLang": {
+          "rust": 385,
+          "typescript": 120,
+          "python": 30,
+          "shell": 10
+        },
+        "byTestLinkage": {
+          "none": 70,
+          "direct-import": 152,
+          "stem-paired": 65,
+          "crate-tested": 244,
+          "inline": 4,
+          "unknown": 10
+        }
+      }
+    },
+    {
+      "slug": "syzygy",
+      "fastOpenMs": 3385.6,
+      "fastOpenOk": true,
+      "fastOpenErr": null,
+      "boundedOpenMs": 33043.4,
+      "boundedOpenOk": true,
+      "boundedOpenErr": null,
+      "boundedFrames": 300,
+      "boundedDeclaredRange": {
+        "scope": "declared-commit-range",
+        "maxCommits": 300,
+        "totalAvailableCommits": 2416,
+        "capturedCommits": 300,
+        "omittedOlderCommits": 2116
+      },
+      "boundedTimelapseBytes": 2646508,
+      "fullOpenMs": 31559.2,
+      "fullOpenOk": true,
+      "fullOpenErr": null,
+      "fullFrames": 2416,
+      "fullTimelapseBytes": 4584519,
+      "warmRepeatOpenMs": 391.5,
+      "warmRepeatOpenOk": true,
+      "warmRepeatUnchangedFastPath": true,
+      "snapshotBytes": 423075,
+      "projectCityMs": 170.6,
+      "bootstrapCoveragePct": 100,
+      "quality": {
+        "codeFiles": 391,
+        "testFiles": 280,
+        "vaultParcels": 1,
+        "vaultCollapsed": 10,
+        "capabilities": 19,
+        "districtsProjected": 23,
+        "staticImportEdges": 1005,
+        "codeFilesWithImportsPct": 69.6,
+        "byLang": {
+          "javascript": 37,
+          "typescript": 288,
+          "python": 64,
+          "rust": 2
+        },
+        "byTestLinkage": {
+          "none": 49,
+          "direct-import": 198,
+          "crate-tested": 136,
+          "stem-paired": 8
+        }
+      }
+    },
+    {
+      "slug": "butlers",
+      "fastOpenMs": 4969.1,
+      "fastOpenOk": true,
+      "fastOpenErr": null,
+      "boundedOpenMs": 16197.5,
+      "boundedOpenOk": true,
+      "boundedOpenErr": null,
+      "boundedFrames": 300,
+      "boundedDeclaredRange": {
+        "scope": "declared-commit-range",
+        "maxCommits": 300,
+        "totalAvailableCommits": 8315,
+        "capturedCommits": 300,
+        "omittedOlderCommits": 8015
+      },
+      "boundedTimelapseBytes": 3094949,
+      "fullOpenMs": 109201.4,
+      "fullOpenOk": true,
+      "fullOpenErr": null,
+      "fullFrames": 8315,
+      "fullTimelapseBytes": 12557843,
+      "warmRepeatOpenMs": 2879.8,
+      "warmRepeatOpenOk": true,
+      "warmRepeatUnchangedFastPath": true,
+      "snapshotBytes": 3695245,
+      "projectCityMs": 351,
+      "bootstrapCoveragePct": 100,
+      "quality": {
+        "codeFiles": 2880,
+        "testFiles": 3192,
+        "vaultParcels": 10,
+        "vaultCollapsed": 43,
+        "capabilities": 235,
+        "districtsProjected": 239,
+        "staticImportEdges": 7383,
+        "codeFilesWithImportsPct": 54.9,
+        "byLang": {
+          "python": 2053,
+          "sql": 2,
+          "shell": 30,
+          "typescript": 771,
+          "javascript": 16,
+          "c": 1,
+          "go": 7
+        },
+        "byTestLinkage": {
+          "stem-paired": 273,
+          "none": 479,
+          "unknown": 33,
+          "direct-import": 1517,
+          "crate-tested": 578
+        }
+      }
+    }
+  ]
+}

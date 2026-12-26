@@ -38,6 +38,13 @@ export interface OrreryInstanceManifest {
   readonly observedAt: string;
   readonly freshness: FreshnessState;
   readonly freshnessReason: string | null;
+  readonly declaredCommitRange?: {
+    readonly scope: 'declared-commit-range';
+    readonly maxCommits: number;
+    readonly totalAvailableCommits: number;
+    readonly capturedCommits: number;
+    readonly omittedOlderCommits: number;
+  } | null;
   readonly classifierAdoptionStatus: 'unadopted-scaffold' | 'adopted';
   readonly classifierPath: string;
   readonly snapshotPath: string;
@@ -141,6 +148,77 @@ export function deriveInstanceSlug(rawNameOrPath: string): {
   const projectSlug = cleaned || 'project';
   const instanceName = projectSlug.startsWith('orrery-') ? projectSlug : `orrery-${projectSlug}`;
   return { projectSlug, instanceName };
+}
+
+/**
+ * Resolve the default external Orrery state directory (`$ORRERY_HOME`, else `$XDG_DATA_HOME/orrery`,
+ * else `<homeDir>/.local/share/orrery`) so one-shot `orrery <repo>` never writes inside target repos (`SEC-4`).
+ */
+export function resolveDefaultOrreryHome(
+  env: Readonly<Record<string, string | undefined>>,
+  homeDir: string,
+): string {
+  const explicit = (env['ORRERY_HOME'] ?? '').trim();
+  if (explicit) return explicit.replace(/\/+$/u, '') || explicit;
+  const xdg = (env['XDG_DATA_HOME'] ?? '').trim();
+  if (xdg) return `${xdg.replace(/\/+$/u, '')}/orrery`;
+  const cleanHome = homeDir.trim().replace(/\/+$/u, '');
+  return cleanHome ? `${cleanHome}/.local/share/orrery` : '.orrery-home';
+}
+
+export interface ManagedInstanceLocation {
+  readonly projectSlug: string;
+  readonly instanceName: string;
+  readonly instanceDir: string;
+  readonly alreadyInitialized: boolean;
+  readonly collisionDisambiguated: boolean;
+}
+
+/**
+ * Resolve a collision-safe instance directory under `orreryHome` for `realToplevel`.
+ * Reuses the primary directory when it already tracks `realToplevel`; deterministically
+ * disambiguates with an 8-hex path hash when a different repository owns the same basename.
+ */
+export function resolveManagedInstanceLocation(options: {
+  readonly orreryHome: string;
+  readonly realToplevel: string;
+  readonly explicitSlug?: string;
+  readonly readTargetRepoPathAt: (candidateDir: string) => string | null;
+}): ManagedInstanceLocation {
+  const { projectSlug, instanceName } = deriveInstanceSlug(options.explicitSlug || options.realToplevel);
+  const home = options.orreryHome.replace(/\/+$/u, '');
+  const primaryDir = `${home}/${instanceName}`;
+  const existingTarget = options.readTargetRepoPathAt(primaryDir);
+  if (existingTarget === null) {
+    return {
+      projectSlug,
+      instanceName,
+      instanceDir: primaryDir,
+      alreadyInitialized: false,
+      collisionDisambiguated: false,
+    };
+  }
+  if (existingTarget === options.realToplevel) {
+    return {
+      projectSlug,
+      instanceName,
+      instanceDir: primaryDir,
+      alreadyInitialized: true,
+      collisionDisambiguated: false,
+    };
+  }
+  const suffix = sha256Hex(options.realToplevel).slice(0, 8);
+  const disambiguatedSlug = `${projectSlug}-${suffix}`;
+  const disambiguatedName = `${instanceName}-${suffix}`;
+  const disambiguatedDir = `${home}/${disambiguatedName}`;
+  const disambigExisting = options.readTargetRepoPathAt(disambiguatedDir);
+  return {
+    projectSlug: disambiguatedSlug,
+    instanceName: disambiguatedName,
+    instanceDir: disambiguatedDir,
+    alreadyInitialized: disambigExisting === options.realToplevel,
+    collisionDisambiguated: true,
+  };
 }
 
 function titleCaseSegment(segment: string): string {

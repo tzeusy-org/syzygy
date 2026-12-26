@@ -15,40 +15,74 @@ const H0 = new Uint32Array([
 ]);
 
 const rotr = (x: number, n: number): number => (x >>> n) | (x << (32 - n));
+const TEXT_ENCODER = new TextEncoder();
 
-/** Pure isomorphic FIPS-180-4 SHA-256 hex digest (works identically in Node and browsers). */
-export function sha256Hex(text: string): string {
-  const bytes = new TextEncoder().encode(text);
+interface NodeCryptoLike {
+  createHash(alg: string): {
+    update(data: string, encoding: string): { digest(encoding: string): string };
+  };
+}
+
+const NODE_CRYPTO: NodeCryptoLike | null = (() => {
+  try {
+    const proc = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process;
+    const mod = typeof proc?.getBuiltinModule === 'function' ? proc.getBuiltinModule('node:crypto') : null;
+    return mod && typeof (mod as NodeCryptoLike).createHash === 'function' ? (mod as NodeCryptoLike) : null;
+  } catch {
+    return null;
+  }
+})();
+
+/** Pure JS FIPS-180-4 SHA-256 hex digest (browser fallback; bit-identical to Node `node:crypto`). */
+export function sha256HexPureJs(text: string): string {
+  const bytes = TEXT_ENCODER.encode(text);
   const bitLen = bytes.length * 8;
   const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
   const padded = new Uint8Array(paddedLen);
   padded.set(bytes);
   padded[bytes.length] = 0x80;
-  const view = new DataView(padded.buffer);
-  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
-  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+  const hiLen = Math.floor(bitLen / 0x100000000);
+  const loLen = bitLen >>> 0;
+  padded[paddedLen - 8] = (hiLen >>> 24) & 0xff;
+  padded[paddedLen - 7] = (hiLen >>> 16) & 0xff;
+  padded[paddedLen - 6] = (hiLen >>> 8) & 0xff;
+  padded[paddedLen - 5] = hiLen & 0xff;
+  padded[paddedLen - 4] = (loLen >>> 24) & 0xff;
+  padded[paddedLen - 3] = (loLen >>> 16) & 0xff;
+  padded[paddedLen - 2] = (loLen >>> 8) & 0xff;
+  padded[paddedLen - 1] = loLen & 0xff;
 
-  const h = new Uint32Array(H0);
+  let h0 = H0[0]!;
+  let h1 = H0[1]!;
+  let h2 = H0[2]!;
+  let h3 = H0[3]!;
+  let h4 = H0[4]!;
+  let h5 = H0[5]!;
+  let h6 = H0[6]!;
+  let h7 = H0[7]!;
   const w = new Uint32Array(64);
 
   for (let offset = 0; offset < paddedLen; offset += 64) {
     for (let i = 0; i < 16; i += 1) {
-      w[i] = view.getUint32(offset + i * 4, false);
+      const o = offset + (i << 2);
+      w[i] = ((padded[o]! << 24) | (padded[o + 1]! << 16) | (padded[o + 2]! << 8) | padded[o + 3]!) >>> 0;
     }
     for (let i = 16; i < 64; i += 1) {
-      const s0 = rotr(w[i - 15]!, 7) ^ rotr(w[i - 15]!, 18) ^ (w[i - 15]! >>> 3);
-      const s1 = rotr(w[i - 2]!, 17) ^ rotr(w[i - 2]!, 19) ^ (w[i - 2]! >>> 10);
+      const w15 = w[i - 15]!;
+      const w2 = w[i - 2]!;
+      const s0 = rotr(w15, 7) ^ rotr(w15, 18) ^ (w15 >>> 3);
+      const s1 = rotr(w2, 17) ^ rotr(w2, 19) ^ (w2 >>> 10);
       w[i] = (w[i - 16]! + s0 + w[i - 7]! + s1) >>> 0;
     }
 
-    let a = h[0]!;
-    let b = h[1]!;
-    let c = h[2]!;
-    let d = h[3]!;
-    let e = h[4]!;
-    let f = h[5]!;
-    let g = h[6]!;
-    let hh = h[7]!;
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    let f = h5;
+    let g = h6;
+    let hh = h7;
 
     for (let i = 0; i < 64; i += 1) {
       const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
@@ -68,19 +102,32 @@ export function sha256Hex(text: string): string {
       a = (temp1 + temp2) >>> 0;
     }
 
-    h[0] = (h[0]! + a) >>> 0;
-    h[1] = (h[1]! + b) >>> 0;
-    h[2] = (h[2]! + c) >>> 0;
-    h[3] = (h[3]! + d) >>> 0;
-    h[4] = (h[4]! + e) >>> 0;
-    h[5] = (h[5]! + f) >>> 0;
-    h[6] = (h[6]! + g) >>> 0;
-    h[7] = (h[7]! + hh) >>> 0;
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+    h5 = (h5 + f) >>> 0;
+    h6 = (h6 + g) >>> 0;
+    h7 = (h7 + hh) >>> 0;
   }
 
-  let hex = '';
-  for (let i = 0; i < 8; i += 1) {
-    hex += h[i]!.toString(16).padStart(8, '0');
+  return (
+    h0.toString(16).padStart(8, '0') +
+    h1.toString(16).padStart(8, '0') +
+    h2.toString(16).padStart(8, '0') +
+    h3.toString(16).padStart(8, '0') +
+    h4.toString(16).padStart(8, '0') +
+    h5.toString(16).padStart(8, '0') +
+    h6.toString(16).padStart(8, '0') +
+    h7.toString(16).padStart(8, '0')
+  );
+}
+
+/** Isomorphic FIPS-180-4 SHA-256 hex digest (uses native OpenSSL in Node, pure JS in browsers). */
+export function sha256Hex(text: string): string {
+  if (NODE_CRYPTO !== null) {
+    return NODE_CRYPTO.createHash('sha256').update(text, 'utf8').digest('hex');
   }
-  return hex;
+  return sha256HexPureJs(text);
 }
