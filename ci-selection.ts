@@ -101,6 +101,11 @@ export const DECLARED_READERS: ReadonlyArray<{ readonly reader: string; readonly
     reads: /^apps\/syzygy\/src\/(?!.*\.(test|testkit)\.[cm]?tsx?$).+\.ts$/u,
     why: 'walks every module the dispatcher (apps/syzygy/src/main.ts) reaches by relative import, to prove none of them names the calibration-only pairwise judgement',
   },
+  {
+    reader: 'packages/trajectory-core/src/cli/trajectory-cli.test.ts',
+    reads: /^apps\/trajectory-study\/(?:graph\.mjs|v02\/.+\.mjs|v02-proposal\/rules\.json)$/u,
+    why: 'validates Profile 0.2 RDF exports against the study verifier and its key-binding rules',
+  },
 ];
 
 /** A module that lists a directory, and so may read a file no one names to it; see the head comment. */

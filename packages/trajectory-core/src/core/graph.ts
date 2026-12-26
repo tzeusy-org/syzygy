@@ -1,4 +1,4 @@
-import type { WorkItem } from './types.js';
+import { compareText, prioritySortKey, type WorkItem } from './types.js';
 
 export function isClosed(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
   return Boolean(item.closed) || item.status === 'closed';
@@ -20,12 +20,145 @@ export interface DependencyIndex {
   queue: WorkItem[];
   /** Blocked live items with zero live local prerequisites. */
   unlinkedBlocked: WorkItem[];
-  /** Total detected back-edges / cycle memberships among live items. */
+  /** Total detected back-edges among live items. */
   cycleCount: number;
 }
 
+function popcount32(x: number): number {
+  x = x - ((x >>> 1) & 0x55555555);
+  x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+  return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
+
 /**
- * Compute dependency index in near-linear time using adjacency maps (safe for 5,000+ items and cyclic graphs).
+ * Exact transitive reach counts over any directed graph (cyclic or acyclic) via
+ * iterative Tarjan SCC condensation + striped 32-bit bitset DP.
+ *
+ * Complexity: O((V + E) * ceil(V / 32)) bit operations with bounded peak RAM
+ * (at most 2,048 nodes = 256 bytes/SCC per stripe), avoiding both recursion limits
+ * and O(V * (V + E)) traversal on deep chains.
+ */
+function computeReachCounts(liveCount: number, adj: number[][]): Int32Array {
+  const reach = new Int32Array(liveCount);
+  if (liveCount === 0) return reach;
+
+  // Iterative Tarjan SCC algorithm (emits SCCs in reverse topological order: sinks first).
+  const index = new Int32Array(liveCount).fill(-1);
+  const lowlink = new Int32Array(liveCount);
+  const onStack = new Uint8Array(liveCount);
+  const tarjanStack: number[] = [];
+  const sccOf = new Int32Array(liveCount).fill(-1);
+  let nextIndex = 0;
+  let sccCount = 0;
+
+  const callNode: number[] = [];
+  const callEdge: number[] = [];
+
+  for (let start = 0; start < liveCount; start++) {
+    if (index[start] !== -1) continue;
+    index[start] = lowlink[start] = nextIndex++;
+    tarjanStack.push(start);
+    onStack[start] = 1;
+    callNode.push(start);
+    callEdge.push(0);
+
+    while (callNode.length > 0) {
+      const depth = callNode.length - 1;
+      const v = callNode[depth]!;
+      const ei = callEdge[depth]!;
+      const edges = adj[v]!;
+      if (ei < edges.length) {
+        callEdge[depth] = ei + 1;
+        const w = edges[ei]!;
+        if (index[w] === -1) {
+          index[w] = lowlink[w] = nextIndex++;
+          tarjanStack.push(w);
+          onStack[w] = 1;
+          callNode.push(w);
+          callEdge.push(0);
+        } else if (onStack[w]) {
+          if (index[w]! < lowlink[v]!) lowlink[v] = index[w]!;
+        }
+      } else {
+        callNode.pop();
+        callEdge.pop();
+        if (callNode.length > 0) {
+          const parent = callNode[callNode.length - 1]!;
+          if (lowlink[v]! < lowlink[parent]!) lowlink[parent] = lowlink[v]!;
+        }
+        if (lowlink[v] === index[v]) {
+          while (true) {
+            const w = tarjanStack.pop()!;
+            onStack[w] = 0;
+            sccOf[w] = sccCount;
+            if (w === v) break;
+          }
+          sccCount++;
+        }
+      }
+    }
+  }
+
+  // Condensed DAG adjacency (deduplicated per SCC). Because Tarjan emits sinks first,
+  // every edge c -> d in the condensed DAG satisfies d < c.
+  const sccNodes: number[][] = Array.from({ length: sccCount }, () => []);
+  const sccAdj: number[][] = Array.from({ length: sccCount }, () => []);
+  for (let v = 0; v < liveCount; v++) sccNodes[sccOf[v]!]!.push(v);
+
+  const seenTarget = new Int32Array(sccCount).fill(-1);
+  for (let c = 0; c < sccCount; c++) {
+    const out = sccAdj[c]!;
+    for (const v of sccNodes[c]!) {
+      for (const w of adj[v]!) {
+        const d = sccOf[w]!;
+        if (d !== c && seenTarget[d] !== c) {
+          seenTarget[d] = c;
+          out.push(d);
+        }
+      }
+    }
+  }
+
+  // Striped bitset DP across chunks of STRIPE_BITS nodes to bound RAM while staying fast.
+  const STRIPE_BITS = 2048;
+  const sccReachTotal = new Int32Array(sccCount);
+  for (let stripeStart = 0; stripeStart < liveCount; stripeStart += STRIPE_BITS) {
+    const stripeLen = Math.min(STRIPE_BITS, liveCount - stripeStart);
+    const words = (stripeLen + 31) >>> 5;
+    const bits = new Uint32Array(sccCount * words);
+
+    for (let c = 0; c < sccCount; c++) {
+      const base = c * words;
+      for (const v of sccNodes[c]!) {
+        if (v >= stripeStart && v < stripeStart + stripeLen) {
+          const bit = v - stripeStart;
+          bits[base + (bit >>> 5)]! |= 1 << (bit & 31);
+        }
+      }
+      for (const d of sccAdj[c]!) {
+        const dBase = d * words;
+        for (let w = 0; w < words; w++) {
+          bits[base + w]! |= bits[dBase + w]!;
+        }
+      }
+      let cnt = 0;
+      for (let w = 0; w < words; w++) {
+        const val = bits[base + w]!;
+        if (val !== 0) cnt += popcount32(val);
+      }
+      sccReachTotal[c] = (sccReachTotal[c] ?? 0) + cnt;
+    }
+  }
+
+  for (let v = 0; v < liveCount; v++) {
+    // Subtract 1 to exclude v itself (handles both acyclic nodes and multi-node cycles accurately).
+    reach[v] = Math.max(0, (sccReachTotal[sccOf[v]!] ?? 1) - 1);
+  }
+  return reach;
+}
+
+/**
+ * Compute dependency index with iterative cycle detection and SCC-bitset transitive reach.
  */
 export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
   const byId = new Map<string, WorkItem>();
@@ -37,14 +170,19 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     else live.push(item);
   }
 
+  const liveIdx = new Map<string, number>();
   const childrenById = new Map<string, WorkItem[]>();
   const pendingById = new Map<string, WorkItem[]>();
-  for (const item of live) {
+  const adj: number[][] = Array.from({ length: live.length }, () => []);
+  for (let i = 0; i < live.length; i++) {
+    const item = live[i]!;
+    liveIdx.set(item.id, i);
     childrenById.set(item.id, []);
     pendingById.set(item.id, []);
   }
 
-  for (const item of live) {
+  for (let i = 0; i < live.length; i++) {
+    const item = live[i]!;
     const seen = new Set<string>();
     const pending = pendingById.get(item.id)!;
     for (const reqId of item.requires) {
@@ -54,71 +192,49 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
       if (target && !isClosed(target)) {
         pending.push(target);
         childrenById.get(target.id)!.push(item);
+        const tIdx = liveIdx.get(target.id)!;
+        adj[tIdx]!.push(i);
       }
     }
   }
 
+  // Iterative 3-color DFS back-edge counter on live items.
+  let cycleCount = 0;
+  const color = new Uint8Array(live.length);
+  for (let start = 0; start < live.length; start++) {
+    if (color[start] !== 0) continue;
+    const stackNode = [start];
+    const stackEdge = [0];
+    color[start] = 1;
+    while (stackNode.length > 0) {
+      const d = stackNode.length - 1;
+      const v = stackNode[d]!;
+      const ei = stackEdge[d]!;
+      const edges = adj[v]!;
+      if (ei >= edges.length) {
+        color[v] = 2;
+        stackNode.pop();
+        stackEdge.pop();
+        continue;
+      }
+      stackEdge[d] = ei + 1;
+      const w = edges[ei]!;
+      if (color[w] === 1) cycleCount++;
+      else if (color[w] === 0) {
+        color[w] = 1;
+        stackNode.push(w);
+        stackEdge.push(0);
+      }
+    }
+  }
+
+  const reachArr = computeReachCounts(live.length, adj);
   const clearsById = new Map<string, number>();
   const reachCountById = new Map<string, number>();
   const unlinkedBlocked: WorkItem[] = [];
-  let cycleCount = 0;
 
-  // Iterative 3-color DFS cycle detection on live items (avoids call-stack overflow on deep chains).
-  const color = new Map<string, 0 | 1 | 2>();
-  for (const start of live) {
-    if ((color.get(start.id) ?? 0) !== 0) continue;
-    const stack: Array<{ id: string; nextIdx: number }> = [{ id: start.id, nextIdx: 0 }];
-    color.set(start.id, 1);
-    while (stack.length > 0) {
-      const frame = stack[stack.length - 1]!;
-      const kids = childrenById.get(frame.id) ?? [];
-      if (frame.nextIdx >= kids.length) {
-        color.set(frame.id, 2);
-        stack.pop();
-        continue;
-      }
-      const childId = kids[frame.nextIdx++]!.id;
-      const c = color.get(childId) ?? 0;
-      if (c === 1) cycleCount++;
-      else if (c === 0) {
-        color.set(childId, 1);
-        stack.push({ id: childId, nextIdx: 0 });
-      }
-    }
-  }
-
-  // Distinct transitive reach using timestamped visited array (zero Set allocations per node).
-  const stamp = new Map<string, number>();
-  let epoch = 0;
-  const computeReach = (rootId: string): number => {
-    const kids = childrenById.get(rootId);
-    if (!kids || kids.length === 0) return 0;
-    epoch++;
-    stamp.set(rootId, epoch);
-    const stack: string[] = [];
-    for (const child of kids) {
-      if (stamp.get(child.id) !== epoch) {
-        stamp.set(child.id, epoch);
-        stack.push(child.id);
-      }
-    }
-    let count = 0;
-    while (stack.length > 0) {
-      const cur = stack.pop()!;
-      count++;
-      const nextKids = childrenById.get(cur);
-      if (!nextKids) continue;
-      for (const next of nextKids) {
-        if (stamp.get(next.id) !== epoch) {
-          stamp.set(next.id, epoch);
-          stack.push(next.id);
-        }
-      }
-    }
-    return count;
-  };
-
-  for (const item of live) {
+  for (let i = 0; i < live.length; i++) {
+    const item = live[i]!;
     const kids = childrenById.get(item.id)!;
     const pending = pendingById.get(item.id)!;
     let clears = 0;
@@ -126,7 +242,7 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
       if ((pendingById.get(child.id)?.length ?? 0) === 1) clears++;
     }
     clearsById.set(item.id, clears);
-    reachCountById.set(item.id, computeReach(item.id));
+    reachCountById.set(item.id, reachArr[i]!);
     if (item.status === 'blocked' && pending.length === 0) unlinkedBlocked.push(item);
   }
 
@@ -135,8 +251,8 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     .sort((a, b) =>
       (clearsById.get(b.id) ?? 0) - (clearsById.get(a.id) ?? 0) ||
       (reachCountById.get(b.id) ?? 0) - (reachCountById.get(a.id) ?? 0) ||
-      a.priority - b.priority ||
-      a.id.localeCompare(b.id),
+      prioritySortKey(a.priority) - prioritySortKey(b.priority) ||
+      compareText(a.id, b.id),
     );
 
   return { byId, live, closed, childrenById, pendingById, clearsById, reachCountById, queue, unlinkedBlocked, cycleCount };

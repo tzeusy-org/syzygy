@@ -1,9 +1,9 @@
 import { isClosed, type DependencyIndex } from './graph.js';
-import type { BetProposal, EditorialOverlay, WorkItem } from './types.js';
+import { compareText, prioritySortKey, type BetProposal, type EditorialOverlay, type WorkItem } from './types.js';
 
 /**
  * Resolve Next Bets proposals:
- * - Uses valid editorial bets from the overlay when present (filtering out unknown IDs safely).
+ * - Uses valid editorial bets from the overlay when present (defensively filtering unknown/malformed fields).
  * - Otherwise auto-derives up to 3 candidate proposals from active epics and top-leverage blockers,
  *   explicitly marked `origin: 'auto'` so the UI never presents them as owner commitments.
  */
@@ -12,15 +12,24 @@ export function resolveBets(
   index: DependencyIndex,
   overlay?: EditorialOverlay,
 ): BetProposal[] {
-  if (overlay?.bets && overlay.bets.length > 0) {
+  if (overlay && Array.isArray(overlay.bets) && overlay.bets.length > 0) {
     const valid: BetProposal[] = [];
     for (const b of overlay.bets) {
-      if (!index.byId.has(b.focus)) continue;
+      if (!b || typeof b !== 'object' || typeof b.focus !== 'string' || !index.byId.has(b.focus)) continue;
+      const filterIds = (raw: unknown): string[] =>
+        Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string' && index.byId.has(id)) : [];
       valid.push({
-        ...b,
-        was: b.was.filter((id) => index.byId.has(id)),
-        next: b.next.filter((id) => index.byId.has(id)),
-        risk: b.risk.filter((id) => index.byId.has(id)),
+        title: typeof b.title === 'string' && b.title.trim() ? b.title : index.byId.get(b.focus)!.name,
+        why: typeof b.why === 'string' ? b.why : '',
+        goal: typeof b.goal === 'string' && b.goal.trim() ? b.goal : index.byId.get(b.focus)!.name,
+        ...(typeof b.epic === 'string' && index.byId.has(b.epic) ? { epic: b.epic } : {}),
+        ...(typeof b.area === 'number' && Number.isInteger(b.area) && b.area >= 0 ? { area: b.area } : {}),
+        was: filterIds(b.was),
+        next: filterIds(b.next),
+        risk: filterIds(b.risk),
+        focus: b.focus,
+        test: typeof b.test === 'string' ? b.test : '',
+        cost: typeof b.cost === 'string' ? b.cost : '',
         origin: 'editorial',
       });
     }
@@ -47,7 +56,11 @@ export function resolveBets(
       return { epic, kids, openKids, blockedKids, activeKids, score };
     })
     .filter((e) => e.openKids.length > 0 || e.kids.length > 0)
-    .sort((a, b) => b.score - a.score || a.epic.priority - b.epic.priority || a.epic.id.localeCompare(b.epic.id))
+    .sort((a, b) =>
+      b.score - a.score ||
+      prioritySortKey(a.epic.priority) - prioritySortKey(b.epic.priority) ||
+      compareText(a.epic.id, b.epic.id),
+    )
     .slice(0, 3);
 
   if (activeEpics.length > 0) {

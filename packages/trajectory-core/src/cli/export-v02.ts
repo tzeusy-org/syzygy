@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { buildDependencyIndex, isClosed } from '../core/graph.js';
-import type { TrajectorySnapshot, WorkItem } from '../core/types.js';
+import { compareText, prioritySortKey, type TrajectorySnapshot, type WorkItem } from '../core/types.js';
 import { createScreener, type Screener } from './screen.js';
 
 const W = 'https://ontological.tze.how/namespaces/syzygy/work#';
@@ -11,6 +11,7 @@ const RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
 const XSD_DATETIME = 'http://www.w3.org/2001/XMLSchema#dateTime';
 const BASE = 'https://trajectory.syzygy.local';
 const MAX_TRIPLES = 890; // Profile 0.2 wire limit is 900 triples.
+const MAX_BYTES = 490_000; // Profile 0.2 wire limit is 500,000 chars.
 const MAX_ITEMS = 65;
 
 export interface Profile02Export {
@@ -26,9 +27,17 @@ export interface Profile02Export {
   coverage: 'Complete' | 'Partial' | 'Unknown';
 }
 
-function slugify(raw: string): string {
-  const s = raw.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
-  return s || 'project';
+function safeSlug(raw: string, fallback: string, screener: Screener, maxLen = 40): string {
+  const screened = screener.short(raw);
+  if (typeof screened !== 'string' || !screened) return fallback;
+  const slug = screened
+    .replace(/[^A-Za-z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, maxLen)
+    .replace(/^-+|-+$/g, '');
+  if (!slug) return fallback;
+  const rechecked = screener.short(slug);
+  return typeof rechecked === 'string' && rechecked.length > 0 ? slug : fallback;
 }
 
 function escapeNtLiteral(raw: string): string {
@@ -40,8 +49,8 @@ function escapeNtLiteral(raw: string): string {
     .replaceAll('"', '\\"');
 }
 
-function safeLiteral(raw: string, fallback: string, screener: Screener): string {
-  const cleaned = raw.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 480);
+function safeLiteral(raw: string, fallback: string, screener: Screener, maxLen = 460): string {
+  const cleaned = raw.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen);
   if (!cleaned) return fallback;
   const screened = screener.short(cleaned);
   return typeof screened === 'string' && screened.length > 0 ? screened : fallback;
@@ -51,8 +60,12 @@ function safeLiteral(raw: string, fallback: string, screener: Screener): string 
  * Export a TrajectorySnapshot to a Profile 0.2 native N-Triples slice compatible with
  * `apps/trajectory-study/v02/input.mjs` (`native`, `resolve`) and `project.mjs` (`project02`).
  *
- * Enforces the 900-triple / 100-item / 500 KB Profile 0.2 wire bounds by selecting
- * highest-leverage live work items first and marking coverage honestly as Complete, Partial, or Unknown.
+ * Guarantees:
+ * - Every IRI and literal passes SEC-5 screening and stays well under the 500-char term limit.
+ * - Enforces <= 900 triples, <= 100 items, and <= 500,000 chars wire bounds.
+ * - Uses collision-safe issuer identity (hashed from repoUrl/name/tracker) and distinct
+ *   capture IRI + sourceRevision per capture timestamp so repeated captures never collide.
+ * - Preserves durable `nativeKind` (e.g. 'issue'/'pr' on GitHub) so relabeling never shifts entity IDs.
  */
 export function exportProfile02(
   snapshot: TrajectorySnapshot,
@@ -60,19 +73,29 @@ export function exportProfile02(
 ): Profile02Export {
   const screener = createScreener();
   const limit = Math.max(1, Math.min(MAX_ITEMS, options?.maxItems ?? 50));
-  const slug = slugify(snapshot.project.name);
-  const tracker = slugify(snapshot.project.tracker);
-  const shortDigest = (
-    snapshot.digest || createHash('sha256').update(`${snapshot.project.name}:${snapshot.at}:${snapshot.items.length}`).digest('hex')
-  ).slice(0, 16);
 
-  const capture = `${BASE}/captures/${slug}/${shortDigest}`;
+  const parsedAt = Date.parse(snapshot.at);
+  if (!Number.isFinite(parsedAt)) {
+    throw new Error(`Invalid snapshot.at timestamp for Profile 0.2 export: ${String(snapshot.at)}`);
+  }
+  const observedAt = new Date(parsedAt).toISOString();
+
+  const slug = safeSlug(snapshot.project.name, 'project', screener, 36);
+  const tracker = safeSlug(snapshot.project.tracker, 'tracker', screener, 24);
+  const issuerSeed = snapshot.project.repoUrl || `${snapshot.project.name}:${snapshot.project.tracker}`;
+  const issuerHash = createHash('sha256').update(issuerSeed).digest('hex').slice(0, 12);
+  const captureHash = createHash('sha256')
+    .update(`${issuerSeed}\0${snapshot.digest ?? ''}\0${observedAt}`)
+    .digest('hex')
+    .slice(0, 16);
+
+  const capture = `${BASE}/captures/${slug}-${issuerHash}/${captureHash}`;
   const activity = `${capture}/activity`;
-  const scope = `${BASE}/scopes/${slug}`;
-  const issuer = `${BASE}/issuers/${slug}/${tracker}`;
-  const identity = safeLiteral(snapshot.project.name, slug, screener);
-  const revision = safeLiteral(snapshot.sha || snapshot.digest || 'unknown', 'unknown', screener);
-  const observedAt = new Date(Date.parse(snapshot.at)).toISOString();
+  const scope = `${BASE}/scopes/${slug}-${issuerHash}`;
+  const issuer = `${BASE}/issuers/${slug}-${issuerHash}/${tracker}`;
+  const identity = safeLiteral(`${slug}-${issuerHash}`, `${slug}-${issuerHash}`, screener, 80);
+  const revBase = safeSlug(snapshot.sha || snapshot.digest || 'unknown', 'unknown', screener, 40);
+  const revision = safeLiteral(`${revBase}@${observedAt}`, `rev-${captureHash}`, screener, 120);
 
   // Prioritize live blockers/decisions, then other live items, then recently closed items.
   const index = buildDependencyIndex(snapshot.items);
@@ -86,18 +109,17 @@ export function exportProfile02(
       const qa = liveOrder.get(a.id) ?? 1e9;
       const qb = liveOrder.get(b.id) ?? 1e9;
       if (qa !== qb) return qa - qb;
-      return a.priority - b.priority || a.id.localeCompare(b.id);
+      return prioritySortKey(a.priority) - prioritySortKey(b.priority) || compareText(a.id, b.id);
     }
-    return (b.closed ?? b.created).localeCompare(a.closed ?? a.created) || a.id.localeCompare(b.id);
+    return compareText(b.closed ?? b.created ?? '', a.closed ?? a.created ?? '') || compareText(a.id, b.id);
   });
 
-  // 9 header triples + 12 triples per item + 6 triples per included Requires relation.
+  // 9 header triples + 11..12 triples per item + 6 triples per included Requires relation.
   const selected: WorkItem[] = [];
   const selectedSet = new Set<string>();
   let tripleBudget = 9;
   for (const item of ranked) {
     if (selected.length >= limit) break;
-    // Count edges this item would add to already-selected items (both directions).
     let addedEdges = 0;
     for (const r of new Set(item.requires)) {
       if (r !== item.id && selectedSet.has(r)) addedEdges++;
@@ -105,16 +127,21 @@ export function exportProfile02(
     for (const prev of selected) {
       if (prev.requires.includes(item.id) && prev.id !== item.id) addedEdges++;
     }
-    const cost = 12 + addedEdges * 6;
+    const itemTriples = item.priority !== null ? 12 : 11;
+    const cost = itemTriples + addedEdges * 6;
     if (tripleBudget + cost > MAX_TRIPLES) break;
     selected.push(item);
     selectedSet.add(item.id);
     tripleBudget += cost;
   }
 
-  const coverage: Profile02Export['coverage'] = snapshot.project.tracker === 'git-only'
+  const trackerUnavailable =
+    snapshot.coverage.trackerStatus === 'absent' ||
+    snapshot.coverage.trackerStatus === 'unreadable' ||
+    snapshot.coverage.trackerStatus === 'not-attempted';
+  const coverage: Profile02Export['coverage'] = trackerUnavailable
     ? 'Unknown'
-    : selected.length === snapshot.items.length
+    : snapshot.coverage.populationComplete && selected.length === snapshot.items.length
       ? 'Complete'
       : 'Partial';
 
@@ -136,16 +163,25 @@ export function exportProfile02(
   lit(activity, `${OP}sourceRevision`, revision);
 
   const handleById = new Map<string, string>();
+  const usedBindings = new Set<string>();
   selected.forEach((item, idx) => {
     const itemHandle = `${capture}/item/${idx + 1}`;
     const obsHandle = `${capture}/obs/${idx + 1}`;
     handleById.set(item.id, itemHandle);
 
-    const nativeId = safeLiteral(item.id, `item-${idx + 1}`, screener);
-    const nativeKind = safeLiteral(item.kind, 'task', screener);
-    const title = item.titleWithheld ? 'Title withheld' : safeLiteral(item.name, 'Title withheld', screener);
-    const statusSlug = slugify(item.status || 'unknown');
-    const prioSlug = `P${Number.isFinite(item.priority) ? Math.max(0, Math.round(item.priority)) : 2}`;
+    const nativeKind = safeLiteral(item.nativeKind ?? item.kind, 'task', screener, 64);
+    let nativeId = safeLiteral(item.id, `item-${idx + 1}`, screener, 128);
+    // Guarantee unique (nativeKind, nativeId) binding even after fallback/whitespace normalization.
+    let bindKey = `${nativeKind}\0${nativeId}`;
+    if (usedBindings.has(bindKey)) {
+      const suffix = createHash('sha256').update(`${idx}:${item.id}`).digest('hex').slice(0, 8);
+      nativeId = `${nativeId.slice(0, 118)}-${suffix}`;
+      bindKey = `${nativeKind}\0${nativeId}`;
+    }
+    usedBindings.add(bindKey);
+
+    const title = item.titleWithheld ? 'Title withheld' : safeLiteral(item.name, 'Title withheld', screener, 320);
+    const statusSlug = safeSlug(item.status || 'unknown', 'unknown', screener, 32);
 
     iri(itemHandle, RDF_TYPE, `${W}WorkItem`);
     iri(itemHandle, `${W}issuer`, issuer);
@@ -159,7 +195,9 @@ export function exportProfile02(
     lit(obsHandle, RDFS_LABEL, title);
     lit(obsHandle, `${W}displayKey`, nativeId);
     iri(obsHandle, `${W}status`, `${BASE}/options/status/${statusSlug}`);
-    iri(obsHandle, `${W}priority`, `${BASE}/options/priority/${prioSlug}`);
+    if (item.priority !== null && Number.isInteger(item.priority) && item.priority >= 0) {
+      iri(obsHandle, `${W}priority`, `${BASE}/options/priority/P${item.priority}`);
+    }
   });
 
   let relSeq = 0;
@@ -179,8 +217,13 @@ export function exportProfile02(
     }
   }
 
+  const ntriples = lines.join('\n') + '\n';
+  if (ntriples.length > MAX_BYTES) {
+    throw new Error(`Profile 0.2 export exceeded wire size limit (${ntriples.length} > ${MAX_BYTES} bytes). Reduce --max-items.`);
+  }
+
   return {
-    ntriples: lines.join('\n') + '\n',
+    ntriples,
     authority: { capture, identity, issuers: [issuer] },
     includedItems: selected.length,
     totalItems: snapshot.items.length,

@@ -9,6 +9,18 @@ export const TRAJECTORY_SCHEMA = 'trajectory-snapshot/v1' as const;
 export const SITE_CONTRACT_VERSION = 1 as const;
 
 export type EpistemicLabel = 'observed' | 'inferred' | 'unknown';
+export type SourceStatus = 'read' | 'partial' | 'absent' | 'unreadable' | 'withheld' | 'not-attempted';
+export type HistorySkippedReason = 'flag' | 'item-limit' | 'tracker-unsupported' | 'partial-error';
+
+/** Deterministic, locale-independent UTF-16 code-unit comparator (VIS-7). */
+export function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Sort key for nullable priorities (smaller number = higher priority; null sorts last). */
+export function prioritySortKey(priority: number | null): number {
+  return typeof priority === 'number' && Number.isFinite(priority) ? priority : 999;
+}
 
 /**
  * Tri-state screened string:
@@ -38,21 +50,27 @@ export interface WorkItem {
   id: string;
   /** Stable entity IRI or URI identifier (unique within snapshot). */
   uri: string;
-  /** Screened display title. If source title was withheld, titleWithheld=true and name='Title withheld'. */
+  /** Screened display title. If withheld: titleWithheld=true; if missing: titleMissing=true. */
   name: string;
   titleWithheld?: boolean;
-  /** Tracker issue kind (e.g., task, feature, bug, decision, epic). */
+  titleMissing?: boolean;
+  /** Display issue kind (e.g., task, feature, bug, decision, epic, pr, unknown). */
   kind: string;
-  /** Raw tracker status (e.g., open, in_progress, blocked, deferred, closed). */
+  /** Durable tracker kind for stable identity across relabeling (e.g., 'issue' or 'pr' on GitHub). */
+  nativeKind?: string;
+  /** Normalized status (open, in_progress, blocked, review, proposed, deferred, closed, unknown). */
   status: string;
-  /** Numeric priority (1 = highest). */
-  priority: number;
-  created: string;
+  /** Tracker's own screened status string, when present. */
+  trackerState?: ScreenedText;
+  /** Numeric priority (0/1 = highest), or null when the tracker supplies no priority. */
+  priority: number | null;
+  /** ISO-8601 UTC creation timestamp, or null when missing at source. */
+  created: string | null;
   closed?: string;
   defer?: string;
   due?: string;
-  /** Whether the tracker marks the item ready to start. */
-  ready: boolean;
+  /** Whether the tracker marks the item ready to start, or null when readiness is unknown. */
+  ready: boolean | null;
   /** Optional parent epic/item ID (hierarchy, distinct from blocking dependency). */
   parent?: string;
   /** Direct blocking prerequisite IDs (this item waits on each ID in requires). */
@@ -63,7 +81,7 @@ export interface WorkItem {
   refs: string[];
   /** Status in the optional previous comparison snapshot, if present. */
   old?: string;
-  /** Optional source tracker identifier (default: 'beads'). */
+  /** Source tracker identifier (beads, github, git-only, fixture). */
   tracker?: string;
 }
 
@@ -76,7 +94,8 @@ export interface WorkDetail {
   assignee?: ScreenedText;
   created_by?: ScreenedText;
   started?: string;
-  labels: Array<ScreenedText>;
+  /** Admitted label strings or null for SEC-5 withheld labels (never undefined). */
+  labels: Array<string | null>;
   comments: WorkComment[];
   events: WorkEvent[];
 }
@@ -86,6 +105,12 @@ export interface GitRef {
   subject?: ScreenedText;
   /** True when the commit is an ancestor of (or equal to) snapshot.sha. */
   inRevision?: boolean;
+}
+
+export interface RecentCommit {
+  sha: string;
+  time: string;
+  subject?: ScreenedText;
 }
 
 export interface AreaRule {
@@ -101,39 +126,40 @@ export interface AreaRule {
 
 export interface TrajectoryProject {
   name: string;
-  /** Public or local repository locator (credentials stripped). */
+  /** Public or local repository locator (credentials stripped and SEC-5 screened). */
   repoUrl?: string;
   /** Detected issue ID prefix(es), e.g., ["ont-"] or ["syzygy-"]. */
   idPrefixes: string[];
-  /** Tracker source name (e.g., "beads", "git-only", "fixture"). */
+  /** Tracker source name (beads, github, git-only, fixture). */
   tracker: string;
 }
 
 export interface CoverageSummary {
+  trackerStatus: SourceStatus;
+  trackerReason?: string;
+  /** True only when the tracker was read completely without truncation or failure. */
+  populationComplete: boolean;
+  gitStatus: 'read' | 'partial' | 'absent' | 'unreadable';
+  gitReason?: string;
   totalCommitsScanned: number;
+  /** Number of distinct Git commits whose subject matched at least one work item ID. */
   commitsMatchingItems: number;
+  /** Number of work items referenced by at least one scanned Git commit. */
+  itemsWithCommits: number;
   totalItems: number;
   withheldFields: number;
   withheldTitles: number;
-  reconstructedItems: number;
-  missingHistoryItems: number;
-  /** False when per-item history/comments were skipped (e.g., --no-history or >maxHistoryItems). */
-  historyCollected?: boolean;
-  /** Whether actual effort or linked AI usage evidence exists in this capture. */
-  effortReported: boolean;
-  usageReported: boolean;
-}
-
-export interface RecentCommit {
-  sha: string;
-  time: string;
-  subject?: ScreenedText;
+  /** Recorded blocking links whose target ID was outside the loaded item set. */
+  unresolvedRequiresCount: number;
+  /** True only when per-item history/comments were collected cleanly without skip or error. */
+  historyCollected: boolean;
+  historySkippedReason?: HistorySkippedReason;
 }
 
 export interface TrajectorySnapshot {
   schema: typeof TRAJECTORY_SCHEMA;
   project: TrajectoryProject;
-  /** Pinned Git HEAD SHA (40 hex chars when Git is present, empty string otherwise). */
+  /** Pinned Git HEAD SHA (40/64 hex chars when Git is present, empty string otherwise). */
   sha: string;
   /** ISO-8601 UTC capture timestamp. */
   at: string;
@@ -141,7 +167,9 @@ export interface TrajectorySnapshot {
   previous?: string;
   /** Optional prior capture Git SHA. */
   priorHead?: string;
-  /** Deterministic content digest (SHA-256 hex) over canonical snapshot data. */
+  /** Total unfinished items recorded in the prior comparison snapshot, for honest queue flow math. */
+  priorUnfinishedCount?: number;
+  /** Deterministic content digest (SHA-256 hex) over current repo + tracker content (independent of --since). */
   digest?: string;
   /** Ordered list of workstream area names referenced by item.area. */
   areas: string[];
@@ -153,10 +181,8 @@ export interface TrajectorySnapshot {
   details: Record<string, WorkDetail>;
   /** Screened commit subject info keyed by commit SHA. */
   gitrefs: Record<string, GitRef>;
-  /** Optional bounded recent screened commits (populated for git-only context without inventing work items). */
+  /** Bounded recent screened commits (populated when tracker is absent/unreadable). */
   recentCommits?: RecentCommit[];
-  /** IDs whose state could not be reconstructed as of `at`. */
-  lost: string[];
   coverage: CoverageSummary;
 }
 
@@ -172,7 +198,7 @@ export interface BetProposal {
   next: string[];
   /** Related decisions/blockers to watch. */
   risk: string[];
-  /** Primary gate/constraint ID to jump to in Dependency lab. */
+  /** Primary gate/constraint ID to jump to in Dependency lab (or inspect in modal). */
   focus: string;
   test: string;
   cost: string;
@@ -237,7 +263,7 @@ export interface FeedbackNote {
 export interface SiteContractSource {
   id: string;
   locator: string;
-  status: 'read' | 'absent' | 'withheld';
+  status: SourceStatus;
   readAt?: string;
   reason?: string;
 }
@@ -249,13 +275,14 @@ export interface SiteContractEntity {
   reason?: string;
   sources: string[];
   facts: {
-    state: 'proposed' | 'planned' | 'ready' | 'active' | 'blocked' | 'review' | 'deferred' | 'closed';
+    state: 'proposed' | 'planned' | 'ready' | 'active' | 'blocked' | 'review' | 'deferred' | 'closed' | 'unknown';
     trackerState: string;
     kind: string;
-    priority: number;
-    createdAt: string;
-    closedAt: string | 'unknown';
-    inRevision: boolean | 'unknown';
+    priority: number | 'unknown';
+    opened: string;
+    closed: string;
+    inRevision: 'yes' | 'no' | 'none yet' | 'unknown';
+    commitMentions: number;
     cost: 'unknown';
     verified: 'unknown';
     titleWithheld?: boolean;
@@ -290,6 +317,6 @@ export interface SiteContractRecord {
   };
   entities: SiteContractEntity[];
   links: SiteContractLink[];
-  disagreements: Array<{ topic: string; details: string; sources: string[] }>;
-  unknowns: Array<{ topic: string; reason: string }>;
+  disagreements: Array<{ text: string; sources: string[] }>;
+  unknowns: Array<{ question: string; reason: string }>;
 }

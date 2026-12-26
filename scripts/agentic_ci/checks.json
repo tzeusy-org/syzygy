@@ -29,7 +29,12 @@
     ".syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json",
     ".syzygy/governance/policies/WORK-ITEM-TITLE-POLICY-v1.json",
     "apps/three-surface-poc/src/fixture-directories.ts",
-    "apps/three-surface-poc/src/test-fixture-sweep.global-setup.testkit.ts"
+    "apps/three-surface-poc/src/test-fixture-sweep.global-setup.testkit.ts",
+    "apps/trajectory-study/graph.mjs",
+    "apps/trajectory-study/v02-proposal/rules.json",
+    "apps/trajectory-study/v02/activity.mjs",
+    "apps/trajectory-study/v02/input.mjs",
+    "apps/trajectory-study/v02/project.mjs"
   ],
   "undeclared_workspace_uses": {"apps/syzygy": ["apps/three-surface-poc"]},
   "nested_sandbox_tests": ["apps/syzygy/src/explain/session-runner.test.ts"],

@@ -1,4 +1,4 @@
-import type { AreaRule, ScreenedText, WorkDetail, WorkItem } from './types.js';
+import { compareText, type AreaRule, type ScreenedText, type WorkDetail, type WorkItem } from './types.js';
 
 export const DEFAULT_OTHER_AREA = 'Other work';
 
@@ -77,18 +77,34 @@ export function assignAreas(
   const byId = new Map<string, WorkItem>();
   for (const item of items) byId.set(item.id, item);
 
+  // Memoized O(V) root-epic walk (cycle-safe on deep parent chains).
+  const rootEpicMemo = new Map<string, string | null>();
   const rootEpicId = (item: WorkItem): string | undefined => {
-    let cur: WorkItem | undefined = item;
+    const cached = rootEpicMemo.get(item.id);
+    if (cached !== undefined) return cached ?? undefined;
+    const path: WorkItem[] = [];
     const seen = new Set<string>();
+    let cur: WorkItem | undefined = item;
+    let found: string | null = null;
     while (cur && !seen.has(cur.id)) {
+      const hit = rootEpicMemo.get(cur.id);
+      if (hit !== undefined) {
+        found = hit;
+        break;
+      }
       seen.add(cur.id);
-      if (cur.kind === 'epic' && !cur.parent) return cur.id;
+      path.push(cur);
+      if (cur.kind === 'epic' && !cur.parent) {
+        found = cur.id;
+        break;
+      }
       if (!cur.parent) break;
-      const next = byId.get(cur.parent);
-      if (!next) break;
-      cur = next;
+      cur = byId.get(cur.parent);
     }
-    return item.kind === 'epic' ? item.id : undefined;
+    for (const node of path) {
+      rootEpicMemo.set(node.id, found ?? (node.kind === 'epic' ? node.id : null));
+    }
+    return rootEpicMemo.get(item.id) ?? undefined;
   };
 
   const epicCounts = new Map<string, number>();
@@ -117,13 +133,13 @@ export function assignAreas(
 
   const topEpics = [...epicCounts.entries()]
     .filter(([, count]) => count >= 2)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]))
     .slice(0, Math.min(maxAutoAreas, 6));
 
   const remainingSlots = Math.max(0, maxAutoAreas - topEpics.length);
   const topLabels = [...labelCounts.entries()]
     .filter(([, count]) => count >= 2)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]))
     .slice(0, remainingSlots);
 
   const areas: string[] = [];

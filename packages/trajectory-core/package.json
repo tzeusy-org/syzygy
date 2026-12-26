@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Generic, data-independent Trajectory core interface, site-contract exporter, self-contained HTML renderer, and read-only one-shot CLI for Git + Beads repositories.",
+  "description": "Generic, data-independent Trajectory core interface, site-contract exporter, Profile 0.2 RDF exporter, self-contained HTML renderer, and read-only one-shot CLI for Git, Beads, and GitHub repositories.",
   "bin": {
     "trajectory": "./bin/trajectory.mjs"
   },

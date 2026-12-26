@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { isClosed } from '../core/graph.js';
 import { renderTrajectoryHtml } from '../core/render.js';
 import { toSiteContract } from '../core/site-contract.js';
@@ -7,9 +8,16 @@ import type { EditorialOverlay, TrajectorySnapshot } from '../core/types.js';
 import { validateSnapshot } from '../core/validate.js';
 import { benchmarkRepo, benchmarkSynthetic, formatBenchmarkMarkdown, type BenchmarkRow } from './benchmark.js';
 import { buildSnapshot, type BuildSnapshotOptions, type TrackerMode } from './build.js';
+import { inspectGitHead } from './collect-git.js';
 import { exportProfile02 } from './export-v02.js';
-import { assertOutsideRepo, defaultOutputDir, trajectoryStateRoot } from './paths.js';
-import { startLocalServer, writeFileAtomic } from './serve.js';
+import {
+  assertOutsideRepo,
+  defaultOutputDir,
+  findEnclosingGitRoot,
+  resolvePathFailClosed,
+  trajectoryStateRoot,
+} from './paths.js';
+import { isAllowedBindHost, startLocalServer, writeFileAtomic } from './serve.js';
 
 export { buildSnapshot, type BuildSnapshotOptions, type TrackerMode };
 
@@ -19,12 +27,12 @@ function usage(): string {
   return [
     'Usage:',
     '  trajectory <repo-path> [options]          Generate offline Trajectory site + snapshot.json',
-    '  trajectory open <repo-path> [options]     Generate and serve on local loopback/tailnet',
+    '  trajectory open <repo-path> [options]     Generate and serve on loopback (SEC-1)',
     '  trajectory status <repo-path> [--out dir] Show summary of latest generated snapshot',
     '  trajectory list                           List generated Trajectory sites in XDG state dir',
     '  trajectory validate <snapshot.json>       Validate snapshot schema and graph invariants',
-    '  trajectory export-site <snapshot.json> --out <trajectory.json>',
-    '  trajectory export-v02 <snapshot.json> --out <dir> [--max-items <n>]',
+    '  trajectory export-site <snapshot.json> --out <trajectory.json> [--repo <dir>]',
+    '  trajectory export-v02 <snapshot.json> --out <dir> [--max-items <n>] [--repo <dir>]',
     '  trajectory benchmark [--synthetic] [--repos <dir1,dir2>] [--tracker <mode>] [--max-commits <n>] [--out <file>]',
     '',
     'Options:',
@@ -34,30 +42,14 @@ function usage(): string {
     '  --no-since             Disable automatic delta loading from prior output snapshot.json',
     '  --overlay <file>       Editorial overlay JSON (bets, guidance, area rules, capability labels)',
     '  --site-json <file>     Also write site-contract v1 trajectory.json',
-    '  --no-history           Skip per-item bd history/comments loops for faster cold runs',
-    '  --full-html            Embed full prose for old closed items instead of compacting (>30d)',
+    '  --no-history           Skip per-item bd history/comments loops (auto-skipped >500 items)',
+    '  --full-html            Disable >30d closed-item HTML prose compaction (auto-enabled >1000 items)',
     '  --max-commits <n>      Max commits to scan (default: 10000)',
-    '  --serve                Start SEC-1 local preview server with advisory /feedback API',
-    '  --host <ip>            Bind host for --serve (loopback or 100.64.0.0/10 only)',
+    '  --serve                Start SEC-1 loopback preview server with advisory /feedback API',
+    '  --host <host>          Bind host for --serve: 127.0.0.1, localhost, or ::1 only (use tailscale serve for tailnet)',
     '  --port <n>             Bind port for --serve (default: 0 ephemeral)',
     '',
   ].join('\n');
-}
-
-function takeFlag(args: string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  if (idx < 0) return undefined;
-  const val = args[idx + 1];
-  if (val === undefined) throw new Error(`Missing value for ${flag}`);
-  args.splice(idx, 2);
-  return val;
-}
-
-function hasFlag(args: string[], flag: string): boolean {
-  const idx = args.indexOf(flag);
-  if (idx < 0) return false;
-  args.splice(idx, 1);
-  return true;
 }
 
 function parseTrackerMode(raw: string | undefined): TrackerMode {
@@ -68,62 +60,141 @@ function parseTrackerMode(raw: string | undefined): TrackerMode {
   return raw as TrackerMode;
 }
 
-function loadPriorSnapshotSafe(path: string): TrajectorySnapshot | undefined {
-  if (!existsSync(path)) return undefined;
+function parseStrictInt(raw: string | undefined, name: string, fallback: number, min: number, max: number): number {
+  if (raw === undefined) return fallback;
+  if (!/^\d+$/.test(raw)) {
+    throw new Error(`Invalid ${name} value: "${raw}" (expected integer ${min}..${max})`);
+  }
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new Error(`Invalid ${name} value: "${raw}" (expected integer ${min}..${max})`);
+  }
+  return n;
+}
+
+/** Shared admission path: read JSON file, validate TrajectorySnapshot invariants, or throw concise error. */
+function loadValidatedSnapshot(filePath: string, label = 'snapshot'): TrajectorySnapshot {
+  let raw: string;
   try {
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as TrajectorySnapshot;
-    const issues = validateSnapshot(parsed);
-    if (issues.length > 0) {
-      process.stderr.write(`warning: ignoring invalid prior snapshot ${path} (${issues[0]!.code})\n`);
+    raw = readFileSync(filePath, 'utf8');
+  } catch (err) {
+    throw new Error(`Cannot read ${label} "${filePath}": ${err instanceof Error ? err.message : String(err)}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`Invalid JSON in ${label} "${filePath}": ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const snapshot = parsed as TrajectorySnapshot;
+  const issues = validateSnapshot(snapshot);
+  if (issues.length > 0) {
+    throw new Error(`Invalid ${label} "${filePath}": ${issues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
+  }
+  return snapshot;
+}
+
+/**
+ * SEC-4 guard for standalone export commands: refuses writing inside an explicitly provided `--repo`
+ * OR inside any enclosing Git checkout whose HEAD matches the snapshot's observed commit SHA.
+ */
+async function assertExportOutsideObservedRepo(outPath: string, snapshot: TrajectorySnapshot, explicitRepo?: string): Promise<void> {
+  if (explicitRepo) {
+    assertOutsideRepo(outPath, explicitRepo);
+  }
+  const absOut = resolve(outPath);
+  const enclosing = findEnclosingGitRoot(dirname(absOut)) ?? findEnclosingGitRoot(absOut);
+  if (enclosing && snapshot.sha) {
+    const head = await inspectGitHead(enclosing);
+    if (head.sha && head.sha === snapshot.sha) {
+      throw new Error(
+        `Refusing to write export inside observed repository checkout (SEC-4): ${outPath} is inside ${enclosing} (HEAD matches snapshot ${snapshot.sha.slice(0, 12)}).`,
+      );
+    }
+  }
+}
+
+function loadCompatiblePriorSnapshot(
+  snapPath: string,
+  expectedProject: string,
+  requestedTracker: TrackerMode,
+): TrajectorySnapshot | undefined {
+  if (!existsSync(snapPath)) return undefined;
+  try {
+    const prior = loadValidatedSnapshot(snapPath, 'prior snapshot');
+    if (prior.project.name !== expectedProject) {
+      process.stderr.write(`warning: ignoring prior snapshot for different project "${prior.project.name}"\n`);
       return undefined;
     }
-    return parsed;
-  } catch {
-    process.stderr.write(`warning: ignoring unreadable prior snapshot ${path}\n`);
+    if (requestedTracker !== 'auto' && prior.project.tracker !== requestedTracker) {
+      process.stderr.write(`warning: ignoring prior snapshot from different tracker "${prior.project.tracker}"\n`);
+      return undefined;
+    }
+    if (Date.parse(prior.at) > Date.now() + 60_000) {
+      process.stderr.write(`warning: ignoring future-dated prior snapshot (${prior.at})\n`);
+      return undefined;
+    }
+    return prior;
+  } catch (err) {
+    process.stderr.write(`warning: ignoring prior snapshot (${err instanceof Error ? err.message : String(err)})\n`);
     return undefined;
   }
 }
 
-export async function runCli(argv: string[]): Promise<number> {
-  const args = argv.slice();
-  if (args.length === 0 || hasFlag(args, '--help') || hasFlag(args, '-h')) {
+function loadOverlay(filePath: string): EditorialOverlay {
+  let raw: string;
+  try {
+    raw = readFileSync(filePath, 'utf8');
+  } catch (err) {
+    throw new Error(`Cannot read --overlay "${filePath}": ${err instanceof Error ? err.message : String(err)}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`Invalid JSON in --overlay "${filePath}": ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Invalid --overlay "${filePath}": expected JSON object`);
+  }
+  return parsed as EditorialOverlay;
+}
+
+async function runCliInner(argv: string[]): Promise<number> {
+  if (argv.length === 0 || argv.includes('--help') || argv.includes('-h')) {
     process.stdout.write(usage());
     return 0;
   }
 
-  const cmd = args[0]!;
+  const cmd = argv[0]!;
 
   if (cmd === 'validate') {
-    args.shift();
-    const file = args.shift();
-    if (!file || args.length > 0) {
-      process.stderr.write('Usage: trajectory validate <snapshot.json>\n');
-      return 1;
+    const parsed = parseArgs({ args: argv.slice(1), allowPositionals: true, strict: true });
+    if (parsed.positionals.length !== 1) {
+      throw new Error('Usage: trajectory validate <snapshot.json>');
     }
-    const snapshot = JSON.parse(readFileSync(file, 'utf8')) as TrajectorySnapshot;
-    const issues = validateSnapshot(snapshot);
-    if (issues.length > 0) {
-      for (const issue of issues) process.stderr.write(`${issue.code}: ${issue.message}\n`);
-      return 1;
-    }
+    const snapshot = loadValidatedSnapshot(parsed.positionals[0]!);
     process.stdout.write(`valid: ${snapshot.items.length} items, ${snapshot.areas.length} areas\n`);
     return 0;
   }
 
   if (cmd === 'export-site') {
-    args.shift();
-    const out = takeFlag(args, '--out');
-    const file = args.shift();
-    if (!file || !out || args.length > 0) {
-      process.stderr.write('Usage: trajectory export-site <snapshot.json> --out <trajectory.json>\n');
-      return 1;
+    const parsed = parseArgs({
+      args: argv.slice(1),
+      allowPositionals: true,
+      strict: true,
+      options: {
+        out: { type: 'string' },
+        repo: { type: 'string' },
+      },
+    });
+    const file = parsed.positionals[0];
+    const out = parsed.values.out;
+    if (!file || !out || parsed.positionals.length !== 1) {
+      throw new Error('Usage: trajectory export-site <snapshot.json> --out <trajectory.json> [--repo <dir>]');
     }
-    const snapshot = JSON.parse(readFileSync(file, 'utf8')) as TrajectorySnapshot;
-    const issues = validateSnapshot(snapshot);
-    if (issues.length > 0) {
-      for (const issue of issues) process.stderr.write(`${issue.code}: ${issue.message}\n`);
-      return 1;
-    }
+    const snapshot = loadValidatedSnapshot(file);
+    await assertExportOutsideObservedRepo(out, snapshot, parsed.values.repo);
     const record = toSiteContract(snapshot);
     const absOut = resolve(out);
     mkdirSync(dirname(absOut), { recursive: true, mode: 0o700 });
@@ -133,25 +204,24 @@ export async function runCli(argv: string[]): Promise<number> {
   }
 
   if (cmd === 'export-v02') {
-    args.shift();
-    const outDir = takeFlag(args, '--out');
-    const maxItemsStr = takeFlag(args, '--max-items');
-    const file = args.shift();
-    if (!file || !outDir || args.length > 0) {
-      process.stderr.write('Usage: trajectory export-v02 <snapshot.json> --out <dir> [--max-items <n>]\n');
-      return 1;
+    const parsed = parseArgs({
+      args: argv.slice(1),
+      allowPositionals: true,
+      strict: true,
+      options: {
+        out: { type: 'string' },
+        'max-items': { type: 'string' },
+        repo: { type: 'string' },
+      },
+    });
+    const file = parsed.positionals[0];
+    const outDir = parsed.values.out;
+    if (!file || !outDir || parsed.positionals.length !== 1) {
+      throw new Error('Usage: trajectory export-v02 <snapshot.json> --out <dir> [--max-items <n>] [--repo <dir>]');
     }
-    const maxItems = maxItemsStr !== undefined ? Number(maxItemsStr) : 50;
-    if (!Number.isInteger(maxItems) || maxItems < 1 || maxItems > 65) {
-      process.stderr.write(`Invalid --max-items value: ${String(maxItemsStr)} (expected integer 1..65)\n`);
-      return 1;
-    }
-    const snapshot = JSON.parse(readFileSync(file, 'utf8')) as TrajectorySnapshot;
-    const issues = validateSnapshot(snapshot);
-    if (issues.length > 0) {
-      for (const issue of issues) process.stderr.write(`${issue.code}: ${issue.message}\n`);
-      return 1;
-    }
+    const maxItems = parseStrictInt(parsed.values['max-items'], '--max-items', 50, 1, 65);
+    const snapshot = loadValidatedSnapshot(file);
+    await assertExportOutsideObservedRepo(outDir, snapshot, parsed.values.repo);
     const exported = exportProfile02(snapshot, { maxItems });
     const absOut = resolve(outDir);
     mkdirSync(absOut, { recursive: true, mode: 0o700 });
@@ -164,29 +234,37 @@ export async function runCli(argv: string[]): Promise<number> {
   }
 
   if (cmd === 'status') {
-    args.shift();
-    const outFlag = takeFlag(args, '--out');
-    const repoPath = args.shift();
-    if (!repoPath || args.length > 0) {
-      process.stderr.write('Usage: trajectory status <repo-path> [--out <dir>]\n');
-      return 1;
+    const parsed = parseArgs({
+      args: argv.slice(1),
+      allowPositionals: true,
+      strict: true,
+      options: { out: { type: 'string' } },
+    });
+    if (parsed.positionals.length !== 1) {
+      throw new Error('Usage: trajectory status <repo-path> [--out <dir>]');
     }
-    const outDir = resolve(outFlag ?? defaultOutputDir(resolve(repoPath)));
+    const outDir = resolve(parsed.values.out ?? defaultOutputDir(resolve(parsed.positionals[0]!)));
     const snapPath = join(outDir, 'snapshot.json');
     if (!existsSync(snapPath)) {
-      process.stderr.write(`No Trajectory snapshot found at ${snapPath}\n`);
-      return 1;
+      throw new Error(`No Trajectory snapshot found at ${snapPath}`);
     }
-    const snap = JSON.parse(readFileSync(snapPath, 'utf8')) as TrajectorySnapshot;
+    const snap = loadValidatedSnapshot(snapPath);
+    const cov = snap.coverage;
+    const trackerUnavailable = ['absent', 'unreadable', 'not-attempted'].includes(cov.trackerStatus);
     const openCount = snap.items.filter((t) => !isClosed(t)).length;
     const blockedCount = snap.items.filter((t) => !isClosed(t) && t.status === 'blocked').length;
+    const itemsLine = trackerUnavailable
+      ? `unknown (${cov.trackerStatus}: ${cov.trackerReason ?? 'no tracker read'})`
+      : cov.populationComplete
+        ? `${snap.items.length} total (${openCount} open, ${blockedCount} blocked)`
+        : `${snap.items.length} shown (${openCount} open, ${blockedCount} blocked); total unknown (${cov.trackerReason ?? 'partial'})`;
     process.stdout.write(
       [
-        `project:  ${snap.project.name} (${snap.project.tracker})`,
+        `project:  ${snap.project.name} (${snap.project.tracker}, ${cov.trackerStatus})`,
         `captured: ${snap.at}${snap.previous ? ` (since ${snap.previous})` : ''}`,
         `head:     ${snap.sha || 'none'}`,
-        `items:    ${snap.items.length} total (${openCount} open, ${blockedCount} blocked)`,
-        `withheld: ${snap.coverage.withheldTitles} titles, ${snap.coverage.withheldFields} fields`,
+        `items:    ${itemsLine}`,
+        `withheld: ${cov.withheldTitles} titles, ${cov.withheldFields} fields`,
         `digest:   ${snap.digest ?? 'none'}`,
         `html:     ${join(outDir, 'index.html')}`,
       ].join('\n') + '\n',
@@ -195,10 +273,9 @@ export async function runCli(argv: string[]): Promise<number> {
   }
 
   if (cmd === 'list') {
-    args.shift();
-    if (args.length > 0) {
-      process.stderr.write(`Unknown list argument(s): ${args.join(' ')}\n`);
-      return 1;
+    const parsed = parseArgs({ args: argv.slice(1), allowPositionals: true, strict: true });
+    if (parsed.positionals.length > 0) {
+      throw new Error(`Unknown list argument(s): ${parsed.positionals.join(' ')}`);
     }
     const root = trajectoryStateRoot();
     if (!existsSync(root)) {
@@ -212,52 +289,51 @@ export async function runCli(argv: string[]): Promise<number> {
       const snapPath = join(dir, 'snapshot.json');
       if (!existsSync(snapPath)) continue;
       try {
-        const snap = JSON.parse(readFileSync(snapPath, 'utf8')) as TrajectorySnapshot;
-        const openCount = Array.isArray(snap.items) ? snap.items.filter((t) => !isClosed(t)).length : 0;
-        rows.push(
-          `${snap.project?.name ?? entry.name}\t${snap.project?.tracker ?? 'unknown'}\t${snap.items?.length ?? 0} items (${openCount} open)\t${snap.at ?? ''}\t${dir}`,
-        );
+        const snap = loadValidatedSnapshot(snapPath);
+        const cov = snap.coverage;
+        const unavailable = ['absent', 'unreadable', 'not-attempted'].includes(cov.trackerStatus);
+        const openCount = snap.items.filter((t) => !isClosed(t)).length;
+        const countText = unavailable
+          ? `unknown (${cov.trackerStatus})`
+          : cov.populationComplete
+            ? `${snap.items.length} items (${openCount} open)`
+            : `${snap.items.length}+ items (${openCount} open, partial)`;
+        rows.push(`${snap.project.name}\t${snap.project.tracker}\t${countText}\t${snap.at}\t${dir}`);
       } catch {
         rows.push(`${entry.name}\tunreadable\t-\t-\t${dir}`);
       }
     }
-    if (rows.length === 0) {
-      process.stdout.write(`No Trajectory sites found in ${root}\n`);
-    } else {
-      process.stdout.write(rows.join('\n') + '\n');
-    }
+    process.stdout.write((rows.length === 0 ? `No Trajectory sites found in ${root}` : rows.join('\n')) + '\n');
     return 0;
   }
 
   if (cmd === 'benchmark') {
-    args.shift();
-    const runSynthetic = hasFlag(args, '--synthetic');
-    const reposArg = takeFlag(args, '--repos');
-    const trackerArg = takeFlag(args, '--tracker');
-    const maxCommitsStr = takeFlag(args, '--max-commits');
-    const outFile = takeFlag(args, '--out');
-    if (args.length > 0) {
-      process.stderr.write(`Unknown benchmark argument(s): ${args.join(' ')}\n`);
-      return 1;
+    const parsed = parseArgs({
+      args: argv.slice(1),
+      allowPositionals: true,
+      strict: true,
+      options: {
+        synthetic: { type: 'boolean', default: false },
+        repos: { type: 'string' },
+        tracker: { type: 'string' },
+        'max-commits': { type: 'string' },
+        out: { type: 'string' },
+      },
+    });
+    if (parsed.positionals.length > 0) {
+      throw new Error(`Unknown benchmark argument(s): ${parsed.positionals.join(' ')}`);
     }
-    let tracker: TrackerMode;
-    try {
-      tracker = parseTrackerMode(trackerArg);
-    } catch (err) {
-      process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
-      return 1;
-    }
-    const maxCommits = maxCommitsStr !== undefined ? Number(maxCommitsStr) : 10_000;
-    if (!Number.isInteger(maxCommits) || maxCommits < 1) {
-      process.stderr.write(`Invalid --max-commits value: ${String(maxCommitsStr)}\n`);
-      return 1;
-    }
-    const repoPaths = reposArg ? reposArg.split(',').map((s) => s.trim()).filter(Boolean).map((s) => resolve(s)) : [];
+    const tracker = parseTrackerMode(parsed.values.tracker);
+    const maxCommits = parseStrictInt(parsed.values['max-commits'], '--max-commits', 10_000, 1, 1_000_000);
+    const repoPaths = parsed.values.repos
+      ? parsed.values.repos.split(',').map((s) => s.trim()).filter(Boolean).map((s) => resolve(s))
+      : [];
+    const outFile = parsed.values.out;
     if (outFile) {
       for (const r of repoPaths) assertOutsideRepo(outFile, r);
     }
     const rows: BenchmarkRow[] = [];
-    if (runSynthetic || repoPaths.length === 0) {
+    if (parsed.values.synthetic || repoPaths.length === 0) {
       rows.push(...(await benchmarkSynthetic([100, 1000, 5000])));
     }
     for (const abs of repoPaths) {
@@ -279,74 +355,76 @@ export async function runCli(argv: string[]): Promise<number> {
     } else {
       process.stdout.write(report);
     }
-    const failed = rows.filter((r) => r.validationIssues > 0 || !r.offlineClean || !r.noScriptBreakout);
+    const failed = rows.filter((r) => r.validationIssues > 0 || !r.offlineAssetClean || !r.noScriptBreakout);
     return failed.length > 0 ? 1 : 0;
   }
 
   // Default one-shot mode (`trajectory <repo-path>`) and `trajectory open <repo-path>`
   const openMode = cmd === 'open';
-  if (openMode) args.shift();
+  const parsed = parseArgs({
+    args: openMode ? argv.slice(1) : argv,
+    allowPositionals: true,
+    strict: true,
+    options: {
+      out: { type: 'string' },
+      tracker: { type: 'string' },
+      since: { type: 'string' },
+      'no-since': { type: 'boolean', default: false },
+      overlay: { type: 'string' },
+      'site-json': { type: 'string' },
+      'max-commits': { type: 'string' },
+      host: { type: 'string' },
+      port: { type: 'string' },
+      'no-history': { type: 'boolean', default: false },
+      'full-html': { type: 'boolean', default: false },
+      serve: { type: 'boolean', default: false },
+    },
+  });
 
-  const outFlag = takeFlag(args, '--out');
-  const trackerFlag = takeFlag(args, '--tracker');
-  const sinceFlag = takeFlag(args, '--since');
-  const noSince = hasFlag(args, '--no-since');
-  const overlayFlag = takeFlag(args, '--overlay');
-  const siteJsonFlag = takeFlag(args, '--site-json');
-  const maxCommitsFlag = takeFlag(args, '--max-commits');
-  const hostFlag = takeFlag(args, '--host');
-  const portFlag = takeFlag(args, '--port');
-  const noHistory = hasFlag(args, '--no-history');
-  const fullHtml = hasFlag(args, '--full-html');
-  const serve = openMode || hasFlag(args, '--serve');
-  const repoPath = args.shift();
+  if (parsed.positionals.length !== 1) {
+    throw new Error(usage());
+  }
+  const repoPath = parsed.positionals[0]!;
+  const tracker = parseTrackerMode(parsed.values.tracker);
+  const maxCommits = parseStrictInt(parsed.values['max-commits'], '--max-commits', 10_000, 1, 1_000_000);
+  const port = parseStrictInt(parsed.values.port, '--port', 0, 0, 65535);
+  const serve = openMode || parsed.values.serve;
+  const host = (parsed.values.host ?? '127.0.0.1').trim();
 
-  if (args.length > 0) {
-    process.stderr.write(`Unknown argument(s): ${args.join(' ')}\n`);
-    return 1;
+  // Fail-fast SEC-1 check BEFORE collection or filesystem writes.
+  if (serve && !isAllowedBindHost(host)) {
+    throw new Error(
+      `Refusing unsafe bind address (SEC-1): "${host}". Plain HTTP is restricted to loopback (127.0.0.1, localhost, ::1); use tailscale serve for tailnet access.`,
+    );
   }
-  if (!repoPath || repoPath.startsWith('-')) {
-    process.stderr.write(usage());
-    return 1;
-  }
-  let tracker: TrackerMode;
-  try {
-    tracker = parseTrackerMode(trackerFlag);
-  } catch (err) {
-    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
-    return 1;
-  }
-  const maxCommits = maxCommitsFlag !== undefined ? Number(maxCommitsFlag) : 10_000;
-  if (!Number.isInteger(maxCommits) || maxCommits < 1) {
-    process.stderr.write(`Invalid --max-commits value: ${String(maxCommitsFlag)}\n`);
-    return 1;
-  }
-  const port = portFlag !== undefined ? Number(portFlag) : 0;
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    process.stderr.write(`Invalid --port value: ${String(portFlag)}\n`);
-    return 1;
-  }
+
   const absRepo = resolve(repoPath);
   if (!existsSync(absRepo)) {
-    process.stderr.write(`Target path does not exist: ${absRepo}\n`);
-    return 1;
+    throw new Error(`Target path does not exist: ${absRepo}`);
   }
-  const outDir = resolve(outFlag ?? defaultOutputDir(absRepo));
+  const outDir = resolve(parsed.values.out ?? defaultOutputDir(absRepo));
   assertOutsideRepo(outDir, absRepo);
-  if (siteJsonFlag) assertOutsideRepo(siteJsonFlag, absRepo);
 
-  const overlay = overlayFlag ? (JSON.parse(readFileSync(overlayFlag, 'utf8')) as EditorialOverlay) : undefined;
-  const snapPath = join(outDir, 'snapshot.json');
-  let sinceSnapshot: TrajectorySnapshot | undefined;
-  if (sinceFlag) {
-    sinceSnapshot = JSON.parse(readFileSync(sinceFlag, 'utf8')) as TrajectorySnapshot;
-    const sinceIssues = validateSnapshot(sinceSnapshot);
-    if (sinceIssues.length > 0) {
-      for (const issue of sinceIssues) process.stderr.write(`--since ${issue.code}: ${issue.message}\n`);
-      return 1;
+  const siteJsonFlag = parsed.values['site-json'];
+  if (siteJsonFlag) {
+    assertOutsideRepo(siteJsonFlag, absRepo);
+    const resolvedSite = resolvePathFailClosed(siteJsonFlag);
+    const resolvedOut = resolvePathFailClosed(outDir);
+    for (const reserved of ['index.html', 'snapshot.json', 'feedback-notes.json', 'feedback-notes.lock']) {
+      if (resolvedSite === join(resolvedOut, reserved)) {
+        throw new Error(`--site-json collides with reserved output file ${join(outDir, reserved)}`);
+      }
     }
-  } else if (!noSince) {
-    sinceSnapshot = loadPriorSnapshotSafe(snapPath);
+  }
+
+  const overlay = parsed.values.overlay ? loadOverlay(parsed.values.overlay) : undefined;
+  const snapPath = join(outDir, 'snapshot.json');
+  const expectedProject = overlay?.projectName?.trim() || basename(absRepo);
+  let sinceSnapshot: TrajectorySnapshot | undefined;
+  if (parsed.values.since) {
+    sinceSnapshot = loadValidatedSnapshot(parsed.values.since, '--since snapshot');
+  } else if (!parsed.values['no-since']) {
+    sinceSnapshot = loadCompatiblePriorSnapshot(snapPath, expectedProject, tracker);
   }
 
   const snapshot = await buildSnapshot({
@@ -354,21 +432,22 @@ export async function runCli(argv: string[]): Promise<number> {
     overlay,
     sinceSnapshot,
     tracker,
-    withHistory: !noHistory,
+    withHistory: !parsed.values['no-history'],
     maxCommits,
   });
 
   const issues = validateSnapshot(snapshot);
   if (issues.length > 0) {
-    for (const issue of issues) process.stderr.write(`${issue.code}: ${issue.message}\n`);
-    return 1;
+    throw new Error(`Generated snapshot failed validation: ${issues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
   }
 
   mkdirSync(outDir, { recursive: true, mode: 0o700 });
-  const html = renderTrajectoryHtml(snapshot, { overlay, enableFeedback: serve, ...(fullHtml ? { compactClosedDays: 0 } : {}) });
+  const renderOpts = { overlay, ...(parsed.values['full-html'] ? { compactClosedDays: 0 } : {}) };
+  // Disk index.html is ALWAYS clean offline static HTML (feedback disabled when server is not running).
+  const staticHtml = renderTrajectoryHtml(snapshot, { ...renderOpts, enableFeedback: false });
   const htmlPath = join(outDir, 'index.html');
   writeFileAtomic(snapPath, JSON.stringify(snapshot), 0o600);
-  writeFileAtomic(htmlPath, html, 0o600);
+  writeFileAtomic(htmlPath, staticHtml, 0o600);
 
   if (siteJsonFlag) {
     const siteRecord = toSiteContract(snapshot);
@@ -377,16 +456,22 @@ export async function runCli(argv: string[]): Promise<number> {
     writeFileAtomic(absSite, JSON.stringify(siteRecord, null, 2) + '\n', 0o600);
   }
 
+  const cov = snapshot.coverage;
+  const trackerUnavailable = ['absent', 'unreadable', 'not-attempted'].includes(cov.trackerStatus);
+  const countSummary = trackerUnavailable
+    ? `items unknown (${cov.trackerStatus})`
+    : `${snapshot.items.length} items${cov.populationComplete ? '' : ' (partial)'}, ${snapshot.areas.length} areas`;
   process.stdout.write(
-    `trajectory: ${snapshot.project.name} [${snapshot.project.tracker}] (${snapshot.items.length} items, ${snapshot.areas.length} areas, ${snapshot.coverage.withheldFields + snapshot.coverage.withheldTitles} withheld${snapshot.previous ? ', delta since ' + snapshot.previous.slice(0, 10) : ''}) -> ${htmlPath}\n`,
+    `trajectory: ${snapshot.project.name} [${snapshot.project.tracker}] (${countSummary}, ${cov.withheldFields + cov.withheldTitles} withheld${snapshot.previous ? ', delta since ' + snapshot.previous.slice(0, 10) : ''}) -> ${htmlPath}\n`,
   );
 
   if (serve) {
+    const liveHtml = renderTrajectoryHtml(snapshot, { ...renderOpts, enableFeedback: true });
     const started = await startLocalServer({
-      html,
+      html: liveHtml,
       outDir,
       validIds: new Set(snapshot.items.map((t) => t.id)),
-      host: hostFlag ?? '127.0.0.1',
+      host,
       port,
     });
     process.stdout.write(`serving: ${started.url}\n`);
@@ -400,4 +485,14 @@ export async function runCli(argv: string[]): Promise<number> {
     });
   }
   return 0;
+}
+
+export async function runCli(argv: string[]): Promise<number> {
+  try {
+    return await runCliInner(argv);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    process.stderr.write(`${msg.endsWith('\n') ? msg : msg + '\n'}`);
+    return 1;
+  }
 }
