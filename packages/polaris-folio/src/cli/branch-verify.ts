@@ -43,9 +43,10 @@ export function stripLineComments(lines: readonly string[], filePath?: string): 
   const grammar = lang !== 'plain' ? LANGUAGE_GRAMMARS[lang] : undefined;
   const lineComment = grammar !== undefined ? grammar.lineComment : null;
   const blockComment = grammar !== undefined ? grammar.blockComment : true;
-  // Fallback when no filePath is passed (unit tests passing mixed snippets): support //, /* */, and whitespace-prefixed #
-  const allowSlashSlash = filePath === undefined ? true : lineComment === '//';
-  const allowHash = filePath === undefined ? true : lineComment === '#';
+  // When filePath is unknown ('plain', e.g. .kt/.swift/.cs) or omitted, support //, /* */, and whitespace-prefixed #.
+  const unknownOrOmitted = filePath === undefined || lang === 'plain';
+  const allowSlashSlash = unknownOrOmitted ? true : lineComment === '//';
+  const allowHash = unknownOrOmitted ? true : lineComment === '#';
   const allowDashDash = filePath !== undefined && lineComment === '--';
 
   const src = lines.join('\n');
@@ -94,6 +95,12 @@ export function stripLineComments(lines: readonly string[], filePath?: string): 
     }
 
     if (ch === '"' || ch === "'" || ch === '`') {
+      // In Rust, skip lifetime tokens like `'a` or `'static` so they don't open an unclosed char literal.
+      if (lang === 'rs' && ch === "'" && next !== '\\' && src[i + 2] !== "'") {
+        out += ch;
+        i += 1;
+        continue;
+      }
       inQuote = ch;
       out += ch;
       i += 1;
@@ -118,7 +125,7 @@ export function stripLineComments(lines: readonly string[], filePath?: string): 
       continue;
     }
 
-    if (allowHash && ch === '#' && (filePath !== undefined || i === 0 || src[i - 1] === '\n' || /[\t ]/u.test(src[i - 1]!))) {
+    if (allowHash && ch === '#' && (!unknownOrOmitted || i === 0 || src[i - 1] === '\n' || /[\t ]/u.test(src[i - 1]!))) {
       inLineComment = true;
       i += 1;
       continue;
@@ -159,21 +166,31 @@ function sliceStrippedAndRaw(
 }
 
 /**
- * True ONLY when `guardAnchor` is a conditional branch expression directly guarding `actionAnchor`
- * in the same function (e.g., `if (pred) {` on line 10 with `actionAnchor` on lines 11-12), rather
- * than a separate helper/method definition elsewhere in the file.
+ * True ONLY when `guardAnchor` is a conditional/exception-dispatch branch directly guarding `actionAnchor`
+ * in the same function (e.g., `if (pred) {` or `except SignatureExpired:` directly above `actionAnchor`),
+ * where a conditional line itself references `predicate` and `guardCode` does not declare a separate helper
+ * named `predicate`.
  */
 function isDirectlyEnclosingConditionalGuard(
   guardCode: string,
+  predicate: string,
   guardAnchor: SourceAnchor,
   actionAnchor: SourceAnchor,
 ): boolean {
   if (guardAnchor.file !== actionAnchor.file) return false;
   if (actionAnchor.lines[0] < guardAnchor.lines[0]) return false;
-  // Must be overlapping or immediately adjacent (within 3 lines of the conditional line).
   if (actionAnchor.lines[0] - guardAnchor.lines[1] > 3) return false;
-  // Must contain a conditional/branch or exception-dispatch construct (not merely a helper function/method signature + return).
-  return /\b(?:if|elif|else\s+if|while|switch|case|match|when|unless|except|catch|rescue)\b/u.test(guardCode);
+
+  const escaped = escapeRegExp(predicate);
+  // Reject if guardCode declares a helper/method signature naming `predicate`.
+  const helperHeaderRe = new RegExp(
+    `(?:^|[\\n\\r])[ \\t]*(?:(?:pub(?:\\([^)]*\\))?|export|async|static|private|public|protected|override)\\s+)*(?:def|func(?:\\s*\\([^)]*\\))?|function|fn|get)\\s+${escaped}\\b`,
+    'u',
+  );
+  if (helperHeaderRe.test(guardCode)) return false;
+
+  const condRe = /\b(?:if|elif|else\s+if|while|switch|case|match|when|unless|except|catch|rescue)\b/u;
+  return guardCode.split('\n').some((line) => condRe.test(line) && identifierInText(line, predicate));
 }
 
 /** Checks whether claimText specifically attributes gating/blocking to `helper` (never matching unrelated earlier clauses). */
@@ -237,7 +254,7 @@ function checkPredicateTrace(
   if (
     anchorsDiffer
     && !identifierInText(actionCode, trace.predicate)
-    && !isDirectlyEnclosingConditionalGuard(guardCode, trace.guardAnchor, trace.actionAnchor)
+    && !isDirectlyEnclosingConditionalGuard(guardCode, trace.predicate, trace.guardAnchor, trace.actionAnchor)
   ) {
     defects.push({
       code: 'comment-gate-conflation',

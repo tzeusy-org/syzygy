@@ -372,19 +372,34 @@ describe('polaris CLI end-to-end integration (PFOL-REQ-003, PFOL-REQ-007, PFOL-R
     expect(await runCli(['build', edPath, '--repo', join(repoDir, 'src'), '--out', join(repoDir, 'out-from-sub')], subRepoCap.io)).toBe(1);
     expect(subRepoCap.err.join('\n')).toContain('SEC-4 refusal');
 
-    // F11: symlink pointing into repoDir cannot bypass SEC-4 refusal
+    // F11 & F13: symlink (existing OR dangling) pointing into repoDir cannot bypass SEC-4 refusal
     const symToRepo = join(workDir, 'repo-symlink');
     symlinkSync(repoDir, symToRepo);
     const symCap = captureIo();
     expect(await runCli(['build', edPath, '--repo', repoDir, '--out', join(symToRepo, 'escaped-out')], symCap.io)).toBe(1);
     expect(symCap.err.join('\n')).toContain('SEC-4 refusal');
 
-    // N1: malformed JSON containing secret token must NOT echo the token in SyntaxError output
+    const danglingSaveLink = join(workDir, 'dangling-save.json');
+    symlinkSync(join(repoDir, 'injected-edition.json'), danglingSaveLink);
+    const danglingCap = captureIo();
+    expect(
+      await runCli([repoDir, '--edition', edPath, '--out', join(workDir, 'safe-out-dangling'), '--save-edition', danglingSaveLink], danglingCap.io),
+    ).toBe(1);
+    expect(danglingCap.err.join('\n')).toContain('SEC-4 refusal');
+    expect(existsSync(join(repoDir, 'injected-edition.json'))).toBe(false);
+
+    // N1: malformed JSON containing secret token must NOT echo the token in SyntaxError output (CLI & policy loader)
     const malformedPath = join(workDir, 'malformed.json');
     writeFileSync(malformedPath, SYNTHETIC_AWS_TOKEN, 'utf8');
     const malCap = captureIo();
     expect(await runCli(['validate', malformedPath, '--repo', repoDir], malCap.io)).toBe(1);
     expect(malCap.err.join('\n')).not.toContain(SYNTHETIC_AWS_TOKEN);
+    expect(() => loadScreeningPolicy(malformedPath)).toThrow(/invalid JSON syntax/u);
+    try {
+      loadScreeningPolicy(malformedPath);
+    } catch (e) {
+      expect(String(e)).not.toContain(SYNTHETIC_AWS_TOKEN);
+    }
 
     const sharedOut = join(workDir, 'shared-out');
     mkdirSync(sharedOut, { recursive: true });

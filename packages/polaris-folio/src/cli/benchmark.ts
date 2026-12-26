@@ -295,7 +295,14 @@ export async function runBenchmark(
         ...(spec.commit !== undefined ? { commit: spec.commit } : {}),
       });
       try {
-        const raw = JSON.parse(readFileSync(spec.editionPath, 'utf8')) as PolarisFolioEditionInput;
+        let raw: PolarisFolioEditionInput;
+        try {
+          raw = JSON.parse(readFileSync(spec.editionPath, 'utf8')) as PolarisFolioEditionInput;
+        } catch (err) {
+          throw new Error(
+            `Invalid JSON syntax in benchmark edition ${spec.editionPath}${err instanceof SyntaxError ? '' : `: ${String(err)}`}`,
+          );
+        }
         const needed = collectReferencedPaths(raw);
         const snap = await readPinnedSources(resolved.repoDir, resolved.commit, policy, {
           onlyPaths: needed,

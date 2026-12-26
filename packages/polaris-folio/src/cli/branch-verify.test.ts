@@ -181,4 +181,59 @@ describe('two-decision branch verifier (PFOL-REQ-009, syzygy-3c97)', () => {
     expect(passiveFail.status).toBe('fail');
     expect(passiveFail.defects.some((d) => d.code === 'comment-gate-conflation')).toBe(true);
   });
+
+  it('catches adjacent uncalled helpers whose body contains an internal if statement (F12)', () => {
+    const base = buildSyntheticTwoDecisionFixture().trueEdition;
+    const cases = [
+      {
+        file: 'q.go',
+        lines: [
+          'package q',
+          'func (q *Q) isPaused() bool {',
+          '  if q.paused { return true }',
+          '  return false',
+          '}',
+          'func (q *Q) Run() {',
+          '  if q.canAdmit() { q.start() }',
+          '}',
+        ],
+        pred: 'isPaused',
+        guard: [2, 5] as const,
+        action: [6, 8] as const,
+      },
+      {
+        file: 'q.ts',
+        lines: [
+          'class Q {',
+          '  get #isIntervalPaused(): boolean {',
+          '    if (this.#id === undefined) return false;',
+          '    return this.#paused;',
+          '  }',
+          '  #tryToStart(): boolean {',
+          '    if (!this.#doesIntervalAllow) return false;',
+          '    return true;',
+          '  }',
+          '}',
+        ],
+        pred: '#isIntervalPaused',
+        guard: [2, 5] as const,
+        action: [6, 9] as const,
+      },
+    ];
+    for (const tc of cases) {
+      const ed = structuredClone(base);
+      (ed.checks as unknown[]).length = 0;
+      (ed.scenes[0]!.scenarios as unknown[]).length = 1;
+      (ed.scenes[0]!.scenarios![0] as { predicateTrace?: unknown }).predicateTrace = {
+        predicate: tc.pred,
+        guardAnchor: { file: tc.file, lines: tc.guard },
+        actionAnchor: { file: tc.file, lines: tc.action },
+      };
+      const rep = verifyBranches(ed, {
+        [tc.file]: { sha256: 'd', lineCount: tc.lines.length, lines: tc.lines, redactedLines: [] },
+      });
+      expect(rep.status, tc.file).toBe('fail');
+      expect(rep.defects.some((d) => d.code === 'comment-gate-conflation'), tc.file).toBe(true);
+    }
+  });
 });

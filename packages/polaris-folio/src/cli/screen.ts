@@ -148,9 +148,8 @@ export function loadScreeningPolicy(policyPath?: string): LoadedScreeningPolicy 
     }
     parsed = obj;
   } catch (err) {
-    throw new Error(
-      `SEC-5 fail-closed: cannot load secret classification policy ${targetPath}: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    const detail = err instanceof SyntaxError ? 'invalid JSON syntax' : err instanceof Error ? err.message : String(err);
+    throw new Error(`SEC-5 fail-closed: cannot load secret classification policy ${targetPath}: ${detail}`);
   }
 
   const policyId = requireString(parsed, 'policyId', 'policy');

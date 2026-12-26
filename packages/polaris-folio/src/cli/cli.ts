@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // One-shot Polaris Folio CLI (`polaris <repo-or-url>` plus build, validate, verify-branches, benchmark, atlas).
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -130,19 +130,39 @@ function parsePort(portStr: string | undefined, defaultPort: number): number {
   return port;
 }
 
-/** Canonicalizes a path (even when leaf directories do not yet exist) via realpathSync of its nearest existing ancestor. */
-function canonicalizePath(targetPath: string): string {
+/**
+ * Canonicalizes a path (including non-existent tails AND dangling symlinks) by walking upward with lstatSync,
+ * explicitly dereferencing any symlink encountered via readlinkSync, and calling realpathSync on the base.
+ */
+function canonicalizePath(targetPath: string, depth = 0): string {
+  if (depth > 40) {
+    throw new Error(`SEC-4 refusal: symlink depth limit exceeded while resolving ${targetPath}`);
+  }
   const abs = resolve(targetPath);
   const missingTail: string[] = [];
   let cur = abs;
-  while (!existsSync(cur)) {
-    const parent = dirname(cur);
-    if (parent === cur) break;
-    missingTail.push(basename(cur));
-    cur = parent;
+  while (true) {
+    let st;
+    try {
+      st = lstatSync(cur);
+    } catch {
+      const parent = dirname(cur);
+      if (parent === cur) {
+        return missingTail.length === 0 ? cur : join(cur, ...missingTail.reverse());
+      }
+      missingTail.push(basename(cur));
+      cur = parent;
+      continue;
+    }
+    if (st.isSymbolicLink()) {
+      const linkTarget = readlinkSync(cur);
+      const nextBase = resolve(dirname(cur), linkTarget);
+      const nextFull = missingTail.length === 0 ? nextBase : join(nextBase, ...missingTail.reverse());
+      return canonicalizePath(nextFull, depth + 1);
+    }
+    const realBase = realpathSync(cur);
+    return missingTail.length === 0 ? realBase : join(realBase, ...missingTail.reverse());
   }
-  const realBase = existsSync(cur) ? realpathSync(cur) : cur;
-  return missingTail.length === 0 ? realBase : join(realBase, ...missingTail.reverse());
 }
 
 function isSameOrInside(candidatePath: string, containerDir: string): boolean {
@@ -340,7 +360,7 @@ export async function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): P
       const corpusPath = strFlag(flags, 'corpus');
       const subjects: BenchmarkSubjectSpec[] = [];
       if (corpusPath !== undefined) {
-        const loaded = JSON.parse(readFileSync(corpusPath, 'utf8')) as BenchmarkSubjectSpec[];
+        const loaded = parseJsonSafe(readFileSync(corpusPath, 'utf8'), corpusPath) as BenchmarkSubjectSpec[];
         subjects.push(...loaded);
       } else {
         const synth = buildSyntheticTwoDecisionFixture();
