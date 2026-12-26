@@ -1,4 +1,4 @@
-import { isTrackerUnavailable, TRAJECTORY_SCHEMA, type SourceStatus, type TrajectorySnapshot } from './types.js';
+import { isTrackerUnavailable, TRAJECTORY_SCHEMA, type HistorySkippedReason, type SourceStatus, type TrajectorySnapshot } from './types.js';
 
 export interface ValidationIssue {
   code: string;
@@ -8,6 +8,7 @@ export interface ValidationIssue {
 
 const SOURCE_STATUSES = new Set<SourceStatus>(['read', 'partial', 'absent', 'unreadable', 'withheld', 'not-attempted']);
 const GIT_STATUSES = new Set(['read', 'partial', 'absent', 'unreadable']);
+const HISTORY_SKIPPED_REASONS = new Set<HistorySkippedReason>(['flag', 'item-limit', 'tracker-unsupported', 'partial-error']);
 const GIT_SHA_RE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
 const HEX_64_RE = /^[0-9a-f]{64}$/u;
 
@@ -48,8 +49,12 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
   if (!isValidIso(snapshot.at)) {
     issues.push({ code: 'CAPTURE_TIME', message: 'Invalid snapshot.at timestamp' });
   }
-  if (snapshot.previous !== undefined && !isValidIso(snapshot.previous)) {
-    issues.push({ code: 'PREVIOUS_TIME', message: 'Invalid snapshot.previous timestamp' });
+  if (snapshot.previous !== undefined) {
+    if (!isValidIso(snapshot.previous)) {
+      issues.push({ code: 'PREVIOUS_TIME', message: 'Invalid snapshot.previous timestamp' });
+    } else if (isValidIso(snapshot.at) && Date.parse(snapshot.previous) > Date.parse(snapshot.at)) {
+      issues.push({ code: 'PREVIOUS_AFTER_CAPTURE', message: 'snapshot.previous cannot be later than snapshot.at' });
+    }
   }
   if (
     snapshot.priorUnfinishedCount !== undefined &&
@@ -112,6 +117,16 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
     }
     if (typeof c.dependenciesCollected !== 'boolean') {
       issues.push({ code: 'COVERAGE_DEPS', message: 'coverage.dependenciesCollected must be a boolean' });
+    }
+    if (typeof c.historyCollected !== 'boolean') {
+      issues.push({ code: 'COVERAGE_HISTORY', message: 'coverage.historyCollected must be a boolean' });
+    }
+    if (c.historySkippedReason !== undefined) {
+      if (typeof c.historySkippedReason !== 'string' || !HISTORY_SKIPPED_REASONS.has(c.historySkippedReason)) {
+        issues.push({ code: 'COVERAGE_HISTORY', message: `Invalid coverage.historySkippedReason: ${String(c.historySkippedReason)}` });
+      } else if (c.historyCollected === true) {
+        issues.push({ code: 'COVERAGE_HISTORY', message: 'coverage.historySkippedReason cannot be set when historyCollected=true' });
+      }
     }
     for (const key of ['totalCommitsScanned', 'commitsMatchingItems', 'itemsWithCommits', 'totalItems', 'withheldFields', 'withheldTitles', 'unresolvedRequiresCount'] as const) {
       const val = c[key];
@@ -311,10 +326,10 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
     if (Number.isInteger(c.commitsMatchingItems) && c.commitsMatchingItems !== actualGitrefs) {
       issues.push({ code: 'COVERAGE_COMMITS_MATCHED', message: `coverage.commitsMatchingItems (${c.commitsMatchingItems}) does not match gitrefs count (${actualGitrefs})` });
     }
-    if (Number.isInteger(c.unresolvedRequiresCount) && c.unresolvedRequiresCount < sumItemUnresolved) {
+    if (Number.isInteger(c.unresolvedRequiresCount) && c.unresolvedRequiresCount !== sumItemUnresolved) {
       issues.push({
         code: 'COVERAGE_UNRESOLVED_MISMATCH',
-        message: `coverage.unresolvedRequiresCount (${c.unresolvedRequiresCount}) is less than item unresolvedRequires sum (${sumItemUnresolved})`,
+        message: `coverage.unresolvedRequiresCount (${c.unresolvedRequiresCount}) does not match item unresolvedRequires sum (${sumItemUnresolved})`,
       });
     }
   }

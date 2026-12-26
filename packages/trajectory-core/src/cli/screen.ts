@@ -1,4 +1,5 @@
 import { compileDetectors, detectSecrets, PWB_SECRET_POLICY, scanActiveContent } from '@syzygy/three-surface-poc-core/screening';
+import { compileSafePattern } from '../core/areas.js';
 import {
   TRAJECTORY_SCHEMA,
   type AreaRule,
@@ -7,6 +8,7 @@ import {
   type CoverageSummary,
   type EditorialOverlay,
   type GuidanceEntry,
+  type HistorySkippedReason,
   type RecentCommit,
   type SyntheticUsageCall,
   type SyntheticUsageReport,
@@ -14,7 +16,9 @@ import {
   type WorkDetail,
   type WorkItem,
 } from '../core/types.js';
-import { sanitizeRepoUrl } from './paths.js';
+import { sanitizeRepoUrl } from './url.js';
+
+const HISTORY_SKIPPED_REASONS = new Set<HistorySkippedReason>(['flag', 'item-limit', 'tracker-unsupported', 'partial-error']);
 
 const CONTROL_CHAR_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
 const SECRET_KV_RE = /(?:^|[\s"'({\[:,])(?:Bearer\s+[^\s"']{4,}|[a-z0-9_.-]*(?:password|api[_-]?key|secret|access[_-]?token|private[_-]?key)["']?\s*[:=]\s*["']?[^\s"',}]{4,})/i;
@@ -155,11 +159,12 @@ export function screenOverlay(raw: EditorialOverlay, screener: Screener = create
         ? rule.labels.map((l) => screener.short(l)).filter((l): l is string => typeof l === 'string' && l.length > 0)
         : undefined;
       const screenedPattern = rule.pattern !== undefined ? screener.short(rule.pattern) : undefined;
+      const safePattern = typeof screenedPattern === 'string' && compileSafePattern(screenedPattern) ? screenedPattern : undefined;
       areas.push({
         name,
         ...(epics && epics.length > 0 ? { epics } : {}),
         ...(labels && labels.length > 0 ? { labels } : {}),
-        ...(typeof screenedPattern === 'string' && screenedPattern.length > 0 ? { pattern: screenedPattern } : {}),
+        ...(safePattern ? { pattern: safePattern } : {}),
       });
     }
     if (areas.length > 0) out.areas = areas;
@@ -207,7 +212,7 @@ export function screenOverlay(raw: EditorialOverlay, screener: Screener = create
 
   if (raw.capability && typeof raw.capability === 'object' && !Array.isArray(raw.capability)) {
     const pattern = screener.short(raw.capability.pattern);
-    if (typeof pattern === 'string' && pattern.length > 0) {
+    if (typeof pattern === 'string' && pattern.length > 0 && compileSafePattern(pattern)) {
       const names: Record<string, string> = {};
       if (raw.capability.names && typeof raw.capability.names === 'object' && !Array.isArray(raw.capability.names)) {
         for (const [k, v] of Object.entries(raw.capability.names)) {
@@ -322,15 +327,26 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
   });
   const areaSource: 'overlay' | 'auto-derived' = snapshot.areaSource === 'overlay' ? 'overlay' : 'auto-derived';
 
-  // Screen gitrefs first so item.refs only keeps keys present in canonical gitrefs.
+  // Screen gitrefs first: apply the collector's association-admission rule so newly withheld subjects
+  // drop their commit associations instead of keeping withheld-subject matches (R4-07).
   const gitrefs: TrajectorySnapshot['gitrefs'] = {};
+  const newlyWithheldRefShas = new Set<string>();
   for (const [refSha, ref] of Object.entries(snapshot.gitrefs)) {
     if (!GIT_SHA_RE.test(refSha) || !ref || typeof ref !== 'object' || Array.isArray(ref)) continue;
     const refTime = toIsoStrict(ref.time);
     if (!refTime) continue;
+    if (ref.subject === null) {
+      newlyWithheldRefShas.add(refSha);
+      continue;
+    }
+    const screenedSub = screener.short(ref.subject);
+    if (screenedSub === null) {
+      newlyWithheldRefShas.add(refSha);
+      continue;
+    }
     gitrefs[refSha] = {
       time: refTime,
-      subject: ref.subject === null ? null : screener.short(ref.subject),
+      subject: screenedSub,
       ...(typeof ref.inRevision === 'boolean' ? { inRevision: ref.inRevision } : {}),
     };
   }
@@ -353,6 +369,8 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
 
   const items: WorkItem[] = [];
   const details: Record<string, WorkDetail> = {};
+  const withheldReferencedShas = new Set<string>();
+  let sumItemUnresolved = 0;
   const screenText = (val: unknown, prose: boolean): string | null | undefined => {
     if (val === null) return null;
     if (val === undefined) return undefined;
@@ -402,7 +420,18 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
     const requires = item.requires
       .map((r) => screener.id(r))
       .filter((r): r is string => r !== null && r !== cleanId);
-    const refs = item.refs.filter((r) => Object.hasOwn(gitrefs, r));
+    const refs = item.refs.filter((r) => {
+      if (newlyWithheldRefShas.has(r)) {
+        withheldReferencedShas.add(r);
+        return false;
+      }
+      return Object.hasOwn(gitrefs, r);
+    });
+    const itemUnres =
+      typeof item.unresolvedRequires === 'number' && Number.isInteger(item.unresolvedRequires) && item.unresolvedRequires > 0
+        ? item.unresolvedRequires
+        : 0;
+    sumItemUnresolved += itemUnres;
 
     items.push({
       id: cleanId,
@@ -485,26 +514,41 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
 
   const addedFields = screener.counts.withheldFields - beforeFields;
   const addedTitles = screener.counts.withheldTitles - beforeTitles;
+  const priorWithheldCommits =
+    typeof c.withheldCommitSubjects === 'number' && Number.isInteger(c.withheldCommitSubjects) && c.withheldCommitSubjects > 0
+      ? c.withheldCommitSubjects
+      : 0;
+  const totalWithheldCommits = priorWithheldCommits + withheldReferencedShas.size;
+  const gitStatus = withheldReferencedShas.size > 0 && c.gitStatus === 'read' ? 'partial' : c.gitStatus;
+  const effectiveGitReason = withheldReferencedShas.size > 0
+    ? [
+        gitReason,
+        `${withheldReferencedShas.size} imported commit reference(s) removed because their subject failed SEC-5 screening.`,
+      ].filter(Boolean).join(' ')
+    : gitReason;
+  const historyCollected = c.historyCollected === true;
+  const historySkippedReason: HistorySkippedReason | undefined =
+    !historyCollected && typeof c.historySkippedReason === 'string' && HISTORY_SKIPPED_REASONS.has(c.historySkippedReason)
+      ? c.historySkippedReason
+      : undefined;
 
   const coverage: CoverageSummary = {
     trackerStatus: c.trackerStatus,
     ...(trackerReason ? { trackerReason } : {}),
     populationComplete: c.populationComplete,
     dependenciesCollected: c.dependenciesCollected,
-    gitStatus: c.gitStatus,
-    ...(gitReason ? { gitReason } : {}),
+    gitStatus,
+    ...(effectiveGitReason ? { gitReason: effectiveGitReason } : {}),
     totalCommitsScanned: c.totalCommitsScanned,
     commitsMatchingItems: Object.keys(gitrefs).length,
     itemsWithCommits: items.filter((t) => t.refs.length > 0).length,
-    ...(typeof c.withheldCommitSubjects === 'number' && Number.isInteger(c.withheldCommitSubjects) && c.withheldCommitSubjects > 0
-      ? { withheldCommitSubjects: c.withheldCommitSubjects }
-      : {}),
+    ...(totalWithheldCommits > 0 ? { withheldCommitSubjects: totalWithheldCommits } : {}),
     totalItems: items.length,
     withheldFields: c.withheldFields + addedFields,
     withheldTitles: c.withheldTitles + addedTitles,
-    unresolvedRequiresCount: c.unresolvedRequiresCount,
-    historyCollected: c.historyCollected,
-    ...(c.historySkippedReason ? { historySkippedReason: c.historySkippedReason } : {}),
+    unresolvedRequiresCount: sumItemUnresolved,
+    historyCollected,
+    ...(historySkippedReason ? { historySkippedReason } : {}),
   };
 
   return {

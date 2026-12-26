@@ -95,6 +95,25 @@ const targets = [
 const results = [];
 let browser = null;
 let serveProc = null;
+let serveProc2 = null;
+
+async function spawnServe(repo, outDir) {
+  const proc = spawn('node', [cli, 'open', repo, '--out', outDir, '--no-history', '--host', '127.0.0.1', '--port', '0'], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const authUrl = await new Promise((res, rej) => {
+    let buf = '';
+    const timer = setTimeout(() => rej(new Error(`timeout waiting for serve URL: ${buf}`)), 60_000);
+    proc.stdout.on('data', (d) => {
+      buf += d.toString();
+      const m = /serving:\s+(http:\/\/[^\s]+)/.exec(buf);
+      if (m) { clearTimeout(timer); res(m[1]); }
+    });
+    proc.stderr.on('data', (d) => { buf += d.toString(); });
+    proc.on('exit', (code) => { clearTimeout(timer); rej(new Error(`serve exited ${code}: ${buf}`)); });
+  });
+  return { proc, authUrl };
+}
 
 try {
   for (const t of targets) {
@@ -154,7 +173,10 @@ try {
       if (!focusedActive) tabFocusOk = false;
     }
 
-    // Check commit hrefs against exact snapshot repoUrl + commit SHA.
+    // Check commit hrefs against exact snapshot repoUrl + expected commit SHA set (R4-24).
+    const expectedShas = trackerUnavailable
+      ? (snap.recentCommits || []).map((c) => c.sha)
+      : Object.keys(snap.gitrefs || {});
     await page.evaluate((h) => { location.hash = h; }, trackerUnavailable ? 'bets' : 'changes');
     await page.waitForTimeout(40);
     if (!trackerUnavailable) {
@@ -169,16 +191,17 @@ try {
         }
       }
     }
-    const commitCheck = await page.evaluate((expectedPrefix) => {
+    const commitCheck = await page.evaluate(({ expectedPrefix, allowedShas }) => {
+      const allowed = new Set(allowedShas);
       const links = [...document.querySelectorAll('a.commit')].map((a) => a.getAttribute('href') || '');
       const bad = links.find((h) => {
         if (!expectedPrefix) return true;
         if (!h.startsWith(expectedPrefix + '/commit/')) return true;
         const sha = h.slice((expectedPrefix + '/commit/').length);
-        return !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(sha);
+        return !allowed.has(sha);
       }) || null;
       return { count: links.length, bad };
-    }, repoUrl);
+    }, { expectedPrefix: repoUrl, allowedShas: expectedShas });
     const checkedCommitLinks = commitCheck.count;
     const badCommitHref = commitCheck.bad;
     await page.keyboard.press('Escape');
@@ -227,49 +250,59 @@ try {
     await page.close();
   }
 
-  // Live --serve unauthenticated 401 gate + tokenized bootstrap + feedback retry idempotency test.
+  // Live --serve: origin-scoped zero-cookie auth, 2 concurrent previews in 1 browser context, & retry idempotency (R4-01 / R4-24).
   if (!feedbackRepo) {
     results.push({ name: 'live-serve-retry-idempotency', serveErrors: ['No repository with non-empty constraint queue found for live feedback test'], idempotent: false });
   } else {
-    const serveOut = join(tmp, 'live-serve');
-    serveProc = spawn('node', [cli, 'open', feedbackRepo, '--out', serveOut, '--no-history', '--host', '127.0.0.1', '--port', '0'], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    const authUrl = await new Promise((res, rej) => {
-      let buf = '';
-      const timer = setTimeout(() => rej(new Error(`timeout waiting for serve URL: ${buf}`)), 60_000);
-      serveProc.stdout.on('data', (d) => {
-        buf += d.toString();
-        const m = /serving:\s+(http:\/\/[^\s]+)/.exec(buf);
-        if (m) { clearTimeout(timer); res(m[1]); }
-      });
-      serveProc.stderr.on('data', (d) => { buf += d.toString(); });
-      serveProc.on('exit', (code) => { clearTimeout(timer); rej(new Error(`serve exited ${code}: ${buf}`)); });
-    });
+    const serveOut1 = join(tmp, 'live-serve-1');
+    const serveOut2 = join(tmp, 'live-serve-2');
+    const s1 = await spawnServe(feedbackRepo, serveOut1);
+    serveProc = s1.proc;
+    const s2 = await spawnServe(feedbackRepo, serveOut2);
+    serveProc2 = s2.proc;
 
-    const baseUrl = authUrl.split('?')[0];
-    // Verify unauthenticated GET / returns 401 and leaks neither project data nor session token (SEC-1, R3-02).
-    const unauthRes = await fetch(baseUrl);
-    const unauthText = await unauthRes.text();
-    const unauthBlocked = unauthRes.status === 401 && !unauthText.includes('feedbackToken');
+    const liveSnap1 = JSON.parse(readFileSync(join(serveOut1, 'snapshot.json'), 'utf8'));
+    const projectMarker = liveSnap1.project?.name || '';
+    const firstItemMarker = liveSnap1.items?.[0]?.id || '';
+    const baseUrl1 = s1.authUrl.split('#')[0];
 
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    // Verify unauthenticated GET / has zero project markers and zero cookies, and GET /app returns 403/401 (R4-01 / R4-24).
+    const shellRes = await fetch(baseUrl1);
+    const shellText = await shellRes.text();
+    const unauthAppRes = await fetch(`${baseUrl1}app`, { headers: { 'X-Trajectory': 'page-v1' } });
+    const unauthBlocked =
+      shellRes.status === 200 &&
+      !shellRes.headers.get('set-cookie') &&
+      !shellText.includes('feedbackToken') &&
+      !shellText.includes('trajectory-data') &&
+      (!projectMarker || !shellText.includes(projectMarker)) &&
+      (!firstItemMarker || !shellText.includes(firstItemMarker)) &&
+      unauthAppRes.status === 401;
+
+    // Open BOTH concurrent previews in ONE browser context to prove zero cross-port credential collision (R4-01 / Claude #4).
+    const sharedCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page1 = await sharedCtx.newPage();
+    const page2 = await sharedCtx.newPage();
     const serveErrors = [];
-    if (!unauthBlocked) serveErrors.push(`Expected unauthenticated GET / -> 401 without token, got ${unauthRes.status}`);
-    page.on('pageerror', (e) => serveErrors.push(String(e)));
+    if (!unauthBlocked) serveErrors.push(`Unauthenticated gate failed: shell=${shellRes.status}, app=${unauthAppRes.status}`);
+    page1.on('pageerror', (e) => serveErrors.push(`p1: ${String(e)}`));
+    page2.on('pageerror', (e) => serveErrors.push(`p2: ${String(e)}`));
     let expectAbortErr = false;
-    page.on('console', (m) => {
+    page1.on('console', (m) => {
       if (m.type() !== 'error') return;
       if (expectAbortErr && m.text().includes('ERR_FAILED')) {
         expectAbortErr = false;
         return;
       }
-      serveErrors.push(m.text());
+      serveErrors.push(`p1: ${m.text()}`);
+    });
+    page2.on('console', (m) => {
+      if (m.type() === 'error') serveErrors.push(`p2: ${m.text()}`);
     });
 
     const seenRequestIds = [];
     let droppedOnce = false;
-    await page.route('**/feedback', async (route) => {
+    await page1.route('**/feedback', async (route) => {
       const req = route.request();
       if (req.method() === 'POST') {
         const body = JSON.parse(req.postData() || '{}');
@@ -285,26 +318,61 @@ try {
       await route.continue();
     });
 
-    await page.goto(`${authUrl}#gates`, { waitUntil: 'networkidle' });
-    const urlStripped = await page.evaluate(() => location.search === '');
-    if (!urlStripped) serveErrors.push('Bootstrap ?token= query parameter was not stripped from address bar');
+    // Open preview 1, then open preview 2 in the SAME context, then reload BOTH -> zero cookie clash!
+    await page1.goto(`${s1.authUrl}&gates`, { waitUntil: 'networkidle' });
+    await page1.waitForSelector('#app nav.tabs');
+    await page2.goto(`${s2.authUrl}&gates`, { waitUntil: 'networkidle' });
+    await page2.waitForSelector('#app nav.tabs');
 
-    await page.click('[data-queue="all"]');
-    await page.waitForSelector('[data-fb-text]');
-    await page.fill('[data-fb-text]', 'Playwright retry idempotency check.');
-    await page.click('[data-fb-submit]');
-    await page.waitForFunction(() => (document.querySelector('[data-fb-status]')?.textContent || '').includes('Save unconfirmed'));
-    await page.click('[data-fb-submit]');
-    await page.waitForFunction(() => (document.querySelector('[data-fb-status]')?.textContent || '').includes('Saved locally'));
-    await page.reload({ waitUntil: 'networkidle' });
-    await page.click('[data-queue="all"]');
-    const persistedCount = await page.locator('[data-fb-history] .past').count();
-    const idempotent = unauthBlocked && urlStripped && seenRequestIds.length === 2 && seenRequestIds[0] === seenRequestIds[1] && persistedCount === 1;
-    results.push({ name: 'live-serve-retry-idempotency', serveErrors, unauthBlocked, urlStripped, idempotent, seenRequestIds, persistedCount });
-    await page.close();
+    const urlStripped = await page1.evaluate(() => location.search === '' && !location.hash.includes('auth='));
+    const noCookies = (await sharedCtx.cookies()).length === 0;
+    if (!urlStripped) serveErrors.push('Bootstrap #auth= token was not stripped from address bar');
+    if (!noCookies) serveErrors.push('Unexpected browser cookie set by loopback preview');
+
+    // Reload preview 1 AFTER preview 2 authenticated -> must stay authenticated cleanly!
+    await page1.reload({ waitUntil: 'networkidle' });
+    await page1.waitForSelector('#app nav.tabs');
+    await page2.reload({ waitUntil: 'networkidle' });
+    await page2.waitForSelector('#app nav.tabs');
+    const dualPortIsolated =
+      (await page1.locator('#app nav.tabs').count()) === 1 &&
+      (await page2.locator('#app nav.tabs').count()) === 1 &&
+      noCookies;
+
+    await page1.click('[data-queue="all"]');
+    await page1.waitForSelector('[data-fb-text]');
+    await page1.fill('[data-fb-text]', 'Playwright retry idempotency check.');
+    await page1.click('[data-fb-submit]');
+    await page1.waitForFunction(() => (document.querySelector('[data-fb-status]')?.textContent || '').includes('Save unconfirmed'));
+    await page1.click('[data-fb-submit]');
+    await page1.waitForFunction(() => (document.querySelector('[data-fb-status]')?.textContent || '').includes('Saved locally'));
+    await page1.reload({ waitUntil: 'networkidle' });
+    await page1.waitForSelector('#app nav.tabs');
+    await page1.click('[data-queue="all"]');
+    const persistedCount = await page1.locator('[data-fb-history] .past').count();
+    const idempotent =
+      unauthBlocked &&
+      urlStripped &&
+      dualPortIsolated &&
+      seenRequestIds.length === 2 &&
+      seenRequestIds[0] === seenRequestIds[1] &&
+      persistedCount === 1;
+    results.push({
+      name: 'live-serve-retry-idempotency',
+      serveErrors,
+      unauthBlocked,
+      urlStripped,
+      dualPortIsolated,
+      noCookies,
+      idempotent,
+      seenRequestIds,
+      persistedCount,
+    });
+    await sharedCtx.close();
   }
 } finally {
   await stopChild(serveProc);
+  await stopChild(serveProc2);
   if (browser) await browser.close();
   rmSync(tmp, { recursive: true, force: true });
 }

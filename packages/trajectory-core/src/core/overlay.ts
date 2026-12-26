@@ -101,7 +101,7 @@ export function resolveBets(
 
   // Fallback when there are no open epics: surface top-leverage non-deferred queue items.
   return index.queue.filter(isOpenWork).slice(0, 3).map((item) => {
-    const direct = (index.childrenById.get(item.id) ?? []).slice(0, 3).map((c) => c.id);
+    const direct = (index.childrenById.get(item.id) ?? []).filter(isOpenWork).slice(0, 3).map((c) => c.id);
     const title = safeItemTitle(item);
     return {
       title,

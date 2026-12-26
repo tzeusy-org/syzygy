@@ -23,6 +23,7 @@ import {
   captureDirIdentity,
   generateSessionToken,
   isAllowedBindHost,
+  publishFilesAtomically,
   startLocalServer,
   writeFileAtomic,
 } from './serve.js';
@@ -129,16 +130,15 @@ function loadValidatedSnapshot(filePath: string, label = 'snapshot'): Trajectory
 
 function loadCompatiblePriorSnapshot(
   outDir: string,
-  expectedProject: string,
   requestedTracker: TrackerMode,
 ): TrajectorySnapshot | undefined {
   // Try latest snapshot.json first; if it was git-only/incomplete, fall back to last comparable baseline-snapshot.json.
+  // Project identity comparability (project.id / repoUrl) is enforced strictly inside buildSnapshot (R4-08).
   for (const filename of ['snapshot.json', 'baseline-snapshot.json']) {
     const snapPath = join(outDir, filename);
     if (!existsSync(snapPath)) continue;
     try {
       const prior = loadValidatedSnapshot(snapPath, `prior ${filename}`);
-      if (prior.project.name !== expectedProject) continue;
       if (requestedTracker !== 'auto' && prior.project.tracker !== requestedTracker) continue;
       if (isTrackerUnavailable(prior.coverage.trackerStatus) || !prior.coverage.populationComplete) continue;
       if (Date.parse(prior.at) > Date.now() + 60_000) continue;
@@ -204,16 +204,17 @@ async function runCliInner(argv: string[]): Promise<number> {
       throw new UsageError('Usage: trajectory export-site <snapshot.json> --out <trajectory.json> [--repo <dir>]\n');
     }
     const snapshot = loadValidatedSnapshot(file);
-    assertOutsideAnyGitRepo(out, parsed.values.repo);
-    if (resolvePathFailClosed(file) === resolvePathFailClosed(out)) {
+    const safeOut = assertOutsideAnyGitRepo(out, parsed.values.repo);
+    if (resolvePathFailClosed(file) === safeOut) {
       throw new Error(`Refusing to overwrite input snapshot file: ${out}`);
     }
     const record = toSiteContract(snapshot);
-    const absOut = resolve(out);
-    assertOutsideAnyGitRepo(absOut, parsed.values.repo);
-    mkdirSync(dirname(absOut), { recursive: true, mode: 0o700 });
-    writeFileAtomic(absOut, JSON.stringify(record, null, 2) + '\n', 0o600);
-    process.stdout.write(`exported: ${record.entities.length} entities, ${record.links.length} links -> ${absOut}\n`);
+    const outParent = dirname(safeOut);
+    mkdirSync(outParent, { recursive: true, mode: 0o700 });
+    const parentId = captureDirIdentity(outParent);
+    assertOutsideAnyGitRepo(safeOut, parsed.values.repo);
+    publishFilesAtomically(outParent, parentId, [{ name: basename(safeOut), content: JSON.stringify(record, null, 2) + '\n', mode: 0o600 }]);
+    process.stdout.write(`exported: ${record.entities.length} entities, ${record.links.length} links -> ${safeOut}\n`);
     return 0;
   }
 
@@ -235,20 +236,21 @@ async function runCliInner(argv: string[]): Promise<number> {
     }
     const maxItems = parseStrictInt(parsed.values['max-items'], '--max-items', 50, 1, 65);
     const snapshot = loadValidatedSnapshot(file);
-    assertOutsideAnyGitRepo(outDir, parsed.values.repo);
+    const safeOutDir = assertOutsideAnyGitRepo(outDir, parsed.values.repo);
     const resolvedIn = resolvePathFailClosed(file);
-    const resolvedOutDir = resolvePathFailClosed(outDir);
-    if (resolvedIn === join(resolvedOutDir, 'snapshot.nt') || resolvedIn === join(resolvedOutDir, 'authority.json')) {
+    if (resolvedIn === join(safeOutDir, 'snapshot.nt') || resolvedIn === join(safeOutDir, 'authority.json')) {
       throw new Error(`Refusing to overwrite input snapshot file inside ${outDir}`);
     }
     const exported = exportProfile02(snapshot, { maxItems });
-    const absOut = resolve(outDir);
-    assertOutsideAnyGitRepo(absOut, parsed.values.repo);
-    mkdirSync(absOut, { recursive: true, mode: 0o700 });
-    writeFileAtomic(join(absOut, 'snapshot.nt'), exported.ntriples, 0o600);
-    writeFileAtomic(join(absOut, 'authority.json'), JSON.stringify(exported.authority, null, 2) + '\n', 0o600);
+    mkdirSync(safeOutDir, { recursive: true, mode: 0o700 });
+    const outDirId = captureDirIdentity(safeOutDir);
+    assertOutsideAnyGitRepo(safeOutDir, parsed.values.repo);
+    publishFilesAtomically(safeOutDir, outDirId, [
+      { name: 'snapshot.nt', content: exported.ntriples, mode: 0o600 },
+      { name: 'authority.json', content: JSON.stringify(exported.authority, null, 2) + '\n', mode: 0o600 },
+    ]);
     process.stdout.write(
-      `exported-v02: ${exported.includedItems}/${exported.totalItems} items (${exported.tripleCount} triples, ${exported.coverage}) -> ${absOut}\n`,
+      `exported-v02: ${exported.includedItems}/${exported.totalItems} items (${exported.tripleCount} triples, ${exported.coverage}) -> ${safeOutDir}\n`,
     );
     return 0;
   }
@@ -375,12 +377,11 @@ async function runCliInner(argv: string[]): Promise<number> {
       ? JSON.stringify({ generatedAt: now, node: process.version, rows }, null, 2) + '\n'
       : formatBenchmarkMarkdown(rows, now);
     if (outFile) {
-      const absOut = resolve(outFile);
-      assertOutsideAnyGitRepo(absOut);
-      for (const r of repoPaths) assertOutsideAnyGitRepo(absOut, r);
-      mkdirSync(dirname(absOut), { recursive: true, mode: 0o755 });
-      writeFileAtomic(absOut, report, 0o644);
-      process.stdout.write(`benchmark report written -> ${absOut}\n`);
+      const safeOut = assertOutsideAnyGitRepo(outFile);
+      for (const r of repoPaths) assertOutsideAnyGitRepo(safeOut, r);
+      mkdirSync(dirname(safeOut), { recursive: true, mode: 0o755 });
+      writeFileAtomic(safeOut, report, 0o644);
+      process.stdout.write(`benchmark report written -> ${safeOut}\n`);
     } else {
       process.stdout.write(report);
     }
@@ -433,18 +434,17 @@ async function runCliInner(argv: string[]): Promise<number> {
   if (!existsSync(absRepo)) {
     throw new Error(`Target path does not exist: ${absRepo}`);
   }
-  const outDir = resolve(parsed.values.out ?? defaultOutputDir(absRepo));
-  // Unified SEC-4 containment rule: refuses writing inside ANY Git checkout (submodule, worktree, sibling, bare).
-  assertOutsideAnyGitRepo(outDir, absRepo);
+  const rawOutDir = parsed.values.out ?? defaultOutputDir(absRepo);
+  // Unified SEC-4 containment rule returning ONE authoritative canonical path used for ALL writes (R4-03 / Claude #2).
+  const outDir = assertOutsideAnyGitRepo(rawOutDir, absRepo);
 
   const siteJsonFlag = parsed.values['site-json'];
+  let safeSiteJson: string | undefined;
   if (siteJsonFlag) {
-    assertOutsideAnyGitRepo(siteJsonFlag, absRepo);
-    const resolvedSite = resolvePathFailClosed(siteJsonFlag);
-    const resolvedOut = resolvePathFailClosed(outDir);
-    const siteBase = basename(resolvedSite);
+    safeSiteJson = assertOutsideAnyGitRepo(siteJsonFlag, absRepo);
+    const siteBase = basename(safeSiteJson);
     if (
-      dirname(resolvedSite) === resolvedOut &&
+      dirname(safeSiteJson) === outDir &&
       (['index.html', 'snapshot.json', 'baseline-snapshot.json', 'feedback-notes.json', 'feedback-notes.lock'].includes(siteBase) ||
         /^feedback-notes-[0-9a-f]+\.json$/.test(siteBase))
     ) {
@@ -460,27 +460,20 @@ async function runCliInner(argv: string[]): Promise<number> {
 
   try {
     const overlay = parsed.values.overlay ? loadOverlay(parsed.values.overlay) : undefined;
-    const snapPath = join(outDir, 'snapshot.json');
-    const baselinePath = join(outDir, 'baseline-snapshot.json');
-    const screener = createScreener();
-    const expectedRaw = overlay?.projectName || basename(absRepo);
-    const expectedScreened = screener.short(expectedRaw);
-    const expectedProject = typeof expectedScreened === 'string' && expectedScreened.length > 0
-      ? expectedScreened
-      : 'Project (name withheld)';
 
     let sinceSnapshot: TrajectorySnapshot | undefined;
     let autoSince = false;
     if (parsed.values.since) {
       sinceSnapshot = loadValidatedSnapshot(parsed.values.since, '--since snapshot');
     } else if (!parsed.values['no-since']) {
-      sinceSnapshot = loadCompatiblePriorSnapshot(outDir, expectedProject, tracker);
+      sinceSnapshot = loadCompatiblePriorSnapshot(outDir, tracker);
       autoSince = Boolean(sinceSnapshot);
     }
 
     const snapshot = await buildSnapshot({
       repoPath: absRepo,
       overlay,
+      overlayAlreadyScreened: Boolean(overlay),
       sinceSnapshot,
       autoSince,
       tracker,
@@ -493,28 +486,35 @@ async function runCliInner(argv: string[]): Promise<number> {
       throw new Error(`Generated snapshot failed validation: ${issues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
     }
 
-    // Re-verify SEC-4 containment and directory inode identity right before publishing outputs (R3-06).
+    // Re-verify SEC-4 containment and directory inode identity right before staged atomic publication (R4-03 / R4-05).
     assertOutsideAnyGitRepo(outDir, absRepo);
     assertDirIdentity(outDir, dirIdentity);
-    if (siteJsonFlag) assertOutsideAnyGitRepo(siteJsonFlag, absRepo);
+    if (safeSiteJson) assertOutsideAnyGitRepo(safeSiteJson, absRepo);
 
     const index = buildDependencyIndex(snapshot.items);
     const renderOpts = { overlay, index, ...(parsed.values['full-html'] ? { compactClosedDays: 0 } : {}) };
     const staticHtml = renderTrajectoryHtml(snapshot, { ...renderOpts, enableFeedback: false });
     const htmlPath = join(outDir, 'index.html');
     const snapJson = JSON.stringify(snapshot);
-    writeFileAtomic(snapPath, snapJson, 0o600);
+    const filesToPublish: Array<{ name: string; content: string; mode: number }> = [
+      { name: 'snapshot.json', content: snapJson, mode: 0o600 },
+      { name: 'index.html', content: staticHtml, mode: 0o600 },
+    ];
     // Preserve last comparable complete snapshot separately so a temporary git-only/failed-tracker run never loses the baseline.
     if (!isTrackerUnavailable(snapshot.coverage.trackerStatus) && snapshot.coverage.populationComplete) {
-      writeFileAtomic(baselinePath, snapJson, 0o600);
+      filesToPublish.push({ name: 'baseline-snapshot.json', content: snapJson, mode: 0o600 });
     }
-    writeFileAtomic(htmlPath, staticHtml, 0o600);
+    publishFilesAtomically(outDir, dirIdentity, filesToPublish);
 
-    if (siteJsonFlag) {
+    if (safeSiteJson) {
       const siteRecord = toSiteContract(snapshot, { index });
-      const absSite = resolve(siteJsonFlag);
-      mkdirSync(dirname(absSite), { recursive: true, mode: 0o700 });
-      writeFileAtomic(absSite, JSON.stringify(siteRecord, null, 2) + '\n', 0o600);
+      const siteParent = dirname(safeSiteJson);
+      mkdirSync(siteParent, { recursive: true, mode: 0o700 });
+      const siteParentId = captureDirIdentity(siteParent);
+      assertOutsideAnyGitRepo(safeSiteJson, absRepo);
+      publishFilesAtomically(siteParent, siteParentId, [
+        { name: basename(safeSiteJson), content: JSON.stringify(siteRecord, null, 2) + '\n', mode: 0o600 },
+      ]);
     }
 
     const cov = snapshot.coverage;
@@ -543,6 +543,7 @@ async function runCliInner(argv: string[]): Promise<number> {
         port,
         token: feedbackToken,
         releaseLock,
+        dirIdentity,
       });
       lockTransferred = true;
       process.stdout.write(`serving: ${started.authUrl}\n`);

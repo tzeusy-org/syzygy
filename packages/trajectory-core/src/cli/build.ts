@@ -14,7 +14,7 @@ import {
 import { collectBeads, type BeadsCollectionOptions, type BeadsCollectionResult } from './collect-beads.js';
 import { collectGit, inspectGitHead } from './collect-git.js';
 import { collectGitHub, parseGitHubSlug, type GitHubCollectionResult, type GitHubFixture } from './collect-github.js';
-import { computeProjectId } from './paths.js';
+import { computeProjectId, sameProjectIdentity } from './paths.js';
 import { createScreener, sanitizeDiagnostic, screenOverlay } from './screen.js';
 
 export type TrackerMode = 'auto' | 'beads' | 'github' | 'git-only';
@@ -23,6 +23,8 @@ export interface BuildSnapshotOptions {
   repoPath: string;
   projectName?: string;
   overlay?: EditorialOverlay;
+  /** True when caller already passed `overlay` through `screenOverlay` (avoids double-screening). */
+  overlayAlreadyScreened?: boolean;
   sinceSnapshot?: TrajectorySnapshot;
   /** True when `sinceSnapshot` was auto-loaded from the output dir rather than supplied explicitly via `--since`. */
   autoSince?: boolean;
@@ -58,7 +60,11 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
   const repoPath = resolve(options.repoPath);
   const mode: TrackerMode = options.tracker ?? 'auto';
   const screener = createScreener();
-  const screenedOverlay = options.overlay ? screenOverlay(options.overlay, screener) : undefined;
+  const screenedOverlay = options.overlay
+    ? options.overlayAlreadyScreened
+      ? options.overlay
+      : screenOverlay(options.overlay, screener)
+    : undefined;
   const tCollect0 = performance.now();
 
   const head = await inspectGitHead(repoPath, screener);
@@ -73,7 +79,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
       fixture: options.fixture,
     });
   } else if (options.githubFixture) {
-    collected = (await collectGitHub(head.repoUrl, screener, { fixture: options.githubFixture }))!;
+    collected = (await collectGitHub(head.repoUrl, screener, { repoPath, fixture: options.githubFixture }))!;
   } else if (mode === 'git-only') {
     collected = emptyTrackerResult('not-attempted', 'Explicit --tracker git-only selected; issue trackers were not queried.');
   } else if (mode === 'beads') {
@@ -91,7 +97,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
     if (!slug) {
       throw new Error(`Origin remote is not a GitHub repository (--tracker github): ${head.repoUrl ?? 'none'}`);
     }
-    const gh = await collectGitHub(head.repoUrl, screener);
+    const gh = await collectGitHub(head.repoUrl, screener, { repoPath });
     if (!gh) {
       throw new Error(`Unable to read GitHub issues/PRs for ${slug}`);
     }
@@ -111,7 +117,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
       }
     } else if (parseGitHubSlug(head.repoUrl)) {
       try {
-        const gh = await collectGitHub(head.repoUrl, screener);
+        const gh = await collectGitHub(head.repoUrl, screener, { repoPath });
         collected = gh ?? emptyTrackerResult('unreadable', 'GitHub remote detected, but gh returned no issue data.');
       } catch (err) {
         process.stderr.write(`warning: GitHub tracker unreadable (${sanitizeDiagnostic(err, screener)}); falling back to git-only.\n`);
@@ -178,16 +184,15 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
   let priorUnfinishedCount: number | undefined;
   if (options.sinceSnapshot) {
     const prior = options.sinceSnapshot;
-    const sameIdentity = prior.project.id
-      ? prior.project.id === projectId
-      : prior.project.repoUrl || git.repoUrl
-        ? Boolean(prior.project.repoUrl && git.repoUrl && prior.project.repoUrl === git.repoUrl)
-        : prior.project.name === name;
+    const sameIdentity = sameProjectIdentity(prior.project, {
+      id: projectId,
+      repoUrl: git.repoUrl,
+      tracker: collected.tracker,
+    });
     const chronological = Date.parse(prior.at) <= Date.parse(at);
     const comparable =
       sameIdentity &&
       chronological &&
-      prior.project.tracker === collected.tracker &&
       !isTrackerUnavailable(prior.coverage.trackerStatus) &&
       !trackerUnavailable &&
       prior.coverage.populationComplete &&

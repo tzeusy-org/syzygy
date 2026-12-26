@@ -8,7 +8,7 @@ import {
   type WorkEvent,
   type WorkItem,
 } from '../core/types.js';
-import { resolveTrustedExecutable } from './paths.js';
+import { resolveTrustedExecutable, sanitizedTrustedPath } from './paths.js';
 import type { Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
@@ -300,13 +300,14 @@ export function normalizeGitHubItems(
   };
 }
 
-async function runGhJson(args: string[]): Promise<unknown> {
-  const ghBin = resolveTrustedExecutable('gh');
+async function runGhJson(args: string[], repoPath: string): Promise<unknown> {
+  // SEC-3: resolve `gh` from trusted absolute PATH outside target repo and supply sanitized PATH (R4-02 / Neon #2 / Claude #1).
+  const ghBin = resolveTrustedExecutable('gh', repoPath);
   const { stdout } = await execFileAsync(ghBin, args, {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
     timeout: 60_000,
-    env: { ...process.env, GH_PROMPT_DISABLED: '1' },
+    env: { ...process.env, PATH: sanitizedTrustedPath(repoPath), GH_PROMPT_DISABLED: '1' },
   });
   return JSON.parse(stdout);
 }
@@ -314,9 +315,9 @@ async function runGhJson(args: string[]): Promise<unknown> {
 export async function collectGitHub(
   repoUrl: string | undefined,
   screener: Screener,
-  options?: { fixture?: GitHubFixture; maxIssues?: number; maxPrs?: number },
+  options: { repoPath: string; fixture?: GitHubFixture; maxIssues?: number; maxPrs?: number },
 ): Promise<GitHubCollectionResult | null> {
-  if (options?.fixture) {
+  if (options.fixture) {
     return normalizeGitHubItems(options.fixture.issues, options.fixture.prs ?? [], screener, {
       tracker: 'fixture',
       repoUrl,
@@ -330,25 +331,34 @@ export async function collectGitHub(
   if (!slug) return null;
 
   const [owner, name] = slug.split('/') as [string, string];
-  const maxIssues = options?.maxIssues ?? 5000;
-  const maxPrs = options?.maxPrs ?? 1000;
+  const maxIssues = options.maxIssues ?? 5000;
+  const maxPrs = options.maxPrs ?? 1000;
   const [rawIssues, rawPrs, countResult] = await Promise.all([
-    runGhJson([
-      'issue', 'list', '--repo', slug, '--state', 'all', '--limit', String(maxIssues),
-      '--json', 'number,title,state,labels,assignees,author,body,createdAt,updatedAt,closedAt',
-    ]),
-    runGhJson([
-      'pr', 'list', '--repo', slug, '--state', 'all', '--limit', String(maxPrs),
-      '--json', 'number,title,state,isDraft,labels,assignees,author,body,createdAt,updatedAt,closedAt,mergedAt',
-    ]),
+    runGhJson(
+      [
+        'issue', 'list', '--repo', slug, '--state', 'all', '--limit', String(maxIssues),
+        '--json', 'number,title,state,labels,assignees,author,body,createdAt,updatedAt,closedAt',
+      ],
+      options.repoPath,
+    ),
+    runGhJson(
+      [
+        'pr', 'list', '--repo', slug, '--state', 'all', '--limit', String(maxPrs),
+        '--json', 'number,title,state,isDraft,labels,assignees,author,body,createdAt,updatedAt,closedAt,mergedAt',
+      ],
+      options.repoPath,
+    ),
     (async (): Promise<{ issues: number | null; prs: number | null }> => {
       try {
-        const res = await runGhJson([
-          'api', 'graphql',
-          '-f', 'query=query($o:String!,$n:String!){repository(owner:$o,name:$n){issues{totalCount} pullRequests{totalCount}}}',
-          '-f', `o=${owner}`,
-          '-f', `n=${name}`,
-        ]);
+        const res = await runGhJson(
+          [
+            'api', 'graphql',
+            '-f', 'query=query($o:String!,$n:String!){repository(owner:$o,name:$n){issues{totalCount} pullRequests{totalCount}}}',
+            '-f', `o=${owner}`,
+            '-f', `n=${name}`,
+          ],
+          options.repoPath,
+        );
         const repoObj = (res as { data?: { repository?: { issues?: { totalCount?: unknown }; pullRequests?: { totalCount?: unknown } } } })?.data?.repository;
         const ic = repoObj?.issues?.totalCount;
         const pc = repoObj?.pullRequests?.totalCount;

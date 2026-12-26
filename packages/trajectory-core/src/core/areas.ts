@@ -1,7 +1,7 @@
 import { compareText, type AreaRule, type WorkDetail, type WorkItem } from './types.js';
 
 const MAX_AUTO_AREAS = 8;
-const MAX_OVERLAY_PATTERN_LEN = 160;
+const MAX_OVERLAY_PATTERN_LEN = 120;
 const FALLBACK_AREA = 'Other work';
 
 /** Shorten an epic title into a readable 2–4 word workstream label without mutating source titles. */
@@ -28,10 +28,18 @@ function titleCaseLabel(label: string): string {
     .replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
 }
 
-/** Reject unsafe regex patterns (excess length or nested quantifiers) before compilation. */
-function compileBoundedRegex(pattern: string): RegExp | null {
-  if (!pattern || pattern.length > MAX_OVERLAY_PATTERN_LEN) return null;
-  if (/([+*]|\{\d+,\d*\})\s*\)\s*([+*?]|\{\d+)/.test(pattern)) return null;
+/**
+ * Shared constrained regex compiler for overlay area rules and capability patterns (R4-13):
+ * rejects excess length, nested quantifiers, repeated alternation groups, lookarounds, and backreferences.
+ */
+export function compileSafePattern(pattern: string): RegExp | null {
+  if (typeof pattern !== 'string' || !pattern || pattern.length > MAX_OVERLAY_PATTERN_LEN) return null;
+  if (/\\[1-9]/.test(pattern)) return null; // no backreferences
+  if (/\(\?[=!<]/.test(pattern)) return null; // no lookarounds
+  if (/([+*]|\{\d+,\d*\})\s*\)\s*([+*?]|\{\d+)/.test(pattern)) return null; // no nested quantifiers
+  if (/\([^)]*\|[^)]*\)\s*([+*?]|\{\d+)/.test(pattern)) return null; // no quantified alternation groups
+  const quantifiers = pattern.match(/(?<!\\)(?:[+*?]|\{\d+(?:,\d*)?\})/g);
+  if (quantifiers && quantifiers.length > 6) return null;
   try {
     return new RegExp(pattern, 'i');
   } catch {
@@ -59,7 +67,7 @@ export function assignAreas(
       idx,
       epics: new Set(rule.epics ?? []),
       labels: new Set((rule.labels ?? []).map((l) => l.toLowerCase())),
-      regex: rule.pattern ? compileBoundedRegex(rule.pattern) : null,
+      regex: rule.pattern ? compileSafePattern(rule.pattern) : null,
     }));
 
     for (const item of items) {
@@ -101,44 +109,44 @@ export function assignAreas(
     const path: string[] = [];
     const seenAt = new Map<string, number>();
     let cur: string | undefined = id;
-    let highestEpic: string | null = null;
-    while (cur && !seenAt.has(cur)) {
+    // Stop immediately on either a cycle OR an already-cached ancestor (strict O(V) total work, R4-12).
+    while (cur && !seenAt.has(cur) && !epicCache.has(cur)) {
       seenAt.set(cur, path.length);
       path.push(cur);
       const node = byId.get(cur);
       if (!node) break;
-      if (node.kind === 'epic') highestEpic = node.id;
       cur = node.parent;
     }
-    // If the parent walk hit a cycle, pick a deterministic canonical epic inside the cycle component (R3-25).
+
+    let resolveEnd = path.length - 1;
+    let topSoFar: string | null = null;
+
     if (cur && seenAt.has(cur)) {
+      // Parent walk hit a cycle: choose deterministic canonical epic strictly INSIDE the cycle (or null if none, R4-12 / Neon #3).
       const cycleStart = seenAt.get(cur)!;
       const cycleEpics = path
         .slice(cycleStart)
         .filter((nodeId) => byId.get(nodeId)?.kind === 'epic')
         .sort(compareText);
-      const chosen = cycleEpics[0] ?? highestEpic;
+      const chosen = cycleEpics[0] ?? null;
       for (const nodeId of path.slice(cycleStart)) {
         epicCache.set(nodeId, chosen);
       }
-      // Prefix nodes outside the cycle take the cycle's epic if one exists, else the highest epic seen before the cycle.
-      if (cycleEpics.length > 0) {
+      if (chosen !== null) {
         for (let i = 0; i < cycleStart; i++) {
           epicCache.set(path[i]!, chosen);
         }
         return chosen;
       }
+      resolveEnd = cycleStart - 1;
+    } else if (cur && epicCache.has(cur)) {
+      topSoFar = epicCache.get(cur)!;
     }
-    // Acyclic resolution: walk from root back toward `id` so every ancestor gets its exact top-most epic order-independently.
-    let topSoFar: string | null = null;
-    for (let i = path.length - 1; i >= 0; i--) {
+
+    // Resolve prefix from closest-to-root down toward `id` so every node gets its exact top-most epic order-independently.
+    for (let i = resolveEnd; i >= 0; i--) {
       const nodeId = path[i]!;
       const node = byId.get(nodeId);
-      if (epicCache.has(nodeId)) {
-        const cached = epicCache.get(nodeId)!;
-        if (cached !== null) topSoFar = cached;
-        continue;
-      }
       if (topSoFar === null && node?.kind === 'epic') {
         topSoFar = nodeId;
       }

@@ -11,7 +11,7 @@ import {
   type WorkEvent,
   type WorkItem,
 } from '../core/types.js';
-import { resolveTrustedExecutable } from './paths.js';
+import { resolveTrustedExecutable, sanitizedTrustedPath } from './paths.js';
 import type { Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
@@ -104,13 +104,14 @@ async function runBd(
   timeoutMs = 35_000,
   maxBuffer = 128 * 1024 * 1024,
 ): Promise<{ parsed: unknown; byteLength: number }> {
-  // Resolve bd binary from trusted absolute PATH entries outside target repo (SEC-3, R3-07).
+  // Resolve bd binary from trusted absolute PATH entries outside target repo and pass sanitized PATH (SEC-3, R4-02).
   const bdBin = resolveTrustedExecutable('bd', repoPath);
   const { stdout } = await execFileAsync(bdBin, ['--readonly', '--sandbox', '--json', ...args], {
     cwd: repoPath,
     encoding: 'utf8',
     maxBuffer,
     timeout: timeoutMs,
+    env: { ...process.env, PATH: sanitizedTrustedPath(repoPath) },
   });
   return { parsed: JSON.parse(stdout), byteLength: Buffer.byteLength(stdout, 'utf8') };
 }
@@ -123,10 +124,11 @@ function depTarget(dep: RawBeadsDependency): string | undefined {
   return dep.depends_on_id ?? dep.id;
 }
 
-/** Sort raw Beads history/comment rows chronologically before keeping the newest N entries (Neon Note #2). */
+/** Sort raw Beads history/comment rows chronologically before keeping the newest N entries (R4-11). */
 function keepNewestRows(
   rows: unknown[],
   cap: number,
+  kind: 'comment' | 'event',
 ): { kept: Array<Record<string, unknown>>; capped: boolean; malformed: number } {
   const valid: Array<Record<string, unknown>> = [];
   let malformed = 0;
@@ -135,7 +137,23 @@ function keepNewestRows(
       malformed++;
       continue;
     }
-    valid.push(r as Record<string, unknown>);
+    const rec = r as Record<string, unknown>;
+    const hasTime = Boolean(toIso(rec['created_at']));
+    // Reject structurally empty `{}` records instead of manufacturing undated activity (R4-11).
+    if (kind === 'event') {
+      const hasType = typeof rec['event_type'] === 'string' && rec['event_type'].trim().length > 0;
+      if (!hasType && !hasTime) {
+        malformed++;
+        continue;
+      }
+    } else {
+      const hasText = typeof rec['text'] === 'string' && rec['text'].trim().length > 0;
+      if (!hasText && !hasTime) {
+        malformed++;
+        continue;
+      }
+    }
+    valid.push(rec);
   }
   valid.sort((a, b) => {
     const ta = toIso(a['created_at']) ?? '';
@@ -251,6 +269,13 @@ export function normalizeBeadsIssues(
         malformedDepCount++;
         continue;
       }
+      const dtype = depType(d);
+      const dtarget = depTarget(d);
+      // Structurally empty blocking/parent dependency missing its target must be flagged as malformed (R4-11).
+      if ((dtype === 'blocks' || dtype === 'parent-child') && (typeof dtarget !== 'string' || !dtarget.trim())) {
+        malformedDepCount++;
+        continue;
+      }
       validDeps.push(d);
     }
 
@@ -302,7 +327,7 @@ export function normalizeBeadsIssues(
     });
 
     const rawComments = commentsMap.get(raw.id) ?? [];
-    const keptComments = keepNewestRows(rawComments, MAX_HISTORY_ENTRIES_PER_ITEM);
+    const keptComments = keepNewestRows(rawComments, MAX_HISTORY_ENTRIES_PER_ITEM, 'comment');
     malformedNestedHistoryCount += keptComments.malformed;
     if (keptComments.capped) historyCappedCount++;
     const comments: WorkComment[] = [];
@@ -319,7 +344,7 @@ export function normalizeBeadsIssues(
     }
 
     const rawEvents = eventsMap.get(raw.id) ?? [];
-    const keptEvents = keepNewestRows(rawEvents, MAX_HISTORY_ENTRIES_PER_ITEM);
+    const keptEvents = keepNewestRows(rawEvents, MAX_HISTORY_ENTRIES_PER_ITEM, 'event');
     malformedNestedHistoryCount += keptEvents.malformed;
     if (keptEvents.capped) historyCappedCount++;
     const events: WorkEvent[] = [];
@@ -486,7 +511,13 @@ export async function collectBeads(
           let badReady = 0;
           const nextReady = new Set<string>();
           for (const r of rawReady) {
-            if (!r || typeof r !== 'object' || Array.isArray(r) || typeof (r as { id?: unknown }).id !== 'string') {
+            if (
+              !r ||
+              typeof r !== 'object' ||
+              Array.isArray(r) ||
+              typeof (r as { id?: unknown }).id !== 'string' ||
+              !(r as { id: string }).id.trim()
+            ) {
               badReady++;
               continue;
             }
@@ -539,18 +570,20 @@ export async function collectBeads(
   } else if (preAdmitted.admitted.length > maxHistoryItems) {
     historySkippedReason = 'item-limit';
   } else {
-    const safeIssues = preAdmitted.admitted;
+    const safeIssues = [...preAdmitted.admitted].sort((a, b) => compareText(a.id, b.id));
     const deadline = Date.now() + maxHistoryMs;
     let cursor = 0;
     let historyErrors = 0;
     let historyCapped = false;
     let budgetExceeded = false;
     let bytesBudgetExceeded = false;
-    let aggregateBytes = 0;
+    let rawBytesSoFar = 0;
+    const stagedComments = new Map<string, { rows: Array<Record<string, unknown>>; bytes: number }>();
+    const stagedEvents = new Map<string, { rows: Array<Record<string, unknown>>; bytes: number }>();
 
     const worker = async (): Promise<void> => {
       while (cursor < safeIssues.length) {
-        if (aggregateBytes >= MAX_HISTORY_BYTES) {
+        if (rawBytesSoFar >= MAX_HISTORY_BYTES) {
           bytesBudgetExceeded = true;
           return;
         }
@@ -568,12 +601,12 @@ export async function collectBeads(
               Math.min(10_000, remComment),
               4 * 1024 * 1024,
             );
-            aggregateBytes += byteLength;
+            rawBytesSoFar += byteLength;
             if (Array.isArray(c)) {
-              const { kept, capped, malformed } = keepNewestRows(c, MAX_HISTORY_ENTRIES_PER_ITEM);
+              const { kept, capped, malformed } = keepNewestRows(c, MAX_HISTORY_ENTRIES_PER_ITEM, 'comment');
               if (capped) historyCapped = true;
               if (malformed > 0) historyErrors += malformed;
-              commentsById.set(issue.id, kept);
+              stagedComments.set(issue.id, { rows: kept, bytes: byteLength });
             } else {
               historyErrors++;
             }
@@ -581,7 +614,7 @@ export async function collectBeads(
             historyErrors++;
           }
         }
-        if (aggregateBytes >= MAX_HISTORY_BYTES) {
+        if (rawBytesSoFar >= MAX_HISTORY_BYTES) {
           bytesBudgetExceeded = true;
           return;
         }
@@ -597,12 +630,12 @@ export async function collectBeads(
             Math.min(10_000, remHistory),
             4 * 1024 * 1024,
           );
-          aggregateBytes += byteLength;
+          rawBytesSoFar += byteLength;
           if (Array.isArray(h)) {
-            const { kept, capped, malformed } = keepNewestRows(h, MAX_HISTORY_ENTRIES_PER_ITEM);
+            const { kept, capped, malformed } = keepNewestRows(h, MAX_HISTORY_ENTRIES_PER_ITEM, 'event');
             if (capped) historyCapped = true;
             if (malformed > 0) historyErrors += malformed;
-            eventsById.set(issue.id, kept);
+            stagedEvents.set(issue.id, { rows: kept, bytes: byteLength });
           } else {
             historyErrors++;
           }
@@ -612,6 +645,22 @@ export async function collectBeads(
       }
     };
     await Promise.all(Array.from({ length: Math.min(concurrency, safeIssues.length) }, () => worker()));
+
+    // Deterministic hard byte-budget admission in sorted issue-ID order (never exceeds MAX_HISTORY_BYTES, even on last item, R4-10).
+    let admittedBytes = 0;
+    for (const issue of safeIssues) {
+      const cEntry = stagedComments.get(issue.id);
+      const eEntry = stagedEvents.get(issue.id);
+      const itemBytes = (cEntry?.bytes ?? 0) + (eEntry?.bytes ?? 0);
+      if (itemBytes === 0) continue;
+      if (admittedBytes + itemBytes > MAX_HISTORY_BYTES) {
+        bytesBudgetExceeded = true;
+        break;
+      }
+      admittedBytes += itemBytes;
+      if (cEntry) commentsById.set(issue.id, cEntry.rows);
+      if (eEntry) eventsById.set(issue.id, eEntry.rows);
+    }
 
     if (historyErrors > 0 || budgetExceeded || bytesBudgetExceeded || historyCapped) {
       historyCollected = false;

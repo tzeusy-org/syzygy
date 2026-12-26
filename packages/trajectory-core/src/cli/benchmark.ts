@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import { gzipSync } from 'node:zlib';
 import { assignAreas } from '../core/areas.js';
-import { buildDependencyIndex } from '../core/graph.js';
+import { buildDependencyIndex, isBlocked } from '../core/graph.js';
 import { renderTrajectoryHtml } from '../core/render.js';
 import { toSiteContract } from '../core/site-contract.js';
 import { compareText, TRAJECTORY_SCHEMA, type SourceStatus, type TrajectorySnapshot, type WorkDetail, type WorkItem } from '../core/types.js';
@@ -283,11 +283,11 @@ function measureSnapshot(
   const withoutData = html.replace(/<script id="trajectory-data"[\s\S]*?<\/script>/i, '');
   const hasExternalAsset = /(?:src|href)=["'](?:https?:)?\/\/|url\(["']?(?:https?:)?\/\//i.test(withoutData);
 
-  // Disclose collection status honestly: unreadable tracker never counts as collectionOk (R3-28).
+  // Disclose collection status honestly matching BENCHMARK.md: tracker runs require read + complete population (R4-22).
   const collectionOk =
     requestedTracker === 'git-only'
       ? snapshot.coverage.gitStatus === 'read' || snapshot.coverage.gitStatus === 'partial'
-      : snapshot.coverage.trackerStatus !== 'unreadable' && snapshot.coverage.trackerStatus !== 'withheld';
+      : snapshot.coverage.trackerStatus === 'read' && snapshot.coverage.populationComplete;
 
   return {
     label,
@@ -298,7 +298,7 @@ function measureSnapshot(
     populationComplete: snapshot.coverage.populationComplete,
     items: snapshot.items.length,
     liveItems: index.live.length,
-    blockedItems: index.live.filter((t) => t.status === 'blocked').length,
+    blockedItems: index.live.filter((t) => isBlocked(t, index)).length,
     unlinkedBlocked: index.unlinkedBlocked.length,
     cycles: index.cycleCount,
     commitsScanned: snapshot.coverage.totalCommitsScanned,

@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import type { TrajectoryProject } from '../core/types.js';
 import { createScreener } from './screen.js';
+export { sanitizeRepoUrl } from './url.js';
 
 const MAX_SYMLINK_HOPS = 32;
 
@@ -28,6 +30,25 @@ export function computeProjectId(opts: {
       ? `local\0${resolveRealPath(opts.repoPath)}\0${opts.tracker}`
       : `name\0${opts.name ?? 'unknown'}\0${opts.tracker}`;
   return createHash('sha256').update(seed).digest('hex');
+}
+
+/**
+ * Single authoritative project comparability rule shared by explicit `--since` and automatic prior discovery (R4-08):
+ * - Known origins must match exactly (rejects conflicting or one-sided origins even if project.id was tampered).
+ * - If both sides carry `project.id`, they must match.
+ * - Legacy snapshots lacking `project.id` are comparable ONLY when both carry the same non-empty `repoUrl`
+ *   (never guesses comparability by display name alone across remote-less local repos).
+ */
+export function sameProjectIdentity(
+  prior: Pick<TrajectoryProject, 'id' | 'repoUrl' | 'tracker'>,
+  current: Pick<TrajectoryProject, 'id' | 'repoUrl' | 'tracker'>,
+): boolean {
+  if (prior.tracker !== current.tracker) return false;
+  if ((prior.repoUrl ?? '') !== (current.repoUrl ?? '')) return false;
+  if (prior.id && current.id) {
+    return prior.id === current.id;
+  }
+  return Boolean(prior.repoUrl && current.repoUrl && prior.repoUrl === current.repoUrl);
 }
 
 /**
@@ -153,11 +174,13 @@ function isInsideRoot(candidate: string, forbiddenRoot: string): boolean {
  * Unified SEC-4 containment guard used across ALL output commands:
  * refuses writing inside ANY enclosing Git checkout (worktree, submodule superproject, bare repo, or sibling checkout)
  * as well as inside an explicit target directory (even if not a Git repo).
+ * Returns the single authoritative canonical destination path so callers write ONLY to the exact checked path (R4-03).
  */
-export function assertOutsideAnyGitRepo(outPath: string, explicitRepo?: string): void {
+export function assertOutsideAnyGitRepo(outPath: string, explicitRepo?: string): string {
+  const rawAbs = isAbsolute(outPath) ? outPath : `${process.cwd()}${sep}${outPath}`;
   const resolvedDest = resolvePathFailClosed(outPath);
-  const rawParent = dirname(isAbsolute(outPath) ? outPath : `${process.cwd()}${sep}${outPath}`);
-  const resolvedParent = resolvePathFailClosed(rawParent);
+  const resolvedParent = resolvePathFailClosed(dirname(rawAbs));
+  const lexicalDest = resolve(outPath);
 
   if (explicitRepo) {
     const forbidden = new Set<string>();
@@ -166,37 +189,79 @@ export function assertOutsideAnyGitRepo(outPath: string, explicitRepo?: string):
     const repoGit = findEnclosingGitRoot(realRepo);
     if (repoGit) forbidden.add(repoGit);
     for (const root of forbidden) {
-      if (isInsideRoot(resolvedDest, root) || isInsideRoot(resolvedParent, root)) {
+      if (isInsideRoot(resolvedDest, root) || isInsideRoot(resolvedParent, root) || isInsideRoot(lexicalDest, root)) {
         throw new Error(`Refusing to write output inside target repository (SEC-4): ${outPath} intersects ${root}`);
       }
     }
   }
 
-  const enclosing = findEnclosingGitRoot(resolvedDest) ?? findEnclosingGitRoot(resolvedParent);
+  const enclosing =
+    findEnclosingGitRoot(resolvedDest) ??
+    findEnclosingGitRoot(resolvedParent) ??
+    findEnclosingGitRoot(lexicalDest);
   if (enclosing) {
     throw new Error(`Refusing to write output inside Git checkout (SEC-4): ${outPath} intersects ${enclosing}`);
   }
+  return resolvedDest;
+}
+
+function forbiddenRootsFor(forbiddenRepoPath: string): Set<string> {
+  const forbidden = new Set<string>();
+  const realRepo = resolvePathFailClosed(forbiddenRepoPath);
+  forbidden.add(realRepo);
+  const enc = findEnclosingGitRoot(realRepo);
+  if (enc) forbidden.add(enc);
+  return forbidden;
+}
+
+function isPathInsideAny(candidate: string, roots: ReadonlySet<string>): boolean {
+  for (const root of roots) {
+    if (isInsideRoot(candidate, root)) return true;
+  }
+  return false;
+}
+
+/**
+ * Build a sanitized child `PATH` containing ONLY absolute directories outside the observed repository (SEC-3, R4-02).
+ */
+export function sanitizedTrustedPath(
+  forbiddenRepoPath: string,
+  pathEnv: string | undefined = process.env['PATH'],
+): string {
+  const forbidden = forbiddenRootsFor(forbiddenRepoPath);
+  const safeDirs: string[] = [];
+  for (const rawDir of (pathEnv ?? '').split(delimiter)) {
+    const dir = rawDir.trim();
+    if (!dir || !isAbsolute(dir)) continue;
+    let resolvedDir: string;
+    try {
+      resolvedDir = resolvePathFailClosed(dir);
+    } catch {
+      continue;
+    }
+    if (isPathInsideAny(dir, forbidden) || isPathInsideAny(resolvedDir, forbidden)) continue;
+    safeDirs.push(dir);
+  }
+  return safeDirs.join(delimiter);
 }
 
 /**
  * SEC-3 trusted executable resolver: searches ONLY absolute `PATH` directories (ignoring empty/relative entries)
- * and rejects any binary residing inside the observed repository or its enclosing Git root.
+ * and rejects any binary (or symlink target) residing inside the observed repository or its enclosing Git root.
+ * Returns the original trusted PATH entry (preserving `argv[0]` for symlink-dispatched launchers like snap/mise, R4).
  */
 export function resolveTrustedExecutable(
   name: string,
-  forbiddenRepoPath?: string,
+  forbiddenRepoPath: string,
   pathEnv: string | undefined = process.env['PATH'],
 ): string {
   if (!name || name.includes(sep) || name.includes('/')) {
     throw new Error(`SEC-3 fail-closed: executable name must be a bare command name (${name})`);
   }
-  const forbidden = new Set<string>();
-  if (forbiddenRepoPath) {
-    const realRepo = resolvePathFailClosed(forbiddenRepoPath);
-    forbidden.add(realRepo);
-    const enc = findEnclosingGitRoot(realRepo);
-    if (enc) forbidden.add(enc);
+  if (!forbiddenRepoPath || typeof forbiddenRepoPath !== 'string') {
+    throw new Error('SEC-3 fail-closed: forbiddenRepoPath is required for executable resolution');
   }
+  const forbidden = forbiddenRootsFor(forbiddenRepoPath);
 
   const dirs = (pathEnv ?? '').split(delimiter);
   for (const rawDir of dirs) {
@@ -204,67 +269,27 @@ export function resolveTrustedExecutable(
     // Ignore empty or relative PATH components (prevents executing binaries from target cwd).
     if (!dir || !isAbsolute(dir)) continue;
     const candidate = join(dir, name);
-    let resolved: string;
+    let resolvedDir: string;
+    let resolvedTarget: string;
     try {
-      resolved = resolvePathFailClosed(candidate);
-      const st = statSync(resolved);
+      resolvedDir = resolvePathFailClosed(dir);
+      resolvedTarget = resolvePathFailClosed(candidate);
+      const st = statSync(resolvedTarget);
       if (!st.isFile() || (st.mode & 0o111) === 0) continue;
     } catch {
       continue;
     }
-    let insideForbidden = false;
-    for (const root of forbidden) {
-      if (isInsideRoot(resolved, root)) {
-        insideForbidden = true;
-        break;
-      }
+    if (
+      isPathInsideAny(candidate, forbidden) ||
+      isPathInsideAny(resolvedDir, forbidden) ||
+      isPathInsideAny(resolvedTarget, forbidden)
+    ) {
+      continue;
     }
-    if (insideForbidden) continue;
-    return resolved;
+    return candidate;
   }
 
   const err = new Error(`Executable "${name}" not found on trusted absolute PATH`) as NodeJS.ErrnoException;
   err.code = 'ENOENT';
   throw err;
-}
-
-/**
- * Strip credentials/tokens/queries/fragments/trailing slashes from a remote Git URL before embedding it in HTML or JSON.
- * Supports https://, http://, ssh://[user@]host/path, and SCP git@host:path (all normalized through URL).
- */
-export function sanitizeRepoUrl(rawUrl: string): string | undefined {
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return undefined;
-
-  let candidate = trimmed;
-  const scpMatch = /^git@([A-Za-z0-9.-]+):([^/].*)$/i.exec(trimmed);
-  if (scpMatch) {
-    const host = scpMatch[1]!;
-    const pathPart = scpMatch[2]!;
-    if (pathPart.includes('@') || pathPart.includes('?') || pathPart.includes('#')) return undefined;
-    candidate = `https://${host}/${pathPart}`;
-  } else if (/^ssh:\/\//i.test(trimmed)) {
-    try {
-      const sshParsed = new URL(trimmed);
-      if (!sshParsed.hostname || !/^[A-Za-z0-9.-]+$/.test(sshParsed.hostname)) return undefined;
-      candidate = `https://${sshParsed.hostname}${sshParsed.pathname}`;
-    } catch {
-      return undefined;
-    }
-  }
-
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined;
-    if (!parsed.hostname || !/^[A-Za-z0-9.-]+$/.test(parsed.hostname)) return undefined;
-    parsed.username = '';
-    parsed.password = '';
-    parsed.search = '';
-    parsed.hash = '';
-    const cleanPath = parsed.pathname.replace(/\/+$/, '').replace(/\.git$/i, '').replace(/\/+$/, '');
-    if (!cleanPath || cleanPath === '/') return undefined;
-    return `${parsed.origin}${cleanPath}`;
-  } catch {
-    return undefined;
-  }
 }

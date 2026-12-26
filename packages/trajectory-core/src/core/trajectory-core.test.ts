@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assignAreas,
   buildDependencyIndex,
+  compileSafePattern,
   computeWindowSummary,
   defaultEffortHoursFor,
   deriveDayAxis,
@@ -253,6 +254,37 @@ describe('@syzygy/trajectory-core pure core', () => {
       expect(r['cyc-leaf']).toBe('Alpha Cycle Epic');
     }
 
+    // Non-epic parent cycle with an outside epic whose parent enters the cycle (Neon #3 / R4-12):
+    // cycle nodes n1/n2 must NEVER inherit the outside epic regardless of enumeration order!
+    const makeNonEpicCycle = (): { items: WorkItem[]; details: Record<string, WorkDetail> } => {
+      const base: WorkItem[] = [
+        { id: 'n1', uri: 'u:n1', name: 'Cycle Task 1', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: true, parent: 'n2', requires: [], area: 0, refs: [] },
+        { id: 'n2', uri: 'u:n2', name: 'Cycle Task 2', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: true, parent: 'n1', requires: [], area: 0, refs: [] },
+        { id: 'e1', uri: 'u:e1', name: 'Outside Epic', kind: 'epic', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, parent: 'n1', requires: [], area: 0, refs: [] },
+        { id: 'ch', uri: 'u:ch', name: 'Outside Child', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: true, parent: 'e1', requires: [], area: 0, refs: [] },
+      ];
+      const det: Record<string, WorkDetail> = Object.fromEntries(base.map((i) => [i.id, { labels: [], comments: [], events: [] }]));
+      return { items: base, details: det };
+    };
+    for (const order of [[0, 1, 2, 3], [2, 3, 0, 1], [3, 2, 1, 0], [1, 2, 0, 3]]) {
+      const { items, details } = makeNonEpicCycle();
+      const ordered = order.map((idx) => items[idx]!);
+      const res = assignAreas(ordered, details);
+      const map = Object.fromEntries(ordered.map((i) => [i.id, res.areas[i.area]]));
+      expect(map['n1']).toBe('Other work');
+      expect(map['n2']).toBe('Other work');
+      expect(map['e1']).toBe('Outside Epic');
+      expect(map['ch']).toBe('Outside Epic');
+    }
+
+    // Shared constrained pattern compiler rejects lookarounds, backreferences, quantified alternations, nested quantifiers, and long patterns (R4-13).
+    expect(compileSafePattern('C[0-9]+')).not.toBeNull();
+    expect(compileSafePattern('(a+)+$')).toBeNull();
+    expect(compileSafePattern('(a|aa)+')).toBeNull();
+    expect(compileSafePattern('(?=foo)bar')).toBeNull();
+    expect(compileSafePattern('(a)\\1')).toBeNull();
+    expect(compileSafePattern('a'.repeat(121))).toBeNull();
+
     // Bounded overlay regex safety: catastrophic backtracking / oversized patterns never hang or throw.
     const custom = assignAreas(snap.items, snap.details, [
       { name: 'Auth', pattern: 'auth' },
@@ -404,10 +436,26 @@ describe('@syzygy/trajectory-core pure core', () => {
     ).toBe(win.unfinishedNow.length);
     expect(win.otherDelta).toBe(1);
 
-    // Undated items must not be counted in Created when viewing all work without a prior snapshot.
+    // Undated items must not be counted in Created, AND future timestamps past captureAt are excluded even without a prior snapshot (R4-18).
     const withUndated = makeFixture();
     withUndated.items[0]!.created = null;
-    expect(computeWindowSummary(withUndated.items).created).toHaveLength(withUndated.items.length - 1);
+    withUndated.items.push({
+      id: 'app-all-future',
+      uri: 'urn:app/all-future',
+      name: 'Future item without prior',
+      kind: 'task',
+      status: 'closed',
+      priority: 2,
+      created: '2026-12-12T00:00:00.000Z',
+      closed: '2026-12-13T00:00:00.000Z',
+      ready: false,
+      requires: [],
+      area: 0,
+      refs: [],
+    });
+    const allWin = computeWindowSummary(withUndated.items, undefined, undefined, withUndated.at);
+    expect(allWin.created).toHaveLength(withUndated.items.length - 2);
+    expect(allWin.closed.some((t) => t.id === 'app-all-future')).toBe(false);
 
     // Default effort rate map includes `pr: 2` only when PR records exist.
     expect(defaultEffortHoursFor(snap.items)['pr']).toBeUndefined();
@@ -490,11 +538,17 @@ describe('@syzygy/trajectory-core pure core', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (bad.project as any).repoUrl = 12345;
     bad.digest = 'not-a-sha256';
+    bad.previous = '2026-12-15T00:00:00.000Z'; // previous > at -> PREVIOUS_AFTER_CAPTURE
     bad.coverage.totalItems = 999;
     bad.coverage.trackerStatus = 'withheld';
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (bad.coverage as any).historyCollected = 'api_key=sk-history_leak';
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (bad.coverage as any).historySkippedReason = 'api_key=sk-reason_leak';
     const issues = validateSnapshot(bad);
     expect(issues.some((i) => i.code === 'SHA')).toBe(true);
     expect(issues.some((i) => i.code === 'PRIOR_HEAD')).toBe(true);
+    expect(issues.some((i) => i.code === 'PREVIOUS_AFTER_CAPTURE')).toBe(true);
     expect(issues.some((i) => i.code === 'PROJECT_ID')).toBe(true);
     expect(issues.some((i) => i.code === 'DANGLING_REQUIRES')).toBe(true);
     expect(issues.some((i) => i.code === 'SELF_REQUIRES')).toBe(true);
@@ -514,12 +568,21 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(issues.some((i) => i.code === 'COVERAGE_TOTAL_MISMATCH')).toBe(true);
     expect(issues.some((i) => i.code === 'COVERAGE_UNRESOLVED_MISMATCH')).toBe(true);
     expect(issues.some((i) => i.code === 'COVERAGE_CONTRADICTION')).toBe(true);
+    expect(issues.some((i) => i.code === 'COVERAGE_HISTORY')).toBe(true);
+    // Exact unresolvedRequiresCount reconciliation also rejects inflated aggregate > sum (R4-06).
+    const inflatedUnres = makeFixture();
+    const infAreas = assignAreas(inflatedUnres.items, inflatedUnres.details);
+    inflatedUnres.areas = infAreas.areas;
+    inflatedUnres.areaSource = infAreas.areaSource;
+    inflatedUnres.coverage.unresolvedRequiresCount = 3;
+    expect(validateSnapshot(inflatedUnres).some((i) => i.code === 'COVERAGE_UNRESOLVED_MISMATCH')).toBe(true);
     expect(validateSnapshot({} as TrajectorySnapshot).some((i) => i.code === 'SCHEMA')).toBe(true);
   });
 
   it('exports faithful site-contract v1 and renders syntax-valid XSS-safe offline HTML', () => {
-    // Embedded client JS must parse cleanly and retain intact /^https?:\/\//i regex + editorial goal + facet prefix.
+    // Embedded client JS must parse cleanly, never compile arbitrary overlay RegExps, and retain intact markers.
     expect(() => new Function(TRAJECTORY_CLIENT_JS)).not.toThrow();
+    expect(TRAJECTORY_CLIENT_JS).not.toContain('new RegExp');
     expect(TRAJECTORY_CLIENT_JS).toContain('/^https?:\\/\\//i');
     expect(TRAJECTORY_CLIENT_JS).toContain('betOutcomeHtml');
     expect(TRAJECTORY_CLIENT_JS).toContain('Stronger cell contrast indicates more records');
@@ -532,7 +595,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     snap.items.find((i) => i.id === 'app-t1')!.requires.push('app-d1'); // duplicate edge
     snap.items.find((i) => i.id === 'app-t1')!.titleWithheld = true;
     snap.items.find((i) => i.id === 'app-t1')!.name = 'Tampered title that must not leak';
-    snap.details['app-done']!.description = '# Heading to skip\n\nImplemented baseline framing cleanly.';
+    snap.details['app-done']!.description = '# Heading to skip\n\nImplemented baseline framing cleanly. Second sentence should stop.';
     const foreignIndex = buildDependencyIndex([]);
     const site = toSiteContract(snap, { closedWindowDays: 30, index: foreignIndex });
     expect(site.contract).toBe(1);
@@ -560,18 +623,27 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(site.disagreements).toEqual([]);
     expect(site.links.filter((l) => l.from === 'work:bd/app-t1' && l.to === 'work:bd/app-d1')).toHaveLength(1);
 
-    // Withheld commit subjects -> items with 0 matched commits report commitMentions: 'unknown' (never numeric 0) + headline inferred propagation.
+    // Withheld commit subjects -> items with 0 matched commits report commitMentions: 'unknown', headline inferred propagation, no duplicate gitReason sentence.
     const withheldCommitsSnap: TrajectorySnapshot = {
       ...snap,
       items: snap.items.map((i) => (i.id === 'app-d1' ? { ...i, statusInferred: true } : i)),
-      coverage: { ...snap.coverage, gitStatus: 'partial', withheldCommitSubjects: 2, unresolvedRequiresCount: 1 },
+      coverage: {
+        ...snap.coverage,
+        gitStatus: 'partial',
+        gitReason: '2 matching commit subject(s) withheld by SEC-5 screening.',
+        withheldCommitSubjects: 2,
+        unresolvedRequiresCount: 1,
+        dependenciesCollected: false,
+      },
     };
     const wcSite = toSiteContract(withheldCommitsSnap);
     expect(wcSite.entities.find((e) => e.id === 'work:bd/app-t3')?.facts.commitMentions).toBe('unknown');
     expect(wcSite.entities.find((e) => e.id === 'work:bd/app-done')?.facts.commitMentions).toBe(1);
     expect(wcSite.headline.label).toBe('inferred');
+    expect(wcSite.sources.find((s) => s.id === 'git')?.reason).toBe('2 matching commit subject(s) withheld by SEC-5 screening.');
     expect(wcSite.unknowns.some((u) => /withheld/i.test(u.question) && /commit/i.test(u.question) && /excluded fail-closed/i.test(u.reason))).toBe(true);
     expect(wcSite.unknowns.some((u) => /unresolved/i.test(u.question))).toBe(true);
+    expect(wcSite.unknowns.some((u) => /malformed and skipped/i.test(u.reason))).toBe(true);
 
     // Render with tampered titleWithheld epic + foreign index must canonicalize title BEFORE bet derivation (R3-04 / R3-24).
     const tamperedEpic = makeFixture();

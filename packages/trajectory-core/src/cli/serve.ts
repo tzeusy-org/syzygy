@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { FeedbackNote } from '../core/types.js';
 import { createScreener, type Screener } from './screen.js';
 
@@ -61,18 +61,6 @@ function tokensEqual(provided: unknown, expected: string): boolean {
     return false;
   }
   return timingSafeEqual(Buffer.from(provided, 'ascii'), Buffer.from(expected, 'ascii'));
-}
-
-function parseCookie(cookieHeader: string | undefined, name: string): string | undefined {
-  if (!cookieHeader) return undefined;
-  for (const part of cookieHeader.split(';')) {
-    const eq = part.indexOf('=');
-    if (eq < 0) continue;
-    if (part.slice(0, eq).trim() === name) {
-      return part.slice(eq + 1).trim();
-    }
-  }
-  return undefined;
 }
 
 /** Capture directory inode identity so long-lived writers fail closed if an alias changes beneath them (R3-06). */
@@ -150,9 +138,56 @@ function writeClaimFile(claimPath: string, content: string): void {
 }
 
 /**
+ * Stage multiple files to exclusive temporary siblings inside `dirPath`, verify `dirPath` inode identity
+ * before staging and again immediately before publication, then rename each staged file atomically (R4-05).
+ */
+export function publishFilesAtomically(
+  dirPath: string,
+  expectedIdentity: DirIdentity,
+  files: ReadonlyArray<{ name: string; content: string; mode?: number }>,
+): void {
+  assertDirIdentity(dirPath, expectedIdentity);
+  const staged: Array<{ tmp: string; dest: string }> = [];
+  try {
+    for (const f of files) {
+      const dest = join(dirPath, f.name);
+      const tmp = `${dest}.tmp.${process.pid}.${randomBytes(8).toString('hex')}`;
+      let fd: number | undefined;
+      try {
+        fd = openSync(tmp, 'wx', f.mode ?? 0o600);
+        staged.push({ tmp, dest });
+        writeFileSync(fd, f.content, 'utf8');
+        closeSync(fd);
+        fd = undefined;
+      } catch (err) {
+        if (fd !== undefined) {
+          try { closeSync(fd); } catch { /* ignore */ }
+        }
+        throw err;
+      }
+    }
+    assertDirIdentity(dirPath, expectedIdentity);
+    for (let i = 0; i < staged.length; i++) {
+      const entry = staged[i]!;
+      renameSync(entry.tmp, entry.dest);
+      entry.tmp = '';
+    }
+  } catch (err) {
+    for (const entry of staged) {
+      if (entry.tmp) {
+        try { unlinkSync(entry.tmp); } catch { /* ignore */ }
+      }
+    }
+    throw err;
+  }
+}
+
+/**
  * Acquire a single-writer lockfile atomically via linkSync from a pre-populated claim file:
  * - Zero 0-byte startup race window (lockfile appears atomically with `${pid}:${token}\n`).
- * - Serializes confirmed-dead-PID recovery under a PID-tagged `.evict` guard (recovering dead `.evict` owners too, R3-16 / Neon #4).
+ * - Serializes confirmed-dead-PID recovery under a single-owner `.evict` guard (never unlinked by third parties,
+ *   eliminating concurrent stale-recovery TOCTOU races; fails closed with explicit operator recovery instructions
+ *   if a prior recovery process died mid-eviction, R4-04).
  * - Never treats empty/malformed/unreadable locks as stale (fail-closed).
  * - Verifies exact `${pid}:${token}\n` ownership before unlinking on release.
  */
@@ -187,23 +222,16 @@ export function acquireDirLock(lockPath: string): () => void {
         throw new Error(`Another Trajectory server (PID ${ownerPid}) already owns ${lockPath}. Stop it or use a separate --out directory.`);
       }
 
-      // Confirmed dead owner: acquire PID-tagged `.evict` guard via linkSync (recoverable if prior evictor crashed!).
+      // Confirmed dead owner: serialize recovery exclusively via linkSync onto `.evict` (never unlinked by another recoverer).
       const evictPath = `${lockPath}.evict`;
       let ownsEvict = false;
-      const tryClaimEvict = (): boolean => {
+      try {
         try {
           linkSync(claimPath, evictPath);
           ownsEvict = true;
-          return true;
         } catch (e) {
           if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-          return false;
-        }
-      };
-
-      try {
-        if (!tryClaimEvict()) {
-          let evictRaw: string;
+          let evictRaw = '';
           try {
             evictRaw = readFileSync(evictPath, 'utf8');
           } catch {
@@ -211,19 +239,17 @@ export function acquireDirLock(lockPath: string): () => void {
           }
           const em = LOCK_CONTENT_RE.exec(evictRaw);
           if (!em) {
-            throw new Error(`Unrecognized lock recovery guard at ${evictPath}; refusing to overwrite.`);
+            throw new Error(
+              `Unrecognized lock recovery guard at ${evictPath}; verify no trajectory process is active on ${dirname(lockPath)} and remove ${evictPath} manually.`,
+            );
           }
           const evictPid = Number(em[1]);
           if (evictPid === process.pid || isProcessAlive(evictPid)) {
             throw new Error(`Concurrent lock recovery in progress at ${lockPath} (PID ${evictPid}).`);
           }
-          // Prior recovery process died mid-eviction: remove its dead `.evict` guard and retry once.
-          if (readFileSync(evictPath, 'utf8') === evictRaw) {
-            unlinkSync(evictPath);
-          }
-          if (!tryClaimEvict()) {
-            throw new Error(`Concurrent lock recovery in progress at ${lockPath}.`);
-          }
+          throw new Error(
+            `Stale lock recovery guard exists at ${evictPath} (owner PID ${evictPid} is not running); verify no trajectory process is active on ${dirname(lockPath)} and remove ${evictPath} to recover.`,
+          );
         }
 
         const recheck = readFileSync(lockPath, 'utf8');
@@ -318,15 +344,89 @@ export interface ServeOptions {
   projectId: string;
   host?: string;
   port?: number;
-  /** Optional explicit per-session auth token (48 lowercase hex chars; generated if omitted). */
+  /** Optional explicit per-session feedback API token (48 lowercase hex chars; generated if omitted). */
   token?: string;
+  /** Optional explicit per-session origin-scoped page bootstrap token (48 lowercase hex chars; independent from API token). */
+  pageToken?: string;
   /** Optional pre-acquired lock release handle (so CLI can acquire lock BEFORE writing output files). */
   releaseLock?: () => void;
+  /** Optional pre-verified directory identity carried from CLI publication into the server (R4-05). */
+  dirIdentity?: DirIdentity;
 }
+
+/**
+ * Static zero-data, zero-cookie origin-scoped bootstrap shell (SEC-1, R4-01):
+ * - Contains ZERO project names, items, tokens, or snapshot data.
+ * - Stores the terminal-printed page token ONLY in origin-scoped `sessionStorage` (isolated strictly by scheme+host+port;
+ *   never uses host-wide cookies so multiple loopback previews and unrelated localhost services never share credentials).
+ * - Immediately strips `#auth=` / `?token=` from the address bar via `history.replaceState` before fetching `/app`.
+ */
+const BOOTSTRAP_SHELL_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Trajectory · Local Preview</title>
+<style>body{font:15px/1.5 system-ui,-apple-system,sans-serif;max-width:600px;margin:48px auto;padding:0 20px;color:#182c30;background:#f6f7f4}h1{font-size:20px;margin:0 0 10px}p{color:#495d62;margin:0}@media(prefers-color-scheme:dark){body{background:#10181c;color:#e5eeec}p{color:#adbfbe}}</style>
+</head>
+<body>
+<main id="boot"><h1>Loading Trajectory preview…</h1><p>Authenticating origin-scoped local session.</p></main>
+<script>(function(){
+var KEY='trajectory_page_token';
+var HEX=/^[0-9a-f]{48}$/;
+var rawHash=location.hash||'';
+var tok=null;
+var cleanHash=rawHash;
+var hm=/^#auth=([0-9a-f]{48})(?:&(.*))?$/i.exec(rawHash);
+if(hm){
+  tok=hm[1].toLowerCase();
+  cleanHash=hm[2]?(hm[2].startsWith('#')?hm[2]:'#'+hm[2]):'';
+}
+var sp=new URLSearchParams(location.search);
+var qt=sp.get('token');
+if(!tok&&qt&&HEX.test(qt)){tok=qt;}
+if(hm||sp.has('token')){
+  sp.delete('token');
+  var qs=sp.toString();
+  try{history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+cleanHash);}catch(e){}
+}
+if(tok&&HEX.test(tok)){try{sessionStorage.setItem(KEY,tok);}catch(e){}}
+else{try{tok=sessionStorage.getItem(KEY);}catch(e){tok=null;}}
+function deny(msg){
+  var m=document.getElementById('boot');
+  if(!m)return;
+  m.innerHTML='<h1>401 Authentication required</h1><p></p>';
+  m.querySelector('p').textContent=msg;
+}
+if(!tok||!HEX.test(tok)){
+  deny('Open the tokenized loopback URL printed in your terminal to view this Trajectory preview.');
+  return;
+}
+fetch('/app',{method:'GET',cache:'no-store',credentials:'omit',headers:{'X-Trajectory':'page-v1','X-Trajectory-Token':tok}})
+  .then(function(r){
+    if(r.status===401||r.status===403){
+      try{sessionStorage.removeItem(KEY);}catch(e){}
+      deny('Session token invalid or expired. Open the latest tokenized loopback URL printed in your terminal.');
+      return null;
+    }
+    if(!r.ok){deny('Preview server returned status '+r.status+'.');return null;}
+    return r.text();
+  })
+  .then(function(html){
+    if(typeof html!=='string'||!html)return;
+    document.open();
+    document.write(html);
+    document.close();
+  })
+  .catch(function(){deny('Could not reach the local Trajectory preview server.');});
+})();</script>
+</body>
+</html>`;
 
 export async function startLocalServer(
   options: ServeOptions,
-): Promise<{ server: Server; url: string; authUrl: string; port: number; token: string }> {
+): Promise<{ server: Server; url: string; authUrl: string; port: number; token: string; pageToken: string }> {
   const host = (options.host ?? '127.0.0.1').trim();
   let releaseLock: (() => void) | undefined = options.releaseLock;
 
@@ -337,8 +437,12 @@ export async function startLocalServer(
       );
     }
     const sessionToken = options.token ?? generateSessionToken();
-    if (!TOKEN_HEX_RE.test(sessionToken)) {
+    const pageToken = options.pageToken ?? generateSessionToken();
+    if (!TOKEN_HEX_RE.test(sessionToken) || !TOKEN_HEX_RE.test(pageToken)) {
       throw new Error('Invalid session token format (expected 48 lowercase hex characters).');
+    }
+    if (sessionToken === pageToken) {
+      throw new Error('SEC-1 fail-closed: page bootstrap token and feedback API token must be distinct.');
     }
     if (!options.projectId || typeof options.projectId !== 'string') {
       throw new Error('ServeOptions.projectId is required.');
@@ -347,7 +451,8 @@ export async function startLocalServer(
     const urlHost = host.includes(':') ? `[${host}]` : host;
     const port = options.port ?? 0;
     mkdirSync(options.outDir, { recursive: true, mode: 0o700 });
-    const dirIdentity = captureDirIdentity(options.outDir);
+    const dirIdentity = options.dirIdentity ?? captureDirIdentity(options.outDir);
+    assertDirIdentity(options.outDir, dirIdentity);
     const lockFile = join(options.outDir, 'feedback-notes.lock');
     if (!releaseLock) {
       releaseLock = acquireDirLock(lockFile);
@@ -591,33 +696,18 @@ export async function startLocalServer(
           return;
         }
 
-        if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
-          // SEC-1 authenticated loopback page bootstrap: never serve project data or session token to unauthenticated callers (R3-02).
-          const queryTok = parsedUrl.searchParams.get('token');
-          const cookieTok = parseCookie(req.headers.cookie, 'trajectory_session');
-          const headerTok = req.headers['x-trajectory-token'];
-          const authedByQuery = tokensEqual(queryTok, sessionToken);
-          const authed = authedByQuery || tokensEqual(cookieTok, sessionToken) || tokensEqual(headerTok, sessionToken);
-          if (!authed) {
-            const denied = Buffer.from(
-              '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Authentication required</title></head><body><h1>401 Authentication required</h1><p>Open the tokenized loopback URL printed in your terminal to view this Trajectory preview.</p></body></html>',
-              'utf8',
-            );
-            res.writeHead(401, {
-              'Content-Type': 'text/html; charset=utf-8',
-              'Content-Length': denied.length,
-              'Cache-Control': 'no-store',
-              'X-Frame-Options': 'DENY',
-              'X-Content-Type-Options': 'nosniff',
-              'Referrer-Policy': 'no-referrer',
-              'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
-            });
-            res.end(denied);
+        if (req.method === 'GET' && pathname === '/app') {
+          // SEC-1 origin-isolated authenticated document endpoint: Host + Origin already checked above; requires custom header + pageToken (R4-01).
+          if (req.headers['x-trajectory'] !== 'page-v1') {
+            sendJson(403, { error: 'Missing required X-Trajectory header' });
             return;
           }
-
+          if (!tokensEqual(req.headers['x-trajectory-token'], pageToken)) {
+            sendJson(401, { error: 'Missing or invalid page session token' });
+            return;
+          }
           const bytes = Buffer.from(options.html, 'utf8');
-          const headers: Record<string, string | number> = {
+          res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8',
             'Content-Length': bytes.length,
             'Cache-Control': 'private, no-store',
@@ -626,11 +716,24 @@ export async function startLocalServer(
             'Referrer-Policy': 'no-referrer',
             'Content-Security-Policy':
               "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
-          };
-          if (authedByQuery) {
-            headers['Set-Cookie'] = `trajectory_session=${sessionToken}; HttpOnly; SameSite=Strict; Path=/`;
-          }
-          res.writeHead(200, headers);
+          });
+          res.end(bytes);
+          return;
+        }
+
+        if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+          // Static zero-data, zero-cookie origin-scoped bootstrap shell (contains ZERO project data or tokens, R4-01).
+          const bytes = Buffer.from(BOOTSTRAP_SHELL_HTML, 'utf8');
+          res.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Length': bytes.length,
+            'Cache-Control': 'no-store',
+            'X-Frame-Options': 'DENY',
+            'X-Content-Type-Options': 'nosniff',
+            'Referrer-Policy': 'no-referrer',
+            'Content-Security-Policy':
+              "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+          });
           res.end(bytes);
           return;
         }
@@ -670,8 +773,9 @@ export async function startLocalServer(
           server,
           port: boundPort,
           url: baseUrl,
-          authUrl: `${baseUrl}?token=${sessionToken}`,
+          authUrl: `${baseUrl}#auth=${pageToken}`,
           token: sessionToken,
+          pageToken,
         });
       });
     });

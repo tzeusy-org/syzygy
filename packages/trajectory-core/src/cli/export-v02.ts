@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { buildDependencyIndex, isClosed, type DependencyIndex } from '../core/graph.js';
 import { compareText, isTrackerUnavailable, prioritySortKey, type TrajectorySnapshot, type WorkItem } from '../core/types.js';
+import { computeProjectId } from './paths.js';
 import { createScreener, type Screener } from './screen.js';
 
 const W = 'https://ontological.tze.how/namespaces/syzygy/work#';
@@ -132,11 +133,14 @@ export function exportProfile02(
       : 'Partial';
 
   const tracker = safeSlug(snapshot.project.tracker, 'tracker', screener, 24);
-  const issuerHash = snapshot.project.repoUrl
-    ? createHash('sha256').update(`url\0${snapshot.project.repoUrl}\0${snapshot.project.tracker}`).digest('hex').slice(0, 16)
-    : snapshot.project.id && /^[0-9a-f]{64}$/.test(snapshot.project.id)
-      ? snapshot.project.id.slice(0, 16)
-      : createHash('sha256').update(`name\0${snapshot.project.name}\0${snapshot.project.tracker}`).digest('hex').slice(0, 16);
+  const fullProjectId = snapshot.project.id && /^[0-9a-f]{64}$/.test(snapshot.project.id)
+    ? snapshot.project.id
+    : computeProjectId({
+        repoUrl: snapshot.project.repoUrl,
+        name: snapshot.project.name,
+        tracker: snapshot.project.tracker,
+      });
+  const issuerHash = fullProjectId.slice(0, 16);
 
   const scope = `${BASE}/scopes/${tracker}/${issuerHash}`;
   const issuer = `${BASE}/issuers/${tracker}/${issuerHash}`;
@@ -175,13 +179,14 @@ export function exportProfile02(
     }
   }
 
+  const fullRev = snapshot.sha && /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(snapshot.sha) ? snapshot.sha : 'nohead';
   const contentHash = createHash('sha256')
-    .update(JSON.stringify({ issuer, observedAt, coverage, items: preparedItems, rels: preparedRels }))
+    .update(JSON.stringify({ issuer, rev: fullRev, observedAt, coverage, items: preparedItems, rels: preparedRels }))
     .digest('hex');
   const captureHash = contentHash.slice(0, 16);
   const capture = `${BASE}/captures/${tracker}-${issuerHash}/${captureHash}`;
   const activity = `${capture}/activity`;
-  const revBase = safeSlug(snapshot.sha || 'nohead', 'nohead', screener, 40);
+  const revBase = safeSlug(fullRev, 'nohead', screener, 64);
   const revision = safeLiteral(`${revBase}@${observedAt}#${contentHash.slice(0, 10)}`, `rev-${captureHash}`, screener, 140);
 
   const lines: string[] = [];

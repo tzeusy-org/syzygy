@@ -57,7 +57,9 @@ function firstSentence(text: string | null | undefined): string {
   if (!proseLine) return 'unknown';
   const cleaned = proseLine.replace(/^[-*+]\s+/, '').trim();
   if (!cleaned) return 'unknown';
-  return cleaned.length > 180 ? `${cleaned.slice(0, 179).trimEnd()}…` : cleaned;
+  const boundary = /[.!?](?:\s|$)/.exec(cleaned);
+  const sentence = boundary ? cleaned.slice(0, boundary.index + 1).trim() : cleaned;
+  return sentence.length > 180 ? `${sentence.slice(0, 179).trimEnd()}…` : sentence;
 }
 
 /**
@@ -130,7 +132,9 @@ export function toSiteContract(
       ? {
           reason: [
             cov.gitReason,
-            gitHasWithheldMatches ? `${cov.withheldCommitSubjects} commit subject(s) matching work IDs were withheld by SEC-5 screening.` : undefined,
+            gitHasWithheldMatches && !cov.gitReason?.toLowerCase().includes('withheld')
+              ? `${cov.withheldCommitSubjects} commit subject(s) matching work IDs were withheld by SEC-5 screening.`
+              : undefined,
           ].filter(Boolean).join(' ') || 'Git history could not be read.',
         }
       : {}),
@@ -262,7 +266,9 @@ export function toSiteContract(
   if (!trackerMissing && !cov.dependenciesCollected) {
     unknowns.push({
       question: 'What blocking dependencies exist between work items?',
-      reason: `The ${snapshot.project.tracker} adapter does not collect structured blocking dependency edges.`,
+      reason: snapshot.project.tracker === 'beads'
+        ? 'One or more Beads dependency entries were malformed and skipped; blocking dependency coverage is incomplete.'
+        : `The ${snapshot.project.tracker} adapter does not collect structured blocking dependency edges.`,
     });
   }
   if (trackerMissing || !cov.populationComplete) {

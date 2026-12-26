@@ -1,3 +1,4 @@
+import { compileSafePattern } from './areas.js';
 import { TRAJECTORY_CLIENT_JS } from './client-source.js';
 import { computeWindowSummary, defaultEffortHoursFor, deriveDayAxis } from './delta.js';
 import { buildDependencyIndex, type DependencyIndex } from './graph.js';
@@ -104,6 +105,19 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   for (const [k, v] of index.clearsById) if (v > 0) clearsObj[k] = v;
   for (const [k, v] of index.reachCountById) if (v > 0) reachObj[k] = v;
 
+  // Precompute capability bucket per item once in core using bounded pattern compilation (never `new RegExp` in browser, R4-13).
+  let capabilityMap: Record<string, string> | null = null;
+  if (overlay?.capability?.pattern) {
+    const capRe = compileSafePattern(overlay.capability.pattern);
+    if (capRe) {
+      capabilityMap = {};
+      for (const item of safeItems) {
+        const m = capRe.exec(item.name.slice(0, 500));
+        if (m && m[0]) capabilityMap[item.id] = m[0].toUpperCase();
+      }
+    }
+  }
+
   const payload = {
     project: { ...snapshot.project, name: projectName, ...(safeRepoUrl ? { repoUrl: safeRepoUrl } : { repoUrl: undefined }) },
     sha: snapshot.sha,
@@ -122,7 +136,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     trackerUnavailable,
     bets,
     guidance: overlay?.guidance ?? {},
-    capability: overlay?.capability ?? null,
+    capability: overlay?.capability ? { names: overlay.capability.names ?? {}, byItem: capabilityMap ?? {} } : null,
     syntheticUsage: overlay?.syntheticUsage ?? null,
     days,
     enableFeedback,
@@ -131,6 +145,15 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     compactClosedDays,
     compactedClosedCount,
     defaultHours,
+    windowSummary: {
+      earlierUnfinishedCount: windowSummary.earlierUnfinishedCount,
+      createdIds: windowSummary.created.map((t) => t.id),
+      closedIds: windowSummary.closed.map((t) => t.id),
+      closedUndatedIds: windowSummary.closedUndated.map((t) => t.id),
+      createdAndClosedCount: windowSummary.createdAndClosed.length,
+      otherDelta: windowSummary.otherDelta,
+      netDelta: windowSummary.netDelta,
+    },
     graph: {
       clears: clearsObj,
       reach: reachObj,
@@ -144,9 +167,13 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
 
   const title = `Trajectory · ${escapeHtml(projectName)}`;
   const cov = snapshot.coverage;
+  const recentClosedTotal = windowSummary.closed.length + windowSummary.closedUndated.length;
+  const recentClosedNote = windowSummary.closedUndated.length > 0
+    ? `${recentClosedTotal} closed (${windowSummary.closedUndated.length} undated)`
+    : `${windowSummary.closed.length} closed`;
   const noscriptSummary = trackerUnavailable
     ? `Tracker status: ${escapeHtml(cov.trackerStatus)} (${escapeHtml(cov.trackerReason ?? 'no issue tracker read')}). Work item total is Unknown.`
-    : `${snapshot.items.length} work item(s) captured (${index.live.length} unfinished, ${index.closed.length} closed${snapshot.previous ? `; ${windowSummary.created.length} created and ${windowSummary.closed.length} closed since ${escapeHtml(snapshot.previous)}` : ''}${cov.populationComplete ? '' : '; partial collection — full total Unknown'}).`;
+    : `${snapshot.items.length} work item(s) captured (${index.live.length} unfinished, ${index.closed.length} closed${snapshot.previous ? `; ${windowSummary.created.length} created and ${recentClosedNote} since ${escapeHtml(snapshot.previous)}` : ''}${cov.populationComplete ? '' : '; partial collection — full total Unknown'}).`;
 
   return `<!doctype html>
 <html lang="en">
@@ -367,6 +394,7 @@ summary{cursor:pointer;color:var(--teal);font-weight:550;font-size:14px;padding:
 .demo th,.demo td{padding:5px 3px}
 .toolFail{color:var(--rust);font-weight:600}
 .openTag{font-size:12px;color:var(--rust);font-weight:550;margin-left:6px}
+.infTag{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:var(--lav);color:var(--blue);font-size:10px;font-weight:600;vertical-align:1px}
 .past{border-top:1px solid var(--hair);margin-top:10px;padding:9px 0}
 .past p{color:var(--ink)}
 textarea.noteBox{display:block;width:100%;min-height:92px;resize:vertical;margin:10px 0;background:var(--soft)}

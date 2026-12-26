@@ -42,11 +42,17 @@ export function computeWindowSummary(
   const captureMs = captureAt ? Date.parse(captureAt) : Number.POSITIVE_INFINITY;
   const upperBound = Number.isFinite(captureMs) ? captureMs : Number.POSITIVE_INFINITY;
 
+  const upToCapture = (iso: string | null | undefined): boolean => {
+    if (!iso) return false;
+    const ms = Date.parse(iso);
+    return Number.isFinite(ms) && ms <= upperBound;
+  };
+
   if (!previousAt) {
     return {
       earlierUnfinishedCount: 0,
-      created: items.filter((t) => t.created !== null),
-      closed: items.filter((t) => isClosed(t)),
+      created: items.filter((t) => upToCapture(t.created)),
+      closed: items.filter((t) => isClosed(t) && (!t.closed || upToCapture(t.closed))),
       closedUndated: items.filter((t) => isClosed(t) && !t.closed),
       createdAndClosed: [],
       unfinishedNow,

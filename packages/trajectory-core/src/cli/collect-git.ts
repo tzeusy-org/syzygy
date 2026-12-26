@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
-import { dirname, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { GitRef, RecentCommit } from '../core/types.js';
-import { resolveRealPath, resolveTrustedExecutable, sanitizeRepoUrl } from './paths.js';
+import { resolveRealPath, resolveTrustedExecutable, sanitizedTrustedPath, sanitizeRepoUrl } from './paths.js';
 import type { Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
@@ -46,9 +47,9 @@ export interface GitCollectionResult {
 
 function safeGitEnv(repoPath: string): NodeJS.ProcessEnv {
   const real = resolveRealPath(repoPath);
-  const inheritedPath = process.env['PATH'];
+  const trustedPath = sanitizedTrustedPath(repoPath);
   return {
-    ...(inheritedPath !== undefined ? { PATH: inheritedPath } : {}),
+    ...(trustedPath ? { PATH: trustedPath } : {}),
     LC_ALL: 'C',
     GIT_CEILING_DIRECTORIES: dirname(real),
     GIT_CONFIG_NOSYSTEM: '1',
@@ -165,7 +166,8 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
       headReason = 'Git HEAD returned an unexpected revision format.';
     }
   } catch (err) {
-    // Distinguish a verified unborn HEAD (symbolic-ref HEAD succeeds) from execution/corruption failure (R3-15).
+    // Distinguish a verified unborn HEAD (symbolic-ref succeeds AND branch ref itself does NOT exist)
+    // from a corrupt branch ref whose target commit object is missing/damaged (R4-14 / Claude #3).
     const classified = classifyGitError(err);
     const e = err as NodeJS.ErrnoException & { killed?: boolean };
     if (e?.code === 'ENOENT' || e?.killed || e?.code === 'ETIMEDOUT') {
@@ -175,8 +177,50 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
       try {
         const sym = (await runGit(repoPath, ['symbolic-ref', '--quiet', 'HEAD'])).trim();
         if (sym.startsWith('refs/')) {
-          headStatus = 'absent';
-          headReason = 'Git HEAD is on an unborn branch with no commits yet.';
+          // 1) If `rev-parse --verify <sym>` succeeds while `HEAD^{commit}` failed, the ref exists but points to a missing/corrupt commit.
+          let refResolves = false;
+          try {
+            const rawOid = (await runGit(repoPath, ['rev-parse', '--verify', '--quiet', sym])).trim();
+            if (rawOid) refResolves = true;
+          } catch {
+            refResolves = false;
+          }
+          if (refResolves) {
+            headStatus = 'unreadable';
+            headReason = `Git HEAD references ${sym}, whose target commit is missing or corrupt.`;
+          } else {
+            // 2) Verify the loose ref file does not exist on disk with corrupt bytes, AND confirm `show-ref --verify` reports missing ref (not bad ref).
+            let looseRefExists = false;
+            try {
+              const relGitPath = (await runGit(repoPath, ['rev-parse', '--git-path', sym])).trim();
+              if (relGitPath) {
+                const absRefPath = isAbsolute(relGitPath) ? relGitPath : join(resolve(repoPath), relGitPath);
+                looseRefExists = existsSync(absRefPath);
+              }
+            } catch {
+              looseRefExists = false;
+            }
+            if (looseRefExists) {
+              headStatus = 'unreadable';
+              headReason = `Git HEAD references ${sym}, whose ref file is corrupt or unreadable.`;
+            } else {
+              try {
+                await runGit(repoPath, ['show-ref', '--verify', sym]);
+                headStatus = 'unreadable';
+                headReason = `Git HEAD references ${sym}, whose target commit is missing or corrupt.`;
+              } catch (refErr) {
+                const re = refErr as NodeJS.ErrnoException & { stderr?: string; killed?: boolean };
+                const rStderr = typeof re?.stderr === 'string' ? re.stderr : '';
+                if (/not a valid ref/i.test(rStderr) && !/bad ref/i.test(rStderr)) {
+                  headStatus = 'absent';
+                  headReason = 'Git HEAD is on an unborn branch with no commits yet.';
+                } else {
+                  headStatus = 'unreadable';
+                  headReason = classifyGitError(refErr).reason;
+                }
+              }
+            }
+          }
         } else {
           headStatus = 'unreadable';
           headReason = classified.reason;
