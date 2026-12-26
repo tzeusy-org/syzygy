@@ -8,7 +8,7 @@
 > here is overwritten and `--check` fails first. Identifiers only —
 > nothing here quotes or paraphrases any clause.
 >
-> Source: `spec.md` sha256 `2270b4047bfc590b9884ec9a678a2cec21916c04f2acb77d235556065a5bf99e` — 19 requirement(s), 191 distinct authorities.
+> Source: `spec.md` sha256 `916f1b4f43f329827e5e667b2d737fa5a794910816a62e17c9cd2b91d386cf5c` — 19 requirement(s), 191 distinct authorities.
 
 ## doctrine (12)
 
@@ -159,7 +159,7 @@
 | `RFC9-47` | REQ-orrery-map-surface-014 |
 | `RFC9-47(a)` | REQ-orrery-map-surface-014 |
 | `RFC9-48` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
-| `RFC9-49` | REQ-orrery-map-surface-013, REQ-orrery-map-surface-014 |
+| `RFC9-49` | REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-016 |
 | `RFC9-50` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `RFC9-51` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-014 |
 | `RFC9-53` | REQ-orrery-map-surface-006, REQ-orrery-map-surface-010, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018 |
@@ -176,7 +176,7 @@
 | `CC-BAR-5` | REQ-orrery-map-surface-005, REQ-orrery-map-surface-006 |
 | `CC-PERF-1` | REQ-orrery-map-surface-013, REQ-orrery-map-surface-014, REQ-orrery-map-surface-017, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `CC-PERF-2` | REQ-orrery-map-surface-002, REQ-orrery-map-surface-016 |
-| `CC-PERF-3` | REQ-orrery-map-surface-014 |
+| `CC-PERF-3` | REQ-orrery-map-surface-014, REQ-orrery-map-surface-016 |
 | `CC-SEC-1` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-011, REQ-orrery-map-surface-012, REQ-orrery-map-surface-013, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
 | `CC-SEC-2` | REQ-orrery-map-surface-010, REQ-orrery-map-surface-012 |
 | `CC-SEC-3` | REQ-orrery-map-surface-011, REQ-orrery-map-surface-013, REQ-orrery-map-surface-015, REQ-orrery-map-surface-016, REQ-orrery-map-surface-018, REQ-orrery-map-surface-019 |
