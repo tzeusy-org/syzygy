@@ -76,7 +76,7 @@ function isBareGitDirectory(directory: string): boolean | { readonly unreadable:
   return (objects === 'directory' && refs === 'directory') || commondir === 'file';
 }
 
-function findEnclosingGitRepo(realPath: string): string | undefined | { readonly unreadable: string } {
+export function findEnclosingGitRepo(realPath: string): string | undefined | { readonly unreadable: string } {
   let current = realPath;
   for (;;) {
     const here = probe(current);

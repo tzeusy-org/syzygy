@@ -85,22 +85,41 @@
       "notes": "Reads a Git project without a model and writes snapshot.json with files, line counts, imports, last-change dates, and declared-capability mappings. Project those facts into orrery.json parts and goal links; do not start its live 3D server."
     },
     "trajectory": {
-      "mode": "reference",
-      "stages": [],
-      "referenceFor": [
-        "page",
-        "record"
+      "mode": "adapter",
+      "stages": [
+        "record",
+        "link",
+        "page"
       ],
       "branch": "main",
-      "entry": "apps/trajectory-study/v02/build.mjs",
-      "docs": "apps/trajectory-study/v02/README.md",
-      "command": null,
+      "entry": "apps/syzygy/dist/main.js",
+      "source": "apps/syzygy/src/site/trajectory.ts",
+      "command": "node apps/syzygy/dist/main.js site trajectory <record|link|page|export-v02> --help",
       "optIn": false,
-      "prerequisites": [],
+      "prerequisites": [
+        "npm ci && npm run build in the Syzygy checkout"
+      ],
       "observedAt": "2026-12-26",
-      "evidence": "origin/main@63b30b1e9",
+      "evidence": "syzygy-7yod",
       "trackingBead": "syzygy-7yod",
-      "notes": "Prepared-example RDF atlas study (profile 0.2), not a generator for arbitrary projects. Use its layout and vocabulary as a reference; read live trackers directly with their read-only CLIs."
+      "notes": "Deterministic Trajectory tracker importers (Beads, GitHub Issues/PRs, Git history fallback), cross-surface linker (serves/touches with observed-only closed-work invariant), page renderer (dependency-path SVG and text table), and profile-0.2 RDF atlas exporter (export-v02). Separate unmerged Tzeusy/trajectory study branch stays independent.",
+      "supplements": [
+        {
+          "name": "trajectory-v02-study",
+          "mode": "reference",
+          "branch": "main",
+          "entry": "apps/trajectory-study/v02/build.mjs",
+          "docs": "apps/trajectory-study/v02/README.md",
+          "command": "node apps/syzygy/dist/main.js site trajectory export-v02 <out> --to <dir>",
+          "optIn": false,
+          "prerequisites": [
+            "npm ci && npm run build in the Syzygy checkout"
+          ],
+          "observedAt": "2026-12-26",
+          "evidence": "syzygy-7yod",
+          "notes": "Profile-0.2 RDF atlas study vocabulary and validator (apps/trajectory-study/v02); export-v02 emits bounded trajectory-v02.nt and catalog-entry.json matching its schema and canonical digest."
+        }
+      ]
     }
   }
 }

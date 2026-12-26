@@ -110,8 +110,76 @@ gh issue list --state all --limit 5000 --json number,title,state,labels,createdA
 bd --readonly --sandbox list --all -n 0 --flat --json
 ```
 
-## Still to define
+## Deterministic tracker importers
 
-- One importer per tracker that writes this record without a model.
-- Comparing possible next moves without changing the project.
-- Cost and verification evidence.
+Without calling a model, `syzygy site trajectory record <project> --out <dir>`
+verifies `<project>` against `<out>/data/capture.json` and imports work items
+into `<out>/data/trajectory.json`:
+
+1. **Beads (`beads`)** — reads `--beads-file <path>` (array or
+   `{ "issues": [...] }`) or, when live trackers are enabled and `.beads/`
+   exists, runs `bd --readonly --sandbox list --all -n 0 --flat --long --json`.
+   Emits `work:bd/<encoded-id>` (percent-encoding characters outside
+   `[A-Za-z0-9._~/:-]`) and records `requires` edges strictly from explicit
+   `blocks` dependencies (`parent-child` and `discovered-from` are ignored;
+   `requires` is never inferred from dates or order).
+2. **GitHub Issues and PRs (`gh-issues`, `gh-prs`)** — reads fixture files
+   (`--gh-issues-file`, `--gh-prs-file`) or, when live trackers are enabled on
+   a GitHub `origin` remote, runs read-only `gh issue list --state all --limit 5000`
+   and `gh pr list --state all --limit 5000`. Emits `work:gh/<number>` and
+   `work:gh/pr-<number>`, extracting recorded `requires` links only from
+   explicit body syntax (`Blocked by #N`, `Depends on #N`, `Requires #N`). If a
+   list hits the 5,000-row cap, the source is marked `partial` and
+   `coverage.total` becomes `null`.
+3. **Git history and `inRevision` ancestry (`git-log`)** — reads recent
+   commits up to `capture.revision` and checks candidate commit SHAs via
+   `git cat-file -e` and `git merge-base --is-ancestor` so `inRevision` is
+   honestly `yes`, `no`, `none yet`, or `unknown`. When no tracker was read,
+   falls back to recent Git commits (`work:git/<short-sha>`), sets
+   `coverage.total` to `null`, marks the headline `unknown`, and records explicit
+   unknowns.
+
+Credential-bearing fixture paths are withheld without opening
+(`status: "withheld"`). All non-closed items and items closed within
+`--closed-days` (default 30) before `capture.capturedAt` are shown; earlier
+closed items are counted under `coverage.leftOut`.
+
+## Deterministic linking and profile-0.2 atlas export
+
+- **`syzygy site trajectory link <project> --out <dir>`** — preserves internal
+  `requires` links and idempotently recomputes `touches` and `serves` against
+  same-revision read siblings (`orrery.json` and `polaris.json`):
+  - `touches` (`work -> part`): `observed` from `git diff-tree --no-commit-id --name-only -r -z`
+    mapped by longest prefix to recorded parts; `inferred` only on non-closed
+    items that explicitly name a part path.
+  - `serves` (`work -> active goal`): targets active goals (`outcome` or
+    `capability`, not `retired`) only; `observed` when title, reason, or labels
+    explicitly cite the goal id, declared clause id, spec path, or exact
+    capability slug; `inferred` only on non-closed items via `>= 2` distinctive
+    shared tokens or a touched part realizing a single active goal, always with
+    an item-specific `why`.
+  - **Closed-work invariant:** zero non-`observed` links are emitted on any
+    `closed` item.
+- **`syzygy site trajectory page <out>`** — renders `<out>/trajectory/index.html`
+  with goals as destinations, a cycle-safe inline `<svg role="img">` dependency
+  path (highlighting top bottleneck and blocked items in text and color, with
+  zero `id="work:..."` inside `<svg>`) paired with a text-equivalent table,
+  open and deferred articles, one table row per closed item (never labeled
+  "done", "complete", or "verified"), recent changes, unlinked open work,
+  disagreements, unknowns, and source coverage.
+- **`syzygy site trajectory export-v02 <out> --to <dir>`** — emits a screened,
+  bounded profile-0.2 RDF atlas snapshot (`trajectory-v02.nt`, `<= 100`
+  WorkItems, `<= 900` triples, `<= 500000` bytes) and `catalog-entry.json`
+  with the canonical resolved-row SHA-256 digest compatible with the profile-0.2
+  study validator (`apps/trajectory-study/v02`).
+
+## What remains unknown
+
+- **Work cost (`cost`):** always `"unknown"` until structured usage or time
+  records exist and are explicitly imported.
+- **Goal verification (`verified`):** always `"unknown"` unless goal-level
+  verification evidence is recorded; closed and merged states never prove a
+  goal was met.
+- **Next-move scenario simulation:** comparing hypothetical reorderings or
+  scope changes without modifying the project remains outside the deterministic
+  CLI stages.

@@ -4,15 +4,23 @@ import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runSiteCli } from './command.js';
-import { writeFileAtomic, writeJsonAtomic, type CaptureRecord, type SurfaceRecord } from './contract.js';
+import { unwrapFact, writeFileAtomic, writeJsonAtomic, type CaptureRecord, type SurfaceRecord } from './contract.js';
 import { launchSite } from './launch.js';
 import { listTrackedFiles, readProjectFile } from './project-read.js';
 import { renderPageShell } from './shell.js';
 
+const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const COMPILED_CLI = fileURLToPath(new URL('../../dist/main.js', import.meta.url));
+const V02_STUDY_PATHS = [
+  'apps/trajectory-study/graph.mjs',
+  'apps/trajectory-study/v02/input.mjs',
+  'apps/trajectory-study/v02/project.mjs',
+  'apps/trajectory-study/v02/activity.mjs',
+  'apps/trajectory-study/v02-proposal/rules.json',
+] as const;
 
 const tempDirs: string[] = [];
 
@@ -709,5 +717,321 @@ Failed deliveries retry with exponential backoff until acknowledged.
     expect(pageFail.code).toBe(1);
     expect(pageFail.stdout).toContain('[FAIL] Q5:');
     expect(pageFail.stdout).toContain('record.unknowns is empty');
+  });
+
+  it('runs trajectory record (inRevision yes/no/none yet/unknown + git fallback), link (observed diff-tree touches), page, join, check 7/7, and validates v02 export directly against apps/trajectory-study/v02', async () => {
+    const scratch = makeTempDir('syzygy-site-traj-cli-');
+    const repo = path.join(scratch, 'relay');
+    const out = path.join(scratch, 'site-out');
+    const fallbackOut = path.join(scratch, 'fallback-out');
+    const v02Dir = path.join(scratch, 'v02-export');
+    fs.mkdirSync(repo);
+    await git(repo, ['init', '-b', 'main']);
+
+    writeFileAtomic(
+      path.join(repo, 'VISION.md'),
+      `# Relay
+
+Deliver operational messages reliably across restarts.
+
+## Retry queue
+
+Persist failed deliveries in a durable local retry queue.
+
+## VIS-2 Honest unknowns
+
+Render missing evidence as unknown rather than zero.
+`,
+    );
+    writeFileAtomic(path.join(repo, 'packages', 'core', 'src', 'retry.ts'), 'export const retry = 1;\n');
+    await git(repo, ['add', 'VISION.md', 'packages/core/src/retry.ts']);
+    await git(repo, ['commit', '-m', 'Implement retry storage for demo-1']);
+    const demo1Sha = await git(repo, ['rev-parse', 'HEAD']);
+
+    // Create a true merge commit (--no-ff) touching a percent-encoded space dir to prove B4 (merge commit touches) + A4 (percent-decoded part paths)!
+    await git(repo, ['checkout', '-b', 'feature-merged']);
+    writeFileAtomic(path.join(repo, 'packages', 'space dir', 'merged.ts'), 'export const mergedFeature = true;\n');
+    await git(repo, ['add', 'packages/space dir/merged.ts']);
+    await git(repo, ['commit', '-m', 'Add merged space-dir feature']);
+    await git(repo, ['checkout', 'main']);
+    await git(repo, ['merge', '--no-ff', 'feature-merged', '-m', 'Merge PR #77 space-dir feature']);
+    const mergeSha = await git(repo, ['rev-parse', 'HEAD']);
+
+    // Create a commit on a separate branch NOT merged into main -> proves inRevision: 'no' (and B3 mixed ancestor + non-ancestor -> 'no')!
+    await git(repo, ['checkout', '-b', 'feature-unmerged']);
+    writeFileAtomic(path.join(repo, 'packages', 'core', 'src', 'branch-only.ts'), 'export const branchOnly = true;\n');
+    await git(repo, ['add', 'packages/core/src/branch-only.ts']);
+    await git(repo, ['commit', '-m', 'Branch-only work for demo-2']);
+    const unmergedSha = await git(repo, ['rev-parse', 'HEAD']);
+    await git(repo, ['checkout', 'main']);
+
+    const helpRes = await runCompiledSiteCli(['trajectory', '--help'], scratch);
+    expect(helpRes.code).toBe(0);
+    expect(helpRes.stdout).toContain('record <project>');
+    expect(helpRes.stdout).toContain('link <project>');
+    expect(helpRes.stdout).toContain('page <out>');
+    expect(helpRes.stdout).toContain('export-v02 <out>');
+
+    const launched = await runCompiledSiteCli(['launch', repo, '--out', out, '--no-remote', '--json'], scratch);
+    expect(launched.code).toBe(0);
+    const launchData = JSON.parse(launched.stdout) as { ok: true; capture: CaptureRecord };
+
+    // Record Polaris goals first.
+    const polRec = await runCompiledSiteCli(['polaris', 'record', repo, '--out', out, '--json'], scratch);
+    expect(polRec.code).toBe(0);
+
+    // Write Orrery record matching the pinned revision (including percent-encoded part path for A4).
+    const orrery: SurfaceRecord = {
+      contract: 1,
+      surface: 'orrery',
+      revision: launchData.capture.revision,
+      headline: { text: 'Two packages.', label: 'observed', sources: ['tree'] },
+      sources: [{ id: 'tree', locator: 'git ls-tree', status: 'read' }],
+      coverage: { shown: 3, total: 3, rule: 'all parts' },
+      entities: [
+        { id: 'part:.', title: 'Repository root', label: 'observed', sources: ['tree'], facts: { kind: 'other' } },
+        { id: 'part:packages/core', title: 'Core package', label: 'observed', sources: ['tree'], facts: { kind: 'package' } },
+        { id: 'part:packages/space%20dir', title: 'Space dir package', label: 'observed', sources: ['tree'], facts: { kind: 'package' } },
+      ],
+      links: [{ from: 'part:packages/core', relation: 'realizes', to: 'goal:retry-queue', label: 'observed', sources: ['tree'] }],
+      disagreements: [],
+      unknowns: [],
+    };
+    writeJsonAtomic(path.join(out, 'data', 'orrery.json'), orrery);
+
+    // Beads + PR fixtures exercising all 4 inRevision outcomes, B3 mixed-ancestry ('no'), B4 merge commit touches, A4 percent-encoded part path.
+    const beadsPath = path.join(scratch, 'beads.json');
+    const prsPath = path.join(scratch, 'prs.json');
+    const nowIso = new Date().toISOString();
+    writeJsonAtomic(beadsPath, [
+      {
+        id: 'demo-1',
+        title: 'Durable retry storage (VIS-2)',
+        status: 'closed',
+        closed_at: nowIso,
+        description: 'Implemented retry storage and VIS-2 reporting.',
+      },
+      {
+        id: 'demo-2',
+        title: 'Branch-only retry change',
+        status: 'closed',
+        closed_at: nowIso,
+        close_reason: `Landed on branch commit ${unmergedSha}`,
+      },
+      {
+        id: 'demo-mixed',
+        title: 'Partially landed work across commits',
+        status: 'closed',
+        closed_at: nowIso,
+        close_reason: `Landed commit ${demo1Sha} and follow-up commit ${unmergedSha}`,
+      },
+      {
+        id: 'demo-3',
+        title: 'Extend retry queue backoff',
+        status: 'in_progress',
+        description: 'Add jitter to durable retry queue in packages/core.',
+      },
+      {
+        id: 'demo-4',
+        title: 'Closed without commit reference',
+        status: 'closed',
+        closed_at: nowIso,
+      },
+      {
+        id: 'demo-5',
+        title: 'Expose VIS-2 diagnostics',
+        status: 'open',
+        description: 'Render VIS-2 diagnostics once demo-3 lands.',
+        dependencies: [{ issue_id: 'demo-5', depends_on_id: 'demo-3', type: 'blocks' }],
+      },
+    ]);
+    writeJsonAtomic(prsPath, [
+      {
+        number: 77,
+        title: 'Merge PR #77 space-dir feature',
+        state: 'MERGED',
+        isDraft: false,
+        mergedAt: nowIso,
+        mergeCommit: { oid: mergeSha },
+      },
+    ]);
+
+    const trajRec = await runCompiledSiteCli(
+      ['trajectory', 'record', repo, '--out', out, '--beads-file', beadsPath, '--gh-prs-file', prsPath, '--no-live-trackers', '--json'],
+      scratch,
+    );
+    expect(trajRec.code).toBe(0);
+    const trajRecData = JSON.parse(trajRec.stdout) as { ok: true; record: SurfaceRecord };
+    const byId = new Map(trajRecData.record.entities.map((e) => [e.id, e]));
+    expect(unwrapFact(byId.get('work:bd/demo-1')!.facts['inRevision'])).toBe('yes');
+    expect(unwrapFact(byId.get('work:bd/demo-2')!.facts['inRevision'])).toBe('no');
+    // B3: referencing BOTH an ancestor commit and a non-ancestor commit must report inRevision: 'no'!
+    expect(unwrapFact(byId.get('work:bd/demo-mixed')!.facts['inRevision'])).toBe('no');
+    expect(unwrapFact(byId.get('work:bd/demo-3')!.facts['inRevision'])).toBe('none yet');
+    expect(unwrapFact(byId.get('work:bd/demo-4')!.facts['inRevision'])).toBe('unknown');
+    expect(unwrapFact(byId.get('work:bd/demo-5')!.facts['state'])).toBe('blocked');
+    expect(unwrapFact(byId.get('work:gh/pr-77')!.facts['inRevision'])).toBe('yes');
+
+    // Run trajectory link: verifies observed git diff-tree touches on normal commits AND B4 merge commit + A4 percent-decoded part path!
+    const trajLink = await runCompiledSiteCli(['trajectory', 'link', repo, '--out', out, '--json'], scratch);
+    expect(trajLink.code).toBe(0);
+    const linkedData = JSON.parse(trajLink.stdout) as {
+      ok: true;
+      record: SurfaceRecord;
+      linkedServes: number;
+      linkedTouches: number;
+      preservedRequires: number;
+    };
+    expect(linkedData.preservedRequires).toBe(1);
+    expect(linkedData.record.links).toContainEqual(
+      expect.objectContaining({ from: 'work:bd/demo-1', relation: 'touches', to: 'part:packages/core', label: 'observed', sources: ['git-log'] }),
+    );
+    expect(linkedData.record.links).toContainEqual(
+      expect.objectContaining({ from: 'work:bd/demo-1', relation: 'touches', to: 'part:.', label: 'observed', sources: ['git-log'] }),
+    );
+    expect(linkedData.record.links).toContainEqual(
+      expect.objectContaining({ from: 'work:bd/demo-2', relation: 'touches', to: 'part:packages/core', label: 'observed', sources: ['git-log'] }),
+    );
+    // B4 + A4: merge commit PR #77 observed-touches percent-encoded part:packages/space%20dir via --first-parent -m!
+    expect(linkedData.record.links).toContainEqual(
+      expect.objectContaining({ from: 'work:gh/pr-77', relation: 'touches', to: 'part:packages/space%20dir', label: 'observed', sources: ['git-log'] }),
+    );
+    expect(linkedData.record.links).toContainEqual(
+      expect.objectContaining({ from: 'work:bd/demo-3', relation: 'serves', to: 'goal:retry-queue', label: 'inferred' }),
+    );
+    expect(linkedData.record.links).toContainEqual(
+      expect.objectContaining({ from: 'work:bd/demo-5', relation: 'serves', to: 'goal:vis-2', label: 'observed' }),
+    );
+
+    // Render Orrery HTML with incoming touches links, then Polaris page, Trajectory page, Join, and Check 7/7!
+    const orreryBody = `<section class="headline-panel"><p class="headline-answer" data-headline>One core package. <span class="label observed">observed</span></p></section>
+      ${orrery.entities
+        .map((part) => {
+          const items = [
+            ...orrery.links
+              .filter((l) => l.relation === 'realizes' && l.from === part.id)
+              .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../polaris/index.html#${l.to}">${l.to}</a></li>`),
+            ...linkedData.record.links
+              .filter((l) => l.relation === 'touches' && l.to === part.id)
+              .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../trajectory/index.html#${l.from}">${l.from}</a></li>`),
+          ];
+          return `<article class="entity" id="${part.id}"><h2>${part.title}</h2><span class="label observed">observed</span><ul class="link-list">${items.join('')}</ul></article>`;
+        })
+        .join('\n')}`;
+    writeFileAtomic(
+      path.join(out, 'orrery', 'index.html'),
+      renderPageShell({ capture: launchData.capture, page: 'orrery', title: 'Orrery', assetPrefix: '..', bodyHtml: orreryBody }),
+    );
+
+    const polPage = await runCompiledSiteCli(['polaris', 'page', out, '--json'], scratch);
+    expect(polPage.code).toBe(0);
+    const trajPage = await runCompiledSiteCli(['trajectory', 'page', out, '--json'], scratch);
+    expect(trajPage.code).toBe(0);
+    const joinRes = await runCompiledSiteCli(['join', out, '--json'], scratch);
+    expect(joinRes.code).toBe(0);
+    const checkRes = await runCompiledSiteCli(['check', out, '--json'], scratch);
+    expect(checkRes.code).toBe(0);
+    const checkData = JSON.parse(checkRes.stdout) as { passed: boolean; checks: { id: number; passed: boolean; checked: number }[] };
+    expect(checkData.passed).toBe(true);
+    expect(checkData.checks).toHaveLength(7);
+    expect(checkData.checks.every((c) => c.passed && c.checked > 0)).toBe(true);
+
+    // Git commit fallback when no tracker was read (--no-live-trackers and no fixture files).
+    const fbLaunch = await runCompiledSiteCli(['launch', repo, '--out', fallbackOut, '--no-remote', '--json'], scratch);
+    expect(fbLaunch.code).toBe(0);
+    const fbRec = await runCompiledSiteCli(['trajectory', 'record', repo, '--out', fallbackOut, '--no-live-trackers', '--json'], scratch);
+    expect(fbRec.code).toBe(0);
+    const fbData = JSON.parse(fbRec.stdout) as { ok: true; record: SurfaceRecord };
+    expect(fbData.record.entities.length).toBeGreaterThanOrEqual(1);
+    expect(fbData.record.entities[0]!.id.startsWith('work:git/')).toBe(true);
+    expect(fbData.record.coverage.total).toBeNull();
+    expect(fbData.record.headline.label).toBe('unknown');
+
+    // B1: export-v02 refuses writing inside project AND inside a separate enclosing Git repo!
+    const insideRepoV02 = await runCompiledSiteCli(['trajectory', 'export-v02', out, '--to', path.join(repo, 'v02-bad')], scratch);
+    expect(insideRepoV02.code).toBe(2);
+    const otherGitRepo = path.join(scratch, 'other-repo');
+    fs.mkdirSync(otherGitRepo);
+    await initGitRepo(otherGitRepo);
+    const insideOtherRepoV02 = await runCompiledSiteCli(['trajectory', 'export-v02', out, '--to', path.join(otherGitRepo, 'v02-bad')], scratch);
+    expect(insideOtherRepoV02.code).toBe(2);
+
+    // Direct v02 validation: export via CLI, then feed directly into apps/trajectory-study/v02/input.mjs + project.mjs!
+    for (const rel of V02_STUDY_PATHS) {
+      expect(fs.existsSync(path.join(REPO_ROOT, rel))).toBe(true);
+    }
+    const expRes = await runCompiledSiteCli(['trajectory', 'export-v02', out, '--to', v02Dir, '--json'], scratch);
+    expect(expRes.code).toBe(0);
+    const expData = JSON.parse(expRes.stdout) as {
+      ok: true;
+      ntPath: string;
+      catalogPath: string;
+      workItems: number;
+      outcomes: number;
+      relations: number;
+      catalogEntry: { file: string; identity: string; capture: string; issuers: string[]; digest: string };
+    };
+
+    const ntText = fs.readFileSync(expData.ntPath, 'utf8');
+    const entry = JSON.parse(fs.readFileSync(expData.catalogPath, 'utf8')) as {
+      file: string;
+      identity: string;
+      capture: string;
+      issuers: string[];
+      digest: string;
+    };
+
+    const inputMod = (await import(pathToFileURL(path.join(REPO_ROOT, 'apps/trajectory-study/v02/input.mjs')).href)) as {
+      native: (text: string) => unknown[];
+      resolve: (rows: unknown[], authority: unknown) => { rows: unknown[] };
+    };
+    const projectMod = (await import(pathToFileURL(path.join(REPO_ROOT, 'apps/trajectory-study/v02/project.mjs')).href)) as {
+      project02: (rows: unknown[]) => {
+        profile: string;
+        digest: string;
+        items: { id: string; uri: string; requires: string[] }[];
+        outcomes: { goal: string; title: string; targets: string[]; required: string[] }[];
+      };
+    };
+
+    const resolved = inputMod.resolve(inputMod.native(ntText), entry);
+    const view = projectMod.project02(resolved.rows);
+
+    expect(view.digest).toBe(entry.digest);
+    expect(view.profile).toBe('0.2');
+    expect(view.items).toHaveLength(expData.workItems);
+    expect(view.outcomes).toHaveLength(expData.outcomes);
+
+    // Verify requires edge (demo-5 -> demo-3), observed RequiredFor (demo-5 -> VIS-2), and inferred Candidate (demo-3 -> Retry queue).
+    const demo3 = view.items.find((i) => i.id === 'demo-3');
+    const demo5 = view.items.find((i) => i.id === 'demo-5');
+    expect(demo3).toBeDefined();
+    expect(demo5).toBeDefined();
+    expect(demo5!.requires).toContain(demo3!.uri);
+
+    const retryOutcome = view.outcomes.find((o) => o.title === 'Retry queue');
+    const vis2Outcome = view.outcomes.find((o) => o.title.includes('VIS-2'));
+    expect(retryOutcome).toBeDefined();
+    expect(vis2Outcome).toBeDefined();
+    expect(retryOutcome!.targets).toContain(demo3!.uri);
+    expect(vis2Outcome!.required).toContain(demo5!.uri);
+
+    // A2: Verify repo providers.json lists trajectory as adapter (works on clean unbuilt checkouts too).
+    const repoProviders = await runCompiledSiteCli(['providers', '--root', REPO_ROOT, '--json'], scratch);
+    expect(repoProviders.code).toBe(0);
+    const repoProvData = JSON.parse(repoProviders.stdout) as {
+      ok: true;
+      surfaces: { surface: string; mode: string; stages: string[]; entryAvailable: boolean; sourceAvailable: boolean }[];
+    };
+    const trajProv = repoProvData.surfaces.find((s) => s.surface === 'trajectory');
+    expect(trajProv).toEqual(
+      expect.objectContaining({
+        surface: 'trajectory',
+        mode: 'adapter',
+        stages: ['record', 'link', 'page'],
+        entryAvailable: fs.existsSync(COMPILED_CLI),
+        sourceAvailable: true,
+      }),
+    );
   });
 });

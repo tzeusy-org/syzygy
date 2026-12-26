@@ -48,9 +48,12 @@ if (process.env.LC_CTYPE !== undefined) {
 // Asked for its version: it prints what the test gave it, or nothing; and nothing at all outside a namespace of its own (where it
 // is not pid 2 under the namespace's init), so a version asked outside the namespace is never known.
 if (mode === 'version') {
-  if (turns !== '' && process.pid === 2) process.stdout.write(turns + '\\n');
-  process.exit(0);
-}
+  if (turns !== '' && process.pid === 2) {
+    process.stdout.write(turns + '\\n', () => process.exit(0));
+  } else {
+    process.exit(0);
+  }
+} else {
 // One message of the model as the tool's stream prints it: an event per content block, each naming the message.
 const said = (id, block) => JSON.stringify({ type: 'assistant', message: { id, role: 'assistant', content: [block] }, parent_tool_use_id: null }) + '\\n';
 const turn = (id) => said(id, { type: 'text', text: 'reading' }) + said(id, { type: 'tool_use', id: 't-' + id, name: 'Read', input: {} })
@@ -165,7 +168,7 @@ process.stdin.on('end', () => {
     // A tool whose stored login the provider no longer accepts and which cannot renew it (syzygy-x0j4.28): an errored result, as
     // the tool prints one, naming the expired token; no HTTP status.
     process.stdout.write(${JSON.stringify(JSON.stringify(toolResult({ subtype: 'success', is_error: true, result: 'OAuth token has expired. Please obtain a new token or refresh your existing token.' })))});
-    process.exit(1);
+    process.exitCode = 1;
   } else if (mode === 'max-turns') {
     writeFileSync('out/index.html', '<p>half a page</p>\\n');
     process.stdout.write(${JSON.stringify(JSON.stringify(toolResult({ subtype: 'error_max_turns', is_error: true })))});
@@ -240,6 +243,7 @@ process.stdin.on('end', () => {
     setInterval(() => undefined, 1000);
   }
 });
+}
 `;
 
 /** What every refusal of an unproven version tells the operator to do. */
