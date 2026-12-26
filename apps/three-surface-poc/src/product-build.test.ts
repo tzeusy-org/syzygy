@@ -32,6 +32,7 @@ const EXCLUDES: Readonly<Record<string, readonly string[]>> = {
   'packages/http-host': ['src/**/*.test.ts'],
   'packages/orrery-core': ['src/**/*.test.ts', 'src/**/*.testkit.ts'],
   'packages/polaris-explanation': ['src/**/*.test.ts', 'src/**/*.testkit.ts'],
+  'packages/polaris-folio': ['src/**/*.test.ts', 'src/**/*.testkit.ts'],
   'packages/support': ['src/**/*.test.ts', 'src/**/*.testkit.ts'],
   'packages/three-surface-poc-core': ['src/**/*.test.ts', 'src/**/*.testkit.ts'],
 };
