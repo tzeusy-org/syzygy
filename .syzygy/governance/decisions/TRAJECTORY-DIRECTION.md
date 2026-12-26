@@ -69,7 +69,7 @@ telemetry (SDR-5). Streams alone confer no status.
 
 ## What changes for specification work
 
-[Observed] The [first charter](../../../docs/launch-gate/trajectory/CHARTER.md#version-1-disposition)
+[Observed] The first charter (archived at `compact-archive/2026-12-governance`)
 stopped its version 1 under A-443, A-488 and A-489. The third comparison
 favored the tools on accuracy and Trajectory on time. That result stands.
 

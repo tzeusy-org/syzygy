@@ -40,6 +40,15 @@ New endpoints, listeners, and UI routes carry SEC-1's full default posture
   - location alone never proves identity.
 - **A change adding an exposure outside SEC-1's regime** "temporarily, for
   development" is rejected.
+- **D19 edge-delegated authn & opt-in local dev carve-out:** deployed tailnet
+  authentication and TLS may be terminated by an owner-operated edge proxy
+  directly in front of the workload (e.g. k3s Envoy proxy/gateway enforcing
+  Authentik) when the app listener is unreachable except through that
+  boundary; during local development, an explicit opt-in dev mode bound
+  strictly to loopback or the host's WireGuard Tailscale IP (`100.64.0.0/10`,
+  never default and never `0.0.0.0`, `::`, LAN, or public) may skip app-level
+  authn/TLS ceremony while retaining `Host`, `Origin`, cross-site, SEC-5, and
+  SEC-3 protections. *(Added 2026-12-16 after D19.)*
 - *Violation:* a debug endpoint bound to `0.0.0.0` in a development build,
   serving portfolio data credential-free — the exact fresh-install failure
   SEC-1 names.
@@ -66,6 +75,14 @@ retired that consent.)*
   run and that the run records and renders the raw-read disclosure SEC-2
   requires; everything Syzygy itself builds and sends still takes the
   two-part check. *(Added 2026-11-22 after D11.)*
+- **Pixel captures of SEC-5-screened Syzygy surfaces follow D18.** Code
+  sending raster PNG captures of a Syzygy-rendered surface to a run's
+  declared provider without separate post-render pixel screening checks all
+  four D18 conditions in code: declared provider, pre-render SEC-5 screening
+  of every loaded surface input (never raw clones), protocol-enforced offline
+  or strict loopback (`127.0.0.1` / `::1`) browser confinement failing closed
+  on external fetches, and mandatory run-record disclosure. *(Added
+  2026-12-16 after D18.)*
 - **With no declared provider**, the dependent feature renders Unknown rather
   than being computed; it does not queue, cache, or "anonymize" its way
   around the check.

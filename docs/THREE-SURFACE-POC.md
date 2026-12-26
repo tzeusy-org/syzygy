@@ -370,7 +370,7 @@ Clearing a dependency alone cannot lift a deferral.
    [Frozen coverage map, lines 245–246](../openspec/specs/three-surface-poc-experience/CONTRACT-COVERAGE.md#L245-L246)
    [Frozen coverage map, line 461](../openspec/specs/three-surface-poc-experience/CONTRACT-COVERAGE.md#L461)
    [Effective liveness rule](../.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md#36-activity-and-liveness)
-   [Readiness repair impact](launch-gate/trajectory/READINESS-REPAIR-IMPACT.md#affected-or-previously-lagging).
+   (historical readiness repair impact archived at `compact-archive/2026-12-governance`).
 
    The machine answer also joins each served work item to the observed
    repository's commits that name it (`commitJoins`, POC-REQ-064,

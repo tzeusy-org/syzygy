@@ -7,6 +7,7 @@
   "dependencies": {
     "@syzygy/cap1-daemon": "0.0.0",
     "@syzygy/http-host": "0.0.0",
+    "@syzygy/orrery-core": "0.0.0",
     "@syzygy/polaris-explanation": "0.0.0",
     "@syzygy/support": "0.0.0",
     "@syzygy/three-surface-poc-core": "0.0.0"

@@ -414,9 +414,9 @@ declaration
 
 ## 8. Reconciliation with plan Task 1
 
-The 2026-08-24 plan (`docs/superpowers/plans/2026-08-24-cap1-runtime-hardening-followups.md`)
-stays byte-unchanged; this section records where Task 1 is executed
-differently under the adopted v1.0 text.
+The 2026-08-24 CAP1 runtime-hardening plan (archived at
+`compact-archive/2026-12-governance`) stays byte-unchanged; this section
+records where Task 1 is executed differently under the adopted v1.0 text.
 
 | Plan Task 1 | Executed as | Why |
 |---|---|---|

@@ -3,11 +3,11 @@
   "pins": {
     "VIS-4": "e870e7023770c8ed203028437d818860286e2027cbcc0c25c5ceaf9302259669",
     "VIS-5": "e489da6b8c10c5438403f6385b199131144f5fecd51fd7c3ec773e21f45e94fe",
-    "SEC-1": "dbff2eeb37160061aead569fe17582ac085c65e14b8529f6082d479108725ecc",
-    "SEC-2": "a3232931edabfbfa94aefd17a4f0c16537f1e94030d55156ba334f8aaa15cf07",
+    "SEC-1": "ab2d6a7e8fabde81c77de9e3adf955e6a14e681fa3bafb753e0f309997a9d16a",
+    "SEC-2": "bdd003d9856942cbaaab6b2b85b43be074736afdc0d02ce158450ef9e6aafd0f",
     "SEC-3": "5f7b0418c78356b97eb5990137dbdd55d01f077982a3b95eb392d3890aa4f02a",
     "SEC-4": "5175a2361c7195cfb71d6f7e3e20e545497582b58978a0fcce0954caf0784f17",
-    "SEC-5": "c2670b1f67cf056e8e938d51600f9313b1fdbda0f6ae55fe405aaa131adaa9e6",
+    "SEC-5": "3a123827134e4b25aee62a72e9e0583333127629942e26df27588674aeb31c74",
     "P-71-Q5": "41008217a29fdb9fff13d6ffbe2627f4e4be191bc1b6250b1ce8bf2be1cb5720",
     "Three-Surface POC reader notes": "6fb844f5458081cc85bd6b74d1cb2941e002379544858b799924a431ec37c2cf",
     "POC-REQ-030": "05e441c9f4776cfbab63f89289cf3292c12dd68971e136adba8bcb2a92d8992a",
@@ -164,15 +164,15 @@
       "disposition": "context",
       "rationale": "Violation examples for the direct roots, implementation and adapter rules."
     },
-    "SEC-1/ce299a3d3246622c": {
+    "SEC-1/8b66eaac11f93bd4": {
       "disposition": "prose-only",
       "arm": "loopback-default",
-      "scope": "Only loopback may serve without authentication, and location alone never establishes identity.",
+      "scope": "Default authenticated loopback posture with edge-proxy delegated deployed tailnet TLS and explicit opt-in D19 local dev carve-out on loopback or host Tailscale IP.",
       "rationale": "Client classes in route declarations do not prove host-wide ingress and identity behavior."
     },
-    "SEC-1/3f3ea56fd3da4bc5": {
+    "SEC-1/c77b05b146adb2b7": {
       "disposition": "context",
-      "rationale": "Introduces separate browser and machine client boundaries."
+      "rationale": "Introduces separate browser and machine client boundaries in default authenticated mode."
     },
     "SEC-1/fd951743f0caa38c": {
       "disposition": "prose-only",
@@ -198,11 +198,17 @@
       "scope": "Missing browser Origin grants neither automatic trust nor automatic violation.",
       "rationale": "The complete negative and legitimate non-browser controls are outside the selected effect evidence."
     },
-    "SEC-1/808272af80c3fb46": {
+    "SEC-1/83732428d3126e3b": {
       "disposition": "prose-only",
       "arm": "tailnet-tls-authentication",
-      "scope": "Non-localhost access requires authenticated TLS inside the owner's tailnet and is not default unauthenticated access.",
+      "scope": "Deployed non-localhost access requires authenticated TLS inside the owner's tailnet (app-managed or owner-operated edge proxy such as k3s Envoy + Authentik) and is never default unauthenticated access.",
       "rationale": "The route source does not make a claim about the actual ingress topology."
+    },
+    "SEC-1/bb399f2d3e9a3cac": {
+      "disposition": "prose-only",
+      "arm": "dev-local-tailnet-mode",
+      "scope": "Explicit opt-in local development mode (D19) may bind loopback or host WireGuard Tailscale IP (100.64.0.0/10, never 0.0.0.0, ::, LAN, or public) without app-level authn/TLS ceremony while preserving Host, Origin, cross-site, SEC-5, and SEC-3 protections.",
+      "rationale": "The scoped Three-Surface POC route declarations do not attest Orrery dev-mode bind behavior."
     },
     "SEC-1/d9a26341910a7541": {
       "disposition": "prose-only",
@@ -210,14 +216,14 @@
       "scope": "Public ingress, release, deployment and multi-user operation require the owner's decision.",
       "rationale": "Current mounted paths do not carry a release or public ingress authorization."
     },
-    "SEC-1/adbd1b103575b0fd": {
+    "SEC-1/a7a5eb07581c03b6": {
       "disposition": "context",
-      "rationale": "Examples of violations of the loopback, CSRF, machine-auth and public scope arms."
+      "rationale": "Examples of violations of the loopback, dev-mode, edge-proxy, CSRF, machine-auth and public scope arms."
     },
     "SEC-2/054d2d3f082e8574": {
       "disposition": "prose-only",
       "arm": "declared-egress-only",
-      "scope": "Data and derivatives may reach a non-owner-controlled service only as a declared provider. Preserve the D11 exception and no per-repository consent rule.",
+      "scope": "Data and derivatives may reach a non-owner-controlled service only as a declared provider. Preserve the D11 and D18 exceptions and no per-repository consent rule.",
       "rationale": "The observer registry declares read scope, with no full run-wide egress enforcement witness."
     },
     "SEC-2/09d1f21b0471c207": {
@@ -239,10 +245,10 @@
     "SEC-2/880b9ab001932a86": {
       "disposition": "prose-only",
       "arm": "secret-or-unclassified-egress",
-      "scope": "Syzygy sends neither secret-matching nor unclassifiable bytes through any request, brief or egress path.",
+      "scope": "Syzygy sends neither secret-matching nor unclassifiable bytes through any request, brief or egress path (other than D18's disclosed PNG-capture exception).",
       "rationale": "No run-wide classification/send witness is in this register."
     },
-    "SEC-2/7e75d5e5c598b5f9": {
+    "SEC-2/6fbfba34f94f27a6": {
       "disposition": "prose-only",
       "arm": "raw-author-clone-exception",
       "scope": "D11 admits the dossier authoring session's own raw clone reads with the listed conditions. Every other session and feature stays outside the exception, and writeback still meets SEC-5.",
@@ -259,6 +265,36 @@
       "arm": "d11-run-disclosure",
       "scope": "Record the unscreened raw-read and secret-risk disclosure on every run, at each spec-defined location, including a run with no rendered page.",
       "rationale": "No dossier session records or outputs are examined by this check."
+    },
+    "SEC-2/cbf11c83358cbcf5": {
+      "disposition": "prose-only",
+      "arm": "d18-screened-pixel-capture-exception",
+      "scope": "D18 admits PNG pixel captures of SEC-5-screened Syzygy surfaces to the run's declared provider under four conditions without expanding D11 or covering raw clones.",
+      "rationale": "This bounded exception is outside the scoped POC route declarations."
+    },
+    "SEC-2/fb7d6d0d921335a3": {
+      "disposition": "prose-only",
+      "arm": "d18-declared-provider",
+      "scope": "The D18 PNG-capture exception still requires the receiving provider to be declared for the run.",
+      "rationale": "The scoped POC routes do not examine model-provider egress declarations."
+    },
+    "SEC-2/c4e937b01e72ccfa": {
+      "disposition": "prose-only",
+      "arm": "d18-screened-inputs-only",
+      "scope": "Every input loaded into the rendered surface must pass SEC-5 secret screening before rendering; raw clones and unscreened source are excluded.",
+      "rationale": "No live rendering pipeline or ingest trace is witnessed by this register."
+    },
+    "SEC-2/cce0c3f91b576b71": {
+      "disposition": "prose-only",
+      "arm": "d18-offline-or-loopback-confinement",
+      "scope": "The capturing browser must be protocol-confined to offline (file://) or strict loopback (127.0.0.1 / ::1), failing closed on any external fetch.",
+      "rationale": "Browser CDP confinement is not witnessed by the POC route declarations."
+    },
+    "SEC-2/160245846ca40644": {
+      "disposition": "prose-only",
+      "arm": "d18-pixel-derivation-disclosure",
+      "scope": "Every run capturing or sending PNGs must record that pixels were derived from SEC-5-screened inputs without separate post-render pixel screening.",
+      "rationale": "Run-record disclosures are outside the scoped POC declarations."
     },
     "SEC-2/6ff7f99a5cebc8dd": {
       "disposition": "prose-only",
@@ -378,11 +414,23 @@
       "scope": "Detecting less, admitting unclassifiable content or exposing a secret requires the owner. Other screening changes are agent adoptions.",
       "rationale": "This register cannot grant or adjudicate a screening change."
     },
-    "SEC-5/c2abe134f7392b4c": {
+    "SEC-5/4170ccb5ee32592c": {
       "disposition": "prose-only",
-      "arm": "screening-exception",
-      "scope": "D11 admits only the disclosed raw reads of the dossier authoring session. Other weakening remains owner-class.",
+      "arm": "screening-exceptions-owner-only",
+      "scope": "Only the two owner-chosen narrow weakenings (D11, D18) are permitted; every other weakening still waits for the owner.",
+      "rationale": "The observer register does not adjudicate doctrine screening weakenings."
+    },
+    "SEC-5/dde3eba04accbc3a": {
+      "disposition": "prose-only",
+      "arm": "d11-screening-exception",
+      "scope": "D11 admits only the disclosed raw reads of the dossier authoring session.",
       "rationale": "The observer register does not prove authoring-session exceptions."
+    },
+    "SEC-5/10e8dbd4a2cb8e67": {
+      "disposition": "prose-only",
+      "arm": "d18-screening-exception",
+      "scope": "D18 admits offline or loopback-confined PNG pixel captures rendered solely from SEC-5-screened Syzygy surfaces to a declared provider with mandatory run-record disclosure.",
+      "rationale": "The observer register does not prove headless capture confinement or disclosures."
     },
     "SEC-5/3e0e29e449c26c12": {
       "disposition": "prose-only",

@@ -79,7 +79,6 @@ from governance_checks.common import (  # noqa: E402
     PENDING,
     PERFORMED_ACT_RECORD,
     RFCS_DIR,
-    ROUTING_MATRIX,
     SELF_REL,
     SUBSTRATE_LOCK,
     SUPERSEDED_BANNER,

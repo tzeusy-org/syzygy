@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "map-benchmark-u2/1.0",
+  "epistemicStatus": "Observed",
+  "purpose": "Retained 10,000-file synthetic Node CPU latency baseline for U-2 / CC-PERF-3 (REQ-orrery-map-surface-014, RFC9-49; agent-decidable under VIS-4).",
+  "recordedAt": "2026-12-26T06:54:25.388Z",
+  "runtime": {
+    "nodeVersion": "v24.6.0",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "fixture": {
+    "filesA": 10000,
+    "filesB": 10005,
+    "capabilities": 25,
+    "zeroObservedCodeExecution": true
+  },
+  "timingsMs": {
+    "homeGeographyFull10kMs": 407.13,
+    "homeGeographySecondRev10kMs": 341.74,
+    "analyticalLoc10kMs": 339.33,
+    "narrowedHomeSubsetMs": 3.95,
+    "narrowedAnalyticalTop250Ms": 6.45,
+    "historicalDiffAB10kMs": 13.31,
+    "personalHighlightSearch10kMs": 11.25
+  },
+  "outputs": {
+    "fullHomeBuildings": 10000,
+    "fullHomeDistricts": 26,
+    "fullHomeEdges": 1434,
+    "narrowedHomeRetained": 1700,
+    "narrowedHomeOmitted": 8300,
+    "narrowedAnalyticalRemainderCount": 9750,
+    "diffStats": {
+      "added": 25,
+      "grew": 200,
+      "shrunk": 67,
+      "deleted": 20,
+      "touched": 0,
+      "unchanged": 9713,
+      "addedLoc": 12500,
+      "removedLoc": 10415,
+      "netLoc": 2085,
+      "unknownLocDiffCount": 0,
+      "baseCommit": 1,
+      "targetCommit": 2
+    },
+    "searchHits": 10
+  }
+}

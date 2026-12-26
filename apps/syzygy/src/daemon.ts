@@ -25,6 +25,7 @@
 // the one place process signals are handled (clean shutdown on
 // SIGINT/SIGTERM).
 
+import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import {
   evaluateProject,
@@ -33,7 +34,9 @@ import {
   DAEMON_CAPTURE_VERSIONS,
 } from '@syzygy/cap1-daemon';
 import { closeOnSignal, createDaemon } from '@syzygy/http-host';
+import { constantTimeEquals } from '@syzygy/orrery-core';
 import { isArgvFault, readArgv } from './argv.js';
+import { createOrrerySurface, persistBootstrapTokenFile } from './orrery/surface.js';
 import { resolvePathIntent } from './path-intent.js';
 
 const DEFAULT_PORT = 7477;
@@ -194,15 +197,58 @@ async function main(): Promise<number> {
   // endpoint share the same capture, never a request-time read.
   const getEvaluation = () => projectEvaluation;
 
+  // Optional consolidated Orrery Map Surface mount (proposal.md:16: no parallel second daemon).
+  // Activated only when SYZYGY_ORRERY_SNAPSHOT is explicitly set; unset preserves CAP1 startup byte-for-byte.
+  const orrerySnapshotEnv = process.env['SYZYGY_ORRERY_SNAPSHOT']?.trim();
+  const explicitGovernanceRoot = process.env['SYZYGY_ORRERY_GOVERNANCE_ROOT']?.trim();
+  const inferredGovernanceRoot = explicitGovernanceRoot
+    ? path.resolve(explicitGovernanceRoot)
+    : existsSync(path.join(root, '.syzygy', 'governance', 'decisions', 'OWNED-REPOSITORIES.md'))
+      ? root
+      : undefined;
+  let orrerySurface: ReturnType<typeof createOrrerySurface> | undefined;
+  if (orrerySnapshotEnv) {
+    try {
+      orrerySurface = createOrrerySurface({
+        snapshotPath: path.resolve(orrerySnapshotEnv),
+        timelapsePath: process.env['SYZYGY_ORRERY_TIMELAPSE']?.trim()
+          ? path.resolve(process.env['SYZYGY_ORRERY_TIMELAPSE'].trim())
+          : undefined,
+        classifierPath: process.env['SYZYGY_ORRERY_CLASSIFIER']?.trim()
+          ? path.resolve(process.env['SYZYGY_ORRERY_CLASSIFIER'].trim())
+          : undefined,
+        targetRepo: process.env['SYZYGY_ORRERY_TARGET_REPO']?.trim() || root,
+        ...(inferredGovernanceRoot ? { governanceRoot: inferredGovernanceRoot } : {}),
+        routePrefix: '/map',
+      });
+    } catch (cause) {
+      process.stderr.write(
+        `syzygy daemon: failed to configure orrery map surface: ${cause instanceof Error ? cause.message : String(cause)}\n`,
+      );
+      return 1;
+    }
+  }
+
   const start = await createDaemon({
     stateDir,
     port,
     routes: [
       ...humanRoutes({ getEvaluation }),
       ...machineRoutes({ getEvaluation }),
+      ...(orrerySurface ? orrerySurface.routes : []),
     ],
+    ...(orrerySurface
+      ? {
+          browserSessionRoutes: orrerySurface.browserSessionRoutes,
+          normalizePath: orrerySurface.normalizePath,
+          preRouteGate: orrerySurface.preRouteGate,
+          browserSessionGate: orrerySurface.browserSessionGate,
+          onClose: orrerySurface.close,
+        }
+      : {}),
   });
   if (!start.started) {
+    orrerySurface?.close();
     process.stderr.write(
       `syzygy daemon: failed to start (${start.failure.kind}): ${start.failure.detail}\n`,
     );
@@ -210,12 +256,35 @@ async function main(): Promise<number> {
   }
   const daemon = start.daemon;
 
+  let bootstrapTokenPath: string | undefined;
+  if (orrerySurface) {
+    try {
+      const activeMachineToken = readFileSync(daemon.credentialPath, 'utf8').trim();
+      orrerySurface.setMachineTokenMatcher(
+        (candidate) => activeMachineToken.length > 0 && constantTimeEquals(candidate, activeMachineToken),
+      );
+      bootstrapTokenPath = persistBootstrapTokenFile(stateDir, orrerySurface.bootstrapToken);
+    } catch (cause) {
+      await daemon.close().catch(() => undefined);
+      process.stderr.write(
+        `syzygy daemon: failed to persist orrery bootstrap token: ${cause instanceof Error ? cause.message : String(cause)}\n`,
+      );
+      return 1;
+    }
+  }
+
   process.stdout.write(
     [
       `syzygy daemon listening at http://${daemon.host}:${daemon.port}/`,
       `observed root: ${root}`,
       `machine credential (${daemon.credentialProvision}) at: ${daemon.credentialPath}`,
       'the credential value is never printed; read the file to authenticate machine requests.',
+      ...(bootstrapTokenPath
+        ? [
+            `orrery map surface mounted at http://${daemon.host}:${daemon.port}/map/`,
+            `orrery browser bootstrap token at: ${bootstrapTokenPath}`,
+          ]
+        : []),
       '',
     ].join('\n'),
   );

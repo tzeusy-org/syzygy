@@ -1,0 +1,1748 @@
+#!/usr/bin/env node
+/**
+ * Orrery One-Shot & Per-Codebase Live-Service CLI (`REQ-orrery-map-surface-016`):
+ *   - `orrery <repoPath>` / `orrery open <repoPath> [--out <dir>] [--home <dir>] [--slug <slug>] [--port <port>] [--bind loopback|tailnet] [--dev-no-auth] [--classifier <path>] [--max-commits <N>] [--no-timelapse] [--no-serve]`
+ *   - `orrery init <repoPath> [--out <dir>] [--home <dir>] [--slug <slug>] [--port <port>] [--classifier <path>] [--hostname <host>] [--max-commits <N>] [--no-timelapse] [--force]`
+ *   - `orrery refresh <instanceDir|repoPath> [--home <dir>] [--notify-url <url>] [--token-file <path>] [--max-commits <N>] [--force]`
+ *   - `orrery serve <instanceDir|repoPath> [--home <dir>] [--port <port>] [--bind <loopback|tailnet|ip>] [--dev-no-auth]`
+ *   - `orrery pr <instanceDir|repoPath> --base <ref> --head <ref> [--lcov <path>] [--title <title>] [--number <n>] [--url <url>] [--notify-url <url>] [--token-file <path>] [--out <path>]`
+ *   - `orrery list [--home <dir>]`
+ *   - `orrery status <instanceDir|repoPath> [--home <dir>]`
+ *
+ * Strictly obeys:
+ *   - SEC-3: zero execution of observed repository code/hooks/tests
+ *   - SEC-4: zero writes inside the target repository (realpath + dangling-symlink containment check)
+ *   - SEC-5: fail-closed screening on snapshots, timelapse, classifiers, refinement prompts, and credential-free .mcp.json
+ *   - SEC-1 / D19: strict authenticated loopback default; explicit opt-in dev mode; non-deployed Envoy+Authentik template
+ */
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  applyDeterministicClassifier,
+  bootstrapDeterministicClassifier,
+  buildClassifierRefinementPrompt,
+  buildInstanceMcpConfig,
+  buildK3sEnvoyAuthentikManifest,
+  compilePullRequestDiff,
+  DEFAULT_MIN_CLASSIFICATION_BAR,
+  deriveInstanceSlug,
+  INSTANCE_MANIFEST_SCHEMA,
+  ISOLATED_GIT_CONFIG_ARGS,
+  isSecretExcludedPath,
+  normalizeRepoPath,
+  parseLcovCoverage,
+  projectCity,
+  resolveDefaultOrreryHome,
+  resolveManagedInstanceLocation,
+  safeBoundaryEcho,
+  screenTextFailClosed,
+  validateDomainClassifierSpec,
+  validateLoopbackOrTailnetUrl,
+} from '../../packages/orrery-core/dist/index.js';
+import { closeOnSignal, CREDENTIAL_FILE_NAME } from '../../packages/http-host/dist/index.js';
+import { createConsolidatedOrreryDaemon } from '../syzygy/dist/orrery/surface.js';
+import { observeGitPullRequest } from '../syzygy/dist/orrery/pr-observer.js';
+import {
+  assertConfinedInsideInstanceDir,
+  assertOutsideGitWorkTree,
+  inspectGitWorkTree,
+  normalizeNotifyUrl,
+  SANITIZED_GIT_ENV,
+  verifyGitRepoHead,
+} from './lib/path-guards.mjs';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const OBSERVE_SCRIPT = resolve(__dirname, 'observe.mjs');
+const OBSERVE_TIMELAPSE_SCRIPT = resolve(__dirname, 'observe-timelapse.mjs');
+const MCP_SERVER_SCRIPT = resolve(__dirname, 'mcp-server.mjs');
+
+const KNOWN_SUBCOMMANDS = new Set(['open', 'init', 'refresh', 'serve', 'pr', 'list', 'status', 'help']);
+
+function writeFileAtomic(targetPath, content) {
+  mkdirSync(dirname(targetPath), { recursive: true });
+  const tmpPath = `${targetPath}.tmp.${process.pid}.${Date.now()}`;
+  try {
+    writeFileSync(tmpPath, content, 'utf8');
+    renameSync(tmpPath, targetPath);
+  } catch (err) {
+    try {
+      rmSync(tmpPath, { force: true });
+    } catch {
+      // ignore cleanup failure
+    }
+    throw err;
+  }
+}
+
+/**
+ * Atomically mirror an immutable generation file to a top-level convenience path via
+ * atomic copy + rename (NEVER hardlink, so editing a convenience file cannot corrupt
+ * an immutable generation; `Codex E4`, `Claude S4`).
+ */
+function syncConveniencePointerAtomic(sourceGenPath, topLevelPath) {
+  const tmpCopy = `${topLevelPath}.ptr.${process.pid}.${randomBytes(4).toString('hex')}`;
+  try {
+    copyFileSync(sourceGenPath, tmpCopy);
+    renameSync(tmpCopy, topLevelPath);
+  } catch {
+    try { rmSync(tmpCopy, { force: true }); } catch { /* ignore */ }
+  }
+}
+
+function extractGenIdFromRelPath(relPath) {
+  const m = /^\.orrery-state\/generations\/([^/]+)\//u.exec(String(relPath || ''));
+  return m ? m[1] : null;
+}
+
+function createGenerationStage(instanceDir) {
+  const genId = `gen-${Date.now()}-${process.pid}-${randomBytes(4).toString('hex')}`;
+  const relDir = `.orrery-state/generations/${genId}`;
+  assertConfinedInsideInstanceDir(instanceDir, '.orrery-state/generations', 'generationsDir');
+  const absDir = assertConfinedInsideInstanceDir(instanceDir, relDir, 'generationStageDir');
+  mkdirSync(absDir, { recursive: true });
+  return {
+    genId,
+    relDir,
+    absDir,
+    snapRel: `${relDir}/snapshot.json`,
+    snapAbs: resolve(absDir, 'snapshot.json'),
+    tlRel: `${relDir}/timelapse.json`,
+    tlAbs: resolve(absDir, 'timelapse.json'),
+  };
+}
+
+/**
+ * Retains the active generation AND the immediately prior committed generation (`keepGenIds`)
+ * so concurrent readers or a daemon reloading from the previous manifest never hit ENOENT (`Codex E4`, `agy M-3`, `Claude A4`).
+ */
+function pruneOldGenerations(instanceDir, keepGenIds) {
+  let gensRoot;
+  try {
+    gensRoot = assertConfinedInsideInstanceDir(instanceDir, '.orrery-state/generations', 'generationsDir');
+  } catch {
+    return;
+  }
+  if (!existsSync(gensRoot)) return;
+  const keepSet = new Set((Array.isArray(keepGenIds) ? keepGenIds : [keepGenIds]).filter(Boolean));
+  try {
+    for (const entry of readdirSync(gensRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory() || keepSet.has(entry.name)) continue;
+      try {
+        const target = assertConfinedInsideInstanceDir(instanceDir, `.orrery-state/generations/${entry.name}`, 'generationPruneDir');
+        rmSync(target, { recursive: true, force: true });
+      } catch {
+        // best-effort cleanup
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function formatCoverageSummary(coverage, includeMinBar = false) {
+  const applicable = coverage.applicable !== false;
+  return {
+    applicable,
+    classifiedCodeFiles: coverage.classifiedCodeFiles,
+    totalCodeFiles: coverage.totalCodeFiles,
+    coveragePercent: applicable ? Number((coverage.coverageRatio * 100).toFixed(1)) : null,
+    ...(includeMinBar ? { minBarPercent: Number((coverage.minBar * 100).toFixed(0)) } : {}),
+    meetsBar: coverage.meetsBar,
+  };
+}
+
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err?.code === 'EPERM';
+  }
+}
+
+/**
+ * Token-owned exclusive lock (`Codex E5`, `Claude A3`):
+ * - Serializes stale-lock reclamation behind an atomic `.reclaim` mutex (`O_CREAT|O_EXCL`)
+ *   and re-checks staleness INSIDE that mutex so two contenders racing on one stale lock
+ *   can NEVER displace a newly acquired live lock.
+ * - Releases only when the lock file still holds this caller's unique token.
+ */
+function acquireNamedLock(instanceDir, lockFilename, busyContext = 'init/refresh') {
+  mkdirSync(instanceDir, { recursive: true });
+  const lockPath = resolve(instanceDir, lockFilename);
+  const reclaimPath = `${lockPath}.reclaim`;
+  const token = `${process.pid}:${randomBytes(8).toString('hex')}`;
+
+  const inspectLock = () => {
+    let holderPid = null;
+    let isStale = false;
+    try {
+      const raw = readFileSync(lockPath, 'utf8').trim();
+      const parsed = JSON.parse(raw);
+      if (Number.isInteger(parsed?.pid)) {
+        holderPid = parsed.pid;
+        if (!isPidAlive(holderPid)) isStale = true;
+      } else {
+        const st = statSync(lockPath);
+        if (Date.now() - st.mtimeMs > 5000) isStale = true;
+      }
+    } catch (err) {
+      if (err?.code === 'ENOENT') return { holderPid: null, isStale: false, missing: true };
+      try {
+        const st = statSync(lockPath);
+        if (Date.now() - st.mtimeMs > 5000) isStale = true;
+      } catch {
+        return { holderPid: null, isStale: false, missing: true };
+      }
+    }
+    return { holderPid, isStale, missing: false };
+  };
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const fd = openSync(lockPath, 'wx', 0o600);
+      try {
+        writeFileSync(fd, `${JSON.stringify({ pid: process.pid, token, acquiredAt: new Date().toISOString() })}\n`, 'utf8');
+      } finally {
+        closeSync(fd);
+      }
+      return { lockPath, token };
+    } catch (err) {
+      if (err?.code !== 'EEXIST') throw err;
+      const state = inspectLock();
+      if (state.missing) continue;
+      if (state.isStale && attempt < 2) {
+        let reclaimFd = null;
+        try {
+          reclaimFd = openSync(reclaimPath, 'wx', 0o600);
+          // Re-verify staleness INSIDE exclusive reclaim mutex so a newly acquired live lock is NEVER evicted!
+          const recheck = inspectLock();
+          if (recheck.isStale) {
+            rmSync(lockPath, { force: true });
+          }
+        } catch (rErr) {
+          if (rErr?.code === 'EEXIST') {
+            try {
+              const st = statSync(reclaimPath);
+              if (Date.now() - st.mtimeMs > 10_000) rmSync(reclaimPath, { force: true });
+            } catch { /* ignore */ }
+          }
+        } finally {
+          if (reclaimFd !== null) {
+            try { closeSync(reclaimFd); } catch { /* ignore */ }
+            try { rmSync(reclaimPath, { force: true }); } catch { /* ignore */ }
+          }
+        }
+        continue;
+      }
+      throw new Error(
+        `Instance lock busy (${lockPath}${state.holderPid ? `, held by PID ${state.holderPid}` : ''}). Wait for the active orrery ${busyContext} to complete.`,
+      );
+    }
+  }
+  throw new Error(`Unable to acquire instance lock at ${lockPath}`);
+}
+
+function acquireInstanceLock(instanceDir) {
+  return acquireNamedLock(instanceDir, '.orrery.lock', 'init/refresh');
+}
+
+function releaseInstanceLock(lockHandle) {
+  if (!lockHandle?.lockPath) return;
+  try {
+    const raw = readFileSync(lockHandle.lockPath, 'utf8').trim();
+    const parsed = JSON.parse(raw);
+    if (parsed?.token !== lockHandle.token) return;
+    rmSync(lockHandle.lockPath, { force: true });
+  } catch {
+    // best-effort unlock
+  }
+}
+
+const BOOLEAN_FLAGS = new Set([
+  'force',
+  'no-timelapse',
+  'no-serve',
+  'dev-no-auth',
+  'help',
+  'version',
+  'json',
+]);
+
+const VALUE_FLAGS = new Set([
+  'out',
+  'home',
+  'slug',
+  'port',
+  'classifier',
+  'hostname',
+  'name',
+  'max-commits',
+  'notify-url',
+  'token-file',
+  'bind',
+  'base',
+  'head',
+  'lcov',
+  'title',
+  'number',
+  'url',
+]);
+
+function parseFlags(args) {
+  const positionals = [];
+  const flags = new Map();
+  for (let i = 0; i < args.length; i += 1) {
+    const token = args[i];
+    if (token === '--') {
+      positionals.push(...args.slice(i + 1));
+      break;
+    }
+    if (token.startsWith('--')) {
+      const eq = token.indexOf('=');
+      if (eq > 2) {
+        const key = token.slice(2, eq);
+        const val = token.slice(eq + 1);
+        if (BOOLEAN_FLAGS.has(key)) {
+          const norm = val.trim().toLowerCase();
+          if (norm === 'true' || norm === '1') flags.set(key, true);
+          else if (norm === 'false' || norm === '0') flags.set(key, false);
+          else throw new Error(`Invalid boolean value for --${key}: "${val}" (expected true or false).`);
+        } else if (VALUE_FLAGS.has(key)) {
+          if (!val.trim()) throw new Error(`Flag --${key} requires a non-empty value.`);
+          flags.set(key, val);
+        } else {
+          throw new Error(`Unknown CLI flag: --${key}`);
+        }
+      } else {
+        const key = token.slice(2);
+        if (BOOLEAN_FLAGS.has(key)) {
+          flags.set(key, true);
+        } else if (VALUE_FLAGS.has(key)) {
+          const next = args[i + 1];
+          if (next === undefined || next.startsWith('--')) {
+            throw new Error(`Flag --${key} requires a value.`);
+          }
+          flags.set(key, next);
+          i += 1;
+        } else {
+          throw new Error(`Unknown CLI flag: --${key}`);
+        }
+      }
+    } else if (token === '-h') {
+      flags.set('help', true);
+    } else if (token === '-v') {
+      flags.set('version', true);
+    } else if (token.startsWith('-') && token.length > 1) {
+      throw new Error(`Unknown CLI flag: ${token}`);
+    } else {
+      positionals.push(token);
+    }
+  }
+  return { positionals, flags };
+}
+
+function parseStrictPort(rawValue, label = '--port') {
+  const s = String(rawValue ?? '').trim();
+  if (!/^\d+$/u.test(s)) {
+    throw new Error(`Invalid ${label} value: "${s}" (expected integer 0..65535).`);
+  }
+  const port = Number.parseInt(s, 10);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error(`Invalid ${label} value: ${port} (expected 0..65535).`);
+  }
+  return port;
+}
+
+function parsePositiveInt(rawValue, label) {
+  const s = String(rawValue ?? '').trim();
+  if (!/^[1-9]\d*$/u.test(s)) {
+    throw new Error(`Invalid ${label} value: "${s}" (expected positive integer >= 1).`);
+  }
+  const n = Number.parseInt(s, 10);
+  if (!Number.isSafeInteger(n) || n < 1) {
+    throw new Error(`Invalid ${label} value: "${s}" (expected safe positive integer >= 1).`);
+  }
+  return n;
+}
+
+function parseOptionalMaxCommits(flags) {
+  if (!flags.has('max-commits')) return null;
+  const raw = flags.get('max-commits');
+  if (typeof raw !== 'string' || !/^[1-9]\d*$/u.test(raw.trim())) {
+    throw new Error(`Invalid --max-commits value "${String(raw)}": must be a positive integer (>= 1).`);
+  }
+  const n = Number.parseInt(raw.trim(), 10);
+  if (!Number.isSafeInteger(n) || n < 1) {
+    throw new Error(`Invalid --max-commits value "${String(raw)}": must be a safe positive integer.`);
+  }
+  return n;
+}
+
+function resolveOrreryHomeDir(flags) {
+  const explicit = flags.get('home');
+  if (typeof explicit === 'string' && explicit.trim()) {
+    return resolve(explicit.trim());
+  }
+  return resolve(resolveDefaultOrreryHome(process.env, homedir()));
+}
+
+function readTargetRepoAtInstanceDir(candidateDir) {
+  const manifestPath = resolve(candidateDir, 'orrery.instance.json');
+  if (!existsSync(manifestPath)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    return typeof parsed?.targetRepoPath === 'string' ? parsed.targetRepoPath : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Accepts either an existing `<instanceDir>` (strictly outside any Git worktree — SEC-4!)
+ * OR a target git `<repoPath>` whose managed instance lives under `orreryHome`.
+ * Never trusts an `orrery.instance.json` planted inside ANY Git worktree (even unborn-HEAD; `agy E-5`, `Codex E3`)!
+ */
+function resolveInstanceDirFromArg(rawArg, flags) {
+  const absArg = resolve(rawArg);
+  const wt = inspectGitWorkTree(absArg);
+  if (wt.insideWorkTree && wt.realToplevel) {
+    // Target is inside a Git worktree (even unborn-HEAD!): ALWAYS resolve to a managed instance strictly outside any Git repo (SEC-4).
+    const orreryHome = resolveOrreryHomeDir(flags);
+    const loc = resolveManagedInstanceLocation({
+      orreryHome,
+      realToplevel: wt.realToplevel,
+      ...(typeof flags.get('slug') === 'string' ? { explicitSlug: flags.get('slug') } : {}),
+      readTargetRepoPathAt: readTargetRepoAtInstanceDir,
+    });
+    if (loc.alreadyInitialized && existsSync(resolve(loc.instanceDir, 'orrery.instance.json'))) {
+      assertOutsideGitWorkTree(loc.instanceDir, wt.realToplevel, 'orrery', { forbidAnyGitWorkTree: true });
+      return loc.instanceDir;
+    }
+    throw new Error(
+      `No managed Orrery instance found for Git repository ${wt.realToplevel} (checked ${loc.instanceDir}). Run \`orrery init ${rawArg}\` or \`orrery ${rawArg}\` first (manifests inside target repositories are refused under SEC-4).`,
+    );
+  }
+  const manifestPath = resolve(absArg, 'orrery.instance.json');
+  if (existsSync(manifestPath)) {
+    let targetRepoPath = null;
+    try {
+      const m = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      if (typeof m?.targetRepoPath === 'string' && m.targetRepoPath.trim()) {
+        targetRepoPath = m.targetRepoPath;
+      }
+    } catch {
+      // let caller handle invalid manifest JSON
+    }
+    assertOutsideGitWorkTree(absArg, targetRepoPath, 'orrery', { forbidAnyGitWorkTree: true });
+    return absArg;
+  }
+  return absArg;
+}
+
+function runNodeScriptJson(scriptPath, args) {
+  const out = execFileSync(process.execPath, [scriptPath, ...args], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return JSON.parse(out.trim());
+}
+
+export async function runInit(args) {
+  const { positionals, flags } = parseFlags(args);
+  const rawRepoPath = positionals[0];
+  const rawOutDir = flags.get('out');
+  if (!rawRepoPath) {
+    throw new Error(
+      'Usage: orrery init <repoPath> [--out <instanceDir>] [--home <dir>] [--slug <slug>] [--port <port>] [--classifier <path>] [--hostname <host>] [--max-commits <N>] [--no-timelapse] [--force]',
+    );
+  }
+
+  // Validate --max-commits and --port BEFORE creating directories or writing files (CC-SEC-4 / BF-7).
+  const maxCommits = parseOptionalMaxCommits(flags);
+  const port = flags.has('port') ? parseStrictPort(flags.get('port')) : 4173;
+
+  const repoCheck = verifyGitRepoHead(rawRepoPath);
+  if (!repoCheck.ok) {
+    throw new Error(`orrery init failed closed (SEC-3/REQ-016): ${repoCheck.error}`);
+  }
+  const { realRepo, realToplevel, headFull } = repoCheck;
+  const explicitSlug = typeof flags.get('slug') === 'string' ? flags.get('slug') : undefined;
+
+  let derived;
+  let instanceDir;
+  let collisionDisambiguated = false;
+  if (typeof rawOutDir === 'string' && rawOutDir.trim()) {
+    derived = deriveInstanceSlug(explicitSlug || realToplevel);
+    instanceDir = resolve(rawOutDir);
+  } else {
+    const orreryHome = resolveOrreryHomeDir(flags);
+    const loc = resolveManagedInstanceLocation({
+      orreryHome,
+      realToplevel,
+      ...(explicitSlug ? { explicitSlug } : {}),
+      readTargetRepoPathAt: readTargetRepoAtInstanceDir,
+    });
+    derived = { projectSlug: loc.projectSlug, instanceName: loc.instanceName };
+    instanceDir = resolve(loc.instanceDir);
+    collisionDisambiguated = loc.collisionDisambiguated;
+  }
+
+  // SEC-4 fail-closed containment check against BOTH target repo AND any Git worktree (symmetric with status/refresh; `agy E-5`, `Codex E3`)!
+  assertOutsideGitWorkTree(instanceDir, realToplevel, 'orrery init', { forbidAnyGitWorkTree: true });
+  assertOutsideGitWorkTree(instanceDir, realRepo, 'orrery init');
+
+  const force = flags.get('force') === true;
+  const classifierOutPath = resolve(instanceDir, 'classifier.json');
+  if (existsSync(classifierOutPath) && !force) {
+    throw new Error(
+      `orrery init refused (CC-SEC-4): ${classifierOutPath} already exists. Pass --force to overwrite an existing classifier file.`,
+    );
+  }
+
+  // Validate supplied --classifier BEFORE creating instanceDir or writing any files (BF-7: zero partial writes + SEC-5 check)!
+  const suppliedClassifierPath = typeof flags.get('classifier') === 'string' ? resolve(flags.get('classifier')) : null;
+  let validatedSuppliedClassifier = null;
+  let validatedSuppliedWarnings = [];
+  if (suppliedClassifierPath) {
+    if (!existsSync(suppliedClassifierPath)) {
+      throw new Error(`Supplied --classifier file does not exist: ${suppliedClassifierPath}`);
+    }
+    let rawSupplied;
+    try {
+      rawSupplied = JSON.parse(readFileSync(suppliedClassifierPath, 'utf8'));
+    } catch {
+      throw new Error(`Supplied --classifier file is not valid JSON: ${suppliedClassifierPath}`);
+    }
+    const checked = validateDomainClassifierSpec(rawSupplied);
+    if (!checked.ok) {
+      throw new Error(`Supplied --classifier failed RFC9-55/SEC-5 validation: ${checked.error}`);
+    }
+    validatedSuppliedClassifier = checked.spec;
+    validatedSuppliedWarnings = [...checked.warnings];
+  }
+
+  const hostname =
+    (typeof flags.get('hostname') === 'string' && flags.get('hostname').trim()) ||
+    `${derived.instanceName}.tailnet.internal`;
+  const projectName =
+    (typeof flags.get('name') === 'string' && flags.get('name').trim()) ||
+    derived.projectSlug
+      .split('-')
+      .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
+      .join(' ');
+
+  const snapshotTopPath = resolve(instanceDir, 'snapshot.json');
+  const timelapseTopPath = resolve(instanceDir, 'timelapse.json');
+  const mcpOutPath = resolve(instanceDir, '.mcp.json');
+  const k3sOutPath = resolve(instanceDir, 'k3s-envoy-authentik.yaml');
+  const manifestOutPath = resolve(instanceDir, 'orrery.instance.json');
+  const refinementOutPath = resolve(instanceDir, 'classifier-refinement-prompt.md');
+  const stateDirPath = resolve(instanceDir, '.orrery-state');
+
+  const lockHandle = acquireInstanceLock(instanceDir);
+  let stage = null;
+  let committedGen = false;
+  try {
+    stage = createGenerationStage(instanceDir);
+    // 1. Read-only snapshot + full-resolution (or explicitly declared bounded) timelapse observation pinned to headFull (SEC-3).
+    runNodeScriptJson(OBSERVE_SCRIPT, [realToplevel, stage.snapAbs, derived.projectSlug, projectName, '--rev', headFull]);
+
+    const skipTimelapse = flags.get('no-timelapse') === true;
+    let timelapseMeta = null;
+    if (!skipTimelapse) {
+      const tlArgs = [realToplevel, stage.tlAbs, derived.projectSlug, projectName, '--rev', headFull];
+      if (maxCommits !== null) {
+        tlArgs.push('--max-commits', String(maxCommits));
+      }
+      timelapseMeta = runNodeScriptJson(OBSERVE_TIMELAPSE_SCRIPT, tlArgs);
+    }
+
+    // 2. Load staged snapshot and apply pre-validated --classifier or auto-bootstrap deterministic classifier scaffold BEFORE publishing!
+    const rawSnapshot = JSON.parse(readFileSync(stage.snapAbs, 'utf8'));
+
+    let classifierSpec;
+    let coverage;
+    let adoptionStatus = 'unadopted-scaffold';
+    let refinementPrompt = null;
+    let warnings = [];
+
+    if (validatedSuppliedClassifier) {
+      classifierSpec = validatedSuppliedClassifier;
+      const applied = applyDeterministicClassifier(rawSnapshot, classifierSpec, {
+        minBar: DEFAULT_MIN_CLASSIFICATION_BAR,
+        enforceBar: false,
+      });
+      coverage = applied.coverage;
+      warnings = [...validatedSuppliedWarnings, ...applied.warnings];
+      adoptionStatus = classifierSpec.adoptionRef ? 'adopted' : 'unadopted-scaffold';
+      if (!coverage.meetsBar) {
+        refinementPrompt = buildClassifierRefinementPrompt(derived.projectSlug, coverage, 'classifier.json');
+      }
+    } else {
+      const boot = bootstrapDeterministicClassifier(rawSnapshot, {
+        projectSlug: derived.projectSlug,
+        minBar: DEFAULT_MIN_CLASSIFICATION_BAR,
+        classifierPath: 'classifier.json',
+      });
+      classifierSpec = boot.classifierSpec;
+      coverage = boot.coverage;
+      refinementPrompt = boot.refinementPrompt;
+      warnings = [...boot.warnings];
+      adoptionStatus = 'unadopted-scaffold';
+      // Persist bootstrapped unadopted capabilities in staged snapshot before atomic generation commit.
+      if (boot.capabilities.length > rawSnapshot.capabilities.length) {
+        writeFileAtomic(
+          stage.snapAbs,
+          JSON.stringify({ ...rawSnapshot, capabilities: boot.capabilities }, null, 2),
+        );
+      }
+    }
+
+    writeFileAtomic(classifierOutPath, `${JSON.stringify(classifierSpec, null, 2)}\n`);
+    if (refinementPrompt) {
+      writeFileAtomic(refinementOutPath, refinementPrompt);
+    }
+
+    // 3. Emit credential-free .mcp.json bound to this instance (SEC-5 / RFC5-6; uses CREDENTIAL_FILE_NAME).
+    const displayPort = port === 0 ? 4173 : port;
+    const baseUrl = `http://127.0.0.1:${displayPort}`;
+    const mcpConfig = buildInstanceMcpConfig({
+      instanceName: derived.instanceName,
+      baseUrl,
+      mcpServerEntrypoint: MCP_SERVER_SCRIPT,
+      credentialPathHint: resolve(stateDirPath, CREDENTIAL_FILE_NAME),
+    });
+    writeFileAtomic(mcpOutPath, `${JSON.stringify(mcpConfig, null, 2)}\n`);
+
+    // 4. Emit declarative non-deployed k3s Envoy + Authentik template (D19 / VIS-4 Owner-Class 4).
+    const k3sYaml = buildK3sEnvoyAuthentikManifest({
+      instanceName: derived.instanceName,
+      projectSlug: derived.projectSlug,
+      hostname,
+      port: displayPort,
+    });
+    writeFileAtomic(k3sOutPath, k3sYaml);
+
+    // 5. Commit generation atomically via ONE manifest rename pointing at the immutable generation directory (`Codex E4`).
+    const declaredCommitRange = timelapseMeta?.declaredCommitRange ?? null;
+    const manifest = {
+      schema: INSTANCE_MANIFEST_SCHEMA,
+      slug: derived.projectSlug,
+      instanceName: derived.instanceName,
+      projectName,
+      targetRepoPath: realToplevel,
+      port,
+      hostname,
+      lastObservedCommit: headFull,
+      observedAt: new Date().toISOString(),
+      freshness: 'fresh',
+      freshnessReason: null,
+      ...(maxCommits !== null ? { requestedMaxCommits: maxCommits } : {}),
+      ...(declaredCommitRange ? { declaredCommitRange } : {}),
+      classifierAdoptionStatus: adoptionStatus,
+      classifierPath: 'classifier.json',
+      snapshotPath: stage.snapRel,
+      timelapsePath: skipTimelapse ? '' : stage.tlRel,
+      mcpConfigPath: '.mcp.json',
+      k3sManifestPath: 'k3s-envoy-authentik.yaml',
+      refinementPromptPath: refinementPrompt ? 'classifier-refinement-prompt.md' : null,
+    };
+    writeFileAtomic(manifestOutPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    committedGen = true;
+    syncConveniencePointerAtomic(stage.snapAbs, snapshotTopPath);
+    if (!skipTimelapse && existsSync(stage.tlAbs)) {
+      syncConveniencePointerAtomic(stage.tlAbs, timelapseTopPath);
+    } else {
+      try { rmSync(timelapseTopPath, { force: true }); } catch { /* ignore */ }
+    }
+    pruneOldGenerations(instanceDir, stage.genId);
+
+    return {
+      ok: true,
+      command: 'init',
+      instanceDir,
+      instanceName: manifest.instanceName,
+      slug: manifest.slug,
+      targetRepoPath: realToplevel,
+      headCommit: headFull,
+      collisionDisambiguated,
+      classifierAdoptionStatus: adoptionStatus,
+      coverage: formatCoverageSummary(coverage, true),
+      timelapseFrames: timelapseMeta?.frames ?? 0,
+      declaredCommitRange,
+      refinementPromptPath: refinementPrompt ? refinementOutPath : null,
+      mcpConfigPath: mcpOutPath,
+      k3sManifestPath: k3sOutPath,
+      manifestPath: manifestOutPath,
+      warnings,
+    };
+  } finally {
+    if (stage && !committedGen) {
+      try { rmSync(stage.absDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
+    releaseInstanceLock(lockHandle);
+  }
+}
+
+function readListeningHint(instanceDir) {
+  const jsonFile = resolve(instanceDir, '.orrery-state', 'listening.json');
+  if (!existsSync(jsonFile)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(jsonFile, 'utf8'));
+    const port = Number(parsed?.port);
+    const pid = Number(parsed?.pid);
+    // Require explicit daemonNonce for automatic listener discovery (`Codex M4`) so incomplete/legacy hints never bypass nonce verification!
+    const daemonNonce = typeof parsed?.daemonNonce === 'string' && parsed.daemonNonce.trim() ? parsed.daemonNonce.trim() : null;
+    if (daemonNonce && Number.isInteger(port) && port >= 1 && port <= 65535 && Number.isInteger(pid) && isPidAlive(pid)) {
+      const host = typeof parsed.host === 'string' && parsed.host.trim() ? parsed.host.trim() : '127.0.0.1';
+      return {
+        port,
+        pid,
+        host,
+        daemonNonce,
+        instanceName: typeof parsed.instanceName === 'string' ? parsed.instanceName : null,
+        slug: typeof parsed.slug === 'string' ? parsed.slug : null,
+      };
+    }
+  } catch {
+    // ignore corrupt hint
+  }
+  return null;
+}
+
+async function verifyLiveInstanceListener(baseOrigin, expectedNonce) {
+  try {
+    const liveRes = await fetch(`${baseOrigin}/api/liveness`, {
+      method: 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!liveRes.ok) return { ok: false, reason: 'server-offline' };
+    const liveJson = await liveRes.json().catch(() => null);
+    if (liveJson?.service !== 'syzygy-map-surface') return { ok: false, reason: 'not-orrery-service' };
+    if (expectedNonce) {
+      const gotNonce = (liveRes.headers.get('x-orrery-daemon-nonce') || '').trim();
+      if (!gotNonce || gotNonce !== expectedNonce) {
+        return { ok: false, reason: 'instance-nonce-mismatch' };
+      }
+    }
+    return { ok: true, reason: 'verified' };
+  } catch {
+    return { ok: false, reason: 'server-offline' };
+  }
+}
+
+async function postAuthenticatedJson(url, tokenFile, payload, contextLabel = 'orrery refresh', options = {}) {
+  const urlCheck = validateLoopbackOrTailnetUrl(url, {
+    label: '--notify-url',
+    allowTailnetCgnatHttp: true,
+    forbidQueryAndHash: true,
+  });
+  if (!urlCheck.ok) {
+    throw new Error(`${contextLabel} refused (SEC-1): ${urlCheck.reason}`);
+  }
+  let token = '';
+  if (options.explicitTokenFile) {
+    if (!existsSync(tokenFile)) {
+      throw new Error(`${contextLabel} refused: explicit --token-file does not exist (${safeBoundaryEcho(tokenFile)}).`);
+    }
+    token = readFileSync(tokenFile, 'utf8').trim();
+  } else {
+    const envTok = (process.env.ORRERY_AUTH_TOKEN || '').trim();
+    token =
+      (envTok && !/^\$\{[^}]+\}$/u.test(envTok) ? envTok : '') ||
+      (existsSync(tokenFile) ? readFileSync(tokenFile, 'utf8').trim() : '');
+  }
+  try {
+    // Verify target is the EXACT Orrery listener (service + per-process daemonNonce) BEFORE sending Bearer token on auto-discovered ports (`Codex M5`)!
+    if (options.verifyLiveness) {
+      const baseOrigin = new URL(urlCheck.url).origin;
+      const check = await verifyLiveInstanceListener(baseOrigin, options.expectedDaemonNonce ?? null);
+      if (!check.ok) {
+        return { ok: false, notifyStatus: check.reason, notifyHttpStatus: null };
+      }
+    }
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(urlCheck.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      redirect: 'error',
+      signal: AbortSignal.timeout(15_000),
+    });
+    return {
+      ok: res.ok,
+      notifyStatus: res.ok ? 'notified' : res.status === 401 || res.status === 403 ? 'auth-refused' : res.status === 409 ? 'instance-mismatch' : 'notify-error',
+      notifyHttpStatus: res.status,
+    };
+  } catch {
+    return { ok: false, notifyStatus: 'server-offline', notifyHttpStatus: null };
+  }
+}
+
+async function notifyRunningInstance(notifyUrl, tokenFile, payload, options = {}) {
+  if (!notifyUrl) {
+    return { notifyStatus: 'server-offline', notifyHttpStatus: null };
+  }
+  const res = await postAuthenticatedJson(notifyUrl, tokenFile, payload, 'orrery refresh', options);
+  return { notifyStatus: res.notifyStatus, notifyHttpStatus: res.notifyHttpStatus };
+}
+
+export async function runRefresh(args, internalOverrides = {}) {
+  const { positionals, flags } = parseFlags(args);
+  const rawArg = positionals[0];
+  if (!rawArg) {
+    throw new Error('Usage: orrery refresh <instanceDir|repoPath> [--home <dir>] [--notify-url <url>] [--token-file <path>] [--max-commits <N>] [--no-timelapse] [--force]');
+  }
+  const maxCommitsOverride = parseOptionalMaxCommits(flags);
+  const forceReobserve = flags.get('force') === true;
+
+  const instanceDir = resolveInstanceDirFromArg(rawArg, flags);
+  const manifestPath = resolve(instanceDir, 'orrery.instance.json');
+  if (!existsSync(manifestPath)) {
+    throw new Error(`No orrery.instance.json found at ${manifestPath}`);
+  }
+
+  // Validate --notify-url BEFORE acquiring lock or observing (`agy M-3`, `Codex M2`).
+  const explicitNotifyUrlRaw = typeof flags.get('notify-url') === 'string' && flags.get('notify-url').trim() ? flags.get('notify-url').trim() : null;
+  const explicitNotifyUrl = explicitNotifyUrlRaw
+    ? normalizeNotifyUrl(explicitNotifyUrlRaw, '/api/instances/refresh-notify', 'orrery refresh')
+    : null;
+  const explicitTokenFile = typeof flags.get('token-file') === 'string';
+  const tokenFile = explicitTokenFile
+    ? resolve(flags.get('token-file'))
+    : resolve(instanceDir, '.orrery-state', CREDENTIAL_FILE_NAME);
+
+  // Acquire exclusive token-owned lock BEFORE reading manifest/classifier so concurrent refresh/init cannot race (`Codex E11`)!
+  const lockHandle = acquireInstanceLock(instanceDir);
+  let stage = null;
+  let committedGen = false;
+  try {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    assertOutsideGitWorkTree(instanceDir, manifest.targetRepoPath, 'orrery refresh', { forbidAnyGitWorkTree: true });
+    const prevSnapPath = assertConfinedInsideInstanceDir(instanceDir, manifest.snapshotPath || 'snapshot.json', 'snapshotPath');
+    const wantTimelapse =
+      flags.get('no-timelapse') !== true &&
+      (Boolean(manifest.timelapsePath) || maxCommitsOverride !== null || internalOverrides.enableTimelapse === true);
+    const prevTlPath = manifest.timelapsePath
+      ? assertConfinedInsideInstanceDir(instanceDir, manifest.timelapsePath, 'timelapsePath')
+      : null;
+    const timelapseNewlyEnabled = wantTimelapse && (!prevTlPath || !existsSync(prevTlPath));
+    const timelapseDisabledNow = !wantTimelapse && Boolean(manifest.timelapsePath);
+    const classifierOutPath = assertConfinedInsideInstanceDir(instanceDir, manifest.classifierPath || 'classifier.json', 'classifierPath');
+
+    // Auto-discovery ONLY notifies a verified live listener from listening.json (NEVER falls back to stale manifest.port; `Codex M5`).
+    const liveHint = explicitNotifyUrl ? null : readListeningHint(instanceDir);
+    const formatUrlHost = (h) => (h.includes(':') && !h.startsWith('[') ? `[${h}]` : h);
+    const notifyUrl =
+      explicitNotifyUrl ||
+      (liveHint ? `http://${formatUrlHost(liveHint.host)}:${liveHint.port}/api/instances/refresh-notify` : null);
+    const notifyOpts = {
+      explicitTokenFile,
+      verifyLiveness: !explicitNotifyUrl,
+      expectedDaemonNonce: liveHint?.daemonNonce ?? null,
+    };
+
+    const prevGenId = extractGenIdFromRelPath(manifest.snapshotPath);
+    const markBrokenPreservingLastGood = async (reason) => {
+      const brokenManifest = {
+        ...manifest,
+        freshness: 'broken',
+        freshnessReason: reason,
+        observedAt: new Date().toISOString(),
+      };
+      writeFileAtomic(manifestPath, `${JSON.stringify(brokenManifest, null, 2)}\n`);
+      const notifyOutcome = await notifyRunningInstance(notifyUrl, tokenFile, {
+        instanceName: manifest.instanceName,
+        instanceSlug: manifest.slug,
+        freshness: 'broken',
+      }, notifyOpts);
+      return { brokenManifest, notifyOutcome };
+    };
+
+    const validateClassifierAgainstSnapshot = (snapPathToCheck) => {
+      if (!existsSync(classifierOutPath)) return { ok: true, coverageSummary: null };
+      let clsSpec;
+      try {
+        clsSpec = JSON.parse(readFileSync(classifierOutPath, 'utf8'));
+      } catch (err) {
+        return {
+          ok: false,
+          error: `classifier.json is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
+        };
+      }
+      const checkedCls = validateDomainClassifierSpec(clsSpec);
+      if (!checkedCls.ok) {
+        return {
+          ok: false,
+          error: `classifier.json failed RFC9-55/SEC-5 validation: ${checkedCls.error}`,
+        };
+      }
+      const snapNow = JSON.parse(readFileSync(snapPathToCheck, 'utf8'));
+      const applied = applyDeterministicClassifier(snapNow, checkedCls.spec, {
+        minBar: DEFAULT_MIN_CLASSIFICATION_BAR,
+        enforceBar: false,
+      });
+      return { ok: true, coverageSummary: formatCoverageSummary(applied.coverage) };
+    };
+
+    const observeSnapshotIntoStage = (stageTarget, realTop, revFull) => {
+      runNodeScriptJson(OBSERVE_SCRIPT, [realTop, stageTarget.snapAbs, manifest.slug, manifest.projectName, '--rev', revFull]);
+      const freshRawSnap = JSON.parse(readFileSync(stageTarget.snapAbs, 'utf8'));
+      if (manifest.classifierAdoptionStatus === 'unadopted-scaffold' && existsSync(prevSnapPath)) {
+        try {
+          const prevSnap = JSON.parse(readFileSync(prevSnapPath, 'utf8'));
+          const existingCapIds = new Set(freshRawSnap.capabilities.map((c) => c.id));
+          const carried = (prevSnap.capabilities || []).filter(
+            (c) => c.adoptionState === 'unadopted-draft' && !existingCapIds.has(c.id),
+          );
+          if (carried.length > 0) {
+            writeFileSync(
+              stageTarget.snapAbs,
+              JSON.stringify({ ...freshRawSnap, capabilities: [...freshRawSnap.capabilities, ...carried] }, null, 2),
+              'utf8',
+            );
+          }
+        } catch {
+          // Fall back to freshly observed snapshot cleanly.
+        }
+      }
+    };
+
+    // Single unified validated publication helper (`Codex E2`, `Codex E3`, `Codex E4`, `Codex W1`, `agy R3-2`):
+    // Validates classifier.json BEFORE atomic manifest rename; on failure preserves last-good artifacts AND marks
+    // freshness: "broken" consistently with README; retains previous generation & prunes AFTER daemon notification.
+    const commitValidatedGeneration = async (stageTarget, headFullVal, tlRes, effMaxCommits) => {
+      const clsCheck = validateClassifierAgainstSnapshot(stageTarget.snapAbs);
+      if (!clsCheck.ok) {
+        const reason = `orrery refresh aborted (last-good preserved): ${clsCheck.error}`;
+        await markBrokenPreservingLastGood(reason);
+        throw new Error(reason);
+      }
+      const declaredCommitRange =
+        tlRes !== null
+          ? (tlRes.declaredCommitRange ?? null)
+          : (wantTimelapse ? (manifest.declaredCommitRange ?? null) : null);
+      const { declaredCommitRange: _staleRange, requestedMaxCommits: _staleReqMax, ...manifestBase } = manifest;
+      const updatedManifest = {
+        ...manifestBase,
+        snapshotPath: stageTarget.snapRel,
+        timelapsePath: wantTimelapse ? stageTarget.tlRel : '',
+        lastObservedCommit: headFullVal,
+        observedAt: new Date().toISOString(),
+        freshness: 'fresh',
+        freshnessReason: null,
+        ...(effMaxCommits !== null ? { requestedMaxCommits: effMaxCommits } : {}),
+        ...(declaredCommitRange ? { declaredCommitRange } : {}),
+      };
+      writeFileAtomic(manifestPath, `${JSON.stringify(updatedManifest, null, 2)}\n`);
+      committedGen = true;
+      syncConveniencePointerAtomic(stageTarget.snapAbs, resolve(instanceDir, 'snapshot.json'));
+      if (wantTimelapse && existsSync(stageTarget.tlAbs)) {
+        syncConveniencePointerAtomic(stageTarget.tlAbs, resolve(instanceDir, 'timelapse.json'));
+      } else {
+        try { rmSync(resolve(instanceDir, 'timelapse.json'), { force: true }); } catch { /* ignore */ }
+      }
+      const { notifyStatus, notifyHttpStatus } = await notifyRunningInstance(notifyUrl, tokenFile, {
+        instanceName: manifest.instanceName,
+        instanceSlug: manifest.slug,
+        headCommit: headFullVal,
+      }, notifyOpts);
+      // Prune older generations AFTER notification, retaining active + immediately prior generation (`Codex E4`, `agy M-3`)!
+      pruneOldGenerations(instanceDir, [stageTarget.genId, prevGenId]);
+      return { coverageSummary: clsCheck.coverageSummary, declaredCommitRange, notifyStatus, notifyHttpStatus };
+    };
+
+    const repoCheck = verifyGitRepoHead(manifest.targetRepoPath);
+    if (!repoCheck.ok) {
+      const reason = `${repoCheck.error}. Recovery: restore read access to ${manifest.targetRepoPath} and re-run \`orrery refresh ${instanceDir}\`.`;
+      const { notifyOutcome } = await markBrokenPreservingLastGood(reason);
+      return {
+        ok: false,
+        command: 'refresh',
+        freshness: 'broken',
+        lastGoodPreserved: true,
+        error: reason,
+        manifestPath,
+        ...notifyOutcome,
+      };
+    }
+
+    const { realToplevel, headFull } = repoCheck;
+    const prevEffectiveMax = manifest.requestedMaxCommits ?? manifest.declaredCommitRange?.maxCommits ?? null;
+    const effectiveMaxCommits = maxCommitsOverride !== null ? maxCommitsOverride : prevEffectiveMax;
+    const rangeChanged = maxCommitsOverride !== null && maxCommitsOverride !== prevEffectiveMax;
+
+    // Detect shallow<->full history fidelity transition for snapshot-only instances too (`Codex E2`).
+    let snapshotFidelityChanged = false;
+    if (!wantTimelapse && existsSync(prevSnapPath)) {
+      try {
+        const prevSnapMeta = JSON.parse(readFileSync(prevSnapPath, 'utf8'));
+        const isNowShallow =
+          execFileSync(
+            'git',
+            [...ISOLATED_GIT_CONFIG_ARGS, '-c', 'safe.directory=*', '-C', realToplevel, 'rev-parse', '--is-shallow-repository'],
+            { env: SANITIZED_GIT_ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+          ).trim() === 'true';
+        const prevWasShallow = prevSnapMeta?.evaluation?.gitHistoryFidelity === 'shallow';
+        if (isNowShallow !== prevWasShallow) snapshotFidelityChanged = true;
+      } catch {
+        // Ignore shallow probe failure
+      }
+    }
+
+    // Fast steady-state path: when HEAD is unchanged, snapshot exists, timelapse mode & range didn't change, verify timelapse reuse cleanly!
+    if (
+      !forceReobserve &&
+      !rangeChanged &&
+      !timelapseNewlyEnabled &&
+      !timelapseDisabledNow &&
+      !snapshotFidelityChanged &&
+      manifest.lastObservedCommit === headFull &&
+      manifest.freshness === 'fresh' &&
+      existsSync(prevSnapPath) &&
+      (!wantTimelapse || (prevTlPath && existsSync(prevTlPath)))
+    ) {
+      let timelapseFrames = 0;
+      let timelapseResult = null;
+      let rebuiltHistory = false;
+      let tagsOnlyUpdated = false;
+      if (wantTimelapse && prevTlPath && existsSync(prevTlPath)) {
+        stage = createGenerationStage(instanceDir);
+        const tlArgs = [
+          realToplevel,
+          stage.tlAbs,
+          manifest.slug,
+          manifest.projectName,
+          '--rev',
+          headFull,
+          '--existing',
+          prevTlPath,
+          '--skip-unchanged-write',
+        ];
+        if (effectiveMaxCommits !== null) tlArgs.push('--max-commits', String(effectiveMaxCommits));
+        timelapseResult = runNodeScriptJson(OBSERVE_TIMELAPSE_SCRIPT, tlArgs);
+        timelapseFrames = timelapseResult?.frames ?? 0;
+        rebuiltHistory = timelapseResult?.treeParityStatus !== 'reused-unchanged-head';
+        tagsOnlyUpdated = !rebuiltHistory && timelapseResult?.tagsChanged === true;
+      }
+
+      if (rebuiltHistory || tagsOnlyUpdated) {
+        // If history changed underneath same HEAD (e.g. shallow clone deepened), re-observe snapshot so fidelity & commit counts match (`Codex E2`);
+        // if ONLY Git tags changed (`agy R3-2`, `Codex E3`), carry prevSnapPath and commit through the unified validated publisher!
+        if (rebuiltHistory) {
+          observeSnapshotIntoStage(stage, realToplevel, headFull);
+        } else {
+          copyFileSync(prevSnapPath, stage.snapAbs);
+        }
+        const pub = await commitValidatedGeneration(stage, headFull, timelapseResult, effectiveMaxCommits);
+        return {
+          ok: true,
+          command: 'refresh',
+          instanceName: manifest.instanceName,
+          previousCommit: manifest.lastObservedCommit,
+          headCommit: headFull,
+          incremental: true,
+          unchangedFastPath: false,
+          tagsChanged: tagsOnlyUpdated,
+          newCommits: 0,
+          divergenceRebuilt: timelapseResult?.divergenceRebuilt ?? false,
+          rollingWindowReanchored: timelapseResult?.rollingWindowReanchored ?? false,
+          timelapseFrames,
+          declaredCommitRange: pub.declaredCommitRange,
+          freshness: 'fresh',
+          coverage: pub.coverageSummary,
+          notifyStatus: pub.notifyStatus,
+          notifyHttpStatus: pub.notifyHttpStatus,
+        };
+      }
+
+      // True no-op steady-state fast path: validate classifier (marking freshness broken if corrupted; `Codex W1`) without rewriting generations!
+      const clsCheck = validateClassifierAgainstSnapshot(prevSnapPath);
+      if (!clsCheck.ok) {
+        const reason = `orrery refresh aborted (last-good preserved): ${clsCheck.error}`;
+        await markBrokenPreservingLastGood(reason);
+        throw new Error(reason);
+      }
+      const { notifyStatus, notifyHttpStatus } = await notifyRunningInstance(notifyUrl, tokenFile, {
+        instanceName: manifest.instanceName,
+        instanceSlug: manifest.slug,
+        headCommit: headFull,
+      }, notifyOpts);
+      return {
+        ok: true,
+        command: 'refresh',
+        instanceName: manifest.instanceName,
+        previousCommit: manifest.lastObservedCommit,
+        headCommit: headFull,
+        incremental: true,
+        unchangedFastPath: true,
+        tagsChanged: false,
+        newCommits: 0,
+        divergenceRebuilt: false,
+        rollingWindowReanchored: false,
+        timelapseFrames,
+        declaredCommitRange: timelapseResult?.declaredCommitRange ?? manifest.declaredCommitRange ?? null,
+        freshness: 'fresh',
+        coverage: clsCheck.coverageSummary,
+        notifyStatus,
+        notifyHttpStatus,
+      };
+    }
+
+    // Stage complete new generation into immutable `.orrery-state/generations/<genId>/` BEFORE touching manifest or last-good artifacts!
+    stage = createGenerationStage(instanceDir);
+    observeSnapshotIntoStage(stage, realToplevel, headFull);
+
+    let timelapseResult = null;
+    if (wantTimelapse) {
+      const tlArgs = [realToplevel, stage.tlAbs, manifest.slug, manifest.projectName, '--rev', headFull];
+      if (prevTlPath && existsSync(prevTlPath) && !rangeChanged && !forceReobserve) {
+        tlArgs.push('--existing', prevTlPath);
+      }
+      if (effectiveMaxCommits !== null) {
+        tlArgs.push('--max-commits', String(effectiveMaxCommits));
+      }
+      timelapseResult = runNodeScriptJson(OBSERVE_TIMELAPSE_SCRIPT, tlArgs);
+    }
+
+    const pub = await commitValidatedGeneration(stage, headFull, timelapseResult, effectiveMaxCommits);
+    return {
+      ok: true,
+      command: 'refresh',
+      instanceName: manifest.instanceName,
+      previousCommit: manifest.lastObservedCommit,
+      headCommit: headFull,
+      incremental: timelapseResult?.incremental ?? false,
+      unchangedFastPath: false,
+      newCommits: timelapseResult?.newCommits ?? 0,
+      divergenceRebuilt: timelapseResult?.divergenceRebuilt ?? false,
+      rollingWindowReanchored: timelapseResult?.rollingWindowReanchored ?? false,
+      timelapseFrames: timelapseResult?.frames ?? 0,
+      declaredCommitRange: pub.declaredCommitRange,
+      freshness: 'fresh',
+      coverage: pub.coverageSummary,
+      notifyStatus: pub.notifyStatus,
+      notifyHttpStatus: pub.notifyHttpStatus,
+    };
+  } finally {
+    if (stage && !committedGen) {
+      try { rmSync(stage.absDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
+    releaseInstanceLock(lockHandle);
+  }
+}
+
+export async function runServe(args, internalOverrides = {}) {
+  const { positionals, flags } = parseFlags(args);
+  const rawArg = positionals[0];
+  if (!rawArg) {
+    throw new Error('Usage: orrery serve <instanceDir|repoPath> [--home <dir>] [--port <port>] [--bind loopback | --dev-no-auth --bind tailnet]');
+  }
+  const instanceDir = resolveInstanceDirFromArg(rawArg, flags);
+  const manifestPath = resolve(instanceDir, 'orrery.instance.json');
+  if (!existsSync(manifestPath)) {
+    throw new Error(`No orrery.instance.json found at ${manifestPath}`);
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const formatUrlHost = (h) => (h.includes(':') && !h.startsWith('[') ? `[${h}]` : h);
+
+  // Serialize startup admission via exclusive lock through `listening.json` publication (`Codex E5`)!
+  const serveStartLock = acquireNamedLock(instanceDir, '.orrery-serve-start.lock', 'serve startup');
+  let started;
+  let listeningUrl;
+  const stateDir = resolve(instanceDir, '.orrery-state');
+  const listeningJsonPath = resolve(stateDir, 'listening.json');
+  try {
+    // Guard against launching a second concurrent daemon for the same instance!
+    const existingListener = readListeningHint(instanceDir);
+    if (existingListener && existingListener.pid !== process.pid) {
+      const existingOrigin = `http://${formatUrlHost(existingListener.host)}:${existingListener.port}`;
+      const liveCheck = await verifyLiveInstanceListener(existingOrigin, existingListener.daemonNonce);
+      if (liveCheck.ok) {
+        throw new Error(
+          `orrery serve refused: ${manifest.instanceName} is already running at ${existingOrigin}/ (PID ${existingListener.pid}). Stop the existing server first.`,
+        );
+      }
+    }
+
+    const port = flags.has('port')
+      ? parseStrictPort(flags.get('port'))
+      : internalOverrides.defaultPort !== undefined
+        ? internalOverrides.defaultPort
+        : process.env.ORRERY_PORT
+          ? parseStrictPort(process.env.ORRERY_PORT, 'ORRERY_PORT')
+          : Number(manifest.port ?? 4173);
+    const rawBind =
+      (typeof flags.get('bind') === 'string' && flags.get('bind').trim()) ||
+      process.env.ORRERY_BIND_HOST?.trim() ||
+      undefined;
+    const bindHost = rawBind && rawBind.toLowerCase() === 'loopback' ? '127.0.0.1' : rawBind;
+    const envDev = (process.env.ORRERY_DEV_NO_AUTH || '').trim().toLowerCase();
+    const devNoAuth = flags.get('dev-no-auth') === true || envDev === '1' || envDev === 'true' ? true : undefined;
+
+    const snapshotPath = assertConfinedInsideInstanceDir(instanceDir, manifest.snapshotPath || 'snapshot.json', 'snapshotPath');
+    const timelapsePath = manifest.timelapsePath
+      ? assertConfinedInsideInstanceDir(instanceDir, manifest.timelapsePath, 'timelapsePath')
+      : undefined;
+    const classifierPath = manifest.classifierPath
+      ? assertConfinedInsideInstanceDir(instanceDir, manifest.classifierPath, 'classifierPath')
+      : undefined;
+
+    started = await createConsolidatedOrreryDaemon({
+      port,
+      stateDir,
+      ...(bindHost ? { bindHost } : {}),
+      ...(devNoAuth ? { devNoAuth } : {}),
+      snapshotPath,
+      ...(timelapsePath && existsSync(timelapsePath) ? { timelapsePath } : {}),
+      ...(classifierPath && existsSync(classifierPath) ? { classifierPath } : {}),
+      targetRepo: manifest.targetRepoPath,
+      instanceName: manifest.instanceName,
+      instanceSlug: manifest.slug,
+      instanceHostname: manifest.hostname,
+      instanceManifestPath: manifestPath,
+    });
+
+    listeningUrl = `http://${formatUrlHost(started.daemon.host)}:${started.daemon.port}`;
+
+    // ALWAYS rewrite .mcp.json on serve so host/port overrides or returns to manifest.port never leave a dead listener!
+    const mcpOutPath = assertConfinedInsideInstanceDir(instanceDir, manifest.mcpConfigPath || '.mcp.json', 'mcpConfigPath');
+    const mcpConfig = buildInstanceMcpConfig({
+      instanceName: manifest.instanceName,
+      baseUrl: listeningUrl,
+      mcpServerEntrypoint: MCP_SERVER_SCRIPT,
+      credentialPathHint: started.credentialPath,
+    });
+    writeFileAtomic(mcpOutPath, `${JSON.stringify(mcpConfig, null, 2)}\n`);
+
+    // Persist listening.json (with opaque daemonNonce) BEFORE releasing startup lock and printing banner!
+    writeFileAtomic(
+      listeningJsonPath,
+      `${JSON.stringify({
+        port: started.daemon.port,
+        pid: process.pid,
+        host: started.daemon.host,
+        daemonNonce: started.surface.daemonNonce,
+        instanceName: manifest.instanceName,
+        slug: manifest.slug,
+      })}\n`,
+    );
+  } finally {
+    releaseInstanceLock(serveStartLock);
+  }
+
+  if (started.surface.devNoAuth) {
+    process.stdout.write(
+      [
+        `${manifest.instanceName} dev server listening at ${listeningUrl}/ (dev-no-auth; SEC-5 + SEC-3 enforced)`,
+        `target repo: ${manifest.targetRepoPath} (${manifest.lastObservedCommit?.slice(0, 12) ?? 'unknown'})`,
+        `instance dir: ${instanceDir}`,
+        '',
+      ].join('\n'),
+    );
+  } else {
+    process.stdout.write(
+      [
+        `${manifest.instanceName} daemon listening at ${listeningUrl}/ (SEC-1 / @syzygy/http-host)`,
+        `target repo: ${manifest.targetRepoPath} (${manifest.lastObservedCommit?.slice(0, 12) ?? 'unknown'})`,
+        `instance dir: ${instanceDir}`,
+        `machine credential at: ${started.credentialPath}`,
+        `browser bootstrap token at: ${started.bootstrapTokenPath}`,
+        'credential values are never printed; submit browser-bootstrap.token via POST /api/auth/session (or restart with --dev-no-auth for local loopback).',
+        '',
+      ].join('\n'),
+    );
+  }
+
+  const cleanupPortFile = () => {
+    try {
+      // Only remove listening.json if owned by this process PID & daemonNonce so a newer server's hints are never clobbered.
+      if (existsSync(listeningJsonPath)) {
+        const current = JSON.parse(readFileSync(listeningJsonPath, 'utf8'));
+        if (current?.pid !== process.pid || current?.daemonNonce !== started.surface.daemonNonce) return;
+        rmSync(listeningJsonPath, { force: true });
+      }
+    } catch {
+      // best-effort cleanup
+    }
+  };
+
+  await closeOnSignal(
+    {
+      close: async () => {
+        cleanupPortFile();
+        await started.close();
+      },
+    },
+    {
+      onSignal: (signal, listener) => { process.on(signal, listener); },
+      announce: (signal) => { process.stdout.write(`${manifest.instanceName}: ${signal} received, shutting down\n`); },
+      closeFailed: (cause) => {
+        process.stderr.write(`${manifest.instanceName}: close failed: ${cause instanceof Error ? cause.message : String(cause)}\n`);
+      },
+    },
+  );
+}
+
+/**
+ * One-shot `orrery <repoPath>` / `orrery open <repoPath>`:
+ * Resolves a collision-safe instance directory outside the target repo (`$ORRERY_HOME` / XDG default),
+ * runs `init` on first sight or idempotent `refresh` when already present, and launches `serve`
+ * on a free loopback port (unless `--no-serve` is passed).
+ */
+export async function runOpen(args) {
+  const { positionals, flags } = parseFlags(args);
+  const rawRepoPath = positionals[0] || '.';
+  const maxCommits = parseOptionalMaxCommits(flags);
+  const noServe = flags.get('no-serve') === true;
+
+  const repoCheck = verifyGitRepoHead(rawRepoPath);
+  if (!repoCheck.ok) {
+    throw new Error(`orrery open failed closed (SEC-3/REQ-016): ${repoCheck.error}`);
+  }
+  const { realRepo, realToplevel } = repoCheck;
+  const rawOutDir = typeof flags.get('out') === 'string' && flags.get('out').trim() ? resolve(flags.get('out').trim()) : null;
+  const explicitSlug = typeof flags.get('slug') === 'string' ? flags.get('slug') : undefined;
+
+  let instanceDir;
+  let alreadyInitialized;
+  let collisionDisambiguated = false;
+  let resolvedSlug = explicitSlug;
+
+  if (rawOutDir) {
+    instanceDir = rawOutDir;
+    const existingTarget = readTargetRepoAtInstanceDir(instanceDir);
+    if (existingTarget !== null && existingTarget !== realToplevel) {
+      throw new Error(
+        `orrery open refused: ${instanceDir} already tracks a different repository (${existingTarget}). Choose another --out directory.`,
+      );
+    }
+    alreadyInitialized = existingTarget === realToplevel;
+  } else {
+    const orreryHome = resolveOrreryHomeDir(flags);
+    const loc = resolveManagedInstanceLocation({
+      orreryHome,
+      realToplevel,
+      ...(explicitSlug ? { explicitSlug } : {}),
+      readTargetRepoPathAt: readTargetRepoAtInstanceDir,
+    });
+    instanceDir = resolve(loc.instanceDir);
+    alreadyInitialized = loc.alreadyInitialized;
+    collisionDisambiguated = loc.collisionDisambiguated;
+    if (collisionDisambiguated) {
+      resolvedSlug = loc.projectSlug;
+    }
+  }
+
+  // SEC-4 fail-closed containment check unconditionally (catches --out OR --home/$ORRERY_HOME inside any Git worktree; `Codex E3`, `agy E-5`).
+  assertOutsideGitWorkTree(instanceDir, realToplevel, 'orrery open', { forbidAnyGitWorkTree: true });
+  assertOutsideGitWorkTree(instanceDir, realRepo, 'orrery open');
+
+  let prepResult;
+  let action;
+  if (alreadyInitialized && flags.get('force') !== true) {
+    action = 'refreshed';
+    const refreshArgs = [instanceDir];
+    if (maxCommits !== null) refreshArgs.push('--max-commits', String(maxCommits));
+    if (flags.get('no-timelapse') === true) refreshArgs.push('--no-timelapse');
+    prepResult = await runRefresh(refreshArgs, { enableTimelapse: flags.get('no-timelapse') !== true });
+    if (!prepResult.ok) {
+      throw new Error(`orrery open refresh failed: ${prepResult.error || 'unknown error'}`);
+    }
+  } else {
+    action = 'initialized';
+    const initArgs = [realToplevel, '--out', instanceDir];
+    if (resolvedSlug) initArgs.push('--slug', resolvedSlug);
+    if (typeof flags.get('classifier') === 'string') {
+      initArgs.push('--classifier', String(flags.get('classifier')));
+    } else if (alreadyInitialized) {
+      // Preserve an adopted classifier across `orrery open --force` unless caller explicitly passes `--classifier`.
+      try {
+        const prevManifestPath = resolve(instanceDir, 'orrery.instance.json');
+        if (existsSync(prevManifestPath)) {
+          const prevM = JSON.parse(readFileSync(prevManifestPath, 'utf8'));
+          if (prevM?.classifierAdoptionStatus === 'adopted' && prevM?.classifierPath) {
+            const prevCls = assertConfinedInsideInstanceDir(instanceDir, prevM.classifierPath, 'classifierPath');
+            if (existsSync(prevCls)) initArgs.push('--classifier', prevCls);
+          }
+        }
+      } catch {
+        // Proceed with bootstrap if previous manifest unreadable
+      }
+    }
+    if (typeof flags.get('hostname') === 'string') initArgs.push('--hostname', String(flags.get('hostname')));
+    if (typeof flags.get('name') === 'string') initArgs.push('--name', String(flags.get('name')));
+    if (flags.has('port')) initArgs.push('--port', String(flags.get('port')));
+    else initArgs.push('--port', '0');
+    if (maxCommits !== null) initArgs.push('--max-commits', String(maxCommits));
+    if (flags.get('no-timelapse') === true) initArgs.push('--no-timelapse');
+    if (flags.get('force') === true) initArgs.push('--force');
+    prepResult = await runInit(initArgs);
+  }
+
+  if (noServe) {
+    return {
+      ...prepResult,
+      ok: true,
+      command: 'open',
+      action,
+      served: false,
+      instanceDir,
+      collisionDisambiguated,
+    };
+  }
+
+  // Repeat `orrery <repo>` while this instance is already serving refreshes the live daemon, prints
+  // the existing address, and exits 0 cleanly instead of failing in `runServe` (`Claude ASR-R3 A9`)!
+  const formatUrlHost = (h) => (h.includes(':') && !h.startsWith('[') ? `[${h}]` : h);
+  const existingListener = readListeningHint(instanceDir);
+  if (existingListener && existingListener.pid !== process.pid) {
+    const existingOrigin = `http://${formatUrlHost(existingListener.host)}:${existingListener.port}`;
+    const liveCheck = await verifyLiveInstanceListener(existingOrigin, existingListener.daemonNonce);
+    if (liveCheck.ok) {
+      process.stdout.write(
+        `${existingListener.instanceName || instanceDir} is already serving at ${existingOrigin}/ (PID ${existingListener.pid}; refreshed ${action}).\n`,
+      );
+      return {
+        ...prepResult,
+        ok: true,
+        command: 'open',
+        action,
+        served: true,
+        alreadyRunning: true,
+        url: `${existingOrigin}/`,
+        instanceDir,
+        collisionDisambiguated,
+      };
+    }
+  }
+
+  const serveArgs = [instanceDir];
+  if (flags.has('port')) serveArgs.push('--port', String(flags.get('port')));
+  if (typeof flags.get('bind') === 'string') serveArgs.push('--bind', String(flags.get('bind')));
+  if (flags.get('dev-no-auth') === true) serveArgs.push('--dev-no-auth');
+
+  // Default to ephemeral free loopback port (0) unless caller explicitly requested --port or ORRERY_PORT.
+  await runServe(serveArgs, { defaultPort: process.env.ORRERY_PORT ? undefined : 0 });
+  return { ok: true, command: 'open', action, served: true, instanceDir };
+}
+
+export function runList(args) {
+  const { flags } = parseFlags(args);
+  const orreryHome = resolveOrreryHomeDir(flags);
+  const instances = [];
+  if (existsSync(orreryHome)) {
+    for (const entry of readdirSync(orreryHome).sort()) {
+      const dir = resolve(orreryHome, entry);
+      const manifestPath = resolve(dir, 'orrery.instance.json');
+      if (!existsSync(manifestPath)) continue;
+      try {
+        const m = JSON.parse(readFileSync(manifestPath, 'utf8'));
+        instances.push({
+          instanceName: m.instanceName,
+          slug: m.slug,
+          instanceDir: dir,
+          targetRepoPath: m.targetRepoPath,
+          lastObservedCommit: m.lastObservedCommit,
+          observedAt: m.observedAt,
+          freshness: m.freshness,
+          declaredCommitRange: m.declaredCommitRange ?? null,
+        });
+      } catch {
+        // Ignore malformed non-instance subdirectories.
+      }
+    }
+  }
+  return { ok: true, command: 'list', orreryHome, count: instances.length, instances };
+}
+
+export function runStatus(args) {
+  const { positionals, flags } = parseFlags(args);
+  const rawArg = positionals[0] || '.';
+  const instanceDir = resolveInstanceDirFromArg(rawArg, flags);
+  const manifestPath = resolve(instanceDir, 'orrery.instance.json');
+  if (!existsSync(manifestPath)) {
+    throw new Error(`No Orrery instance found for "${rawArg}" (checked ${manifestPath}). Run \`orrery ${rawArg}\` to initialize.`);
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const repoCheck = verifyGitRepoHead(manifest.targetRepoPath);
+  const behindHead = repoCheck.ok && manifest.lastObservedCommit !== repoCheck.headFull;
+  return {
+    ok: true,
+    command: 'status',
+    instanceDir,
+    instanceName: manifest.instanceName,
+    slug: manifest.slug,
+    targetRepoPath: manifest.targetRepoPath,
+    lastObservedCommit: manifest.lastObservedCommit,
+    currentRepoHead: repoCheck.ok ? repoCheck.headFull : null,
+    upToDateWithHead: repoCheck.ok ? !behindHead : false,
+    repoReadable: repoCheck.ok,
+    freshness: manifest.freshness,
+    declaredCommitRange: manifest.declaredCommitRange ?? null,
+    observedAt: manifest.observedAt,
+  };
+}
+
+export async function runPr(argv) {
+  const { positionals, flags } = parseFlags(argv);
+  const rawArg = positionals[0];
+  if (!rawArg) {
+    throw new Error(
+      'Usage: orrery pr <instanceDir|repoPath> --base <ref> --head <ref> [--lcov <path>] [--title <title>] [--number <n>] [--url <url>] [--notify-url <url>] [--token-file <path>] [--out <path>]',
+    );
+  }
+  const instanceDir = resolveInstanceDirFromArg(rawArg, flags);
+  const manifestPath = resolve(instanceDir, 'orrery.instance.json');
+  if (!existsSync(manifestPath)) {
+    throw new Error(`No orrery.instance.json found at ${manifestPath}`);
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const baseRef = typeof flags.get('base') === 'string' ? flags.get('base') : 'main';
+  const headRef = typeof flags.get('head') === 'string' ? flags.get('head') : 'HEAD';
+  const lcovPath = typeof flags.get('lcov') === 'string' ? resolve(flags.get('lcov')) : null;
+  const rawLcov = lcovPath ? readFileSync(lcovPath, 'utf8') : undefined;
+  const prNumber = flags.has('number') ? parsePositiveInt(flags.get('number'), '--number') : undefined;
+  const title = typeof flags.get('title') === 'string' ? flags.get('title') : undefined;
+  const externalUrl = typeof flags.get('url') === 'string' ? flags.get('url') : undefined;
+
+  // SEC-4 fail-closed check on `orrery pr --out <path>` BEFORE running git diff or writing files!
+  const prOutPath = typeof flags.get('out') === 'string' ? resolve(flags.get('out')) : null;
+  if (prOutPath) {
+    assertOutsideGitWorkTree(prOutPath, manifest.targetRepoPath, 'orrery pr');
+  }
+
+  const prInput = observeGitPullRequest(manifest.targetRepoPath, {
+    baseRef,
+    headRef,
+    ...(Number.isInteger(prNumber) && prNumber > 0 ? { number: prNumber } : {}),
+    ...(title ? { title } : {}),
+    ...(externalUrl ? { externalUrl } : {}),
+    ...(rawLcov ? { coverage: { format: 'lcov', rawLcov, sourceLabel: `CLI LCOV (${lcovPath})` } } : {}),
+  });
+
+  const snapshotPath = assertConfinedInsideInstanceDir(instanceDir, manifest.snapshotPath || 'snapshot.json', 'snapshotPath');
+  let snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+  const classifierPath = manifest.classifierPath
+    ? assertConfinedInsideInstanceDir(instanceDir, manifest.classifierPath, 'classifierPath')
+    : null;
+  const classifier = classifierPath && existsSync(classifierPath) ? JSON.parse(readFileSync(classifierPath, 'utf8')) : null;
+
+  // REQ-orrery-map-surface-019 (`Codex E8`): if loaded snapshot revision differs from PR mergeBaseSha,
+  // observe a clean read-only transient target-branch snapshot at mergeBaseSha so blast-radius callers
+  // reflect the exact target-branch geography!
+  const loadedRev = String(manifest.lastObservedCommit || snapshot.evaluation?.snapshotRevision || '');
+  const targetMergeBase = prInput.metadata.mergeBaseSha || prInput.metadata.baseSha || '';
+  let snapshotRevisionMatch = Boolean(
+    loadedRev && targetMergeBase && (loadedRev.startsWith(targetMergeBase) || targetMergeBase.startsWith(loadedRev)),
+  );
+  let snapshotRevisionNote = null;
+  const transientBasePath = resolve(instanceDir, '.orrery-state', `pr-base-${process.pid}-${randomBytes(4).toString('hex')}.json`);
+  if (!snapshotRevisionMatch && targetMergeBase) {
+    try {
+      mkdirSync(dirname(transientBasePath), { recursive: true });
+      runNodeScriptJson(OBSERVE_SCRIPT, [
+        manifest.targetRepoPath,
+        transientBasePath,
+        manifest.slug,
+        manifest.projectName,
+        '--rev',
+        targetMergeBase,
+      ]);
+      snapshot = JSON.parse(readFileSync(transientBasePath, 'utf8'));
+      snapshotRevisionMatch = true;
+    } catch {
+      snapshotRevisionNote = `Target merge-base (${targetMergeBase.slice(0, 12)}) could not be observed transiently; compiled against loaded snapshot (${loadedRev.slice(0, 12) || 'unknown'}).`;
+    } finally {
+      try { rmSync(transientBasePath, { force: true }); } catch { /* ignore */ }
+    }
+  }
+
+  const baseProj = projectCity(snapshot, { viewId: 'home-capability', lensId: 'architecture', includeDocs: true, includeVaults: true });
+  const compiled = compilePullRequestDiff(snapshot, baseProj, prInput, { classifier });
+
+  if (prOutPath) {
+    writeFileAtomic(prOutPath, JSON.stringify(compiled, null, 2) + '\n');
+  }
+
+  // Build screened transport representation before POSTing to daemon (zero raw LCOV, zero raw external URL,
+  // preserved minimum-aggregation secret suppression; `Codex M2`, `agy M-3`)!
+  const buildScreenedTransportPayload = () => {
+    let screenedCov;
+    if (prInput.coverage) {
+      const parsedCov =
+        prInput.coverage.format === 'lcov' && typeof prInput.coverage.rawLcov === 'string'
+          ? parseLcovCoverage(prInput.coverage.rawLcov)
+          : (prInput.coverage.files ?? {});
+      const safeCovFiles = {};
+      for (const [k, rec] of Object.entries(parsedCov)) {
+        const norm = normalizeRepoPath(k) ?? k;
+        if (!norm || isSecretExcludedPath(norm, snapshot) || !screenTextFailClosed(norm).ok) continue;
+        safeCovFiles[norm] = rec;
+      }
+      screenedCov = {
+        format: 'json',
+        files: safeCovFiles,
+        ...(compiled.summary.coverageSourceLabel ? { sourceLabel: compiled.summary.coverageSourceLabel } : {}),
+        ...(compiled.summary.coverageEvidenceRef ? { evidenceRef: compiled.summary.coverageEvidenceRef } : {}),
+      };
+    }
+    const compiledByPath = new Map(compiled.files.map((f) => [f.path, f]));
+    const safeFiles = [];
+    for (const rawFile of prInput.files) {
+      const norm = normalizeRepoPath(rawFile.path);
+      if (!norm) continue;
+      const cf = compiledByPath.get(norm);
+      if (!cf) continue;
+      safeFiles.push({
+        ...rawFile,
+        path: norm,
+        status: cf.status,
+        language: cf.language,
+        ...(cf.patchExcerpt ? { patchExcerpt: cf.patchExcerpt } : { patchExcerpt: undefined }),
+      });
+    }
+    return {
+      metadata: {
+        id: compiled.id,
+        ...(compiled.metadata.number !== null ? { number: compiled.metadata.number } : {}),
+        title: compiled.metadata.title,
+        author: compiled.metadata.author,
+        baseRef: compiled.metadata.baseRef,
+        headRef: compiled.metadata.headRef,
+        ...(compiled.metadata.baseSha ? { baseSha: compiled.metadata.baseSha } : {}),
+        ...(compiled.metadata.headSha ? { headSha: compiled.metadata.headSha } : {}),
+        ...(compiled.metadata.mergeBaseSha ? { mergeBaseSha: compiled.metadata.mergeBaseSha } : {}),
+        ...(compiled.metadata.externalUrl ? { externalUrl: compiled.metadata.externalUrl.url } : {}),
+        ...(compiled.metadata.externalUrl ? { forgeProvider: compiled.metadata.externalUrl.provider } : {}),
+        state: compiled.metadata.state,
+      },
+      files: safeFiles,
+      ...(typeof compiled.summary.sec5ExcludedPathCount === 'number' && compiled.summary.sec5ExcludedPathCount >= 3
+        ? { sec5ExcludedPathCount: compiled.summary.sec5ExcludedPathCount }
+        : {}),
+      ...(compiled.summary.sec5SuppressedBelowThreshold ? { sec5ExcludedSuppressed: true } : {}),
+      ...(screenedCov ? { coverage: screenedCov } : {}),
+    };
+  };
+
+  let pushed = false;
+  let notifyStatus = 'not-requested';
+  const rawNotifyUrl = typeof flags.get('notify-url') === 'string' ? flags.get('notify-url').trim() : null;
+  if (rawNotifyUrl) {
+    const targetUrl = normalizeNotifyUrl(rawNotifyUrl, '/api/prs', 'orrery pr');
+    const explicitTokenFile = typeof flags.get('token-file') === 'string';
+    const tokenFile = explicitTokenFile
+      ? resolve(flags.get('token-file'))
+      : resolve(instanceDir, '.orrery-state', CREDENTIAL_FILE_NAME);
+    const postRes = await postAuthenticatedJson(targetUrl, tokenFile, buildScreenedTransportPayload(), 'orrery pr', { explicitTokenFile });
+    pushed = postRes.ok;
+    notifyStatus = postRes.ok
+      ? `pushed:${postRes.notifyHttpStatus}`
+      : postRes.notifyHttpStatus !== null
+        ? `failed:${postRes.notifyHttpStatus}`
+        : postRes.notifyStatus;
+  }
+
+  const ok = !rawNotifyUrl || pushed;
+  return {
+    ok,
+    id: compiled.id,
+    metadata: compiled.metadata,
+    summary: compiled.summary,
+    snapshotRevisionMatch,
+    ...(snapshotRevisionNote ? { snapshotRevisionNote } : {}),
+    pushed,
+    notifyStatus,
+  };
+}
+
+function printUsage(stream = process.stdout) {
+  stream.write(
+    [
+      'Orrery — Deterministic 3D/Tabular Codebase City CLI (SEC-1/SEC-3/SEC-4/SEC-5)',
+      '',
+      'One-shot usage (authenticated loopback default; pass --dev-no-auth for frictionless local dev):',
+      '  orrery <repoPath> [--dev-no-auth] [--port <port>] [--bind loopback | --dev-no-auth --bind tailnet] [--max-commits <N>] [--no-timelapse] [--no-serve]',
+      '  orrery open <repoPath> [--out <dir>] [--home <dir>] [--slug <slug>] [--name <title>] [--port <port>] [--bind loopback | --dev-no-auth --bind tailnet] [--dev-no-auth] [--classifier <path>] [--hostname <host>] [--max-commits <N>] [--no-timelapse] [--no-serve] [--force]',
+      '',
+      'Subcommands:',
+      '  orrery init <repoPath> [--out <dir>] [--home <dir>] [--slug <slug>] [--name <title>] [--port <port>] [--classifier <path>] [--hostname <host>] [--max-commits <N>] [--no-timelapse] [--force]',
+      '  orrery refresh <instanceDir|repoPath> [--home <dir>] [--notify-url <url>] [--token-file <path>] [--max-commits <N>] [--no-timelapse] [--force]',
+      '  orrery serve <instanceDir|repoPath> [--home <dir>] [--port <port>] [--bind loopback | --dev-no-auth --bind tailnet] [--dev-no-auth]',
+      '  orrery pr <instanceDir|repoPath> --base <ref> --head <ref> [--lcov <path>] [--title <title>] [--number <n>] [--url <url>] [--notify-url <url>] [--token-file <path>] [--out <path>]',
+      '  orrery list [--home <dir>]',
+      '  orrery status <instanceDir|repoPath> [--home <dir>]',
+      '',
+      'State directory defaults to $ORRERY_HOME, $XDG_DATA_HOME/orrery, or ~/.local/share/orrery (always outside target repo).',
+      '',
+    ].join('\n'),
+  );
+}
+
+function isExecutedDirectly() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  }
+}
+
+if (isExecutedDirectly()) {
+  const argv = process.argv.slice(2);
+  const [first, ...rest] = argv;
+  (async () => {
+    const wantsHelp = !first || first === 'help' || argv.includes('--help') || argv.includes('-h');
+    if (wantsHelp) {
+      printUsage(process.stdout);
+      return;
+    }
+    if (first === '--version' || first === '-v') {
+      process.stdout.write('orrery-cli 1.5.0 (orrery-map-surface v1.5)\n');
+      return;
+    }
+    if (first === 'init') {
+      const summary = await runInit(rest);
+      process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+    } else if (first === 'refresh') {
+      const summary = await runRefresh(rest);
+      process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+      if (!summary.ok) process.exitCode = 1;
+    } else if (first === 'serve') {
+      await runServe(rest);
+    } else if (first === 'pr') {
+      const summary = await runPr(rest);
+      process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+      if (!summary.ok) process.exitCode = 1;
+    } else if (first === 'open') {
+      const summary = await runOpen(rest);
+      if (summary && summary.served === false) {
+        process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+      }
+    } else if (first === 'list') {
+      const summary = runList(rest);
+      process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+    } else if (first === 'status') {
+      const summary = runStatus(rest);
+      process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+    } else {
+      // Shorthand one-shot supporting both `orrery <repoPath> [flags]` and `orrery [flags] <repoPath>`!
+      const summary = await runOpen(argv);
+      if (summary && summary.served === false) {
+        process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+      }
+    }
+  })().catch((err) => {
+    process.stderr.write(`${safeBoundaryEcho(err instanceof Error ? err.message : String(err))}\n`);
+    process.exit(1);
+  });
+}

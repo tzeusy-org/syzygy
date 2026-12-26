@@ -9,7 +9,8 @@
       {"name": "node-segment-rules", "run": ["node", "scripts/check_node_segment_rules.mjs"], "share": 0.1, "limit_s": 300, "summary": "v\\S+ regexes true true cases (?P<files>\\d+)/\\d+ mismatches (?P<failed>\\d+)"}
     ],
     [
-      {"name": "governance", "run": ["python3", "scripts/run_battery.py", "-j", "{workers}"], "share": 1.0, "limit_s": 1800, "summary": "battery: \\d+ ok, (?P<failed>\\d+) failed, \\d+ commands .*"}
+      {"name": "governance", "run": ["python3", "scripts/run_battery.py", "-j", "{workers}"], "share": 0.8, "limit_s": 1800, "summary": "battery: \\d+ ok, (?P<failed>\\d+) failed, \\d+ commands .*"},
+      {"name": "orrery-ui", "run": ["npm", "run", "--silent", "build:orrery-ui"], "makes_files": true, "share": 0.2, "limit_s": 300, "summary": "orrery-ui: (?P<files>\\d+) outputs, (?P<failed>\\d+) failed"}
     ],
     [
       {"name": "unit", "run": ["node", "scripts/agentic_ci/run_tests.mjs", "unit"], "by_workspace": true, "share": 0.35, "limit_s": 2400, "tests": true},

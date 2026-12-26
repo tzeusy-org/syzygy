@@ -88,19 +88,19 @@
         {
           "name": "orrery-study-cli",
           "mode": "helper",
-          "branch": "Tzeusy/orrery",
+          "branch": "main",
           "entry": "apps/orrery-study/orrery-cli.mjs",
           "package": "packages/orrery-core",
-          "command": "node apps/orrery-study/orrery-cli.mjs init <project> --out <new-dir-outside-project>",
+          "command": "node apps/orrery-study/orrery-cli.mjs init <project> --out <new-dir-outside-project> --no-timelapse",
           "produces": "snapshot.json",
           "optIn": false,
           "prerequisites": [
             "Git repository",
-            "Syzygy checkout containing apps/orrery-study/orrery-cli.mjs (merge to main remains behind owner decision syzygy-ebpy)"
+            "npm ci && npm run build in the Syzygy checkout"
           ],
           "observedAt": "2026-12-26",
-          "evidence": "Tzeusy/orrery@38f936806; merge to main tracked under owner decision syzygy-ebpy",
-          "notes": "Optional snapshot generator on Tzeusy/orrery that emits map-snapshot/1.0 JSON consumable by `syzygy site orrery record --snapshot <path>` and `link --snapshot <path>`; merge of Tzeusy/orrery to main remains behind owner decision syzygy-ebpy. Do not start its live 3D server."
+          "evidence": "syzygy-orpw",
+          "notes": "One-shot CLI (`orrery <project>` / `init`) and snapshot generator emitting `map-snapshot/1.0` JSON consumable by `syzygy site orrery record --snapshot <path>` and `link --snapshot <path>`. During headless site generation, invoke only `init`/`refresh`/`--no-serve` rather than starting a background 3D server."
         }
       ]
     },

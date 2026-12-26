@@ -2,9 +2,10 @@
 
 Syzygy treats observed code as untrusted everywhere, stays within the owner's
 tailnet, sends content only to a run's declared provider, keeps secrets out
-of everything it sends, keeps and renders (with one disclosed exception, a
-dossier session's own reads), and writes into other people's repositories
-only with the owner's consent.
+of everything it sends, keeps and renders (with two disclosed exceptions: a
+dossier session's own reads, and offline or loopback pixel captures rendered
+solely from SEC-5-screened Syzygy surfaces), and writes into other people's
+repositories only with the owner's consent.
 
 - **Why this needs doctrine:** Syzygy indexes a whole portfolio, listens on a
   network, may execute observed-project code, and writes into the
@@ -14,11 +15,15 @@ only with the owner's consent.
 
 ## Non-negotiable rules
 
-**SEC-1 — Authenticated by default.** Only loopback may serve without
-authentication, and even there client classes are told apart; loopback
-location alone never proves a client's identity.
+**SEC-1 — Authenticated by default.** By default, Syzygy binds loopback only,
+tells browser and machine client classes apart, and requires authenticated TLS
+(app-managed or edge-proxy delegated) for deployed tailnet access; only an
+explicitly opted-in local development mode on loopback or the host's WireGuard
+Tailscale IP (`100.64.0.0/10`) may skip app-level authentication ceremony
+(D19).
 
-- **Client classes, told apart even on loopback:**
+- **Client classes, told apart in default authenticated mode (even on
+  loopback):**
   - **Browser requests must pass origin/CSRF protections, including on
     loopback.** Browser-originated `localhost` calls and DNS rebinding are in
     scope as attackers.
@@ -27,30 +32,49 @@ location alone never proves a client's identity.
   - Loopback location alone never proves a client's identity.
   - A missing browser `Origin` header is neither trusted automatically nor
     treated as a browser-origin violation.
-- **Beyond localhost, the tailnet and nothing else:** access must be
-  authenticated, TLS-protected, and limited to the owner's own devices on the
-  owner's tailnet. An unauthenticated network-exposed configuration is never
-  the default.
+- **Beyond localhost, the tailnet and nothing else:** deployed network access
+  must be authenticated, TLS-protected, and limited to the owner's own devices
+  on the owner's tailnet. Authentication and TLS may be terminated either by
+  Syzygy or by an owner-operated edge proxy directly in front of the workload
+  (for example, a k3s Envoy proxy or gateway enforcing Authentik
+  authentication), with the application listener unreachable except through
+  that boundary. An unauthenticated network-exposed configuration is never the
+  default.
+- **Explicit local development mode on the tailnet (D19):** during local
+  development, the owner may explicitly start a local Syzygy surface bound to
+  loopback or the host's WireGuard Tailscale IP (`100.64.0.0/10`, never
+  `0.0.0.0`, `::`, LAN, or a public address) without app-level authentication
+  (browser login/bootstrap-token or machine-client credential ceremony) or
+  HTTPS/TLS termination (relying on WireGuard tailnet transport encryption on
+  `100.64.0.0/10`). Browser `Host`, `Origin`, and cross-site protections,
+  SEC-5 secret screening, and SEC-3 zero-exec observation still hold; strict
+  authenticated loopback remains the default whenever dev mode is not
+  explicitly requested.
 - **Exposure beyond the tailnet is the owner's decision (VIS-4).** A public
   address, tunnel, port forward or shared link waits for the owner, and so
   does any release, deployment or multi-user operation. The standing posture,
   in the owner's words: "Network exposure (ingress) should almost never be
   necessary, everything stays within tailnet".
-- *Violation:* a fresh install serving portfolio data on a LAN address with no
-  credential; a loopback endpoint answering an arbitrary web page's fetch; a
-  machine client admitted on loopback location alone; a tunnel or public
+- *Violation:* a fresh install serving portfolio data on a LAN, wildcard
+  (`0.0.0.0` / `::`), or public address with no credential; dev mode enabled
+  by default or bound outside loopback and `100.64.0.0/10`; a deployed
+  workload reachable by bypassing its authenticating edge proxy; a loopback
+  endpoint answering an arbitrary web page's fetch; a machine client admitted
+  on loopback location alone in default authenticated mode; a tunnel or public
   address opened without the owner's decision.
 
 ```mermaid
 flowchart LR
     B["Browser on loopback"] -->|"origin/CSRF checks"| S["Syzygy endpoints and UI"]
     M["Agent or CLI on loopback"] -->|"machine-client authentication"| S
-    R["Owner device, beyond localhost"] -->|"authenticated TLS"| S
+    R["Owner device, deployed on tailnet"] -->|"authenticated TLS (app or edge proxy)"| S
+    D["Owner device, explicit local dev"] -->|"loopback or Tailscale IP 100.64.0.0/10 + Host/origin checks"| S
 ```
 
 **SEC-2 — Portfolio data leaves owner-controlled infrastructure only for a
 declared provider.** Secrets never leave through Syzygy; a dossier
-session's own raw reads are the one disclosed exception. Repository content, or
+session's own raw reads (D11) and pixel captures of SEC-5-screened Syzygy
+surfaces (D18) are the two disclosed exceptions. Repository content, or
 anything derived from it, is sent to a store or service the owner does not
 control only when that service is a provider declared for the run. No
 per-project or per-repository consent is needed.
@@ -64,9 +88,10 @@ per-project or per-repository consent is needed.
 - **A provider not declared for the run receives nothing.**
 - **Secrets never leave through Syzygy (SEC-5):** content that matches the
   secret-detection policy, or cannot be classified, is never sent by Syzygy,
-  whatever is declared. This covers every prompt, brief, request and payload
-  Syzygy builds, and every transmission through its egress check.
-- **One accepted exception: a dossier session's own reads (D11).** The
+  whatever is declared (other than D18's disclosed PNG-capture exception
+  below). This covers every prompt, brief, request and payload Syzygy builds,
+  and every transmission through its egress check.
+- **First accepted exception: a dossier session's own reads (D11).** The
   authoring session of a Polaris dossier run reads the raw clone through its
   own agent tool, and what it reads goes to that session's model provider.
   Syzygy cannot screen or observe that traffic, even when Syzygy launched the
@@ -83,6 +108,28 @@ per-project or per-repository consent is needed.
   The exception covers no other session or feature. What the session writes
   back into a Syzygy surface or store is still bound by SEC-5: a secret
   reproduced there breaks the trust floor.
+- **Second accepted exception: pixel captures of SEC-5-screened Syzygy
+  surfaces (D18).** A Syzygy verification or comprehension-evaluation run
+  (such as Polaris layout/readability review or Orrery comprehension
+  benchmarking) may send PNG pixel captures of a Syzygy-rendered surface to
+  the run's declared provider even though raster PNG bytes cannot be parsed
+  by Syzygy's text secret scanner (which would otherwise fail closed as
+  unclassifiable under SEC-5). Four conditions hold:
+  - the receiving provider for the PNG capture is declared for the run, as for
+    any other send;
+  - every input loaded into the rendered surface (such as snapshots,
+    classifiers, timelapses, source excerpts, published pages, and overlays)
+    has passed SEC-5 secret screening before rendering — raw clones and
+    unscreened source files are never covered;
+  - the browser capturing the PNG is confined to offline (`file://` with
+    external network blocked) or strict loopback-only (`127.0.0.1` / `::1`)
+    network access enforced at the browser protocol layer, failing closed on
+    any external fetch;
+  - the run record discloses, on every run that captures or sends PNGs, that
+    the pixels were derived from SEC-5-screened Syzygy inputs without
+    separate post-render pixel screening.
+  This exception does not expand D11 and covers no unscreened clone renders
+  or third-party web captures.
 - **With no declared provider**, the inferred layer renders Unknown instead
   of being computed.
 - **Remote backing dependencies** are allowed under the same rule: a backing
@@ -92,7 +139,9 @@ per-project or per-repository consent is needed.
 - *Violation:* an index synced to a third-party service as a side effect of a
   feature; project content sent to a provider the run did not declare; a
   secret in a prompt Syzygy builds; a dossier run without the raw-read
-  disclosure; any other session sent raw repository content unscreened.
+  disclosure; a PNG capture sent from an unscreened surface, an unconfined
+  browser, or without the pixel-derivation disclosure; any other session sent
+  raw repository content unscreened.
 
 **SEC-3 — Observed code is untrusted, everywhere.** Syzygy itself never runs
 observed-project code. Agents may build and run it in a sandbox without
@@ -179,8 +228,13 @@ exclusion is rendered.
   policy detect less, admits unclassifiable content, or lets a secret be
   indexed, rendered or sent waits for the owner. Any other change to the
   screening or classification policy is an agent adoption.
-- **One weakening the owner chose (D11):** a dossier session's own raw reads
-  are not screened, and the run discloses so (SEC-2's accepted exception).
+- **Two narrow weakenings the owner chose (D11, D18):**
+  - a dossier session's own raw reads are not screened, and the run discloses
+    so (SEC-2's D11 exception);
+  - PNG pixel captures rendered inside an offline or loopback-confined
+    browser solely from SEC-5-screened Syzygy surfaces may be sent to a run's
+    declared provider without separate post-render pixel screening, with
+    mandatory run-record disclosure (SEC-2's D18 exception).
   Every other weakening still waits for the owner.
 - **Matching content** is excluded, and the exclusion is rendered.
 - **Unclassifiable content** is excluded too: classification fails closed.

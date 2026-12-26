@@ -29,11 +29,18 @@ status is read from adoption records (RFC3-16 as amended).
 
 **Amended after doctrine amendment D11** (owner-adopted 2026-11-21; this text
 is an agent adoption recorded in `.syzygy/governance/decisions/AGENT-ADOPTIONS.md`).
-RFC5-14 and RFC5-15 name SEC-2's one accepted exception: the authoring
+RFC5-14 and RFC5-15 name SEC-2's first accepted exception: the authoring
 session of a Polaris dossier run reads the raw clone through its own agent
 tool, and that session's traffic to its model provider does not traverse the
 choke point. Everything Syzygy itself transmits still does, and still passes
 secret screening.
+
+**Amended after doctrine amendment D18** (owner-adopted 2026-12-16; agent
+adoption recorded in `.syzygy/governance/decisions/AGENT-ADOPTIONS.md`).
+RFC5-14 and RFC5-15 name SEC-2's second narrow accepted exception: offline or
+loopback-confined PNG pixel captures rendered solely from SEC-5-screened Syzygy
+surfaces may traverse the egress choke point to a run's declared provider
+without separate post-render pixel screening when all four D18 conditions hold.
 
 **Package:** module 2 of 3 of the RFC 0005 contract package. Index, clause map,
 lookup rule, package-spanning integration and the package question list:
@@ -184,9 +191,10 @@ content-class vocabulary is closed at this RFC (amend to extend):
   concrete content into it** is agent-maintained (VIS-4) and honored at its
   adopted bytes on the default branch. A change that would let content the
   secret-detection policy matches, or cannot classify, reach a provider is
-  the owner's decision (SEC-5). The one such change the owner has made is
-  D11's: a dossier session's own raw reads (SEC-2's accepted exception;
-  RFC5-15).
+  the owner's decision (SEC-5). The two such changes the owner has made are
+  D11's (a dossier session's own raw reads) and D18's (offline or
+  loopback-confined PNG pixel captures rendered solely from SEC-5-screened
+  Syzygy surfaces; SEC-2's accepted exceptions; RFC5-15).
 - A provider not declared for the run receives nothing; with no declared
   provider the inferred layer **is not computed** and renders Unknown
   (RFC2-7).
@@ -239,6 +247,21 @@ classification policy went with the egress consent class.)*
   dossier specification puts its authoring disclosure (SEC-2). Every prompt,
   brief, request or payload Syzygy itself builds and sends still traverses
   the choke point, and no other session or feature gains this exception.
+- **Pixel captures of SEC-5-screened Syzygy surfaces traverse the choke point
+  under D18.** Raster PNG bytes captured from a Syzygy-rendered surface
+  (such as Polaris layout/readability review or Orrery comprehension
+  benchmarking) cannot be parsed by Syzygy's text secret scanner; they are
+  admitted through the choke point without separate post-render pixel
+  screening only when all four D18 conditions hold: (1) the receiving provider
+  is declared for the run; (2) every input loaded into the rendered surface
+  passed RFC5-16 / SEC-5 secret screening before rendering (never raw clones
+  or unscreened source); (3) the capturing browser is confined at the
+  protocol layer to offline (`file://` with external network blocked) or
+  strict loopback (`127.0.0.1` / `::1`) network access, failing closed on any
+  external fetch; and (4) the run record discloses on every run that pixels
+  were derived from SEC-5-screened inputs without separate pixel screening.
+  Any accompanying text, prompt, or image label still passes full RFC5-16
+  screening. This does not expand D11.
 - Remote backing dependencies (a remote database, FD-009) are permitted under
   the same rule — a backing store the owner does not control is a provider and
   is declared.

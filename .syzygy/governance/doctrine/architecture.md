@@ -393,10 +393,20 @@ flowchart TD
 ```
 
 The constitutional visualization requirement is a spatial comprehension
-surface anchored to **capability identities, not file paths**.
+surface whose home geography is anchored to **capability identities, not file
+paths**, while its interaction interface accepts source coordinates directly.
 
-- Refactoring must not scatter the map.
-- The same snapshot must produce the same layout.
+- Refactoring must not scatter the capability-anchored home map.
+- The same snapshot and view definition must produce the same layout
+  (alternate views may project distinct quantitative topologies over the same
+  snapshot — for example, *Code Maturity* versus *Lines of code*, vision.md).
+- **Interaction by file path and line number:** although the spatial surface
+  is mapped by capability, its interaction and LLM story-rendering interface
+  must accept file paths and line numbers (`file:line_number`) and resolve
+  them deterministically against the identified source snapshot onto the
+  mapped city (or unmapped/Unknown region) — an agent navigating a codebase
+  knows source coordinates, never Syzygy's capability IDs or inferred
+  capabilities.
 - Exact 2D/tabular equivalents are always available.
 - The concrete V0 mandate (3D) is scope, recorded in v1.md.
 

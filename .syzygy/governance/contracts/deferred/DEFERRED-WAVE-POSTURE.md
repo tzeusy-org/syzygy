@@ -7,8 +7,11 @@
 > not used by the launch target, excluded from default task routing except
 > where a route explicitly inspects these candidates. Deferral is a
 > disclosed posture, never a quiet one — this file is the disclosure.
-> Nothing here retires, rejects, or diminishes any wave; every deferral
-> ends by owner decision.
+> Nothing here retires, rejects, or diminishes any wave; under VIS-4 (D10),
+> deferred candidate contracts stay deferred until a recorded adoption
+> activates them. The unaccepted `RFC-0010` and `RFC-0011` candidate texts
+> are preserved at `compact-archive/2026-12-governance` (and git history)
+> rather than kept active in Pillar 2.
 
 ## The posture, per wave
 

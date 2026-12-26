@@ -1052,7 +1052,7 @@ Render missing evidence as unknown rather than zero.
     );
     expect(orreryProv?.supplements).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ name: 'orrery-study-cli', mode: 'helper', branch: 'Tzeusy/orrery' }),
+        expect.objectContaining({ name: 'orrery-study-cli', mode: 'helper', branch: 'main' }),
       ]),
     );
     const platformProv = repoProvData.surfaces.find((s) => s.surface === 'platform');

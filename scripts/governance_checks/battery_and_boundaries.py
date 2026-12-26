@@ -346,9 +346,9 @@ def _cg28_fixtures():
 @check(
     "CG-28",
     owner=(
-        "mechanical — N6 slice 3 in "
-        "`docs/pursuits/2026-09-22-vision-pursuit.md` and A-24's "
-        "register distinction; exact source and mapping integrity only"
+        "mechanical — N6 slice 3 in archived "
+        "compact-archive/2026-12-governance:docs/pursuits/2026-09-22-vision-pursuit.md "
+        "and A-24's register distinction; exact source and mapping integrity only"
     ),
     fixtures=(_cg28_fixtures,),
     order=28,
