@@ -100,6 +100,8 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'packages/cap1-daemon/src/routes-human.test.ts',
   'packages/cap1-daemon/src/routes-machine.test.ts',
   'packages/cap1-daemon/src/server.test.ts',
+  'packages/polaris-folio/src/cli/cli.test.ts',
+  'packages/polaris-folio/src/cli/serve.test.ts',
   'packages/test-kit/src/git-repo.test.ts',
   'packages/three-surface-poc-core/src/code-structure.test.ts',
   'packages/three-surface-poc-core/src/model-observations.test.ts',
@@ -123,6 +125,7 @@ export const E2E_TESTS: readonly string[] = [
   'apps/three-surface-poc/src/surface-routes.test.ts',
   'apps/three-surface-poc/src/trajectory-narrowing.browser.test.ts',
   'apps/three-surface-poc/src/tuple-encoding.test.ts',
+  'packages/polaris-folio/src/cli/folio.browser.test.ts',
 ];
 export const LIVE_TESTS: readonly string[] = [
   'apps/three-surface-poc/src/project-shape-discovery.live.test.ts',
