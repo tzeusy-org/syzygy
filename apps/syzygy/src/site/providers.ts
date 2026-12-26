@@ -6,6 +6,21 @@ import { isRecord } from '@syzygy/support';
 import { resolvePathIntent } from '../path-intent.js';
 import { SITE_CONTRACT_VERSION, isWithinPath } from './contract.js';
 
+interface ProviderSupplementStatus {
+  readonly name: string;
+  readonly mode: string;
+  readonly branch: string | null;
+  readonly entry: string | null;
+  readonly entryAvailable: boolean;
+  readonly source: string | null;
+  readonly sourceAvailable: boolean | null;
+  readonly package: string | null;
+  readonly command: string | null;
+  readonly targetDir: string | null;
+  readonly optIn: boolean;
+  readonly notes: string | null;
+}
+
 interface ProviderStatus {
   readonly surface: string;
   readonly mode: string;
@@ -19,6 +34,7 @@ interface ProviderStatus {
   readonly optIn: boolean;
   readonly trackingBead: string | null;
   readonly notes: string | null;
+  readonly supplements?: readonly ProviderSupplementStatus[];
 }
 
 export type ProvidersInspection =
@@ -110,6 +126,45 @@ export function inspectProviders(repoRoot: string): ProvidersInspection {
       : [];
     const entry = asNullableString(rawSpec['entry']);
     const source = asNullableString(rawSpec['source']);
+    let supplements: ProviderSupplementStatus[] | undefined;
+    if (rawSpec['supplements'] !== undefined) {
+      if (!Array.isArray(rawSpec['supplements'])) {
+        return {
+          ok: false,
+          root,
+          providersFile,
+          error: `providers.json surfaces.${surfaceName}.supplements must be an array when present`,
+        };
+      }
+      supplements = [];
+      for (let i = 0; i < rawSpec['supplements'].length; i += 1) {
+        const rawSup = rawSpec['supplements'][i];
+        if (!isRecord(rawSup)) {
+          return {
+            ok: false,
+            root,
+            providersFile,
+            error: `providers.json surfaces.${surfaceName}.supplements[${i}] must be an object`,
+          };
+        }
+        const supEntry = asNullableString(rawSup['entry']);
+        const supSource = asNullableString(rawSup['source']);
+        supplements.push({
+          name: asNullableString(rawSup['name']) ?? `supplement-${i + 1}`,
+          mode: typeof rawSup['mode'] === 'string' ? rawSup['mode'] : 'supplement',
+          branch: asNullableString(rawSup['branch']),
+          entry: supEntry,
+          entryAvailable: supEntry !== null && fileAvailableUnderRoot(root, supEntry),
+          source: supSource,
+          sourceAvailable: supSource === null ? null : fileAvailableUnderRoot(root, supSource),
+          package: asNullableString(rawSup['package']),
+          command: asNullableString(rawSup['command']),
+          targetDir: asNullableString(rawSup['targetDir']),
+          optIn: rawSup['optIn'] === true,
+          notes: asNullableString(rawSup['notes']),
+        });
+      }
+    }
     surfaces.push({
       surface: surfaceName,
       mode,
@@ -123,6 +178,7 @@ export function inspectProviders(repoRoot: string): ProvidersInspection {
       optIn: rawSpec['optIn'] === true,
       trackingBead: asNullableString(rawSpec['trackingBead']),
       notes: asNullableString(rawSpec['notes']),
+      ...(supplements !== undefined ? { supplements } : {}),
     });
   }
 

@@ -84,8 +84,75 @@ offer it and run it only if the user agrees, copying its output unchanged into
 its `targetDir` and linking to it — a supplement never supplies `polaris.json`
 goals. Otherwise author `polaris.json` and `polaris/index.html` directly.
 
-## Still to define
+## Deterministic extraction rules
 
-- Rules that extract goals from known document layouts without a model.
-- How a goal keeps its id when its heading is reworded.
-- What a reader should be able to answer from this page, and how to test it.
+Without calling a model, the Polaris `record` stage inspects pinned files
+(`git show <revision>:<path>` in Git mode, or containment-checked UTF-8 reads
+with `sha256` in folder mode) in authority order, skipping fenced code blocks
+and refusing credential-bearing paths (`status: "withheld"` without opening;
+prose doctrine Markdown files such as `<project>/.syzygy/governance/doctrine/secrets.md`
+remain readable):
+
+1. **Vision, doctrine, charter, and manifesto files** —
+   `<project>/.syzygy/governance/doctrine/{vision,v1,security,secrets}.md`,
+   `VISION.md`, `<project>/docs/vision.md`, `CHARTER.md`, `MANIFESTO.md`,
+   `<project>/docs/MANIFESTO.md`, `NORTH-STAR.md`, and
+   `<project>/.syzygy/intent/OVERVIEW.md` (secondary). Extracts `purpose` (and
+   `problem`, or `"unknown"`), declared clauses (`VIS-1`, `SEC-1`, …), outcome
+   promises, and explicit `limit` sections/clauses.
+2. **Declared capability specs** — `openspec/specs/<name>/spec.md`,
+   `docs/specs/<name>.md`, `docs/specs/<name>/spec.md`, and `<name>/spec.md`
+   yield `kind: "capability"` goals whose ids come from `<name>`.
+3. **Component and roster manifestos** — `{roster,services,packages}/<name>/MANIFESTO.md`
+   yield `kind: "capability"` goals whose ids come from `<name>`.
+4. **Roadmap and README** — `ROADMAP.md`, `<project>/docs/ROADMAP.md`, and
+   `README.md` fill in `purpose`/`problem` if still unset plus outcome and
+   limit headings. Milestone, phase, sprint, and quarterly delivery headings
+   are excluded and listed in `coverage.leftOut` because delivery stages belong
+   to Trajectory.
+5. **Package manifests (fallback)** — `package.json`, `pyproject.toml`,
+   `Cargo.toml`, and `go.mod` run only when prose declarations yield no
+   purpose or active goal, emitting `inferred` goals without fabricating
+   unstated ambitions. When no source declares a purpose, `headline.label` is
+   `"unknown"` with a non-empty `reason`.
+
+Every checked layout appears in `sources` with its status (`read`, `absent`,
+`withheld`, `unreadable`, or `not-attempted`) and `reason` for non-read items.
+When two inspected sources conflict on the same goal or standing (such as
+active vs. limit/retired or conflicting declared standings), both entries are
+preserved and linked in `disagreements`.
+
+## Stable goal IDs across heading rewrites
+
+New goals take `goal:<declared-id-or-hyphenated-lowercase-slug>` with characters
+outside `[A-Za-z0-9._~/:-]` percent-encoded. Before writing `<out>/data/polaris.json`,
+the `record` stage reads any valid prior `<out>/data/polaris.json` and matches
+candidates 1-to-1 against prior goals (guaranteeing zero duplicate IDs) in
+four passes:
+
+1. **Exact id match** (`proposedId === prior.id`).
+2. **Matching declared identifier** (for example `VIS-2`, `purpose`, or a
+   declared spec/manifesto directory name).
+3. **Content match within the same source file and `kind`** — identical
+   normalized `quote`, or Jaccard token overlap `>= 0.5` across `statement`
+   and `quote`.
+4. **Positional match within the same source file and `kind`** — matching
+   section anchor or heading ordinal/line position even when both heading and
+   prose were reworded.
+
+Matched goals retain their prior `goal:<id>` so existing Orrery `realizes` and
+Trajectory `serves` links stay intact; genuinely new goals receive fresh IDs.
+
+## Reader questions and verification
+
+The `page` stage renders `<out>/polaris/index.html` and verifies five reader
+questions (`verifyPolarisReaderQuestions`), complemented by the seven-check
+site-contract audit (`syzygy site check`):
+
+| ID | Reader question | Verified against `polaris.json` and `polaris/index.html` |
+|---|---|---|
+| Q1 | What is this project for, and what problem does it solve? | `[data-headline]` text and epistemic label match `polaris.json`; `purpose` and `problem` (or explicit `unknown` label and reason) are rendered. |
+| Q2 | What does the project promise, and what is each goal's standing? | Every active `outcome`/`capability` renders once with its `id`, title, kind, and `standing`, backed by an accessible `<svg role="img">` hierarchy figure (with zero `id="goal:..."` inside `<svg>`) and a text-equivalent table. |
+| Q3 | What does the project refuse to do, and are limits kept apart from promises? | Limits and retired goals sit in dedicated visual SVG and HTML bands apart from active goals, or an explicit `unknown` disclosure appears when none are declared. |
+| Q4 | Where does every statement come from? | Every non-unknown entity cites declared `sources` refs rendered on the page alongside the source coverage table. |
+| Q5 | Where do sources disagree, and what remains unknown? | Dedicated disagreements and unknowns sections render every recorded entry, including Polaris's disclosure that goal fulfillment requires Orrery and Trajectory evidence. |

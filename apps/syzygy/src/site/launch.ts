@@ -1,6 +1,5 @@
 // `syzygy site launch`: pin a project at one revision (or explicit plain folder),
 // verify output-directory safety, write capture.json and shared assets/ shell files.
-import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { resolvePathIntent } from '../path-intent.js';
@@ -12,6 +11,7 @@ import {
   writeJsonAtomic,
   type CaptureRecord,
 } from './contract.js';
+import { runAsyncCommand, runGit } from './project-read.js';
 import { SITE_STYLE_CSS, renderShellTemplate } from './shell.js';
 
 export interface LaunchOptions {
@@ -50,7 +50,6 @@ export type LaunchResult =
     };
 
 const COMMIT_HEX = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
-const GIT_BASE_ARGS = ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null'] as const;
 
 type Probe = 'absent' | 'directory' | 'file' | 'other' | { readonly unreadable: string };
 
@@ -94,83 +93,6 @@ function findEnclosingGitRepo(realPath: string): string | undefined | { readonly
     if (parent === current) return undefined;
     current = parent;
   }
-}
-
-interface CommandOutput {
-  readonly code: number | null;
-  readonly stdout: string;
-  readonly stderr: string;
-}
-
-const STRIPPED_GIT_ENV_KEYS = [
-  'GIT_DIR',
-  'GIT_WORK_TREE',
-  'GIT_INDEX_FILE',
-  'GIT_COMMON_DIR',
-  'GIT_OBJECT_DIRECTORY',
-  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
-] as const;
-
-function cleanChildEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  for (const key of STRIPPED_GIT_ENV_KEYS) {
-    delete env[key];
-  }
-  env['LC_ALL'] = 'C';
-  env['GIT_TERMINAL_PROMPT'] = '0';
-  env['GIT_OPTIONAL_LOCKS'] = '0';
-  env['GIT_NO_LAZY_FETCH'] = '1';
-  env['GIT_NO_REPLACE_OBJECTS'] = '1';
-  return env;
-}
-
-function runAsyncCommand(
-  command: string,
-  args: readonly string[],
-  cwd: string,
-  timeoutMs = 15_000,
-): Promise<CommandOutput> {
-  return new Promise((resolve) => {
-    const child = spawn(command, args, {
-      cwd,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: cleanChildEnv(),
-    });
-    const out: Buffer[] = [];
-    const err: Buffer[] = [];
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        child.kill('SIGKILL');
-        resolve({ code: null, stdout: Buffer.concat(out).toString('utf8'), stderr: 'command timed out' });
-      }
-    }, timeoutMs);
-    child.stdout?.on('data', (chunk: Buffer) => { out.push(chunk); });
-    child.stderr?.on('data', (chunk: Buffer) => { err.push(chunk); });
-    child.once('error', (error) => {
-      if (!settled) {
-        settled = true;
-        clearTimeout(timer);
-        resolve({ code: null, stdout: '', stderr: error.message });
-      }
-    });
-    child.once('close', (code) => {
-      if (!settled) {
-        settled = true;
-        clearTimeout(timer);
-        resolve({
-          code,
-          stdout: Buffer.concat(out).toString('utf8'),
-          stderr: Buffer.concat(err).toString('utf8').trim(),
-        });
-      }
-    });
-  });
-}
-
-function runGit(cwd: string, args: readonly string[], timeoutMs = 15_000): Promise<CommandOutput> {
-  return runAsyncCommand('git', [...GIT_BASE_ARGS, ...args], cwd, timeoutMs);
 }
 
 function parseGitHubRepo(remoteUrl: string): { readonly owner: string; readonly repo: string } | null {

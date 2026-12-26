@@ -24,24 +24,44 @@
       "notes": "Implements launch (Git/folder pinning, capture.json, shared assets/style.css and assets/shell.html), join (index.html with front headline, four contract gaps, source coverage, and disclosure), check (all seven contract checks), and providers inspection."
     },
     "polaris": {
-      "mode": "supplement",
-      "stages": [],
+      "mode": "adapter",
+      "stages": [
+        "record",
+        "page"
+      ],
       "branch": "main",
       "entry": "apps/syzygy/dist/main.js",
-      "source": "apps/syzygy/src/explain/main.ts",
-      "package": "packages/polaris-explanation",
-      "command": "node apps/syzygy/dist/main.js explain --help",
-      "targetDir": "polaris/explanation/",
-      "optIn": true,
+      "source": "apps/syzygy/src/site/polaris.ts",
+      "command": "node apps/syzygy/dist/main.js site polaris <record|page> --help",
+      "optIn": false,
       "prerequisites": [
-        "Git clone of the target project",
-        "npm ci && npm run build in the Syzygy checkout",
-        "Model budget and explicit user agreement"
+        "npm ci && npm run build in the Syzygy checkout"
       ],
       "observedAt": "2026-12-26",
-      "evidence": "origin/main@63b30b1e9",
+      "evidence": "syzygy-md2e",
       "trackingBead": "syzygy-md2e",
-      "notes": "Explains how code works as a separate checked-citation site copied unchanged into polaris/explanation/ and linked from polaris/index.html. Supplements Polaris and does not supply polaris.json goals."
+      "notes": "Deterministic Polaris goal extractor (record) with stable ID preservation across heading rewrites and page renderer with five-question reader verification (page).",
+      "supplements": [
+        {
+          "name": "explain",
+          "mode": "supplement",
+          "branch": "main",
+          "entry": "apps/syzygy/dist/main.js",
+          "source": "apps/syzygy/src/explain/main.ts",
+          "package": "packages/polaris-explanation",
+          "command": "node apps/syzygy/dist/main.js explain --help",
+          "targetDir": "polaris/explanation/",
+          "optIn": true,
+          "prerequisites": [
+            "Git clone of the target project",
+            "npm ci && npm run build in the Syzygy checkout",
+            "Model budget and explicit user agreement"
+          ],
+          "observedAt": "2026-12-26",
+          "evidence": "origin/main@63b30b1e9",
+          "notes": "Explains how code works as a separate checked-citation site copied unchanged into polaris/explanation/ and linked from polaris/index.html. Supplements Polaris and does not supply polaris.json goals."
+        }
+      ]
     },
     "orrery": {
       "mode": "helper",

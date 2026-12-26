@@ -4,11 +4,15 @@ import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runSiteCli } from './command.js';
 import { writeFileAtomic, writeJsonAtomic, type CaptureRecord, type SurfaceRecord } from './contract.js';
 import { launchSite } from './launch.js';
+import { listTrackedFiles, readProjectFile } from './project-read.js';
 import { renderPageShell } from './shell.js';
+
+const COMPILED_CLI = fileURLToPath(new URL('../../dist/main.js', import.meta.url));
 
 const tempDirs: string[] = [];
 
@@ -70,6 +74,31 @@ async function runCli(args: readonly string[]): Promise<{ readonly code: number;
     stderr: (text) => { stderr += text; },
   });
   return { code, stdout, stderr };
+}
+
+function runCompiledSiteCli(args: readonly string[], cwd: string): Promise<{ readonly code: number; readonly stdout: string; readonly stderr: string }> {
+  if (!fs.existsSync(COMPILED_CLI)) {
+    return runCli(args);
+  }
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [COMPILED_CLI, 'site', ...args], {
+      cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, LC_ALL: 'C' },
+    });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    child.stdout.on('data', (c: Buffer) => out.push(c));
+    child.stderr.on('data', (c: Buffer) => err.push(c));
+    child.once('error', reject);
+    child.once('close', (code) => {
+      resolve({
+        code: code ?? 1,
+        stdout: Buffer.concat(out).toString('utf8'),
+        stderr: Buffer.concat(err).toString('utf8'),
+      });
+    });
+  });
 }
 
 function writeMinimalSurfaces(outDir: string, capture: CaptureRecord): void {
@@ -406,5 +435,279 @@ describe('syzygy site CLI round-trip (launch -> join -> check -> providers)', ()
     expect(providers.code).toBe(0);
     const provJson = JSON.parse(providers.stdout) as { ok: true; surfaces: { surface: string; entryAvailable: boolean }[] };
     expect(provJson.surfaces).toEqual([expect.objectContaining({ surface: 'platform', entryAvailable: true })]);
+  });
+
+  it('runs polaris record + page + join + check against a real Git repo (reading pinned revision, preserving IDs across heading rewords) and plain folder mode with sha256', async () => {
+    const scratch = makeTempDir('syzygy-site-polaris-cli-');
+    const repo = path.join(scratch, 'relay');
+    const out = path.join(scratch, 'site-out');
+    fs.mkdirSync(repo);
+    await git(repo, ['init', '-b', 'main']);
+
+    writeFileAtomic(
+      path.join(repo, 'VISION.md'),
+      `# Relay
+
+Deliver operational messages reliably across local restarts.
+
+## Problem
+
+Processes drop queued messages when restarted unexpectedly.
+
+## Retry failed deliveries
+
+Failed deliveries retry with exponential backoff until acknowledged.
+
+## Non-goals
+
+- **No cloud relay.** Stay strictly local.
+`,
+    );
+    writeFileAtomic(
+      path.join(repo, 'openspec', 'specs', 'retry-queue', 'spec.md'),
+      `# Retry Queue
+
+## Purpose
+
+Persist retry schedules on disk across process restarts.
+`,
+    );
+    writeFileAtomic(
+      path.join(repo, 'README.md'),
+      `# Relay
+
+Local operational message relay.
+`,
+    );
+    await git(repo, ['add', 'VISION.md', 'openspec/specs/retry-queue/spec.md', 'README.md']);
+    await git(repo, ['commit', '-m', 'Add doctrine and openspec']);
+
+    // Make a dirty UNCOMMITTED working-tree edit to VISION.md — polaris record MUST ignore it and read git show <rev>!
+    writeFileAtomic(
+      path.join(repo, 'VISION.md'),
+      `# Relay DIRTY WORKING TREE
+
+UNCOMMITTED_DIRTY_SENTINEL must never appear in polaris.json.
+
+## Uncommitted phantom goal
+
+This heading exists only in the dirty working tree.
+`,
+    );
+
+    const helpRes = await runCompiledSiteCli(['polaris', '--help'], scratch);
+    expect(helpRes.code).toBe(0);
+    expect(helpRes.stdout).toContain('record <project>');
+    expect(helpRes.stdout).toContain('page <out>');
+
+    const launched = await runCompiledSiteCli(['launch', repo, '--out', out, '--no-remote', '--json'], scratch);
+    expect(launched.code).toBe(0);
+    const launchData = JSON.parse(launched.stdout) as { ok: true; capture: CaptureRecord };
+    expect(launchData.capture.uncommitted).toBe(1);
+
+    const rec1 = await runCompiledSiteCli(['polaris', 'record', repo, '--out', out, '--json'], scratch);
+    expect(rec1.code).toBe(0);
+    const polaris1 = JSON.parse(rec1.stdout) as { ok: true; record: SurfaceRecord; preservedIds: number };
+    expect(polaris1.record.revision).toBe(launchData.capture.revision);
+    expect(JSON.stringify(polaris1.record)).not.toContain('UNCOMMITTED_DIRTY_SENTINEL');
+    expect(polaris1.record.entities.some((e) => e.id === 'goal:uncommitted-phantom-goal')).toBe(false);
+    expect(polaris1.record.entities.some((e) => e.id === 'goal:retry-failed-deliveries')).toBe(true);
+    expect(polaris1.record.entities.some((e) => e.id === 'goal:retry-queue')).toBe(true);
+    expect(polaris1.record.entities.some((e) => e.id === 'goal:no-cloud-relay')).toBe(true);
+
+    // Commit a heading reword in VISION.md, re-launch at the new commit, and re-run polaris record:
+    // proves goal:retry-failed-deliveries is preserved across heading reword commits!
+    writeFileAtomic(
+      path.join(repo, 'VISION.md'),
+      `# Relay
+
+Deliver operational messages reliably across local restarts.
+
+## Problem
+
+Processes drop queued messages when restarted unexpectedly.
+
+## Guarantee reliable message delivery
+
+Failed deliveries retry with exponential backoff until acknowledged.
+
+## Non-goals
+
+- **No cloud relay.** Stay strictly local.
+`,
+    );
+    await git(repo, ['add', 'VISION.md']);
+    await git(repo, ['commit', '-m', 'Reword retry heading']);
+
+    const relaunched = await runCompiledSiteCli(['launch', repo, '--out', out, '--no-remote', '--json'], scratch);
+    expect(relaunched.code).toBe(0);
+    const relaunchData = JSON.parse(relaunched.stdout) as { ok: true; capture: CaptureRecord };
+
+    const rec2 = await runCompiledSiteCli(['polaris', 'record', repo, '--out', out, '--json'], scratch);
+    expect(rec2.code).toBe(0);
+    const polaris2 = JSON.parse(rec2.stdout) as { ok: true; record: SurfaceRecord; preservedIds: number };
+    const reworded = polaris2.record.entities.find((e) => e.title === 'Guarantee reliable message delivery');
+    expect(reworded).toBeDefined();
+    expect(reworded!.id).toBe('goal:retry-failed-deliveries');
+    expect(polaris2.preservedIds).toBeGreaterThanOrEqual(4);
+
+    // Populate sibling Orrery & Trajectory records linking to the preserved goal:<id>, then run polaris page + join + check 7/7!
+    const rev = relaunchData.capture.revision;
+    const orrery: SurfaceRecord = {
+      contract: 1,
+      surface: 'orrery',
+      revision: rev,
+      headline: { text: 'One core package.', label: 'observed', sources: ['tree'] },
+      sources: [{ id: 'tree', locator: 'git ls-tree', status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all parts' },
+      entities: [{ id: 'part:packages/core', title: 'Core', label: 'observed', sources: ['tree'], facts: { kind: 'package' } }],
+      links: [
+        { from: 'part:packages/core', relation: 'realizes', to: 'goal:retry-failed-deliveries', label: 'observed', sources: ['tree'] },
+        { from: 'part:packages/core', relation: 'realizes', to: 'goal:retry-queue', label: 'observed', sources: ['tree'] },
+      ],
+      disagreements: [],
+      unknowns: [],
+    };
+    const trajectory: SurfaceRecord = {
+      contract: 1,
+      surface: 'trajectory',
+      revision: rev,
+      headline: { text: 'One active issue.', label: 'observed', sources: ['issues'] },
+      sources: [{ id: 'issues', locator: 'issues', status: 'read', readAt: '2026-12-26T12:10:00Z' }],
+      coverage: { shown: 1, total: 1, rule: 'all open issues' },
+      entities: [{ id: 'work:gh/10', title: 'Add jitter to backoff', label: 'observed', sources: ['issues#10'], facts: { state: 'active' } }],
+      links: [
+        { from: 'work:gh/10', relation: 'serves', to: 'goal:retry-failed-deliveries', label: 'inferred', sources: ['issues#10'], why: 'Backoff jitter reduces retry storms.' },
+        { from: 'work:gh/10', relation: 'touches', to: 'part:packages/core', label: 'observed', sources: ['issues#10'] },
+      ],
+      disagreements: [],
+      unknowns: [],
+    };
+    writeJsonAtomic(path.join(out, 'data', 'orrery.json'), orrery);
+    writeJsonAtomic(path.join(out, 'data', 'trajectory.json'), trajectory);
+    writeFileAtomic(
+      path.join(out, 'orrery', 'index.html'),
+      renderPageShell({
+        capture: relaunchData.capture,
+        page: 'orrery',
+        title: 'Orrery',
+        assetPrefix: '..',
+        bodyHtml: `<p data-headline>One core package. <span class="label observed">observed</span></p>
+          <article id="part:packages/core"><ul class="link-list">
+            <li data-link="part:packages/core realizes goal:retry-failed-deliveries"><a href="../polaris/index.html#goal:retry-failed-deliveries">goal:retry-failed-deliveries</a></li>
+            <li data-link="part:packages/core realizes goal:retry-queue"><a href="../polaris/index.html#goal:retry-queue">goal:retry-queue</a></li>
+            <li data-link="work:gh/10 touches part:packages/core"><a href="../trajectory/index.html#work:gh/10">work:gh/10</a></li>
+          </ul></article>`,
+      }),
+    );
+    writeFileAtomic(
+      path.join(out, 'trajectory', 'index.html'),
+      renderPageShell({
+        capture: relaunchData.capture,
+        page: 'trajectory',
+        title: 'Trajectory',
+        assetPrefix: '..',
+        bodyHtml: `<p data-headline>One active issue. <span class="label observed">observed</span></p>
+          <article id="work:gh/10"><ul class="link-list">
+            <li data-link="work:gh/10 serves goal:retry-failed-deliveries"><a href="../polaris/index.html#goal:retry-failed-deliveries">goal:retry-failed-deliveries</a></li>
+            <li data-link="work:gh/10 touches part:packages/core"><a href="../orrery/index.html#part:packages/core">part:packages/core</a></li>
+          </ul></article>`,
+      }),
+    );
+
+    const pageRes = await runCompiledSiteCli(['polaris', 'page', out, '--json'], scratch);
+    expect(pageRes.code).toBe(0);
+    const pageData = JSON.parse(pageRes.stdout) as { ok: true; readerQuestions: { passed: boolean }; incomingRealizes: number; incomingServes: number };
+    expect(pageData.readerQuestions.passed).toBe(true);
+    expect(pageData.incomingRealizes).toBe(2);
+    expect(pageData.incomingServes).toBe(1);
+
+    const joinRes = await runCompiledSiteCli(['join', out, '--json'], scratch);
+    expect(joinRes.code).toBe(0);
+
+    const checkRes = await runCompiledSiteCli(['check', out, '--json'], scratch);
+    expect(checkRes.code).toBe(0);
+    const checkData = JSON.parse(checkRes.stdout) as { passed: boolean; checks: { id: number; passed: boolean; checked: number }[] };
+    expect(checkData.passed).toBe(true);
+    expect(checkData.checks).toHaveLength(7);
+    expect(checkData.checks.every((c) => c.passed && c.checked > 0)).toBe(true);
+
+    // Plain-folder mode: every read source has a 64-hex sha256 digest!
+    const folderProj = path.join(scratch, 'plain-proj');
+    const folderOut = path.join(scratch, 'plain-site');
+    writeFileAtomic(path.join(folderProj, 'README.md'), '# Folder App\n\nServe local archives safely.\n');
+    const folderLaunch = await runCompiledSiteCli(['launch', folderProj, '--out', folderOut, '--allow-folder', '--json'], scratch);
+    expect(folderLaunch.code).toBe(0);
+    const folderRec = await runCompiledSiteCli(['polaris', 'record', folderProj, '--out', folderOut, '--json'], scratch);
+    expect(folderRec.code).toBe(0);
+    const folderData = JSON.parse(folderRec.stdout) as { ok: true; record: SurfaceRecord };
+    const readSources = folderData.record.sources.filter((s) => s.status === 'read');
+    expect(readSources.length).toBeGreaterThan(0);
+    for (const src of readSources) {
+      expect(src.sha256).toMatch(/^[0-9a-f]{64}$/u);
+    }
+  });
+
+  it('exits 1 and prints failure details from polaris page when reader questions fail (B2), and refuses git tree/symlink entries in readProjectFile (A1)', async () => {
+    const scratch = makeTempDir('syzygy-site-polaris-guards-');
+    const repo = path.join(scratch, 'repo');
+    const out = path.join(scratch, 'site-out');
+    fs.mkdirSync(repo);
+    await git(repo, ['init', '-b', 'main']);
+
+    writeFileAtomic(path.join(repo, 'README.md'), '# Guard Repo\n\nSimple local project.\n');
+    writeFileAtomic(path.join(repo, 'docs', 'guide.md'), '# Guide\n');
+    fs.symlinkSync('README.md', path.join(repo, 'CHARTER.md'));
+    await git(repo, ['add', 'README.md', 'docs/guide.md', 'CHARTER.md']);
+    await git(repo, ['commit', '-m', 'Add regular files, subdir, and symlink']);
+
+    const launched = await launchSite({ project: repo, out, noRemote: true });
+    expect(launched.ok).toBe(true);
+    if (!launched.ok) return;
+
+    // A1: listTrackedFiles uses --full-tree (works even when invoked from a subdir) and skips 120000 symlinks.
+    const listedFromSubdir = await listTrackedFiles(path.join(repo, 'docs'), launched.capture.revision!);
+    expect(listedFromSubdir.ok).toBe(true);
+    if (listedFromSubdir.ok) {
+      expect(listedFromSubdir.files).toEqual(['README.md', 'docs/guide.md']);
+      expect(listedFromSubdir.files).not.toContain('CHARTER.md');
+    }
+
+    // A1: readProjectFile refuses a Git tree directory and a 120000 symlink as unreadable (never reads symlink target text).
+    const treeRead = await readProjectFile(launched.capture, 'docs');
+    expect(treeRead.status).toBe('unreadable');
+    const symlinkRead = await readProjectFile(launched.capture, 'CHARTER.md');
+    expect(symlinkRead.status).toBe('unreadable');
+    if (symlinkRead.status === 'unreadable') {
+      expect(symlinkRead.reason).toContain('120000');
+    }
+
+    // B2: write a polaris.json whose unknowns array is empty (violating Q5) and verify `polaris page` exits 1 with indented failure lines.
+    const failingPolaris: SurfaceRecord = {
+      contract: 1,
+      surface: 'polaris',
+      revision: launched.capture.revision,
+      headline: { text: 'Simple local project.', label: 'observed', sources: ['readme#L3'] },
+      sources: [{ id: 'readme', locator: 'README.md', status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'test' },
+      entities: [
+        {
+          id: 'goal:purpose',
+          title: 'Guard Repo',
+          label: 'observed',
+          sources: ['readme#L1'],
+          facts: { kind: 'purpose', standing: 'adopted', statement: 'Simple local project.', problem: 'Unchecked links.' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    };
+    writeJsonAtomic(path.join(out, 'data', 'polaris.json'), failingPolaris);
+
+    const pageFail = await runCompiledSiteCli(['polaris', 'page', out], scratch);
+    expect(pageFail.code).toBe(1);
+    expect(pageFail.stdout).toContain('[FAIL] Q5:');
+    expect(pageFail.stdout).toContain('record.unknowns is empty');
   });
 });

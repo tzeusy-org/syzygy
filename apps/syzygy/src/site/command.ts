@@ -1,8 +1,10 @@
-// CLI router for `syzygy site <launch|join|check|providers|--help>`.
+// CLI router for `syzygy site <launch|polaris|join|check|providers|--help>`.
 import type { ContractCheckItem, ContractCheckResult } from './contract.js';
 import { checkSite } from './check.js';
 import { joinSite, type JoinResult } from './join.js';
 import { launchSite, type LaunchOptions, type LaunchResult } from './launch.js';
+import { recordPolaris, type RecordPolarisResult } from './polaris.js';
+import { renderPolarisPage, type PolarisPageResult } from './polaris-page.js';
 import { inspectProviders, type ProvidersInspection } from './providers.js';
 
 export interface SiteCliIo {
@@ -15,12 +17,39 @@ const ROOT_USAGE = `syzygy site — platform harness for local three-surface Syz
 Usage: node apps/syzygy/dist/main.js site <subcommand> [options]
 
 Subcommands:
-  launch <project> --out <dir> [options]   Pin project, write capture.json and shared assets/
-  join <out> [--json]                      Build front page index.html and compute four gaps
-  check <out> [--json]                     Run all seven site-contract checks
-  providers [--root <dir>] [--json]        Inspect surface providers and entry availability
+  launch <project> --out <dir> [options]       Pin project, write capture.json and shared assets/
+  polaris <record|page> [options]              Extract Polaris goals (record) or render polaris/index.html (page)
+  join <out> [--json]                          Build front page index.html and compute four gaps
+  check <out> [--json]                         Run all seven site-contract checks
+  providers [--root <dir>] [--json]            Inspect surface providers and entry availability
 
 Run \`syzygy site <subcommand> --help\` for subcommand options.
+`;
+
+const POLARIS_USAGE = `syzygy site polaris — deterministic Polaris extractor and page renderer
+
+Usage: node apps/syzygy/dist/main.js site polaris <subcommand> [options]
+
+Subcommands:
+  record <project> --out <dir> [--json]   Extract goals into <dir>/data/polaris.json
+  page <out> [--json]                     Render <out>/polaris/index.html and verify reader questions
+
+Run \`syzygy site polaris <subcommand> --help\` for subcommand options.
+`;
+
+const POLARIS_RECORD_USAGE = `Usage: node apps/syzygy/dist/main.js site polaris record <project> --out <dir> [--json]
+
+Options:
+  --out <dir>           Output site directory containing data/capture.json
+  --json                Emit structured JSON output
+  --help, -h            Print this usage and exit
+`;
+
+const POLARIS_PAGE_USAGE = `Usage: node apps/syzygy/dist/main.js site polaris page <out> [--json]
+
+Options:
+  --json                Emit structured JSON output
+  --help, -h            Print this usage and exit
 `;
 
 const LAUNCH_USAGE = `Usage: node apps/syzygy/dist/main.js site launch <project> --out <dir> [options]
@@ -147,8 +176,113 @@ function formatProvidersText(result: Extract<ProvidersInspection, { readonly ok:
     const availability = s.entry === null ? 'none' : s.entryAvailable ? 'available' : 'missing';
     const stages = s.stages.length > 0 ? ` stages=[${s.stages.join(',')}]` : '';
     lines.push(`  ${s.surface.padEnd(11)} mode=${s.mode.padEnd(10)} entry=${availability.padEnd(9)}${stages} ${s.entry ?? '—'}`);
+    if (s.supplements && s.supplements.length > 0) {
+      for (const sup of s.supplements) {
+        const supAvail = sup.entry === null ? 'none' : sup.entryAvailable ? 'available' : 'missing';
+        const opt = sup.optIn ? ' opt-in' : '';
+        lines.push(`    + supplement ${sup.name}: mode=${sup.mode} entry=${supAvail}${opt} target=${sup.targetDir ?? '—'}`);
+      }
+    }
   }
   return `${lines.join('\n')}\n`;
+}
+
+function formatPolarisRecordText(result: Extract<RecordPolarisResult, { readonly ok: true }>): string {
+  const r = result.record;
+  const readSources = r.sources.filter((s) => s.status === 'read').length;
+  const lines = [
+    `site polaris record: ${result.dataPath}`,
+    `  headline [${r.headline.label}]: ${r.headline.text}`,
+    `  entities:      ${r.entities.length} (preserved IDs: ${result.preservedIds})`,
+    `  links:         ${r.links.length}`,
+    `  disagreements: ${r.disagreements.length}`,
+    `  unknowns:      ${r.unknowns.length}`,
+    `  sources:       ${readSources} read / ${r.sources.length} checked`,
+  ];
+  return `${lines.join('\n')}\n`;
+}
+
+function formatPolarisPageText(result: PolarisPageResult): string {
+  const rq = result.readerQuestions;
+  const passedCount = rq.checks.filter((c) => c.passed).length;
+  const lines = [
+    `site polaris page: ${result.pagePath}`,
+    `  entities:         ${result.entitiesRendered}`,
+    `  incoming links:   ${result.incomingRealizes} realizes, ${result.incomingServes} serves`,
+    `  supplement link:  ${result.supplementLinked ? 'yes' : 'no'}`,
+    `  reader questions: ${passedCount}/${rq.checks.length} passed`,
+    ...rq.checks.map((c) => {
+      const head = `    [${c.passed ? 'PASS' : 'FAIL'}] ${c.id}: ${c.question}`;
+      if (c.failures.length === 0) return head;
+      return `${head}\n${c.failures.map((f) => `           - ${f}`).join('\n')}`;
+    }),
+  ];
+  return `${lines.join('\n')}\n`;
+}
+
+async function handlePolarisRecord(args: readonly string[], io: SiteCliIo): Promise<number> {
+  const parsedRes = parseSubcommandArgs(args, ['--out'], ['--json']);
+  if (!parsedRes.ok) {
+    io.stderr(`syzygy site polaris record: ${parsedRes.error}\n\n${POLARIS_RECORD_USAGE}`);
+    return 2;
+  }
+  const { parsed } = parsedRes;
+  if (parsed.help) {
+    io.stdout(POLARIS_RECORD_USAGE);
+    return 0;
+  }
+  const out = parsed.values.get('--out');
+  if (parsed.positionals.length !== 1 || out === undefined) {
+    io.stderr(`syzygy site polaris record: requires <project> and --out <dir>\n\n${POLARIS_RECORD_USAGE}`);
+    return 2;
+  }
+  const json = parsed.flags.has('--json');
+  const result = await recordPolaris(parsed.positionals[0]!, out);
+  if (!result.ok) {
+    if (json) io.stdout(`${JSON.stringify(result, null, 2)}\n`);
+    io.stderr(`syzygy site polaris record: ${result.error}\n`);
+    return result.exitCode;
+  }
+  io.stdout(json ? `${JSON.stringify(result, null, 2)}\n` : formatPolarisRecordText(result));
+  return 0;
+}
+
+function handlePolarisPage(args: readonly string[], io: SiteCliIo): number {
+  const parsedRes = parseSubcommandArgs(args, [], ['--json']);
+  if (!parsedRes.ok) {
+    io.stderr(`syzygy site polaris page: ${parsedRes.error}\n\n${POLARIS_PAGE_USAGE}`);
+    return 2;
+  }
+  const { parsed } = parsedRes;
+  if (parsed.help) {
+    io.stdout(POLARIS_PAGE_USAGE);
+    return 0;
+  }
+  if (parsed.positionals.length !== 1) {
+    io.stderr(`syzygy site polaris page: requires <out>\n\n${POLARIS_PAGE_USAGE}`);
+    return 2;
+  }
+  const json = parsed.flags.has('--json');
+  const result = renderPolarisPage(parsed.positionals[0]!);
+  if (!result.ok) {
+    if (json) io.stdout(`${JSON.stringify(result, null, 2)}\n`);
+    io.stderr(`syzygy site polaris page: ${result.error}\n`);
+    return 1;
+  }
+  io.stdout(json ? `${JSON.stringify(result, null, 2)}\n` : formatPolarisPageText(result));
+  return result.readerQuestions.passed ? 0 : 1;
+}
+
+async function handlePolaris(args: readonly string[], io: SiteCliIo): Promise<number> {
+  const [sub, ...rest] = args;
+  if (sub === undefined || sub === '--help' || sub === '-h') {
+    io.stdout(POLARIS_USAGE);
+    return 0;
+  }
+  if (sub === 'record') return handlePolarisRecord(rest, io);
+  if (sub === 'page') return handlePolarisPage(rest, io);
+  io.stderr(`syzygy site polaris: unknown subcommand ${JSON.stringify(sub)}\n\n${POLARIS_USAGE}`);
+  return 2;
 }
 
 async function handleLaunch(args: readonly string[], io: SiteCliIo): Promise<number> {
@@ -273,6 +407,7 @@ export async function runSiteCli(args: readonly string[], io: SiteCliIo): Promis
     return 0;
   }
   if (sub === 'launch') return handleLaunch(rest, io);
+  if (sub === 'polaris') return handlePolaris(rest, io);
   if (sub === 'join') return handleJoin(rest, io);
   if (sub === 'check') return handleCheck(rest, io);
   if (sub === 'providers') return handleProviders(rest, io);
