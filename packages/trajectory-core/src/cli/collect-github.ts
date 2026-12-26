@@ -13,6 +13,7 @@ import type { Screener } from './screen.js';
 const execFileAsync = promisify(execFile);
 
 const GH_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const NEGATED_LABEL_RE = /\b(?:not|non|no)\s*[-:/]?\s*(?:blocked|on[- ]hold|waiting|critical|high|medium|low|urgent|in[- ]progress|wip|deferred|bug|feature|epic|decision)\b|\bunblocked\b/i;
 
 export interface RawGitHubActor {
   login?: string;
@@ -52,7 +53,7 @@ export interface GitHubCollectionResult {
   trackerStatus: SourceStatus;
   trackerReason?: string;
   populationComplete: boolean;
-  idPrefixes: string[];
+  dependenciesCollected: boolean;
   items: WorkItem[];
   details: Record<string, WorkDetail>;
   unresolvedRequiresCount: number;
@@ -96,9 +97,9 @@ function rawLabelNames(labels: Array<RawGitHubLabel | string> | undefined): stri
   return out;
 }
 
-/** Derive priority ONLY from admitted (already SEC-5 screened) labels; return null when unspecified (VIS-2). */
+/** Derive priority ONLY from non-negated admitted labels; return null when unspecified (VIS-2). */
 function inferPriority(admittedLabels: string[]): number | null {
-  const lower = admittedLabels.map((l) => l.toLowerCase());
+  const lower = admittedLabels.filter((l) => !NEGATED_LABEL_RE.test(l)).map((l) => l.toLowerCase());
   if (lower.some((l) => /\b(p0|sev0|priority[:/ -]?critical|critical)\b/.test(l))) return 0;
   if (lower.some((l) => /\b(p1|priority[:/ -]?high|urgent)\b/.test(l))) return 1;
   if (lower.some((l) => /\b(p2|priority[:/ -]?medium)\b/.test(l))) return 2;
@@ -107,24 +108,25 @@ function inferPriority(admittedLabels: string[]): number | null {
   return null;
 }
 
-function inferIssueKind(admittedLabels: string[]): string {
-  const lower = admittedLabels.map((l) => l.toLowerCase());
-  if (lower.some((l) => /\b(epic|track|initiative)\b/.test(l))) return 'epic';
-  if (lower.some((l) => /\b(decision|rfc|adr|design-decision)\b/.test(l))) return 'decision';
-  if (lower.some((l) => /\b(bug|defect|regression)\b/.test(l))) return 'bug';
-  if (lower.some((l) => /\b(feature|enhancement)\b/.test(l))) return 'feature';
-  return 'issue';
+function inferIssueKind(admittedLabels: string[]): { kind: string; inferred: boolean } {
+  const lower = admittedLabels.filter((l) => !NEGATED_LABEL_RE.test(l)).map((l) => l.toLowerCase());
+  if (lower.some((l) => /\b(epic|track|initiative)\b/.test(l))) return { kind: 'epic', inferred: true };
+  if (lower.some((l) => /\b(decision|rfc|adr|design-decision)\b/.test(l))) return { kind: 'decision', inferred: true };
+  if (lower.some((l) => /\b(bug|defect|regression)\b/.test(l))) return { kind: 'bug', inferred: true };
+  if (lower.some((l) => /\b(feature|enhancement)\b/.test(l))) return { kind: 'feature', inferred: true };
+  return { kind: 'issue', inferred: false };
 }
 
-function inferIssueStatus(state: string | undefined, admittedLabels: string[]): string {
-  const up = (state ?? '').toUpperCase();
-  if (up === 'CLOSED') return 'closed';
-  if (up && up !== 'OPEN') return 'unknown';
-  const lower = admittedLabels.map((l) => l.toLowerCase());
-  if (lower.some((l) => /\b(blocked|on[- ]hold|waiting)\b/.test(l))) return 'blocked';
-  if (lower.some((l) => /\b(in[- ]progress|wip)\b/.test(l))) return 'in_progress';
-  if (lower.some((l) => /\b(deferred|wontfix|later)\b/.test(l))) return 'deferred';
-  return 'open';
+function inferIssueStatus(stateRaw: string | null | undefined, admittedLabels: string[]): { status: string; inferred: boolean } {
+  if (typeof stateRaw !== 'string' || !stateRaw.trim()) return { status: 'unknown', inferred: false };
+  const up = stateRaw.toUpperCase();
+  if (up === 'CLOSED') return { status: 'closed', inferred: false };
+  if (up !== 'OPEN') return { status: 'unknown', inferred: false };
+  const lower = admittedLabels.filter((l) => !NEGATED_LABEL_RE.test(l)).map((l) => l.toLowerCase());
+  if (lower.some((l) => /\b(blocked|on[- ]hold|waiting)\b/.test(l))) return { status: 'blocked', inferred: true };
+  if (lower.some((l) => /\b(in[- ]progress|wip)\b/.test(l))) return { status: 'in_progress', inferred: true };
+  if (lower.some((l) => /\b(deferred|wontfix|later)\b/.test(l))) return { status: 'deferred', inferred: true };
+  return { status: 'open', inferred: false };
 }
 
 export function normalizeGitHubItems(
@@ -137,11 +139,19 @@ export function normalizeGitHubItems(
   const details: Record<string, WorkDetail> = {};
   const uriBase = options.repoUrl && /^https?:\/\//i.test(options.repoUrl) ? options.repoUrl : 'urn:trajectory:github';
   const seen = new Set<string>();
+  let malformedCount = 0;
+  let duplicateCount = 0;
 
   const pushRecord = (raw: RawGitHubPr, isPr: boolean): void => {
-    if (!Number.isInteger(raw.number) || raw.number < 1) return;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Number.isInteger(raw.number) || raw.number < 1) {
+      malformedCount++;
+      return;
+    }
     const id = `${isPr ? 'pr' : 'gh'}-${raw.number}`;
-    if (seen.has(id)) return;
+    if (seen.has(id)) {
+      duplicateCount++;
+      return;
+    }
     seen.add(id);
 
     const t = screener.title(raw.title);
@@ -152,21 +162,33 @@ export function normalizeGitHubItems(
     const admittedLabels = screenedLabels.filter((l): l is string => typeof l === 'string' && l.length > 0);
 
     const created = toIso(raw.createdAt) ?? null;
+    const updated = toIso(raw.updatedAt);
     const stateRaw = screener.short(raw.state);
     const stateUp = typeof stateRaw === 'string' ? stateRaw.toUpperCase() : '';
-    const status = isPr
-      ? stateUp === 'MERGED' || stateUp === 'CLOSED'
-        ? 'closed'
-        : raw.isDraft
-          ? 'proposed'
-          : stateUp === 'OPEN' || !stateUp
-            ? 'review'
-            : 'unknown'
-      : inferIssueStatus(typeof stateRaw === 'string' ? stateRaw : undefined, admittedLabels);
+
+    let status: string;
+    let statusInferred = false;
+    if (isPr) {
+      if (stateRaw === null || stateRaw === undefined || !stateUp) {
+        status = 'unknown';
+      } else if (stateUp === 'MERGED' || stateUp === 'CLOSED') {
+        status = 'closed';
+      } else if (stateUp === 'OPEN') {
+        status = raw.isDraft ? 'proposed' : 'review';
+      } else {
+        status = 'unknown';
+      }
+    } else {
+      const derived = inferIssueStatus(stateRaw, admittedLabels);
+      status = derived.status;
+      statusInferred = derived.inferred;
+    }
+
+    // Never invent a closure timestamp from updatedAt/createdAt/epoch when closedAt/mergedAt is absent (VIS-2).
     const closed = status === 'closed'
-      ? (toIso(raw.mergedAt) ?? toIso(raw.closedAt) ?? toIso(raw.updatedAt) ?? created ?? new Date(0).toISOString())
+      ? (toIso(raw.mergedAt) ?? toIso(raw.closedAt))
       : undefined;
-    const kind = isPr ? 'pr' : inferIssueKind(admittedLabels);
+    const kindRes = isPr ? { kind: 'pr', inferred: false } : inferIssueKind(admittedLabels);
     const priority = inferPriority(admittedLabels);
     const assignee = raw.assignees?.[0] ? screener.short(actorLogin(raw.assignees[0])) : undefined;
     const createdBy = screener.short(actorLogin(raw.author));
@@ -175,7 +197,7 @@ export function normalizeGitHubItems(
     if (created) events.push({ type: 'created', time: created, actor: createdBy });
     if (closed) events.push({ type: 'closed', time: closed });
 
-    const closeReason = isPr && closed
+    const closeReason = isPr && status === 'closed'
       ? raw.mergedAt || stateUp === 'MERGED'
         ? 'Merged on GitHub (merge records tracker state, not independent verification).'
         : 'Closed on GitHub without merge.'
@@ -189,12 +211,16 @@ export function normalizeGitHubItems(
       name: t.name,
       ...(t.withheld ? { titleWithheld: true } : {}),
       ...(t.missing ? { titleMissing: true } : {}),
-      kind,
+      kind: kindRes.kind,
+      ...(kindRes.inferred ? { kindInferred: true } : {}),
       nativeKind: isPr ? 'pr' : 'issue',
       status,
+      ...(statusInferred ? { statusInferred: true } : {}),
       trackerState: stateRaw,
       priority,
+      ...(priority !== null ? { priorityInferred: true } : {}),
       created,
+      ...(updated ? { updated } : {}),
       ...(closed ? { closed } : {}),
       // GitHub issue lists do not carry structured blocking graphs -> readiness is Unknown (VIS-2).
       ready: null,
@@ -219,26 +245,25 @@ export function normalizeGitHubItems(
   for (const pr of rawPrs) pushRecord(pr, true);
 
   items.sort((a, b) => compareText(a.id, b.id));
-  const idPrefixes = [
-    ...(items.some((i) => i.id.startsWith('gh-')) ? ['gh-'] : []),
-    ...(items.some((i) => i.id.startsWith('pr-')) ? ['pr-'] : []),
-  ];
 
   const maxIssues = options.maxIssues ?? 5000;
   const maxPrs = options.maxPrs ?? 1000;
   const issuesCapped = rawIssues.length >= maxIssues;
   const prsCapped = rawPrs.length >= maxPrs;
   const truncated = issuesCapped || prsCapped;
-  const capParts: string[] = [];
-  if (issuesCapped) capParts.push(`issues hit limit (${maxIssues})`);
-  if (prsCapped) capParts.push(`pull requests hit limit (${maxPrs})`);
+  const reasons: string[] = [];
+  if (issuesCapped) reasons.push(`issues hit limit (${maxIssues})`);
+  if (prsCapped) reasons.push(`pull requests hit limit (${maxPrs})`);
+  if (malformedCount > 0) reasons.push(`${malformedCount} malformed row(s) skipped`);
+  if (duplicateCount > 0) reasons.push(`${duplicateCount} duplicate record(s) dropped`);
+  const complete = !truncated && malformedCount === 0 && duplicateCount === 0;
 
   return {
     tracker: options.tracker,
-    trackerStatus: truncated ? 'partial' : 'read',
-    ...(truncated ? { trackerReason: `GitHub list may be truncated: ${capParts.join(' and ')}.` } : {}),
-    populationComplete: !truncated,
-    idPrefixes,
+    trackerStatus: complete ? 'read' : 'partial',
+    ...(reasons.length > 0 ? { trackerReason: `GitHub collection incomplete: ${reasons.join('; ')}.` } : {}),
+    populationComplete: complete,
+    dependenciesCollected: false,
     items,
     details,
     unresolvedRequiresCount: 0,
@@ -251,7 +276,7 @@ async function runGhJson(args: string[]): Promise<unknown> {
   const { stdout } = await execFileAsync('gh', args, {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
-    timeout: 30_000,
+    timeout: 60_000,
     env: { ...process.env, GH_PROMPT_DISABLED: '1' },
   });
   return JSON.parse(stdout);

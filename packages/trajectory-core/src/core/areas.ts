@@ -77,40 +77,43 @@ export function assignAreas(
   const byId = new Map<string, WorkItem>();
   for (const item of items) byId.set(item.id, item);
 
-  // Memoized O(V) root-epic walk (cycle-safe on deep parent chains).
-  const rootEpicMemo = new Map<string, string | null>();
-  const rootEpicId = (item: WorkItem): string | undefined => {
-    const cached = rootEpicMemo.get(item.id);
+  // Order-independent O(V) top-most epic resolver (never depends on item enumeration order).
+  const topEpicMemo = new Map<string, string | null>();
+  const resolveTopEpic = (start: WorkItem): string | undefined => {
+    const cached = topEpicMemo.get(start.id);
     if (cached !== undefined) return cached ?? undefined;
-    const path: WorkItem[] = [];
+    const chain: WorkItem[] = [];
     const seen = new Set<string>();
-    let cur: WorkItem | undefined = item;
-    let found: string | null = null;
+    let cur: WorkItem | undefined = start;
+    let ancestorEpic: string | null = null;
     while (cur && !seen.has(cur.id)) {
-      const hit = rootEpicMemo.get(cur.id);
+      const hit = topEpicMemo.get(cur.id);
       if (hit !== undefined) {
-        found = hit;
+        ancestorEpic = hit;
         break;
       }
       seen.add(cur.id);
-      path.push(cur);
-      if (cur.kind === 'epic' && !cur.parent) {
-        found = cur.id;
-        break;
-      }
+      chain.push(cur);
       if (!cur.parent) break;
       cur = byId.get(cur.parent);
     }
-    for (const node of path) {
-      rootEpicMemo.set(node.id, found ?? (node.kind === 'epic' ? node.id : null));
+    // Walk backward from the highest ancestor down to start so every node receives the exact
+    // highest epic on its path (or itself if it is an epic with no epic ancestor).
+    let runningEpic: string | null = ancestorEpic;
+    for (let i = chain.length - 1; i >= 0; i--) {
+      const node = chain[i]!;
+      if (runningEpic === null && node.kind === 'epic') {
+        runningEpic = node.id;
+      }
+      topEpicMemo.set(node.id, runningEpic);
     }
-    return rootEpicMemo.get(item.id) ?? undefined;
+    return topEpicMemo.get(start.id) ?? undefined;
   };
 
   const epicCounts = new Map<string, number>();
   const itemEpic = new Map<string, string>();
   for (const item of items) {
-    const epic = rootEpicId(item);
+    const epic = resolveTopEpic(item);
     if (epic) {
       itemEpic.set(item.id, epic);
       epicCounts.set(epic, (epicCounts.get(epic) ?? 0) + 1);

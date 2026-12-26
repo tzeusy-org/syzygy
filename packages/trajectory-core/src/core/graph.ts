@@ -181,12 +181,13 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     pendingById.set(item.id, []);
   }
 
+  let edgeCount = 0;
   for (let i = 0; i < live.length; i++) {
     const item = live[i]!;
     const seen = new Set<string>();
     const pending = pendingById.get(item.id)!;
     for (const reqId of item.requires) {
-      if (seen.has(reqId)) continue;
+      if (reqId === item.id || seen.has(reqId)) continue;
       seen.add(reqId);
       const target = byId.get(reqId);
       if (target && !isClosed(target)) {
@@ -194,6 +195,7 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
         childrenById.get(target.id)!.push(item);
         const tIdx = liveIdx.get(target.id)!;
         adj[tIdx]!.push(i);
+        edgeCount++;
       }
     }
   }
@@ -228,7 +230,7 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     }
   }
 
-  const reachArr = computeReachCounts(live.length, adj);
+  const reachArr = edgeCount === 0 ? new Int32Array(live.length) : computeReachCounts(live.length, adj);
   const clearsById = new Map<string, number>();
   const reachCountById = new Map<string, number>();
   const unlinkedBlocked: WorkItem[] = [];
@@ -239,11 +241,16 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     const pending = pendingById.get(item.id)!;
     let clears = 0;
     for (const child of kids) {
-      if ((pendingById.get(child.id)?.length ?? 0) === 1) clears++;
+      // Only count a child as directly cleared when this is its sole open prerequisite AND it has no unresolved external links.
+      if ((pendingById.get(child.id)?.length ?? 0) === 1 && !(child.unresolvedRequires && child.unresolvedRequires > 0)) {
+        clears++;
+      }
     }
     clearsById.set(item.id, clears);
     reachCountById.set(item.id, reachArr[i]!);
-    if (item.status === 'blocked' && pending.length === 0) unlinkedBlocked.push(item);
+    if (item.status === 'blocked' && pending.length === 0 && !(item.unresolvedRequires && item.unresolvedRequires > 0)) {
+      unlinkedBlocked.push(item);
+    }
   }
 
   const queue = live
@@ -292,7 +299,7 @@ export function simulateResolution(index: DependencyIndex, assumedResolved: Read
     if (pending.length === 0) continue;
     const remaining = pending.filter((p) => !assumedResolved.has(p.id)).map((p) => p.id);
     remainingById[item.id] = remaining;
-    if (remaining.length === 0) released.push(item);
+    if (remaining.length === 0 && !(item.unresolvedRequires && item.unresolvedRequires > 0)) released.push(item);
   }
   return { released, remainingById };
 }

@@ -5,6 +5,7 @@ import { performance } from 'node:perf_hooks';
 import { assignAreas } from '../core/areas.js';
 import { isClosed } from '../core/graph.js';
 import {
+  isTrackerUnavailable,
   TRAJECTORY_SCHEMA,
   type EditorialOverlay,
   type SourceStatus,
@@ -13,7 +14,7 @@ import {
 import { collectBeads, type BeadsCollectionOptions, type BeadsCollectionResult } from './collect-beads.js';
 import { collectGit, inspectGitHead } from './collect-git.js';
 import { collectGitHub, parseGitHubSlug, type GitHubCollectionResult, type GitHubFixture } from './collect-github.js';
-import { createScreener } from './screen.js';
+import { createScreener, sanitizeDiagnostic, screenOverlay } from './screen.js';
 
 export type TrackerMode = 'auto' | 'beads' | 'github' | 'git-only';
 
@@ -22,6 +23,8 @@ export interface BuildSnapshotOptions {
   projectName?: string;
   overlay?: EditorialOverlay;
   sinceSnapshot?: TrajectorySnapshot;
+  /** True when `sinceSnapshot` was auto-loaded from the output dir rather than supplied explicitly via `--since`. */
+  autoSince?: boolean;
   tracker?: TrackerMode;
   withHistory?: boolean;
   maxHistoryItems?: number;
@@ -41,7 +44,7 @@ function emptyTrackerResult(trackerStatus: SourceStatus, trackerReason: string):
     trackerStatus,
     trackerReason,
     populationComplete: false,
-    idPrefixes: [],
+    dependenciesCollected: false,
     items: [],
     details: {},
     unresolvedRequiresCount: 0,
@@ -54,6 +57,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
   const repoPath = resolve(options.repoPath);
   const mode: TrackerMode = options.tracker ?? 'auto';
   const screener = createScreener();
+  const screenedOverlay = options.overlay ? screenOverlay(options.overlay, screener) : undefined;
   const tCollect0 = performance.now();
 
   const head = await inspectGitHead(repoPath, screener);
@@ -92,22 +96,26 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
     }
     collected = gh;
   } else {
-    // Auto mode: prefer local Beads, then GitHub via gh if available, else disclose honest fallback reason.
+    // Auto mode: prefer local Beads, then GitHub via gh if available; degrade cleanly to unreadable on tool failure.
     if (existsSync(join(repoPath, '.beads'))) {
-      collected = await collectBeads(repoPath, screener, {
-        withHistory: options.withHistory,
-        maxHistoryItems: options.maxHistoryItems,
-        asOfIso: options.asOfIso,
-        repoUrl: head.repoUrl,
-      });
+      try {
+        collected = await collectBeads(repoPath, screener, {
+          withHistory: options.withHistory,
+          maxHistoryItems: options.maxHistoryItems,
+          asOfIso: options.asOfIso,
+          repoUrl: head.repoUrl,
+        });
+      } catch (err) {
+        process.stderr.write(`warning: Beads tracker unreadable (${sanitizeDiagnostic(err, screener)}); falling back to git-only.\n`);
+        collected = emptyTrackerResult('unreadable', 'Beads database detected (.beads), but bd could not be read.');
+      }
     } else if (parseGitHubSlug(head.repoUrl)) {
       try {
         const gh = await collectGitHub(head.repoUrl, screener);
         collected = gh ?? emptyTrackerResult('unreadable', 'GitHub remote detected, but gh returned no issue data.');
       } catch (err) {
-        const detail = err instanceof Error ? err.message.split('\n')[0] : 'unknown error';
-        process.stderr.write(`warning: GitHub tracker unreadable (${detail}); falling back to git-only.\n`);
-        collected = emptyTrackerResult('unreadable', `GitHub remote detected, but gh failed (${detail}).`);
+        process.stderr.write(`warning: GitHub tracker unreadable (${sanitizeDiagnostic(err, screener)}); falling back to git-only.\n`);
+        collected = emptyTrackerResult('unreadable', 'GitHub remote detected, but gh could not be read.');
       }
     } else {
       collected = emptyTrackerResult('absent', 'No Beads database (.beads) or GitHub remote detected in this repository.');
@@ -116,10 +124,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
 
   const itemIds = new Set(collected.items.map((t) => t.id));
   const matchHashNumbers = Boolean(options.githubFixture) || collected.tracker === 'github';
-  const trackerUnavailable =
-    collected.trackerStatus === 'absent' ||
-    collected.trackerStatus === 'unreadable' ||
-    collected.trackerStatus === 'not-attempted';
+  const trackerUnavailable = isTrackerUnavailable(collected.trackerStatus);
 
   const git = await collectGit(repoPath, itemIds, screener, {
     maxCommits: options.maxCommits,
@@ -134,14 +139,19 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
   const collectMs = performance.now() - tCollect0;
 
   const tAreas0 = performance.now();
-  const { areas, areaSource } = assignAreas(collected.items, collected.details, options.overlay?.areas);
+  const { areas, areaSource } = assignAreas(collected.items, collected.details, screenedOverlay?.areas);
   const areasMs = performance.now() - tAreas0;
   options.onTimings?.({ collectMs, areasMs });
 
   const at = options.asOfIso ?? new Date().toISOString();
-  const rawName = options.overlay?.projectName?.trim() || options.projectName?.trim() || basename(repoPath);
-  const screenedName = screener.short(rawName);
-  const name = typeof screenedName === 'string' && screenedName.length > 0 ? screenedName : 'Project (name withheld)';
+  let name: string;
+  if (screenedOverlay?.projectName) {
+    name = screenedOverlay.projectName;
+  } else {
+    const rawName = options.projectName?.trim() || basename(repoPath);
+    const screenedName = screener.short(rawName);
+    name = typeof screenedName === 'string' && screenedName.length > 0 ? screenedName : 'Project (name withheld)';
+  }
 
   // Compute canonical content digest BEFORE attaching --since comparison fields (VIS-7 determinism).
   const sortedDetails = Object.fromEntries(collected.items.map((item) => [item.id, collected.details[item.id]!]));
@@ -156,31 +166,46 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
   });
   const digest = createHash('sha256').update(canonical).digest('hex');
 
-  // Attach comparison delta. If re-running on an unchanged repo (identical digest + prior delta),
-  // preserve the prior comparison window rather than collapsing it to an empty diff.
+  // Attach comparison delta ONLY across comparable, complete tracker populations (VIS-2).
   let previous: string | undefined;
   let priorHead: string | undefined;
   let priorUnfinishedCount: number | undefined;
   if (options.sinceSnapshot) {
     const prior = options.sinceSnapshot;
-    const sameContent = prior.digest !== undefined && prior.digest === digest;
-    if (sameContent && prior.previous) {
-      previous = prior.previous;
-      priorHead = prior.priorHead;
-      priorUnfinishedCount = prior.priorUnfinishedCount;
-      const oldMap = new Map(prior.items.map((t) => [t.id, t.old]));
-      for (const item of collected.items) {
-        const prevOld = oldMap.get(item.id);
-        if (prevOld) item.old = prevOld;
-      }
+    const sameRepoUrl = !prior.project.repoUrl || !git.repoUrl || prior.project.repoUrl === git.repoUrl;
+    const comparable =
+      sameRepoUrl &&
+      prior.project.tracker === collected.tracker &&
+      !isTrackerUnavailable(prior.coverage.trackerStatus) &&
+      !trackerUnavailable &&
+      prior.coverage.populationComplete &&
+      collected.populationComplete;
+
+    if (!comparable) {
+      process.stderr.write(
+        `warning: skipping --since comparison because populations are not comparable (prior=${prior.project.tracker}/${prior.coverage.trackerStatus}/complete=${prior.coverage.populationComplete}, current=${collected.tracker}/${collected.trackerStatus}/complete=${collected.populationComplete}).\n`,
+      );
     } else {
-      previous = prior.at;
-      priorHead = prior.sha || undefined;
-      priorUnfinishedCount = prior.items.filter((t) => !isClosed(t)).length;
-      const oldStatus = new Map(prior.items.map((t) => [t.id, t.status]));
-      for (const item of collected.items) {
-        const prevSt = oldStatus.get(item.id);
-        if (prevSt) item.old = prevSt;
+      const sameContent = prior.digest !== undefined && prior.digest === digest;
+      // Preserve an earlier comparison window ONLY during auto-since re-runs; explicit --since stays exact.
+      if (options.autoSince && sameContent && prior.previous) {
+        previous = prior.previous;
+        priorHead = prior.priorHead;
+        priorUnfinishedCount = prior.priorUnfinishedCount;
+        const oldMap = new Map(prior.items.map((t) => [t.id, t.old]));
+        for (const item of collected.items) {
+          const prevOld = oldMap.get(item.id);
+          if (prevOld) item.old = prevOld;
+        }
+      } else {
+        previous = prior.at;
+        priorHead = prior.sha || undefined;
+        priorUnfinishedCount = prior.items.filter((t) => !isClosed(t)).length;
+        const oldStatus = new Map(prior.items.map((t) => [t.id, t.status]));
+        for (const item of collected.items) {
+          const prevSt = oldStatus.get(item.id);
+          if (prevSt) item.old = prevSt;
+        }
       }
     }
   }
@@ -190,7 +215,6 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
     project: {
       name,
       repoUrl: git.repoUrl,
-      idPrefixes: collected.idPrefixes,
       tracker: collected.tracker,
     },
     sha: git.sha,
@@ -209,6 +233,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
       trackerStatus: collected.trackerStatus,
       ...(collected.trackerReason ? { trackerReason: collected.trackerReason } : {}),
       populationComplete: collected.populationComplete,
+      dependenciesCollected: collected.dependenciesCollected,
       gitStatus: git.gitStatus,
       ...(git.gitReason ? { gitReason: git.gitReason } : {}),
       totalCommitsScanned: git.totalCommitsScanned,

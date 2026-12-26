@@ -14,6 +14,7 @@ import {
 import type { Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
+const MAX_HISTORY_ENTRIES_PER_ITEM = 500;
 
 export interface RawBeadsDependency {
   type?: string;
@@ -67,7 +68,7 @@ export interface BeadsCollectionResult {
   trackerStatus: SourceStatus;
   trackerReason?: string;
   populationComplete: boolean;
-  idPrefixes: string[];
+  dependenciesCollected: boolean;
   items: WorkItem[];
   details: Record<string, WorkDetail>;
   unresolvedRequiresCount: number;
@@ -94,20 +95,8 @@ function safeParseJson(raw: unknown): Record<string, unknown> {
   }
 }
 
-export function detectIdPrefixes(ids: string[]): string[] {
-  const counts = new Map<string, number>();
-  for (const id of ids) {
-    const dash = id.lastIndexOf('-');
-    if (dash > 0) {
-      const prefix = id.slice(0, dash + 1).toLowerCase();
-      counts.set(prefix, (counts.get(prefix) ?? 0) + 1);
-    }
-  }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1] || compareText(a[0], b[0])).map(([p]) => p);
-}
-
 async function runBd(repoPath: string, args: string[], timeoutMs = 35_000): Promise<unknown> {
-  const { stdout } = await execFileAsync('bd', ['--readonly', '--sandbox', ...args, '--json'], {
+  const { stdout } = await execFileAsync('bd', ['--readonly', '--sandbox', '--json', ...args], {
     cwd: repoPath,
     encoding: 'utf8',
     maxBuffer: 128 * 1024 * 1024,
@@ -124,6 +113,53 @@ function depTarget(dep: RawBeadsDependency): string | undefined {
   return dep.depends_on_id ?? dep.id;
 }
 
+interface AdmittedBatch {
+  admitted: RawBeadsIssue[];
+  knownIds: Set<string>;
+  rejectedIdCount: number;
+  duplicateIdCount: number;
+  malformedRowCount: number;
+}
+
+function admitRawBeadsIssues(rawIssues: RawBeadsIssue[], screener: Screener): AdmittedBatch {
+  const admitted: RawBeadsIssue[] = [];
+  const knownIds = new Set<string>();
+  let rejectedIdCount = 0;
+  let duplicateIdCount = 0;
+  let malformedRowCount = 0;
+
+  for (const raw of rawIssues) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      malformedRowCount++;
+      continue;
+    }
+    const cleanId = screener.id(raw.id);
+    if (!cleanId) {
+      rejectedIdCount++;
+      continue;
+    }
+    if (knownIds.has(cleanId)) {
+      duplicateIdCount++;
+      continue;
+    }
+    knownIds.add(cleanId);
+    admitted.push(raw);
+  }
+  return { admitted, knownIds, rejectedIdCount, duplicateIdCount, malformedRowCount };
+}
+
+function toHistoryMap(
+  input?: Map<string, Array<Record<string, unknown>>> | Record<string, Array<Record<string, unknown>>>,
+): Map<string, Array<Record<string, unknown>>> {
+  if (!input) return new Map();
+  if (input instanceof Map) return input;
+  const out = new Map<string, Array<Record<string, unknown>>>();
+  for (const [k, v] of Object.entries(input)) {
+    if (Array.isArray(v)) out.set(k, v);
+  }
+  return out;
+}
+
 export function normalizeBeadsIssues(
   rawIssues: RawBeadsIssue[],
   readySet: ReadonlySet<string> | null,
@@ -131,32 +167,20 @@ export function normalizeBeadsIssues(
   options: {
     tracker: 'beads' | 'fixture';
     repoUrl?: string;
-    eventsById?: Record<string, Array<Record<string, unknown>>>;
-    commentsById?: Record<string, Array<Record<string, unknown>>>;
+    eventsById?: Map<string, Array<Record<string, unknown>>> | Record<string, Array<Record<string, unknown>>>;
+    commentsById?: Map<string, Array<Record<string, unknown>>> | Record<string, Array<Record<string, unknown>>>;
     cutoffMs?: number;
     historyCollected?: boolean;
     historySkippedReason?: HistorySkippedReason;
     partialReasons?: string[];
+    preAdmitted?: AdmittedBatch;
   },
 ): BeadsCollectionResult {
-  // Screen every raw.id fail-closed (SEC-5): reject malformed/active/secret IDs before admitting items.
-  const admittedRaw: RawBeadsIssue[] = [];
-  let rejectedIdCount = 0;
-  const seenIds = new Set<string>();
-  for (const raw of rawIssues) {
-    if (!raw || typeof raw !== 'object') continue;
-    const cleanId = screener.id(raw.id);
-    if (!cleanId) {
-      rejectedIdCount++;
-      continue;
-    }
-    if (seenIds.has(cleanId)) continue;
-    seenIds.add(cleanId);
-    admittedRaw.push(raw);
-  }
+  const batch = options.preAdmitted ?? admitRawBeadsIssues(rawIssues, screener);
+  const { admitted: admittedRaw, knownIds, rejectedIdCount, duplicateIdCount, malformedRowCount } = batch;
+  const eventsMap = toHistoryMap(options.eventsById);
+  const commentsMap = toHistoryMap(options.commentsById);
 
-  const knownIds = seenIds;
-  const idPrefixes = detectIdPrefixes([...knownIds]);
   const uriBase = options.repoUrl ? `${options.repoUrl}/beads` : 'urn:trajectory:beads';
 
   const items: WorkItem[] = [];
@@ -170,29 +194,34 @@ export function normalizeBeadsIssues(
     const screenedStatus = screener.short(raw.status);
     const status = screenedStatus === null || screenedStatus === undefined ? 'unknown' : screenedStatus;
     const created = toIso(raw.created_at) ?? null;
-    const closed = status === 'closed'
-      ? (toIso(raw.closed_at) ?? toIso(raw.updated_at) ?? created ?? new Date(0).toISOString())
-      : undefined;
-    const priority = typeof raw.priority === 'number' && Number.isInteger(raw.priority) && raw.priority >= 0
+    const updated = toIso(raw.updated_at);
+    // Preserve closure timestamp honestly: never fabricate closed date from updated_at/created_at/epoch (VIS-2).
+    const closed = status === 'closed' ? toIso(raw.closed_at) : undefined;
+    const priority = typeof raw.priority === 'number' && Number.isInteger(raw.priority) && raw.priority >= 0 && raw.priority <= 9999
       ? raw.priority
       : null;
-    const deps = raw.dependencies ?? [];
+    const deps = Array.isArray(raw.dependencies) ? raw.dependencies : [];
     const parent = deps
       .filter((d) => depType(d) === 'parent-child')
       .map(depTarget)
       .find((id): id is string => Boolean(id && id !== raw.id && knownIds.has(id)));
     const requiresSet = new Set<string>();
+    const unresolvedSet = new Set<string>();
     for (const dep of deps) {
       if (depType(dep) !== 'blocks') continue;
       const target = depTarget(dep);
       if (!target || target === raw.id) continue;
       if (!knownIds.has(target)) {
-        unresolvedRequiresCount++;
+        if (!unresolvedSet.has(target)) {
+          unresolvedSet.add(target);
+          unresolvedRequiresCount++;
+        }
         continue;
       }
       requiresSet.add(target);
     }
     const requires = [...requiresSet].sort(compareText);
+    const itemUnresolved = unresolvedSet.size;
 
     items.push({
       id: raw.id,
@@ -201,35 +230,46 @@ export function normalizeBeadsIssues(
       ...(t.withheld ? { titleWithheld: true } : {}),
       ...(t.missing ? { titleMissing: true } : {}),
       kind,
-      nativeKind: kind,
+      nativeKind: 'beads-item',
       status,
       trackerState: screenedStatus,
       priority,
       created,
+      ...(updated ? { updated } : {}),
       ...(closed ? { closed } : {}),
       ...(toIso(raw.defer_until) ? { defer: toIso(raw.defer_until) } : {}),
       ...(toIso(raw.due_at) ? { due: toIso(raw.due_at) } : {}),
       ready: readySet === null ? null : readySet.has(raw.id),
       ...(parent ? { parent } : {}),
       requires,
+      ...(itemUnresolved > 0 ? { unresolvedRequires: itemUnresolved } : {}),
       area: 0,
       refs: [],
       tracker: options.tracker,
     });
 
-    const fallbackEventTime = created ?? closed ?? new Date(0).toISOString();
-    const rawComments = options.commentsById?.[raw.id] ?? [];
+    const rawComments = commentsMap.get(raw.id) ?? [];
     const comments: WorkComment[] = rawComments
-      .filter((c) => !options.cutoffMs || (Date.parse(String(c['created_at'] ?? '')) <= options.cutoffMs))
+      .filter((c) => {
+        if (!c || typeof c !== 'object' || Array.isArray(c)) return false;
+        if (!options.cutoffMs) return true;
+        const ms = Date.parse(String(c['created_at'] ?? ''));
+        return !Number.isFinite(ms) || ms <= options.cutoffMs;
+      })
       .map((c) => ({
         actor: screener.short(c['author']),
-        time: toIso(c['created_at']) ?? fallbackEventTime,
+        time: toIso(c['created_at']) ?? null,
         text: screener.prose(c['text']),
       }));
 
-    const rawEvents = options.eventsById?.[raw.id] ?? [];
+    const rawEvents = eventsMap.get(raw.id) ?? [];
     const events: WorkEvent[] = rawEvents
-      .filter((e) => !options.cutoffMs || (Date.parse(String(e['created_at'] ?? '')) <= options.cutoffMs))
+      .filter((e) => {
+        if (!e || typeof e !== 'object' || Array.isArray(e)) return false;
+        if (!options.cutoffMs) return true;
+        const ms = Date.parse(String(e['created_at'] ?? ''));
+        return !Number.isFinite(ms) || ms <= options.cutoffMs;
+      })
       .map((e) => {
         const oldVal = safeParseJson(e['old_value']);
         const newVal = safeParseJson(e['new_value']);
@@ -243,7 +283,7 @@ export function normalizeBeadsIssues(
         const evType = screenedEv === null ? 'withheld' : (screenedEv ?? 'updated');
         const event: WorkEvent = {
           type: evType,
-          time: toIso(e['created_at']) ?? fallbackEventTime,
+          time: toIso(e['created_at']) ?? null,
           actor: screener.short(e['actor']),
         };
         if (fields.length > 0) event.fields = fields;
@@ -257,10 +297,10 @@ export function normalizeBeadsIssues(
         }
         return event;
       })
-      .sort((a, b) => compareText(a.time, b.time));
+      .sort((a, b) => compareText(a.time ?? '', b.time ?? ''));
 
     // Filter out undefined (missing/blank) labels so JSON serialization never converts them to null (withheld).
-    const labels: Array<string | null> = (raw.labels ?? [])
+    const labels: Array<string | null> = (Array.isArray(raw.labels) ? raw.labels : [])
       .map((l) => screener.short(l))
       .filter((l): l is string | null => l !== undefined);
 
@@ -284,14 +324,21 @@ export function normalizeBeadsIssues(
   if (rejectedIdCount > 0) {
     reasons.push(`${rejectedIdCount} item(s) excluded fail-closed because their ID failed SEC-5 screening.`);
   }
+  if (duplicateIdCount > 0) {
+    reasons.push(`${duplicateIdCount} duplicate item ID(s) dropped.`);
+  }
+  if (malformedRowCount > 0) {
+    reasons.push(`${malformedRowCount} malformed tracker row(s) skipped.`);
+  }
+  const populationComplete = rejectedIdCount === 0 && duplicateIdCount === 0 && malformedRowCount === 0;
   const historyCollected = options.historyCollected ?? Boolean(options.eventsById || options.commentsById);
   const trackerStatus: SourceStatus = reasons.length > 0 ? 'partial' : 'read';
   return {
     tracker: options.tracker,
     trackerStatus,
     ...(reasons.length > 0 ? { trackerReason: reasons.join(' ') } : {}),
-    populationComplete: rejectedIdCount === 0,
-    idPrefixes,
+    populationComplete,
+    dependenciesCollected: true,
     items,
     details,
     unresolvedRequiresCount,
@@ -333,7 +380,7 @@ export async function collectBeads(
       trackerStatus: 'absent',
       trackerReason: 'No .beads directory found in this repository.',
       populationComplete: false,
-      idPrefixes: [],
+      dependenciesCollected: false,
       items: [],
       details: {},
       unresolvedRequiresCount: 0,
@@ -347,13 +394,19 @@ export async function collectBeads(
     throw new Error('Unexpected bd list output: expected JSON array');
   }
   const all = rawAll as RawBeadsIssue[];
+  // Screen and admit IDs ONCE before invoking any per-item bd subprocess (SEC-5).
+  const preAdmitted = admitRawBeadsIssues(all, screener);
 
   const partialReasons: string[] = [];
   let readyIds: Set<string> | null = null;
   try {
     const rawReady = await runBd(repoPath, ['ready', '--limit', '0']);
     if (Array.isArray(rawReady)) {
-      readyIds = new Set((rawReady as Array<{ id: string }>).map((r) => r.id));
+      readyIds = new Set(
+        (rawReady as Array<{ id?: unknown }>)
+          .map((r) => (r && typeof r === 'object' && typeof r.id === 'string' ? r.id : ''))
+          .filter((id) => preAdmitted.knownIds.has(id)),
+      );
     } else {
       partialReasons.push('bd ready returned unexpected shape; item readiness left unknown.');
     }
@@ -362,8 +415,8 @@ export async function collectBeads(
     partialReasons.push('bd ready failed; item readiness left unknown.');
   }
 
-  const eventsById: Record<string, Array<Record<string, unknown>>> = {};
-  const commentsById: Record<string, Array<Record<string, unknown>>> = {};
+  const eventsById = new Map<string, Array<Record<string, unknown>>>();
+  const commentsById = new Map<string, Array<Record<string, unknown>>>();
   const withHistory = options?.withHistory !== false;
   const maxHistoryItems = options?.maxHistoryItems ?? 500;
   const maxHistoryMs = options?.maxHistoryMs ?? 25_000;
@@ -374,38 +427,60 @@ export async function collectBeads(
 
   if (!withHistory) {
     historySkippedReason = 'flag';
-  } else if (all.length > maxHistoryItems) {
+  } else if (preAdmitted.admitted.length > maxHistoryItems) {
     historySkippedReason = 'item-limit';
   } else {
-    const safeIssues = all.filter((r) => r && typeof r.id === 'string' && !r.id.startsWith('-'));
+    const safeIssues = preAdmitted.admitted;
     const deadline = Date.now() + maxHistoryMs;
     let cursor = 0;
     let historyErrors = 0;
+    let historyCapped = false;
     let budgetExceeded = false;
 
     const worker = async (): Promise<void> => {
       while (cursor < safeIssues.length) {
-        if (Date.now() >= deadline) {
-          budgetExceeded = true;
-          return;
-        }
         const issue = safeIssues[cursor++]!;
-        const remaining = Math.max(1000, Math.min(10_000, deadline - Date.now()));
         if (issue.comment_count && issue.comment_count > 0) {
+          const remComment = deadline - Date.now();
+          if (remComment <= 0) {
+            budgetExceeded = true;
+            return;
+          }
           try {
-            const c = await runBd(repoPath, ['comments', issue.id], remaining);
-            commentsById[issue.id] = Array.isArray(c) ? (c as Array<Record<string, unknown>>) : [];
+            const c = await runBd(repoPath, ['comments', '--', issue.id], Math.min(10_000, remComment));
+            if (Array.isArray(c)) {
+              const rows = c as Array<Record<string, unknown>>;
+              if (rows.length > MAX_HISTORY_ENTRIES_PER_ITEM) {
+                historyCapped = true;
+                commentsById.set(issue.id, rows.slice(-MAX_HISTORY_ENTRIES_PER_ITEM));
+              } else {
+                commentsById.set(issue.id, rows);
+              }
+            } else {
+              historyErrors++;
+            }
           } catch {
             historyErrors++;
           }
         }
-        if (Date.now() >= deadline) {
+        const remHistory = deadline - Date.now();
+        if (remHistory <= 0) {
           budgetExceeded = true;
           return;
         }
         try {
-          const h = await runBd(repoPath, ['history', issue.id, '--events', '--limit', '0'], remaining);
-          eventsById[issue.id] = Array.isArray(h) ? (h as Array<Record<string, unknown>>) : [];
+          const h = await runBd(repoPath, ['history', '--events', '--limit', String(MAX_HISTORY_ENTRIES_PER_ITEM + 1), '--', issue.id], Math.min(10_000, remHistory));
+          if (Array.isArray(h)) {
+            const rows = h as Array<Record<string, unknown>>;
+            if (rows.length > MAX_HISTORY_ENTRIES_PER_ITEM) {
+              historyCapped = true;
+              eventsById.set(issue.id, rows.slice(-MAX_HISTORY_ENTRIES_PER_ITEM));
+            } else {
+              eventsById.set(issue.id, rows);
+            }
+          } else {
+            historyErrors++;
+          }
         } catch {
           historyErrors++;
         }
@@ -413,14 +488,18 @@ export async function collectBeads(
     };
     await Promise.all(Array.from({ length: Math.min(concurrency, safeIssues.length) }, () => worker()));
 
-    if (historyErrors > 0 || budgetExceeded) {
+    if (historyErrors > 0 || budgetExceeded || historyCapped) {
       historyCollected = false;
       historySkippedReason = 'partial-error';
-      partialReasons.push(
-        budgetExceeded
-          ? `Per-item history exceeded ${Math.round(maxHistoryMs / 1000)}s budget; history is partial.`
-          : `${historyErrors} per-item history/comment read(s) failed; history is partial.`,
-      );
+      if (budgetExceeded) {
+        partialReasons.push(`Per-item history exceeded ${Math.round(maxHistoryMs / 1000)}s budget; history is partial.`);
+      }
+      if (historyErrors > 0) {
+        partialReasons.push(`${historyErrors} per-item history/comment read(s) failed or returned invalid data; history is partial.`);
+      }
+      if (historyCapped) {
+        partialReasons.push(`Per-item history/comments capped at ${MAX_HISTORY_ENTRIES_PER_ITEM} entries per item.`);
+      }
     } else {
       historyCollected = true;
     }
@@ -429,11 +508,12 @@ export async function collectBeads(
   return normalizeBeadsIssues(all, readyIds, screener, {
     tracker: 'beads',
     repoUrl: options?.repoUrl,
-    eventsById: withHistory && all.length <= maxHistoryItems ? eventsById : undefined,
-    commentsById: withHistory && all.length <= maxHistoryItems ? commentsById : undefined,
+    eventsById: withHistory && preAdmitted.admitted.length <= maxHistoryItems ? eventsById : undefined,
+    commentsById: withHistory && preAdmitted.admitted.length <= maxHistoryItems ? commentsById : undefined,
     cutoffMs: options?.asOfIso ? Date.parse(options.asOfIso) : undefined,
     historyCollected,
     historySkippedReason,
     partialReasons,
+    preAdmitted,
   });
 }

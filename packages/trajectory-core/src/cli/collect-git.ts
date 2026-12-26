@@ -21,13 +21,14 @@ const SAFE_GIT_ARGS = [
   '-c', 'core.pager=cat',
 ] as const;
 
-const GH_NUM_MENTION_RE = /(?<![a-zA-Z0-9_])#([1-9][0-9]*)(?![0-9])/g;
-const TOKEN_SPLIT_RE = /[\s()[\]{},;:"'<>`]+/;
+const GH_NUM_MENTION_RE = /(?<![A-Za-z0-9_])#([1-9][0-9]*)(?![A-Za-z0-9_])/g;
+const TOKEN_SPLIT_RE = /[\s()[\]{},;"'<>`]+/;
 
 export interface GitHeadInfo {
   sha: string;
   repoUrl?: string;
   isGitRepo: boolean;
+  headStatus: 'read' | 'absent' | 'unreadable';
   headReason?: string;
 }
 
@@ -58,6 +59,27 @@ function safeGitEnv(repoPath: string): NodeJS.ProcessEnv {
   };
 }
 
+function classifyGitError(err: unknown): { status: 'absent' | 'unreadable'; reason: string } {
+  const e = err as NodeJS.ErrnoException & { stderr?: string; killed?: boolean };
+  if (e?.code === 'ENOENT') {
+    return { status: 'unreadable', reason: 'Git executable was not found on PATH.' };
+  }
+  if (e?.killed || e?.code === 'ETIMEDOUT') {
+    return { status: 'unreadable', reason: 'Git command timed out.' };
+  }
+  const stderr = typeof e?.stderr === 'string' ? e.stderr : '';
+  if (/dubious ownership/i.test(stderr)) {
+    return { status: 'unreadable', reason: 'Git refused repository access due to dubious ownership.' };
+  }
+  if (/not a git repository/i.test(stderr)) {
+    return { status: 'absent', reason: 'Target path is not a Git repository root.' };
+  }
+  if (/permission denied|cannot open|unable to read/i.test(stderr)) {
+    return { status: 'unreadable', reason: 'Git repository could not be read due to filesystem permissions.' };
+  }
+  return { status: 'unreadable', reason: `Git inspection failed (${e?.code ?? 'error'}).` };
+}
+
 async function runGit(repoPath: string, args: string[], maxBuffer = 24 * 1024 * 1024): Promise<string> {
   const { stdout } = await execFileAsync('git', [...SAFE_GIT_ARGS, ...args], {
     cwd: resolve(repoPath),
@@ -71,26 +93,44 @@ async function runGit(repoPath: string, args: string[], maxBuffer = 24 * 1024 * 
 
 /**
  * Inspect Git repository identity and HEAD strictly at the named path (never climbing above it).
- * Reads sanitized origin remote even on unborn HEAD (0 commits).
+ * Distinguishes absent non-repos / unborn HEAD from unreadable Git failures (missing git, dubious ownership, EACCES).
  */
 export async function inspectGitHead(repoPath: string, screener?: Screener): Promise<GitHeadInfo> {
   const real = resolveRealPath(repoPath);
   let isGitRepo = false;
+  let failure: { status: 'absent' | 'unreadable'; reason: string } | undefined;
+
   try {
     const top = (await runGit(repoPath, ['rev-parse', '--show-toplevel'])).trim();
     if (top && resolveRealPath(top) === real) {
       isGitRepo = true;
+    } else {
+      failure = { status: 'absent', reason: 'Target path is not a Git repository root.' };
     }
-  } catch {
+  } catch (err) {
+    const first = classifyGitError(err);
+    if (first.status === 'unreadable') {
+      return { sha: '', isGitRepo: false, headStatus: 'unreadable', headReason: first.reason };
+    }
     try {
       const gitDir = (await runGit(repoPath, ['rev-parse', '--absolute-git-dir'])).trim();
-      if (gitDir && resolveRealPath(gitDir) === real) isGitRepo = true;
-    } catch {
-      isGitRepo = false;
+      if (gitDir && resolveRealPath(gitDir) === real) {
+        isGitRepo = true;
+      } else {
+        failure = { status: 'absent', reason: 'Target path is not a Git repository root.' };
+      }
+    } catch (err2) {
+      failure = classifyGitError(err2);
     }
   }
+
   if (!isGitRepo) {
-    return { sha: '', isGitRepo: false, headReason: 'Target path is not a Git repository root.' };
+    return {
+      sha: '',
+      isGitRepo: false,
+      headStatus: failure?.status ?? 'absent',
+      headReason: failure?.reason ?? 'Target path is not a Git repository root.',
+    };
   }
 
   let repoUrl: string | undefined;
@@ -106,23 +146,34 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
   }
 
   let sha = '';
+  let headStatus: 'read' | 'absent' | 'unreadable' = 'read';
   let headReason: string | undefined;
   try {
     const rev = (await runGit(repoPath, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'])).trim();
     if (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(rev)) {
       sha = rev;
     } else {
+      headStatus = 'absent';
       headReason = 'Git HEAD does not resolve to a commit (repository may have no commits yet).';
     }
-  } catch {
-    headReason = 'Git HEAD does not resolve to a commit (repository may have no commits yet).';
+  } catch (err) {
+    const e = err as NodeJS.ErrnoException & { stderr?: string };
+    const stderr = typeof e?.stderr === 'string' ? e.stderr : '';
+    if (e?.code === 'ENOENT' || /dubious ownership|permission denied|fatal: bad object/i.test(stderr)) {
+      headStatus = 'unreadable';
+      headReason = classifyGitError(err).reason;
+    } else {
+      headStatus = 'absent';
+      headReason = 'Git HEAD does not resolve to a commit (repository may have no commits yet).';
+    }
   }
-  return { sha, repoUrl, isGitRepo: true, headReason };
+  return { sha, repoUrl, isGitRepo: true, headStatus, headReason };
 }
 
 /**
- * Match exact work item IDs in a commit subject via token lookup against the known ID set
- * (handles multi-hyphen, dotted, and mixed-case IDs cleanly without brittle regex prefixes).
+ * Match work item IDs in a commit subject via token lookup against the known ID set.
+ * Checks whole tokens first (preserving colon/slash-bearing IDs like `ns:123`), then checks
+ * segments split around `/` and `:` (matching branch merges like `Merge feat/syz-12` and `a-1/a-2`).
  */
 export function matchSubjectItemIds(
   subject: string,
@@ -133,16 +184,29 @@ export function matchSubjectItemIds(
   const matched = new Set<string>();
   if (itemIds.size === 0) return matched;
 
-  for (const rawTok of subject.split(TOKEN_SPLIT_RE)) {
-    if (!rawTok) continue;
-    const tok = rawTok.replace(/^[#]+/, '').replace(/[.!?]+$/, '');
-    if (!tok) continue;
+  const tryCandidate = (raw: string): boolean => {
+    const tok = raw.replace(/^[#]+/, '').replace(/[.:!?]+$/, '');
+    if (!tok) return false;
     if (itemIds.has(tok)) {
       matched.add(tok);
-      continue;
+      return true;
     }
     const ci = lowerToId.get(tok.toLowerCase());
-    if (ci) matched.add(ci);
+    if (ci) {
+      matched.add(ci);
+      return true;
+    }
+    return false;
+  };
+
+  for (const rawTok of subject.split(TOKEN_SPLIT_RE)) {
+    if (!rawTok) continue;
+    if (tryCandidate(rawTok)) continue;
+    if (rawTok.includes('/') || rawTok.includes(':')) {
+      for (const part of rawTok.split(/[/:]+/)) {
+        if (part) tryCandidate(part);
+      }
+    }
   }
 
   if (matchHashNumbers) {
@@ -167,23 +231,12 @@ export async function collectGit(
   const captureRecentCount = options?.captureRecentCount ?? 0;
   const head = options?.head ?? (await inspectGitHead(repoPath, screener));
 
-  if (!head.isGitRepo) {
+  if (!head.isGitRepo || !head.sha) {
     return {
       sha: '',
-      gitStatus: 'absent',
-      gitReason: head.headReason ?? 'Target path is not a Git repository root.',
-      totalCommitsScanned: 0,
-      refsByItemId: new Map(),
-      gitrefs: {},
-      recentCommits: [],
-    };
-  }
-  if (!head.sha) {
-    return {
-      sha: '',
-      repoUrl: head.repoUrl,
-      gitStatus: 'absent',
-      gitReason: head.headReason ?? 'Git HEAD has no commits.',
+      ...(head.repoUrl ? { repoUrl: head.repoUrl } : {}),
+      gitStatus: head.headStatus === 'unreadable' ? 'unreadable' : 'absent',
+      gitReason: head.headReason ?? 'Git history is unavailable.',
       totalCommitsScanned: 0,
       refsByItemId: new Map(),
       gitrefs: {},
@@ -208,11 +261,12 @@ export async function collectGit(
     // Request maxCommits + 1 so we detect whether history exceeded the scan cap honestly.
     rawLog = await runGit(repoPath, ['log', '-n', String(maxCommits + 1), '--format=%H%x09%cI%x09%s', head.sha]);
   } catch (err) {
+    const classified = classifyGitError(err);
     return {
       sha: head.sha,
       repoUrl: head.repoUrl,
       gitStatus: 'unreadable',
-      gitReason: `git log failed (${err instanceof Error ? err.message.split('\n')[0] : 'error'}).`,
+      gitReason: classified.reason,
       totalCommitsScanned: 0,
       refsByItemId,
       gitrefs,
@@ -234,12 +288,28 @@ export async function collectGit(
     const parsedTime = Date.parse(timeRaw);
     const isoTime = Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : timeRaw;
 
+    let screenedSubject: string | null | undefined;
+    let subjectScreened = false;
+    const getScreenedSubject = (): string | null | undefined => {
+      if (!subjectScreened) {
+        screenedSubject = screener.short(subjectRaw);
+        subjectScreened = true;
+      }
+      return screenedSubject;
+    };
+
     if (recentCommits.length < captureRecentCount) {
-      recentCommits.push({ sha: hash, time: isoTime, subject: screener.short(subjectRaw) });
+      recentCommits.push({ sha: hash, time: isoTime, subject: getScreenedSubject() });
     }
 
     if (itemIds.size === 0) continue;
-    const matchedIds = matchSubjectItemIds(subjectRaw, itemIds, lowerToId, matchHashNumbers);
+    // Pre-check candidate tokens cheaply, then screen BEFORE admitting any item association (SEC-5).
+    const candidateIds = matchSubjectItemIds(subjectRaw, itemIds, lowerToId, matchHashNumbers);
+    if (candidateIds.size === 0) continue;
+
+    const admittedSubject = getScreenedSubject();
+    if (typeof admittedSubject !== 'string') continue;
+    const matchedIds = matchSubjectItemIds(admittedSubject, itemIds, lowerToId, matchHashNumbers);
     if (matchedIds.size === 0) continue;
 
     for (const id of matchedIds) {
@@ -250,7 +320,7 @@ export async function collectGit(
     if (!gitrefs[hash]) {
       gitrefs[hash] = {
         time: isoTime,
-        subject: screener.short(subjectRaw),
+        subject: admittedSubject,
         inRevision: true,
       };
     }

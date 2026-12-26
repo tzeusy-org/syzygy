@@ -1,23 +1,23 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { isClosed } from '../core/graph.js';
+import { buildDependencyIndex, isClosed } from '../core/graph.js';
 import { renderTrajectoryHtml } from '../core/render.js';
 import { toSiteContract } from '../core/site-contract.js';
-import type { EditorialOverlay, TrajectorySnapshot } from '../core/types.js';
+import { isOpenWork, isTrackerUnavailable, type EditorialOverlay, type TrajectorySnapshot } from '../core/types.js';
 import { validateSnapshot } from '../core/validate.js';
 import { benchmarkRepo, benchmarkSynthetic, formatBenchmarkMarkdown, type BenchmarkRow } from './benchmark.js';
 import { buildSnapshot, type BuildSnapshotOptions, type TrackerMode } from './build.js';
-import { inspectGitHead } from './collect-git.js';
 import { exportProfile02 } from './export-v02.js';
 import {
+  assertOutsideAnyGitRepo,
   assertOutsideRepo,
   defaultOutputDir,
-  findEnclosingGitRoot,
   resolvePathFailClosed,
   trajectoryStateRoot,
 } from './paths.js';
-import { isAllowedBindHost, startLocalServer, writeFileAtomic } from './serve.js';
+import { createScreener, sanitizeDiagnostic, screenImportedSnapshot, screenOverlay } from './screen.js';
+import { acquireDirLock, generateSessionToken, isAllowedBindHost, startLocalServer, writeFileAtomic } from './serve.js';
 
 export { buildSnapshot, type BuildSnapshotOptions, type TrackerMode };
 
@@ -45,8 +45,8 @@ function usage(): string {
     '  --no-history           Skip per-item bd history/comments loops (auto-skipped >500 items)',
     '  --full-html            Disable >30d closed-item HTML prose compaction (auto-enabled >1000 items)',
     '  --max-commits <n>      Max commits to scan (default: 10000)',
-    '  --serve                Start SEC-1 loopback preview server with advisory /feedback API',
-    '  --host <host>          Bind host for --serve: 127.0.0.1, localhost, or ::1 only (use tailscale serve for tailnet)',
+    '  --serve                Start SEC-1 loopback preview server with authenticated advisory /feedback API',
+    '  --host <host>          Bind host for --serve: loopback only (127.0.0.1, localhost, or ::1)',
     '  --port <n>             Bind port for --serve (default: 0 ephemeral)',
     '',
   ].join('\n');
@@ -72,46 +72,30 @@ function parseStrictInt(raw: string | undefined, name: string, fallback: number,
   return n;
 }
 
-/** Shared admission path: read JSON file, validate TrajectorySnapshot invariants, or throw concise error. */
+/**
+ * Shared canonical admission boundary: reads JSON, validates TrajectorySnapshot invariants,
+ * and re-screens all outward-facing strings fail-closed (SEC-5).
+ */
 function loadValidatedSnapshot(filePath: string, label = 'snapshot'): TrajectorySnapshot {
   let raw: string;
   try {
     raw = readFileSync(filePath, 'utf8');
   } catch (err) {
-    throw new Error(`Cannot read ${label} "${filePath}": ${err instanceof Error ? err.message : String(err)}`);
+    const code = (err as NodeJS.ErrnoException).code ?? 'IO_ERROR';
+    throw new Error(`Cannot read ${label} "${filePath}" (${code})`);
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
-  } catch (err) {
-    throw new Error(`Invalid JSON in ${label} "${filePath}": ${err instanceof Error ? err.message : String(err)}`);
+  } catch {
+    throw new Error(`Invalid JSON syntax in ${label} "${filePath}"`);
   }
   const snapshot = parsed as TrajectorySnapshot;
   const issues = validateSnapshot(snapshot);
   if (issues.length > 0) {
     throw new Error(`Invalid ${label} "${filePath}": ${issues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
   }
-  return snapshot;
-}
-
-/**
- * SEC-4 guard for standalone export commands: refuses writing inside an explicitly provided `--repo`
- * OR inside any enclosing Git checkout whose HEAD matches the snapshot's observed commit SHA.
- */
-async function assertExportOutsideObservedRepo(outPath: string, snapshot: TrajectorySnapshot, explicitRepo?: string): Promise<void> {
-  if (explicitRepo) {
-    assertOutsideRepo(outPath, explicitRepo);
-  }
-  const absOut = resolve(outPath);
-  const enclosing = findEnclosingGitRoot(dirname(absOut)) ?? findEnclosingGitRoot(absOut);
-  if (enclosing && snapshot.sha) {
-    const head = await inspectGitHead(enclosing);
-    if (head.sha && head.sha === snapshot.sha) {
-      throw new Error(
-        `Refusing to write export inside observed repository checkout (SEC-4): ${outPath} is inside ${enclosing} (HEAD matches snapshot ${snapshot.sha.slice(0, 12)}).`,
-      );
-    }
-  }
+  return screenImportedSnapshot(snapshot, createScreener());
 }
 
 function loadCompatiblePriorSnapshot(
@@ -136,7 +120,7 @@ function loadCompatiblePriorSnapshot(
     }
     return prior;
   } catch (err) {
-    process.stderr.write(`warning: ignoring prior snapshot (${err instanceof Error ? err.message : String(err)})\n`);
+    process.stderr.write(`warning: ignoring prior snapshot (${sanitizeDiagnostic(err)})\n`);
     return undefined;
   }
 }
@@ -146,18 +130,19 @@ function loadOverlay(filePath: string): EditorialOverlay {
   try {
     raw = readFileSync(filePath, 'utf8');
   } catch (err) {
-    throw new Error(`Cannot read --overlay "${filePath}": ${err instanceof Error ? err.message : String(err)}`);
+    const code = (err as NodeJS.ErrnoException).code ?? 'IO_ERROR';
+    throw new Error(`Cannot read --overlay "${filePath}" (${code})`);
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
-  } catch (err) {
-    throw new Error(`Invalid JSON in --overlay "${filePath}": ${err instanceof Error ? err.message : String(err)}`);
+  } catch {
+    throw new Error(`Invalid JSON syntax in --overlay "${filePath}"`);
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`Invalid --overlay "${filePath}": expected JSON object`);
   }
-  return parsed as EditorialOverlay;
+  return screenOverlay(parsed as EditorialOverlay, createScreener());
 }
 
 async function runCliInner(argv: string[]): Promise<number> {
@@ -194,9 +179,15 @@ async function runCliInner(argv: string[]): Promise<number> {
       throw new Error('Usage: trajectory export-site <snapshot.json> --out <trajectory.json> [--repo <dir>]');
     }
     const snapshot = loadValidatedSnapshot(file);
-    await assertExportOutsideObservedRepo(out, snapshot, parsed.values.repo);
+    assertOutsideAnyGitRepo(out, parsed.values.repo);
+    const resolvedIn = resolvePathFailClosed(file);
+    const resolvedOut = resolvePathFailClosed(out);
+    if (resolvedIn === resolvedOut) {
+      throw new Error(`Refusing to overwrite input snapshot file: ${out}`);
+    }
     const record = toSiteContract(snapshot);
     const absOut = resolve(out);
+    assertOutsideAnyGitRepo(absOut, parsed.values.repo);
     mkdirSync(dirname(absOut), { recursive: true, mode: 0o700 });
     writeFileAtomic(absOut, JSON.stringify(record, null, 2) + '\n', 0o600);
     process.stdout.write(`exported: ${record.entities.length} entities, ${record.links.length} links -> ${absOut}\n`);
@@ -221,9 +212,15 @@ async function runCliInner(argv: string[]): Promise<number> {
     }
     const maxItems = parseStrictInt(parsed.values['max-items'], '--max-items', 50, 1, 65);
     const snapshot = loadValidatedSnapshot(file);
-    await assertExportOutsideObservedRepo(outDir, snapshot, parsed.values.repo);
+    assertOutsideAnyGitRepo(outDir, parsed.values.repo);
+    const resolvedIn = resolvePathFailClosed(file);
+    const resolvedOutDir = resolvePathFailClosed(outDir);
+    if (resolvedIn === join(resolvedOutDir, 'snapshot.nt') || resolvedIn === join(resolvedOutDir, 'authority.json')) {
+      throw new Error(`Refusing to overwrite input snapshot file inside ${outDir}`);
+    }
     const exported = exportProfile02(snapshot, { maxItems });
     const absOut = resolve(outDir);
+    assertOutsideAnyGitRepo(absOut, parsed.values.repo);
     mkdirSync(absOut, { recursive: true, mode: 0o700 });
     writeFileAtomic(join(absOut, 'snapshot.nt'), exported.ntriples, 0o600);
     writeFileAtomic(join(absOut, 'authority.json'), JSON.stringify(exported.authority, null, 2) + '\n', 0o600);
@@ -250,14 +247,18 @@ async function runCliInner(argv: string[]): Promise<number> {
     }
     const snap = loadValidatedSnapshot(snapPath);
     const cov = snap.coverage;
-    const trackerUnavailable = ['absent', 'unreadable', 'not-attempted'].includes(cov.trackerStatus);
-    const openCount = snap.items.filter((t) => !isClosed(t)).length;
-    const blockedCount = snap.items.filter((t) => !isClosed(t) && t.status === 'blocked').length;
-    const itemsLine = trackerUnavailable
+    const index = buildDependencyIndex(snap.items);
+    const openItems = index.live.filter(isOpenWork);
+    const deferredCount = index.live.length - openItems.length;
+    const blockedCount = openItems.filter(
+      (t) => t.status === 'blocked' || (index.pendingById.get(t.id)?.length ?? 0) > 0 || (t.unresolvedRequires ?? 0) > 0,
+    ).length;
+    const countPart = `${openItems.length} open${deferredCount ? `, ${deferredCount} deferred` : ''}, ${blockedCount} blocked`;
+    const itemsLine = isTrackerUnavailable(cov.trackerStatus)
       ? `unknown (${cov.trackerStatus}: ${cov.trackerReason ?? 'no tracker read'})`
       : cov.populationComplete
-        ? `${snap.items.length} total (${openCount} open, ${blockedCount} blocked)`
-        : `${snap.items.length} shown (${openCount} open, ${blockedCount} blocked); total unknown (${cov.trackerReason ?? 'partial'})`;
+        ? `${snap.items.length} total (${countPart})`
+        : `${snap.items.length} shown (${countPart}); total unknown (${cov.trackerReason ?? 'partial'})`;
     process.stdout.write(
       [
         `project:  ${snap.project.name} (${snap.project.tracker}, ${cov.trackerStatus})`,
@@ -291,13 +292,14 @@ async function runCliInner(argv: string[]): Promise<number> {
       try {
         const snap = loadValidatedSnapshot(snapPath);
         const cov = snap.coverage;
-        const unavailable = ['absent', 'unreadable', 'not-attempted'].includes(cov.trackerStatus);
-        const openCount = snap.items.filter((t) => !isClosed(t)).length;
-        const countText = unavailable
+        const openCount = snap.items.filter(isOpenWork).length;
+        const deferredCount = snap.items.filter((t) => !isClosed(t) && t.status === 'deferred').length;
+        const openPart = `${openCount} open${deferredCount ? `, ${deferredCount} deferred` : ''}`;
+        const countText = isTrackerUnavailable(cov.trackerStatus)
           ? `unknown (${cov.trackerStatus})`
           : cov.populationComplete
-            ? `${snap.items.length} items (${openCount} open)`
-            : `${snap.items.length}+ items (${openCount} open, partial)`;
+            ? `${snap.items.length} items (${openPart})`
+            : `${snap.items.length}+ items (${openPart}, partial)`;
         rows.push(`${snap.project.name}\t${snap.project.tracker}\t${countText}\t${snap.at}\t${dir}`);
       } catch {
         rows.push(`${entry.name}\tunreadable\t-\t-\t${dir}`);
@@ -328,6 +330,10 @@ async function runCliInner(argv: string[]): Promise<number> {
     const repoPaths = parsed.values.repos
       ? parsed.values.repos.split(',').map((s) => s.trim()).filter(Boolean).map((s) => resolve(s))
       : [];
+    const missingRepos = repoPaths.filter((p) => !existsSync(p));
+    if (missingRepos.length > 0) {
+      throw new Error(`Requested benchmark repo path(s) do not exist: ${missingRepos.join(', ')}`);
+    }
     const outFile = parsed.values.out;
     if (outFile) {
       for (const r of repoPaths) assertOutsideRepo(outFile, r);
@@ -337,10 +343,6 @@ async function runCliInner(argv: string[]): Promise<number> {
       rows.push(...(await benchmarkSynthetic([100, 1000, 5000])));
     }
     for (const abs of repoPaths) {
-      if (!existsSync(abs)) {
-        process.stderr.write(`Skipping missing repo path: ${abs}\n`);
-        continue;
-      }
       rows.push(await benchmarkRepo(abs, basename(abs), { maxCommits, withHistory: false, tracker }));
     }
     const now = new Date().toISOString();
@@ -349,13 +351,14 @@ async function runCliInner(argv: string[]): Promise<number> {
       : formatBenchmarkMarkdown(rows, now);
     if (outFile) {
       const absOut = resolve(outFile);
+      for (const r of repoPaths) assertOutsideRepo(absOut, r);
       mkdirSync(dirname(absOut), { recursive: true, mode: 0o755 });
       writeFileAtomic(absOut, report, 0o644);
       process.stdout.write(`benchmark report written -> ${absOut}\n`);
     } else {
       process.stdout.write(report);
     }
-    const failed = rows.filter((r) => r.validationIssues > 0 || !r.offlineAssetClean || !r.noScriptBreakout);
+    const failed = rows.filter((r) => r.validationIssues > 0 || !r.reachCheckOk || !r.offlineAssetClean || !r.noScriptBreakout);
     return failed.length > 0 ? 1 : 0;
   }
 
@@ -394,7 +397,7 @@ async function runCliInner(argv: string[]): Promise<number> {
   // Fail-fast SEC-1 check BEFORE collection or filesystem writes.
   if (serve && !isAllowedBindHost(host)) {
     throw new Error(
-      `Refusing unsafe bind address (SEC-1): "${host}". Plain HTTP is restricted to loopback (127.0.0.1, localhost, ::1); use tailscale serve for tailnet access.`,
+      `Refusing unsafe bind address (SEC-1): "${host}". Plain HTTP is restricted strictly to loopback (127.0.0.1, localhost, ::1).`,
     );
   }
 
@@ -417,81 +420,112 @@ async function runCliInner(argv: string[]): Promise<number> {
     }
   }
 
-  const overlay = parsed.values.overlay ? loadOverlay(parsed.values.overlay) : undefined;
-  const snapPath = join(outDir, 'snapshot.json');
-  const expectedProject = overlay?.projectName?.trim() || basename(absRepo);
-  let sinceSnapshot: TrajectorySnapshot | undefined;
-  if (parsed.values.since) {
-    sinceSnapshot = loadValidatedSnapshot(parsed.values.since, '--since snapshot');
-  } else if (!parsed.values['no-since']) {
-    sinceSnapshot = loadCompatiblePriorSnapshot(snapPath, expectedProject, tracker);
-  }
-
-  const snapshot = await buildSnapshot({
-    repoPath: absRepo,
-    overlay,
-    sinceSnapshot,
-    tracker,
-    withHistory: !parsed.values['no-history'],
-    maxCommits,
-  });
-
-  const issues = validateSnapshot(snapshot);
-  if (issues.length > 0) {
-    throw new Error(`Generated snapshot failed validation: ${issues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
-  }
-
-  mkdirSync(outDir, { recursive: true, mode: 0o700 });
-  const renderOpts = { overlay, ...(parsed.values['full-html'] ? { compactClosedDays: 0 } : {}) };
-  // Disk index.html is ALWAYS clean offline static HTML (feedback disabled when server is not running).
-  const staticHtml = renderTrajectoryHtml(snapshot, { ...renderOpts, enableFeedback: false });
-  const htmlPath = join(outDir, 'index.html');
-  writeFileAtomic(snapPath, JSON.stringify(snapshot), 0o600);
-  writeFileAtomic(htmlPath, staticHtml, 0o600);
-
-  if (siteJsonFlag) {
-    const siteRecord = toSiteContract(snapshot);
-    const absSite = resolve(siteJsonFlag);
-    mkdirSync(dirname(absSite), { recursive: true, mode: 0o700 });
-    writeFileAtomic(absSite, JSON.stringify(siteRecord, null, 2) + '\n', 0o600);
-  }
-
-  const cov = snapshot.coverage;
-  const trackerUnavailable = ['absent', 'unreadable', 'not-attempted'].includes(cov.trackerStatus);
-  const countSummary = trackerUnavailable
-    ? `items unknown (${cov.trackerStatus})`
-    : `${snapshot.items.length} items${cov.populationComplete ? '' : ' (partial)'}, ${snapshot.areas.length} areas`;
-  process.stdout.write(
-    `trajectory: ${snapshot.project.name} [${snapshot.project.tracker}] (${countSummary}, ${cov.withheldFields + cov.withheldTitles} withheld${snapshot.previous ? ', delta since ' + snapshot.previous.slice(0, 10) : ''}) -> ${htmlPath}\n`,
-  );
-
+  // Acquire single-writer directory ownership BEFORE writing snapshot/HTML when serving (R2-21).
+  let releaseLock: (() => void) | undefined;
+  let lockTransferred = false;
   if (serve) {
-    const liveHtml = renderTrajectoryHtml(snapshot, { ...renderOpts, enableFeedback: true });
-    const started = await startLocalServer({
-      html: liveHtml,
-      outDir,
-      validIds: new Set(snapshot.items.map((t) => t.id)),
-      host,
-      port,
-    });
-    process.stdout.write(`serving: ${started.url}\n`);
-    await new Promise<void>((res) => {
-      const stop = () => {
-        started.server.closeAllConnections?.();
-        started.server.close(() => res());
-      };
-      process.once('SIGINT', stop);
-      process.once('SIGTERM', stop);
-    });
+    mkdirSync(outDir, { recursive: true, mode: 0o700 });
+    releaseLock = acquireDirLock(join(outDir, 'feedback-notes.lock'));
   }
-  return 0;
+
+  try {
+    const overlay = parsed.values.overlay ? loadOverlay(parsed.values.overlay) : undefined;
+    const snapPath = join(outDir, 'snapshot.json');
+    const screener = createScreener();
+    const expectedRaw = overlay?.projectName || basename(absRepo);
+    const expectedScreened = screener.short(expectedRaw);
+    const expectedProject = typeof expectedScreened === 'string' && expectedScreened.length > 0
+      ? expectedScreened
+      : 'Project (name withheld)';
+
+    let sinceSnapshot: TrajectorySnapshot | undefined;
+    let autoSince = false;
+    if (parsed.values.since) {
+      sinceSnapshot = loadValidatedSnapshot(parsed.values.since, '--since snapshot');
+    } else if (!parsed.values['no-since']) {
+      sinceSnapshot = loadCompatiblePriorSnapshot(snapPath, expectedProject, tracker);
+      autoSince = Boolean(sinceSnapshot);
+    }
+
+    const snapshot = await buildSnapshot({
+      repoPath: absRepo,
+      overlay,
+      sinceSnapshot,
+      autoSince,
+      tracker,
+      withHistory: !parsed.values['no-history'],
+      maxCommits,
+    });
+
+    const issues = validateSnapshot(snapshot);
+    if (issues.length > 0) {
+      throw new Error(`Generated snapshot failed validation: ${issues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
+    }
+
+    // Re-check SEC-4 containment right before publishing outputs (closing collection-time TOCTOU window).
+    assertOutsideRepo(outDir, absRepo);
+    if (siteJsonFlag) assertOutsideRepo(siteJsonFlag, absRepo);
+
+    const index = buildDependencyIndex(snapshot.items);
+    mkdirSync(outDir, { recursive: true, mode: 0o700 });
+    const renderOpts = { overlay, index, ...(parsed.values['full-html'] ? { compactClosedDays: 0 } : {}) };
+    // Disk index.html is ALWAYS clean offline static HTML (feedback & session token omitted).
+    const staticHtml = renderTrajectoryHtml(snapshot, { ...renderOpts, enableFeedback: false });
+    const htmlPath = join(outDir, 'index.html');
+    writeFileAtomic(snapPath, JSON.stringify(snapshot), 0o600);
+    writeFileAtomic(htmlPath, staticHtml, 0o600);
+
+    if (siteJsonFlag) {
+      const siteRecord = toSiteContract(snapshot, { index });
+      const absSite = resolve(siteJsonFlag);
+      mkdirSync(dirname(absSite), { recursive: true, mode: 0o700 });
+      writeFileAtomic(absSite, JSON.stringify(siteRecord, null, 2) + '\n', 0o600);
+    }
+
+    const cov = snapshot.coverage;
+    const countSummary = isTrackerUnavailable(cov.trackerStatus)
+      ? `items unknown (${cov.trackerStatus})`
+      : `${snapshot.items.length} items${cov.populationComplete ? '' : ' (partial)'}, ${snapshot.areas.length} areas`;
+    process.stdout.write(
+      `trajectory: ${snapshot.project.name} [${snapshot.project.tracker}] (${countSummary}, ${cov.withheldFields + cov.withheldTitles} withheld${snapshot.previous ? ', delta since ' + snapshot.previous.slice(0, 10) : ''}) -> ${htmlPath}\n`,
+    );
+
+    if (serve) {
+      const feedbackToken = generateSessionToken();
+      const liveHtml = renderTrajectoryHtml(snapshot, { ...renderOpts, enableFeedback: true, feedbackToken });
+      lockTransferred = true;
+      const started = await startLocalServer({
+        html: liveHtml,
+        outDir,
+        validIds: new Set(snapshot.items.map((t) => t.id)),
+        host,
+        port,
+        token: feedbackToken,
+        releaseLock,
+      });
+      process.stdout.write(`serving: ${started.url}\n`);
+      await new Promise<void>((res) => {
+        const stop = () => {
+          started.server.closeAllConnections?.();
+          started.server.close(() => res());
+        };
+        process.once('SIGINT', stop);
+        process.once('SIGTERM', stop);
+      });
+    }
+    return 0;
+  } finally {
+    if (releaseLock && !lockTransferred) {
+      releaseLock();
+    }
+  }
 }
 
 export async function runCli(argv: string[]): Promise<number> {
   try {
     return await runCliInner(argv);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = sanitizeDiagnostic(err);
     process.stderr.write(`${msg.endsWith('\n') ? msg : msg + '\n'}`);
     return 1;
   }

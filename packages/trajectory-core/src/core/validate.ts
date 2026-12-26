@@ -1,4 +1,4 @@
-import { TRAJECTORY_SCHEMA, type SourceStatus, type TrajectorySnapshot } from './types.js';
+import { isTrackerUnavailable, TRAJECTORY_SCHEMA, type SourceStatus, type TrajectorySnapshot } from './types.js';
 
 export interface ValidationIssue {
   code: string;
@@ -26,8 +26,8 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
     if (typeof snapshot.project.tracker !== 'string' || !snapshot.project.tracker.trim()) {
       issues.push({ code: 'PROJECT_TRACKER', message: 'Missing project.tracker' });
     }
-    if (!Array.isArray(snapshot.project.idPrefixes)) {
-      issues.push({ code: 'PROJECT_PREFIXES', message: 'project.idPrefixes must be an array' });
+    if (snapshot.project.repoUrl !== undefined && typeof snapshot.project.repoUrl !== 'string') {
+      issues.push({ code: 'PROJECT_REPO_URL', message: 'project.repoUrl must be a string when present' });
     }
   }
   if (typeof snapshot.sha !== 'string') {
@@ -44,6 +44,9 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
     (!Number.isInteger(snapshot.priorUnfinishedCount) || snapshot.priorUnfinishedCount < 0)
   ) {
     issues.push({ code: 'PRIOR_UNFINISHED', message: 'snapshot.priorUnfinishedCount must be a non-negative integer' });
+  }
+  if (snapshot.digest !== undefined && (typeof snapshot.digest !== 'string' || !/^[0-9a-f]{64}$/.test(snapshot.digest))) {
+    issues.push({ code: 'DIGEST', message: 'snapshot.digest must be a 64-character lowercase hex SHA-256 string when present' });
   }
   if (!Array.isArray(snapshot.areas) || snapshot.areas.length === 0 || !snapshot.areas.every((a) => typeof a === 'string')) {
     issues.push({ code: 'AREAS', message: 'snapshot.areas must be a non-empty array of strings' });
@@ -66,6 +69,11 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
     }
     if (typeof c.populationComplete !== 'boolean') {
       issues.push({ code: 'COVERAGE_POPULATION', message: 'coverage.populationComplete must be a boolean' });
+    } else if (c.populationComplete && (isTrackerUnavailable(c.trackerStatus) || snapshot.project?.tracker === 'git-only')) {
+      issues.push({ code: 'COVERAGE_CONTRADICTION', message: 'Unavailable or git-only tracker cannot claim populationComplete=true' });
+    }
+    if (typeof c.dependenciesCollected !== 'boolean') {
+      issues.push({ code: 'COVERAGE_DEPS', message: 'coverage.dependenciesCollected must be a boolean' });
     }
     for (const key of ['totalCommitsScanned', 'commitsMatchingItems', 'itemsWithCommits', 'totalItems', 'withheldFields', 'withheldTitles', 'unresolvedRequiresCount'] as const) {
       const val = c[key];
@@ -86,6 +94,10 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
   const areaCount = Array.isArray(snapshot.areas) ? snapshot.areas.length : 0;
   const ids = new Set<string>();
   const uris = new Set<string>();
+  const gitrefsObj = snapshot.gitrefs && typeof snapshot.gitrefs === 'object' && !Array.isArray(snapshot.gitrefs)
+    ? snapshot.gitrefs
+    : {};
+
   for (const item of snapshot.items) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
       issues.push({ code: 'ITEM_SHAPE', message: 'Work item must be an object' });
@@ -108,19 +120,23 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
     if (typeof item.name !== 'string' || !item.name) {
       issues.push({ code: 'ITEM_NAME', message: `Item ${item.id} missing name`, itemId: item.id });
     }
+    if (item.titleWithheld && item.name !== 'Title withheld') {
+      issues.push({ code: 'TITLE_WITHHELD_TEXT', message: `Item ${item.id} has titleWithheld=true but non-canonical name`, itemId: item.id });
+    }
     if (typeof item.kind !== 'string' || !item.kind) {
       issues.push({ code: 'ITEM_KIND', message: `Item ${item.id} missing kind`, itemId: item.id });
     }
     if (typeof item.status !== 'string' || !item.status) {
       issues.push({ code: 'ITEM_STATUS', message: `Item ${item.id} missing status`, itemId: item.id });
     }
-    if (item.priority !== null && (typeof item.priority !== 'number' || !Number.isInteger(item.priority) || item.priority < 0)) {
+    if (item.priority !== null && (typeof item.priority !== 'number' || !Number.isInteger(item.priority) || item.priority < 0 || item.priority > 9999)) {
       issues.push({ code: 'ITEM_PRIORITY', message: `Item ${item.id} has invalid priority ${String(item.priority)}`, itemId: item.id });
     }
     if (item.ready !== null && typeof item.ready !== 'boolean') {
       issues.push({ code: 'ITEM_READY', message: `Item ${item.id} ready must be boolean or null`, itemId: item.id });
     }
-    if (Boolean(item.closed) !== (item.status === 'closed')) {
+    // Open items cannot carry a closure timestamp; closed items may omit `closed` when the tracker supplied no date (VIS-2).
+    if (item.closed !== undefined && item.status !== 'closed') {
       issues.push({
         code: 'CLOSED_STATUS_MISMATCH',
         message: `Item ${item.id} has status=${item.status} but closed=${String(item.closed)}`,
@@ -137,14 +153,29 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
     if (item.created !== null && (typeof item.created !== 'string' || !Number.isFinite(Date.parse(item.created)))) {
       issues.push({ code: 'ITEM_CREATED', message: `Item ${item.id} has invalid created date`, itemId: item.id });
     }
+    if (item.updated !== undefined && (typeof item.updated !== 'string' || !Number.isFinite(Date.parse(item.updated)))) {
+      issues.push({ code: 'ITEM_UPDATED', message: `Item ${item.id} has invalid updated date`, itemId: item.id });
+    }
     if (item.closed !== undefined && (typeof item.closed !== 'string' || !Number.isFinite(Date.parse(item.closed)))) {
       issues.push({ code: 'ITEM_CLOSED', message: `Item ${item.id} has invalid closed date`, itemId: item.id });
     }
     if (!Array.isArray(item.requires) || !item.requires.every((r) => typeof r === 'string')) {
       issues.push({ code: 'REQUIRES_SHAPE', message: `Item ${item.id} requires must be an array of strings`, itemId: item.id });
     }
+    if (
+      item.unresolvedRequires !== undefined &&
+      (!Number.isInteger(item.unresolvedRequires) || item.unresolvedRequires < 0)
+    ) {
+      issues.push({ code: 'UNRESOLVED_REQUIRES', message: `Item ${item.id} unresolvedRequires must be a non-negative integer`, itemId: item.id });
+    }
     if (!Array.isArray(item.refs) || !item.refs.every((r) => typeof r === 'string')) {
       issues.push({ code: 'REFS_SHAPE', message: `Item ${item.id} refs must be an array of strings`, itemId: item.id });
+    } else {
+      for (const ref of item.refs) {
+        if (!Object.hasOwn(gitrefsObj, ref)) {
+          issues.push({ code: 'DANGLING_GITREF', message: `Item ${item.id} references missing gitref ${ref}`, itemId: item.id });
+        }
+      }
     }
   }
 
@@ -152,7 +183,9 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
     if (!item || typeof item !== 'object' || typeof item.id !== 'string') continue;
     if (Array.isArray(item.requires)) {
       for (const reqId of item.requires) {
-        if (!ids.has(reqId)) {
+        if (reqId === item.id) {
+          issues.push({ code: 'SELF_REQUIRES', message: `Item ${item.id} cannot require itself`, itemId: item.id });
+        } else if (!ids.has(reqId)) {
           issues.push({
             code: 'DANGLING_REQUIRES',
             message: `Item ${item.id} requires unknown item ${reqId}`,
@@ -186,13 +219,46 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
         if (!Array.isArray(det.labels) || !det.labels.every((l) => l === null || typeof l === 'string')) {
           issues.push({ code: 'DETAIL_LABELS', message: `Detail labels for ${item.id} must be Array<string | null>`, itemId: item.id });
         }
-        if (!Array.isArray(det.comments)) {
-          issues.push({ code: 'DETAIL_COMMENTS', message: `Detail comments for ${item.id} must be an array`, itemId: item.id });
+        if (
+          !Array.isArray(det.comments) ||
+          !det.comments.every(
+            (c) =>
+              Boolean(c) &&
+              typeof c === 'object' &&
+              !Array.isArray(c) &&
+              (c.time === null || (typeof c.time === 'string' && Number.isFinite(Date.parse(c.time)))),
+          )
+        ) {
+          issues.push({ code: 'DETAIL_COMMENTS', message: `Detail comments for ${item.id} must be an array of valid comment objects`, itemId: item.id });
         }
-        if (!Array.isArray(det.events)) {
-          issues.push({ code: 'DETAIL_EVENTS', message: `Detail events for ${item.id} must be an array`, itemId: item.id });
+        if (
+          !Array.isArray(det.events) ||
+          !det.events.every(
+            (e) =>
+              Boolean(e) &&
+              typeof e === 'object' &&
+              !Array.isArray(e) &&
+              (e.time === null || (typeof e.time === 'string' && Number.isFinite(Date.parse(e.time)))),
+          )
+        ) {
+          issues.push({ code: 'DETAIL_EVENTS', message: `Detail events for ${item.id} must be an array of valid event objects`, itemId: item.id });
         }
       }
+    }
+  }
+
+  if (snapshot.coverage && typeof snapshot.coverage === 'object' && !Array.isArray(snapshot.coverage)) {
+    const c = snapshot.coverage;
+    if (Number.isInteger(c.totalItems) && c.totalItems !== snapshot.items.length) {
+      issues.push({ code: 'COVERAGE_TOTAL_MISMATCH', message: `coverage.totalItems (${c.totalItems}) does not match items.length (${snapshot.items.length})` });
+    }
+    const actualWithCommits = snapshot.items.filter((i) => Array.isArray(i?.refs) && i.refs.length > 0).length;
+    if (Number.isInteger(c.itemsWithCommits) && c.itemsWithCommits !== actualWithCommits) {
+      issues.push({ code: 'COVERAGE_COMMITS_ITEMS', message: `coverage.itemsWithCommits (${c.itemsWithCommits}) does not match items with refs (${actualWithCommits})` });
+    }
+    const actualGitrefs = Object.keys(gitrefsObj).length;
+    if (Number.isInteger(c.commitsMatchingItems) && c.commitsMatchingItems !== actualGitrefs) {
+      issues.push({ code: 'COVERAGE_COMMITS_MATCHED', message: `coverage.commitsMatchingItems (${c.commitsMatchingItems}) does not match gitrefs count (${actualGitrefs})` });
     }
   }
 

@@ -7,10 +7,13 @@ import { toSiteContract } from '../core/site-contract.js';
 import { compareText, TRAJECTORY_SCHEMA, type TrajectorySnapshot, type WorkDetail, type WorkItem } from '../core/types.js';
 import { validateSnapshot } from '../core/validate.js';
 import { buildSnapshot, type TrackerMode } from './build.js';
+import { createScreener } from './screen.js';
 
 export interface BenchmarkRow {
   label: string;
   kind: 'synthetic' | 'real-repo';
+  sha: string;
+  digest: string;
   items: number;
   liveItems: number;
   blockedItems: number;
@@ -22,6 +25,7 @@ export interface BenchmarkRow {
   withheldFields: number;
   withheldTitles: number;
   validationIssues: number;
+  reachCheckOk: boolean;
   siteEntities: number;
   siteLinks: number;
   htmlBytes: number;
@@ -60,7 +64,7 @@ export function buildSyntheticSnapshot(count: number, options?: { liveChain?: bo
         uri: `urn:syn:chain/${id}`,
         name: `Chain node ${i}`,
         kind: 'task',
-        nativeKind: 'task',
+        nativeKind: 'beads-item',
         status: i === 0 ? 'open' : 'blocked',
         trackerState: i === 0 ? 'open' : 'blocked',
         priority: 2,
@@ -80,7 +84,7 @@ export function buildSyntheticSnapshot(count: number, options?: { liveChain?: bo
     }
     return {
       schema: TRAJECTORY_SCHEMA,
-      project: { name: `live-chain-${count}`, idPrefixes: ['chain-'], tracker: 'fixture' },
+      project: { name: `live-chain-${count}`, tracker: 'fixture' },
       sha: '0'.repeat(40),
       at: new Date(baseMs + 86_400_000).toISOString(),
       areas: [],
@@ -91,6 +95,7 @@ export function buildSyntheticSnapshot(count: number, options?: { liveChain?: bo
       coverage: {
         trackerStatus: 'read',
         populationComplete: true,
+        dependenciesCollected: true,
         gitStatus: 'read',
         totalCommitsScanned: 0,
         commitsMatchingItems: 0,
@@ -116,7 +121,7 @@ export function buildSyntheticSnapshot(count: number, options?: { liveChain?: bo
       uri: `urn:syn:beads/${id}`,
       name: `Track ${e + 1}: Core capability slice`,
       kind: 'epic',
-      nativeKind: 'epic',
+      nativeKind: 'beads-item',
       status: 'open',
       trackerState: 'open',
       priority: 1 + (e % 2),
@@ -153,7 +158,7 @@ export function buildSyntheticSnapshot(count: number, options?: { liveChain?: bo
       uri: `urn:syn:beads/${id}`,
       name: `Work item ${i} (${kinds[i % kinds.length]})`,
       kind: kinds[i % kinds.length]!,
-      nativeKind: kinds[i % kinds.length]!,
+      nativeKind: 'beads-item',
       status,
       trackerState: status,
       priority: 1 + (i % 4),
@@ -190,7 +195,7 @@ export function buildSyntheticSnapshot(count: number, options?: { liveChain?: bo
 
   return {
     schema: TRAJECTORY_SCHEMA,
-    project: { name: `synthetic-${count}`, idPrefixes: ['syn-'], tracker: 'fixture' },
+    project: { name: `synthetic-${count}`, tracker: 'fixture' },
     sha: '0'.repeat(40),
     at: new Date(baseMs + 16 * 86_400_000).toISOString(),
     areas: [],
@@ -201,6 +206,7 @@ export function buildSyntheticSnapshot(count: number, options?: { liveChain?: bo
     coverage: {
       trackerStatus: 'read',
       populationComplete: true,
+      dependenciesCollected: true,
       gitStatus: 'read',
       totalCommitsScanned: 0,
       commitsMatchingItems: 0,
@@ -215,12 +221,17 @@ export function buildSyntheticSnapshot(count: number, options?: { liveChain?: bo
 }
 
 function measureSnapshot(
-  label: string,
+  rawLabel: string,
   kind: 'synthetic' | 'real-repo',
   snapshot: TrajectorySnapshot,
   collectMs: number,
   precomputedAreasMs?: number,
+  expectedChainLength?: number,
 ): BenchmarkRow {
+  const screener = createScreener();
+  const screenedLabel = screener.short(rawLabel);
+  const label = typeof screenedLabel === 'string' && screenedLabel.length > 0 ? screenedLabel : 'repo-label-withheld';
+
   let areasMs = precomputedAreasMs ?? 0;
   if (precomputedAreasMs === undefined) {
     const tAreas0 = performance.now();
@@ -234,16 +245,28 @@ function measureSnapshot(
   const index = buildDependencyIndex(snapshot.items);
   const graphMs = performance.now() - tGraph0;
 
+  // Verify exact transitive reach counts when measuring synthetic live chains.
+  let reachCheckOk = true;
+  if (expectedChainLength && expectedChainLength > 0) {
+    const first = `chain-${String(0).padStart(5, '0')}`;
+    const mid = `chain-${String(Math.floor(expectedChainLength / 2)).padStart(5, '0')}`;
+    const last = `chain-${String(expectedChainLength - 1).padStart(5, '0')}`;
+    reachCheckOk =
+      index.reachCountById.get(first) === expectedChainLength - 1 &&
+      index.reachCountById.get(mid) === expectedChainLength - 1 - Math.floor(expectedChainLength / 2) &&
+      index.reachCountById.get(last) === 0;
+  }
+
   const tVal0 = performance.now();
   const issues = validateSnapshot(snapshot);
   const validateMs = performance.now() - tVal0;
 
   const tSite0 = performance.now();
-  const site = toSiteContract(snapshot);
+  const site = toSiteContract(snapshot, { index });
   const siteExportMs = performance.now() - tSite0;
 
   const tRender0 = performance.now();
-  const html = renderTrajectoryHtml(snapshot, { enableFeedback: false });
+  const html = renderTrajectoryHtml(snapshot, { enableFeedback: false, index });
   const renderMs = performance.now() - tRender0;
 
   const htmlBuf = Buffer.from(html, 'utf8');
@@ -261,6 +284,8 @@ function measureSnapshot(
   return {
     label,
     kind,
+    sha: snapshot.sha ? snapshot.sha.slice(0, 12) : 'none',
+    digest: snapshot.digest ? snapshot.digest.slice(0, 12) : 'synthetic',
     items: snapshot.items.length,
     liveItems: index.live.length,
     blockedItems: index.live.filter((t) => t.status === 'blocked').length,
@@ -272,6 +297,7 @@ function measureSnapshot(
     withheldFields: snapshot.coverage.withheldFields,
     withheldTitles: snapshot.coverage.withheldTitles,
     validationIssues: issues.length,
+    reachCheckOk,
     siteEntities: site.entities.length,
     siteLinks: site.links.length,
     htmlBytes: htmlBuf.length,
@@ -300,7 +326,7 @@ function round2(n: number): number {
 export async function benchmarkSynthetic(sizes: number[] = [100, 1000, 5000]): Promise<BenchmarkRow[]> {
   const rows = sizes.map((size) => measureSnapshot(`synthetic-${size}`, 'synthetic', buildSyntheticSnapshot(size), 0));
   if (sizes.includes(5000)) {
-    rows.push(measureSnapshot('live-chain-4000', 'synthetic', buildSyntheticSnapshot(4000, { liveChain: true }), 0));
+    rows.push(measureSnapshot('live-chain-4000', 'synthetic', buildSyntheticSnapshot(4000, { liveChain: true }), 0, undefined, 4000));
   }
   return rows;
 }
@@ -323,7 +349,7 @@ export async function benchmarkRepo(
       areasMs = t.areasMs;
     },
   });
-  return measureSnapshot(label, 'real-repo', snapshot, collectMs, areasMs);
+  return measureSnapshot(snapshot.project.name, 'real-repo', snapshot, collectMs, areasMs);
 }
 
 export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: string): string {
@@ -331,14 +357,15 @@ export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: strin
     '# Trajectory Core CLI — Benchmark Report',
     '',
     `[Observed] Generated at \`${generatedAt}\` on Node \`${process.version}\`. Read-only collection (` +
-      'metadata mode without per-item `bd history` loops unless requested). `OS MaxRSS` is true process high-water mark (`process.resourceUsage().maxRSS`); `Cycles` counts DFS back-edges; `Stage Total` sums collect + areas + graph + validate + siteExport + render.',
+      'metadata mode without per-item `bd history` loops unless requested). `OS MaxRSS` is true process high-water mark (`process.resourceUsage().maxRSS`, cumulative across rows in one process); `Cycles` counts DFS back-edges; `Stage Total` sums collect + areas + graph + validate + siteExport + render (reusing one DependencyIndex); `Static Scan` checks for external asset URLs and exact `</script>` tag count (`2`), not complete XSS proof.',
     '',
-    '| Subject | Kind | Items | Live | Blocked (unlinked) | Cycles | Commits (matched / items) | Withheld (fields+titles) | Collect ms | Graph ms | Render ms | Stage Total ms | HTML KB | Gzip KB | Cur/Max RSS MB | Issues | Static Assets |',
-    '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|',
+    '| Subject | Kind | Rev / Digest | Items | Live | Blocked (unlinked) | Cycles | Commits (matched / items) | Withheld (fields+titles) | Collect ms | Graph ms | Render ms | Stage Total ms | HTML KB | Gzip KB | Cur/Max RSS MB | Checks |',
+    '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|',
   ];
   for (const r of rows) {
+    const ok = r.validationIssues === 0 && r.reachCheckOk && r.offlineAssetClean && r.noScriptBreakout;
     lines.push(
-      `| ${r.label} | ${r.kind} | ${r.items} | ${r.liveItems} | ${r.blockedItems} (${r.unlinkedBlocked}) | ${r.cycles} | ${r.commitsScanned} (${r.commitsMatched} / ${r.itemsWithCommits}) | ${r.withheldFields + r.withheldTitles} (${r.withheldFields}+${r.withheldTitles}) | ${r.timingsMs.collect} | ${r.timingsMs.graph} | ${r.timingsMs.render} | ${r.timingsMs.total} | ${(r.htmlBytes / 1024).toFixed(1)} | ${(r.gzipBytes / 1024).toFixed(1)} | ${r.currentRssMb}/${r.osMaxRssMb} | ${r.validationIssues} | ${r.offlineAssetClean && r.noScriptBreakout ? 'PASS' : 'FAIL'} |`,
+      `| ${r.label} | ${r.kind} | \`${r.sha}\` / \`${r.digest}\` | ${r.items} | ${r.liveItems} | ${r.blockedItems} (${r.unlinkedBlocked}) | ${r.cycles} | ${r.commitsScanned} (${r.commitsMatched} / ${r.itemsWithCommits}) | ${r.withheldFields + r.withheldTitles} (${r.withheldFields}+${r.withheldTitles}) | ${r.timingsMs.collect} | ${r.timingsMs.graph} | ${r.timingsMs.render} | ${r.timingsMs.total} | ${(r.htmlBytes / 1024).toFixed(1)} | ${(r.gzipBytes / 1024).toFixed(1)} | ${r.currentRssMb}/${r.osMaxRssMb} | ${ok ? 'PASS' : 'FAIL'} |`,
     );
   }
   lines.push('');

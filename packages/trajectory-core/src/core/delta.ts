@@ -35,7 +35,7 @@ export function computeWindowSummary(
   if (!previousAt) {
     return {
       earlierUnfinishedCount: 0,
-      created: items.slice(),
+      created: items.filter((t) => t.created !== null),
       closed: items.filter((t) => isClosed(t)),
       createdAndClosed: [],
       unfinishedNow,
@@ -63,12 +63,13 @@ export function computeWindowSummary(
   };
 }
 
-export function computeModeledEffort(items: WorkItem[], hoursByKind: Record<string, number> = DEFAULT_EFFORT_HOURS): {
+export function computeModeledEffort(items: WorkItem[], hoursByKind?: Record<string, number>): {
   hours: number;
   excludedEpics: number;
   unmodeledCount: number;
   formula: string;
 } {
+  const rates = hoursByKind ?? defaultEffortHoursFor(items);
   const counts = new Map<string, number>();
   let hours = 0;
   let excludedEpics = 0;
@@ -78,16 +79,16 @@ export function computeModeledEffort(items: WorkItem[], hoursByKind: Record<stri
       excludedEpics++;
       continue;
     }
-    if (!Object.hasOwn(hoursByKind, item.kind)) {
+    if (!Object.hasOwn(rates, item.kind)) {
       unmodeledCount++;
       continue;
     }
-    const rate = hoursByKind[item.kind]!;
+    const rate = rates[item.kind]!;
     hours += rate;
     counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
   }
   const parts: string[] = [];
-  for (const [kind, rate] of Object.entries(hoursByKind)) {
+  for (const [kind, rate] of Object.entries(rates)) {
     const n = counts.get(kind) ?? 0;
     if (n > 0) parts.push(`${n} ${kind}${n === 1 ? '' : 's'} × ${rate} h`);
   }

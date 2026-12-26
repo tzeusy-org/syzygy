@@ -22,6 +22,16 @@ export function prioritySortKey(priority: number | null): number {
   return typeof priority === 'number' && Number.isFinite(priority) ? priority : 999;
 }
 
+/** Single authoritative predicate for unavailable tracker coverage across CLI, exporters, and browser UI. */
+export function isTrackerUnavailable(status: SourceStatus): boolean {
+  return status === 'absent' || status === 'unreadable' || status === 'not-attempted';
+}
+
+/** Per site-contract.md §Gaps: Open work excludes closed and deferred items. */
+export function isOpenWork(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
+  return !item.closed && item.status !== 'closed' && item.status !== 'deferred';
+}
+
 /**
  * Tri-state screened string:
  * - string (non-empty): observed and admitted by SEC-5 screening
@@ -32,7 +42,7 @@ export type ScreenedText = string | null | undefined;
 
 export interface WorkEvent {
   type: string;
-  time: string;
+  time: string | null;
   actor?: ScreenedText;
   fields?: string[];
   from?: ScreenedText;
@@ -42,7 +52,7 @@ export interface WorkEvent {
 
 export interface WorkComment {
   actor?: ScreenedText;
-  time: string;
+  time: string | null;
   text?: ScreenedText;
 }
 
@@ -54,18 +64,27 @@ export interface WorkItem {
   name: string;
   titleWithheld?: boolean;
   titleMissing?: boolean;
-  /** Display issue kind (e.g., task, feature, bug, decision, epic, pr, unknown). */
+  /** Display issue kind (e.g., task, feature, bug, decision, epic, pr, issue, unknown). */
   kind: string;
-  /** Durable tracker kind for stable identity across relabeling (e.g., 'issue' or 'pr' on GitHub). */
+  /** True when kind was inferred from labels rather than a structured issue type field. */
+  kindInferred?: boolean;
+  /** Durable tracker kind for stable Profile 0.2 identity across relabeling (e.g., 'beads-item', 'issue', 'pr'). */
   nativeKind?: string;
   /** Normalized status (open, in_progress, blocked, review, proposed, deferred, closed, unknown). */
   status: string;
+  /** True when status was inferred from labels rather than a structured tracker state. */
+  statusInferred?: boolean;
   /** Tracker's own screened status string, when present. */
   trackerState?: ScreenedText;
-  /** Numeric priority (0/1 = highest), or null when the tracker supplies no priority. */
+  /** Numeric priority (0/1 = highest, <= 9999), or null when the tracker supplies no priority. */
   priority: number | null;
+  /** True when priority was inferred from labels rather than a structured priority field. */
+  priorityInferred?: boolean;
   /** ISO-8601 UTC creation timestamp, or null when missing at source. */
   created: string | null;
+  /** ISO-8601 UTC last-updated timestamp, when supplied by the tracker. */
+  updated?: string;
+  /** ISO-8601 UTC closure timestamp, when supplied by the tracker (undefined when closed date is unknown). */
   closed?: string;
   defer?: string;
   due?: string;
@@ -75,6 +94,8 @@ export interface WorkItem {
   parent?: string;
   /** Direct blocking prerequisite IDs (this item waits on each ID in requires). */
   requires: string[];
+  /** Count of recorded blocking links on this item whose target was outside the loaded population. */
+  unresolvedRequires?: number;
   /** Index into snapshot.areas[]. */
   area: number;
   /** Git commit SHAs whose subject mentions this item ID. */
@@ -128,8 +149,6 @@ export interface TrajectoryProject {
   name: string;
   /** Public or local repository locator (credentials stripped and SEC-5 screened). */
   repoUrl?: string;
-  /** Detected issue ID prefix(es), e.g., ["ont-"] or ["syzygy-"]. */
-  idPrefixes: string[];
   /** Tracker source name (beads, github, git-only, fixture). */
   tracker: string;
 }
@@ -137,8 +156,10 @@ export interface TrajectoryProject {
 export interface CoverageSummary {
   trackerStatus: SourceStatus;
   trackerReason?: string;
-  /** True only when the tracker was read completely without truncation or failure. */
+  /** True only when the tracker was read completely without truncation, drops, or failure. */
   populationComplete: boolean;
+  /** True when the tracker adapter collects structured blocking dependency edges (e.g. Beads). */
+  dependenciesCollected: boolean;
   gitStatus: 'read' | 'partial' | 'absent' | 'unreadable';
   gitReason?: string;
   totalCommitsScanned: number;
@@ -192,12 +213,14 @@ export interface BetProposal {
   goal: string;
   epic?: string;
   area?: number;
-  /** Closed item IDs supporting this proposal. */
+  /** Closed item IDs supporting this proposal (sample up to 3 for auto bets). */
   was: string[];
-  /** Open/active item IDs to pursue. */
+  /** Open/active item IDs to pursue (sample up to 3 for auto bets). */
   next: string[];
-  /** Related decisions/blockers to watch. */
+  /** Related decisions/blockers to watch (sample up to 3 for auto bets). */
   risk: string[];
+  /** Optional full epic counts so auto-derived sample lists never understate total counts. */
+  counts?: { closed: number; open: number; active: number; blocked: number };
   /** Primary gate/constraint ID to jump to in Dependency lab (or inspect in modal). */
   focus: string;
   test: string;
@@ -268,6 +291,10 @@ export interface SiteContractSource {
   reason?: string;
 }
 
+export type InferredFact<T> = { value: T; label: 'inferred'; sources: string[] };
+
+export type SiteContractState = 'proposed' | 'planned' | 'ready' | 'active' | 'blocked' | 'review' | 'deferred' | 'closed' | 'unknown';
+
 export interface SiteContractEntity {
   id: string;
   title: string;
@@ -275,14 +302,17 @@ export interface SiteContractEntity {
   reason?: string;
   sources: string[];
   facts: {
-    state: 'proposed' | 'planned' | 'ready' | 'active' | 'blocked' | 'review' | 'deferred' | 'closed' | 'unknown';
+    state: SiteContractState | InferredFact<SiteContractState>;
     trackerState: string;
-    kind: string;
-    priority: number | 'unknown';
+    reason: string;
+    waitsOn: string;
+    kind: string | InferredFact<string>;
+    priority: number | 'unknown' | InferredFact<number>;
     opened: string;
+    changed: string;
     closed: string;
     inRevision: 'yes' | 'no' | 'none yet' | 'unknown';
-    commitMentions: number;
+    commitMentions: number | 'unknown';
     cost: 'unknown';
     verified: 'unknown';
     titleWithheld?: boolean;

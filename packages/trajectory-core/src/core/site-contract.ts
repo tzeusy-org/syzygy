@@ -1,10 +1,13 @@
 import { buildDependencyIndex, isClosed, type DependencyIndex } from './graph.js';
 import {
+  isOpenWork,
+  isTrackerUnavailable,
   SITE_CONTRACT_VERSION,
   type SiteContractEntity,
   type SiteContractLink,
   type SiteContractRecord,
   type SiteContractSource,
+  type SiteContractState,
   type TrajectorySnapshot,
   type WorkItem,
 } from './types.js';
@@ -21,17 +24,18 @@ function encodeSegment(raw: string): string {
     .replace(/%7E/gi, '~');
 }
 
-function mapState(item: WorkItem, index: DependencyIndex): SiteContractEntity['facts']['state'] {
+function mapState(item: WorkItem, index: DependencyIndex): SiteContractState {
   if (item.status === 'unknown') return 'unknown';
   if (isClosed(item)) return 'closed';
   if (item.status === 'deferred') return 'deferred';
   if (item.status === 'blocked') return 'blocked';
-  if ((index.pendingById.get(item.id)?.length ?? 0) > 0) return 'blocked';
+  if ((index.pendingById.get(item.id)?.length ?? 0) > 0 || (item.unresolvedRequires ?? 0) > 0) return 'blocked';
   if (item.status === 'in_progress') return 'active';
   if (item.status === 'review') return 'review';
   if (item.status === 'proposed') return 'proposed';
   if (item.ready === true) return 'ready';
-  if (item.status === 'open') return 'planned';
+  // Only map open -> planned when the tracker explicitly reported readiness=false; open with unknown readiness stays unknown (VIS-2).
+  if (item.status === 'open' && item.ready === false) return 'planned';
   return 'unknown';
 }
 
@@ -45,37 +49,44 @@ function workEntityId(tracker: string, id: string): string {
   return `work:${encodeSegment(tracker)}/${encodeSegment(id)}`;
 }
 
+function firstSentence(text: string | null | undefined): string {
+  if (!text) return 'unknown';
+  const line = text.split('\n').map((l) => l.trim()).find(Boolean);
+  if (!line) return 'unknown';
+  return line.length > 180 ? `${line.slice(0, 179).trimEnd()}…` : line;
+}
+
 /**
  * Deterministic mapper from TrajectorySnapshot to `.agents/skills/syzygy/references/site-contract.md`
  * contract 1 (`data/trajectory.json`) and `.agents/skills/syzygy/subskills/trajectory/SKILL.md`.
- *
- * Preserves VIS-2:
- * - Absent, unreadable, or truncated trackers emit `coverage.total: null` and honest source status + reason.
- * - Closed/merged items are never called "done"/"verified"; cost & verified stay "unknown".
- * - Commit subject mentions alone do not prove `inRevision: 'yes'`; `inRevision` remains `'unknown'`
- *   while `commitMentions` reports the observed subject-mention count.
- * - Open work counts exclude `deferred` per site-contract.md.
  */
 export function toSiteContract(
   snapshot: TrajectorySnapshot,
-  options?: { closedWindowDays?: number },
+  options?: { closedWindowDays?: number; index?: DependencyIndex },
 ): SiteContractRecord {
   const closedWindowDays = options?.closedWindowDays ?? 30;
   const captureMs = Date.parse(snapshot.at);
   const cutoffMs = captureMs - closedWindowDays * 86_400_000;
-  const index = buildDependencyIndex(snapshot.items);
+  const index = options?.index ?? buildDependencyIndex(snapshot.items);
   const cov = snapshot.coverage;
-  const trackerMissing =
-    cov.trackerStatus === 'absent' || cov.trackerStatus === 'unreadable' || cov.trackerStatus === 'not-attempted';
+  const trackerMissing = isTrackerUnavailable(cov.trackerStatus);
+  const gitReadable = cov.gitStatus === 'read' || cov.gitStatus === 'partial';
 
   const included: WorkItem[] = [];
   let leftOutEarlierClosed = 0;
+  let undatedClosed = 0;
   for (const item of snapshot.items) {
     if (!isClosed(item)) {
       included.push(item);
       continue;
     }
-    const closedMs = item.closed ? Date.parse(item.closed) : NaN;
+    if (!item.closed) {
+      // Closed item with unknown closure date: keep visible rather than guessing old or recent.
+      undatedClosed++;
+      included.push(item);
+      continue;
+    }
+    const closedMs = Date.parse(item.closed);
     if (Number.isFinite(closedMs) && closedMs >= cutoffMs) {
       included.push(item);
     } else {
@@ -103,7 +114,7 @@ export function toSiteContract(
     id: 'git',
     locator: snapshot.sha ? `Git history at ${snapshot.sha.slice(0, 12)}` : 'Git history',
     status: cov.gitStatus,
-    ...(cov.gitStatus === 'read' || cov.gitStatus === 'partial' ? { readAt: snapshot.at } : {}),
+    ...(gitReadable ? { readAt: snapshot.at } : {}),
     ...(cov.gitStatus !== 'read' ? { reason: cov.gitReason ?? 'Git history could not be read.' } : {}),
   });
   if (cov.withheldFields > 0 || cov.withheldTitles > 0) {
@@ -124,27 +135,45 @@ export function toSiteContract(
       : item.titleMissing
         ? 'Title not supplied by tracker.'
         : undefined;
-    const rawTrackerState = typeof item.trackerState === 'string' && item.trackerState
-      ? item.trackerState
-      : item.status === 'unknown'
-        ? 'unknown'
-        : item.status;
+    // Never trust a potentially tampered item.name when titleWithheld is set (SEC-5).
+    const safeTitle = item.titleWithheld ? 'Title withheld' : item.name;
+    // Preserve raw screened tracker state verbatim; never substitute normalized state (VIS-2).
+    const rawTrackerState = typeof item.trackerState === 'string' && item.trackerState ? item.trackerState : 'unknown';
+    const det = snapshot.details[item.id];
+    const mappedState = mapState(item, index);
+    const stateFact: SiteContractEntity['facts']['state'] =
+      item.statusInferred && mappedState !== 'unknown'
+        ? { value: mappedState, label: 'inferred', sources: [`tracker#${item.id}`] }
+        : mappedState;
+    const kindFact: SiteContractEntity['facts']['kind'] = item.kindInferred
+      ? { value: item.kind, label: 'inferred', sources: [`tracker#${item.id}`] }
+      : item.kind;
+    const priorityFact: SiteContractEntity['facts']['priority'] = item.priority === null
+      ? 'unknown'
+      : item.priorityInferred
+        ? { value: item.priority, label: 'inferred', sources: [`tracker#${item.id}`] }
+        : item.priority;
+
     return {
       id: workId(item.id),
-      title: item.name,
+      title: safeTitle,
       label: unknownTitle ? 'unknown' : 'observed',
       ...(titleReason ? { reason: titleReason } : {}),
-      sources: [`tracker#${item.id}`],
+      sources: gitReadable && item.refs.length > 0 ? [`tracker#${item.id}`, 'git'] : [`tracker#${item.id}`],
       facts: {
-        state: mapState(item, index),
+        state: stateFact,
         trackerState: rawTrackerState,
-        kind: item.kind,
-        priority: item.priority === null ? 'unknown' : item.priority,
+        reason: firstSentence(det?.description),
+        waitsOn: (item.unresolvedRequires ?? 0) > 0
+          ? `${item.unresolvedRequires} unresolved external prerequisite(s)`
+          : 'unknown',
+        kind: kindFact,
+        priority: priorityFact,
         opened: item.created ?? 'unknown',
+        changed: item.updated ?? 'unknown',
         closed: item.closed ?? 'unknown',
-        // Commit subject mentions do not prove merged-change ancestry (VIS-2).
         inRevision: 'unknown',
-        commitMentions: item.refs.length,
+        commitMentions: gitReadable ? item.refs.length : 'unknown',
         cost: 'unknown',
         verified: 'unknown',
         ...(item.titleWithheld ? { titleWithheld: true } : {}),
@@ -156,7 +185,7 @@ export function toSiteContract(
   const seenEdges = new Set<string>();
   for (const item of included) {
     for (const reqId of item.requires) {
-      if (!includedIds.has(reqId)) continue;
+      if (reqId === item.id || !includedIds.has(reqId)) continue;
       const key = `${item.id}\0${reqId}`;
       if (seenEdges.has(key)) continue;
       seenEdges.add(key);
@@ -171,9 +200,11 @@ export function toSiteContract(
   }
 
   // Per site-contract.md §Gaps: Open work excludes both closed and deferred items.
-  const openItems = index.live.filter((i) => i.status !== 'deferred');
+  const openItems = index.live.filter(isOpenWork);
   const openCount = openItems.length;
-  const blockedCount = openItems.filter((i) => i.status === 'blocked' || (index.pendingById.get(i.id)?.length ?? 0) > 0).length;
+  const blockedCount = openItems.filter(
+    (i) => i.status === 'blocked' || (index.pendingById.get(i.id)?.length ?? 0) > 0 || (i.unresolvedRequires ?? 0) > 0,
+  ).length;
   const top = index.queue[0];
 
   const headline: SiteContractRecord['headline'] = trackerMissing
@@ -195,7 +226,9 @@ export function toSiteContract(
             ? 'No open non-deferred work items recorded in this capture.'
             : top && (index.clearsById.get(top.id) ?? 0) > 0
               ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked); ${top.id} clears ${index.clearsById.get(top.id)} directly.`
-              : `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked) in ${snapshot.project.name}.`,
+              : cov.dependenciesCollected
+                ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked) in ${snapshot.project.name}.`
+                : `${openCount} open item${openCount === 1 ? '' : 's'} in ${snapshot.project.name} (structured blocking dependencies unknown).`,
           label: 'observed',
           sources: ['tracker'],
         };
@@ -205,6 +238,12 @@ export function toSiteContract(
     { question: 'Was closed or merged work independently verified?', reason: 'Independent test/acceptance verification was not collected; closures record tracker state only.' },
     { question: 'Which closed items have merged changes present in the pinned revision?', reason: 'Commit subject ID mentions do not establish merged change ancestry or delivery.' },
   ];
+  if (!trackerMissing && !cov.dependenciesCollected) {
+    unknowns.push({
+      question: 'What blocking dependencies exist between work items?',
+      reason: `The ${snapshot.project.tracker} adapter does not collect structured blocking dependency edges.`,
+    });
+  }
   if (trackerMissing || !cov.populationComplete) {
     unknowns.push({
       question: 'What is the complete work item inventory for this repository?',
@@ -219,7 +258,7 @@ export function toSiteContract(
         : cov.historySkippedReason === 'item-limit'
           ? 'Per-item history was skipped automatically above the 500-item default cutoff.'
           : cov.historySkippedReason === 'partial-error'
-            ? 'One or more per-item history/comment reads failed or timed out.'
+            ? 'One or more per-item history/comment reads failed or hit the collection time budget.'
             : 'This tracker adapter does not fetch per-item event/comment timelines.',
     });
   }
@@ -227,6 +266,12 @@ export function toSiteContract(
     unknowns.push({
       question: 'What are the targets of unresolved blocking dependencies?',
       reason: `${cov.unresolvedRequiresCount} recorded blocking link(s) referenced IDs outside the loaded population.`,
+    });
+  }
+  if (undatedClosed > 0) {
+    unknowns.push({
+      question: 'When were undated closed items closed?',
+      reason: `${undatedClosed} closed item(s) had no closure timestamp recorded at the source.`,
     });
   }
 
@@ -247,7 +292,7 @@ export function toSiteContract(
     coverage: {
       shown: included.length,
       total: cov.populationComplete ? snapshot.items.length : null,
-      rule: `all open items, and items closed in the last ${closedWindowDays} days`,
+      rule: `all open items, undated closures, and items closed in the last ${closedWindowDays} days`,
       leftOut,
     },
     entities,

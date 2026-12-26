@@ -1,13 +1,17 @@
 import { TRAJECTORY_CLIENT_JS } from './client-source.js';
-import { defaultEffortHoursFor, deriveDayAxis } from './delta.js';
-import { buildDependencyIndex } from './graph.js';
+import { computeWindowSummary, defaultEffortHoursFor, deriveDayAxis } from './delta.js';
+import { buildDependencyIndex, type DependencyIndex } from './graph.js';
 import { resolveBets } from './overlay.js';
-import type { EditorialOverlay, TrajectorySnapshot } from './types.js';
+import { isTrackerUnavailable, type EditorialOverlay, type TrajectorySnapshot } from './types.js';
 
 export interface RenderOptions {
   overlay?: EditorialOverlay;
+  /** Optional precomputed dependency index to avoid rebuilding across exports/renders. */
+  index?: DependencyIndex;
   /** When true, enables same-origin POST/GET /feedback in the browser UI. Default false (offline static HTML). */
   enableFeedback?: boolean;
+  /** Per-session loopback auth token embedded only in live served HTML (never in disk static HTML). */
+  feedbackToken?: string;
   /** Max trailing days shown in the Work mix heat map. Default 16. */
   maxDays?: number;
   /**
@@ -46,7 +50,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const maxDays = options?.maxDays ?? 16;
   const compactClosedDays = options?.compactClosedDays ?? (snapshot.items.length > 1000 ? 30 : 0);
 
-  const index = buildDependencyIndex(snapshot.items);
+  const index = options?.index ?? buildDependencyIndex(snapshot.items);
   const bets = resolveBets(snapshot.items, index, overlay);
   const days = deriveDayAxis(snapshot.items, snapshot.at, maxDays);
 
@@ -85,8 +89,11 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   }
 
   const defaultHours = defaultEffortHoursFor(snapshot.items);
-  const projectName = overlay?.projectName?.trim() || snapshot.project.name;
+  // Always use already-screened snapshot.project.name (never re-read raw overlay.projectName; SEC-5).
+  const projectName = snapshot.project.name;
   const safeRepoUrl = snapshot.project.repoUrl && /^https?:\/\//i.test(snapshot.project.repoUrl) ? snapshot.project.repoUrl : undefined;
+  const trackerUnavailable = isTrackerUnavailable(snapshot.coverage.trackerStatus);
+  const windowSummary = computeWindowSummary(snapshot.items, snapshot.previous, snapshot.priorUnfinishedCount);
 
   const clearsObj: Record<string, number> = {};
   const reachObj: Record<string, number> = {};
@@ -103,17 +110,19 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     digest: snapshot.digest ?? null,
     areas: snapshot.areas,
     areaSource: snapshot.areaSource,
-    items: snapshot.items,
+    items: snapshot.items.map((item) => (item.titleWithheld ? { ...item, name: 'Title withheld' } : item)),
     details: renderedDetails,
     gitrefs: snapshot.gitrefs,
     recentCommits: snapshot.recentCommits ?? [],
     coverage: snapshot.coverage,
+    trackerUnavailable,
     bets,
     guidance: overlay?.guidance ?? {},
     capability: overlay?.capability ?? null,
     syntheticUsage: overlay?.syntheticUsage ?? null,
     days,
     enableFeedback,
+    ...(enableFeedback && options?.feedbackToken ? { feedbackToken: options.feedbackToken } : {}),
     cycleCount: index.cycleCount,
     compactClosedDays,
     compactedClosedCount,
@@ -131,10 +140,9 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
 
   const title = `Trajectory · ${escapeHtml(projectName)}`;
   const cov = snapshot.coverage;
-  const trackerUnavailable = cov.trackerStatus === 'absent' || cov.trackerStatus === 'unreadable' || cov.trackerStatus === 'not-attempted';
   const noscriptSummary = trackerUnavailable
     ? `Tracker status: ${escapeHtml(cov.trackerStatus)} (${escapeHtml(cov.trackerReason ?? 'no issue tracker read')}). Work item total is Unknown.`
-    : `${snapshot.items.length} work item(s) captured (${index.live.length} unfinished, ${index.closed.length} closed${cov.populationComplete ? '' : '; partial collection — full total Unknown'}).`;
+    : `${snapshot.items.length} work item(s) captured (${index.live.length} unfinished, ${index.closed.length} closed${snapshot.previous ? `; ${windowSummary.created.length} created and ${windowSummary.closed.length} closed since ${escapeHtml(snapshot.previous)}` : ''}${cov.populationComplete ? '' : '; partial collection — full total Unknown'}).`;
 
   return `<!doctype html>
 <html lang="en">

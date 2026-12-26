@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readlinkSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { createScreener } from './screen.js';
 
 const MAX_SYMLINK_HOPS = 32;
 
@@ -13,10 +14,14 @@ export function trajectoryStateRoot(): string {
 
 /**
  * Collision-safe XDG default state directory outside the target repository.
+ * Screens the directory slug fail-closed (SEC-5) so secret-like folder names are never echoed.
  */
 export function defaultOutputDir(repoPath: string): string {
   const real = resolveRealPath(repoPath);
-  const slug = basename(real).replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'repo';
+  const screener = createScreener();
+  const screened = screener.short(basename(real));
+  const rawSlug = typeof screened === 'string' ? screened : 'repo';
+  const slug = rawSlug.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'repo';
   const hash = createHash('sha256').update(real).digest('hex').slice(0, 8);
   return join(trajectoryStateRoot(), `${slug}-${hash}`);
 }
@@ -26,8 +31,21 @@ export function resolveRealPath(target: string): string {
   return existsSync(abs) ? realpathSync(abs) : abs;
 }
 
+function isBareGitDir(dir: string): boolean {
+  try {
+    return (
+      lstatSync(join(dir, 'HEAD')).isFile() &&
+      lstatSync(join(dir, 'objects')).isDirectory() &&
+      lstatSync(join(dir, 'refs')).isDirectory()
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Walk ancestors of `target` to locate any enclosing Git repository root (by `.git` directory or worktree file).
+ * Walk ancestors of `target` to locate any enclosing Git repository root
+ * (both normal/worktree `.git` entries AND bare Git repository directories).
  */
 export function findEnclosingGitRoot(target: string): string | undefined {
   let cur = resolvePathFailClosed(target);
@@ -41,6 +59,9 @@ export function findEnclosingGitRoot(target: string): string | undefined {
         throw new Error(`Cannot inspect enclosing repository boundary at ${cur} (${code})`);
       }
     }
+    if (isBareGitDir(cur)) {
+      return cur;
+    }
     const parent = dirname(cur);
     if (parent === cur) return undefined;
     cur = parent;
@@ -48,8 +69,9 @@ export function findEnclosingGitRoot(target: string): string | undefined {
 }
 
 /**
- * Resolve a path (existing, non-existent, or containing dangling symlinks) step by step
- * so every symlink target is resolved and any loop or permission error fails closed (SEC-4).
+ * Resolve a path (existing, non-existent, or containing chained/dangling symlinks) component-by-component
+ * matching POSIX kernel resolution: raw symlink target segments are pushed onto the pending stack so `..`
+ * is NEVER collapsed lexically before intervening symlinks are expanded (SEC-4).
  */
 export function resolvePathFailClosed(target: string): string {
   const abs = resolve(target);
@@ -72,7 +94,6 @@ export function resolvePathFailClosed(target: string): string {
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       if (code === 'ENOENT' || code === 'ENOTDIR') {
-        // Non-existent suffix: append remaining literal segments cleanly (resolving ..) without skipping checks.
         cur = next;
         continue;
       }
@@ -90,10 +111,14 @@ export function resolvePathFailClosed(target: string): string {
         const code = (err as NodeJS.ErrnoException).code;
         throw new Error(`SEC-4 fail-closed: cannot read symlink ${next} (${code ?? 'error'})`);
       }
-      const resolvedLink = isAbsolute(linkTarget) ? linkTarget : resolve(cur, linkTarget);
-      const linkParts = resolvedLink.slice(root.length).split(sep).filter(Boolean).reverse();
-      cur = root;
-      for (const part of linkParts) pending.push(part);
+      if (isAbsolute(linkTarget)) {
+        cur = root;
+        const linkParts = linkTarget.slice(root.length).split(sep).filter(Boolean).reverse();
+        for (const part of linkParts) pending.push(part);
+      } else {
+        const linkParts = linkTarget.split(sep).filter(Boolean).reverse();
+        for (const part of linkParts) pending.push(part);
+      }
       continue;
     }
     cur = next;
@@ -108,7 +133,7 @@ function isInsideRoot(candidate: string, forbiddenRoot: string): boolean {
 
 /**
  * SEC-4 guard: refuse writing output inside the target repository OR any enclosing Git repository.
- * Checks both the resolved destination (following dangling symlinks) AND the resolved parent directory
+ * Checks both the resolved destination (following chained/dangling symlinks) AND the resolved parent directory
  * (preventing atomic temp-file writes inside the target repo via an internal symlink pointing outside).
  */
 export function assertOutsideRepo(outPath: string, repoPath: string): void {
@@ -130,7 +155,24 @@ export function assertOutsideRepo(outPath: string, repoPath: string): void {
 }
 
 /**
- * Strip credentials/tokens/queries/fragments from a remote Git URL before embedding it in HTML or JSON.
+ * SEC-4 guard for standalone export commands: refuses writing inside ANY enclosing Git checkout
+ * (independent of HEAD movement or unborn branches) as well as any explicit `--repo` boundary.
+ */
+export function assertOutsideAnyGitRepo(outPath: string, explicitRepo?: string): void {
+  if (explicitRepo) {
+    assertOutsideRepo(outPath, explicitRepo);
+  }
+  const absOut = resolve(outPath);
+  const resolvedDest = resolvePathFailClosed(absOut);
+  const resolvedParent = resolvePathFailClosed(dirname(absOut));
+  const enclosing = findEnclosingGitRoot(resolvedDest) ?? findEnclosingGitRoot(resolvedParent);
+  if (enclosing) {
+    throw new Error(`Refusing to write export inside Git checkout (SEC-4): ${outPath} intersects ${enclosing}`);
+  }
+}
+
+/**
+ * Strip credentials/tokens/queries/fragments/trailing slashes from a remote Git URL before embedding it in HTML or JSON.
  * Supports https://, http://, ssh://[user@]host/path, and SCP git@host:path (all normalized through URL).
  */
 export function sanitizeRepoUrl(rawUrl: string): string | undefined {
@@ -163,7 +205,7 @@ export function sanitizeRepoUrl(rawUrl: string): string | undefined {
     parsed.password = '';
     parsed.search = '';
     parsed.hash = '';
-    const cleanPath = parsed.pathname.replace(/\.git$/i, '');
+    const cleanPath = parsed.pathname.replace(/\/+$/, '').replace(/\.git$/i, '').replace(/\/+$/, '');
     if (!cleanPath || cleanPath === '/') return undefined;
     return `${parsed.origin}${cleanPath}`;
   } catch {

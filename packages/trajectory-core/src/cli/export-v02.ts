@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { buildDependencyIndex, isClosed } from '../core/graph.js';
-import { compareText, prioritySortKey, type TrajectorySnapshot, type WorkItem } from '../core/types.js';
+import { buildDependencyIndex, isClosed, type DependencyIndex } from '../core/graph.js';
+import { compareText, isTrackerUnavailable, prioritySortKey, type TrajectorySnapshot, type WorkItem } from '../core/types.js';
 import { createScreener, type Screener } from './screen.js';
 
 const W = 'https://ontological.tze.how/namespaces/syzygy/work#';
@@ -11,7 +11,7 @@ const RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
 const XSD_DATETIME = 'http://www.w3.org/2001/XMLSchema#dateTime';
 const BASE = 'https://trajectory.syzygy.local';
 const MAX_TRIPLES = 890; // Profile 0.2 wire limit is 900 triples.
-const MAX_BYTES = 490_000; // Profile 0.2 wire limit is 500,000 chars.
+const MAX_CHARS = 490_000; // Profile 0.2 wire limit is 500,000 characters.
 const MAX_ITEMS = 65;
 
 export interface Profile02Export {
@@ -63,42 +63,25 @@ function safeLiteral(raw: string, fallback: string, screener: Screener, maxLen =
  * Guarantees:
  * - Every IRI and literal passes SEC-5 screening and stays well under the 500-char term limit.
  * - Enforces <= 900 triples, <= 100 items, and <= 500,000 chars wire bounds.
- * - Uses collision-safe issuer identity (hashed from repoUrl/name/tracker) and distinct
- *   capture IRI + sourceRevision per capture timestamp so repeated captures never collide.
- * - Preserves durable `nativeKind` (e.g. 'issue'/'pr' on GitHub) so relabeling never shifts entity IDs.
+ * - Uses display-name-independent issuer identity when repoUrl is present, durable `nativeKind`
+ *   ('beads-item' / 'issue' / 'pr'), and slice-bound capture IRI + sourceRevision so different
+ *   `--max-items` slices or repeated captures never collide.
  */
 export function exportProfile02(
   snapshot: TrajectorySnapshot,
-  options?: { maxItems?: number },
+  options?: { maxItems?: number; index?: DependencyIndex },
 ): Profile02Export {
   const screener = createScreener();
   const limit = Math.max(1, Math.min(MAX_ITEMS, options?.maxItems ?? 50));
 
   const parsedAt = Date.parse(snapshot.at);
   if (!Number.isFinite(parsedAt)) {
-    throw new Error(`Invalid snapshot.at timestamp for Profile 0.2 export: ${String(snapshot.at)}`);
+    throw new Error('Invalid snapshot.at timestamp for Profile 0.2 export.');
   }
   const observedAt = new Date(parsedAt).toISOString();
 
-  const slug = safeSlug(snapshot.project.name, 'project', screener, 36);
-  const tracker = safeSlug(snapshot.project.tracker, 'tracker', screener, 24);
-  const issuerSeed = snapshot.project.repoUrl || `${snapshot.project.name}:${snapshot.project.tracker}`;
-  const issuerHash = createHash('sha256').update(issuerSeed).digest('hex').slice(0, 12);
-  const captureHash = createHash('sha256')
-    .update(`${issuerSeed}\0${snapshot.digest ?? ''}\0${observedAt}`)
-    .digest('hex')
-    .slice(0, 16);
-
-  const capture = `${BASE}/captures/${slug}-${issuerHash}/${captureHash}`;
-  const activity = `${capture}/activity`;
-  const scope = `${BASE}/scopes/${slug}-${issuerHash}`;
-  const issuer = `${BASE}/issuers/${slug}-${issuerHash}/${tracker}`;
-  const identity = safeLiteral(`${slug}-${issuerHash}`, `${slug}-${issuerHash}`, screener, 80);
-  const revBase = safeSlug(snapshot.sha || snapshot.digest || 'unknown', 'unknown', screener, 40);
-  const revision = safeLiteral(`${revBase}@${observedAt}`, `rev-${captureHash}`, screener, 120);
-
   // Prioritize live blockers/decisions, then other live items, then recently closed items.
-  const index = buildDependencyIndex(snapshot.items);
+  const index = options?.index ?? buildDependencyIndex(snapshot.items);
   const liveOrder = new Map<string, number>();
   index.queue.forEach((item, idx) => liveOrder.set(item.id, idx));
   const ranked: WorkItem[] = [...snapshot.items].sort((a, b) => {
@@ -127,7 +110,8 @@ export function exportProfile02(
     for (const prev of selected) {
       if (prev.requires.includes(item.id) && prev.id !== item.id) addedEdges++;
     }
-    const itemTriples = item.priority !== null ? 12 : 11;
+    const validPrio = item.priority !== null && Number.isInteger(item.priority) && item.priority >= 0 && item.priority <= 9999;
+    const itemTriples = validPrio ? 12 : 11;
     const cost = itemTriples + addedEdges * 6;
     if (tripleBudget + cost > MAX_TRIPLES) break;
     selected.push(item);
@@ -135,13 +119,33 @@ export function exportProfile02(
     tripleBudget += cost;
   }
 
-  const trackerUnavailable =
-    snapshot.coverage.trackerStatus === 'absent' ||
-    snapshot.coverage.trackerStatus === 'unreadable' ||
-    snapshot.coverage.trackerStatus === 'not-attempted';
+  const tracker = safeSlug(snapshot.project.tracker, 'tracker', screener, 24);
+  // Stable issuer & scope: derive from repoUrl + tracker when repoUrl exists so display-name renames never shift canonical IDs.
+  const issuerSeed = snapshot.project.repoUrl
+    ? `url\0${snapshot.project.repoUrl}\0${snapshot.project.tracker}`
+    : `name\0${snapshot.project.name}\0${snapshot.project.tracker}`;
+  const issuerHash = createHash('sha256').update(issuerSeed).digest('hex').slice(0, 16);
+  const sliceHash = createHash('sha256').update(selected.map((i) => i.id).join('\0')).digest('hex').slice(0, 8);
+  const captureHash = createHash('sha256')
+    .update(`${issuerSeed}\0${snapshot.digest ?? ''}\0${observedAt}\0${selected.length}\0${sliceHash}`)
+    .digest('hex')
+    .slice(0, 16);
+
+  const capture = `${BASE}/captures/${tracker}-${issuerHash}/${captureHash}`;
+  const activity = `${capture}/activity`;
+  const scope = `${BASE}/scopes/${tracker}/${issuerHash}`;
+  const issuer = `${BASE}/issuers/${tracker}/${issuerHash}`;
+  const identity = safeLiteral(`${tracker}-${issuerHash}`, `${tracker}-${issuerHash}`, screener, 80);
+  const revBase = safeSlug(snapshot.sha || snapshot.digest || 'unknown', 'unknown', screener, 40);
+  const sliceSuffix = selected.length < snapshot.items.length ? `#s${selected.length}-${sliceHash}` : '';
+  const revision = safeLiteral(`${revBase}@${observedAt}${sliceSuffix}`, `rev-${captureHash}`, screener, 140);
+
+  const trackerUnavailable = isTrackerUnavailable(snapshot.coverage.trackerStatus);
   const coverage: Profile02Export['coverage'] = trackerUnavailable
     ? 'Unknown'
-    : snapshot.coverage.populationComplete && selected.length === snapshot.items.length
+    : snapshot.coverage.populationComplete &&
+        snapshot.coverage.unresolvedRequiresCount === 0 &&
+        selected.length === snapshot.items.length
       ? 'Complete'
       : 'Partial';
 
@@ -169,7 +173,8 @@ export function exportProfile02(
     const obsHandle = `${capture}/obs/${idx + 1}`;
     handleById.set(item.id, itemHandle);
 
-    const nativeKind = safeLiteral(item.nativeKind ?? item.kind, 'task', screener, 64);
+    const defaultNative = snapshot.project.tracker === 'beads' ? 'beads-item' : item.kind;
+    const nativeKind = safeLiteral(item.nativeKind ?? defaultNative, 'work-item', screener, 64);
     let nativeId = safeLiteral(item.id, `item-${idx + 1}`, screener, 128);
     // Guarantee unique (nativeKind, nativeId) binding even after fallback/whitespace normalization.
     let bindKey = `${nativeKind}\0${nativeId}`;
@@ -195,7 +200,7 @@ export function exportProfile02(
     lit(obsHandle, RDFS_LABEL, title);
     lit(obsHandle, `${W}displayKey`, nativeId);
     iri(obsHandle, `${W}status`, `${BASE}/options/status/${statusSlug}`);
-    if (item.priority !== null && Number.isInteger(item.priority) && item.priority >= 0) {
+    if (item.priority !== null && Number.isInteger(item.priority) && item.priority >= 0 && item.priority <= 9999) {
       iri(obsHandle, `${W}priority`, `${BASE}/options/priority/P${item.priority}`);
     }
   });
@@ -218,8 +223,8 @@ export function exportProfile02(
   }
 
   const ntriples = lines.join('\n') + '\n';
-  if (ntriples.length > MAX_BYTES) {
-    throw new Error(`Profile 0.2 export exceeded wire size limit (${ntriples.length} > ${MAX_BYTES} bytes). Reduce --max-items.`);
+  if (ntriples.length > MAX_CHARS) {
+    throw new Error(`Profile 0.2 export exceeded wire size limit (${ntriples.length} > ${MAX_CHARS} characters). Reduce --max-items.`);
   }
 
   return {

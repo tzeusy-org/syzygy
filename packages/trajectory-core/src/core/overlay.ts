@@ -65,7 +65,8 @@ export function resolveBets(
 
   if (activeEpics.length > 0) {
     return activeEpics.map(({ epic, kids, openKids, blockedKids, activeKids }) => {
-      const was = kids.filter((k) => isClosed(k)).slice(0, 3).map((k) => k.id);
+      const closedKids = kids.filter((k) => isClosed(k));
+      const was = closedKids.slice(0, 3).map((k) => k.id);
       const next = [...activeKids, ...openKids.filter((k) => k.status !== 'blocked' && k.status !== 'in_progress')]
         .slice(0, 3)
         .map((k) => k.id);
@@ -80,6 +81,7 @@ export function resolveBets(
         was,
         next,
         risk,
+        counts: { closed: closedKids.length, open: openKids.length, active: activeKids.length, blocked: blockedKids.length },
         focus: focusItem.id,
         test: 'Acceptance criteria not supplied in an editorial overlay. Inspect the underlying items before committing.',
         cost: 'Effort, priority trade-offs, and external constraints are unknown without an editorial overlay.',
