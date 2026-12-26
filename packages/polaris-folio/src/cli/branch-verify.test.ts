@@ -219,6 +219,50 @@ describe('two-decision branch verifier (PFOL-REQ-009, syzygy-3c97)', () => {
         guard: [2, 5] as const,
         action: [6, 9] as const,
       },
+      {
+        file: 'single.ts',
+        lines: [
+          'class Q {',
+          '  #isIntervalPaused(): boolean { if (this.#id === undefined) return false; return this.#paused; }',
+          '  #tryToStart(): boolean { if (!this.#doesIntervalAllow) return false; return true; }',
+          '}',
+        ],
+        pred: '#isIntervalPaused',
+        guard: [2, 2] as const,
+        action: [3, 3] as const,
+      },
+      {
+        file: 'arrow.ts',
+        lines: [
+          'const isPaused = () => { if (paused) return true; return false; };',
+          'export function run() { if (canAdmit()) start(); }',
+        ],
+        pred: 'isPaused',
+        guard: [1, 1] as const,
+        action: [2, 2] as const,
+      },
+      {
+        file: 'Q.java',
+        lines: [
+          'class Q {',
+          '  private boolean isPaused() { if (this.paused) return true; return false; }',
+          '  void run() { if (this.canAdmit()) start(); }',
+          '}',
+        ],
+        pred: 'isPaused',
+        guard: [2, 2] as const,
+        action: [3, 3] as const,
+      },
+      {
+        file: 'defexport.ts',
+        lines: [
+          'export default function isPaused() { if (paused) return true; return false; }',
+          'export function run() { if (canAdmit()) start(); }',
+        ],
+        pred: 'isPaused',
+        guard: [1, 1] as const,
+        action: [2, 2] as const,
+      },
     ];
     for (const tc of cases) {
       const ed = structuredClone(base);

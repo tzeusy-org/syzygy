@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // One-shot Polaris Folio CLI (`polaris <repo-or-url>` plus build, validate, verify-branches, benchmark, atlas).
-import { lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleAtlas, type FolioBundleFiles } from '../core/bundle.js';
 import type { PolarisFolioEditionInput } from '../core/edition.js';
@@ -131,38 +131,57 @@ function parsePort(portStr: string | undefined, defaultPort: number): number {
 }
 
 /**
- * Canonicalizes a path (including non-existent tails AND dangling symlinks) by walking upward with lstatSync,
- * explicitly dereferencing any symlink encountered via readlinkSync, and calling realpathSync on the base.
+ * Canonicalizes a path in exact POSIX top-down order (including non-existent tails, dangling symlinks,
+ * and relative `../` symlinks reached through symlinked ancestor directories).
  */
-function canonicalizePath(targetPath: string, depth = 0): string {
-  if (depth > 40) {
-    throw new Error(`SEC-4 refusal: symlink depth limit exceeded while resolving ${targetPath}`);
-  }
+function canonicalizePath(targetPath: string): string {
   const abs = resolve(targetPath);
-  const missingTail: string[] = [];
-  let cur = abs;
-  while (true) {
-    let st;
-    try {
-      st = lstatSync(cur);
-    } catch {
-      const parent = dirname(cur);
-      if (parent === cur) {
-        return missingTail.length === 0 ? cur : join(cur, ...missingTail.reverse());
-      }
-      missingTail.push(basename(cur));
-      cur = parent;
+  const parsed = parse(abs);
+  let current = parsed.root;
+  const queue = abs.slice(parsed.root.length).split(sep).filter((s) => s.length > 0);
+  let hops = 0;
+
+  while (queue.length > 0) {
+    const seg = queue.shift()!;
+    if (seg === '.') continue;
+    if (seg === '..') {
+      current = dirname(current);
       continue;
     }
-    if (st.isSymbolicLink()) {
-      const linkTarget = readlinkSync(cur);
-      const nextBase = resolve(dirname(cur), linkTarget);
-      const nextFull = missingTail.length === 0 ? nextBase : join(nextBase, ...missingTail.reverse());
-      return canonicalizePath(nextFull, depth + 1);
+    const next = join(current, seg);
+    let st;
+    try {
+      st = lstatSync(next);
+    } catch {
+      current = next;
+      while (queue.length > 0) {
+        const rem = queue.shift()!;
+        if (rem === '.') continue;
+        if (rem === '..') current = dirname(current);
+        else current = join(current, rem);
+      }
+      return current;
     }
-    const realBase = realpathSync(cur);
-    return missingTail.length === 0 ? realBase : join(realBase, ...missingTail.reverse());
+    if (st.isSymbolicLink()) {
+      hops += 1;
+      if (hops > 40) {
+        throw new Error(`SEC-4 refusal: symlink depth limit exceeded while resolving ${targetPath}`);
+      }
+      const linkTarget = readlinkSync(next);
+      if (isAbsolute(linkTarget)) {
+        const lp = parse(linkTarget);
+        current = lp.root;
+        const linkSegs = linkTarget.slice(lp.root.length).split(sep).filter((s) => s.length > 0);
+        queue.unshift(...linkSegs);
+      } else {
+        const linkSegs = linkTarget.split(sep).filter((s) => s.length > 0);
+        queue.unshift(...linkSegs);
+      }
+      continue;
+    }
+    current = next;
   }
+  return current;
 }
 
 function isSameOrInside(candidatePath: string, containerDir: string): boolean {

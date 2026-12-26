@@ -388,6 +388,30 @@ describe('polaris CLI end-to-end integration (PFOL-REQ-003, PFOL-REQ-007, PFOL-R
     expect(danglingCap.err.join('\n')).toContain('SEC-4 refusal');
     expect(existsSync(join(repoDir, 'injected-edition.json'))).toBe(false);
 
+    // F13 (POSIX top-down): relative ../ symlink reached through a symlinked ancestor dir cannot bypass SEC-4
+    const siblingSub = join(repoDir, '..', 'polaris-sibling-sub-' + process.pid);
+    mkdirSync(siblingSub, { recursive: true });
+    tempDirs.push(siblingSub);
+    const relRepoName = repoDir.split('/').pop()!;
+    symlinkSync(`../${relRepoName}/nested-injected.json`, join(siblingSub, 'rel-dangling'));
+    symlinkSync(`../${relRepoName}`, join(siblingSub, 'rel-dirlink'));
+    const aliasDir = join(workDir, 'alias-to-sub');
+    symlinkSync(siblingSub, aliasDir);
+
+    const nestedDanglingCap = captureIo();
+    expect(
+      await runCli([repoDir, '--edition', edPath, '--out', join(workDir, 'safe-out-2'), '--save-edition', join(aliasDir, 'rel-dangling')], nestedDanglingCap.io),
+    ).toBe(1);
+    expect(nestedDanglingCap.err.join('\n')).toContain('SEC-4 refusal');
+    expect(existsSync(join(repoDir, 'nested-injected.json'))).toBe(false);
+
+    const nestedDirCap = captureIo();
+    expect(
+      await runCli(['build', edPath, '--repo', repoDir, '--out', join(aliasDir, 'rel-dirlink', 'pwned')], nestedDirCap.io),
+    ).toBe(1);
+    expect(nestedDirCap.err.join('\n')).toContain('SEC-4 refusal');
+    expect(existsSync(join(repoDir, 'pwned'))).toBe(false);
+
     // N1: malformed JSON containing secret token must NOT echo the token in SyntaxError output (CLI & policy loader)
     const malformedPath = join(workDir, 'malformed.json');
     writeFileSync(malformedPath, SYNTHETIC_AWS_TOKEN, 'utf8');

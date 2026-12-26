@@ -182,14 +182,14 @@ function isDirectlyEnclosingConditionalGuard(
   if (actionAnchor.lines[0] - guardAnchor.lines[1] > 3) return false;
 
   const escaped = escapeRegExp(predicate);
-  // Reject if guardCode declares a helper/method signature naming `predicate`.
+  // Reject if guardCode declares a helper/method/arrow function signature naming `predicate`.
   const helperHeaderRe = new RegExp(
-    `(?:^|[\\n\\r])[ \\t]*(?:(?:pub(?:\\([^)]*\\))?|export|async|static|private|public|protected|override)\\s+)*(?:def|func(?:\\s*\\([^)]*\\))?|function|fn|get)\\s+${escaped}\\b`,
+    `(?:^|[\\n\\r])[ \\t]*(?:(?:pub(?:\\([^)]*\\))?|export|default|async|static|private|public|protected|override|final|synchronized|virtual)\\s+)*(?:(?:def|func(?:\\s*\\([^)]*\\))?|function|fn|get|const|let|var)\\s+${escaped}(?![A-Za-z0-9_])|(?:[A-Za-z0-9_<>\\[\\]?,\\s]+\\s+)?${escaped}\\s*\\([^)]*\\)\\s*(?::[^{;]+)?\\{)`,
     'u',
   );
   if (helperHeaderRe.test(guardCode)) return false;
 
-  const condRe = /\b(?:if|elif|else\s+if|while|switch|case|match|when|unless|except|catch|rescue)\b/u;
+  const condRe = /^[ \t]*(?:\}[ \t]*)?(?:if|elif|else[ \t]+if|while|switch|case|match|when|unless|except|catch|rescue)\b/u;
   return guardCode.split('\n').some((line) => condRe.test(line) && identifierInText(line, predicate));
 }
 
