@@ -1,0 +1,484 @@
+// Headless Chromium CDP geometry & offline-integrity oracle (zero external npm dependencies).
+// Uses Node 24 native WebSocket + Chromium DevTools Protocol to measure real rendered SVG boxes,
+// text clipping, mobile/desktop overflow, zero external requests, and interactive Code Desk sync.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+export interface BrowserGeometryMetrics {
+  readonly chromeBin: string;
+  readonly scenesVisited: number;
+  readonly scenariosTested: number;
+  readonly svgNodesMeasured: number;
+  readonly svgOverlaps: number;
+  readonly svgTextClips: number;
+  readonly externalRequests: readonly string[];
+  readonly consoleErrors: readonly string[];
+  readonly pageErrors: readonly string[];
+  readonly desktopOverflow: boolean;
+  readonly mobileOverflow: boolean;
+  readonly threadRendered: boolean;
+  readonly focusedLensVerified: boolean;
+  readonly keyboardNavVerified: boolean;
+  readonly mapOverlayChecked: boolean;
+  readonly provenanceChecked: boolean;
+  readonly passed: boolean;
+}
+
+/** Finds a local Chromium/Chrome executable without downloading anything. */
+export function findChromiumExecutable(): string | null {
+  const fromEnv = process.env['POLARIS_CHROME_BIN'] ?? process.env['CHROME_BIN'];
+  if (fromEnv && existsSync(fromEnv)) return fromEnv;
+
+  const pwCache = join(homedir(), '.cache', 'ms-playwright');
+  if (existsSync(pwCache)) {
+    const dirs = readdirSync(pwCache)
+      .filter((d) => d.startsWith('chromium-'))
+      .sort()
+      .reverse();
+    for (const d of dirs) {
+      for (const rel of ['chrome-linux64/chrome', 'chrome-linux/chrome']) {
+        const candidate = join(pwCache, d, rel);
+        if (existsSync(candidate)) return candidate;
+      }
+    }
+  }
+
+  for (const bin of ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome']) {
+    if (existsSync(bin)) return bin;
+  }
+  return null;
+}
+
+interface CdpMessage {
+  readonly id?: number;
+  readonly method?: string;
+  readonly params?: Record<string, unknown>;
+  readonly result?: Record<string, unknown>;
+  readonly error?: { readonly message?: string };
+}
+
+class CdpClient {
+  readonly #ws: WebSocket;
+  #nextId = 1;
+  readonly #pending = new Map<number, { resolve: (v: Record<string, unknown>) => void; reject: (e: Error) => void }>();
+  readonly #listeners = new Map<string, ((params: Record<string, unknown>) => void)[]>();
+
+  private constructor(ws: WebSocket) {
+    this.#ws = ws;
+    ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(String(ev.data)) as CdpMessage;
+      if (typeof msg.id === 'number') {
+        const slot = this.#pending.get(msg.id);
+        if (slot) {
+          this.#pending.delete(msg.id);
+          if (msg.error) slot.reject(new Error(msg.error.message ?? 'CDP error'));
+          else slot.resolve(msg.result ?? {});
+        }
+        return;
+      }
+      if (msg.method) {
+        for (const fn of this.#listeners.get(msg.method) ?? []) {
+          fn(msg.params ?? {});
+        }
+      }
+    });
+  }
+
+  static async connect(wsUrl: string): Promise<CdpClient> {
+    const ws = new WebSocket(wsUrl);
+    await new Promise<void>((res, rej) => {
+      ws.addEventListener('open', () => res(), { once: true });
+      ws.addEventListener('error', () => rej(new Error(`CDP WebSocket failed to connect: ${wsUrl}`)), { once: true });
+    });
+    return new CdpClient(ws);
+  }
+
+  on(method: string, handler: (params: Record<string, unknown>) => void): void {
+    const list = this.#listeners.get(method) ?? [];
+    list.push(handler);
+    this.#listeners.set(method, list);
+  }
+
+  send(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    const id = this.#nextId++;
+    return new Promise((res, rej) => {
+      this.#pending.set(id, { resolve: res, reject: rej });
+      this.#ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async evalJson<T>(expression: string): Promise<T> {
+    const res = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    const ex = res['exceptionDetails'] as { text?: string; exception?: { description?: string } } | undefined;
+    if (ex) {
+      throw new Error(`Page evaluation failed: ${ex.exception?.description ?? ex.text ?? 'unknown error'}`);
+    }
+    const val = (res['result'] as { value?: T } | undefined)?.value;
+    return val as T;
+  }
+
+  close(): void {
+    try {
+      this.#ws.close();
+    } catch {
+      // ignore close race
+    }
+  }
+}
+
+const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+const MEASURE_SVG_JS = `(() => {
+  const svgs = [...document.querySelectorAll('#stage svg, #sheet svg')];
+  let nodesMeasured = 0;
+  let overlaps = 0;
+  let clips = 0;
+  for (const svg of svgs) {
+    const svgRect = svg.getBoundingClientRect();
+    if (svgRect.width < 10 || svgRect.height < 10) continue;
+
+    // 1. Check graph node rect overlaps & text inside rect
+    const nodeGroups = [...svg.querySelectorAll('g.d-node')];
+    const boxes = [];
+    for (const g of nodeGroups) {
+      const rectEl = g.querySelector('rect');
+      if (!rectEl) continue;
+      const r = rectEl.getBoundingClientRect();
+      boxes.push(r);
+      nodesMeasured += 1;
+      for (const t of g.querySelectorAll('text')) {
+        const tr = t.getBoundingClientRect();
+        if (tr.width > 0 && (tr.left < r.left - 3 || tr.right > r.right + 3 || tr.top < r.top - 3 || tr.bottom > r.bottom + 3)) {
+          clips += 1;
+        }
+      }
+    }
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const sepX = a.right <= b.left + 0.5 || b.right <= a.left + 0.5;
+        const sepY = a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+        if (!sepX && !sepY) overlaps += 1;
+      }
+    }
+
+    // 2. Check sequence lane header boxes & text fit
+    for (const lane of svg.querySelectorAll('g.seq-lane')) {
+      const rectEl = lane.querySelector('rect');
+      if (!rectEl) continue;
+      const r = rectEl.getBoundingClientRect();
+      nodesMeasured += 1;
+      for (const t of lane.querySelectorAll('text')) {
+        const tr = t.getBoundingClientRect();
+        if (tr.width > 0 && (tr.left < r.left - 3 || tr.right > r.right + 3)) {
+          clips += 1;
+        }
+      }
+    }
+
+    // 3. Check no SVG text escapes the SVG viewport horizontally
+    for (const t of svg.querySelectorAll('text')) {
+      const tr = t.getBoundingClientRect();
+      if (tr.width > 0 && (tr.left < svgRect.left - 4 || tr.right > svgRect.right + 4)) {
+        clips += 1;
+      }
+    }
+  }
+  const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+  const threadD = document.querySelector('#thread-path')?.getAttribute('d') || '';
+  return { nodesMeasured, overlaps, clips, overflow, threadNonEmpty: threadD.length > 0 };
+})()`;
+
+/** Opens a bundled Folio offline from file:// in headless Chromium and measures real layout & interaction invariants. */
+export async function measureFolioInChromium(
+  folioDir: string,
+  options: { readonly chromeBin?: string; readonly timeoutMs?: number } = {},
+): Promise<BrowserGeometryMetrics> {
+  const chromeBin = options.chromeBin ?? findChromiumExecutable();
+  if (chromeBin === null) {
+    throw new Error('Chromium executable not found (set POLARIS_CHROME_BIN or install Playwright Chromium)');
+  }
+  const indexHtml = resolve(folioDir, 'index.html');
+  if (!existsSync(indexHtml)) {
+    throw new Error(`Folio index.html not found at ${indexHtml}`);
+  }
+
+  const profileDir = mkdtempSync(join(tmpdir(), 'polaris-chrome-'));
+  const proc = spawn(
+    chromeBin,
+    [
+      '--headless=new',
+      '--no-sandbox',
+      '--disable-gpu',
+      '--disable-dev-shm-usage',
+      '--disable-background-networking',
+      '--disable-extensions',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${profileDir}`,
+      'about:blank',
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'] },
+  );
+
+  let client: CdpClient | null = null;
+  try {
+    const wsBrowserUrl = await new Promise<string>((res, rej) => {
+      const timer = setTimeout(() => rej(new Error('Timed out waiting for Chromium DevTools endpoint')), options.timeoutMs ?? 20_000);
+      let stderrBuf = '';
+      proc.stderr.on('data', (chunk: Buffer) => {
+        stderrBuf += chunk.toString('utf8');
+        const m = /DevTools listening on (ws:\/\/[^\s]+)/u.exec(stderrBuf);
+        if (m) {
+          clearTimeout(timer);
+          res(m[1]!);
+        }
+      });
+      proc.once('exit', (code) => {
+        clearTimeout(timer);
+        rej(new Error(`Chromium exited early with code ${code}: ${stderrBuf.slice(-400)}`));
+      });
+    });
+
+    const portMatch = /:(\d+)\//u.exec(wsBrowserUrl);
+    if (!portMatch) throw new Error(`Cannot parse debug port from ${wsBrowserUrl}`);
+    const debugPort = portMatch[1]!;
+
+    const targetsRes = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
+    const targets = (await targetsRes.json()) as { type: string; webSocketDebuggerUrl?: string }[];
+    const pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+    if (!pageTarget?.webSocketDebuggerUrl) throw new Error('No Chromium page target available');
+
+    client = await CdpClient.connect(pageTarget.webSocketDebuggerUrl);
+
+    const externalRequests: string[] = [];
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+
+    client.on('Network.requestWillBeSent', (params) => {
+      const req = params['request'] as { url?: string } | undefined;
+      const url = req?.url ?? '';
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        externalRequests.push(url);
+      }
+    });
+    client.on('Runtime.consoleAPICalled', (params) => {
+      if (params['type'] === 'error') {
+        const args = (params['args'] as { value?: unknown; description?: string }[] | undefined) ?? [];
+        consoleErrors.push(args.map((a) => String(a.description ?? a.value ?? '')).join(' '));
+      }
+    });
+    client.on('Runtime.exceptionThrown', (params) => {
+      const details = params['exceptionDetails'] as { text?: string; exception?: { description?: string } } | undefined;
+      pageErrors.push(details?.exception?.description ?? details?.text ?? 'uncaught page exception');
+    });
+
+    await client.send('Page.enable');
+    await client.send('Runtime.enable');
+    await client.send('Network.enable');
+    await client.send('Network.emulateNetworkConditions', {
+      offline: true,
+      latency: 0,
+      downloadThroughput: 0,
+      uploadThroughput: 0,
+    });
+    await client.send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+
+    const loadPromise = new Promise<void>((res) => {
+      client!.on('Page.loadEventFired', () => res());
+    });
+    await client.send('Page.navigate', { url: pathToFileURL(indexHtml).href });
+    await Promise.race([loadPromise, delay(8_000)]);
+    await delay(200);
+
+    let svgNodesMeasured = 0;
+    let svgOverlaps = 0;
+    let svgTextClips = 0;
+    let desktopOverflow = false;
+    let threadRendered = false;
+    let focusedLensVerified = false;
+    let scenariosTested = 0;
+
+    // Check Prelude beats
+    const beatCount = await client.evalJson<number>('window.POLARIS_EDITION.prelude.beats.length');
+    for (let b = 0; b < beatCount; b++) {
+      if (b > 0) {
+        await client.evalJson(`document.querySelector('.beat-tab[data-beat="${b}"]')?.click()`);
+        await delay(50);
+      }
+      const m = await client.evalJson<{ nodesMeasured: number; overlaps: number; clips: number; overflow: boolean }>(MEASURE_SVG_JS);
+      svgNodesMeasured += m.nodesMeasured;
+      svgOverlaps += m.overlaps;
+      svgTextClips += m.clips;
+      if (m.overflow) desktopOverflow = true;
+    }
+
+    // Visit every scene and test every scenario pill
+    const sceneCount = await client.evalJson<number>('window.POLARIS_EDITION.scenes.length');
+    for (let i = 1; i <= sceneCount; i++) {
+      await client.evalJson(`document.querySelector('.spine-seg[data-go="${i}"]')?.click()`);
+      await delay(120);
+      // Force immediate thread redraw after transition
+      await client.evalJson(`window.dispatchEvent(new Event('resize'))`);
+      await delay(80);
+
+      const pillCount = await client.evalJson<number>(`document.querySelectorAll('.scenario-pill').length`);
+      const iterations = Math.max(1, pillCount);
+      for (let p = 0; p < iterations; p++) {
+        if (pillCount > 0) {
+          await client.evalJson(`document.querySelectorAll('.scenario-pill')[${p}]?.click()`);
+          await delay(80);
+          scenariosTested += 1;
+          // Verify Code Desk active lines synced with active scenario
+          const syncOk = await client.evalJson<boolean>(`(() => {
+            const sc = window.POLARIS_EDITION.scenes[${i - 1}];
+            const pill = document.querySelectorAll('.scenario-pill')[${p}];
+            const scen = sc.scenarios.find((s) => s.id === pill.dataset.scenario);
+            const active = [...document.querySelectorAll('#code-lines .code-line.active')].map((el) => Number(el.dataset.ln));
+            return active.length > 0 && active[0] === scen.anchor.lines[0] && active[active.length - 1] === scen.anchor.lines[1];
+          })()`);
+          if (!syncOk) {
+            pageErrors.push(`Code Desk active lines failed to synchronize on scene ${i} scenario ${p}`);
+          }
+        }
+        const m = await client.evalJson<{
+          nodesMeasured: number;
+          overlaps: number;
+          clips: number;
+          overflow: boolean;
+          threadNonEmpty: boolean;
+        }>(MEASURE_SVG_JS);
+        svgNodesMeasured += m.nodesMeasured;
+        svgOverlaps += m.overlaps;
+        svgTextClips += m.clips;
+        if (m.overflow) desktopOverflow = true;
+        if (m.threadNonEmpty) threadRendered = true;
+      }
+
+      // Check Focused Lens whenever active file exceeds 240 lines
+      const lensCheck = await client.evalJson<{ isLong: boolean; hasFold: boolean }>(`(() => {
+        const f = document.querySelector('#file-select')?.value;
+        const src = f ? window.POLARIS_EDITION.sources[f] : null;
+        const isLong = Boolean(src && src.lineCount > 240);
+        const hasFold = document.querySelectorAll('.code-fold').length > 0;
+        return { isLong, hasFold };
+      })()`);
+      if (lensCheck.isLong && lensCheck.hasFold) {
+        focusedLensVerified = true;
+      }
+    }
+
+    // Wait past transition on scene 1 to ensure vermilion thread definitely draws
+    await client.evalJson(`document.querySelector('.spine-seg[data-go="1"]')?.click()`);
+    await delay(720);
+    const threadAfterTransition = await client.evalJson<boolean>(
+      `(document.querySelector('#thread-path')?.getAttribute('d') || '').length > 0`,
+    );
+    if (threadAfterTransition) threadRendered = true;
+
+    // Check keyboard navigation (ArrowRight, ArrowLeft, o, Escape)
+    const keyboardNavVerified = await client.evalJson<boolean>(`(() => {
+      const before = document.querySelector('#where')?.textContent;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }));
+      const enteredExplore = document.body.classList.contains('explore-mode');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const exitedExplore = !document.body.classList.contains('explore-mode');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      const wentToPrelude = document.body.classList.contains('prelude-mode');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      return Boolean(before) && enteredExplore && exitedExplore && wentToPrelude;
+    })()`);
+
+    // Check Map overlay if present
+    const hasMap = await client.evalJson<boolean>('!document.querySelector("#btn-map").hidden');
+    let mapOverlayChecked = false;
+    if (hasMap) {
+      await client.evalJson('document.querySelector("#btn-map").click()');
+      await delay(80);
+      const m = await client.evalJson<{ nodesMeasured: number; overlaps: number; clips: number }>(MEASURE_SVG_JS);
+      svgNodesMeasured += m.nodesMeasured;
+      svgOverlaps += m.overlaps;
+      svgTextClips += m.clips;
+      mapOverlayChecked = m.nodesMeasured > 0;
+      await client.evalJson(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+      await delay(40);
+    }
+
+    // Check Provenance overlay renders disclosure
+    await client.evalJson('document.querySelector("#btn-provenance").click()');
+    await delay(60);
+    const provenanceChecked = await client.evalJson<boolean>(
+      `!document.querySelector('#overlay').hidden && document.querySelector('#sheet')?.textContent?.includes('Screening') === true`,
+    );
+    await client.evalJson(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await delay(40);
+
+    // Mobile viewport check (390x844)
+    await client.send('Emulation.setDeviceMetricsOverride', {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await delay(100);
+    await client.evalJson(`document.querySelector('.spine-seg[data-go="0"]')?.click()`);
+    await delay(80);
+    const mobilePreludeOverflow = await client.evalJson<boolean>(
+      'document.documentElement.scrollWidth > window.innerWidth + 1',
+    );
+    await client.evalJson(`document.querySelector('.spine-seg[data-go="1"]')?.click()`);
+    await delay(80);
+    const mobileSceneOverflow = await client.evalJson<boolean>(
+      'document.documentElement.scrollWidth > window.innerWidth + 1',
+    );
+    const mobileOverflow = mobilePreludeOverflow || mobileSceneOverflow;
+
+    const passed =
+      externalRequests.length === 0
+      && consoleErrors.length === 0
+      && pageErrors.length === 0
+      && svgOverlaps === 0
+      && svgTextClips === 0
+      && !desktopOverflow
+      && !mobileOverflow
+      && threadRendered
+      && keyboardNavVerified
+      && provenanceChecked;
+
+    return {
+      chromeBin,
+      scenesVisited: sceneCount,
+      scenariosTested,
+      svgNodesMeasured,
+      svgOverlaps,
+      svgTextClips,
+      externalRequests,
+      consoleErrors,
+      pageErrors,
+      desktopOverflow,
+      mobileOverflow,
+      threadRendered,
+      focusedLensVerified,
+      keyboardNavVerified,
+      mapOverlayChecked,
+      provenanceChecked,
+      passed,
+    };
+  } finally {
+    client?.close();
+    proc.kill('SIGKILL');
+    rmSync(profileDir, { recursive: true, force: true });
+  }
+}

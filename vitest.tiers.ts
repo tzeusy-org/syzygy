@@ -100,6 +100,8 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'packages/cap1-daemon/src/routes-human.test.ts',
   'packages/cap1-daemon/src/routes-machine.test.ts',
   'packages/cap1-daemon/src/server.test.ts',
+  'packages/polaris-folio/src/cli/cli.test.ts',
+  'packages/polaris-folio/src/cli/serve.test.ts',
   'packages/test-kit/src/git-repo.test.ts',
   'packages/three-surface-poc-core/src/code-structure.test.ts',
   'packages/three-surface-poc-core/src/model-observations.test.ts',
