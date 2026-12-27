@@ -1,15 +1,22 @@
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { buildDependencyIndex, isBlocked, isClosed } from '../core/graph.js';
 import { renderTrajectoryHtml } from '../core/render.js';
 import { toSiteContract } from '../core/site-contract.js';
-import { compareText, isOpenWork, isTrackerUnavailable, type EditorialOverlay, type TrajectorySnapshot } from '../core/types.js';
+import {
+  compareText,
+  dependencyCoverageState,
+  isOpenWork,
+  isTrackerUnavailable,
+  type EditorialOverlay,
+  type TrajectorySnapshot,
+} from '../core/types.js';
 import { validateSnapshot } from '../core/validate.js';
 import { benchmarkRepo, benchmarkSynthetic, formatBenchmarkMarkdown, type BenchmarkRow } from './benchmark.js';
 import { buildSnapshot, type BuildSnapshotOptions, type TrackerMode } from './build.js';
 import { inspectGitHead } from './collect-git.js';
-import { computeCanonicalSnapshotDigest } from './digest.js';
+import { matchesSnapshotDigest } from './digest.js';
 import { exportProfile02 } from './export-v02.js';
 import {
   assertOutsideAnyGitRepo,
@@ -21,17 +28,18 @@ import {
 } from './paths.js';
 import { createScreener, sanitizeDiagnostic, screenImportedSnapshot } from './screen.js';
 import {
-  acquireDirLock,
+  acquireDirLocks,
   assertDirIdentity,
-  captureDirIdentity,
   generateSessionToken,
   isAllowedBindHost,
   isReservedTrajectoryFilename,
+  PublicationRecoveryError,
+  publishBatchAcrossDirs,
   publishFilesAtomically,
   readRegularFileBounded,
   startLocalServer,
-  TRAJECTORY_LOCK_FILENAME,
   withDirLock,
+  type PublicationGroup,
 } from './serve.js';
 
 export { buildSnapshot, type BuildSnapshotOptions, type TrackerMode };
@@ -118,12 +126,9 @@ function parseValidatedSnapshot(raw: string, filePath: string, label: string): T
   if (preIssues.length > 0) {
     throw new Error(`Invalid ${label} "${filePath}": ${preIssues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
   }
-  // Verify declared digest matches the file's actual canonical content before re-screening (Claude Med #1).
-  if (initial.digest !== undefined) {
-    const computed = computeCanonicalSnapshotDigest(initial);
-    if (computed !== initial.digest) {
-      throw new Error(`Invalid ${label} "${filePath}": DIGEST_MISMATCH: snapshot content does not match declared digest`);
-    }
+  // Verify declared digest matches the file's canonical (or compatible legacy v1) content before re-screening (Claude Med #1 / R2-01).
+  if (initial.digest !== undefined && !matchesSnapshotDigest(initial, initial.digest)) {
+    throw new Error(`Invalid ${label} "${filePath}": DIGEST_MISMATCH: snapshot content does not match declared digest`);
   }
   const admitted = screenImportedSnapshot(initial, createScreener());
   const postIssues = validateSnapshot(admitted);
@@ -143,7 +148,10 @@ function loadValidatedSnapshot(filePath: string, label = 'snapshot'): Trajectory
   try {
     raw = readRegularFileBounded(filePath, MAX_SNAPSHOT_BYTES);
   } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code ?? 'IO_ERROR';
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'E_NON_REGULAR_FILE' || code === 'E_FILE_TOO_LARGE' || !code) {
+      throw new Error(`Cannot read ${label} "${filePath}": ${sanitizeDiagnostic(err)}`);
+    }
     throw new Error(`Cannot read ${label} "${filePath}" (${code})`);
   }
   if (raw === null) {
@@ -180,7 +188,10 @@ function loadRawOverlay(filePath: string): EditorialOverlay {
   try {
     raw = readRegularFileBounded(filePath, MAX_OVERLAY_BYTES);
   } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code ?? 'IO_ERROR';
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'E_NON_REGULAR_FILE' || code === 'E_FILE_TOO_LARGE' || !code) {
+      throw new Error(`Cannot read --overlay "${filePath}": ${sanitizeDiagnostic(err)}`);
+    }
     throw new Error(`Cannot read --overlay "${filePath}" (${code})`);
   }
   if (raw === null) {
@@ -304,23 +315,27 @@ async function runCliInner(argv: string[]): Promise<number> {
       throw new Error(`No Trajectory snapshot found at ${snapPath}`);
     }
     const snap = loadValidatedSnapshot(snapPath);
-    // Verify loaded snapshot identity against the requested repository when --out is specified (Codex R1-22).
+    // Verify loaded snapshot identity against the requested repository when --out is specified (Codex R1-22 / R2-18).
     let identityMismatchNote: string | undefined;
-    if (parsed.values.out && existsSync(absRepo) && snap.project.tracker !== 'fixture') {
-      const head = await inspectGitHead(absRepo, createScreener());
-      const expectedId = computeProjectId({
-        repoUrl: head.repoUrl,
-        repoPath: absRepo,
-        name: basename(absRepo),
-        tracker: snap.project.tracker,
-      });
-      const matchesRepo = sameProjectIdentity(snap.project, {
-        id: expectedId,
-        repoUrl: head.repoUrl,
-        tracker: snap.project.tracker,
-      });
-      if (!matchesRepo) {
-        identityMismatchNote = `Snapshot in ${outDir} belongs to a different repository than ${absRepo}.`;
+    if (parsed.values.out && snap.project.tracker !== 'fixture') {
+      if (!existsSync(absRepo)) {
+        identityMismatchNote = `Repository path ${absRepo} was not found; displaying unverified snapshot from ${outDir}.`;
+      } else {
+        const head = await inspectGitHead(absRepo, createScreener());
+        const expectedId = computeProjectId({
+          repoUrl: head.repoUrl,
+          repoPath: absRepo,
+          name: basename(absRepo),
+          tracker: snap.project.tracker,
+        });
+        const matchesRepo = sameProjectIdentity(snap.project, {
+          id: expectedId,
+          repoUrl: head.repoUrl,
+          tracker: snap.project.tracker,
+        });
+        if (!matchesRepo) {
+          identityMismatchNote = `Snapshot in ${outDir} belongs to a different repository than ${absRepo}.`;
+        }
       }
     }
     const cov = snap.coverage;
@@ -328,11 +343,13 @@ async function runCliInner(argv: string[]): Promise<number> {
     const openItems = index.live.filter(isOpenWork);
     const deferredCount = index.live.length - openItems.length;
     const blockedCount = openItems.filter((t) => isBlocked(t, index)).length;
-    const blockedPart = cov.dependenciesCollected
-      ? `${blockedCount} blocked`
-      : snap.project.tracker === 'beads'
-        ? `${blockedCount} blocked (dependency coverage partial)`
-        : `${blockedCount} marked blocked (dependencies not collected)`;
+    const depState = dependencyCoverageState(snap.project.tracker, cov);
+    const blockedPart =
+      depState === 'complete'
+        ? `${blockedCount} blocked`
+        : depState === 'partial'
+          ? `${blockedCount} blocked (dependency coverage partial)`
+          : `${blockedCount} marked blocked (dependencies not collected)`;
     const countPart = `${openItems.length} open${deferredCount ? `, ${deferredCount} deferred` : ''}, ${blockedPart}`;
     const itemsLine = isTrackerUnavailable(cov.trackerStatus)
       ? `unknown (${cov.trackerStatus}: ${cov.trackerReason ?? 'no tracker read'})`
@@ -529,10 +546,12 @@ async function runCliInner(argv: string[]): Promise<number> {
     }
   }
 
-  // Acquire single-writer directory ownership for ALL generations (both static and served) to prevent overlapping writes (R3-06).
-  mkdirSync(outDir, { recursive: true, mode: 0o700 });
-  const dirIdentity = captureDirIdentity(outDir);
-  const releaseLock = acquireDirLock(join(outDir, TRAJECTORY_LOCK_FILENAME));
+  // Acquire single-writer directory ownership across outDir (and cross-dir --site-json parent, if distinct)
+  // in canonical sorted order to prevent deadlocks and coordinate rollback across both directories (R3-06 / R2-04).
+  const siteParentDir = safeSiteJson ? dirname(safeSiteJson) : undefined;
+  const lockTargets = siteParentDir && siteParentDir !== outDir ? [outDir, siteParentDir] : [outDir];
+  const locks = acquireDirLocks(lockTargets);
+  const dirIdentity = locks.identities.get(outDir)!;
   let lockTransferred = false;
 
   try {
@@ -579,6 +598,12 @@ async function runCliInner(argv: string[]): Promise<number> {
     const staticHtml = renderTrajectoryHtml(snapshot, { ...renderOpts, enableFeedback: false });
     const htmlPath = join(outDir, 'index.html');
     const snapJson = JSON.stringify(snapshot);
+    const snapBytes = Buffer.byteLength(snapJson, 'utf8');
+    if (snapBytes > MAX_SNAPSHOT_BYTES) {
+      throw new Error(
+        `Generated snapshot (${snapBytes} bytes) exceeds maximum supported snapshot size (${MAX_SNAPSHOT_BYTES} bytes); rerun with --no-history or smaller --max-commits.`,
+      );
+    }
     const siteContent = safeSiteJson ? JSON.stringify(toSiteContract(snapshot, { index }), null, 2) + '\n' : undefined;
     const filesToPublish: Array<{ name: string; content: string; mode: number }> = [
       { name: 'snapshot.json', content: snapJson, mode: 0o600 },
@@ -588,19 +613,23 @@ async function runCliInner(argv: string[]): Promise<number> {
     if (!isTrackerUnavailable(snapshot.coverage.trackerStatus) && snapshot.coverage.populationComplete) {
       filesToPublish.push({ name: 'baseline-snapshot.json', content: snapJson, mode: 0o600 });
     }
-    // Fold same-directory --site-json into ONE atomic batch; publish cross-directory --site-json BEFORE advancing outDir/baseline (R1-01 / F-06 / S-2).
+    const pubGroups: PublicationGroup[] = [{ dirPath: outDir, expectedIdentity: dirIdentity, files: filesToPublish }];
     if (safeSiteJson && siteContent !== undefined) {
-      const siteParent = dirname(safeSiteJson);
-      if (siteParent === outDir) {
+      if (siteParentDir === outDir) {
         filesToPublish.push({ name: basename(safeSiteJson), content: siteContent, mode: 0o600 });
-      } else {
-        withDirLock(siteParent, (siteParentId) => {
-          assertOutsideAnyGitRepo(safeSiteJson, absRepo);
-          publishFilesAtomically(siteParent, siteParentId, [{ name: basename(safeSiteJson), content: siteContent, mode: 0o600 }]);
+      } else if (siteParentDir) {
+        pubGroups.push({
+          dirPath: siteParentDir,
+          expectedIdentity: locks.identities.get(siteParentDir)!,
+          files: [{ name: basename(safeSiteJson), content: siteContent, mode: 0o600 }],
         });
       }
     }
-    publishFilesAtomically(outDir, dirIdentity, filesToPublish);
+    publishBatchAcrossDirs(pubGroups);
+    // Release external site-json directory lock immediately after coordinated publication succeeds.
+    if (siteParentDir && siteParentDir !== outDir) {
+      locks.releaseOne(siteParentDir);
+    }
 
     const cov = snapshot.coverage;
     const countSummary = isTrackerUnavailable(cov.trackerStatus)
@@ -627,7 +656,7 @@ async function runCliInner(argv: string[]): Promise<number> {
         host,
         port,
         token: feedbackToken,
-        releaseLock,
+        releaseLock: () => locks.releaseOne(outDir),
         dirIdentity,
       });
       lockTransferred = true;
@@ -643,9 +672,7 @@ async function runCliInner(argv: string[]): Promise<number> {
     }
     return 0;
   } finally {
-    if (!lockTransferred) {
-      releaseLock();
-    }
+    locks.release(lockTransferred ? outDir : undefined);
   }
 }
 
@@ -659,6 +686,11 @@ export async function runCli(argv: string[]): Promise<number> {
     }
     const msg = sanitizeDiagnostic(err);
     process.stderr.write(`${msg.endsWith('\n') ? msg : msg + '\n'}`);
+    if (err instanceof PublicationRecoveryError) {
+      for (const detail of err.recoveryDetails) {
+        process.stderr.write(`${sanitizeDiagnostic(detail)}\n`);
+      }
+    }
     return 1;
   }
 }

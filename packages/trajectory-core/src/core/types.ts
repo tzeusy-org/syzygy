@@ -39,10 +39,12 @@ export type DependencyCoverageState = 'complete' | 'partial' | 'unsupported' | '
 /** Explicit presentation state for blocking dependency coverage across core, exporters, and browser UI. */
 export function dependencyCoverageState(
   tracker: string,
-  coverage: Pick<CoverageSummary, 'trackerStatus' | 'dependenciesCollected'>,
+  coverage: Pick<CoverageSummary, 'trackerStatus' | 'populationComplete' | 'dependenciesCollected'>,
 ): DependencyCoverageState {
   if (isTrackerUnavailable(coverage.trackerStatus)) return 'unavailable';
-  if (coverage.dependenciesCollected) return 'complete';
+  if (coverage.dependenciesCollected) {
+    return coverage.populationComplete ? 'complete' : 'partial';
+  }
   return tracker === 'beads' ? 'partial' : 'unsupported';
 }
 
@@ -211,6 +213,8 @@ export interface WorkDetail {
   notes?: ScreenedText;
   close_reason?: ScreenedText;
   assignee?: ScreenedText;
+  /** Structured canonical assignees when a tracker supports multiple assignees (admitted strings sorted, withheld nulls last). */
+  assignees?: Array<string | null>;
   created_by?: ScreenedText;
   started?: string;
   /** Admitted label strings or null for SEC-5 withheld labels (never undefined). */

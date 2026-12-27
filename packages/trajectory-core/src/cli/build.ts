@@ -185,7 +185,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
     tracker: collected.tracker,
   });
 
-  // Compute canonical content digest AND overlay-independent tracker digest BEFORE attaching --since comparison fields (VIS-7, Claude Med #3).
+  // Compute canonical content digest BEFORE attaching --since comparison fields (VIS-7); tracker-content digest is computed lazily only when needed (S-01).
   const sortedDetails = Object.fromEntries(collected.items.map((item) => [item.id, collected.details[item.id]!]));
   const digestInput = {
     project: { id: projectId, name, ...(git.repoUrl ? { repoUrl: git.repoUrl } : {}), tracker: collected.tracker },
@@ -197,7 +197,6 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
     recentCommits: git.recentCommits,
   };
   const digest = computeCanonicalSnapshotDigest(digestInput);
-  const trackerDigest = computeTrackerContentDigest(digestInput);
 
   // Attach comparison delta ONLY across same-project, chronological, complete tracker populations (VIS-2, R3-10).
   let previous: string | undefined;
@@ -224,10 +223,12 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
         `warning: skipping --since comparison because populations are not comparable (sameIdentity=${sameIdentity}, chronological=${chronological}, prior=${prior.project.tracker}/${prior.coverage.trackerStatus}/complete=${prior.coverage.populationComplete}, current=${collected.tracker}/${collected.trackerStatus}/complete=${collected.populationComplete}).\n`,
       );
     } else {
+      // Preserve an earlier comparison window ONLY during auto-since re-runs when tracker+git content is unchanged
+      // (lazily computing tracker-content digest only when snapshot digests differ; covers overlay-only and --no-history reruns, Claude Med #3 / S-01).
       const sameContent =
-        (prior.digest !== undefined && prior.digest === digest) ||
-        computeTrackerContentDigest(prior) === trackerDigest;
-      // Preserve an earlier comparison window ONLY during auto-since re-runs when tracker+git content is unchanged (even if overlay changed, Claude Med #3).
+        Boolean(options.autoSince && prior.previous) &&
+        ((prior.digest !== undefined && prior.digest === digest) ||
+          computeTrackerContentDigest(prior) === computeTrackerContentDigest(digestInput));
       if (options.autoSince && sameContent && prior.previous) {
         previous = prior.previous;
         priorHead = prior.priorHead;

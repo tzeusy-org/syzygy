@@ -3,7 +3,9 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import {
+  compareStrictIsoTimestamps,
   compareText,
+  isStrictIsoTimestamp,
   parseStrictIsoTimestamp,
   type HistorySkippedReason,
   type SourceStatus,
@@ -125,13 +127,17 @@ function historyRowTieKey(rec: Record<string, unknown>, kind: 'comment' | 'event
     : `${String(rec['event_type'] ?? '')}\0${String(rec['actor'] ?? '')}\0${String(rec['old_value'] ?? '')}\0${String(rec['new_value'] ?? '')}`;
 }
 
-/** Sort raw Beads history/comment rows chronologically with deterministic tie-breakers before keeping the newest N entries (R4-11 / R1-05). */
+/**
+ * Filter by capture cutoff, sort chronologically using full sub-millisecond timestamp precision + deterministic tie-breakers,
+ * and keep the newest N entries in a single pass (R4-11 / R1-05 / R2-12 / S-04).
+ */
 function keepNewestRows(
   rows: unknown[],
   cap: number,
   kind: 'comment' | 'event',
+  cutoffIso?: string,
 ): { kept: Array<Record<string, unknown>>; capped: boolean; malformed: number } {
-  const valid: Array<Record<string, unknown>> = [];
+  const valid: Array<{ rec: Record<string, unknown>; rawTime: string }> = [];
   let malformed = 0;
   for (const r of rows) {
     if (!r || typeof r !== 'object' || Array.isArray(r)) {
@@ -139,32 +145,38 @@ function keepNewestRows(
       continue;
     }
     const rec = r as Record<string, unknown>;
-    const hasTime = Boolean(parseStrictIsoTimestamp(rec['created_at']));
+    const rawTime = isStrictIsoTimestamp(rec['created_at']) ? rec['created_at'] : '';
     // Reject structurally empty `{}` records instead of manufacturing undated activity (R4-11).
     if (kind === 'event') {
       const hasType = typeof rec['event_type'] === 'string' && rec['event_type'].trim().length > 0;
-      if (!hasType && !hasTime) {
+      if (!hasType && !rawTime) {
         malformed++;
         continue;
       }
     } else {
       const hasText = typeof rec['text'] === 'string' && rec['text'].trim().length > 0;
-      if (!hasText && !hasTime) {
+      if (!hasText && !rawTime) {
         malformed++;
         continue;
       }
     }
-    valid.push(rec);
+    // Apply capture cutoff BEFORE capping so post-cutoff entries never crowd out eligible history (R2-12).
+    if (cutoffIso !== undefined && rawTime && compareStrictIsoTimestamps(rawTime, cutoffIso) > 0) {
+      continue;
+    }
+    valid.push({ rec, rawTime });
   }
   valid.sort((a, b) => {
-    const ta = parseStrictIsoTimestamp(a['created_at']) ?? '';
-    const tb = parseStrictIsoTimestamp(b['created_at']) ?? '';
-    return compareText(ta, tb) || compareText(historyRowTieKey(a, kind), historyRowTieKey(b, kind));
+    const timeCmp =
+      a.rawTime && b.rawTime
+        ? compareStrictIsoTimestamps(a.rawTime, b.rawTime)
+        : compareText(a.rawTime, b.rawTime);
+    return timeCmp || compareText(historyRowTieKey(a.rec, kind), historyRowTieKey(b.rec, kind));
   });
   if (valid.length > cap) {
-    return { kept: valid.slice(-cap), capped: true, malformed };
+    return { kept: valid.slice(-cap).map((v) => v.rec), capped: true, malformed };
   }
-  return { kept: valid, capped: false, malformed };
+  return { kept: valid.map((v) => v.rec), capped: false, malformed };
 }
 
 interface AdmittedBatch {
@@ -172,14 +184,20 @@ interface AdmittedBatch {
   knownIds: Set<string>;
   rejectedIdCount: number;
   duplicateIdCount: number;
+  conflictingDuplicateCount: number;
   malformedRowCount: number;
 }
 
+function stableRowKey(raw: RawBeadsIssue): string {
+  const keys = Object.keys(raw).sort(compareText);
+  return JSON.stringify(Object.fromEntries(keys.map((k) => [k, (raw as unknown as Record<string, unknown>)[k]])));
+}
+
 function admitRawBeadsIssues(rawIssues: RawBeadsIssue[], screener: Screener): AdmittedBatch {
-  const admitted: RawBeadsIssue[] = [];
-  const knownIds = new Set<string>();
+  const byId = new Map<string, Array<{ raw: RawBeadsIssue; key: string }>>();
   let rejectedIdCount = 0;
   let duplicateIdCount = 0;
+  let conflictingDuplicateCount = 0;
   let malformedRowCount = 0;
 
   for (const raw of rawIssues) {
@@ -192,14 +210,28 @@ function admitRawBeadsIssues(rawIssues: RawBeadsIssue[], screener: Screener): Ad
       rejectedIdCount++;
       continue;
     }
-    if (knownIds.has(cleanId)) {
+    const key = stableRowKey(raw);
+    const list = byId.get(cleanId);
+    if (!list) {
+      byId.set(cleanId, [{ raw, key }]);
+    } else {
       duplicateIdCount++;
-      continue;
+      list.push({ raw, key });
     }
-    knownIds.add(cleanId);
-    admitted.push(raw);
   }
-  return { admitted, knownIds, rejectedIdCount, duplicateIdCount, malformedRowCount };
+
+  const admitted: RawBeadsIssue[] = [];
+  const knownIds = new Set<string>();
+  for (const cleanId of [...byId.keys()].sort(compareText)) {
+    const rows = byId.get(cleanId)!;
+    const uniqueKeys = new Set(rows.map((r) => r.key));
+    if (uniqueKeys.size > 1) conflictingDuplicateCount++;
+    // Resolve duplicates deterministically independent of input enumeration order (VIS-7, R2-07).
+    rows.sort((a, b) => compareText(a.key, b.key));
+    knownIds.add(cleanId);
+    admitted.push(rows[0]!.raw);
+  }
+  return { admitted, knownIds, rejectedIdCount, duplicateIdCount, conflictingDuplicateCount, malformedRowCount };
 }
 
 function toHistoryMap(
@@ -224,6 +256,8 @@ export function normalizeBeadsIssues(
     eventsById?: Map<string, Array<Record<string, unknown>>> | Record<string, Array<Record<string, unknown>>>;
     commentsById?: Map<string, Array<Record<string, unknown>>> | Record<string, Array<Record<string, unknown>>>;
     cutoffMs?: number;
+    cutoffIso?: string;
+    historyPreNormalized?: boolean;
     historyCollected?: boolean;
     historySkippedReason?: HistorySkippedReason;
     partialReasons?: string[];
@@ -233,9 +267,15 @@ export function normalizeBeadsIssues(
   },
 ): BeadsCollectionResult {
   const batch = options.preAdmitted ?? admitRawBeadsIssues(rawIssues, screener);
-  const { admitted: admittedRaw, knownIds, rejectedIdCount, duplicateIdCount, malformedRowCount } = batch;
+  const { admitted: admittedRaw, knownIds, rejectedIdCount, duplicateIdCount, conflictingDuplicateCount, malformedRowCount } = batch;
   const eventsMap = toHistoryMap(options.eventsById);
   const commentsMap = toHistoryMap(options.commentsById);
+  const cutoffIso =
+    options.cutoffIso !== undefined && isStrictIsoTimestamp(options.cutoffIso)
+      ? options.cutoffIso
+      : options.cutoffMs !== undefined && Number.isFinite(options.cutoffMs)
+        ? new Date(options.cutoffMs).toISOString()
+        : undefined;
 
   const uriBase = options.repoUrl ? `${options.repoUrl}/beads` : 'urn:trajectory:beads';
 
@@ -243,6 +283,7 @@ export function normalizeBeadsIssues(
   const details: Record<string, WorkDetail> = {};
   let unresolvedRequiresCount = 0;
   let malformedDepCount = 0;
+  let conflictingParentCount = 0;
   let malformedNestedHistoryCount = 0;
   let historyCappedCount = 0;
 
@@ -284,10 +325,21 @@ export function normalizeBeadsIssues(
       validDeps.push(d);
     }
 
-    const parent = validDeps
-      .filter((d) => depType(d) === 'parent-child')
-      .map(depTarget)
-      .find((id): id is string => Boolean(id && id !== raw.id && knownIds.has(id)));
+    // Deduplicate parent-child links deterministically; treat multiple distinct parents as ambiguous (Claude Med #4 / R2-07).
+    const parentCandidates = [
+      ...new Set(
+        validDeps
+          .filter((d) => depType(d) === 'parent-child')
+          .map(depTarget)
+          .filter((id): id is string => Boolean(id && id !== raw.id && knownIds.has(id))),
+      ),
+    ].sort(compareText);
+    let parent: string | undefined;
+    if (parentCandidates.length === 1) {
+      parent = parentCandidates[0];
+    } else if (parentCandidates.length > 1) {
+      conflictingParentCount++;
+    }
     const requiresSet = new Set<string>();
     const unresolvedSet = new Set<string>();
     for (const dep of validDeps) {
@@ -332,13 +384,18 @@ export function normalizeBeadsIssues(
     });
 
     const rawComments = commentsMap.get(raw.id) ?? [];
-    const keptComments = keepNewestRows(rawComments, MAX_HISTORY_ENTRIES_PER_ITEM, 'comment');
-    malformedNestedHistoryCount += keptComments.malformed;
-    if (keptComments.capped) historyCappedCount++;
+    let normalizedComments: Array<Record<string, unknown>>;
+    if (options.historyPreNormalized) {
+      normalizedComments = rawComments;
+    } else {
+      const keptComments = keepNewestRows(rawComments, MAX_HISTORY_ENTRIES_PER_ITEM, 'comment', cutoffIso);
+      malformedNestedHistoryCount += keptComments.malformed;
+      if (keptComments.capped) historyCappedCount++;
+      normalizedComments = keptComments.kept;
+    }
     const comments: WorkComment[] = [];
-    for (const c of keptComments.kept) {
+    for (const c of normalizedComments) {
       const commentTime = parseStrictIsoTimestamp(c['created_at']) ?? null;
-      if (options.cutoffMs !== undefined && commentTime && Date.parse(commentTime) > options.cutoffMs) continue;
       comments.push({
         actor: screener.short(c['author']),
         time: commentTime,
@@ -347,13 +404,18 @@ export function normalizeBeadsIssues(
     }
 
     const rawEvents = eventsMap.get(raw.id) ?? [];
-    const keptEvents = keepNewestRows(rawEvents, MAX_HISTORY_ENTRIES_PER_ITEM, 'event');
-    malformedNestedHistoryCount += keptEvents.malformed;
-    if (keptEvents.capped) historyCappedCount++;
+    let normalizedEvents: Array<Record<string, unknown>>;
+    if (options.historyPreNormalized) {
+      normalizedEvents = rawEvents;
+    } else {
+      const keptEvents = keepNewestRows(rawEvents, MAX_HISTORY_ENTRIES_PER_ITEM, 'event', cutoffIso);
+      malformedNestedHistoryCount += keptEvents.malformed;
+      if (keptEvents.capped) historyCappedCount++;
+      normalizedEvents = keptEvents.kept;
+    }
     const events: WorkEvent[] = [];
-    for (const e of keptEvents.kept) {
+    for (const e of normalizedEvents) {
       const eventTime = parseStrictIsoTimestamp(e['created_at']) ?? null;
-      if (options.cutoffMs !== undefined && eventTime && Date.parse(eventTime) > options.cutoffMs) continue;
       const oldVal = safeParseJson(e['old_value']);
       const newVal = safeParseJson(e['new_value']);
       const fields: string[] = [];
@@ -380,7 +442,6 @@ export function normalizeBeadsIssues(
       }
       events.push(event);
     }
-    events.sort((a, b) => compareText(a.time ?? '', b.time ?? ''));
 
     const labels: Array<string | null> = sortLabelsCanonical(
       (Array.isArray(raw.labels) ? raw.labels : [])
@@ -408,7 +469,9 @@ export function normalizeBeadsIssues(
   if (rejectedIdCount > 0) {
     reasons.push(`${rejectedIdCount} item(s) excluded fail-closed because their ID failed SEC-5 screening.`);
   }
-  if (duplicateIdCount > 0) {
+  if (conflictingDuplicateCount > 0) {
+    reasons.push(`${conflictingDuplicateCount} conflicting duplicate item ID(s) detected (deterministic tie-break retained).`);
+  } else if (duplicateIdCount > 0) {
     reasons.push(`${duplicateIdCount} duplicate item ID(s) dropped.`);
   }
   if (malformedRowCount > 0) {
@@ -416,6 +479,9 @@ export function normalizeBeadsIssues(
   }
   if (malformedDepCount > 0) {
     reasons.push(`${malformedDepCount} malformed dependency entry/entries skipped.`);
+  }
+  if (conflictingParentCount > 0) {
+    reasons.push(`${conflictingParentCount} item(s) had conflicting parent-child links (parent omitted).`);
   }
   if (malformedNestedHistoryCount > 0) {
     reasons.push(`${malformedNestedHistoryCount} malformed history/comment entry/entries skipped.`);
@@ -445,6 +511,7 @@ export function normalizeBeadsIssues(
     trackerStatus,
     ...(reasons.length > 0 ? { trackerReason: reasons.join(' ') } : {}),
     populationComplete,
+    // Parent-child ambiguity affects hierarchy (disclosed via trackerStatus/trackerReason), not blocking dependency edges.
     dependenciesCollected: malformedDepCount === 0,
     items,
     details,
@@ -475,6 +542,7 @@ export async function collectHistoryOrderedBatches(
     concurrency: number;
     maxHistoryMs: number;
     maxHistoryBytes: number;
+    cutoffIso?: string;
     fetchComments: (issueId: string, timeoutMs: number) => Promise<{ parsed: unknown; byteLength: number }>;
     fetchEvents: (issueId: string, timeoutMs: number) => Promise<{ parsed: unknown; byteLength: number }>;
   },
@@ -518,7 +586,7 @@ export async function collectHistoryOrderedBatches(
             const { parsed: c, byteLength } = await options.fetchComments(issue.id, Math.min(10_000, remComment));
             bytes += byteLength;
             if (Array.isArray(c)) {
-              const kept = keepNewestRows(c, MAX_HISTORY_ENTRIES_PER_ITEM, 'comment');
+              const kept = keepNewestRows(c, MAX_HISTORY_ENTRIES_PER_ITEM, 'comment', options.cutoffIso);
               if (kept.capped) capped = true;
               if (kept.malformed > 0) errors += kept.malformed;
               // Cross-check reported comment_count when not capped (R1-06).
@@ -545,7 +613,7 @@ export async function collectHistoryOrderedBatches(
           const { parsed: h, byteLength } = await options.fetchEvents(issue.id, Math.min(10_000, remHistory));
           bytes += byteLength;
           if (Array.isArray(h)) {
-            const kept = keepNewestRows(h, MAX_HISTORY_ENTRIES_PER_ITEM, 'event');
+            const kept = keepNewestRows(h, MAX_HISTORY_ENTRIES_PER_ITEM, 'event', options.cutoffIso);
             if (kept.capped) capped = true;
             if (kept.malformed > 0) errors += kept.malformed;
             events = kept.kept;
@@ -607,10 +675,7 @@ export async function collectBeads(
         repoUrl: options.repoUrl,
         eventsById: options.fixture.eventsById,
         commentsById: options.fixture.commentsById,
-        cutoffMs: options.asOfIso ? (() => {
-          const parsed = parseStrictIsoTimestamp(options.asOfIso);
-          return parsed ? Date.parse(parsed) : undefined;
-        })() : undefined,
+        cutoffIso: options.asOfIso && isStrictIsoTimestamp(options.asOfIso) ? options.asOfIso : undefined,
         historyCollected: hasHist,
         reportedCount: options.fixture.reportedCount,
         ...(hasHist ? {} : { historySkippedReason: 'flag' }),
@@ -706,6 +771,9 @@ export async function collectBeads(
   let historyCollected = false;
   let historySkippedReason: HistorySkippedReason | undefined;
 
+  const cutoffIso = options?.asOfIso && isStrictIsoTimestamp(options.asOfIso) ? options.asOfIso : undefined;
+  let historyPreNormalized = false;
+
   if (!withHistory) {
     historySkippedReason = 'flag';
   } else if (preAdmitted.admitted.length > maxHistoryItems) {
@@ -715,12 +783,14 @@ export async function collectBeads(
       concurrency,
       maxHistoryMs,
       maxHistoryBytes: MAX_HISTORY_BYTES,
+      cutoffIso,
       fetchComments: (issueId, timeoutMs) => runBd(repoPath, ['comments', '--', issueId], timeoutMs, 4 * 1024 * 1024),
       fetchEvents: (issueId, timeoutMs) =>
         runBd(repoPath, ['history', '--events', '--limit', String(MAX_HISTORY_ENTRIES_PER_ITEM + 1), '--', issueId], timeoutMs, 4 * 1024 * 1024),
     });
     commentsById = fetched.commentsById;
     eventsById = fetched.eventsById;
+    historyPreNormalized = true;
 
     if (fetched.historyErrors > 0 || fetched.budgetExceeded || fetched.bytesBudgetExceeded || fetched.historyCapped) {
       historyCollected = false;
@@ -747,10 +817,8 @@ export async function collectBeads(
     repoUrl: options?.repoUrl,
     eventsById,
     commentsById,
-    cutoffMs: options?.asOfIso ? (() => {
-      const parsed = parseStrictIsoTimestamp(options.asOfIso);
-      return parsed ? Date.parse(parsed) : undefined;
-    })() : undefined,
+    cutoffIso,
+    historyPreNormalized,
     historyCollected,
     historySkippedReason,
     partialReasons,

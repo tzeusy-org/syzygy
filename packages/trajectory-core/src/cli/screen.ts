@@ -24,12 +24,14 @@ import { computeCanonicalSnapshotDigest } from './digest.js';
 import { sanitizeRepoUrl } from './url.js';
 
 const CONTROL_CHAR_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
-const SECRET_KV_RE = /(?:^|[\s"'({\[:,])(?:Bearer\s+[^\s"']{4,}|[a-z0-9_.-]*(?:password|api[_-]?key|secret|access[_-]?token|private[_-]?key)[a-z0-9_.-]*["']?\s*[:=]\s*["']?[^\s"',}]{4,})/i;
+// Bound both identifier runs around secret keywords to <=64 chars so pathological single-token inputs run in linear time (SEC-5, Claude Med #1).
+const SECRET_KV_RE = /(?:^|[\s"'({\[:,])(?:Bearer\s+[^\s"']{4,}|[a-z0-9_.-]{0,64}(?:password|api[_-]?key|secret|access[_-]?token|private[_-]?key)[a-z0-9_.-]{0,64}["']?\s*[:=]\s*["']?[^\s"',}]{4,})/i;
 const SAFE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 const GIT_SHA_RE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
 const HEX_64_RE = /^[0-9a-f]{64}$/u;
 const MAX_PROSE_LEN = 60_000;
-const MAX_SHORT_LEN = 500;
+export const MAX_SHORT_TEXT_LEN = 500;
+const MAX_SHORT_LEN = MAX_SHORT_TEXT_LEN;
 
 /** Truncate to at most `maxUnits` UTF-16 code units without splitting a trailing high surrogate (Neon F-08). */
 export function sliceCodeUnitsSafe(text: string, maxUnits: number): string {
@@ -471,6 +473,15 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
       ...(det.notes !== undefined ? { notes: screenText(det.notes, true) } : {}),
       ...(det.close_reason !== undefined ? { close_reason: screenText(det.close_reason, true) } : {}),
       ...(det.assignee !== undefined ? { assignee: screenText(det.assignee, false) } : {}),
+      ...(Array.isArray(det.assignees)
+        ? {
+            assignees: sortLabelsCanonical(
+              det.assignees
+                .map((a) => (a === null ? null : screener.short(a)))
+                .filter((a): a is string | null => a !== undefined),
+            ),
+          }
+        : {}),
       ...(det.created_by !== undefined ? { created_by: screenText(det.created_by, false) } : {}),
       ...(started ? { started } : {}),
       labels: sortLabelsCanonical(
@@ -563,6 +574,7 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
         }
       }
     }
+    keptRefs.sort(compareText);
     item.refs = keptRefs;
   }
 

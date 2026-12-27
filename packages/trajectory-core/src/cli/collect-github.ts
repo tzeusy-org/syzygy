@@ -10,7 +10,7 @@ import {
   type WorkItem,
 } from '../core/types.js';
 import { resolveTrustedExecutable, sanitizedTrustedPath } from './paths.js';
-import { sortLabelsCanonical, type Screener } from './screen.js';
+import { MAX_SHORT_TEXT_LEN, sortLabelsCanonical, type Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -202,8 +202,9 @@ export function normalizeGitHubItems(
       : undefined;
     const kindRes = isPr ? { kind: 'pr', inferred: false } : inferIssueKind(admittedLabels);
     const priority = inferPriority(admittedLabels);
-    // Screen and deterministically join ALL assignees so enumeration order never changes responsibility (VIS-7, R1-10).
+    // Screen all assignees canonically into a structured array for filtering (R2-14) AND a <=500-char display string (R2-F5).
     let assignee: string | null | undefined;
+    let assignees: Array<string | null> | undefined;
     if (Array.isArray(raw.assignees) && raw.assignees.length > 0) {
       const admittedAssignees = new Set<string>();
       let withheldAssignees = 0;
@@ -212,11 +213,32 @@ export function normalizeGitHubItems(
         if (screenedA === null) withheldAssignees++;
         else if (typeof screenedA === 'string' && screenedA.length > 0) admittedAssignees.add(screenedA);
       }
-      if (admittedAssignees.size > 0) {
-        const sorted = [...admittedAssignees].sort(compareText);
-        assignee = withheldAssignees > 0
-          ? `${sorted.join(', ')} (+${withheldAssignees} withheld)`
-          : sorted.join(', ');
+      const sorted = [...admittedAssignees].sort(compareText);
+      if (sorted.length > 0 || withheldAssignees > 0) {
+        assignees = sortLabelsCanonical([...sorted, ...Array<null>(withheldAssignees).fill(null)]);
+      }
+      if (sorted.length > 0) {
+        const formatSummary = (shown: string[], omitted: number): string => {
+          const suffixParts: string[] = [];
+          if (omitted > 0) suffixParts.push(`+${omitted} more`);
+          if (withheldAssignees > 0) suffixParts.push(`+${withheldAssignees} withheld`);
+          const suffix = suffixParts.length > 0 ? ` (${suffixParts.join(', ')})` : '';
+          return `${shown.join(', ')}${suffix}`;
+        };
+        const shown: string[] = [];
+        for (let idx = 0; idx < sorted.length; idx++) {
+          const candidate = [...shown, sorted[idx]!];
+          const remaining = sorted.length - candidate.length;
+          if (formatSummary(candidate, remaining).length <= MAX_SHORT_TEXT_LEN) {
+            shown.push(sorted[idx]!);
+          } else {
+            break;
+          }
+        }
+        assignee =
+          shown.length > 0
+            ? formatSummary(shown, sorted.length - shown.length)
+            : formatSummary([], sorted.length).trim();
       } else if (withheldAssignees > 0) {
         assignee = null;
       }
@@ -263,6 +285,7 @@ export function normalizeGitHubItems(
       description: screener.prose(raw.body),
       close_reason: closeReason,
       assignee,
+      ...(assignees ? { assignees } : {}),
       created_by: createdBy,
       labels: screenedLabels,
       comments: [],
@@ -270,15 +293,28 @@ export function normalizeGitHubItems(
     };
   };
 
-  for (const issue of rawIssues) pushRecord(issue, false);
-  for (const pr of rawPrs) pushRecord(pr, true);
+  // Deduplicate/order duplicate issue/PR numbers deterministically independent of source order (VIS-7, R2-07).
+  const canonicalRowOrder = (rows: readonly RawGitHubPr[]): RawGitHubPr[] =>
+    [...rows].sort((a, b) => {
+      const na = typeof a?.number === 'number' ? a.number : Number.MAX_SAFE_INTEGER;
+      const nb = typeof b?.number === 'number' ? b.number : Number.MAX_SAFE_INTEGER;
+      if (na !== nb) return na - nb;
+      return compareText(JSON.stringify(a ?? null), JSON.stringify(b ?? null));
+    });
+  for (const issue of canonicalRowOrder(rawIssues)) pushRecord(issue, false);
+  for (const pr of canonicalRowOrder(rawPrs)) pushRecord(pr, true);
 
   items.sort((a, b) => compareText(a.id, b.id));
 
   const maxIssues = options.maxIssues ?? 5000;
   const maxPrs = options.maxPrs ?? 1000;
-  const issuesCapped = rawIssues.length >= maxIssues;
-  const prsCapped = rawPrs.length >= maxPrs;
+  // Distinguish verified complete-at-limit from truncated when independent totals match returned count (R2-16).
+  const issuesCapped =
+    rawIssues.length >= maxIssues &&
+    (typeof options.reportedIssueCount !== 'number' || options.reportedIssueCount > rawIssues.length);
+  const prsCapped =
+    rawPrs.length >= maxPrs &&
+    (typeof options.reportedPrCount !== 'number' || options.reportedPrCount > rawPrs.length);
   const truncated = issuesCapped || prsCapped;
   const reasons: string[] = [];
   if (issuesCapped) reasons.push(`issues hit limit (${maxIssues})`);

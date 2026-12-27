@@ -23,9 +23,9 @@ export interface BenchmarkRow {
   unlinkedBlocked: number | null;
   cycles: number | null;
   commitsScanned: number;
-  commitsMatched: number;
-  itemsWithCommits: number;
-  withheldCommitSubjects: number;
+  commitsMatched: number | null;
+  itemsWithCommits: number | null;
+  withheldCommitSubjects: number | null;
   withheldFields: number;
   withheldTitles: number;
   validationIssues: number;
@@ -292,12 +292,15 @@ function measureSnapshot(
   const withoutData = html.replace(/<script id="trajectory-data"[\s\S]*?<\/script>/i, '');
   const hasExternalAsset = /(?:src|href)=["'](?:https?:)?\/\/|url\(["']?(?:https?:)?\/\//i.test(withoutData);
 
-  // Disclose collection status honestly matching BENCHMARK.md: tracker runs require read + complete population (R4-22).
+  // Disclose collection status honestly matching BENCHMARK.md: tracker runs require verified complete population
+  // (plus complete blocking dependencies for Beads); source-data ambiguity like multi-parent items stays visible as `partial (yes)`.
   const trackerUnavailable = isTrackerUnavailable(snapshot.coverage.trackerStatus);
   const collectionOk =
     requestedTracker === 'git-only'
       ? snapshot.coverage.gitStatus === 'read' || snapshot.coverage.gitStatus === 'partial'
-      : snapshot.coverage.trackerStatus === 'read' && snapshot.coverage.populationComplete;
+      : !trackerUnavailable &&
+        snapshot.coverage.populationComplete &&
+        (snapshot.project.tracker !== 'beads' || snapshot.coverage.dependenciesCollected);
 
   return {
     label,
@@ -312,9 +315,9 @@ function measureSnapshot(
     unlinkedBlocked: trackerUnavailable ? null : index.unlinkedBlocked.length,
     cycles: trackerUnavailable ? null : index.cycleCount,
     commitsScanned: snapshot.coverage.totalCommitsScanned,
-    commitsMatched: snapshot.coverage.commitsMatchingItems,
-    itemsWithCommits: snapshot.coverage.itemsWithCommits,
-    withheldCommitSubjects: snapshot.coverage.withheldCommitSubjects ?? 0,
+    commitsMatched: trackerUnavailable ? null : snapshot.coverage.commitsMatchingItems,
+    itemsWithCommits: trackerUnavailable ? null : snapshot.coverage.itemsWithCommits,
+    withheldCommitSubjects: trackerUnavailable ? null : (snapshot.coverage.withheldCommitSubjects ?? 0),
     withheldFields: snapshot.coverage.withheldFields,
     withheldTitles: snapshot.coverage.withheldTitles,
     validationIssues: issues.length,
@@ -389,8 +392,12 @@ export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: strin
   for (const r of rows) {
     const ok = r.collectionOk && r.validationIssues === 0 && r.reachCheckOk && r.offlineAssetClean && r.noScriptBreakout;
     const blockedCell = r.blockedItems === null ? 'Unknown' : `${r.blockedItems} (${r.unlinkedBlocked ?? 0})`;
+    const commitsCell =
+      r.commitsMatched === null || r.itemsWithCommits === null || r.withheldCommitSubjects === null
+        ? `${r.commitsScanned} (Unknown)`
+        : `${r.commitsScanned} (${r.commitsMatched} / ${r.itemsWithCommits} / ${r.withheldCommitSubjects})`;
     lines.push(
-      `| ${r.label} | ${r.kind} | ${r.trackerStatus} (${r.populationComplete ? 'yes' : 'no'}) | \`${r.sha}\` / \`${r.digest}\` | ${fmtOrUnknown(r.items)} | ${fmtOrUnknown(r.liveItems)} | ${blockedCell} | ${fmtOrUnknown(r.cycles)} | ${r.commitsScanned} (${r.commitsMatched} / ${r.itemsWithCommits} / ${r.withheldCommitSubjects}) | ${r.withheldFields + r.withheldTitles} (${r.withheldFields}+${r.withheldTitles}) | ${r.timingsMs.collect} | ${r.timingsMs.graph} | ${r.timingsMs.render} | ${r.timingsMs.total} | ${(r.htmlBytes / 1024).toFixed(1)} | ${(r.gzipBytes / 1024).toFixed(1)} | ${r.currentRssMb}/${r.osMaxRssMb} | ${ok ? 'PASS' : 'FAIL'} |`,
+      `| ${r.label} | ${r.kind} | ${r.trackerStatus} (${r.populationComplete ? 'yes' : 'no'}) | \`${r.sha}\` / \`${r.digest}\` | ${fmtOrUnknown(r.items)} | ${fmtOrUnknown(r.liveItems)} | ${blockedCell} | ${fmtOrUnknown(r.cycles)} | ${commitsCell} | ${r.withheldFields + r.withheldTitles} (${r.withheldFields}+${r.withheldTitles}) | ${r.timingsMs.collect} | ${r.timingsMs.graph} | ${r.timingsMs.render} | ${r.timingsMs.total} | ${(r.htmlBytes / 1024).toFixed(1)} | ${(r.gzipBytes / 1024).toFixed(1)} | ${r.currentRssMb}/${r.osMaxRssMb} | ${ok ? 'PASS' : 'FAIL'} |`,
     );
   }
   lines.push('');

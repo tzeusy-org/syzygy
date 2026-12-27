@@ -13,38 +13,29 @@ function safeItemTitle(item: WorkItem): string {
   return item.titleWithheld ? 'Title withheld' : item.name;
 }
 
+function sortDerivedCandidates(items: WorkItem[]): WorkItem[] {
+  return [...items].sort((a, b) => prioritySortKey(a.priority) - prioritySortKey(b.priority) || compareText(a.id, b.id));
+}
+
 /**
  * Resolve Next Bets proposals:
  * - Uses valid editorial bets from the overlay when present (defensively filtering unknown/malformed fields
- *   and precomputing reconciled counts in core).
- * - Otherwise auto-derives up to 3 candidate proposals from non-deferred active epics or top-leverage blockers,
- *   using unified `isOpenWork`, `isBlocked`, and explicit dependency coverage states.
+ *   and precomputing reconciled counts in core, preserving intentional editorial order).
+ * - Otherwise auto-derives up to 3 deterministic candidate proposals from non-deferred active epics or top-leverage
+ *   blockers, using unified `isOpenWork`, `isBlocked`, and explicit `DependencyCoverageState`.
  */
 export function resolveBets(
   items: WorkItem[],
   index: DependencyIndex,
   overlay?: EditorialOverlay,
-  options?: {
-    dependenciesCollected?: boolean;
-    tracker?: string;
-    depCoverage?: DependencyCoverageState;
-    onWarning?: (message: string) => void;
-  },
+  options?: { depCoverage?: DependencyCoverageState },
 ): BetProposal[] {
-  const depState: DependencyCoverageState =
-    options?.depCoverage ??
-    (options?.dependenciesCollected === false
-      ? options?.tracker === 'beads'
-        ? 'partial'
-        : 'unsupported'
-      : 'complete');
+  const depState: DependencyCoverageState = options?.depCoverage ?? 'complete';
 
   if (overlay && Array.isArray(overlay.bets) && overlay.bets.length > 0) {
     const valid: BetProposal[] = [];
-    let droppedBets = 0;
     for (const b of overlay.bets) {
       if (!b || typeof b !== 'object' || typeof b.focus !== 'string' || !index.byId.has(b.focus)) {
-        droppedBets++;
         continue;
       }
       const focusItem = index.byId.get(b.focus)!;
@@ -83,15 +74,10 @@ export function resolveBets(
         origin: 'editorial',
       });
     }
-    if (droppedBets > 0) {
-      options?.onWarning?.(
-        `${droppedBets} editorial bet(s) skipped because their focus item ID was not found in this snapshot.`,
-      );
-    }
     if (valid.length > 0) return valid;
   }
 
-  // Cold-run fallback: derive up to 3 honest candidate tracks from non-deferred active epics.
+  // Cold-run fallback: derive up to 3 honest, input-order-independent candidate tracks from non-deferred active epics (R2-06).
   const childrenByParent = new Map<string, WorkItem[]>();
   for (const item of items) {
     if (!item.parent) continue;
@@ -103,7 +89,7 @@ export function resolveBets(
   const activeEpics = index.live
     .filter((t) => t.kind === 'epic' && isOpenWork(t))
     .map((epic) => {
-      const kids = childrenByParent.get(epic.id) ?? [];
+      const kids = sortDerivedCandidates(childrenByParent.get(epic.id) ?? []);
       const openKids = kids.filter(isOpenWork);
       const blockedKids = openKids.filter((k) => isBlocked(k, index));
       const activeKids = openKids.filter((k) => k.status === 'in_progress');
@@ -156,7 +142,7 @@ export function resolveBets(
 
   // Fallback when there are no open epics: surface top-leverage non-deferred queue items (include focus in counts, R1-14).
   return index.queue.filter(isOpenWork).slice(0, 3).map((item) => {
-    const directOpen = (index.childrenById.get(item.id) ?? []).filter(isOpenWork);
+    const directOpen = sortDerivedCandidates((index.childrenById.get(item.id) ?? []).filter(isOpenWork));
     const direct = directOpen.slice(0, 3).map((c) => c.id);
     const candidateSet = new Map<string, WorkItem>([[item.id, item]]);
     for (const c of directOpen) candidateSet.set(c.id, c);
@@ -170,7 +156,7 @@ export function resolveBets(
         depState === 'complete'
           ? `Auto-selected from Dependency lab (${index.clearsById.get(item.id) ?? 0} direct unlocks, ${index.reachCountById.get(item.id) ?? 0} downstream).`
           : depState === 'partial'
-            ? 'Auto-selected from Dependency lab (Beads dependency coverage is partial; retained links shown).'
+            ? 'Auto-selected from Dependency lab (dependency coverage is partial; retained links shown).'
             : 'Auto-selected from Dependency lab (structured blocking dependencies not collected).',
       goal: title,
       area: item.area,
@@ -192,7 +178,7 @@ export function resolveBets(
         depState === 'complete'
           ? 'Auto-ranked by explicit blocking edges only. Unrecorded constraints may remain.'
           : depState === 'partial'
-            ? 'Beads dependency coverage is partial; unrecorded or skipped constraints may remain.'
+            ? 'Dependency coverage is partial; unrecorded, truncated, or skipped constraints may remain.'
             : 'Structured blocking dependencies were not collected; unrecorded constraints may remain.',
       origin: 'auto' as const,
     };

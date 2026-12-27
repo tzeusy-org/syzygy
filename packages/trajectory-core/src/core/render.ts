@@ -51,19 +51,20 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const maxDays = options?.maxDays ?? 16;
   const compactClosedDays = options?.compactClosedDays ?? (snapshot.items.length > 1000 ? 30 : 0);
 
-  // Canonicalize item order and withheld titles BEFORE deriving bets or rendering (VIS-7, R3-14, R1-05).
+  // Canonicalize item order, requires/refs order, and withheld titles BEFORE deriving bets or rendering (VIS-7, R3-14, R1-05, R2-05).
   const safeItems = [...snapshot.items]
     .sort((a, b) => compareText(a.id, b.id))
-    .map((item) => (item.titleWithheld ? { ...item, name: 'Title withheld' } : item));
+    .map((item) => ({
+      ...item,
+      ...(item.titleWithheld ? { name: 'Title withheld' } : {}),
+      requires: [...new Set(item.requires)].sort(compareText),
+      refs: [...new Set(item.refs)].sort(compareText),
+    }));
   const index = options?.index && options.index.itemsRef === snapshot.items
     ? options.index
     : buildDependencyIndex(safeItems);
   const depCoverage = dependencyCoverageState(snapshot.project.tracker, snapshot.coverage);
-  const bets = resolveBets(safeItems, index, overlay, {
-    depCoverage,
-    dependenciesCollected: snapshot.coverage.dependenciesCollected,
-    tracker: snapshot.project.tracker,
-  });
+  const bets = resolveBets(safeItems, index, overlay, { depCoverage });
   const days = deriveDayAxis(safeItems, snapshot.at, maxDays);
 
   const sortedDetails: Record<string, typeof snapshot.details[string] & { compacted?: boolean }> = {};

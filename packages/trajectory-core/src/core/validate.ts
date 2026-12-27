@@ -288,6 +288,9 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
         if (!Array.isArray(det.labels) || !det.labels.every((l) => l === null || typeof l === 'string')) {
           issues.push({ code: 'DETAIL_LABELS', message: `Detail labels for ${item.id} must be Array<string | null>`, itemId: item.id });
         }
+        if (det.assignees !== undefined && (!Array.isArray(det.assignees) || !det.assignees.every((a) => a === null || typeof a === 'string'))) {
+          issues.push({ code: 'DETAIL_ASSIGNEES', message: `Detail assignees for ${item.id} must be Array<string | null> when present`, itemId: item.id });
+        }
         if (
           !Array.isArray(det.comments) ||
           !det.comments.every(

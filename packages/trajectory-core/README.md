@@ -62,12 +62,25 @@ Optional JSON file layering editorial framing on top of observed tracker data (a
   "capability": {
     "pattern": "\\bC[0-9]{2}\\b",
     "names": { "C01": "Core API" }
+  },
+  "syntheticUsage": {
+    "label": "Illustrative model & tool usage",
+    "note": "Synthetic demonstration data — not measured from this repository.",
+    "rates": {
+      "example-model": [3.0, 15.0, 0.3, 3.75]
+    },
+    "events": [
+      { "kind": "model", "model": "example-model", "input": 12000, "output": 2400, "cacheRead": 8000, "cacheWrite": 1000 },
+      { "kind": "tool", "tool": "read_file", "outcome": "succeeded" }
+    ]
   }
 }
 ```
+
+`syntheticUsage.rates` maps each model name to a 4-tuple of USD-per-million-token rates `[input, output, cacheRead, cacheWrite]`. `events` accepts `kind: "model"` entries (`model`, optional non-negative token counts) and `kind: "tool"` entries (`tool`, `outcome`). All fields pass `SEC-5` screening and are rendered strictly under an explicit illustrative disclosure.
 
 ## Safety & epistemic posture
 
 - **`VIS-2` / `VIS-7`:** Preserves observed vs inferred vs unknown vs withheld states; never renders missing/unavailable totals as `0`; deterministic output independent of host timezone or input enumeration order.
 - **`SEC-1`:** `open` / `--serve` binds strictly to loopback (`127.0.0.1`, `localhost`, `::1`), uses split 48-hex `pageToken`/`apiToken` with zero cookies, and isolates concurrent loopback ports via origin-scoped `sessionStorage`.
-- **`SEC-3` / `SEC-4` / `SEC-5`:** Never executes observed repository code, hooks, or repo-local binaries; refuses writing inside any Git checkout or target directory; coordinates writes with `feedback-notes.lock` and rollback-capable atomic publication; screens all outward text fail-closed.
+- **`SEC-3` / `SEC-4` / `SEC-5`:** Never executes observed repository code, hooks, or repo-local binaries; refuses writing inside any Git checkout or target directory; coordinates writes across output directories with canonically ordered `feedback-notes.lock` locks, destination preflight, and hardlink-backed rollback on exceptions (flat `<outDir>/{index.html,snapshot.json}` layout — an abrupt `SIGKILL` mid-rename is not crash-journaled across files; rerun Trajectory to reconcile); screens all outward text fail-closed.

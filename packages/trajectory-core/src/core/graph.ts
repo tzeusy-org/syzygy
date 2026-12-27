@@ -26,13 +26,20 @@ export interface DependencyIndex {
   cycleCount: number;
 }
 
-/** Single authoritative blocking predicate reused across Dependency lab, site-contract, overlay, and CLI status. */
+/** True when a live item cites >= 1 blocking prerequisite outside the loaded capture (uncertain risk, distinct from confirmed blocking). */
+export function hasUnresolvedDependency(item: Pick<WorkItem, 'closed' | 'status' | 'unresolvedRequires'>): boolean {
+  return !isClosed(item) && (item.unresolvedRequires ?? 0) > 0;
+}
+
+/**
+ * Single authoritative confirmed-blocking predicate matching trajectory/SKILL.md:
+ * blocked iff the tracker marks it blocked OR at least one required item is known live/open.
+ * Unresolved external links stay separate (`hasUnresolvedDependency`) so uncertain prerequisites are never labeled observed blockers (R2-10).
+ */
 export function isBlocked(item: WorkItem, index: Pick<DependencyIndex, 'pendingById'>): boolean {
   return (
     !isClosed(item) &&
-    (item.status === 'blocked' ||
-      (index.pendingById.get(item.id)?.length ?? 0) > 0 ||
-      (item.unresolvedRequires ?? 0) > 0)
+    (item.status === 'blocked' || (index.pendingById.get(item.id)?.length ?? 0) > 0)
   );
 }
 

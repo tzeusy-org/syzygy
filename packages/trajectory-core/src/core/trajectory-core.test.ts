@@ -7,6 +7,7 @@ import {
   defaultEffortHoursFor,
   dependencyCoverageState,
   deriveDayAxis,
+  hasUnresolvedDependency,
   isBlocked,
   isStrictIsoTimestamp,
   parseStrictIsoTimestamp,
@@ -352,7 +353,8 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(isBlocked(appT2, idx)).toBe(true);
     expect(idx.queue.map((t) => t.id)).toContain('app-t2');
 
-    // Open leaf with ONLY unresolved external prereq is also blocked and queued, and prevents direct clearance (R2-11 / R3-02).
+    // Open leaf with ONLY unresolved external prereq is NOT labeled confirmed blocked (R2-10),
+    // yet stays queued, has hasUnresolvedDependency=true, and prevents direct clearance (R2-11 / R3-02).
     const withUnres = makeFixture();
     withUnres.items.find((i) => i.id === 'app-t1')!.unresolvedRequires = 1;
     withUnres.items.push({
@@ -363,7 +365,7 @@ describe('@syzygy/trajectory-core pure core', () => {
       status: 'open',
       priority: 2,
       created: '2026-12-05T03:00:00.000Z',
-      ready: false,
+      ready: true,
       requires: [],
       unresolvedRequires: 1,
       area: 0,
@@ -372,7 +374,8 @@ describe('@syzygy/trajectory-core pure core', () => {
     const uIdx = buildDependencyIndex(withUnres.items);
     expect(uIdx.clearsById.get('app-d1')).toBe(0);
     const extWait = withUnres.items.find((i) => i.id === 'app-ext-wait')!;
-    expect(isBlocked(extWait, uIdx)).toBe(true);
+    expect(isBlocked(extWait, uIdx)).toBe(false);
+    expect(hasUnresolvedDependency(extWait)).toBe(true);
     expect(uIdx.queue.map((t) => t.id)).toContain('app-ext-wait');
 
     // Self-loop is ignored cleanly in graph math (R2-E5).
@@ -639,10 +642,12 @@ describe('@syzygy/trajectory-core pure core', () => {
   });
 
   it('resolves auto-derived and editorial bets with core-computed counts and explicit dependency coverage states', () => {
-    expect(dependencyCoverageState('beads', { trackerStatus: 'read', dependenciesCollected: true })).toBe('complete');
-    expect(dependencyCoverageState('beads', { trackerStatus: 'partial', dependenciesCollected: false })).toBe('partial');
-    expect(dependencyCoverageState('github', { trackerStatus: 'read', dependenciesCollected: false })).toBe('unsupported');
-    expect(dependencyCoverageState('git-only', { trackerStatus: 'absent', dependenciesCollected: false })).toBe('unavailable');
+    expect(dependencyCoverageState('beads', { trackerStatus: 'read', populationComplete: true, dependenciesCollected: true })).toBe('complete');
+    // Incomplete inventory qualifies dependency coverage as partial even when retained rows had valid deps (R2-11).
+    expect(dependencyCoverageState('beads', { trackerStatus: 'partial', populationComplete: false, dependenciesCollected: true })).toBe('partial');
+    expect(dependencyCoverageState('beads', { trackerStatus: 'partial', populationComplete: true, dependenciesCollected: false })).toBe('partial');
+    expect(dependencyCoverageState('github', { trackerStatus: 'read', populationComplete: true, dependenciesCollected: false })).toBe('unsupported');
+    expect(dependencyCoverageState('git-only', { trackerStatus: 'absent', populationComplete: false, dependenciesCollected: false })).toBe('unavailable');
 
     const snap = makeFixture();
     const { areas, areaSource } = assignAreas(snap.items, snap.details);
@@ -664,26 +669,34 @@ describe('@syzygy/trajectory-core pure core', () => {
       colTotals: { was: 1, next: 0, risk: 3 },
     });
 
-    // When blocking dependencies are not collected vs partial Beads deps, fallback bet copy distinguishes both AND includes focus item in counts (R3-25 / R5-18 / R1-14).
+    // Autonomous bet child selection is invariant to input item enumeration order (R2-06).
+    const orderItems: WorkItem[] = [
+      { id: 'ep-1', uri: 'u:ep', name: 'Epic', kind: 'epic', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'ch-b', uri: 'u:b', name: 'Child B', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: true, parent: 'ep-1', requires: [], area: 0, refs: [] },
+      { id: 'ch-a', uri: 'u:a', name: 'Child A', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: true, parent: 'ep-1', requires: [], area: 0, refs: [] },
+    ];
+    const orderBets1 = resolveBets(orderItems, buildDependencyIndex(orderItems));
+    const orderBets2 = resolveBets([...orderItems].reverse(), buildDependencyIndex([...orderItems].reverse()));
+    expect(orderBets1).toEqual(orderBets2);
+    expect(orderBets1[0]?.focus).toBe('ch-a');
+    expect(orderBets1[0]?.next).toEqual(['ch-a', 'ch-b']);
+
+    // When blocking dependencies are unsupported vs partial, fallback bet copy distinguishes both AND includes focus item in counts (R3-25 / R5-18 / R1-14 / S-02).
     const noEpicItems = snap.items.filter((i) => i.kind !== 'epic').map((i) => ({ ...i, parent: undefined, requires: [] }));
-    const noDepBets = resolveBets(noEpicItems, buildDependencyIndex(noEpicItems), undefined, { dependenciesCollected: false, tracker: 'github' });
+    const noDepBets = resolveBets(noEpicItems, buildDependencyIndex(noEpicItems), undefined, { depCoverage: 'unsupported' });
     expect(noDepBets[0]?.why).toMatch(/dependencies not collected/i);
     expect(noDepBets[0]?.why).not.toContain('0 direct unlocks');
     expect(noDepBets[0]?.cost).toMatch(/dependencies were not collected/i);
     expect(noDepBets[0]?.counts?.open).toBeGreaterThanOrEqual(1);
-    const partialBeadsBets = resolveBets(noEpicItems, buildDependencyIndex(noEpicItems), undefined, { dependenciesCollected: false, tracker: 'beads' });
-    expect(partialBeadsBets[0]?.why).toMatch(/Beads dependency coverage is partial/i);
-    expect(partialBeadsBets[0]?.cost).toMatch(/Beads dependency coverage is partial/i);
+    const partialDepsBets = resolveBets(noEpicItems, buildDependencyIndex(noEpicItems), undefined, { depCoverage: 'partial' });
+    expect(partialDepsBets[0]?.why).toMatch(/dependency coverage is partial/i);
+    expect(partialDepsBets[0]?.cost).toMatch(/dependency coverage is partial/i);
 
-    // Unknown editorial focus warns explicitly instead of vanishing silently (Claude Med #5).
-    const betWarnings: string[] = [];
-    resolveBets(
-      snap.items,
-      idx,
-      { bets: [{ focus: 'missing-id', title: 'Typo', why: 'w', goal: 'g', was: [], next: [], risk: [], test: 't', cost: 'c' }] },
-      { onWarning: (m) => betWarnings.push(m) },
-    );
-    expect(betWarnings.some((w) => /focus item ID was not found/i.test(w))).toBe(true);
+    // Unknown editorial focus falls back cleanly without throwing.
+    const missingFocusBets = resolveBets(snap.items, idx, {
+      bets: [{ focus: 'missing-id', title: 'Typo', why: 'w', goal: 'g', was: [], next: [], risk: [], test: 't', cost: 'c' }],
+    });
+    expect(missingFocusBets[0]?.origin).toBe('auto');
 
     // Title-withheld epic must render canonical 'Title withheld' in derived bets even if raw name was tampered.
     const withheldEpicSnap = makeFixture();
@@ -786,6 +799,47 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(toSiteContract(cappedGitSnap).entities.find((e) => e.id === 'work:bd/app-t3')?.facts.commitMentions).toBe('unknown');
     expect(toSiteContract(cappedGitSnap).entities.find((e) => e.id === 'work:bd/app-done')?.facts.commitMentions).toBe(1);
 
+    // Inferred deferred exclusion (both mixed and deferred-only) MUST stamp headline.label='inferred' (R2-08 / R2-F2).
+    const inferredDefOnly: TrajectorySnapshot = {
+      ...snap,
+      project: { name: 'gh-def', tracker: 'github' },
+      items: [{
+        id: 'gh-1', uri: 'u:gh1', name: 'Deferred via label', kind: 'issue', status: 'deferred', statusInferred: true,
+        trackerState: 'OPEN', priority: null, created: '2026-12-01T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [], tracker: 'github',
+      }],
+      details: { 'gh-1': { labels: ['later'], comments: [], events: [] } },
+      gitrefs: {},
+      coverage: { ...snap.coverage, totalItems: 1, commitsMatchingItems: 0, itemsWithCommits: 0, dependenciesCollected: false },
+    };
+    const defOnlySite = toSiteContract(inferredDefOnly);
+    expect(defOnlySite.headline.label).toBe('inferred');
+    expect(defOnlySite.headline.text).toMatch(/inferred deferred items excluded/i);
+    const mixedDefSnap: TrajectorySnapshot = {
+      ...inferredDefOnly,
+      items: [
+        ...inferredDefOnly.items,
+        { id: 'gh-2', uri: 'u:gh2', name: 'Plain open issue', kind: 'issue', status: 'open', trackerState: 'OPEN', priority: null, created: '2026-12-02T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [], tracker: 'github' },
+      ],
+      details: { ...inferredDefOnly.details, 'gh-2': { labels: [], comments: [], events: [] } },
+      coverage: { ...inferredDefOnly.coverage, totalItems: 2 },
+    };
+    expect(toSiteContract(mixedDefSnap).headline.label).toBe('inferred');
+
+    // Open task with ONLY unresolved external prerequisite exports state='unknown' and is NOT counted as confirmed blocked (R2-10).
+    const unresOnlySnap: TrajectorySnapshot = {
+      ...snap,
+      items: [{
+        id: 'app-u1', uri: 'u:u1', name: 'Open with unresolved prereq', kind: 'task', status: 'open',
+        priority: 2, created: '2026-12-01T00:00:00.000Z', ready: true, requires: [], unresolvedRequires: 1, area: 0, refs: [], tracker: 'beads',
+      }],
+      details: { 'app-u1': { labels: [], comments: [], events: [] } },
+      gitrefs: {},
+      coverage: { ...snap.coverage, totalItems: 1, commitsMatchingItems: 0, itemsWithCommits: 0, unresolvedRequiresCount: 1 },
+    };
+    const uSite = toSiteContract(unresOnlySnap);
+    expect(uSite.entities[0]?.facts.state).toBe('unknown');
+    expect(uSite.headline.text).toContain('0 blocked; 1 with unresolved links');
+
     // Reversing item/requires enumeration produces byte-identical site-contract JSON (VIS-7, R1-05).
     const reversedSnap: TrajectorySnapshot = {
       ...snap,
@@ -835,7 +889,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(TRAJECTORY_CLIENT_JS).toContain('qOpenOnly');
     expect(TRAJECTORY_CLIENT_JS).toContain('Exclude deferred');
     expect(TRAJECTORY_CLIENT_JS).toContain('prior not closed');
-    expect(TRAJECTORY_CLIENT_JS).toContain('Partial Beads dependency coverage');
+    expect(TRAJECTORY_CLIENT_JS).toContain('Partial dependency coverage');
     expect(TRAJECTORY_CLIENT_JS).toContain('Stronger cell contrast indicates more records');
     expect(TRAJECTORY_CLIENT_JS).toContain('X-Trajectory-Token');
 
@@ -845,12 +899,19 @@ describe('@syzygy/trajectory-core pure core', () => {
     snap.areaSource = areaSource;
     const foreignIndex = buildDependencyIndex([]);
 
-    // Reversing item/requires enumeration produces byte-identical offline HTML (VIS-7, R1-05).
+    // Reversing item AND multi-element `requires` enumeration produces byte-identical offline HTML with or without a supplied index (VIS-7, R1-05, R2-05).
+    const multiReqSnap = makeFixture();
+    multiReqSnap.areas = areas;
+    multiReqSnap.areaSource = areaSource;
+    multiReqSnap.items.find((i) => i.id === 'app-t2')!.requires = ['app-d1', 'app-t1'];
     const reversedSnap: TrajectorySnapshot = {
-      ...snap,
-      items: [...snap.items].reverse().map((i) => ({ ...i, requires: [...i.requires].reverse() })),
+      ...multiReqSnap,
+      items: [...multiReqSnap.items].reverse().map((i) => ({ ...i, requires: [...i.requires].reverse() })),
     };
-    expect(renderTrajectoryHtml(reversedSnap)).toBe(renderTrajectoryHtml(snap));
+    expect(renderTrajectoryHtml(reversedSnap)).toBe(renderTrajectoryHtml(multiReqSnap));
+    expect(renderTrajectoryHtml(reversedSnap, { index: buildDependencyIndex(reversedSnap.items) })).toBe(
+      renderTrajectoryHtml(multiReqSnap, { index: buildDependencyIndex(multiReqSnap.items) }),
+    );
 
     // Render with tampered titleWithheld epic + foreign index must canonicalize title BEFORE bet derivation (R3-04 / R3-24).
     const tamperedEpic = makeFixture();

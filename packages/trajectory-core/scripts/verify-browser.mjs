@@ -161,21 +161,24 @@ try {
     await page.waitForSelector('#app nav.tabs');
     const loadMs = Date.now() - t0;
 
-    // Verify Bets posture -> Dependency lab destination count AND exact item-ID membership parity, plus absence of phantom Exclude deferred control (R5-16 / R1-25 / Neon F-04).
-    let postureParityOk = true;
+    // Verify Bets posture -> Dependency lab destination count AND item-ID membership parity, plus absence of phantom Exclude deferred control (R5-16 / R1-25 / Neon F-04 / S-03).
+    let postureParityOk = trackerUnavailable ? null : true;
     if (!trackerUnavailable) {
-      const itemsById = new Map((snap.items || []).map((i) => [i.id, i]));
       const isClosedItem = (i) => Boolean(i.closed) || i.status === 'closed';
       const isOpenItem = (i) => !isClosedItem(i) && i.status !== 'deferred';
       const liveItems = (snap.items || []).filter((i) => !isClosedItem(i));
       const liveIds = new Set(liveItems.map((i) => i.id));
+      const referencedLiveIds = new Set();
+      for (const i of liveItems) {
+        if (!Array.isArray(i.requires)) continue;
+        for (const r of i.requires) {
+          if (r !== i.id && liveIds.has(r)) referencedLiveIds.add(r);
+        }
+      }
       const pendingCount = (i) => (Array.isArray(i.requires) ? i.requires.filter((r) => r !== i.id && liveIds.has(r)).length : 0);
-      const isBlockedItem = (i) => !isClosedItem(i) && (i.status === 'blocked' || pendingCount(i) > 0 || (i.unresolvedRequires || 0) > 0);
+      const isBlockedItem = (i) => !isClosedItem(i) && (i.status === 'blocked' || pendingCount(i) > 0);
       const queueItems = liveItems.filter(
-        (i) =>
-          i.kind === 'decision' ||
-          isBlockedItem(i) ||
-          liveItems.some((other) => other.id !== i.id && Array.isArray(other.requires) && other.requires.includes(i.id)),
+        (i) => i.kind === 'decision' || isBlockedItem(i) || (i.unresolvedRequires || 0) > 0 || referencedLiveIds.has(i.id),
       );
       const queueHasDeferred = queueItems.some((i) => !isOpenItem(i));
 
@@ -188,6 +191,7 @@ try {
           .filter((i) => isOpenItem(i) && (target === 'decisions' ? i.kind === 'decision' : i.kind !== 'decision' && isBlockedItem(i)))
           .map((i) => i.id)
           .sort();
+        const expectedIdSet = new Set(expectedIds);
         await btn.click();
         await page.waitForSelector('#qHeadTitle');
         const headText = (await page.locator('#qHeadTitle').textContent()) || '';
@@ -207,19 +211,22 @@ try {
             postureParityOk = false;
             errors.push(`Bets posture ${target} item IDs disagreed with Dependency lab rows`);
           }
+        } else if (renderedIds.length !== 250 || !renderedIds.every((id) => expectedIdSet.has(id))) {
+          postureParityOk = false;
+          errors.push(`Bets posture ${target} paginated rows (${renderedIds.length}) did not match expected set`);
         }
-        // Keep itemsById referenced for lint cleanliness.
-        if (itemsById.size < 0) postureParityOk = false;
       }
       await page.evaluate(() => { location.hash = 'bets'; });
       await page.waitForSelector('.posture');
     }
 
-    // Measure desktop overflow AND keyboard tab focus restoration across ALL 4 tabs (including return to #bets).
+    // Measure desktop overflow AND genuine keyboard tab activation + focus restoration across ALL 4 tabs (R2-21).
     let desktopOverflow = false;
     let tabFocusOk = true;
     for (const hash of ['mix', 'gates', 'changes', 'bets']) {
-      await page.evaluate((h) => { location.hash = h; }, hash);
+      const tabLink = page.locator(`.tabs a[href="#${hash}"]`);
+      await tabLink.focus();
+      await page.keyboard.press('Enter');
       await page.waitForFunction((h) => document.querySelector('.tabs a.active')?.getAttribute('href') === `#${h}`, hash);
       const ov = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       if (ov) desktopOverflow = true;
@@ -227,8 +234,9 @@ try {
       if (!focusedActive) tabFocusOk = false;
     }
 
-    // Check commit hrefs against the displayed record's exact expected SHA set (equality, R5-19 / R1-25).
+    // Check commit hrefs against the displayed record's exact expected SHA set (including empty set equality, R5-19 / R1-25 / R2-21).
     let expectedShas = trackerUnavailable ? (snap.recentCommits || []).slice(0, 15).map((c) => c.sha) : [];
+    let inspectedRecord = trackerUnavailable;
     await page.evaluate((h) => { location.hash = h; }, trackerUnavailable ? 'bets' : 'changes');
     await page.waitForFunction((h) => document.querySelector('.tabs a.active')?.getAttribute('href') === `#${h}`, trackerUnavailable ? 'bets' : 'changes');
     if (!trackerUnavailable) {
@@ -240,6 +248,7 @@ try {
           const itemId = await firstRec.getAttribute('data-item');
           const matchedItem = (snap.items || []).find((i) => i.id === itemId);
           expectedShas = Array.isArray(matchedItem?.refs) ? matchedItem.refs : [];
+          inspectedRecord = true;
           await firstRec.click();
           await page.waitForSelector('.detailTabs [data-pane="Evidence"]');
           await page.click('.detailTabs [data-pane="Evidence"]');
@@ -247,7 +256,7 @@ try {
         }
       }
     }
-    const commitCheck = await page.evaluate(({ expectedPrefix, allowedShas }) => {
+    const commitCheck = await page.evaluate(({ expectedPrefix, allowedShas, checkExactSet }) => {
       const links = [...document.querySelectorAll('a.commit')].map((a) => a.getAttribute('href') ?? '');
       const renderedShas = [];
       for (const h of links) {
@@ -256,7 +265,7 @@ try {
         }
         renderedShas.push(h.slice((expectedPrefix + '/commit/').length));
       }
-      if (expectedPrefix && allowedShas.length > 0) {
+      if (expectedPrefix && checkExactSet) {
         const expSorted = [...new Set(allowedShas)].sort();
         const gotSorted = [...new Set(renderedShas)].sort();
         if (JSON.stringify(expSorted) !== JSON.stringify(gotSorted)) {
@@ -264,7 +273,7 @@ try {
         }
       }
       return { count: links.length, bad: null };
-    }, { expectedPrefix: repoUrl, allowedShas: expectedShas });
+    }, { expectedPrefix: repoUrl, allowedShas: expectedShas, checkExactSet: inspectedRecord });
     const checkedCommitLinks = commitCheck.count;
     const badCommitHref = commitCheck.bad;
     await page.keyboard.press('Escape');
@@ -286,9 +295,10 @@ try {
       if (gitOnlyText.includes('Browse 0 records')) errors.push('git-only leaked "Browse 0 records"');
     }
 
-    // Measure mobile overflow on ALL 4 tabs + Work Detail modal!
+    // Measure mobile overflow on ALL 4 tabs + Work Detail dialog's own scroll container (Claude Low #3 / R2-21)!
     await page.setViewportSize({ width: 390, height: 844 });
     let mobileOverflow = false;
+    let mobileModalOverflow = trackerUnavailable ? null : false;
     for (const hash of ['bets', 'mix', 'gates', 'changes']) {
       await page.evaluate((h) => { location.hash = h; }, hash);
       await page.waitForFunction((h) => document.querySelector('.tabs a.active')?.getAttribute('href') === `#${h}`, hash);
@@ -300,8 +310,17 @@ try {
       if ((await firstMobileItem.count()) > 0) {
         await firstMobileItem.click();
         await page.waitForSelector('#modal .workDetail');
-        const ovModal = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-        if (ovModal) mobileOverflow = true;
+        const ovModal = await page.evaluate(() => {
+          const dlg = document.getElementById('modal');
+          return (
+            document.documentElement.scrollWidth > window.innerWidth + 1 ||
+            Boolean(dlg && dlg.scrollWidth > dlg.clientWidth + 1)
+          );
+        });
+        if (ovModal) {
+          mobileOverflow = true;
+          mobileModalOverflow = true;
+        }
         await page.keyboard.press('Escape');
       }
     }
@@ -316,6 +335,7 @@ try {
       badCommitHref,
       desktopOverflow,
       mobileOverflow,
+      mobileModalOverflow,
       isDark,
       tabFocusOk,
       postureParityOk,
@@ -548,6 +568,12 @@ try {
     }
     await p.click('[data-goto-queue="blocked"]');
     await p.waitForSelector('#qOpenOnly');
+    // Verify #qHeadTitle is an inner span inside <h3> (preserving heading semantics + live region, Claude Low #2).
+    const headingRoleOk = await p.evaluate(() => {
+      const el = document.getElementById('qHeadTitle');
+      return Boolean(el && el.tagName === 'SPAN' && el.parentElement?.tagName === 'H3' && !el.parentElement.hasAttribute('role'));
+    });
+    if (!headingRoleOk) edgeErrors.push('#qHeadTitle did not preserve <h3> heading semantics');
     await p.focus('#qOpenOnly');
     await p.keyboard.press('Space');
     await p.waitForFunction(() => document.getElementById('qOpenOnly')?.checked === false);
@@ -612,8 +638,76 @@ try {
     await p.waitForSelector('[data-select="e-ready"]');
     await p.click('[data-select="e-ready"]');
     const partialAsk = await p.locator('#question .intro').textContent();
+    const partialTodo = await p.locator('#question .todo').textContent();
     if (partialAsk.includes('Ready to execute') || !partialAsk.includes('partial')) {
       edgeErrors.push(`Partial-Beads ready enabler guidance wrong: ${partialAsk}`);
+    }
+    if (partialTodo.includes('Directly unblocks')) {
+      edgeErrors.push(`Partial-Beads What follows still claimed direct unblocking: ${partialTodo}`);
+    }
+
+    // 3) Incomplete inventory with dependenciesCollected=true still qualifies readiness (R2-11),
+    //    multi-assignee individual filtering works (R2-14), and epic-only Next bets matches open count (R2-09).
+    const f3 = join(tmp, 'edge-partial-pop.html');
+    const partialPopSnap = makeEdgeSnap(true);
+    partialPopSnap.coverage.populationComplete = false;
+    partialPopSnap.coverage.trackerStatus = 'partial';
+    partialPopSnap.details['e-ready'].assignee = 'alex, sam';
+    partialPopSnap.details['e-ready'].assignees = ['alex', 'sam'];
+    partialPopSnap.details['e-reopened'].assignee = 'alex';
+    partialPopSnap.details['e-reopened'].assignees = ['alex'];
+    writeFileSync(f3, renderTrajectoryHtml(partialPopSnap, { enableFeedback: false }));
+    await p.goto(`file://${f3}#gates`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('[data-select="e-ready"]');
+    await p.click('[data-select="e-ready"]');
+    const partialPopAsk = await p.locator('#question .intro').textContent();
+    if (partialPopAsk.includes('Ready to execute')) {
+      edgeErrors.push(`Incomplete-inventory ready enabler falsely claimed Ready to execute: ${partialPopAsk}`);
+    }
+    await p.evaluate(() => { location.hash = 'mix'; });
+    await p.waitForSelector('#mixAssignee');
+    await p.click('[data-metric="created"]');
+    await p.selectOption('#mixAssignee', 'v:alex');
+    await p.waitForFunction(() => (document.querySelector('#mixFilterSummary')?.textContent || '').includes('2 created total'));
+
+    const f4 = join(tmp, 'edge-epic-only.html');
+    const epicOnlySnap = {
+      schema: 'trajectory-snapshot/v1',
+      project: { id: '2'.repeat(64), name: 'epic-only', tracker: 'github' },
+      sha: 'a'.repeat(40),
+      at: '2026-12-20T00:00:00.000Z',
+      areas: ['Core'],
+      areaSource: 'auto-derived',
+      items: [
+        { id: 'gh-1', uri: 'u:gh1', name: 'Solo open epic', kind: 'epic', status: 'open', priority: null, created: '2026-12-01T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [] },
+      ],
+      details: { 'gh-1': { labels: ['epic'], comments: [], events: [] } },
+      gitrefs: {},
+      coverage: {
+        trackerStatus: 'read',
+        populationComplete: true,
+        dependenciesCollected: false,
+        gitStatus: 'read',
+        totalCommitsScanned: 1,
+        commitsMatchingItems: 0,
+        itemsWithCommits: 0,
+        totalItems: 1,
+        withheldFields: 0,
+        withheldTitles: 0,
+        unresolvedRequiresCount: 0,
+        historyCollected: false,
+        historySkippedReason: 'tracker-unsupported',
+      },
+    };
+    writeFileSync(f4, renderTrajectoryHtml(epicOnlySnap, { enableFeedback: false }));
+    await p.goto(`file://${f4}#bets`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('.posture');
+    const epicOnlyText = await p.locator('#app').textContent();
+    if (!epicOnlyText.includes('1Open items') && !epicOnlyText.includes('1 Open items')) {
+      edgeErrors.push(`Epic-only posture open count disagreed with Open work · 1`);
+    }
+    if (epicOnlyText.includes('no epics, blocking dependencies')) {
+      edgeErrors.push(`Epic-only empty state falsely claimed no epics exist`);
     }
     await p.close();
     results.push({ name: 'synthetic-edge-ui-contracts', errors: edgeErrors });

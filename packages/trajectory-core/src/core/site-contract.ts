@@ -1,4 +1,4 @@
-import { buildDependencyIndex, isBlocked, isClosed, type DependencyIndex } from './graph.js';
+import { buildDependencyIndex, hasUnresolvedDependency, isBlocked, isClosed, type DependencyIndex } from './graph.js';
 import {
   compareText,
   dependencyCoverageState,
@@ -31,6 +31,8 @@ function mapState(item: WorkItem, index: DependencyIndex): SiteContractState {
   if (isClosed(item)) return 'closed';
   if (item.status === 'deferred') return 'deferred';
   if (isBlocked(item, index)) return 'blocked';
+  // An unresolved external prerequisite leaves blocking/readiness status unknown rather than observed blocked or ready (R2-10).
+  if (hasUnresolvedDependency(item)) return 'unknown';
   if (item.status === 'in_progress') return 'active';
   if (item.status === 'review') return 'review';
   if (item.status === 'proposed') return 'proposed';
@@ -240,10 +242,14 @@ export function toSiteContract(
   const openItems = index.live.filter(isOpenWork);
   const openCount = openItems.length;
   const blockedCount = openItems.filter((i) => isBlocked(i, index)).length;
-  const headlineUsesInference = openItems.some((i) => i.statusInferred);
+  const unresolvedOnlyCount = openItems.filter((i) => !isBlocked(i, index) && hasUnresolvedDependency(i)).length;
+  // Provenance covers all live items contributing to inclusion OR exclusion (e.g., label-inferred deferred items; R2-08 / R2-F2).
+  const headlineUsesInference = index.live.some((i) => i.statusInferred);
+  const hasInferredDeferred = index.live.some((i) => i.status === 'deferred' && i.statusInferred);
   // Foreground only eligible open (non-deferred) enablers in the headline (R1-11).
   const top = index.queue.find(isOpenWork);
   const depState = dependencyCoverageState(snapshot.project.tracker, cov);
+  const unresolvedSuffix = unresolvedOnlyCount > 0 ? `; ${unresolvedOnlyCount} with unresolved links` : '';
 
   const headline: SiteContractRecord['headline'] = trackerMissing
     ? {
@@ -254,20 +260,22 @@ export function toSiteContract(
       }
     : !cov.populationComplete
       ? {
-          text: `${openCount} open item${openCount === 1 ? '' : 's'} shown (${blockedCount} blocked); total population is unknown due to partial collection.`,
+          text: `${openCount} open item${openCount === 1 ? '' : 's'} shown (${blockedCount} blocked${unresolvedSuffix}); total population is unknown due to partial collection.`,
           label: 'unknown',
           sources: ['tracker'],
           reason: cov.trackerReason ?? 'Tracker list was truncated or incomplete.',
         }
       : {
           text: openCount === 0
-            ? 'No open non-deferred work items recorded in this capture.'
+            ? hasInferredDeferred
+              ? 'No open non-deferred work items recorded in this capture (inferred deferred items excluded).'
+              : 'No open non-deferred work items recorded in this capture.'
             : depState === 'complete' && top && (index.clearsById.get(top.id) ?? 0) > 0
-              ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked); ${top.id} clears ${index.clearsById.get(top.id)} directly.`
+              ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked${unresolvedSuffix}); ${top.id} clears ${index.clearsById.get(top.id)} directly.`
               : depState === 'complete'
-                ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked) in ${snapshot.project.name}.`
+                ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked${unresolvedSuffix}) in ${snapshot.project.name}.`
                 : depState === 'partial'
-                  ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked) in ${snapshot.project.name} (Beads dependency coverage partial).`
+                  ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked${unresolvedSuffix}) in ${snapshot.project.name} (Beads dependency coverage partial).`
                   : `${openCount} open item${openCount === 1 ? '' : 's'} in ${snapshot.project.name} (structured blocking dependencies unknown).`,
           label: headlineUsesInference ? 'inferred' : 'observed',
           sources: ['tracker'],
@@ -278,7 +286,7 @@ export function toSiteContract(
     { question: 'Was closed or merged work independently verified?', reason: 'Independent test/acceptance verification was not collected; closures record tracker state only.' },
     { question: 'Which closed items have merged changes present in the pinned revision?', reason: 'Commit subject ID mentions do not establish merged change ancestry or delivery.' },
   ];
-  if (depState === 'partial' || depState === 'unsupported') {
+  if (!trackerMissing && !cov.dependenciesCollected) {
     unknowns.push({
       question: 'What blocking dependencies exist between work items?',
       reason: depState === 'partial'

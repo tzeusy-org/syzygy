@@ -12,7 +12,7 @@ const trackerUnavailable = typeof data.trackerUnavailable === 'boolean'
 const gitReadable = cov.gitStatus === 'read' || cov.gitStatus === 'partial';
 const gitHasWithheldMatches = (cov.withheldCommitSubjects || 0) > 0;
 const gitPartial = cov.gitStatus === 'partial' || gitHasWithheldMatches;
-const depCoverage = data.depCoverage || (trackerUnavailable ? 'unavailable' : cov.dependenciesCollected !== false ? 'complete' : data.project.tracker === 'beads' ? 'partial' : 'unsupported');
+const depCoverage = data.depCoverage;
 const depsCollected = depCoverage === 'complete';
 const partialBeadsDeps = depCoverage === 'partial';
 const captureMs = Number.isFinite(Date.parse(data.at)) ? Date.parse(data.at) : Number.POSITIVE_INFINITY;
@@ -81,13 +81,22 @@ const titleHtml = t => t.titleWithheld ? '<span class="withheld">Title withheld<
 const detailOf = t => Object.hasOwn(details, t.id) ? details[t.id] : { labels: [], events: [], comments: [] };
 const labelsOf = t => (detailOf(t).labels || []).filter(v => typeof v === 'string' && v.length > 0);
 const hasWithheldLabel = t => (detailOf(t).labels || []).some(v => v === null);
-const assigneeOf = t => { const a = detailOf(t).assignee; return typeof a === 'string' ? a : ''; };
-const hasWithheldAssignee = t => detailOf(t).assignee === null;
+const assigneesOf = t => {
+  const d = detailOf(t);
+  if (Array.isArray(d.assignees)) return d.assignees.filter(v => typeof v === 'string' && v.length > 0);
+  return typeof d.assignee === 'string' && d.assignee ? [d.assignee] : [];
+};
+const hasWithheldAssignee = t => {
+  const d = detailOf(t);
+  return Array.isArray(d.assignees) ? d.assignees.some(v => v === null) : d.assignee === null;
+};
 const prioText = t => t.priority === null || t.priority === undefined ? 'P?' : 'P' + esc(t.priority);
 const prioHtml = t => prioText(t) + (t.priorityInferred ? '<span class="infTag" title="Inferred from tracker labels">inferred</span>' : '');
 const kindPlural = k => k === 'pr' ? 'Pull requests' : k ? k[0].toUpperCase() + k.slice(1) + 's' : 'Items';
 const depsUnavailableNote = () => partialBeadsDeps
-  ? 'Beads dependency coverage is partial (one or more malformed entries were skipped); retained recorded links are shown and simulation reflects partial links only.'
+  ? (!cov.populationComplete
+    ? 'Tracker inventory is partial; downstream reach, clears, and unblocking counts remain Unknown.'
+    : 'Beads dependency coverage is partial (one or more malformed or conflicting entries were skipped); retained recorded links are shown and simulation reflects partial links only.')
   : 'The ' + esc(data.project.tracker) + ' adapter does not collect structured blocking links.';
 
 // Adjacency maps (O(V+E)) + precomputed clears/reach/queue from @syzygy/trajectory-core/graph.
@@ -111,7 +120,8 @@ for (const t of live) {
 }
 const pending = t => pendingMap.get(t.id) || [];
 const directKids = t => childrenMap.get(t.id) || [];
-const isBlockedItem = t => !isClosed(t) && (t.status === 'blocked' || pending(t).length > 0 || (t.unresolvedRequires || 0) > 0);
+const hasUnresolvedDep = t => !isClosed(t) && (t.unresolvedRequires || 0) > 0;
+const isBlockedItem = t => !isClosed(t) && (t.status === 'blocked' || pending(t).length > 0);
 const clearsOf = id => (data.graph && Object.hasOwn(data.graph.clears, id)) ? data.graph.clears[id] : 0;
 const reachOf = id => (data.graph && Object.hasOwn(data.graph.reach, id)) ? data.graph.reach[id] : 0;
 const queue = (data.graph && Array.isArray(data.graph.queueIds) ? data.graph.queueIds : []).map(get).filter(Boolean);
@@ -163,8 +173,8 @@ const countBy = fn => {
 };
 const facets = {
   labels: countBy(labelsOf),
-  assignees: countBy(t => assigneeOf(t) ? [assigneeOf(t)] : []),
-  unassigned: items.filter(t => !assigneeOf(t) && !hasWithheldAssignee(t)).length,
+  assignees: countBy(assigneesOf),
+  unassigned: items.filter(t => !assigneesOf(t).length && !hasWithheldAssignee(t)).length,
   withheldAssignee: items.filter(hasWithheldAssignee).length,
   unlabeled: items.filter(t => !labelsOf(t).length && !hasWithheldLabel(t)).length,
   withheldLabel: items.filter(hasWithheldLabel).length,
@@ -187,12 +197,12 @@ function matchesFacet(t, f) {
     if (f.label === '__none__' ? (ls.length || hasWithheldLabel(t)) : f.label === '__withheld__' ? !hasWithheldLabel(t) : !ls.includes(decodeFacetVal(f.label))) return false;
   }
   if (f.assignee && f.assignee !== 'all') {
-    const a = assigneeOf(t);
-    if (f.assignee === '__none__' ? (a || hasWithheldAssignee(t)) : f.assignee === '__withheld__' ? !hasWithheldAssignee(t) : a !== decodeFacetVal(f.assignee)) return false;
+    const as = assigneesOf(t);
+    if (f.assignee === '__none__' ? (as.length || hasWithheldAssignee(t)) : f.assignee === '__withheld__' ? !hasWithheldAssignee(t) : !as.includes(decodeFacetVal(f.assignee))) return false;
   }
   if (f.text) {
     const x = detailOf(t);
-    const hay = [t.id, t.kind, t.name, areas[t.area] || '', x.description || '', x.notes || '', x.acceptance_criteria || '', x.assignee || '', x.created_by || '', ...labelsOf(t)].join(' ').toLowerCase();
+    const hay = [t.id, t.kind, t.name, areas[t.area] || '', x.description || '', x.notes || '', x.acceptance_criteria || '', x.assignee || '', ...assigneesOf(t), x.created_by || '', ...labelsOf(t)].join(' ').toLowerCase();
     if (!hay.includes(f.text.toLowerCase())) return false;
   }
   return true;
@@ -399,10 +409,10 @@ function betsView() {
   const posture = '<div class="posture" role="region" aria-label="Current backlog posture">' +
     slot1 +
     (readinessUnknown
-      ? group('Open work (non-deferred)', openNonEpic, '', '<b>' + openNonEpic.length + '</b><span>Open items ↗</span><small>Dependency readiness not structured</small>')
+      ? group('Open work (non-deferred)', openItems, '', '<b>' + openItems.length + '</b><span>Open items ↗</span><small>Dependency readiness not structured</small>')
       : group('Ready to start · non-epic', readyWork, '', '<b>' + readyWork.length + '</b><span>Ready to start ↗</span><small>Marked ready by tracker</small>')) +
     '<button data-goto-queue="decisions"><b>' + waitingDecs.length + '</b><span>Decisions waiting →</span><small>Open decisions in Dependency lab</small></button>' +
-    '<button data-goto-queue="blocked"><b>' + otherBlocked.length + '</b><span>Blocked work →</span><small>' + (depsCollected ? (otherHiddenHolds.length + ' of ' + otherBlocked.length + ' blocked lack listed prereq') : partialBeadsDeps ? 'Beads dependency coverage partial' : 'Structured dependencies not collected') + '</small></button></div>';
+    '<button data-goto-queue="blocked"><b>' + otherBlocked.length + '</b><span>Blocked work →</span><small>' + (depsCollected ? (otherHiddenHolds.length + ' of ' + otherBlocked.length + ' blocked lack listed prereq') : partialBeadsDeps ? 'Dependency coverage partial' : 'Structured dependencies not collected') + '</small></button></div>';
 
   const activeEpics = live.filter(t => t.kind === 'epic' && isOpenWork(t)).map(e => {
     const kids = epicKidsMap.get(e.id) || [];
@@ -419,13 +429,18 @@ function betsView() {
 
   if (!data.bets.length) {
     if (openItems.length > 0) {
-      return hero('What should we invest in next?', 'Open work is recorded below, but no epics, blocking dependencies, or editorial overlay bets define candidate directions yet.') +
+      const hasOpenEpic = openItems.some(t => t.kind === 'epic');
+      const openLead = hasOpenEpic
+        ? 'Open epics are recorded below, but none have open child work items defining candidate directions yet.'
+        : 'Open work is recorded below, but no epics, blocking dependencies, or editorial overlay bets define candidate directions yet.';
+      return hero('What should we invest in next?', openLead) +
         partialBanner() + posture +
-        '<section class="panel pad" style="margin-top:20px"><div class="spread"><div><h3>Open work · ' + openItems.length + '</h3><p class="small">Direction is unknown until epics, dependencies, or an editorial overlay group these records.</p></div><button class="action" data-do="all">Browse all ' + items.length + ' records ↗</button></div><div style="margin-top:12px">' + records(openItems.slice(0, 12)) + '</div></section>' +
+        '<section class="panel pad" style="margin-top:20px"><div class="spread"><div><h3>Open work · ' + openItems.length + '</h3><p class="small">Direction is unknown until epics with open child work, dependencies, or an editorial overlay group these records.</p></div><button class="action" data-do="all">Browse all ' + items.length + ' records ↗</button></div><div style="margin-top:12px">' + records(openItems.slice(0, 12)) + '</div></section>' +
         epicsHtml;
     }
     if (live.length > 0) {
-      return hero('What should we invest in next?', 'Only deferred work remains in this capture; no active open work defines candidate directions.') +
+      const hasInferredDef = live.some(t => t.status === 'deferred' && t.statusInferred);
+      return hero('What should we invest in next?', 'Only deferred work remains in this capture' + (hasInferredDef ? ' (including label-inferred deferrals)' : '') + '; no active open work defines candidate directions.') +
         partialBanner() + posture +
         '<section class="panel pad" style="margin-top:20px"><div class="spread"><div><h3>Deferred items · ' + live.length + '</h3><p class="small">Excluded from open counts until resumed or reprioritized.</p></div><button class="action" data-do="all">Browse all ' + items.length + ' records ↗</button></div><div style="margin-top:12px">' + records(live.slice(0, 12)) + '</div></section>' +
         epicsHtml;
@@ -596,6 +611,7 @@ function qSubset() {
     if (qOpenOnly && !isOpenWork(t)) return false;
     if (qArea !== 'all' && String(t.area) !== String(qArea)) return false;
     if (qBlock === 'blocked' && !isBlockedItem(t)) return false;
+    if (qBlock === 'unresolved' && !hasUnresolvedDep(t)) return false;
     if (qBlock === 'unlinked' && !(t.status === 'blocked' && !pending(t).length && !(t.unresolvedRequires > 0))) return false;
     if (qBlock === 'linked' && !pending(t).length && !(t.unresolvedRequires > 0)) return false;
     if (qBlock === 'unlocks' && !reachOf(t.id)) return false;
@@ -654,10 +670,12 @@ function labBodyHtml() {
   );
   const afterHtml = g?.after
     ? esc(g.after)
-    : clearsN > 0
-      ? 'Directly unblocks ' + clearsN + ' dependent item' + (clearsN === 1 ? '' : 's') + (depsCollected ? '.' : ' (partial dependency coverage).')
+    : depsCollected && clearsN > 0
+      ? 'Directly unblocks ' + clearsN + ' dependent item' + (clearsN === 1 ? '' : 's') + '.'
       : direct.length > 0
-        ? 'Listed prerequisite for ' + direct.length + ' dependent item' + (direct.length === 1 ? '' : 's') + (depsCollected ? ' (additional prerequisites remain).' : ' (partial dependency coverage).')
+        ? depsCollected
+          ? 'Listed prerequisite for ' + direct.length + ' dependent item' + (direct.length === 1 ? '' : 's') + ' (additional prerequisites remain).'
+          : 'Retained links list this as a prerequisite for ' + direct.length + ' dependent item' + (direct.length === 1 ? '' : 's') + ' (dependency coverage is partial; direct unblocking count is Unknown).'
         : 'Inspect item details and confirm downstream impact.';
   const directSet = new Set(direct.map(x => x.id));
   const further = affected.filter(x => !directSet.has(x.id));
@@ -734,15 +752,16 @@ function labView() {
   const openOnlyCtrl = queueHasDeferred
     ? '<label class="qcheck"><input type="checkbox" id="qOpenOnly" ' + (qOpenOnly ? 'checked' : '') + '> Exclude deferred</label>'
     : '';
-  const filterStrip = '<div class="qfilters"><select id="qArea" aria-label="Filter queue by area"><option value="all">All areas</option>' + qAreas.map(i => '<option value="' + i + '" ' + (qArea === String(i) ? 'selected' : '') + '>' + esc(areas[i]) + '</option>').join('') + '</select><select id="qBlock" aria-label="Filter queue by constraint type"><option value="all">All constraints</option><option value="blocked" ' + (qBlock === 'blocked' ? 'selected' : '') + '>Blocked / waiting</option><option value="unlinked" ' + (qBlock === 'unlinked' ? 'selected' : '') + '>No listed prereq</option><option value="linked" ' + (qBlock === 'linked' ? 'selected' : '') + '>Has open prereq</option><option value="unlocks" ' + (qBlock === 'unlocks' ? 'selected' : '') + '>Unlocks downstream</option></select>' + openOnlyCtrl + '<input id="qSearch" type="search" aria-label="Filter queue" placeholder="Filter queue…" value="' + esc(qSearch) + '"><button class="action" id="qResetBtn" data-do="resetQueue" ' + (qFiltered ? '' : 'hidden') + '>Reset</button></div>';
+  const queueHasUnresolved = queue.some(hasUnresolvedDep);
+  const filterStrip = '<div class="qfilters"><select id="qArea" aria-label="Filter queue by area"><option value="all">All areas</option>' + qAreas.map(i => '<option value="' + i + '" ' + (qArea === String(i) ? 'selected' : '') + '>' + esc(areas[i]) + '</option>').join('') + '</select><select id="qBlock" aria-label="Filter queue by constraint type"><option value="all">All constraints</option><option value="blocked" ' + (qBlock === 'blocked' ? 'selected' : '') + '>Blocked / waiting</option><option value="unlinked" ' + (qBlock === 'unlinked' ? 'selected' : '') + '>No listed prereq</option><option value="linked" ' + (qBlock === 'linked' ? 'selected' : '') + '>Has open prereq</option>' + (queueHasUnresolved ? '<option value="unresolved" ' + (qBlock === 'unresolved' ? 'selected' : '') + '>Unresolved links</option>' : '') + '<option value="unlocks" ' + (qBlock === 'unlocks' ? 'selected' : '') + '>Unlocks downstream</option></select>' + openOnlyCtrl + '<input id="qSearch" type="search" aria-label="Filter queue" placeholder="Filter queue…" value="' + esc(qSearch) + '"><button class="action" id="qResetBtn" data-do="resetQueue" ' + (qFiltered ? '' : 'hidden') + '>Reset</button></div>';
   const depsNote = !depsCollected
     ? partialBeadsDeps
-      ? '<div class="holdNote" style="margin:0 0 18px"><strong>Partial Beads dependency coverage</strong> · ' + depsUnavailableNote() + '</div>'
+      ? '<div class="holdNote" style="margin:0 0 18px"><strong>Partial dependency coverage</strong> · ' + depsUnavailableNote() + '</div>'
       : '<div class="holdNote" style="margin:0 0 18px"><strong>Structured dependencies not collected</strong> · ' + depsUnavailableNote() + ' Only explicit blocked labels or decision items appear here.</div>'
     : '';
   return hero('What will unblock development?', 'Ranked by work losing its last listed prerequisite, then downstream reach and tracker priority. Counts exclude closed work.', controls) +
     partialBanner() + depsNote +
-    '<div class="queue"><section class="panel"><div class="spread qhead"><h3 id="qHeadTitle" role="status" aria-live="polite">' + esc(headText) + '</h3><select id="sort" aria-label="Rank by"><option value="impact">Impact first</option><option value="priority" ' + (sort === 'priority' ? 'selected' : '') + '>Priority first</option></select></div>' + filterStrip +
+    '<div class="queue"><section class="panel"><div class="spread qhead"><h3><span id="qHeadTitle" role="status" aria-live="polite">' + esc(headText) + '</span></h3><select id="sort" aria-label="Rank by"><option value="impact">Impact first</option><option value="priority" ' + (sort === 'priority' ? 'selected' : '') + '>Priority first</option></select></div>' + filterStrip +
     '<div id="queue-list">' + listHtml + '</div></section><section id="question" tabindex="-1" class="panel pad">' + detailHtml + '</section></div>';
 }
 
@@ -959,8 +978,9 @@ function openItem(t, tab = 'Overview', via = false) {
       : '';
     body = '<section>' + renderFeedbackBox(t, 'detail') + '</section><div class="divider"></div>' + displayField('Source notes', x.notes, 'No notes supplied by the tracker.', x.compacted) + '<h3>' + commentHdr + '</h3>' + partialCommentsNote + ((x.comments || []).map(c => '<div class="past"><small>' + clean(c.actor) + ' · ' + stampFmt(c.time) + '</small><p class="prose">' + clean(c.text) + '</p></div>').join('') || '<p class="hush">' + (x.compacted ? 'Non-withheld comments omitted in compact HTML; see snapshot.json.' : !cov.historyCollected ? historySkipNote('Comments') : 'No comments recorded at capture.') + '</p>');
   } else if (tab === 'Execution') {
-    const withheldActors = [x.created_by, x.assignee, ...(x.events || []).map(e => e.actor)].filter(v => v === null).length;
-    const actors = [...new Set([x.created_by, x.assignee, ...(x.events || []).map(e => e.actor)].filter(v => typeof v === 'string' && v.length > 0))];
+    const withheldAssigneeCnt = Array.isArray(x.assignees) ? x.assignees.filter(v => v === null).length : (x.assignee === null ? 1 : 0);
+    const withheldActors = (x.created_by === null ? 1 : 0) + withheldAssigneeCnt + (x.events || []).filter(e => e.actor === null).length;
+    const actors = [...new Set([x.created_by, ...assigneesOf(t), ...(x.events || []).map(e => e.actor)].filter(v => typeof v === 'string' && v.length > 0))];
     const countsArr = actors.map(p => [p, (x.events || []).filter(e => e.actor === p).length]).sort((a, b) => b[1] - a[1]);
     body = '<h3>Recorded actors</h3><p class="hush">' + (histKnown ? 'Event counts include administrative updates. A tracker identity does not establish model use or labor.' : 'Full event history is not retained in this view; actor counts reflect retained entries only.') + '</p>' + (countsArr.map(([p, cnt]) => '<div class="person"><span>' + esc(p) + '</span><small>' + (histKnown ? cnt + ' events' : 'Recorded actor') + '</small></div>').join('') || (withheldActors ? '<p class="withheld">Withheld by screening</p>' : '<p class="hush">Actors unknown</p>')) + (withheldActors && countsArr.length ? '<p class="small" style="margin-top:8px"><span class="withheld">' + withheldActors + ' actor field(s) withheld</span></p>' : '') + '<div class="divider"></div><h3>AI execution</h3><div class="usage">' + ['Model', 'Input / output', 'Cache read / write', 'Tool calls', 'Estimated cost', 'Logged effort'].map(k => '<div><small>' + k + '</small><strong>Unknown</strong></div>').join('') + '</div><p class="hush">No linked development runs or effort reports were included in this capture.</p>';
   } else {
@@ -998,7 +1018,9 @@ function sourcesModal() {
       ? cov.totalItems + ' work items (' + closed.length + ' closed, ' + live.length + ' unfinished).' + (cov.trackerReason ? ' Note: ' + esc(cov.trackerReason) : '')
       : cov.totalItems + ' work items shown (' + closed.length + ' closed, ' + live.length + ' unfinished); full population total is Unknown (' + esc(cov.trackerReason || 'partial collection') + ').');
   const gitSummary = gitReadable
-    ? cov.commitsMatchingItems + ' admitted commit(s) matched ' + cov.itemsWithCommits + ' work item(s) across ' + cov.totalCommitsScanned + ' scanned commit subject(s)' + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '.'
+    ? (trackerUnavailable
+      ? cov.totalCommitsScanned + ' commit subject(s) scanned (work-item matching unavailable without a tracker)' + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '.'
+      : cov.commitsMatchingItems + ' admitted commit(s) matched ' + cov.itemsWithCommits + ' work item(s) across ' + cov.totalCommitsScanned + ' scanned commit subject(s)' + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '.')
     : 'Git history: ' + esc(cov.gitStatus) + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '.';
   const histLine = !trackerUnavailable && !cov.historyCollected ? historySkipNote('Per-item history') + ' ' : '';
   show('Sources and limits', '<div class="proposal"><h3>Capture</h3><p>' + esc(data.project.name) + ' · tracker: ' + esc(data.project.tracker) + ' (' + esc(cov.trackerStatus) + ')' + (data.sha ? ' · HEAD ' + esc(data.sha.slice(0, 12)) : ' · no Git revision') + ' · captured ' + dateFmt(data.at) + ' ' + clockFmt(data.at) + ' UTC.</p>' +

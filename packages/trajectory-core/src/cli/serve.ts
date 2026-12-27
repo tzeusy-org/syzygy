@@ -11,11 +11,11 @@ import {
   renameSync,
   statSync,
   unlinkSync,
-  writeFileSync,
+  writeSync,
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { join } from 'node:path';
-import { isStrictIsoTimestamp, type FeedbackNote } from '../core/types.js';
+import { basename, join } from 'node:path';
+import { compareText, isStrictIsoTimestamp, type FeedbackNote } from '../core/types.js';
 import { assertOutsideAnyGitRepo } from './paths.js';
 import { createScreener, type Screener } from './screen.js';
 
@@ -47,11 +47,20 @@ export function isReservedTrajectoryFilename(name: string): boolean {
   );
 }
 
+const READ_CHUNK_BYTES = 64 * 1024;
+
+function codedError(message: string, code: string): NodeJS.ErrnoException {
+  const err = new Error(message) as NodeJS.ErrnoException;
+  err.code = code;
+  return err;
+}
+
 /**
- * Single-descriptor fail-closed bounded file read (R5-14):
+ * Single-descriptor fail-closed bounded file read (R5-14 / R2-F1):
  * opens with `O_RDONLY | O_NONBLOCK | O_NOFOLLOW` so symlinks fail immediately (`ELOOP`) and FIFOs never hang,
- * verifies `fstatSync(fd).isFile()` and `st.size <= maxBytes`, and reads at most `maxBytes + 1` bytes from the SAME `fd`.
- * Returns `null` ONLY on `ENOENT`; all other errors (non-regular file, symlink, oversize, IO) throw.
+ * verifies `fstatSync(fd).isFile()` and `st.size <= maxBytes`, and reads proportionally in <=64 KiB chunks up to
+ * `maxBytes + 1` bytes from the SAME `fd` (avoiding upfront 128 MiB allocations on small files).
+ * Returns `null` ONLY on `ENOENT`; all other errors (non-regular file, symlink, oversize, IO) throw with descriptive codes.
  */
 export function readRegularFileBounded(filePath: string, maxBytes: number): string | null {
   let fd: number | undefined;
@@ -68,22 +77,26 @@ export function readRegularFileBounded(filePath: string, maxBytes: number): stri
     }
     const st = fstatSync(fd);
     if (!st.isFile()) {
-      throw new Error(`Refusing to read non-regular file at ${filePath}`);
+      throw codedError(`Refusing to read non-regular file at ${filePath}`, 'E_NON_REGULAR_FILE');
     }
     if (st.size > maxBytes) {
-      throw new Error(`File exceeds maximum byte bound (${maxBytes} bytes): ${filePath}`);
+      throw codedError(`File exceeds maximum byte bound (${maxBytes} bytes): ${filePath}`, 'E_FILE_TOO_LARGE');
     }
-    const buf = Buffer.allocUnsafe(maxBytes + 1);
+    const chunks: Buffer[] = [];
     let total = 0;
-    while (total < buf.length) {
-      const n = readSync(fd, buf, total, buf.length - total, null);
+    const limit = maxBytes + 1;
+    while (total < limit) {
+      const toRead = Math.min(READ_CHUNK_BYTES, limit - total);
+      const chunk = Buffer.allocUnsafe(toRead);
+      const n = readSync(fd, chunk, 0, toRead, null);
       if (n === 0) break;
+      chunks.push(n === toRead ? chunk : chunk.subarray(0, n));
       total += n;
     }
     if (total > maxBytes) {
-      throw new Error(`File exceeds maximum byte bound (${maxBytes} bytes): ${filePath}`);
+      throw codedError(`File exceeds maximum byte bound (${maxBytes} bytes): ${filePath}`, 'E_FILE_TOO_LARGE');
     }
-    return buf.subarray(0, total).toString('utf8');
+    return total === 0 ? '' : Buffer.concat(chunks, total).toString('utf8');
   } finally {
     if (fd !== undefined) {
       try { closeSync(fd); } catch { /* ignore */ }
@@ -144,28 +157,42 @@ export function assertDirIdentity(dirPath: string, expected: DirIdentity): void 
 }
 
 /**
- * Create a new file exclusively (`wx`), write UTF-8 contents, and close the FD cleanly;
- * removes the partial file if writing fails (shared across writeFileAtomic, acquireDirLock, and publishFilesAtomically).
+ * Create a new file exclusively (`O_CREAT | O_EXCL | O_NOFOLLOW`), write all UTF-8 bytes, and propagate `closeSync`
+ * errors on the success path while cleaning up the staged file on any write/close failure (R2-03).
  */
-function writeExclusiveFile(filePath: string, contents: string, mode = 0o600): void {
-  let fd: number | undefined;
-  let created = false;
+export function writeExclusiveFile(
+  filePath: string,
+  contents: string,
+  mode = 0o600,
+  ops: {
+    openSync: typeof openSync;
+    writeSync: typeof writeSync;
+    closeSync: typeof closeSync;
+    unlinkSync: typeof unlinkSync;
+  } = { openSync, writeSync, closeSync, unlinkSync },
+): void {
+  const fd = ops.openSync(
+    filePath,
+    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0),
+    mode,
+  );
+  let closed = false;
+  let succeeded = false;
   try {
-    fd = openSync(filePath, 'wx', mode);
-    created = true;
-    writeFileSync(fd, contents, 'utf8');
-  } catch (err) {
-    if (fd !== undefined) {
-      try { closeSync(fd); } catch { /* ignore */ }
-      fd = undefined;
+    const data = Buffer.from(contents, 'utf8');
+    let offset = 0;
+    while (offset < data.length) {
+      offset += ops.writeSync(fd, data, offset, data.length - offset);
     }
-    if (created) {
-      try { unlinkSync(filePath); } catch { /* ignore */ }
-    }
-    throw err;
+    ops.closeSync(fd);
+    closed = true;
+    succeeded = true;
   } finally {
-    if (fd !== undefined) {
-      try { closeSync(fd); } catch { /* ignore */ }
+    if (!closed) {
+      try { ops.closeSync(fd); } catch { /* preserve primary write error */ }
+    }
+    if (!succeeded) {
+      try { ops.unlinkSync(filePath); } catch { /* best-effort cleanup; preserve primary error */ }
     }
   }
 }
@@ -195,47 +222,61 @@ function isProcessAlive(pid: number): boolean {
   }
 }
 
+/** Error surfaced when publication rollback cannot restore a backup or remove a newly created destination (R2-02 / R2-19). */
+export class PublicationRecoveryError extends Error {
+  readonly recoveryDetails: string[];
+  constructor(message: string, recoveryDetails: string[]) {
+    super(message);
+    this.name = 'PublicationRecoveryError';
+    this.recoveryDetails = recoveryDetails;
+  }
+}
+
+export interface PublicationGroup {
+  dirPath: string;
+  expectedIdentity: DirIdentity;
+  files: ReadonlyArray<{ name: string; content: string; mode?: number }>;
+}
+
 /**
- * Stage multiple files to exclusive temporary siblings inside `dirPath`, preflight every destination
- * (refusing non-regular files such as directories, symlinks, or FIFOs), snapshot existing targets via
- * same-directory hardlinks, verify `dirPath` inode identity and SEC-4 containment immediately before
- * publication, rename each staged file atomically, and roll back already-replaced targets if any
- * rename fails — preserving any backup whose rollback fails and surfacing recovery paths explicitly (R4-05 / R5-02 / R1-02).
+ * Coordinated multi-directory staged publication (R4-05 / R5-02 / R1-02 / R2-02 / R2-04):
+ * preflights every destination and stages all temporary files + hardlink backups across ALL groups before
+ * renaming any destination, then rolls back committed destinations across all groups on failure—tracking
+ * both failed backup restorations and failed removals of newly created destinations with concise basename-first
+ * diagnostics plus per-path recovery details.
  */
-export function publishFilesAtomically(
-  dirPath: string,
-  expectedIdentity: DirIdentity,
-  files: ReadonlyArray<{ name: string; content: string; mode?: number }>,
+export function publishBatchAcrossDirs(
+  groups: ReadonlyArray<PublicationGroup>,
   options?: { onBeforeRename?: (name: string) => void; onBeforeRollback?: (name: string) => void },
 ): void {
-  const seenNames = new Set<string>();
-  for (const f of files) {
-    if (!f.name || f.name.includes('/') || f.name.includes('\\') || f.name === '.' || f.name === '..') {
-      throw new Error(`Refusing unsafe publication filename: ${String(f.name)}`);
-    }
-    if (seenNames.has(f.name)) {
-      throw new Error(`Duplicate publication filename in batch: ${f.name}`);
-    }
-    seenNames.add(f.name);
-  }
-
-  assertDirIdentity(dirPath, expectedIdentity);
-  assertOutsideAnyGitRepo(dirPath);
-
-  // Preflight every destination before staging or mutating anything.
-  for (const f of files) {
-    const dest = join(dirPath, f.name);
-    try {
-      const st = lstatSync(dest);
-      if (!st.isFile()) {
-        throw new Error(`Refusing to overwrite non-regular file at ${dest}`);
+  for (const g of groups) {
+    const seenNames = new Set<string>();
+    for (const f of g.files) {
+      if (!f.name || f.name.includes('/') || f.name.includes('\\') || f.name === '.' || f.name === '..') {
+        throw new Error(`Refusing unsafe publication filename: ${String(f.name)}`);
       }
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+      if (seenNames.has(f.name)) {
+        throw new Error(`Duplicate publication filename in batch: ${f.name}`);
+      }
+      seenNames.add(f.name);
+    }
+    assertDirIdentity(g.dirPath, g.expectedIdentity);
+    assertOutsideAnyGitRepo(g.dirPath);
+    for (const f of g.files) {
+      const dest = join(g.dirPath, f.name);
+      try {
+        const st = lstatSync(dest);
+        if (!st.isFile()) {
+          throw new Error(`Refusing to overwrite non-regular file at ${dest}`);
+        }
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+      }
     }
   }
 
   const staged: Array<{
+    dirPath: string;
     name: string;
     tmp: string;
     dest: string;
@@ -245,14 +286,16 @@ export function publishFilesAtomically(
     preserveBak: boolean;
   }> = [];
   try {
-    for (const f of files) {
-      const dest = join(dirPath, f.name);
-      const tmp = `${dest}.tmp.${process.pid}.${randomBytes(8).toString('hex')}`;
-      writeExclusiveFile(tmp, f.content, f.mode ?? 0o600);
-      staged.push({ name: f.name, tmp, dest, bak: '', existed: false, committed: false, preserveBak: false });
+    for (const g of groups) {
+      for (const f of g.files) {
+        const dest = join(g.dirPath, f.name);
+        const tmp = `${dest}.tmp.${process.pid}.${randomBytes(8).toString('hex')}`;
+        writeExclusiveFile(tmp, f.content, f.mode ?? 0o600);
+        staged.push({ dirPath: g.dirPath, name: f.name, tmp, dest, bak: '', existed: false, committed: false, preserveBak: false });
+      }
     }
 
-    // Snapshot existing regular destination targets before any rename begins.
+    // Snapshot existing regular destination targets before any rename begins in any group.
     for (const entry of staged) {
       try {
         const st = lstatSync(entry.dest);
@@ -272,8 +315,10 @@ export function publishFilesAtomically(
       }
     }
 
-    assertDirIdentity(dirPath, expectedIdentity);
-    assertOutsideAnyGitRepo(dirPath);
+    for (const g of groups) {
+      assertDirIdentity(g.dirPath, g.expectedIdentity);
+      assertOutsideAnyGitRepo(g.dirPath);
+    }
 
     for (const entry of staged) {
       options?.onBeforeRename?.(entry.name);
@@ -282,8 +327,9 @@ export function publishFilesAtomically(
       entry.committed = true;
     }
   } catch (err) {
-    // Roll back any destinations already replaced in this batch; preserve backups if restoration itself fails (R1-02).
+    // Roll back committed destinations across all groups; track BOTH failed backup restores and unremoved new files (R2-02).
     const failedBackups: string[] = [];
+    const leftoverNewFiles: string[] = [];
     for (let i = staged.length - 1; i >= 0; i--) {
       const entry = staged[i]!;
       if (!entry.committed) continue;
@@ -299,13 +345,29 @@ export function publishFilesAtomically(
         if (entry.bak) {
           entry.preserveBak = true;
           failedBackups.push(entry.bak);
+        } else if (!entry.existed) {
+          leftoverNewFiles.push(entry.dest);
         }
       }
     }
-    if (failedBackups.length > 0) {
+    if (failedBackups.length > 0 || leftoverNewFiles.length > 0) {
+      const dirs = [...new Set(groups.map((g) => g.dirPath))];
+      const parts: string[] = [];
+      if (failedBackups.length > 0) {
+        parts.push(`preserved recovery backup(s): ${failedBackups.map((p) => basename(p)).join(', ')}`);
+      }
+      if (leftoverNewFiles.length > 0) {
+        parts.push(`remaining new file(s): ${leftoverNewFiles.map((p) => basename(p)).join(', ')}`);
+      }
       const baseMsg = err instanceof Error ? err.message : String(err);
-      throw new Error(
-        `Publication failed (${baseMsg}) and rollback failed; preserved recovery backup(s): ${failedBackups.join(', ')}`,
+      const recoveryDetails = [
+        ...failedBackups.map((p) => `recovery backup preserved: ${p}`),
+        ...leftoverNewFiles.map((p) => `recovery manual cleanup needed (new file left behind): ${p}`),
+      ];
+      // Put dir + filenames BEFORE the raw rename cause so single-line diagnostics stay actionable under 300 chars (R2-19 / R2-F4).
+      throw new PublicationRecoveryError(
+        `Rollback incomplete in ${dirs.join(', ')}: ${parts.join('; ')} (cause: ${baseMsg})`,
+        recoveryDetails,
       );
     }
     throw err;
@@ -321,16 +383,66 @@ export function publishFilesAtomically(
   }
 }
 
+export function publishFilesAtomically(
+  dirPath: string,
+  expectedIdentity: DirIdentity,
+  files: ReadonlyArray<{ name: string; content: string; mode?: number }>,
+  options?: { onBeforeRename?: (name: string) => void; onBeforeRollback?: (name: string) => void },
+): void {
+  publishBatchAcrossDirs([{ dirPath, expectedIdentity, files }], options);
+}
+
+/** Acquire shared Trajectory publication locks across one or more directories in canonical path order (deadlock-free, R2-04). */
+export function acquireDirLocks(dirPaths: readonly string[]): {
+  identities: Map<string, DirIdentity>;
+  release: (skipDir?: string) => void;
+  releaseOne: (dirPath: string) => void;
+} {
+  const uniqueSorted = [...new Set(dirPaths)].sort(compareText);
+  const identities = new Map<string, DirIdentity>();
+  const releasers = new Map<string, () => void>();
+  try {
+    for (const dirPath of uniqueSorted) {
+      mkdirSync(dirPath, { recursive: true, mode: 0o700 });
+      const id = captureDirIdentity(dirPath);
+      const rel = acquireDirLock(join(dirPath, TRAJECTORY_LOCK_FILENAME));
+      try {
+        assertDirIdentity(dirPath, id);
+      } catch (err) {
+        rel();
+        throw err;
+      }
+      identities.set(dirPath, id);
+      releasers.set(dirPath, rel);
+    }
+  } catch (err) {
+    for (const dirPath of [...releasers.keys()].reverse()) {
+      try { releasers.get(dirPath)?.(); } catch { /* ignore */ }
+    }
+    throw err;
+  }
+  const releaseOne = (dirPath: string): void => {
+    const rel = releasers.get(dirPath);
+    if (!rel) return;
+    releasers.delete(dirPath);
+    rel();
+  };
+  const release = (skipDir?: string): void => {
+    for (const dirPath of [...releasers.keys()].reverse()) {
+      if (skipDir !== undefined && dirPath === skipDir) continue;
+      releaseOne(dirPath);
+    }
+  };
+  return { identities, release, releaseOne };
+}
+
 /** Acquire the shared per-directory Trajectory publication lock for the duration of `fn` (R5-03). */
 export function withDirLock<T>(dirPath: string, fn: (dirIdentity: DirIdentity) => T): T {
-  mkdirSync(dirPath, { recursive: true, mode: 0o700 });
-  const dirIdentity = captureDirIdentity(dirPath);
-  const release = acquireDirLock(join(dirPath, TRAJECTORY_LOCK_FILENAME));
+  const locks = acquireDirLocks([dirPath]);
   try {
-    assertDirIdentity(dirPath, dirIdentity);
-    return fn(dirIdentity);
+    return fn(locks.identities.get(dirPath)!);
   } finally {
-    release();
+    locks.release();
   }
 }
 
@@ -375,7 +487,7 @@ export function acquireDirLock(lockPath: string): () => void {
       const ownerPid = Number(m[1]);
       if (ownerPid === process.pid || isProcessAlive(ownerPid)) {
         throw new Error(
-          `Another Trajectory process (PID ${ownerPid}) holds ${lockPath}. Stop it, use another output path, or remove ${lockPath} if that PID is unrelated.`,
+          `Another Trajectory process (PID ${ownerPid}) holds ${lockPath}. Stop it, use another output path, or remove it if that PID is unrelated.`,
         );
       }
 

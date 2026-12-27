@@ -303,7 +303,14 @@ export async function collectGit(
   repoPath: string,
   itemIds: ReadonlySet<string>,
   screener: Screener,
-  options?: { maxCommits?: number; matchHashNumbers?: boolean; captureRecentCount?: number; head?: GitHeadInfo },
+  options?: {
+    maxCommits?: number;
+    matchHashNumbers?: boolean;
+    captureRecentCount?: number;
+    head?: GitHeadInfo;
+    /** Optional test hook overriding the shallow-repository probe. */
+    shallowProbe?: () => Promise<string>;
+  },
 ): Promise<GitCollectionResult> {
   const maxCommits = options?.maxCommits ?? 10_000;
   const captureRecentCount = options?.captureRecentCount ?? 0;
@@ -331,11 +338,17 @@ export async function collectGit(
   const matchHashNumbers = options?.matchHashNumbers === true;
   let withheldCommitSubjects = 0;
 
-  let isShallow = false;
+  let shallowState: 'yes' | 'no' | 'unknown' = 'no';
   try {
-    isShallow = (await runGit(repoPath, ['rev-parse', '--is-shallow-repository'])).trim() === 'true';
+    const out = (options?.shallowProbe
+      ? await options.shallowProbe()
+      : await runGit(repoPath, ['rev-parse', '--is-shallow-repository'])
+    ).trim();
+    if (out === 'true') shallowState = 'yes';
+    else if (out === 'false') shallowState = 'no';
+    else shallowState = 'unknown';
   } catch {
-    isShallow = false;
+    shallowState = 'unknown';
   }
 
   let rawLog = '';
@@ -413,7 +426,8 @@ export async function collectGit(
   }
 
   const reasons: string[] = [];
-  if (isShallow) reasons.push('Git repository is a shallow clone; older commit history is unavailable.');
+  if (shallowState === 'yes') reasons.push('Git repository is a shallow clone; older commit history is unavailable.');
+  else if (shallowState === 'unknown') reasons.push('Unable to determine whether Git repository is a shallow clone; older commit history completeness is unknown.');
   if (truncated) reasons.push(`Commit scan capped at ${maxCommits} commits (--max-commits).`);
   if (withheldCommitSubjects > 0) {
     reasons.push(`${withheldCommitSubjects} matching commit subject(s) withheld by SEC-5 screening.`);
@@ -422,7 +436,7 @@ export async function collectGit(
   return {
     sha: head.sha,
     repoUrl: head.repoUrl,
-    gitStatus: isShallow || truncated || withheldCommitSubjects > 0 ? 'partial' : 'read',
+    gitStatus: shallowState !== 'no' || truncated || withheldCommitSubjects > 0 ? 'partial' : 'read',
     ...(reasons.length > 0 ? { gitReason: reasons.join(' ') } : {}),
     totalCommitsScanned: lines.length,
     withheldCommitSubjects,
