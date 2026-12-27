@@ -1376,6 +1376,55 @@ try {
       edgeErrors.push(`High unknown-dependent fan-out rendering wrong: ${fanDetail.slice(0, 250)}`);
     }
 
+    // 8) Auto-derived epic Next bets explanation consistency across complete, partial, and unsupported dependency coverage (Codex R5-02):
+    const makeEpicCovSnap = (mode) => ({
+      schema: 'trajectory-snapshot/v1',
+      project: { id: '8'.repeat(64), name: `epic-cov-${mode}`, tracker: mode === 'unsupported' ? 'github' : 'beads' },
+      sha: 'a'.repeat(40),
+      at: '2026-12-20T00:00:00.000Z',
+      areas: ['Core'],
+      areaSource: 'auto-derived',
+      items: [
+        { id: 'ec-1', uri: 'u:ec1', name: 'Active Epic', kind: 'epic', status: 'open', priority: 1, created: '2026-12-01T00:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+        { id: 'ec-2', uri: 'u:ec2', name: 'Open Child', kind: 'task', status: 'open', priority: 2, created: '2026-12-02T00:00:00.000Z', ready: true, parent: 'ec-1', requires: [], area: 0, refs: [] },
+      ],
+      details: {
+        'ec-1': { labels: [], comments: [], events: [] },
+        'ec-2': { labels: [], comments: [], events: [] },
+      },
+      gitrefs: {},
+      coverage: {
+        trackerStatus: mode === 'partial' ? 'partial' : 'read',
+        populationComplete: true,
+        dependenciesCollected: mode === 'complete',
+        ...(mode === 'partial' ? { trackerReason: '1 item(s) had conditional-blocks/waits-for dependency links not modeled as unconditional blocks.' } : {}),
+        gitStatus: 'read',
+        totalCommitsScanned: 1,
+        commitsMatchingItems: 0,
+        itemsWithCommits: 0,
+        totalItems: 2,
+        withheldFields: 0,
+        withheldTitles: 0,
+        unresolvedRequiresCount: 0,
+        historyCollected: true,
+      },
+    });
+    for (const [mode, expWhy, expMeta] of [
+      ['complete', '(1 open, 0 blocked).', '0 blocked'],
+      ['partial', '(1 open, 0 blocked on recorded links). Dependency coverage is partial.', '0 blocked (partial)'],
+      ['unsupported', '(1 open, 0 tracker-marked blocked). Structured blocking dependencies were not collected.', '0 marked blocked'],
+    ]) {
+      const f9 = join(tmp, `edge-epic-cov-${mode}.html`);
+      writeFileSync(f9, renderTrajectoryHtml(makeEpicCovSnap(mode), { enableFeedback: false }));
+      await p.goto(`file://${f9}#bets`, { waitUntil: 'domcontentloaded' });
+      await p.waitForSelector('.options [data-bet="0"] .explain');
+      const explain = await p.locator('.options [data-bet="0"] .explain').textContent();
+      const meta = await p.locator('.options [data-bet="0"] .betMeta').textContent();
+      if (!explain?.includes(expWhy) || !meta?.includes(expMeta)) {
+        edgeErrors.push(`Epic ${mode} dep-coverage mismatch: explain=${explain}, meta=${meta}`);
+      }
+    }
+
     await p.close();
     results.push({ name: 'synthetic-edge-ui-contracts', errors: edgeErrors });
   }

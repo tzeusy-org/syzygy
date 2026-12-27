@@ -123,9 +123,21 @@ export function resolveBetsWithIndex(
       const risk = riskKids.slice(0, 3).map((k) => k.id);
       const focusItem = blockedKids[0] ?? unresolvedKids[0] ?? activeKids[0] ?? openKids[0] ?? epic;
       const epicTitle = safeItemTitle(epic);
+      const blockedClause =
+        depState === 'complete'
+          ? `${blockedKids.length} blocked`
+          : depState === 'partial'
+            ? `${blockedKids.length} blocked on recorded links`
+            : `${blockedKids.length} tracker-marked blocked`;
+      const depSuffix =
+        depState === 'partial'
+          ? ' Dependency coverage is partial.'
+          : depState === 'unsupported'
+            ? ' Structured blocking dependencies were not collected.'
+            : '';
       return {
         title: epicTitle,
-        why: `Auto-grouped from active epic ${epic.id} (${openKids.length} open, ${blockedKids.length} blocked${unresolvedKids.length ? `, ${unresolvedKids.length} with unresolved prerequisites` : ''}${unknownKids.length ? `, ${unknownKids.length} unknown status` : ''}).`,
+        why: `Auto-grouped from active epic ${epic.id} (${openKids.length} open, ${blockedClause}${unresolvedKids.length ? `, ${unresolvedKids.length} with unresolved prerequisites` : ''}${unknownKids.length ? `, ${unknownKids.length} unknown status` : ''}).${depSuffix}`,
         goal: epicTitle,
         epic: epic.id,
         area: epic.area,
@@ -227,17 +239,48 @@ export function resolveBetsWithIndex(
   });
 }
 
+function isDependencyIndexLike(value: unknown): value is DependencyIndex {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'byId' in value &&
+    (value as { byId?: unknown }).byId instanceof Map &&
+    'pendingById' in value &&
+    (value as { pendingById?: unknown }).pendingById instanceof Map &&
+    'queue' in value &&
+    Array.isArray((value as { queue?: unknown }).queue)
+  );
+}
+
 /**
- * Resolve Next Bets proposals from current `items` using a freshly built `DependencyIndex` (Codex R4-04):
+ * Resolve Next Bets proposals from current `items` using a freshly built `DependencyIndex` (Codex R4-04 / R5-01):
  * - Uses valid editorial bets from the overlay when present (defensively filtering unknown/malformed fields
  *   and precomputing reconciled counts in core, preserving intentional editorial order).
  * - Otherwise auto-derives up to 3 deterministic candidate proposals from non-deferred active epics or top-leverage
  *   blockers, using unified `isOpenWork`, `isBlocked`, and explicit `DependencyCoverageState`.
+ * - Retains a deprecated 4-argument compatibility overload that ignores any supplied `DependencyIndex` and still
+ *   builds a fresh index from `items` so legacy JavaScript callers never silently drop overlays or options.
  */
+/** @deprecated Pass `(items, overlay?, options?)`; any supplied `DependencyIndex` is ignored and rebuilt fresh from `items`. */
+export function resolveBets(
+  items: WorkItem[],
+  ignoredIndex: DependencyIndex,
+  overlay?: EditorialOverlay,
+  options?: { depCoverage?: DependencyCoverageState },
+): BetProposal[];
 export function resolveBets(
   items: WorkItem[],
   overlay?: EditorialOverlay,
   options?: { depCoverage?: DependencyCoverageState },
+): BetProposal[];
+export function resolveBets(
+  items: WorkItem[],
+  overlayOrIndex?: EditorialOverlay | DependencyIndex,
+  optionsOrOverlay?: { depCoverage?: DependencyCoverageState } | EditorialOverlay,
+  legacyOptions?: { depCoverage?: DependencyCoverageState },
 ): BetProposal[] {
+  const isLegacy = isDependencyIndexLike(overlayOrIndex);
+  const overlay = isLegacy ? (optionsOrOverlay as EditorialOverlay | undefined) : (overlayOrIndex as EditorialOverlay | undefined);
+  const options = isLegacy ? legacyOptions : (optionsOrOverlay as { depCoverage?: DependencyCoverageState } | undefined);
   return resolveBetsWithIndex(items, buildDependencyIndex(items), overlay, options);
 }

@@ -184,8 +184,7 @@ export function inspectPublicationState(
       }
     }
   } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === 'E_NON_REGULAR_FILE' || code === 'E_FILE_TOO_LARGE') {
+    if (classifyRegularFileReadError(err) === 'invalid-file') {
       kind = 'corrupt';
     } else {
       kind = 'io-error';
@@ -325,6 +324,18 @@ function codedError(message: string, code: string): NodeJS.ErrnoException {
   const err = new Error(message) as NodeJS.ErrnoException;
   err.code = code;
   return err;
+}
+
+export type RegularFileReadErrorKind = 'invalid-file' | 'io-error';
+
+/**
+ * Classify errors thrown by `readRegularFileBounded` (Codex S5-01):
+ * - `'invalid-file'`: definitive structural/bounds rejection (`E_NON_REGULAR_FILE`, `E_FILE_TOO_LARGE`)
+ * - `'io-error'`: indeterminate filesystem or permission failure (`EIO`, `EACCES`, `EPERM`, `ENOTDIR`, etc.)
+ */
+export function classifyRegularFileReadError(err: unknown): RegularFileReadErrorKind {
+  const code = (err as NodeJS.ErrnoException | null | undefined)?.code;
+  return code === 'E_NON_REGULAR_FILE' || code === 'E_FILE_TOO_LARGE' ? 'invalid-file' : 'io-error';
 }
 
 /**

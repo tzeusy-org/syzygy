@@ -945,9 +945,35 @@ describe('@syzygy/trajectory-core pure core', () => {
       { id: 'dm-a', uri: 'u:dma', name: 'Task A', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
       { id: 'dm-b', uri: 'u:dmb', name: 'Task B', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00Z', ready: false, requires: ['dm-a'], area: 0, refs: [] },
     ];
+    const staleIdx = buildDependencyIndex(depMutItems);
     expect(resolveBets(depMutItems)[0]?.next).toEqual(['dm-b']);
+    // Codex R5-01: Deprecated 4-arg JS calling convention `(items, index, overlay, options)` discards the supplied index,
+    // forwards editorial overlay + options, and reflects post-index mutations cleanly.
+    const editorialTrack: Parameters<typeof resolveBets>[1] = {
+      bets: [{ focus: 'dm-a', title: 'Editorial', why: 'Authored reason', goal: 'Authored goal', was: [], next: ['dm-b'], risk: [], test: 't', cost: 'c' }],
+    };
+    const legacyEditorial = resolveBets(depMutItems, staleIdx, editorialTrack, { depCoverage: 'partial' });
+    expect(legacyEditorial).toHaveLength(1);
+    expect(legacyEditorial[0]?.origin).toBe('editorial');
+    expect(legacyEditorial[0]?.title).toBe('Editorial');
+    const legacyPartialAuto = resolveBets(depMutItems, staleIdx, undefined, { depCoverage: 'partial' });
+    expect(legacyPartialAuto[0]?.why).toMatch(/dependency coverage is partial/i);
     depMutItems[1]!.requires = [];
     expect(resolveBets(depMutItems)).toEqual([]);
+    expect(resolveBets(depMutItems, staleIdx)).toEqual([]);
+    expect(resolveBets(depMutItems, staleIdx, editorialTrack)[0]?.counts?.blocked).toBe(0);
+
+    // Codex R5-02: Auto-derived epic explanations qualify blocked counts on partial and unsupported dependency coverage (VIS-2).
+    const epicDepItems: WorkItem[] = [
+      { id: 'ep-cov', uri: 'u:epcov', name: 'Coverage Epic', kind: 'epic', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'ep-ch1', uri: 'u:epch1', name: 'Open Child', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00Z', ready: true, parent: 'ep-cov', requires: [], area: 0, refs: [] },
+    ];
+    const completeEpicBet = resolveBets(epicDepItems, undefined, { depCoverage: 'complete' })[0]!;
+    expect(completeEpicBet.why).toBe('Auto-grouped from active epic ep-cov (1 open, 0 blocked).');
+    const partialEpicBet = resolveBets(epicDepItems, undefined, { depCoverage: 'partial' })[0]!;
+    expect(partialEpicBet.why).toBe('Auto-grouped from active epic ep-cov (1 open, 0 blocked on recorded links). Dependency coverage is partial.');
+    const unsupEpicBet = resolveBets(epicDepItems, undefined, { depCoverage: 'unsupported' })[0]!;
+    expect(unsupEpicBet.why).toBe('Auto-grouped from active epic ep-cov (1 open, 0 tracker-marked blocked). Structured blocking dependencies were not collected.');
   });
 
   it('exports faithful site-contract v1 across complete, partial, withheld, unreadable, and git-only coverage', () => {

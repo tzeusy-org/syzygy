@@ -41,7 +41,8 @@ export interface BenchmarkRow {
   withheldFields: number;
   withheldTitles: number;
   validationIssues: number;
-  reachCheckOk: boolean;
+  /** `true`/`false` when a chain reach assertion ran; `null` when inapplicable (Codex R5-04). */
+  reachCheckOk: boolean | null;
   collectionOk: boolean;
   siteEntities: number;
   siteLinks: number;
@@ -245,7 +246,17 @@ export function buildSyntheticSnapshot(count: number, options?: { liveChain?: bo
   };
 }
 
-function measureSnapshot(
+export function benchmarkRowPassed(row: BenchmarkRow): boolean {
+  return (
+    row.collectionOk &&
+    row.validationIssues === 0 &&
+    row.reachCheckOk !== false &&
+    row.offlineAssetClean &&
+    row.noScriptBreakout
+  );
+}
+
+export function measureSnapshot(
   rawLabel: string,
   kind: 'synthetic' | 'real-repo',
   snapshot: TrajectorySnapshot,
@@ -271,7 +282,7 @@ function measureSnapshot(
   const index = buildDependencyIndex(snapshot.items);
   const graphMs = performance.now() - tGraph0;
 
-  let reachCheckOk = true;
+  let reachCheckOk: boolean | null = null;
   if (expectedChainLength && expectedChainLength > 0) {
     const first = `chain-${String(0).padStart(5, '0')}`;
     const mid = `chain-${String(Math.floor(expectedChainLength / 2)).padStart(5, '0')}`;
@@ -398,14 +409,14 @@ export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: strin
     '# Trajectory Core CLI — Benchmark Report',
     '',
     `[Observed] Generated at \`${generatedAt}\` on Node \`${process.version}\`. Read-only collection (` +
-      'metadata mode without per-item `bd history` loops unless requested). `OS MaxRSS` is true process high-water mark (`process.resourceUsage().maxRSS`, cumulative across rows in one process); `Cycles` counts DFS back-edges (`Unknown` when structured dependencies are unsupported; `N (partial)` on partial dependency coverage); `Blocked` distinguishes `N marked` (tracker/label-marked only when structured dependencies are unsupported) and `partial` from comprehensive blocking counts; `Stage Total` sums collect + areas + graph + validate + siteExport + render (each export/render stage builds a fresh DependencyIndex from its input); sizes are KiB (`bytes / 1024`); `Checks` requires collection success, 0 validation issues, exact chain reach assertions, 0 external static asset URLs, and 2 `</script>` tags.',
+      'metadata mode without per-item `bd history` loops unless requested). `OS MaxRSS` is true process high-water mark (`process.resourceUsage().maxRSS`, cumulative across rows in one process); `Cycles` counts DFS back-edges (`Unknown` when structured dependencies are unsupported; `N (partial)` on partial dependency coverage); `Blocked` distinguishes `N marked` (tracker/label-marked only when structured dependencies are unsupported) and `partial` from comprehensive blocking counts; `Stage Total` sums collect + areas + graph + validate + siteExport + render (each export/render stage builds a fresh DependencyIndex from its input); sizes are KiB (`bytes / 1024`); `Checks` requires collection success, 0 validation issues, exact chain reach assertions on chain fixtures (inapplicable elsewhere), 0 external static asset URLs, and 2 `</script>` tags.',
     '',
     '| Subject | Kind | Tracker (complete) | Rev / Digest | Items | Live | Blocked (unlinked) | Cycles | Commits (matched / items / withheld) | Withheld (fields+titles) | Collect ms | Graph ms | Render ms | Stage Total ms | HTML KiB | Gzip KiB | Cur/Max RSS MiB | Checks |',
     '|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|',
   ];
   const fmtOrUnknown = (n: number | null): string => (n === null ? 'Unknown' : String(n));
   for (const r of rows) {
-    const ok = r.collectionOk && r.validationIssues === 0 && r.reachCheckOk && r.offlineAssetClean && r.noScriptBreakout;
+    const ok = benchmarkRowPassed(r);
     const blockedCell =
       r.blockedItems === null
         ? 'Unknown'

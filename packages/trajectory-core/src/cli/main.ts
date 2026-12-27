@@ -14,7 +14,7 @@ import {
   type TrajectorySnapshot,
 } from '../core/types.js';
 import { validateSnapshot } from '../core/validate.js';
-import { benchmarkRepo, benchmarkSynthetic, formatBenchmarkMarkdown, type BenchmarkRow } from './benchmark.js';
+import { benchmarkRepo, benchmarkRowPassed, benchmarkSynthetic, formatBenchmarkMarkdown, type BenchmarkRow } from './benchmark.js';
 import { buildSnapshot, type BuildSnapshotOptions, type TrackerMode } from './build.js';
 import { inspectGitHead } from './collect-git.js';
 import { matchesSnapshotDigest } from './digest.js';
@@ -31,6 +31,7 @@ import { createScreener, sanitizeDiagnostic, screenImportedSnapshot } from './sc
 import {
   acquireDirLocks,
   assertDirIdentity,
+  classifyRegularFileReadError,
   generateSessionToken,
   inspectPublicationState,
   isAllowedBindHost,
@@ -217,11 +218,7 @@ function loadCommittedSnapshot(
   try {
     raw = readFile(snapPath, MAX_SNAPSHOT_BYTES);
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code === 'E_NON_REGULAR_FILE' || code === 'E_FILE_TOO_LARGE') {
-      return { status: 'invalid', error };
-    }
-    return { status: 'io-error', error };
+    return { status: classifyRegularFileReadError(error) === 'invalid-file' ? 'invalid' : 'io-error', error };
   }
   if (raw === null) return { status: 'missing' };
   try {
@@ -244,11 +241,11 @@ export function loadCompatiblePriorSnapshot(
   const pubState = inspectPublicationState(outDir, readFile);
   if (pubState.kind === 'io-error') {
     throw new Error(
-      `Cannot read ${TRAJECTORY_PUBLICATION_MARKER} in ${outDir} (${sanitizeDiagnostic(pubState.ioError)}); retry or pass --no-since to ignore prior comparison.`,
+      `Cannot read ${TRAJECTORY_PUBLICATION_MARKER} in ${outDir} (${sanitizeDiagnostic(pubState.ioError)}); check file permissions and disk health, then retry, or use a different --out directory.`,
     );
   }
   if (pubState.kind === 'corrupt') {
-    process.stderr.write(`warning: ignoring automatic prior baseline in ${outDir} (publication completion marker is unreadable or invalid)\n`);
+    process.stderr.write(`warning: ignoring automatic prior baseline in ${outDir} (publication completion marker is corrupt)\n`);
     return undefined;
   }
   if (pubState.kind === 'publishing') {
@@ -262,7 +259,7 @@ export function loadCompatiblePriorSnapshot(
     if (admitted.status === 'missing') continue;
     if (admitted.status === 'io-error') {
       throw new Error(
-        `Cannot read prior ${filename} in ${outDir} (${sanitizeDiagnostic(admitted.error)}); retry or pass --no-since to ignore prior comparison.`,
+        `Cannot read prior ${filename} in ${outDir} (${sanitizeDiagnostic(admitted.error)}); check file permissions and disk health, then retry, or use a different --out directory.`,
       );
     }
     if (admitted.status === 'uncommitted') {
@@ -303,11 +300,9 @@ export function inspectBaselineFile(
   try {
     raw = readFile(basePath, MAX_SNAPSHOT_BYTES);
   } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === 'E_NON_REGULAR_FILE' || code === 'E_FILE_TOO_LARGE') {
-      return { exists: true, readable: false };
-    }
-    return { exists: true, readable: false, ioError: true };
+    return classifyRegularFileReadError(err) === 'invalid-file'
+      ? { exists: true, readable: false }
+      : { exists: true, readable: false, ioError: true };
   }
   if (raw === null) return { exists: false, readable: false };
   const expected = pubState.resolveExpectedFile('baseline-snapshot.json');
@@ -842,9 +837,7 @@ async function runCliInner(argv: string[]): Promise<number> {
     } else {
       process.stdout.write(report);
     }
-    const failed = rows.filter(
-      (r) => !r.collectionOk || r.validationIssues > 0 || !r.reachCheckOk || !r.offlineAssetClean || !r.noScriptBreakout,
-    );
+    const failed = rows.filter((r) => !benchmarkRowPassed(r));
     return failed.length > 0 ? 1 : 0;
   }
 

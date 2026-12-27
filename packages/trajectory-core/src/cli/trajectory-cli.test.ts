@@ -6,7 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { TRAJECTORY_CLIENT_JS } from '../core/client-source.js';
 import { toSiteContract } from '../core/site-contract.js';
-import { benchmarkRepo, benchmarkSynthetic, buildSyntheticSnapshot, formatBenchmarkMarkdown } from './benchmark.js';
+import {
+  benchmarkRepo,
+  benchmarkRowPassed,
+  benchmarkSynthetic,
+  buildSyntheticSnapshot,
+  formatBenchmarkMarkdown,
+  measureSnapshot,
+} from './benchmark.js';
 import { buildSafeBeadsEnv, collectHistoryOrderedBatches, normalizeBeadsIssues } from './collect-beads.js';
 import { collectGit, inspectGitHead, matchSubjectItemIds } from './collect-git.js';
 import { collectGitHub, normalizeGitHubItems, parseGitHubSlug } from './collect-github.js';
@@ -26,6 +33,7 @@ import { createScreener, sanitizeDiagnostic, screenImportedSnapshot, screenOverl
 import {
   acquireDirLock,
   captureDirIdentity,
+  classifyRegularFileReadError,
   inspectPublicationState,
   isAllowedBindHost,
   PublicationRecoveryError,
@@ -1879,11 +1887,32 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(inspectPublicationState(eioInterruptDir).marker?.committedBaselineSha).toBe(sha256Utf8(rawV1));
       expect(loadCompatiblePriorSnapshot(eioInterruptDir, 'auto')?.previous).toBe(pubSnapV0.at);
 
-      // Codex R4-01: Transient EIO during automatic prior selection throws (never silently drops comparison window), then clean retry admits prior!
-      expect(() => loadCompatiblePriorSnapshot(eioBaseDir, 'auto', makeEioReader(TRAJECTORY_PUBLICATION_MARKER))).toThrow(/--no-since/i);
-      expect(() => loadCompatiblePriorSnapshot(eioBaseDir, 'auto', makeEioReader('snapshot.json'))).toThrow(/--no-since/i);
-      expect(() => loadCompatiblePriorSnapshot(eioBaseDir, 'auto', makeEioReader('baseline-snapshot.json'))).toThrow(/--no-since/i);
+      // Codex R4-01 / Round 5 unanimous (Claude R5-1, Neon R5-F1, Codex R5-03):
+      // Transient/persistent EIO during automatic prior selection throws actionable permissions/disk-health/fresh---out guidance
+      // without falsely recommending `--no-since` (which publication preflight still aborts on), and clean retry admits prior.
+      for (const target of [TRAJECTORY_PUBLICATION_MARKER, 'snapshot.json', 'baseline-snapshot.json']) {
+        let thrown: Error | undefined;
+        try {
+          loadCompatiblePriorSnapshot(eioBaseDir, 'auto', makeEioReader(target));
+        } catch (err) {
+          thrown = err as Error;
+        }
+        expect(thrown).toBeInstanceOf(Error);
+        expect(thrown?.message).toMatch(/permissions and disk health, then retry, or use a different --out directory/i);
+        expect(thrown?.message).not.toMatch(/--no-since/i);
+      }
       expect(loadCompatiblePriorSnapshot(eioBaseDir, 'auto')?.previous).toBe(pubSnapV0.at);
+
+      // Codex S5-01: Shared bounded-read error classifier separates structural/bounds rejection from indeterminate I/O errors.
+      const mkCodeErr = (code?: string) => Object.assign(new Error(code ?? 'plain'), code ? { code } : {});
+      expect(classifyRegularFileReadError(mkCodeErr('E_NON_REGULAR_FILE'))).toBe('invalid-file');
+      expect(classifyRegularFileReadError(mkCodeErr('E_FILE_TOO_LARGE'))).toBe('invalid-file');
+      for (const ioCode of ['EIO', 'EACCES', 'EPERM', 'ENOTDIR']) {
+        expect(classifyRegularFileReadError(mkCodeErr(ioCode))).toBe('io-error');
+      }
+      expect(classifyRegularFileReadError(mkCodeErr())).toBe('io-error');
+      expect(classifyRegularFileReadError(null)).toBe('io-error');
+      expect(classifyRegularFileReadError(undefined)).toBe('io-error');
 
       // Codex R4-03 + Claude R4-2: inspectBaselineFile & describeStatus separate EIO/EACCES (`[baseline unreadable]`), symlink/ELOOP (`[baseline mismatch]`), and marker symlink (`corrupt`, not `io-error`).
       const eioPubState = inspectPublicationState(eioBaseDir);
@@ -3057,8 +3086,17 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       const rows = await benchmarkSynthetic([100, 1000, 5000]);
       // Unified isBlocked parity on benchmark rows (R4-23): synthetic-100 has 13 blocked live items (2 explicit + 11 waiting).
       expect(rows.find((r) => r.label === 'synthetic-100')?.blockedItems).toBe(13);
-      expect(rows.some((r) => r.label === 'live-chain-4000' && r.reachCheckOk)).toBe(true);
-      expect(rows.every((r) => r.validationIssues === 0 && r.reachCheckOk && r.collectionOk && r.offlineAssetClean && r.noScriptBreakout)).toBe(true);
+      // Codex R5-04: Ordinary synthetic rows mark chain reach check inapplicable (`null`), while `live-chain-4000` asserts `true`,
+      // and a failing expected chain length reports `false` and fails the aggregate benchmark check.
+      for (const label of ['synthetic-100', 'synthetic-1000', 'synthetic-5000']) {
+        expect(rows.find((r) => r.label === label)?.reachCheckOk).toBeNull();
+      }
+      expect(rows.find((r) => r.label === 'live-chain-4000')?.reachCheckOk).toBe(true);
+      expect(rows.every((r) => benchmarkRowPassed(r))).toBe(true);
+      const badChainRow = measureSnapshot('live-chain-bad', 'synthetic', buildSyntheticSnapshot(10, { liveChain: true }), 0, undefined, 11);
+      expect(badChainRow.reachCheckOk).toBe(false);
+      expect(benchmarkRowPassed(badChainRow)).toBe(false);
+      expect(formatBenchmarkMarkdown([badChainRow], '2026-12-27T00:00:00.000Z')).toContain('| FAIL |');
 
       // Absent/incomplete tracker in default auto benchmark mode fails collectionOk (R4-22 / Claude #6) AND reports commitsScanned=null (Unknown, not 0; R3-18),
       // while explicit git-only benchmark passes AND reports tracker-derived metrics as null / Unknown (Codex R1-21).
@@ -3072,6 +3110,8 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       const gitBenchRepo = createTempGitRepo(join(root, 'git-only-bench'));
       const gitBenchRow = await benchmarkRepo(gitBenchRepo, 'git-only-bench', { tracker: 'git-only', maxCommits: 10 });
       expect(gitBenchRow.collectionOk).toBe(true);
+      expect(gitBenchRow.reachCheckOk).toBeNull();
+      expect(benchmarkRowPassed(gitBenchRow)).toBe(true);
       expect(gitBenchRow.items).toBeNull();
       expect(gitBenchRow.liveItems).toBeNull();
       expect(gitBenchRow.blockedItems).toBeNull();
