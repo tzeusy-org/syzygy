@@ -6,16 +6,19 @@ import {
   hasReadinessConflict,
   hasUnresolvedDependency,
   isBlocked,
+  isDependencyIndexFresh,
   isReadyToStart,
   type DependencyIndex,
 } from './graph.js';
 import { resolveBets } from './overlay.js';
 import {
+  canonicalizeKeyedEntries,
   compareStrictIsoTimestamps,
   compareText,
   dependencyCoverageState,
   isStrictIsoTimestamp,
   isTrackerUnavailable,
+  normalizeWorkStatus,
   sortCommitRefsCanonical,
   sortObjectKeysDeep,
   subtractDaysStrictIso,
@@ -87,18 +90,20 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const maxDays = options?.maxDays ?? 16;
   const compactClosedDays = options?.compactClosedDays ?? (snapshot.items.length > 1000 ? 30 : 0);
 
-  // Canonicalize item order, object property insertion order, requires/refs order, and withheld titles BEFORE deriving bets or rendering (VIS-7, R3-01, R4-13).
+  // Canonicalize item order, normalized status, object property insertion order, requires/refs order, and withheld titles BEFORE deriving bets or rendering (VIS-7, R3-01, R4-13, ASR-05).
   const safeItems = [...snapshot.items]
     .sort((a, b) => compareText(a.id, b.id))
     .map((item) =>
       sortObjectKeysDeep({
         ...item,
+        status: normalizeWorkStatus(item.status),
+        ...(item.old !== undefined ? { old: normalizeWorkStatus(item.old) } : {}),
         ...(item.titleWithheld ? { name: 'Title withheld' } : {}),
         requires: [...new Set(item.requires)].sort(compareText),
         refs: sortCommitRefsCanonical(item.refs, snapshot.gitrefs),
       }),
     );
-  const index = options?.index && options.index.itemsRef === snapshot.items
+  const index = isDependencyIndexFresh(options?.index, snapshot.items)
     ? options.index
     : buildDependencyIndex(safeItems);
   const depCoverage = dependencyCoverageState(snapshot.project.tracker, snapshot.coverage);
@@ -152,26 +157,17 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const readyIds = index.live.filter((t) => isReadyToStart(t, index, depCoverage)).map((t) => t.id);
   const readinessConflictIds = index.live.filter((t) => hasReadinessConflict(t, index, depCoverage)).map((t) => t.id);
 
-  // Precompute capability bucket per item once in core using bounded pattern compilation, canonicalizing dictionary key order
-  // and resolving case-equivalent keys deterministically independent of JS property insertion order (R5-15 / R5-14).
+  // Precompute capability bucket per item once in core using bounded pattern compilation and shared dictionary canonicalization (R5-15 / R5-14 / S-3).
   let capabilityMap: Record<string, string> | null = null;
-  const normalizedCapNames: Record<string, string> = {};
+  let normalizedCapNames: Record<string, string> = {};
   if (overlay?.capability?.pattern) {
     const capRe = compileSafePattern(overlay.capability.pattern);
     if (capRe) {
       const capGlobal = new RegExp(capRe.source, 'gi');
       capabilityMap = {};
-      const capBuckets = new Map<string, Array<[string, string]>>();
-      for (const [k, v] of Object.entries(overlay.capability.names ?? {})) {
-        const up = k.toUpperCase();
-        const arr = capBuckets.get(up) ?? [];
-        arr.push([k, v]);
-        capBuckets.set(up, arr);
-      }
-      for (const up of [...capBuckets.keys()].sort(compareText)) {
-        const entries = capBuckets.get(up)!.sort((a, b) => compareText(a[0], b[0]) || compareText(a[1], b[1]));
-        normalizedCapNames[up] = entries[0]![1];
-      }
+      normalizedCapNames = canonicalizeKeyedEntries(
+        Object.entries(overlay.capability.names ?? {}).map(([k, v]) => ({ rawKey: k, normKey: k.toUpperCase(), value: v })),
+      ).map;
       for (const item of safeItems) {
         const matches = [...new Set((item.name.slice(0, 500).match(capGlobal) ?? []).map((m) => m.toUpperCase()))];
         if (matches.length > 1) capabilityMap[item.id] = '__MULTI__';
@@ -180,13 +176,19 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     }
   }
 
-  // Canonicalize unordered overlay dictionaries so HTML bytes stay invariant to JSON object key order (VIS-7 / R5-14).
+  // Canonicalize unordered overlay dictionaries deterministically even on direct library calls (VIS-7 / R5-14 / ASR-04 / Neon F-4).
   const canonicalGuidance = overlay?.guidance ? sortObjectKeysDeep(overlay.guidance) : {};
   const canonicalSyntheticUsage = overlay?.syntheticUsage
     ? {
         label: overlay.syntheticUsage.label,
         note: overlay.syntheticUsage.note,
-        rates: sortObjectKeysDeep(overlay.syntheticUsage.rates),
+        rates: canonicalizeKeyedEntries(
+          Object.entries(overlay.syntheticUsage.rates ?? {}).map(([k, v]) => ({
+            rawKey: k,
+            normKey: k.replace(/[\r\n\t]+/g, ' ').replace(/\s+/gu, ' ').trim(),
+            value: v,
+          })),
+        ).map,
         events: overlay.syntheticUsage.events.map((ev) => sortObjectKeysDeep(ev)),
       }
     : null;
@@ -228,9 +230,10 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
       createdIds: windowSummary.created.map((t) => t.id),
       closedIds: windowSummary.closed.map((t) => t.id),
       closedUndatedIds: windowSummary.closedUndated.map((t) => t.id),
+      closedUndatedUnknownPriorIds: windowSummary.closedUndatedUnknownPrior.map((t) => t.id),
       createdAndClosedIds: windowSummary.createdAndClosed.map((t) => t.id),
       allCreatedIds: allWindowSummary.created.map((t) => t.id),
-      allClosedIds: allWindowSummary.closed.map((t) => t.id),
+      allClosedIds: [...allWindowSummary.closed, ...allWindowSummary.closedUndated].map((t) => t.id),
       otherDelta: windowSummary.otherDelta,
       netDelta: windowSummary.netDelta,
     },
@@ -260,7 +263,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     : `${windowSummary.closed.length} closed`;
   const noscriptSummary = trackerUnavailable
     ? `Tracker status: ${escapeHtml(cov.trackerStatus)} (${escapeHtml(cov.trackerReason ?? 'no issue tracker read')}). Work item total is Unknown.`
-    : `${snapshot.items.length} work item(s) captured (${index.live.length} unfinished, ${index.closed.length} closed${snapshot.previous ? `; ${windowSummary.created.length} created and ${recentClosedNote} since ${escapeHtml(snapshot.previous)}` : ''}${cov.populationComplete ? '' : '; partial collection — full total Unknown'}).`;
+    : `${snapshot.items.length} work item(s) captured (${windowSummary.unfinishedNow.length} unfinished${windowSummary.unknownStatusNow.length > 0 ? `, ${windowSummary.unknownStatusNow.length} unknown status` : ''}, ${index.closed.length} closed${snapshot.previous ? `; ${windowSummary.created.length} created and ${recentClosedNote} since ${escapeHtml(snapshot.previous)}` : ''}${cov.populationComplete ? '' : '; partial collection — full total Unknown'}).`;
 
   return `<!doctype html>
 <html lang="en">
@@ -483,7 +486,7 @@ summary{cursor:pointer;color:var(--teal);font-weight:550;font-size:14px;padding:
 .demo th,.demo td{padding:5px 3px}
 .toolFail{color:var(--rust);font-weight:600}
 .openTag{font-size:12px;color:var(--rust);font-weight:550;margin-left:6px}
-.infTag{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:var(--lav);color:var(--blue);font-size:10px;font-weight:600;vertical-align:1px}
+.infTag{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:var(--lav);color:var(--blue);font-size:11px;font-weight:600;vertical-align:1px}
 .past{border-top:1px solid var(--hair);margin-top:10px;padding:9px 0}
 .past p{color:var(--ink)}
 textarea.noteBox{display:block;width:100%;min-height:92px;resize:vertical;margin:10px 0;background:var(--soft)}
@@ -544,7 +547,7 @@ dialog .close{font-size:22px;border-radius:50%;background:var(--soft);width:34px
 .proposal h3{margin-top:20px}
 @media(max-width:1160px){.split{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}}
 @media(max-width:1000px){.queue,.review{grid-template-columns:minmax(0,1fr)}.qscroll{max-height:300px}.posture,.epicGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.options,.bet{grid-template-columns:1fr;gap:12px}.bfilters{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){.top .wrap{padding:12px 0;gap:8px}.brand{font-size:17px}.project{font-size:14px;padding-left:10px}.hide{display:none}.tabs{display:grid;grid-template-columns:1fr 1fr;padding:10px 0;gap:4px}.tabs a{font-size:14px;padding:8px}.delta,.side,.reportGrid{grid-template-columns:1fr}.pad{padding:18px}.posture{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.posture button{padding:11px 12px}.posture b{font-size:20px}.epicGrid{grid-template-columns:1fr}.filterbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.filterbar select{max-width:none;width:100%}.filterbar input,.filterbar .fsum{grid-column:1/-1;width:100%}.bfilters{grid-template-columns:1fr}kbd{display:none}.directLink{display:none}.directLink+.close{margin-left:auto}.usage{grid-template-columns:repeat(2,1fr)}.metricbar{display:grid;grid-template-columns:1fr 1fr}.metricbar button{border:0}.qr{grid-template-columns:34px minmax(0,1fr) 40px 40px;font-size:13px;padding:9px}.heat button:first-child,.heat>small:first-child,.bargrid>div{position:sticky;left:0;z-index:1;background:var(--surface);padding-left:6px}.graph{width:740px}.scrolldesc{padding:12px 12px 0}}
+@media(max-width:760px){.top .wrap{padding:12px 0;gap:8px}.brand{font-size:17px}.project{font-size:14px;padding-left:10px}.hide{display:none}.tabs{display:grid;grid-template-columns:1fr 1fr;padding:10px 0;gap:4px}.tabs a{font-size:14px;padding:8px}.delta,.side,.reportGrid{grid-template-columns:1fr}.pad{padding:18px}.posture{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.posture button{padding:11px 12px}.posture b{font-size:20px}.epicGrid{grid-template-columns:1fr}.filterbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.filterbar select{max-width:none;width:100%}.filterbar input,.filterbar .fsum{grid-column:1/-1;width:100%}.bfilters{grid-template-columns:1fr}kbd{display:none}.wide .sticky{flex-wrap:wrap;gap:8px}.directLink{margin-left:0}.usage{grid-template-columns:repeat(2,1fr)}.metricbar{display:grid;grid-template-columns:1fr 1fr}.metricbar button{border:0}.qr{grid-template-columns:34px minmax(0,1fr) 40px 40px;font-size:13px;padding:9px}.heat button:first-child,.heat>small:first-child,.bargrid>div{position:sticky;left:0;z-index:1;background:var(--surface);padding-left:6px}.graph{width:740px}.scrolldesc{padding:12px 12px 0}}
 @media(min-width:761px){.scrolldesc{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 `;

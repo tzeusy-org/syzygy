@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { buildDependencyIndex, isClosed, type DependencyIndex } from '../core/graph.js';
+import { buildDependencyIndex, isClosed, isDependencyIndexFresh, type DependencyIndex } from '../core/graph.js';
 import {
   compareStrictIsoTimestamps,
   compareText,
@@ -88,8 +88,8 @@ export function exportProfile02(
     throw new Error('Invalid snapshot.at timestamp for Profile 0.2 export.');
   }
 
-  // Only reuse caller-provided DependencyIndex when bound to this exact snapshot.items reference (R3-14).
-  const index = options?.index && options.index.itemsRef === snapshot.items
+  // Only reuse caller-provided DependencyIndex when reference, length, and structural graph fingerprint match (R3-14 / ASR-09).
+  const index = isDependencyIndexFresh(options?.index, snapshot.items)
     ? options.index
     : buildDependencyIndex(snapshot.items);
   const liveOrder = new Map<string, number>();

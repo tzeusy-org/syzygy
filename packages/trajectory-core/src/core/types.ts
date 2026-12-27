@@ -53,15 +53,6 @@ export function dependencyCoverageState(
   return tracker === 'beads' ? 'partial' : 'unsupported';
 }
 
-/**
- * Operational confirmed-open predicate: excludes closed, deferred, and unknown-status items.
- * Note: site-contract.md §Gaps defines Open work as "Any state but closed and deferred";
- * callers exporting or summarizing open counts disclose unknown-status items explicitly alongside confirmed open counts (VIS-2 / R5-15).
- */
-export function isOpenWork(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
-  return !item.closed && item.status !== 'closed' && item.status !== 'deferred' && item.status !== 'unknown';
-}
-
 /** Recognized normalized WorkItem status values; unrecognized tracker states normalize to `'unknown'` while retaining raw `trackerState` (R5-06). */
 export const NORMALIZED_WORK_STATUSES: ReadonlySet<string> = new Set([
   'open',
@@ -78,6 +69,50 @@ export function normalizeWorkStatus(raw: string | null | undefined): string {
   if (typeof raw !== 'string') return 'unknown';
   const lower = raw.trim().toLowerCase();
   return NORMALIZED_WORK_STATUSES.has(lower) ? lower : 'unknown';
+}
+
+/** True when a work item's status is unknown or outside the recognized normalized status vocabulary (ASR-05). */
+export function isUnknownStatus(item: Pick<WorkItem, 'status'>): boolean {
+  return normalizeWorkStatus(item.status) === 'unknown';
+}
+
+/**
+ * Operational confirmed-open predicate: excludes closed, deferred, and unknown/unrecognized-status items.
+ * Note: site-contract.md §Gaps defines Open work as "Any state but closed and deferred";
+ * callers exporting or summarizing open counts disclose unknown-status items explicitly alongside confirmed open counts (VIS-2 / R5-15 / ASR-05).
+ */
+export function isOpenWork(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
+  if (item.closed) return false;
+  const s = normalizeWorkStatus(item.status);
+  return s !== 'closed' && s !== 'deferred' && s !== 'unknown';
+}
+
+/**
+ * Deterministic canonicalization of unordered dictionary entries whose keys normalize/fold (VIS-7 / ASR-04 / Neon F-4 / S-3):
+ * groups by `normKey`, orders keys canonically, resolves colliding entries independently of JS property insertion order,
+ * and reports the count of normalized keys whose colliding values differed.
+ */
+export function canonicalizeKeyedEntries<V>(
+  entries: ReadonlyArray<{ rawKey: string; normKey: string; value: V }>,
+  serializeValue: (v: V) => string = (v) => JSON.stringify(v),
+): { map: Record<string, V>; collisionCount: number } {
+  const buckets = new Map<string, Array<{ rawKey: string; value: V; serialized: string }>>();
+  for (const e of entries) {
+    const arr = buckets.get(e.normKey) ?? [];
+    arr.push({ rawKey: e.rawKey, value: e.value, serialized: serializeValue(e.value) });
+    buckets.set(e.normKey, arr);
+  }
+  const map: Record<string, V> = {};
+  let collisionCount = 0;
+  for (const normKey of [...buckets.keys()].sort(compareText)) {
+    const bucket = buckets.get(normKey)!.sort(
+      (a, b) => compareText(a.rawKey, b.rawKey) || compareText(a.serialized, b.serialized),
+    );
+    const distinctVals = new Set(bucket.map((b) => b.serialized));
+    if (distinctVals.size > 1) collisionCount++;
+    map[normKey] = bucket[0]!.value;
+  }
+  return { map, collisionCount };
 }
 
 /** Truncate to at most `maxUnits` UTF-16 code units without splitting a trailing high surrogate (Neon F-08 / R5-16). */
@@ -422,6 +457,7 @@ export interface BetProposal {
     active: number;
     blocked: number;
     deferred?: number;
+    unknown?: number;
     nonClosedWas?: number;
     colTotals?: { was?: number; next?: number; risk?: number };
   };
@@ -453,7 +489,7 @@ export interface SyntheticUsageCall {
   output?: number;
   cacheRead?: number;
   cacheWrite?: number;
-  tool?: string;
+  tool?: string | null;
   outcome?: string;
 }
 

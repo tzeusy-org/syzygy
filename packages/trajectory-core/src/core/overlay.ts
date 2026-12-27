@@ -2,6 +2,8 @@ import { hasUnresolvedDependency, isBlocked, isClosed, type DependencyIndex } fr
 import {
   compareText,
   isOpenWork,
+  isUnknownStatus,
+  normalizeWorkStatus,
   prioritySortKey,
   type BetProposal,
   type DependencyCoverageState,
@@ -63,9 +65,10 @@ export function resolveBets(
         counts: {
           closed: allRef.filter(isClosed).length,
           open: allRef.filter(isOpenWork).length,
-          active: allRef.filter((t) => t.status === 'in_progress').length,
+          active: allRef.filter((t) => normalizeWorkStatus(t.status) === 'in_progress').length,
           blocked: allRef.filter((t) => isOpenWork(t) && isBlocked(t, index)).length,
-          deferred: allRef.filter((t) => !isClosed(t) && t.status === 'deferred').length,
+          deferred: allRef.filter((t) => !isClosed(t) && normalizeWorkStatus(t.status) === 'deferred').length,
+          unknown: allRef.filter((t) => !isClosed(t) && isUnknownStatus(t)).length,
           nonClosedWas: wasItems.filter((t) => !isClosed(t)).length,
         },
         focus: b.focus,
@@ -107,13 +110,14 @@ export function resolveBets(
   if (activeEpics.length > 0) {
     return activeEpics.map(({ epic, kids, openKids, blockedKids, activeKids }) => {
       const closedKids = kids.filter((k) => isClosed(k));
-      const deferredKids = kids.filter((k) => !isClosed(k) && k.status === 'deferred');
+      const deferredKids = kids.filter((k) => !isClosed(k) && normalizeWorkStatus(k.status) === 'deferred');
+      const unknownKids = kids.filter((k) => !isClosed(k) && isUnknownStatus(k));
       const unresolvedKids = openKids.filter((k) => !isBlocked(k, index) && hasUnresolvedDependency(k, index));
       const riskKids = openKids.filter((k) => isBlocked(k, index) || hasUnresolvedDependency(k, index));
       // Keep items with unresolved/unknown prerequisites out of unqualified work-to-pursue and surface them under risk (Claude Low #2).
       const nextPool = [
         ...activeKids.filter((k) => !isBlocked(k, index) && !hasUnresolvedDependency(k, index)),
-        ...openKids.filter((k) => !isBlocked(k, index) && !hasUnresolvedDependency(k, index) && k.status !== 'in_progress'),
+        ...openKids.filter((k) => !isBlocked(k, index) && !hasUnresolvedDependency(k, index) && normalizeWorkStatus(k.status) !== 'in_progress'),
       ];
       const was = closedKids.slice(0, 3).map((k) => k.id);
       const next = nextPool.slice(0, 3).map((k) => k.id);
@@ -122,7 +126,7 @@ export function resolveBets(
       const epicTitle = safeItemTitle(epic);
       return {
         title: epicTitle,
-        why: `Auto-grouped from active epic ${epic.id} (${openKids.length} open, ${blockedKids.length} blocked${unresolvedKids.length ? `, ${unresolvedKids.length} with unresolved prerequisites` : ''}).`,
+        why: `Auto-grouped from active epic ${epic.id} (${openKids.length} open, ${blockedKids.length} blocked${unresolvedKids.length ? `, ${unresolvedKids.length} with unresolved prerequisites` : ''}${unknownKids.length ? `, ${unknownKids.length} unknown status` : ''}).`,
         goal: epicTitle,
         epic: epic.id,
         area: epic.area,
@@ -135,6 +139,7 @@ export function resolveBets(
           active: activeKids.length,
           blocked: blockedKids.length,
           deferred: deferredKids.length,
+          unknown: unknownKids.length,
           nonClosedWas: 0,
           colTotals: { was: closedKids.length, next: nextPool.length, risk: riskKids.length },
         },
@@ -170,12 +175,17 @@ export function resolveBets(
     const title = safeItemTitle(item);
     const clearsN = index.clearsById.get(item.id) ?? 0;
     const reachN = index.reachCountById.get(item.id) ?? 0;
-    const directDeferredN = (index.childrenById.get(item.id) ?? []).filter((c) => c.status === 'deferred').length;
+    const directDeferredN = (index.childrenById.get(item.id) ?? []).filter((c) => normalizeWorkStatus(c.status) === 'deferred').length;
     const directUnknownN = index.unknownChildrenById.get(item.id)?.length ?? 0;
     const hasUnknownDownstream = index.unknownDownstreamIds.has(item.id);
+    // Distinguish direct unknown-status citations from transitive unknown-status downstream without fabricating counts (ASR-11 / Neon F-2).
+    const unknownDownstreamClause =
+      directUnknownN > 0
+        ? `cited by ${directUnknownN} unknown-status record(s)`
+        : 'unknown-status record(s) appear further downstream';
     const completeWhy = hasUnknownDownstream
       ? clearsN === 0 && reachN === 0
-        ? `Auto-selected from Dependency lab (downstream impact unknown — cited by ${directUnknownN || 1} unknown-status record(s)${directDeferredN ? `; ${directDeferredN} deferred dependent(s)` : ''}).`
+        ? `Auto-selected from Dependency lab (downstream impact unknown — ${unknownDownstreamClause}${directDeferredN ? `; ${directDeferredN} deferred dependent(s)` : ''}).`
         : `Auto-selected from Dependency lab (${clearsN} confirmed direct unlocks, ${reachN} confirmed downstream; additional unknown-status downstream records${directDeferredN ? `; ${directDeferredN} deferred dependent(s)` : ''}).`
       : clearsN === 0 && reachN === 0 && directDeferredN > 0
         ? `Auto-selected from Dependency lab (0 open unlocks; ${directDeferredN} deferred dependent(s) cite this item).`
@@ -199,6 +209,7 @@ export function resolveBets(
         active: activeN,
         blocked: blockedN,
         deferred: directDeferredN,
+        unknown: directUnknownN,
         nonClosedWas: 0,
         colTotals: { next: directClear.length, risk: riskPool.length },
       },

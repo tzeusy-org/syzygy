@@ -1,6 +1,7 @@
 import { compileDetectors, detectSecrets, PWB_SECRET_POLICY, scanActiveContent } from '@syzygy/three-surface-poc-core/screening';
 import { compileSafePattern } from '../core/areas.js';
 import {
+  canonicalizeKeyedEntries,
   compareText,
   HISTORY_SKIPPED_REASONS,
   normalizeWorkStatus,
@@ -27,8 +28,12 @@ import { computeCanonicalSnapshotDigest } from './digest.js';
 import { sanitizeRepoUrl } from './url.js';
 
 const CONTROL_CHAR_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
-// Unbounded linear-time lookahead preserves full credential-name coverage (including >64-char prefixes/suffixes) without ReDoS (SEC-5, Claude R3 Med #2).
+// Linear-time SEC-5 credential detectors (monotonically strengthening prior SECRET_KV_RE with strictly additive
+// Markdown **key**/backtick, CLI --flag value, and URL authority credential detectors; Claude R3 Med #2 / Claude #4).
 const SECRET_KV_RE = /(?:^|[\s"'({\[:,])(?:Bearer\s+[^\s"']{4,}|(?=[a-z0-9_.-]*(?:password|api[_-]?key|secret|access[_-]?token|private[_-]?key))[a-z0-9_.-]+["']?\s*[:=]\s*["']?[^\s"',}]{4,})/i;
+const SECRET_MD_KV_RE = /(?:^|[\s"'({\[:,`*])(?:Bearer\s+[^\s"'`]{4,}|(?=[a-z0-9_.-]*(?:password|api[_-]?key|secret|access[_-]?token|private[_-]?key))[a-z0-9_.-]+["'`*]+\s*[:=]\s*["'`]?[^\s"',`}\])]{4,})/i;
+const SECRET_FLAG_RE = /(?:^|[\s"'({\[:,`])--(?:[a-z0-9_-]*-)?(?:password|passwd|api-?key|secret(?:-[a-z0-9_-]+)?|access-?token|private-?key|auth-?token)\s+["'`]?[^\s"',`}\])]{4,}/i;
+const SECRET_URL_CRED_RE = /\b[a-z][a-z0-9+.-]{1,15}:\/\/[^\/\s@"'`<>:]{0,128}:[^\/\s@"'`<>]{3,}@[^\s"'`<>]+/i;
 const SAFE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 const GIT_SHA_RE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
 const HEX_64_RE = /^[0-9a-f]{64}$/u;
@@ -160,7 +165,12 @@ export function createScreener(): Screener {
           if (countAsField) counts.withheldFields++;
           return null;
         }
-        if (SECRET_KV_RE.test(variant)) {
+        if (
+          SECRET_KV_RE.test(variant) ||
+          SECRET_MD_KV_RE.test(variant) ||
+          SECRET_FLAG_RE.test(variant) ||
+          SECRET_URL_CRED_RE.test(variant)
+        ) {
           if (countAsField) counts.withheldFields++;
           return null;
         }
@@ -308,33 +318,25 @@ export function screenOverlay(
     const pattern = screener.short(raw.capability.pattern);
     if (typeof pattern === 'string' && pattern.length > 0) {
       if (compileSafePattern(pattern)) {
-        const names: Record<string, string> = {};
+        const capEntries: Array<{ rawKey: string; normKey: string; value: string }> = [];
         if (raw.capability.names && typeof raw.capability.names === 'object' && !Array.isArray(raw.capability.names)) {
-          // Canonicalize capability.names deterministically and diagnose conflicting case-equivalent keys (VIS-7 / R5-14).
-          const byUpper = new Map<string, Array<[string, string]>>();
           for (const [k, v] of Object.entries(raw.capability.names)) {
             const ck = screener.short(k);
             const cv = screener.short(v);
             if (typeof ck === 'string' && ck.length > 0) {
-              const up = ck.toUpperCase();
-              const val = cv === null ? 'Withheld by screening' : (cv ?? '');
-              const bucket = byUpper.get(up) ?? [];
-              bucket.push([ck, val]);
-              byUpper.set(up, bucket);
+              capEntries.push({
+                rawKey: ck,
+                normKey: ck.toUpperCase(),
+                value: cv === null ? 'Withheld by screening' : (cv ?? ''),
+              });
             }
           }
-          let caseCollisions = 0;
-          for (const up of [...byUpper.keys()].sort(compareText)) {
-            const bucket = byUpper.get(up)!.sort((a, b) => compareText(a[0], b[0]) || compareText(a[1], b[1]));
-            const distinctVals = new Set(bucket.map((entry) => entry[1]));
-            if (distinctVals.size > 1) caseCollisions++;
-            names[up] = bucket[0]![1];
-          }
-          if (caseCollisions > 0) {
-            options?.onWarning?.(
-              `Overlay capability.names contained ${caseCollisions} conflicting case-equivalent key(s); retained deterministic lexicographically first entry.`,
-            );
-          }
+        }
+        const { map: names, collisionCount } = canonicalizeKeyedEntries(capEntries);
+        if (collisionCount > 0) {
+          options?.onWarning?.(
+            `Overlay capability.names contained ${collisionCount} conflicting case-equivalent key(s); retained deterministic lexicographically first entry.`,
+          );
         }
         const cap: CapabilityRule = { pattern, names };
         out.capability = cap;
@@ -346,7 +348,7 @@ export function screenOverlay(
 
   if (raw.syntheticUsage && typeof raw.syntheticUsage === 'object' && !Array.isArray(raw.syntheticUsage)) {
     const u = raw.syntheticUsage;
-    const rateEntries: Array<[string, [number, number, number, number]]> = [];
+    const rateEntries: Array<{ rawKey: string; normKey: string; value: [number, number, number, number] }> = [];
     if (u.rates && typeof u.rates === 'object' && !Array.isArray(u.rates)) {
       for (const [model, tuple] of Object.entries(u.rates)) {
         const cm = screener.short(model);
@@ -357,12 +359,21 @@ export function screenOverlay(
           tuple.length === 4 &&
           tuple.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)
         ) {
-          rateEntries.push([cm, [tuple[0]!, tuple[1]!, tuple[2]!, tuple[3]!]]);
+          rateEntries.push({
+            rawKey: model,
+            normKey: cm,
+            value: [tuple[0]!, tuple[1]!, tuple[2]!, tuple[3]!],
+          });
         }
       }
     }
-    rateEntries.sort((a, b) => compareText(a[0], b[0]));
-    const rates: Record<string, [number, number, number, number]> = Object.fromEntries(rateEntries);
+    // Canonicalize whitespace/normalized key collisions deterministically independent of JSON property order (VIS-7 / ASR-04 / Neon F-4).
+    const { map: rates, collisionCount: rateCollisions } = canonicalizeKeyedEntries(rateEntries);
+    if (rateCollisions > 0) {
+      options?.onWarning?.(
+        `Overlay syntheticUsage.rates contained ${rateCollisions} conflicting normalized model key(s); retained deterministic lexicographically first entry.`,
+      );
+    }
     const events: SyntheticUsageCall[] = [];
     if (Array.isArray(u.events)) {
       for (const ev of u.events) {
@@ -380,7 +391,8 @@ export function screenOverlay(
           ...(cleanNum(ev.output) !== undefined ? { output: cleanNum(ev.output) } : {}),
           ...(cleanNum(ev.cacheRead) !== undefined ? { cacheRead: cleanNum(ev.cacheRead) } : {}),
           ...(cleanNum(ev.cacheWrite) !== undefined ? { cacheWrite: cleanNum(ev.cacheWrite) } : {}),
-          ...(typeof tool === 'string' ? { tool } : {}),
+          // Preserve explicit `null` when tool name is SEC-5 withheld so UI renders "Withheld by screening" rather than "undefined" (Neon F-5).
+          ...(tool === null || typeof tool === 'string' ? { tool } : {}),
           ...(typeof outcome === 'string' ? { outcome } : {}),
         });
       }
@@ -507,6 +519,8 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
       ? screenedUri
       : `urn:trajectory:item/${encodeURIComponent(cleanId)}`;
     const screenedOld = item.old !== undefined ? screener.short(item.old) : undefined;
+    // Normalize imported `item.old` consistently with `item.status` so uppercase 'CLOSED' or unknown prior states never skew deltas (Neon F-6 / ASR-03).
+    const normalizedOld = typeof screenedOld === 'string' && screenedOld.length > 0 ? normalizeWorkStatus(screenedOld) : undefined;
     const screenedItemTracker = item.tracker !== undefined ? screener.short(item.tracker) : undefined;
     const created = item.created === null ? null : (parseStrictIsoTimestamp(item.created) ?? null);
     const updated = parseStrictIsoTimestamp(item.updated);
@@ -555,7 +569,7 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
         : {}),
       area: item.area,
       refs: [],
-      ...(typeof screenedOld === 'string' && screenedOld.length > 0 ? { old: screenedOld } : {}),
+      ...(normalizedOld ? { old: normalizedOld } : {}),
       ...(typeof screenedItemTracker === 'string' && screenedItemTracker.length > 0 ? { tracker: screenedItemTracker } : {}),
     });
 

@@ -10,6 +10,8 @@ import {
   hasReadinessConflict,
   hasUnresolvedDependency,
   isBlocked,
+  isDependencyIndexFresh,
+  isOpenWork,
   isReadyToStart,
   isStrictIsoTimestamp,
   parseStrictIsoTimestamp,
@@ -323,6 +325,14 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(compileSafePattern(`${'(a|aa)'.repeat(8)}b`)).toBeNull();
     expect(compileSafePattern('a*a*a*a*a*a*b')).toBeNull();
     expect(compileSafePattern('a+b+c+')).toBeNull();
+    // Cubic/multiplicative backtracking per branch rejected (Neon F-1 / Claude #5).
+    expect(compileSafePattern('.*.*z')).toBeNull();
+    expect(compileSafePattern('a{1,200}a{1,200}z')).toBeNull();
+    expect(compileSafePattern('.*.*a?a?a?a?z')).toBeNull();
+    expect(compileSafePattern('.*a?a?a?a?a?z')).toBeNull();
+    expect(compileSafePattern('.*.*.?.?.?.?x')).toBeNull();
+    expect(compileSafePattern('a{0,16}a{0,16}a{0,16}a{0,16}x')).toBeNull();
+    expect(compileSafePattern('(?i:foo)')).toBeNull();
     expect(compileSafePattern('(?=foo)bar')).toBeNull();
     expect(compileSafePattern('(a)\\1')).toBeNull();
     expect(compileSafePattern('a'.repeat(121))).toBeNull();
@@ -489,6 +499,27 @@ describe('@syzygy/trajectory-core pure core', () => {
       { id: 'm-3', uri: 'u:m3', name: 'M3', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: false, requires: ['m-1'], area: 0, refs: [] },
     ];
     expect(buildDependencyIndex(triCycle).cycleCount).toBe(buildDependencyIndex([...triCycle].reverse()).cycleCount);
+
+    // Public core helpers classify unmapped statuses as unknown (never open) and reject mutated reused DependencyIndex (ASR-05 / ASR-09).
+    const unmappedCore: WorkItem[] = [
+      { id: 'um-1', uri: 'u:um1', name: 'Unmapped raw status', kind: 'task', status: 'new_state', priority: 2, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'um-2', uri: 'u:um2', name: 'Open waiting on unmapped', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00Z', ready: true, requires: ['um-1'], area: 0, refs: [] },
+    ];
+    expect(isOpenWork(unmappedCore[0]!)).toBe(false);
+    const umIdx = buildDependencyIndex(unmappedCore);
+    expect(umIdx.clearsById.get('um-1')).toBe(0);
+    expect(umIdx.unknownPendingById.get('um-2')?.map((i) => i.id)).toEqual(['um-1']);
+    expect(isBlocked(unmappedCore[1]!, umIdx)).toBe(false);
+    expect(hasUnresolvedDependency(unmappedCore[1]!, umIdx)).toBe(true);
+    expect(isDependencyIndexFresh(umIdx, unmappedCore)).toBe(true);
+    unmappedCore[1]!.requires.push('um-2');
+    expect(isDependencyIndexFresh(umIdx, unmappedCore)).toBe(false);
+    const freshAfterReq = buildDependencyIndex(unmappedCore);
+    expect(isDependencyIndexFresh(freshAfterReq, unmappedCore)).toBe(true);
+    unmappedCore[0]!.status = 'closed';
+    expect(isDependencyIndexFresh(freshAfterReq, unmappedCore)).toBe(false);
+    unmappedCore.push({ id: 'um-3', uri: 'u:um3', name: 'Pushed later', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T02:00:00Z', ready: true, requires: [], area: 0, refs: [] });
+    expect(isDependencyIndexFresh(freshAfterReq, unmappedCore)).toBe(false);
   });
 
   it('scales cleanly across 1,000-node chains and sparse or edgeless dependency graphs', () => {
@@ -593,6 +624,27 @@ describe('@syzygy/trajectory-core pure core', () => {
     const allWin = computeWindowSummary(withUndated.items, undefined, undefined, withUndated.at);
     expect(allWin.created).toHaveLength(withUndated.items.length - 2);
     expect(allWin.closed.some((t) => t.id === 'app-all-future')).toBe(false);
+    // Disjoint closed vs closedUndated when previousAt is omitted (Neon F-8 / S-4).
+    const undatedAllItems: WorkItem[] = [
+      { id: 'c-dated', uri: 'u:cd', name: 'Dated closed', kind: 'task', status: 'closed', priority: 2, created: '2026-12-01T00:00:00.000Z', closed: '2026-12-05T00:00:00.000Z', ready: false, requires: [], area: 0, refs: [] },
+      { id: 'c-nodate', uri: 'u:cn', name: 'Undated closed', kind: 'task', status: 'closed', priority: 2, created: '2026-12-01T00:00:00.000Z', ready: false, requires: [], area: 0, refs: [] },
+    ];
+    const disjointWin = computeWindowSummary(undatedAllItems, undefined, undefined, '2026-12-10T00:00:00.000Z');
+    expect(disjointWin.closed.map((t) => t.id)).toEqual(['c-dated']);
+    expect(disjointWin.closedUndated.map((t) => t.id)).toEqual(['c-nodate']);
+
+    // Prior unknown status + undated closure stays indeterminate (never asserted as -1 net closure),
+    // and unknown-status live items stay distinct from confirmed unfinishedNow (ASR-03).
+    const unkPriorItems: WorkItem[] = [
+      { id: 'up-1', uri: 'u:up1', name: 'Unknown prior now undated closed', kind: 'task', status: 'closed', old: 'unknown', priority: 2, created: '2026-12-01T00:00:00.000Z', ready: false, requires: [], area: 0, refs: [] },
+      { id: 'up-2', uri: 'u:up2', name: 'Still unknown status', kind: 'task', status: 'unknown', old: 'unknown', priority: 2, created: '2026-12-01T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [] },
+    ];
+    const unkPriorWin = computeWindowSummary(unkPriorItems, '2026-12-05T00:00:00.000Z', 0, '2026-12-10T00:00:00.000Z');
+    expect(unkPriorWin.closedUndated).toEqual([]);
+    expect(unkPriorWin.closedUndatedUnknownPrior.map((t) => t.id)).toEqual(['up-1']);
+    expect(unkPriorWin.unfinishedNow).toEqual([]);
+    expect(unkPriorWin.unknownStatusNow.map((t) => t.id)).toEqual(['up-2']);
+    expect(unkPriorWin.netDelta).toBe(0);
 
     // Default effort rate map includes `pr: 2` only when PR records exist.
     expect(defaultEffortHoursFor(snap.items)['pr']).toBeUndefined();
@@ -760,6 +812,7 @@ describe('@syzygy/trajectory-core pure core', () => {
       active: 0,
       blocked: 3,
       deferred: 0,
+      unknown: 0,
       nonClosedWas: 0,
       colTotals: { was: 1, next: 0, risk: 3 },
     });
@@ -836,11 +889,29 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(overlayBets[0]?.origin).toBe('editorial');
     expect(overlayBets[0]?.goal).toBe('Distinct authored outcome');
     expect(overlayBets[0]?.was).toEqual([]);
-    expect(overlayBets[0]?.counts).toEqual({ closed: 0, open: 1, active: 0, blocked: 1, deferred: 0, nonClosedWas: 0 });
+    expect(overlayBets[0]?.counts).toEqual({ closed: 0, open: 1, active: 0, blocked: 1, deferred: 0, unknown: 0, nonClosedWas: 0 });
     expect(overlayBets[1]?.was).toEqual(['app-done', 'app-t1']);
     expect(overlayBets[1]?.next).toEqual(['app-t1', 'app-def']);
     expect(overlayBets[1]?.risk).toEqual(['app-d1']);
-    expect(overlayBets[1]?.counts).toEqual({ closed: 1, open: 2, active: 0, blocked: 2, deferred: 1, nonClosedWas: 1 });
+    expect(overlayBets[1]?.counts).toEqual({ closed: 1, open: 2, active: 0, blocked: 2, deferred: 1, unknown: 0, nonClosedWas: 1 });
+
+    // Deferred-bridge transitive unknown downstream (`A <- D (deferred) <- U1..U3 (unknown)`) never fabricates "cited by 1",
+    // and BetProposal.counts.unknown tracks unknown-status items explicitly (ASR-11 / Neon F-2 / F-9a).
+    const bridgeItems: WorkItem[] = [
+      { id: 'br-a', uri: 'u:bra', name: 'Bridge root', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'br-d', uri: 'u:brd', name: 'Deferred bridge', kind: 'task', status: 'deferred', priority: 2, created: '2026-12-01T01:00:00Z', ready: false, requires: ['br-a'], area: 0, refs: [] },
+      { id: 'br-u1', uri: 'u:bru1', name: 'Unknown leaf 1', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T02:00:00Z', ready: null, requires: ['br-d'], area: 0, refs: [] },
+      { id: 'br-u2', uri: 'u:bru2', name: 'Unknown leaf 2', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T03:00:00Z', ready: null, requires: ['br-d'], area: 0, refs: [] },
+    ];
+    const brIdx = buildDependencyIndex(bridgeItems);
+    const brBets = resolveBets(bridgeItems, brIdx);
+    expect(brBets[0]?.focus).toBe('br-a');
+    expect(brBets[0]?.why).not.toContain('cited by 1');
+    expect(brBets[0]?.why).toMatch(/downstream impact unknown.*further downstream/i);
+    const brEditorial = resolveBets(bridgeItems, brIdx, {
+      bets: [{ focus: 'br-a', title: 'Track with unknown', why: 'w', goal: 'g', was: [], next: ['br-a'], risk: ['br-u1'], test: 't', cost: 'c' }],
+    });
+    expect(brEditorial[0]?.counts?.unknown).toBe(1);
   });
 
   it('exports faithful site-contract v1 across complete, partial, withheld, unreadable, and git-only coverage', () => {
@@ -1078,6 +1149,32 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(goSite.headline.label).toBe('unknown');
     expect(goSite.sources.find((s) => s.id === 'tracker')?.status).toBe('absent');
     expect(goSite.sources.find((s) => s.id === 'git')?.status).toBe('read');
+
+    // GitHub workEntityId disambiguates prefixed `gh-41` vs raw `41`, and mutated reused index is rebuilt automatically (ASR-06 / ASR-09).
+    const ghCollisionSnap: TrajectorySnapshot = {
+      ...snap,
+      project: { name: 'gh-id-test', tracker: 'github' },
+      items: [
+        { id: 'gh-41', uri: 'u:gh41', name: 'Prefixed issue', kind: 'issue', status: 'open', trackerState: 'OPEN', priority: null, created: '2026-12-01T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [], tracker: 'github' },
+        { id: '41', uri: 'u:raw41', name: 'Raw numeric ID', kind: 'issue', status: 'open', trackerState: 'OPEN', priority: null, created: '2026-12-02T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [], tracker: 'github' },
+      ],
+      details: { 'gh-41': { labels: [], comments: [], events: [] }, '41': { labels: [], comments: [], events: [] } },
+      gitrefs: {},
+      coverage: { ...snap.coverage, totalItems: 2, commitsMatchingItems: 0, itemsWithCommits: 0, dependenciesCollected: false },
+    };
+    const ghColSite = toSiteContract(ghCollisionSnap);
+    expect(ghColSite.entities.map((e) => e.id).sort()).toEqual(['work:gh-item/41', 'work:gh/41']);
+    expect(new Set(ghColSite.entities.map((e) => e.id)).size).toBe(2);
+
+    const mutSnap = makeFixture();
+    mutSnap.areas = snap.areas;
+    mutSnap.areaSource = snap.areaSource;
+    const staleIdx = buildDependencyIndex(mutSnap.items);
+    expect(toSiteContract(mutSnap, { index: staleIdx }).entities.find((e) => e.id === 'work:bd/app-t2')?.facts.state).toBe('blocked');
+    mutSnap.items.find((i) => i.id === 'app-t1')!.status = 'closed';
+    mutSnap.items.find((i) => i.id === 'app-t1')!.closed = '2026-12-09T00:00:00.000Z';
+    mutSnap.items.find((i) => i.id === 'app-t2')!.ready = true;
+    expect(toSiteContract(mutSnap, { index: staleIdx }).entities.find((e) => e.id === 'work:bd/app-t2')?.facts.state).toBe('ready');
   });
 
   it('renders deterministic, XSS-safe, compact offline HTML with verified client contracts', () => {
@@ -1154,6 +1251,39 @@ describe('@syzygy/trajectory-core pure core', () => {
     const ovHtmlB = renderTrajectoryHtml(multiReqSnap, { overlay: ovOrderB });
     expect(ovHtmlA).toBe(ovHtmlB);
     expect(ovHtmlA).toContain('"C1":"Upper"');
+
+    // Whitespace-colliding syntheticUsage.rates keys ("Model A" vs "Model  A") resolve deterministically regardless of insertion order (ASR-04 / Neon F-4).
+    const ratesColA = renderTrajectoryHtml(multiReqSnap, {
+      overlay: {
+        syntheticUsage: {
+          label: 'Synthetic',
+          note: 'Illustrative',
+          rates: { 'Model A': [1, 2, 0.1, 0.2], 'Model  A': [9, 9, 0.9, 0.9] },
+          events: [],
+        },
+      },
+    });
+    const ratesColB = renderTrajectoryHtml(multiReqSnap, {
+      overlay: {
+        syntheticUsage: {
+          label: 'Synthetic',
+          note: 'Illustrative',
+          rates: { 'Model  A': [9, 9, 0.9, 0.9], 'Model A': [1, 2, 0.1, 0.2] },
+          events: [],
+        },
+      },
+    });
+    expect(ratesColA).toBe(ratesColB);
+    expect(ratesColA).toContain('"Model A":[9,9,0.9,0.9]');
+
+    // Mutated reused index passed to renderTrajectoryHtml is detected and rebuilt cleanly (ASR-09).
+    const renderMut = makeFixture();
+    renderMut.areas = areas;
+    renderMut.areaSource = areaSource;
+    const renderStaleIdx = buildDependencyIndex(renderMut.items);
+    renderMut.items.find((i) => i.id === 'app-d1')!.status = 'closed';
+    renderMut.items.find((i) => i.id === 'app-d1')!.closed = '2026-12-09T00:00:00.000Z';
+    expect(renderTrajectoryHtml(renderMut, { index: renderStaleIdx })).toBe(renderTrajectoryHtml(renderMut));
 
     // Render with tampered titleWithheld epic + foreign index must canonicalize title BEFORE bet derivation (R3-04 / R3-24).
     const tamperedEpic = makeFixture();

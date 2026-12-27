@@ -67,10 +67,11 @@ export function defaultOutputDir(repoPath: string): string {
 
 function isBareGitDir(dir: string): boolean {
   try {
+    // Follow symlinks via `statSync` so bare repos with symlinked HEAD/objects/refs are still recognized (SEC-4).
     return (
-      lstatSync(join(dir, 'HEAD')).isFile() &&
-      lstatSync(join(dir, 'objects')).isDirectory() &&
-      lstatSync(join(dir, 'refs')).isDirectory()
+      statSync(join(dir, 'HEAD')).isFile() &&
+      statSync(join(dir, 'objects')).isDirectory() &&
+      statSync(join(dir, 'refs')).isDirectory()
     );
   } catch {
     return false;
@@ -178,15 +179,13 @@ export function assertOutsideAnyGitRepo(outPath: string, explicitRepo?: string):
   const lexicalDest = resolve(outPath);
 
   if (explicitRepo) {
-    const forbidden = new Set<string>();
-    const realRepo = resolvePathFailClosed(explicitRepo);
-    forbidden.add(realRepo);
-    const repoGit = findEnclosingGitRoot(realRepo);
-    if (repoGit) forbidden.add(repoGit);
-    for (const root of forbidden) {
-      if (isInsideRoot(resolvedDest, root) || isInsideRoot(resolvedParent, root) || isInsideRoot(lexicalDest, root)) {
-        throw new Error(`Refusing to write output inside target repository (SEC-4): ${outPath} intersects ${root}`);
-      }
+    const forbidden = forbiddenRootsFor(explicitRepo);
+    if (
+      isPathInsideAny(resolvedDest, forbidden) ||
+      isPathInsideAny(resolvedParent, forbidden) ||
+      isPathInsideAny(lexicalDest, forbidden)
+    ) {
+      throw new Error(`Refusing to write output inside target repository (SEC-4): ${outPath} intersects ${[...forbidden].join(', ')}`);
     }
   }
 

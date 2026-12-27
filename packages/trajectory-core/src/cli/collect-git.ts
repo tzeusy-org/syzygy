@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 import { parseStrictIsoTimestamp, sortCommitRefsCanonical, type GitRef, type RecentCommit } from '../core/types.js';
@@ -31,6 +31,9 @@ export interface GitHeadInfo {
   isGitRepo: boolean;
   headStatus: 'read' | 'absent' | 'unreadable';
   headReason?: string;
+  /** Whether `origin` remote lookup succeeded, confirmed absent, or failed because Git was unreadable (VIS-2 / Claude #2). */
+  remoteStatus: 'read' | 'absent' | 'unreadable';
+  remoteReason?: string;
 }
 
 export interface GitCollectionResult {
@@ -79,6 +82,9 @@ function classifyGitError(err: unknown): { status: 'absent' | 'unreadable' | 'ba
   if (/dubious ownership/i.test(stderr)) {
     return { status: 'unreadable', reason: 'Git refused repository access due to dubious ownership.' };
   }
+  if (/not a git repository:\s+\S/i.test(stderr)) {
+    return { status: 'unreadable', reason: 'Git metadata at target path is unreadable or broken.' };
+  }
   if (/not a git repository/i.test(stderr)) {
     return { status: 'absent', reason: 'Target path is not a Git repository root.' };
   }
@@ -121,7 +127,14 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
   } catch (err) {
     const first = classifyGitError(err);
     if (first.status === 'unreadable') {
-      return { sha: '', isGitRepo: false, headStatus: 'unreadable', headReason: first.reason };
+      return {
+        sha: '',
+        isGitRepo: false,
+        headStatus: 'unreadable',
+        headReason: first.reason,
+        remoteStatus: 'unreadable',
+        remoteReason: first.reason,
+      };
     }
     // Check bare repository (`--show-toplevel` fails with "must be run in a work tree" -> `bare-retry`).
     try {
@@ -138,23 +151,49 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
   }
 
   if (!isGitRepo) {
+    let status = failure?.status ?? 'absent';
+    let reason = failure?.reason ?? 'Target path is not a Git repository root.';
+    if (status === 'absent') {
+      try {
+        lstatSync(join(real, '.git'));
+        status = 'unreadable';
+        reason = 'Git metadata (.git) at target path is unreadable or corrupt.';
+      } catch {
+        // truly absent
+      }
+    }
     return {
       sha: '',
       isGitRepo: false,
-      headStatus: failure?.status ?? 'absent',
-      headReason: failure?.reason ?? 'Target path is not a Git repository root.',
+      headStatus: status,
+      headReason: reason,
+      remoteStatus: status === 'unreadable' ? 'unreadable' : 'absent',
+      ...(status === 'unreadable' ? { remoteReason: reason } : {}),
     };
   }
 
   let repoUrl: string | undefined;
+  let remoteStatus: 'read' | 'absent' | 'unreadable' = 'absent';
+  let remoteReason: string | undefined;
   try {
     const rawOrigin = (await runGit(repoPath, ['remote', 'get-url', 'origin'])).trim();
-    const cleaned = sanitizeRepoUrl(rawOrigin);
-    if (cleaned) {
-      const screened = screener ? screener.short(cleaned) : cleaned;
-      repoUrl = typeof screened === 'string' ? screened : undefined;
+    if (rawOrigin) {
+      remoteStatus = 'read';
+      const cleaned = sanitizeRepoUrl(rawOrigin);
+      if (cleaned) {
+        const screened = screener ? screener.short(cleaned) : cleaned;
+        repoUrl = typeof screened === 'string' ? screened : undefined;
+      }
     }
-  } catch {
+  } catch (remoteErr) {
+    const re = remoteErr as NodeJS.ErrnoException & { stderr?: string };
+    const rStderr = typeof re?.stderr === 'string' ? re.stderr : '';
+    if (/no such remote/i.test(rStderr)) {
+      remoteStatus = 'absent';
+    } else {
+      remoteStatus = 'unreadable';
+      remoteReason = classifyGitError(remoteErr).reason;
+    }
     repoUrl = undefined;
   }
 
@@ -235,7 +274,15 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
       }
     }
   }
-  return { sha, repoUrl, isGitRepo: true, headStatus, headReason };
+  return {
+    sha,
+    repoUrl,
+    isGitRepo: true,
+    headStatus,
+    headReason,
+    remoteStatus,
+    ...(remoteReason ? { remoteReason } : {}),
+  };
 }
 
 /** Build unambiguous lowercase-to-canonical ID map (colliding case variants map to null). */

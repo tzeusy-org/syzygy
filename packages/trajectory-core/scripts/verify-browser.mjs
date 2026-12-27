@@ -578,10 +578,14 @@ try {
     if (!deltaText.includes('Work to pursue · 0') || /Work to pursue · 0 of \d/.test(deltaText)) {
       edgeErrors.push(`Auto-epic Work to pursue header wrong: ${deltaText}`);
     }
-    // Ready posture excludes e-proposed (proposed), e-unres-only (unresolved), and e-dep-unk (unknown-status prereq): only e-ready + e-reopened = 2 (R3-08).
-    const readyPostureText = await p.locator('.posture button', { hasText: 'Ready to start' }).textContent();
+    // Ready posture excludes e-proposed (proposed), e-unres-only (unresolved), and e-dep-unk (unknown-status prereq): only e-ready + e-reopened = 2 (R3-08 / ASR-12 / Claude).
+    const readyPostureText = await p.locator('.posture button', { hasText: 'Ready to start (non-epic)' }).textContent();
     if (!readyPostureText.includes('2')) {
       edgeErrors.push(`Ready to start posture did not exclude unresolved/proposed/unknown-prereq items: ${readyPostureText}`);
+    }
+    const blockedPostureText = await p.locator('.posture button[data-goto-queue="blocked"]').textContent();
+    if (!blockedPostureText.includes('Excludes decisions')) {
+      edgeErrors.push(`Blocked posture did not disclose Excludes decisions: ${blockedPostureText}`);
     }
     await p.click('[data-goto-queue="blocked"]');
     await p.waitForSelector('#qOpenOnly');
@@ -642,7 +646,9 @@ try {
       !unkStatusPanel.includes('Clears Unknown') ||
       !unkStatusPanel.includes('Reach Unknown') ||
       unkDepRowCount < 1 ||
-      unkStatusPanel.includes('No unfinished items cite this record')
+      unkStatusPanel.includes('No unfinished items cite this record') ||
+      unkStatusPanel.includes('record(s) with uncertain/unknown status') ||
+      !unkStatusPanel.includes('live record(s) cite this item')
     ) {
       edgeErrors.push(`Unknown-status prereq displayed contradictory impact: ${unkStatusPanel}`);
     }
@@ -771,6 +777,9 @@ try {
         events: [
           { kind: 'model', model: 'priced-model', input: 1000, output: 200 },
           { kind: 'model', model: 'unpriced-model', input: 500, output: 100, cacheRead: 250, cacheWrite: 0 },
+          { kind: 'tool', tool: null, outcome: 'succeeded' },
+          { kind: 'tool', outcome: 'failed' },
+          { kind: 'tool', tool: 'read_file', outcome: 'succeeded' },
         ],
       },
     };
@@ -810,6 +819,17 @@ try {
     if (!unpricedRow || unpricedRow[5] !== '50%' || unpricedRow[7] !== 'Unknown (unpriced)') {
       edgeErrors.push(`Synthetic usage omitted or miscalculated unpriced-model: ${JSON.stringify(unpricedRow)}`);
     }
+    const toolTableText = await p.locator('.demo table').nth(1).textContent();
+    if (toolTableText.includes('undefined') || !toolTableText.includes('Withheld by screening') || !toolTableText.includes('Unknown tool')) {
+      edgeErrors.push(`Synthetic tool table rendered undefined or missed withheld/unknown labels: ${toolTableText}`);
+    }
+    // Unmodeled-only effort formula must say "No modeled records", never "0 h · 1 unmodeled record" (ASR-14).
+    await p.click('#loe');
+    await p.waitForSelector('#effortFormula');
+    const effortText = await p.locator('#effortFormula').textContent();
+    if (!effortText.includes('No modeled records') || effortText.startsWith('0 h')) {
+      edgeErrors.push(`Unmodeled-only effort formula falsely printed 0 h: ${effortText}`);
+    }
 
     // 4) Unknown-status-only snapshot NEVER claims "Only deferred work remains" / "Deferred items", AND sub-ms closure/timeline precision (R4-04 / R4-09 / R4-F1).
     const f5 = join(tmp, 'edge-unknown-and-subms.html');
@@ -832,7 +852,7 @@ try {
             { actor: 'alice', time: '2026-12-20T00:00:00.0001Z', text: 'older sub-ms comment' },
             { actor: 'bob', time: '2026-12-20T00:00:00.0008Z', text: 'newer sub-ms comment' },
           ],
-          events: [],
+          events: [{ type: 'dependency_added', time: '2026-12-20T00:00:00.0002Z', actor: 'alice', related: 'missing-outside-9' }],
         },
         'c-in': { labels: [], comments: [], events: [] },
         'c-after': { labels: [], comments: [], events: [] },
@@ -866,6 +886,11 @@ try {
     if (!closedMetricText.includes('1Closed records') && !closedMetricText.includes('1 Closed records')) {
       edgeErrors.push(`Sub-ms all-history Change review included post-capture .000999Z closure: ${closedMetricText}`);
     }
+    // Unknown-status-only snapshot must NOT render "1 Unfinished now" (ASR-03).
+    const unfinMetricText = await p.locator('.metricbar button', { hasText: 'Unfinished now' }).textContent();
+    if (!unfinMetricText.includes('0') || !unfinMetricText.includes('+1 unknown')) {
+      edgeErrors.push(`Unknown-status-only Change review miscounted Unfinished now: ${unfinMetricText}`);
+    }
     await p.evaluate(() => { location.hash = 'work/u-1'; });
     await p.waitForSelector('.detailTabs [data-pane="Timeline"]');
     await p.click('.detailTabs [data-pane="Timeline"]');
@@ -874,6 +899,28 @@ try {
     if (timelineItems.length < 2 || !timelineItems[0].includes('newer sub-ms comment')) {
       edgeErrors.push(`Work Detail Timeline sorted .0001Z before .0008Z: ${JSON.stringify(timelineItems)}`);
     }
+    // Dangling event.related renders as non-clickable text (never a dead data-item button, ASR-07).
+    const danglingBtnCount = await p.locator('ol.events button[data-item="missing-outside-9"]').count();
+    const timelineText = await p.locator('ol.events').textContent();
+    if (danglingBtnCount !== 0 || !timelineText.includes('outside capture')) {
+      edgeErrors.push(`Dangling event.related rendered dead button or missed outside-capture note: count=${danglingBtnCount}`);
+    }
+    // Mobile viewport keeps .directLink (Open link ↗) visible in Work Detail sticky header (ASR-15).
+    await p.setViewportSize({ width: 390, height: 844 });
+    const mobileDirectVisible = await p.locator('#modal .directLink').isVisible();
+    if (!mobileDirectVisible) {
+      edgeErrors.push('Work Detail .directLink (Open link) was hidden on mobile viewport');
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.keyboard.press('Escape');
+    // Verify no internal governance codes (VIS-2 / SEC-5) appear in user-facing Sources modal (Neon F-9b).
+    await p.click('button[data-do="sources"]');
+    await p.waitForSelector('#modal .proposal');
+    const sourcesText = await p.locator('#modal .proposal').textContent();
+    if (sourcesText.includes('VIS-2') || sourcesText.includes('SEC-5')) {
+      edgeErrors.push(`Sources modal exposed internal governance code: ${sourcesText}`);
+    }
+    await p.keyboard.press('Escape');
 
     // 5) R5-07..R5-13 & R5-19 cross-surface checks: Evidence closure text (unknown/deferred/open), Work mix filter separation
     //    (Unknown status vs Unknown readiness vs Open), known prereq cited only by unknown dependent + transitive unknown chain,
@@ -900,6 +947,25 @@ try {
       { id: 'chain-leaf-unk', uri: 'u:clu', name: 'Chain leaf unknown', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T03:00:00.000Z', ready: null, requires: ['chain-mid'], area: 0, refs: [] },
       { id: 'def-prereq', uri: 'u:dp', name: 'Open prereq for deferred only', kind: 'task', status: 'open', priority: 2, created: '2026-12-02T00:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
       { id: 'def-only-kid', uri: 'u:dok', name: 'Deferred dependent', kind: 'task', status: 'deferred', priority: 3, created: '2026-12-02T01:00:00.000Z', ready: false, requires: ['def-prereq'], area: 0, refs: [] },
+      { id: 'def-bridge-root', uri: 'u:dbr', name: 'Deferred-bridge root', kind: 'task', status: 'open', priority: 1, created: '2026-12-02T02:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'def-bridge-mid', uri: 'u:dbm', name: 'Deferred bridge mid', kind: 'task', status: 'deferred', priority: 2, created: '2026-12-02T02:01:00.000Z', ready: false, requires: ['def-bridge-root'], area: 0, refs: [] },
+      { id: 'def-bridge-u1', uri: 'u:dbu1', name: 'Unknown behind deferred', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-02T02:02:00.000Z', ready: null, requires: ['def-bridge-mid'], area: 0, refs: [] },
+      { id: 'big-epic', uri: 'u:bige', name: 'Large parent epic', kind: 'epic', status: 'open', priority: 3, created: '2026-12-02T03:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+      ...Array.from({ length: 301 }, (_, i) => ({
+        id: `big-ch-${String(i + 1).padStart(3, '0')}`,
+        uri: `u:bc${i + 1}`,
+        name: `Epic child ${i + 1}`,
+        kind: 'task',
+        status: 'closed',
+        priority: 3,
+        created: '2026-12-02T04:00:00.000Z',
+        closed: '2026-12-03T04:00:00.000Z',
+        parent: 'big-epic',
+        ready: false,
+        requires: [],
+        area: 0,
+        refs: [],
+      })),
       { id: 'open-unres', uri: 'u:ou', name: 'Open with unresolved prereq', kind: 'task', status: 'open', priority: 2, created: '2026-12-03T00:00:00.000Z', ready: true, requires: [], unresolvedRequires: 1, area: 0, refs: [] },
     ];
     const r5Snap = {
@@ -973,6 +1039,32 @@ try {
     if (!dpDetail.includes('Clears 0 directly') || !dpDetail.includes('1 deferred downstream') || !dpDetail.includes('excluded from open unblocking counts')) {
       edgeErrors.push(`def-prereq deferred-dependent alignment wrong: ${dpDetail}`);
     }
+    // Deferred-bridge transitive unknown (`def-bridge-root <- def-bridge-mid (deferred) <- def-bridge-u1 (unknown)`) agrees across queue (0 / —) and detail (Clears 0 directly + Reach Unknown) (ASR-11 / Neon F-2).
+    const dbrCols = await p.locator('[data-select="def-bridge-root"] strong').allTextContents();
+    if (JSON.stringify(dbrCols) !== JSON.stringify(['0', '—'])) {
+      edgeErrors.push(`def-bridge-root queue cells wrong: ${JSON.stringify(dbrCols)}`);
+    }
+    await p.click('[data-select="def-bridge-root"]');
+    const dbrDetail = await p.locator('#question').textContent();
+    if (!dbrDetail.includes('Clears 0 directly') || !dbrDetail.includes('Reach Unknown') || !dbrDetail.includes('1 deferred downstream')) {
+      edgeErrors.push(`def-bridge-root detail pills disagreed with queue row: ${dbrDetail}`);
+    }
+    // Work Detail Relationships >300 children exposes Browse all 301 expansion (ASR-13).
+    await p.evaluate(() => { location.hash = 'work/big-epic'; });
+    await p.waitForSelector('.detailTabs [data-pane="Relationships"]');
+    await p.click('.detailTabs [data-pane="Relationships"]');
+    const relBrowseBtn = p.locator('#modal .tabContent button', { hasText: 'Browse all 301' });
+    if ((await relBrowseBtn.count()) !== 1) {
+      edgeErrors.push('Work Detail Relationships omitted Browse all 301 expansion for >300 children');
+    } else {
+      await relBrowseBtn.click();
+      await p.waitForSelector('#modal #shown');
+      const relShown = await p.locator('#modal #shown').textContent();
+      if (!relShown.includes('301 of 301')) {
+        edgeErrors.push(`Relationships Browse all modal count wrong: ${relShown}`);
+      }
+      await p.keyboard.press('Escape');
+    }
     // Work Detail Evidence closure explanation (R5-07) & unspecified historySkippedReason fallback (R5-13):
     for (const [id, expectedClosure] of [
       ['uk-01', 'Closure status was unknown at capture.'],
@@ -1000,7 +1092,7 @@ try {
     await p.selectOption('#mixStatus', 'Unknown status');
     const mixUnkStatusSide = await p.locator('#mix-results .side').textContent();
     const mixUnkStatusSum = await p.locator('#mixFilterSummary').textContent();
-    if (!mixUnkStatusSide.includes('0 open · 62 unknown status') || !mixUnkStatusSum.includes('62 created total')) {
+    if (!mixUnkStatusSide.includes('0 open · 63 unknown status') || !mixUnkStatusSum.includes('63 created total')) {
       edgeErrors.push(`Work mix Unknown status filter leaked open unresolved item: side=${mixUnkStatusSide} sum=${mixUnkStatusSum}`);
     }
     await p.selectOption('#mixStatus', 'Unknown readiness');

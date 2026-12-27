@@ -1,12 +1,50 @@
-import { compareText, isOpenWork, prioritySortKey, type DependencyCoverageState, type WorkItem } from './types.js';
+import {
+  compareText,
+  isOpenWork,
+  isUnknownStatus,
+  normalizeWorkStatus,
+  prioritySortKey,
+  type DependencyCoverageState,
+  type WorkItem,
+} from './types.js';
 
 export function isClosed(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
-  return Boolean(item.closed) || item.status === 'closed';
+  return Boolean(item.closed) || normalizeWorkStatus(item.status) === 'closed';
+}
+
+function mixHash(h: number, text: string): number {
+  let out = h;
+  for (let i = 0; i < text.length; i++) {
+    out ^= text.charCodeAt(i);
+    out = Math.imul(out, 16777619) >>> 0;
+  }
+  out ^= 0xff;
+  return Math.imul(out, 16777619) >>> 0;
+}
+
+/** Fast structural fingerprint over graph-relevant item fields so reused indexes detect in-place mutations (ASR-09). */
+function computeGraphFingerprint(items: readonly WorkItem[]): number {
+  let h = 2166136261 >>> 0;
+  h = mixHash(h, String(items.length));
+  for (const item of items) {
+    h = mixHash(h, item.id);
+    h = mixHash(h, item.status);
+    h = mixHash(h, item.closed ?? '');
+    h = mixHash(h, item.kind);
+    h = mixHash(h, String(item.ready));
+    h = mixHash(h, String(item.priority ?? ''));
+    h = mixHash(h, String(item.unresolvedRequires ?? 0));
+    h = mixHash(h, String(item.requires.length));
+    for (const r of item.requires) h = mixHash(h, r);
+  }
+  return h;
 }
 
 export interface DependencyIndex {
-  /** Bound snapshot items reference so callers cannot accidentally mix an index from a different snapshot. */
+  /** Bound snapshot items reference and structural fingerprint preventing stale reuse after in-place mutation (ASR-09). */
   readonly itemsRef: readonly WorkItem[];
+  readonly itemCount: number;
+  readonly fingerprint: number;
   byId: Map<string, WorkItem>;
   live: WorkItem[];
   closed: WorkItem[];
@@ -46,16 +84,30 @@ export function hasUnresolvedDependency(
   );
 }
 
+/** Verify a caller-supplied `DependencyIndex` matches `items` by reference, length, and current graph-field fingerprint (ASR-09). */
+export function isDependencyIndexFresh(
+  index: DependencyIndex | undefined,
+  items: readonly WorkItem[],
+): index is DependencyIndex {
+  return Boolean(
+    index &&
+    index.itemsRef === items &&
+    index.itemCount === items.length &&
+    index.fingerprint === computeGraphFingerprint(items),
+  );
+}
+
 /**
  * Single authoritative confirmed-blocking predicate matching trajectory/SKILL.md:
  * blocked iff the tracker marks it blocked OR at least one required local item is confirmed live/open (non-unknown).
- * Unresolved external links and unknown-status prerequisites stay separate (`hasUnresolvedDependency`, R2-10 / R3-10).
+ * Unresolved external links and unknown-status prerequisites stay separate (`hasUnresolvedDependency`, R2-10 / R3-10 / ASR-05).
  */
 export function isBlocked(item: WorkItem, index: Pick<DependencyIndex, 'pendingById'>): boolean {
+  const s = normalizeWorkStatus(item.status);
   return (
     !isClosed(item) &&
-    item.status !== 'unknown' &&
-    (item.status === 'blocked' || (index.pendingById.get(item.id)?.length ?? 0) > 0)
+    s !== 'unknown' &&
+    (s === 'blocked' || (index.pendingById.get(item.id)?.length ?? 0) > 0)
   );
 }
 
@@ -70,7 +122,7 @@ export function isReadyToStart(
 ): boolean {
   if (depCoverage !== 'complete') return false;
   if (item.ready !== true) return false;
-  if (item.status !== 'open') return false;
+  if (normalizeWorkStatus(item.status) !== 'open') return false;
   return !isBlocked(item, index) && !hasUnresolvedDependency(item, index);
 }
 
@@ -84,7 +136,8 @@ export function hasReadinessConflict(
   depCoverage: DependencyCoverageState = 'complete',
 ): boolean {
   if (isClosed(item) || item.kind === 'epic' || item.ready !== true) return false;
-  if (item.status === 'in_progress' || item.status === 'review') return false;
+  const s = normalizeWorkStatus(item.status);
+  if (s === 'in_progress' || s === 'review') return false;
   return !isReadyToStart(item, index, depCoverage);
 }
 
@@ -286,10 +339,10 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
       seen.add(reqId);
       const target = byId.get(reqId);
       if (target && !isClosed(target)) {
-        if (target.status === 'unknown' || item.status === 'unknown') {
+        if (isUnknownStatus(target) || isUnknownStatus(item)) {
           // Retain edges involving unknown-status endpoints separately so neither unknown prerequisites nor unknown dependents
-          // produce confirmed blocking, direct clearance, or reach claims (R3-10 / R4-06).
-          if (target.status === 'unknown' && item.status !== 'unknown') {
+          // produce confirmed blocking, direct clearance, or reach claims (R3-10 / R4-06 / ASR-05).
+          if (isUnknownStatus(target) && !isUnknownStatus(item)) {
             unknownPending.push(target);
           }
           unknownChildrenById.get(target.id)!.push(item);
@@ -379,7 +432,7 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     }
     clearsById.set(item.id, clears);
     reachCountById.set(item.id, reachArr[i]!);
-    if (item.status === 'blocked' && pending.length === 0 && !hasUnresolvedDependency(item, idxRef)) {
+    if (normalizeWorkStatus(item.status) === 'blocked' && pending.length === 0 && !hasUnresolvedDependency(item, idxRef)) {
       unlinkedBlocked.push(item);
     }
   }
@@ -389,7 +442,7 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     .filter(
       (t) =>
         t.kind === 'decision' ||
-        t.status === 'blocked' ||
+        normalizeWorkStatus(t.status) === 'blocked' ||
         (pendingById.get(t.id)?.length ?? 0) > 0 ||
         hasUnresolvedDependency(t, idxRef) ||
         (childrenById.get(t.id)?.length ?? 0) > 0 ||
@@ -404,6 +457,8 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
 
   return {
     itemsRef: items,
+    itemCount: items.length,
+    fingerprint: computeGraphFingerprint(items),
     byId,
     live,
     closed,

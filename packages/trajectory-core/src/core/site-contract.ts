@@ -3,6 +3,7 @@ import {
   hasUnresolvedDependency,
   isBlocked,
   isClosed,
+  isDependencyIndexFresh,
   isReadyToStart,
   type DependencyIndex,
 } from './graph.js';
@@ -13,6 +14,8 @@ import {
   isOpenWork,
   isStrictIsoTimestamp,
   isTrackerUnavailable,
+  isUnknownStatus,
+  normalizeWorkStatus,
   SITE_CONTRACT_VERSION,
   sliceCodeUnitsSafe,
   subtractDaysStrictIso,
@@ -39,15 +42,16 @@ function encodeSegment(raw: string): string {
 }
 
 function mapState(item: WorkItem, index: DependencyIndex, depCoverage: DependencyCoverageState): SiteContractState {
-  if (item.status === 'unknown') return 'unknown';
+  const s = normalizeWorkStatus(item.status);
+  if (s === 'unknown') return 'unknown';
   if (isClosed(item)) return 'closed';
-  if (item.status === 'deferred') return 'deferred';
+  if (s === 'deferred') return 'deferred';
   if (isBlocked(item, index)) return 'blocked';
   // Unresolved external links or unknown-status local prerequisites leave readiness/blocking unknown (R2-10 / R3-10).
   if (hasUnresolvedDependency(item, index)) return 'unknown';
-  if (item.status === 'in_progress') return 'active';
-  if (item.status === 'review') return 'review';
-  if (item.status === 'proposed') return 'proposed';
+  if (s === 'in_progress') return 'active';
+  if (s === 'review') return 'review';
+  if (s === 'proposed') return 'proposed';
   if (isReadyToStart(item, index, depCoverage)) return 'ready';
   // Neither acceptance into a plan nor complete-coverage readiness was established (VIS-2 / R3-08).
   return 'unknown';
@@ -58,7 +62,8 @@ function workEntityId(tracker: string, id: string): string {
   if (tracker === 'github' || (tracker === 'fixture' && /^(?:gh|pr)-[1-9][0-9]*$/.test(id))) {
     if (id.startsWith('gh-')) return `work:gh/${encodeSegment(id.slice(3))}`;
     if (id.startsWith('pr-')) return `work:gh-pr/${encodeSegment(id.slice(3))}`;
-    return `work:gh/${encodeSegment(id)}`;
+    // Keep non-collector unprefixed GitHub IDs distinct from `gh-<n>` so entity IDs never collide (ASR-06).
+    return `work:gh-item/${encodeSegment(id)}`;
   }
   return `work:${encodeSegment(tracker)}/${encodeSegment(id)}`;
 }
@@ -95,8 +100,8 @@ export function toSiteContract(
   options?: { closedWindowDays?: number; index?: DependencyIndex },
 ): SiteContractRecord {
   const closedWindowDays = options?.closedWindowDays ?? 30;
-  // Only reuse a caller-provided DependencyIndex when it was built for this exact snapshot.items reference (R3-14).
-  const index = options?.index && options.index.itemsRef === snapshot.items
+  // Reuse caller-provided DependencyIndex ONLY when reference, length, and structural graph fingerprint match (R3-14 / ASR-09).
+  const index = isDependencyIndexFresh(options?.index, snapshot.items)
     ? options.index
     : buildDependencyIndex(snapshot.items);
   const cov = snapshot.coverage;
@@ -178,7 +183,17 @@ export function toSiteContract(
     });
   }
 
-  const workId = (id: string) => workEntityId(snapshot.project.tracker, id);
+  const entityIdByItemId = new Map<string, string>();
+  const seenEntityIds = new Set<string>();
+  for (const item of included) {
+    const eid = workEntityId(snapshot.project.tracker, item.id);
+    if (seenEntityIds.has(eid)) {
+      throw new Error(`Duplicate site-contract entity ID "${eid}" mapped from work item "${item.id}"`);
+    }
+    seenEntityIds.add(eid);
+    entityIdByItemId.set(item.id, eid);
+  }
+  const workId = (id: string) => entityIdByItemId.get(id) ?? workEntityId(snapshot.project.tracker, id);
 
   const entities: SiteContractEntity[] = included.map((item) => {
     const unknownTitle = Boolean(item.titleWithheld || item.titleMissing);
@@ -255,17 +270,17 @@ export function toSiteContract(
     }
   }
 
-  // Operational confirmed-open items exclude closed, deferred, and unknown-status records;
-  // when unknown-status items exist, qualify the site-contract non-closed/non-deferred total explicitly (R5-15).
+  // Operational confirmed-open items exclude closed, deferred, and unknown/unrecognized-status records;
+  // when unknown-status items exist, qualify the site-contract non-closed/non-deferred total explicitly (R5-15 / ASR-05).
   const openItems = index.live.filter(isOpenWork);
   const openCount = openItems.length;
-  const unknownStatusCount = index.live.filter((i) => i.status === 'unknown').length;
+  const unknownStatusCount = index.live.filter(isUnknownStatus).length;
   const contractualNonClosed = openCount + unknownStatusCount;
   const blockedCount = openItems.filter((i) => isBlocked(i, index)).length;
   const unresolvedOnlyCount = openItems.filter((i) => !isBlocked(i, index) && hasUnresolvedDependency(i, index)).length;
   // Provenance covers all live items contributing to inclusion OR exclusion (e.g., label-inferred deferred items; R2-08 / R2-F2).
   const headlineUsesInference = index.live.some((i) => i.statusInferred);
-  const hasInferredDeferred = index.live.some((i) => i.status === 'deferred' && i.statusInferred);
+  const hasInferredDeferred = index.live.some((i) => normalizeWorkStatus(i.status) === 'deferred' && i.statusInferred);
   // Foreground only eligible open (non-deferred, non-unknown) enablers in the headline (R1-11).
   const top = index.queue.find(isOpenWork);
   const unresolvedSuffix = unresolvedOnlyCount > 0 ? `; ${unresolvedOnlyCount} with unresolved links` : '';

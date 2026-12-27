@@ -366,13 +366,20 @@ export function normalizeGitHubItems(
 }
 
 async function runGhJson(args: string[], repoPath: string): Promise<unknown> {
-  // SEC-3: resolve `gh` from trusted absolute PATH outside target repo, supply sanitized PATH, and pin GH_HOST to github.com (R4-02 / Claude).
+  // SEC-3: resolve `gh` from trusted absolute PATH outside target repo, drop inherited GH_REPO, and pin GH_HOST to github.com (R4-02 / Claude #1).
   const ghBin = resolveTrustedExecutable('gh', repoPath);
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: sanitizedTrustedPath(repoPath),
+    GH_HOST: 'github.com',
+    GH_PROMPT_DISABLED: '1',
+  };
+  delete env['GH_REPO'];
   const { stdout } = await execFileAsync(ghBin, args, {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
     timeout: 60_000,
-    env: { ...process.env, PATH: sanitizedTrustedPath(repoPath), GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1' },
+    env,
   });
   return JSON.parse(stdout);
 }

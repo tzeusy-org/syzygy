@@ -6,6 +6,7 @@ import { isClosed } from '../core/graph.js';
 import {
   compareStrictIsoTimestamps,
   isTrackerUnavailable,
+  isUnknownStatus,
   parseStrictIsoTimestamp,
   TRAJECTORY_SCHEMA,
   type EditorialOverlay,
@@ -101,6 +102,11 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
   } else if (mode === 'github') {
     const slug = parseGitHubSlug(head.repoUrl);
     if (!slug) {
+      if (head.remoteStatus === 'unreadable') {
+        throw new Error(
+          `Unable to inspect Git origin remote (--tracker github): ${head.remoteReason ?? head.headReason ?? 'git command failed'}`,
+        );
+      }
       throw new Error(`Origin remote is not a GitHub repository (--tracker github): ${head.repoUrl ?? 'none'}`);
     }
     const gh = await collectGitHub(head.repoUrl, screener, { repoPath });
@@ -129,18 +135,30 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
         process.stderr.write(`warning: GitHub tracker unreadable (${sanitizeDiagnostic(err, screener)}); falling back to git-only.\n`);
         collected = emptyTrackerResult('unreadable', 'GitHub remote detected, but gh could not be read.');
       }
+    } else if (head.remoteStatus === 'unreadable') {
+      // Never claim no GitHub remote exists when Git itself could not be read (VIS-2 / Claude #2).
+      collected = emptyTrackerResult(
+        'unreadable',
+        `No .beads directory found and Git could not be read to inspect origin remote (${head.remoteReason ?? head.headReason ?? 'git unreadable'}).`,
+      );
     } else {
       collected = emptyTrackerResult('absent', 'No Beads database (.beads) or GitHub remote detected in this repository.');
     }
   }
 
   const itemIds = new Set(collected.items.map((t) => t.id));
-  if (screenedOverlay?.bets && screenedOverlay.bets.length > 0 && !isTrackerUnavailable(collected.trackerStatus)) {
-    const missingBets = screenedOverlay.bets.filter((b) => !itemIds.has(b.focus)).length;
-    if (missingBets > 0) {
+  if (screenedOverlay?.bets && screenedOverlay.bets.length > 0) {
+    if (isTrackerUnavailable(collected.trackerStatus)) {
       options.onWarning?.(
-        `${missingBets} editorial bet(s) skipped because their focus item ID was not found in this snapshot.`,
+        `${screenedOverlay.bets.length} editorial bet(s) omitted because no issue tracker was read for this capture.`,
       );
+    } else {
+      const missingBets = screenedOverlay.bets.filter((b) => !itemIds.has(b.focus)).length;
+      if (missingBets > 0) {
+        options.onWarning?.(
+          `${missingBets} editorial bet(s) skipped because their focus item ID was not found in this snapshot.`,
+        );
+      }
     }
   }
   const matchHashNumbers = Boolean(options.githubFixture) || collected.tracker === 'github';
@@ -242,7 +260,8 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
       } else {
         previous = prior.at;
         priorHead = prior.sha || undefined;
-        priorUnfinishedCount = prior.items.filter((t) => !isClosed(t)).length;
+        // Count only confirmed non-closed, non-unknown items in priorUnfinishedCount so unknown prior states never fabricate net reductions (ASR-03).
+        priorUnfinishedCount = prior.items.filter((t) => !isClosed(t) && !isUnknownStatus(t)).length;
         const oldStatus = new Map(prior.items.map((t) => [t.id, t.status]));
         for (const item of collected.items) {
           const prevSt = oldStatus.get(item.id);

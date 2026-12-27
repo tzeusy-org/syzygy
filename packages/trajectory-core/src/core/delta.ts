@@ -1,5 +1,11 @@
 import { isClosed } from './graph.js';
-import { compareStrictIsoTimestamps, isStrictIsoTimestamp, type WorkItem } from './types.js';
+import {
+  compareStrictIsoTimestamps,
+  isStrictIsoTimestamp,
+  isUnknownStatus,
+  normalizeWorkStatus,
+  type WorkItem,
+} from './types.js';
 
 export const DEFAULT_EFFORT_HOURS: Readonly<Record<string, number>> = {
   task: 1,
@@ -16,21 +22,30 @@ export function defaultEffortHoursFor(items: readonly WorkItem[]): Record<string
 }
 
 export interface WindowSummary {
+  /** Confirmed non-closed, non-unknown unfinished count in the prior comparison capture. */
   earlierUnfinishedCount: number;
   created: WorkItem[];
+  /** Dated closures strictly within `(previousAt, captureAt]` (or `<= captureAt` when `previousAt` is omitted; disjoint from `closedUndated`, Neon F-8). */
   closed: WorkItem[];
-  /** Items closed between prior and capture without a recorded closure timestamp. */
+  /** Undated closed items confirmed to have transitioned from a known non-closed prior state (or created in-window; disjoint from `closed`, ASR-03 / Neon F-8). */
   closedUndated: WorkItem[];
+  /** Undated closed items whose prior status was `unknown` (indeterminate transition — never counted as an asserted closure, ASR-03). */
+  closedUndatedUnknownPrior: WorkItem[];
   createdAndClosed: WorkItem[];
+  /** Confirmed non-closed, non-unknown live items at capture (excludes unknown-status records, ASR-03). */
   unfinishedNow: WorkItem[];
-  /** Unexplained delta from reopened, removed, or backdated items so earlier + created - closed - closedUndated + otherDelta === unfinishedNow. */
+  /** Live records with unknown/unrecognized tracker status at capture (kept distinct from confirmed unfinished work, ASR-03). */
+  unknownStatusNow: WorkItem[];
+  /** Unexplained delta from reopened, removed, unknown-status, or backdated items so earlier + created - closed - closedUndated + otherDelta === unfinishedNow. */
   otherDelta: number;
   netDelta: number;
 }
 
 /**
  * Compute bounded change-window summary (`(previousAt, captureAt]` when `previousAt` is supplied).
- * Never admits future-dated items past `captureAt` into the bounded recent window (R3-13).
+ * Keeps `closed` (dated) and `closedUndated` strictly disjoint in both modes (Neon F-8), separates confirmed
+ * unfinished items from unknown-status items, and requires a known non-closed prior status before attributing
+ * an undated closure to the comparison window (ASR-03).
  */
 export function computeWindowSummary(
   items: WorkItem[],
@@ -38,7 +53,8 @@ export function computeWindowSummary(
   priorUnfinishedCount?: number,
   captureAt?: string,
 ): WindowSummary {
-  const unfinishedNow = items.filter((t) => !isClosed(t));
+  const unfinishedNow = items.filter((t) => !isClosed(t) && !isUnknownStatus(t));
+  const unknownStatusNow = items.filter((t) => !isClosed(t) && isUnknownStatus(t));
   const validCapture = captureAt && isStrictIsoTimestamp(captureAt) ? captureAt : undefined;
   const validPrevious = previousAt && isStrictIsoTimestamp(previousAt) ? previousAt : undefined;
 
@@ -51,10 +67,12 @@ export function computeWindowSummary(
     return {
       earlierUnfinishedCount: 0,
       created: items.filter((t) => upToCapture(t.created)),
-      closed: items.filter((t) => isClosed(t) && (!t.closed || upToCapture(t.closed))),
+      closed: items.filter((t) => isClosed(t) && Boolean(t.closed) && upToCapture(t.closed)),
       closedUndated: items.filter((t) => isClosed(t) && !t.closed),
+      closedUndatedUnknownPrior: [],
       createdAndClosed: [],
       unfinishedNow,
+      unknownStatusNow,
       otherDelta: 0,
       netDelta: unfinishedNow.length,
     };
@@ -66,24 +84,35 @@ export function computeWindowSummary(
       (!validCapture || compareStrictIsoTimestamps(iso, validCapture) <= 0)
     );
   };
+  const oldNormOf = (t: WorkItem): string | undefined =>
+    typeof t.old === 'string' && t.old.trim().length > 0 ? normalizeWorkStatus(t.old) : undefined;
+  const hadKnownNonClosedOld = (t: WorkItem): boolean => {
+    const oldNorm = oldNormOf(t);
+    return oldNorm !== undefined && oldNorm !== 'closed' && oldNorm !== 'unknown';
+  };
   const created = items.filter((t) => inRange(t.created));
   const closed = items.filter((t) => inRange(t.closed));
   const closedUndated = items.filter(
-    (t) => isClosed(t) && !t.closed && ((t.old && t.old !== 'closed') || inRange(t.created)),
+    (t) => isClosed(t) && !t.closed && (hadKnownNonClosedOld(t) || inRange(t.created)),
+  );
+  const closedUndatedUnknownPrior = items.filter(
+    (t) => isClosed(t) && !t.closed && oldNormOf(t) === 'unknown' && !inRange(t.created),
   );
   const createdAndClosed = created.filter((t) => inRange(t.closed) || (isClosed(t) && !t.closed));
   const earlierUnfinishedCount =
     typeof priorUnfinishedCount === 'number' && Number.isInteger(priorUnfinishedCount) && priorUnfinishedCount >= 0
       ? priorUnfinishedCount
-      : items.filter((t) => t.old && t.old !== 'closed').length;
+      : items.filter(hadKnownNonClosedOld).length;
   const otherDelta = unfinishedNow.length - (earlierUnfinishedCount + created.length - closed.length - closedUndated.length);
   return {
     earlierUnfinishedCount,
     created,
     closed,
     closedUndated,
+    closedUndatedUnknownPrior,
     createdAndClosed,
     unfinishedNow,
+    unknownStatusNow,
     otherDelta,
     netDelta: unfinishedNow.length - earlierUnfinishedCount,
   };

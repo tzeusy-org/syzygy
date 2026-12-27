@@ -96,20 +96,41 @@ function safeParseJson(raw: unknown): Record<string, unknown> {
   }
 }
 
+const SCRUBBED_BEADS_ENV_VARS = [
+  'BEADS_DIR',
+  'BEADS_DB',
+  'BEADS_DATABASE',
+  'BEADS_DOLT_DATA_DIR',
+  'BD_DIR',
+  'BD_DB',
+] as const;
+
+/** Build an isolated env for `bd` that drops inherited repo-redirecting Beads variables so another repo's database cannot leak in (Claude #1). */
+export function buildSafeBeadsEnv(
+  repoPath: string,
+  baseEnv: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...baseEnv, PATH: sanitizedTrustedPath(repoPath, baseEnv['PATH']) };
+  for (const key of SCRUBBED_BEADS_ENV_VARS) {
+    delete env[key];
+  }
+  return env;
+}
+
 async function runBd(
   repoPath: string,
   args: string[],
   timeoutMs = 35_000,
   maxBuffer = 128 * 1024 * 1024,
 ): Promise<{ parsed: unknown; byteLength: number }> {
-  // Resolve bd binary from trusted absolute PATH entries outside target repo and pass sanitized PATH (SEC-3, R4-02).
+  // Resolve bd binary from trusted absolute PATH entries outside target repo and pass scrubbed env + sanitized PATH (SEC-3, R4-02, Claude #1).
   const bdBin = resolveTrustedExecutable('bd', repoPath);
   const { stdout } = await execFileAsync(bdBin, ['--readonly', '--sandbox', '--json', ...args], {
     cwd: repoPath,
     encoding: 'utf8',
     maxBuffer,
     timeout: timeoutMs,
-    env: { ...process.env, PATH: sanitizedTrustedPath(repoPath) },
+    env: buildSafeBeadsEnv(repoPath),
   });
   return { parsed: JSON.parse(stdout), byteLength: Buffer.byteLength(stdout, 'utf8') };
 }
@@ -276,7 +297,10 @@ export function normalizeBeadsIssues(
   const details: Record<string, WorkDetail> = {};
   let unresolvedRequiresCount = 0;
   let malformedDepCount = 0;
+  let unsupportedBlockingDepCount = 0;
   let conflictingParentCount = 0;
+  let selfParentCount = 0;
+  let unresolvedParentCount = 0;
   let malformedNestedHistoryCount = 0;
   let historyCappedCount = 0;
 
@@ -312,33 +336,49 @@ export function normalizeBeadsIssues(
         malformedDepCount++;
         continue;
       }
-      if ((dtype === 'blocks' || dtype === 'parent-child') && (typeof dtarget !== 'string' || !dtarget.trim())) {
+      if (
+        (dtype === 'blocks' || dtype === 'parent-child' || dtype === 'conditional-blocks' || dtype === 'waits-for') &&
+        (typeof dtarget !== 'string' || !dtarget.trim())
+      ) {
         malformedDepCount++;
         continue;
       }
       validDeps.push(d);
     }
 
-    // Evaluate multi-parent ambiguity across ALL distinct recorded parent targets (local OR external) BEFORE filtering to knownIds (R3-03).
+    // Track self-parent links, unresolved external parents, and multi-parent ambiguity honestly without dropping hierarchy evidence (R3-03 / ASR-08).
+    const rawParentTargets = validDeps
+      .filter((d) => depType(d) === 'parent-child')
+      .map(depTarget)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0);
+    for (const pt of rawParentTargets) {
+      if (pt === raw.id) selfParentCount++;
+    }
     const allParentTargets = [
-      ...new Set(
-        validDeps
-          .filter((d) => depType(d) === 'parent-child')
-          .map(depTarget)
-          .filter((id): id is string => Boolean(id && id !== raw.id)),
-      ),
+      ...new Set(rawParentTargets.filter((id) => id !== raw.id)),
     ].sort(compareText);
     let parent: string | undefined;
     if (allParentTargets.length === 1) {
       const onlyParent = allParentTargets[0]!;
-      parent = knownIds.has(onlyParent) ? onlyParent : undefined;
+      if (knownIds.has(onlyParent)) {
+        parent = onlyParent;
+      } else {
+        unresolvedParentCount++;
+      }
     } else if (allParentTargets.length > 1) {
       conflictingParentCount++;
     }
     const requiresSet = new Set<string>();
     const unresolvedSet = new Set<string>();
     for (const dep of validDeps) {
-      if (depType(dep) !== 'blocks') continue;
+      const dtype = depType(dep);
+      if (dtype === 'conditional-blocks' || dtype === 'waits-for') {
+        // Beads conditional/waits-for edges carry blocking semantics not represented as unconditional `requires`:
+        // disclose explicitly and qualify dependency coverage as partial instead of dropping silently (Claude #3).
+        unsupportedBlockingDepCount++;
+        continue;
+      }
+      if (dtype !== 'blocks') continue;
       const target = depTarget(dep);
       if (!target) continue;
       // Record self-blocking relationships as malformed dependency evidence instead of silently dropping them (R5-05).
@@ -478,8 +518,17 @@ export function normalizeBeadsIssues(
   if (malformedDepCount > 0) {
     reasons.push(`${malformedDepCount} malformed dependency entry/entries skipped.`);
   }
+  if (unsupportedBlockingDepCount > 0) {
+    reasons.push(`${unsupportedBlockingDepCount} conditional-blocks/waits-for dependency link(s) not modeled in this snapshot; blocking dependency coverage is partial.`);
+  }
   if (conflictingParentCount > 0) {
     reasons.push(`${conflictingParentCount} item(s) had conflicting parent-child links (parent omitted).`);
+  }
+  if (selfParentCount > 0) {
+    reasons.push(`${selfParentCount} self-referential parent-child link(s) skipped.`);
+  }
+  if (unresolvedParentCount > 0) {
+    reasons.push(`${unresolvedParentCount} parent-child link(s) referenced parent IDs outside the loaded population.`);
   }
   if (malformedNestedHistoryCount > 0) {
     reasons.push(`${malformedNestedHistoryCount} malformed history/comment entry/entries skipped.`);
@@ -509,8 +558,8 @@ export function normalizeBeadsIssues(
     trackerStatus,
     ...(reasons.length > 0 ? { trackerReason: reasons.join(' ') } : {}),
     populationComplete,
-    // Parent-child ambiguity affects hierarchy (disclosed via trackerStatus/trackerReason), not blocking dependency edges.
-    dependenciesCollected: malformedDepCount === 0,
+    // Parent-child hierarchy issues are disclosed via trackerStatus/trackerReason; blocking completeness tracks blocking edges (R1-07 / Claude #3 / ASR-08).
+    dependenciesCollected: malformedDepCount === 0 && unsupportedBlockingDepCount === 0,
     items,
     details,
     unresolvedRequiresCount,

@@ -7,6 +7,7 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readSync,
   renameSync,
   statSync,
@@ -131,26 +132,45 @@ export function readPublicationMarker(dirPath: string): PublicationMarker | 'cor
   };
 }
 
+export type ExpectedFileIdentity =
+  | { kind: 'any' }
+  | { kind: 'sha'; sha: string }
+  | { kind: 'digest'; digest: string }
+  | { kind: 'ambiguous' }
+  | { kind: 'none' };
+
+export interface BaselineFileCheck {
+  exists: boolean;
+  readable: boolean;
+  rawBytes?: string;
+  contentDigest?: string;
+  declaredDigest?: string;
+}
+
 export interface PublicationStateInspection {
   kind: 'legacy' | 'complete' | 'publishing' | 'corrupt';
   marker: PublicationMarker | null;
-  /** Verify whether `rawBytes` of `snapshot.json` or `baseline-snapshot.json` match the exact last committed generation (R4-01 / R5-01 / R5-F1). */
+  /** Single authoritative expected-file policy shared by admission, migration, `status`, and `list` (ASR-01 / Neon S-2). */
+  resolveExpectedFile: (filename: 'snapshot.json' | 'baseline-snapshot.json') => ExpectedFileIdentity;
+  /** Verify whether `rawBytes` of `snapshot.json` or `baseline-snapshot.json` match the exact last committed generation (R4-01 / R5-01 / R5-F1 / ASR-01). */
   matchesFile: (
     filename: 'snapshot.json' | 'baseline-snapshot.json',
     rawBytes: string,
     contentDigest?: string,
     declaredDigest?: string,
   ) => boolean;
-  /** Consistent status/list warning and badge for an output directory (R4-03 / S-04). */
+  /** Consistent status/list warning and badge for an output directory including baseline integrity (R4-03 / S-04 / ASR-16). */
   describeStatus: (
     rawSnapshotBytes?: string,
     contentDigest?: string,
     declaredDigest?: string,
+    baselineCheck?: BaselineFileCheck,
   ) => { warning?: string; listTag?: string };
 }
 
 /**
- * Shared publication-state interpreter used by automatic-prior admission, `status`, and `list` (R4-01 / R4-03 / R5-01 / R5-F1 / S-04).
+ * Shared publication-state interpreter used by automatic-prior admission, marker migration, `status`, and `list`
+ * (R4-01 / R4-03 / R5-01 / R5-F1 / S-04 / ASR-01 / ASR-16 / Neon S-2).
  */
 export function inspectPublicationState(dirPath: string): PublicationStateInspection {
   const rawMarker = readPublicationMarker(dirPath);
@@ -158,39 +178,56 @@ export function inspectPublicationState(dirPath: string): PublicationStateInspec
     rawMarker === null ? 'legacy' : rawMarker === 'corrupt' ? 'corrupt' : rawMarker.status;
   const marker = rawMarker && rawMarker !== 'corrupt' ? rawMarker : null;
 
+  const resolveExpectedFile = (filename: 'snapshot.json' | 'baseline-snapshot.json'): ExpectedFileIdentity => {
+    if (kind === 'legacy') return { kind: 'any' };
+    if (!marker) return { kind: 'none' };
+    const resolveLegacyDigest = (expectedDigest: string | null | undefined): ExpectedFileIdentity => {
+      if (!expectedDigest) return { kind: 'none' };
+      // Interrupted legacy digest-only marker: ambiguous when committed === pending (fail closed consistently everywhere, ASR-01).
+      if (kind === 'publishing' && marker.pendingDigest !== undefined && expectedDigest === marker.pendingDigest) {
+        return { kind: 'ambiguous' };
+      }
+      return { kind: 'digest', digest: expectedDigest };
+    };
+    if (filename === 'snapshot.json') {
+      if (marker.committedSnapshotSha !== undefined) {
+        return marker.committedSnapshotSha !== null ? { kind: 'sha', sha: marker.committedSnapshotSha } : { kind: 'none' };
+      }
+      return resolveLegacyDigest(marker.committedDigest);
+    }
+    if (marker.committedBaselineSha !== undefined) {
+      return marker.committedBaselineSha !== null ? { kind: 'sha', sha: marker.committedBaselineSha } : { kind: 'none' };
+    }
+    if (
+      marker.committedSnapshotSha !== undefined &&
+      (marker.baselineDigest === undefined || marker.baselineDigest === marker.committedDigest)
+    ) {
+      return marker.committedSnapshotSha !== null ? { kind: 'sha', sha: marker.committedSnapshotSha } : { kind: 'none' };
+    }
+    const expectedDigest = marker.baselineDigest !== undefined ? marker.baselineDigest : marker.committedDigest;
+    return resolveLegacyDigest(expectedDigest);
+  };
+
   const matchesFile = (
     filename: 'snapshot.json' | 'baseline-snapshot.json',
     rawBytes: string,
     contentDigest?: string,
     declaredDigest?: string,
   ): boolean => {
-    if (kind === 'legacy') return true;
-    if (!marker) return false;
-    const matchesDigest = (expected: string | null | undefined): boolean =>
-      Boolean(expected && (contentDigest === expected || (declaredDigest !== undefined && declaredDigest === expected)));
-    if (filename === 'snapshot.json') {
-      if (marker.committedSnapshotSha !== undefined) {
-        return marker.committedSnapshotSha !== null && sha256Utf8(rawBytes) === marker.committedSnapshotSha;
-      }
-      return matchesDigest(marker.committedDigest);
+    const expected = resolveExpectedFile(filename);
+    if (expected.kind === 'any') return true;
+    if (expected.kind === 'sha') return sha256Utf8(rawBytes) === expected.sha;
+    if (expected.kind === 'digest') {
+      return contentDigest === expected.digest || (declaredDigest !== undefined && declaredDigest === expected.digest);
     }
-    if (marker.committedBaselineSha !== undefined) {
-      return marker.committedBaselineSha !== null && sha256Utf8(rawBytes) === marker.committedBaselineSha;
-    }
-    if (
-      marker.committedSnapshotSha !== undefined &&
-      (marker.baselineDigest === undefined || marker.baselineDigest === marker.committedDigest)
-    ) {
-      return marker.committedSnapshotSha !== null && sha256Utf8(rawBytes) === marker.committedSnapshotSha;
-    }
-    const expectedDigest = marker.baselineDigest ?? marker.committedDigest;
-    return matchesDigest(expectedDigest);
+    return false;
   };
 
   const describeStatus = (
     rawSnapshotBytes?: string,
     contentDigest?: string,
     declaredDigest?: string,
+    baselineCheck?: BaselineFileCheck,
   ): { warning?: string; listTag?: string } => {
     if (kind === 'corrupt') {
       return {
@@ -214,10 +251,34 @@ export function inspectPublicationState(dirPath: string): PublicationStateInspec
         listTag: '[uncommitted snapshot mismatch]',
       };
     }
+    if (kind === 'complete' && baselineCheck !== undefined) {
+      const expectedBase = resolveExpectedFile('baseline-snapshot.json');
+      const baselineRequired =
+        expectedBase.kind === 'sha' ||
+        (expectedBase.kind === 'digest' && marker?.baselineDigest !== undefined && marker.baselineDigest !== null);
+      if (baselineRequired && !baselineCheck.exists) {
+        return {
+          warning: `Baseline snapshot in ${dirPath} is missing relative to the last completed publication; rerun Trajectory to reconcile.`,
+          listTag: '[missing baseline]',
+        };
+      }
+      if (
+        baselineCheck.exists &&
+        expectedBase.kind !== 'any' &&
+        (!baselineCheck.readable ||
+          baselineCheck.rawBytes === undefined ||
+          !matchesFile('baseline-snapshot.json', baselineCheck.rawBytes, baselineCheck.contentDigest, baselineCheck.declaredDigest))
+      ) {
+        return {
+          warning: `Baseline snapshot in ${dirPath} disagrees with the last completed publication; rerun Trajectory to reconcile.`,
+          listTag: '[baseline mismatch]',
+        };
+      }
+    }
     return {};
   };
 
-  return { kind, marker, matchesFile, describeStatus };
+  return { kind, marker, resolveExpectedFile, matchesFile, describeStatus };
 }
 
 /** Atomically write `.trajectory-published.json` after verifying directory identity & SEC-4 containment (R3-15). */
@@ -405,6 +466,42 @@ function isProcessAlive(pid: number): boolean {
   } catch (err) {
     return (err as NodeJS.ErrnoException).code === 'EPERM';
   }
+}
+
+const DEAD_TMP_RE = /\.tmp\.(\d+)\.[0-9a-f]+$/;
+const DEAD_CLAIM_RE = /^feedback-notes\.lock\.claim\.(\d+)\.[0-9a-f]+$/;
+const DEAD_BAK_RE = /\.bak\.(\d+)\.[0-9a-f]+$/;
+
+/**
+ * Remove orphaned Trajectory `.tmp.<pid>.<hex>`, `.claim.<pid>.<hex>`, and (only after a successful commit
+ * when `includeBak` is true) `.bak.<pid>.<hex>` regular files left behind by confirmed-dead processes.
+ * Never removes `.evict` guards, live-PID files, or non-regular files (Claude hygiene).
+ */
+export function sweepDeadPidArtifacts(dirPath: string, options?: { includeBak?: boolean }): number {
+  let entries: string[];
+  try {
+    entries = readdirSync(dirPath);
+  } catch {
+    return 0;
+  }
+  const includeBak = options?.includeBak === true;
+  let removed = 0;
+  for (const name of entries) {
+    const m = DEAD_TMP_RE.exec(name) ?? DEAD_CLAIM_RE.exec(name) ?? (includeBak ? DEAD_BAK_RE.exec(name) : null);
+    if (!m) continue;
+    const pid = Number(m[1]);
+    if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid || isProcessAlive(pid)) continue;
+    const fullPath = join(dirPath, name);
+    try {
+      const st = lstatSync(fullPath);
+      if (!st.isFile()) continue;
+      unlinkSync(fullPath);
+      removed += 1;
+    } catch {
+      // best-effort cleanup after successful commit
+    }
+  }
+  return removed;
 }
 
 /** Error surfaced when publication rollback cannot restore a backup or remove a newly created destination (R2-02 / R2-19). */

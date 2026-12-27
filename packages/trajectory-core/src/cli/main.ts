@@ -41,9 +41,11 @@ import {
   serializePublicationMarker,
   sha256Utf8,
   startLocalServer,
+  sweepDeadPidArtifacts,
   TRAJECTORY_PUBLICATION_MARKER,
   withDirLock,
   writePublicationMarker,
+  type BaselineFileCheck,
   type DirIdentity,
   type PublicationGroup,
   type PublicationMarker,
@@ -75,6 +77,7 @@ function usage(): string {
     '  trajectory export-site <snapshot.json> --out <trajectory.json> [--repo <dir>]',
     '  trajectory export-v02 <snapshot.json> --out <dir> [--max-items <n>] [--repo <dir>]',
     '  trajectory benchmark [--synthetic] [--repos <dir1,dir2>] [--tracker <mode>] [--max-commits <n>] [--out <file>]',
+    '                         (benchmark --out writes Markdown by default, or JSON when ending in .json)',
     '',
     'Options:',
     '  --out <dir>            Output directory outside any Git checkout (default: XDG state dir)',
@@ -146,9 +149,11 @@ function parseValidatedSnapshotWithIdentity(
   if (preIssues.length > 0) {
     throw new Error(`Invalid ${label} "${filePath}": ${preIssues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
   }
-  // Verify declared digest matches the file's canonical (or compatible legacy v1) content before re-screening (Claude Med #1 / R2-01).
+  // Verify declared digest matches the file's canonical (or compatible legacy v1) content before re-screening (Claude Med #1 / R2-01 / ASR-10).
   if (initial.digest !== undefined && !matchesSnapshotDigest(initial, initial.digest)) {
-    throw new Error(`Invalid ${label} "${filePath}": DIGEST_MISMATCH: snapshot content does not match declared digest`);
+    throw new Error(
+      `Invalid ${label} "${filePath}": DIGEST_MISMATCH: snapshot content does not match declared digest (supported historical v1 compatibility starts at commit 1f955e285; regenerate older snapshots)`,
+    );
   }
   const verifiedDeclaredDigest = typeof initial.digest === 'string' ? initial.digest : undefined;
   const admitted = screenImportedSnapshot(initial, createScreener());
@@ -226,10 +231,49 @@ export function loadCompatiblePriorSnapshot(
   return undefined;
 }
 
+function formatCliItemPopulation(snapshot: TrajectorySnapshot): string {
+  const cov = snapshot.coverage;
+  if (isTrackerUnavailable(cov.trackerStatus)) {
+    return `0 captured (tracker ${cov.trackerStatus}; total unknown)`;
+  }
+  return cov.populationComplete
+    ? `${snapshot.items.length} items`
+    : `${snapshot.items.length} shown (partial; total unknown)`;
+}
+
+function inspectBaselineFile(outDir: string, pubState: PublicationStateInspection): BaselineFileCheck | undefined {
+  if (pubState.kind !== 'complete') return undefined;
+  const basePath = join(outDir, 'baseline-snapshot.json');
+  let raw: string | null;
+  try {
+    raw = readRegularFileBounded(basePath, MAX_SNAPSHOT_BYTES);
+  } catch {
+    return { exists: true, readable: false };
+  }
+  if (raw === null) return { exists: false, readable: false };
+  const expected = pubState.resolveExpectedFile('baseline-snapshot.json');
+  if (expected.kind === 'sha') {
+    return { exists: true, readable: true, rawBytes: raw };
+  }
+  try {
+    const { snapshot, verifiedDeclaredDigest } = parseValidatedSnapshotWithIdentity(raw, basePath, 'baseline-snapshot.json');
+    return {
+      exists: true,
+      readable: true,
+      rawBytes: raw,
+      contentDigest: snapshot.digest,
+      declaredDigest: verifiedDeclaredDigest,
+    };
+  } catch {
+    return { exists: true, readable: false, rawBytes: raw };
+  }
+}
+
 /**
- * Transactional flat-directory generation publisher (R4-01, R4-02, R5-01..R5-03, R5-F1):
- * hydrates exact serialized-byte SHA-256 hashes when migrating legacy/digest-only markers, commits the final
- * `complete` marker inside `publishBatchAcrossDirs`, and surfaces any marker-restoration failure as a `PublicationRecoveryError`.
+ * Transactional flat-directory generation publisher (R4-01, R4-02, R5-01..R5-03, R5-F1, ASR-01, ASR-02, Neon S-2):
+ * reuses `inspectPublicationState().resolveExpectedFile` for one authoritative migration/admission policy,
+ * materializes `baseline-snapshot.json` when upgrading a single-file legacy directory on a non-baseline run,
+ * commits the final `complete` marker inside `publishBatchAcrossDirs`, and sweeps dead-PID artifacts post-commit.
  */
 export function publishGenerationWithMarker(options: {
   outDir: string;
@@ -248,76 +292,74 @@ export function publishGenerationWithMarker(options: {
   const { outDir, dirIdentity, snapshot, snapJson, writesBaseline, staticHtml, siteTarget } = options;
   const snapSha = sha256Utf8(snapJson);
   const prevPubState = inspectPublicationState(outDir);
+  const priorCompleteMarker: PublicationMarker | null = prevPubState.kind === 'complete' ? prevPubState.marker : null;
 
-  const hydrateVerifiedFileSha = (
+  const resolveCommitted = (
     fname: 'snapshot.json' | 'baseline-snapshot.json',
-    expectedDigest: string | null,
-  ): string | null => {
-    if (!expectedDigest) return null;
+  ): { digest: string | null; sha: string | null; loaded?: AdmittedSnapshotIdentity } => {
+    const expected = prevPubState.resolveExpectedFile(fname);
+    if (expected.kind === 'none' || expected.kind === 'ambiguous') {
+      return { digest: null, sha: null };
+    }
+    if (expected.kind === 'sha') {
+      const markerDigest =
+        fname === 'snapshot.json'
+          ? (prevPubState.marker?.committedDigest ?? null)
+          : prevPubState.marker?.baselineDigest !== undefined
+            ? prevPubState.marker.baselineDigest
+            : (prevPubState.marker?.committedDigest ?? null);
+      return { digest: markerDigest, sha: expected.sha };
+    }
     try {
       const loaded = readValidatedSnapshotWithRaw(join(outDir, fname), fname);
-      return loaded.verifiedDeclaredDigest === expectedDigest || loaded.snapshot.digest === expectedDigest
-        ? loaded.rawSha256
-        : null;
+      if (expected.kind === 'digest') {
+        const ok = loaded.verifiedDeclaredDigest === expected.digest || loaded.snapshot.digest === expected.digest;
+        return ok ? { digest: expected.digest, sha: loaded.rawSha256, loaded } : { digest: null, sha: null };
+      }
+      return { digest: loaded.snapshot.digest ?? null, sha: loaded.rawSha256, loaded };
     } catch {
-      return null;
+      return { digest: null, sha: null };
     }
   };
 
-  let prevCommittedDigest: string | null = null;
-  let prevBaselineDigest: string | null = null;
-  let prevCommittedSnapshotSha: string | null = null;
-  let prevCommittedBaselineSha: string | null = null;
-  let priorCompleteMarker: PublicationMarker | null = null;
+  const prevSnap = resolveCommitted('snapshot.json');
+  const prevBase = resolveCommitted('baseline-snapshot.json');
+  const prevCommittedDigest = prevSnap.digest;
+  const prevCommittedSnapshotSha = prevSnap.sha;
+  let prevBaselineDigest = prevBase.digest;
+  let prevCommittedBaselineSha = prevBase.sha;
+  let materializeBaselineRaw: string | undefined;
 
-  if (prevPubState.marker) {
-    const m = prevPubState.marker;
-    prevCommittedDigest = m.committedDigest;
-    prevBaselineDigest = m.baselineDigest ?? m.committedDigest;
-    if (prevPubState.kind === 'complete') priorCompleteMarker = m;
-
-    if (m.committedSnapshotSha !== undefined) {
-      prevCommittedSnapshotSha = m.committedSnapshotSha;
-    } else if (prevPubState.kind === 'complete') {
-      prevCommittedSnapshotSha = hydrateVerifiedFileSha('snapshot.json', prevCommittedDigest);
-    } else {
-      // Interrupted legacy digest-only marker: ambiguous (committed === pending) fails closed; unambiguous validates on-disk file.
-      prevCommittedSnapshotSha =
-        prevCommittedDigest && prevCommittedDigest !== m.pendingDigest
-          ? hydrateVerifiedFileSha('snapshot.json', prevCommittedDigest)
-          : null;
-    }
-
-    if (m.committedBaselineSha !== undefined) {
-      prevCommittedBaselineSha = m.committedBaselineSha;
-    } else if (
-      m.committedSnapshotSha !== undefined &&
-      (m.baselineDigest === undefined || m.baselineDigest === m.committedDigest)
-    ) {
-      prevCommittedBaselineSha = m.committedSnapshotSha;
-    } else if (prevPubState.kind === 'complete') {
-      prevCommittedBaselineSha = hydrateVerifiedFileSha('baseline-snapshot.json', prevBaselineDigest);
-    } else {
-      prevCommittedBaselineSha =
-        prevBaselineDigest && prevBaselineDigest !== m.pendingDigest
-          ? hydrateVerifiedFileSha('baseline-snapshot.json', prevBaselineDigest)
-          : null;
-    }
-  } else if (prevPubState.kind === 'legacy') {
-    const readLegacyFile = (fname: 'snapshot.json' | 'baseline-snapshot.json'): { digest: string | null; sha: string | null } => {
-      try {
-        const loaded = readValidatedSnapshotWithRaw(join(outDir, fname), fname);
-        return { digest: loaded.snapshot.digest ?? null, sha: loaded.rawSha256 };
-      } catch {
-        return { digest: null, sha: null };
+  if (!writesBaseline && !existsSync(join(outDir, 'baseline-snapshot.json'))) {
+    // Preserve an existing committed complete single-file snapshot as baseline-snapshot.json before overwriting snapshot.json (ASR-02).
+    let usablePrior: AdmittedSnapshotIdentity | undefined;
+    if (prevSnap.sha !== null) {
+      if (prevSnap.loaded) {
+        usablePrior = prevSnap.loaded;
+      } else {
+        try {
+          const candidate = readValidatedSnapshotWithRaw(join(outDir, 'snapshot.json'), 'snapshot.json');
+          if (prevPubState.matchesFile('snapshot.json', candidate.raw, candidate.snapshot.digest, candidate.verifiedDeclaredDigest)) {
+            usablePrior = candidate;
+          }
+        } catch {
+          usablePrior = undefined;
+        }
       }
-    };
-    const legacySnap = readLegacyFile('snapshot.json');
-    const legacyBase = readLegacyFile('baseline-snapshot.json');
-    prevCommittedDigest = legacySnap.digest;
-    prevCommittedSnapshotSha = legacySnap.sha;
-    prevBaselineDigest = legacyBase.digest ?? legacySnap.digest;
-    prevCommittedBaselineSha = legacyBase.sha ?? legacySnap.sha;
+    }
+    if (
+      usablePrior &&
+      !isTrackerUnavailable(usablePrior.snapshot.coverage.trackerStatus) &&
+      usablePrior.snapshot.coverage.populationComplete
+    ) {
+      materializeBaselineRaw = usablePrior.raw;
+      prevBaselineDigest = usablePrior.snapshot.digest ?? prevSnap.digest;
+      prevCommittedBaselineSha = usablePrior.rawSha256;
+    } else {
+      // Never record a non-null committedBaselineSha when no baseline-snapshot.json exists or can be materialized (ASR-02 / ASR-16).
+      prevBaselineDigest = null;
+      prevCommittedBaselineSha = null;
+    }
   }
 
   const completeMarkerContent = serializePublicationMarker({
@@ -337,6 +379,8 @@ export function publishGenerationWithMarker(options: {
   }
   if (writesBaseline) {
     filesToPublish.push({ name: 'baseline-snapshot.json', content: snapJson, mode: 0o600 });
+  } else if (materializeBaselineRaw !== undefined) {
+    filesToPublish.push({ name: 'baseline-snapshot.json', content: materializeBaselineRaw, mode: 0o600 });
   }
   filesToPublish.push({ name: 'snapshot.json', content: snapJson, mode: 0o600 });
   // Final transactional entry: commits exact serialized generation hashes only after every target succeeds (R4-02).
@@ -395,6 +439,11 @@ export function publishGenerationWithMarker(options: {
     }
     throw pubErr;
   }
+  // Clean up dead-PID .tmp/.claim/.bak leftovers strictly AFTER a clean commit succeeds (Claude hygiene).
+  sweepDeadPidArtifacts(outDir, { includeBak: true });
+  if (siteTarget && siteTarget.dirPath !== outDir) {
+    sweepDeadPidArtifacts(siteTarget.dirPath, { includeBak: true });
+  }
 }
 
 function loadRawOverlay(filePath: string): EditorialOverlay {
@@ -437,7 +486,7 @@ async function runCliInner(argv: string[]): Promise<number> {
       throw new UsageError('Usage: trajectory validate <snapshot.json>\n');
     }
     const snapshot = loadValidatedSnapshot(resolvePathFailClosed(parsed.positionals[0]!));
-    process.stdout.write(`valid: ${snapshot.items.length} items, ${snapshot.areas.length} areas\n`);
+    process.stdout.write(`valid: ${formatCliItemPopulation(snapshot)}, ${snapshot.areas.length} areas\n`);
     return 0;
   }
 
@@ -471,7 +520,11 @@ async function runCliInner(argv: string[]): Promise<number> {
       assertOutsideAnyGitRepo(safeOut, parsed.values.repo);
       publishFilesAtomically(outParent, parentId, [{ name: basename(safeOut), content: JSON.stringify(record, null, 2) + '\n', mode: 0o600 }]);
     });
-    process.stdout.write(`exported: ${record.entities.length} entities, ${record.links.length} links -> ${safeOut}\n`);
+    const sitePopSuffix =
+      isTrackerUnavailable(snapshot.coverage.trackerStatus) || !snapshot.coverage.populationComplete
+        ? ` (items: ${formatCliItemPopulation(snapshot)})`
+        : '';
+    process.stdout.write(`exported: ${record.entities.length} entities, ${record.links.length} links${sitePopSuffix} -> ${safeOut}\n`);
     return 0;
   }
 
@@ -506,8 +559,13 @@ async function runCliInner(argv: string[]): Promise<number> {
         { name: 'authority.json', content: JSON.stringify(exported.authority, null, 2) + '\n', mode: 0o600 },
       ]);
     });
+    const v02ItemsText = isTrackerUnavailable(snapshot.coverage.trackerStatus)
+      ? formatCliItemPopulation(snapshot)
+      : snapshot.coverage.populationComplete
+        ? `${exported.includedItems}/${exported.totalItems} items`
+        : `${exported.includedItems}/${exported.totalItems} shown (partial; total unknown)`;
     process.stdout.write(
-      `exported-v02: ${exported.includedItems}/${exported.totalItems} items (${exported.tripleCount} triples, ${exported.coverage}) -> ${safeOutDir}\n`,
+      `exported-v02: ${v02ItemsText} (${exported.tripleCount} triples, ${exported.coverage}) -> ${safeOutDir}\n`,
     );
     return 0;
   }
@@ -561,7 +619,7 @@ async function runCliInner(argv: string[]): Promise<number> {
         }
       }
     }
-    const pubStatus = pubState.describeStatus(rawSnapBytes, snap.digest, verifiedDeclaredDigest);
+    const pubStatus = pubState.describeStatus(rawSnapBytes, snap.digest, verifiedDeclaredDigest, inspectBaselineFile(outDir, pubState));
     const publicationWarning = pubStatus.warning;
     const cov = snap.coverage;
     const index = buildDependencyIndex(snap.items);
@@ -634,7 +692,7 @@ async function runCliInner(argv: string[]): Promise<number> {
       }
       try {
         const { snapshot: snap, raw: rawSnapBytes, verifiedDeclaredDigest } = readValidatedSnapshotWithRaw(snapPath);
-        const pubStatus = pubState.describeStatus(rawSnapBytes, snap.digest, verifiedDeclaredDigest);
+        const pubStatus = pubState.describeStatus(rawSnapBytes, snap.digest, verifiedDeclaredDigest, inspectBaselineFile(dir, pubState));
         const cov = snap.coverage;
         const openCount = snap.items.filter(isOpenWork).length;
         const deferredCount = snap.items.filter((t) => !isClosed(t) && t.status === 'deferred').length;
@@ -773,13 +831,8 @@ async function runCliInner(argv: string[]): Promise<number> {
   const safeOverlayPath = parsed.values.overlay ? resolvePathFailClosed(parsed.values.overlay) : undefined;
   const safeSincePath = parsed.values.since ? resolvePathFailClosed(parsed.values.since) : undefined;
 
-  if (
-    safeOverlayPath &&
-    (safeOverlayPath === join(outDir, 'snapshot.json') ||
-      safeOverlayPath === join(outDir, 'index.html') ||
-      safeOverlayPath === join(outDir, 'baseline-snapshot.json'))
-  ) {
-    throw new Error(`--overlay collides with generated output file inside ${outDir}`);
+  if (safeOverlayPath && dirname(safeOverlayPath) === outDir && isReservedTrajectoryFilename(basename(safeOverlayPath))) {
+    throw new Error(`--overlay collides with reserved Trajectory file inside ${outDir}: ${basename(safeOverlayPath)}`);
   }
 
   const siteJsonFlag = parsed.values['site-json'];

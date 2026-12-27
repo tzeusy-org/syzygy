@@ -28,10 +28,28 @@ function titleCaseLabel(label: string): string {
     .replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
 }
 
+function splitTopLevelBranches(structure: string): string[] {
+  const branches: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < structure.length; i++) {
+    const ch = structure[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (ch === '|' && depth === 0) {
+      branches.push(structure.slice(start, i));
+      start = i + 1;
+    }
+  }
+  branches.push(structure.slice(start));
+  return branches;
+}
+
 /**
- * Shared constrained regex compiler for overlay area rules and capability patterns (R4-13 / Claude #4 / Neon F-01):
- * rejects excess length, backreferences, lookarounds, any quantified group, exponential unquantified
- * alternation cascades (>3 groups or >2 alternation groups), >12 alternations, and >2 unbounded/range quantifiers.
+ * Shared constrained regex compiler for overlay area rules and capability patterns (R4-13 / Neon F-1 / Claude #5):
+ * rejects excess length, backreferences, lookarounds/modifier groups, quantified groups, alternation cascades,
+ * and multiplicative backtracking per top-level branch (at most 1 wide quantifier per branch; bounded product of
+ * optional/range/alternation choices <= 4 alongside a wide quantifier, or <= 64 otherwise).
  */
 export function compileSafePattern(pattern: string): RegExp | null {
   if (typeof pattern !== 'string' || !pattern || pattern.length > MAX_OVERLAY_PATTERN_LEN) return null;
@@ -39,7 +57,7 @@ export function compileSafePattern(pattern: string): RegExp | null {
   // Replace escaped pairs first, then character classes, so literal `\)`, `\|`, or `[+*]` are not misclassified.
   const noEscapes = pattern.replace(/\\./g, ' ');
   const structure = noEscapes.replace(/\[[^\]]*\]/g, 'x');
-  if (/\(\?[=!<]/.test(structure)) return null; // no lookarounds
+  if (/\(\?(?!:)/.test(structure)) return null; // reject lookarounds, named groups, and inline modifier groups
   if (/\)\s*(?:[+*?]|\{\d+)/.test(structure)) return null; // no quantified groups
   const openGroups = structure.match(/\(/g);
   if (openGroups && openGroups.length > 3) return null; // block sequential alternation cascades like (|a)(|a)...
@@ -47,10 +65,58 @@ export function compileSafePattern(pattern: string): RegExp | null {
   if (altGroups && altGroups.length > 2) return null;
   const totalAlts = structure.match(/\|/g);
   if (totalAlts && totalAlts.length > 12) return null;
-  const unbounded = structure.match(/(?:[+*]|\{\d+,\d*\})/g);
-  if (unbounded && unbounded.length > 2) return null; // cap unbounded/range quantifiers against polynomial backtracking
-  const allQuantifiers = structure.match(/(?:[+*?]|\{\d+(?:,\d*)?\})/g);
-  if (allQuantifiers && allQuantifiers.length > 6) return null;
+
+  for (const branch of splitTopLevelBranches(structure)) {
+    // Strip non-capturing `(?:` markers so `?` inside `(?:a|b)` is not counted as an optional quantifier.
+    const normalized = branch.replace(/\(\?:/g, '(');
+    let wideQuantifiers = 0;
+    let choiceProduct = 1;
+    let hasParenAlt = false;
+    let depth = 0;
+    const altCounts: number[] = [];
+    for (let i = 0; i < normalized.length; i++) {
+      const ch = normalized[i];
+      if (ch === '(') {
+        depth++;
+        altCounts.push(1);
+      } else if (ch === ')' && depth > 0) {
+        const count = altCounts.pop() ?? 1;
+        depth--;
+        if (count > 1) {
+          hasParenAlt = true;
+          choiceProduct *= count;
+        }
+      } else if (ch === '|' && depth > 0) {
+        altCounts[altCounts.length - 1] = (altCounts[altCounts.length - 1] ?? 1) + 1;
+      }
+    }
+
+    const quantRe = /(?:([+*?])|\{(\d+)(?:,(\d*))?\})\??/g;
+    let qm: RegExpExecArray | null;
+    while ((qm = quantRe.exec(normalized)) !== null) {
+      if (qm[1] === '*' || qm[1] === '+') {
+        wideQuantifiers++;
+      } else if (qm[1] === '?') {
+        choiceProduct *= 2;
+      } else {
+        const min = Number(qm[2]);
+        const maxRaw = qm[3];
+        if (maxRaw === undefined) {
+          // Fixed repetition `{m}` introduces no backtracking choices.
+        } else if (maxRaw === '') {
+          wideQuantifiers++; // `{m,}` unbounded
+        } else {
+          const max = Number(maxRaw);
+          if (max < min) return null;
+          if (max - min > 16) wideQuantifiers++;
+          else if (max > min) choiceProduct *= max - min + 1;
+        }
+      }
+      if (wideQuantifiers > 1 || choiceProduct > 64) return null;
+    }
+    if (wideQuantifiers === 1 && (choiceProduct > 4 || hasParenAlt)) return null;
+  }
+
   try {
     return new RegExp(pattern, 'i');
   } catch {
