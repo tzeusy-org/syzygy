@@ -4,25 +4,29 @@
 // Enforces async child processes only, zero working-tree code reads in Git mode,
 // exact partition of tracked files (`sum(files) === trackedTotal`), and fail-closed SEC-5 screening.
 import * as path from 'node:path';
-import { decodeUtf8, isRecord } from '@syzygy/support';
-import { PWB_SECRET_POLICY, compileDetectors, detectSecrets } from '@syzygy/three-surface-poc-core';
+import { decodeUtf8, isRecord, sha256 } from '@syzygy/support';
 import { resolvePathIntent } from '../path-intent.js';
 import {
   SITE_CONTRACT_VERSION,
+  asNonEmptyString,
+  assessOrreryEvidence,
+  compareLinks,
   encodeContractSegment,
-  hasReadSource,
   isActiveGoal,
-  readBoundedJsonFile,
+  loadValidatedSiteCapture,
+  parseIsoInstant,
+  readBoundedRegularFile,
+  readValidatedSurfaceRecord,
   unwrapFact,
-  validateCaptureRecord,
   validateSurfaceRecord,
-  writeJsonAtomic,
+  writeSiteJsonAtomic,
   type CaptureRecord,
   type SurfaceEntity,
   type SurfaceLink,
   type SurfaceRecord,
   type SurfaceSource,
 } from './contract.js';
+import { readSiblingSurface } from './page-shared.js';
 import {
   isCredentialPath,
   listFolderFiles,
@@ -31,6 +35,14 @@ import {
   readProjectFile,
   runGit,
 } from './project-read.js';
+import {
+  containsSecret,
+  sanitizeErrorOutput,
+  screenDiagnostic,
+  screenPublishedId,
+  screenPublishedText,
+  screenSurfaceRecord,
+} from './screen.js';
 
 export interface RecordOrreryOptions {
   readonly snapshotFile?: string;
@@ -107,6 +119,7 @@ interface ValidatedSnapshotCapability {
 
 interface ValidatedSnapshot {
   readonly filePath: string;
+  readonly sha256: string;
   readonly snapshotRevision: string | null;
   readonly asOfInstant: string | null;
   readonly capturedAt: string | null;
@@ -196,18 +209,6 @@ const LANGUAGE_BY_EXT: Readonly<Record<string, string>> = {
   '.sh': 'Shell',
 };
 
-const STOP_WORDS = new Set([
-  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'can', 'do', 'does', 'each', 'every',
-  'for', 'from', 'get', 'has', 'have', 'in', 'into', 'is', 'it', 'its', 'make', 'may',
-  'more', 'must', 'new', 'no', 'not', 'of', 'on', 'only', 'or', 'out', 'over', 'run',
-  'set', 'shall', 'should', 'that', 'the', 'their', 'this', 'to', 'under', 'use', 'via',
-  'we', 'when', 'will', 'with', 'without', 'all', 'any', 'app', 'apps', 'package',
-  'packages', 'service', 'services', 'module', 'modules', 'library', 'lib', 'libs',
-  'crate', 'crates', 'code', 'file', 'files', 'tracked', 'containing', 'part', 'parts',
-  'project', 'system', 'goal', 'goals', 'directory', 'folder', 'root', 'typescript',
-  'javascript', 'python', 'rust', 'source', 'src', 'core',
-]);
-
 const GOAL_TARGET_RE_BY_KIND: Readonly<Record<string, RegExp>> = {
   docs: /\b(?:doc|docs|documentation|readme|guide|manual)\b/iu,
   tests: /\b(?:test|tests|testing|verification|conformance|harness|benchmark|qa)\b/iu,
@@ -217,32 +218,9 @@ const GOAL_TARGET_RE_BY_KIND: Readonly<Record<string, RegExp>> = {
 };
 
 const WITHHELD_ROLE_PLACEHOLDER = 'Role withheld by SEC-5 secret screening.';
+const WITHHELD_PART_TITLE = 'Withheld part (SEC-5)';
 const SNAPSHOT_REV_HEX_RE = /^[0-9a-f]{7,64}$/iu;
-
-const FROM_IMPORT_RE =
-  /\b(?:import|export)\s+(?:type\s+)?[^;'"`\n]*(?:\n[^;'"`\n]*){0,30}?\s+from\s+['"](\.\.?\/[^'"\n]+)['"]/gu;
-const SIDE_EFFECT_IMPORT_RE = /\bimport\s+['"](\.\.?\/[^'"\n]+)['"]/gu;
-const REQUIRE_IMPORT_RE = /\brequire\s*\(\s*['"](\.\.?\/[^'"\n]+)['"]\s*\)/gu;
-const DYNAMIC_IMPORT_RE = /\bimport\s*\(\s*['"](\.\.?\/[^'"\n]+)['"]\s*\)/gu;
-const PY_REL_IMPORT_RE = /^\s*from\s+(\.{1,4}[A-Za-z0-9_.]*)\s+import\b/gmu;
-
-let compiledSecretDetectors: ReturnType<typeof compileDetectors> | undefined;
-
-/** Fail-closed SEC-5 detector check over extracted text (roles, descriptions, link rationales). */
-function containsSecret(text: string): boolean {
-  try {
-    compiledSecretDetectors ??= compileDetectors(PWB_SECRET_POLICY);
-    return detectSecrets(compiledSecretDetectors, text) !== undefined;
-  } catch {
-    return true;
-  }
-}
-
-function asNonEmptyString(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-}
+const PY_LINE_REL_IMPORT_RE = /^[ \t]*from[ \t]+(\.{1,4}[A-Za-z0-9_.]*)[ \t]+import\b/u;
 
 function normalizePosixPath(raw: string): string {
   return raw
@@ -307,6 +285,26 @@ function formatPartId(partKey: string): string {
     .map((segment) => encodeContractSegment(segment))
     .join('/');
   return `part:${encoded}`;
+}
+
+/** Format a part identity with SEC-5 path screening so secret directory names never leak into IDs or titles. */
+function formatScreenedPartIdentity(partKey: string): {
+  readonly id: string;
+  readonly title: string;
+  readonly withheld: boolean;
+} {
+  if (partKey === '.') return { id: 'part:.', title: 'Project root', withheld: false };
+  const rawCheck = screenPublishedId(partKey, 'part:');
+  const formatted = formatPartId(partKey);
+  const formattedCheck = screenPublishedId(formatted, 'part:');
+  if (rawCheck.withheld || formattedCheck.withheld) {
+    return {
+      id: rawCheck.withheld ? rawCheck.id : formattedCheck.id,
+      title: WITHHELD_PART_TITLE,
+      withheld: true,
+    };
+  }
+  return { id: formatted, title: partKey, withheld: false };
 }
 
 function decodePartRelPath(partId: string): string {
@@ -414,97 +412,61 @@ function classifyPartKind(params: {
   return 'other';
 }
 
-function loadValidatedCapture(
-  projectPath: string,
-  outDir: string,
-): { readonly ok: true; readonly outReal: string; readonly capture: CaptureRecord } | { readonly ok: false; readonly exitCode: 1 | 2; readonly error: string } {
-  const outIntent = resolvePathIntent(path.resolve(outDir));
-  if (!outIntent.resolved) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `output directory cannot be resolved (${outIntent.reason}): ${outIntent.detail}`,
-    };
-  }
-  const outReal = outIntent.realPath;
-  const captureRaw = readBoundedJsonFile(path.join(outReal, 'data', 'capture.json'));
-  if (!captureRaw.ok) {
-    return { ok: false, exitCode: 2, error: captureRaw.error };
-  }
-  const validated = validateCaptureRecord(captureRaw.data);
-  if (!validated.ok) {
-    return { ok: false, exitCode: 2, error: `capture.json invalid: ${validated.errors.join('; ')}` };
-  }
-  const capture = validated.value;
-  const projectIntent = resolvePathIntent(path.resolve(projectPath));
-  if (!projectIntent.resolved) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `project path cannot be resolved (${projectIntent.reason}): ${projectIntent.detail}`,
-    };
-  }
-  const captureProjIntent = resolvePathIntent(path.resolve(capture.project.path));
-  if (!captureProjIntent.resolved) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `capture.project.path cannot be resolved (${captureProjIntent.reason}): ${captureProjIntent.detail}`,
-    };
-  }
-  if (projectIntent.realPath !== captureProjIntent.realPath) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `project path ${projectIntent.realPath} does not match capture.project.path ${captureProjIntent.realPath}`,
-    };
-  }
-  return { ok: true, outReal, capture };
+function isSnapshotRevisionAligned(snapshotRevision: string | null, captureRevision: string | null): boolean {
+  if (snapshotRevision === null || captureRevision === null) return false;
+  if (!SNAPSHOT_REV_HEX_RE.test(snapshotRevision)) return false;
+  const capNorm = captureRevision.toLowerCase();
+  const snapNorm = snapshotRevision.toLowerCase();
+  return snapNorm.length <= capNorm.length && capNorm.startsWith(snapNorm);
 }
 
 function loadValidatedSnapshot(
   snapshotFile: string,
   capture: CaptureRecord,
 ): { readonly ok: true; readonly snapshot: ValidatedSnapshot } | { readonly ok: false; readonly exitCode: 2; readonly error: string } {
+  const fail = (message: string): { readonly ok: false; readonly exitCode: 2; readonly error: string } => ({
+    ok: false,
+    exitCode: 2,
+    error: sanitizeErrorOutput(message, 'Invalid snapshot input (detail withheld under SEC-5 secret screening).'),
+  });
+
   if (isCredentialPath(snapshotFile)) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `Snapshot path ${snapshotFile} is withheld without opening under site-contract secret rules.`,
-    };
+    return fail(
+      `Snapshot path ${screenDiagnostic(snapshotFile, '<withheld>')} is withheld without opening under site-contract secret rules.`,
+    );
   }
   const intent = resolvePathIntent(path.resolve(snapshotFile));
   if (!intent.resolved) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `Snapshot path cannot be resolved (${intent.reason}): ${intent.detail}`,
-    };
+    return fail(
+      `Snapshot path cannot be resolved (${intent.reason}): ${screenDiagnostic(intent.detail, 'path error')}`,
+    );
   }
   if (isCredentialPath(intent.realPath)) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `Snapshot target path is withheld without opening under site-contract secret rules.`,
-    };
+    return fail('Snapshot target path is withheld without opening under site-contract secret rules.');
   }
-  const raw = readBoundedJsonFile(intent.realPath, MAX_SNAPSHOT_BYTES);
-  if (!raw.ok) {
-    return { ok: false, exitCode: 2, error: raw.error };
+  const rawRead = readBoundedRegularFile(intent.realPath, MAX_SNAPSHOT_BYTES);
+  if (!rawRead.ok) {
+    return fail(rawRead.error);
   }
-  const data = raw.data;
+  const snapshotSha256 = sha256(rawRead.text);
+  let data: unknown;
+  try {
+    data = JSON.parse(rawRead.text);
+  } catch (cause) {
+    const rawMsg = cause instanceof Error ? cause.message : String(cause);
+    const sanitized = rawMsg.replace(/,\s*"[\s\S]*"\s+is not valid JSON/u, ' (invalid JSON syntax)');
+    const safeMsg = screenDiagnostic(sanitized, 'invalid JSON syntax');
+    return fail(`invalid JSON in ${intent.realPath}: ${safeMsg}`);
+  }
   if (!isRecord(data)) {
-    return { ok: false, exitCode: 2, error: 'Snapshot file must contain a JSON object.' };
+    return fail('Snapshot file must contain a JSON object.');
   }
   if (data['schemaVersion'] !== 'map-snapshot/1.0') {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `Unsupported snapshot schemaVersion ${JSON.stringify(data['schemaVersion'])} (expected "map-snapshot/1.0").`,
-    };
+    const safeVer = screenDiagnostic(String(data['schemaVersion']), '<withheld>');
+    return fail(`Unsupported snapshot schemaVersion ${JSON.stringify(safeVer)} (expected "map-snapshot/1.0").`);
   }
   if (!Array.isArray(data['files'])) {
-    return { ok: false, exitCode: 2, error: 'Snapshot file is missing a "files" array.' };
+    return fail('Snapshot file is missing a "files" array.');
   }
 
   let snapshotRevision: string | null = null;
@@ -517,47 +479,52 @@ function loadValidatedSnapshot(
   }
 
   // Enforce revision alignment when both capture.revision and snapshot.evaluation.snapshotRevision are present.
+  // Reject reverse-prefix snapshot revisions (snapshotRevision must equal or be a prefix of capture.revision, never longer).
   if (capture.revision !== null && snapshotRevision !== null) {
     if (!SNAPSHOT_REV_HEX_RE.test(snapshotRevision)) {
-      return {
-        ok: false,
-        exitCode: 2,
-        error: `Invalid snapshot revision ${JSON.stringify(snapshotRevision)} (must be a 7-64 character hex commit SHA or prefix).`,
-      };
+      const safeRev = screenDiagnostic(snapshotRevision, '<withheld>');
+      return fail(
+        `Invalid snapshot revision ${JSON.stringify(safeRev)} (must be a 7-64 character hex commit SHA or prefix).`,
+      );
     }
-    const capNorm = capture.revision.toLowerCase();
-    const snapNorm = snapshotRevision.toLowerCase();
-    const aligned = capNorm.startsWith(snapNorm) || snapNorm.startsWith(capNorm);
-    if (!aligned) {
-      return {
-        ok: false,
-        exitCode: 2,
-        error: `Snapshot revision ${JSON.stringify(snapshotRevision)} does not match pinned capture revision ${JSON.stringify(capture.revision)}.`,
-      };
+    if (!isSnapshotRevisionAligned(snapshotRevision, capture.revision)) {
+      return fail(
+        `Snapshot revision ${JSON.stringify(snapshotRevision)} does not match pinned capture revision ${JSON.stringify(capture.revision)}.`,
+      );
     }
   }
 
   const files: ValidatedSnapshotFile[] = [];
+  const seenNormalizedPaths = new Set<string>();
+  const seenFileIds = new Set<string>();
   for (let i = 0; i < data['files'].length; i += 1) {
     const item = data['files'][i];
-    if (!isRecord(item)) continue;
+    if (!isRecord(item)) {
+      return fail(`Snapshot files[${i}] must be a JSON object.`);
+    }
     const rawPath = item['path'];
     if (typeof rawPath !== 'string') {
-      return {
-        ok: false,
-        exitCode: 2,
-        error: `Snapshot files[${i}].path must be a non-empty relative path string.`,
-      };
+      return fail(`Snapshot files[${i}].path must be a non-empty relative path string.`);
     }
     const cleanPath = validateSnapshotRelativePath(rawPath.trim());
     if (cleanPath === null) {
-      return {
-        ok: false,
-        exitCode: 2,
-        error: `Invalid snapshot file path ${JSON.stringify(rawPath)}: must be a relative path without leading "/" or ".." segments.`,
-      };
+      return fail(
+        `Invalid snapshot file path at files[${i}]: must be a relative path without leading "/" or ".." segments.`,
+      );
     }
+    if (seenNormalizedPaths.has(cleanPath)) {
+      return fail(
+        `Snapshot contains duplicate normalized file path at files[${i}] (${screenDiagnostic(cleanPath, '<withheld>')}).`,
+      );
+    }
+    seenNormalizedPaths.add(cleanPath);
     const id = asNonEmptyString(item['id']) ?? cleanPath;
+    if (seenFileIds.has(id)) {
+      return fail(
+        `Snapshot contains duplicate file id at files[${i}] (${screenDiagnostic(id, '<withheld>')}).`,
+      );
+    }
+    seenFileIds.add(id);
     const resourceKind = asNonEmptyString(item['resourceKind']) ?? 'code';
     const language = asNonEmptyString(item['language']) ?? 'unknown';
     const rawLineCount = item['lineCount'];
@@ -652,6 +619,7 @@ function loadValidatedSnapshot(
     ok: true,
     snapshot: {
       filePath: snapshotFile,
+      sha256: snapshotSha256,
       snapshotRevision,
       asOfInstant,
       capturedAt,
@@ -664,24 +632,62 @@ function loadValidatedSnapshot(
 
 function isoDateFromAnchorAndDays(anchorIso: string | null, daysAgo: number | null): string {
   if (anchorIso === null || daysAgo === null) return 'unknown';
-  const anchorMs = Date.parse(anchorIso);
-  if (Number.isNaN(anchorMs)) return 'unknown';
-  const dateMs = anchorMs - Math.round(daysAgo) * 86_400_000;
-  return new Date(dateMs).toISOString().slice(0, 10);
+  if (!Number.isFinite(daysAgo) || daysAgo < 0) return 'unknown';
+  const baseMs = parseIsoInstant(anchorIso);
+  if (baseMs === null) return 'unknown';
+  const ms = baseMs - Math.round(daysAgo) * 86_400_000;
+  if (!Number.isFinite(ms) || Math.abs(ms) > 8.64e15) return 'unknown';
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return 'unknown';
+  return d.toISOString().slice(0, 10);
 }
 
 function isoDateFromTimestamp(timestamp: string): string | null {
   const trimmed = timestamp.trim();
   if (trimmed.length === 0) return null;
-  const parsed = Date.parse(trimmed);
-  if (!Number.isNaN(parsed)) {
+  const parsed = parseIsoInstant(trimmed);
+  if (parsed !== null) {
     return new Date(parsed).toISOString().slice(0, 10);
   }
   const prefix = /^(\d{4}-\d{2}-\d{2})/u.exec(trimmed);
   return prefix !== null ? prefix[1]! : null;
 }
 
-function extractFirstReadmeSentence(markdown: string): string | undefined {
+/** Linear O(N) stripping of `[text](url)` inside README lead paragraphs. */
+function stripInlineLinksLinear(input: string): string {
+  if (!input.includes('[')) return input;
+  const out: string[] = [];
+  let i = 0;
+  const len = input.length;
+  while (i < len) {
+    const open = input.indexOf('[', i);
+    if (open < 0) {
+      out.push(input.slice(i));
+      break;
+    }
+    const rb = input.indexOf(']', open + 1);
+    if (rb < 0) {
+      out.push(input.slice(i));
+      break;
+    }
+    if (rb + 1 >= len || input.charCodeAt(rb + 1) !== 0x28 || rb === open + 1) {
+      out.push(input.slice(i, rb + 1));
+      i = rb + 1;
+      continue;
+    }
+    const rp = input.indexOf(')', rb + 2);
+    if (rp < 0) {
+      out.push(input.slice(i));
+      break;
+    }
+    if (open > i) out.push(input.slice(i, open));
+    out.push(input.slice(open + 1, rb));
+    i = rp + 1;
+  }
+  return out.join('');
+}
+
+function extractFirstReadmeSentence(markdown: string): { readonly text: string; readonly withheld: boolean } | undefined {
   const lines = markdown.split(/\r?\n/u);
   let inFence = false;
   let inFrontmatter = false;
@@ -728,19 +734,47 @@ function extractFirstReadmeSentence(markdown: string): string | undefined {
   }
 
   if (para.length === 0) return undefined;
-  const joined = para
-    .join(' ')
-    .replace(/\[([^\]]+)\]\([^)]*\)/gu, '$1')
+  const rawParagraph = para.join(' ');
+  const joined = stripInlineLinksLinear(rawParagraph)
     .replace(/`([^`]+)`/gu, '$1')
     .replace(/\*\*([^*]+)\*\*/gu, '$1')
     .replace(/\*([^*]+)\*/gu, '$1')
     .replace(/\s+/gu, ' ')
     .trim();
   if (!/[\p{L}\p{N}]/u.test(joined)) return undefined;
-  const sentenceMatch = /^(.+?[.!?])(?:\s|$)/u.exec(joined);
-  const sentence = sentenceMatch !== null ? sentenceMatch[1]! : joined;
-  if (sentence.length <= 220) return sentence;
-  return `${sentence.slice(0, 217).trimEnd()}...`;
+
+  // Screen FULL untruncated README lead paragraph/sentence BEFORE any truncation at 217 chars (SEC-5).
+  const rawCheck = screenPublishedText(rawParagraph, WITHHELD_ROLE_PLACEHOLDER);
+  if (rawCheck.withheld) {
+    return { text: WITHHELD_ROLE_PLACEHOLDER, withheld: true };
+  }
+  const joinedCheck = screenPublishedText(joined, WITHHELD_ROLE_PLACEHOLDER);
+  if (joinedCheck.withheld) {
+    return { text: WITHHELD_ROLE_PLACEHOLDER, withheld: true };
+  }
+
+  // Extract first sentence splitting only on `[.!?]` followed by whitespace or end-of-string.
+  let sentenceEnd = joined.length;
+  for (let i = 0; i < joined.length; i += 1) {
+    const ch = joined.charCodeAt(i);
+    if (ch === 0x2e || ch === 0x21 || ch === 0x3f) {
+      let j = i;
+      while (j + 1 < joined.length) {
+        const next = joined.charCodeAt(j + 1);
+        if (next === 0x2e || next === 0x21 || next === 0x3f) j += 1;
+        else break;
+      }
+      if (j + 1 === joined.length || joined.charCodeAt(j + 1) === 0x20) {
+        sentenceEnd = j + 1;
+        break;
+      }
+      i = j;
+    }
+  }
+  const sentence = joined.slice(0, sentenceEnd).trim();
+  const truncated = sentence.length <= 220 ? sentence : `${sentence.slice(0, 217).trimEnd()}...`;
+  const finalCheck = screenPublishedText(truncated, WITHHELD_ROLE_PLACEHOLDER);
+  return { text: finalCheck.text, withheld: finalCheck.withheld };
 }
 
 function parseCargoTomlSummary(content: string): {
@@ -834,90 +868,785 @@ function parsePyprojectTomlSummary(content: string): {
   return { name, description, depNames };
 }
 
-/** Linear O(N) comment stripper for JS/TS preserving string literals and newlines. */
-function stripJsComments(source: string): string {
-  const chars: string[] = [];
-  let i = 0;
+type JsTokenKind = 'ident' | 'string' | 'number' | 'regex' | 'template' | 'punct';
+
+interface JsToken {
+  readonly kind: JsTokenKind;
+  readonly value: string;
+  readonly allowRegexAfter?: boolean;
+}
+
+const REGEX_PRECEDING_PUNCT = new Set([
+  '=', '(', '[', '{', ',', ';', ':', '!', '?', '&', '|', '^', '~', '+', '-', '*', '%', '<', '>', '${', '=>',
+]);
+
+const REGEX_PRECEDING_KEYWORDS = new Set([
+  'return', 'case', 'throw', 'in', 'of', 'typeof', 'void', 'delete', 'await', 'yield', 'else', 'do',
+]);
+
+const EXPR_BEFORE_BRACE_PUNCT = new Set([
+  '=', '(', '[', ',', '?', '=>', '${', '!', '~', '+', '-', '*', '/', '%', '&', '|', '^', '<', '>',
+]);
+
+const EXPR_BEFORE_BRACE_KEYWORDS = new Set([
+  'return', 'yield', 'await', 'throw', 'typeof', 'void', 'delete', 'in', 'of', 'instanceof', 'new',
+]);
+
+const JSX_PRECEDING_PUNCT = new Set([
+  '=', '(', '[', '{', ',', ';', ':', '?', '!', '&', '|', '=>', '${', '+', '-',
+]);
+
+const JSX_PRECEDING_KEYWORDS = new Set([
+  'return', 'yield', 'await', 'throw', 'case', 'default', 'else', 'do',
+]);
+
+const CONTROL_FLOW_PAREN_KEYWORDS = new Set(['if', 'while', 'for', 'with']);
+
+type BraceContextKind = 'block' | 'expr' | 'template' | 'jsx-expr';
+interface JsxFrame {
+  kind: 'tag' | 'text' | 'expr';
+  readonly tagName: string;
+}
+
+function isJsIdentStart(code: number): boolean {
+  return (
+    (code >= 0x41 && code <= 0x5a) || // A-Z
+    (code >= 0x61 && code <= 0x7a) || // a-z
+    code === 0x5f || // _
+    code === 0x24 // $
+  );
+}
+
+function isJsIdentPart(code: number): boolean {
+  return isJsIdentStart(code) || (code >= 0x30 && code <= 0x39);
+}
+
+function isJsDigit(code: number): boolean {
+  return code >= 0x30 && code <= 0x39;
+}
+
+function isJsWhitespace(code: number): boolean {
+  return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d || code === 0x0b || code === 0x0c;
+}
+
+function canStartRegexLiteral(prev: JsToken | undefined, sawNewline: boolean): boolean {
+  if (prev === undefined) return true;
+  if (prev.allowRegexAfter === true) return true;
+  if (sawNewline && prev.kind === 'punct' && prev.value === '}') return true;
+  if (prev.kind === 'punct') return REGEX_PRECEDING_PUNCT.has(prev.value);
+  if (prev.kind === 'ident') return REGEX_PRECEDING_KEYWORDS.has(prev.value);
+  return false;
+}
+
+function isStatementBlockBrace(
+  prev: JsToken | undefined,
+  braceStack: readonly BraceContextKind[],
+  parenDepth: number,
+): boolean {
+  if (prev === undefined) return true;
+  if (prev.kind === 'punct') {
+    if (prev.value === ':') {
+      const topBrace = braceStack.length > 0 ? braceStack[braceStack.length - 1] : undefined;
+      return (topBrace === undefined || topBrace === 'block') && parenDepth === 0;
+    }
+    return !EXPR_BEFORE_BRACE_PUNCT.has(prev.value);
+  }
+  if (prev.kind === 'ident') {
+    return !EXPR_BEFORE_BRACE_KEYWORDS.has(prev.value);
+  }
+  return false;
+}
+
+function canStartJsxElement(prev: JsToken | undefined): boolean {
+  if (prev === undefined) return true;
+  if (prev.kind === 'punct') return JSX_PRECEDING_PUNCT.has(prev.value);
+  if (prev.kind === 'ident') return JSX_PRECEDING_KEYWORDS.has(prev.value);
+  return false;
+}
+
+/**
+ * Strictly O(1)-lookahead check for `<TagName` at `ltPos` in JSX/TSX, rejecting TypeScript
+ * generic arrow-function heads (`<T,>`, `<T extends ...>`, `<T = ...>`, `<const T ...>`).
+ */
+function matchJsxOpeningHead(
+  source: string,
+  ltPos: number,
+): { readonly tagName: string; readonly nextIndex: number } | null {
   const len = source.length;
+  const start = ltPos + 1;
+  if (start >= len || !isJsIdentStart(source.charCodeAt(start))) return null;
+  let p = start + 1;
+  while (p < len) {
+    const c = source.charCodeAt(p);
+    if (isJsIdentPart(c)) {
+      p += 1;
+    } else if ((c === 0x2e || c === 0x2d || c === 0x3a) && p + 1 < len && isJsIdentStart(source.charCodeAt(p + 1))) {
+      p += 1;
+    } else {
+      break;
+    }
+  }
+  const tagName = source.slice(start, p);
+  if (p >= len) return null;
+  const after = source.charCodeAt(p);
+  if (after === 0x3e) {
+    return { tagName, nextIndex: p };
+  }
+  if (after === 0x2f && p + 1 < len && source.charCodeAt(p + 1) === 0x3e) {
+    return { tagName, nextIndex: p };
+  }
+  if (!isJsWhitespace(after)) return null;
+
+  // Peek past whitespace to distinguish TS generics (`<T,>`, `<T extends Foo>`, `<T = Bar>`, `<const T>`).
+  let q = p;
+  while (q < len && isJsWhitespace(source.charCodeAt(q))) q += 1;
+  if (q >= len) return null;
+  const nextChar = source.charCodeAt(q);
+  if (nextChar === 0x2c || nextChar === 0x3d || nextChar === 0x3c) return null;
+  if (tagName === 'const' && isJsIdentStart(nextChar)) return null;
+  if (isJsIdentStart(nextChar)) {
+    let wEnd = q + 1;
+    while (wEnd < len && isJsIdentPart(source.charCodeAt(wEnd))) wEnd += 1;
+    if (source.slice(q, wEnd) === 'extends') {
+      let afterWord = wEnd;
+      while (afterWord < len && isJsWhitespace(source.charCodeAt(afterWord))) afterWord += 1;
+      if (afterWord >= len || source.charCodeAt(afterWord) !== 0x3d) return null;
+    }
+  }
+  return { tagName, nextIndex: p };
+}
+
+function matchJsxClosingTag(
+  source: string,
+  ltPos: number,
+): { readonly tagName: string; readonly endIndex: number } | null {
+  const len = source.length;
+  if (ltPos + 2 >= len || source.charCodeAt(ltPos + 1) !== 0x2f) return null;
+  let p = ltPos + 2;
+  while (p < len && isJsWhitespace(source.charCodeAt(p))) p += 1;
+  let tagName = '';
+  if (p < len && isJsIdentStart(source.charCodeAt(p))) {
+    const start = p;
+    p += 1;
+    while (p < len) {
+      const c = source.charCodeAt(p);
+      if (isJsIdentPart(c) || c === 0x2e || c === 0x2d || c === 0x3a) p += 1;
+      else break;
+    }
+    tagName = source.slice(start, p);
+  }
+  while (p < len && isJsWhitespace(source.charCodeAt(p))) p += 1;
+  if (p < len && source.charCodeAt(p) === 0x3e) {
+    return { tagName, endIndex: p + 1 };
+  }
+  return null;
+}
+
+/**
+ * Strictly linear O(N) JS/TS/JSX/TSX tokenizer skipping comments (`//`, `/*...*\/`), single-line regex
+ * literals (`/.../` with `[...]` character classes, including after control-flow parens and completed
+ * statement blocks / ASI newlines after `}`), nested template literal chunks (`${ ... }`), and JSX text
+ * bodies in `.jsx`/`.tsx` files so stray backticks in JSX text never swallow following imports.
+ */
+function tokenizeJsTsLinear(source: string, filePath?: string): readonly JsToken[] {
+  const tokens: JsToken[] = [];
+  const braceStack: BraceContextKind[] = [];
+  const parenIsControlFlow: boolean[] = [];
+  const jsxStack: JsxFrame[] = [];
+  const isJsxFile = filePath !== undefined && /\.(?:jsx|tsx)$/iu.test(filePath);
+  const len = source.length;
+  let i = 0;
+  let noRegexCloseUntil = -1;
+  let noCharClassCloseUntil = -1;
+  let sawNewlineBeforeToken = false;
+
+  const pushToken = (tok: JsToken): void => {
+    tokens.push(tok);
+    sawNewlineBeforeToken = false;
+  };
+
+  const scanTemplateChunk = (): void => {
+    while (i < len) {
+      const cur = source.charCodeAt(i);
+      if (cur === 0x5c && i + 1 < len) {
+        i += 2;
+        continue;
+      }
+      if (cur === 0x60) {
+        i += 1;
+        pushToken({ kind: 'template', value: '`' });
+        return;
+      }
+      if (cur === 0x24 && i + 1 < len && source.charCodeAt(i + 1) === 0x7b) {
+        i += 2;
+        braceStack.push('template');
+        pushToken({ kind: 'punct', value: '${' });
+        return;
+      }
+      i += 1;
+    }
+    pushToken({ kind: 'template', value: '`' });
+  };
+
   while (i < len) {
-    const ch = source[i]!;
-    if (ch === "'" || ch === '"') {
-      const quote = ch;
-      chars.push(ch);
-      i += 1;
-      while (i < len) {
-        const cur = source[i]!;
-        chars.push(cur);
+    const jsxTop = jsxStack.length > 0 ? jsxStack[jsxStack.length - 1] : undefined;
+
+    // JSX text mode (between `>` and `<` or `{`): skip literal text, including unpaired backticks/quotes.
+    if (jsxTop !== undefined && jsxTop.kind === 'text') {
+      const code = source.charCodeAt(i);
+      if (code === 0x7b) {
+        braceStack.push('jsx-expr');
+        jsxStack.push({ kind: 'expr', tagName: '' });
+        pushToken({ kind: 'punct', value: '{' });
         i += 1;
-        if (cur === '\\' && i < len) {
-          chars.push(source[i]!);
-          i += 1;
+        continue;
+      }
+      if (code === 0x3c) {
+        // Closing JSX tag `</Tag>` or `</>`
+        const closing = matchJsxClosingTag(source, i);
+        if (closing !== null) {
+          i = closing.endIndex;
+          // Pop matching open JSX text frame (bounded to top 4 frames for strict O(N) guarantee)
+          // without crossing an enclosing `expr` boundary.
+          let matchIdx = -1;
+          const minIdx = Math.max(0, jsxStack.length - 4);
+          for (let k = jsxStack.length - 1; k >= minIdx; k -= 1) {
+            if (jsxStack[k]!.kind === 'expr') break;
+            if (jsxStack[k]!.kind === 'text' && jsxStack[k]!.tagName === closing.tagName) {
+              matchIdx = k;
+              break;
+            }
+          }
+          if (matchIdx >= 0) {
+            jsxStack.length = matchIdx;
+          } else {
+            jsxStack.pop();
+          }
+          const nextTop = jsxStack.length > 0 ? jsxStack[jsxStack.length - 1] : undefined;
+          if (nextTop === undefined || nextTop.kind === 'expr') {
+            pushToken({ kind: 'template', value: '<jsx/>' });
+          }
           continue;
         }
-        if (cur === quote || cur === '\n') break;
-      }
-      continue;
-    }
-    if (ch === '`') {
-      chars.push(ch);
-      i += 1;
-      while (i < len) {
-        const cur = source[i]!;
-        chars.push(cur);
-        i += 1;
-        if (cur === '\\' && i < len) {
-          chars.push(source[i]!);
-          i += 1;
+        // Nested fragment `<>`
+        if (i + 1 < len && source.charCodeAt(i + 1) === 0x3e) {
+          i += 2;
+          jsxStack.push({ kind: 'text', tagName: '' });
           continue;
         }
-        if (cur === '`') break;
-      }
-      continue;
-    }
-    if (ch === '/' && i + 1 < len && source[i + 1] === '/') {
-      i += 2;
-      while (i < len && source[i] !== '\n') {
+        // Nested opening tag `<Tag ...>`
+        const opening = matchJsxOpeningHead(source, i);
+        if (opening !== null) {
+          i = opening.nextIndex;
+          jsxStack.push({ kind: 'tag', tagName: opening.tagName });
+          continue;
+        }
         i += 1;
+        continue;
       }
-      chars.push(' ');
+      if (code === 0x0a || code === 0x0d) sawNewlineBeforeToken = true;
+      i += 1;
       continue;
     }
-    if (ch === '/' && i + 1 < len && source[i + 1] === '*') {
+
+    // JSX opening-tag attribute mode (`<Tag attr="val" onClick={...}>` or `<Tag />`).
+    if (jsxTop !== undefined && jsxTop.kind === 'tag') {
+      const code = source.charCodeAt(i);
+      if (isJsWhitespace(code)) {
+        if (code === 0x0a || code === 0x0d) sawNewlineBeforeToken = true;
+        i += 1;
+        continue;
+      }
+      if (code === 0x2f && i + 1 < len && source.charCodeAt(i + 1) === 0x3e) {
+        i += 2;
+        jsxStack.pop();
+        const nextTop = jsxStack.length > 0 ? jsxStack[jsxStack.length - 1] : undefined;
+        if (nextTop === undefined || nextTop.kind === 'expr') {
+          pushToken({ kind: 'template', value: '<jsx/>' });
+        }
+        continue;
+      }
+      if (code === 0x3e) {
+        i += 1;
+        jsxTop.kind = 'text';
+        continue;
+      }
+      if (code === 0x7b) {
+        braceStack.push('jsx-expr');
+        jsxStack.push({ kind: 'expr', tagName: '' });
+        pushToken({ kind: 'punct', value: '{' });
+        i += 1;
+        continue;
+      }
+      if (code === 0x22 || code === 0x27) {
+        const quote = code;
+        i += 1;
+        while (i < len && source.charCodeAt(i) !== quote) {
+          if (source.charCodeAt(i) === 0x0a || source.charCodeAt(i) === 0x0d) sawNewlineBeforeToken = true;
+          i += 1;
+        }
+        if (i < len) i += 1;
+        continue;
+      }
+      if (code === 0x2f && i + 1 < len && source.charCodeAt(i + 1) === 0x2f) {
+        i += 2;
+        while (i < len && source.charCodeAt(i) !== 0x0a) i += 1;
+        continue;
+      }
+      if (code === 0x2f && i + 1 < len && source.charCodeAt(i + 1) === 0x2a) {
+        i += 2;
+        while (i < len) {
+          if (source.charCodeAt(i) === 0x0a || source.charCodeAt(i) === 0x0d) sawNewlineBeforeToken = true;
+          if (source.charCodeAt(i) === 0x2a && i + 1 < len && source.charCodeAt(i + 1) === 0x2f) {
+            i += 2;
+            break;
+          }
+          i += 1;
+        }
+        continue;
+      }
+      if (code === 0x3b) {
+        // Semicolon cannot appear unbraced/unquoted inside a valid JSX opening tag: recover cleanly.
+        jsxStack.pop();
+        pushToken({ kind: 'punct', value: ';' });
+        i += 1;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+
+    const code = source.charCodeAt(i);
+    if (isJsWhitespace(code)) {
+      if (code === 0x0a || code === 0x0d) sawNewlineBeforeToken = true;
+      i += 1;
+      continue;
+    }
+
+    // Line comment `// ...`
+    if (code === 0x2f && i + 1 < len && source.charCodeAt(i + 1) === 0x2f) {
       i += 2;
-      chars.push(' ');
+      while (i < len && source.charCodeAt(i) !== 0x0a) i += 1;
+      continue;
+    }
+
+    // Block comment `/* ... */`
+    if (code === 0x2f && i + 1 < len && source.charCodeAt(i + 1) === 0x2a) {
+      i += 2;
       while (i < len) {
-        if (source[i] === '*' && i + 1 < len && source[i + 1] === '/') {
+        if (source.charCodeAt(i) === 0x0a || source.charCodeAt(i) === 0x0d) sawNewlineBeforeToken = true;
+        if (source.charCodeAt(i) === 0x2a && i + 1 < len && source.charCodeAt(i + 1) === 0x2f) {
           i += 2;
           break;
         }
-        if (source[i] === '\n') chars.push('\n');
         i += 1;
       }
       continue;
     }
-    chars.push(ch);
+
+    // JSX opening tag or fragment in `.jsx`/`.tsx` expression-start context.
+    if (isJsxFile && code === 0x3c && canStartJsxElement(tokens[tokens.length - 1])) {
+      if (i + 1 < len && source.charCodeAt(i + 1) === 0x3e) {
+        i += 2;
+        jsxStack.push({ kind: 'text', tagName: '' });
+        continue;
+      }
+      const opening = matchJsxOpeningHead(source, i);
+      if (opening !== null) {
+        i = opening.nextIndex;
+        jsxStack.push({ kind: 'tag', tagName: opening.tagName });
+        continue;
+      }
+    }
+
+    // Single-line regex literal `/.../[flags]` when previous token (or ASI newline after `}`) allows regex-start context.
+    if (code === 0x2f && i > noRegexCloseUntil && canStartRegexLiteral(tokens[tokens.length - 1], sawNewlineBeforeToken)) {
+      let j = i + 1;
+      let inCharClass = false;
+      let closed = false;
+      let abortedOnCharClass = false;
+      while (j < len) {
+        const cur = source.charCodeAt(j);
+        if (cur === 0x0a || cur === 0x0d) break;
+        if (cur === 0x5c && j + 1 < len) {
+          const next = source.charCodeAt(j + 1);
+          if (next === 0x0a || next === 0x0d) break;
+          j += 2;
+          continue;
+        }
+        if (cur === 0x5b && !inCharClass) {
+          if (j <= noCharClassCloseUntil) {
+            abortedOnCharClass = true;
+            break;
+          }
+          inCharClass = true;
+          j += 1;
+          continue;
+        }
+        if (cur === 0x5d && inCharClass) {
+          inCharClass = false;
+          j += 1;
+          continue;
+        }
+        if (cur === 0x2f && !inCharClass) {
+          j += 1;
+          while (j < len) {
+            const fc = source.charCodeAt(j);
+            if ((fc >= 0x41 && fc <= 0x5a) || (fc >= 0x61 && fc <= 0x7a)) j += 1;
+            else break;
+          }
+          closed = true;
+          break;
+        }
+        j += 1;
+      }
+      if (closed) {
+        i = j;
+        pushToken({ kind: 'regex', value: '/regex/' });
+        continue;
+      }
+      if (!abortedOnCharClass) {
+        if (inCharClass) {
+          noCharClassCloseUntil = Math.max(noCharClassCloseUntil, j);
+        } else {
+          noRegexCloseUntil = Math.max(noRegexCloseUntil, j);
+        }
+      }
+    }
+
+    // Single- or double-quoted string literal (does not scan interior as code; stops at newline).
+    if (code === 0x27 || code === 0x22) {
+      const quote = code;
+      i += 1;
+      let val = '';
+      let closed = false;
+      while (i < len) {
+        const cur = source.charCodeAt(i);
+        if (cur === 0x5c && i + 1 < len) {
+          val += source[i + 1]!;
+          i += 2;
+          continue;
+        }
+        if (cur === 0x0a || cur === 0x0d) {
+          break;
+        }
+        if (cur === quote) {
+          closed = true;
+          i += 1;
+          break;
+        }
+        val += source[i]!;
+        i += 1;
+      }
+      if (closed) {
+        pushToken({ kind: 'string', value: val });
+      }
+      continue;
+    }
+
+    // Template literal `` `...` `` with nested `${ ... }` brace tracking.
+    if (code === 0x60) {
+      i += 1;
+      scanTemplateChunk();
+      continue;
+    }
+
+    // Track `{` / `}` for statement blocks (allow regex after `}`), object/expression literals,
+    // template literal `${ ... }` interpolations, and JSX `{ ... }` expressions.
+    if (code === 0x7b) {
+      const isBlock = isStatementBlockBrace(tokens[tokens.length - 1], braceStack, parenIsControlFlow.length);
+      braceStack.push(isBlock ? 'block' : 'expr');
+      pushToken({ kind: 'punct', value: '{' });
+      i += 1;
+      continue;
+    }
+    if (code === 0x7d) {
+      const closedKind = braceStack.pop();
+      if (closedKind === 'template') {
+        i += 1;
+        scanTemplateChunk();
+        continue;
+      }
+      if (closedKind === 'jsx-expr') {
+        if (jsxStack.length > 0 && jsxStack[jsxStack.length - 1]!.kind === 'expr') {
+          jsxStack.pop();
+        }
+        pushToken({ kind: 'punct', value: '}' });
+        i += 1;
+        continue;
+      }
+      pushToken(
+        closedKind === 'block'
+          ? { kind: 'punct', value: '}', allowRegexAfter: true }
+          : { kind: 'punct', value: '}' },
+      );
+      i += 1;
+      continue;
+    }
+
+    // Numeric literal (keeps `10 / 2` from being treated as regex start).
+    if (isJsDigit(code)) {
+      const start = i;
+      i += 1;
+      while (i < len && (isJsIdentPart(source.charCodeAt(i)) || source.charCodeAt(i) === 0x2e)) i += 1;
+      pushToken({ kind: 'number', value: source.slice(start, i) });
+      continue;
+    }
+
+    // Identifier / keyword
+    if (isJsIdentStart(code)) {
+      const start = i;
+      i += 1;
+      while (i < len && isJsIdentPart(source.charCodeAt(i))) i += 1;
+      pushToken({ kind: 'ident', value: source.slice(start, i) });
+      continue;
+    }
+
+    // Track `(` / `)` to allow regex literals immediately after `if`/`while`/`for`/`with` conditions
+    // while keeping `(a + b) / c` tokenized as division.
+    if (code === 0x28) {
+      const prev = tokens[tokens.length - 1];
+      const prevPrev = tokens[tokens.length - 2];
+      const prevIsProp = prevPrev?.kind === 'punct' && prevPrev.value === '.';
+      const isForAwait =
+        prev?.kind === 'ident' &&
+        prev.value === 'await' &&
+        prevPrev?.kind === 'ident' &&
+        prevPrev.value === 'for' &&
+        !(tokens[tokens.length - 3]?.kind === 'punct' && tokens[tokens.length - 3]?.value === '.');
+      const isCtrlParen =
+        (!prevIsProp && prev?.kind === 'ident' && CONTROL_FLOW_PAREN_KEYWORDS.has(prev.value)) || isForAwait;
+      parenIsControlFlow.push(isCtrlParen);
+      pushToken({ kind: 'punct', value: '(' });
+      i += 1;
+      continue;
+    }
+    if (code === 0x29) {
+      const wasControlFlow = parenIsControlFlow.pop() ?? false;
+      pushToken(wasControlFlow ? { kind: 'punct', value: ')', allowRegexAfter: true } : { kind: 'punct', value: ')' });
+      i += 1;
+      continue;
+    }
+
+    // `=>` arrow token so arrow bodies `{ ... }` distinguish from statement blocks cleanly.
+    if (code === 0x3d && i + 1 < len && source.charCodeAt(i + 1) === 0x3e) {
+      pushToken({ kind: 'punct', value: '=>' });
+      i += 2;
+      continue;
+    }
+
+    // `++` and `--` as single punctuation tokens so `i++ / 2` stays division.
+    if ((code === 0x2b || code === 0x2d) && i + 1 < len && source.charCodeAt(i + 1) === code) {
+      pushToken({ kind: 'punct', value: code === 0x2b ? '++' : '--' });
+      i += 2;
+      continue;
+    }
+
+    // Punctuation token
+    pushToken({ kind: 'punct', value: source[i]! });
     i += 1;
   }
-  return chars.join('');
+
+  return tokens;
 }
 
+const CLAUSE_ABORT_KEYWORDS = new Set([
+  'const',
+  'let',
+  'var',
+  'function',
+  'class',
+  'return',
+  'if',
+  'for',
+  'while',
+  'switch',
+  'throw',
+  'try',
+  'interface',
+  'enum',
+  'declare',
+]);
+
+function isRelativeSpecifier(spec: string): boolean {
+  return spec.startsWith('./') || spec.startsWith('../');
+}
+
+/**
+ * Strictly linear O(N) relative-import extractor for JS/TS and Python.
+ * Zero backtracking on pathological whitespace/blank-line inputs and zero false matches inside comments or string literals.
+ */
 function extractStaticRelativeImports(relPath: string, content: string): readonly string[] {
   const ext = path.posix.extname(relPath).toLowerCase();
   const out: string[] = [];
+
   if (JS_TS_EXTENSIONS.has(ext)) {
-    const stripped = stripJsComments(content);
-    for (const pattern of [FROM_IMPORT_RE, SIDE_EFFECT_IMPORT_RE, REQUIRE_IMPORT_RE, DYNAMIC_IMPORT_RE] as const) {
-      for (const match of stripped.matchAll(pattern)) {
-        const spec = match[1];
-        if (spec !== undefined) out.push(spec);
+    const tokens = tokenizeJsTsLinear(content, relPath);
+    let inImportOrExportClause = false;
+    let braceDepth = 0;
+
+    for (let idx = 0; idx < tokens.length; idx += 1) {
+      const tok = tokens[idx]!;
+      const prev = idx > 0 ? tokens[idx - 1] : undefined;
+      const precededByDot = prev?.kind === 'punct' && prev.value === '.';
+
+      if (inImportOrExportClause) {
+        if (tok.kind === 'punct') {
+          if (tok.value === '{') {
+            braceDepth += 1;
+          } else if (tok.value === '}') {
+            if (braceDepth > 0) braceDepth -= 1;
+          } else if (tok.value === ';') {
+            inImportOrExportClause = false;
+            braceDepth = 0;
+          }
+        } else if (braceDepth === 0 && tok.kind === 'ident') {
+          if (tok.value === 'from') {
+            const next = tokens[idx + 1];
+            if (next?.kind === 'string') {
+              if (isRelativeSpecifier(next.value)) out.push(next.value);
+              idx += 1;
+              inImportOrExportClause = false;
+              braceDepth = 0;
+              continue;
+            }
+          } else if (CLAUSE_ABORT_KEYWORDS.has(tok.value)) {
+            inImportOrExportClause = false;
+            braceDepth = 0;
+          }
+        }
+      }
+
+      if (precededByDot || tok.kind !== 'ident') continue;
+
+      if (tok.value === 'import') {
+        const next = tokens[idx + 1];
+        if (next?.kind === 'string') {
+          // Side-effect import with string specifier.
+          if (isRelativeSpecifier(next.value)) out.push(next.value);
+          idx += 1;
+          inImportOrExportClause = false;
+          braceDepth = 0;
+          continue;
+        }
+        if (next?.kind === 'punct' && next.value === '(') {
+          // Dynamic import expression with single or two-argument call form.
+          const arg = tokens[idx + 2];
+          const afterArg = tokens[idx + 3];
+          if (
+            arg?.kind === 'string' &&
+            afterArg?.kind === 'punct' &&
+            (afterArg.value === ')' || afterArg.value === ',')
+          ) {
+            if (isRelativeSpecifier(arg.value)) out.push(arg.value);
+            idx += 3;
+          }
+          continue;
+        }
+        inImportOrExportClause = true;
+        braceDepth = 0;
+        continue;
+      }
+
+      if (tok.value === 'export') {
+        const next = tokens[idx + 1];
+        const next2 = tokens[idx + 2];
+        const canReexport =
+          (next?.kind === 'punct' && (next.value === '*' || next.value === '{')) ||
+          (next?.kind === 'ident' &&
+            next.value === 'type' &&
+            next2?.kind === 'punct' &&
+            (next2.value === '*' || next2.value === '{'));
+        if (canReexport) {
+          inImportOrExportClause = true;
+          braceDepth = 0;
+        }
+        continue;
+      }
+
+      if (tok.value === 'require') {
+        const open = tokens[idx + 1];
+        const arg = tokens[idx + 2];
+        const close = tokens[idx + 3];
+        if (
+          open?.kind === 'punct' &&
+          open.value === '(' &&
+          arg?.kind === 'string' &&
+          close?.kind === 'punct' &&
+          close.value === ')'
+        ) {
+          if (isRelativeSpecifier(arg.value)) out.push(arg.value);
+          idx += 3;
+        }
       }
     }
   } else if (ext === '.py') {
-    for (const match of content.matchAll(PY_REL_IMPORT_RE)) {
-      const spec = match[1];
-      if (spec !== undefined) out.push(`py:${spec}`);
+    let start = 0;
+    const len = content.length;
+    let activeTriple: '"""' | "'''" | null = null;
+    while (start <= len) {
+      const nl = content.indexOf('\n', start);
+      const end = nl < 0 ? len : nl;
+      if (end > start) {
+        const line = content.slice(start, end);
+        if (activeTriple === null) {
+          const match = PY_LINE_REL_IMPORT_RE.exec(line);
+          if (match !== null && match[1] !== undefined) {
+            out.push(`py:${match[1]}`);
+          }
+        }
+        // Scan line in O(line.length) to track Python triple-quoted docstrings (`"""` / `'''`).
+        let p = 0;
+        const lineLen = line.length;
+        while (p < lineLen) {
+          if (activeTriple !== null) {
+            const ch = line.charCodeAt(p);
+            if (ch === 0x5c) {
+              p += 2;
+              continue;
+            }
+            if (line.startsWith(activeTriple, p)) {
+              activeTriple = null;
+              p += 3;
+              continue;
+            }
+            p += 1;
+            continue;
+          }
+          const ch = line.charCodeAt(p);
+          if (ch === 0x23) break; // '#' comment outside strings
+          if (ch === 0x22 || ch === 0x27) {
+            const q = line[p]!;
+            const triple = q === '"' ? '"""' : "'''";
+            if (line.startsWith(triple, p)) {
+              activeTriple = triple;
+              p += 3;
+              continue;
+            }
+            // Skip single-line string literal so `'"""'` does not toggle docstring state.
+            p += 1;
+            while (p < lineLen) {
+              const sc = line.charCodeAt(p);
+              if (sc === 0x5c) {
+                p += 2;
+                continue;
+              }
+              if (sc === ch) {
+                p += 1;
+                break;
+              }
+              p += 1;
+            }
+            continue;
+          }
+          p += 1;
+        }
+      }
+      if (nl < 0) break;
+      start = nl + 1;
     }
   }
+
   return out;
 }
 
@@ -1040,12 +1769,35 @@ function recordFromSnapshot(
   capture: CaptureRecord,
   snapshot: ValidatedSnapshot,
 ): SurfaceRecord {
+  const unalignedGitSnapshot =
+    capture.project.kind === 'git' &&
+    capture.revision !== null &&
+    !isSnapshotRevisionAligned(snapshot.snapshotRevision, capture.revision);
+  const unalignedEntityReason =
+    capture.revision !== null
+      ? `Snapshot did not establish alignment with pinned revision ${capture.revision.slice(0, 12)}.`
+      : 'Snapshot did not establish alignment with the pinned Git revision.';
+  const unalignedReason =
+    snapshot.snapshotRevision === null
+      ? `Snapshot evaluation omitted snapshotRevision, so revision alignment against pinned revision ${capture.revision?.slice(0, 12) ?? 'unknown'} could not be verified.`
+      : unalignedEntityReason;
+
+  const snapshotSha = capture.project.kind === 'folder' ? { sha256: snapshot.sha256 } : {};
   const sources: SurfaceSource[] = [
-    {
-      id: 'orrery-snapshot',
-      locator: snapshot.filePath,
-      status: 'read',
-    },
+    unalignedGitSnapshot
+      ? {
+          id: 'orrery-snapshot',
+          locator: snapshot.filePath,
+          status: 'partial',
+          reason: unalignedReason,
+          ...snapshotSha,
+        }
+      : {
+          id: 'orrery-snapshot',
+          locator: snapshot.filePath,
+          status: 'read',
+          ...snapshotSha,
+        },
   ];
   const unknowns: { readonly question: string; readonly reason: string }[] = [];
   const leftOut: { readonly what: string; readonly why: string }[] = [];
@@ -1082,6 +1834,8 @@ function recordFromSnapshot(
   interface SnapPartAcc {
     readonly partKey: string;
     readonly partId: string;
+    readonly partTitle: string;
+    readonly pathWithheld: boolean;
     fileCount: number;
     lineSum: number;
     hasUnknownLines: boolean;
@@ -1095,20 +1849,24 @@ function recordFromSnapshot(
     minDaysAgo: number | null;
     readonly langCounts: Map<string, number>;
     readonly vaultCategories: Set<string>;
-    readonly capabilities: Set<string>;
+    readonly capabilitySources: Map<string, string>;
   }
 
   const parts = new Map<string, SnapPartAcc>();
   const filePathToPartId = new Map<string, string>();
   const fileIdToPartId = new Map<string, string>();
+  const withheldPathPartIds = new Set<string>();
 
   const ensurePart = (partKey: string): SnapPartAcc => {
-    const partId = formatPartId(partKey);
-    let acc = parts.get(partId);
+    const ident = formatScreenedPartIdentity(partKey);
+    let acc = parts.get(ident.id);
     if (acc === undefined) {
+      if (ident.withheld) withheldPathPartIds.add(ident.id);
       acc = {
         partKey,
-        partId,
+        partId: ident.id,
+        partTitle: ident.title,
+        pathWithheld: ident.withheld,
         fileCount: 0,
         lineSum: 0,
         hasUnknownLines: false,
@@ -1122,9 +1880,9 @@ function recordFromSnapshot(
         minDaysAgo: null,
         langCounts: new Map(),
         vaultCategories: new Set(),
-        capabilities: new Set(),
+        capabilitySources: new Map(),
       };
-      parts.set(partId, acc);
+      parts.set(ident.id, acc);
     }
     return acc;
   };
@@ -1196,8 +1954,13 @@ function recordFromSnapshot(
       }
     }
 
-    for (const capId of file.capabilityIds) {
-      acc.capabilities.add(capId);
+    if (file.mappingSource !== 'unmapped') {
+      for (const capId of file.capabilityIds) {
+        const prev = acc.capabilitySources.get(capId);
+        if (prev === undefined || (file.mappingSource === 'declared-map' && prev !== 'declared-map')) {
+          acc.capabilitySources.set(capId, file.mappingSource);
+        }
+      }
     }
   }
 
@@ -1242,7 +2005,13 @@ function recordFromSnapshot(
     });
     const role = screenRole(rawRole, acc.partId, withheldRoleParts);
 
-    const safeCaps = [...acc.capabilities].sort().filter((cap) => !containsSecret(cap));
+    const safeCaps: string[] = [];
+    const safeCapSources: Record<string, string> = {};
+    for (const [capId, mapSrc] of [...acc.capabilitySources.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+      if (containsSecret(capId) || containsSecret(mapSrc)) continue;
+      safeCaps.push(capId);
+      safeCapSources[capId] = mapSrc;
+    }
     const facts: Record<string, unknown> = {
       kind,
       role,
@@ -1253,15 +2022,27 @@ function recordFromSnapshot(
     };
     if (safeCaps.length > 0) {
       facts['snapshotCapabilities'] = safeCaps;
+      facts['snapshotCapabilitySources'] = safeCapSources;
     }
 
-    entities.push({
-      id: acc.partId,
-      title: acc.partKey === '.' ? 'Project root' : acc.partKey,
-      label: 'observed',
-      sources: ['orrery-snapshot'],
-      facts,
-    });
+    entities.push(
+      unalignedGitSnapshot
+        ? {
+            id: acc.partId,
+            title: acc.partTitle,
+            label: 'unknown',
+            reason: unalignedEntityReason,
+            sources: ['orrery-snapshot'],
+            facts,
+          }
+        : {
+            id: acc.partId,
+            title: acc.partTitle,
+            label: 'observed',
+            sources: ['orrery-snapshot'],
+            facts,
+          },
+    );
   }
 
   // Project file-level imports[] into deduplicated part-to-part `depends-on` links (`from !== to`).
@@ -1279,27 +2060,45 @@ function recordFromSnapshot(
       const key = `${fromPartId}\0${toPartId}`;
       if (linkKeySet.has(key)) continue;
       linkKeySet.add(key);
-      links.push({
-        from: fromPartId,
-        relation: 'depends-on',
-        to: toPartId,
-        label: 'observed',
-        sources: ['orrery-snapshot'],
-      });
+      links.push(
+        unalignedGitSnapshot
+          ? {
+              from: fromPartId,
+              relation: 'depends-on',
+              to: toPartId,
+              label: 'unknown',
+              reason: unalignedEntityReason,
+              sources: ['orrery-snapshot'],
+            }
+          : {
+              from: fromPartId,
+              relation: 'depends-on',
+              to: toPartId,
+              label: 'observed',
+              sources: ['orrery-snapshot'],
+            },
+      );
     }
   }
   links.sort((a, b) => (a.from !== b.from ? (a.from < b.from ? -1 : 1) : a.to < b.to ? -1 : a.to > b.to ? 1 : 0));
 
-  if (withheldRoleParts.length > 0) {
+  if (withheldRoleParts.length > 0 || withheldPathPartIds.size > 0) {
+    const notes: string[] = [];
+    if (withheldPathPartIds.size > 0) {
+      notes.push(`Withheld ${withheldPathPartIds.size} secret-bearing part path identity/title(s).`);
+    }
+    if (withheldRoleParts.length > 0) {
+      notes.push(`Withheld role descriptions for ${withheldRoleParts.length} part(s) matching SEC-5 secret detectors.`);
+    }
     sources.push({
       id: 'sec5-screening',
       locator: 'SEC-5 secret screening',
       status: 'withheld',
-      reason: `Withheld role descriptions for ${withheldRoleParts.length} part(s) matching SEC-5 secret detectors.`,
+      reason: notes.join(' '),
     });
     unknowns.push({
-      question: 'Which part role descriptions were withheld?',
-      reason: `${withheldRoleParts.length} part role description(s) matched SEC-5 secret detectors and were withheld.`,
+      question: 'Which part identities or role descriptions were withheld?',
+      reason: notes.join(' '),
     });
   }
 
@@ -1310,10 +2109,10 @@ function recordFromSnapshot(
     });
   }
 
-  if (capture.project.kind === 'git' && capture.revision !== null && snapshot.snapshotRevision === null) {
+  if (unalignedGitSnapshot) {
     unknowns.push({
       question: 'Does the snapshot match the pinned Git revision?',
-      reason: 'Snapshot evaluation omitted snapshotRevision, so revision alignment against the pinned Git commit could not be verified.',
+      reason: unalignedReason,
     });
   }
 
@@ -1344,16 +2143,24 @@ function recordFromSnapshot(
         label: 'unknown' as const,
         reason: 'A secret pattern was detected in snapshot summary text.',
       }
-    : {
-        text: headlineText,
-        label: 'observed' as const,
-        sources: ['orrery-snapshot'],
-      };
+    : unalignedGitSnapshot
+      ? {
+          text: headlineText,
+          label: 'unknown' as const,
+          reason: unalignedReason,
+          sources: ['orrery-snapshot'],
+        }
+      : {
+          text: headlineText,
+          label: 'observed' as const,
+          sources: ['orrery-snapshot'],
+        };
 
   return {
     contract: SITE_CONTRACT_VERSION,
     surface: 'orrery',
     revision: capture.revision,
+    captureId: capture.captureId,
     headline,
     sources,
     coverage: {
@@ -1379,7 +2186,10 @@ async function readGitPartLastChanged(
     30_000,
   );
   if (res.code !== 0) {
-    return { ok: false, reason: res.stderr || `git log exited with code ${String(res.code)}` };
+    return {
+      ok: false,
+      reason: screenDiagnostic(res.stderr, `git log exited with code ${String(res.code)}`),
+    };
   }
 
   const bestMsByPart = new Map<string, number>();
@@ -1402,7 +2212,7 @@ async function readGitPartLastChanged(
       const rawFile = tokens[j]!;
       const cleaned = rawFile.startsWith('\n') ? rawFile.slice(1) : rawFile;
       if (cleaned.length === 0) continue;
-      const partId = formatPartId(partitionPathToPartKey(cleaned, false));
+      const partId = formatScreenedPartIdentity(partitionPathToPartKey(cleaned, false)).id;
       const prevMs = bestMsByPart.get(partId);
       if (prevMs === undefined || ms > prevMs) {
         bestMsByPart.set(partId, ms);
@@ -1417,11 +2227,14 @@ async function readGitPartLastChanged(
 interface TreePartAcc {
   readonly partKey: string;
   readonly partId: string;
+  readonly partTitle: string;
+  readonly pathWithheld: boolean;
   readonly files: string[];
   lineSum: number;
   textFileCount: number;
   binaryFileCount: number;
   hasUncountedText: boolean;
+  hasUnreadableSubdir: boolean;
   hasCodeFiles: boolean;
   hasTestFiles: boolean;
   hasManifest: boolean;
@@ -1433,6 +2246,7 @@ interface TreePartAcc {
   cargoDescription?: string;
   pyprojectDescription?: string;
   readmeDescription?: string;
+  readmeDescriptionWithheld?: boolean;
   readonly manifestSourceIds: Set<string>;
 }
 
@@ -1496,6 +2310,7 @@ async function recordFromTree(
     }
     const regularNonCred = listed.files;
     const folderWithheld = listed.withheldFiles ?? [];
+    const folderSkippedDirs = listed.skippedDirs ?? [];
     folderUnreadableDirs = listed.unreadableDirs ?? [];
     listComplete = listed.complete;
 
@@ -1513,6 +2328,14 @@ async function recordFromTree(
       status: listComplete ? 'read' : 'partial',
       ...(listComplete ? {} : { reason: `${folderUnreadableDirs.length} directory or entry(ies) could not be read.` }),
     });
+    if (folderSkippedDirs.length > 0) {
+      const preview = folderSkippedDirs.slice(0, 8).join(', ');
+      const more = folderSkippedDirs.length > 8 ? `, and ${folderSkippedDirs.length - 8} more` : '';
+      leftOut.push({
+        what: `${folderSkippedDirs.length} skipped build/VCS/dependency director${folderSkippedDirs.length === 1 ? 'y' : 'ies'} (${preview}${more})`,
+        why: 'Plain-folder traversal skips .git, node_modules, and dist directories.',
+      });
+    }
     if (!listComplete) {
       leftOut.push({
         what: `${folderUnreadableDirs.length} unreadable folder entry(ies)`,
@@ -1530,18 +2353,23 @@ async function recordFromTree(
 
   // Partition every tracked/folder regular file into exactly one part.
   const parts = new Map<string, TreePartAcc>();
+  const withheldPathPartIds = new Set<string>();
   const ensurePart = (partKey: string): TreePartAcc => {
-    const partId = formatPartId(partKey);
-    let acc = parts.get(partId);
+    const ident = formatScreenedPartIdentity(partKey);
+    let acc = parts.get(ident.id);
     if (acc === undefined) {
+      if (ident.withheld) withheldPathPartIds.add(ident.id);
       acc = {
         partKey,
-        partId,
+        partId: ident.id,
+        partTitle: ident.title,
+        pathWithheld: ident.withheld,
         files: [],
         lineSum: 0,
         textFileCount: 0,
         binaryFileCount: 0,
         hasUncountedText: false,
+        hasUnreadableSubdir: false,
         hasCodeFiles: false,
         hasTestFiles: false,
         hasManifest: false,
@@ -1551,7 +2379,7 @@ async function recordFromTree(
         langCounts: new Map(),
         manifestSourceIds: new Set(),
       };
-      parts.set(partId, acc);
+      parts.set(ident.id, acc);
     }
     return acc;
   };
@@ -1607,12 +2435,17 @@ async function recordFromTree(
   const manifestSourceIdsSeen = new Set<string>();
 
   const registerManifestSource = (relPath: string, sha256?: string): string => {
-    const id = `manifest:${encodeContractSegment(relPath)}`;
+    const idCheck = screenPublishedId(relPath, 'manifest:');
+    const id = idCheck.withheld ? idCheck.id : `manifest:${encodeContractSegment(relPath)}`;
+    const locatorCheck = screenPublishedText(relPath, 'withheld locator (SEC-5)');
+    if (idCheck.withheld || locatorCheck.withheld) {
+      withheldPathPartIds.add(id);
+    }
     if (!manifestSourceIdsSeen.has(id)) {
       manifestSourceIdsSeen.add(id);
       sources.push({
         id,
-        locator: relPath,
+        locator: locatorCheck.text,
         status: 'read',
         ...(sha256 !== undefined ? { sha256 } : {}),
       });
@@ -1681,7 +2514,8 @@ async function recordFromTree(
     } else if (withinLower === 'readme.md' || withinLower === 'readme.txt') {
       const sentence = extractFirstReadmeSentence(text);
       if (sentence !== undefined) {
-        acc.readmeDescription = sentence;
+        acc.readmeDescription = sentence.text;
+        acc.readmeDescriptionWithheld = sentence.withheld;
         const manifestId = registerManifestSource(relPath, sha256);
         acc.manifestSourceIds.add(manifestId);
       }
@@ -1859,6 +2693,21 @@ async function recordFromTree(
     });
   }
 
+  // Mark any part containing an unreadable folder subdirectory so its counts are honestly unknown.
+  if (!isGit && folderUnreadableDirs.length > 0) {
+    for (const dirEntry of folderUnreadableDirs) {
+      const normDir = normalizePosixPath(dirEntry.path);
+      if (normDir.length === 0) continue;
+      for (const acc of parts.values()) {
+        if (acc.partKey === '.') {
+          if (normDir === '.') acc.hasUnreadableSubdir = true;
+        } else if (normDir === acc.partKey || normDir.startsWith(`${acc.partKey}/`)) {
+          acc.hasUnreadableSubdir = true;
+        }
+      }
+    }
+  }
+
   // Build sorted entities.
   const sortedParts = [...parts.values()].sort((a, b) => (a.partId < b.partId ? -1 : a.partId > b.partId ? 1 : 0));
   const withheldRoleParts: string[] = [];
@@ -1878,26 +2727,40 @@ async function recordFromTree(
     if (PRODUCT_PART_KINDS.has(kind)) productPartCount += 1;
 
     const onlyBinary = acc.textFileCount === 0 && acc.binaryFileCount > 0;
-    const lines: number | 'unknown' = acc.hasUncountedText || onlyBinary ? 'unknown' : acc.lineSum;
-    const tests: boolean | 'unknown' = acc.hasTestFiles
-      ? true
-      : acc.hasCodeFiles
-        ? false
-        : 'unknown';
+    const files: number | 'unknown' = acc.hasUnreadableSubdir ? 'unknown' : acc.files.length;
+    const lines: number | 'unknown' = acc.hasUnreadableSubdir || acc.hasUncountedText || onlyBinary ? 'unknown' : acc.lineSum;
+    const tests: boolean | 'unknown' = acc.hasUnreadableSubdir
+      ? 'unknown'
+      : acc.hasTestFiles
+        ? true
+        : acc.hasCodeFiles
+          ? false
+          : 'unknown';
     const lastChanged = isGit ? (lastChangedByPart.get(acc.partId) ?? 'unknown') : 'unknown';
 
-    const rawRole =
-      acc.packageJsonDescription ??
-      acc.cargoDescription ??
-      acc.pyprojectDescription ??
-      acc.readmeDescription ??
-      buildStructuralRole({
-        partKey: acc.partKey,
-        kind,
-        fileCount: acc.files.length,
-        langCounts: acc.langCounts,
-      });
-    const role = screenRole(rawRole, acc.partId, withheldRoleParts);
+    const manifestRole = acc.packageJsonDescription ?? acc.cargoDescription ?? acc.pyprojectDescription;
+    let role: string;
+    if (manifestRole !== undefined) {
+      role = screenRole(manifestRole, acc.partId, withheldRoleParts);
+    } else if (acc.readmeDescription !== undefined) {
+      if (acc.readmeDescriptionWithheld === true) {
+        withheldRoleParts.push(acc.partId);
+        role = WITHHELD_ROLE_PLACEHOLDER;
+      } else {
+        role = screenRole(acc.readmeDescription, acc.partId, withheldRoleParts);
+      }
+    } else {
+      role = screenRole(
+        buildStructuralRole({
+          partKey: acc.partKey,
+          kind,
+          fileCount: acc.files.length,
+          langCounts: acc.langCounts,
+        }),
+        acc.partId,
+        withheldRoleParts,
+      );
+    }
 
     const entitySources: string[] = [primarySourceId];
     for (const ms of [...acc.manifestSourceIds].sort()) {
@@ -1906,13 +2769,13 @@ async function recordFromTree(
 
     entities.push({
       id: acc.partId,
-      title: acc.partKey === '.' ? 'Project root' : acc.partKey,
+      title: acc.partTitle,
       label: 'observed',
       sources: entitySources,
       facts: {
         kind,
         role,
-        files: acc.files.length,
+        files,
         lines,
         tests,
         lastChanged,
@@ -1948,7 +2811,7 @@ async function recordFromTree(
     for (const relTarget of entry.paths) {
       const resolvedDir = normalizePosixPath(path.posix.normalize(path.posix.join(entry.manifestDir, relTarget)));
       if (resolvedDir.startsWith('..')) continue;
-      const targetPartId = formatPartId(partitionPathToPartKey(`${resolvedDir}/Cargo.toml`, false));
+      const targetPartId = formatScreenedPartIdentity(partitionPathToPartKey(`${resolvedDir}/Cargo.toml`, false)).id;
       addDep(fromPartId, targetPartId, entry.sourceId);
     }
   }
@@ -1969,16 +2832,23 @@ async function recordFromTree(
   }
   links.sort((a, b) => (a.from !== b.from ? (a.from < b.from ? -1 : 1) : a.to < b.to ? -1 : a.to > b.to ? 1 : 0));
 
-  if (withheldRoleParts.length > 0) {
+  if (withheldRoleParts.length > 0 || withheldPathPartIds.size > 0) {
+    const notes: string[] = [];
+    if (withheldPathPartIds.size > 0) {
+      notes.push(`Withheld ${withheldPathPartIds.size} secret-bearing part/manifest path identity(ies).`);
+    }
+    if (withheldRoleParts.length > 0) {
+      notes.push(`Withheld role descriptions for ${withheldRoleParts.length} part(s) matching SEC-5 secret detectors.`);
+    }
     sources.push({
       id: 'sec5-screening',
       locator: 'SEC-5 secret screening',
       status: 'withheld',
-      reason: `Withheld role descriptions for ${withheldRoleParts.length} part(s) matching SEC-5 secret detectors.`,
+      reason: notes.join(' '),
     });
     unknowns.push({
-      question: 'Which part role descriptions were withheld?',
-      reason: `${withheldRoleParts.length} part role description(s) matched SEC-5 secret detectors and were withheld.`,
+      question: 'Which part identities or role descriptions were withheld?',
+      reason: notes.join(' '),
     });
   }
 
@@ -2008,9 +2878,10 @@ async function recordFromTree(
 
   const fileWord = allRegularFiles.length === 1 ? 'file' : 'files';
   const kindWord = isGit ? 'tracked' : 'folder';
+  const incompleteReason = `${folderUnreadableDirs.length} directory or entry(ies) in the plain folder could not be read, so the part inventory is incomplete.`;
   const headlineText = listComplete
     ? `${entities.length} part(s) across ${allRegularFiles.length} ${kindWord} ${fileWord} (${productPartCount} product part(s)).`
-    : `${entities.length} part(s) across ${allRegularFiles.length} readable ${kindWord} ${fileWord}; ${folderUnreadableDirs.length} directory or entry(ies) could not be listed.`;
+    : `Part inventory is incomplete (${entities.length} part(s) across ${allRegularFiles.length} readable ${kindWord} ${fileWord}; ${folderUnreadableDirs.length} directory or entry(ies) could not be listed).`;
 
   const headline = containsSecret(headlineText)
     ? {
@@ -2018,16 +2889,24 @@ async function recordFromTree(
         label: 'unknown' as const,
         reason: 'A secret pattern was detected in summary text.',
       }
-    : {
-        text: headlineText,
-        label: 'observed' as const,
-        sources: [primarySourceId],
-      };
+    : !listComplete
+      ? {
+          text: headlineText,
+          label: 'unknown' as const,
+          reason: incompleteReason,
+          sources: [primarySourceId],
+        }
+      : {
+          text: headlineText,
+          label: 'observed' as const,
+          sources: [primarySourceId],
+        };
 
   const record: SurfaceRecord = {
     contract: SITE_CONTRACT_VERSION,
     surface: 'orrery',
     revision: capture.revision,
+    captureId: capture.captureId,
     headline,
     sources,
     coverage: {
@@ -2057,24 +2936,27 @@ export async function recordOrrery(
   outDir: string,
   options?: RecordOrreryOptions,
 ): Promise<RecordOrreryResult> {
-  const loaded = loadValidatedCapture(projectPath, outDir);
+  const loaded = loadValidatedSiteCapture(outDir, projectPath);
   if (!loaded.ok) return loaded;
   const { outReal, capture } = loaded;
 
-  let record: SurfaceRecord;
+  let rawRecord: SurfaceRecord;
   let mode: 'snapshot' | 'git' | 'folder';
 
   if (options?.snapshotFile !== undefined) {
     const snapRes = loadValidatedSnapshot(options.snapshotFile, capture);
     if (!snapRes.ok) return snapRes;
-    record = recordFromSnapshot(capture, snapRes.snapshot);
+    rawRecord = recordFromSnapshot(capture, snapRes.snapshot);
     mode = 'snapshot';
   } else {
     const treeRes = await recordFromTree(capture);
     if (!treeRes.ok) return treeRes;
-    record = treeRes.record;
+    rawRecord = treeRes.record;
     mode = treeRes.mode;
   }
+
+  // Final defense-in-depth SEC-5 sweep before validation and atomic write.
+  const { record } = screenSurfaceRecord(rawRecord);
 
   const validated = validateSurfaceRecord(record, 'orrery');
   if (!validated.ok) {
@@ -2086,7 +2968,7 @@ export async function recordOrrery(
   }
 
   const dataPath = path.join(outReal, 'data', 'orrery.json');
-  writeJsonAtomic(dataPath, validated.value);
+  writeSiteJsonAtomic(outReal, 'data/orrery.json', validated.value);
   return {
     ok: true,
     outDir: outReal,
@@ -2103,28 +2985,6 @@ function normalizeSlug(raw: string): string {
     .replace(/^-+|-+$/gu, '');
 }
 
-function stemToken(token: string): string {
-  if (token.length >= 5 && token.endsWith('ies')) return `${token.slice(0, -3)}y`;
-  if (token.length >= 5 && token.endsWith('es') && !token.endsWith('ses') && !token.endsWith('zes')) {
-    return token.slice(0, -2);
-  }
-  if (token.length >= 5 && token.endsWith('s') && !token.endsWith('ss') && !token.endsWith('us') && !token.endsWith('is')) {
-    return token.slice(0, -1);
-  }
-  return token;
-}
-
-function tokenizeDistinctive(text: string): Set<string> {
-  const tokens = new Set<string>();
-  for (const raw of text.toLowerCase().split(/[^a-z0-9]+/u)) {
-    if (raw.length < 3 || /^\d+$/u.test(raw)) continue;
-    const stemmed = stemToken(raw);
-    if (STOP_WORDS.has(raw) || STOP_WORDS.has(stemmed)) continue;
-    tokens.add(stemmed);
-  }
-  return tokens;
-}
-
 function partEligibleForGoal(partKind: string, goal: SurfaceEntity): boolean {
   if (!NON_GOAL_PART_KINDS.has(partKind)) return true;
   const targetRe = GOAL_TARGET_RE_BY_KIND[partKind];
@@ -2134,32 +2994,10 @@ function partEligibleForGoal(partKind: string, goal: SurfaceEntity): boolean {
   return targetRe.test(goalText);
 }
 
-function extractUnitSlug(partRelPath: string): string | null {
-  if (partRelPath === '.') return null;
-  const segs = partRelPath.split('/').filter((s) => s.length > 0);
-  if (segs.length >= 2 && UNIT_CONTAINERS.has(segs[0]!.toLowerCase())) {
-    return normalizeSlug(segs[1]!);
-  }
-  if (segs.length === 1 && !UNIT_CONTAINERS.has(segs[0]!.toLowerCase())) {
-    return normalizeSlug(segs[0]!);
-  }
-  return null;
-}
-
-function readOptionalGoalsSurface(
-  outReal: string,
-  expectedRevision: string | null,
-): SurfaceRecord | null {
-  const raw = readBoundedJsonFile(path.join(outReal, 'data', 'polaris.json'));
-  if (!raw.ok) return null;
-  const validated = validateSurfaceRecord(raw.data, 'polaris');
-  if (!validated.ok) return null;
-  if (validated.value.revision !== expectedRevision) return null;
-  return hasReadSource(validated.value) ? validated.value : null;
-}
-
 /**
- * Link Orrery parts to active Polaris goals (`realizes`) idempotently.
+ * Link Orrery parts to active Polaris goals (`realizes`) idempotently from affirmative declared evidence only:
+ * 1. Snapshot capability mappings (`declared-map` -> `observed`; `header-citation` -> `inferred`; `unmapped` ignored).
+ * 2. Explicit in-part declarations (`observed`): goal source locator inside the part's own directory.
  * Preserves existing internal `depends-on` links and replaces any prior `realizes` links.
  */
 export async function linkOrrery(
@@ -2167,7 +3005,7 @@ export async function linkOrrery(
   outDir: string,
   options?: LinkOrreryOptions,
 ): Promise<LinkOrreryResult> {
-  const loaded = loadValidatedCapture(projectPath, outDir);
+  const loaded = loadValidatedSiteCapture(outDir, projectPath);
   if (!loaded.ok) return loaded;
   const { outReal, capture } = loaded;
 
@@ -2179,27 +3017,34 @@ export async function linkOrrery(
   }
 
   const dataPath = path.join(outReal, 'data', 'orrery.json');
-  const orreryRaw = readBoundedJsonFile(dataPath);
-  if (!orreryRaw.ok) return { ok: false, exitCode: 2, error: orreryRaw.error };
-  const orreryValidated = validateSurfaceRecord(orreryRaw.data, 'orrery');
-  if (!orreryValidated.ok) {
-    return { ok: false, exitCode: 2, error: `orrery.json invalid: ${orreryValidated.errors.join('; ')}` };
+  const loadedOrrery = readValidatedSurfaceRecord(outReal, 'orrery', capture);
+  if (loadedOrrery.status !== 'ok') {
+    return { ok: false, exitCode: 2, error: loadedOrrery.reason };
   }
-  const orrery = orreryValidated.value;
-  if (orrery.revision !== capture.revision) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `orrery.json revision ${JSON.stringify(orrery.revision)} does not match capture.revision ${JSON.stringify(capture.revision)}`,
-    };
-  }
+  const orrery = loadedOrrery.record;
 
   const partById = new Map<string, SurfaceEntity>(orrery.entities.map((e) => [e.id, e]));
   const preservedDependsOn = orrery.links.filter(
     (link) => link.relation === 'depends-on' && link.from !== link.to && partById.has(link.from) && partById.has(link.to),
   );
 
-  const sources: SurfaceSource[] = [...orrery.sources];
+  const SNAPSHOT_ALIGNMENT_QUESTION = 'Does the snapshot match the pinned Git revision?';
+  const recordedFromTree = orrery.sources.some((s) => s.id === 'git-tree' || s.id === 'folder-tree');
+  const snapshotUnaligned =
+    snapshot !== null &&
+    capture.project.kind === 'git' &&
+    capture.revision !== null &&
+    !isSnapshotRevisionAligned(snapshot.snapshotRevision, capture.revision);
+  const orreryUnaligned = !recordedFromTree && assessOrreryEvidence(orrery).kind === 'unaligned';
+  const unalignedLinking = snapshotUnaligned || orreryUnaligned;
+  const unalignedReason =
+    capture.revision !== null
+      ? `Snapshot did not establish alignment with pinned revision ${capture.revision.slice(0, 12)}.`
+      : 'Snapshot did not establish alignment with the pinned Git revision.';
+
+  const sources: SurfaceSource[] = recordedFromTree
+    ? orrery.sources.filter((s) => s.id !== 'orrery-snapshot')
+    : [...orrery.sources];
   const fallbackSources = sources
     .filter((s) => s.status === 'read' || s.status === 'partial')
     .map((s) => s.id);
@@ -2208,16 +3053,17 @@ export async function linkOrrery(
     return fallbackSources.length > 0 ? [fallbackSources[0]!] : [];
   };
 
-  const goalsSurface = readOptionalGoalsSurface(outReal, capture.revision);
+  const goalsState = readSiblingSurface(outReal, 'polaris', capture);
+  const goalsSurface = goalsState.record;
   const realizesLinks: SurfaceLink[] = [];
   const realizesKeySet = new Set<string>();
   let linkWithheldCount = 0;
+  let usedSnapshotSource = false;
 
   if (goalsSurface !== null) {
     const activeGoals = goalsSurface.entities.filter(isActiveGoal);
     const goalSourceLocators = new Map<string, string>(goalsSurface.sources.map((s) => [s.id, s.locator]));
 
-    // Build lookup helpers per active goal.
     const goalInfo = activeGoals.map((goal) => {
       const rawSlug = goal.id.startsWith('goal:') ? goal.id.slice('goal:'.length) : goal.id;
       const slug = normalizeSlug(rawSlug);
@@ -2226,19 +3072,25 @@ export async function linkOrrery(
       for (const ref of goal.sources ?? []) {
         const base = ref.split('#')[0] ?? '';
         const loc = goalSourceLocators.get(base);
-        if (loc !== undefined) locators.push(normalizePosixPath(loc));
+        if (loc !== undefined) {
+          locators.push(normalizePosixPath(loc));
+        }
       }
-      const tokens = tokenizeDistinctive(`${goal.title} ${rawSlug}`);
-      return { goal, slug, titleSlug, locators, tokens };
+      return {
+        goal,
+        slug,
+        titleSlug,
+        locators,
+      };
     });
 
-    // Priority 1: Snapshot capability mappings when --snapshot is passed.
+    // Evidence 1a: Snapshot capability mappings when --snapshot is passed.
     if (snapshot !== null) {
       const capById = new Map(snapshot.capabilities.map((cap) => [cap.id, cap]));
-      // Map each snapshot capability ID to matching active goals.
       const goalsByCapId = new Map<string, SurfaceEntity[]>();
       const allCapIds = new Set<string>(snapshot.capabilities.map((c) => c.id));
       for (const file of snapshot.files) {
+        if (file.mappingSource === 'unmapped') continue;
         for (const cid of file.capabilityIds) allCapIds.add(cid);
       }
 
@@ -2261,7 +3113,7 @@ export async function linkOrrery(
         }
       }
 
-      // Aggregate per (partId, capId): declared-map beats header-citation.
+      // Aggregate per (partId, capId): ignore `unmapped`; `declared-map` beats `header-citation`.
       const partCapMapping = new Map<
         string,
         { readonly partId: string; readonly capId: string; declaredMap: boolean; mappingSource: string; sampleFile: string }
@@ -2269,8 +3121,8 @@ export async function linkOrrery(
 
       for (let i = 0; i < snapshot.files.length; i += 1) {
         const file = snapshot.files[i]!;
-        if (file.capabilityIds.length === 0) continue;
-        const partId = formatPartId(partitionPathToPartKey(file.path, file.resourceKind === 'vault'));
+        if (file.mappingSource === 'unmapped' || file.capabilityIds.length === 0) continue;
+        const partId = formatScreenedPartIdentity(partitionPathToPartKey(file.path, file.resourceKind === 'vault')).id;
         if (!partById.has(partId)) continue;
         for (const capId of file.capabilityIds) {
           const key = `${partId}\0${capId}`;
@@ -2292,7 +3144,6 @@ export async function linkOrrery(
         }
       }
 
-      let usedSnapshotSource = false;
       for (const mapping of partCapMapping.values()) {
         const part = partById.get(mapping.partId);
         if (part === undefined) continue;
@@ -2302,7 +3153,18 @@ export async function linkOrrery(
           if (!partEligibleForGoal(partKind, goal)) continue;
           const pairKey = `${part.id}\0${goal.id}`;
           if (realizesKeySet.has(pairKey)) continue;
-          if (mapping.declaredMap) {
+          if (unalignedLinking) {
+            realizesKeySet.add(pairKey);
+            usedSnapshotSource = true;
+            realizesLinks.push({
+              from: part.id,
+              relation: 'realizes',
+              to: goal.id,
+              label: 'unknown',
+              reason: unalignedReason,
+              sources: ['orrery-snapshot'],
+            });
+          } else if (mapping.declaredMap) {
             realizesKeySet.add(pairKey);
             usedSnapshotSource = true;
             realizesLinks.push({
@@ -2331,62 +3193,33 @@ export async function linkOrrery(
           }
         }
       }
-
-      if (usedSnapshotSource && !sources.some((s) => s.id === 'orrery-snapshot')) {
-        sources.push({
-          id: 'orrery-snapshot',
-          locator: snapshot.filePath,
-          status: 'read',
-        });
-      }
     }
 
-    // Priority 2 & 3: Exact declared capability slug / directory-locator match (observed),
-    // then distinctive multi-token overlap for product parts (inferred).
+    // Evidence 1b (recorded snapshot capability mappings when --snapshot was not re-passed)
+    // and Evidence 2 (explicit in-part declaration: goal source locator inside part directory
+    // or declared spec/goal explicitly naming the part's path).
     for (const part of orrery.entities) {
       const partKind = String(unwrapFact(part.facts['kind']) ?? 'other');
       const partSources = sourcesForPart(part);
       if (partSources.length === 0) continue;
 
       const partRelPath = decodePartRelPath(part.id);
-      const unitSlug = extractUnitSlug(partRelPath);
-      const roleVal = unwrapFact(part.facts['role']);
-      const partRole =
-        typeof roleVal === 'string' && roleVal !== 'unknown' && roleVal !== WITHHELD_ROLE_PLACEHOLDER
-          ? roleVal
-          : '';
-      const partTokens = tokenizeDistinctive(`${partRelPath} ${part.title} ${partRole}`);
+      const isWithheldPart = part.id.startsWith('part:withheld-');
 
-      // Priority 2: Exact declared capability slug or goal source locator inside part directory.
-      for (const info of goalInfo) {
-        if (!partEligibleForGoal(partKind, info.goal)) continue;
-        const pairKey = `${part.id}\0${info.goal.id}`;
-        if (realizesKeySet.has(pairKey)) continue;
-
-        const exactSlug = unitSlug !== null && unitSlug.length >= 3 && unitSlug === info.slug;
-        const locatorInPart =
-          partRelPath !== '.' &&
-          info.locators.some((loc) => loc === partRelPath || loc.startsWith(`${partRelPath}/`));
-
-        if (exactSlug || locatorInPart) {
-          realizesKeySet.add(pairKey);
-          realizesLinks.push({
-            from: part.id,
-            relation: 'realizes',
-            to: info.goal.id,
-            label: 'observed',
-            sources: partSources,
-          });
-        }
-      }
-
-      // Priority 2b: When --snapshot was not re-passed to link, consume recorded facts.snapshotCapabilities.
+      // Evidence 1b: Consume recorded facts.snapshotCapabilities + facts.snapshotCapabilitySources.
       if (snapshot === null) {
         const recordedCaps = unwrapFact(part.facts['snapshotCapabilities']);
+        const recordedCapSourcesRaw = unwrapFact(part.facts['snapshotCapabilitySources']);
+        const recordedCapSources = isRecord(recordedCapSourcesRaw) ? recordedCapSourcesRaw : null;
         if (Array.isArray(recordedCaps)) {
           for (const rawCap of recordedCaps) {
             if (typeof rawCap !== 'string' || rawCap.trim().length === 0) continue;
             const capId = rawCap.trim();
+            const mapSrc =
+              recordedCapSources !== null && typeof recordedCapSources[capId] === 'string'
+                ? recordedCapSources[capId]
+                : 'header-citation';
+            if (mapSrc === 'unmapped') continue;
             const capSlug = normalizeSlug(capId);
             if (capSlug.length === 0) continue;
             for (const info of goalInfo) {
@@ -2394,75 +3227,120 @@ export async function linkOrrery(
               if (info.slug !== capSlug && info.titleSlug !== capSlug) continue;
               const pairKey = `${part.id}\0${info.goal.id}`;
               if (realizesKeySet.has(pairKey)) continue;
-              const why = `Part ${part.id} recorded snapshot capability "${capId}", corresponding to active goal "${info.goal.title}".`;
-              if (containsSecret(why)) {
-                linkWithheldCount += 1;
-                continue;
+              if (unalignedLinking) {
+                realizesKeySet.add(pairKey);
+                realizesLinks.push({
+                  from: part.id,
+                  relation: 'realizes',
+                  to: info.goal.id,
+                  label: 'unknown',
+                  reason: unalignedReason,
+                  sources: partSources,
+                });
+              } else if (mapSrc === 'declared-map') {
+                realizesKeySet.add(pairKey);
+                realizesLinks.push({
+                  from: part.id,
+                  relation: 'realizes',
+                  to: info.goal.id,
+                  label: 'observed',
+                  sources: partSources,
+                });
+              } else {
+                const why = `Part ${part.id} recorded snapshot capability "${capId}" via ${mapSrc}, corresponding to active goal "${info.goal.title}".`;
+                if (containsSecret(why)) {
+                  linkWithheldCount += 1;
+                  continue;
+                }
+                realizesKeySet.add(pairKey);
+                realizesLinks.push({
+                  from: part.id,
+                  relation: 'realizes',
+                  to: info.goal.id,
+                  label: 'inferred',
+                  sources: partSources,
+                  why,
+                });
               }
-              realizesKeySet.add(pairKey);
-              realizesLinks.push({
-                from: part.id,
-                relation: 'realizes',
-                to: info.goal.id,
-                label: 'inferred',
-                sources: partSources,
-                why,
-              });
             }
           }
         }
       }
 
-      // Priority 3: Distinctive multi-token overlap (>= 2 tokens) for product parts only.
-      if (!PRODUCT_PART_KINDS.has(partKind as PartKind)) continue;
-      for (const info of goalInfo) {
-        const pairKey = `${part.id}\0${info.goal.id}`;
-        if (realizesKeySet.has(pairKey)) continue;
+      // Evidence 2: Explicit in-part declaration (`observed`, or `unknown` when unaligned) strictly from
+      // goal source locators living inside the part's own directory (never free-text prose path mentions or equal-slug alone).
+      if (!isWithheldPart && partRelPath !== '.') {
+        for (const info of goalInfo) {
+          if (!partEligibleForGoal(partKind, info.goal)) continue;
+          const pairKey = `${part.id}\0${info.goal.id}`;
+          if (realizesKeySet.has(pairKey)) continue;
 
-        const shared: string[] = [];
-        for (const tok of partTokens) {
-          if (info.tokens.has(tok)) shared.push(tok);
-        }
-        shared.sort();
-        if (shared.length >= 2) {
-          const roleSnippet = partRole.length > 0 ? ` ("${partRole.slice(0, 80)}")` : '';
-          const why = `Part ${part.id}${roleSnippet} shares distinctive terms (${shared.slice(0, 4).join(', ')}) with active goal "${info.goal.title}".`;
-          if (containsSecret(why)) {
-            linkWithheldCount += 1;
-            continue;
+          const locatorInPart = info.locators.some(
+            (loc) => loc === partRelPath || loc.startsWith(`${partRelPath}/`),
+          );
+
+          if (locatorInPart) {
+            realizesKeySet.add(pairKey);
+            realizesLinks.push(
+              unalignedLinking
+                ? {
+                    from: part.id,
+                    relation: 'realizes',
+                    to: info.goal.id,
+                    label: 'unknown',
+                    reason: unalignedReason,
+                    sources: partSources,
+                  }
+                : {
+                    from: part.id,
+                    relation: 'realizes',
+                    to: info.goal.id,
+                    label: 'observed',
+                    sources: partSources,
+                  },
+            );
           }
-          realizesKeySet.add(pairKey);
-          realizesLinks.push({
-            from: part.id,
-            relation: 'realizes',
-            to: info.goal.id,
-            label: 'inferred',
-            sources: partSources,
-            why,
-          });
         }
       }
     }
   }
 
-  const allLinks = [...preservedDependsOn, ...realizesLinks];
-  allLinks.sort((a, b) =>
-    a.from !== b.from
-      ? a.from < b.from
-        ? -1
-        : 1
-      : a.relation !== b.relation
-        ? a.relation < b.relation
-          ? -1
-          : 1
-        : a.to < b.to
-          ? -1
-          : a.to > b.to
-            ? 1
-            : 0,
-  );
+  if (snapshot !== null && (usedSnapshotSource || snapshotUnaligned)) {
+    const existingIdx = sources.findIndex((s) => s.id === 'orrery-snapshot');
+    const snapshotSha = capture.project.kind === 'folder' ? { sha256: snapshot.sha256 } : {};
+    const snapSource: SurfaceSource = snapshotUnaligned
+      ? {
+          id: 'orrery-snapshot',
+          locator: snapshot.filePath,
+          status: 'partial',
+          reason: unalignedReason,
+          ...snapshotSha,
+        }
+      : {
+          id: 'orrery-snapshot',
+          locator: snapshot.filePath,
+          status: 'read',
+          ...snapshotSha,
+        };
+    if (existingIdx < 0) {
+      sources.push(snapSource);
+    } else if (snapshotUnaligned) {
+      sources[existingIdx] = snapSource;
+    }
+  }
 
-  const unknowns = [...orrery.unknowns];
+  const allLinks = [...preservedDependsOn, ...realizesLinks];
+  allLinks.sort(compareLinks);
+
+  const unknowns = recordedFromTree
+    ? orrery.unknowns.filter((u) => u.question !== SNAPSHOT_ALIGNMENT_QUESTION)
+    : [...orrery.unknowns];
+  if (snapshotUnaligned && !unknowns.some((u) => u.question === SNAPSHOT_ALIGNMENT_QUESTION)) {
+    unknowns.push({
+      question: SNAPSHOT_ALIGNMENT_QUESTION,
+      reason: unalignedReason,
+    });
+  }
   if (linkWithheldCount > 0) {
     if (!sources.some((s) => s.id === 'sec5-screening')) {
       sources.push({
@@ -2483,12 +3361,16 @@ export async function linkOrrery(
     }
   }
 
-  const updated: SurfaceRecord = {
+  const rawUpdated: SurfaceRecord = {
     ...orrery,
+    captureId: capture.captureId,
     sources,
     links: allLinks,
     unknowns,
   };
+
+  // Final defense-in-depth SEC-5 sweep before validation and atomic write.
+  const { record: updated } = screenSurfaceRecord(rawUpdated);
 
   const validated = validateSurfaceRecord(updated, 'orrery');
   if (!validated.ok) {
@@ -2499,7 +3381,7 @@ export async function linkOrrery(
     };
   }
 
-  writeJsonAtomic(dataPath, validated.value);
+  writeSiteJsonAtomic(outReal, 'data/orrery.json', validated.value);
   return {
     ok: true,
     outDir: outReal,

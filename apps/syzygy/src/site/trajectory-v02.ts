@@ -7,16 +7,19 @@ import { sha256 } from '@syzygy/support';
 import { screenWorkItemTitle } from '@syzygy/three-surface-poc-core';
 import { resolvePathIntent } from '../path-intent.js';
 import {
+  authorizeSiteWriteRoot,
   isActiveGoal,
-  isWithinPath,
+  loadValidatedSiteCapture,
+  parseIsoInstant,
+  readValidatedSurfaceRecord,
+  toWellFormedString,
   unwrapFact,
-  validateCaptureRecord,
-  validateSurfaceRecord,
-  writeFileAtomic,
-  writeJsonAtomic,
+  writeSiteFileAtomic,
+  writeSiteJsonAtomic,
   type SurfaceEntity,
 } from './contract.js';
-import { findEnclosingGitRepo } from './launch.js';
+import { readSiblingSurface } from './page-shared.js';
+import { containsSecret, sanitizeErrorOutput } from './screen.js';
 import { computeOpenDependencyMetrics } from './trajectory.js';
 
 export interface ExportTrajectoryV02Options {
@@ -67,14 +70,12 @@ const OUTCOME_PREFIX = `${ENTITY_PREFIX}Outcome/`;
 const PRODUCER_BASE = 'https://syzygy.local/trajectory/v02';
 
 const ALLOWED_IRI_RE = /^https?:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._~:/#-]*$/u;
-const UTC_INSTANT_RE = /^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+]00:00)$/u;
 
 const MAX_WORK_ITEMS = 100;
 const MAX_TRIPLES = 900;
-const MAX_NT_CHARS = 500_000;
+const MAX_NT_BYTES = 500_000;
 const MAX_CAPTURE_IRI_LENGTH = 420;
 const MAX_TERM_LENGTH = 500;
-const MAX_JSON_FILE_BYTES = 32 * 1024 * 1024;
 const HEADER_TRIPLES = 9;
 const OUTCOME_TRIPLES = 8;
 const WORK_ITEM_TRIPLES = 11;
@@ -118,31 +119,8 @@ interface EmittedOutcomeSpec {
 
 interface EmittedRelationSpec {
   readonly fromHandle: string;
-  readonly kindName: 'Requires' | 'RequiredFor' | 'Candidate';
+  readonly kindName: 'Requires' | 'ContributesTo' | 'Candidate';
   readonly toHandle: string;
-}
-
-function toWellFormedString(raw: string): string {
-  const maybe = (raw as string & { toWellFormed?: () => string }).toWellFormed;
-  if (typeof maybe === 'function') return maybe.call(raw);
-  let out = '';
-  for (let i = 0; i < raw.length; i += 1) {
-    const code = raw.charCodeAt(i);
-    if (code >= 0xd800 && code <= 0xdbff) {
-      const next = i + 1 < raw.length ? raw.charCodeAt(i + 1) : 0;
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        out += raw[i]! + raw[i + 1]!;
-        i += 1;
-      } else {
-        out += '\uFFFD';
-      }
-    } else if (code >= 0xdc00 && code <= 0xdfff) {
-      out += '\uFFFD';
-    } else {
-      out += raw[i]!;
-    }
-  }
-  return out;
 }
 
 /** Build a clean ASCII IRI path segment strictly matching `[A-Za-z0-9._-]+` (never emits `%`). */
@@ -156,9 +134,14 @@ function cleanIriSlug(raw: string, fallback: string, maxLen = 40): string {
   return trimmed.length > 0 ? trimmed : fallback;
 }
 
-/** Ensure an IRI strictly satisfies `graph.mjs` IRI regex, length <= 500, and passes `screenWorkItemTitle`. */
+/** Ensure an IRI strictly satisfies `graph.mjs` IRI regex, length <= 500, and passes SEC-5 & title screening. */
 function ensureCleanIri(candidate: string, safeFallback: string): string {
-  if (candidate.length <= MAX_TERM_LENGTH && ALLOWED_IRI_RE.test(candidate) && 'text' in screenWorkItemTitle(candidate)) {
+  if (
+    candidate.length <= MAX_TERM_LENGTH &&
+    ALLOWED_IRI_RE.test(candidate) &&
+    !containsSecret(candidate) &&
+    'text' in screenWorkItemTitle(candidate)
+  ) {
     return candidate;
   }
   return safeFallback;
@@ -176,19 +159,38 @@ function safeSliceUtf16(input: string, maxCodeUnits: number): string {
   return wf.slice(0, end);
 }
 
-/** Sanitize and screen an arbitrary literal for the narrow single-line N-Triples subset. */
+/**
+ * Sanitize and screen an arbitrary literal for the narrow single-line N-Triples subset.
+ * ALWAYS runs SEC-5 (`containsSecret`) and `screenWorkItemTitle` on the FULL raw input BEFORE
+ * any truncation so secrets spanning the truncation boundary can never survive as fragments,
+ * then screens the resulting truncated term again.
+ */
 function sanitizeV02Literal(raw: string, fallback: string, maxLen = 360): string {
-  const collapsed = toWellFormedString(raw)
+  const safeFallback =
+    !containsSecret(fallback) && 'text' in screenWorkItemTitle(fallback) ? fallback : 'withheld-item';
+  const wellFormedRaw = toWellFormedString(raw);
+  const collapsed = wellFormedRaw
     .replace(/[\u0000-\u001f\u007f-\u009f]+/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim();
+
+  // Pre-truncation SEC-5 screening on raw + collapsed text, and title screening on full collapsed text.
+  const rawSec5 = containsSecret(wellFormedRaw) || containsSecret(collapsed);
+  const collapsedTitleCheck = screenWorkItemTitle(collapsed);
+  if (rawSec5 || !('text' in collapsedTitleCheck)) {
+    const tag = !('text' in collapsedTitleCheck) ? collapsedTitleCheck.withheld : 'sec5';
+    const redacted = `${safeFallback} [withheld: ${tag}]`;
+    const redactedCheck = screenWorkItemTitle(redacted);
+    return !containsSecret(redacted) && 'text' in redactedCheck ? redactedCheck.text : safeFallback;
+  }
+
   const singleLine = safeSliceUtf16(collapsed, maxLen).trim();
-  const candidate = singleLine.length > 0 ? singleLine : fallback;
+  const candidate = singleLine.length > 0 ? singleLine : safeFallback;
+  // Post-truncation re-screening.
+  if (containsSecret(candidate)) return safeFallback;
   const screened = screenWorkItemTitle(candidate);
-  if ('text' in screened) return screened.text;
-  const redacted = `${fallback} [withheld: ${screened.withheld}]`;
-  const redactedCheck = screenWorkItemTitle(redacted);
-  return 'text' in redactedCheck ? redactedCheck.text : fallback;
+  if ('text' in screened && !containsSecret(screened.text)) return screened.text;
+  return safeFallback;
 }
 
 function escapeNtLiteral(value: string): string {
@@ -204,45 +206,15 @@ function formatNtTriple(row: RawRow, datatype?: string): string {
   return datatype !== undefined ? `<${s}> <${p}> ${escaped}^^<${datatype}> .` : `<${s}> <${p}> ${escaped} .`;
 }
 
-function normalizeUtcInstant(raw: string): string {
+/** Validate and normalize a strict UTC/offset ISO-8601 instant; returns null on invalid timestamps (fail-closed). */
+function normalizeUtcInstant(raw: string): string | null {
   const trimmed = raw.trim();
-  if (UTC_INSTANT_RE.test(trimmed)) {
-    const ms = Date.parse(trimmed);
-    if (Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === trimmed.slice(0, 10)) {
-      return trimmed;
-    }
+  const ms = parseIsoInstant(trimmed);
+  if (ms === null) return null;
+  if (trimmed.endsWith('Z') || trimmed.endsWith('+00:00')) {
+    return trimmed;
   }
-  const ms = Date.parse(trimmed);
-  if (Number.isFinite(ms)) {
-    return new Date(ms).toISOString();
-  }
-  return '1970-01-01T00:00:00Z';
-}
-
-function readJsonFile(filePath: string): { readonly ok: true; readonly data: unknown } | { readonly ok: false; readonly error: string } {
-  let stats: fs.Stats;
-  try {
-    stats = fs.statSync(filePath);
-  } catch (cause) {
-    return { ok: false, error: `cannot inspect ${filePath} (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
-  }
-  if (!stats.isFile()) {
-    return { ok: false, error: `${filePath} is not a regular file` };
-  }
-  if (stats.size > MAX_JSON_FILE_BYTES) {
-    return { ok: false, error: `${filePath} exceeds the ${MAX_JSON_FILE_BYTES} byte read limit` };
-  }
-  let text: string;
-  try {
-    text = fs.readFileSync(filePath, 'utf8');
-  } catch (cause) {
-    return { ok: false, error: `cannot read ${filePath} (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
-  }
-  try {
-    return { ok: true, data: JSON.parse(text) };
-  } catch (cause) {
-    return { ok: false, error: `invalid JSON in ${filePath}: ${cause instanceof Error ? cause.message : String(cause)}` };
-  }
+  return new Date(ms).toISOString();
 }
 
 function parseWorkIdentity(workId: string): {
@@ -437,33 +409,20 @@ function validateExportTargetDir(
   toDir: string,
   projectReal: string,
 ): { readonly ok: true; readonly toReal: string } | { readonly ok: false; readonly exitCode: 2; readonly error: string } {
-  const toIntent = resolvePathIntent(path.resolve(toDir));
-  if (!toIntent.resolved) {
-    return { ok: false, exitCode: 2, error: `export target directory cannot be resolved (${toIntent.reason}): ${toIntent.detail}` };
+  const auth = authorizeSiteWriteRoot(toDir, projectReal);
+  if (!auth.ok) {
+    return { ok: false, exitCode: 2, error: sanitizeErrorOutput(auth.error) };
   }
-  const toReal = toIntent.realPath;
-  if (isWithinPath(projectReal, toReal)) {
-    return { ok: false, exitCode: 2, error: `export target ${toReal} lies inside project ${projectReal}; choose a directory outside the project` };
-  }
-  if (isWithinPath(toReal, projectReal)) {
-    return { ok: false, exitCode: 2, error: `export target ${toReal} contains project ${projectReal}; choose a directory outside the project hierarchy` };
-  }
-  const enclosing = findEnclosingGitRepo(toReal);
-  if (typeof enclosing === 'object') {
-    return { ok: false, exitCode: 2, error: `export target cannot be inspected: ${enclosing.unreadable}` };
-  }
-  if (enclosing !== undefined) {
-    return { ok: false, exitCode: 2, error: `export target ${toReal} lies inside Git repository ${enclosing}; choose a directory outside every repository` };
-  }
+  const toReal = auth.outReal;
   try {
     const stats = fs.lstatSync(toReal);
     if (!stats.isDirectory()) {
-      return { ok: false, exitCode: 2, error: `export target ${toReal} exists and is not a directory` };
+      return { ok: false, exitCode: 2, error: sanitizeErrorOutput(`export target ${toReal} exists and is not a directory`) };
     }
   } catch (cause) {
     const code = (cause as NodeJS.ErrnoException).code ?? 'unknown-error';
     if (code !== 'ENOENT') {
-      return { ok: false, exitCode: 2, error: `export target ${toReal} cannot be inspected (${code})` };
+      return { ok: false, exitCode: 2, error: sanitizeErrorOutput(`export target ${toReal} cannot be inspected (${code})`) };
     }
   }
   for (const filename of ['trajectory-v02.nt', 'catalog-entry.json']) {
@@ -471,12 +430,20 @@ function validateExportTargetDir(
     try {
       const stats = fs.lstatSync(targetPath);
       if (stats.isSymbolicLink() || stats.isDirectory() || !stats.isFile()) {
-        return { ok: false, exitCode: 2, error: `export target file ${targetPath} is a symlink or non-regular file` };
+        return {
+          ok: false,
+          exitCode: 2,
+          error: sanitizeErrorOutput(`export target file ${targetPath} is a symlink or non-regular file`),
+        };
       }
     } catch (cause) {
       const code = (cause as NodeJS.ErrnoException).code ?? 'unknown-error';
       if (code !== 'ENOENT' && code !== 'ENOTDIR') {
-        return { ok: false, exitCode: 2, error: `export target file ${targetPath} cannot be inspected (${code})` };
+        return {
+          ok: false,
+          exitCode: 2,
+          error: sanitizeErrorOutput(`export target file ${targetPath} cannot be inspected (${code})`),
+        };
       }
     }
   }
@@ -492,59 +459,42 @@ export function exportTrajectoryV02(
   toDir: string,
   options: ExportTrajectoryV02Options = {},
 ): ExportTrajectoryV02Result {
-  const outIntent = resolvePathIntent(path.resolve(outDir));
-  if (!outIntent.resolved) {
-    return { ok: false, exitCode: 2, error: `output directory cannot be resolved (${outIntent.reason}): ${outIntent.detail}` };
-  }
-  const outReal = outIntent.realPath;
+  const fail = (error: string): ExportTrajectoryV02Result => ({
+    ok: false,
+    exitCode: 2,
+    error: sanitizeErrorOutput(error, 'Trajectory v02 export rejected (detail withheld under SEC-5 secret screening).'),
+  });
 
-  const captureRaw = readJsonFile(path.join(outReal, 'data', 'capture.json'));
-  if (!captureRaw.ok) return { ok: false, exitCode: 2, error: captureRaw.error };
-  const captureValidated = validateCaptureRecord(captureRaw.data);
-  if (!captureValidated.ok) {
-    return { ok: false, exitCode: 2, error: `capture.json invalid: ${captureValidated.errors.join('; ')}` };
-  }
-  const capture = captureValidated.value;
+  const loadedCapture = loadValidatedSiteCapture(outDir, undefined, { requireWritable: false });
+  if (!loadedCapture.ok) return fail(loadedCapture.error);
+  const { outReal, capture } = loadedCapture;
 
   const projectIntent = resolvePathIntent(path.resolve(capture.project.path));
   if (!projectIntent.resolved) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `capture.project.path cannot be resolved (${projectIntent.reason}): ${projectIntent.detail}`,
-    };
+    return fail(`capture.project.path cannot be resolved (${projectIntent.reason}): ${projectIntent.detail}`);
   }
   const targetCheck = validateExportTargetDir(toDir, projectIntent.realPath);
   if (!targetCheck.ok) return targetCheck;
   const toReal = targetCheck.toReal;
 
-  const trajRaw = readJsonFile(path.join(outReal, 'data', 'trajectory.json'));
-  if (!trajRaw.ok) return { ok: false, exitCode: 2, error: trajRaw.error };
-  const trajValidated = validateSurfaceRecord(trajRaw.data, 'trajectory');
-  if (!trajValidated.ok) {
-    return { ok: false, exitCode: 2, error: `trajectory.json invalid: ${trajValidated.errors.join('; ')}` };
+  const loadedTraj = readValidatedSurfaceRecord(outReal, 'trajectory', capture);
+  if (loadedTraj.status !== 'ok') {
+    return fail(loadedTraj.reason);
   }
-  const trajectory = trajValidated.value;
-  if (trajectory.revision !== capture.revision) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `trajectory.json revision ${JSON.stringify(trajectory.revision)} does not match capture.revision ${JSON.stringify(capture.revision)}`,
-    };
-  }
+  const trajectory = loadedTraj.record;
 
-  // Optional active goals from polaris.json when present, valid, same revision, and read.
-  let activeGoals: SurfaceEntity[] = [];
-  const goalsRaw = readJsonFile(path.join(outReal, 'data', 'polaris.json'));
-  if (goalsRaw.ok) {
-    const goalsValidated = validateSurfaceRecord(goalsRaw.data, 'polaris');
-    if (
-      goalsValidated.ok &&
-      goalsValidated.value.revision === capture.revision &&
-      goalsValidated.value.sources.some((s) => s.status === 'read' || s.status === 'partial')
-    ) {
-      activeGoals = goalsValidated.value.entities.filter(isActiveGoal);
-    }
+  // Optional active goals from polaris.json when present, valid, same revision/capture, and with at least one read/partial source.
+  const goalsState = readSiblingSurface(outReal, 'polaris', capture);
+  const activeGoals: SurfaceEntity[] =
+    goalsState.record !== null
+      ? goalsState.record.entities.filter(isActiveGoal)
+      : [];
+
+  const observedAt = normalizeUtcInstant(capture.capturedAt);
+  if (observedAt === null) {
+    return fail(
+      `capture.capturedAt ${JSON.stringify(capture.capturedAt)} is not a valid UTC or offset ISO-8601 date-time string`,
+    );
   }
 
   const projectSlug = cleanIriSlug(capture.project.name, 'project', 32);
@@ -552,19 +502,42 @@ export function exportTrajectoryV02(
     ? cleanIriSlug(capture.revision.slice(0, 12), 'rev', 16)
     : `folder-${sha256(capture.capturedAt).slice(0, 12)}`;
 
-  const defaultCaptureIri = `${PRODUCER_BASE}/${projectSlug}/snapshots/${revSlug}`;
+  // Include a deterministic 12-hex content/coverage/source/timestamp hash so tracker refreshes or
+  // coverage changes (e.g. Complete -> Partial) at the same Git revision get distinct default capture IRIs
+  // while repeated exports of identical input stay byte-identical.
+  const canonicalStateSummary = JSON.stringify({
+    capturedAt: observedAt,
+    coverage: {
+      shown: trajectory.coverage.shown,
+      total: trajectory.coverage.total,
+      rule: trajectory.coverage.rule,
+      leftOut: trajectory.coverage.leftOut ?? null,
+    },
+    sources: trajectory.sources.map((s) => ({ id: s.id, status: s.status })),
+    entities: trajectory.entities.map((e) => [
+      e.id,
+      e.title,
+      e.label,
+      unwrapFact(e.facts['state']) ?? null,
+      unwrapFact(e.facts['changed']) ?? null,
+      unwrapFact(e.facts['closed']) ?? null,
+    ]),
+    links: trajectory.links.map((l) => [l.from, l.relation, l.to, l.label]),
+    outcomes: activeGoals.map((g) => [g.id, g.title]),
+  });
+  const stateHash = sha256(canonicalStateSummary).slice(0, 12);
+  const defaultCaptureIri = `${PRODUCER_BASE}/${projectSlug}/snapshots/${revSlug}-${stateHash}`;
   const captureIri = options.captureIri !== undefined ? options.captureIri : defaultCaptureIri;
   if (
     captureIri.length > MAX_CAPTURE_IRI_LENGTH ||
     !ALLOWED_IRI_RE.test(captureIri) ||
     captureIri.startsWith(ENTITY_PREFIX) ||
+    containsSecret(captureIri) ||
     !('text' in screenWorkItemTitle(captureIri))
   ) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `captureIri ${JSON.stringify(captureIri)} is invalid, exceeds ${MAX_CAPTURE_IRI_LENGTH} characters, or uses reserved entity namespace`,
-    };
+    return fail(
+      `captureIri is invalid, exceeds ${MAX_CAPTURE_IRI_LENGTH} characters, fails SEC-5 screening, or uses the reserved entity namespace`,
+    );
   }
 
   const handleBase = captureIri.endsWith('/') ? captureIri.slice(0, -1) : captureIri;
@@ -574,7 +547,6 @@ export function exportTrajectoryV02(
 
   const identity = sanitizeV02Literal(options.identity ?? capture.project.name, 'syzygy-project', 120);
   const revision = sanitizeV02Literal(capture.revision ?? `folder-${capture.capturedAt}`, 'unknown-revision', 120);
-  const observedAt = normalizeUtcInstant(capture.capturedAt);
 
   // Build prioritized work items (bottlenecks & blocked/active open items first).
   const metrics = computeOpenDependencyMetrics(trajectory.entities, trajectory.links);
@@ -672,7 +644,7 @@ export function exportTrajectoryV02(
     outcomeSpecById.set(goal.id, spec);
   });
 
-  // Collect candidate relations (deduplicated, ordered: Requires -> RequiredFor -> Candidate).
+  // Collect candidate relations (deduplicated, ordered: Requires -> ContributesTo -> Candidate).
   const buildRelationsForSelection = (
     selectedWork: readonly EmittedWorkSpec[],
     selectedOutcomes: readonly EmittedOutcomeSpec[],
@@ -681,7 +653,7 @@ export function exportTrajectoryV02(
     const oSet = new Set(selectedOutcomes.map((o) => o.entity.id));
     const seen = new Set<string>();
     const reqs: EmittedRelationSpec[] = [];
-    const requiredFor: EmittedRelationSpec[] = [];
+    const contributesTo: EmittedRelationSpec[] = [];
     const candidates: EmittedRelationSpec[] = [];
 
     for (const link of trajectory.links) {
@@ -696,17 +668,17 @@ export function exportTrajectoryV02(
       } else if (link.relation === 'serves') {
         if (!wSet.has(link.from) || !oSet.has(link.to)) continue;
         if (link.label !== 'observed' && link.label !== 'inferred') continue;
-        const kindName = link.label === 'observed' ? 'RequiredFor' : 'Candidate';
+        const kindName = link.label === 'observed' ? 'ContributesTo' : 'Candidate';
         const fromHandle = workSpecById.get(link.from)!.handle;
         const toHandle = outcomeSpecById.get(link.to)!.handle;
         const key = `${fromHandle}\0${kindName}\0${toHandle}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        if (kindName === 'RequiredFor') requiredFor.push({ fromHandle, kindName, toHandle });
+        if (kindName === 'ContributesTo') contributesTo.push({ fromHandle, kindName, toHandle });
         else candidates.push({ fromHandle, kindName, toHandle });
       }
     }
-    return [...reqs, ...requiredFor, ...candidates];
+    return [...reqs, ...contributesTo, ...candidates];
   };
 
   // Step 1: Check whether the complete graph already fits within <=100 WorkItems, <=900 triples, <=500000 chars.
@@ -773,7 +745,7 @@ export function exportTrajectoryV02(
     coverage = 'Complete';
   }
 
-  // Final byte-size enforcement (<= 500,000 chars).
+  // Final UTF-8 byte & char budget enforcement (<= 500,000 bytes AND <= 500,000 code units).
   let built = buildGraphRowsAndNt({
     captureIri,
     scopeIri,
@@ -788,7 +760,7 @@ export function exportTrajectoryV02(
   });
 
   while (
-    built.ntText.length > MAX_NT_CHARS &&
+    (built.ntText.length > MAX_NT_BYTES || Buffer.byteLength(built.ntText, 'utf8') > MAX_NT_BYTES) &&
     (selectedRelations.length > 0 || selectedWork.length > 0 || selectedOutcomes.length > 0)
   ) {
     truncated = true;
@@ -830,8 +802,8 @@ export function exportTrajectoryV02(
 
   const ntPath = path.join(toReal, 'trajectory-v02.nt');
   const catalogPath = path.join(toReal, 'catalog-entry.json');
-  writeFileAtomic(ntPath, built.ntText);
-  writeJsonAtomic(catalogPath, catalogEntry);
+  writeSiteFileAtomic(toReal, 'trajectory-v02.nt', built.ntText);
+  writeSiteJsonAtomic(toReal, 'catalog-entry.json', catalogEntry);
 
   return {
     ok: true,

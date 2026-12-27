@@ -15,12 +15,22 @@ import {
   type SurfaceRecord,
 } from './contract.js';
 import { joinSite } from './join.js';
+import { linkOrrery } from './orrery.js';
+import { renderOrreryPage } from './orrery-page.js';
 import { renderPolarisPage } from './polaris-page.js';
 import { SITE_STYLE_CSS, renderPageShell, renderShellTemplate } from './shell.js';
-import { computeOpenDependencyMetrics, linkTrajectory, recordTrajectory } from './trajectory.js';
+import {
+  computeOpenDependencyMetrics,
+  extractCueShas,
+  extractGhRequires,
+  indexLandingCommitsByNativeId,
+  linkTrajectory,
+  recordTrajectory,
+} from './trajectory.js';
 import { renderTrajectoryPage } from './trajectory-page.js';
 import { exportTrajectoryV02 } from './trajectory-v02.js';
 
+const TEST_CAPTURE_ID = 'gen-1-000000000001';
 const tempDirs: string[] = [];
 
 function makeTempDir(prefix: string): string {
@@ -51,6 +61,7 @@ function initFolderCapture(
     uncommitted: null,
     behindRemote: null,
     capturedAt,
+    captureId: TEST_CAPTURE_ID,
     madeBy: { tool: 'syzygy-test', provider: 'none' },
   };
   writeJsonAtomic(path.join(outDir, 'data', 'capture.json'), capture);
@@ -67,15 +78,17 @@ function writeOrrerySurfaceAndPage(
 ): void {
   writeJsonAtomic(path.join(outDir, 'data', 'orrery.json'), orrery);
   const bodyHtml = `<section class="headline-panel"><p class="headline-answer" data-headline>${orrery.headline.text} <span class="label ${orrery.headline.label}">${orrery.headline.label}</span></p></section>
+    <figure><div class="figure-wrap"><svg class="figure-svg" role="img" width="120" height="40"><title>Fixture parts map</title><rect width="100" height="30" fill="#fff"/></svg></div></figure>
+    <table><thead><tr><th>Part</th></tr></thead><tbody><tr><td>fixture</td></tr></tbody></table>
     ${orrery.entities
       .map((part) => {
         const items = [
           ...orrery.links
             .filter((l) => l.relation === 'realizes' && l.from === part.id)
-            .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../polaris/index.html#${l.to}">${l.to}</a></li>`),
+            .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../polaris/index.html#${l.to}">${l.to}</a> <span class="label ${l.label}">${l.label}</span></li>`),
           ...trajectory.links
             .filter((l) => l.relation === 'touches' && l.to === part.id)
-            .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../trajectory/index.html#${l.from}">${l.from}</a></li>`),
+            .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../trajectory/index.html#${l.from}">${l.from}</a> <span class="label ${l.label}">${l.label}</span></li>`),
         ];
         return `<article class="entity" id="${part.id}"><h2>${part.title}</h2><span class="label ${part.label}">${part.label}</span><ul class="link-list">${items.join('')}</ul></article>`;
       })
@@ -339,6 +352,13 @@ describe('recordTrajectory — GitHub Issues & PRs importer', () => {
         body: 'Blocked by #10.',
       },
       {
+        number: 23,
+        title: 'Unblocked PR awaiting review',
+        state: 'OPEN',
+        isDraft: false,
+        body: 'Ready for maintainer review.',
+      },
+      {
         number: 22,
         title: 'Merged initial scaffold',
         state: 'MERGED',
@@ -363,9 +383,11 @@ describe('recordTrajectory — GitHub Issues & PRs importer', () => {
     expect(unwrapFact(byId.get('work:gh/11')!.facts['state'])).toBe('blocked');
     expect(unwrapFact(byId.get('work:gh/12')!.facts['state'])).toBe('review');
     expect(unwrapFact(byId.get('work:gh/pr-20')!.facts['state'])).toBe('active');
-    expect(unwrapFact(byId.get('work:gh/pr-21')!.facts['state'])).toBe('review');
+    // Unified blocked rule: PR #21 has an open `requires` prerequisite (#10) so state is 'blocked' (raw trackerState preserved)!
+    expect(unwrapFact(byId.get('work:gh/pr-21')!.facts['state'])).toBe('blocked');
+    expect(unwrapFact(byId.get('work:gh/pr-23')!.facts['state'])).toBe('review');
     expect(unwrapFact(byId.get('work:gh/pr-22')!.facts['state'])).toBe('closed');
-    expect(res.record.coverage.total).toBe(6);
+    expect(res.record.coverage.total).toBe(7);
 
     expect(res.record.links).toEqual([
       { from: 'work:gh/11', relation: 'requires', to: 'work:gh/10', label: 'observed', sources: ['gh-issues#11'] },
@@ -408,6 +430,7 @@ describe('linkTrajectory — active-goal serves, part touches, and zero inferred
       contract: 1,
       surface: 'polaris',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Deliver messages reliably.', label: 'observed', sources: ['vision'] },
       sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }, { id: 'spec-q', locator: 'openspec/specs/retry-queue/spec.md', status: 'read' }],
       coverage: { shown: 5, total: 5, rule: 'all declared goals' },
@@ -427,6 +450,7 @@ describe('linkTrajectory — active-goal serves, part touches, and zero inferred
       contract: 1,
       surface: 'orrery',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Two packages.', label: 'observed', sources: ['tree'] },
       sources: [{ id: 'tree', locator: 'folder listing', status: 'read' }],
       coverage: { shown: 2, total: 2, rule: 'all parts' },
@@ -445,6 +469,7 @@ describe('linkTrajectory — active-goal serves, part touches, and zero inferred
       contract: 1,
       surface: 'trajectory',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Work in progress.', label: 'observed', sources: ['beads'] },
       sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-26T12:00:00Z' }],
       coverage: { shown: 5, total: 5, rule: 'all' },
@@ -514,19 +539,17 @@ describe('linkTrajectory — active-goal serves, part touches, and zero inferred
       expect.objectContaining({ from: 'work:bd/open-explicit', relation: 'touches', to: 'part:apps/cli', label: 'inferred' }),
     );
 
-    // Token-overlap inferred serves on open-inferred-tokens -> goal:retry-queue with item-specific why.
-    const tokenLink = linked1.record.links.find(
-      (l) => l.from === 'work:bd/open-inferred-tokens' && l.relation === 'serves' && l.to === 'goal:retry-queue',
+    // Weak 2-word overlap and single-goal Orrery bridge heuristics are removed: ZERO false `serves` links!
+    expect(
+      linked1.record.links.some((l) => l.from === 'work:bd/open-inferred-tokens' && l.relation === 'serves'),
+    ).toBe(false);
+    expect(
+      linked1.record.links.some((l) => l.from === 'work:bd/open-part-bridge' && l.relation === 'serves'),
+    ).toBe(false);
+    // open-part-bridge still receives its explicit path-mention `touches` link to part:packages/queue.
+    expect(linked1.record.links).toContainEqual(
+      expect.objectContaining({ from: 'work:bd/open-part-bridge', relation: 'touches', to: 'part:packages/queue', label: 'inferred' }),
     );
-    expect(tokenLink?.label).toBe('inferred');
-    expect(tokenLink?.why).toContain('Harden persistent retry queue durability');
-
-    // Part-realization bridge inferred serves on open-part-bridge -> goal:retry-queue via part:packages/queue.
-    const bridgeLink = linked1.record.links.find(
-      (l) => l.from === 'work:bd/open-part-bridge' && l.relation === 'serves' && l.to === 'goal:retry-queue',
-    );
-    expect(bridgeLink?.label).toBe('inferred');
-    expect(bridgeLink?.why).toContain('part:packages/queue');
 
     // Closed item gets ONLY observed serves (VIS-2) and ZERO inferred serves or inferred touches!
     const closedLinks = linked1.record.links.filter((l) => l.from === 'work:bd/closed-explicit-and-noisy');
@@ -575,8 +598,9 @@ describe('renderTrajectoryPage — sections, cycle-safe SVG, closed rules, escap
       contract: 1,
       surface: 'polaris',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Local demo purpose.', label: 'observed', sources: ['readme'] },
-      sources: [{ id: 'readme', locator: 'README.md', status: 'read' }],
+      sources: [{ id: 'readme', locator: 'README.md', status: 'read', sha256: 'a'.repeat(64) }],
       coverage: { shown: goals.length, total: goals.length, rule: 'all' },
       entities: goals,
       links: [],
@@ -588,6 +612,7 @@ describe('renderTrajectoryPage — sections, cycle-safe SVG, closed rules, escap
       contract: 1,
       surface: 'orrery',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'One app.', label: 'observed', sources: ['tree'] },
       sources: [{ id: 'tree', locator: 'tree', status: 'read' }],
       coverage: { shown: 1, total: 1, rule: 'all' },
@@ -601,6 +626,7 @@ describe('renderTrajectoryPage — sections, cycle-safe SVG, closed rules, escap
       contract: 1,
       surface: 'trajectory',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Cycle-safe bottleneck test.', label: 'observed', sources: ['beads'] },
       sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-26T12:00:00Z' }],
       coverage: { shown: 6, total: 6, rule: 'all' },
@@ -738,6 +764,7 @@ describe('renderTrajectoryPage — sections, cycle-safe SVG, closed rules, escap
       contract: 1,
       surface: 'polaris',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Unknown purpose.', label: 'unknown', reason: 'No files read.' },
       sources: [{ id: 'readme', locator: 'README.md', status: 'absent', reason: 'Missing.' }],
       coverage: { shown: 0, total: null, rule: 'none' },
@@ -750,6 +777,7 @@ describe('renderTrajectoryPage — sections, cycle-safe SVG, closed rules, escap
       contract: 1,
       surface: 'orrery',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Unknown parts.', label: 'unknown', reason: 'No files read.' },
       sources: [{ id: 'tree', locator: 'tree', status: 'absent', reason: 'Missing.' }],
       coverage: { shown: 0, total: null, rule: 'none' },
@@ -762,6 +790,7 @@ describe('renderTrajectoryPage — sections, cycle-safe SVG, closed rules, escap
       contract: 1,
       surface: 'trajectory',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: '1 open item.', label: 'observed', sources: ['beads'] },
       sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-26T12:00:00Z' }],
       coverage: { shown: 1, total: 1, rule: 'all' },
@@ -801,6 +830,7 @@ describe('exportTrajectoryV02 — bounded profile-0.2 atlas snapshot', () => {
       contract: 1,
       surface: 'polaris',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Goals.', label: 'observed', sources: ['readme'] },
       sources: [{ id: 'readme', locator: 'README.md', status: 'read' }],
       coverage: { shown: 2, total: 2, rule: 'all' },
@@ -853,6 +883,7 @@ describe('exportTrajectoryV02 — bounded profile-0.2 atlas snapshot', () => {
       contract: 1,
       surface: 'trajectory',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: '120 items.', label: 'observed', sources: ['beads'] },
       sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-26T12:00:00Z' }],
       coverage: { shown: 120, total: 120, rule: 'all' },
@@ -902,6 +933,7 @@ describe('exportTrajectoryV02 — bounded profile-0.2 atlas snapshot', () => {
       contract: 1,
       surface: 'trajectory',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'No tracker read.', label: 'unknown', reason: 'No tracker.' },
       sources: [{ id: 'beads', locator: 'Beads', status: 'absent', reason: 'Missing.' }],
       coverage: { shown: 0, total: null, rule: 'none' },
@@ -933,6 +965,7 @@ describe('exportTrajectoryV02 — bounded profile-0.2 atlas snapshot', () => {
       contract: 1,
       surface: 'trajectory',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: '1 open item.', label: 'observed', sources: ['beads'] },
       sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-26T12:00:00Z' }],
       coverage: { shown: 1, total: 1, rule: 'all' },
@@ -997,6 +1030,7 @@ describe('recordTrajectory & linkTrajectory edge guards', () => {
       contract: 1,
       surface: 'polaris',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Queue.', label: 'observed', sources: ['spec-q'] },
       sources: [{ id: 'spec-q', locator: 'openspec/specs/retry-queue/spec.md', status: 'read' }],
       coverage: { shown: 1, total: 1, rule: 'all' },
@@ -1084,6 +1118,7 @@ describe('recordTrajectory & linkTrajectory edge guards', () => {
       contract: 1,
       surface: 'polaris',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Goals.', label: 'observed', sources: ['readme'] },
       sources: [{ id: 'readme', locator: 'README.md', status: 'read' }],
       coverage: { shown: 1, total: 1, rule: 'all' },
@@ -1173,6 +1208,7 @@ describe('recordTrajectory & linkTrajectory edge guards', () => {
       contract: 1,
       surface: 'trajectory',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: '1 shown of unknown total.', label: 'observed', sources: ['beads'] },
       sources: [
         { id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-26T12:00:00Z' },
@@ -1297,6 +1333,7 @@ describe('recordTrajectory & linkTrajectory edge guards', () => {
       contract: 1,
       surface: 'polaris',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Goals.', label: 'observed', sources: ['readme'] },
       sources: [{ id: 'readme', locator: 'README.md', status: 'read' }],
       coverage: { shown: 2, total: 2, rule: 'all' },
@@ -1312,6 +1349,7 @@ describe('recordTrajectory & linkTrajectory edge guards', () => {
       contract: 1,
       surface: 'orrery',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'One part.', label: 'observed', sources: ['tree'] },
       sources: [{ id: 'tree', locator: 'tree', status: 'read' }],
       coverage: { shown: 1, total: 1, rule: 'all' },
@@ -1349,6 +1387,2568 @@ describe('recordTrajectory & linkTrajectory edge guards', () => {
     expect(dirFixture.ok).toBe(true);
     if (dirFixture.ok) {
       expect(dirFixture.record.sources.find((s) => s.id === 'beads')?.status).toBe('unreadable');
+    }
+  });
+});
+
+describe('ASR Round 1 Trajectory & v02 regressions', () => {
+  it('withholds secrets in rawId, updated_at, title, reason, and JSON parse errors (SEC-5)', async () => {
+    const scratch = makeTempDir('syzygy-traj-sec5-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'traj-sec5');
+
+    const secretToken = 'ghp_0123456789abcdefghijklmnopqrstuvwxyz0123';
+    const beadsPath = path.join(scratch, 'beads.json');
+    writeJsonAtomic(beadsPath, [
+      {
+        id: `task-${secretToken}`,
+        title: `Rotate ${secretToken} everywhere`,
+        status: 'open',
+        description: `Leaked in description ${secretToken}`,
+        created_at: `2026-12-20T00:00:00Z ${secretToken}`,
+        updated_at: `2026-12-25T00:00:00Z ${secretToken}`,
+      },
+    ]);
+    const brokenIssues = path.join(scratch, 'bad-issues.json');
+    writeFileAtomic(brokenIssues, `{ invalid ${secretToken} json`);
+
+    const rec = await recordTrajectory(projectDir, outDir, {
+      beadsFile: beadsPath,
+      ghIssuesFile: brokenIssues,
+      noLiveTrackers: true,
+    });
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const rawJson = fs.readFileSync(path.join(outDir, 'data', 'trajectory.json'), 'utf8');
+    expect(rawJson).not.toContain(secretToken);
+    expect(rawJson).not.toContain('ghp_');
+    expect(rec.record.entities[0]!.id).toMatch(/^work:bd\/withheld-[0-9a-f]{8}$/u);
+    expect(unwrapFact(rec.record.entities[0]!.facts['opened'])).toBe('unknown');
+    expect(unwrapFact(rec.record.entities[0]!.facts['changed'])).toBe('unknown');
+    expect(rec.record.sources).toContainEqual(
+      expect.objectContaining({ id: 'sec5-screening', status: 'withheld' }),
+    );
+  });
+
+  it('handles 130,000 tracker rows without throwing a call-stack RangeError', async () => {
+    const scratch = makeTempDir('syzygy-traj-130k-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'traj-130k', '2026-12-26T12:00:00Z');
+
+    const beadsPath = path.join(scratch, 'beads-130k.json');
+    const rows = new Array<string>(130_000);
+    rows[0] = '{"id":"open-1","title":"Active task","status":"open"}';
+    for (let i = 1; i < 130_000; i++) {
+      rows[i] = `{"id":"old-${i}","title":"Old ${i}","status":"closed","closed_at":"2025-01-01T00:00:00Z"}`;
+    }
+    writeFileAtomic(beadsPath, `[${rows.join(',')}]`);
+
+    const rec = await recordTrajectory(projectDir, outDir, {
+      beadsFile: beadsPath,
+      noLiveTrackers: true,
+    });
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+    expect(rec.record.entities).toHaveLength(1);
+    expect(rec.record.entities[0]!.id).toBe('work:bd/open-1');
+  });
+
+  it('reports unknown open-work gaps and unknown page headings when only git-log fallback ran (no tracker read)', () => {
+    const scratch = makeTempDir('syzygy-traj-gitonly-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'gitonly');
+
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), {
+      contract: 1,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'One goal.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [
+        {
+          id: 'goal:reliable-queue',
+          title: 'Reliable queue',
+          label: 'observed',
+          sources: ['vision#L1'],
+          facts: { kind: 'outcome', standing: 'adopted', statement: 'Persist deliveries.' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+    writeJsonAtomic(path.join(outDir, 'data', 'orrery.json'), {
+      contract: 1,
+      surface: 'orrery',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'One part.', label: 'observed', sources: ['tree'] },
+      sources: [{ id: 'tree', locator: 'tree', status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [{ id: 'part:packages/core', title: 'Core', label: 'observed', sources: ['tree'], facts: { kind: 'package' } }],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), {
+      contract: 1,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'No tracker read; showing 1 recent commit.', label: 'unknown', reason: 'Live trackers disabled.' },
+      sources: [
+        { id: 'beads', locator: 'Beads', status: 'not-attempted', reason: 'Disabled.' },
+        { id: 'git-log', locator: 'git log', status: 'read', readAt: '2026-12-26T12:00:00Z' },
+      ],
+      coverage: { shown: 1, total: null, rule: 'recent commits only' },
+      entities: [
+        {
+          id: 'work:git/111111111111',
+          title: 'Recent commit',
+          label: 'observed',
+          sources: ['git-log#111111111111'],
+          facts: { state: 'closed', trackerState: 'git-commit', reason: 'Commit.', waitsOn: 'unknown', opened: 'unknown', changed: '2026-12-25', closed: '2026-12-25', inRevision: 'yes', cost: 'unknown', verified: 'unknown' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [{ question: 'Open work?', reason: 'No tracker was read.' }],
+    } satisfies SurfaceRecord);
+
+    expect(renderPolarisPage(outDir).ok).toBe(true);
+    const page = renderTrajectoryPage(outDir);
+    expect(page.ok).toBe(true);
+    if (!page.ok) return;
+    const html = fs.readFileSync(page.pagePath, 'utf8');
+    expect(html).toContain('Open work (<span class="label unknown">unknown</span>)');
+    expect(html).not.toContain('Open work (0)');
+    expect(html).not.toContain('No open work items exist to plot');
+
+    const joined = joinSite(outDir);
+    expect(joined.ok).toBe(true);
+    if (!joined.ok) return;
+    const gwow = joined.gaps.find((g) => g.key === 'goals-without-open-work')!;
+    const owwg = joined.gaps.find((g) => g.key === 'open-work-without-goals')!;
+    expect(gwow.count).toBe('unknown');
+    expect(gwow.total).toBe(1);
+    expect(owwg.count).toBe('unknown');
+    expect(owwg.total).toBe('unknown');
+  });
+
+  it('classifies malformed tracker rows as partial or unreadable, enforces closed-window bounds, unifies active->blocked, and guards negative serves context', async () => {
+    const scratch = makeTempDir('syzygy-traj-honest-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'traj-honest', '2026-12-26T12:00:00Z');
+
+    // Mixed valid + malformed Beads rows -> status: 'partial', coverage.total: null
+    const mixedPath = path.join(scratch, 'beads-mixed.json');
+    writeJsonAtomic(mixedPath, [
+      null,
+      { title: 'Missing ID row' },
+      {
+        id: 'prereq-1',
+        title: 'Prerequisite task',
+        status: 'open',
+      },
+      {
+        id: 'active-blocked',
+        title: 'Do not implement goal:vis-2 yet',
+        status: 'in_progress',
+        description: 'Unrelated to VIS-2; waiting on prereq-1.',
+        dependencies: [{ issue_id: 'active-blocked', depends_on_id: 'prereq-1', type: 'blocks' }],
+      },
+      {
+        id: 'future-closed',
+        title: 'Closed with future date',
+        status: 'closed',
+        closed_at: '2027-02-01T00:00:00Z',
+      },
+      {
+        id: 'undated-closed',
+        title: 'Closed without timestamp',
+        status: 'closed',
+      },
+    ]);
+    // All-malformed issues file -> status: 'unreadable'
+    const allBadPath = path.join(scratch, 'issues-all-bad.json');
+    writeJsonAtomic(allBadPath, ['not-an-object', { title: 'no number' }]);
+
+    const rec = await recordTrajectory(projectDir, outDir, {
+      beadsFile: mixedPath,
+      ghIssuesFile: allBadPath,
+      noLiveTrackers: true,
+    });
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    expect(rec.record.sources.find((s) => s.id === 'beads')?.status).toBe('partial');
+    expect(rec.record.sources.find((s) => s.id === 'gh-issues')?.status).toBe('unreadable');
+    expect(rec.record.coverage.total).toBeNull();
+
+    // Active (in_progress) item with open prerequisite promoted to blocked while preserving raw trackerState!
+    const activeBlocked = rec.record.entities.find((e) => e.id === 'work:bd/active-blocked')!;
+    expect(unwrapFact(activeBlocked.facts['state'])).toBe('blocked');
+    expect(unwrapFact(activeBlocked.facts['trackerState'])).toBe('in_progress');
+
+    // Future-dated & undated closed items excluded from the window and disclosed in coverage.leftOut!
+    expect(rec.record.entities.some((e) => e.id === 'work:bd/future-closed')).toBe(false);
+    expect(rec.record.entities.some((e) => e.id === 'work:bd/undated-closed')).toBe(false);
+    const leftOutText = JSON.stringify(rec.record.coverage.leftOut ?? []);
+    expect(leftOutText).toContain('after capture');
+    expect(leftOutText).toContain('undated closed');
+
+    // Negative context "Do not implement goal:vis-2" / "Unrelated to VIS-2" emits 0 `serves`!
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), {
+      contract: 1,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Goals.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [
+        {
+          id: 'goal:vis-2',
+          title: 'VIS-2 Honest unknown rendering',
+          label: 'observed',
+          sources: ['vision#L1'],
+          facts: { kind: 'outcome', standing: 'adopted', statement: 'Render unknown honestly.' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const linked = await linkTrajectory(projectDir, outDir);
+    expect(linked.ok).toBe(true);
+    if (!linked.ok) return;
+    expect(linked.record.links.filter((l) => l.relation === 'serves')).toEqual([]);
+  });
+
+  it('selects complete pairs for 17 disjoint blocking pairs, discloses omitted nodes AND edges, renders incoming Required by on closed rows, and uses non-epistemic state styles', () => {
+    const scratch = makeTempDir('syzygy-traj-svg-pairs-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'pairs');
+
+    const entities: SurfaceRecord['entities'][number][] = [];
+    const links: SurfaceRecord['links'][number][] = [];
+    for (let i = 1; i <= 17; i++) {
+      const preId = `work:bd/pre-${String(i).padStart(2, '0')}`;
+      const depId = `work:bd/dep-${String(i).padStart(2, '0')}`;
+      entities.push(
+        {
+          id: preId,
+          title: `Prereq ${i}`,
+          label: 'observed',
+          sources: [`beads#pre-${i}`],
+          facts: { state: 'ready', trackerState: 'open', reason: 'Base.', waitsOn: 'unknown', opened: '2026-12-01', changed: '2026-12-25', closed: 'unknown', inRevision: 'none yet', cost: 'unknown', verified: 'unknown' },
+        },
+        {
+          id: depId,
+          title: `Dependent ${i}`,
+          label: 'observed',
+          sources: [`beads#dep-${i}`],
+          facts: { state: 'blocked', trackerState: 'open', reason: 'Waits.', waitsOn: preId, opened: '2026-12-01', changed: '2026-12-25', closed: 'unknown', inRevision: 'none yet', cost: 'unknown', verified: 'unknown' },
+        },
+      );
+      links.push({ from: depId, relation: 'requires', to: preId, label: 'observed', sources: [`beads#dep-${i}`] });
+    }
+    // Add one closed prerequisite referenced by an open item to test closed-row incoming Required by!
+    entities.push(
+      {
+        id: 'work:bd/closed-base',
+        title: 'Closed prerequisite base',
+        label: 'observed',
+        sources: ['beads#closed-base'],
+        facts: { state: 'closed', trackerState: 'closed', reason: 'Landed.', waitsOn: 'unknown', opened: '2026-12-01', changed: '2026-12-24', closed: '2026-12-24', inRevision: 'yes', cost: 'unknown', verified: 'unknown' },
+      },
+      {
+        id: 'work:bd/active-child',
+        title: 'Active child of closed base',
+        label: 'observed',
+        sources: ['beads#active-child'],
+        facts: { state: 'active', trackerState: 'in_progress', reason: 'Follow-up.', waitsOn: 'unknown', opened: '2026-12-25', changed: '2026-12-25', closed: 'unknown', inRevision: 'none yet', cost: 'unknown', verified: 'unknown' },
+      },
+    );
+    links.push({
+      from: 'work:bd/active-child',
+      relation: 'requires',
+      to: 'work:bd/closed-base',
+      label: 'observed',
+      sources: ['beads#active-child'],
+    });
+
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), {
+      contract: 1,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '35 open, 1 closed.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-26T12:00:00Z' }],
+      coverage: { shown: entities.length, total: entities.length, rule: 'all' },
+      entities,
+      links,
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const rendered = renderTrajectoryPage(outDir);
+    expect(rendered.ok).toBe(true);
+    if (!rendered.ok) return;
+    const html = fs.readFileSync(rendered.pagePath, 'utf8');
+
+    // SVG draws complete pairs (8 pairs = 16 nodes, 8 visible edges — never 0 edges!)
+    const svgMatch = /<svg\b[\s\S]*?<\/svg>/u.exec(html);
+    expect(svgMatch).not.toBeNull();
+    const edgePaths = svgMatch![0].match(/<path\b/gu) ?? [];
+    expect(edgePaths.length).toBeGreaterThanOrEqual(8);
+    // Discloses BOTH omitted participating node count AND omitted edge count separately!
+    expect(html).toContain('18 node(s) and 9 edge(s) omitted');
+
+    // Closed row renders incoming Required by link AND never prints forbidden done/complete/verified words!
+    const closedRowMatch = /<tr id="work:bd\/closed-base"[^>]*>[\s\S]*?<\/tr>/u.exec(html);
+    expect(closedRowMatch).not.toBeNull();
+    expect(closedRowMatch![0]).toContain('data-link="work:bd/active-child requires work:bd/closed-base"');
+    expect(closedRowMatch![0].toLowerCase()).not.toContain('>done<');
+    expect(closedRowMatch![0].toLowerCase()).not.toContain('>complete<');
+
+    // Distinct non-epistemic badge styling for active/review!
+    expect(html).toContain('.state-active');
+    expect(html).toContain('#f1f5f9');
+    expect(html).toContain('.state-review');
+    expect(html).toContain('#eef2ff');
+  });
+
+  it('export-v02 screens secrets spanning the truncation boundary, rejects invalid capturedAt, enforces UTF-8 byte cap <= 500k, and maps observed serves to ContributesTo', () => {
+    const scratch = makeTempDir('syzygy-v02-hardening-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'v02-hardening', '2026-12-26T12:00:00Z');
+
+    const boundarySecret = 'ghp_0123456789abcdefghijklmnopqrstuvwxyz0123';
+    // Secret starts at index 350 and crosses the 360-char truncation boundary!
+    const longSecretTitle = `${'A'.repeat(350)} ${boundarySecret}`;
+
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), {
+      contract: 1,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Goals.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [
+        {
+          id: 'goal:reliable-queue',
+          title: 'Reliable queue',
+          label: 'observed',
+          sources: ['vision#L1'],
+          facts: { kind: 'outcome', standing: 'adopted', statement: 'Persist retries.' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), {
+      contract: 1,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '2 items.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-26T12:00:00Z' }],
+      coverage: { shown: 2, total: 2, rule: 'all' },
+      entities: [
+        {
+          id: 'work:bd/boundary-secret',
+          title: longSecretTitle,
+          label: 'observed',
+          sources: ['beads#boundary-secret'],
+          facts: { state: 'ready', trackerState: 'open', reason: 'Test.', waitsOn: 'unknown', opened: 'unknown', changed: 'unknown', closed: 'unknown', inRevision: 'unknown', cost: 'unknown', verified: 'unknown' },
+        },
+        {
+          id: 'work:bd/unicode-item',
+          title: `Unicode ${'🚀'.repeat(40)}`,
+          label: 'observed',
+          sources: ['beads#unicode-item'],
+          facts: { state: 'active', trackerState: 'in_progress', reason: 'Test.', waitsOn: 'unknown', opened: 'unknown', changed: 'unknown', closed: 'unknown', inRevision: 'unknown', cost: 'unknown', verified: 'unknown' },
+        },
+      ],
+      links: [
+        { from: 'work:bd/unicode-item', relation: 'serves', to: 'goal:reliable-queue', label: 'observed', sources: ['beads#unicode-item'] },
+      ],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const exp = exportTrajectoryV02(outDir, path.join(scratch, 'v02-out'));
+    expect(exp.ok).toBe(true);
+    if (!exp.ok) return;
+    const nt = fs.readFileSync(exp.ntPath, 'utf8');
+    // Pre-truncation screening caught the secret spanning index 350..393 — zero secret fragment leaked!
+    expect(nt).not.toContain('ghp_');
+    expect(nt).not.toContain('0123456789');
+    // UTF-8 byte cap <= 500_000
+    expect(Buffer.byteLength(nt, 'utf8')).toBeLessThanOrEqual(500_000);
+    // Observed `serves` maps to ContributesTo (never overclaimed RequiredFor)!
+    expect(nt).toContain('#ContributesTo>');
+    expect(nt).not.toContain('#RequiredFor>');
+
+    // Invalid capturedAt rejected with exitCode 2 (never falls back to 1970-01-01!)
+    const badCapOut = makeTempDir('syzygy-v02-badcap-');
+    writeJsonAtomic(path.join(badCapOut, 'data', 'capture.json'), {
+      contract: 1,
+      project: { name: 'bad-cap', path: fs.realpathSync(projectDir), kind: 'folder' },
+      revision: null,
+      uncommitted: null,
+      behindRemote: null,
+      capturedAt: 'not-a-timestamp',
+      captureId: TEST_CAPTURE_ID,
+      madeBy: { tool: 'syzygy-test', provider: 'none' },
+    });
+    writeJsonAtomic(
+      path.join(badCapOut, 'data', 'trajectory.json'),
+      JSON.parse(fs.readFileSync(path.join(outDir, 'data', 'trajectory.json'), 'utf8')),
+    );
+    const badExp = exportTrajectoryV02(badCapOut, path.join(scratch, 'v02-badcap-out'));
+    expect(badExp.ok).toBe(false);
+    if (!badExp.ok) expect(badExp.exitCode).toBe(2);
+  });
+
+  it('proves parallel link-stage commutativity: linkOrrery->linkTrajectory produces IDENTICAL links to linkTrajectory->linkOrrery', async () => {
+    const scratch = makeTempDir('syzygy-link-commute-');
+    const projectDir = path.join(scratch, 'proj');
+    const outAB = path.join(scratch, 'site-ab');
+    const outBA = path.join(scratch, 'site-ba');
+    initFolderCapture(projectDir, outAB, 'commute');
+    initFolderCapture(projectDir, outBA, 'commute');
+
+    const polaris: SurfaceRecord = {
+      contract: 1,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Goals.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [
+        {
+          id: 'goal:retry-queue',
+          title: 'Retry queue',
+          label: 'observed',
+          sources: ['vision#L1'],
+          facts: { kind: 'capability', standing: 'adopted', statement: 'Implement durable retries in packages/queue.' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    };
+    const orrery: SurfaceRecord = {
+      contract: 1,
+      surface: 'orrery',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'One part.', label: 'observed', sources: ['tree'] },
+      sources: [{ id: 'tree', locator: 'tree', status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [
+        {
+          id: 'part:packages/queue',
+          title: 'Queue',
+          label: 'observed',
+          sources: ['tree'],
+          facts: { kind: 'package', role: 'Queue', files: 1, lines: 10, tests: false, lastChanged: 'unknown' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    };
+    const trajectory: SurfaceRecord = {
+      contract: 1,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Two items.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-26T12:00:00Z' }],
+      coverage: { shown: 2, total: 2, rule: 'all' },
+      entities: [
+        {
+          id: 'work:bd/w1',
+          title: 'Refactor packages/queue internals',
+          label: 'observed',
+          sources: ['beads#w1'],
+          facts: { state: 'ready', trackerState: 'open', reason: 'Clean up queue.', waitsOn: 'unknown', opened: 'unknown', changed: 'unknown', closed: 'unknown', inRevision: 'none yet', cost: 'unknown', verified: 'unknown' },
+        },
+        {
+          id: 'work:bd/w2',
+          title: 'Implement goal:retry-queue metrics',
+          label: 'observed',
+          sources: ['beads#w2'],
+          facts: { state: 'active', trackerState: 'in_progress', reason: 'Cite goal:retry-queue.', waitsOn: 'unknown', opened: 'unknown', changed: 'unknown', closed: 'unknown', inRevision: 'none yet', cost: 'unknown', verified: 'unknown' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    };
+
+    for (const dir of [outAB, outBA]) {
+      writeJsonAtomic(path.join(dir, 'data', 'polaris.json'), polaris);
+      writeJsonAtomic(path.join(dir, 'data', 'orrery.json'), orrery);
+      writeJsonAtomic(path.join(dir, 'data', 'trajectory.json'), trajectory);
+    }
+
+    // Order A->B: orrery link then trajectory link
+    const o1 = await linkOrrery(projectDir, outAB);
+    const t1 = await linkTrajectory(projectDir, outAB);
+    expect(o1.ok && t1.ok).toBe(true);
+
+    // Order B->A: trajectory link then orrery link
+    const t2 = await linkTrajectory(projectDir, outBA);
+    const o2 = await linkOrrery(projectDir, outBA);
+    expect(t2.ok && o2.ok).toBe(true);
+    if (!o1.ok || !t1.ok || !o2.ok || !t2.ok) return;
+
+    expect(o1.record.links).toEqual(o2.record.links);
+    expect(t1.record.links).toEqual(t2.record.links);
+  });
+});
+
+describe('ASR Round 2 Trajectory & v02 regressions — incomplete 0-open headline, duplicate rows, negative requires/serves, undated closures, bounded titles, wrapped 16-node SVG, v02 capture IRI & secret errors', () => {
+  it('emits unknown headline (never "0 open items" observed) when tracker coverage is partial or mixed read+unreadable (E7, R2-6)', async () => {
+    const scratch = makeTempDir('syzygy-traj-r2-incomplete-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'partial-zero', '2026-12-26T12:00:00Z');
+
+    // Partial malformed beads file with 0 valid open items + unreadable gh-issues file
+    const beadsPath = path.join(scratch, 'beads.json');
+    writeJsonAtomic(beadsPath, [
+      null,
+      { id: 'c1', title: 'Recently closed task', status: 'closed', closed_at: '2026-12-24T00:00:00Z' },
+    ]);
+    const badIssuesPath = path.join(scratch, 'bad-issues.json');
+    writeJsonAtomic(badIssuesPath, { notAnArray: true });
+
+    const rec = await recordTrajectory(projectDir, outDir, {
+      beadsFile: beadsPath,
+      ghIssuesFile: badIssuesPath,
+      noLiveTrackers: true,
+    });
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+    expect(rec.record.headline.label).toBe('unknown');
+    expect(rec.record.headline.text).not.toContain('0 open items');
+    expect(rec.record.headline.reason).toContain('Incomplete tracker coverage');
+    expect(rec.record.coverage.total).toBeNull();
+
+    // Even when beads is cleanly 'read' with 0 open items, an unreadable gh-issues source MUST keep headline unknown!
+    const cleanBeadsPath = path.join(scratch, 'beads-clean.json');
+    writeJsonAtomic(cleanBeadsPath, [
+      { id: 'c1', title: 'Recently closed task', status: 'closed', closed_at: '2026-12-24T00:00:00Z' },
+    ]);
+    const mixedRec = await recordTrajectory(projectDir, outDir, {
+      beadsFile: cleanBeadsPath,
+      ghIssuesFile: badIssuesPath,
+      noLiveTrackers: true,
+    });
+    expect(mixedRec.ok).toBe(true);
+    if (!mixedRec.ok) return;
+    expect(mixedRec.record.headline.label).toBe('unknown');
+    expect(mixedRec.record.coverage.total).toBeNull();
+  });
+
+  it('detects conflicting duplicate Beads rows as partial + disagreements with order-independent deterministic resolution, and deduplicates exact duplicates (E8)', async () => {
+    const scratch = makeTempDir('syzygy-traj-r2-dups-');
+    const projectDir = path.join(scratch, 'proj');
+    const outA = path.join(scratch, 'site-a');
+    const outB = path.join(scratch, 'site-b');
+    initFolderCapture(projectDir, outA, 'dup-demo', '2026-12-26T12:00:00Z');
+    initFolderCapture(projectDir, outB, 'dup-demo', '2026-12-26T12:00:00Z');
+
+    const rowClosed = {
+      id: 'dup-1',
+      title: 'Old closed title',
+      status: 'closed',
+      closed_at: '2026-12-25T10:00:00Z',
+      updated_at: '2026-12-25T10:00:00Z',
+    };
+    const rowOpen = {
+      id: 'dup-1',
+      title: 'Current open title',
+      status: 'open',
+      updated_at: '2026-12-24T10:00:00Z',
+    };
+    const exactA = { id: 'exact-1', title: 'Exact row', status: 'open', updated_at: '2026-12-24T00:00:00Z' };
+    const exactB = { id: 'exact-1', title: 'Exact row', status: 'open', updated_at: '2026-12-24T00:00:00Z' };
+
+    const fileA = path.join(scratch, 'beads-a.json');
+    const fileB = path.join(scratch, 'beads-b.json');
+    writeJsonAtomic(fileA, [rowClosed, rowOpen, exactA, exactB]);
+    writeJsonAtomic(fileB, [rowOpen, rowClosed, exactB, exactA]);
+
+    const recA = await recordTrajectory(projectDir, outA, {
+      beadsFile: fileA,
+      noLiveTrackers: true,
+      now: () => '2026-12-26T12:00:00Z',
+    });
+    const recB = await recordTrajectory(projectDir, outB, {
+      beadsFile: fileB,
+      noLiveTrackers: true,
+      now: () => '2026-12-26T12:00:00Z',
+    });
+    expect(recA.ok && recB.ok).toBe(true);
+    if (!recA.ok || !recB.ok) return;
+
+    expect(recA.record.sources.find((s) => s.id === 'beads')?.status).toBe('partial');
+    expect(recA.record.coverage.total).toBeNull();
+    expect(recA.record.disagreements).toHaveLength(1);
+    expect(recA.record.disagreements[0]!.text).toContain('work:bd/dup-1');
+    expect(recA.record.disagreements[0]!.text).toContain('conflicting states');
+
+    // Deterministic winner prefers non-closed over closed and is completely independent of input row order.
+    const dupA = recA.record.entities.find((e) => e.id === 'work:bd/dup-1')!;
+    expect(dupA.title).toBe('Current open title');
+    expect(unwrapFact(dupA.facts['state'])).toBe('ready');
+    expect(recA.record.entities).toEqual(recB.record.entities);
+    expect(recA.record.disagreements).toEqual(recB.record.disagreements);
+    expect(JSON.stringify(recA.record.coverage.leftOut ?? [])).toContain('exact duplicate');
+  });
+
+  it('rejects negated requires/serves clauses, ignores non-goal tokens (GPT-4/COVID-19), excludes undated closures even with fresh updated_at, and bounds 50,000-char titles (E6, E11, E14, R2-7)', async () => {
+    const scratch = makeTempDir('syzygy-traj-r2-neg-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'neg-demo', '2026-12-26T12:00:00Z');
+
+    const hugeTitle = `Long title ${'A'.repeat(50_000)}`;
+    const issuesPath = path.join(scratch, 'issues.json');
+    writeJsonAtomic(issuesPath, [
+      {
+        number: 1,
+        title: hugeTitle,
+        state: 'OPEN',
+        body: 'This is not blocked by #2. No longer blocked by #3. Does not require #3. goal:alpha is out of scope. This does not serve goal:beta. Supports GPT-4 and COVID-19 metrics.',
+      },
+      {
+        number: 2,
+        title: 'Unrelated open issue',
+        state: 'OPEN',
+        body: 'Independent task.',
+      },
+      {
+        number: 3,
+        title: 'Closed undated issue with fresh updatedAt',
+        state: 'CLOSED',
+        updatedAt: '2026-12-26T11:00:00Z',
+        body: 'Closed long ago without closedAt.',
+      },
+    ]);
+
+    const rec = await recordTrajectory(projectDir, outDir, {
+      ghIssuesFile: issuesPath,
+      noLiveTrackers: true,
+    });
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    // E6: 50,000-char title bounded to <= 512 chars in trajectory.json
+    const issue1 = rec.record.entities.find((e) => e.id === 'work:gh/1')!;
+    expect(issue1.title.length).toBeLessThanOrEqual(512);
+    expect(issue1.title.endsWith('…')).toBe(true);
+
+    // R2-7: negated requires clauses emit 0 `requires` links
+    expect(rec.record.links.filter((l) => l.relation === 'requires')).toEqual([]);
+
+    // E14: undated closed item stays excluded even when updatedAt is fresh!
+    expect(rec.record.entities.some((e) => e.id === 'work:gh/3')).toBe(false);
+    expect(JSON.stringify(rec.record.coverage.leftOut ?? [])).toContain('Closed with no recorded closure date');
+
+    // Write Polaris goals testing suffix/prefix negation and non-goal tokens (GPT-4 / COVID-19)
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Goals.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: 3, total: 3, rule: 'all' },
+      entities: [
+        { id: 'goal:alpha', title: 'Alpha goal', label: 'observed', sources: ['vision#L1'], facts: { kind: 'outcome', standing: 'adopted', statement: 'Alpha.' } },
+        { id: 'goal:beta', title: 'Beta goal', label: 'observed', sources: ['vision#L2'], facts: { kind: 'outcome', standing: 'adopted', statement: 'Beta.' } },
+        { id: 'goal:datasets', title: 'Support GPT-4 and COVID-19 datasets', label: 'observed', sources: ['vision#L3'], facts: { kind: 'outcome', standing: 'adopted', statement: 'Datasets.' } },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const linked = await linkTrajectory(projectDir, outDir);
+    expect(linked.ok).toBe(true);
+    if (!linked.ok) return;
+    expect(linked.record.links.filter((l) => l.relation === 'serves')).toEqual([]);
+  });
+
+  it('wraps 16-item dependency chain to <= 920px readable SVG, uses .figure-svg-empty on empty graphs, fixes 0-open unlinked prose, guards standalone renderTrajectoryPage, and emits distinct v02 capture IRIs across refreshes without leaking secrets (D1, DES-A1, E3, E4, E5, E17)', () => {
+    const scratch = makeTempDir('syzygy-traj-r2-svg-v02-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    const REV = 'c'.repeat(40);
+    fs.mkdirSync(projectDir, { recursive: true });
+    const capture: CaptureRecord = {
+      contract: 1,
+      project: { name: 'chain-proj', path: projectDir, kind: 'git' },
+      revision: REV,
+      uncommitted: 0,
+      behindRemote: 0,
+      capturedAt: '2026-12-26T12:00:00Z',
+      captureId: TEST_CAPTURE_ID,
+      madeBy: { tool: 'syzygy', provider: 'none' },
+    };
+    writeJsonAtomic(path.join(outDir, 'data', 'capture.json'), capture);
+
+    // Build a 16-item linear dependency chain work:bd/n-01 <- work:bd/n-02 <- ... <- work:bd/n-16
+    const entities: SurfaceRecord['entities'] = Array.from({ length: 16 }, (_, i) => ({
+      id: `work:bd/n-${String(i + 1).padStart(2, '0')}`,
+      title: `Step ${i + 1} ${'X'.repeat(300)}`,
+      label: 'observed',
+      sources: [`beads#n-${i + 1}`],
+      facts: {
+        state: i === 0 ? 'ready' : 'blocked',
+        trackerState: 'open',
+        reason: `Step ${i + 1}.`,
+        waitsOn: 'unknown',
+        opened: '2026-12-01',
+        changed: '2026-12-25',
+        closed: 'unknown',
+        inRevision: 'none yet',
+        cost: 'unknown',
+        verified: 'unknown',
+      },
+    }));
+    const links: SurfaceRecord['links'] = Array.from({ length: 15 }, (_, i) => ({
+      from: `work:bd/n-${String(i + 2).padStart(2, '0')}`,
+      relation: 'requires',
+      to: `work:bd/n-${String(i + 1).padStart(2, '0')}`,
+      label: 'observed',
+      sources: [`beads#n-${i + 2}`],
+    }));
+
+    const chainRecord: SurfaceRecord = {
+      contract: 1,
+      surface: 'trajectory',
+      revision: REV,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '16 open items.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-26T12:00:00Z' }],
+      coverage: { shown: 16, total: 16, rule: 'all' },
+      entities,
+      links,
+      disagreements: [],
+      unknowns: [{ question: 'Cost?', reason: 'Not read.' }],
+    };
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), chainRecord);
+
+    const rendered = renderTrajectoryPage(outDir);
+    expect(rendered.ok).toBe(true);
+    if (!rendered.ok) return;
+    const html = fs.readFileSync(rendered.pagePath, 'utf8');
+    const vbMatch = /<svg[^>]*style="min-width:\s*(\d+)px"[^>]*viewBox="0 0 (\d+) (\d+)"/u.exec(html);
+    expect(vbMatch).not.toBeNull();
+    const minW = Number.parseInt(vbMatch![1]!, 10);
+    const svgW = Number.parseInt(vbMatch![2]!, 10);
+    expect(svgW).toBeLessThanOrEqual(920);
+    expect(minW).toBeLessThanOrEqual(920);
+    // Repeated titles inside link lists bounded to <= 160 chars (not 300-char repeats!)
+    expect(html).not.toContain('X'.repeat(200) + '</a>');
+
+    // Empty open-work page uses .figure-svg-empty AND says "No open work items recorded." in unlinked-open section
+    const emptyOut = path.join(scratch, 'empty-site');
+    writeJsonAtomic(path.join(emptyOut, 'data', 'capture.json'), capture);
+    writeJsonAtomic(path.join(emptyOut, 'data', 'polaris.json'), {
+      contract: 1,
+      surface: 'polaris',
+      revision: REV,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Goal.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [{ id: 'goal:g1', title: 'G1', label: 'observed', sources: ['vision#L1'], facts: { kind: 'outcome', standing: 'adopted', statement: 'G1.' } }],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+    writeJsonAtomic(path.join(emptyOut, 'data', 'trajectory.json'), {
+      ...chainRecord,
+      headline: { text: '0 open items.', label: 'observed', sources: ['beads'] },
+      coverage: { shown: 0, total: 0, rule: 'all' },
+      entities: [],
+      links: [],
+    });
+    const emptyRendered = renderTrajectoryPage(emptyOut);
+    expect(emptyRendered.ok).toBe(true);
+    if (!emptyRendered.ok) return;
+    const emptyHtml = fs.readFileSync(emptyRendered.pagePath, 'utf8');
+    expect(emptyHtml).toContain('class="figure-svg-empty"');
+    expect(emptyHtml).not.toContain('Every recorded open work item links to at least one active goal.');
+    expect(emptyHtml).toContain('No open work items recorded.');
+
+    // E5: standalone renderTrajectoryPage refuses out inside project (exitCode 2)
+    const insideOut = path.join(projectDir, 'copied-site');
+    writeJsonAtomic(path.join(insideOut, 'data', 'capture.json'), capture);
+    writeJsonAtomic(path.join(insideOut, 'data', 'trajectory.json'), chainRecord);
+    const refused = renderTrajectoryPage(insideOut);
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.exitCode).toBe(2);
+
+    // E3: standalone renderTrajectoryPage screens secret-contaminated trajectory.json
+    const secret = 'ghp_0123456789abcdefghijklmnopqrstuvwxyz0123';
+    const dirtyOut = path.join(scratch, 'dirty-site');
+    writeJsonAtomic(path.join(dirtyOut, 'data', 'capture.json'), capture);
+    writeJsonAtomic(path.join(dirtyOut, 'data', 'trajectory.json'), {
+      ...chainRecord,
+      entities: [{ ...entities[0]!, title: `Leak ${secret}` }],
+      links: [],
+    });
+    const renderedDirty = renderTrajectoryPage(dirtyOut);
+    expect(renderedDirty.ok).toBe(true);
+    if (!renderedDirty.ok) return;
+    const dirtyHtml = fs.readFileSync(renderedDirty.pagePath, 'utf8');
+    expect(dirtyHtml).not.toContain(secret);
+    expect(dirtyHtml).not.toContain('ghp_');
+
+    // E17: exportTrajectoryV02 yields distinct default capture IRIs across tracker refreshes at same Git rev,
+    // while repeated exports of identical input remain byte-identical!
+    const v02A1 = path.join(scratch, 'v02-a1');
+    const v02A2 = path.join(scratch, 'v02-a2');
+    const v02B = path.join(scratch, 'v02-b');
+    const expA1 = exportTrajectoryV02(outDir, v02A1);
+    const expA2 = exportTrajectoryV02(outDir, v02A2);
+    expect(expA1.ok && expA2.ok).toBe(true);
+    if (!expA1.ok || !expA2.ok) return;
+    expect(expA1.catalogEntry.capture).toBe(expA2.catalogEntry.capture);
+    expect(fs.readFileSync(expA1.ntPath, 'utf8')).toBe(fs.readFileSync(expA2.ntPath, 'utf8'));
+
+    // Refresh capture timestamp at the exact same Git revision
+    writeJsonAtomic(path.join(outDir, 'data', 'capture.json'), {
+      ...capture,
+      capturedAt: '2026-12-26T13:30:00Z',
+    });
+    const expB = exportTrajectoryV02(outDir, v02B);
+    expect(expB.ok).toBe(true);
+    if (!expB.ok) return;
+    expect(expB.catalogEntry.capture).not.toBe(expA1.catalogEntry.capture);
+
+    // E4: secret passed in --capture-iri is rejected WITHOUT echoing the secret!
+    const badExp = exportTrajectoryV02(outDir, path.join(scratch, 'v02-bad'), {
+      captureIri: `https://example.com/${secret}`,
+    });
+    expect(badExp.ok).toBe(false);
+    if (!badExp.ok) {
+      expect(badExp.exitCode).toBe(2);
+      expect(badExp.error).not.toContain(secret);
+      expect(badExp.error).not.toContain('ghp_');
+    }
+  });
+});
+
+describe('ASR Round 3 Stage 3B-2 Trajectory, SVG cycle gutter, & v02 regressions', () => {
+  it('reconciles undated and non-state/non-title duplicate tracker rows deterministically independent of order and emits field-specific disagreements (Codex E7)', async () => {
+    const scratch = makeTempDir('syzygy-traj-r3-dups-');
+    const projectDir = path.join(scratch, 'proj');
+    const outAB = path.join(scratch, 'site-ab');
+    const outBA = path.join(scratch, 'site-ba');
+    initFolderCapture(projectDir, outAB, 'dup-r3', '2026-12-27T04:00:00Z');
+    initFolderCapture(projectDir, outBA, 'dup-r3', '2026-12-27T04:00:00Z');
+
+    // Undated GH issue rows sharing ID, title, and state, differing ONLY in body/Blocked-by dependency!
+    // Exercises both `-Infinity - -Infinity === NaN` fix AND complete normalized observation conflict detection!
+    const issueRowWithDep = {
+      number: 1,
+      title: 'Shared issue title',
+      state: 'OPEN',
+      body: 'Blocked by #2',
+      labels: ['alpha'],
+    };
+    const issueRowWithoutDep = {
+      number: 1,
+      title: 'Shared issue title',
+      state: 'OPEN',
+      body: 'No dependencies here.',
+      labels: ['beta'],
+    };
+    const issueTarget = {
+      number: 2,
+      title: 'Blocker issue',
+      state: 'OPEN',
+      body: 'Prereq.',
+    };
+
+    // Undated GH PR rows sharing ID, title, and state, differing ONLY in mergeCommit!
+    const prRowA = {
+      number: 5,
+      title: 'Merged PR',
+      state: 'MERGED',
+      mergedAt: '2026-12-26T10:00:00Z',
+      mergeCommit: { oid: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+    };
+    const prRowB = {
+      number: 5,
+      title: 'Merged PR',
+      state: 'MERGED',
+      mergedAt: '2026-12-26T10:00:00Z',
+      mergeCommit: { oid: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' },
+    };
+
+    // Undated Beads rows sharing ID, title, and state, differing ONLY in close_reason + exact duplicates with swapped label order!
+    const bdCloseA = {
+      id: 'bd-dup',
+      title: 'Closed bead',
+      status: 'closed',
+      closed_at: '2026-12-26T10:00:00Z',
+      close_reason: 'Fixed in commit aaaaaaa1',
+    };
+    const bdCloseB = {
+      id: 'bd-dup',
+      title: 'Closed bead',
+      status: 'closed',
+      closed_at: '2026-12-26T10:00:00Z',
+      close_reason: 'Duplicate of other task',
+    };
+    const bdExact1 = {
+      id: 'bd-exact',
+      title: 'Truly identical',
+      status: 'open',
+      labels: ['z-label', 'a-label'],
+      description: 'Same description.',
+    };
+    const bdExact2 = {
+      id: 'bd-exact',
+      title: 'Truly identical',
+      status: 'open',
+      labels: ['a-label', 'z-label'],
+      description: 'Same description.',
+    };
+
+    const issuesAB = path.join(scratch, 'issues-ab.json');
+    const issuesBA = path.join(scratch, 'issues-ba.json');
+    const prsAB = path.join(scratch, 'prs-ab.json');
+    const prsBA = path.join(scratch, 'prs-ba.json');
+    const beadsAB = path.join(scratch, 'beads-ab.json');
+    const beadsBA = path.join(scratch, 'beads-ba.json');
+
+    writeJsonAtomic(issuesAB, [issueRowWithDep, issueRowWithoutDep, issueTarget]);
+    writeJsonAtomic(issuesBA, [issueRowWithoutDep, issueRowWithDep, issueTarget]);
+    writeJsonAtomic(prsAB, [prRowA, prRowB]);
+    writeJsonAtomic(prsBA, [prRowB, prRowA]);
+    writeJsonAtomic(beadsAB, [bdCloseA, bdCloseB, bdExact1, bdExact2]);
+    writeJsonAtomic(beadsBA, [bdCloseB, bdCloseA, bdExact2, bdExact1]);
+
+    const recAB = await recordTrajectory(projectDir, outAB, {
+      ghIssuesFile: issuesAB,
+      ghPrsFile: prsAB,
+      beadsFile: beadsAB,
+      noLiveTrackers: true,
+      now: () => '2026-12-27T04:05:00Z',
+    });
+    const recBA = await recordTrajectory(projectDir, outBA, {
+      ghIssuesFile: issuesBA,
+      ghPrsFile: prsBA,
+      beadsFile: beadsBA,
+      noLiveTrackers: true,
+      now: () => '2026-12-27T04:05:00Z',
+    });
+    expect(recAB.ok && recBA.ok).toBe(true);
+    if (!recAB.ok || !recBA.ok) return;
+
+    // Order-independent exact equality across ALL entities, links, disagreements, sources, and headlines!
+    expect(recAB.record.entities).toEqual(recBA.record.entities);
+    expect(recAB.record.links).toEqual(recBA.record.links);
+    expect(recAB.record.disagreements).toEqual(recBA.record.disagreements);
+    expect(recAB.record.headline).toEqual(recBA.record.headline);
+
+    // All three trackers marked 'partial' because each had a field-level duplicate conflict!
+    expect(recAB.record.sources.find((s) => s.id === 'gh-issues')?.status).toBe('partial');
+    expect(recAB.record.sources.find((s) => s.id === 'gh-prs')?.status).toBe('partial');
+    expect(recAB.record.sources.find((s) => s.id === 'beads')?.status).toBe('partial');
+    expect(recAB.record.coverage.total).toBeNull();
+    expect(recAB.record.headline.label).toBe('unknown');
+
+    // Disagreements explicitly name the conflicting fields.
+    const issueDis = recAB.record.disagreements.find((d) => d.text.includes('work:gh/1'))!;
+    expect(issueDis.text).toContain('dependencies');
+    expect(issueDis.text).toContain('labels');
+    expect(issueDis.text).toContain('body');
+
+    const prDis = recAB.record.disagreements.find((d) => d.text.includes('work:gh/pr-5'))!;
+    expect(prDis.text).toContain('mergeCommit');
+
+    const bdDis = recAB.record.disagreements.find((d) => d.text.includes('work:bd/bd-dup'))!;
+    expect(bdDis.text).toContain('closeReason');
+
+    // Truly identical bd-exact rows collapsed cleanly without disagreement!
+    expect(recAB.record.disagreements.some((d) => d.text.includes('bd-exact'))).toBe(false);
+    expect(JSON.stringify(recAB.record.coverage.leftOut ?? [])).toContain('1 exact duplicate beads row(s)');
+  });
+
+  it('matches landing commits in linear time (<100ms on 40k pathological subjects), handles dotted Beads IDs, and rejects false landing & close_reason attributions (Codex E8/E15, Claude R3-1/R3-4)', () => {
+    const sha = (hex: string): string => hex.padEnd(40, '0');
+
+    // 1. ReDoS / quadratic regression benchmark: 40,000-char pathological subjects MUST finish in < 100 ms!
+    const t0 = performance.now();
+    const evilIdx = indexLandingCommitsByNativeId([
+      { sha: sha('1111'), shortSha: '111100000000', date: '2026-12-27', subject: '('.repeat(40_000) },
+      { sha: sha('2222'), shortSha: '222200000000', date: '2026-12-27', subject: 'fix '.repeat(10_000) },
+      { sha: sha('3333'), shortSha: '333300000000', date: '2026-12-27', subject: `${'(a)'.repeat(13_000)}y` },
+    ]);
+    const elapsedMs = performance.now() - t0;
+    expect(elapsedMs).toBeLessThan(100);
+    expect(evilIdx.gh.size).toBe(0);
+    expect(evilIdx.beads.size).toBe(0);
+
+    // 2. Dotted Beads IDs + narrow explicit positive/negative subject grammar!
+    const idx = indexLandingCommitsByNativeId([
+      { sha: sha('aa01'), shortSha: 'aa0100000000', date: '2026-12-27', subject: 'Fix syzygy-123.1' },
+      { sha: sha('aa02'), shortSha: 'aa0200000000', date: '2026-12-27', subject: 'Harden parser (syzygy-456.2.1)' },
+      { sha: sha('aa03'), shortSha: 'aa0300000000', date: '2026-12-27', subject: 'Add cache (#42)' },
+      { sha: sha('aa04'), shortSha: 'aa0400000000', date: '2026-12-27', subject: 'Closes: #50, #51 and syzygy-789.3' },
+      // All of the following MUST be rejected:
+      { sha: sha('bb01'), shortSha: 'bb0100000000', date: '2026-12-27', subject: 'Add cache (see #99)' },
+      { sha: sha('bb02'), shortSha: 'bb0200000000', date: '2026-12-27', subject: 'Discuss alternatives (#101)' },
+      { sha: sha('bb03'), shortSha: 'bb0300000000', date: '2026-12-27', subject: 'Add failing test (#102)' },
+      { sha: sha('bb04'), shortSha: 'bb0400000000', date: '2026-12-27', subject: 'Add a test for #103' },
+      { sha: sha('bb05'), shortSha: 'bb0500000000', date: '2026-12-27', subject: 'Do not fix #104' },
+      { sha: sha('bb06'), shortSha: 'bb0600000000', date: '2026-12-27', subject: 'Partially fix #105' },
+      { sha: sha('bb07'), shortSha: 'bb0700000000', date: '2026-12-27', subject: 'WIP: close #106' },
+      { sha: sha('bb08'), shortSha: 'bb0800000000', date: '2026-12-27', subject: 'Attempt to resolve #107' },
+      { sha: sha('bb09'), shortSha: 'bb0900000000', date: '2026-12-27', subject: 'Follow-up for #108 (#108)' },
+      { sha: sha('bb10'), shortSha: 'bb1000000000', date: '2026-12-27', subject: 'Fix unrelated prose before #109' },
+      { sha: sha('bb11'), shortSha: 'bb1100000000', date: '2026-12-27', subject: 'Fix #110.1' },
+      { sha: sha('bb12'), shortSha: 'bb1200000000', date: '2026-12-27', subject: 'Revert "Fix syzygy-123.1"' },
+      { sha: sha('bb13'), shortSha: 'bb1300000000', date: '2026-12-27', subject: 'Investigate syzygy-999.1 (syzygy-999.1)' },
+    ]);
+
+    // Dotted Beads IDs credit ONLY the exact child ID, NEVER the parent prefix!
+    expect(idx.beads.get('syzygy-123.1')).toEqual([sha('aa01')]);
+    expect(idx.beads.get('syzygy-123')).toBeUndefined();
+    expect(idx.beads.get('syzygy-456.2.1')).toEqual([sha('aa02')]);
+    expect(idx.beads.get('syzygy-456')).toBeUndefined();
+    expect(idx.beads.get('syzygy-456.2')).toBeUndefined();
+    expect(idx.beads.get('syzygy-789.3')).toEqual([sha('aa04')]);
+    expect(idx.beads.get('syzygy-789')).toBeUndefined();
+    expect(idx.beads.get('syzygy-999.1')).toBeUndefined();
+
+    // Positive GH IDs accepted; all negative/test/discuss/ref/loose GH IDs rejected!
+    expect(idx.gh.get('42')).toEqual([sha('aa03')]);
+    expect(idx.gh.get('50')).toEqual([sha('aa04')]);
+    expect(idx.gh.get('51')).toEqual([sha('aa04')]);
+    for (const rejectedId of ['99', '101', '102', '103', '104', '105', '106', '107', '108', '109', '110']) {
+      expect(idx.gh.get(rejectedId), `GH #${rejectedId} must not match`).toBeUndefined();
+    }
+
+    // 3. Close-reason SHA extraction: reject non-landing cues ("Cannot reproduce on commit ...")!
+    expect(extractCueShas(['Cannot reproduce on commit abc1234def'])).toEqual([]);
+    expect(extractCueShas(["Can't reproduce on commit abc1234def"])).toEqual([]);
+    expect(extractCueShas(['Could not reproduce at commit abc1234def'])).toEqual([]);
+    expect(extractCueShas(['Duplicate of commit abc1234def'])).toEqual([]);
+    expect(extractCueShas(['Broken since commit abc1234def'])).toEqual([]);
+    expect(extractCueShas(['See commit abc1234def'])).toEqual([]);
+    expect(extractCueShas(['Not fixed in abc1234def'])).toEqual([]);
+    expect(extractCueShas(['Reverted commit abc1234def'])).toEqual([]);
+    expect(extractCueShas(['Closed: abc1234def'])).toEqual([]);
+    expect(extractCueShas(['Landed in abc1234def'])).toEqual(['abc1234def']);
+    expect(extractCueShas(['Fixed in commit deadbeef01'])).toEqual(['deadbeef01']);
+    expect(extractCueShas(['Merged in 0123456789abcdef'])).toEqual(['0123456789abcdef']);
+  });
+
+  it('strips inline code spans & past/illustrative requires, restores positive VIS-2 serves while rejecting negative/illustrative serves on open+closed items, and tightens generic single-word part touches (Codex E9, Claude R3-2)', async () => {
+    const scratch = makeTempDir('syzygy-traj-r3-grammar-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'grammar-r3', '2026-12-27T04:00:00Z');
+
+    const issuesPath = path.join(scratch, 'issues.json');
+    writeJsonAtomic(issuesPath, [
+      {
+        number: 1,
+        title: 'VIS-2: do not render unknown as zero',
+        state: 'OPEN',
+        body: 'Example: `Blocked by #2`. Was blocked by #2, now resolved. Blocked by #3 (resolved). e.g. Blocked by #3.',
+      },
+      {
+        number: 2,
+        title: 'Implement VIS-2 so pages do not show false zeros',
+        state: 'OPEN',
+        body: 'Update docs and api core for clarity.',
+      },
+      {
+        number: 3,
+        title: 'Structured goal label and path-qualified docs touch',
+        state: 'OPEN',
+        labels: ['goal:deliver-notifications'],
+        body: 'Update docs/guide.md and api/routes.ts.',
+      },
+      {
+        number: 4,
+        title: 'Directive serves citation',
+        state: 'OPEN',
+        body: 'Serves: VIS-2',
+      },
+      {
+        number: 5,
+        title: 'Negative and illustrative serves citations (open)',
+        state: 'OPEN',
+        body: 'Does not implement VIS-2. Violates VIS-2. Cannot serve VIS-2. goal:deliver-notifications has been rejected. Example: goal:deliver-notifications. Example: `goal:deliver-notifications`.',
+      },
+      {
+        number: 6,
+        title: 'Negative and illustrative serves citations (closed)',
+        state: 'CLOSED',
+        closedAt: '2026-12-26T10:00:00Z',
+        body: 'Does not implement VIS-2. Violates VIS-2. Cannot serve VIS-2. goal:deliver-notifications has been rejected. Example: goal:deliver-notifications.',
+      },
+      {
+        number: 7,
+        title: 'VIS-2: do not render unknown as zero (closed)',
+        state: 'CLOSED',
+        closedAt: '2026-12-26T10:00:00Z',
+        body: 'Implement VIS-2 so pages do not show false zeros.',
+      },
+    ]);
+
+    const rec = await recordTrajectory(projectDir, outDir, {
+      ghIssuesFile: issuesPath,
+      noLiveTrackers: true,
+    });
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    // Inline code span `Blocked by #2`, past-tense "Was blocked by #2, now resolved.", "(resolved)", and "e.g." yield ZERO requires!
+    expect(rec.record.links.filter((l) => l.relation === 'requires')).toEqual([]);
+
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Goals.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: 2, total: 2, rule: 'all' },
+      entities: [
+        {
+          id: 'goal:vis-2',
+          title: 'VIS-2 Honest unknown rendering',
+          label: 'observed',
+          sources: ['vision#L1'],
+          facts: { kind: 'outcome', standing: 'adopted', statement: 'Render unknown honestly.' },
+        },
+        {
+          id: 'goal:deliver-notifications',
+          title: 'Deliver notifications',
+          label: 'observed',
+          sources: ['vision#L2'],
+          facts: { kind: 'capability', standing: 'adopted', statement: 'Deliver notifications reliably.' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    writeJsonAtomic(path.join(outDir, 'data', 'orrery.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'orrery',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Generic single-word parts.', label: 'observed', sources: ['tree'] },
+      sources: [{ id: 'tree', locator: 'tree', status: 'read' }],
+      coverage: { shown: 3, total: 3, rule: 'all' },
+      entities: [
+        { id: 'part:docs', title: 'Docs', label: 'observed', sources: ['tree'], facts: { kind: 'docs' } },
+        { id: 'part:api', title: 'API', label: 'observed', sources: ['tree'], facts: { kind: 'service' } },
+        { id: 'part:core', title: 'Core', label: 'observed', sources: ['tree'], facts: { kind: 'package' } },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const linked = await linkTrajectory(projectDir, outDir);
+    expect(linked.ok).toBe(true);
+    if (!linked.ok) return;
+
+    const servesPairs = linked.record.links
+      .filter((l) => l.relation === 'serves')
+      .map((l) => `${l.from}->${l.to}`);
+
+    // Genuine positive citations MUST link (fixing Claude R3-2 regression!):
+    expect(servesPairs).toContain('work:gh/1->goal:vis-2');
+    expect(servesPairs).toContain('work:gh/2->goal:vis-2');
+    expect(servesPairs).toContain('work:gh/3->goal:deliver-notifications');
+    expect(servesPairs).toContain('work:gh/4->goal:vis-2');
+    expect(servesPairs).toContain('work:gh/7->goal:vis-2');
+
+    // Negative/illustrative/rejected/code-span citations MUST produce ZERO serves on BOTH open and closed items!
+    expect(servesPairs.some((p) => p.startsWith('work:gh/5->'))).toBe(false);
+    expect(servesPairs.some((p) => p.startsWith('work:gh/6->'))).toBe(false);
+
+    // Generic single-word parts (`docs`, `api`, `core`) do NOT match casual prose on issue #2,
+    // while path-qualified `docs/guide.md` and `api/routes.ts` on issue #3 DO match!
+    const touchesPairs = linked.record.links
+      .filter((l) => l.relation === 'touches')
+      .map((l) => `${l.from}->${l.to}`);
+    expect(touchesPairs.some((p) => p.startsWith('work:gh/2->'))).toBe(false);
+    expect(touchesPairs).toContain('work:gh/3->part:docs');
+    expect(touchesPairs).toContain('work:gh/3->part:api');
+  });
+
+  it('emits truthful unknown headline on incomplete tracker coverage even with openCount > 0, bounds 4,096-char tracker IDs to <= 128 chars, and computes dense/long clearsCount quickly (Codex E5/E11/E15)', async () => {
+    const scratch = makeTempDir('syzygy-traj-r3-bounds-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'bounds-r3', '2026-12-27T04:00:00Z');
+
+    const longPrefix = 'item-'.repeat(800); // 4,000 chars
+    const longIdA = `${longPrefix}alpha`;
+    const longIdB = `${longPrefix}beta`;
+    const longGhNum = '9'.repeat(4_096);
+
+    const beadsPath = path.join(scratch, 'beads-long.json');
+    writeJsonAtomic(beadsPath, [
+      { id: longIdA, title: 'Long ID item A', status: 'open' },
+      {
+        id: longIdB,
+        title: 'Long ID item B',
+        status: 'open',
+        dependencies: [{ issue_id: longIdB, depends_on_id: longIdA, type: 'blocks' }],
+      },
+    ]);
+    const issuesPath = path.join(scratch, 'issues-long.json');
+    writeJsonAtomic(issuesPath, [{ number: longGhNum, title: 'Long GH number', state: 'OPEN' }]);
+    const brokenPrsPath = path.join(scratch, 'prs-broken.json');
+    writeFileAtomic(brokenPrsPath, '{broken json');
+
+    const rec = await recordTrajectory(projectDir, outDir, {
+      beadsFile: beadsPath,
+      ghIssuesFile: issuesPath,
+      ghPrsFile: brokenPrsPath,
+      noLiveTrackers: true,
+    });
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    // Codex E11: openCount === 3 AND gh-prs is unreadable -> headline MUST be unknown with honest count-so-far copy and no misleading `sources`!
+    expect(rec.record.coverage.total).toBeNull();
+    expect(rec.record.headline.label).toBe('unknown');
+    expect(rec.record.headline.sources).toBeUndefined();
+    expect(rec.record.headline.text).toBe(
+      'Open-work total is unknown (3 open item(s) read so far; gh-prs (unreadable)).',
+    );
+    expect(rec.record.headline.reason).toContain('gh-prs (unreadable)');
+
+    // Codex E5: All native ID segments bounded to <= 128 chars; colliding prefixes stay distinct via sha256 suffix; dep edge preserved!
+    expect(rec.record.entities).toHaveLength(3);
+    const bdEntities = rec.record.entities.filter((e) => e.id.startsWith('work:bd/'));
+    expect(bdEntities).toHaveLength(2);
+    expect(bdEntities[0]!.id).not.toBe(bdEntities[1]!.id);
+    for (const entity of rec.record.entities) {
+      const seg = entity.id.slice(entity.id.indexOf('/') + 1);
+      expect(seg.length).toBeLessThanOrEqual(128);
+      for (const src of entity.sources ?? []) {
+        expect(src.length).toBeLessThanOrEqual(140);
+      }
+    }
+    expect(rec.record.links).toHaveLength(1);
+    expect(rec.record.links[0]!.relation).toBe('requires');
+
+    // Codex E15: 2,000-node dependency chain clearsCount runs fast (< 100 ms) and exact!
+    const chainEntities: SurfaceRecord['entities'] = Array.from({ length: 2_000 }, (_, i) => ({
+      id: `work:bd/c-${String(i).padStart(4, '0')}`,
+      title: `Node ${i}`,
+      label: 'observed',
+      sources: ['beads'],
+      facts: { state: i === 0 ? 'ready' : 'blocked' },
+    }));
+    const chainLinks: SurfaceRecord['links'] = Array.from({ length: 1_999 }, (_, i) => ({
+      from: `work:bd/c-${String(i + 1).padStart(4, '0')}`,
+      relation: 'requires',
+      to: `work:bd/c-${String(i).padStart(4, '0')}`,
+      label: 'observed',
+      sources: ['beads'],
+    }));
+    const t0 = performance.now();
+    const chainMetrics = computeOpenDependencyMetrics(chainEntities, chainLinks);
+    expect(performance.now() - t0).toBeLessThan(100);
+    expect(chainMetrics.clearsCount.get('work:bd/c-0000')).toBe(1_999);
+    expect(chainMetrics.clearsCount.get('work:bd/c-1000')).toBe(999);
+    expect(chainMetrics.clearsCount.get('work:bd/c-1999')).toBe(0);
+    expect(chainMetrics.topBottleneckId).toBe('work:bd/c-0000');
+  });
+
+  it('routes 2-node same-column SVG dependency cycle edges through distinct right outer gutters outside opaque node rects (Codex D2)', () => {
+    const scratch = makeTempDir('syzygy-traj-r3-svg-cycle-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'cycle-svg', '2026-12-27T04:00:00Z');
+
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '2 open items in a mutual cycle.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-27T04:00:00Z' }],
+      coverage: { shown: 2, total: 2, rule: 'all' },
+      entities: [
+        {
+          id: 'work:bd/cyc-a',
+          title: 'Cycle A',
+          label: 'observed',
+          sources: ['beads#cyc-a'],
+          facts: { state: 'blocked', trackerState: 'open', reason: 'Waits on B.', waitsOn: 'unknown', opened: '2026-12-20', changed: '2026-12-26', closed: 'unknown', inRevision: 'none yet', cost: 'unknown', verified: 'unknown' },
+        },
+        {
+          id: 'work:bd/cyc-b',
+          title: 'Cycle B',
+          label: 'observed',
+          sources: ['beads#cyc-b'],
+          facts: { state: 'blocked', trackerState: 'open', reason: 'Waits on A.', waitsOn: 'unknown', opened: '2026-12-20', changed: '2026-12-26', closed: 'unknown', inRevision: 'none yet', cost: 'unknown', verified: 'unknown' },
+        },
+      ],
+      links: [
+        { from: 'work:bd/cyc-a', relation: 'requires', to: 'work:bd/cyc-b', label: 'observed', sources: ['beads#cyc-a'] },
+        { from: 'work:bd/cyc-b', relation: 'requires', to: 'work:bd/cyc-a', label: 'observed', sources: ['beads#cyc-b'] },
+      ],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const rendered = renderTrajectoryPage(outDir);
+    expect(rendered.ok).toBe(true);
+    if (!rendered.ok) return;
+    const html = fs.readFileSync(rendered.pagePath, 'utf8');
+    const svg = /<svg\b[\s\S]*?<\/svg>/u.exec(html)![0];
+
+    const vb = /viewBox="0 0 (\d+) (\d+)"/u.exec(svg)!;
+    const svgW = Number.parseInt(vb[1]!, 10);
+
+    // Extract node rects: both are placed in the same column with identical x and width!
+    const rects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/gu)].map((m) => ({
+      x: Number.parseInt(m[1]!, 10),
+      y: Number.parseInt(m[2]!, 10),
+      w: Number.parseInt(m[3]!, 10),
+      h: Number.parseInt(m[4]!, 10),
+    }));
+    expect(rects).toHaveLength(2);
+    expect(rects[0]!.x).toBe(rects[1]!.x);
+    const boxRight = rects[0]!.x + rects[0]!.w;
+
+    // Extract both cycle edge paths and verify every waypoint stays >= boxRight, uses distinct right gutters (+28/+44), and fits inside viewBox!
+    const paths = [...svg.matchAll(/<path data-dep-edge="([^"]+)" d="([^"]+)"/gu)];
+    expect(paths).toHaveLength(2);
+    const gutterXs: number[] = [];
+    for (const p of paths) {
+      const d = p[2]!;
+      const coords = [...d.matchAll(/[ML]\s*(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)/gu)].map((m) => ({
+        x: Number(m[1]),
+        y: Number(m[2]),
+      }));
+      expect(coords.length).toBeGreaterThanOrEqual(4);
+      for (const pt of coords) {
+        expect(pt.x).toBeGreaterThanOrEqual(boxRight);
+        expect(pt.x).toBeLessThanOrEqual(svgW);
+      }
+      gutterXs.push(Math.max(...coords.map((c) => c.x)));
+    }
+    expect(new Set(gutterXs).size).toBe(2);
+    expect(Math.min(...gutterXs)).toBe(boxRight + 28);
+    expect(Math.max(...gutterXs)).toBe(boxRight + 44);
+  });
+
+  it('changes v02 default capture IRI when tracker coverage shifts between Complete (read) and Partial (partial) while identical exports keep the same IRI and digest (Codex E14)', () => {
+    const scratch = makeTempDir('syzygy-traj-r3-v02-cov-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'v02-cov-demo', '2026-12-27T04:00:00Z');
+
+    const baseRecord: SurfaceRecord = {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '1 open item.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-27T04:00:00Z' }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [
+        {
+          id: 'work:bd/only-1',
+          title: 'Single task',
+          label: 'observed',
+          sources: ['beads#only-1'],
+          facts: { state: 'ready', trackerState: 'open', reason: 'One item.', waitsOn: 'unknown', opened: 'unknown', changed: 'unknown', closed: 'unknown', inRevision: 'unknown', cost: 'unknown', verified: 'unknown' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    };
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), baseRecord);
+
+    const expComplete1 = exportTrajectoryV02(outDir, path.join(scratch, 'v02-c1'));
+    const expComplete2 = exportTrajectoryV02(outDir, path.join(scratch, 'v02-c2'));
+    expect(expComplete1.ok && expComplete2.ok).toBe(true);
+    if (!expComplete1.ok || !expComplete2.ok) return;
+    expect(expComplete1.coverage).toBe('Complete');
+    expect(expComplete1.catalogEntry.capture).toBe(expComplete2.catalogEntry.capture);
+    expect(expComplete1.catalogEntry.digest).toBe(expComplete2.catalogEntry.digest);
+
+    // Flip tracker status from 'read' to 'partial' (with identical entities & capturedAt):
+    // default capture IRI and digest MUST change!
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), {
+      ...baseRecord,
+      headline: { text: 'Open-work total is unknown (1 open item(s) read so far; beads (partial)).', label: 'unknown', reason: 'Incomplete tracker coverage (beads (partial)).' },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'partial', readAt: '2026-12-27T04:00:00Z', reason: 'Skipped malformed row.' }],
+      coverage: { shown: 1, total: null, rule: 'all' },
+    } satisfies SurfaceRecord);
+
+    const expPartial = exportTrajectoryV02(outDir, path.join(scratch, 'v02-p1'));
+    expect(expPartial.ok).toBe(true);
+    if (!expPartial.ok) return;
+    expect(expPartial.coverage).toBe('Partial');
+    expect(expPartial.catalogEntry.capture).not.toBe(expComplete1.catalogEntry.capture);
+    expect(expPartial.catalogEntry.digest).not.toBe(expComplete1.catalogEntry.digest);
+  });
+});
+
+describe('ASR Round 4 -> Round 5 Stage 4B-2 regressions — narrow landing/requires/serves grammar, 64KB O(N) scaling, Beads error vs absence, unresolved requires, dense 16-node cycle SVG, and unaligned Orrery copy', () => {
+  it('enforces narrow positive landing commit subject grammar & explicit close_reason SHAs (Codex E8/E13, Claude Blocker #1)', () => {
+    const sha = (hex: string): string => hex.padEnd(40, '0');
+
+    const positiveSubjects: readonly {
+      readonly subject: string;
+      readonly expectedGh?: readonly string[];
+      readonly expectedBeads?: readonly string[];
+    }[] = [
+      { subject: 'Fixes #42', expectedGh: ['42'] },
+      { subject: 'Fix syzygy-123.1', expectedBeads: ['syzygy-123.1'] },
+      { subject: 'Closes #12', expectedGh: ['12'] },
+      { subject: 'feat(core): closes #19', expectedGh: ['19'] },
+      { subject: 'Add cache, fixes #21', expectedGh: ['21'] },
+      { subject: 'Do not render unknown as zero (#42)', expectedGh: ['42'] },
+      { subject: 'Fix regression in parser (#42)', expectedGh: ['42'] },
+      { subject: 'fix(parser): fix regression in tokenizer (#43)', expectedGh: ['43'] },
+      { subject: 'Harden parser (syzygy-456.2.1)', expectedBeads: ['syzygy-456.2.1'] },
+    ];
+
+    for (let i = 0; i < positiveSubjects.length; i += 1) {
+      const tc = positiveSubjects[i]!;
+      const commitSha = sha(`a${String(i).padStart(3, '0')}`);
+      const idx = indexLandingCommitsByNativeId([
+        { sha: commitSha, shortSha: commitSha.slice(0, 12), date: '2026-12-27', subject: tc.subject },
+      ]);
+      for (const ghId of tc.expectedGh ?? []) {
+        expect(idx.gh.get(ghId), `Positive subject "${tc.subject}" must match GH #${ghId}`).toEqual([commitSha]);
+      }
+      for (const bdId of tc.expectedBeads ?? []) {
+        expect(idx.beads.get(bdId), `Positive subject "${tc.subject}" must match Beads ${bdId}`).toEqual([commitSha]);
+      }
+    }
+
+    const negativeSubjects: readonly string[] = [
+      'Fix #1?',
+      'Should we fix #1?',
+      'Fix #1 tomorrow',
+      'Fix #1 later',
+      'Fix #1 if tests pass',
+      'Fix #1 when ready',
+      'Fix #1 before release',
+      'Plan to fix #42',
+      'Unable to fix #42',
+      'TODO: fix #42',
+      'WIP: close #42',
+      'Draft: fix #42',
+      'Do not fix #42',
+      'Partially fix #42',
+      'Attempt to resolve #42',
+      'Start work (#42)',
+      'Back out fix for cache (#42)',
+      'Revert fix for cache (#42)',
+      'Regression in parser (#42)',
+      'Do not fix cache (#42)',
+      'Cannot close cache (#42)',
+      'Discuss alternatives (#42)',
+      'Document why cache fails (#42)',
+      'Note on cache (#42)',
+      'Investigate cache (#42)',
+      'Unable to reproduce (#42)',
+      'Should we add cache (#42)',
+      'Can we add cache (#42)',
+      'Could add cache (#42)',
+      'Do we need cache (#42)',
+      'Add failing test (#42)',
+      'Add a test (#42)',
+      'Test cache (#42)',
+      'Partially implement cache (#42)',
+      'Attempt cache rewrite (#42)',
+    ];
+
+    for (let i = 0; i < negativeSubjects.length; i += 1) {
+      const subject = negativeSubjects[i]!;
+      const commitSha = sha(`b${String(i).padStart(3, '0')}`);
+      const idx = indexLandingCommitsByNativeId([
+        { sha: commitSha, shortSha: commitSha.slice(0, 12), date: '2026-12-27', subject },
+      ]);
+      expect(idx.gh.size, `Negative subject "${subject}" must produce 0 GH matches`).toBe(0);
+      expect(idx.beads.size, `Negative subject "${subject}" must produce 0 Beads matches`).toBe(0);
+    }
+
+    // Close-reason SHAs: bare `commit <sha>` dropped; non-landing & disqualified phrases rejected!
+    const positiveCloseReasons: readonly [string, readonly string[]][] = [
+      ['Fixed in commit deadbeef01', ['deadbeef01']],
+      ['Landed in abc1234def', ['abc1234def']],
+      ['Merged by 0123456789abcdef', ['0123456789abcdef']],
+      ['Implemented via commit a1b2c3d4e5', ['a1b2c3d4e5']],
+      ['Resolved in feedface01', ['feedface01']],
+      ['Completed by commit cafebabe01', ['cafebabe01']],
+    ];
+    for (const [text, expected] of positiveCloseReasons) {
+      expect(extractCueShas([text]), `Positive close_reason "${text}"`).toEqual(expected);
+    }
+
+    const negativeCloseReasons: readonly string[] = [
+      'Superseded by commit abc1234def',
+      'Root cause: commit abc1234def',
+      'Partially fixed in commit abc1234def',
+      'Obsolete. Verified on commit abc1234def',
+      'Cannot reproduce on commit abc1234def',
+      'Unable to reproduce in commit abc1234def',
+      'Duplicate, closed in commit abc1234def',
+      'commit abc1234def',
+      'See commit abc1234def',
+      'Not fixed in commit abc1234def',
+      'Reverted, fixed in commit abc1234def',
+      'Reverted in commit abc1234def',
+      'Fixed in commit abc1234def?',
+      '> Fixed in commit abc1234def',
+      '`Fixed in commit abc1234def`',
+    ];
+    for (const text of negativeCloseReasons) {
+      expect(extractCueShas([text]), `Negative close_reason "${text}" must yield []`).toEqual([]);
+    }
+  });
+
+  it('enforces O(N) clause-classified requires grammar and 64,000-char scaling benchmark (<500ms) on both extractGhRequires and extractCueShas (Codex E9/E13, Claude Blocker #5)', () => {
+    // Positive requires
+    expect(extractGhRequires('Blocked by #10.')).toEqual([{ kind: 'gh', target: '10' }]);
+    expect(extractGhRequires('Depends on #10 and requires #12, #13.')).toEqual([
+      { kind: 'gh', target: '10' },
+      { kind: 'gh', target: '12' },
+      { kind: 'gh', target: '13' },
+    ]);
+    expect(extractGhRequires('Waiting on #15 before landing.')).toEqual([{ kind: 'gh', target: '15' }]);
+
+    // Negative requires (interrogative, blockquote, past/historical, conditional, illustrative, negated, resolved, code)
+    const negativeRequiresBodies: readonly string[] = [
+      'Blocked by #2? No.',
+      '> Blocked by #2',
+      '  > Depends on #2',
+      'This used to be blocked by #2.',
+      'If this requires #2, ask the maintainer.',
+      'Whether this depends on #2 is unclear.',
+      'Suppose this requires #2.',
+      'Unless blocked by #2, proceed.',
+      'Example: Blocked by #2.',
+      'e.g. requires #2.',
+      'For instance, blocked by #2.',
+      'Formerly blocked by #2.',
+      'Previously blocked by #2.',
+      'Was blocked by #2.',
+      'No longer blocked by #2.',
+      'Not blocked by #2.',
+      'Never requires #2.',
+      'Unblocked by #2.',
+      'Blocked by #2 (resolved).',
+      'Blocked by #2 — cleared.',
+      'Blocked by #2 which was fixed.',
+      '```\nBlocked by #2\n```',
+      'Use `Blocked by #2` in the issue body.',
+    ];
+    for (const body of negativeRequiresBodies) {
+      expect(extractGhRequires(body), `Negative requires "${body}" must yield []`).toEqual([]);
+    }
+
+    // 64,000-character scaling benchmark on BOTH extractGhRequires and extractCueShas (must stay well below 500 ms!)
+    const bigRequires = 'requires #1 '.repeat(5_400); // 64,800 chars
+    expect(bigRequires.length).toBeGreaterThanOrEqual(64_000);
+    const tReq0 = performance.now();
+    const reqOut = extractGhRequires(bigRequires);
+    const reqElapsedMs = performance.now() - tReq0;
+    expect(reqOut).toEqual([{ kind: 'gh', target: '1' }]);
+    expect(reqElapsedMs).toBeLessThan(500);
+
+    const bigCueShas = 'fixed in deadbeef01 '.repeat(3_250); // 65,000 chars
+    expect(bigCueShas.length).toBeGreaterThanOrEqual(64_000);
+    const tSha0 = performance.now();
+    const shaOut = extractCueShas([bigCueShas]);
+    const shaElapsedMs = performance.now() - tSha0;
+    expect(shaOut).toEqual(['deadbeef01']);
+    expect(shaElapsedMs).toBeLessThan(500);
+  });
+
+  it('verifies all positive & negative serves phrases (open & closed), observed vs inferred separation, and blockquote stripping (Codex E10/E13, Claude Blocker #2)', async () => {
+    const scratch = makeTempDir('syzygy-traj-r4-serves-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'serves-r4', '2026-12-27T07:00:00Z');
+
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Goals.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: 5, total: 5, rule: 'all' },
+      entities: [
+        { id: 'goal:vis-1', title: 'VIS-1 Core vision', label: 'observed', sources: ['vision#L1'], facts: { kind: 'outcome', standing: 'adopted', statement: 'Core vision.' } },
+        { id: 'goal:vis-2', title: 'VIS-2 Honest unknown rendering', label: 'observed', sources: ['vision#L2'], facts: { kind: 'outcome', standing: 'adopted', statement: 'Render unknown honestly.' } },
+        { id: 'goal:vis-3', title: 'VIS-3 Evidence checks', label: 'observed', sources: ['vision#L3'], facts: { kind: 'outcome', standing: 'adopted', statement: 'Verify claims.' } },
+        { id: 'goal:vis-7', title: 'VIS-7 Explicit unknowns', label: 'observed', sources: ['vision#L4'], facts: { kind: 'outcome', standing: 'adopted', statement: 'Disclose unknowns.' } },
+        { id: 'goal:deliver-notifications', title: 'Deliver notifications', label: 'observed', sources: ['vision#L5'], facts: { kind: 'capability', standing: 'adopted', statement: 'Deliver notifications.' } },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const makeWork = (id: string, title: string, reason: string, state: 'ready' | 'closed', labels: readonly string[] = []) => ({
+      id: `work:bd/${id}`,
+      title,
+      label: 'observed' as const,
+      sources: [`beads#${id}`],
+      facts: {
+        state,
+        trackerState: state === 'closed' ? 'closed' : 'open',
+        reason,
+        waitsOn: 'unknown',
+        opened: '2026-12-20',
+        changed: '2026-12-26',
+        closed: state === 'closed' ? '2026-12-26' : 'unknown',
+        inRevision: 'unknown',
+        cost: 'unknown',
+        verified: 'unknown',
+        ...(labels.length > 0 ? { labels } : {}),
+      },
+    });
+
+    const negativePhrases: readonly string[] = [
+      'Remove VIS-1 from the vision',
+      'Bypass VIS-3 checks in the renderer',
+      'Blocked by the VIS-2 debate',
+      'Does not implement VIS-2',
+      'Violates VIS-2',
+      'Cannot serve VIS-2',
+      'Do we serve goal:deliver-notifications?',
+      'This conflicts with goal:deliver-notifications',
+      'goal:deliver-notifications was abandoned',
+      'goal:deliver-notifications has been rejected',
+      'Example: goal:deliver-notifications',
+      '> Serves: goal:deliver-notifications',
+    ];
+
+    const entities: SurfaceRecord['entities'][number][] = [
+      // All 6 positive observed cases
+      makeWork('pos-1', 'VIS-2: do not render unknown as zero', 'unknown', 'ready'),
+      makeWork('pos-2', 'Implement VIS-2 so pages do not show false zeros', 'unknown', 'ready'),
+      makeWork('pos-3', 'Do not render unknown as zero (VIS-7)', 'unknown', 'ready'),
+      makeWork('pos-4', 'Fix page that violates VIS-2', 'unknown', 'ready'),
+      makeWork('pos-5', 'Notification delivery', 'Serves: goal:deliver-notifications', 'ready'),
+      makeWork('pos-6', 'Notification queue work', 'unknown', 'ready', ['goal:deliver-notifications']),
+      // Bare declared-ID prose mention: inferred on open, ZERO on closed!
+      makeWork('bare-open', 'See VIS-2', 'unknown', 'ready'),
+      makeWork('bare-closed', 'See VIS-2', 'unknown', 'closed'),
+      // All 12 negative cases on BOTH open and closed work items!
+      ...negativePhrases.flatMap((phrase, idx) => [
+        makeWork(`neg-open-${idx}`, phrase, 'unknown', 'ready'),
+        makeWork(`neg-closed-${idx}`, phrase, 'unknown', 'closed'),
+      ]),
+    ];
+
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Test serves grammar.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-27T07:00:00Z' }],
+      coverage: { shown: entities.length, total: entities.length, rule: 'all' },
+      entities,
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const linked = await linkTrajectory(projectDir, outDir);
+    expect(linked.ok).toBe(true);
+    if (!linked.ok) return;
+
+    const serves = linked.record.links.filter((l) => l.relation === 'serves');
+
+    // All 6 positive cases MUST link as observed!
+    expect(serves).toContainEqual(expect.objectContaining({ from: 'work:bd/pos-1', to: 'goal:vis-2', label: 'observed' }));
+    expect(serves).toContainEqual(expect.objectContaining({ from: 'work:bd/pos-2', to: 'goal:vis-2', label: 'observed' }));
+    expect(serves).toContainEqual(expect.objectContaining({ from: 'work:bd/pos-3', to: 'goal:vis-7', label: 'observed' }));
+    expect(serves).toContainEqual(expect.objectContaining({ from: 'work:bd/pos-4', to: 'goal:vis-2', label: 'observed' }));
+    expect(serves).toContainEqual(expect.objectContaining({ from: 'work:bd/pos-5', to: 'goal:deliver-notifications', label: 'observed' }));
+    expect(serves).toContainEqual(expect.objectContaining({ from: 'work:bd/pos-6', to: 'goal:deliver-notifications', label: 'observed' }));
+
+    // Bare prose mention ("See VIS-2") -> inferred with why on open, ZERO links on closed!
+    const bareOpenLink = serves.find((l) => l.from === 'work:bd/bare-open');
+    expect(bareOpenLink).toBeDefined();
+    expect(bareOpenLink?.to).toBe('goal:vis-2');
+    expect(bareOpenLink?.label).toBe('inferred');
+    expect(bareOpenLink?.why).toContain('VIS-2');
+    expect(serves.some((l) => l.from === 'work:bd/bare-closed')).toBe(false);
+
+    // Every single negative phrase produces ZERO serves on BOTH open and closed work items!
+    for (let idx = 0; idx < negativePhrases.length; idx += 1) {
+      expect(
+        serves.some((l) => l.from === `work:bd/neg-open-${idx}`),
+        `Open negative phrase "${negativePhrases[idx]}" must NOT link`,
+      ).toBe(false);
+      expect(
+        serves.some((l) => l.from === `work:bd/neg-closed-${idx}`),
+        `Closed negative phrase "${negativePhrases[idx]}" must NOT link`,
+      ).toBe(false);
+    }
+  });
+
+  it('discloses unresolved requires targets in unknowns and distinguishes Beads discovery errors (broken symlink / unreadable dir) from confirmed ENOENT absence', async () => {
+    const scratch = makeTempDir('syzygy-traj-r4-unresolved-beads-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'unresolved-demo', '2026-12-27T07:00:00Z');
+
+    // 1. Unresolved `requires` target (#999 not in captured entities) disclosed in `unknowns`!
+    const issuesPath = path.join(scratch, 'issues.json');
+    writeJsonAtomic(issuesPath, [
+      { number: 1, title: 'Wait on missing issue', state: 'OPEN', body: 'Blocked by #999 and depends on #998.' },
+      { number: 2, title: 'Normal issue', state: 'OPEN', body: 'No deps.' },
+    ]);
+    const rec = await recordTrajectory(projectDir, outDir, {
+      ghIssuesFile: issuesPath,
+      noLiveTrackers: true,
+    });
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+    expect(rec.record.links).toEqual([]);
+    const unresolvedUnknown = rec.record.unknowns.find((u) => u.reason.includes('#999') && u.reason.includes('#998'));
+    expect(unresolvedUnknown).toBeDefined();
+    expect(unresolvedUnknown!.reason).toContain('2 recorded requires target(s)');
+
+    // 2. Clean missing `.beads` -> status: 'absent'
+    expect(rec.record.sources.find((s) => s.id === 'beads')?.status).toBe('absent');
+
+    // 3. Broken `.beads` symlink pointing inside project -> status: 'unreadable' (NEVER 'absent'!), even with --no-live-trackers!
+    fs.symlinkSync('missing-beads-target', path.join(projectDir, '.beads'));
+    const brokenSymRec = await recordTrajectory(projectDir, outDir, {
+      ghIssuesFile: issuesPath,
+      noLiveTrackers: true,
+    });
+    expect(brokenSymRec.ok).toBe(true);
+    if (!brokenSymRec.ok) return;
+    const brokenBeadsSrc = brokenSymRec.record.sources.find((s) => s.id === 'beads');
+    expect(brokenBeadsSrc?.status).toBe('unreadable');
+    expect(brokenBeadsSrc?.reason).toContain('broken symbolic link');
+    expect(brokenSymRec.record.coverage.total).toBeNull();
+    expect(brokenSymRec.record.headline.label).toBe('unknown');
+
+    // 4. Unreadable `.beads` directory (0o000) -> status: 'unreadable' (NEVER 'absent'!)
+    fs.unlinkSync(path.join(projectDir, '.beads'));
+    const beadsDir = path.join(projectDir, '.beads');
+    fs.mkdirSync(beadsDir);
+    fs.chmodSync(beadsDir, 0o000);
+    try {
+      const eaccesRec = await recordTrajectory(projectDir, outDir, {
+        ghIssuesFile: issuesPath,
+        noLiveTrackers: true,
+      });
+      expect(eaccesRec.ok).toBe(true);
+      if (!eaccesRec.ok) return;
+      const eaccesBeadsSrc = eaccesRec.record.sources.find((s) => s.id === 'beads');
+      expect(eaccesBeadsSrc?.status).toBe('unreadable');
+      expect(eaccesRec.record.coverage.total).toBeNull();
+      expect(eaccesRec.record.headline.label).toBe('unknown');
+    } finally {
+      fs.chmodSync(beadsDir, 0o700);
+    }
+  });
+
+  it('bounds 16-node 240-edge complete cyclic graph SVG viewBox width <= 960 with 48-edge cap disclosure and all 240 edges preserved in the text table (Codex D2)', () => {
+    const scratch = makeTempDir('syzygy-traj-r4-clique16-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'clique16', '2026-12-27T07:00:00Z');
+
+    const entities: SurfaceRecord['entities'][number][] = Array.from({ length: 16 }, (_, i) => ({
+      id: `work:bd/q-${String(i + 1).padStart(2, '0')}`,
+      title: `Clique node ${i + 1}`,
+      label: 'observed',
+      sources: [`beads#q-${i + 1}`],
+      facts: {
+        state: 'blocked',
+        trackerState: 'open',
+        reason: 'Mutual clique.',
+        waitsOn: 'unknown',
+        opened: '2026-12-20',
+        changed: '2026-12-26',
+        closed: 'unknown',
+        inRevision: 'none yet',
+        cost: 'unknown',
+        verified: 'unknown',
+      },
+    }));
+
+    const links: SurfaceRecord['links'][number][] = [];
+    for (let i = 0; i < 16; i += 1) {
+      for (let j = 0; j < 16; j += 1) {
+        if (i === j) continue;
+        links.push({
+          from: entities[i]!.id,
+          relation: 'requires',
+          to: entities[j]!.id,
+          label: 'observed',
+          sources: [`beads#q-${i + 1}`],
+        });
+      }
+    }
+    expect(links).toHaveLength(240);
+
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '16 open items in a complete clique.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-27T07:00:00Z' }],
+      coverage: { shown: 16, total: 16, rule: 'all' },
+      entities,
+      links,
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const rendered = renderTrajectoryPage(outDir);
+    expect(rendered.ok).toBe(true);
+    if (!rendered.ok) return;
+    const html = fs.readFileSync(rendered.pagePath, 'utf8');
+
+    const svg = /<svg\b[\s\S]*?<\/svg>/u.exec(html)![0];
+    const vb = /viewBox="0 0 (\d+) (\d+)"/u.exec(svg)!;
+    const svgW = Number.parseInt(vb[1]!, 10);
+    expect(svgW).toBeLessThanOrEqual(960);
+
+    // Exactly 48 rendered SVG edges + clear visible disclosure in figcaption!
+    const depEdgePaths = [...svg.matchAll(/<path data-dep-edge="/gu)];
+    expect(depEdgePaths).toHaveLength(48);
+    expect(html).toContain('Showing 48 of 240 dependency edges in diagram; complete dependency graph is in the table below.');
+
+    // All 240 prerequisite edges are preserved in the dependency-path text table (16 rows * 15 prereq anchors = 240)!
+    const depTable = /<table data-trajectory-table="dependency-path">[\s\S]*?<\/table>/u.exec(html)![0];
+    const depRows = [...depTable.matchAll(/<tr>\s*<td>[\s\S]*?<\/tr>/gu)];
+    expect(depRows).toHaveLength(16);
+    let totalPrereqAnchors = 0;
+    for (const row of depRows) {
+      const tds = [...row[0].matchAll(/<td>([\s\S]*?)<\/td>/gu)];
+      const prereqCell = tds[2]![1]!;
+      const anchors = [...prereqCell.matchAll(/<a href="#work:bd\/q-\d+">/gu)];
+      expect(anchors).toHaveLength(15);
+      totalPrereqAnchors += anchors.length;
+    }
+    expect(totalPrereqAnchors).toBe(240);
+  });
+
+  it('renders unknown disclosure instead of "No part recorded." when Orrery is unaligned or incomplete, while preserving existing touches links (agy R4-ENG-B1)', () => {
+    const scratch = makeTempDir('syzygy-traj-r4-unaligned-orrery-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'unaligned-orrery', '2026-12-27T07:00:00Z');
+
+    // Unaligned Orrery (`orrery-snapshot` with `status: 'partial'`)
+    writeJsonAtomic(path.join(outDir, 'data', 'orrery.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'orrery',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: {
+        text: 'Snapshot parts from another commit.',
+        label: 'unknown',
+        reason: 'Orrery snapshot is not aligned with the pinned revision.',
+      },
+      sources: [
+        {
+          id: 'orrery-snapshot',
+          locator: 'snapshot.json',
+          status: 'partial',
+          reason: 'Orrery snapshot is not aligned with the pinned revision.',
+        },
+      ],
+      coverage: { shown: 1, total: null, rule: 'snapshot' },
+      entities: [
+        { id: 'part:packages/core', title: 'Core', label: 'observed', sources: ['orrery-snapshot'], facts: { kind: 'package' } },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '2 open items.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-27T07:00:00Z' }],
+      coverage: { shown: 2, total: 2, rule: 'all' },
+      entities: [
+        {
+          id: 'work:bd/with-touch',
+          title: 'Item with existing touch',
+          label: 'observed',
+          sources: ['beads#with-touch'],
+          facts: { state: 'active', trackerState: 'in_progress', reason: 'Touches core.', waitsOn: 'unknown', opened: 'unknown', changed: 'unknown', closed: 'unknown', inRevision: 'none yet', cost: 'unknown', verified: 'unknown' },
+        },
+        {
+          id: 'work:bd/no-touch',
+          title: 'Item without touch',
+          label: 'observed',
+          sources: ['beads#no-touch'],
+          facts: { state: 'ready', trackerState: 'open', reason: 'General work.', waitsOn: 'unknown', opened: 'unknown', changed: 'unknown', closed: 'unknown', inRevision: 'none yet', cost: 'unknown', verified: 'unknown' },
+        },
+      ],
+      links: [
+        { from: 'work:bd/with-touch', relation: 'touches', to: 'part:packages/core', label: 'observed', sources: ['git-log'] },
+      ],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const rendered = renderTrajectoryPage(outDir);
+    expect(rendered.ok).toBe(true);
+    if (!rendered.ok) return;
+    const html = fs.readFileSync(rendered.pagePath, 'utf8');
+
+    // Never falsely says "No part recorded." when Orrery is unaligned!
+    expect(html).not.toContain('No part recorded.');
+    // Item without touches renders `<span class="label unknown">unknown</span> — <reason>`!
+    const noTouchArticle = /<article class="entity" id="work:bd\/no-touch"[\s\S]*?<\/article>/u.exec(html)![0];
+    expect(noTouchArticle).toContain('<span class="label unknown">unknown</span> — Orrery snapshot is not aligned with the pinned revision.');
+    // Item with existing touches STILL renders `<li data-link="...">` AND appends unknown disclosure!
+    const withTouchArticle = /<article class="entity" id="work:bd\/with-touch"[\s\S]*?<\/article>/u.exec(html)![0];
+    expect(withTouchArticle).toContain('data-link="work:bd/with-touch touches part:packages/core"');
+    expect(withTouchArticle).toContain('<span class="label unknown">unknown</span> — Orrery snapshot is not aligned with the pinned revision. Part links may be incomplete.');
+  });
+});
+
+describe('Post-R5 Blocker Repair Worker B regressions — sibling record consumption, target-scoped requires & unresolved readiness, landing/close_reason tightening, 3-rule serves grammar & v02 export, and 12-clique + 2-pair SVG edge coverage', () => {
+  it('consumes incomplete Polaris/Orrery state.record directly in linkTrajectory and exportTrajectoryV02, and downgrades touches to unknown ONLY when target part entity itself is unknown (agy R5-ENG-B1, Codex E1/E2)', async () => {
+    const scratch = makeTempDir('syzygy-traj-r5-sibling-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'r5-sibling', '2026-12-27T08:00:00Z');
+
+    // Incomplete Polaris (README read, VISION unreadable -> goalsState.observed === false, goalsState.record !== null)
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Deliver messages.', label: 'observed', sources: ['readme'] },
+      sources: [
+        { id: 'readme', locator: 'README.md', status: 'read', sha256: '1'.repeat(64) },
+        { id: 'vision', locator: 'VISION.md', status: 'unreadable', reason: 'Invalid UTF-8.' },
+      ],
+      coverage: { shown: 1, total: null, rule: 'all goals' },
+      entities: [
+        {
+          id: 'goal:vis-2',
+          title: 'VIS-2 Honest unknown rendering',
+          label: 'observed',
+          sources: ['readme#L1'],
+          facts: { kind: 'outcome', standing: 'adopted', statement: 'Render unknown honestly.' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    // Orrery with one observed part and one record-stage unaligned unknown part (plus partial source so partsState.observed === false!)
+    const unalignedReason = 'Snapshot did not establish alignment with pinned revision aaaaaaaaaaaa.';
+    writeJsonAtomic(path.join(outDir, 'data', 'orrery.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'orrery',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '2 parts.', label: 'unknown', reason: unalignedReason },
+      sources: [
+        { id: 'folder-tree', locator: projectDir, status: 'read' },
+        { id: 'orrery-snapshot', locator: 'snap.json', status: 'partial', reason: unalignedReason, sha256: '2'.repeat(64) },
+      ],
+      coverage: { shown: 2, total: 2, rule: 'all parts' },
+      entities: [
+        {
+          id: 'part:packages/renderer',
+          title: 'packages/renderer',
+          label: 'observed',
+          sources: ['folder-tree'],
+          facts: { kind: 'package', role: 'Renderer', files: 2, lines: 80, tests: false, lastChanged: 'unknown' },
+        },
+        {
+          id: 'part:packages/stale-snap',
+          title: 'packages/stale-snap',
+          label: 'unknown',
+          reason: unalignedReason,
+          sources: ['orrery-snapshot'],
+          facts: { kind: 'package', role: 'Unaligned part', files: 1, lines: 20, tests: false, lastChanged: 'unknown' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '2 open items.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-27T08:00:00Z' }],
+      coverage: { shown: 2, total: 2, rule: 'all' },
+      entities: [
+        {
+          id: 'work:bd/w1',
+          title: 'Serves: VIS-2 by updating packages/renderer',
+          label: 'observed',
+          sources: ['beads#w1'],
+          facts: { state: 'ready', trackerState: 'open', reason: 'Fix packages/renderer.', waitsOn: 'unknown', opened: '2026-12-25', changed: '2026-12-26', closed: 'unknown', inRevision: 'none yet', cost: 'unknown', verified: 'unknown' },
+        },
+        {
+          id: 'work:bd/w2',
+          title: 'Inspect packages/stale-snap behavior',
+          label: 'observed',
+          sources: ['beads#w2'],
+          facts: { state: 'ready', trackerState: 'open', reason: 'Touches packages/stale-snap.', waitsOn: 'unknown', opened: '2026-12-25', changed: '2026-12-26', closed: 'unknown', inRevision: 'none yet', cost: 'unknown', verified: 'unknown' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const linked = await linkTrajectory(projectDir, outDir);
+    expect(linked.ok).toBe(true);
+    if (!linked.ok) return;
+
+    // 1. Incomplete Polaris STILL yields observed serves link!
+    expect(linked.record.links).toContainEqual(
+      expect.objectContaining({ from: 'work:bd/w1', relation: 'serves', to: 'goal:vis-2', label: 'observed' }),
+    );
+    // 2. Observed part entity STILL yields inferred touches (NOT dropped by link-stage partial orrery-snapshot)!
+    expect(linked.record.links).toContainEqual(
+      expect.objectContaining({ from: 'work:bd/w1', relation: 'touches', to: 'part:packages/renderer', label: 'inferred' }),
+    );
+    // 3. Target part entity with label === 'unknown' downgrades open-work touches to label: 'unknown' with alignment reason!
+    expect(linked.record.links).toContainEqual(
+      expect.objectContaining({
+        from: 'work:bd/w2',
+        relation: 'touches',
+        to: 'part:packages/stale-snap',
+        label: 'unknown',
+        reason: unalignedReason,
+      }),
+    );
+
+    // 4. exportTrajectoryV02 STILL emits Outcome + ContributesTo from incomplete Polaris state.record!
+    const v02Out = path.join(scratch, 'v02-out');
+    const exp = exportTrajectoryV02(outDir, v02Out);
+    expect(exp.ok).toBe(true);
+    if (!exp.ok) return;
+    expect(exp.outcomes).toBe(1);
+    const ntText = fs.readFileSync(exp.ntPath, 'utf8');
+    expect(ntText).toContain('ContributesTo');
+    expect(ntText).toContain('VIS-2 Honest unknown rendering');
+
+    // 5. Full site pages + join + checkSite 7/7 pass!
+    expect(renderPolarisPage(outDir).ok).toBe(true);
+    expect(renderOrreryPage(outDir).ok).toBe(true);
+    expect(renderTrajectoryPage(outDir).ok).toBe(true);
+    expect(joinSite(outDir).ok).toBe(true);
+    const checked = checkSite(outDir);
+    expect(checked.passed, checked.checks.flatMap((c) => c.failures).join('; ')).toBe(true);
+  });
+
+  it('implements target-scoped extractGhRequires for all 5 Codex E3 cases and sets unknown state + readiness headline on unresolved requires targets (Codex E3 & E8)', async () => {
+    // Unit-level verification of all 5 Codex E3 cases:
+    expect(extractGhRequires('Blocked by #2 until the bug is fixed.')).toEqual([{ kind: 'gh', target: '2' }]);
+    expect(extractGhRequires('Blocked by #2, not #3')).toEqual([{ kind: 'gh', target: '2' }]);
+    expect(extractGhRequires('Currently blocked by #2 (previously #3).')).toEqual([{ kind: 'gh', target: '2' }]);
+    expect(extractGhRequires('Might be blocked by #2')).toEqual([]);
+    expect(extractGhRequires('No evidence that this requires #2')).toEqual([]);
+
+    // End-to-end recordTrajectory verification of all 5 Codex E3 cases (requires links + work states):
+    const scratchE3 = makeTempDir('syzygy-traj-r5-e3-');
+    const projE3 = path.join(scratchE3, 'proj');
+    const outE3 = path.join(scratchE3, 'site');
+    initFolderCapture(projE3, outE3, 'e3-demo', '2026-12-27T08:00:00Z');
+    const issuesE3 = path.join(scratchE3, 'issues-e3.json');
+    writeJsonAtomic(issuesE3, [
+      { number: 2, title: 'Root prerequisite', state: 'OPEN', body: 'Open prerequisite.' },
+      { number: 3, title: 'Non-blocking issue', state: 'OPEN', body: 'Unrelated open issue.' },
+      { number: 10, title: 'Case 1', state: 'OPEN', body: 'Blocked by #2 until the bug is fixed.' },
+      { number: 11, title: 'Case 2', state: 'OPEN', body: 'Blocked by #2, not #3' },
+      { number: 12, title: 'Case 3', state: 'OPEN', body: 'Currently blocked by #2 (previously #3).' },
+      { number: 13, title: 'Case 4', state: 'OPEN', body: 'Might be blocked by #2' },
+      { number: 14, title: 'Case 5', state: 'OPEN', body: 'No evidence that this requires #2' },
+    ]);
+    const recE3 = await recordTrajectory(projE3, outE3, { ghIssuesFile: issuesE3, noLiveTrackers: true });
+    expect(recE3.ok).toBe(true);
+    if (!recE3.ok) return;
+
+    const reqTargets = (fromId: string): string[] =>
+      recE3.record.links.filter((l) => l.from === fromId && l.relation === 'requires').map((l) => l.to);
+    const stateOf = (id: string): unknown =>
+      unwrapFact(recE3.record.entities.find((e) => e.id === id)!.facts['state']);
+
+    expect(reqTargets('work:gh/10')).toEqual(['work:gh/2']);
+    expect(stateOf('work:gh/10')).toBe('blocked');
+    expect(reqTargets('work:gh/11')).toEqual(['work:gh/2']);
+    expect(stateOf('work:gh/11')).toBe('blocked');
+    expect(reqTargets('work:gh/12')).toEqual(['work:gh/2']);
+    expect(stateOf('work:gh/12')).toBe('blocked');
+    expect(reqTargets('work:gh/13')).toEqual([]);
+    expect(stateOf('work:gh/13')).toBe('ready');
+    expect(reqTargets('work:gh/14')).toEqual([]);
+    expect(stateOf('work:gh/14')).toBe('ready');
+
+    // Codex E8: Unresolved requires target (#99 missing) -> item state 'unknown' (NOT 'ready') + honest readiness headline + checkSite 7/7!
+    const scratchE8 = makeTempDir('syzygy-traj-r5-e8-');
+    const projE8 = path.join(scratchE8, 'proj');
+    const outE8 = path.join(scratchE8, 'site');
+    initFolderCapture(projE8, outE8, 'e8-demo', '2026-12-27T08:00:00Z');
+    const issuesE8 = path.join(scratchE8, 'issues-e8.json');
+    writeJsonAtomic(issuesE8, [
+      { number: 1, title: 'Waiting on uncaptured blocker', state: 'OPEN', body: 'Blocked by #99.' },
+      { number: 2, title: 'Unblocked task', state: 'OPEN', body: 'Ready to run.' },
+      { number: 3, title: 'Blocked by both #2 and #99', state: 'OPEN', body: 'Blocked by #2 and depends on #99.' },
+    ]);
+    const recE8 = await recordTrajectory(projE8, outE8, { ghIssuesFile: issuesE8, noLiveTrackers: true });
+    expect(recE8.ok).toBe(true);
+    if (!recE8.ok) return;
+
+    const e8State = (id: string): unknown =>
+      unwrapFact(recE8.record.entities.find((e) => e.id === id)!.facts['state']);
+    expect(e8State('work:gh/1')).toBe('unknown');
+    expect(e8State('work:gh/2')).toBe('ready');
+    expect(e8State('work:gh/3')).toBe('blocked');
+    expect(recE8.record.headline).toEqual({
+      text: 'Open-work readiness is unknown (3 open item(s); 1 unresolved blocking dependency target(s)).',
+      label: 'unknown',
+      reason: 'Unresolved blocking dependency targets prevent determining blocked vs ready counts.',
+    });
+
+    // Render trajectory page + sibling pages + join + checkSite 7/7!
+    writeJsonAtomic(path.join(outE8, 'data', 'polaris.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Deliver honestly.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read', sha256: '1'.repeat(64) }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [
+        { id: 'goal:purpose', title: 'Purpose', label: 'observed', sources: ['vision#L1'], facts: { kind: 'purpose', standing: 'adopted', statement: 'Deliver honestly.', problem: 'False zeros.' } },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+    writeJsonAtomic(path.join(outE8, 'data', 'orrery.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'orrery',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '1 part.', label: 'observed', sources: ['folder-tree'] },
+      sources: [{ id: 'folder-tree', locator: projE8, status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [
+        { id: 'part:packages/core', title: 'packages/core', label: 'observed', sources: ['folder-tree'], facts: { kind: 'package', role: 'Core', files: 1, lines: 10, tests: false, lastChanged: 'unknown' } },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+    expect(renderPolarisPage(outE8).ok).toBe(true);
+    expect(renderOrreryPage(outE8).ok).toBe(true);
+    const trajPage = renderTrajectoryPage(outE8);
+    expect(trajPage.ok).toBe(true);
+    if (!trajPage.ok) return;
+    const trajHtml = fs.readFileSync(trajPage.pagePath, 'utf8');
+    expect(trajHtml).toContain('data-state="unknown"');
+    expect(trajHtml).toContain('state-badge state-unknown');
+    expect(trajHtml).toContain('Open-work readiness is unknown (3 open item(s); 1 unresolved blocking dependency target(s)).');
+    expect(joinSite(outE8).ok).toBe(true);
+    const checkE8 = checkSite(outE8);
+    expect(checkE8.passed, checkE8.checks.flatMap((c) => c.failures).join('; ')).toBe(true);
+  });
+
+  it('tightens landing-commit subjects and close-reason SHAs across all Codex E4 & Claude Blocker #1 positive/negative cases', () => {
+    const sha = (hex: string): string => hex.padEnd(40, '0');
+    const demoSha = 'deadbeef01234567';
+
+    // ALL negative close reasons -> []
+    const negativeCloseReasons: readonly string[] = [
+      `Fixed in ${demoSha} but reverted later`,
+      `To be fixed in ${demoSha}`,
+      `Closed in ${demoSha} as wontfix`,
+      `Would be fixed by ${demoSha} once merged`,
+      `Superseded by commit ${demoSha}`,
+      `Root cause: commit ${demoSha}`,
+      `Partially fixed in commit ${demoSha}`,
+      `Obsolete. Verified on commit ${demoSha}`,
+      `Could be fixed in ${demoSha}`,
+      `Will be fixed in ${demoSha}`,
+      `Should be fixed in ${demoSha}`,
+      `Might be fixed in ${demoSha}`,
+      `May be fixed in ${demoSha}`,
+      `Fixed in ${demoSha} when merged`,
+      `Fixed in ${demoSha} if merged`,
+      `Fixed in ${demoSha} partially`,
+      `Fixed in ${demoSha}, did not work`,
+      `Fixed in ${demoSha}, didn't work`,
+      `Fixed in ${demoSha} (failed)`,
+      `Fixed in ${demoSha} (not merged)`,
+      `Closed in ${demoSha}, won't fix`,
+    ];
+    for (const reason of negativeCloseReasons) {
+      expect(extractCueShas([reason]), `Negative close_reason "${reason}" must yield []`).toEqual([]);
+    }
+
+    // ALL 15 MUST NOT LAND commit subjects -> 0 matches!
+    const mustNotLand: readonly string[] = [
+      'Scaffold parser (syzygy-ab1)',
+      'Rollback parser (#42)',
+      'Fix #42 did not work',
+      'Fixes #42 partially',
+      'Next up: fix #42',
+      'Fix #1 in a future release',
+      'Not a fix (#1)',
+      'Add reproduction (#1)',
+      'Plan to fix #42',
+      'Unable to fix #42',
+      'TODO: fix #42',
+      'Start work (#42)',
+      'Back out fix for cache (#42)',
+      'Fix #1?',
+      'Fix #1 tomorrow',
+    ];
+    for (let i = 0; i < mustNotLand.length; i += 1) {
+      const subject = mustNotLand[i]!;
+      const commitSha = sha(`c${String(i).padStart(3, '0')}`);
+      const idx = indexLandingCommitsByNativeId([
+        { sha: commitSha, shortSha: commitSha.slice(0, 12), date: '2026-12-27', subject },
+      ]);
+      expect(idx.gh.size, `MUST NOT LAND subject "${subject}" must produce 0 GH matches`).toBe(0);
+      expect(idx.beads.size, `MUST NOT LAND subject "${subject}" must produce 0 Beads matches`).toBe(0);
+    }
+
+    // ALL 6 MUST LAND commit subjects -> matches!
+    const mustLand: readonly {
+      readonly subject: string;
+      readonly expectedGh?: readonly string[];
+      readonly expectedBeads?: readonly string[];
+    }[] = [
+      { subject: 'Fixes #42', expectedGh: ['42'] },
+      { subject: 'Fix syzygy-123.1', expectedBeads: ['syzygy-123.1'] },
+      { subject: 'Do not render unknown as zero (#42)', expectedGh: ['42'] },
+      { subject: 'Fix regression in parser (#42)', expectedGh: ['42'] },
+      { subject: 'Fix draft saving (#42)', expectedGh: ['42'] },
+      { subject: 'Start server before tests (#42)', expectedGh: ['42'] },
+    ];
+    for (let i = 0; i < mustLand.length; i += 1) {
+      const tc = mustLand[i]!;
+      const commitSha = sha(`d${String(i).padStart(3, '0')}`);
+      const idx = indexLandingCommitsByNativeId([
+        { sha: commitSha, shortSha: commitSha.slice(0, 12), date: '2026-12-27', subject: tc.subject },
+      ]);
+      for (const ghId of tc.expectedGh ?? []) {
+        expect(idx.gh.get(ghId), `MUST LAND subject "${tc.subject}" must match GH #${ghId}`).toEqual([commitSha]);
+      }
+      for (const bdId of tc.expectedBeads ?? []) {
+        expect(idx.beads.get(bdId), `MUST LAND subject "${tc.subject}" must match Beads ${bdId}`).toEqual([commitSha]);
+      }
+    }
+  });
+
+  it('enforces 3-rule goal link classification across all Codex E5 & Claude Blocker #2 cases (open, closed, and v02 export)', async () => {
+    const scratch = makeTempDir('syzygy-traj-r5-serves-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'serves-r5', '2026-12-27T08:00:00Z');
+
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Goals.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read', sha256: '1'.repeat(64) }],
+      coverage: { shown: 5, total: 5, rule: 'all' },
+      entities: [
+        { id: 'goal:vis-1', title: 'VIS-1 Core vision', label: 'observed', sources: ['vision#L1'], facts: { kind: 'outcome', standing: 'adopted', statement: 'Core vision.' } },
+        { id: 'goal:vis-2', title: 'VIS-2 Honest unknown rendering', label: 'observed', sources: ['vision#L2'], facts: { kind: 'outcome', standing: 'adopted', statement: 'Render unknown honestly.' } },
+        { id: 'goal:vis-3', title: 'VIS-3 Evidence checks', label: 'observed', sources: ['vision#L3'], facts: { kind: 'outcome', standing: 'adopted', statement: 'Verify claims.' } },
+        { id: 'goal:vis-7', title: 'VIS-7 Explicit unknowns', label: 'observed', sources: ['vision#L4'], facts: { kind: 'outcome', standing: 'adopted', statement: 'Disclose unknowns.' } },
+        { id: 'goal:deliver-notifications', title: 'Deliver notifications', label: 'observed', sources: ['vision#L5'], facts: { kind: 'capability', standing: 'adopted', statement: 'Deliver notifications.' } },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const makeWork = (id: string, title: string, reason: string, state: 'ready' | 'closed') => ({
+      id: `work:bd/${id}`,
+      title,
+      label: 'observed' as const,
+      sources: [`beads#${id}`],
+      facts: {
+        state,
+        trackerState: state === 'closed' ? 'closed' : 'open',
+        reason,
+        waitsOn: 'unknown',
+        opened: '2026-12-20',
+        changed: '2026-12-26',
+        closed: state === 'closed' ? '2026-12-26' : 'unknown',
+        inRevision: 'unknown',
+        cost: 'unknown',
+        verified: 'unknown',
+      },
+    });
+
+    const mustLinkCases: readonly { readonly slug: string; readonly title: string; readonly reason: string; readonly target: string }[] = [
+      { slug: 'directive-rationale', title: 'Zero placeholder cleanup', reason: 'Serves: VIS-2 by removing false zeros', target: 'goal:vis-2' },
+      { slug: 'prefix-replace', title: 'VIS-2: replace zero placeholder with Unknown', reason: 'unknown', target: 'goal:vis-2' },
+      { slug: 'prefix-donot', title: 'VIS-2: do not render unknown as zero', reason: 'unknown', target: 'goal:vis-2' },
+      { slug: 'implement-verb', title: 'Implement VIS-2 so pages do not show false zeros', reason: 'unknown', target: 'goal:vis-2' },
+      { slug: 'paren-tag', title: 'Do not render unknown as zero (VIS-7)', reason: 'unknown', target: 'goal:vis-7' },
+      { slug: 'fix-violates', title: 'Fix page that violates VIS-2', reason: 'unknown', target: 'goal:vis-2' },
+    ];
+
+    const mustNotLinkPhrases: readonly string[] = [
+      'Stop enforcing VIS-2',
+      'Defer implementing VIS-2',
+      'Weaken evidence rules (VIS-2)',
+      'VIS-2 - repeal',
+      'No evidence we serve goal:deliver-notifications',
+      'May implement goal:deliver-notifications later',
+      'goal:deliver-notifications is not a goal',
+      'Remove VIS-1 from the vision',
+      'Bypass VIS-3 checks in the renderer',
+      'Blocked by the VIS-2 debate',
+      'Do we serve goal:deliver-notifications?',
+      'This conflicts with goal:deliver-notifications',
+      'goal:deliver-notifications was abandoned',
+      'Serves: none',
+      'Serves: not VIS-2',
+      'Serves: VIS-2?',
+    ];
+
+    const entities: SurfaceRecord['entities'][number][] = [
+      ...mustLinkCases.flatMap((tc) => [
+        makeWork(`pos-open-${tc.slug}`, tc.title, tc.reason, 'ready'),
+        makeWork(`pos-closed-${tc.slug}`, tc.title, tc.reason, 'closed'),
+      ]),
+      ...mustNotLinkPhrases.flatMap((phrase, idx) => [
+        makeWork(`neg-open-${idx}`, phrase, 'unknown', 'ready'),
+        makeWork(`neg-closed-${idx}`, phrase, 'unknown', 'closed'),
+      ]),
+    ];
+
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'R5 serves matrix.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-27T08:00:00Z' }],
+      coverage: { shown: entities.length, total: entities.length, rule: 'all' },
+      entities,
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const linked = await linkTrajectory(projectDir, outDir);
+    expect(linked.ok).toBe(true);
+    if (!linked.ok) return;
+
+    const serves = linked.record.links.filter((l) => l.relation === 'serves');
+    for (const tc of mustLinkCases) {
+      expect(serves, `Open positive "${tc.title}" / "${tc.reason}" must link observed`).toContainEqual(
+        expect.objectContaining({ from: `work:bd/pos-open-${tc.slug}`, to: tc.target, label: 'observed' }),
+      );
+      expect(serves, `Closed positive "${tc.title}" / "${tc.reason}" must link observed`).toContainEqual(
+        expect.objectContaining({ from: `work:bd/pos-closed-${tc.slug}`, to: tc.target, label: 'observed' }),
+      );
+    }
+
+    for (let idx = 0; idx < mustNotLinkPhrases.length; idx += 1) {
+      expect(
+        serves.some((l) => l.from === `work:bd/neg-open-${idx}`),
+        `Open negative "${mustNotLinkPhrases[idx]}" must emit 0 serves`,
+      ).toBe(false);
+      expect(
+        serves.some((l) => l.from === `work:bd/neg-closed-${idx}`),
+        `Closed negative "${mustNotLinkPhrases[idx]}" must emit 0 serves`,
+      ).toBe(false);
+    }
+
+    // Verify v02 export emits ContributesTo for positive closed items and ZERO ContributesTo/Candidate for negative closed items!
+    const v02Out = path.join(scratch, 'v02');
+    const exp = exportTrajectoryV02(outDir, v02Out);
+    expect(exp.ok).toBe(true);
+    if (!exp.ok) return;
+    const ntText = fs.readFileSync(exp.ntPath, 'utf8');
+    // Find handles for all neg-closed items via their nativeId triples and confirm none appear as relation `from`.
+    const negClosedHandles = new Set<string>();
+    for (let idx = 0; idx < mustNotLinkPhrases.length; idx += 1) {
+      const m = new RegExp(`<([^>]+)> <https://ontological\\.tze\\.how/namespaces/syzygy/work#nativeId> "neg-closed-${idx}" \\.`, 'u').exec(ntText);
+      if (m !== null) negClosedHandles.add(m[1]!);
+    }
+    expect(negClosedHandles.size).toBe(mustNotLinkPhrases.length);
+    for (const handle of negClosedHandles) {
+      expect(ntText).not.toContain(`work#from> <${handle}>`);
+    }
+    // Positive closed items DO emit ContributesTo relations!
+    const posClosedMatch = /<([^>]+)> <https:\/\/ontological\.tze\.how\/namespaces\/syzygy\/work#nativeId> "pos-closed-directive-rationale" \./u.exec(ntText);
+    expect(posClosedMatch).not.toBeNull();
+    expect(ntText).toContain(`work#from> <${posClosedMatch![1]!}>`);
+    expect(ntText).toContain('work#ContributesTo>');
+  });
+
+  it('guarantees every displayed node retains >= 1 rendered incident edge in a 12-node clique + 2 independent blocking pairs (16 nodes, 134 edges -> 48 rendered edges, Codex D2)', () => {
+    const scratch = makeTempDir('syzygy-traj-r5-clique12-pairs2-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initFolderCapture(projectDir, outDir, 'clique12-pairs2', '2026-12-27T08:00:00Z');
+
+    const makeOpen = (id: string, title: string, state: 'blocked' | 'ready') => ({
+      id,
+      title,
+      label: 'observed' as const,
+      sources: [`beads#${id.slice('work:bd/'.length)}`],
+      facts: {
+        state,
+        trackerState: 'open',
+        reason: 'Dependency graph test.',
+        waitsOn: 'unknown',
+        opened: '2026-12-20',
+        changed: '2026-12-26',
+        closed: 'unknown',
+        inRevision: 'none yet',
+        cost: 'unknown',
+        verified: 'unknown',
+      },
+    });
+
+    const cliqueEntities = Array.from({ length: 12 }, (_, i) =>
+      makeOpen(`work:bd/c-${String(i + 1).padStart(2, '0')}`, `Clique node ${i + 1}`, 'blocked'),
+    );
+    const pairEntities = [
+      makeOpen('work:bd/pair1-a', 'Pair 1 prereq', 'ready'),
+      makeOpen('work:bd/pair1-b', 'Pair 1 dependent', 'blocked'),
+      makeOpen('work:bd/pair2-a', 'Pair 2 prereq', 'ready'),
+      makeOpen('work:bd/pair2-b', 'Pair 2 dependent', 'blocked'),
+    ];
+    const entities = [...cliqueEntities, ...pairEntities];
+
+    const links: SurfaceRecord['links'][number][] = [];
+    for (let i = 0; i < 12; i += 1) {
+      for (let j = 0; j < 12; j += 1) {
+        if (i === j) continue;
+        links.push({
+          from: cliqueEntities[i]!.id,
+          relation: 'requires',
+          to: cliqueEntities[j]!.id,
+          label: 'observed',
+          sources: cliqueEntities[i]!.sources,
+        });
+      }
+    }
+    links.push(
+      { from: 'work:bd/pair1-b', relation: 'requires', to: 'work:bd/pair1-a', label: 'observed', sources: ['beads#pair1-b'] },
+      { from: 'work:bd/pair2-b', relation: 'requires', to: 'work:bd/pair2-a', label: 'observed', sources: ['beads#pair2-b'] },
+    );
+    expect(entities).toHaveLength(16);
+    expect(links).toHaveLength(134);
+
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '16 open items (14 blocked).', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-27T08:00:00Z' }],
+      coverage: { shown: 16, total: 16, rule: 'all' },
+      entities,
+      links,
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const rendered = renderTrajectoryPage(outDir);
+    expect(rendered.ok).toBe(true);
+    if (!rendered.ok) return;
+    const html = fs.readFileSync(rendered.pagePath, 'utf8');
+
+    const svg = /<svg\b[\s\S]*?<\/svg>/u.exec(html)![0];
+    const vb = /viewBox="0 0 (\d+) (\d+)"/u.exec(svg)!;
+    expect(Number.parseInt(vb[1]!, 10)).toBeLessThanOrEqual(960);
+
+    const displayedNodes = [...svg.matchAll(/<g data-dep-node="([^"]+)">/gu)].map((m) => m[1]!);
+    expect(displayedNodes).toHaveLength(16);
+
+    const renderedEdges = [...svg.matchAll(/<path data-dep-edge="([^"]+)->([^"]+)"/gu)].map((m) => ({
+      from: m[1]!,
+      to: m[2]!,
+    }));
+    expect(renderedEdges).toHaveLength(48);
+    expect(html).toContain('Showing 48 of 134 dependency edges in diagram; complete dependency graph is in the table below.');
+
+    // BOTH independent blocking pairs MUST keep their edges!
+    expect(renderedEdges).toContainEqual({ from: 'work:bd/pair1-b', to: 'work:bd/pair1-a' });
+    expect(renderedEdges).toContainEqual({ from: 'work:bd/pair2-b', to: 'work:bd/pair2-a' });
+
+    // EVERY displayed node retains at least 1 rendered incident edge (zero stranded nodes)!
+    const incidentCount = new Map<string, number>();
+    for (const edge of renderedEdges) {
+      incidentCount.set(edge.from, (incidentCount.get(edge.from) ?? 0) + 1);
+      incidentCount.set(edge.to, (incidentCount.get(edge.to) ?? 0) + 1);
+    }
+    for (const nodeId of displayedNodes) {
+      expect(incidentCount.get(nodeId) ?? 0, `Displayed node ${nodeId} must have >= 1 rendered incident edge`).toBeGreaterThanOrEqual(1);
     }
   });
 });

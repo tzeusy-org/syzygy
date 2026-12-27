@@ -1,14 +1,14 @@
 // `syzygy site join`: read capture.json and the three surface records, compute the four
 // contract gaps, and render `<out>/index.html` using the shared visual shell.
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
   OWNER_RULING_TRACKED_READS,
   SURFACES,
   computeGaps,
-  validateCaptureRecord,
-  validateSurfaceRecord,
-  writeFileAtomic,
+  detectSurfacePagesPresent,
+  loadValidatedSiteCapture,
+  readValidatedSurfaceRecord,
+  writeSiteFileAtomic,
   type CaptureRecord,
   type EpistemicLabel,
   type GapMetric,
@@ -16,6 +16,8 @@ import {
   type SurfaceRecord,
   type SurfaceSource,
 } from './contract.js';
+import { normalizeLabel, renderFoldableLinkList, renderTableWrap } from './page-shared.js';
+import { screenCaptureMetadata, screenSurfaceRecord } from './screen.js';
 import { escapeHtml, renderPageShell } from './shell.js';
 
 export interface JoinResult {
@@ -29,6 +31,7 @@ export interface JoinResult {
 
 interface JoinError {
   readonly ok: false;
+  readonly exitCode?: 1 | 2;
   readonly error: string;
 }
 
@@ -38,32 +41,20 @@ const SURFACE_META: Readonly<Record<SurfaceName, { readonly title: string; reado
   orrery: { title: 'Orrery', question: 'What exists today, and where?', state: 'Observed' },
 };
 
-const FOLD_THRESHOLD = 10;
-
-function readJsonFile(filePath: string): { readonly ok: true; readonly data: unknown } | { readonly ok: false; readonly error: string } {
-  let text: string;
-  try {
-    text = fs.readFileSync(filePath, 'utf8');
-  } catch (cause) {
-    return { ok: false, error: `cannot read ${filePath} (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
-  }
-  try {
-    return { ok: true, data: JSON.parse(text) };
-  } catch (cause) {
-    return { ok: false, error: `invalid JSON in ${filePath}: ${cause instanceof Error ? cause.message : String(cause)}` };
-  }
-}
-
-function normalizeLabel(label: string): EpistemicLabel {
-  if (label === 'observed' || label === 'inferred' || label === 'unknown') return label;
-  return 'unknown';
-}
-
 function formatPercent(share: number): string {
   return `${Math.round(share * 100)}%`;
 }
 
-function selectFrontHeadline(gaps: readonly GapMetric[]): { readonly text: string; readonly label: EpistemicLabel } {
+/** Format a gap card's expected share percentage (`"50%"`), or `null` when unknown or zero-denominator (`n/a`). */
+export function formatGapSharePercent(gap: Pick<GapMetric, 'count' | 'total' | 'share'>): string | null {
+  if (gap.count === 'unknown' || typeof gap.total !== 'number' || gap.total <= 0 || gap.share === null) {
+    return null;
+  }
+  return formatPercent(gap.share);
+}
+
+/** Compute the canonical Overview `[data-headline]` text and label from computed gaps (shared with Check 6). */
+export function formatOverviewHeadline(gaps: readonly GapMetric[]): { readonly text: string; readonly label: EpistemicLabel } {
   const unknownGaps = gaps.filter((gap) => gap.count === 'unknown' || gap.total === 'unknown');
   const knownNonZero = gaps.filter(
     (gap): gap is GapMetric & { readonly count: number; readonly total: number; readonly share: number } =>
@@ -79,7 +70,7 @@ function selectFrontHeadline(gaps: readonly GapMetric[]): { readonly text: strin
   }
   if (unknownGaps.length > 0) {
     return {
-      text: `${unknownGaps.length} of ${gaps.length} gap measure(s) are unknown because a contributing surface had no read sources.`,
+      text: `${unknownGaps.length} of ${gaps.length} gap measure(s) are unknown because a contributing surface lacked required read sources.`,
       label: 'unknown',
     };
   }
@@ -108,27 +99,16 @@ function renderGapCard(gap: GapMetric): string {
           <p class="muted">${escapeHtml(gap.unknownReason ?? 'Contributing source was not read.')}</p>
         </article>`;
   }
-  const totalNum = typeof gap.total === 'number' ? gap.total : 0;
-  const pct = totalNum === 0 || gap.share === null ? 'n/a' : formatPercent(gap.share);
+  const pct = formatGapSharePercent(gap) ?? 'n/a';
   const itemLines = gap.items.map(
     (item) =>
       `<li><a href="${item.surface}/index.html#${escapeHtml(item.id)}">${escapeHtml(item.title)}</a> <span class="entity-id">${escapeHtml(item.id)}</span></li>`,
   );
-  let itemsHtml: string;
-  if (itemLines.length === 0) {
-    itemsHtml = '<p class="muted">None recorded in this gap.</p>';
-  } else if (itemLines.length > FOLD_THRESHOLD) {
-    itemsHtml = `<details class="folded-links">
-            <summary>Show all ${itemLines.length} unlinked items</summary>
-            <ul class="link-list">
-              ${itemLines.join('\n              ')}
-            </ul>
-          </details>`;
-  } else {
-    itemsHtml = `<ul class="link-list">
-            ${itemLines.join('\n            ')}
-          </ul>`;
-  }
+  const itemsHtml =
+    itemLines.length === 0
+      ? '<p class="muted">None recorded in this gap.</p>'
+      : renderFoldableLinkList(itemLines, 'unlinked items');
+
   return `<article class="gap-card" data-gap="${gap.key}" data-count="${gap.count}" data-total="${String(gap.total)}">
           <h3>${escapeHtml(gap.label)}</h3>
           <p class="gap-stat">${gap.count} / ${String(gap.total)} <span class="gap-share">(${pct})</span></p>
@@ -202,9 +182,7 @@ function renderSourceCoverage(records: Readonly<Record<SurfaceName, SurfaceRecor
     })
     .join('\n            ');
 
-  return `<p>Across all three surfaces: <strong>${readCount}</strong> source(s) read, <strong>${nonReadRows.length}</strong> non-read (partial, absent, unreadable, withheld, or not attempted).</p>
-      <div class="table-wrap">
-        <table>
+  const coverageTable = `<table>
           <thead>
             <tr>
               <th scope="col">Surface</th>
@@ -217,10 +195,9 @@ function renderSourceCoverage(records: Readonly<Record<SurfaceName, SurfaceRecor
           <tbody>
             ${coverageRows}
           </tbody>
-        </table>
-      </div>
-      <div class="table-wrap">
-        <table>
+        </table>`;
+
+  const sourceTable = `<table>
           <thead>
             <tr>
               <th scope="col">Surface</th>
@@ -233,18 +210,35 @@ function renderSourceCoverage(records: Readonly<Record<SurfaceName, SurfaceRecor
           <tbody>
             ${sourceTableRows}
           </tbody>
-        </table>
-      </div>`;
+        </table>`;
+
+  return `<p>Across all three surfaces: <strong>${readCount}</strong> source(s) read, <strong>${nonReadRows.length}</strong> non-read (partial, absent, unreadable, withheld, or not attempted).</p>
+      ${renderTableWrap(coverageTable, 'Surface coverage summary')}
+      ${renderTableWrap(sourceTable, 'Sources inspected across all surfaces')}`;
 }
 
 function renderDisclosure(capture: CaptureRecord): string {
-  const readingDisclosure = capture.project.kind === 'git'
-    ? `Sessions read version-controlled tracked files directly at the pinned commit without secret screening under owner ruling <code>${OWNER_RULING_TRACKED_READS}</code>. Untracked and ignored files were left unread; what was read may have reached the declared provider.`
-    : 'This site was built from a plain folder without Git version control after explicit user agreement (<code>--allow-folder</code>). Files were read without secret screening and may have reached the declared provider.';
+  const isLocalNoModel = capture.madeBy.provider === 'none';
+  let readingDisclosure: string;
+  if (isLocalNoModel) {
+    readingDisclosure =
+      capture.project.kind === 'git'
+        ? `Built locally without invoking a model; tracked files were read directly at the pinned commit under owner ruling <code>${OWNER_RULING_TRACKED_READS}</code>, untracked and ignored files were left unread, and published outputs were screened under SEC-5.`
+        : 'Built locally without invoking a model from a plain folder after explicit user agreement (<code>--allow-folder</code>); credential-bearing paths were withheld and published outputs were screened under SEC-5.';
+  } else {
+    const providerHtml = `<code>${escapeHtml(capture.madeBy.provider)}</code>`;
+    readingDisclosure =
+      capture.project.kind === 'git'
+        ? `Sessions read version-controlled tracked files directly at the pinned commit without secret screening under owner ruling <code>${OWNER_RULING_TRACKED_READS}</code>. Untracked and ignored files were left unread; what was read may have reached the declared provider (${providerHtml}), and published outputs were screened under SEC-5.`
+        : `This site was built from a plain folder without Git version control after explicit user agreement (<code>--allow-folder</code>). Files were read without secret screening and may have reached the declared provider (${providerHtml}); published outputs were screened under SEC-5.`;
+  }
 
-  const uncommittedText = capture.uncommitted === null
-    ? 'Not applicable (plain folder without Git).'
-    : `${capture.uncommitted} changed or untracked file(s) excluded from the pinned snapshot.`;
+  const uncommittedText =
+    capture.project.kind === 'folder'
+      ? 'Not applicable (plain folder without Git).'
+      : capture.uncommitted === null
+        ? 'Unknown — one or more tracked credential-bearing files matched index size and were not opened under SEC-5.'
+        : `${capture.uncommitted} changed or untracked file(s) excluded from the pinned snapshot.`;
 
   const behindText = capture.behindRemote === null
     ? 'Not applicable (plain folder without Git).'
@@ -272,26 +266,19 @@ function renderDisclosure(capture: CaptureRecord): string {
 
 /** Read the four site JSON files in `outDir` and write `<outDir>/index.html`. */
 export function joinSite(outDir: string): JoinResult | JoinError {
-  const resolvedOut = path.resolve(outDir);
-  const captureRaw = readJsonFile(path.join(resolvedOut, 'data', 'capture.json'));
-  if (!captureRaw.ok) return captureRaw;
-  const captureResult = validateCaptureRecord(captureRaw.data);
-  if (!captureResult.ok) return { ok: false, error: `capture.json invalid: ${captureResult.errors.join('; ')}` };
-  const capture = captureResult.value;
+  const loadedCapture = loadValidatedSiteCapture(outDir, undefined, { requireWritable: true });
+  if (!loadedCapture.ok) return { ok: false, exitCode: loadedCapture.exitCode, error: loadedCapture.error };
+  const { outReal } = loadedCapture;
+  const rawCapture = loadedCapture.capture;
+  const capture = screenCaptureMetadata(rawCapture).capture;
 
   const surfaceRecords: Partial<Record<SurfaceName, SurfaceRecord>> = {};
   for (const surface of SURFACES) {
-    const raw = readJsonFile(path.join(resolvedOut, 'data', `${surface}.json`));
-    if (!raw.ok) return raw;
-    const validated = validateSurfaceRecord(raw.data, surface);
-    if (!validated.ok) return { ok: false, error: `${surface}.json invalid: ${validated.errors.join('; ')}` };
-    if (validated.value.revision !== capture.revision) {
-      return {
-        ok: false,
-        error: `${surface}.json revision ${JSON.stringify(validated.value.revision)} does not match capture.json revision ${JSON.stringify(capture.revision)}`,
-      };
+    const loaded = readValidatedSurfaceRecord(outReal, surface, rawCapture);
+    if (loaded.status !== 'ok') {
+      return { ok: false, exitCode: 2, error: loaded.reason };
     }
-    surfaceRecords[surface] = validated.value;
+    surfaceRecords[surface] = screenSurfaceRecord(loaded.record).record;
   }
 
   const polaris = surfaceRecords.polaris!;
@@ -299,8 +286,10 @@ export function joinSite(outDir: string): JoinResult | JoinError {
   const trajectory = surfaceRecords.trajectory!;
   const records: Readonly<Record<SurfaceName, SurfaceRecord>> = { polaris, orrery, trajectory };
 
-  const gaps = computeGaps(polaris, orrery, trajectory);
-  const headline = selectFrontHeadline(gaps);
+  const pagesPresent = detectSurfacePagesPresent(outReal, capture);
+
+  const gaps = computeGaps(polaris, orrery, trajectory, { pagesPresent });
+  const headline = formatOverviewHeadline(gaps);
 
   const bodyHtml = `    <section class="headline-panel" aria-labelledby="front-heading">
       <h1 id="front-heading">${escapeHtml(capture.project.name)} — Project Overview</h1>
@@ -341,12 +330,16 @@ export function joinSite(outDir: string): JoinResult | JoinError {
     bodyHtml,
   });
 
-  const indexPath = path.join(resolvedOut, 'index.html');
-  writeFileAtomic(indexPath, html);
+  const indexPath = path.join(outReal, 'index.html');
+  try {
+    writeSiteFileAtomic(outReal, 'index.html', html);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
 
   return {
     ok: true,
-    outDir: resolvedOut,
+    outDir: outReal,
     indexPath,
     headline,
     gaps,

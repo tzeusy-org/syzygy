@@ -8,16 +8,38 @@ import {
   hasReadSource,
   isActiveGoal,
   isWithinPath,
-  unwrapFact,
-  validateCaptureRecord,
-  validateSurfaceRecord,
-  writeFileAtomic,
-  type CaptureRecord,
-  type EpistemicLabel,
+  loadValidatedSiteCapture,
+  writeSiteFileAtomic,
   type SurfaceEntity,
   type SurfaceLink,
   type SurfaceRecord,
 } from './contract.js';
+import {
+  HTML_VOID_TAGS,
+  extractUnconditionalCssHidingRules,
+  findMatchingHidingRule,
+  findTagEnd,
+  hasElementDirectHiding,
+  parseTagAttributes,
+  type HtmlElementSnapshot,
+} from './css-html-scan.js';
+import {
+  factString,
+  formatSiblingUnavailableReason,
+  formatSourceRefDisplay,
+  normalizeLabel,
+  readSiblingSurface,
+  readTypedSurfaceRecord,
+  renderDisagreementsSection,
+  renderFigureWrap,
+  renderFoldableLinkList,
+  renderLinkListItem,
+  renderSourcesSection,
+  renderTableWrap,
+  renderUnknownsSection,
+  truncateSvgText,
+} from './page-shared.js';
+import { screenCaptureMetadata, screenSurfaceRecord } from './screen.js';
 import { escapeHtml, renderPageShell } from './shell.js';
 
 interface PolarisReaderQuestionCheck {
@@ -46,10 +68,11 @@ export interface PolarisPageResult {
 
 interface PolarisPageError {
   readonly ok: false;
+  readonly exitCode?: 1 | 2;
   readonly error: string;
 }
 
-const FOLD_THRESHOLD = 10;
+const MAX_SVG_NODES = 60;
 
 const POLARIS_PAGE_STYLE = `<style>
 .polaris-purpose-grid {
@@ -73,37 +96,6 @@ const POLARIS_PAGE_STYLE = `<style>
   letter-spacing: 0.03em;
   color: var(--text-secondary);
 }
-.polaris-figure-wrap {
-  overflow-x: auto;
-  max-width: 100%;
-}
-.polaris-figure-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-width: 56rem;
-  margin: 0 auto;
-}
-.badge {
-  display: inline-block;
-  font-size: 0.76rem;
-  font-weight: 600;
-  padding: 0.1rem 0.45rem;
-  border-radius: 3px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-}
-.badge-limit {
-  background: #fdf2f2;
-  color: #7f1d1d;
-  border-color: #b91c1c;
-}
-.badge-retired {
-  background: #f1f5f9;
-  color: #475569;
-  border-style: dashed;
-}
 .work-state {
   display: inline-block;
   font-size: 0.76rem;
@@ -113,21 +105,6 @@ const POLARIS_PAGE_STYLE = `<style>
   background: var(--bg-subtle);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-}
-.goal-quote {
-  margin: 0.5rem 0;
-  padding: 0.45rem 0.75rem;
-  border-left: 3px solid var(--border-strong);
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-  font-style: italic;
-}
-.entity-meta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.65rem;
-  margin-bottom: 0.5rem;
 }
 .polaris-limits-section {
   background: #fffafa;
@@ -141,16 +118,6 @@ const POLARIS_PAGE_STYLE = `<style>
   margin-top: 0;
   border-bottom-color: #e2c5c5;
 }
-.polaris-retired-section {
-  background: #f8fafc;
-  border: 1px dashed var(--border-strong);
-  border-radius: 6px;
-  padding: 1rem;
-  margin: 1.5rem 0;
-}
-.polaris-retired-section > h2 {
-  margin-top: 0;
-}
 .polaris-supplement {
   background: var(--inferred-bg);
   border: 1px solid var(--inferred-border);
@@ -159,46 +126,7 @@ const POLARIS_PAGE_STYLE = `<style>
   padding: 0.85rem 1rem;
   margin: 1.25rem 0;
 }
-.goal-links-group {
-  margin-top: 0.65rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border-color);
-}
-.goal-links-group h4 {
-  font-size: 0.9rem;
-  margin: 0 0 0.3rem;
-  color: var(--text-secondary);
-}
 </style>`;
-
-function normalizeLabel(label: string): EpistemicLabel {
-  if (label === 'observed' || label === 'inferred' || label === 'unknown') return label;
-  return 'unknown';
-}
-
-function readJsonFile(filePath: string): { readonly ok: true; readonly data: unknown } | { readonly ok: false; readonly error: string } {
-  let text: string;
-  try {
-    text = fs.readFileSync(filePath, 'utf8');
-  } catch (cause) {
-    return { ok: false, error: `cannot read ${filePath} (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})` };
-  }
-  try {
-    return { ok: true, data: JSON.parse(text) };
-  } catch (cause) {
-    return { ok: false, error: `invalid JSON in ${filePath}: ${cause instanceof Error ? cause.message : String(cause)}` };
-  }
-}
-
-function readOptionalSurface(outReal: string, surface: 'orrery' | 'trajectory', expectedRevision: string | null): SurfaceRecord | null {
-  const filePath = path.join(outReal, 'data', `${surface}.json`);
-  const raw = readJsonFile(filePath);
-  if (!raw.ok) return null;
-  const validated = validateSurfaceRecord(raw.data, surface);
-  if (!validated.ok) return null;
-  if (validated.value.revision !== expectedRevision) return null;
-  return validated.value;
-}
 
 function hasExplanationSupplement(outReal: string): boolean {
   const candidate = path.join(outReal, 'polaris', 'explanation', 'index.html');
@@ -209,11 +137,6 @@ function hasExplanationSupplement(outReal: string): boolean {
   } catch {
     return false;
   }
-}
-
-function factString(entity: SurfaceEntity, key: string): string | undefined {
-  const value = unwrapFact(entity.facts[key]);
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
 }
 
 function goalKindOf(entity: SurfaceEntity): string {
@@ -232,21 +155,6 @@ function workStateSortRank(state: string): number {
   if (lower === 'blocked') return 2;
   if (lower === 'ready' || lower === 'open') return 3;
   return 5;
-}
-
-function truncateSvgText(text: string, maxChars: number): string {
-  const clean = text.replace(/\s+/gu, ' ').trim();
-  if (clean.length <= maxChars) return clean;
-  return `${clean.slice(0, maxChars - 1).trimEnd()}…`;
-}
-
-function formatSourceRefDisplay(ref: string, sourceLocators: ReadonlyMap<string, string>): string {
-  const hashIdx = ref.indexOf('#');
-  const baseId = hashIdx >= 0 ? ref.slice(0, hashIdx) : ref;
-  const anchor = hashIdx >= 0 ? ref.slice(hashIdx) : '';
-  const locator = sourceLocators.get(baseId);
-  if (locator === undefined) return ref;
-  return `${locator} (${baseId}${anchor})`;
 }
 
 interface GoalBuckets {
@@ -282,19 +190,80 @@ function partitionGoals(entities: readonly SurfaceEntity[]): GoalBuckets {
   return { purposes, activeGoals, limits, retiredGoals, otherGoals };
 }
 
+interface SvgNodeRect {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly cx: number;
+  readonly row: number;
+  readonly band: 'purpose' | 'active' | 'separated';
+}
+
+function selectSvgDisplayEntities(buckets: GoalBuckets): {
+  readonly primaryPurpose: SurfaceEntity | undefined;
+  readonly activeGoals: readonly SurfaceEntity[];
+  readonly separatedGoals: readonly SurfaceEntity[];
+  readonly displayedIds: readonly string[];
+  readonly omittedCount: number;
+} {
+  const primaryPurpose = buckets.purposes[0];
+  const allSeparated = [
+    ...buckets.purposes.slice(1),
+    ...buckets.limits,
+    ...buckets.retiredGoals,
+    ...buckets.otherGoals,
+  ];
+  const totalEntities = (primaryPurpose !== undefined ? 1 : 0) + buckets.activeGoals.length + allSeparated.length;
+  if (totalEntities <= MAX_SVG_NODES) {
+    const displayedIds: string[] = [];
+    if (primaryPurpose !== undefined) displayedIds.push(primaryPurpose.id);
+    for (const g of buckets.activeGoals) displayedIds.push(g.id);
+    for (const g of allSeparated) displayedIds.push(g.id);
+    return {
+      primaryPurpose,
+      activeGoals: buckets.activeGoals,
+      separatedGoals: allSeparated,
+      displayedIds,
+      omittedCount: 0,
+    };
+  }
+  let budget = MAX_SVG_NODES - (primaryPurpose !== undefined ? 1 : 0);
+  const activeSlice = buckets.activeGoals.slice(0, budget);
+  budget -= activeSlice.length;
+  const separatedSlice = allSeparated.slice(0, Math.max(0, budget));
+  const displayedIds: string[] = [];
+  if (primaryPurpose !== undefined) displayedIds.push(primaryPurpose.id);
+  for (const g of activeSlice) displayedIds.push(g.id);
+  for (const g of separatedSlice) displayedIds.push(g.id);
+  return {
+    primaryPurpose,
+    activeGoals: activeSlice,
+    separatedGoals: separatedSlice,
+    displayedIds,
+    omittedCount: totalEntities - displayedIds.length,
+  };
+}
+
 function renderHierarchySvg(
   projectName: string,
   buckets: GoalBuckets,
-  parentByGoal: ReadonlyMap<string, string>,
-): string {
+  partOfLinks: readonly SurfaceLink[],
+  polarisObserved: boolean,
+): { readonly svgHtml: string; readonly omittedCount: number } {
   const svgWidth = 860;
-  const padX = 24;
-  const boxW = 256;
+  const padX = 28;
+  const gutterX = 12;
+  const boxW = 252;
   const boxH = 58;
-  const gapX = 22;
-  const gapY = 18;
+  const gapX = 24;
+  const gapY = 20;
   const cols = 3;
 
+  const selected = selectSvgDisplayEntities(buckets);
+  const primaryPurpose = selected.primaryPurpose;
+  const nodeRects = new Map<string, SvgNodeRect>();
   const elements: string[] = [];
   let cursorY = 18;
 
@@ -302,13 +271,22 @@ function renderHierarchySvg(
   const purposeBoxW = 540;
   const purposeBoxH = 58;
   const purposeX = Math.round((svgWidth - purposeBoxW) / 2);
-  const primaryPurpose = buckets.purposes[0];
   const purposeCenterX = purposeX + Math.round(purposeBoxW / 2);
   const purposeBottomY = cursorY + purposeBoxH;
 
   if (primaryPurpose !== undefined) {
     const pTitle = truncateSvgText(primaryPurpose.title, 54);
     const pSub = truncateSvgText(`${goalStandingOf(primaryPurpose)} · ${primaryPurpose.id}`, 64);
+    nodeRects.set(primaryPurpose.id, {
+      id: primaryPurpose.id,
+      x: purposeX,
+      y: cursorY,
+      w: purposeBoxW,
+      h: purposeBoxH,
+      cx: purposeCenterX,
+      row: -1,
+      band: 'purpose',
+    });
     elements.push(
       `<g data-band="purpose" data-node="${escapeHtml(primaryPurpose.id)}">` +
         `<rect x="${purposeX}" y="${cursorY}" width="${purposeBoxW}" height="${purposeBoxH}" rx="8" fill="#e8f1fb" stroke="#0b4f8c" stroke-width="2"/>` +
@@ -326,47 +304,53 @@ function renderHierarchySvg(
     );
   }
 
-  cursorY = purposeBottomY + 28;
+  cursorY = purposeBottomY + 30;
+  const activeCountLabel = polarisObserved ? String(buckets.activeGoals.length) : 'unknown';
 
   // Band 2: Active promises (outcome & capability, non-retired)
   elements.push(
-    `<text x="${padX}" y="${cursorY}" font-size="12" font-weight="700" fill="#14191f">Active promises (${buckets.activeGoals.length})</text>`,
+    `<text x="${padX}" y="${cursorY}" font-size="12" font-weight="700" fill="#14191f">Active promises (${activeCountLabel})</text>`,
   );
-  cursorY += 12;
+  cursorY += 14;
 
-  if (buckets.activeGoals.length === 0) {
+  const activeNodes: string[] = [];
+  if (selected.activeGoals.length === 0) {
+    const emptyMsg = polarisObserved
+      ? 'No active outcome or capability goals recorded'
+      : 'Active goals unknown (no Polaris sources were read)';
     elements.push(
       `<g data-band="active-goals">` +
         `<rect x="${padX}" y="${cursorY}" width="${svgWidth - padX * 2}" height="44" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="4 3"/>` +
-        `<text x="${Math.round(svgWidth / 2)}" y="${cursorY + 27}" text-anchor="middle" font-size="12" fill="#475569">No active outcome or capability goals recorded</text>` +
+        `<text x="${Math.round(svgWidth / 2)}" y="${cursorY + 27}" text-anchor="middle" font-size="12" fill="#475569">${emptyMsg}</text>` +
         `</g>`,
     );
     cursorY += 62;
   } else {
-    const spineY = purposeBottomY + 12;
-    const rows = Math.ceil(buckets.activeGoals.length / cols);
-    const activeNodes: string[] = [];
-    const edges: string[] = [];
-
-    for (let i = 0; i < buckets.activeGoals.length; i += 1) {
-      const goal = buckets.activeGoals[i]!;
+    const rows = Math.ceil(selected.activeGoals.length / cols);
+    for (let i = 0; i < selected.activeGoals.length; i += 1) {
+      const goal = selected.activeGoals[i]!;
       const col = i % cols;
       const row = Math.floor(i / cols);
       const x = padX + col * (boxW + gapX);
       const y = cursorY + row * (boxH + gapY);
       const cx = x + Math.round(boxW / 2);
 
-      // Connect top-row active goals that link to purpose (or all active goals when purpose exists)
-      if (row === 0 && (primaryPurpose !== undefined || parentByGoal.has(goal.id))) {
-        edges.push(
-          `<path d="M ${purposeCenterX} ${purposeBottomY} L ${purposeCenterX} ${spineY} L ${cx} ${spineY} L ${cx} ${y}" fill="none" stroke="#64748b" stroke-width="1.5"/>`,
-        );
-      }
+      nodeRects.set(goal.id, {
+        id: goal.id,
+        x,
+        y,
+        w: boxW,
+        h: boxH,
+        cx,
+        row,
+        band: 'active',
+      });
 
       const titleText = truncateSvgText(goal.title, 30);
       const metaText = truncateSvgText(`${goalKindOf(goal)} · ${goalStandingOf(goal)}`, 34);
-      const fill = goalKindOf(goal) === 'capability' ? '#ecfdf5' : '#ffffff';
-      const stroke = goalKindOf(goal) === 'capability' ? '#1e7a41' : '#0b4f8c';
+      // Reserve green strictly for epistemic `observed` badges; use neutral slate for capability boxes.
+      const fill = goalKindOf(goal) === 'capability' ? '#f8fafc' : '#ffffff';
+      const stroke = goalKindOf(goal) === 'capability' ? '#475569' : '#0b4f8c';
       activeNodes.push(
         `<g data-node="${escapeHtml(goal.id)}">` +
           `<rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>` +
@@ -374,6 +358,40 @@ function renderHierarchySvg(
           `<text x="${x + 12}" y="${y + 43}" font-size="11" fill="#475569">${escapeHtml(metaText)}</text>` +
           `</g>`,
       );
+    }
+
+    // Draw connectors ONLY for actual `part-of` links present in `polaris.links`, across every row cleanly.
+    const spineY = purposeBottomY + 13;
+    const edges: string[] = [];
+    for (const link of partOfLinks) {
+      const child = nodeRects.get(link.from);
+      const parent = nodeRects.get(link.to);
+      if (child === undefined || parent === undefined) continue;
+      const strokeDash = link.label === 'inferred' ? ' stroke-dasharray="4 3"' : '';
+      if (parent.band === 'purpose' && child.band === 'active') {
+        if (child.row === 0) {
+          edges.push(
+            `<path data-edge="${escapeHtml(link.from)}->${escapeHtml(link.to)}" d="M ${parent.cx} ${purposeBottomY} L ${parent.cx} ${spineY} L ${child.cx} ${spineY} L ${child.cx} ${child.y}" fill="none" stroke="#64748b" stroke-width="1.5"${strokeDash}/>`,
+          );
+        } else {
+          const rowLaneY = child.y - Math.round(gapY / 2);
+          edges.push(
+            `<path data-edge="${escapeHtml(link.from)}->${escapeHtml(link.to)}" d="M ${parent.cx} ${purposeBottomY} L ${parent.cx} ${spineY} L ${gutterX} ${spineY} L ${gutterX} ${rowLaneY} L ${child.cx} ${rowLaneY} L ${child.cx} ${child.y}" fill="none" stroke="#64748b" stroke-width="1.5"${strokeDash}/>`,
+          );
+        }
+      } else if (parent.band === 'active' && child.band === 'active') {
+        if (child.row > parent.row) {
+          const midY = child.y - Math.round(gapY / 2);
+          edges.push(
+            `<path data-edge="${escapeHtml(link.from)}->${escapeHtml(link.to)}" d="M ${parent.cx} ${parent.y + parent.h} L ${parent.cx} ${midY} L ${child.cx} ${midY} L ${child.cx} ${child.y}" fill="none" stroke="#64748b" stroke-width="1.5"${strokeDash}/>`,
+          );
+        } else {
+          const topLaneY = Math.min(parent.y, child.y) - 8;
+          edges.push(
+            `<path data-edge="${escapeHtml(link.from)}->${escapeHtml(link.to)}" d="M ${parent.cx} ${parent.y} L ${parent.cx} ${topLaneY} L ${child.cx} ${topLaneY} L ${child.cx} ${child.y}" fill="none" stroke="#64748b" stroke-width="1.5"${strokeDash}/>`,
+          );
+        }
+      }
     }
 
     elements.push(`<g data-band="active-goals">${edges.join('')}${activeNodes.join('')}</g>`);
@@ -387,7 +405,7 @@ function renderHierarchySvg(
   cursorY += 16;
 
   // Band 3: Separated Limits, Retired, and Unclassified Goals band
-  const separated = [...buckets.limits, ...buckets.retiredGoals, ...buckets.otherGoals];
+  const separated = selected.separatedGoals;
   const bandTop = cursorY;
   const bandInnerY = bandTop + 34;
   const sepRows = separated.length === 0 ? 1 : Math.ceil(separated.length / cols);
@@ -412,7 +430,7 @@ function renderHierarchySvg(
       const stroke = isLimit ? '#b91c1c' : '#64748b';
       const dash = isLimit ? '' : ' stroke-dasharray="5 3"';
       const titleText = truncateSvgText(goal.title, 28);
-      const tagLabel = isLimit ? 'LIMIT' : isRetired ? 'RETIRED' : 'UNCLASSIFIED';
+      const tagLabel = isLimit ? 'LIMIT' : isRetired ? 'RETIRED' : kind === 'purpose' ? 'PURPOSE' : 'UNCLASSIFIED';
       const metaText = truncateSvgText(`${tagLabel} · ${goalStandingOf(goal)}`, 32);
       sepNodes.push(
         `<g data-node="${escapeHtml(goal.id)}">` +
@@ -424,23 +442,33 @@ function renderHierarchySvg(
     }
   }
 
+  const sepCountsLabel = polarisObserved
+    ? `${buckets.limits.length} limit, ${buckets.retiredGoals.length} retired`
+    : 'unknown';
   elements.push(
     `<g data-band="limits-retired">` +
       `<rect x="${padX}" y="${bandTop}" width="${svgWidth - padX * 2}" height="${bandHeight}" rx="8" fill="#fff8f8" stroke="#d6b4b4" stroke-width="1.5"/>` +
-      `<text x="${padX + 12}" y="${bandTop + 21}" font-size="12" font-weight="700" fill="#7f1d1d">Limits and retired goals — apart from active promises (${buckets.limits.length} limit, ${buckets.retiredGoals.length} retired)</text>` +
+      `<text x="${padX + 12}" y="${bandTop + 21}" font-size="12" font-weight="700" fill="#7f1d1d">Limits and retired goals — apart from active promises (${sepCountsLabel})</text>` +
       `${sepNodes.join('')}` +
       `</g>`,
   );
 
   const totalHeight = bandTop + bandHeight + 18;
   const titleText = `${projectName} Polaris goal hierarchy`;
-  const descText = `Purpose (${buckets.purposes.length}), active promises (${buckets.activeGoals.length}), and visually separated limits (${buckets.limits.length}) and retired goals (${buckets.retiredGoals.length}).`;
+  const omittedNote =
+    selected.omittedCount > 0
+      ? ` Showing ${selected.displayedIds.length} of ${selected.displayedIds.length + selected.omittedCount} goals (${selected.omittedCount} omitted from diagram; see full table below).`
+      : '';
+  const descText =
+    `Purpose (${buckets.purposes.length}), active promises (${buckets.activeGoals.length}), and visually separated limits (${buckets.limits.length}) and retired goals (${buckets.retiredGoals.length}).${omittedNote}`;
 
-  return `<svg class="polaris-figure-svg" viewBox="0 0 ${svgWidth} ${totalHeight}" role="img" aria-labelledby="polaris-figure-title polaris-figure-desc" xmlns="http://www.w3.org/2000/svg">
+  const svgHtml = `<svg class="figure-svg" viewBox="0 0 ${svgWidth} ${totalHeight}" role="img" aria-labelledby="polaris-figure-title polaris-figure-desc" xmlns="http://www.w3.org/2000/svg">
         <title id="polaris-figure-title">${escapeHtml(titleText)}</title>
         <desc id="polaris-figure-desc">${escapeHtml(descText)}</desc>
         ${elements.join('\n        ')}
       </svg>`;
+
+  return { svgHtml, omittedCount: selected.omittedCount };
 }
 
 function renderHierarchyTable(params: {
@@ -449,10 +477,12 @@ function renderHierarchyTable(params: {
   readonly realizesByGoal: ReadonlyMap<string, readonly SurfaceLink[]>;
   readonly servesByGoal: ReadonlyMap<string, readonly SurfaceLink[]>;
   readonly orreryObserved: boolean;
-  readonly trajectoryObserved: boolean;
+  readonly trajectoryOpenWorkObserved: boolean;
 }): string {
   if (params.polaris.entities.length === 0) {
-    return '<p class="muted">No goals were recorded in <code>data/polaris.json</code>.</p>';
+    return hasReadSource(params.polaris)
+      ? '<p class="muted">No goals were recorded in <code>data/polaris.json</code>.</p>'
+      : '<p class="muted"><span class="label unknown">unknown</span> — No Polaris sources were read.</p>';
   }
   const rows = params.polaris.entities.map((entity) => {
     const kind = goalKindOf(entity);
@@ -474,7 +504,7 @@ function renderHierarchyTable(params: {
     const realizesCount = params.orreryObserved
       ? String((params.realizesByGoal.get(entity.id) ?? []).length)
       : '<span class="label unknown">unknown</span>';
-    const servesCount = params.trajectoryObserved
+    const servesCount = params.trajectoryOpenWorkObserved
       ? String((params.servesByGoal.get(entity.id) ?? []).length)
       : '<span class="label unknown">unknown</span>';
     const label = normalizeLabel(entity.label);
@@ -491,8 +521,7 @@ function renderHierarchyTable(params: {
             </tr>`;
   });
 
-  return `<div class="table-wrap">
-        <table data-polaris-table="goal-hierarchy">
+  const tableHtml = `<table data-polaris-table="goal-hierarchy">
           <thead>
             <tr>
               <th scope="col">Goal</th>
@@ -508,37 +537,25 @@ function renderHierarchyTable(params: {
           <tbody>
             ${rows.join('\n            ')}
           </tbody>
-        </table>
-      </div>`;
-}
-
-function renderFoldableLinkList(itemsHtml: readonly string[], noun: string): string {
-  if (itemsHtml.length > FOLD_THRESHOLD) {
-    return `<details class="folded-links">
-              <summary>Show all ${itemsHtml.length} ${escapeHtml(noun)}</summary>
-              <ul class="link-list">
-                ${itemsHtml.join('\n                ')}
-              </ul>
-            </details>`;
-  }
-  return `<ul class="link-list">
-            ${itemsHtml.join('\n            ')}
-          </ul>`;
+        </table>`;
+  return renderTableWrap(tableHtml, 'Goal hierarchy');
 }
 
 function renderGoalArticle(params: {
   readonly entity: SurfaceEntity;
   readonly sourceLocators: ReadonlyMap<string, string>;
   readonly parentLinks: readonly SurfaceLink[];
+  readonly childLinks: readonly SurfaceLink[];
   readonly goalTitles: ReadonlyMap<string, string>;
   readonly realizesLinks: readonly SurfaceLink[];
   readonly servesLinks: readonly SurfaceLink[];
   readonly partTitles: ReadonlyMap<string, string>;
   readonly workMeta: ReadonlyMap<string, { readonly title: string; readonly state: string }>;
-  readonly hasOrrery: boolean;
   readonly orreryObserved: boolean;
-  readonly hasTrajectory: boolean;
+  readonly orreryUnavailableReason: string | null;
   readonly trajectoryObserved: boolean;
+  readonly trajectoryOpenWorkObserved: boolean;
+  readonly trajectoryUnavailableReason: string | null;
 }): string {
   const { entity } = params;
   const label = normalizeLabel(entity.label);
@@ -565,34 +582,75 @@ function renderGoalArticle(params: {
         : `<p><strong>Problem:</strong> ${escapeHtml(problem)}</p>`
       : '';
 
-  const quoteBlock = quote !== undefined ? `<blockquote class="goal-quote">“${escapeHtml(quote)}”</blockquote>` : '';
+  const quoteBlock = quote !== undefined ? `<blockquote class="quote-block">“${escapeHtml(quote)}”</blockquote>` : '';
 
   const parentBlock =
     params.parentLinks.length > 0
-      ? `<p><strong>Part of:</strong> ${params.parentLinks
-          .map((link) => {
-            const pLabel = normalizeLabel(link.label);
-            const targetTitle = params.goalTitles.get(link.to) ?? link.to;
-            const why = link.why ? ` — ${escapeHtml(link.why)}` : '';
-            return `<a href="#${escapeHtml(link.to)}">${escapeHtml(targetTitle)}</a> <span class="label ${pLabel}">${pLabel}</span>${why}`;
-          })
-          .join('; ')}</p>`
+      ? `<div class="links-group">
+          <h4>Part of</h4>
+          ${renderFoldableLinkList(
+            params.parentLinks.map((link) =>
+              renderLinkListItem({
+                from: link.from,
+                relation: link.relation,
+                to: link.to,
+                href: `#${link.to}`,
+                title: params.goalTitles.get(link.to) ?? link.to,
+                targetId: link.to,
+                label: link.label,
+                why: link.why,
+              }),
+            ),
+            'parent goals',
+          )}
+        </div>`
+      : '';
+
+  const childrenBlock =
+    params.childLinks.length > 0
+      ? `<div class="links-group">
+          <h4>Sub-goals</h4>
+          ${renderFoldableLinkList(
+            params.childLinks.map((link) =>
+              renderLinkListItem({
+                from: link.from,
+                relation: link.relation,
+                to: link.to,
+                href: `#${link.from}`,
+                title: params.goalTitles.get(link.from) ?? link.from,
+                targetId: link.from,
+                label: link.label,
+                why: link.why,
+              }),
+            ),
+            'sub-goals',
+          )}
+        </div>`
       : '';
 
   // Realized by (orrery -> polaris)
   let realizedHtml: string;
   if (params.realizesLinks.length > 0) {
-    const items = params.realizesLinks.map((link) => {
-      const linkLabel = normalizeLabel(link.label);
-      const partTitle = params.partTitles.get(link.from) ?? link.from;
-      const why = link.why ? ` — ${escapeHtml(link.why)}` : '';
-      return `<li data-link="${escapeHtml(link.from)} ${escapeHtml(link.relation)} ${escapeHtml(link.to)}"><a href="../orrery/index.html#${escapeHtml(link.from)}">${escapeHtml(partTitle)}</a> <span class="entity-id">${escapeHtml(link.from)}</span> <span class="label ${linkLabel}">${linkLabel}</span>${why}</li>`;
-    });
-    realizedHtml = renderFoldableLinkList(items, 'realizing parts');
-  } else if (!params.hasOrrery) {
-    realizedHtml = '<p class="muted"><span class="label unknown">unknown</span> — Orrery data file not yet available.</p>';
+    const items = params.realizesLinks.map((link) =>
+      renderLinkListItem({
+        from: link.from,
+        relation: link.relation,
+        to: link.to,
+        href: `../orrery/index.html#${link.from}`,
+        title: params.partTitles.get(link.from) ?? link.from,
+        targetId: link.from,
+        label: link.label,
+        why: link.why ?? (link.label === 'unknown' ? link.reason : undefined),
+      }),
+    );
+    const listHtml = renderFoldableLinkList(items, 'realizing parts');
+    const orreryNote = params.orreryUnavailableReason ?? 'Orrery evidence is incomplete.';
+    realizedHtml = params.orreryObserved
+      ? listHtml
+      : `${listHtml}\n          <p class="muted"><span class="label unknown">unknown</span> — ${escapeHtml(orreryNote)} Realizing parts for this goal may be incomplete.</p>`;
   } else if (!params.orreryObserved) {
-    realizedHtml = '<p class="muted"><span class="label unknown">unknown</span> — Orrery had no read or partial sources.</p>';
+    const reason = params.orreryUnavailableReason ?? 'Orrery had no read or partial sources.';
+    realizedHtml = `<p class="muted"><span class="label unknown">unknown</span> — ${escapeHtml(reason)}</p>`;
   } else if (active) {
     realizedHtml = '<p class="muted">No part recorded.</p>';
   } else {
@@ -610,18 +668,27 @@ function renderGoalArticle(params: {
       return a.from < b.from ? -1 : a.from > b.from ? 1 : 0;
     });
     const items = sorted.map((link) => {
-      const linkLabel = normalizeLabel(link.label);
       const meta = params.workMeta.get(link.from);
-      const workTitle = meta?.title ?? link.from;
-      const workState = meta?.state ?? 'unknown';
-      const why = link.why ? ` — ${escapeHtml(link.why)}` : '';
-      return `<li data-link="${escapeHtml(link.from)} ${escapeHtml(link.relation)} ${escapeHtml(link.to)}"><a href="../trajectory/index.html#${escapeHtml(link.from)}">${escapeHtml(workTitle)}</a> <span class="entity-id">${escapeHtml(link.from)}</span> <span class="work-state">${escapeHtml(workState)}</span> <span class="label ${linkLabel}">${linkLabel}</span>${why}</li>`;
+      return renderLinkListItem({
+        from: link.from,
+        relation: link.relation,
+        to: link.to,
+        href: `../trajectory/index.html#${link.from}`,
+        title: meta?.title ?? link.from,
+        targetId: link.from,
+        label: link.label,
+        stateText: meta?.state ?? 'unknown',
+        why: link.why,
+      });
     });
-    servedHtml = renderFoldableLinkList(items, 'serving work items');
-  } else if (!params.hasTrajectory) {
-    servedHtml = '<p class="muted"><span class="label unknown">unknown</span> — Trajectory data file not yet available.</p>';
-  } else if (!params.trajectoryObserved) {
-    servedHtml = '<p class="muted"><span class="label unknown">unknown</span> — Trajectory had no read or partial sources.</p>';
+    const listHtml = renderFoldableLinkList(items, 'serving work items');
+    const openWorkNote = params.trajectoryUnavailableReason ?? 'No open-work tracker was read.';
+    servedHtml = params.trajectoryObserved && params.trajectoryOpenWorkObserved
+      ? listHtml
+      : `${listHtml}\n          <p class="muted"><span class="label unknown">unknown</span> — ${escapeHtml(openWorkNote)} Open work serving this goal may be incomplete.</p>`;
+  } else if (!params.trajectoryObserved || !params.trajectoryOpenWorkObserved) {
+    const reason = params.trajectoryUnavailableReason ?? 'Trajectory had no read or partial sources.';
+    servedHtml = `<p class="muted"><span class="label unknown">unknown</span> — ${escapeHtml(reason)}</p>`;
   } else if (active) {
     servedHtml = '<p class="muted">No work recorded.</p>';
   } else {
@@ -643,62 +710,16 @@ function renderGoalArticle(params: {
         ${quoteBlock}
         <p class="muted"><strong>Sources:</strong> ${sourceList}</p>
         ${parentBlock}
-        <div class="goal-links-group">
+        ${childrenBlock}
+        <div class="links-group">
           <h4>Realized by</h4>
           ${realizedHtml}
         </div>
-        <div class="goal-links-group">
+        <div class="links-group">
           <h4>Served by</h4>
           ${servedHtml}
         </div>
       </article>`;
-}
-
-function renderSourcesSection(polaris: SurfaceRecord): string {
-  const cov = polaris.coverage;
-  const totalDisplay = cov.total === null ? '<span class="label unknown">unknown</span>' : String(cov.total);
-  const leftOutHtml =
-    cov.leftOut && cov.leftOut.length > 0
-      ? `<ul>${cov.leftOut
-          .map((item) => `<li><strong>${escapeHtml(item.what)}:</strong> ${escapeHtml(item.why)}</li>`)
-          .join('')}</ul>`
-      : '<p class="muted">Nothing explicitly left out.</p>';
-
-  const rows = polaris.sources.map((src) => {
-    const statusBadge =
-      src.status === 'read'
-        ? '<span class="label observed">observed</span> read'
-        : `<span class="label unknown">unknown</span> ${escapeHtml(src.status)}`;
-    const details: string[] = [];
-    if (src.reason) details.push(src.reason);
-    if (src.sha256) details.push(`sha256 ${src.sha256.slice(0, 12)}`);
-    if (src.readAt) details.push(`read at ${src.readAt}`);
-    return `<tr>
-              <td><code>${escapeHtml(src.id)}</code></td>
-              <td><code>${escapeHtml(src.locator)}</code></td>
-              <td>${statusBadge}</td>
-              <td>${escapeHtml(details.join(' · ') || '—')}</td>
-            </tr>`;
-  });
-
-  return `<p><strong>Shown:</strong> ${cov.shown} · <strong>Total:</strong> ${totalDisplay} · <strong>Rule:</strong> ${escapeHtml(cov.rule)}</p>
-      <h3>Left out</h3>
-      ${leftOutHtml}
-      <div class="table-wrap">
-        <table data-polaris-table="sources">
-          <thead>
-            <tr>
-              <th scope="col">Source ID</th>
-              <th scope="col">Locator</th>
-              <th scope="col">Status</th>
-              <th scope="col">Details</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.join('\n            ')}
-          </tbody>
-        </table>
-      </div>`;
 }
 
 function extractSectionSlice(html: string, sectionName: string): string | null {
@@ -708,7 +729,6 @@ function extractSectionSlice(html: string, sectionName: string): string | null {
   const openStart = html.lastIndexOf('<section', idx);
   if (openStart < 0) return null;
   let depth = 0;
-  let pos = openStart;
   const tagRe = /<(\/?)section\b[^>]*>/giu;
   tagRe.lastIndex = openStart;
   for (;;) {
@@ -722,8 +742,6 @@ function extractSectionSlice(html: string, sectionName: string): string | null {
     } else {
       depth += 1;
     }
-    pos = m.index + m[0].length;
-    void pos;
   }
   return html.slice(openStart);
 }
@@ -774,6 +792,283 @@ function extractArticleById(containerHtml: string, entityId: string): string | n
   return extractBalancedElementFrom(containerHtml, openStart, 'article');
 }
 
+function findStyleBlockFigureHidingReasons(
+  html: string,
+  svgChain: readonly HtmlElementSnapshot[],
+): readonly string[] {
+  const reasons: string[] = [];
+  const rules = [];
+  for (const styleMatch of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/giu)) {
+    for (const rule of extractUnconditionalCssHidingRules(styleMatch[1] ?? '', '<style>')) {
+      rules.push(rule);
+    }
+  }
+  if (rules.length === 0) return reasons;
+  const probeChain: readonly HtmlElementSnapshot[] =
+    svgChain.length > 0
+      ? svgChain
+      : [
+          {
+            tag: 'section',
+            id: undefined,
+            classes: [],
+            attrs: new Map([['data-polaris-section', 'hierarchy']]),
+          },
+          { tag: 'figure', id: undefined, classes: [], attrs: new Map() },
+          { tag: 'div', id: undefined, classes: ['figure-wrap'], attrs: new Map([['class', 'figure-wrap']]) },
+          {
+            tag: 'svg',
+            id: undefined,
+            classes: ['figure-svg'],
+            attrs: new Map([
+              ['class', 'figure-svg'],
+              ['role', 'img'],
+            ]),
+          },
+        ];
+  const nodeProbeChain: readonly HtmlElementSnapshot[] = [
+    ...probeChain,
+    {
+      tag: 'g',
+      id: undefined,
+      classes: [],
+      attrs: new Map([
+        ['data-band', 'active-goals'],
+        ['data-node', 'goal:probe'],
+      ]),
+    },
+  ];
+  const hit = findMatchingHidingRule(nodeProbeChain, rules);
+  if (hit !== null) {
+    reasons.push(`<style> block hides Polaris figure/SVG via selector "${hit.rawSelector}"`);
+  }
+  return reasons;
+}
+
+function makeSnapshot(tag: string, attrs: ReadonlyMap<string, string>): HtmlElementSnapshot {
+  const classAttr = attrs.get('class');
+  const classes = classAttr === undefined ? [] : classAttr.trim().split(/\s+/u).filter((c) => c.length > 0);
+  const idVal = attrs.get('id');
+  return {
+    tag,
+    id: idVal !== undefined && idVal !== '' ? idVal : undefined,
+    classes,
+    attrs,
+  };
+}
+
+function collectOpenAncestorsAt(html: string, targetOffset: number): readonly HtmlElementSnapshot[] {
+  const stack: HtmlElementSnapshot[] = [];
+  let i = 0;
+  const limit = Math.min(targetOffset, html.length);
+  while (i < limit) {
+    const lt = html.indexOf('<', i);
+    if (lt < 0 || lt >= limit) break;
+    if (html.startsWith('<!--', lt)) {
+      const end = html.indexOf('-->', lt + 4);
+      i = end < 0 ? limit : end + 3;
+      continue;
+    }
+    if (html[lt + 1] === '!' || html[lt + 1] === '?') {
+      const gt = html.indexOf('>', lt + 2);
+      i = gt < 0 ? limit : gt + 1;
+      continue;
+    }
+    const gt = findTagEnd(html, lt + 1, limit);
+    if (gt < 0) break;
+
+    const rawTag = html.slice(lt + 1, gt).trim();
+    i = gt + 1;
+    if (rawTag.length === 0) continue;
+
+    if (rawTag.startsWith('/')) {
+      const closeName = rawTag.slice(1).trim().split(/\s/u)[0]!.toLowerCase();
+      for (let idx = stack.length - 1; idx >= 0; idx -= 1) {
+        if (stack[idx]!.tag === closeName) {
+          stack.length = idx;
+          break;
+        }
+      }
+      continue;
+    }
+
+    const spaceIdx = rawTag.search(/[\s/]/u);
+    const tagName = (spaceIdx < 0 ? rawTag : rawTag.slice(0, spaceIdx)).toLowerCase();
+    if (tagName === 'script' || tagName === 'style') {
+      const closeRe = new RegExp(`<\\/${tagName}\\s*>`, 'iu');
+      closeRe.lastIndex = 0;
+      const tail = html.slice(i, limit);
+      const closeMatch = closeRe.exec(tail);
+      i = closeMatch === null ? limit : i + closeMatch.index + closeMatch[0].length;
+      continue;
+    }
+    const rawAttrs = spaceIdx < 0 ? '' : rawTag.slice(spaceIdx);
+    const { attrs, hasTrailingSlash } = parseTagAttributes(rawAttrs);
+    if (!hasTrailingSlash && !HTML_VOID_TAGS.has(tagName)) {
+      stack.push(makeSnapshot(tagName, attrs));
+    }
+  }
+  return stack;
+}
+
+interface IndexedSvgNode {
+  readonly html: string;
+  readonly hiddenReason: string | null;
+}
+
+function indexSvgNodeGroups(svgHtml: string): ReadonlyMap<string, IndexedSvgNode> {
+  const nodes = new Map<string, IndexedSvgNode>();
+  const stack: {
+    readonly tag: string;
+    readonly start: number;
+    readonly dataNode: string | undefined;
+    readonly hiddenReason: string | null;
+  }[] = [];
+  let i = 0;
+  const len = svgHtml.length;
+
+  while (i < len) {
+    const lt = svgHtml.indexOf('<', i);
+    if (lt < 0) break;
+    if (svgHtml.startsWith('<!--', lt)) {
+      const end = svgHtml.indexOf('-->', lt + 4);
+      i = end < 0 ? len : end + 3;
+      continue;
+    }
+    if (svgHtml[lt + 1] === '!' || svgHtml[lt + 1] === '?') {
+      const gt = svgHtml.indexOf('>', lt + 2);
+      i = gt < 0 ? len : gt + 1;
+      continue;
+    }
+    const gt = findTagEnd(svgHtml, lt + 1, len);
+    if (gt < 0) break;
+
+    const rawTag = svgHtml.slice(lt + 1, gt).trim();
+    const tagEnd = gt + 1;
+    i = tagEnd;
+    if (rawTag.length === 0) continue;
+
+    if (rawTag.startsWith('/')) {
+      const closeName = rawTag.slice(1).trim().split(/\s/u)[0]!.toLowerCase();
+      for (let idx = stack.length - 1; idx >= 0; idx -= 1) {
+        if (stack[idx]!.tag === closeName) {
+          const popped = stack[idx]!;
+          stack.length = idx;
+          if (popped.tag === 'g' && popped.dataNode !== undefined && !nodes.has(popped.dataNode)) {
+            nodes.set(popped.dataNode, {
+              html: svgHtml.slice(popped.start, tagEnd),
+              hiddenReason: popped.hiddenReason,
+            });
+          }
+          break;
+        }
+      }
+      continue;
+    }
+
+    const spaceIdx = rawTag.search(/[\s/]/u);
+    const tagName = (spaceIdx < 0 ? rawTag : rawTag.slice(0, spaceIdx)).toLowerCase();
+    const rawAttrs = spaceIdx < 0 ? '' : rawTag.slice(spaceIdx);
+    const { attrs, hasTrailingSlash } = parseTagAttributes(rawAttrs);
+
+    const parentHidden = stack.length > 0 ? stack[stack.length - 1]!.hiddenReason : null;
+    const ownHidden =
+      tagName === 'template'
+        ? 'wrapped inside <template>'
+        : tagName === 'defs'
+          ? 'wrapped inside <defs>'
+          : hasElementDirectHiding(tagName, attrs);
+    const hiddenReason = parentHidden ?? ownHidden;
+    const dataNode = tagName === 'g' ? attrs.get('data-node') : undefined;
+
+    if (hasTrailingSlash) {
+      if (tagName === 'g' && dataNode !== undefined && !nodes.has(dataNode)) {
+        nodes.set(dataNode, { html: svgHtml.slice(lt, tagEnd), hiddenReason });
+      }
+    } else {
+      stack.push({ tag: tagName, start: lt, dataNode, hiddenReason });
+    }
+  }
+  return nodes;
+}
+
+function indexTableRowsByEntity(tbodyHtml: string): {
+  readonly byRowAttr: ReadonlyMap<string, string>;
+  readonly byFirstCell: ReadonlyMap<string, string>;
+} {
+  const byRowAttr = new Map<string, string>();
+  const byFirstCell = new Map<string, string>();
+  for (const match of tbodyHtml.matchAll(/<tr\b([^>]*)>[\s\S]*?<\/tr>/giu)) {
+    const tr = match[0];
+    const trAttrs = match[1] ?? '';
+    const rowAttrMatch = /\bdata-row-entity\s*=\s*"([^"]+)"/iu.exec(trAttrs);
+    if (rowAttrMatch !== null && !byRowAttr.has(rowAttrMatch[1]!)) {
+      byRowAttr.set(rowAttrMatch[1]!, tr);
+    }
+    const firstCell = /<td\b[^>]*>([\s\S]*?)<\/td>/iu.exec(tr)?.[1];
+    if (firstCell !== undefined) {
+      for (const hrefMatch of firstCell.matchAll(/\bhref\s*=\s*"#([^"]+)"/giu)) {
+        const key = hrefMatch[1]!;
+        if (!byFirstCell.has(key)) byFirstCell.set(key, tr);
+      }
+      for (const textMatch of firstCell.matchAll(/>([^<]+)</gu)) {
+        const key = textMatch[1]!.trim();
+        if (key.startsWith('goal:') && !byFirstCell.has(key)) {
+          byFirstCell.set(key, tr);
+        }
+      }
+    }
+  }
+  return { byRowAttr, byFirstCell };
+}
+
+function indexArticlesById(containerHtml: string): ReadonlyMap<string, string> {
+  const map = new Map<string, string>();
+  const stack: { readonly start: number; readonly id: string | undefined }[] = [];
+  const tagRe = /<(\/?)article\b([^>]*)>/giu;
+  for (;;) {
+    const m = tagRe.exec(containerHtml);
+    if (m === null) break;
+    if (m[1] === '/') {
+      const open = stack.pop();
+      if (open !== undefined && open.id !== undefined && !map.has(open.id)) {
+        map.set(open.id, containerHtml.slice(open.start, m.index + m[0].length));
+      }
+    } else {
+      const idMatch = /\bid\s*=\s*"([^"]+)"/iu.exec(m[2] ?? '');
+      stack.push({ start: m.index, id: idMatch?.[1] });
+    }
+  }
+  return map;
+}
+
+function hasVisibleSvgRect(groupHtml: string): boolean {
+  for (const match of groupHtml.matchAll(/<rect\b([^>]*)\/?>/giu)) {
+    const { attrs } = parseTagAttributes(match[1] ?? '');
+    if (hasElementDirectHiding('rect', attrs) !== null) continue;
+    const widthVal = attrs.get('width');
+    const heightVal = attrs.get('height');
+    if (widthVal === undefined || heightVal === undefined) continue;
+    const w = Number.parseFloat(widthVal);
+    const h = Number.parseFloat(heightVal);
+    if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function extractSvgGroupTextContent(groupHtml: string): string {
+  const chunks: string[] = [];
+  for (const match of groupHtml.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/giu)) {
+    const { attrs } = parseTagAttributes(match[1] ?? '');
+    if (hasElementDirectHiding('text', attrs) !== null) continue;
+    const inner = match[2]!.replace(/<[^>]+>/gu, '').trim();
+    if (inner.length > 0) chunks.push(inner);
+  }
+  return chunks.join(' ');
+}
+
 function htmlContainsText(html: string, text: string): boolean {
   return html.includes(escapeHtml(text)) || html.includes(text);
 }
@@ -786,6 +1081,7 @@ function htmlContainsText(html: string, text: string): boolean {
 export function verifyPolarisReaderQuestions(record: SurfaceRecord, html: string): PolarisReaderVerification {
   const checks: PolarisReaderQuestionCheck[] = [];
   const buckets = partitionGoals(record.entities);
+  const selectedSvg = selectSvgDisplayEntities(buckets);
   const declaredSourceIds = new Set(record.sources.map((s) => s.id));
   const sourceLocators = new Map(record.sources.map((s) => [s.id, s.locator]));
 
@@ -839,15 +1135,74 @@ export function verifyPolarisReaderQuestions(record: SurfaceRecord, html: string
 
   // Q2: What does the project promise, and what is each goal's standing?
   const q2Failures: string[] = [];
-  const svgMatch = /<svg\b[^>]*role="img"[^>]*>[\s\S]*?<\/svg>/iu.exec(html);
+  const svgMatch = /<svg\b([^>]*\brole=["']img["'][^>]*)>[\s\S]*?<\/svg>/iu.exec(html);
+  const svgAncestors = svgMatch !== null ? collectOpenAncestorsAt(html, svgMatch.index) : [];
+  const svgChain: readonly HtmlElementSnapshot[] =
+    svgMatch !== null
+      ? [...svgAncestors, makeSnapshot('svg', parseTagAttributes(svgMatch[1] ?? '').attrs)]
+      : [];
+  for (const styleHideReason of findStyleBlockFigureHidingReasons(html, svgChain)) {
+    q2Failures.push(styleHideReason);
+  }
   if (svgMatch === null) {
     q2Failures.push('missing accessible inline <svg role="img"> goal hierarchy figure');
   } else {
-    if (!/<title\b[^>]*>[\s\S]*?<\/title>/iu.test(svgMatch[0])) {
-      q2Failures.push('inline <svg> figure missing accessible <title>');
+    const { attrs: svgAttrs } = parseTagAttributes(svgMatch[1] ?? '');
+    const svgHiddenReason = hasElementDirectHiding('svg', svgAttrs);
+    if (svgHiddenReason !== null) {
+      q2Failures.push(`inline <svg> figure is hidden (${svgHiddenReason})`);
+    }
+    for (const ancestor of svgAncestors) {
+      if (ancestor.tag === 'template') {
+        q2Failures.push('inline <svg> figure is wrapped inside <template>');
+      } else if (ancestor.tag === 'details' && !ancestor.attrs.has('open')) {
+        q2Failures.push('inline <svg> figure is inside a closed <details>');
+      }
+      const ancHidden = hasElementDirectHiding(ancestor.tag, ancestor.attrs);
+      if (ancHidden !== null) {
+        q2Failures.push(`inline <svg> ancestor <${ancestor.tag}> is hidden (${ancHidden})`);
+      }
+    }
+    const titleMatch = /<title\b[^>]*>([\s\S]*?)<\/title>/iu.exec(svgMatch[0]);
+    if (titleMatch === null || titleMatch[1]!.trim().length === 0) {
+      q2Failures.push('inline <svg> figure missing non-empty accessible <title>');
     }
     if (/\bid="goal:/iu.test(svgMatch[0])) {
       q2Failures.push('inline <svg> must never carry id="goal:..." attributes');
+    }
+    const entityById = new Map(record.entities.map((e) => [e.id, e]));
+    const indexedNodes = indexSvgNodeGroups(svgMatch[0]);
+    for (const displayedId of selectedSvg.displayedIds) {
+      const nodeEntry = indexedNodes.get(escapeHtml(displayedId));
+      if (nodeEntry === undefined) {
+        q2Failures.push(`inline <svg> figure is missing <g data-node="${displayedId}">`);
+        continue;
+      }
+      if (nodeEntry.hiddenReason !== null) {
+        q2Failures.push(`inline <svg> node <g data-node="${displayedId}"> is hidden (${nodeEntry.hiddenReason})`);
+        continue;
+      }
+      if (!hasVisibleSvgRect(nodeEntry.html)) {
+        q2Failures.push(`inline <svg> node <g data-node="${displayedId}"> is missing visible <rect> geometry`);
+      }
+      const textContent = extractSvgGroupTextContent(nodeEntry.html);
+      if (textContent.length === 0) {
+        q2Failures.push(`inline <svg> node <g data-node="${displayedId}"> is missing non-empty <text> label`);
+      } else {
+        const entity = entityById.get(displayedId);
+        if (entity !== undefined) {
+          const cleanTitle = entity.title.replace(/\s+/gu, ' ').trim();
+          const expectedPrefix = cleanTitle.length <= 27 ? cleanTitle : cleanTitle.slice(0, 27).trimEnd();
+          if (expectedPrefix.length > 0 && !htmlContainsText(textContent, expectedPrefix)) {
+            q2Failures.push(
+              `inline <svg> node <g data-node="${displayedId}"> <text> does not contain goal title prefix "${expectedPrefix}"`,
+            );
+          }
+        }
+      }
+    }
+    if (selectedSvg.omittedCount > 0 && !svgMatch[0].includes(`${selectedSvg.omittedCount} omitted`)) {
+      q2Failures.push('inline <svg> figure truncated nodes without disclosing omitted count in <desc>');
     }
   }
   if (record.entities.length > 0) {
@@ -857,14 +1212,10 @@ export function verifyPolarisReaderQuestions(record: SurfaceRecord, html: string
     } else {
       const tbodyMatch = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/iu.exec(tableHtml);
       const tbodyHtml = tbodyMatch?.[1] ?? '';
-      const rows = [...tbodyHtml.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/giu)].map((m) => m[0]);
+      const indexedRows = indexTableRowsByEntity(tbodyHtml);
       for (const entity of record.entities) {
         const escapedId = escapeHtml(entity.id);
-        const row = rows.find((tr) => {
-          if (tr.includes(`data-row-entity="${escapedId}"`)) return true;
-          const firstCell = /<td\b[^>]*>([\s\S]*?)<\/td>/iu.exec(tr)?.[1] ?? '';
-          return firstCell.includes(`#${escapedId}"`) || firstCell.includes(`>${escapedId}<`);
-        });
+        const row = indexedRows.byRowAttr.get(escapedId) ?? indexedRows.byFirstCell.get(escapedId);
         if (row === undefined) {
           q2Failures.push(`goal hierarchy table <tbody> is missing row for entity ${entity.id}`);
           continue;
@@ -884,29 +1235,38 @@ export function verifyPolarisReaderQuestions(record: SurfaceRecord, html: string
   if (activeGoalsSlice === null) {
     q2Failures.push('missing active-goals section (data-polaris-section="active-goals")');
   } else {
+    const activeArticles = indexArticlesById(activeGoalsSlice);
     for (const goal of buckets.activeGoals) {
-      const article = extractArticleById(activeGoalsSlice, goal.id);
-      if (article === null) {
+      const article = activeArticles.get(escapeHtml(goal.id));
+      if (article === undefined) {
         q2Failures.push(`active goal ${goal.id} missing <article id="${goal.id}"> inside active-goals section`);
         continue;
       }
       if (!htmlContainsText(article, goal.title)) {
         q2Failures.push(`active goal title for ${goal.id} missing inside its <article>`);
       }
+      const statement = factString(goal, 'statement') ?? goal.title;
+      if (!htmlContainsText(article, statement)) {
+        q2Failures.push(`active goal statement for ${goal.id} missing inside its <article>`);
+      }
       const standing = goalStandingOf(goal);
       if (!article.includes(`standing: ${escapeHtml(standing)}`)) {
         q2Failures.push(`standing "${standing}" for active goal ${goal.id} missing inside its <article>`);
       }
     }
-    if (buckets.activeGoals.length === 0 && !activeGoalsSlice.toLowerCase().includes('no active')) {
-      q2Failures.push('0 active goals recorded, but active-goals section does not explicitly state that no active goals were recorded');
+    if (
+      buckets.activeGoals.length === 0 &&
+      !activeGoalsSlice.toLowerCase().includes('no active') &&
+      !activeGoalsSlice.includes('class="label unknown"')
+    ) {
+      q2Failures.push('0 active goals recorded, but active-goals section does not explicitly state absence or unknown');
     }
   }
   checks.push({
     id: 'Q2',
     question: "What does the project promise, and what is each goal's standing?",
     passed: q2Failures.length === 0,
-    detail: `Checked ${buckets.activeGoals.length} active goal(s), standings, inline SVG figure, and text-equivalent table rows`,
+    detail: `Checked ${buckets.activeGoals.length} active goal(s), statements, standings, inline SVG nodes, and text-equivalent table rows`,
     failures: q2Failures,
   });
 
@@ -941,7 +1301,7 @@ export function verifyPolarisReaderQuestions(record: SurfaceRecord, html: string
     if (limitsSlice !== null && !limitsSlice.includes('class="label unknown"')) {
       q3Failures.push('no limits declared, but limits section lacks explicit unknown label disclosure');
     }
-    const hasLimitUnknown = record.unknowns.some((u) => /\b(?:refuse|limit|out of scope|non-?goal)\b/iu.test(`${u.question} ${u.reason}`));
+    const hasLimitUnknown = record.unknowns.some((u) => /\b(?:refuse|limits?|out of scope|non-?goals?)\b/iu.test(`${u.question} ${u.reason}`));
     if (!hasLimitUnknown) {
       q3Failures.push('no limits declared, but record.unknowns does not disclose unstated limits');
     }
@@ -954,7 +1314,7 @@ export function verifyPolarisReaderQuestions(record: SurfaceRecord, html: string
     failures: q3Failures,
   });
 
-  // Q4: Where does every statement come from?
+  // Q4: Where does every statement come from? (strictly scoped inside each entity's own <article>)
   const q4Failures: string[] = [];
   const sourcesSlice = extractSectionSlice(html, 'sources');
   if (sourcesSlice === null) {
@@ -966,10 +1326,16 @@ export function verifyPolarisReaderQuestions(record: SurfaceRecord, html: string
       }
     }
   }
+  const allArticles = indexArticlesById(html);
   for (const entity of record.entities) {
     const refs = entity.sources ?? [];
     if (entity.label !== 'unknown' && refs.length === 0) {
       q4Failures.push(`entity ${entity.id} has no source references`);
+      continue;
+    }
+    const article = allArticles.get(escapeHtml(entity.id));
+    if (article === undefined) {
+      q4Failures.push(`entity ${entity.id} missing <article id="${entity.id}"> for source traceability`);
       continue;
     }
     for (const ref of refs) {
@@ -978,8 +1344,8 @@ export function verifyPolarisReaderQuestions(record: SurfaceRecord, html: string
         q4Failures.push(`entity ${entity.id} references undeclared source ${baseId}`);
       } else {
         const display = formatSourceRefDisplay(ref, sourceLocators);
-        if (!htmlContainsText(html, display) && !htmlContainsText(html, ref)) {
-          q4Failures.push(`source reference ${ref} for ${entity.id} is not rendered on the page`);
+        if (!htmlContainsText(article, display) && !htmlContainsText(article, ref)) {
+          q4Failures.push(`source reference ${ref} for ${entity.id} is not rendered inside its <article>`);
         }
       }
     }
@@ -988,7 +1354,7 @@ export function verifyPolarisReaderQuestions(record: SurfaceRecord, html: string
     id: 'Q4',
     question: 'Where does every statement come from?',
     passed: q4Failures.length === 0,
-    detail: `Checked source traceability for ${record.entities.length} entity(ies) across ${record.sources.length} declared source(s)`,
+    detail: `Checked article-scoped source traceability for ${record.entities.length} entity(ies) across ${record.sources.length} declared source(s)`,
     failures: q4Failures,
   });
 
@@ -1042,44 +1408,39 @@ export function verifyPolarisReaderQuestions(record: SurfaceRecord, html: string
 
 /** Read `capture.json`, `polaris.json`, and optional sibling surface files, and write `<out>/polaris/index.html`. */
 export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPageError {
-  const resolvedOut = path.resolve(outDir);
-  const outIntent = resolvePathIntent(resolvedOut);
-  const outReal = outIntent.resolved ? outIntent.realPath : resolvedOut;
+  const loadedCapture = loadValidatedSiteCapture(outDir, undefined, { requireWritable: true });
+  if (!loadedCapture.ok) return { ok: false, exitCode: loadedCapture.exitCode, error: loadedCapture.error };
+  const { outReal } = loadedCapture;
+  const rawCapture = loadedCapture.capture;
+  const capture = screenCaptureMetadata(rawCapture).capture;
 
-  const captureRaw = readJsonFile(path.join(outReal, 'data', 'capture.json'));
-  if (!captureRaw.ok) return captureRaw;
-  const captureValidated = validateCaptureRecord(captureRaw.data);
-  if (!captureValidated.ok) return { ok: false, error: `capture.json invalid: ${captureValidated.errors.join('; ')}` };
-  const capture: CaptureRecord = captureValidated.value;
-
-  const polarisRaw = readJsonFile(path.join(outReal, 'data', 'polaris.json'));
-  if (!polarisRaw.ok) return polarisRaw;
-  const polarisValidated = validateSurfaceRecord(polarisRaw.data, 'polaris');
-  if (!polarisValidated.ok) return { ok: false, error: `polaris.json invalid: ${polarisValidated.errors.join('; ')}` };
-  const polaris: SurfaceRecord = polarisValidated.value;
-
-  if (polaris.revision !== capture.revision) {
-    return {
-      ok: false,
-      error: `polaris.json revision ${JSON.stringify(polaris.revision)} does not match capture.json revision ${JSON.stringify(capture.revision)}`,
-    };
+  const loadedPolaris = readTypedSurfaceRecord(outReal, 'polaris', rawCapture);
+  if (loadedPolaris.status !== 'ok') {
+    return { ok: false, exitCode: 2, error: loadedPolaris.reason };
   }
+  const polaris: SurfaceRecord = screenSurfaceRecord(loadedPolaris.record).record;
 
-  const orrery = readOptionalSurface(outReal, 'orrery', capture.revision);
-  const trajectory = readOptionalSurface(outReal, 'trajectory', capture.revision);
+  const orreryState = readSiblingSurface(outReal, 'orrery', rawCapture);
+  const trajectoryState = readSiblingSurface(outReal, 'trajectory', rawCapture);
 
   const goalIds = new Set(polaris.entities.map((e) => e.id));
   const goalTitles = new Map(polaris.entities.map((e) => [e.id, e.title]));
   const sourceLocators = new Map(polaris.sources.map((s) => [s.id, s.locator]));
 
+  const partOfLinks: SurfaceLink[] = [];
   const parentLinksByGoal = new Map<string, SurfaceLink[]>();
+  const childLinksByGoal = new Map<string, SurfaceLink[]>();
   const primaryParentByGoal = new Map<string, string>();
   for (const link of polaris.links) {
     if (link.relation !== 'part-of') continue;
     if (!goalIds.has(link.from) || !goalIds.has(link.to)) continue;
+    partOfLinks.push(link);
     const list = parentLinksByGoal.get(link.from) ?? [];
     list.push(link);
     parentLinksByGoal.set(link.from, list);
+    const children = childLinksByGoal.get(link.to) ?? [];
+    children.push(link);
+    childLinksByGoal.set(link.to, children);
     if (!primaryParentByGoal.has(link.from)) {
       primaryParentByGoal.set(link.from, link.to);
     }
@@ -1088,13 +1449,13 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
   const partTitles = new Map<string, string>();
   const realizesByGoal = new Map<string, SurfaceLink[]>();
   let incomingRealizes = 0;
-  if (orrery !== null) {
+  if (orreryState.record !== null) {
     const partIds = new Set<string>();
-    for (const part of orrery.entities) {
+    for (const part of orreryState.record.entities) {
       partIds.add(part.id);
       partTitles.set(part.id, part.title);
     }
-    for (const link of orrery.links) {
+    for (const link of orreryState.record.links) {
       if (link.relation !== 'realizes') continue;
       if (!partIds.has(link.from) || !goalIds.has(link.to)) continue;
       const list = realizesByGoal.get(link.to) ?? [];
@@ -1107,16 +1468,16 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
   const workMeta = new Map<string, { readonly title: string; readonly state: string }>();
   const servesByGoal = new Map<string, SurfaceLink[]>();
   let incomingServes = 0;
-  if (trajectory !== null) {
+  if (trajectoryState.record !== null) {
     const workIds = new Set<string>();
-    for (const work of trajectory.entities) {
+    for (const work of trajectoryState.record.entities) {
       workIds.add(work.id);
       workMeta.set(work.id, {
         title: work.title,
         state: factString(work, 'state') ?? 'unknown',
       });
     }
-    for (const link of trajectory.links) {
+    for (const link of trajectoryState.record.links) {
       if (link.relation !== 'serves') continue;
       if (!workIds.has(link.from) || !goalIds.has(link.to)) continue;
       const list = servesByGoal.get(link.to) ?? [];
@@ -1126,6 +1487,7 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
     }
   }
 
+  const polarisObserved = hasReadSource(polaris);
   const buckets = partitionGoals(polaris.entities);
   const headlineLabel = normalizeLabel(polaris.headline.label);
   const primaryPurpose = buckets.purposes[0];
@@ -1148,23 +1510,27 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
       ? `<p class="muted">${escapeHtml(polaris.headline.reason)}</p>`
       : '';
 
-  const orreryObserved = hasReadSource(orrery);
-  const trajectoryObserved = hasReadSource(trajectory);
+  const orreryUnavailableReason = formatSiblingUnavailableReason('Orrery', orreryState);
+  const trajectoryUnavailableReason = formatSiblingUnavailableReason('Trajectory', trajectoryState, {
+    requireOpenWork: true,
+  });
 
   const renderArticle = (entity: SurfaceEntity): string =>
     renderGoalArticle({
       entity,
       sourceLocators,
       parentLinks: parentLinksByGoal.get(entity.id) ?? [],
+      childLinks: childLinksByGoal.get(entity.id) ?? [],
       goalTitles,
       realizesLinks: realizesByGoal.get(entity.id) ?? [],
       servesLinks: servesByGoal.get(entity.id) ?? [],
       partTitles,
       workMeta,
-      hasOrrery: orrery !== null,
-      orreryObserved,
-      hasTrajectory: trajectory !== null,
-      trajectoryObserved,
+      orreryObserved: orreryState.observed,
+      orreryUnavailableReason,
+      trajectoryObserved: trajectoryState.observed,
+      trajectoryOpenWorkObserved: trajectoryState.openWorkObserved,
+      trajectoryUnavailableReason,
     });
 
   const supplementLinked = hasExplanationSupplement(outReal);
@@ -1174,27 +1540,18 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
     </aside>`
     : '';
 
-  const disagreementsHtml =
-    polaris.disagreements.length > 0
-      ? `<ul>${polaris.disagreements
-          .map((item) => {
-            const refs = item.sources
-              .map((ref) => `<code>${escapeHtml(formatSourceRefDisplay(ref, sourceLocators))}</code>`)
-              .join(', ');
-            return `<li>${escapeHtml(item.text)} <span class="muted">(Sources: ${refs})</span></li>`;
-          })
-          .join('\n        ')}</ul>`
-      : '<p class="muted">No disagreements were recorded between the inspected sources.</p>';
+  const { svgHtml, omittedCount } = renderHierarchySvg(
+    capture.project.name,
+    buckets,
+    partOfLinks,
+    polarisObserved,
+  );
+  const figureCaption = omittedCount > 0
+    ? `Hierarchy from project purpose to active promises, with limits and retired goals visually separated in their own band (${omittedCount} additional goal(s) omitted from the diagram; all goals appear in the table below).`
+    : 'Hierarchy from project purpose to active promises, with limits and retired goals visually separated in their own band.';
 
-  const unknownsHtml =
-    polaris.unknowns.length > 0
-      ? `<ul>${polaris.unknowns
-          .map(
-            (item) =>
-              `<li><span class="label unknown">unknown</span> <strong>${escapeHtml(item.question)}</strong> — ${escapeHtml(item.reason)}</li>`,
-          )
-          .join('\n        ')}</ul>`
-      : '<p class="muted">No unknowns recorded.</p>';
+  const activeHeadingCount = polarisObserved ? String(buckets.activeGoals.length) : '<span class="label unknown">unknown</span>';
+  const limitsHeadingCount = polarisObserved ? String(buckets.limits.length) : '<span class="label unknown">unknown</span>';
 
   const bodyHtml = `    <section class="headline-panel" data-polaris-section="headline" aria-labelledby="polaris-heading">
       <h1 id="polaris-heading">${escapeHtml(capture.project.name)} — Polaris (Desired State)</h1>
@@ -1218,10 +1575,8 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
     <section data-polaris-section="hierarchy" aria-labelledby="hierarchy-heading">
       <h2 id="hierarchy-heading">How the goals fit together</h2>
       <figure>
-        <div class="polaris-figure-wrap">
-          ${renderHierarchySvg(capture.project.name, buckets, primaryParentByGoal)}
-        </div>
-        <figcaption>Hierarchy from project purpose to active promises, with limits and retired goals visually separated in their own band.</figcaption>
+        ${renderFigureWrap(svgHtml, 'Polaris goal hierarchy diagram')}
+        <figcaption>${escapeHtml(figureCaption)}</figcaption>
       </figure>
       <h3>Goal hierarchy (text equivalent)</h3>
       ${renderHierarchyTable({
@@ -1229,8 +1584,8 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
         parentByGoal: primaryParentByGoal,
         realizesByGoal,
         servesByGoal,
-        orreryObserved,
-        trajectoryObserved,
+        orreryObserved: orreryState.observed,
+        trajectoryOpenWorkObserved: trajectoryState.openWorkObserved,
       })}
     </section>
 
@@ -1244,16 +1599,18 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
     }
 
     <section data-polaris-section="active-goals" aria-labelledby="active-goals-heading">
-      <h2 id="active-goals-heading">Active goals (${buckets.activeGoals.length})</h2>
+      <h2 id="active-goals-heading">Active goals (${activeHeadingCount})</h2>
       ${
         buckets.activeGoals.length > 0
           ? buckets.activeGoals.map(renderArticle).join('\n      ')
-          : '<p class="muted">No active outcome or capability goals were recorded from the inspected sources.</p>'
+          : polarisObserved
+            ? '<p class="muted">No active outcome or capability goals were recorded from the inspected sources.</p>'
+            : '<p class="muted"><span class="label unknown">unknown</span> — No Polaris sources were read, so active goals could not be observed.</p>'
       }
     </section>
 
     <section class="polaris-limits-section" data-polaris-section="limits" aria-labelledby="limits-heading">
-      <h2 id="limits-heading">Limits — what this project will not do (${buckets.limits.length})</h2>
+      <h2 id="limits-heading">Limits — what this project will not do (${limitsHeadingCount})</h2>
       <p class="muted">Limits are listed apart from active promises and are never counted as unrealized goal gaps.</p>
       ${
         buckets.limits.length > 0
@@ -1264,7 +1621,7 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
 
     ${
       buckets.retiredGoals.length > 0
-        ? `<section class="polaris-retired-section" data-polaris-section="retired-goals" aria-labelledby="retired-heading">
+        ? `<section class="apart-section" data-polaris-section="retired-goals" aria-labelledby="retired-heading">
       <h2 id="retired-heading">Retired goals (${buckets.retiredGoals.length})</h2>
       <p class="muted">Retired goals are kept apart from active promises and do not count toward active goal gaps.</p>
       ${buckets.retiredGoals.map(renderArticle).join('\n      ')}
@@ -1274,7 +1631,7 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
 
     ${
       buckets.otherGoals.length > 0
-        ? `<section class="polaris-retired-section" data-polaris-section="other-goals" aria-labelledby="other-goals-heading">
+        ? `<section class="apart-section" data-polaris-section="other-goals" aria-labelledby="other-goals-heading">
       <h2 id="other-goals-heading">Other unclassified goals (${buckets.otherGoals.length})</h2>
       <p class="muted">Entities without a recognized active promise kind are kept apart from active goals.</p>
       ${buckets.otherGoals.map(renderArticle).join('\n      ')}
@@ -1284,17 +1641,17 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
 
     <section data-polaris-section="disagreements" aria-labelledby="disagreements-heading">
       <h2 id="disagreements-heading">Disagreements between sources</h2>
-      ${disagreementsHtml}
+      ${renderDisagreementsSection(polaris, 'No disagreements were recorded between the inspected sources.')}
     </section>
 
     <section data-polaris-section="unknowns" aria-labelledby="unknowns-heading">
       <h2 id="unknowns-heading">What this page does not know</h2>
-      ${unknownsHtml}
+      ${renderUnknownsSection(polaris, 'No unknowns recorded.')}
     </section>
 
     <section data-polaris-section="sources" aria-labelledby="sources-heading">
       <h2 id="sources-heading">Source coverage</h2>
-      ${renderSourcesSection(polaris)}
+      ${renderSourcesSection(polaris, 'data-polaris-table="sources"')}
     </section>`;
 
   const html = renderPageShell({
@@ -1308,7 +1665,7 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
 
   const readerQuestions = verifyPolarisReaderQuestions(polaris, html);
   const pagePath = path.join(outReal, 'polaris', 'index.html');
-  writeFileAtomic(pagePath, html);
+  writeSiteFileAtomic(outReal, 'polaris/index.html', html);
 
   return {
     ok: true,

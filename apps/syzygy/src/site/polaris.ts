@@ -1,17 +1,16 @@
 // `syzygy site polaris record`: deterministic Polaris goal extractor with stable ID
-// preservation across heading rewrites, disagreement detection, and honest Unknowns.
-import * as fs from 'node:fs';
+// preservation across heading rewrites, disagreement detection, SEC-5 screening, and honest Unknowns.
 import * as path from 'node:path';
 import { isRecord } from '@syzygy/support';
-import { resolvePathIntent } from '../path-intent.js';
 import {
   SITE_CONTRACT_VERSION,
+  asNonEmptyString,
   encodeContractSegment,
+  loadValidatedSiteCapture,
+  readBoundedJsonFile,
   unwrapFact,
-  validateCaptureRecord,
   validateSurfaceRecord,
-  writeJsonAtomic,
-  type CaptureRecord,
+  writeSiteJsonAtomic,
   type EpistemicLabel,
   type SurfaceEntity,
   type SurfaceLink,
@@ -24,6 +23,12 @@ import {
   listTrackedFiles,
   readProjectFile,
 } from './project-read.js';
+import {
+  containsSecret,
+  screenPublishedId,
+  screenPublishedText,
+  screenSurfaceRecord,
+} from './screen.js';
 
 type GoalKind = 'purpose' | 'outcome' | 'capability' | 'limit';
 type GoalStanding = 'adopted' | 'proposed' | 'retired' | 'unstated';
@@ -54,26 +59,27 @@ interface StaticLayoutSpec {
   readonly authorityRank: number;
   readonly defaultStanding: GoalStanding;
   readonly secondary?: boolean;
+  readonly purposeDoc?: boolean;
 }
 
 const STATIC_DOCTRINE_LAYOUTS: readonly StaticLayoutSpec[] = [
-  { id: 'doctrine-vision', path: '.syzygy/governance/doctrine/vision.md', tier: 'doctrine', authorityRank: 10, defaultStanding: 'adopted' },
-  { id: 'doctrine-v1', path: '.syzygy/governance/doctrine/v1.md', tier: 'doctrine', authorityRank: 11, defaultStanding: 'adopted' },
-  { id: 'doctrine-security', path: '.syzygy/governance/doctrine/security.md', tier: 'doctrine', authorityRank: 12, defaultStanding: 'adopted' },
-  { id: 'doctrine-secrets', path: '.syzygy/governance/doctrine/secrets.md', tier: 'doctrine', authorityRank: 13, defaultStanding: 'adopted' },
-  { id: 'vision', path: 'VISION.md', tier: 'doctrine', authorityRank: 14, defaultStanding: 'unstated' },
-  { id: 'docs-vision', path: 'docs/vision.md', tier: 'doctrine', authorityRank: 15, defaultStanding: 'unstated' },
-  { id: 'charter', path: 'CHARTER.md', tier: 'doctrine', authorityRank: 16, defaultStanding: 'unstated' },
-  { id: 'manifesto', path: 'MANIFESTO.md', tier: 'doctrine', authorityRank: 17, defaultStanding: 'unstated' },
-  { id: 'docs-manifesto', path: 'docs/MANIFESTO.md', tier: 'doctrine', authorityRank: 18, defaultStanding: 'unstated' },
-  { id: 'north-star', path: 'NORTH-STAR.md', tier: 'doctrine', authorityRank: 19, defaultStanding: 'unstated' },
-  { id: 'intent-overview', path: '.syzygy/intent/OVERVIEW.md', tier: 'doctrine', authorityRank: 20, defaultStanding: 'unstated', secondary: true },
+  { id: 'doctrine-vision', path: '.syzygy/governance/doctrine/vision.md', tier: 'doctrine', authorityRank: 10, defaultStanding: 'adopted', purposeDoc: true },
+  { id: 'doctrine-v1', path: '.syzygy/governance/doctrine/v1.md', tier: 'doctrine', authorityRank: 11, defaultStanding: 'adopted', purposeDoc: false },
+  { id: 'doctrine-security', path: '.syzygy/governance/doctrine/security.md', tier: 'doctrine', authorityRank: 12, defaultStanding: 'adopted', purposeDoc: false },
+  { id: 'doctrine-secrets', path: '.syzygy/governance/doctrine/secrets.md', tier: 'doctrine', authorityRank: 13, defaultStanding: 'adopted', purposeDoc: false },
+  { id: 'vision', path: 'VISION.md', tier: 'doctrine', authorityRank: 14, defaultStanding: 'unstated', purposeDoc: true },
+  { id: 'docs-vision', path: 'docs/vision.md', tier: 'doctrine', authorityRank: 15, defaultStanding: 'unstated', purposeDoc: true },
+  { id: 'charter', path: 'CHARTER.md', tier: 'doctrine', authorityRank: 16, defaultStanding: 'unstated', purposeDoc: true },
+  { id: 'manifesto', path: 'MANIFESTO.md', tier: 'doctrine', authorityRank: 17, defaultStanding: 'unstated', purposeDoc: true },
+  { id: 'docs-manifesto', path: 'docs/MANIFESTO.md', tier: 'doctrine', authorityRank: 18, defaultStanding: 'unstated', purposeDoc: true },
+  { id: 'north-star', path: 'NORTH-STAR.md', tier: 'doctrine', authorityRank: 19, defaultStanding: 'unstated', purposeDoc: true },
+  { id: 'intent-overview', path: '.syzygy/intent/OVERVIEW.md', tier: 'doctrine', authorityRank: 20, defaultStanding: 'unstated', secondary: true, purposeDoc: false },
 ];
 
 const STATIC_ROADMAP_README_LAYOUTS: readonly StaticLayoutSpec[] = [
-  { id: 'roadmap', path: 'ROADMAP.md', tier: 'roadmap', authorityRank: 50, defaultStanding: 'unstated' },
-  { id: 'docs-roadmap', path: 'docs/ROADMAP.md', tier: 'roadmap', authorityRank: 51, defaultStanding: 'unstated' },
-  { id: 'readme', path: 'README.md', tier: 'readme', authorityRank: 52, defaultStanding: 'unstated' },
+  { id: 'roadmap', path: 'ROADMAP.md', tier: 'roadmap', authorityRank: 50, defaultStanding: 'unstated', purposeDoc: false },
+  { id: 'docs-roadmap', path: 'docs/ROADMAP.md', tier: 'roadmap', authorityRank: 51, defaultStanding: 'unstated', purposeDoc: false },
+  { id: 'readme', path: 'README.md', tier: 'readme', authorityRank: 52, defaultStanding: 'unstated', purposeDoc: true },
 ];
 
 const STATIC_MANIFEST_LAYOUTS: readonly StaticLayoutSpec[] = [
@@ -98,22 +104,196 @@ const GENERIC_DOC_TITLES = new Set([
   'security and blast radius',
 ]);
 
-const PROBLEM_HEADING_RE = /\b(?:problem|why\s+this|motivation|pain\s+points?|the\s+human\s+problem|failures?\s+.+\s+exists?\s+to)\b|^why\b/iu;
-const PURPOSE_HEADING_RE = /^(?:purpose|thesis|mission|vision|overview|summary|about|what\s+.+\s+is)$/iu;
-const LIMIT_HEADING_RE = /\b(?:non-?goals?|out[- ]of[- ]scope|limits?|prohibitions?|refusals?|won'?t\s+do|will\s+not|what\s+.+\s+is\s+not|explicit\s+exclusions?|anti-?goals?|hard\s+constraints?|boundaries)\b/iu;
+const MAX_HEADING_MATCH_LEN = 512;
+
+function capHeadingForMatching(raw: string): string {
+  return raw.length > MAX_HEADING_MATCH_LEN ? raw.slice(0, MAX_HEADING_MATCH_LEN) : raw;
+}
+
+const PROBLEM_HEADING_SIMPLE_RE = /\b(?:problem|why\s+this|motivation|pain\s+points?|the\s+human\s+problem)\b|^why\b/iu;
+const PURPOSE_HEADING_SIMPLE_RE = /^(?:purpose|thesis|mission|vision|overview|summary|about)$/iu;
+const LIMIT_HEADING_SIMPLE_RE = /\b(?:non-?goals?|out[- ]of[- ]scope|limits?|prohibitions?|refusals?|won'?t\s+do|will\s+not|explicit\s+exclusions?|anti-?goals?|hard\s+constraints?|boundaries)\b/iu;
 const LIMIT_TEXT_RE = /^(?:no\s+|never\s+|not\s+|do\s+not\s+|refuses?\s+|must\s+not\s+|will\s+not\s+|cannot\s+|forbid|prohibit)/iu;
 const LIMIT_BODY_CUE_RE = /\b(?:non-?goal|out\s+of\s+scope|prohibited|forbidden|never\s+(?:writes?|executes?|runs?|calls?|sends?|exposes?)|stays?\s+out|refuses?\s+to|will\s+not\s+(?:support|do|build|run|allow|host|store|send)|is\s+not\s+a\b)\b/iu;
-const CONTAINER_GOAL_HEADING_RE = /\b(?:goals?|outcomes?|promises?|objectives?|principles?|capabilities?|pillars?|requirements?|non-?negotiable\s+rules?|rules?|what\s+.+\s+(?:does|promises|delivers|guarantees)|features?|core\s+capabilities?|design\s+goals?)\b/iu;
-const MILESTONE_HEADING_RE = /^(?:phase\s*\d+|milestone\s*[\dA-Za-z.-]*|sprint\s*\d+|q[1-4](?:\s*20\d{2})?|20\d{2}\s*[-–/]?\s*q[1-4]|release\s+v?\d|v\d+(?:\.\d+)*\b|week\s*\d+|iteration\s*\d+|stage\s*\d+|timeline|schedule|delivery\s+(?:plan|stages?|schedule|roadmap)|upcoming\s+milestones?|completed\s+milestones?|short[- ]term|medium[- ]term|long[- ]term|next\s+quarter|deferred(?:,\s+with\s+rationale)?)\b|\b(?:milestone\s*\d+|phase\s*\d+|sprint\s*\d+|q[1-4]\s*20\d{2}|20\d{2}\s*q[1-4])\b/iu;
-const BOILERPLATE_HEADING_RE = /^(?:installation|install|usage|getting\s+started|quick\s*start|setup|configuration|config|development|developing|testing|tests|contributing|contribute|license|licence|changelog|changes|api|cli|commands?|reference|references|acknowledgements?|acknowledgments?|authors?|faq|table\s+of\s+contents|toc|maturity\s+tier|reading\s+guide|performance|platform\s+and\s+audience|support|troubleshooting|prerequisites|requirements?\s+to\s+run|building|build|deployment|deploy|what\s+changes\s+for\s+the\s+owner|success(?:\s+[—–-]\s+.*)?|eventual\s+mandate.*|the\s+north\s+star.*)$/iu;
+const CONTAINER_GOAL_HEADING_SIMPLE_RE = /\b(?:goals?|outcomes?|promises?|objectives?|principles?|capabilities?|pillars?|requirements?|non-?negotiable\s+rules?|rules?|features?|core\s+capabilities?|design\s+goals?)\b/iu;
+const MILESTONE_HEADING_RE = /^(?:phase\s*\d+|milestone\s*[\dA-Za-z.-]*|sprint\s*\d+|q[1-4](?:\s*20\d{2})?|20\d{2}\s*(?:[-–/]\s*)?q[1-4]|release\s+v?\d|v\d+(?:\.\d+)*\b|week\s*\d+|iteration\s*\d+|stage\s*\d+|timeline|schedule|delivery\s+(?:plan|stages?|schedule|roadmap)|upcoming\s+milestones?|completed\s+milestones?|short[- ]term|medium[- ]term|long[- ]term|next\s+quarter|deferred(?:,\s+with\s+rationale)?)\b|\b(?:milestone\s*\d+|phase\s*\d+|sprint\s*\d+|q[1-4]\s*20\d{2}|20\d{2}\s*q[1-4])\b/iu;
+const BOILERPLATE_HEADING_EXACT_RE = /^(?:installation|install|usage|getting\s+started|quick\s*start|setup|configuration|config|development|developing|testing|tests|contributing|contribute|license|licence|changelog|changes|api|cli|commands?|reference|references|acknowledgements?|acknowledgments?|authors?|faq|table\s+of\s+contents|toc|maturity\s+tier|reading\s+guide|performance|platform\s+and\s+audience|support|troubleshooting|prerequisites|requirements?\s+to\s+run|building|build|deployment|deploy|what\s+changes\s+for\s+the\s+owner|success)$/iu;
+const BOILERPLATE_HEADING_PREFIX_RE = /^(?:success\s+[—–-]\s+|eventual\s+mandate|the\s+north\s+star)/iu;
 
-const DECLARED_CLAUSE_HEADING_RE = /^([A-Z]{2,8}-\d+[A-Za-z0-9.-]*)\s*(?:[—–:-]\s*)?(.+)$/u;
-const DECLARED_CLAUSE_BOLD_RE = /^\*\*([A-Z]{2,8}-\d+[A-Za-z0-9.-]*)\s*(?:[—–:-]\s*)?(.+?)\*\*(?:\s*[—–:-]?\s*(.*))?$/u;
-const BOLD_PREFIX_RE = /^\*\*(.+?)\*\*(?:\s*[—–:.-]?\s*(.*))?$/u;
+const README_POSITIVE_GOAL_HEADING_RE =
+  /\b(?:purpose|mission|vision|goals?|objectives?|outcomes?|capabilit(?:y|ies)|pillars?|features?(?!\s+(?:flags?|requests?)\b)|what\s+it\s+(?:does|solves)|what\s+this\s+project|why|problem|non-?goals?|limits?|boundar(?:y|ies)|constraints?|principles?|guarantees?|invariants?|promises?|non-?negotiable\s+rules?|scope|delivers?|provides?|roadmap|milestones?|planned|targets?|design\s+goals?)\b/iu;
 
-const RETIRED_CUE_RE = /\b(?:retired|deprecated|withdrawn|superseded|obsolete|archived|removed\s+from\s+scope)\b/iu;
-const PROPOSED_CUE_RE = /\b(?:proposed|draft|candidate|planned|tentative|rfc\s+candidate|north\s+star,\s+not\s+present\s+doctrine)\b/iu;
-const ADOPTED_CUE_RE = /\b(?:adopted|accepted|in\s+force|binding|normative|non-?negotiable|constitutional)\b/iu;
+const README_OPERATIONAL_CHILD_RE =
+  /^(?:sponsors?|funding|docker|containers?|citation|citing|known\s+issues?|start\s+here|check\s+a\s+change|project\s+source\s+map|source\s+map|license|licence|security|code\s+of\s+conduct|credits?|screenshots?|examples?|star\s+history|community|architecture|how\s+it\s+works|running|tech\s+stack|environment\s+variables?|service\s+ports?|project\s+structure|directory\s+layout|status|warnings?|(?:the\s+)?core\s+loop|system\s+requirements?|build\s+requirements?|runtime\s+requirements?|feature\s+flags?|feature\s+requests?|browser\s+support|platform\s+support|core\s+team|benchmarks?)$/iu;
+
+const README_OPERATIONAL_PHRASE_RE =
+  /\b(?:system\s+requirements?|build\s+requirements?|runtime\s+requirements?|minimum\s+requirements?|feature\s+flags?|feature\s+requests?|browser\s+support|platform\s+support|core\s+team|benchmarks?)\b/iu;
+
+const STANDING_RETIRED_WORDS = ['retired', 'deprecated', 'withdrawn', 'superseded', 'obsolete', 'archived'] as const;
+const STANDING_PROPOSED_WORDS = ['proposed', 'draft', 'candidate', 'planned', 'tentative'] as const;
+const STANDING_ADOPTED_WORDS = ['adopted', 'accepted', 'in force', 'normative'] as const;
+
+const NEGATIVE_STANDING_PREFIX_RE = /(?:^|[\s([—–:,;/-])(?:non[\s-]+|not[\s-]+(?:yet[\s-]+)?|un-?)$/iu;
+const RETIRED_BODY_WORD_RE = /\b(?:retired|deprecated|withdrawn|superseded|obsolete|archived|removed\s+from\s+scope)\b/giu;
+const PROPOSED_BODY_CUE_RE = /\b(?:proposed|draft|candidate|planned|tentative|rfc\s+candidate|north\s+star,\s+not\s+present\s+doctrine)\b/giu;
+const ADOPTED_BODY_CUE_RE = /\b(?:adopted|accepted|in\s+force|binding|normative|non-?negotiable|constitutional)\b/giu;
+
+const NON_SPLITTING_ABBREVS = ['e.g.', 'i.e.', 'etc.', 'vs.'] as const;
+const MAX_PRIOR_TOKEN_POSTING = 64;
+const MAX_PRIOR_FUZZY_COMPARISONS = 20_000;
+
+function isProblemHeading(heading: string): boolean {
+  const capped = capHeadingForMatching(heading);
+  if (PROBLEM_HEADING_SIMPLE_RE.test(capped)) return true;
+  const failMatch = /\bfailures?\s+/iu.exec(capped);
+  if (failMatch === null) return false;
+  const afterFail = capped.slice(failMatch.index + failMatch[0].length);
+  const existsMatch = /\s+exists?\s+to\b/iu.exec(afterFail);
+  return existsMatch !== null && existsMatch.index > 0;
+}
+
+function isPurposeHeading(heading: string): boolean {
+  const trimmed = capHeadingForMatching(heading).trim();
+  if (PURPOSE_HEADING_SIMPLE_RE.test(trimmed)) return true;
+  const whatMatch = /^what\s+/iu.exec(trimmed);
+  if (whatMatch === null) return false;
+  const afterWhat = trimmed.slice(whatMatch[0].length);
+  const isMatch = /\s+is$/iu.exec(afterWhat);
+  return isMatch !== null && isMatch.index > 0;
+}
+
+function isLimitHeading(heading: string): boolean {
+  const capped = capHeadingForMatching(heading);
+  if (LIMIT_HEADING_SIMPLE_RE.test(capped)) return true;
+  const whatMatch = /\bwhat\s+/iu.exec(capped);
+  if (whatMatch === null) return false;
+  const afterWhat = capped.slice(whatMatch.index + whatMatch[0].length);
+  const isNotMatch = /\s+is\s+not\b/iu.exec(afterWhat);
+  return isNotMatch !== null && isNotMatch.index > 0;
+}
+
+function isContainerGoalHeading(heading: string): boolean {
+  const capped = capHeadingForMatching(heading);
+  if (CONTAINER_GOAL_HEADING_SIMPLE_RE.test(capped)) return true;
+  const whatMatch = /\bwhat\s+/iu.exec(capped);
+  if (whatMatch === null) return false;
+  const afterWhat = capped.slice(whatMatch.index + whatMatch[0].length);
+  const verbMatch = /\s+(?:does|promises|delivers|guarantees)\b/iu.exec(afterWhat);
+  return verbMatch !== null && verbMatch.index > 0;
+}
+
+function isMilestoneHeading(heading: string): boolean {
+  return MILESTONE_HEADING_RE.test(capHeadingForMatching(heading));
+}
+
+function isBoilerplateHeading(heading: string): boolean {
+  const trimmed = capHeadingForMatching(heading).trim();
+  return BOILERPLATE_HEADING_EXACT_RE.test(trimmed) || BOILERPLATE_HEADING_PREFIX_RE.test(trimmed);
+}
+
+function normalizeReadmeHeadingForCheck(heading: string): string {
+  return capHeadingForMatching(heading)
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim();
+}
+
+function isOperationalReadmeChildHeading(heading: string): boolean {
+  const normalized = normalizeReadmeHeadingForCheck(heading);
+  return (
+    normalized.length > 0 &&
+    (isBoilerplateHeading(normalized) ||
+      README_OPERATIONAL_CHILD_RE.test(normalized) ||
+      README_OPERATIONAL_PHRASE_RE.test(normalized))
+  );
+}
+
+function isPositiveReadmeGoalHeading(heading: string): boolean {
+  const capped = capHeadingForMatching(heading);
+  if (parseDeclaredClauseHeading(capped) !== null) return true;
+  if (isOperationalReadmeChildHeading(capped)) return false;
+  if (isPurposeHeading(capped) || isLimitHeading(capped) || README_POSITIVE_GOAL_HEADING_RE.test(capped)) {
+    return true;
+  }
+  const whatMatch = /\bwhat\s+/iu.exec(capped);
+  if (whatMatch !== null) {
+    const afterWhat = capped.slice(whatMatch.index + whatMatch[0].length);
+    const verbMatch = /\s+(?:does|promises|delivers|guarantees)\b/iu.exec(afterWhat);
+    if (verbMatch !== null && verbMatch.index > 0) return true;
+  }
+  return false;
+}
+
+/** Strictly linear O(N) declared-clause heading parser (e.g. `VIS-1 — ...`, `SEC-5 — ...`, `CAP1-REQ-001 — ...`). */
+function parseDeclaredClauseHeading(raw: string): { readonly code: string; readonly phrase: string } | null {
+  const len = raw.length;
+  let i = 0;
+  let alphaPrefixLen = 0;
+  while (i < len && alphaPrefixLen < 8) {
+    const c = raw.charCodeAt(i);
+    if (c >= 0x41 && c <= 0x5a) {
+      i += 1;
+      alphaPrefixLen += 1;
+    } else {
+      break;
+    }
+  }
+  if (alphaPrefixLen < 2 || i >= len) return null;
+  let prefixDigits = 0;
+  while (i < len && prefixDigits < 4) {
+    const c = raw.charCodeAt(i);
+    if (c >= 0x30 && c <= 0x39) {
+      i += 1;
+      prefixDigits += 1;
+    } else {
+      break;
+    }
+  }
+  if (i >= len || raw.charCodeAt(i) !== 0x2d) return null;
+  i += 1; // consume '-'
+  if (i >= len) return null;
+  const firstAfterHyphen = raw.charCodeAt(i);
+  const firstIsDigit = firstAfterHyphen >= 0x30 && firstAfterHyphen <= 0x39;
+  const firstIsUpper = firstAfterHyphen >= 0x41 && firstAfterHyphen <= 0x5a;
+  if (!firstIsDigit && !firstIsUpper) return null;
+  let hasDigitAfterHyphen = firstIsDigit;
+  i += 1;
+  while (i < len) {
+    const c = raw.charCodeAt(i);
+    if (c >= 0x30 && c <= 0x39) {
+      hasDigitAfterHyphen = true;
+      i += 1;
+    } else if (isAsciiAlnum(c) || c === 0x2e) {
+      i += 1;
+    } else if (c === 0x2d && i + 1 < len && isAsciiAlnum(raw.charCodeAt(i + 1))) {
+      i += 1;
+    } else {
+      break;
+    }
+  }
+  if (!hasDigitAfterHyphen) return null;
+  const code = raw.slice(0, i);
+  let p = i;
+  while (p < len && (raw.charCodeAt(p) === 0x20 || raw.charCodeAt(p) === 0x09)) p += 1;
+  if (p < len) {
+    const sep = raw[p]!;
+    if (sep === '—' || sep === '–' || sep === ':' || sep === '-') {
+      p += 1;
+      while (p < len && (raw.charCodeAt(p) === 0x20 || raw.charCodeAt(p) === 0x09)) p += 1;
+    }
+  }
+  if (p >= len) return null;
+  const phrase = raw.slice(p);
+  return phrase.length > 0 ? { code, phrase } : null;
+}
+
+const WITHHELD_GOAL_TITLE = 'Withheld goal (SEC-5)';
+const WITHHELD_TITLE_REASON = 'Title withheld by SEC-5 secret screening.';
+const WITHHELD_STATEMENT_TEXT = 'Statement withheld under SEC-5 secret screening.';
+
+interface Sec5Tracker {
+  withheldCount: number;
+}
 
 const STOP_WORDS = new Set([
   'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'do', 'does', 'for', 'from', 'has', 'have',
@@ -122,7 +302,7 @@ const STOP_WORDS = new Set([
   'should', 'may', 'only', 'every', 'each', 'project', 'system', 'goal', 'goals',
 ]);
 
-const TOPIC_NEGATION_PREFIX_RE = /^(?:no|not|never|forbid|forbids|prohibit|prohibits|drop|remove|retire|deprecate|legacy|avoid|refuse|refuses|disallow)-/u;
+const TOPIC_NEGATION_PREFIXES_RE = /^(?:(?:no|not|never|forbid|forbids|prohibit|prohibits|drop|remove|retire|deprecate|legacy|avoid|refuse|refuses|disallow)-)+/u;
 
 interface ParsedBullet {
   readonly text: string;
@@ -178,6 +358,9 @@ export interface GoalCandidate {
   readonly topicKey: string;
   readonly ordinalInFile: number;
   readonly ordinalInFileAndKind: number;
+  readonly titleWithheld?: boolean;
+  readonly reason?: string;
+  readonly statementWithheld?: boolean;
 }
 
 /**
@@ -206,29 +389,334 @@ function slugifyAscii(raw: string): string {
 }
 
 function makeTopicKey(raw: string): string {
-  let slug = formatGoalId(raw).slice('goal:'.length);
+  let slug = formatGoalId(capHeadingForMatching(raw)).slice('goal:'.length);
   // Strip trailing standing annotations like `-retired`, `-proposed`, `-adopted`.
   slug = slug.replace(/-(?:retired|deprecated|proposed|adopted|draft|out-of-scope)$/u, '');
-  let prev = '';
-  while (prev !== slug) {
-    prev = slug;
-    slug = slug.replace(TOPIC_NEGATION_PREFIX_RE, '');
-  }
+  slug = slug.replace(TOPIC_NEGATION_PREFIXES_RE, '');
   return slug;
 }
 
+function boundHeadingForDisplay(heading: string): string {
+  return heading.length > MAX_HEADING_MATCH_LEN ? trimSentence(heading, 200) : heading;
+}
+
+function isHtmlTagStartChar(code: number): boolean {
+  return (
+    (code >= 0x41 && code <= 0x5a) || // A-Z
+    (code >= 0x61 && code <= 0x7a) || // a-z
+    code === 0x2f || // /
+    code === 0x21 // !
+  );
+}
+
+/** Strictly linear O(N) HTML-tag stripper preserving prose comparisons like `a < b && c > d`. */
+function stripHtmlTagsLinear(input: string): string {
+  if (!input.includes('<')) return input;
+  const parts: string[] = [];
+  let i = 0;
+  const len = input.length;
+  while (i < len) {
+    const lt = input.indexOf('<', i);
+    if (lt < 0) {
+      parts.push(input.slice(i));
+      break;
+    }
+    if (lt > i) parts.push(input.slice(i, lt));
+    if (lt + 1 >= len || !isHtmlTagStartChar(input.charCodeAt(lt + 1))) {
+      parts.push('<');
+      i = lt + 1;
+      continue;
+    }
+    const gt = input.indexOf('>', lt + 1);
+    if (gt < 0) {
+      parts.push(input.slice(lt));
+      break;
+    }
+    i = gt + 1;
+  }
+  return parts.join('');
+}
+
+/** Strictly linear O(N) Markdown link/image stripper (`[text](url)` and `![alt](url)`). */
+function stripMarkdownLinksPassLinear(input: string): string {
+  if (!input.includes('[')) return input;
+  const parts: string[] = [];
+  let i = 0;
+  const len = input.length;
+  while (i < len) {
+    const open = input.indexOf('[', i);
+    if (open < 0) {
+      parts.push(input.slice(i));
+      break;
+    }
+    const isImage = open > i && input.charCodeAt(open - 1) === 0x21; // '!'
+    const tokenStart = isImage ? open - 1 : open;
+    const rb = input.indexOf(']', open + 1);
+    if (rb < 0) {
+      parts.push(input.slice(i));
+      break;
+    }
+    if (rb + 1 >= len || input.charCodeAt(rb + 1) !== 0x28) { // '('
+      parts.push(input.slice(i, rb + 1));
+      i = rb + 1;
+      continue;
+    }
+    const rp = input.indexOf(')', rb + 2);
+    if (rp < 0) {
+      parts.push(input.slice(i));
+      break;
+    }
+    if (!isImage && rb === open + 1) {
+      parts.push(input.slice(i, rb + 1));
+      i = rb + 1;
+      continue;
+    }
+    if (tokenStart > i) parts.push(input.slice(i, tokenStart));
+    parts.push(input.slice(open + 1, rb));
+    i = rp + 1;
+  }
+  return parts.join('');
+}
+
+function isAsciiAlnum(code: number): boolean {
+  return (
+    (code >= 0x30 && code <= 0x39) ||
+    (code >= 0x41 && code <= 0x5a) ||
+    (code >= 0x61 && code <= 0x7a)
+  );
+}
+
+/** Strictly linear O(N) paired-delimiter stripper (for `` ` ``, `**`, `__`, `*`, `_`). */
+function stripPairedDelimiterLinear(input: string, delim: string, wordBoundary = false): string {
+  if (!input.includes(delim)) return input;
+  const parts: string[] = [];
+  const dlen = delim.length;
+  const len = input.length;
+  let i = 0;
+  while (i < len) {
+    const open = input.indexOf(delim, i);
+    if (open < 0) {
+      parts.push(input.slice(i));
+      break;
+    }
+    if (wordBoundary && open > 0 && isAsciiAlnum(input.charCodeAt(open - 1))) {
+      parts.push(input.slice(i, open + dlen));
+      i = open + dlen;
+      continue;
+    }
+    const close = input.indexOf(delim, open + dlen);
+    if (close < 0) {
+      parts.push(input.slice(i));
+      break;
+    }
+    if (close === open + dlen) {
+      parts.push(input.slice(i, close + dlen));
+      i = close + dlen;
+      continue;
+    }
+    if (wordBoundary && close + dlen < len && isAsciiAlnum(input.charCodeAt(close + dlen))) {
+      parts.push(input.slice(i, close));
+      i = close;
+      continue;
+    }
+    if (open > i) parts.push(input.slice(i, open));
+    parts.push(input.slice(open + dlen, close));
+    i = close + dlen;
+  }
+  return parts.join('');
+}
+
 function stripMarkdownInline(input: string): string {
-  return input
-    .replace(/!\[([^\]]*)\]\([^)]*\)/gu, '$1')
-    .replace(/\[([^\]]+)\]\([^)]*\)/gu, '$1')
-    .replace(/`([^`]+)`/gu, '$1')
-    .replace(/\*\*([^*]+)\*\*/gu, '$1')
-    .replace(/__([^_]+)__/gu, '$1')
-    .replace(/\*([^*]+)\*/gu, '$1')
-    .replace(/(?<![A-Za-z0-9])_([^_]+)_(?![A-Za-z0-9])/gu, '$1')
-    .replace(/<[^>]+>/gu, '')
-    .replace(/\s+/gu, ' ')
-    .trim();
+  let out = stripMarkdownLinksPassLinear(input);
+  // Second pass handles nested badge links like `[![alt](img)](url)` in strictly O(N).
+  if (out.includes('[')) out = stripMarkdownLinksPassLinear(out);
+  out = stripPairedDelimiterLinear(out, '`');
+  out = stripPairedDelimiterLinear(out, '**');
+  out = stripPairedDelimiterLinear(out, '__');
+  out = stripPairedDelimiterLinear(out, '*');
+  out = stripPairedDelimiterLinear(out, '_', true);
+  return stripHtmlTagsLinear(out).replace(/\s+/gu, ' ').trim();
+}
+
+/** Strictly linear O(N) leading `**...**` extractor (zero backtracking on trailing spaces). */
+function parseBoldPrefixLinear(trimmed: string): { readonly bold: string; readonly rest: string } | null {
+  if (!trimmed.startsWith('**')) return null;
+  const close = trimmed.indexOf('**', 2);
+  if (close <= 2) return null;
+  const bold = trimmed.slice(2, close);
+  let restStart = close + 2;
+  while (restStart < trimmed.length && /\s/u.test(trimmed[restStart]!)) restStart += 1;
+  if (restStart < trimmed.length && '—–:.-'.includes(trimmed[restStart]!)) {
+    restStart += 1;
+    while (restStart < trimmed.length && /\s/u.test(trimmed[restStart]!)) restStart += 1;
+  }
+  return { bold, rest: trimmed.slice(restStart) };
+}
+
+function parseBoldDeclaredClause(trimmed: string): {
+  readonly code: string;
+  readonly rawPhrase: string;
+  readonly rawRest: string;
+} | null {
+  const bp = parseBoldPrefixLinear(trimmed);
+  if (bp === null) return null;
+  const clause = parseDeclaredClauseHeading(bp.bold.trim());
+  if (clause === null) return null;
+  return { code: clause.code, rawPhrase: clause.phrase, rawRest: bp.rest };
+}
+
+function screenGoalFields(params: {
+  readonly rawTitle: string;
+  readonly cleanTitle: string;
+  readonly rawBody: string;
+  readonly maxStatementLen: number;
+  readonly rawQuoteSource?: string;
+  readonly rawIdSource: string;
+  readonly proposedId: string;
+  readonly declaredId?: string;
+  readonly sec5: Sec5Tracker;
+}): {
+  readonly proposedId: string;
+  readonly declaredId?: string;
+  readonly title: string;
+  readonly titleWithheld: boolean;
+  readonly statement: string;
+  readonly quote?: string;
+  readonly statementWithheld: boolean;
+} {
+  const { sec5 } = params;
+  const titleCheck = screenPublishedText(params.rawTitle, WITHHELD_GOAL_TITLE);
+  let title = params.cleanTitle;
+  let titleWithheld = titleCheck.withheld;
+  if (!titleWithheld && params.cleanTitle !== params.rawTitle && containsSecret(params.cleanTitle)) {
+    titleWithheld = true;
+  }
+  if (titleWithheld) {
+    sec5.withheldCount += 1;
+    title = WITHHELD_GOAL_TITLE;
+  }
+
+  let statementWithheld = containsSecret(params.rawBody);
+  let statement = statementWithheld ? WITHHELD_STATEMENT_TEXT : trimSentence(params.rawBody, params.maxStatementLen);
+  if (!statementWithheld && statement !== params.rawBody && containsSecret(statement)) {
+    statementWithheld = true;
+    statement = WITHHELD_STATEMENT_TEXT;
+  }
+  if (statementWithheld) {
+    sec5.withheldCount += 1;
+  }
+
+  let quote: string | undefined;
+  const quoteSrc = params.rawQuoteSource;
+  if (quoteSrc !== undefined && !statementWithheld) {
+    if (containsSecret(quoteSrc)) {
+      sec5.withheldCount += 1;
+      quote = undefined;
+    } else {
+      const candidateQuote = firstDecisiveQuote(quoteSrc);
+      if (candidateQuote !== undefined && containsSecret(candidateQuote)) {
+        sec5.withheldCount += 1;
+        quote = undefined;
+      } else {
+        quote = candidateQuote;
+      }
+    }
+  }
+
+  const rawIdCheck = screenPublishedId(params.rawIdSource, 'goal:');
+  const propIdCheck = rawIdCheck.withheld
+    ? rawIdCheck
+    : screenPublishedId(params.proposedId, 'goal:');
+  const idWithheld = rawIdCheck.withheld || propIdCheck.withheld;
+  if (idWithheld && !titleWithheld) {
+    sec5.withheldCount += 1;
+  }
+  const finalProposedId = idWithheld ? propIdCheck.id : params.proposedId;
+  const declaredId =
+    idWithheld || (params.declaredId !== undefined && containsSecret(params.declaredId))
+      ? undefined
+      : params.declaredId;
+
+  return {
+    proposedId: finalProposedId,
+    ...(declaredId !== undefined ? { declaredId } : {}),
+    title,
+    titleWithheld,
+    statement,
+    ...(quote !== undefined ? { quote } : {}),
+    statementWithheld,
+  };
+}
+
+function buildScreenedGoalCandidate(params: {
+  readonly rawTitle: string;
+  readonly cleanTitle: string;
+  readonly rawBody: string;
+  readonly statementOverride?: string;
+  readonly maxStatementLen: number;
+  readonly rawQuoteSource?: string;
+  readonly rawIdSource: string;
+  readonly proposedId: string;
+  readonly forceProposedId?: string;
+  readonly declaredId?: string;
+  readonly kind: GoalKind;
+  readonly standing: GoalStanding;
+  readonly standingExplicit: boolean;
+  readonly baseLabel: EpistemicLabel;
+  readonly problem?: string;
+  readonly sources: string[];
+  readonly primarySourceId: string;
+  readonly primarySourceLocator: string;
+  readonly primaryLine: number;
+  readonly sectionAnchor: string;
+  readonly authorityRank: number;
+  readonly candidateKey: string;
+  readonly topicKeyOverride?: string;
+  readonly ordinalInFile: number;
+  readonly ordinalInFileAndKind: number;
+  readonly sec5: Sec5Tracker;
+}): GoalCandidate | null {
+  const screened = screenGoalFields({
+    rawTitle: params.rawTitle,
+    cleanTitle: params.cleanTitle,
+    rawBody: params.rawBody,
+    maxStatementLen: params.maxStatementLen,
+    rawQuoteSource: params.rawQuoteSource,
+    rawIdSource: params.rawIdSource,
+    proposedId: params.proposedId,
+    declaredId: params.declaredId,
+    sec5: params.sec5,
+  });
+  const statement =
+    screened.statementWithheld || params.statementOverride === undefined
+      ? screened.statement
+      : params.statementOverride;
+  if (!hasMeaningfulText(screened.title) || !hasMeaningfulText(statement)) return null;
+  return {
+    proposedId: params.forceProposedId ?? screened.proposedId,
+    declaredId: params.forceProposedId !== undefined ? params.declaredId : screened.declaredId,
+    title: screened.title,
+    kind: params.kind,
+    standing: params.standing,
+    standingExplicit: params.standingExplicit,
+    label: screened.titleWithheld ? 'unknown' : params.baseLabel,
+    ...(screened.titleWithheld ? { reason: WITHHELD_TITLE_REASON } : {}),
+    statement,
+    quote: screened.quote,
+    ...(params.problem !== undefined ? { problem: params.problem } : {}),
+    sources: params.sources,
+    primarySourceId: params.primarySourceId,
+    primarySourceLocator: params.primarySourceLocator,
+    primaryLine: params.primaryLine,
+    sectionAnchor: params.sectionAnchor,
+    authorityRank: params.authorityRank,
+    candidateKey: params.candidateKey,
+    topicKey: params.topicKeyOverride ?? makeTopicKey(screened.declaredId ?? screened.title),
+    ordinalInFile: params.ordinalInFile,
+    ordinalInFileAndKind: params.ordinalInFileAndKind,
+    titleWithheld: screened.titleWithheld,
+    statementWithheld: screened.statementWithheld,
+  };
 }
 
 function trimSentence(text: string, maxLen: number): string {
@@ -246,12 +734,53 @@ function trimSentence(text: string, maxLen: number): string {
   return `${(lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
 }
 
+function isNonSplittingAbbrevAt(clean: string, dotIndex: number): boolean {
+  const end = dotIndex + 1;
+  for (const abbr of NON_SPLITTING_ABBREVS) {
+    const start = end - abbr.length;
+    if (start < 0) continue;
+    if (clean.slice(start, end).toLowerCase() !== abbr) continue;
+    if (start === 0 || !isAsciiAlnum(clean.charCodeAt(start - 1))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Strictly linear O(N) sentence splitter splitting ONLY on `[.!?]` followed by whitespace or end-of-string (preserving Latin abbreviations like e.g./i.e./etc./vs.). */
 function splitSentences(text: string): string[] {
   const clean = text.replace(/\s+/gu, ' ').trim();
   if (clean.length === 0) return [];
-  const matches = clean.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/gu);
-  if (matches === null) return [clean];
-  return matches.map((m) => m.trim()).filter((m) => m.length > 0);
+  const out: string[] = [];
+  let start = 0;
+  const len = clean.length;
+  for (let i = 0; i < len; i += 1) {
+    const ch = clean.charCodeAt(i);
+    if (ch === 0x2e || ch === 0x21 || ch === 0x3f) { // . ! ?
+      let j = i;
+      while (j + 1 < len) {
+        const next = clean.charCodeAt(j + 1);
+        if (next === 0x2e || next === 0x21 || next === 0x3f) j += 1;
+        else break;
+      }
+      if (j + 1 === len || clean.charCodeAt(j + 1) === 0x20) {
+        if (ch === 0x2e && j === i && j + 1 < len && isNonSplittingAbbrevAt(clean, i)) {
+          continue;
+        }
+        const sentence = clean.slice(start, j + 1).trim();
+        if (sentence.length > 0) out.push(sentence);
+        start = j + 2;
+        i = j + 1;
+      } else {
+        i = j;
+      }
+    }
+  }
+  if (start < len) {
+    const tail = clean.slice(start).trim();
+    if (tail.length > 0) out.push(tail);
+  }
+  return out;
 }
 
 function firstDecisiveQuote(text: string): string | undefined {
@@ -263,26 +792,154 @@ function firstDecisiveQuote(text: string): string | undefined {
   return trimSentence(first, 200);
 }
 
-function normalizeStandingText(raw: string): GoalStanding | null {
-  if (RETIRED_CUE_RE.test(raw)) return 'retired';
-  if (PROPOSED_CUE_RE.test(raw)) return 'proposed';
-  if (ADOPTED_CUE_RE.test(raw)) return 'adopted';
+function isWordAscii(code: number): boolean {
+  return isAsciiAlnum(code) || code === 0x5f;
+}
+
+function isNegatedStandingAt(lower: string, index: number): boolean {
+  if (index <= 0) return false;
+  const window = lower.slice(Math.max(0, index - 24), index);
+  return NEGATIVE_STANDING_PREFIX_RE.test(window);
+}
+
+function startsWithStandaloneWord(text: string, offset: number, word: string): boolean {
+  if (!text.startsWith(word, offset)) return false;
+  const end = offset + word.length;
+  return end === text.length || !isWordAscii(text.charCodeAt(end));
+}
+
+function matchStrictHeadingCueLinear(
+  raw: string,
+  words: readonly string[],
+  extraPhrase: RegExp | null,
+  rejectNegated: boolean,
+): boolean {
+  const lower = capHeadingForMatching(raw).replace(/\s+/gu, ' ').trim().toLowerCase();
+  const len = lower.length;
+  if (len === 0) return false;
+
+  // 1. Exact whole-heading match (e.g. `## Retired`).
+  for (const word of words) {
+    if (lower === word) return true;
+  }
+
+  // 2. Leading standing prefix (`Retired: ...`, `Draft — ...`, `Deprecated - ...`).
+  for (const word of words) {
+    if (!lower.startsWith(word)) continue;
+    let p = word.length;
+    while (p < len && lower.charCodeAt(p) === 0x20) p += 1;
+    if (p < len && (lower[p] === ':' || lower[p] === '—' || lower[p] === '–' || lower[p] === '-')) {
+      p += 1;
+      if (p < len && lower.charCodeAt(p) === 0x20) return true;
+    }
+  }
+
+  // 3. Trailing standing suffix after explicit separator (`:`, `—`, `–`, or whitespace + `-`).
+  // Never treats hyphenated words like `non-archived` or `non-retired` as a `-` separator.
+  for (const word of words) {
+    if (!lower.endsWith(word) || len === word.length) continue;
+    const wordStart = len - word.length;
+    if (rejectNegated && isNegatedStandingAt(lower, wordStart)) continue;
+    let p = wordStart - 1;
+    while (p >= 0 && lower.charCodeAt(p) === 0x20) p -= 1;
+    if (p < 0) continue;
+    const sep = lower[p]!;
+    if (sep === ':' || sep === '—' || sep === '–') return true;
+    if (sep === '-' && p > 0 && lower.charCodeAt(p - 1) === 0x20) return true;
+  }
+
+  // 4. Single-pass strictly linear O(N) bracket tag scan: `(<word>...)` or `[<word>...]`.
+  if (lower.includes(')') || lower.includes(']')) {
+    let openChar: '(' | '[' | null = null;
+    let openIdx = -1;
+    for (let i = 0; i < len; i += 1) {
+      const ch = lower[i]!;
+      if (ch === '(' || ch === '[') {
+        openChar = ch;
+        openIdx = i;
+        continue;
+      }
+      if ((ch === ')' && openChar === '(') || (ch === ']' && openChar === '[')) {
+        let innerStart = openIdx + 1;
+        while (innerStart < i && lower.charCodeAt(innerStart) === 0x20) innerStart += 1;
+        for (const word of words) {
+          if (startsWithStandaloneWord(lower, innerStart, word)) return true;
+        }
+        openChar = null;
+        openIdx = -1;
+      }
+    }
+  }
+
+  // 5. Explicit `status: <word>` / `standing: <word>` label anywhere in the capped heading.
+  const labelRe = /\b(?:status|standing)\s*:\s*/gu;
+  for (;;) {
+    const m = labelRe.exec(lower);
+    if (m === null) break;
+    const valStart = m.index + m[0].length;
+    for (const word of words) {
+      if (startsWithStandaloneWord(lower, valStart, word)) return true;
+    }
+  }
+
+  // 6. Optional explicit multi-word phrase (e.g. `removed from scope`, `rfc candidate`).
+  if (extraPhrase !== null) {
+    const flags = extraPhrase.flags.includes('g') ? extraPhrase.flags : `${extraPhrase.flags}g`;
+    const scanRe = new RegExp(extraPhrase.source, flags);
+    for (;;) {
+      const m = scanRe.exec(lower);
+      if (m === null) break;
+      if (!rejectNegated || !isNegatedStandingAt(lower, m.index)) return true;
+    }
+  }
+
+  return false;
+}
+
+function normalizeStandingText(raw: string, strictHeadingOnly = false): GoalStanding | null {
+  const capped = capHeadingForMatching(raw);
+  if (strictHeadingOnly) {
+    if (matchStrictHeadingCueLinear(capped, STANDING_RETIRED_WORDS, /\bremoved\s+from\s+scope\b/u, true)) {
+      return 'retired';
+    }
+    if (matchStrictHeadingCueLinear(capped, STANDING_PROPOSED_WORDS, /\brfc\s+candidate\b/u, false)) {
+      return 'proposed';
+    }
+    if (matchStrictHeadingCueLinear(capped, STANDING_ADOPTED_WORDS, null, false)) {
+      return 'adopted';
+    }
+    return null;
+  }
+
+  const lower = capped.replace(/\s+/gu, ' ').trim().toLowerCase();
+  const hasUnnegatedMatch = (re: RegExp): boolean => {
+    re.lastIndex = 0;
+    for (;;) {
+      const m = re.exec(lower);
+      if (m === null) return false;
+      if (!isNegatedStandingAt(lower, m.index)) return true;
+    }
+  };
+  if (hasUnnegatedMatch(RETIRED_BODY_WORD_RE)) return 'retired';
+  if (hasUnnegatedMatch(PROPOSED_BODY_CUE_RE)) return 'proposed';
+  if (hasUnnegatedMatch(ADOPTED_BODY_CUE_RE)) return 'adopted';
   return null;
 }
 
 function inferStanding(
   defaultStanding: GoalStanding,
   frontmatter: Readonly<Record<string, string>>,
+  strictHeadingOnly: boolean,
   ...snippets: (string | undefined)[]
 ): { readonly standing: GoalStanding; readonly explicit: boolean } {
   for (const snippet of snippets) {
     if (!snippet) continue;
-    const hit = normalizeStandingText(snippet);
+    const hit = normalizeStandingText(snippet, strictHeadingOnly);
     if (hit !== null) return { standing: hit, explicit: true };
   }
   const fmStatus = frontmatter['standing'] ?? frontmatter['status'];
   if (fmStatus) {
-    const hit = normalizeStandingText(fmStatus);
+    const hit = normalizeStandingText(fmStatus, false);
     if (hit !== null) return { standing: hit, explicit: true };
   }
   return { standing: defaultStanding, explicit: defaultStanding === 'adopted' };
@@ -293,6 +950,40 @@ function formatLineRef(sourceId: string, startLine: number, endLine?: number): s
     return `${sourceId}#L${startLine}-L${endLine}`;
   }
   return `${sourceId}#L${startLine}`;
+}
+
+/** Strictly linear O(N) CommonMark ATX heading parser (zero backtracking on padded spaces). */
+function parseAtxHeadingLinear(trimmed: string): { readonly level: number; readonly rawText: string } | null {
+  let level = 0;
+  while (level < trimmed.length && level < 7 && trimmed.charCodeAt(level) === 0x23) {
+    level += 1;
+  }
+  if (level === 0 || level > 6 || level >= trimmed.length) return null;
+  const sep = trimmed.charCodeAt(level);
+  if (sep !== 0x20 && sep !== 0x09) return null;
+  let start = level + 1;
+  while (start < trimmed.length && (trimmed.charCodeAt(start) === 0x20 || trimmed.charCodeAt(start) === 0x09)) {
+    start += 1;
+  }
+  let end = trimmed.length;
+  while (end > start && (trimmed.charCodeAt(end - 1) === 0x20 || trimmed.charCodeAt(end - 1) === 0x09)) {
+    end -= 1;
+  }
+  let hashEnd = end;
+  while (hashEnd > start && trimmed.charCodeAt(hashEnd - 1) === 0x23) {
+    hashEnd -= 1;
+  }
+  if (
+    hashEnd < end &&
+    (hashEnd === start || trimmed.charCodeAt(hashEnd - 1) === 0x20 || trimmed.charCodeAt(hashEnd - 1) === 0x09)
+  ) {
+    end = hashEnd;
+    while (end > start && (trimmed.charCodeAt(end - 1) === 0x20 || trimmed.charCodeAt(end - 1) === 0x09)) {
+      end -= 1;
+    }
+  }
+  const rawText = trimmed.slice(start, end);
+  return rawText.length > 0 ? { level, rawText } : null;
 }
 
 function parseMarkdown(content: string): ParsedMarkdown {
@@ -400,13 +1091,13 @@ function parseMarkdown(content: string): ParsedMarkdown {
       continue;
     }
 
-    // Markdown ATX heading
-    const headingMatch = /^(#{1,6})\s+(.+?)\s*#*$/u.exec(trimmed);
+    // Markdown ATX heading (linear O(N) scan)
+    const headingMatch = parseAtxHeadingLinear(trimmed);
     if (headingMatch !== null) {
       flushParagraph();
       flushBullet();
-      const level = headingMatch[1]!.length;
-      const headingText = stripMarkdownInline(headingMatch[2]!);
+      const level = headingMatch.level;
+      const headingText = stripMarkdownInline(headingMatch.rawText);
       if (headingText.length === 0) {
         continue;
       }
@@ -418,7 +1109,7 @@ function parseMarkdown(content: string): ParsedMarkdown {
       if (currentSection !== null) {
         currentSection.endLine = lineNo - 1;
       }
-      const anchor = slugifyAscii(headingText);
+      const anchor = slugifyAscii(capHeadingForMatching(headingText));
       if (level === 2) {
         currentH2 = { heading: headingText, anchor };
       }
@@ -500,7 +1191,7 @@ function pickBestProseParagraph(paragraphs: readonly ParsedParagraph[]): ParsedP
     const clean = stripMarkdownInline(para.text);
     if (clean.length < 15 || !hasMeaningfulText(clean)) continue;
     if (isStatusBanner(clean)) continue;
-    if (DECLARED_CLAUSE_BOLD_RE.test(para.text.trim())) continue;
+    if (parseBoldDeclaredClause(para.text.trim()) !== null) continue;
     return para;
   }
   for (const para of paragraphs) {
@@ -514,35 +1205,38 @@ function pickBestProseParagraph(paragraphs: readonly ParsedParagraph[]): ParsedP
 
 function parseBulletParts(rawText: string): {
   readonly declaredId?: string;
+  readonly rawTitleSource: string;
   readonly title: string;
   readonly body: string;
 } {
   const trimmed = rawText.trim();
-  const clauseMatch = DECLARED_CLAUSE_BOLD_RE.exec(trimmed);
-  if (clauseMatch !== null) {
-    const code = clauseMatch[1]!.trim();
-    const phrase = stripMarkdownInline(clauseMatch[2]!).replace(/[.:\s]+$/u, '');
-    const rest = stripMarkdownInline(clauseMatch[3] ?? '');
+  const clause = parseBoldDeclaredClause(trimmed);
+  if (clause !== null) {
+    const phrase = stripMarkdownInline(clause.rawPhrase).replace(/[.:\s]+$/u, '');
+    const rest = stripMarkdownInline(clause.rawRest);
     if (!hasMeaningfulText(phrase) && !hasMeaningfulText(rest)) {
-      return { title: '', body: '' };
+      return { rawTitleSource: trimmed, title: '', body: '' };
     }
     return {
-      declaredId: code,
-      title: hasMeaningfulText(phrase) ? `${code} — ${phrase}` : code,
+      declaredId: clause.code,
+      rawTitleSource: `${clause.code} — ${clause.rawPhrase}`,
+      title: hasMeaningfulText(phrase) ? `${clause.code} — ${phrase}` : clause.code,
       body: hasMeaningfulText(rest) ? rest : phrase,
     };
   }
-  const boldMatch = BOLD_PREFIX_RE.exec(trimmed);
-  if (boldMatch !== null) {
-    const phrase = stripMarkdownInline(boldMatch[1]!).replace(/[.:\s]+$/u, '');
-    const rest = stripMarkdownInline(boldMatch[2] ?? '');
+  const bold = parseBoldPrefixLinear(trimmed);
+  if (bold !== null) {
+    const phrase = stripMarkdownInline(bold.bold).replace(/[.:\s]+$/u, '');
+    const rest = stripMarkdownInline(bold.rest);
     if (!hasMeaningfulText(phrase)) {
-      if (!hasMeaningfulText(rest)) return { title: '', body: '' };
+      if (!hasMeaningfulText(rest)) return { rawTitleSource: trimmed, title: '', body: '' };
       const firstRest = splitSentences(rest)[0] ?? rest;
       const fallbackTitle = firstRest.length <= 72 ? firstRest.replace(/\.$/u, '') : trimSentence(firstRest, 64);
-      return { title: fallbackTitle, body: rest };
+      // Pass full untruncated bullet text into SEC-5 screening whenever fallback title truncates!
+      return { rawTitleSource: trimmed, title: fallbackTitle, body: rest };
     }
     return {
+      rawTitleSource: bold.bold,
       title: phrase,
       body: hasMeaningfulText(rest) ? rest : phrase,
     };
@@ -551,20 +1245,27 @@ function parseBulletParts(rawText: string): {
   if (colonMatch !== null) {
     const t = colonMatch[1]!.trim();
     const b = colonMatch[2]!.trim();
-    if (!hasMeaningfulText(t) || !hasMeaningfulText(b)) return { title: '', body: '' };
-    return { title: t, body: b };
+    if (!hasMeaningfulText(t) || !hasMeaningfulText(b)) return { rawTitleSource: trimmed, title: '', body: '' };
+    const rawColonIdx = trimmed.indexOf(':');
+    return {
+      rawTitleSource: rawColonIdx > 0 ? trimmed.slice(0, rawColonIdx) : t,
+      title: t,
+      body: b,
+    };
   }
   const clean = stripMarkdownInline(trimmed);
-  if (!hasMeaningfulText(clean)) return { title: '', body: '' };
+  if (!hasMeaningfulText(clean)) return { rawTitleSource: trimmed, title: '', body: '' };
   const firstSentence = splitSentences(clean)[0] ?? clean;
   const shortTitle = firstSentence.length <= 72 ? firstSentence.replace(/\.$/u, '') : trimSentence(firstSentence, 64);
-  return { title: shortTitle, body: clean };
+  // Screen FULL raw bullet text BEFORE slicing/truncating at char 64 (SEC-5).
+  return { rawTitleSource: trimmed, title: shortTitle, body: clean };
 }
 
 function classifyNonPurposeKind(title: string, body: string, inLimitSection: boolean): GoalKind {
   if (inLimitSection) return 'limit';
-  if (LIMIT_TEXT_RE.test(title)) return 'limit';
-  if (LIMIT_BODY_CUE_RE.test(title) || LIMIT_BODY_CUE_RE.test(body)) return 'limit';
+  const cappedTitle = capHeadingForMatching(title);
+  if (LIMIT_TEXT_RE.test(cappedTitle)) return 'limit';
+  if (LIMIT_BODY_CUE_RE.test(cappedTitle) || LIMIT_BODY_CUE_RE.test(body)) return 'limit';
   return 'outcome';
 }
 
@@ -586,6 +1287,7 @@ function extractMarkdownGoals(params: {
   readonly allowPurpose: boolean;
   readonly allowGeneralOutcomes: boolean;
   readonly leftOut: { readonly what: string; readonly why: string }[];
+  readonly sec5: Sec5Tracker;
 }): {
   readonly candidates: GoalCandidate[];
   readonly problemFound?: { readonly text: string; readonly ref: string };
@@ -597,45 +1299,109 @@ function extractMarkdownGoals(params: {
     .filter((p) => isStatusBanner(p.text))
     .map((p) => p.text)
     .join(' ');
-  const docStanding = inferStanding(params.defaultStanding, parsed.frontmatter, docBanner);
-
-  const pushCandidate = (candidate: GoalCandidate): void => {
-    if (!hasMeaningfulText(candidate.title) || !hasMeaningfulText(candidate.statement)) return;
-    candidates.push(candidate);
-  };
+  const docStanding = inferStanding(params.defaultStanding, parsed.frontmatter, false, docBanner);
 
   let ordinalInFile = 0;
   const kindCounts = new Map<GoalKind, number>();
-  const nextOrdinals = (kind: GoalKind): { readonly inFile: number; readonly inKind: number } => {
+
+  const emitScreenedCandidate = (spec: {
+    readonly rawTitle: string;
+    readonly cleanTitle: string;
+    readonly rawBody: string;
+    readonly statementOverride?: string;
+    readonly maxStatementLen: number;
+    readonly rawQuoteSource?: string;
+    readonly rawIdSource: string;
+    readonly proposedId: string;
+    readonly forceProposedId?: string;
+    readonly declaredId?: string;
+    readonly kind: GoalKind;
+    readonly standing: { readonly standing: GoalStanding; readonly explicit: boolean };
+    readonly problem?: string;
+    readonly sources: string[];
+    readonly primaryLine: number;
+    readonly sectionAnchor: string | ((inKind: number) => string);
+    readonly candidateKey: string | ((inFile: number) => string);
+    readonly topicKeyOverride?: string;
+  }): void => {
     const inFile = ordinalInFile;
+    const inKind = kindCounts.get(spec.kind) ?? 0;
+    const built = buildScreenedGoalCandidate({
+      rawTitle: spec.rawTitle,
+      cleanTitle: spec.cleanTitle,
+      rawBody: spec.rawBody,
+      statementOverride: spec.statementOverride,
+      maxStatementLen: spec.maxStatementLen,
+      rawQuoteSource: spec.rawQuoteSource,
+      rawIdSource: spec.rawIdSource,
+      proposedId: spec.proposedId,
+      forceProposedId: spec.forceProposedId,
+      declaredId: spec.declaredId,
+      kind: spec.kind,
+      standing: spec.standing.standing,
+      standingExplicit: spec.standing.explicit || docStanding.explicit,
+      baseLabel: 'observed',
+      problem: spec.problem,
+      sources: spec.sources,
+      primarySourceId: params.sourceId,
+      primarySourceLocator: params.locator,
+      primaryLine: spec.primaryLine,
+      sectionAnchor: typeof spec.sectionAnchor === 'function' ? spec.sectionAnchor(inKind) : spec.sectionAnchor,
+      authorityRank: params.authorityRank,
+      candidateKey: typeof spec.candidateKey === 'function' ? spec.candidateKey(inFile) : spec.candidateKey,
+      topicKeyOverride: spec.topicKeyOverride,
+      ordinalInFile: inFile,
+      ordinalInFileAndKind: inKind,
+      sec5: params.sec5,
+    });
+    if (built === null) return;
     ordinalInFile += 1;
-    const inKind = kindCounts.get(kind) ?? 0;
-    kindCounts.set(kind, inKind + 1);
-    return { inFile, inKind };
+    kindCounts.set(spec.kind, inKind + 1);
+    candidates.push(built);
   };
 
   let problemFound: { readonly text: string; readonly ref: string } | undefined;
 
   // Locate explicit problem section anywhere in the document.
   for (const section of parsed.sections) {
-    if (!PROBLEM_HEADING_RE.test(section.heading)) continue;
+    if (!isProblemHeading(section.heading)) continue;
     const para = pickBestProseParagraph(section.paragraphs);
     const bullet = section.bullets[0];
     if (para !== undefined) {
+      if (containsSecret(para.text)) {
+        params.sec5.withheldCount += 1;
+        problemFound = {
+          text: 'unknown',
+          ref: formatLineRef(params.sourceId, para.startLine, para.endLine),
+        };
+        break;
+      }
       const problemText = trimSentence(para.text, 240);
       if (hasMeaningfulText(problemText)) {
+        const screenedProb = screenPublishedText(problemText, 'unknown');
+        if (screenedProb.withheld) params.sec5.withheldCount += 1;
         problemFound = {
-          text: problemText,
+          text: screenedProb.text,
           ref: formatLineRef(params.sourceId, para.startLine, para.endLine),
         };
         break;
       }
     }
     if (bullet !== undefined) {
+      if (containsSecret(bullet.text)) {
+        params.sec5.withheldCount += 1;
+        problemFound = {
+          text: 'unknown',
+          ref: formatLineRef(params.sourceId, bullet.startLine, bullet.endLine),
+        };
+        break;
+      }
       const problemText = trimSentence(bullet.text, 240);
       if (hasMeaningfulText(problemText)) {
+        const screenedProb = screenPublishedText(problemText, 'unknown');
+        if (screenedProb.withheld) params.sec5.withheldCount += 1;
         problemFound = {
-          text: problemText,
+          text: screenedProb.text,
           ref: formatLineRef(params.sourceId, bullet.startLine, bullet.endLine),
         };
         break;
@@ -648,7 +1414,7 @@ function extractMarkdownGoals(params: {
     let purposePara = pickBestProseParagraph(parsed.leadParagraphs);
     if (purposePara === undefined) {
       const purposeSection = parsed.sections.find(
-        (s) => PURPOSE_HEADING_RE.test(s.heading) && !LIMIT_HEADING_RE.test(s.heading),
+        (s) => isPurposeHeading(s.heading) && !isLimitHeading(s.heading),
       );
       if (purposeSection !== undefined) {
         purposePara = pickBestProseParagraph(purposeSection.paragraphs);
@@ -659,93 +1425,93 @@ function extractMarkdownGoals(params: {
       const titleClean = GENERIC_DOC_TITLES.has(rawTitle.toLowerCase())
         ? `${params.projectName} purpose`
         : rawTitle;
-      const statement = trimSentence(purposePara.text, 300);
-      const quote = firstDecisiveQuote(purposePara.text);
-      const standing = inferStanding(docStanding.standing, parsed.frontmatter, parsed.title ?? undefined);
       const sources = [formatLineRef(params.sourceId, parsed.titleLine ?? purposePara.startLine, purposePara.endLine)];
       if (problemFound !== undefined && !sources.includes(problemFound.ref)) {
         sources.push(problemFound.ref);
       }
-      if (hasMeaningfulText(titleClean) && hasMeaningfulText(statement)) {
-        const ords = nextOrdinals('purpose');
-        pushCandidate({
-          proposedId: 'goal:purpose',
-          declaredId: 'purpose',
-          title: titleClean,
-          kind: 'purpose',
-          standing: standing.standing,
-          standingExplicit: standing.explicit || docStanding.explicit,
-          label: 'observed',
-          statement,
-          quote,
-          problem: problemFound?.text ?? 'unknown',
-          sources,
-          primarySourceId: params.sourceId,
-          primarySourceLocator: params.locator,
-          primaryLine: parsed.titleLine ?? purposePara.startLine,
-          sectionAnchor: 'purpose',
-          authorityRank: params.authorityRank,
-          candidateKey: `${params.sourceId}#purpose`,
-          topicKey: 'purpose',
-          ordinalInFile: ords.inFile,
-          ordinalInFileAndKind: ords.inKind,
-        });
-      }
+      emitScreenedCandidate({
+        rawTitle,
+        cleanTitle: titleClean,
+        rawBody: purposePara.text,
+        maxStatementLen: 300,
+        rawQuoteSource: purposePara.text,
+        rawIdSource: 'purpose',
+        proposedId: 'goal:purpose',
+        forceProposedId: 'goal:purpose',
+        declaredId: 'purpose',
+        kind: 'purpose',
+        standing: inferStanding(docStanding.standing, parsed.frontmatter, true, parsed.title ?? undefined),
+        problem: problemFound?.text ?? 'unknown',
+        sources,
+        primaryLine: parsed.titleLine ?? purposePara.startLine,
+        sectionAnchor: 'purpose',
+        candidateKey: `${params.sourceId}#purpose`,
+        topicKeyOverride: 'purpose',
+      });
     }
   }
 
   // Scan sections for declared clauses, outcomes, limits, and excluded delivery stages.
+  const readmeHeadingStack: { readonly level: number; readonly admitted: boolean }[] = [];
+  let skippedReadmeSections = 0;
   for (const section of parsed.sections) {
-    if (PROBLEM_HEADING_RE.test(section.heading)) continue;
-    if (PURPOSE_HEADING_RE.test(section.heading) && !LIMIT_HEADING_RE.test(section.heading) && section.bullets.length === 0) {
+    while (
+      readmeHeadingStack.length > 0 &&
+      readmeHeadingStack[readmeHeadingStack.length - 1]!.level >= section.level
+    ) {
+      readmeHeadingStack.pop();
+    }
+
+    if (isProblemHeading(section.heading)) {
+      readmeHeadingStack.push({ level: section.level, admitted: false });
+      continue;
+    }
+    if (isPurposeHeading(section.heading) && !isLimitHeading(section.heading) && section.bullets.length === 0) {
+      const admitSubheadings = !/^(?:overview|summary|about)$/iu.test(capHeadingForMatching(section.heading).trim());
+      readmeHeadingStack.push({ level: section.level, admitted: admitSubheadings });
       continue;
     }
 
     // Exclude delivery stages / milestones / phases / sprints / quarters cleanly.
-    if (MILESTONE_HEADING_RE.test(section.heading) || (section.parentHeading !== undefined && MILESTONE_HEADING_RE.test(section.parentHeading))) {
+    if (isMilestoneHeading(section.heading) || (section.parentHeading !== undefined && isMilestoneHeading(section.parentHeading))) {
+      readmeHeadingStack.push({ level: section.level, admitted: false });
+      const headingText = screenPublishedText(section.heading, 'withheld section (SEC-5)');
+      if (headingText.withheld) params.sec5.withheldCount += 1;
       params.leftOut.push({
-        what: `${params.locator} section "${section.heading}"`,
+        what: `${params.locator} section "${headingText.text}"`,
         why: 'Delivery stages and milestones belong to Trajectory.',
       });
       continue;
     }
 
     const inLimitSection =
-      LIMIT_HEADING_RE.test(section.heading) ||
-      (section.parentHeading !== undefined && LIMIT_HEADING_RE.test(section.parentHeading));
+      isLimitHeading(section.heading) ||
+      (section.parentHeading !== undefined && isLimitHeading(section.parentHeading));
 
-    // Check for declared clauses in the section heading itself (e.g. `## VIS-1 — ...`).
-    const headingClause = DECLARED_CLAUSE_HEADING_RE.exec(section.heading);
+    // Check for declared clauses in the section heading itself (e.g. `## VIS-1 — ...`, `## CAP1-REQ-001 — ...`).
+    const headingClause = parseDeclaredClauseHeading(section.heading);
     if (headingClause !== null) {
-      const code = headingClause[1]!.trim();
-      const phrase = headingClause[2]!.trim().replace(/\.$/u, '');
+      readmeHeadingStack.push({ level: section.level, admitted: true });
+      const code = headingClause.code;
+      const phrase = headingClause.phrase.trim().replace(/\.$/u, '');
       const para = pickBestProseParagraph(section.paragraphs);
-      const statement = para !== undefined ? trimSentence(para.text, 280) : phrase;
-      const quote = para !== undefined ? firstDecisiveQuote(para.text) : phrase;
-      if (hasMeaningfulText(phrase) && hasMeaningfulText(statement)) {
-        const kind = classifyNonPurposeKind(phrase, statement, inLimitSection);
-        const standing = inferStanding(docStanding.standing, parsed.frontmatter, section.heading);
-        const ords = nextOrdinals(kind);
-        pushCandidate({
+      const rawBody = para !== undefined ? para.text : phrase;
+      if (hasMeaningfulText(phrase) && hasMeaningfulText(rawBody)) {
+        emitScreenedCandidate({
+          rawTitle: section.heading,
+          cleanTitle: `${code} — ${phrase}`,
+          rawBody,
+          maxStatementLen: 280,
+          rawQuoteSource: rawBody,
+          rawIdSource: code,
           proposedId: formatGoalId(code),
           declaredId: code,
-          title: `${code} — ${phrase}`,
-          kind,
-          standing: standing.standing,
-          standingExplicit: standing.explicit || docStanding.explicit,
-          label: 'observed',
-          statement,
-          quote,
+          kind: classifyNonPurposeKind(phrase, trimSentence(rawBody, 280), inLimitSection),
+          standing: inferStanding(docStanding.standing, parsed.frontmatter, true, section.heading, phrase),
           sources: [formatLineRef(params.sourceId, section.startLine, para?.endLine ?? section.startLine)],
-          primarySourceId: params.sourceId,
-          primarySourceLocator: params.locator,
           primaryLine: section.startLine,
           sectionAnchor: section.anchor,
-          authorityRank: params.authorityRank,
           candidateKey: `${params.sourceId}#${code.toLowerCase()}`,
-          topicKey: makeTopicKey(code),
-          ordinalInFile: ords.inFile,
-          ordinalInFileAndKind: ords.inKind,
         });
       }
       continue;
@@ -754,44 +1520,54 @@ function extractMarkdownGoals(params: {
     // Extract bold-led declared clauses inside paragraphs (e.g. `**VIS-1 — ...** body`).
     let extractedClauses = 0;
     for (const para of section.paragraphs) {
-      const m = DECLARED_CLAUSE_BOLD_RE.exec(para.text.trim());
-      if (m === null) continue;
+      const clause = parseBoldDeclaredClause(para.text.trim());
+      if (clause === null) continue;
       extractedClauses += 1;
-      const code = m[1]!.trim();
-      const phrase = stripMarkdownInline(m[2]!).replace(/[.:\s]+$/u, '');
-      const rest = stripMarkdownInline(m[3] ?? '');
-      const statement = hasMeaningfulText(rest) ? trimSentence(rest, 280) : phrase;
-      const quote = firstDecisiveQuote(hasMeaningfulText(rest) ? `${phrase}. ${rest}` : phrase);
-      if (!hasMeaningfulText(phrase) || !hasMeaningfulText(statement)) continue;
-      const kind = classifyNonPurposeKind(phrase, statement, inLimitSection);
-      const standing = inferStanding(docStanding.standing, parsed.frontmatter, phrase, rest);
-      const ords = nextOrdinals(kind);
-      pushCandidate({
-        proposedId: formatGoalId(code),
-        declaredId: code,
-        title: `${code} — ${phrase}`,
-        kind,
-        standing: standing.standing,
-        standingExplicit: standing.explicit || docStanding.explicit,
-        label: 'observed',
-        statement,
-        quote,
+      const phrase = stripMarkdownInline(clause.rawPhrase).replace(/[.:\s]+$/u, '');
+      const rest = stripMarkdownInline(clause.rawRest);
+      const rawBody = hasMeaningfulText(rest) ? clause.rawRest : clause.rawPhrase;
+      const quoteSrc = hasMeaningfulText(rest) ? `${clause.rawPhrase}. ${clause.rawRest}` : clause.rawPhrase;
+      if (!hasMeaningfulText(phrase) || !hasMeaningfulText(rawBody)) continue;
+      emitScreenedCandidate({
+        rawTitle: `${clause.code} — ${clause.rawPhrase}`,
+        cleanTitle: `${clause.code} — ${phrase}`,
+        rawBody,
+        maxStatementLen: 280,
+        rawQuoteSource: quoteSrc,
+        rawIdSource: clause.code,
+        proposedId: formatGoalId(clause.code),
+        declaredId: clause.code,
+        kind: classifyNonPurposeKind(phrase, hasMeaningfulText(rest) ? rest : phrase, inLimitSection),
+        standing: inferStanding(docStanding.standing, parsed.frontmatter, true, phrase),
         sources: [formatLineRef(params.sourceId, para.startLine, para.endLine)],
-        primarySourceId: params.sourceId,
-        primarySourceLocator: params.locator,
         primaryLine: para.startLine,
-        sectionAnchor: `${section.anchor}/${code.toLowerCase()}`,
-        authorityRank: params.authorityRank,
-        candidateKey: `${params.sourceId}#${code.toLowerCase()}`,
-        topicKey: makeTopicKey(code),
-        ordinalInFile: ords.inFile,
-        ordinalInFileAndKind: ords.inKind,
+        sectionAnchor: `${section.anchor}/${clause.code.toLowerCase()}`,
+        candidateKey: `${params.sourceId}#${clause.code.toLowerCase()}`,
       });
     }
-    if (extractedClauses > 0) continue;
+    if (extractedClauses > 0) {
+      readmeHeadingStack.push({ level: section.level, admitted: true });
+      continue;
+    }
 
-    // Skip boilerplate sections (Installation, Usage, License, etc.) unless they are limit sections.
-    if (!inLimitSection && BOILERPLATE_HEADING_RE.test(section.heading)) {
+    // Generic README positive allow-rule: admit only declared clauses, positive goal/purpose/capability/feature/limit headings,
+    // or non-operational child subheadings inside an already-admitted container. Authoritative docs (`tier !== 'readme'`) stay untouched.
+    if (params.tier === 'readme') {
+      const parentAdmitted =
+        readmeHeadingStack.length > 0 && readmeHeadingStack[readmeHeadingStack.length - 1]!.admitted;
+      const selfOperational = isOperationalReadmeChildHeading(section.heading);
+      const selfPositive =
+        !selfOperational && (isLimitHeading(section.heading) || isPositiveReadmeGoalHeading(section.heading));
+      if (selfPositive) {
+        readmeHeadingStack.push({ level: section.level, admitted: true });
+      } else if (parentAdmitted && !selfOperational) {
+        readmeHeadingStack.push({ level: section.level, admitted: true });
+      } else {
+        readmeHeadingStack.push({ level: section.level, admitted: false });
+        skippedReadmeSections += 1;
+        continue;
+      }
+    } else if (!inLimitSection && isBoilerplateHeading(section.heading)) {
       continue;
     }
 
@@ -800,62 +1576,49 @@ function extractMarkdownGoals(params: {
       if (section.bullets.length > 0) {
         for (const bullet of section.bullets) {
           const parts = parseBulletParts(bullet.text);
-          const statement = trimSentence(parts.body, 280);
-          if (!hasMeaningfulText(parts.title) || !hasMeaningfulText(statement)) continue;
-          const standing = inferStanding(docStanding.standing, parsed.frontmatter, section.heading, parts.title);
-          const ords = nextOrdinals('limit');
-          const idSource = parts.declaredId ?? parts.title;
-          pushCandidate({
-            proposedId: formatGoalId(idSource),
+          if (!hasMeaningfulText(parts.title) || !hasMeaningfulText(parts.body)) continue;
+          const idSource = parts.declaredId ?? parts.rawTitleSource;
+          emitScreenedCandidate({
+            rawTitle: parts.rawTitleSource,
+            cleanTitle: parts.title,
+            rawBody: bullet.text,
+            statementOverride: trimSentence(parts.body, 280),
+            maxStatementLen: 280,
+            rawQuoteSource: bullet.text,
+            rawIdSource: idSource,
+            proposedId: formatGoalId(parts.declaredId ?? parts.title),
             declaredId: parts.declaredId,
-            title: parts.title,
             kind: 'limit',
-            standing: standing.standing,
-            standingExplicit: standing.explicit || docStanding.explicit,
-            label: 'observed',
-            statement,
-            quote: firstDecisiveQuote(bullet.text),
+            standing: inferStanding(docStanding.standing, parsed.frontmatter, true, section.heading, parts.title),
             sources: [formatLineRef(params.sourceId, bullet.startLine, bullet.endLine)],
-            primarySourceId: params.sourceId,
-            primarySourceLocator: params.locator,
             primaryLine: bullet.startLine,
-            sectionAnchor: `${section.anchor}#b${ords.inKind}`,
-            authorityRank: params.authorityRank,
-            candidateKey: `${params.sourceId}#limit-${ords.inFile}`,
-            topicKey: makeTopicKey(parts.declaredId ?? parts.title),
-            ordinalInFile: ords.inFile,
-            ordinalInFileAndKind: ords.inKind,
+            sectionAnchor: (inKind) => `${section.anchor}#b${inKind}`,
+            candidateKey: (inFile) => `${params.sourceId}#limit-${inFile}`,
           });
         }
       } else {
         const para = pickBestProseParagraph(section.paragraphs);
         if (para !== undefined) {
-          const title = section.level === 2 && LIMIT_HEADING_RE.test(section.heading)
+          const useParaAsTitle = section.level === 2 && isLimitHeading(section.heading);
+          const rawTitle = useParaAsTitle ? para.text : section.heading;
+          const cleanTitle = useParaAsTitle
             ? trimSentence(para.text, 72).replace(/\.$/u, '')
-            : section.heading;
-          const statement = trimSentence(para.text, 280);
-          if (hasMeaningfulText(title) && hasMeaningfulText(statement)) {
-            const standing = inferStanding(docStanding.standing, parsed.frontmatter, section.heading);
-            const ords = nextOrdinals('limit');
-            pushCandidate({
-              proposedId: formatGoalId(title),
-              title,
+            : boundHeadingForDisplay(section.heading);
+          if (hasMeaningfulText(cleanTitle) && hasMeaningfulText(para.text)) {
+            emitScreenedCandidate({
+              rawTitle,
+              cleanTitle,
+              rawBody: para.text,
+              maxStatementLen: 280,
+              rawQuoteSource: para.text,
+              rawIdSource: rawTitle,
+              proposedId: formatGoalId(cleanTitle),
               kind: 'limit',
-              standing: standing.standing,
-              standingExplicit: standing.explicit || docStanding.explicit,
-              label: 'observed',
-              statement,
-              quote: firstDecisiveQuote(para.text),
+              standing: inferStanding(docStanding.standing, parsed.frontmatter, true, section.heading),
               sources: [formatLineRef(params.sourceId, section.startLine, para.endLine)],
-              primarySourceId: params.sourceId,
-              primarySourceLocator: params.locator,
               primaryLine: section.startLine,
               sectionAnchor: section.anchor,
-              authorityRank: params.authorityRank,
-              candidateKey: `${params.sourceId}#limit-${ords.inFile}`,
-              topicKey: makeTopicKey(title),
-              ordinalInFile: ords.inFile,
-              ordinalInFileAndKind: ords.inKind,
+              candidateKey: (inFile) => `${params.sourceId}#limit-${inFile}`,
             });
           }
         }
@@ -866,40 +1629,29 @@ function extractMarkdownGoals(params: {
     if (!params.allowGeneralOutcomes) continue;
 
     // Bullet container sections (e.g., `## Goals`, `## Outcomes`, `## Principles`, `## Capabilities`, `## Thesis`)
-    // Only take the bullet-container path when the section actually contains bullets; prose-only sections
-    // whose headings mention words like "capability" or "goal" fall through to standalone extraction.
-    const isContainer = CONTAINER_GOAL_HEADING_RE.test(section.heading) || PURPOSE_HEADING_RE.test(section.heading);
+    const isContainer = isContainerGoalHeading(section.heading) || isPurposeHeading(section.heading);
     if (isContainer && section.bullets.length > 0) {
       for (const bullet of section.bullets) {
         const parts = parseBulletParts(bullet.text);
-        const statement = trimSentence(parts.body, 280);
-        if (parts.title.length < 3 || !hasMeaningfulText(parts.title) || !hasMeaningfulText(statement)) continue;
-        // Skip purely descriptive stage notes like "Stages."
+        if (parts.title.length < 3 || !hasMeaningfulText(parts.title) || !hasMeaningfulText(parts.body)) continue;
         if (/^(?:stages?|three\s+kinds\s+of\s+state)$/iu.test(parts.title)) continue;
-        const kind = classifyNonPurposeKind(parts.title, parts.body, false);
-        const standing = inferStanding(docStanding.standing, parsed.frontmatter, section.heading, parts.title);
-        const ords = nextOrdinals(kind);
-        const idSource = parts.declaredId ?? parts.title;
-        pushCandidate({
-          proposedId: formatGoalId(idSource),
+        const idSource = parts.declaredId ?? parts.rawTitleSource;
+        emitScreenedCandidate({
+          rawTitle: parts.rawTitleSource,
+          cleanTitle: parts.title,
+          rawBody: bullet.text,
+          statementOverride: trimSentence(parts.body, 280),
+          maxStatementLen: 280,
+          rawQuoteSource: bullet.text,
+          rawIdSource: idSource,
+          proposedId: formatGoalId(parts.declaredId ?? parts.title),
           declaredId: parts.declaredId,
-          title: parts.title,
-          kind,
-          standing: standing.standing,
-          standingExplicit: standing.explicit || docStanding.explicit,
-          label: 'observed',
-          statement,
-          quote: firstDecisiveQuote(bullet.text),
+          kind: classifyNonPurposeKind(parts.title, parts.body, false),
+          standing: inferStanding(docStanding.standing, parsed.frontmatter, true, section.heading, parts.title),
           sources: [formatLineRef(params.sourceId, bullet.startLine, bullet.endLine)],
-          primarySourceId: params.sourceId,
-          primarySourceLocator: params.locator,
           primaryLine: bullet.startLine,
-          sectionAnchor: `${section.anchor}#b${ords.inKind}`,
-          authorityRank: params.authorityRank,
-          candidateKey: `${params.sourceId}#item-${ords.inFile}`,
-          topicKey: makeTopicKey(parts.declaredId ?? parts.title),
-          ordinalInFile: ords.inFile,
-          ordinalInFileAndKind: ords.inKind,
+          sectionAnchor: (inKind) => `${section.anchor}#b${inKind}`,
+          candidateKey: (inFile) => `${params.sourceId}#item-${inFile}`,
         });
       }
       continue;
@@ -911,30 +1663,29 @@ function extractMarkdownGoals(params: {
     if (para === undefined && firstBullet === undefined) continue;
     const bodyText = para !== undefined ? para.text : firstBullet!.text;
     const endLine = para !== undefined ? para.endLine : firstBullet!.endLine;
-    const statement = trimSentence(bodyText, 280);
-    if (!hasMeaningfulText(section.heading) || !hasMeaningfulText(statement)) continue;
-    const kind = classifyNonPurposeKind(section.heading, bodyText, false);
-    const standing = inferStanding(docStanding.standing, parsed.frontmatter, section.heading);
-    const ords = nextOrdinals(kind);
-    pushCandidate({
-      proposedId: formatGoalId(section.heading),
-      title: section.heading,
-      kind,
-      standing: standing.standing,
-      standingExplicit: standing.explicit || docStanding.explicit,
-      label: 'observed',
-      statement,
-      quote: firstDecisiveQuote(bodyText),
+    if (!hasMeaningfulText(section.heading) || !hasMeaningfulText(bodyText)) continue;
+    const boundedTitle = boundHeadingForDisplay(section.heading);
+    emitScreenedCandidate({
+      rawTitle: section.heading,
+      cleanTitle: boundedTitle,
+      rawBody: bodyText,
+      maxStatementLen: 280,
+      rawQuoteSource: bodyText,
+      rawIdSource: section.heading,
+      proposedId: formatGoalId(boundedTitle),
+      kind: classifyNonPurposeKind(section.heading, bodyText, false),
+      standing: inferStanding(docStanding.standing, parsed.frontmatter, true, section.heading),
       sources: [formatLineRef(params.sourceId, section.startLine, endLine)],
-      primarySourceId: params.sourceId,
-      primarySourceLocator: params.locator,
       primaryLine: section.startLine,
       sectionAnchor: section.anchor,
-      authorityRank: params.authorityRank,
-      candidateKey: `${params.sourceId}#sec-${ords.inFile}`,
-      topicKey: makeTopicKey(section.heading),
-      ordinalInFile: ords.inFile,
-      ordinalInFileAndKind: ords.inKind,
+      candidateKey: (inFile) => `${params.sourceId}#sec-${inFile}`,
+    });
+  }
+
+  if (params.tier === 'readme' && skippedReadmeSections > 0) {
+    params.leftOut.push({
+      what: `${skippedReadmeSections} non-goal README section(s)`,
+      why: 'Navigation, operational, or reference headings in README.md outside goal, outcome, capability, feature, or limit sections.',
     });
   }
 
@@ -948,13 +1699,14 @@ function extractDeclaredCapabilityGoal(params: {
   readonly declaredName: string;
   readonly authorityRank: number;
   readonly defaultStanding: GoalStanding;
+  readonly sec5: Sec5Tracker;
 }): GoalCandidate {
   const parsed = parseMarkdown(params.content);
   const rawH1 = parsed.title;
   const cleanedH1 = rawH1 !== null
     ? rawH1.replace(/^(?:specification|spec|manifesto|capability)\s*(?:[—–:-]\s*)?/iu, '').trim()
     : '';
-  const title = cleanedH1.length > 0 && !GENERIC_DOC_TITLES.has(cleanedH1.toLowerCase())
+  const cleanTitle = cleanedH1.length > 0 && !GENERIC_DOC_TITLES.has(cleanedH1.toLowerCase())
     ? cleanedH1
     : humanizeSlugName(params.declaredName);
 
@@ -966,43 +1718,52 @@ function extractDeclaredCapabilityGoal(params: {
     pickBestProseParagraph(parsed.leadParagraphs) ??
     parsed.sections.map((s) => pickBestProseParagraph(s.paragraphs)).find((p) => p !== undefined);
 
-  const statement = chosenPara !== undefined
-    ? trimSentence(chosenPara.text, 300)
+  const rawBody = chosenPara !== undefined
+    ? chosenPara.text
     : `Declared capability "${params.declaredName}" in ${params.locator}.`;
-  const quote = chosenPara !== undefined ? firstDecisiveQuote(chosenPara.text) : undefined;
   const startLine = chosenPara?.startLine ?? parsed.titleLine ?? 1;
   const endLine = chosenPara?.endLine ?? startLine;
 
-  const bannerSample = [
-    rawH1 ?? '',
-    ...parsed.leadParagraphs
-      .slice(0, 3)
-      .filter((p) => isStatusBanner(p.text))
-      .map((p) => p.text),
-  ].join(' ');
-  const standing = inferStanding(params.defaultStanding, parsed.frontmatter, bannerSample);
+  const bannerLines = parsed.leadParagraphs
+    .slice(0, 3)
+    .filter((p) => isStatusBanner(p.text))
+    .map((p) => p.text)
+    .join(' ');
+  const headingStanding = inferStanding(params.defaultStanding, parsed.frontmatter, true, rawH1 ?? undefined);
+  const standing = headingStanding.explicit
+    ? headingStanding
+    : inferStanding(params.defaultStanding, parsed.frontmatter, false, bannerLines);
 
-  return {
+  const anchorCheck = screenPublishedId(params.declaredName, 'cap-');
+  const safeAnchor = anchorCheck.withheld ? anchorCheck.id : slugifyAscii(params.declaredName);
+  const rawTitle = rawH1 !== null && cleanedH1.length > 0 && !GENERIC_DOC_TITLES.has(cleanedH1.toLowerCase())
+    ? rawH1
+    : params.declaredName;
+
+  return buildScreenedGoalCandidate({
+    rawTitle,
+    cleanTitle,
+    rawBody,
+    maxStatementLen: 300,
+    rawQuoteSource: chosenPara?.text,
+    rawIdSource: params.declaredName,
     proposedId: formatGoalId(params.declaredName),
     declaredId: params.declaredName,
-    title,
     kind: 'capability',
     standing: standing.standing,
     standingExplicit: standing.explicit,
-    label: 'observed',
-    statement,
-    quote,
+    baseLabel: 'observed',
     sources: [formatLineRef(params.sourceId, startLine, endLine)],
     primarySourceId: params.sourceId,
     primarySourceLocator: params.locator,
     primaryLine: startLine,
-    sectionAnchor: slugifyAscii(params.declaredName),
+    sectionAnchor: safeAnchor,
     authorityRank: params.authorityRank,
     candidateKey: `${params.sourceId}#cap`,
-    topicKey: makeTopicKey(params.declaredName),
     ordinalInFile: 0,
     ordinalInFileAndKind: 0,
-  };
+    sec5: params.sec5,
+  })!;
 }
 
 function findLineNumber(content: string, needleRe: RegExp): number {
@@ -1019,6 +1780,7 @@ function extractManifestFallback(params: {
   readonly content: string;
   readonly projectName: string;
   readonly authorityRank: number;
+  readonly sec5: Sec5Tracker;
 }): GoalCandidate[] {
   const candidates: GoalCandidate[] = [];
 
@@ -1030,23 +1792,26 @@ function extractManifestFallback(params: {
       return [];
     }
     if (!isRecord(parsed)) return [];
-    const name = typeof parsed['name'] === 'string' && parsed['name'].trim().length > 0
-      ? parsed['name'].trim()
-      : params.projectName;
-    const description = typeof parsed['description'] === 'string' ? parsed['description'].trim() : '';
+    const name = asNonEmptyString(parsed['name']) ?? params.projectName;
+    const description = asNonEmptyString(parsed['description']) ?? '';
     let ordinal = 0;
     if (description.length > 0) {
       const line = findLineNumber(params.content, /"description"\s*:/u);
-      candidates.push({
+      const purposeCand = buildScreenedGoalCandidate({
+        rawTitle: `${name} purpose`,
+        cleanTitle: `${name} purpose`,
+        rawBody: description,
+        statementOverride: `Inferred from package.json description: ${trimSentence(description, 260)}`,
+        maxStatementLen: 260,
+        rawQuoteSource: description,
+        rawIdSource: 'purpose',
         proposedId: 'goal:purpose',
+        forceProposedId: 'goal:purpose',
         declaredId: 'purpose',
-        title: `${name} purpose`,
         kind: 'purpose',
         standing: 'unstated',
         standingExplicit: false,
-        label: 'inferred',
-        statement: `Inferred from package.json description: ${trimSentence(description, 260)}`,
-        quote: firstDecisiveQuote(description),
+        baseLabel: 'inferred',
         problem: 'unknown',
         sources: [formatLineRef(params.sourceId, line)],
         primarySourceId: params.sourceId,
@@ -1055,10 +1820,12 @@ function extractManifestFallback(params: {
         sectionAnchor: 'description',
         authorityRank: params.authorityRank,
         candidateKey: `${params.sourceId}#purpose`,
-        topicKey: 'purpose',
+        topicKeyOverride: 'purpose',
         ordinalInFile: ordinal++,
         ordinalInFileAndKind: 0,
+        sec5: params.sec5,
       });
+      if (purposeCand !== null) candidates.push(purposeCand);
     }
     const bin = parsed['bin'];
     const binNames: string[] = [];
@@ -1072,26 +1839,31 @@ function extractManifestFallback(params: {
     let capOrdinal = 0;
     for (const cmd of binNames) {
       const line = findLineNumber(params.content, /"bin"\s*:/u);
-      candidates.push({
+      const anchorCheck = screenPublishedId(cmd, 'bin-');
+      const cand = buildScreenedGoalCandidate({
+        rawTitle: `CLI command ${cmd}`,
+        cleanTitle: `CLI command ${cmd}`,
+        rawBody: `Inferred from package.json bin declaration: provides the "${cmd}" command-line interface.`,
+        maxStatementLen: 260,
+        rawIdSource: `cli-${cmd}`,
         proposedId: formatGoalId(`cli-${cmd}`),
         declaredId: `bin:${cmd}`,
-        title: `CLI command ${cmd}`,
         kind: 'capability',
         standing: 'unstated',
         standingExplicit: false,
-        label: 'inferred',
-        statement: `Inferred from package.json bin declaration: provides the "${cmd}" command-line interface.`,
+        baseLabel: 'inferred',
         sources: [formatLineRef(params.sourceId, line)],
         primarySourceId: params.sourceId,
         primarySourceLocator: params.locator,
         primaryLine: line,
-        sectionAnchor: `bin-${slugifyAscii(cmd)}`,
+        sectionAnchor: anchorCheck.withheld ? anchorCheck.id : `bin-${slugifyAscii(cmd)}`,
         authorityRank: params.authorityRank,
-        candidateKey: `${params.sourceId}#bin-${cmd}`,
-        topicKey: makeTopicKey(`cli-${cmd}`),
+        candidateKey: `${params.sourceId}#bin-${capOrdinal}`,
         ordinalInFile: ordinal++,
         ordinalInFileAndKind: capOrdinal++,
+        sec5: params.sec5,
       });
+      if (cand !== null) candidates.push(cand);
     }
     return candidates;
   }
@@ -1123,16 +1895,21 @@ function extractManifestFallback(params: {
       }
     }
     if (desc !== null) {
-      candidates.push({
+      const purposeCand = buildScreenedGoalCandidate({
+        rawTitle: `${pkgName} purpose`,
+        cleanTitle: `${pkgName} purpose`,
+        rawBody: desc.value,
+        statementOverride: `Inferred from ${params.locator} description: ${trimSentence(desc.value, 260)}`,
+        maxStatementLen: 260,
+        rawQuoteSource: desc.value,
+        rawIdSource: 'purpose',
         proposedId: 'goal:purpose',
+        forceProposedId: 'goal:purpose',
         declaredId: 'purpose',
-        title: `${pkgName} purpose`,
         kind: 'purpose',
         standing: 'unstated',
         standingExplicit: false,
-        label: 'inferred',
-        statement: `Inferred from ${params.locator} description: ${trimSentence(desc.value, 260)}`,
-        quote: firstDecisiveQuote(desc.value),
+        baseLabel: 'inferred',
         problem: 'unknown',
         sources: [formatLineRef(params.sourceId, desc.line)],
         primarySourceId: params.sourceId,
@@ -1141,10 +1918,12 @@ function extractManifestFallback(params: {
         sectionAnchor: 'description',
         authorityRank: params.authorityRank,
         candidateKey: `${params.sourceId}#purpose`,
-        topicKey: 'purpose',
+        topicKeyOverride: 'purpose',
         ordinalInFile: 0,
         ordinalInFileAndKind: 0,
+        sec5: params.sec5,
       });
+      if (purposeCand !== null) candidates.push(purposeCand);
     }
     return candidates;
   }
@@ -1210,8 +1989,19 @@ function sameTopicForConflict(a: GoalCandidate, b: GoalCandidate): boolean {
   return sim >= 0.6 && (overlap >= 2 || (aTokens.size <= 2 && bTokens.size <= 2 && overlap >= 1));
 }
 
+function overlapCoefficient(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+  const denom = Math.min(a.size, b.size);
+  if (denom === 0) return 0;
+  let intersection = 0;
+  for (const item of a) {
+    if (b.has(item)) intersection += 1;
+  }
+  return intersection / denom;
+}
+
 function reconcileCandidatesAndDisagreements(
   rawCandidates: readonly GoalCandidate[],
+  sec5: Sec5Tracker,
 ): {
   readonly kept: GoalCandidate[];
   readonly disagreements: { readonly text: string; readonly sources: readonly string[] }[];
@@ -1226,7 +2016,8 @@ function reconcileCandidatesAndDisagreements(
   const seenDisagreementPairs = new Set<string>();
 
   for (const cand of ordered) {
-    // Only keep one primary purpose (from strongest authority); backfill problem if weaker doc had it.
+    // Keep one primary purpose (from strongest authority); backfill problem if weaker doc had it,
+    // and record a disagreement when two prose sources state genuinely distinct purposes.
     if (cand.kind === 'purpose') {
       const existingPurpose = kept.find((k) => k.kind === 'purpose');
       if (existingPurpose !== undefined) {
@@ -1234,6 +2025,31 @@ function reconcileCandidatesAndDisagreements(
           existingPurpose.problem = cand.problem;
           for (const ref of cand.sources) {
             if (!existingPurpose.sources.includes(ref)) existingPurpose.sources.push(ref);
+          }
+        }
+        if (
+          existingPurpose.label === 'observed' &&
+          cand.label === 'observed' &&
+          existingPurpose.primarySourceLocator !== cand.primarySourceLocator &&
+          existingPurpose.statementWithheld !== true &&
+          cand.statementWithheld !== true
+        ) {
+          const aTokens = tokenize(existingPurpose.statement);
+          const bTokens = tokenize(cand.statement);
+          if (aTokens.size >= 3 && bTokens.size >= 3 && overlapCoefficient(aTokens, bTokens) < 0.25) {
+            const pairKey = [existingPurpose.candidateKey, cand.candidateKey].sort().join('<>');
+            if (!seenDisagreementPairs.has(pairKey)) {
+              seenDisagreementPairs.add(pairKey);
+              const refA = existingPurpose.sources[0] ?? existingPurpose.primarySourceId;
+              const refB = cand.sources[0] ?? cand.primarySourceId;
+              const rawText = `Sources state distinct project purposes: ${existingPurpose.primarySourceLocator} states "${existingPurpose.statement}", while ${cand.primarySourceLocator} states "${cand.statement}".`;
+              const screened = screenPublishedText(rawText, 'Disagreement detail withheld under SEC-5 secret screening.');
+              if (screened.withheld) sec5.withheldCount += 1;
+              disagreements.push({
+                text: screened.text,
+                sources: [refA, refB],
+              });
+            }
           }
         }
         continue;
@@ -1260,13 +2076,20 @@ function reconcileCandidatesAndDisagreements(
           seenDisagreementPairs.add(pairKey);
           const refA = existing.sources[0] ?? existing.primarySourceId;
           const refB = cand.sources[0] ?? cand.primarySourceId;
+          const rawText = `Sources disagree on "${existing.title}": ${existing.primarySourceLocator} records it as ${existing.kind} (${existing.standing}), while ${cand.primarySourceLocator} records "${cand.title}" as ${cand.kind} (${cand.standing}).`;
+          const screened = screenPublishedText(rawText, 'Disagreement detail withheld under SEC-5 secret screening.');
+          if (screened.withheld) sec5.withheldCount += 1;
           disagreements.push({
-            text: `Sources disagree on "${existing.title}": ${existing.primarySourceLocator} records it as ${existing.kind} (${existing.standing}), while ${cand.primarySourceLocator} records "${cand.title}" as ${cand.kind} (${cand.standing}).`,
+            text: screened.text,
             sources: [refA, refB],
           });
         }
       } else if (existing.primarySourceLocator !== cand.primarySourceLocator) {
-        // Same topic from a lower-authority source without conflict: avoid duplicating entity.
+        // Same topic from a lower-authority source without conflict: avoid duplicating entity,
+        // while preserving corroborating source references (e.g. in-part MANIFESTO.md declarations).
+        for (const ref of cand.sources) {
+          if (!existing.sources.includes(ref)) existing.sources.push(ref);
+        }
         duplicateOfStronger = true;
         break;
       }
@@ -1293,24 +2116,15 @@ interface PriorGoalInfo {
   readonly declaredId?: string;
   readonly primarySourceLocator: string;
   readonly sourceLocators: ReadonlySet<string>;
-  readonly primaryLine: number | null;
-  readonly sectionAnchor: string;
-  readonly normalizedQuote: string;
+  readonly normalizedTitle: string;
+  readonly titleWithheld: boolean;
   readonly tokens: ReadonlySet<string>;
-  readonly ordinalInFile: number;
   readonly ordinalInFileAndKind: number;
 }
 
-function parseLineFromSourceRef(ref: string): number | null {
-  const hashIdx = ref.indexOf('#');
-  if (hashIdx < 0) return null;
-  const match = /^L(\d+)/u.exec(ref.slice(hashIdx + 1));
-  return match !== null ? Number.parseInt(match[1]!, 10) : null;
-}
-
 function extractDeclaredIdFromPrior(entity: SurfaceEntity, primaryLocator: string): string | undefined {
-  const titleClause = DECLARED_CLAUSE_HEADING_RE.exec(entity.title);
-  if (titleClause !== null) return titleClause[1]!;
+  const titleClause = parseDeclaredClauseHeading(entity.title);
+  if (titleClause !== null) return titleClause.code;
   if (unwrapFact(entity.facts['kind']) === 'purpose') return 'purpose';
   const specMatch = /^(?:openspec\/specs|docs\/specs|specs)\/([^/]+)(?:\/spec)?\.md$/u.exec(primaryLocator);
   if (specMatch !== null) return specMatch[1]!;
@@ -1326,7 +2140,6 @@ function buildPriorGoalInfos(priorRecord: SurfaceRecord): readonly PriorGoalInfo
   for (const source of priorRecord.sources) {
     sourceLocators.set(source.id, source.locator);
   }
-  const fileCounts = new Map<string, number>();
   const fileKindCounts = new Map<string, number>();
   const infos: PriorGoalInfo[] = [];
 
@@ -1337,6 +2150,7 @@ function buildPriorGoalInfos(priorRecord: SurfaceRecord): readonly PriorGoalInfo
     const baseId = firstRef.split('#')[0] ?? '';
     const primaryLocator = sourceLocators.get(baseId) ?? baseId;
     const locators = new Set<string>();
+    if (primaryLocator.length > 0) locators.add(primaryLocator);
     for (const ref of refs) {
       const id = ref.split('#')[0] ?? '';
       if (id.length > 0) locators.add(sourceLocators.get(id) ?? id);
@@ -1344,11 +2158,11 @@ function buildPriorGoalInfos(priorRecord: SurfaceRecord): readonly PriorGoalInfo
     const kind = String(unwrapFact(entity.facts['kind']) ?? '');
     const statement = String(unwrapFact(entity.facts['statement']) ?? '');
     const quote = String(unwrapFact(entity.facts['quote']) ?? '');
-    const normalizedQuote = stripMarkdownInline(quote).toLowerCase();
-    const tokens = tokenize(`${statement} ${quote}`);
+    const normalizedTitle = stripMarkdownInline(entity.title).toLowerCase();
+    const titleWithheld = entity.title === WITHHELD_GOAL_TITLE || entity.id.startsWith('goal:withheld-');
+    const stmtTokens = tokenize(statement);
+    const tokens = stmtTokens.size > 0 ? stmtTokens : tokenize(quote);
 
-    const ordFile = fileCounts.get(primaryLocator) ?? 0;
-    fileCounts.set(primaryLocator, ordFile + 1);
     const fkKey = `${primaryLocator}\0${kind}`;
     const ordKind = fileKindCounts.get(fkKey) ?? 0;
     fileKindCounts.set(fkKey, ordKind + 1);
@@ -1359,11 +2173,9 @@ function buildPriorGoalInfos(priorRecord: SurfaceRecord): readonly PriorGoalInfo
       declaredId: extractDeclaredIdFromPrior(entity, primaryLocator),
       primarySourceLocator: primaryLocator,
       sourceLocators: locators,
-      primaryLine: parseLineFromSourceRef(firstRef),
-      sectionAnchor: slugifyAscii(entity.title),
-      normalizedQuote,
+      normalizedTitle,
+      titleWithheld,
       tokens,
-      ordinalInFile: ordFile,
       ordinalInFileAndKind: ordKind,
     });
   }
@@ -1371,9 +2183,20 @@ function buildPriorGoalInfos(priorRecord: SurfaceRecord): readonly PriorGoalInfo
   return infos;
 }
 
+function pushMapIndex(map: Map<string, number[]>, key: string, idx: number): void {
+  const list = map.get(key);
+  if (list === undefined) {
+    map.set(key, [idx]);
+  } else {
+    list.push(idx);
+  }
+}
+
 /**
  * Preserve stable `goal:<id>` identities 1-to-1 against a prior `polaris.json` record
- * so cross-surface links stay intact when headings are reworded.
+ * using O(1) exact Map lookups (exact ID, declared ID, `(locator, kind, normalizedTitle)`)
+ * followed by one concise capped rare-token Jaccard >= 0.5 pass within the same source file & kind.
+ * Never falls back to positional slot hijacking.
  */
 /** Test seam: exported for direct deterministic ID-preservation unit tests. */
 export function preserveStableGoalIds(
@@ -1388,119 +2211,159 @@ export function preserveStableGoalIds(
     const priors = buildPriorGoalInfos(priorRecord);
     const claimedPriorIdx = new Set<number>();
 
-    // (a) Exact ID match
-    for (let ci = 0; ci < candidates.length; ci += 1) {
-      const cand = candidates[ci]!;
-      const pi = priors.findIndex(
-        (p, idx) => !claimedPriorIdx.has(idx) && !claimedPriorIds.has(p.id) && p.id === cand.proposedId,
-      );
-      if (pi >= 0) {
-        assigned[ci] = priors[pi]!.id;
-        claimedPriorIdx.add(pi);
-        claimedPriorIds.add(priors[pi]!.id);
-        preservedCount += 1;
-      }
-    }
+    const byId = new Map<string, number[]>();
+    const byDeclaredId = new Map<string, number[]>();
+    const byLocatorKindTitle = new Map<string, number[]>();
 
-    // (b) Matching declared identifier (e.g. VIS-2, openspec/specs/<name>, purpose)
-    for (let ci = 0; ci < candidates.length; ci += 1) {
-      if (assigned[ci] !== undefined) continue;
-      const cand = candidates[ci]!;
-      if (!cand.declaredId) continue;
-      const declLower = cand.declaredId.toLowerCase();
-      const pi = priors.findIndex(
-        (p, idx) =>
-          !claimedPriorIdx.has(idx) &&
-          !claimedPriorIds.has(p.id) &&
-          p.declaredId !== undefined &&
-          p.declaredId.toLowerCase() === declLower,
-      );
-      if (pi >= 0) {
-        assigned[ci] = priors[pi]!.id;
-        claimedPriorIdx.add(pi);
-        claimedPriorIds.add(priors[pi]!.id);
-        preservedCount += 1;
+    for (let pi = 0; pi < priors.length; pi += 1) {
+      const prior = priors[pi]!;
+      pushMapIndex(byId, prior.id, pi);
+      if (prior.declaredId !== undefined) {
+        pushMapIndex(byDeclaredId, prior.declaredId.toLowerCase(), pi);
       }
-    }
-
-    // (d before pure-position fallback) Normalized quote match or Jaccard >= 0.5 on statement/quote
-    // within the same source file and kind, so inserting a new heading above a reworded goal never steals its ID.
-    const contentPairs: { readonly ci: number; readonly pi: number; readonly score: number; readonly ordDist: number }[] = [];
-    for (let ci = 0; ci < candidates.length; ci += 1) {
-      if (assigned[ci] !== undefined) continue;
-      const cand = candidates[ci]!;
-      const candQuote = stripMarkdownInline(cand.quote ?? '').toLowerCase();
-      const candTokens = tokenize(`${cand.statement} ${cand.quote ?? ''}`);
-      for (let pi = 0; pi < priors.length; pi += 1) {
-        if (claimedPriorIdx.has(pi)) continue;
-        const prior = priors[pi]!;
-        if (claimedPriorIds.has(prior.id)) continue;
-        if (prior.kind !== cand.kind) continue;
-        if (prior.primarySourceLocator !== cand.primarySourceLocator && !prior.sourceLocators.has(cand.primarySourceLocator)) {
-          continue;
+      if (!prior.titleWithheld && prior.normalizedTitle.length > 0) {
+        const locList = prior.sourceLocators.size > 0 ? prior.sourceLocators : [prior.primarySourceLocator];
+        for (const loc of locList) {
+          pushMapIndex(byLocatorKindTitle, `${loc}\0${prior.kind}\0${prior.normalizedTitle}`, pi);
         }
-        let score = 0;
-        if (candQuote.length >= 12 && prior.normalizedQuote.length >= 12 && candQuote === prior.normalizedQuote) {
-          score = 2.0;
+      }
+    }
+
+    const isAvailable = (pi: number): boolean => !claimedPriorIdx.has(pi) && !claimedPriorIds.has(priors[pi]!.id);
+    const claim = (ci: number, pi: number): void => {
+      const priorId = priors[pi]!.id;
+      assigned[ci] = priorId;
+      claimedPriorIdx.add(pi);
+      claimedPriorIds.add(priorId);
+      preservedCount += 1;
+    };
+
+    const runExactLookup = (
+      index: ReadonlyMap<string, readonly number[]>,
+      keyOf: (cand: GoalCandidate) => string | null,
+      preferClosestOrdinal = false,
+    ): void => {
+      const cursors = new Map<string, number>();
+      for (let ci = 0; ci < candidates.length; ci += 1) {
+        if (assigned[ci] !== undefined) continue;
+        const cand = candidates[ci]!;
+        const key = keyOf(cand);
+        if (key === null) continue;
+        const bucket = index.get(key);
+        if (bucket === undefined) continue;
+        if (!preferClosestOrdinal || bucket.length === 1) {
+          let cursor = cursors.get(key) ?? 0;
+          while (cursor < bucket.length) {
+            const pi = bucket[cursor++]!;
+            if (isAvailable(pi)) {
+              cursors.set(key, cursor);
+              claim(ci, pi);
+              break;
+            }
+          }
+          if (assigned[ci] === undefined) cursors.set(key, cursor);
         } else {
-          const sim = jaccardSimilarity(candTokens, prior.tokens);
-          if (sim >= 0.5) score = sim;
-        }
-        if (score > 0) {
-          contentPairs.push({
-            ci,
-            pi,
-            score,
-            ordDist: Math.abs(cand.ordinalInFileAndKind - prior.ordinalInFileAndKind),
-          });
+          let bestPi = -1;
+          let bestDist = Infinity;
+          const limit = Math.min(bucket.length, MAX_PRIOR_TOKEN_POSTING);
+          for (let bi = 0; bi < limit; bi += 1) {
+            const pi = bucket[bi]!;
+            if (!isAvailable(pi)) continue;
+            const dist = Math.abs(cand.ordinalInFileAndKind - priors[pi]!.ordinalInFileAndKind);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestPi = pi;
+            }
+          }
+          if (bestPi >= 0) claim(ci, bestPi);
         }
       }
-    }
-    contentPairs.sort((a, b) =>
-      b.score !== a.score ? b.score - a.score : a.ordDist !== b.ordDist ? a.ordDist - b.ordDist : a.ci - b.ci,
+    };
+
+    // Exact O(1) passes: exact ID -> declared ID -> (locator, kind, normalizedTitle).
+    runExactLookup(byId, (c) => c.proposedId);
+    runExactLookup(byDeclaredId, (c) => c.declaredId?.toLowerCase() ?? null);
+    runExactLookup(
+      byLocatorKindTitle,
+      (c) => {
+        if (c.titleWithheld) return null;
+        const t = stripMarkdownInline(c.title).toLowerCase();
+        return t.length > 0 ? `${c.primarySourceLocator}\0${c.kind}\0${t}` : null;
+      },
+      true,
     );
-    for (const pair of contentPairs) {
-      const priorId = priors[pair.pi]!.id;
-      if (assigned[pair.ci] !== undefined || claimedPriorIdx.has(pair.pi) || claimedPriorIds.has(priorId)) continue;
-      assigned[pair.ci] = priorId;
-      claimedPriorIdx.add(pair.pi);
-      claimedPriorIds.add(priorId);
-      preservedCount += 1;
-    }
 
-    // (c) Same primary source file & heading position/ordinal or matching kind + overlapping source + section anchor
-    const posPairs: { readonly ci: number; readonly pi: number; readonly rank: number; readonly dist: number }[] = [];
-    for (let ci = 0; ci < candidates.length; ci += 1) {
-      if (assigned[ci] !== undefined) continue;
-      const cand = candidates[ci]!;
+    // Single capped rare-token inverted-index Jaccard >= 0.5 pass within same source file & kind.
+    if (claimedPriorIdx.size < priors.length) {
+      const invertedByBucket = new Map<string, Map<string, number[]>>();
       for (let pi = 0; pi < priors.length; pi += 1) {
-        if (claimedPriorIdx.has(pi)) continue;
+        if (!isAvailable(pi)) continue;
         const prior = priors[pi]!;
-        if (claimedPriorIds.has(prior.id)) continue;
-        if (prior.kind !== cand.kind) continue;
-        const samePrimary = prior.primarySourceLocator === cand.primarySourceLocator;
-        const overlappingSource = samePrimary || prior.sourceLocators.has(cand.primarySourceLocator);
-        if (!overlappingSource) continue;
-
-        if (cand.sectionAnchor.length > 0 && cand.sectionAnchor === prior.sectionAnchor) {
-          posPairs.push({ ci, pi, rank: 0, dist: Math.abs(cand.ordinalInFileAndKind - prior.ordinalInFileAndKind) });
-        } else if (samePrimary && cand.ordinalInFileAndKind === prior.ordinalInFileAndKind) {
-          const lineDist = prior.primaryLine !== null ? Math.abs(cand.primaryLine - prior.primaryLine) : 0;
-          posPairs.push({ ci, pi, rank: 1, dist: lineDist });
-        } else if (samePrimary && cand.ordinalInFile === prior.ordinalInFile) {
-          const lineDist = prior.primaryLine !== null ? Math.abs(cand.primaryLine - prior.primaryLine) : 0;
-          posPairs.push({ ci, pi, rank: 2, dist: lineDist });
+        if (prior.tokens.size === 0) continue;
+        const locList = prior.sourceLocators.size > 0 ? prior.sourceLocators : [prior.primarySourceLocator];
+        for (const loc of locList) {
+          const bucketKey = `${loc}\0${prior.kind}`;
+          let tokenMap = invertedByBucket.get(bucketKey);
+          if (tokenMap === undefined) {
+            tokenMap = new Map();
+            invertedByBucket.set(bucketKey, tokenMap);
+          }
+          for (const tok of prior.tokens) pushMapIndex(tokenMap, tok, pi);
         }
       }
-    }
-    posPairs.sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.dist !== b.dist ? a.dist - b.dist : a.ci - b.ci));
-    for (const pair of posPairs) {
-      const priorId = priors[pair.pi]!.id;
-      if (assigned[pair.ci] !== undefined || claimedPriorIdx.has(pair.pi) || claimedPriorIds.has(priorId)) continue;
-      assigned[pair.ci] = priorId;
-      claimedPriorIdx.add(pair.pi);
-      claimedPriorIds.add(priorId);
-      preservedCount += 1;
+
+      const fuzzyPairs: { readonly ci: number; readonly pi: number; readonly score: number; readonly ordDist: number }[] = [];
+      let comparisons = 0;
+
+      for (let ci = 0; ci < candidates.length && comparisons < MAX_PRIOR_FUZZY_COMPARISONS; ci += 1) {
+        if (assigned[ci] !== undefined) continue;
+        const cand = candidates[ci]!;
+        if (cand.statementWithheld) continue;
+        const tokenMap = invertedByBucket.get(`${cand.primarySourceLocator}\0${cand.kind}`);
+        if (tokenMap === undefined) continue;
+        const stmtTokens = tokenize(cand.statement);
+        const candTokens = stmtTokens.size > 0 ? stmtTokens : tokenize(cand.quote ?? '');
+        if (candTokens.size === 0) continue;
+
+        const rankedPostings: (readonly number[])[] = [];
+        for (const tok of candTokens) {
+          const postings = tokenMap.get(tok);
+          if (postings !== undefined && postings.length <= MAX_PRIOR_TOKEN_POSTING) {
+            rankedPostings.push(postings);
+          }
+        }
+        if (rankedPostings.length === 0) continue;
+        rankedPostings.sort((a, b) => a.length - b.length);
+        const probeLimit = Math.min(rankedPostings.length, Math.floor(candTokens.size / 2) + 1);
+
+        const seenPriors = new Set<number>();
+        for (let ti = 0; ti < probeLimit && comparisons < MAX_PRIOR_FUZZY_COMPARISONS; ti += 1) {
+          for (const pi of rankedPostings[ti]!) {
+            if (comparisons >= MAX_PRIOR_FUZZY_COMPARISONS) break;
+            if (seenPriors.has(pi) || !isAvailable(pi)) continue;
+            seenPriors.add(pi);
+            comparisons += 1;
+            const sim = jaccardSimilarity(candTokens, priors[pi]!.tokens);
+            if (sim >= 0.5) {
+              fuzzyPairs.push({
+                ci,
+                pi,
+                score: sim,
+                ordDist: Math.abs(cand.ordinalInFileAndKind - priors[pi]!.ordinalInFileAndKind),
+              });
+            }
+          }
+        }
+      }
+
+      fuzzyPairs.sort((a, b) =>
+        b.score !== a.score ? b.score - a.score : a.ordDist !== b.ordDist ? a.ordDist - b.ordDist : a.ci - b.ci,
+      );
+      for (const pair of fuzzyPairs) {
+        if (assigned[pair.ci] === undefined && isAvailable(pair.pi)) {
+          claim(pair.ci, pair.pi);
+        }
+      }
     }
   }
 
@@ -1527,20 +2390,11 @@ export function preserveStableGoalIds(
   return { ids: finalIds, preservedCount };
 }
 
-function readOptionalPriorPolaris(dataPath: string): SurfaceRecord | null {
-  let rawText: string;
-  try {
-    rawText = fs.readFileSync(dataPath, 'utf8');
-  } catch {
-    return null;
-  }
-  try {
-    const parsed = JSON.parse(rawText) as unknown;
-    const validated = validateSurfaceRecord(parsed, 'polaris');
-    return validated.ok ? validated.value : null;
-  } catch {
-    return null;
-  }
+function readOptionalPriorPolaris(outReal: string, dataPath: string): SurfaceRecord | null {
+  const loaded = readBoundedJsonFile(dataPath, undefined, outReal);
+  if (!loaded.ok) return null;
+  const validated = validateSurfaceRecord(loaded.data, 'polaris');
+  return validated.ok ? validated.value : null;
 }
 
 interface DynamicSourceSpec {
@@ -1551,107 +2405,119 @@ interface DynamicSourceSpec {
   readonly defaultStanding: GoalStanding;
 }
 
-function discoverDynamicSources(files: readonly string[], usedSourceIds: Set<string>): readonly DynamicSourceSpec[] {
+interface DynamicSourceRule {
+  readonly pattern: RegExp;
+  readonly prefix: (match: RegExpExecArray) => string;
+  readonly nameIndex: number;
+  readonly rank: (match: RegExpExecArray) => number;
+  readonly defaultStanding: GoalStanding;
+  readonly accept?: (match: RegExpExecArray) => boolean;
+}
+
+const DYNAMIC_SOURCE_RULES: readonly DynamicSourceRule[] = [
+  {
+    pattern: /^openspec\/specs\/([^/]+)\/spec\.md$/u,
+    prefix: () => 'spec-',
+    nameIndex: 1,
+    rank: () => 30,
+    defaultStanding: 'adopted',
+  },
+  {
+    pattern: /^docs\/specs\/([^/]+)\/spec\.md$/u,
+    prefix: () => 'docs-spec-',
+    nameIndex: 1,
+    rank: () => 31,
+    defaultStanding: 'unstated',
+  },
+  {
+    pattern: /^docs\/specs\/([^/]+)\.md$/u,
+    prefix: () => 'docs-spec-',
+    nameIndex: 1,
+    rank: () => 32,
+    defaultStanding: 'unstated',
+    accept: (m) => !/^(?:readme|index)$/iu.test(m[1]!),
+  },
+  {
+    pattern: /^specs\/([^/]+)\/spec\.md$/u,
+    prefix: () => 'spec-',
+    nameIndex: 1,
+    rank: () => 33,
+    defaultStanding: 'unstated',
+  },
+  {
+    pattern: /^specs\/([^/]+)\.md$/u,
+    prefix: () => 'spec-',
+    nameIndex: 1,
+    rank: () => 34,
+    defaultStanding: 'unstated',
+    accept: (m) => !/^(?:readme|index)$/iu.test(m[1]!),
+  },
+  {
+    pattern: /^([^/.][^/]*)\/spec\.md$/u,
+    prefix: () => 'spec-',
+    nameIndex: 1,
+    rank: () => 35,
+    defaultStanding: 'unstated',
+    accept: (m) => m[1] !== 'openspec' && m[1] !== 'docs' && m[1] !== 'specs',
+  },
+  {
+    pattern: /^(roster|services|packages)\/([^/]+)\/MANIFESTO\.md$/u,
+    prefix: (m) => `manifesto-${m[1]!}-`,
+    nameIndex: 2,
+    rank: (m) => (m[1] === 'roster' ? 40 : m[1] === 'services' ? 41 : 42),
+    defaultStanding: 'unstated',
+  },
+];
+
+function allocateScreenedSlugId(
+  rawForSecretCheck: string,
+  rawForSlug: string,
+  prefix: string,
+  usedSourceIds: Set<string>,
+  sec5?: Sec5Tracker,
+): { readonly id: string; readonly withheld: boolean } {
+  const pathCheck = screenPublishedId(rawForSecretCheck, prefix);
+  const nameCheck = pathCheck.withheld ? pathCheck : screenPublishedId(rawForSlug, prefix);
+  const withheld = pathCheck.withheld || nameCheck.withheld;
+  if (withheld && sec5 !== undefined) sec5.withheldCount += 1;
+  const base = withheld ? nameCheck.id : `${prefix}${slugifyAscii(rawForSlug)}`;
+  let candidate = base;
+  let n = 2;
+  while (usedSourceIds.has(candidate)) {
+    candidate = `${base}-${n}`;
+    n += 1;
+  }
+  usedSourceIds.add(candidate);
+  return { id: candidate, withheld };
+}
+
+function discoverDynamicSources(
+  files: readonly string[],
+  usedSourceIds: Set<string>,
+  sec5: Sec5Tracker,
+): readonly DynamicSourceSpec[] {
   const specs: DynamicSourceSpec[] = [];
-  const allocateId = (base: string): string => {
-    let candidate = base;
-    let n = 2;
-    while (usedSourceIds.has(candidate)) {
-      candidate = `${base}-${n}`;
-      n += 1;
-    }
-    usedSourceIds.add(candidate);
-    return candidate;
-  };
 
   for (let i = 0; i < files.length; i += 1) {
     const rel = files[i]!;
     if (isCredentialPath(rel)) continue;
 
-    let match = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(rel);
-    if (match !== null) {
+    for (const rule of DYNAMIC_SOURCE_RULES) {
+      const match = rule.pattern.exec(rel);
+      if (match === null) continue;
+      if (rule.accept !== undefined && !rule.accept(match)) continue;
+      const declaredName = match[rule.nameIndex]!;
+      const prefix = rule.prefix(match);
+      // Screen raw path and raw name BEFORE slugifyAscii() so case-sensitive SEC-5 detectors cannot be bypassed.
+      const idRes = allocateScreenedSlugId(rel, declaredName, prefix, usedSourceIds, sec5);
       specs.push({
-        id: allocateId(`spec-${slugifyAscii(match[1]!)}`),
+        id: idRes.id,
         path: rel,
-        declaredName: match[1]!,
-        authorityRank: 30,
-        defaultStanding: 'adopted',
+        declaredName,
+        authorityRank: rule.rank(match),
+        defaultStanding: rule.defaultStanding,
       });
-      continue;
-    }
-
-    match = /^docs\/specs\/([^/]+)\/spec\.md$/u.exec(rel);
-    if (match !== null) {
-      specs.push({
-        id: allocateId(`docs-spec-${slugifyAscii(match[1]!)}`),
-        path: rel,
-        declaredName: match[1]!,
-        authorityRank: 31,
-        defaultStanding: 'unstated',
-      });
-      continue;
-    }
-
-    match = /^docs\/specs\/([^/]+)\.md$/u.exec(rel);
-    if (match !== null && !/^(?:readme|index)$/iu.test(match[1]!)) {
-      specs.push({
-        id: allocateId(`docs-spec-${slugifyAscii(match[1]!)}`),
-        path: rel,
-        declaredName: match[1]!,
-        authorityRank: 32,
-        defaultStanding: 'unstated',
-      });
-      continue;
-    }
-
-    match = /^specs\/([^/]+)\/spec\.md$/u.exec(rel);
-    if (match !== null) {
-      specs.push({
-        id: allocateId(`spec-${slugifyAscii(match[1]!)}`),
-        path: rel,
-        declaredName: match[1]!,
-        authorityRank: 33,
-        defaultStanding: 'unstated',
-      });
-      continue;
-    }
-
-    match = /^specs\/([^/]+)\.md$/u.exec(rel);
-    if (match !== null && !/^(?:readme|index)$/iu.test(match[1]!)) {
-      specs.push({
-        id: allocateId(`spec-${slugifyAscii(match[1]!)}`),
-        path: rel,
-        declaredName: match[1]!,
-        authorityRank: 34,
-        defaultStanding: 'unstated',
-      });
-      continue;
-    }
-
-    match = /^([^/.][^/]*)\/spec\.md$/u.exec(rel);
-    if (match !== null && match[1] !== 'openspec' && match[1] !== 'docs' && match[1] !== 'specs') {
-      specs.push({
-        id: allocateId(`spec-${slugifyAscii(match[1]!)}`),
-        path: rel,
-        declaredName: match[1]!,
-        authorityRank: 35,
-        defaultStanding: 'unstated',
-      });
-      continue;
-    }
-
-    match = /^(roster|services|packages)\/([^/]+)\/MANIFESTO\.md$/u.exec(rel);
-    if (match !== null) {
-      const group = match[1]!;
-      const name = match[2]!;
-      const rank = group === 'roster' ? 40 : group === 'services' ? 41 : 42;
-      specs.push({
-        id: allocateId(`manifesto-${group}-${slugifyAscii(name)}`),
-        path: rel,
-        declaredName: name,
-        authorityRank: rank,
-        defaultStanding: 'unstated',
-      });
+      break;
     }
   }
 
@@ -1661,65 +2527,21 @@ function discoverDynamicSources(files: readonly string[], usedSourceIds: Set<str
 
 /**
  * Deterministically inspect a pinned project, extract Polaris goals, preserve stable IDs
- * from any prior `data/polaris.json`, validate against contract 1, and write atomically.
+ * from any prior `data/polaris.json`, apply SEC-5 publication screening, validate against
+ * contract 1, and write atomically within `outDir`.
  */
 export async function recordPolaris(
   projectPath: string,
   outDir: string,
   options: RecordPolarisOptions = {},
 ): Promise<RecordPolarisResult> {
-  const resolvedOut = path.resolve(outDir);
-  const capturePath = path.join(resolvedOut, 'data', 'capture.json');
-
-  let rawCaptureText: string;
-  try {
-    rawCaptureText = fs.readFileSync(capturePath, 'utf8');
-  } catch (cause) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `cannot read ${capturePath} (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'}); run \`syzygy site launch\` first`,
-    };
+  const loadedCapture = loadValidatedSiteCapture(outDir, projectPath);
+  if (!loadedCapture.ok) {
+    return { ok: false, exitCode: loadedCapture.exitCode, error: loadedCapture.error };
   }
-
-  let parsedCapture: unknown;
-  try {
-    parsedCapture = JSON.parse(rawCaptureText);
-  } catch (cause) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `invalid JSON in ${capturePath}: ${cause instanceof Error ? cause.message : String(cause)}`,
-    };
-  }
-
-  const captureValidated = validateCaptureRecord(parsedCapture);
-  if (!captureValidated.ok) {
-    return { ok: false, exitCode: 2, error: `capture.json invalid: ${captureValidated.errors.join('; ')}` };
-  }
-  const capture: CaptureRecord = captureValidated.value;
-
-  // Verify supplied projectPath matches capture.project.path canonically.
-  const projectIntent = resolvePathIntent(path.resolve(projectPath));
-  if (!projectIntent.resolved) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `project path cannot be resolved (${projectIntent.reason}): ${projectIntent.detail}`,
-    };
-  }
-  const capturedIntent = resolvePathIntent(path.resolve(capture.project.path));
-  const capturedReal = capturedIntent.resolved ? capturedIntent.realPath : path.resolve(capture.project.path);
-  if (projectIntent.realPath !== capturedReal) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `project path ${projectIntent.realPath} does not match capture.json project.path ${capturedReal}`,
-    };
-  }
-
-  const dataPath = path.join(resolvedOut, 'data', 'polaris.json');
-  const priorPolaris = readOptionalPriorPolaris(dataPath);
+  const { outReal, capture } = loadedCapture;
+  const dataPath = path.join(outReal, 'data', 'polaris.json');
+  const priorPolaris = readOptionalPriorPolaris(outReal, dataPath);
 
   // List project files at the pinned revision (Git) or folder tree.
   const listRes =
@@ -1731,7 +2553,10 @@ export async function recordPolaris(
 
   const listedFiles = listRes.ok ? listRes.files : [];
   const listedSet = listRes.ok ? new Set(listedFiles) : null;
+  const listedSymlinks = listRes.ok ? (listRes.symlinks ?? []) : [];
+  const listedSymlinkSet = new Set(listedSymlinks);
   const folderWithheldFiles = listRes.ok ? (listRes.withheldFiles ?? []) : [];
+  const skippedDirs = listRes.ok ? (listRes.skippedDirs ?? []) : [];
   const unreadableDirs = listRes.ok ? (listRes.unreadableDirs ?? []) : [];
   let incompleteObservation = !listRes.ok || !listRes.complete;
 
@@ -1739,6 +2564,7 @@ export async function recordPolaris(
   const usedSourceIds = new Set<string>();
   const leftOut: { readonly what: string; readonly why: string }[] = [];
   const rawCandidates: GoalCandidate[] = [];
+  const sec5: Sec5Tracker = { withheldCount: 0 };
 
   const staticLayoutPaths = new Set<string>();
   for (const layout of [...STATIC_DOCTRINE_LAYOUTS, ...STATIC_ROADMAP_README_LAYOUTS, ...STATIC_MANIFEST_LAYOUTS]) {
@@ -1746,19 +2572,26 @@ export async function recordPolaris(
     staticLayoutPaths.add(layout.path);
   }
 
+  if (skippedDirs.length > 0) {
+    const preview = skippedDirs.slice(0, 8).join(', ');
+    const more = skippedDirs.length > 8 ? `, and ${skippedDirs.length - 8} more` : '';
+    leftOut.push({
+      what: `${skippedDirs.length} skipped build/VCS/dependency director${skippedDirs.length === 1 ? 'y' : 'ies'} (${preview}${more})`,
+      why: 'Plain-folder traversal skips .git, node_modules, and dist directories.',
+    });
+  }
+
   for (const dirEntry of unreadableDirs) {
-    let sid = `unreadable-${slugifyAscii(dirEntry.path)}`;
-    let n = 2;
-    while (usedSourceIds.has(sid)) {
-      sid = `unreadable-${slugifyAscii(dirEntry.path)}-${n}`;
-      n += 1;
-    }
-    usedSourceIds.add(sid);
+    const idRes = allocateScreenedSlugId(dirEntry.path, dirEntry.path, 'unreadable-', usedSourceIds, sec5);
+    const locRes = screenPublishedText(dirEntry.path, 'withheld locator (SEC-5)');
+    if (locRes.withheld && !idRes.withheld) sec5.withheldCount += 1;
+    const reasonRes = screenPublishedText(dirEntry.reason, 'Unreadable path detail withheld under SEC-5 secret screening.');
+    if (reasonRes.withheld) sec5.withheldCount += 1;
     sources.push({
-      id: sid,
-      locator: dirEntry.path,
+      id: idRes.id,
+      locator: locRes.text,
       status: 'unreadable',
-      reason: dirEntry.reason,
+      reason: reasonRes.text,
     });
   }
   if (unreadableDirs.length > 0) {
@@ -1773,6 +2606,16 @@ export async function recordPolaris(
     relPath: string,
   ): Promise<{ readonly read: true; readonly content: string } | { readonly read: false }> => {
     if (capture.project.kind === 'git' && listedSet !== null && !listedSet.has(relPath)) {
+      if (listedSymlinkSet.has(relPath)) {
+        incompleteObservation = true;
+        sources.push({
+          id,
+          locator: relPath,
+          status: 'unreadable',
+          reason: `Git entry at ${relPath} is a symbolic link (mode 120000), not a regular blob.`,
+        });
+        return { read: false };
+      }
       sources.push({ id, locator: relPath, status: 'absent', reason: 'No such file at the pinned revision.' });
       return { read: false };
     }
@@ -1785,7 +2628,7 @@ export async function recordPolaris(
       );
       return { read: true, content: result.content };
     }
-    if (result.status === 'unreadable') {
+    if (result.status !== 'absent') {
       incompleteObservation = true;
     }
     sources.push({ id, locator: relPath, status: result.status, reason: result.reason });
@@ -1817,17 +2660,13 @@ export async function recordPolaris(
     withheldTotal += 1;
     if (staticLayoutPaths.has(rel)) continue;
     if (withheldTotal <= maxWithheld) {
-      let sid = `withheld-${slugifyAscii(rel)}`;
-      let n = 2;
-      while (usedSourceIds.has(sid)) {
-        sid = `withheld-${slugifyAscii(rel)}-${n}`;
-        n += 1;
-      }
-      usedSourceIds.add(sid);
+      const idRes = allocateScreenedSlugId(rel, rel, 'withheld-', usedSourceIds, sec5);
+      const locRes = screenPublishedText(rel, 'withheld locator (SEC-5)');
+      if (locRes.withheld && !idRes.withheld) sec5.withheldCount += 1;
       const withheldRes = await readProjectFile(capture, rel);
       sources.push({
-        id: sid,
-        locator: rel,
+        id: idRes.id,
+        locator: locRes.text,
         status: withheldRes.status,
         reason: withheldRes.status === 'read' ? 'Withheld.' : withheldRes.reason,
       });
@@ -1850,6 +2689,10 @@ export async function recordPolaris(
     if (!readRes.read) continue;
     const isSecondaryOverview = layout.secondary === true;
     const allowGeneralOutcomes = !isSecondaryOverview || !hasPrimaryDoctrineGoals;
+    const allowPurpose =
+      layout.purposeDoc === true
+        ? !isSecondaryOverview || !hasPrimaryDoctrineGoals
+        : !hasPurpose && (!isSecondaryOverview || !hasPrimaryDoctrineGoals);
     const extracted = extractMarkdownGoals({
       content: readRes.content,
       sourceId: layout.id,
@@ -1858,9 +2701,10 @@ export async function recordPolaris(
       tier: 'doctrine',
       authorityRank: layout.authorityRank,
       defaultStanding: layout.defaultStanding,
-      allowPurpose: !hasPurpose && (!isSecondaryOverview || !hasPrimaryDoctrineGoals),
+      allowPurpose,
       allowGeneralOutcomes,
       leftOut,
+      sec5,
     });
     for (const c of extracted.candidates) {
       if (c.kind === 'purpose') hasPurpose = true;
@@ -1873,7 +2717,7 @@ export async function recordPolaris(
   }
 
   // Priority 2 & 3: Declared capability specs & component/roster manifestos.
-  const dynamicSpecs = discoverDynamicSources(listedFiles, usedSourceIds);
+  const dynamicSpecs = discoverDynamicSources(listedFiles, usedSourceIds, sec5);
   for (const spec of dynamicSpecs) {
     const readRes = await readCandidate(spec.id, spec.path);
     if (!readRes.read) continue;
@@ -1885,8 +2729,22 @@ export async function recordPolaris(
         declaredName: spec.declaredName,
         authorityRank: spec.authorityRank,
         defaultStanding: spec.defaultStanding,
+        sec5,
       }),
     );
+  }
+  if (capture.project.kind === 'git' && listedSymlinks.length > 0) {
+    const symlinkDynamicSpecs = discoverDynamicSources(listedSymlinks, usedSourceIds, sec5);
+    for (const spec of symlinkDynamicSpecs) {
+      incompleteObservation = true;
+      const locRes = screenPublishedText(spec.path, 'withheld locator (SEC-5)');
+      sources.push({
+        id: spec.id,
+        locator: locRes.text,
+        status: 'unreadable',
+        reason: `Git entry at ${locRes.text} is a symbolic link (mode 120000), not a regular blob.`,
+      });
+    }
   }
 
   // Priority 4: Roadmap & README.
@@ -1901,9 +2759,10 @@ export async function recordPolaris(
       tier: layout.tier === 'roadmap' ? 'roadmap' : 'readme',
       authorityRank: layout.authorityRank,
       defaultStanding: layout.defaultStanding,
-      allowPurpose: !hasPurpose,
+      allowPurpose: layout.purposeDoc === true ? true : !hasPurpose,
       allowGeneralOutcomes: true,
       leftOut,
+      sec5,
     });
     for (const c of extracted.candidates) {
       if (c.kind === 'purpose') hasPurpose = true;
@@ -1914,8 +2773,10 @@ export async function recordPolaris(
     }
   }
 
-  // Priority 5: Package manifests (fallback only when no prose purpose or active goal exists).
-  const hasProseGoal = rawCandidates.some((c) => c.kind === 'purpose' || c.kind === 'outcome' || c.kind === 'capability');
+  // Priority 5: Package manifests (fallback only when no non-retired prose purpose or active goal exists).
+  const hasProseGoal = rawCandidates.some(
+    (c) => (c.kind === 'purpose' || c.kind === 'outcome' || c.kind === 'capability') && c.standing !== 'retired',
+  );
   for (const layout of STATIC_MANIFEST_LAYOUTS) {
     if (hasProseGoal) {
       sources.push({
@@ -1934,6 +2795,7 @@ export async function recordPolaris(
       content: readRes.content,
       projectName: capture.project.name,
       authorityRank: layout.authorityRank,
+      sec5,
     });
     for (const c of fallback) {
       if (c.kind === 'purpose') hasPurpose = true;
@@ -1953,7 +2815,7 @@ export async function recordPolaris(
   }
 
   // Reconcile duplicates and detect cross-source disagreements (preserving both conflicting entries).
-  const { kept, disagreements } = reconcileCandidatesAndDisagreements(rawCandidates);
+  const { kept, disagreements } = reconcileCandidatesAndDisagreements(rawCandidates, sec5);
 
   // Preserve stable IDs 1-to-1 from any prior data/polaris.json.
   const { ids: finalIds, preservedCount } = preserveStableGoalIds(kept, priorPolaris);
@@ -1971,16 +2833,18 @@ export async function recordPolaris(
     if (cand.kind === 'purpose') {
       facts['problem'] = cand.problem ?? 'unknown';
     }
+    const entityLabel: EpistemicLabel = cand.titleWithheld ? 'unknown' : cand.label;
     return {
       id: finalIds[idx]!,
       title: cand.title,
-      label: cand.label,
+      label: entityLabel,
+      ...(entityLabel === 'unknown' ? { reason: cand.reason ?? WITHHELD_TITLE_REASON } : {}),
       sources: cand.sources,
       facts,
     };
   });
 
-  // Build internal `part-of` links from outcomes/capabilities to purpose.
+  // Build internal `part-of` links from non-retired outcomes/capabilities to purpose.
   const purposeIdx = kept.findIndex((c) => c.kind === 'purpose');
   const purposeId = purposeIdx >= 0 ? finalIds[purposeIdx]! : null;
   const purposeSourceId = purposeIdx >= 0 ? kept[purposeIdx]!.primarySourceId : null;
@@ -1991,7 +2855,7 @@ export async function recordPolaris(
       const cand = kept[i]!;
       const id = finalIds[i]!;
       if (id === purposeId) continue;
-      if (cand.kind !== 'outcome' && cand.kind !== 'capability') continue;
+      if ((cand.kind !== 'outcome' && cand.kind !== 'capability') || cand.standing === 'retired') continue;
       if (cand.primarySourceId === purposeSourceId && cand.label === 'observed') {
         links.push({
           from: id,
@@ -2001,36 +2865,76 @@ export async function recordPolaris(
           sources: cand.sources,
         });
       } else {
+        const rawWhy = `Declared ${cand.kind} "${cand.title}" in ${cand.primarySourceLocator} supports the project purpose.`;
+        const screenedWhy = screenPublishedText(rawWhy, 'Link rationale withheld under SEC-5 secret screening.');
+        if (screenedWhy.withheld) sec5.withheldCount += 1;
         links.push({
           from: id,
           relation: 'part-of',
           to: purposeId,
           label: 'inferred',
           sources: cand.sources,
-          why: `Declared ${cand.kind} "${cand.title}" in ${cand.primarySourceLocator} supports the project purpose.`,
+          why: screenedWhy.text,
         });
       }
     }
   }
 
-  // Construct honest headline (never fabricates a purpose when none is declared).
+  // Construct honest headline (never fabricates a purpose or leaks SEC-5 withheld content).
   const purposeEntity = purposeIdx >= 0 ? entities[purposeIdx]! : null;
   const purposeCand = purposeIdx >= 0 ? kept[purposeIdx]! : null;
-  const headline: SurfaceRecord['headline'] =
-    purposeEntity !== null && purposeCand !== null
-      ? {
-          text: trimSentence(purposeCand.statement, 200),
+  let headline: SurfaceRecord['headline'];
+  if (purposeEntity !== null && purposeCand !== null) {
+    if (purposeCand.statementWithheld || containsSecret(purposeCand.statement)) {
+      if (!purposeCand.statementWithheld) sec5.withheldCount += 1;
+      headline = {
+        text: 'Headline withheld under SEC-5 secret screening.',
+        label: 'unknown',
+        reason: 'Purpose statement matched SEC-5 secret screening and was withheld.',
+      };
+    } else {
+      const headlineCandidate = trimSentence(purposeCand.statement, 200);
+      if (containsSecret(headlineCandidate)) {
+        sec5.withheldCount += 1;
+        headline = {
+          text: 'Headline withheld under SEC-5 secret screening.',
+          label: 'unknown',
+          reason: 'Headline text matched SEC-5 secret screening and was withheld.',
+        };
+      } else if (purposeCand.titleWithheld || purposeCand.label === 'unknown') {
+        headline = {
+          text: headlineCandidate,
+          label: 'unknown',
+          reason: purposeCand.reason ?? WITHHELD_TITLE_REASON,
+          sources: purposeCand.sources,
+        };
+      } else {
+        headline = {
+          text: headlineCandidate,
           label: purposeCand.label,
           sources: purposeCand.sources,
-        }
-      : {
-          text: 'Project purpose is unknown: no inspected source declares what this project is meant to become.',
-          label: 'unknown',
-          reason:
-            entities.length > 0
-              ? 'Inspected sources declared individual goals or limits without stating an overall project purpose.'
-              : 'No vision, doctrine, charter, manifesto, specification, README, or package description stated a project purpose.',
         };
+      }
+    }
+  } else {
+    headline = {
+      text: 'Project purpose is unknown: no inspected source declares what this project is meant to become.',
+      label: 'unknown',
+      reason:
+        entities.length > 0
+          ? 'Inspected sources declared individual goals or limits without stating an overall project purpose.'
+          : 'No vision, doctrine, charter, manifesto, specification, README, or package description stated a project purpose.',
+    };
+  }
+
+  // Screen coverage.leftOut before assembling record.
+  const screenedLeftOut = leftOut.map((item) => {
+    const whatRes = screenPublishedText(item.what, 'Withheld item (SEC-5)');
+    const whyRes = screenPublishedText(item.why, 'Reason withheld under SEC-5 secret screening.');
+    if (whatRes.withheld) sec5.withheldCount += 1;
+    if (whyRes.withheld) sec5.withheldCount += 1;
+    return { what: whatRes.text, why: whyRes.text };
+  });
 
   // Explicit, honest unknowns (never claims any goal is met).
   const unknowns: { readonly question: string; readonly reason: string }[] = [];
@@ -2040,9 +2944,10 @@ export async function recordPolaris(
       reason: `Project file listing failed: ${listRes.error}`,
     });
   } else if (unreadableDirs.length > 0) {
+    const safeDirs = unreadableDirs.map((d) => screenPublishedText(d.path, 'withheld-path').text);
     unknowns.push({
       question: 'Are there additional declared capability specs or manifestos inside unreadable subdirectories?',
-      reason: `${unreadableDirs.length} directory/entry path(s) could not be read during folder enumeration (${unreadableDirs.map((d) => d.path).join(', ')}).`,
+      reason: `${unreadableDirs.length} directory/entry path(s) could not be read during folder enumeration (${safeDirs.join(', ')}).`,
     });
   }
   if (purposeEntity === null) {
@@ -2073,17 +2978,32 @@ export async function recordPolaris(
     reason: 'Polaris records declared intent only; goal fulfillment requires Orrery code links and Trajectory work evidence.',
   });
 
-  const record: SurfaceRecord = {
+  if (sec5.withheldCount > 0) {
+    const screeningNote = `${sec5.withheldCount} field(s) matched SEC-5 secret screening and were withheld before publication.`;
+    sources.push({
+      id: 'sec5-screening',
+      locator: 'SEC-5 publication screening',
+      status: 'withheld',
+      reason: screeningNote,
+    });
+    unknowns.push({
+      question: 'Content withheld by SEC-5 publication screening',
+      reason: screeningNote,
+    });
+  }
+
+  const rawRecord: SurfaceRecord = {
     contract: SITE_CONTRACT_VERSION,
     surface: 'polaris',
     revision: capture.revision,
+    captureId: capture.captureId,
     headline,
     sources,
     coverage: {
       shown: entities.length,
       total: incompleteObservation ? null : entities.length,
       rule: 'Deterministic extraction across doctrine/vision/charter/manifesto, declared capability specs, component manifestos, roadmap/README (excluding delivery milestones), and package-manifest fallback.',
-      ...(leftOut.length > 0 ? { leftOut } : {}),
+      ...(screenedLeftOut.length > 0 ? { leftOut: screenedLeftOut } : {}),
     },
     entities,
     links,
@@ -2091,15 +3011,18 @@ export async function recordPolaris(
     unknowns,
   };
 
+  // Final defense-in-depth SEC-5 sweep before contract validation and atomic write.
+  const { record } = screenSurfaceRecord(rawRecord);
+
   const validated = validateSurfaceRecord(record, 'polaris');
   if (!validated.ok) {
     return { ok: false, exitCode: 1, error: `generated polaris.json failed contract validation: ${validated.errors.join('; ')}` };
   }
 
-  writeJsonAtomic(dataPath, validated.value);
+  writeSiteJsonAtomic(outReal, 'data/polaris.json', validated.value);
   return {
     ok: true,
-    outDir: resolvedOut,
+    outDir: outReal,
     dataPath,
     record: validated.value,
     preservedIds: preservedCount,

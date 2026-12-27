@@ -43,9 +43,15 @@ realizes it, or find out that no such link is recorded.
 - **`--out`** defaults to `~/syzygy-sites/<project folder name>/`. It must lie
   outside the project and outside any other repository.
 
-Take the defaults, and say which you took. Ask only if the project is
-ambiguous or the output directory holds something other than a Syzygy site for
-this project.
+Take the defaults, and say which you took. Ask before proceeding when:
+
+- the project is ambiguous;
+- the output directory holds something other than a Syzygy site for this
+  project;
+- the project is a plain folder without Git (stop if nobody can answer);
+- `HEAD` is behind the remote default branch (if nobody can answer, go on and
+  disclose the drift on every page);
+- an `optIn` supplement is offered (run it only if the user agrees).
 
 ## Subskills
 

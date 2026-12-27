@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "updatedAt": "2026-12-27",
-  "maintenance": "Update only this file when a surface implementation lands, moves branches, gains adapter stages, or retires. Record observedAt and evidence (branch/commit or bead) on the changed surface. Leave SKILL.md and subskills untouched unless references/site-contract.md changes.",
+  "maintenance": "Agent-facing surface registry inspected and verified by `syzygy site providers` (not a dynamic runtime loader for `site run`). Update only this file when a surface implementation lands, moves branches, gains adapter stages, or retires. Record observedAt and evidence (branch/commit or bead) on the changed surface. Leave SKILL.md and subskills untouched unless references/site-contract.md changes.",
   "surfaces": {
     "platform": {
       "mode": "adapter",
@@ -10,12 +10,13 @@
         "join",
         "check",
         "diff",
-        "run"
+        "run",
+        "providers"
       ],
       "branch": "main",
       "entry": "apps/syzygy/dist/main.js",
       "source": "apps/syzygy/src/site/main.ts",
-      "command": "node apps/syzygy/dist/main.js site <launch|join|check|diff|run> --help",
+      "command": "node apps/syzygy/dist/main.js site <launch|join|check|diff|run|providers> --help",
       "optIn": false,
       "prerequisites": [
         "npm ci && npm run build in the Syzygy checkout"
@@ -127,7 +128,8 @@
       "stages": [
         "record",
         "link",
-        "page"
+        "page",
+        "export-v02"
       ],
       "branch": "main",
       "entry": "apps/syzygy/dist/main.js",

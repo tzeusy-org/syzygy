@@ -5,11 +5,12 @@ import * as path from 'node:path';
 import { resolvePathIntent } from '../path-intent.js';
 import {
   SURFACES,
+  compareLinks,
   computeGaps,
-  readBoundedJsonFile,
+  detectSurfacePagesPresent,
+  loadValidatedSiteCapture,
+  readValidatedSurfaceRecord,
   unwrapFact,
-  validateCaptureRecord,
-  validateSurfaceRecord,
   type CaptureRecord,
   type GapKey,
   type SurfaceEntity,
@@ -17,6 +18,7 @@ import {
   type SurfaceName,
   type SurfaceRecord,
 } from './contract.js';
+import { admitPublicPayload, screenCaptureMetadata, screenSurfaceRecord } from './screen.js';
 
 interface EntitySummary {
   readonly id: string;
@@ -45,7 +47,36 @@ interface ChangedLinkSummary {
   readonly changes: readonly string[];
 }
 
+interface HeadlineChange {
+  readonly beforeText: string;
+  readonly afterText: string;
+  readonly beforeLabel: string;
+  readonly afterLabel: string;
+}
+
+interface CoverageChange {
+  readonly beforeShown: number;
+  readonly afterShown: number;
+  readonly beforeTotal: number | null;
+  readonly afterTotal: number | null;
+  readonly beforeRule: string;
+  readonly afterRule: string;
+  readonly beforeLeftOut: readonly { readonly what: string; readonly why: string }[];
+  readonly afterLeftOut: readonly { readonly what: string; readonly why: string }[];
+}
+
+interface SourceStatusChange {
+  readonly id: string;
+  readonly beforeStatus: string | null;
+  readonly afterStatus: string | null;
+}
+
 interface SurfaceDiff {
+  readonly headlineChanged: boolean;
+  readonly headlineChange?: HeadlineChange;
+  readonly coverageChanged: boolean;
+  readonly coverageChange?: CoverageChange;
+  readonly sourceStatusChanges: readonly SourceStatusChange[];
   readonly added: readonly EntitySummary[];
   readonly removed: readonly EntitySummary[];
   readonly changed: readonly ChangedEntitySummary[];
@@ -93,7 +124,9 @@ export type DiffSitesResult =
 
 interface LoadedSite {
   readonly outReal: string;
+  readonly rawProjectPath: string;
   readonly capture: CaptureRecord;
+  readonly pagesPresent: Readonly<Record<SurfaceName, boolean>>;
   readonly surfaces: Readonly<Record<SurfaceName, SurfaceRecord>>;
 }
 
@@ -101,50 +134,31 @@ function loadValidatedSite(
   outDir: string,
   label: string,
 ): { readonly ok: true; readonly site: LoadedSite } | { readonly ok: false; readonly exitCode: 2; readonly error: string } {
-  const intent = resolvePathIntent(path.resolve(outDir));
-  if (!intent.resolved) {
-    return {
-      ok: false,
-      exitCode: 2,
-      error: `${label} output directory cannot be resolved (${intent.reason}): ${intent.detail}`,
-    };
+  const loadedCapture = loadValidatedSiteCapture(outDir, undefined, { requireWritable: false });
+  if (!loadedCapture.ok) {
+    return { ok: false, exitCode: 2, error: `${label}: ${loadedCapture.error}` };
   }
-  const outReal = intent.realPath;
-  const captureRaw = readBoundedJsonFile(path.join(outReal, 'data', 'capture.json'));
-  if (!captureRaw.ok) {
-    return { ok: false, exitCode: 2, error: `${label}: ${captureRaw.error}` };
-  }
-  const captureVal = validateCaptureRecord(captureRaw.data);
-  if (!captureVal.ok) {
-    return { ok: false, exitCode: 2, error: `${label} capture.json invalid: ${captureVal.errors.join('; ')}` };
-  }
-  const capture = captureVal.value;
+  const { outReal, capture: rawCapture } = loadedCapture;
 
   const surfaceRecords: Partial<Record<SurfaceName, SurfaceRecord>> = {};
   for (const surface of SURFACES) {
-    const raw = readBoundedJsonFile(path.join(outReal, 'data', `${surface}.json`));
-    if (!raw.ok) {
-      return { ok: false, exitCode: 2, error: `${label}: ${raw.error}` };
+    const loaded = readValidatedSurfaceRecord(outReal, surface, rawCapture);
+    if (loaded.status !== 'ok') {
+      return { ok: false, exitCode: 2, error: `${label}: ${loaded.reason}` };
     }
-    const validated = validateSurfaceRecord(raw.data, surface);
-    if (!validated.ok) {
-      return { ok: false, exitCode: 2, error: `${label} ${surface}.json invalid: ${validated.errors.join('; ')}` };
-    }
-    if (validated.value.revision !== capture.revision) {
-      return {
-        ok: false,
-        exitCode: 2,
-        error: `${label} ${surface}.json revision ${JSON.stringify(validated.value.revision)} does not match capture.revision ${JSON.stringify(capture.revision)}`,
-      };
-    }
-    surfaceRecords[surface] = validated.value;
+    surfaceRecords[surface] = screenSurfaceRecord(loaded.record).record;
   }
+
+  const screenedCapture = screenCaptureMetadata(rawCapture).capture;
+  const pagesPresent = detectSurfacePagesPresent(outReal, screenedCapture);
 
   return {
     ok: true,
     site: {
       outReal,
-      capture,
+      rawProjectPath: rawCapture.project.path,
+      capture: screenedCapture,
+      pagesPresent,
       surfaces: {
         polaris: surfaceRecords.polaris!,
         orrery: surfaceRecords.orrery!,
@@ -201,16 +215,50 @@ function linkKey(link: SurfaceLink): string {
   return `${link.from}\0${link.relation}\0${link.to}`;
 }
 
-function compareLinks(
-  a: { readonly from: string; readonly relation: string; readonly to: string },
-  b: { readonly from: string; readonly relation: string; readonly to: string },
-): number {
-  if (a.from !== b.from) return a.from < b.from ? -1 : 1;
-  if (a.relation !== b.relation) return a.relation < b.relation ? -1 : 1;
-  return a.to < b.to ? -1 : a.to > b.to ? 1 : 0;
-}
-
 function diffSurface(before: SurfaceRecord, after: SurfaceRecord): SurfaceDiff {
+  const headlineChanged =
+    before.headline.text !== after.headline.text || before.headline.label !== after.headline.label;
+  const headlineChange: HeadlineChange | undefined = headlineChanged
+    ? {
+        beforeText: before.headline.text,
+        afterText: after.headline.text,
+        beforeLabel: before.headline.label,
+        afterLabel: after.headline.label,
+      }
+    : undefined;
+
+  const beforeLeftOut = before.coverage.leftOut ?? [];
+  const afterLeftOut = after.coverage.leftOut ?? [];
+  const coverageChanged =
+    before.coverage.shown !== after.coverage.shown ||
+    before.coverage.total !== after.coverage.total ||
+    before.coverage.rule !== after.coverage.rule ||
+    stableSerialize(beforeLeftOut) !== stableSerialize(afterLeftOut);
+  const coverageChange: CoverageChange | undefined = coverageChanged
+    ? {
+        beforeShown: before.coverage.shown,
+        afterShown: after.coverage.shown,
+        beforeTotal: before.coverage.total,
+        afterTotal: after.coverage.total,
+        beforeRule: before.coverage.rule,
+        afterRule: after.coverage.rule,
+        beforeLeftOut,
+        afterLeftOut,
+      }
+    : undefined;
+
+  const beforeSources = new Map(before.sources.map((s) => [s.id, s.status]));
+  const afterSources = new Map(after.sources.map((s) => [s.id, s.status]));
+  const allSourceIds = [...new Set([...beforeSources.keys(), ...afterSources.keys()])].sort();
+  const sourceStatusChanges: SourceStatusChange[] = [];
+  for (const id of allSourceIds) {
+    const beforeStatus = beforeSources.get(id) ?? null;
+    const afterStatus = afterSources.get(id) ?? null;
+    if (beforeStatus !== afterStatus) {
+      sourceStatusChanges.push({ id, beforeStatus, afterStatus });
+    }
+  }
+
   const beforeMap = new Map(before.entities.map((e) => [e.id, e]));
   const afterMap = new Map(after.entities.map((e) => [e.id, e]));
 
@@ -285,7 +333,19 @@ function diffSurface(before: SurfaceRecord, after: SurfaceRecord): SurfaceDiff {
   removedLinks.sort(compareLinks);
   changedLinks.sort(compareLinks);
 
-  return { added, removed, changed, addedLinks, removedLinks, changedLinks };
+  return {
+    headlineChanged,
+    ...(headlineChange !== undefined ? { headlineChange } : {}),
+    coverageChanged,
+    ...(coverageChange !== undefined ? { coverageChange } : {}),
+    sourceStatusChanges,
+    added,
+    removed,
+    changed,
+    addedLinks,
+    removedLinks,
+    changedLinks,
+  };
 }
 
 function canonicalProjectPath(rawPath: string): string {
@@ -304,7 +364,7 @@ export function diffSites(outA: string, outB: string): DiffSitesResult {
   const siteB = loadedB.site;
 
   const sameProject =
-    canonicalProjectPath(siteA.capture.project.path) === canonicalProjectPath(siteB.capture.project.path);
+    canonicalProjectPath(siteA.rawProjectPath) === canonicalProjectPath(siteB.rawProjectPath);
 
   const uncommittedDelta =
     typeof siteA.capture.uncommitted === 'number' && typeof siteB.capture.uncommitted === 'number'
@@ -326,8 +386,12 @@ export function diffSites(outA: string, outB: string): DiffSitesResult {
     trajectory: diffSurface(siteA.surfaces.trajectory, siteB.surfaces.trajectory),
   };
 
-  const gapsA = computeGaps(siteA.surfaces.polaris, siteA.surfaces.orrery, siteA.surfaces.trajectory);
-  const gapsB = computeGaps(siteB.surfaces.polaris, siteB.surfaces.orrery, siteB.surfaces.trajectory);
+  const gapsA = computeGaps(siteA.surfaces.polaris, siteA.surfaces.orrery, siteA.surfaces.trajectory, {
+    pagesPresent: siteA.pagesPresent,
+  });
+  const gapsB = computeGaps(siteB.surfaces.polaris, siteB.surfaces.orrery, siteB.surfaces.trajectory, {
+    pagesPresent: siteB.pagesPresent,
+  });
   const gapsAByKey = new Map(gapsA.map((g) => [g.key, g]));
 
   const gaps: GapDiff[] = gapsB.map((afterGap) => {
@@ -347,7 +411,7 @@ export function diffSites(outA: string, outB: string): DiffSitesResult {
     };
   });
 
-  return {
+  const payload: Extract<DiffSitesResult, { readonly ok: true }> = {
     ok: true,
     outA: siteA.outReal,
     outB: siteB.outReal,
@@ -367,4 +431,14 @@ export function diffSites(outA: string, outB: string): DiffSitesResult {
     surfaces,
     gaps,
   };
+
+  const admitted = admitPublicPayload(payload, 'diff');
+  if (!admitted.ok) {
+    return {
+      ok: false,
+      exitCode: 2,
+      error: `Diff output withheld under SEC-5 secret screening (${admitted.paths.slice(0, 5).join(', ')}).`,
+    };
+  }
+  return admitted.value;
 }

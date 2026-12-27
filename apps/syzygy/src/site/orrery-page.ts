@@ -4,20 +4,33 @@
 // neutral monochromatic counted-line shading + distinct Unknown look (zero red/amber/green
 // health colors on part tiles), paired text-equivalent table, zero network loads.
 import * as path from 'node:path';
-import { resolvePathIntent } from '../path-intent.js';
 import {
   hasReadSource,
   isActiveGoal,
-  readBoundedJsonFile,
+  loadValidatedSiteCapture,
   unwrapFact,
-  validateCaptureRecord,
-  validateSurfaceRecord,
-  writeFileAtomic,
-  type EpistemicLabel,
+  writeSiteFileAtomic,
   type SurfaceEntity,
   type SurfaceLink,
   type SurfaceRecord,
 } from './contract.js';
+import {
+  factString,
+  formatSiblingUnavailableReason,
+  formatSourceRefDisplay,
+  normalizeLabel,
+  readSiblingSurface,
+  readTypedSurfaceRecord,
+  renderDisagreementsSection,
+  renderFigureWrap,
+  renderFoldableLinkList,
+  renderLinkListItem,
+  renderSourcesSection,
+  renderTableWrap,
+  renderUnknownsSection,
+  truncateSvgText,
+} from './page-shared.js';
+import { screenCaptureMetadata, screenSurfaceRecord } from './screen.js';
 import { escapeHtml, renderPageShell } from './shell.js';
 
 export interface OrreryPageResult {
@@ -31,6 +44,7 @@ export interface OrreryPageResult {
 
 interface OrreryPageError {
   readonly ok: false;
+  readonly exitCode?: 1 | 2;
   readonly error: string;
 }
 
@@ -51,8 +65,6 @@ interface ShadeStyle {
   readonly isUnknown: boolean;
 }
 
-const FOLD_THRESHOLD = 10;
-
 // Neutral monochromatic slate ramp for counted lines (WCAG 2.2 AA >= 4.5:1 text contrast).
 // Never use red/amber/green health colors on part tiles.
 const LINE_SHADE_RAMP: readonly ShadeStyle[] = [
@@ -72,17 +84,6 @@ const UNKNOWN_LINES_SHADE: ShadeStyle = {
 };
 
 const ORRERY_PAGE_STYLE = `<style>
-.orrery-map-wrap {
-  overflow-x: auto;
-  max-width: 100%;
-}
-.orrery-map-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-width: 66rem;
-  margin: 0 auto;
-}
 .orrery-legend {
   display: flex;
   flex-wrap: wrap;
@@ -123,80 +124,7 @@ const ORRERY_PAGE_STYLE = `<style>
   );
   border: 1.5px dashed #92400e;
 }
-.part-kind-badge {
-  display: inline-block;
-  font-size: 0.76rem;
-  font-weight: 600;
-  padding: 0.1rem 0.45rem;
-  border-radius: 3px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-}
-.entity-meta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.65rem;
-  margin-bottom: 0.5rem;
-}
-.part-facts-dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.45rem 1rem;
-  margin: 0.5rem 0 0.75rem;
-  padding: 0.6rem 0.75rem;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  font-size: 0.88rem;
-}
-.part-facts-dl div {
-  margin: 0;
-}
-.part-facts-dl dt {
-  font-weight: 700;
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-}
-.part-facts-dl dd {
-  margin: 0.1rem 0 0;
-}
-.part-links-group {
-  margin-top: 0.6rem;
-  padding-top: 0.45rem;
-  border-top: 1px solid var(--border-color);
-}
-.part-links-group h4 {
-  font-size: 0.9rem;
-  margin: 0 0 0.25rem;
-  color: var(--text-secondary);
-}
 </style>`;
-
-function normalizeLabel(label: string): EpistemicLabel {
-  if (label === 'observed' || label === 'inferred' || label === 'unknown') return label;
-  return 'unknown';
-}
-
-function readOptionalSurface(
-  outReal: string,
-  surface: 'polaris' | 'trajectory',
-  expectedRevision: string | null,
-): SurfaceRecord | null {
-  const raw = readBoundedJsonFile(path.join(outReal, 'data', `${surface}.json`));
-  if (!raw.ok) return null;
-  const validated = validateSurfaceRecord(raw.data, surface);
-  if (!validated.ok) return null;
-  if (validated.value.revision !== expectedRevision) return null;
-  return validated.value;
-}
-
-function factString(entity: SurfaceEntity, key: string): string {
-  const val = unwrapFact(entity.facts[key]);
-  if (typeof val === 'string' && val.trim().length > 0) return val.trim();
-  return 'unknown';
-}
 
 function factInteger(entity: SurfaceEntity, key: string): number | 'unknown' {
   const val = unwrapFact(entity.facts[key]);
@@ -208,35 +136,6 @@ function factTests(entity: SurfaceEntity): boolean | 'unknown' {
   const val = unwrapFact(entity.facts['tests']);
   if (typeof val === 'boolean') return val;
   return 'unknown';
-}
-
-function formatSourceRefDisplay(ref: string, sourceLocators: ReadonlyMap<string, string>): string {
-  const hashIdx = ref.indexOf('#');
-  const baseId = hashIdx >= 0 ? ref.slice(0, hashIdx) : ref;
-  const anchor = hashIdx >= 0 ? ref.slice(hashIdx) : '';
-  const locator = sourceLocators.get(baseId);
-  if (locator === undefined) return ref;
-  return `${locator} (${baseId}${anchor})`;
-}
-
-function truncateSvgText(text: string, maxChars: number): string {
-  const clean = text.replace(/\s+/gu, ' ').trim();
-  if (clean.length <= maxChars) return clean;
-  return `${clean.slice(0, maxChars - 1).trimEnd()}…`;
-}
-
-function renderFoldableLinkList(itemsHtml: readonly string[], noun: string): string {
-  if (itemsHtml.length > FOLD_THRESHOLD) {
-    return `<details class="folded-links">
-              <summary>Show all ${itemsHtml.length} ${escapeHtml(noun)}</summary>
-              <ul class="link-list">
-                ${itemsHtml.join('\n                ')}
-              </ul>
-            </details>`;
-  }
-  return `<ul class="link-list">
-            ${itemsHtml.join('\n            ')}
-          </ul>`;
 }
 
 function renderIntOrUnknown(value: number | 'unknown'): string {
@@ -429,7 +328,7 @@ function renderSpatialMapSvg(params: {
 
         const lines = factInteger(part, 'lines');
         const files = factInteger(part, 'files');
-        const kind = factString(part, 'kind');
+        const kind = factString(part, 'kind', 'unknown');
         const shade = shadeForLines(lines, maxLines);
 
         const filesLabel = files === 'unknown' ? 'unknown files' : `${files} ${files === 1 ? 'file' : 'files'}`;
@@ -465,7 +364,7 @@ function renderSpatialMapSvg(params: {
   const titleText = `${projectName} Orrery spatial map`;
   const descText = `${totalParts} part(s) across ${groups.length} deterministic group(s), shaded solely by counted lines with a distinct hatched swatch for unknown line counts.`;
 
-  return `<svg class="orrery-map-svg" viewBox="0 0 ${svgW} ${totalH}" role="img" aria-labelledby="orrery-map-title orrery-map-desc" xmlns="http://www.w3.org/2000/svg">
+  return `<svg class="figure-svg" viewBox="0 0 ${svgW} ${totalH}" role="img" aria-labelledby="orrery-map-title orrery-map-desc" xmlns="http://www.w3.org/2000/svg">
         <title id="orrery-map-title">${escapeHtml(titleText)}</title>
         <desc id="orrery-map-desc">${escapeHtml(descText)}</desc>
         <defs>
@@ -527,12 +426,12 @@ function renderPartsMapTable(params: {
     sortedParts.length > 0
       ? sortedParts
           .map((part) => {
-            const kind = factString(part, 'kind');
+            const kind = factString(part, 'kind', 'unknown');
             const groupLabel = groupLabelByPart.get(part.id) ?? 'No goal recorded';
             const files = factInteger(part, 'files');
             const lines = factInteger(part, 'lines');
             const tests = factTests(part);
-            const lastChanged = factString(part, 'lastChanged');
+            const lastChanged = factString(part, 'lastChanged', 'unknown');
             const realizedCount = goalsObserved
               ? String((realizesByPart.get(part.id) ?? []).length)
               : '<span class="label unknown">unknown</span>';
@@ -564,8 +463,7 @@ function renderPartsMapTable(params: {
           .join('; ')}.</p>`
       : '';
 
-  return `<div class="table-wrap">
-        <table data-orrery-table="parts-map">
+  const tableHtml = `<table data-orrery-table="parts-map">
           <thead>
             <tr>
               <th scope="col">Part</th>
@@ -582,8 +480,9 @@ function renderPartsMapTable(params: {
           <tbody>
             ${rowsHtml}
           </tbody>
-        </table>
-      </div>
+        </table>`;
+
+  return `${renderTableWrap(tableHtml, 'Orrery parts map')}
       ${emptyGoalsNote}`;
 }
 
@@ -597,19 +496,19 @@ function renderPartArticle(params: {
   readonly dependedOnByLinks: readonly SurfaceLink[];
   readonly realizesLinks: readonly SurfaceLink[];
   readonly touchedByLinks: readonly SurfaceLink[];
-  readonly hasPolaris: boolean;
   readonly polarisObserved: boolean;
-  readonly hasTrajectory: boolean;
+  readonly polarisUnavailableReason: string | null;
   readonly trajectoryObserved: boolean;
+  readonly trajectoryUnavailableReason: string | null;
 }): string {
   const { part } = params;
   const label = normalizeLabel(part.label);
-  const kind = factString(part, 'kind');
-  const role = factString(part, 'role');
+  const kind = factString(part, 'kind', 'unknown');
+  const role = factString(part, 'role', 'unknown');
   const files = factInteger(part, 'files');
   const lines = factInteger(part, 'lines');
   const tests = factTests(part);
-  const lastChanged = factString(part, 'lastChanged');
+  const lastChanged = factString(part, 'lastChanged', 'unknown');
 
   const sourceList = (part.sources ?? []).length > 0
     ? (part.sources ?? [])
@@ -619,12 +518,18 @@ function renderPartArticle(params: {
 
   let dependsOnHtml: string;
   if (params.dependsOnLinks.length > 0) {
-    const items = params.dependsOnLinks.map((link) => {
-      const linkLabel = normalizeLabel(link.label);
-      const targetTitle = params.partTitles.get(link.to) ?? link.to;
-      const why = link.why ? ` — ${escapeHtml(link.why)}` : '';
-      return `<li data-link="${escapeHtml(link.from)} ${escapeHtml(link.relation)} ${escapeHtml(link.to)}"><a href="#${escapeHtml(link.to)}">${escapeHtml(targetTitle)}</a> <span class="entity-id">${escapeHtml(link.to)}</span> <span class="label ${linkLabel}">${linkLabel}</span>${why}</li>`;
-    });
+    const items = params.dependsOnLinks.map((link) =>
+      renderLinkListItem({
+        from: link.from,
+        relation: link.relation,
+        to: link.to,
+        href: `#${link.to}`,
+        title: params.partTitles.get(link.to) ?? link.to,
+        targetId: link.to,
+        label: link.label,
+        why: link.why ?? (link.label === 'unknown' ? link.reason : undefined),
+      }),
+    );
     dependsOnHtml = renderFoldableLinkList(items, 'dependencies');
   } else {
     dependsOnHtml = '<p class="muted">No dependencies recorded.</p>';
@@ -632,12 +537,18 @@ function renderPartArticle(params: {
 
   let dependedOnByHtml: string;
   if (params.dependedOnByLinks.length > 0) {
-    const items = params.dependedOnByLinks.map((link) => {
-      const linkLabel = normalizeLabel(link.label);
-      const sourceTitle = params.partTitles.get(link.from) ?? link.from;
-      const why = link.why ? ` — ${escapeHtml(link.why)}` : '';
-      return `<li data-link="${escapeHtml(link.from)} ${escapeHtml(link.relation)} ${escapeHtml(link.to)}"><a href="#${escapeHtml(link.from)}">${escapeHtml(sourceTitle)}</a> <span class="entity-id">${escapeHtml(link.from)}</span> <span class="label ${linkLabel}">${linkLabel}</span>${why}</li>`;
-    });
+    const items = params.dependedOnByLinks.map((link) =>
+      renderLinkListItem({
+        from: link.from,
+        relation: link.relation,
+        to: link.to,
+        href: `#${link.from}`,
+        title: params.partTitles.get(link.from) ?? link.from,
+        targetId: link.from,
+        label: link.label,
+        why: link.why ?? (link.label === 'unknown' ? link.reason : undefined),
+      }),
+    );
     dependedOnByHtml = renderFoldableLinkList(items, 'dependent parts');
   } else {
     dependedOnByHtml = '<p class="muted">No other recorded part depends on this part.</p>';
@@ -645,34 +556,52 @@ function renderPartArticle(params: {
 
   let realizesHtml: string;
   if (params.realizesLinks.length > 0) {
-    const items = params.realizesLinks.map((link) => {
-      const linkLabel = normalizeLabel(link.label);
-      const goalTitle = params.goalTitles.get(link.to) ?? link.to;
-      const why = link.why ? ` — ${escapeHtml(link.why)}` : '';
-      return `<li data-link="${escapeHtml(link.from)} ${escapeHtml(link.relation)} ${escapeHtml(link.to)}"><a href="../polaris/index.html#${escapeHtml(link.to)}">${escapeHtml(goalTitle)}</a> <span class="entity-id">${escapeHtml(link.to)}</span> <span class="label ${linkLabel}">${linkLabel}</span>${why}</li>`;
-    });
-    realizesHtml = renderFoldableLinkList(items, 'realized goals');
-  } else if (!params.hasPolaris) {
-    realizesHtml = '<p class="muted"><span class="label unknown">unknown</span> — Polaris data file not yet available.</p>';
+    const items = params.realizesLinks.map((link) =>
+      renderLinkListItem({
+        from: link.from,
+        relation: link.relation,
+        to: link.to,
+        href: `../polaris/index.html#${link.to}`,
+        title: params.goalTitles.get(link.to) ?? link.to,
+        targetId: link.to,
+        label: link.label,
+        why: link.why ?? (link.label === 'unknown' ? link.reason : undefined),
+      }),
+    );
+    const listHtml = renderFoldableLinkList(items, 'realized goals');
+    const reason = params.polarisUnavailableReason ?? 'Polaris evidence is incomplete.';
+    realizesHtml = params.polarisObserved
+      ? listHtml
+      : `${listHtml}\n          <p class="muted"><span class="label unknown">unknown</span> — ${escapeHtml(reason)} Goal links for this part may be incomplete.</p>`;
   } else if (!params.polarisObserved) {
-    realizesHtml = '<p class="muted"><span class="label unknown">unknown</span> — Polaris had no read or partial sources.</p>';
+    const reason = params.polarisUnavailableReason ?? 'Polaris had no read or partial sources.';
+    realizesHtml = `<p class="muted"><span class="label unknown">unknown</span> — ${escapeHtml(reason)}</p>`;
   } else {
     realizesHtml = '<p class="muted">No goal recorded.</p>';
   }
 
   let touchedByHtml: string;
   if (params.touchedByLinks.length > 0) {
-    const items = params.touchedByLinks.map((link) => {
-      const linkLabel = normalizeLabel(link.label);
-      const workTitle = params.workTitles.get(link.from) ?? link.from;
-      const why = link.why ? ` — ${escapeHtml(link.why)}` : '';
-      return `<li data-link="${escapeHtml(link.from)} ${escapeHtml(link.relation)} ${escapeHtml(link.to)}"><a href="../trajectory/index.html#${escapeHtml(link.from)}">${escapeHtml(workTitle)}</a> <span class="entity-id">${escapeHtml(link.from)}</span> <span class="label ${linkLabel}">${linkLabel}</span>${why}</li>`;
-    });
-    touchedByHtml = renderFoldableLinkList(items, 'touching work items');
-  } else if (!params.hasTrajectory) {
-    touchedByHtml = '<p class="muted"><span class="label unknown">unknown</span> — Trajectory data file not yet available.</p>';
+    const items = params.touchedByLinks.map((link) =>
+      renderLinkListItem({
+        from: link.from,
+        relation: link.relation,
+        to: link.to,
+        href: `../trajectory/index.html#${link.from}`,
+        title: params.workTitles.get(link.from) ?? link.from,
+        targetId: link.from,
+        label: link.label,
+        why: link.why,
+      }),
+    );
+    const listHtml = renderFoldableLinkList(items, 'touching work items');
+    const reason = params.trajectoryUnavailableReason ?? 'Trajectory evidence is incomplete.';
+    touchedByHtml = params.trajectoryObserved
+      ? listHtml
+      : `${listHtml}\n          <p class="muted"><span class="label unknown">unknown</span> — ${escapeHtml(reason)} Work touching this part may be incomplete.</p>`;
   } else if (!params.trajectoryObserved) {
-    touchedByHtml = '<p class="muted"><span class="label unknown">unknown</span> — Trajectory had no read or partial sources.</p>';
+    const reason = params.trajectoryUnavailableReason ?? 'Trajectory had no read or partial sources.';
+    touchedByHtml = `<p class="muted"><span class="label unknown">unknown</span> — ${escapeHtml(reason)}</p>`;
   } else {
     touchedByHtml = '<p class="muted">No work recorded.</p>';
   }
@@ -689,124 +618,61 @@ function renderPartArticle(params: {
         </div>
         <div class="entity-meta-row">
           <span class="label ${label}">${label}</span>
-          <span class="part-kind-badge">kind: ${escapeHtml(kind)}</span>
+          <span class="badge">kind: ${escapeHtml(kind)}</span>
         </div>
         ${unknownNote}
         <p><strong>Role:</strong> ${renderStringOrUnknown(role)}</p>
-        <dl class="part-facts-dl">
+        <dl class="facts-dl">
           <div><dt>Files</dt><dd>${renderIntOrUnknown(files)}</dd></div>
           <div><dt>Lines</dt><dd>${renderIntOrUnknown(lines)}</dd></div>
           <div><dt>Tests</dt><dd>${renderTestsCell(tests, true)}</dd></div>
           <div><dt>Last changed</dt><dd>${renderStringOrUnknown(lastChanged)}</dd></div>
         </dl>
         <p class="muted"><strong>Sources:</strong> ${sourceList}</p>
-        <div class="part-links-group">
+        <div class="links-group">
           <h4>Depends on</h4>
           ${dependsOnHtml}
         </div>
-        <div class="part-links-group">
+        <div class="links-group">
           <h4>Depended on by</h4>
           ${dependedOnByHtml}
         </div>
-        <div class="part-links-group">
+        <div class="links-group">
           <h4>Realizes</h4>
           ${realizesHtml}
         </div>
-        <div class="part-links-group">
+        <div class="links-group">
           <h4>Touched by</h4>
           ${touchedByHtml}
         </div>
       </article>`;
 }
 
-function renderSourcesSection(orrery: SurfaceRecord): string {
-  const cov = orrery.coverage;
-  const totalDisplay = cov.total === null ? '<span class="label unknown">unknown</span>' : String(cov.total);
-  const leftOutHtml =
-    cov.leftOut && cov.leftOut.length > 0
-      ? `<ul>${cov.leftOut
-          .map((item) => `<li><strong>${escapeHtml(item.what)}:</strong> ${escapeHtml(item.why)}</li>`)
-          .join('')}</ul>`
-      : '<p class="muted">Nothing explicitly left out.</p>';
-
-  const rows = orrery.sources.map((src) => {
-    const statusBadge =
-      src.status === 'read'
-        ? '<span class="label observed">observed</span> read'
-        : `<span class="label unknown">unknown</span> ${escapeHtml(src.status)}`;
-    const details: string[] = [];
-    if (src.reason) details.push(src.reason);
-    if (src.readAt) details.push(`read at ${src.readAt}`);
-    if (src.sha256) details.push(`sha256 ${src.sha256.slice(0, 12)}`);
-    return `<tr>
-              <td><code>${escapeHtml(src.id)}</code></td>
-              <td><code>${escapeHtml(src.locator)}</code></td>
-              <td>${statusBadge}</td>
-              <td>${escapeHtml(details.join(' · ') || '—')}</td>
-            </tr>`;
-  });
-
-  return `<p><strong>Shown:</strong> ${cov.shown} · <strong>Total:</strong> ${totalDisplay} · <strong>Rule:</strong> ${escapeHtml(cov.rule)}</p>
-      <h3>Left out</h3>
-      ${leftOutHtml}
-      <div class="table-wrap">
-        <table data-orrery-table="sources">
-          <thead>
-            <tr>
-              <th scope="col">Source ID</th>
-              <th scope="col">Locator</th>
-              <th scope="col">Status</th>
-              <th scope="col">Details</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.join('\n            ')}
-          </tbody>
-        </table>
-      </div>`;
-}
-
 /** Render `<out>/orrery/index.html` from `data/orrery.json` and optional sibling surface records. */
 export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageError {
-  const outIntent = resolvePathIntent(path.resolve(outDir));
-  if (!outIntent.resolved) {
-    return {
-      ok: false,
-      error: `output directory cannot be resolved (${outIntent.reason}): ${outIntent.detail}`,
-    };
-  }
-  const outReal = outIntent.realPath;
+  const loadedCapture = loadValidatedSiteCapture(outDir, undefined, { requireWritable: true });
+  if (!loadedCapture.ok) return { ok: false, exitCode: loadedCapture.exitCode, error: loadedCapture.error };
+  const { outReal } = loadedCapture;
+  const rawCapture = loadedCapture.capture;
+  const capture = screenCaptureMetadata(rawCapture).capture;
 
-  const captureRaw = readBoundedJsonFile(path.join(outReal, 'data', 'capture.json'));
-  if (!captureRaw.ok) return captureRaw;
-  const captureValidated = validateCaptureRecord(captureRaw.data);
-  if (!captureValidated.ok) {
-    return { ok: false, error: `capture.json invalid: ${captureValidated.errors.join('; ')}` };
+  const loadedOrrery = readTypedSurfaceRecord(outReal, 'orrery', rawCapture);
+  if (loadedOrrery.status !== 'ok') {
+    return { ok: false, exitCode: 2, error: loadedOrrery.reason };
   }
-  const capture = captureValidated.value;
+  const orrery = screenSurfaceRecord(loadedOrrery.record).record;
 
-  const orreryRaw = readBoundedJsonFile(path.join(outReal, 'data', 'orrery.json'));
-  if (!orreryRaw.ok) return orreryRaw;
-  const orreryValidated = validateSurfaceRecord(orreryRaw.data, 'orrery');
-  if (!orreryValidated.ok) {
-    return { ok: false, error: `orrery.json invalid: ${orreryValidated.errors.join('; ')}` };
-  }
-  const orrery = orreryValidated.value;
-  if (orrery.revision !== capture.revision) {
-    return {
-      ok: false,
-      error: `orrery.json revision ${JSON.stringify(orrery.revision)} does not match capture.revision ${JSON.stringify(capture.revision)}`,
-    };
-  }
-
-  const goalsSurface = readOptionalSurface(outReal, 'polaris', capture.revision);
-  const trajectorySurface = readOptionalSurface(outReal, 'trajectory', capture.revision);
-  const goalsObserved = hasReadSource(goalsSurface);
-  const trajectoryObserved = hasReadSource(trajectorySurface);
+  const goalsState = readSiblingSurface(outReal, 'polaris', rawCapture);
+  const trajectoryState = readSiblingSurface(outReal, 'trajectory', rawCapture);
+  const goalsSurface = goalsState.record;
+  const trajectorySurface = trajectoryState.record;
+  const goalsObserved = goalsState.observed;
+  const trajectoryObserved = trajectoryState.observed;
 
   const sortedParts = [...orrery.entities].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const partIds = new Set(sortedParts.map((p) => p.id));
   const partTitles = new Map(sortedParts.map((p) => [p.id, p.title]));
+  const goalIds = new Set((goalsSurface?.entities ?? []).map((g) => g.id));
   const goalTitles = new Map((goalsSurface?.entities ?? []).map((g) => [g.id, g.title]));
   const workTitles = new Map((trajectorySurface?.entities ?? []).map((w) => [w.id, w.title]));
   const sourceLocators = new Map(orrery.sources.map((s) => [s.id, s.locator]));
@@ -827,7 +693,7 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
       const inList = dependedOnByPart.get(link.to) ?? [];
       inList.push(link);
       dependedOnByPart.set(link.to, inList);
-    } else if (link.relation === 'realizes' && partIds.has(link.from)) {
+    } else if (link.relation === 'realizes' && partIds.has(link.from) && (goalsObserved || goalIds.has(link.to))) {
       const list = realizesByPart.get(link.from) ?? [];
       list.push(link);
       realizesByPart.set(link.from, list);
@@ -873,18 +739,19 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
   });
   const emptyGoalGroups = groups.filter((g) => g.kind === 'goal' && g.parts.length === 0);
 
+  const orreryObserved = hasReadSource(orrery);
   const headlineLabel = normalizeLabel(orrery.headline.label);
   const headlineReasonHtml =
     headlineLabel === 'unknown' && orrery.headline.reason
       ? `<p class="muted">${escapeHtml(orrery.headline.reason)}</p>`
       : '';
 
-  const goalMappingDisclosure =
-    goalsSurface === null
-      ? '<p class="muted"><span class="label unknown">unknown</span> — Polaris goal data is not yet available, so goal grouping is unknown.</p>'
-      : !goalsObserved
-        ? '<p class="muted"><span class="label unknown">unknown</span> — Polaris had no read or partial sources, so goal grouping is unknown.</p>'
-        : '';
+  const polarisUnavailableReason = formatSiblingUnavailableReason('Polaris', goalsState);
+  const trajectoryUnavailableReason = formatSiblingUnavailableReason('Trajectory', trajectoryState);
+
+  const goalMappingDisclosure = !goalsObserved
+    ? `<p class="muted"><span class="label unknown">unknown</span> — ${escapeHtml(polarisUnavailableReason ?? 'Polaris goal data is unavailable.')} Goal grouping is unknown.</p>`
+    : '';
 
   const mapSvgHtml = renderSpatialMapSvg({
     projectName: capture.project.name,
@@ -915,34 +782,18 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
               dependedOnByLinks: dependedOnByPart.get(part.id) ?? [],
               realizesLinks: realizesByPart.get(part.id) ?? [],
               touchedByLinks: touchedByPart.get(part.id) ?? [],
-              hasPolaris: goalsSurface !== null,
               polarisObserved: goalsObserved,
-              hasTrajectory: trajectorySurface !== null,
+              polarisUnavailableReason,
               trajectoryObserved,
+              trajectoryUnavailableReason,
             }),
           )
           .join('\n      ')
-      : '<p class="muted">No parts were recorded.</p>';
+      : orreryObserved
+        ? '<p class="muted">No parts were recorded.</p>'
+        : '<p class="muted"><span class="label unknown">unknown</span> — No Orrery sources were read.</p>';
 
-  const disagreementsHtml =
-    orrery.disagreements.length > 0
-      ? `<ul>${orrery.disagreements
-          .map(
-            (d) =>
-              `<li>${escapeHtml(d.text)} <span class="muted">(${d.sources.map((s) => `<code>${escapeHtml(s)}</code>`).join(', ')})</span></li>`,
-          )
-          .join('')}</ul>`
-      : '<p class="muted">No disagreements between inspected sources were recorded.</p>';
-
-  const unknownsHtml =
-    orrery.unknowns.length > 0
-      ? `<ul>${orrery.unknowns
-          .map(
-            (u) =>
-              `<li><strong>${escapeHtml(u.question)}</strong> <span class="label unknown">unknown</span> — ${escapeHtml(u.reason)}</li>`,
-          )
-          .join('')}</ul>`
-      : '<p class="muted">No explicit unknowns recorded.</p>';
+  const partsHeadingCount = orreryObserved ? String(sortedParts.length) : '<span class="label unknown">unknown</span>';
 
   const bodyHtml = `    <section class="headline-panel" data-orrery-section="headline" aria-labelledby="orrery-heading">
       <h1 id="orrery-heading">${escapeHtml(capture.project.name)} — Orrery</h1>
@@ -955,9 +806,7 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
       <h2 id="map-heading">Spatial map</h2>
       ${goalMappingDisclosure}
       <figure>
-        <div class="orrery-map-wrap">
-          ${mapSvgHtml}
-        </div>
+        ${renderFigureWrap(mapSvgHtml, 'Orrery spatial map diagram')}
         ${legendHtml}
         <figcaption>Groups and parts are strictly ordered by id so places stay put across runs. Tile shade encodes counted lines only; presence is not health or verification. The table below carries the same facts.</figcaption>
       </figure>
@@ -965,23 +814,23 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
     </section>
 
     <section data-orrery-section="parts" aria-labelledby="parts-heading">
-      <h2 id="parts-heading">Parts (${sortedParts.length})</h2>
+      <h2 id="parts-heading">Parts (${partsHeadingCount})</h2>
       ${partsHtml}
     </section>
 
     <section data-orrery-section="disagreements" aria-labelledby="disagreements-heading">
       <h2 id="disagreements-heading">Disagreements</h2>
-      ${disagreementsHtml}
+      ${renderDisagreementsSection(orrery)}
     </section>
 
     <section data-orrery-section="unknowns" aria-labelledby="unknowns-heading">
       <h2 id="unknowns-heading">What this page does not know</h2>
-      ${unknownsHtml}
+      ${renderUnknownsSection(orrery)}
     </section>
 
     <section data-orrery-section="sources" aria-labelledby="sources-heading">
       <h2 id="sources-heading">Source coverage</h2>
-      ${renderSourcesSection(orrery)}
+      ${renderSourcesSection(orrery, 'data-orrery-table="sources"')}
     </section>`;
 
   const html = renderPageShell({
@@ -994,7 +843,7 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
   });
 
   const pagePath = path.join(outReal, 'orrery', 'index.html');
-  writeFileAtomic(pagePath, html);
+  writeSiteFileAtomic(outReal, 'orrery/index.html', html);
 
   return {
     ok: true,

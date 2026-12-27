@@ -1,12 +1,14 @@
 // Reusable pinned-project read layer for `syzygy site` surface adapters.
-// Enforces async child processes, sanitized Git environments, read-only pinned revisions,
-// folder symlink containment, and fail-closed credential-path withholding.
+// Enforces async child processes, allowlisted Git environments, read-only pinned revisions,
+// bounded stderr, folder symlink containment, and fail-closed credential-path withholding.
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { decodeUtf8, sha256 } from '@syzygy/support';
 import { resolvePathIntent } from '../path-intent.js';
 import { isWithinPath, type CaptureRecord } from './contract.js';
+import { screenDiagnostic } from './screen.js';
 
 interface CommandOutput {
   readonly code: number | null;
@@ -19,6 +21,13 @@ interface CommandBufferOutput {
   readonly stdout: Buffer;
   readonly stderr: string;
   readonly exceededLimit: boolean;
+  readonly abortedError?: string;
+}
+
+interface RunCommandBufferOptions {
+  readonly stdinLines?: readonly string[];
+  readonly stdinText?: string;
+  readonly onStdoutChunk?: (chunk: Buffer, fail: (error: string) => void) => void;
 }
 
 type ProjectFileRead =
@@ -48,6 +57,7 @@ type ProjectFileListResult =
       readonly submodules?: readonly string[];
       readonly blobOids?: ReadonlyMap<string, string>;
       readonly withheldFiles?: readonly string[];
+      readonly skippedDirs?: readonly string[];
       readonly unreadableDirs?: readonly { readonly path: string; readonly reason: string }[];
       readonly complete: boolean;
     }
@@ -64,32 +74,37 @@ type GitBatchResult =
 
 const GIT_BASE_ARGS = [
   '--no-optional-locks',
-  '-c',
-  'core.fsmonitor=false',
-  '-c',
-  'core.hooksPath=/dev/null',
-] as const;
-
-const STRIPPED_GIT_ENV_KEYS = [
-  'GIT_DIR',
-  'GIT_WORK_TREE',
-  'GIT_INDEX_FILE',
-  'GIT_COMMON_DIR',
-  'GIT_OBJECT_DIRECTORY',
-  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  '--no-replace-objects',
+  '-c', 'core.fsmonitor=false',
+  '-c', 'core.hooksPath=/dev/null',
+  '-c', 'core.autocrlf=false',
+  '-c', 'log.showSignature=false',
+  '-c', 'protocol.allow=never',
+  '-c', 'core.sshCommand=false',
+  '-c', 'core.askPass=',
+  '-c', 'credential.helper=',
+  '-c', 'core.pager=cat',
+  '-c', 'gc.auto=0',
 ] as const;
 
 const MAX_TEXT_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_LIST_BYTES = 64 * 1024 * 1024;
+const MAX_STDERR_BYTES = 64 * 1024;
 
 const CREDENTIAL_EXACT_BASENAMES = new Set([
   '.env',
+  '.envrc',
   '.npmrc',
   '.pypirc',
   '.netrc',
   '.htpasswd',
   '.pgpass',
+  '.git-credentials',
+  '.authinfo',
+  '.vault-token',
+  'credentials',
   'credentials.json',
+  'application_default_credentials.json',
   'secrets.json',
   'secrets.yaml',
   'secrets.yml',
@@ -97,17 +112,62 @@ const CREDENTIAL_EXACT_BASENAMES = new Set([
 ]);
 
 const ALLOWED_ENV_EXAMPLES = new Set(['.env.example', '.env.sample', '.env.template']);
-const CREDENTIAL_EXT_RE = /\.(?:pem|key|p12|pfx|jks|keystore|kdbx)$/u;
+const CREDENTIAL_EXT_RE = /\.(?:pem|key|p8|ppk|p12|pfx|jks|keystore|kdbx|tfvars|tfstate)$/u;
+const TFSTATE_VARIANT_RE = /\.tfstate\.[^/]+$/u;
 const SSH_KEY_RE = /^id_(?:rsa|ed25519|ecdsa|dsa)/u;
-const SERVICE_ACCOUNT_RE = /^service-account.*\.json$/u;
+const CLIENT_OR_SERVICE_ACCOUNT_RE = /^(?:service-account|client_secret_).*\.json$/u;
 const SECRETS_ENC_RE = /^secrets\.enc\..+$/u;
 
 const FOLDER_SKIP_DIRS = new Set(['.git', 'node_modules', 'dist']);
 
-function cleanChildEnv(): NodeJS.ProcessEnv {
+/** Strict allowlist environment for every local read-only Git subprocess (SEC-3). */
+function cleanGitEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    LC_ALL: 'C',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_ATTR_NOSYSTEM: '1',
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_OPTIONAL_LOCKS: '0',
+    GIT_NO_LAZY_FETCH: '1',
+    GIT_NO_REPLACE_OBJECTS: '1',
+    GIT_ALLOW_PROTOCOL: '',
+  };
+  if (process.env['PATH'] !== undefined) {
+    env['PATH'] = process.env['PATH'];
+  }
+  return env;
+}
+
+/**
+ * Isolated environment for HTTPS-only `git ls-remote` executed from a neutral non-repo directory
+ * so untrusted `<repoRoot>/.git/config` (`http.proxy`, `url.*.insteadOf`, `http.cookieFile`,
+ * `http.extraHeader`, `protocol.ext.allow`) is NEVER read.
+ */
+function isolatedHttpsGitEnv(neutralDir: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    LC_ALL: 'C',
+    GIT_CEILING_DIRECTORIES: neutralDir,
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_ATTR_NOSYSTEM: '1',
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_OPTIONAL_LOCKS: '0',
+    GIT_NO_LAZY_FETCH: '1',
+    GIT_NO_REPLACE_OBJECTS: '1',
+    GIT_ALLOW_PROTOCOL: 'https',
+  };
+  if (process.env['PATH'] !== undefined) {
+    env['PATH'] = process.env['PATH'];
+  }
+  return env;
+}
+
+/** Sanitized environment for signed-in external CLIs (`bd`, `gh`): preserves PATH/HOME/XDG while stripping all `GIT_*` variables. */
+function cleanExternalToolEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
-  for (const key of STRIPPED_GIT_ENV_KEYS) {
-    delete env[key];
+  for (const key of Object.keys(env)) {
+    if (key.startsWith('GIT_')) delete env[key];
   }
   env['LC_ALL'] = 'C';
   env['GIT_TERMINAL_PROMPT'] = '0';
@@ -117,22 +177,35 @@ function cleanChildEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
+function formatBoundedStderr(chunks: readonly Buffer[], truncated: boolean): string {
+  const text = Buffer.concat(chunks).toString('utf8').trim();
+  if (!truncated) return text;
+  return text.length > 0
+    ? `${text} [stderr truncated at ${MAX_STDERR_BYTES} bytes]`
+    : `[stderr truncated at ${MAX_STDERR_BYTES} bytes]`;
+}
+
 function runAsyncCommandBuffer(
   command: string,
   args: readonly string[],
   cwd: string,
   timeoutMs: number,
   maxStdoutBytes: number,
+  env: NodeJS.ProcessEnv,
+  options?: RunCommandBufferOptions,
 ): Promise<CommandBufferOutput> {
+  const hasStdin = options?.stdinLines !== undefined || options?.stdinText !== undefined;
   return new Promise((resolve) => {
     const child = spawn(command, args, {
       cwd,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: cleanChildEnv(),
+      stdio: [hasStdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+      env,
     });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     let outBytes = 0;
+    let errBytes = 0;
+    let errTruncated = false;
     let settled = false;
     let exceededLimit = false;
     const finish = (result: CommandBufferOutput): void => {
@@ -141,21 +214,52 @@ function runAsyncCommandBuffer(
       clearTimeout(timer);
       resolve(result);
     };
+    const abortWithError = (message: string): void => {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // Ignore kill failures on already-exited child.
+      }
+      finish({
+        code: null,
+        stdout: Buffer.alloc(0),
+        stderr: message,
+        exceededLimit,
+        abortedError: message,
+      });
+    };
     const timer = setTimeout(() => {
-      child.kill('SIGKILL');
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // Ignore kill failures on already-exited child.
+      }
       finish({
         code: null,
         stdout: Buffer.concat(out),
         stderr: 'command timed out',
         exceededLimit,
+        abortedError: 'command timed out',
       });
     }, timeoutMs);
     child.stdout?.on('data', (chunk: Buffer) => {
       if (settled) return;
+      if (options?.onStdoutChunk !== undefined) {
+        try {
+          options.onStdoutChunk(chunk, abortWithError);
+        } catch (error) {
+          abortWithError(error instanceof Error ? error.message : String(error));
+        }
+        return;
+      }
       outBytes += chunk.length;
       if (outBytes > maxStdoutBytes) {
         exceededLimit = true;
-        child.kill('SIGKILL');
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          // Ignore kill failures on already-exited child.
+        }
         finish({
           code: null,
           stdout: Buffer.alloc(0),
@@ -167,30 +271,74 @@ function runAsyncCommandBuffer(
       out.push(chunk);
     });
     child.stderr?.on('data', (chunk: Buffer) => {
-      if (!settled) err.push(chunk);
+      if (settled) return;
+      if (errBytes < MAX_STDERR_BYTES) {
+        const remaining = MAX_STDERR_BYTES - errBytes;
+        if (chunk.length > remaining) {
+          err.push(Buffer.from(chunk.subarray(0, remaining)));
+          errBytes = MAX_STDERR_BYTES;
+          errTruncated = true;
+        } else {
+          err.push(chunk);
+          errBytes += chunk.length;
+        }
+      } else {
+        errTruncated = true;
+      }
     });
+    if (hasStdin && child.stdin !== null) {
+      child.stdin.on('error', () => {
+        // Handled via close/error events.
+      });
+      if (options?.stdinText !== undefined) {
+        child.stdin.end(options.stdinText, 'utf8');
+      } else if (options?.stdinLines !== undefined) {
+        const lines = options.stdinLines;
+        const BATCH_LINES = 512;
+        let idx = 0;
+        const writeNext = (): void => {
+          if (settled || child.stdin === null) return;
+          while (idx < lines.length) {
+            const end = Math.min(idx + BATCH_LINES, lines.length);
+            let block = '';
+            for (let i = idx; i < end; i += 1) {
+              block += `${lines[i]!}\n`;
+            }
+            idx = end;
+            const ok = child.stdin.write(block, 'utf8');
+            if (!ok) {
+              child.stdin.once('drain', writeNext);
+              return;
+            }
+          }
+          child.stdin.end();
+        };
+        writeNext();
+      }
+    }
     child.once('error', (error) => {
-      finish({ code: null, stdout: Buffer.alloc(0), stderr: error.message, exceededLimit: false });
+      finish({ code: null, stdout: Buffer.alloc(0), stderr: error.message, exceededLimit: false, abortedError: error.message });
     });
     child.once('close', (code) => {
       finish({
         code,
-        stdout: Buffer.concat(out),
-        stderr: Buffer.concat(err).toString('utf8').trim(),
+        stdout: options?.onStdoutChunk !== undefined ? Buffer.alloc(0) : Buffer.concat(out, outBytes),
+        stderr: formatBoundedStderr(err, errTruncated),
         exceededLimit,
       });
     });
   });
 }
 
-/** Run an external command asynchronously with sanitized Git environment and timeout. */
+/** Run an external command asynchronously with sanitized environment, bounded stderr, and timeout. */
 export async function runAsyncCommand(
   command: string,
   args: readonly string[],
   cwd: string,
   timeoutMs = 15_000,
 ): Promise<CommandOutput> {
-  const res = await runAsyncCommandBuffer(command, args, cwd, timeoutMs, MAX_LIST_BYTES);
+  const env = command === 'git' ? cleanGitEnv() : cleanExternalToolEnv();
+  const res = await runAsyncCommandBuffer(command, args, cwd, timeoutMs, MAX_LIST_BYTES, env);
   return {
     code: res.code,
     stdout: res.stdout.toString('utf8'),
@@ -198,9 +346,157 @@ export async function runAsyncCommand(
   };
 }
 
-/** Run read-only Git with locks, fsmonitor, and repository hooks disabled. */
+/** Run read-only Git with allowlisted environment, no locks/fsmonitor/hooks/replace-objects/protocols/credentials/ssh. */
 export function runGit(cwd: string, args: readonly string[], timeoutMs = 15_000): Promise<CommandOutput> {
-  return runAsyncCommand('git', [...GIT_BASE_ARGS, ...args], cwd, timeoutMs);
+  return runAsyncCommandBuffer(
+    'git',
+    [...GIT_BASE_ARGS, ...args],
+    cwd,
+    timeoutMs,
+    MAX_LIST_BYTES,
+    cleanGitEnv(),
+  ).then((res) => ({
+    code: res.code,
+    stdout: res.stdout.toString('utf8'),
+    stderr: res.stderr,
+  }));
+}
+
+/**
+ * Run `git ls-remote --symref -- <httpsUrl> HEAD` from a fresh empty temporary directory
+ * with `GIT_CEILING_DIRECTORIES` set to its parent, `GIT_ALLOW_PROTOCOL=https`, no system/global/repo config,
+ * and `GIT_DIR` unset so neither `<repoRoot>/.git/config` nor any hostile parent-temp-dir `.git` can ever be read.
+ */
+export async function runIsolatedHttpsLsRemote(
+  httpsUrl: string,
+  timeoutMs = 15_000,
+): Promise<CommandOutput> {
+  const trimmed = httpsUrl.trim();
+  if (!/^https:\/\/[^\s]+$/iu.test(trimmed) || trimmed.includes('@') || trimmed.includes('\0')) {
+    return { code: 2, stdout: '', stderr: 'invalid HTTPS remote URL' };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { code: 2, stdout: '', stderr: 'invalid HTTPS remote URL' };
+  }
+  if (parsed.protocol !== 'https:' || parsed.username !== '' || parsed.password !== '' || parsed.hostname === '') {
+    return { code: 2, stdout: '', stderr: 'invalid HTTPS remote URL' };
+  }
+
+  let neutralCwd: string;
+  try {
+    neutralCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'syzygy-lsremote-'));
+  } catch (cause) {
+    return {
+      code: 2,
+      stdout: '',
+      stderr: `cannot create isolated ls-remote directory (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})`,
+    };
+  }
+
+  try {
+    let neutralReal = neutralCwd;
+    try {
+      neutralReal = fs.realpathSync(neutralCwd);
+    } catch {
+      // Keep neutralCwd if realpath fails.
+    }
+    const ceilingDir = path.dirname(neutralReal);
+
+    const res = await runAsyncCommandBuffer(
+      'git',
+      [
+        '--no-optional-locks',
+        '-c', 'protocol.allow=never',
+        '-c', 'protocol.https.allow=always',
+        '-c', 'credential.helper=',
+        '-c', 'core.sshCommand=false',
+        '-c', 'core.askPass=',
+        'ls-remote',
+        '--symref',
+        '--',
+        trimmed,
+        'HEAD',
+      ],
+      neutralReal,
+      timeoutMs,
+      MAX_LIST_BYTES,
+      isolatedHttpsGitEnv(ceilingDir),
+    );
+    return {
+      code: res.code,
+      stdout: res.stdout.toString('utf8'),
+      stderr: res.stderr,
+    };
+  } finally {
+    try {
+      fs.rmSync(neutralCwd, { recursive: true, force: true });
+    } catch {
+      // Ignore temporary directory cleanup errors.
+    }
+  }
+}
+
+/**
+ * Batch-query exact Git object sizes from the object database via ONE `git cat-file --batch-check=%(objectsize)`.
+ * Pure object-database read — opens zero working-tree files.
+ */
+export async function readGitObjectSizesBatch(
+  projectPath: string,
+  oids: readonly string[],
+  timeoutMs = 30_000,
+): Promise<
+  | { readonly ok: true; readonly sizes: ReadonlyMap<string, number> }
+  | { readonly ok: false; readonly error: string }
+> {
+  const uniqueOids = [...new Set(oids)];
+  if (uniqueOids.length === 0) {
+    return { ok: true, sizes: new Map() };
+  }
+
+  const res = await runAsyncCommandBuffer(
+    'git',
+    [...GIT_BASE_ARGS, 'cat-file', '--batch-check=%(objectsize)'],
+    projectPath,
+    timeoutMs,
+    MAX_LIST_BYTES,
+    cleanGitEnv(),
+    { stdinLines: uniqueOids },
+  );
+  if (res.exceededLimit) {
+    return { ok: false, error: `git cat-file --batch-check exceeded ${MAX_LIST_BYTES} byte limit` };
+  }
+  if (res.abortedError !== undefined) {
+    return { ok: false, error: `git cat-file --batch-check: ${res.abortedError}` };
+  }
+  if (res.code !== 0) {
+    return {
+      ok: false,
+      error: screenDiagnostic(res.stderr, `git cat-file --batch-check exited with code ${String(res.code)}`),
+    };
+  }
+  const raw = res.stdout.toString('utf8');
+  const lines = raw.split('\n');
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  if (lines.length !== uniqueOids.length) {
+    return {
+      ok: false,
+      error: `git cat-file --batch-check emitted ${lines.length} line(s) for ${uniqueOids.length} object(s)`,
+    };
+  }
+  const sizes = new Map<string, number>();
+  for (let i = 0; i < uniqueOids.length; i += 1) {
+    const line = lines[i]!.trim();
+    if (/^\d+$/u.test(line)) {
+      const parsed = Number.parseInt(line, 10);
+      if (Number.isSafeInteger(parsed) && parsed >= 0) {
+        sizes.set(uniqueOids[i]!, parsed);
+      }
+    }
+  }
+  return { ok: true, sizes };
 }
 
 function normalizeRelativePath(relPath: string): string | null {
@@ -219,12 +515,22 @@ function normalizeRelativePath(relPath: string): string | null {
 
 /**
  * Fail-closed check for files that exist to hold credentials.
- * Blocks keystores, private keys, `.env*` (except example/sample/template), credential configs,
- * and structured secret files while allowing prose doctrine/policy Markdown files.
+ * Blocks keystores, private keys, `.env*`/`*.env` (except example/sample/template), Terraform vars/state,
+ * SSH/GnuPG trees, credential configs, and structured secret files while allowing prose doctrine/policy Markdown files.
  */
 export function isCredentialPath(relPath: string): boolean {
   const unix = relPath.replaceAll('\\', '/').replace(/^\.\//u, '').replace(/^\/+/u, '').toLowerCase();
   if (unix.length === 0) return false;
+  if (
+    unix === '.ssh' ||
+    unix.startsWith('.ssh/') ||
+    unix.includes('/.ssh/') ||
+    unix === '.gnupg' ||
+    unix.startsWith('.gnupg/') ||
+    unix.includes('/.gnupg/')
+  ) {
+    return true;
+  }
   const slash = unix.lastIndexOf('/');
   const base = slash >= 0 ? unix.slice(slash + 1) : unix;
   if (base.length === 0) return false;
@@ -232,10 +538,16 @@ export function isCredentialPath(relPath: string): boolean {
   if (base.startsWith('.env.')) {
     return !ALLOWED_ENV_EXAMPLES.has(base);
   }
+  if (base.endsWith('.env')) {
+    return true;
+  }
+  if (/\.env\.[^/]+$/u.test(base)) {
+    return !/\.(?:example|sample|template)$/u.test(base);
+  }
   if (CREDENTIAL_EXACT_BASENAMES.has(base)) return true;
-  if (CREDENTIAL_EXT_RE.test(base)) return true;
-  if (SSH_KEY_RE.test(base)) return true;
-  if (SERVICE_ACCOUNT_RE.test(base)) return true;
+  if (CREDENTIAL_EXT_RE.test(base) || base.endsWith('.tfvars.json') || TFSTATE_VARIANT_RE.test(base)) return true;
+  if (SSH_KEY_RE.test(base) && !base.endsWith('.pub')) return true;
+  if (CLIENT_OR_SERVICE_ACCOUNT_RE.test(base)) return true;
   if (SECRETS_ENC_RE.test(base)) return true;
   if (base.includes('kubeconfig')) return true;
   if (unix === '.kube/config' || unix.endsWith('/.kube/config')) return true;
@@ -252,12 +564,16 @@ export async function listTrackedFiles(projectPath: string, revision: string): P
     projectPath,
     30_000,
     MAX_LIST_BYTES,
+    cleanGitEnv(),
   );
   if (res.exceededLimit) {
-    return { ok: false, error: `git ls-tree exceeded size limit: ${res.stderr}` };
+    return { ok: false, error: `git ls-tree exceeded size limit: ${screenDiagnostic(res.stderr, 'output exceeded size limit')}` };
   }
   if (res.code !== 0) {
-    return { ok: false, error: res.stderr || `git ls-tree exited with code ${String(res.code)}` };
+    return {
+      ok: false,
+      error: screenDiagnostic(res.stderr, `git ls-tree exited with code ${String(res.code)}`),
+    };
   }
   const raw = res.stdout.toString('utf8');
   const entries = raw.split('\0');
@@ -298,9 +614,9 @@ export async function listTrackedFiles(projectPath: string, revision: string): P
 
 /**
  * Stream git blob objects via a single async `git cat-file --batch` subprocess.
- * Never buffers blobs larger than `maxBlobBytes` in memory and never spreads large arrays into call args.
+ * Never buffers blobs larger than `maxBlobBytes` in memory, bounds stderr, and never spreads large arrays into call args.
  */
-export function readGitBlobsBatch(
+export async function readGitBlobsBatch(
   projectPath: string,
   oids: readonly string[],
   maxBlobBytes: number,
@@ -308,195 +624,151 @@ export function readGitBlobsBatch(
   timeoutMs = 60_000,
 ): Promise<GitBatchResult> {
   if (oids.length === 0) {
-    return Promise.resolve({ ok: true, count: 0 });
+    return { ok: true, count: 0 };
   }
-  return new Promise((resolve) => {
-    const child = spawn('git', [...GIT_BASE_ARGS, 'cat-file', '--batch'], {
-      cwd: projectPath,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: cleanChildEnv(),
-    });
 
-    const errChunks: Buffer[] = [];
-    let settled = false;
-    let processedCount = 0;
+  // Incremental parser state for `git cat-file --batch` stdout (object container avoids TS closure narrowing).
+  const state: {
+    processedCount: number;
+    mode: 'header' | 'body' | 'skip-body' | 'trailing-nl';
+    headerBuf: Buffer;
+    currentOid: string;
+    currentSize: number;
+    remaining: number;
+    bodyChunks: Buffer[];
+  } = {
+    processedCount: 0,
+    mode: 'header',
+    headerBuf: Buffer.alloc(0),
+    currentOid: '',
+    currentSize: 0,
+    remaining: 0,
+    bodyChunks: [],
+  };
 
-    // Incremental parser state for `git cat-file --batch` stdout.
-    let mode: 'header' | 'body' | 'skip-body' | 'trailing-nl' = 'header';
-    let headerBuf = Buffer.alloc(0);
-    let currentOid = '';
-    let currentSize = 0;
-    let remaining = 0;
-    let bodyChunks: Buffer[] = [];
+  const res = await runAsyncCommandBuffer(
+    'git',
+    [...GIT_BASE_ARGS, 'cat-file', '--batch'],
+    projectPath,
+    timeoutMs,
+    MAX_LIST_BYTES,
+    cleanGitEnv(),
+    {
+      stdinLines: oids,
+      onStdoutChunk: (chunk, fail) => {
+        let offset = 0;
+        while (offset < chunk.length) {
+          if (state.mode === 'header') {
+            const nlIdx = chunk.indexOf(0x0a, offset);
+            if (nlIdx < 0) {
+              state.headerBuf =
+                state.headerBuf.length === 0
+                  ? Buffer.from(chunk.subarray(offset))
+                  : Buffer.concat([state.headerBuf, chunk.subarray(offset)]);
+              if (state.headerBuf.length > 4096) {
+                fail('git cat-file --batch emitted an unexpectedly long header line');
+                return;
+              }
+              offset = chunk.length;
+              continue;
+            }
+            const linePart = chunk.subarray(offset, nlIdx);
+            const lineBuf = state.headerBuf.length === 0 ? linePart : Buffer.concat([state.headerBuf, linePart]);
+            state.headerBuf = Buffer.alloc(0);
+            offset = nlIdx + 1;
 
-    const finish = (result: GitBatchResult): void => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve(result);
-    };
-
-    const fail = (message: string): void => {
-      try {
-        child.kill('SIGKILL');
-      } catch {
-        // Ignore kill failures on already-exited child.
-      }
-      finish({ ok: false, error: message });
-    };
-
-    const timer = setTimeout(() => {
-      fail('git cat-file --batch timed out');
-    }, timeoutMs);
-
-    const processChunk = (chunk: Buffer): void => {
-      let offset = 0;
-      while (offset < chunk.length && !settled) {
-        if (mode === 'header') {
-          const nlIdx = chunk.indexOf(0x0a, offset);
-          if (nlIdx < 0) {
-            headerBuf = headerBuf.length === 0 ? Buffer.from(chunk.subarray(offset)) : Buffer.concat([headerBuf, chunk.subarray(offset)]);
-            if (headerBuf.length > 4096) {
-              fail('git cat-file --batch emitted an unexpectedly long header line');
+            const line = lineBuf.toString('utf8').trim();
+            if (line.length === 0) continue;
+            const parts = line.split(' ');
+            if (parts.length >= 2 && parts[1] === 'missing') {
+              state.processedCount += 1;
+              onEntry({ oid: parts[0]!, status: 'missing' });
+              continue;
+            }
+            if (parts.length !== 3 || parts[1] !== 'blob' || !/^\d+$/u.test(parts[2]!)) {
+              fail(`unexpected git cat-file --batch header: ${screenDiagnostic(line, 'malformed header')}`);
               return;
             }
-            offset = chunk.length;
-            continue;
-          }
-          const linePart = chunk.subarray(offset, nlIdx);
-          const lineBuf = headerBuf.length === 0 ? linePart : Buffer.concat([headerBuf, linePart]);
-          headerBuf = Buffer.alloc(0);
-          offset = nlIdx + 1;
-
-          const line = lineBuf.toString('utf8').trim();
-          if (line.length === 0) continue;
-          const parts = line.split(' ');
-          if (parts.length >= 2 && parts[1] === 'missing') {
-            processedCount += 1;
-            onEntry({ oid: parts[0]!, status: 'missing' });
-            continue;
-          }
-          if (parts.length !== 3 || parts[1] !== 'blob' || !/^\d+$/u.test(parts[2]!)) {
-            fail(`unexpected git cat-file --batch header: ${line}`);
-            return;
-          }
-          const oid = parts[0]!;
-          const size = Number.parseInt(parts[2]!, 10);
-          if (!Number.isSafeInteger(size) || size < 0) {
-            fail(`invalid blob size in git cat-file --batch header: ${line}`);
-            return;
-          }
-          currentOid = oid;
-          currentSize = size;
-          remaining = size;
-          bodyChunks = [];
-          if (size === 0) {
-            processedCount += 1;
-            onEntry({ oid: currentOid, status: 'blob', size: 0, data: Buffer.alloc(0) });
-            mode = 'trailing-nl';
-          } else if (size > maxBlobBytes) {
-            mode = 'skip-body';
+            const oid = parts[0]!;
+            const size = Number.parseInt(parts[2]!, 10);
+            if (!Number.isSafeInteger(size) || size < 0) {
+              fail('invalid blob size in git cat-file --batch header');
+              return;
+            }
+            state.currentOid = oid;
+            state.currentSize = size;
+            state.remaining = size;
+            state.bodyChunks = [];
+            if (size === 0) {
+              state.processedCount += 1;
+              onEntry({ oid: state.currentOid, status: 'blob', size: 0, data: Buffer.alloc(0) });
+              state.mode = 'trailing-nl';
+            } else if (size > maxBlobBytes) {
+              state.mode = 'skip-body';
+            } else {
+              state.mode = 'body';
+            }
+          } else if (state.mode === 'body') {
+            const take = Math.min(state.remaining, chunk.length - offset);
+            state.bodyChunks.push(Buffer.from(chunk.subarray(offset, offset + take)));
+            offset += take;
+            state.remaining -= take;
+            if (state.remaining === 0) {
+              const data = state.bodyChunks.length === 1 ? state.bodyChunks[0]! : Buffer.concat(state.bodyChunks);
+              state.bodyChunks = [];
+              state.processedCount += 1;
+              onEntry({ oid: state.currentOid, status: 'blob', size: state.currentSize, data });
+              state.mode = 'trailing-nl';
+            }
+          } else if (state.mode === 'skip-body') {
+            const skip = Math.min(state.remaining, chunk.length - offset);
+            offset += skip;
+            state.remaining -= skip;
+            if (state.remaining === 0) {
+              state.processedCount += 1;
+              onEntry({ oid: state.currentOid, status: 'too-large', size: state.currentSize });
+              state.mode = 'trailing-nl';
+            }
           } else {
-            mode = 'body';
+            // Consume single trailing '\n' after each object payload.
+            if (chunk[offset] === 0x0a) {
+              offset += 1;
+            }
+            state.mode = 'header';
           }
-        } else if (mode === 'body') {
-          const take = Math.min(remaining, chunk.length - offset);
-          bodyChunks.push(Buffer.from(chunk.subarray(offset, offset + take)));
-          offset += take;
-          remaining -= take;
-          if (remaining === 0) {
-            const data = bodyChunks.length === 1 ? bodyChunks[0]! : Buffer.concat(bodyChunks);
-            bodyChunks = [];
-            processedCount += 1;
-            onEntry({ oid: currentOid, status: 'blob', size: currentSize, data });
-            mode = 'trailing-nl';
-          }
-        } else if (mode === 'skip-body') {
-          const skip = Math.min(remaining, chunk.length - offset);
-          offset += skip;
-          remaining -= skip;
-          if (remaining === 0) {
-            processedCount += 1;
-            onEntry({ oid: currentOid, status: 'too-large', size: currentSize });
-            mode = 'trailing-nl';
-          }
-        } else {
-          // Consume single trailing '\n' after each object payload.
-          if (chunk[offset] === 0x0a) {
-            offset += 1;
-          }
-          mode = 'header';
         }
-      }
-    };
+      },
+    },
+  );
 
-    child.stdout?.on('data', (chunk: Buffer) => {
-      if (settled) return;
-      try {
-        processChunk(chunk);
-      } catch (error) {
-        fail(`git cat-file --batch stream error: ${error instanceof Error ? error.message : String(error)}`);
-      }
-    });
-    child.stderr?.on('data', (chunk: Buffer) => {
-      if (!settled) errChunks.push(chunk);
-    });
-    child.stdin?.on('error', () => {
-      // Handled via close/error events.
-    });
-    child.once('error', (error) => {
-      finish({ ok: false, error: `git cat-file --batch error: ${error.message}` });
-    });
-    child.once('close', (code) => {
-      if (settled) return;
-      if (code !== 0) {
-        const errText = Buffer.concat(errChunks).toString('utf8').trim();
-        finish({ ok: false, error: errText || `git cat-file --batch exited with code ${String(code)}` });
-        return;
-      }
-      if (mode === 'body' || mode === 'skip-body') {
-        finish({ ok: false, error: 'git cat-file --batch ended mid-object' });
-        return;
-      }
-      if (headerBuf.length > 0) {
-        finish({ ok: false, error: 'git cat-file --batch ended with an incomplete header line' });
-        return;
-      }
-      if (processedCount !== oids.length) {
-        finish({
-          ok: false,
-          error: `git cat-file --batch emitted ${processedCount} of ${oids.length} requested object(s)`,
-        });
-        return;
-      }
-      finish({ ok: true, count: processedCount });
-    });
-
-    // Feed OIDs in bounded batches respecting stream backpressure.
-    const BATCH_LINES = 512;
-    let idx = 0;
-    const writeNext = (): void => {
-      if (settled || child.stdin === null) return;
-      while (idx < oids.length) {
-        const end = Math.min(idx + BATCH_LINES, oids.length);
-        let block = '';
-        for (let i = idx; i < end; i += 1) {
-          block += `${oids[i]!}\n`;
-        }
-        idx = end;
-        const ok = child.stdin.write(block, 'utf8');
-        if (!ok) {
-          child.stdin.once('drain', writeNext);
-          return;
-        }
-      }
-      child.stdin.end();
+  if (res.abortedError !== undefined) {
+    return {
+      ok: false,
+      error: res.abortedError === 'command timed out' ? 'git cat-file --batch timed out' : res.abortedError,
     };
-    writeNext();
-  });
+  }
+  if (res.code !== 0) {
+    return {
+      ok: false,
+      error: screenDiagnostic(res.stderr, `git cat-file --batch exited with code ${String(res.code)}`),
+    };
+  }
+  if (state.mode === 'body' || state.mode === 'skip-body') {
+    return { ok: false, error: 'git cat-file --batch ended mid-object' };
+  }
+  if (state.headerBuf.length > 0) {
+    return { ok: false, error: 'git cat-file --batch ended with an incomplete header line' };
+  }
+  if (state.processedCount !== oids.length) {
+    return {
+      ok: false,
+      error: `git cat-file --batch emitted ${state.processedCount} of ${oids.length} requested object(s)`,
+    };
+  }
+  return { ok: true, count: state.processedCount };
 }
 
-/** List regular files inside a plain folder while enforcing symlink containment, credential withholding, and unreadability reporting. */
+/** List regular files inside a plain folder while enforcing symlink containment, credential withholding, skipped-dir disclosure, and unreadability reporting. */
 export function listFolderFiles(projectPath: string): ProjectFileListResult {
   const rootIntent = resolvePathIntent(path.resolve(projectPath));
   if (!rootIntent.resolved) {
@@ -507,6 +779,7 @@ export function listFolderFiles(projectPath: string): ProjectFileListResult {
   const stack: { readonly realDir: string; readonly displayRel: string }[] = [{ realDir: rootReal, displayRel: '.' }];
   const files: string[] = [];
   const withheldFiles: string[] = [];
+  const skippedDirs: string[] = [];
   const unreadableDirs: { readonly path: string; readonly reason: string }[] = [];
 
   while (stack.length > 0) {
@@ -536,9 +809,10 @@ export function listFolderFiles(projectPath: string): ProjectFileListResult {
       const entry = entries[i]!;
       const childPath = path.join(current, entry.name);
       const rel = path.relative(rootReal, childPath).split(path.sep).join('/');
+      const withinRel = rel.length > 0 && isWithinPath(rootReal, childPath);
       const childIntent = resolvePathIntent(childPath);
       if (!childIntent.resolved) {
-        if (rel.length > 0 && !rel.startsWith('..')) {
+        if (withinRel) {
           unreadableDirs.push({
             path: rel,
             reason: `Cannot resolve path (${childIntent.reason}): ${childIntent.detail}`,
@@ -552,7 +826,7 @@ export function listFolderFiles(projectPath: string): ProjectFileListResult {
         stats = fs.statSync(childIntent.realPath);
       } catch (cause) {
         const code = (cause as NodeJS.ErrnoException).code ?? 'unreadable';
-        if (code !== 'ENOENT' && code !== 'ENOTDIR' && rel.length > 0 && !rel.startsWith('..')) {
+        if (code !== 'ENOENT' && code !== 'ENOTDIR' && withinRel) {
           unreadableDirs.push({
             path: rel,
             reason: `Cannot inspect entry ${rel} (${code}).`,
@@ -561,11 +835,13 @@ export function listFolderFiles(projectPath: string): ProjectFileListResult {
         continue;
       }
       if (stats.isDirectory()) {
-        if (!FOLDER_SKIP_DIRS.has(entry.name)) {
+        if (FOLDER_SKIP_DIRS.has(entry.name)) {
+          skippedDirs.push(rel || entry.name);
+        } else {
           stack.push({ realDir: childIntent.realPath, displayRel: rel || entry.name });
         }
       } else if (stats.isFile()) {
-        if (rel.length === 0 || rel.startsWith('..')) continue;
+        if (!withinRel) continue;
         const resolvedRel = path.relative(rootReal, childIntent.realPath).split(path.sep).join('/');
         if (isCredentialPath(rel) || isCredentialPath(resolvedRel)) {
           withheldFiles.push(rel);
@@ -578,11 +854,13 @@ export function listFolderFiles(projectPath: string): ProjectFileListResult {
 
   files.sort();
   withheldFiles.sort();
+  skippedDirs.sort();
   unreadableDirs.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   return {
     ok: true,
     files,
     withheldFiles,
+    skippedDirs,
     unreadableDirs,
     complete: unreadableDirs.length === 0,
   };
@@ -626,6 +904,7 @@ export async function readProjectFile(capture: CaptureRecord, relPath: string): 
       capture.project.path,
       15_000,
       MAX_TEXT_FILE_BYTES,
+      cleanGitEnv(),
     );
     if (meta.code !== 0) {
       if (isGitAbsentError(meta.stderr)) {
@@ -633,7 +912,10 @@ export async function readProjectFile(capture: CaptureRecord, relPath: string): 
       }
       return {
         status: 'unreadable',
-        reason: meta.stderr ? `git ls-tree failed: ${meta.stderr}` : `git ls-tree exited with code ${String(meta.code)}.`,
+        reason: screenDiagnostic(
+          meta.stderr ? `git ls-tree failed: ${meta.stderr}` : '',
+          `git ls-tree exited with code ${String(meta.code)}.`,
+        ),
       };
     }
     const metaEntries = meta.stdout.toString('utf8').split('\0').filter((e) => e.length > 0);
@@ -669,6 +951,7 @@ export async function readProjectFile(capture: CaptureRecord, relPath: string): 
       capture.project.path,
       15_000,
       MAX_TEXT_FILE_BYTES,
+      cleanGitEnv(),
     );
     if (res.exceededLimit) {
       return { status: 'unreadable', reason: `File exceeds the ${MAX_TEXT_FILE_BYTES} byte read limit.` };
@@ -679,7 +962,10 @@ export async function readProjectFile(capture: CaptureRecord, relPath: string): 
       }
       return {
         status: 'unreadable',
-        reason: res.stderr ? `git show failed: ${res.stderr}` : `git show exited with code ${String(res.code)}.`,
+        reason: screenDiagnostic(
+          res.stderr ? `git show failed: ${res.stderr}` : '',
+          `git show exited with code ${String(res.code)}.`,
+        ),
       };
     }
     if (res.stdout.includes(0)) {

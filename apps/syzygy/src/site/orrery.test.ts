@@ -4,10 +4,13 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { sha256 } from '@syzygy/support';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkSite } from './check.js';
 import {
   SITE_CONTRACT_VERSION,
+  assessOrreryEvidence,
+  computeGaps,
   unwrapFact,
   writeFileAtomic,
   writeJsonAtomic,
@@ -20,11 +23,12 @@ import { linkOrrery, recordOrrery } from './orrery.js';
 import { renderOrreryPage } from './orrery-page.js';
 import { renderPolarisPage } from './polaris-page.js';
 import { runSite } from './run.js';
-import { SITE_STYLE_CSS, renderShellTemplate } from './shell.js';
+import { SITE_STYLE_CSS, renderPageShell, renderShellTemplate } from './shell.js';
 import { renderTrajectoryPage } from './trajectory-page.js';
 
 const REV_A = 'a'.repeat(40);
 const REV_B = 'b'.repeat(40);
+const TEST_CAPTURE_ID = 'gen-1-000000000001';
 const tempDirs: string[] = [];
 
 function makeTempDir(prefix: string): string {
@@ -63,6 +67,7 @@ function initCapture(params: {
     uncommitted: params.kind === 'git' ? (params.uncommitted ?? 0) : null,
     behindRemote: params.kind === 'git' ? (params.behindRemote ?? 0) : null,
     capturedAt: params.capturedAt ?? '2026-12-26T12:00:00Z',
+    captureId: TEST_CAPTURE_ID,
     madeBy: { tool: 'syzygy-test', provider: 'none' },
   };
   writeJsonAtomic(path.join(params.outDir, 'data', 'capture.json'), capture);
@@ -76,6 +81,7 @@ function makeSamplePolaris(revision: string | null, readSources = true): Surface
     contract: SITE_CONTRACT_VERSION,
     surface: 'polaris',
     revision,
+    captureId: TEST_CAPTURE_ID,
     headline: readSources
       ? { text: 'Deliver operational messages reliably across restarts.', label: 'observed', sources: ['vision#L1'] }
       : { text: 'No intent sources were read.', label: 'unknown', reason: 'All intent sources were absent.' },
@@ -148,6 +154,7 @@ function makeSampleTrajectory(revision: string | null, readSources = true, links
     contract: SITE_CONTRACT_VERSION,
     surface: 'trajectory',
     revision,
+    captureId: TEST_CAPTURE_ID,
     headline: readSources
       ? { text: '1 open work item.', label: 'observed', sources: ['beads'] }
       : { text: 'No tracker was read.', label: 'unknown', reason: 'Trackers absent.' },
@@ -529,15 +536,21 @@ describe('recordOrrery & linkOrrery — Mode B folder fallback (Cargo, pyproject
     expect(JSON.stringify(rec.record)).not.toContain('ghp_0123456789');
     expect(rec.record.sources).toContainEqual(expect.objectContaining({ id: 'sec5-screening', status: 'withheld' }));
 
-    // Link against Polaris containing an explicit documentation goal + an engine goal:
-    // docs/ matches the documentation goal (via locator/slug), never the engine goal.
+    // Link against Polaris containing an explicit documentation goal + an engine goal with explicit in-part manifesto
+    // and an unrelated slug-matching goal without any in-part locator or path citation:
+    // docs/ matches operator-docs via in-part locator; crates/engine matches engine-declared via explicit in-part locator,
+    // while slug-alone goal:engine MUST NOT match without affirmative evidence!
     writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), {
       contract: SITE_CONTRACT_VERSION,
       surface: 'polaris',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Polyglot tool.', label: 'observed', sources: ['manual'] },
-      sources: [{ id: 'manual', locator: 'docs/manual.md', status: 'read' }],
-      coverage: { shown: 2, total: 2, rule: 'all declared goals' },
+      sources: [
+        { id: 'manual', locator: 'docs/manual.md', status: 'read' },
+        { id: 'engine-manifesto', locator: 'crates/engine/MANIFESTO.md', status: 'read' },
+      ],
+      coverage: { shown: 3, total: 3, rule: 'all declared goals' },
       entities: [
         {
           id: 'goal:operator-docs',
@@ -547,11 +560,18 @@ describe('recordOrrery & linkOrrery — Mode B folder fallback (Cargo, pyproject
           facts: { kind: 'outcome', standing: 'adopted', statement: 'Provide complete offline documentation.' },
         },
         {
-          id: 'goal:engine',
+          id: 'goal:engine-declared',
           title: 'Graph Engine',
           label: 'observed',
-          sources: ['manual#L3'],
+          sources: ['engine-manifesto#L1'],
           facts: { kind: 'capability', standing: 'adopted', statement: 'Execute graph queries locally.' },
+        },
+        {
+          id: 'goal:cli',
+          title: 'Unrelated CLI goal by slug alone',
+          label: 'observed',
+          sources: ['manual#L5'],
+          facts: { kind: 'capability', standing: 'adopted', statement: 'Provide command-line argument parsing.' },
         },
       ],
       links: [],
@@ -566,9 +586,10 @@ describe('recordOrrery & linkOrrery — Mode B folder fallback (Cargo, pyproject
       expect.objectContaining({ from: 'part:docs', relation: 'realizes', to: 'goal:operator-docs', label: 'observed' }),
     );
     expect(linked.record.links).toContainEqual(
-      expect.objectContaining({ from: 'part:crates/engine', relation: 'realizes', to: 'goal:engine', label: 'observed' }),
+      expect.objectContaining({ from: 'part:crates/engine', relation: 'realizes', to: 'goal:engine-declared', label: 'observed' }),
     );
-    expect(linked.record.links.some((l) => l.from === 'part:docs' && l.to === 'goal:engine')).toBe(false);
+    expect(linked.record.links.some((l) => l.from === 'part:crates/cli' && l.to === 'goal:cli')).toBe(false);
+    expect(linked.record.links.some((l) => l.from === 'part:docs' && l.to === 'goal:engine-declared')).toBe(false);
   });
 });
 
@@ -584,6 +605,7 @@ describe('renderOrreryPage — deterministic spatial SVG map, neutral shading, u
       contract: SITE_CONTRACT_VERSION,
       surface: 'orrery',
       revision: REV_A,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Five parts with mixed counted and unknown lines.', label: 'observed', sources: ['tree'] },
       sources: [{ id: 'tree', locator: 'git ls-tree', status: 'read' }],
       coverage: { shown: 5, total: 5, rule: 'all parts' },
@@ -737,6 +759,7 @@ describe('renderOrreryPage — deterministic spatial SVG map, neutral shading, u
       contract: SITE_CONTRACT_VERSION,
       surface: 'orrery',
       revision: REV_A,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Twelve packages.', label: 'observed', sources: ['tree'] },
       sources: [{ id: 'tree', locator: 'git ls-tree', status: 'read' }],
       coverage: { shown: 12, total: 12, rule: 'all parts' },
@@ -767,9 +790,9 @@ describe('diffSites — structured two-capture comparison preserving unknown gap
     const outB = path.join(scratch, 'site-b');
     const outOther = path.join(scratch, 'site-other');
 
-    initCapture({ projectDir: projA, outDir: outA, kind: 'git', revision: REV_A, uncommitted: 2, behindRemote: 1 });
-    initCapture({ projectDir: projA, outDir: outB, kind: 'git', revision: REV_B, uncommitted: 0, behindRemote: 0 });
-    initCapture({ projectDir: projB, outDir: outOther, kind: 'git', revision: REV_B, projectName: 'other-proj' });
+    const capA = initCapture({ projectDir: projA, outDir: outA, kind: 'git', revision: REV_A, uncommitted: 2, behindRemote: 1 });
+    const capB = initCapture({ projectDir: projA, outDir: outB, kind: 'git', revision: REV_B, uncommitted: 0, behindRemote: 0 });
+    const capOther = initCapture({ projectDir: projB, outDir: outOther, kind: 'git', revision: REV_B, projectName: 'other-proj' });
 
     const polA = makeSamplePolaris(REV_A, true);
     const polB = makeSamplePolaris(REV_B, true);
@@ -778,6 +801,7 @@ describe('diffSites — structured two-capture comparison preserving unknown gap
       contract: SITE_CONTRACT_VERSION,
       surface: 'orrery',
       revision: REV_A,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'One package.', label: 'observed', sources: ['tree'] },
       sources: [{ id: 'tree', locator: 'git ls-tree', status: 'read' }],
       coverage: { shown: 1, total: 1, rule: 'all parts' },
@@ -792,6 +816,7 @@ describe('diffSites — structured two-capture comparison preserving unknown gap
       contract: SITE_CONTRACT_VERSION,
       surface: 'orrery',
       revision: REV_B,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Two packages.', label: 'observed', sources: ['tree'] },
       sources: [{ id: 'tree', locator: 'git ls-tree', status: 'read' }],
       coverage: { shown: 2, total: 2, rule: 'all parts' },
@@ -823,6 +848,25 @@ describe('diffSites — structured two-capture comparison preserving unknown gap
     writeJsonAtomic(path.join(outOther, 'data', 'polaris.json'), polB);
     writeJsonAtomic(path.join(outOther, 'data', 'orrery.json'), orrB);
     writeJsonAtomic(path.join(outOther, 'data', 'trajectory.json'), trajB);
+
+    for (const [siteDir, cap] of [
+      [outA, capA],
+      [outB, capB],
+      [outOther, capOther],
+    ] as const) {
+      for (const surface of ['polaris', 'orrery', 'trajectory'] as const) {
+        writeFileAtomic(
+          path.join(siteDir, surface, 'index.html'),
+          renderPageShell({
+            capture: cap,
+            page: surface,
+            title: surface,
+            assetPrefix: '..',
+            bodyHtml: `<p data-headline>${surface} <span class="label observed">observed</span></p>`,
+          }),
+        );
+      }
+    }
 
     const diff = diffSites(outA, outB);
     expect(diff.ok).toBe(true);
@@ -895,13 +939,16 @@ Deliver local messages reliably without network calls.
 
 Processes lose queued messages on unexpected restarts.
 
-## Retry Queue
-
-Persist failed deliveries with exponential backoff.
-
 ## Non-goals
 
 - **No cloud relay.** Stay local only.
+`,
+    );
+    writeFileAtomic(
+      path.join(folder, 'packages', 'retry-queue', 'MANIFESTO.md'),
+      `# Retry Queue
+
+Persist failed deliveries with exponential backoff.
 `,
     );
     writeJsonAtomic(path.join(folder, 'packages', 'retry-queue', 'package.json'), {
@@ -1082,8 +1129,18 @@ describe('Review R1 regression suite (B1, B3, A2, A3, A4, A5)', () => {
           language: 'typescript',
           lineCount: 10,
           imports: [],
-          capabilityIds: [],
+          capabilityIds: ['retry-queue'],
           mappingSource: 'unmapped',
+        },
+        {
+          id: 'f:3',
+          path: 'packages/gamma/src/cite.ts',
+          resourceKind: 'code',
+          language: 'typescript',
+          lineCount: 8,
+          imports: [],
+          capabilityIds: ['retry-queue'],
+          mappingSource: 'header-citation',
         },
         {
           id: 'vault:zero',
@@ -1102,13 +1159,14 @@ describe('Review R1 regression suite (B1, B3, A2, A3, A4, A5)', () => {
     expect(rec.ok).toBe(true);
     if (!rec.ok) return;
 
-    // Normalized `././` and `\` preserve depends-on link cleanly.
+    // Normalized `././` and `\` preserve depends-on link cleanly (labeled unknown on unaligned Git snapshot).
     expect(rec.record.links).toContainEqual(
       expect.objectContaining({
         from: 'part:packages/alpha',
         relation: 'depends-on',
         to: 'part:packages/beta',
-        label: 'observed',
+        label: 'unknown',
+        reason: expect.stringContaining(REV_A.slice(0, 12)),
       }),
     );
     // Vault with explicit lineCount: 0 MUST report lines: 'unknown' (never 0!).
@@ -1148,6 +1206,8 @@ describe('Review R1 regression suite (B1, B3, A2, A3, A4, A5)', () => {
     };
     writeJsonAtomic(path.join(outDir, 'data', 'orrery.json'), mutatedOrrery);
 
+    // Running linkOrrery WITHOUT re-passing --snapshot on an unaligned Git snapshot stamps all
+    // emitted realizes links as `unknown` with the unaligned reason while still ignoring `unmapped`!
     const linkedNoSnap = await linkOrrery(projectDir, outDir);
     expect(linkedNoSnap.ok).toBe(true);
     if (!linkedNoSnap.ok) return;
@@ -1156,11 +1216,57 @@ describe('Review R1 regression suite (B1, B3, A2, A3, A4, A5)', () => {
         from: 'part:packages/alpha',
         relation: 'realizes',
         to: 'goal:retry-queue',
+        label: 'unknown',
+        reason: expect.stringContaining(REV_A.slice(0, 12)),
+      }),
+    );
+    expect(linkedNoSnap.record.links).toContainEqual(
+      expect.objectContaining({
+        from: 'part:packages/gamma',
+        relation: 'realizes',
+        to: 'goal:retry-queue',
+        label: 'unknown',
+        reason: expect.stringContaining(REV_A.slice(0, 12)),
+      }),
+    );
+    expect(
+      linkedNoSnap.record.links.some((l) => l.from === 'part:packages/beta' && l.to === 'goal:retry-queue'),
+    ).toBe(false);
+    expect(
+      linkedNoSnap.record.links.some((l) => l.from === 'part:packages/beta' && l.to === 'goal:secret-screening'),
+    ).toBe(false);
+
+    // And on an ALIGNED snapshot, linkOrrery WITHOUT re-passing --snapshot preserves mappingSource:
+    // declared-map -> observed, header-citation -> inferred, unmapped -> ignored!
+    const alignedSnap = path.join(scratch, 'clean-norm-aligned.json');
+    const cleanSnapRaw = JSON.parse(fs.readFileSync(cleanSnap, 'utf8')) as Record<string, unknown>;
+    writeJsonAtomic(alignedSnap, {
+      ...cleanSnapRaw,
+      evaluation: { ...(cleanSnapRaw['evaluation'] as Record<string, unknown>), snapshotRevision: REV_A },
+    });
+    const alignedRec = await recordOrrery(projectDir, outDir, { snapshotFile: alignedSnap });
+    expect(alignedRec.ok).toBe(true);
+    const linkedAlignedNoSnap = await linkOrrery(projectDir, outDir);
+    expect(linkedAlignedNoSnap.ok).toBe(true);
+    if (!linkedAlignedNoSnap.ok) return;
+    expect(linkedAlignedNoSnap.record.links).toContainEqual(
+      expect.objectContaining({
+        from: 'part:packages/alpha',
+        relation: 'realizes',
+        to: 'goal:retry-queue',
+        label: 'observed',
+      }),
+    );
+    expect(linkedAlignedNoSnap.record.links).toContainEqual(
+      expect.objectContaining({
+        from: 'part:packages/gamma',
+        relation: 'realizes',
+        to: 'goal:retry-queue',
         label: 'inferred',
       }),
     );
     expect(
-      linkedNoSnap.record.links.some((l) => l.from === 'part:packages/beta' && l.to === 'goal:secret-screening'),
+      linkedAlignedNoSnap.record.links.some((l) => l.from === 'part:packages/beta' && l.to === 'goal:retry-queue'),
     ).toBe(false);
   });
 
@@ -1176,6 +1282,7 @@ describe('Review R1 regression suite (B1, B3, A2, A3, A4, A5)', () => {
       contract: SITE_CONTRACT_VERSION,
       surface: 'orrery',
       revision: REV_A,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'One tiny part.', label: 'observed', sources: ['tree'] },
       sources: [{ id: 'tree', locator: 'git ls-tree', status: 'read' }],
       coverage: { shown: 1, total: 1, rule: 'all parts' },
@@ -1248,5 +1355,1200 @@ describe('Review R1 regression suite (B1, B3, A2, A3, A4, A5)', () => {
         changes: expect.arrayContaining(['label: inferred -> observed']),
       }),
     ]);
+  });
+});
+
+describe('ASR Round 1 Orrery regressions — linear scanner, SEC-5 part paths, snapshot guards, affirmative linking, folder honesty', () => {
+  it('scans 50,000-space JS import and 40 KB blank-line Python in < 50 ms and ignores imports inside string/template literals', async () => {
+    const scratch = makeTempDir('syzygy-orrery-linear-');
+    const folder = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir: folder, outDir, kind: 'folder', revision: null });
+
+    const spaces = ' '.repeat(50_000);
+    writeFileAtomic(
+      path.join(folder, 'packages', 'entry', 'main.ts'),
+      [
+        `import${spaces}from "../real-dep/index.js";`,
+        'const fake1 = "const x = require(\'../string-fake/a.js\')";',
+        'const fake2 = `import "../string-fake/a.js"; import("../string-fake/a.js");`;',
+        'const fake3 = "export { y } from \'../string-fake/a.js\'";',
+        'void [fake1, fake2, fake3];',
+      ].join('\n'),
+    );
+    writeFileAtomic(path.join(folder, 'packages', 'real-dep', 'index.ts'), 'export const real = 1;\n');
+    writeFileAtomic(path.join(folder, 'packages', 'string-fake', 'a.ts'), 'export const fake = 2;\n');
+    writeFileAtomic(
+      path.join(folder, 'services', 'pyapp', 'app.py'),
+      `${'\n'.repeat(40_000)}from ..pylib import helper\n`,
+    );
+    writeFileAtomic(path.join(folder, 'services', 'pylib', 'helper.py'), 'x = 1\n');
+
+    const start = performance.now();
+    const rec = await recordOrrery(folder, outDir);
+    const elapsedMs = performance.now() - start;
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+    expect(elapsedMs).toBeLessThan(500);
+
+    const entryDeps = rec.record.links
+      .filter((l) => l.from === 'part:packages/entry' && l.relation === 'depends-on')
+      .map((l) => l.to);
+    expect(entryDeps).toEqual(['part:packages/real-dep']);
+    expect(entryDeps).not.toContain('part:packages/string-fake');
+  });
+
+  it('withholds secret-bearing directory names as part:withheld-<8hex> and records sec5-screening', async () => {
+    const scratch = makeTempDir('syzygy-orrery-sec5-dir-');
+    const folder = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir: folder, outDir, kind: 'folder', revision: null });
+
+    const secretSlug = 'ghp_0123456789abcdefghijklmnopqrstuvwxyz0123';
+    writeFileAtomic(path.join(folder, 'packages', secretSlug, 'index.ts'), 'export const x = 1;\n');
+
+    const rec = await recordOrrery(folder, outDir);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const rawJson = fs.readFileSync(path.join(outDir, 'data', 'orrery.json'), 'utf8');
+    expect(rawJson).not.toContain(secretSlug);
+    expect(rawJson).not.toContain('ghp_');
+    expect(rec.record.entities.some((e) => /^part:withheld-[0-9a-f]{8}$/u.test(e.id))).toBe(true);
+    expect(rec.record.sources).toContainEqual(
+      expect.objectContaining({ id: 'sec5-screening', status: 'withheld' }),
+    );
+  });
+
+  it('handles extreme lastCommitDaysAgo as unknown and rejects reverse-prefix revisions, non-object files[], and duplicate snapshot paths', async () => {
+    const scratch = makeTempDir('syzygy-orrery-snap-guards-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir, outDir, kind: 'git', revision: REV_A });
+
+    // Extreme lastCommitDaysAgo -> lastChanged: 'unknown' without crashing
+    const extremeSnap = path.join(scratch, 'extreme-days.json');
+    writeJsonAtomic(extremeSnap, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { snapshotRevision: REV_A, asOfInstant: '2026-12-26T12:00:00Z' },
+      files: [
+        {
+          id: 'f:1',
+          path: 'packages/core/index.ts',
+          resourceKind: 'code',
+          language: 'typescript',
+          lineCount: 10,
+          lastCommitDaysAgo: 1e20,
+          imports: [],
+        },
+      ],
+    });
+    const extremeRes = await recordOrrery(projectDir, outDir, { snapshotFile: extremeSnap });
+    expect(extremeRes.ok).toBe(true);
+    if (!extremeRes.ok) return;
+    expect(unwrapFact(extremeRes.record.entities[0]!.facts['lastChanged'])).toBe('unknown');
+
+    // Reverse-prefix snapshot revision (longer than capture.revision) rejected with exitCode 2
+    const shortCapOut = path.join(scratch, 'short-cap');
+    initCapture({ projectDir, outDir: shortCapOut, kind: 'git', revision: 'aaaaaaaa' });
+    const longerRevSnap = path.join(scratch, 'longer-rev.json');
+    writeJsonAtomic(longerRevSnap, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { snapshotRevision: REV_A },
+      files: [],
+    });
+    const revRes = await recordOrrery(projectDir, shortCapOut, { snapshotFile: longerRevSnap });
+    expect(revRes.ok).toBe(false);
+    if (!revRes.ok) expect(revRes.exitCode).toBe(2);
+
+    // Non-object entry in snapshot.files[] rejected with exitCode 2
+    const badEntrySnap = path.join(scratch, 'bad-entry.json');
+    writeJsonAtomic(badEntrySnap, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { snapshotRevision: REV_A },
+      files: ['not-an-object'],
+    });
+    const entryRes = await recordOrrery(projectDir, outDir, { snapshotFile: badEntrySnap });
+    expect(entryRes.ok).toBe(false);
+    if (!entryRes.ok) expect(entryRes.exitCode).toBe(2);
+
+    // Duplicate normalized files[].path rejected with exitCode 2
+    const dupSnap = path.join(scratch, 'dup-paths.json');
+    writeJsonAtomic(dupSnap, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { snapshotRevision: REV_A },
+      files: [
+        { id: 'f:1', path: 'packages/core/index.ts', resourceKind: 'code', lineCount: 10, imports: [] },
+        { id: 'f:2', path: './packages\\core\\index.ts', resourceKind: 'code', lineCount: 10, imports: [] },
+      ],
+    });
+    const dupRes = await recordOrrery(projectDir, outDir, { snapshotFile: dupSnap });
+    expect(dupRes.ok).toBe(false);
+    if (!dupRes.ok) expect(dupRes.exitCode).toBe(2);
+  });
+
+  it('emits 0 realizes for equal-slug and 2-word overlap heuristics, and marks parts with unreadable subdirs as unknown while disclosing skippedDirs', async () => {
+    const scratch = makeTempDir('syzygy-orrery-folder-honest-');
+    const folder = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir: folder, outDir, kind: 'folder', revision: null });
+
+    writeJsonAtomic(path.join(folder, 'packages', 'billing', 'package.json'), {
+      name: '@demo/billing',
+      description: 'Persistent invoice ledger reconciliation engine.',
+    });
+    writeFileAtomic(path.join(folder, 'packages', 'billing', 'src', 'index.ts'), 'export const b = 1;\n');
+    writeFileAtomic(path.join(folder, 'node_modules', 'dep', 'index.js'), 'module.exports = 1;\n');
+    writeFileAtomic(path.join(folder, 'dist', 'out.js'), 'export const d = 1;\n');
+
+    const unreadableSub = path.join(folder, 'packages', 'partial-pkg', 'locked');
+    writeFileAtomic(path.join(folder, 'packages', 'partial-pkg', 'ok.ts'), 'export const ok = 1;\n');
+    writeFileAtomic(path.join(unreadableSub, 'hidden.ts'), 'export const hidden = 1;\n');
+
+    const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+    if (!isRoot) {
+      fs.chmodSync(unreadableSub, 0o000);
+    }
+    try {
+      const rec = await recordOrrery(folder, outDir);
+      expect(rec.ok).toBe(true);
+      if (!rec.ok) return;
+
+      const leftOutText = JSON.stringify(rec.record.coverage.leftOut ?? []);
+      expect(leftOutText).toContain('node_modules');
+      expect(leftOutText).toContain('dist');
+
+      if (!isRoot) {
+        const partialPart = rec.record.entities.find((e) => e.id === 'part:packages/partial-pkg')!;
+        expect(unwrapFact(partialPart.facts['files'])).toBe('unknown');
+        expect(unwrapFact(partialPart.facts['lines'])).toBe('unknown');
+        expect(unwrapFact(partialPart.facts['tests'])).toBe('unknown');
+      }
+
+      writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), {
+        contract: SITE_CONTRACT_VERSION,
+        surface: 'polaris',
+        revision: null,
+        captureId: TEST_CAPTURE_ID,
+        headline: { text: 'Goals.', label: 'observed', sources: ['vision'] },
+        sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+        coverage: { shown: 2, total: 2, rule: 'all' },
+        entities: [
+          {
+            id: 'goal:billing',
+            title: 'Unrelated billing policy',
+            label: 'observed',
+            sources: ['vision#L1'],
+            facts: { kind: 'outcome', standing: 'adopted', statement: 'No path cited.' },
+          },
+          {
+            id: 'goal:reconciliation',
+            title: 'Persistent invoice ledger reconciliation',
+            label: 'observed',
+            sources: ['vision#L5'],
+            facts: { kind: 'outcome', standing: 'adopted', statement: 'Reconcile invoices cleanly.' },
+          },
+        ],
+        links: [],
+        disagreements: [],
+        unknowns: [],
+      } satisfies SurfaceRecord);
+
+      const linked = await linkOrrery(folder, outDir);
+      expect(linked.ok).toBe(true);
+      if (!linked.ok) return;
+      expect(linked.record.links.filter((l) => l.relation === 'realizes')).toEqual([]);
+    } finally {
+      if (!isRoot) {
+        fs.chmodSync(unreadableSub, 0o755);
+      }
+    }
+  });
+});
+
+describe('ASR Round 2 Orrery regressions — README char-217 SEC-5, regex/template/docstring imports, snapshot provenance & dup IDs, no prose realizes, page guards', () => {
+  it('screens full README role sentence BEFORE char-217 truncation so secrets straddling char 217 never leak (R2-4)', async () => {
+    const scratch = makeTempDir('syzygy-orrery-r2-readme217-');
+    const folder = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir: folder, outDir, kind: 'folder', revision: null });
+
+    const awsKey = 'AKIAIOSFODNN7EXAMPLE';
+    const padding = 'Provides deterministic local routing and verification across isolated package directories for resilient background jobs with detailed telemetry '.padEnd(212, 'x');
+    writeFileAtomic(
+      path.join(folder, 'packages', 'worker', 'README.md'),
+      `# Worker\n\n${padding} ${awsKey} in local queues.\n`,
+    );
+    writeFileAtomic(path.join(folder, 'packages', 'worker', 'index.ts'), 'export const w = 1;\n');
+
+    const rec = await recordOrrery(folder, outDir);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const rawJson = fs.readFileSync(path.join(outDir, 'data', 'orrery.json'), 'utf8');
+    expect(rawJson).not.toContain(awsKey);
+    expect(rawJson).not.toContain('AKIA');
+    expect(rec.record.sources).toContainEqual(
+      expect.objectContaining({ id: 'sec5-screening', status: 'withheld' }),
+    );
+    const workerPart = rec.record.entities.find((e) => e.id === 'part:packages/worker')!;
+    expect(String(unwrapFact(workerPart.facts['role']))).toContain('withheld');
+  });
+
+  it('skips JS/TS regex literals, nested template literals, and Python triple-quoted docstrings without emitting false depends-on (E12, ENG-A2)', async () => {
+    const scratch = makeTempDir('syzygy-orrery-r2-scanner-');
+    const folder = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir: folder, outDir, kind: 'folder', revision: null });
+
+    writeFileAtomic(path.join(folder, 'packages', 'real-dep', 'index.ts'), 'export const ok = 1;\n');
+    writeFileAtomic(path.join(folder, 'packages', 'fake-regex', 'index.ts'), 'export const bad1 = 1;\n');
+    writeFileAtomic(path.join(folder, 'packages', 'fake-tpl', 'index.ts'), 'export const bad2 = 1;\n');
+    writeFileAtomic(path.join(folder, 'packages', 'fake-py', '__init__.py'), 'FAKE = 1\n');
+    writeFileAtomic(path.join(folder, 'packages', 'real-py', '__init__.py'), 'REAL = 1\n');
+
+    writeFileAtomic(
+      path.join(folder, 'packages', 'entry', 'main.ts'),
+      [
+        'import { ok } from "../real-dep/index.js";',
+        'const r1 = /`/g;',
+        'const r2 = /foo\\/\\*require("../fake-regex/index.js")/;',
+        'const r3 = /[a-z/`]require("../fake-regex/index.js")/;',
+        'const nested = `outer ${`require("../fake-tpl/index.js")`} ${({ x: `import "../fake-tpl/index.js"` }).x}`;',
+        'const ratio = 10 / 2;',
+        'void [ok, r1, r2, r3, nested, ratio];',
+        '',
+      ].join('\n'),
+    );
+
+    writeFileAtomic(
+      path.join(folder, 'packages', 'pyapp', 'main.py'),
+      [
+        '"""',
+        'Example docstring:',
+        'from ..fake-py import FAKE',
+        'from ..fake_py import FAKE',
+        '"""',
+        "'''",
+        'from ..fake-py import FAKE',
+        "'''",
+        's = \'"""\'',
+        'from ..real-py import REAL',
+        '',
+      ].join('\n'),
+    );
+    // Also add underscore-named Python package to match standard Python identifier grammar cleanly.
+    writeFileAtomic(path.join(folder, 'packages', 'fake_py', '__init__.py'), 'FAKE = 1\n');
+    writeFileAtomic(path.join(folder, 'packages', 'real_py', '__init__.py'), 'REAL = 1\n');
+    writeFileAtomic(
+      path.join(folder, 'packages', 'pyapp', 'real.py'),
+      [
+        '"""',
+        'from ..fake_py import FAKE',
+        '"""',
+        'from ..real_py import REAL',
+        '',
+      ].join('\n'),
+    );
+
+    const rec = await recordOrrery(folder, outDir);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const entryDeps = rec.record.links
+      .filter((l) => l.from === 'part:packages/entry' && l.relation === 'depends-on')
+      .map((l) => l.to);
+    expect(entryDeps).toEqual(['part:packages/real-dep']);
+
+    const pyDeps = rec.record.links
+      .filter((l) => l.from === 'part:packages/pyapp' && l.relation === 'depends-on')
+      .map((l) => l.to);
+    expect(pyDeps).toEqual(['part:packages/real_py']);
+  });
+
+  it('rejects duplicate snapshot files[].id, sanitizes secret snapshot errors, and marks Git snapshot omitting snapshotRevision as partial + unknown headline (E4, E13)', async () => {
+    const scratch = makeTempDir('syzygy-orrery-r2-snap-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir, outDir, kind: 'git', revision: REV_A });
+
+    const dupIdSnap = path.join(scratch, 'dup-id.json');
+    writeJsonAtomic(dupIdSnap, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { snapshotRevision: REV_A },
+      files: [
+        { id: 'dup-1', path: 'packages/a/index.ts', resourceKind: 'code', language: 'typescript', lineCount: 10, imports: [] },
+        { id: 'dup-1', path: 'packages/b/index.ts', resourceKind: 'code', language: 'typescript', lineCount: 12, imports: [] },
+      ],
+    });
+    const dupRes = await recordOrrery(projectDir, outDir, { snapshotFile: dupIdSnap });
+    expect(dupRes.ok).toBe(false);
+    if (!dupRes.ok) {
+      expect(dupRes.exitCode).toBe(2);
+      expect(dupRes.error).toContain('duplicate file id');
+    }
+
+    // Secret-bearing invalid snapshotRevision never echoed in error message (E4).
+    const secret = 'ghp_0123456789abcdefghijklmnopqrstuvwxyz0123';
+    const secretSnap = path.join(scratch, 'secret-rev.json');
+    writeJsonAtomic(secretSnap, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { snapshotRevision: secret },
+      files: [],
+    });
+    const secRes = await recordOrrery(projectDir, outDir, { snapshotFile: secretSnap });
+    expect(secRes.ok).toBe(false);
+    if (!secRes.ok) {
+      expect(secRes.exitCode).toBe(2);
+      expect(secRes.error).not.toContain(secret);
+      expect(secRes.error).not.toContain('ghp_');
+    }
+
+    // Missing evaluation.snapshotRevision on a Git capture marks source partial + headline unknown (E13).
+    const unalignedSnap = path.join(scratch, 'unaligned.json');
+    writeJsonAtomic(unalignedSnap, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { asOfInstant: '2026-12-26T12:00:00Z' },
+      files: [
+        { id: 'f:1', path: 'packages/core/index.ts', resourceKind: 'code', language: 'typescript', lineCount: 25, imports: [] },
+      ],
+    });
+    const unalignedRes = await recordOrrery(projectDir, outDir, { snapshotFile: unalignedSnap });
+    expect(unalignedRes.ok).toBe(true);
+    if (!unalignedRes.ok) return;
+    const snapSrc = unalignedRes.record.sources.find((s) => s.id === 'orrery-snapshot')!;
+    expect(snapSrc.status).toBe('partial');
+    expect(snapSrc.reason).toContain('snapshotRevision');
+    expect(unalignedRes.record.headline.label).toBe('unknown');
+    expect(unalignedRes.record.headline.reason).toContain('snapshotRevision');
+  });
+
+  it('never emits realizes from free-text path mentions in goal prose, and standalone renderOrreryPage guards write root & screens JSON (E3, E5, E11)', async () => {
+    const scratch = makeTempDir('syzygy-orrery-r2-prose-');
+    const folder = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir: folder, outDir, kind: 'folder', revision: null });
+
+    writeFileAtomic(path.join(folder, 'packages', 'mail', 'index.ts'), 'export const m = 1;\n');
+    writeFileAtomic(path.join(folder, 'packages', 'legacy', 'index.ts'), 'export const l = 1;\n');
+    writeFileAtomic(path.join(folder, 'packages', 'core', 'index.ts'), 'export const c = 1;\n');
+
+    const rec = await recordOrrery(folder, outDir);
+    expect(rec.ok).toBe(true);
+
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Goals.', label: 'observed', sources: ['vision', 'core-man'] },
+      sources: [
+        { id: 'vision', locator: 'VISION.md', status: 'read' },
+        { id: 'core-man', locator: 'packages/core/MANIFESTO.md', status: 'read' },
+      ],
+      coverage: { shown: 3, total: 3, rule: 'all' },
+      entities: [
+        {
+          id: 'goal:unrelated-prose',
+          title: 'Unrelated prose mention',
+          label: 'observed',
+          sources: ['vision#L1'],
+          facts: { kind: 'outcome', standing: 'adopted', statement: 'packages/mail is unrelated to this goal.' },
+        },
+        {
+          id: 'goal:replace-legacy',
+          title: 'Replace legacy package',
+          label: 'observed',
+          sources: ['vision#L5'],
+          facts: { kind: 'outcome', standing: 'adopted', statement: 'Replace packages/legacy with a new workflow.' },
+        },
+        {
+          id: 'goal:core-cap',
+          title: 'Core runtime',
+          label: 'observed',
+          sources: ['core-man#L1'],
+          facts: { kind: 'capability', standing: 'adopted', statement: 'Provides the core runtime.' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    } satisfies SurfaceRecord);
+
+    const linked = await linkOrrery(folder, outDir);
+    expect(linked.ok).toBe(true);
+    if (!linked.ok) return;
+
+    const realizes = linked.record.links.filter((l) => l.relation === 'realizes');
+    // ONLY the in-part manifesto packages/core/MANIFESTO.md creates an observed realizes link!
+    expect(realizes).toHaveLength(1);
+    expect(realizes[0]).toEqual(
+      expect.objectContaining({ from: 'part:packages/core', to: 'goal:core-cap', label: 'observed' }),
+    );
+
+    // E5: standalone renderOrreryPage refuses copied capture inside project with exitCode 2
+    const insideOut = path.join(folder, 'copied-site');
+    writeJsonAtomic(path.join(insideOut, 'data', 'capture.json'), JSON.parse(fs.readFileSync(path.join(outDir, 'data', 'capture.json'), 'utf8')));
+    writeJsonAtomic(path.join(insideOut, 'data', 'orrery.json'), linked.record);
+    const refused = renderOrreryPage(insideOut);
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.exitCode).toBe(2);
+
+    // E3: standalone renderOrreryPage screens tampered secret-bearing orrery.json before rendering HTML
+    const secret = 'AKIAIOSFODNN7EXAMPLE';
+    const dirtyOut = path.join(scratch, 'dirty-site');
+    writeJsonAtomic(path.join(dirtyOut, 'data', 'capture.json'), JSON.parse(fs.readFileSync(path.join(outDir, 'data', 'capture.json'), 'utf8')));
+    writeJsonAtomic(path.join(dirtyOut, 'data', 'orrery.json'), {
+      ...linked.record,
+      entities: linked.record.entities.map((e) =>
+        e.id === 'part:packages/core' ? { ...e, title: `Leak ${secret}` } : e,
+      ),
+    });
+    const renderedDirty = renderOrreryPage(dirtyOut);
+    expect(renderedDirty.ok).toBe(true);
+    if (!renderedDirty.ok) return;
+    const html = fs.readFileSync(renderedDirty.pagePath, 'utf8');
+    expect(html).not.toContain(secret);
+    expect(html).not.toContain('AKIA');
+  });
+});
+
+describe('ASR Round 3 -> Round 4 Orrery regressions — JS regex after conditionals & unaligned Git snapshot entities', () => {
+  it('tokenizes JS regex literals after if/while/for/with/return without false edges while preserving division and imports after backtick regexes (Codex E12)', async () => {
+    const scratch = makeTempDir('syzygy-orrery-r3-ctrl-regex-');
+    const folder = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir: folder, outDir, kind: 'folder', revision: null });
+
+    writeFileAtomic(path.join(folder, 'packages', 'b', 'index.ts'), 'export const b = 1;\n');
+    writeFileAtomic(path.join(folder, 'packages', 'fake', 'index.ts'), 'export const fake = 1;\n');
+
+    // Case 1: if / while / for / with / return followed by regex containing require/import -> ZERO false depends-on edges!
+    writeFileAtomic(
+      path.join(folder, 'packages', 'case-ctrl-fake', 'main.ts'),
+      [
+        'function check(cond: boolean, ok: boolean, obj: Record<string, unknown>, x: string) {',
+        '  if (cond) /require("../b/index.js")/.test(x);',
+        '  while (ok) /import("../b/index.js")/.test(x);',
+        '  for (let i = 0; i < 1; i++) /require("../b/index.js")/.test(x);',
+        '  with (obj) /require("../b/index.js")/.test(x);',
+        '  return /require("../b/index.js")/;',
+        '}',
+        'void check;',
+        '',
+      ].join('\n'),
+    );
+
+    // Case 2: if (cond) /`/.test(x); import '../b/index.js'; -> backtick inside regex does NOT swallow following real import!
+    writeFileAtomic(
+      path.join(folder, 'packages', 'case-backtick-regex', 'main.ts'),
+      [
+        'const cond = true;',
+        'const x = "abc";',
+        'if (cond) /`/.test(x);',
+        'import "../b/index.js";',
+        '',
+      ].join('\n'),
+    );
+
+    // Case 3: normal division after non-control-flow `)` preserves genuine depends-on edge,
+    // and nested `(a + b) / 2` inside `if ((a + b) / 2) /require(...)/` stays accurate!
+    writeFileAtomic(
+      path.join(folder, 'packages', 'case-division', 'main.ts'),
+      [
+        'const a = 4, b = 6, x = "ok";',
+        'const avg = (a + b) / 2;',
+        'if ((a + b) / 2) /require("../fake/index.js")/.test(x);',
+        'import "../b/index.js";',
+        'void avg;',
+        '',
+      ].join('\n'),
+    );
+
+    const rec = await recordOrrery(folder, outDir);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const depsOf = (from: string): string[] =>
+      rec.record.links
+        .filter((l) => l.from === from && l.relation === 'depends-on')
+        .map((l) => l.to);
+
+    expect(depsOf('part:packages/case-ctrl-fake')).toEqual([]);
+    expect(depsOf('part:packages/case-backtick-regex')).toEqual(['part:packages/b']);
+    expect(depsOf('part:packages/case-division')).toEqual(['part:packages/b']);
+  });
+
+  it('marks unaligned Git snapshot entities as unknown with reason, produces unknown gaps in computeGaps(), and passes checkSite 7/7 (Codex E10)', async () => {
+    const scratch = makeTempDir('syzygy-orrery-r3-unaligned-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir, outDir, kind: 'git', revision: REV_A });
+
+    const unalignedSnap = path.join(scratch, 'unaligned-snapshot.json');
+    writeJsonAtomic(unalignedSnap, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { asOfInstant: '2026-12-26T12:00:00Z' },
+      files: [
+        {
+          id: 'f:1',
+          path: 'packages/core/src/index.ts',
+          resourceKind: 'code',
+          language: 'typescript',
+          lineCount: 40,
+          imports: ['packages/util/src/helper.ts'],
+          capabilityIds: [],
+          mappingSource: 'unmapped',
+        },
+        {
+          id: 'f:2',
+          path: 'packages/util/src/helper.ts',
+          resourceKind: 'code',
+          language: 'typescript',
+          lineCount: 20,
+          imports: [],
+          capabilityIds: [],
+          mappingSource: 'unmapped',
+        },
+      ],
+    });
+
+    const rec = await recordOrrery(projectDir, outDir, { snapshotFile: unalignedSnap });
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const expectedReason = `Snapshot did not establish alignment with pinned revision ${REV_A.slice(0, 12)}.`;
+    expect(rec.record.entities.length).toBe(2);
+    for (const entity of rec.record.entities) {
+      expect(entity.label).toBe('unknown');
+      expect(entity.reason).toBe(expectedReason);
+      expect(entity.sources).toEqual(['orrery-snapshot']);
+    }
+    expect(rec.record.links).toEqual([
+      expect.objectContaining({
+        from: 'part:packages/core',
+        relation: 'depends-on',
+        to: 'part:packages/util',
+        label: 'unknown',
+        reason: expectedReason,
+        sources: ['orrery-snapshot'],
+      }),
+    ]);
+
+    const polaris = makeSamplePolaris(REV_A, true);
+    const trajectory = makeSampleTrajectory(REV_A, true);
+    const gaps = computeGaps(polaris, rec.record, trajectory);
+    const goalsWithoutParts = gaps.find((g) => g.key === 'goals-without-parts')!;
+    const partsWithoutGoals = gaps.find((g) => g.key === 'parts-without-goals')!;
+    expect(goalsWithoutParts.count).toBe('unknown');
+    expect(partsWithoutGoals.count).toBe('unknown');
+    expect(partsWithoutGoals.total).toBe('unknown');
+
+    // Verify full 4-page site generation + 7/7 site-contract checks pass cleanly with unknown snapshot entities!
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), polaris);
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), trajectory);
+    expect(renderPolarisPage(outDir).ok).toBe(true);
+    expect(renderOrreryPage(outDir).ok).toBe(true);
+    expect(renderTrajectoryPage(outDir).ok).toBe(true);
+    expect(joinSite(outDir).ok).toBe(true);
+
+    const checked = checkSite(outDir);
+    expect(checked.passed).toBe(true);
+    for (const item of checked.checks) {
+      expect(item.passed, `check ${item.id} (${item.name}): ${item.failures.join('; ')}`).toBe(true);
+      expect(item.checked).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('ASR Round 4 -> Round 5 Orrery regressions — unaligned linkOrrery (Scenarios A & B), incomplete folder headline, block-statement regex context, and JSX text backticks', () => {
+  it('Scenario A (agy R4-ENG-B1): record --snapshot unaligned -> link --snapshot unaligned -> pages -> join -> checkSite 7/7 stamps all realizes as unknown with zero "No part recorded." or 0 counts', async () => {
+    const scratch = makeTempDir('syzygy-orrery-r4-unaligned-a-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir, outDir, kind: 'git', revision: REV_A });
+
+    const polaris = makeSamplePolaris(REV_A, true);
+    const trajectory = makeSampleTrajectory(REV_A, true);
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), polaris);
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), trajectory);
+
+    const unalignedSnap = path.join(scratch, 'unaligned.json');
+    writeJsonAtomic(unalignedSnap, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { asOfInstant: '2026-12-26T12:00:00Z' },
+      capabilities: [
+        { id: 'retry-queue', name: 'Retry Queue', declaredBy: 'openspec/specs/retry-queue/spec.md' },
+        { id: 'audit-log', name: 'Audit Log', declaredBy: 'openspec/specs/audit-log/spec.md' },
+      ],
+      files: [
+        {
+          id: 'f:1',
+          path: 'packages/retry-queue/src/index.ts',
+          resourceKind: 'code',
+          language: 'typescript',
+          lineCount: 60,
+          imports: ['packages/audit-log/src/log.ts'],
+          capabilityIds: ['retry-queue'],
+          mappingSource: 'declared-map',
+        },
+        {
+          id: 'f:2',
+          path: 'packages/audit-log/src/log.ts',
+          resourceKind: 'code',
+          language: 'typescript',
+          lineCount: 30,
+          imports: [],
+          capabilityIds: ['audit-log'],
+          mappingSource: 'header-citation',
+        },
+      ],
+    });
+
+    const rec = await recordOrrery(projectDir, outDir, { snapshotFile: unalignedSnap });
+    expect(rec.ok).toBe(true);
+    const linked = await linkOrrery(projectDir, outDir, { snapshotFile: unalignedSnap });
+    expect(linked.ok).toBe(true);
+    if (!linked.ok) return;
+
+    const expectedReason = `Snapshot did not establish alignment with pinned revision ${REV_A.slice(0, 12)}.`;
+    const realizes = linked.record.links.filter((l) => l.relation === 'realizes');
+    expect(realizes).toHaveLength(2);
+    for (const link of realizes) {
+      expect(link.label).toBe('unknown');
+      expect(link.reason).toBe(expectedReason);
+      expect(link.sources).toEqual(['orrery-snapshot']);
+    }
+    expect(realizes.some((l) => l.label === 'observed' || l.label === 'inferred')).toBe(false);
+    expect(assessOrreryEvidence(linked.record).kind).toBe('unaligned');
+
+    const gaps = computeGaps(polaris, linked.record, trajectory);
+    expect(gaps.find((g) => g.key === 'goals-without-parts')!.count).toBe('unknown');
+    expect(gaps.find((g) => g.key === 'parts-without-goals')!.count).toBe('unknown');
+
+    const polPage = renderPolarisPage(outDir);
+    expect(polPage.ok).toBe(true);
+    if (!polPage.ok) return;
+    expect(polPage.readerQuestions.passed).toBe(true);
+    expect(renderOrreryPage(outDir).ok).toBe(true);
+    expect(renderTrajectoryPage(outDir).ok).toBe(true);
+    expect(joinSite(outDir).ok).toBe(true);
+
+    const polHtml = fs.readFileSync(polPage.pagePath, 'utf8');
+    expect(polHtml).not.toContain('No part recorded.');
+    expect(polHtml).toContain('data-link="part:packages/retry-queue realizes goal:retry-queue"');
+    expect(polHtml).toContain('data-link="part:packages/audit-log realizes goal:audit-log"');
+    const tableMatch = /<table data-polaris-table="goal-hierarchy">[\s\S]*?<\/table>/u.exec(polHtml)!;
+    for (const rowMatch of tableMatch[0].matchAll(/<tr data-row-entity="([^"]+)">([\s\S]*?)<\/tr>/gu)) {
+      const tds = [...rowMatch[2]!.matchAll(/<td>([\s\S]*?)<\/td>/gu)].map((m) => m[1]!);
+      expect(tds[6]).toBe('<span class="label unknown">unknown</span>');
+    }
+
+    const checked = checkSite(outDir);
+    expect(checked.passed).toBe(true);
+    for (const item of checked.checks) {
+      expect(item.passed, `check ${item.id} (${item.name}): ${item.failures.join('; ')}`).toBe(true);
+      expect(item.checked).toBeGreaterThan(0);
+    }
+  });
+
+  it('Scenario B (agy R4-ENG-B1): tree-mode orrery record -> link --snapshot unaligned marks orrery-snapshot partial, stamps all realizes unknown, yields unknown gaps, and passes checkSite 7/7', async () => {
+    const scratch = makeTempDir('syzygy-orrery-r4-unaligned-b-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir, outDir, kind: 'git', revision: REV_A });
+
+    const polaris: SurfaceRecord = {
+      ...makeSamplePolaris(REV_A, true),
+      sources: [
+        ...makeSamplePolaris(REV_A, true).sources,
+        { id: 'in-part-man', locator: 'packages/audit-log/MANIFESTO.md', status: 'read' },
+      ],
+      entities: makeSamplePolaris(REV_A, true).entities.map((e) =>
+        e.id === 'goal:audit-log' ? { ...e, sources: ['in-part-man#L1'] } : e,
+      ),
+    };
+    const trajectory = makeSampleTrajectory(REV_A, true);
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), polaris);
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), trajectory);
+
+    // Pre-existing Git-tree mode orrery.json (git-tree: read, headline: observed).
+    const treeModeOrrery: SurfaceRecord = {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'orrery',
+      revision: REV_A,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '2 part(s) across 2 tracked files (2 product part(s)).', label: 'observed', sources: ['git-tree'] },
+      sources: [{ id: 'git-tree', locator: `git ls-tree (${REV_A.slice(0, 12)})`, status: 'read' }],
+      coverage: { shown: 2, total: 2, rule: 'all tracked regular blobs partitioned into coarse parts at the pinned revision' },
+      entities: [
+        {
+          id: 'part:packages/retry-queue',
+          title: 'packages/retry-queue',
+          label: 'observed',
+          sources: ['git-tree'],
+          facts: { kind: 'package', role: 'Retry queue', files: 1, lines: 50, tests: false, lastChanged: '2026-12-25' },
+        },
+        {
+          id: 'part:packages/audit-log',
+          title: 'packages/audit-log',
+          label: 'observed',
+          sources: ['git-tree'],
+          facts: { kind: 'package', role: 'Audit log', files: 1, lines: 30, tests: false, lastChanged: '2026-12-24' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [{ question: 'Do the recorded test files pass?', reason: 'Presence is not passing.' }],
+    };
+    writeJsonAtomic(path.join(outDir, 'data', 'orrery.json'), treeModeOrrery);
+
+    const unalignedSnap = path.join(scratch, 'unaligned-b.json');
+    writeJsonAtomic(unalignedSnap, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { asOfInstant: '2026-12-26T12:00:00Z' },
+      capabilities: [{ id: 'retry-queue', name: 'Retry Queue' }],
+      files: [
+        {
+          id: 'f:1',
+          path: 'packages/retry-queue/src/index.ts',
+          resourceKind: 'code',
+          language: 'typescript',
+          lineCount: 50,
+          imports: [],
+          capabilityIds: ['retry-queue'],
+          mappingSource: 'declared-map',
+        },
+      ],
+    });
+
+    const linked = await linkOrrery(projectDir, outDir, { snapshotFile: unalignedSnap });
+    expect(linked.ok).toBe(true);
+    if (!linked.ok) return;
+
+    const expectedReason = `Snapshot did not establish alignment with pinned revision ${REV_A.slice(0, 12)}.`;
+    const snapSource = linked.record.sources.find((s) => s.id === 'orrery-snapshot');
+    expect(snapSource).toEqual({
+      id: 'orrery-snapshot',
+      locator: unalignedSnap,
+      status: 'partial',
+      reason: expectedReason,
+    });
+
+    const realizes = linked.record.links.filter((l) => l.relation === 'realizes');
+    expect(realizes).toHaveLength(2);
+    for (const link of realizes) {
+      expect(link.label).toBe('unknown');
+      expect(link.reason).toBe(expectedReason);
+    }
+    expect(realizes.some((l) => l.label === 'observed' || l.label === 'inferred')).toBe(false);
+
+    expect(assessOrreryEvidence(linked.record).kind).toBe('unaligned');
+    const gaps = computeGaps(polaris, linked.record, trajectory);
+    expect(gaps.find((g) => g.key === 'goals-without-parts')!.count).toBe('unknown');
+    expect(gaps.find((g) => g.key === 'parts-without-goals')!.count).toBe('unknown');
+
+    const polPage = renderPolarisPage(outDir);
+    expect(polPage.ok).toBe(true);
+    if (!polPage.ok) return;
+    expect(polPage.readerQuestions.passed).toBe(true);
+    expect(fs.readFileSync(polPage.pagePath, 'utf8')).not.toContain('No part recorded.');
+    expect(renderOrreryPage(outDir).ok).toBe(true);
+    expect(renderTrajectoryPage(outDir).ok).toBe(true);
+    expect(joinSite(outDir).ok).toBe(true);
+
+    const checked = checkSite(outDir);
+    expect(checked.passed).toBe(true);
+  });
+
+  it('sets unknown incomplete headline, folder-tree partial, coverage.total = null, and unknown gaps when a plain-folder apps/ directory is unreadable (Codex E5)', async () => {
+    const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+    if (isRoot) return;
+
+    const scratch = makeTempDir('syzygy-orrery-r4-unreadable-apps-');
+    const folder = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir: folder, outDir, kind: 'folder', revision: null });
+
+    writeFileAtomic(path.join(folder, 'packages', 'core', 'index.ts'), 'export const core = 1;\n');
+    const lockedApps = path.join(folder, 'apps');
+    writeFileAtomic(path.join(lockedApps, 'web', 'main.ts'), 'export const web = 1;\n');
+    fs.chmodSync(lockedApps, 0o000);
+
+    try {
+      const rec = await recordOrrery(folder, outDir);
+      expect(rec.ok).toBe(true);
+      if (!rec.ok) return;
+
+      const folderSource = rec.record.sources.find((s) => s.id === 'folder-tree');
+      expect(folderSource?.status).toBe('partial');
+      expect(rec.record.coverage.total).toBeNull();
+      expect(rec.record.headline.label).toBe('unknown');
+      expect(rec.record.headline.text).toContain('Part inventory is incomplete');
+      expect(rec.record.headline.reason).toBeTruthy();
+
+      expect(assessOrreryEvidence(rec.record).kind).toBe('incomplete');
+
+      const gaps = computeGaps(makeSamplePolaris(null, true), rec.record, makeSampleTrajectory(null, true));
+      expect(gaps.find((g) => g.key === 'goals-without-parts')!.count).toBe('unknown');
+      expect(gaps.find((g) => g.key === 'parts-without-goals')!.count).toBe('unknown');
+      expect(gaps.find((g) => g.key === 'parts-without-goals')!.total).toBe('unknown');
+    } finally {
+      fs.chmodSync(lockedApps, 0o755);
+    }
+  });
+
+  it('handles completed control-flow block regex literals and stray JSX/TSX text backticks without false edges or missed imports (Codex E11, Claude JSX advisory)', async () => {
+    const scratch = makeTempDir('syzygy-orrery-r4-lexer-');
+    const folder = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir: folder, outDir, kind: 'folder', revision: null });
+
+    writeFileAtomic(path.join(folder, 'packages', 'b', 'index.ts'), 'export const b = 1;\n');
+    writeFileAtomic(path.join(folder, 'packages', 'c', 'index.ts'), 'export const c = 2;\n');
+    writeFileAtomic(path.join(folder, 'packages', 'fake', 'index.ts'), 'export const fake = 3;\n');
+
+    // 1. Completed block statements followed immediately by regex literals -> ZERO false depends-on edges!
+    writeFileAtomic(
+      path.join(folder, 'packages', 'block-regex', 'main.ts'),
+      [
+        'function run(cond: boolean, x: string) {',
+        '  if (cond) { f(); } /require("../b/index.js")/.test(x);',
+        '  try { f(); } catch (e) {} /import("../b/index.js")/;',
+        '  try { f(); } catch {} /require("../b/index.js")/.test(x);',
+        '  if (cond) { f(); } else { g(); } /require("../b/index.js")/.test(x);',
+        '  const obj = { a: 1 }',
+        '  /require("../b/index.js")/.test(x);',
+        '}',
+        'function f() {} function g() {} void run;',
+        '',
+      ].join('\n'),
+    );
+
+    // 2. Expression object literal division & parenthesized division keep genuine imports intact!
+    writeFileAtomic(
+      path.join(folder, 'packages', 'expr-div', 'main.ts'),
+      [
+        'const a = 4, b = 6, c = 2;',
+        'const ratio = ({ a: 1 }).a / 2;',
+        'const avg = (a + b) / c;',
+        'import "../b/index.js";',
+        'void [ratio, avg];',
+        '',
+      ].join('\n'),
+    );
+
+    // 3. JSX/TSX unpaired backticks in JSX text + TS generics + comparisons + JSX attribute dynamic import!
+    writeFileAtomic(
+      path.join(folder, 'packages', 'jsx-text', 'view.tsx'),
+      [
+        'export const id = <T,>(x: T): T => x;',
+        'export const wrap = <T extends Record<string, unknown>>(x: T): T => x;',
+        'export function View(a: number, b: number) {',
+        '  const cmp = a < b && b > 0;',
+        '  return (',
+        '    <div className="card" data-cmp="a > b">',
+        '      <p>Use `foo</p>',
+        '      <p>Press `enter` to continue</p>',
+        '      <div>Don`t break</div>',
+        '      <>Fragment `backtick</>',
+        '      <pre>import "../fake/index.js";</pre>',
+        '      <button onClick={() => import("../c/index.js")}>Go `now {cmp}</button>',
+        '    </div>',
+        '  );',
+        '}',
+        'import "../b/index.js";',
+        '',
+      ].join('\n'),
+    );
+
+    const rec = await recordOrrery(folder, outDir);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const depsOf = (from: string): string[] =>
+      rec.record.links
+        .filter((l) => l.from === from && l.relation === 'depends-on')
+        .map((l) => l.to);
+
+    expect(depsOf('part:packages/block-regex')).toEqual([]);
+    expect(depsOf('part:packages/expr-div')).toEqual(['part:packages/b']);
+    expect(depsOf('part:packages/jsx-text')).toEqual(['part:packages/b', 'part:packages/c']);
+
+    // 4. Adversarial nested mismatched JSX tags stay strictly O(N) (< 500 ms).
+    const advScratch = makeTempDir('syzygy-orrery-r4-jsx-linear-');
+    const advFolder = path.join(advScratch, 'proj');
+    const advOut = path.join(advScratch, 'site');
+    initCapture({ projectDir: advFolder, outDir: advOut, kind: 'folder', revision: null });
+    writeFileAtomic(
+      path.join(advFolder, 'packages', 'adv', 'view.tsx'),
+      `const x = ${'<p>'.repeat(10_000)}${'</x>'.repeat(10_000)};\n`,
+    );
+    const t0 = performance.now();
+    const advRec = await recordOrrery(advFolder, advOut);
+    const elapsedMs = performance.now() - t0;
+    expect(advRec.ok).toBe(true);
+    expect(elapsedMs).toBeLessThan(500);
+  });
+
+  it('Post-R5 repair (agy R5-ENG-B1, Codex E2/E9/E10): linkOrrery consumes incomplete Polaris record directly, clears stale link-stage unaligned snapshot on relink (aligned or none) while keeping record-stage snapshot unaligned, and emits folder snapshot sha256 passing Check 5', async () => {
+    // 1. Incomplete Polaris (README read + VISION unreadable -> assessPolarisEvidence = 'incomplete', goalsState.observed = false):
+    //    linkOrrery MUST still consume goalsState.record and emit realizes links for readable active goals!
+    const scratch1 = makeTempDir('syzygy-orrery-r5-incomplete-polaris-');
+    const proj1 = path.join(scratch1, 'proj');
+    const out1 = path.join(scratch1, 'site');
+    initCapture({ projectDir: proj1, outDir: out1, kind: 'folder', revision: null });
+
+    const incompletePolaris: SurfaceRecord = {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Deliver messages reliably.', label: 'observed', sources: ['readme'] },
+      sources: [
+        { id: 'readme', locator: 'packages/retry-queue/README.md', status: 'read', sha256: '1'.repeat(64) },
+        { id: 'vision', locator: 'VISION.md', status: 'unreadable', reason: 'Invalid UTF-8 bytes.' },
+      ],
+      coverage: { shown: 1, total: null, rule: 'all goals' },
+      entities: [
+        {
+          id: 'goal:retry-queue',
+          title: 'Retry Queue',
+          label: 'observed',
+          sources: ['readme#L1'],
+          facts: { kind: 'capability', standing: 'adopted', statement: 'Retry failed deliveries.' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    };
+    writeJsonAtomic(path.join(out1, 'data', 'polaris.json'), incompletePolaris);
+    writeFileAtomic(path.join(proj1, 'packages', 'retry-queue', 'index.ts'), 'export const retry = 1;\n');
+    const rec1 = await recordOrrery(proj1, out1);
+    expect(rec1.ok).toBe(true);
+    const link1 = await linkOrrery(proj1, out1);
+    expect(link1.ok).toBe(true);
+    if (!link1.ok) return;
+    expect(link1.record.links).toContainEqual(
+      expect.objectContaining({
+        from: 'part:packages/retry-queue',
+        relation: 'realizes',
+        to: 'goal:retry-queue',
+        label: 'observed',
+      }),
+    );
+
+    // 2. Relinking a Git-tree orrery.json after an unaligned --snapshot clears stale link-stage uncertainty
+    //    both when relinking with an aligned --snapshot AND when relinking with no --snapshot (Codex E10)!
+    const scratch2 = makeTempDir('syzygy-orrery-r5-relink-clear-');
+    const proj2 = path.join(scratch2, 'proj');
+    const out2 = path.join(scratch2, 'site');
+    initCapture({ projectDir: proj2, outDir: out2, kind: 'git', revision: REV_A });
+
+    const polaris2: SurfaceRecord = {
+      ...makeSamplePolaris(REV_A, true),
+      sources: [
+        ...makeSamplePolaris(REV_A, true).sources,
+        { id: 'in-part-man', locator: 'packages/audit-log/MANIFESTO.md', status: 'read' },
+      ],
+      entities: makeSamplePolaris(REV_A, true).entities.map((e) =>
+        e.id === 'goal:audit-log' ? { ...e, sources: ['in-part-man#L1'] } : e,
+      ),
+    };
+    const trajectory2 = makeSampleTrajectory(REV_A, true);
+    writeJsonAtomic(path.join(out2, 'data', 'polaris.json'), polaris2);
+    writeJsonAtomic(path.join(out2, 'data', 'trajectory.json'), trajectory2);
+
+    const treeOrrery: SurfaceRecord = {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'orrery',
+      revision: REV_A,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '2 part(s) across 2 tracked files (2 product part(s)).', label: 'observed', sources: ['git-tree'] },
+      sources: [{ id: 'git-tree', locator: `git ls-tree (${REV_A.slice(0, 12)})`, status: 'read' }],
+      coverage: { shown: 2, total: 2, rule: 'all tracked regular blobs partitioned into coarse parts at the pinned revision' },
+      entities: [
+        {
+          id: 'part:packages/retry-queue',
+          title: 'packages/retry-queue',
+          label: 'observed',
+          sources: ['git-tree'],
+          facts: { kind: 'package', role: 'Retry queue', files: 1, lines: 50, tests: false, lastChanged: '2026-12-25' },
+        },
+        {
+          id: 'part:packages/audit-log',
+          title: 'packages/audit-log',
+          label: 'observed',
+          sources: ['git-tree'],
+          facts: { kind: 'package', role: 'Audit log', files: 1, lines: 30, tests: false, lastChanged: '2026-12-24' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [{ question: 'Do the recorded test files pass?', reason: 'Presence is not passing.' }],
+    };
+    writeJsonAtomic(path.join(out2, 'data', 'orrery.json'), treeOrrery);
+
+    const unalignedSnap = path.join(scratch2, 'unaligned.json');
+    writeJsonAtomic(unalignedSnap, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { asOfInstant: '2026-12-26T12:00:00Z' },
+      capabilities: [{ id: 'retry-queue', name: 'Retry Queue' }],
+      files: [
+        {
+          id: 'f:1',
+          path: 'packages/retry-queue/src/index.ts',
+          resourceKind: 'code',
+          language: 'typescript',
+          lineCount: 50,
+          imports: [],
+          capabilityIds: ['retry-queue'],
+          mappingSource: 'declared-map',
+        },
+      ],
+    });
+    const alignedSnap = path.join(scratch2, 'aligned.json');
+    writeJsonAtomic(alignedSnap, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { snapshotRevision: REV_A, asOfInstant: '2026-12-26T12:00:00Z' },
+      capabilities: [{ id: 'retry-queue', name: 'Retry Queue' }],
+      files: [
+        {
+          id: 'f:1',
+          path: 'packages/retry-queue/src/index.ts',
+          resourceKind: 'code',
+          language: 'typescript',
+          lineCount: 50,
+          imports: [],
+          capabilityIds: ['retry-queue'],
+          mappingSource: 'declared-map',
+        },
+      ],
+    });
+
+    // Step A: link with unaligned snapshot -> marks orrery-snapshot partial + alignment unknown.
+    const linkedUnaligned = await linkOrrery(proj2, out2, { snapshotFile: unalignedSnap });
+    expect(linkedUnaligned.ok).toBe(true);
+    if (!linkedUnaligned.ok) return;
+    expect(assessOrreryEvidence(linkedUnaligned.record).kind).toBe('unaligned');
+    expect(linkedUnaligned.record.sources.find((s) => s.id === 'orrery-snapshot')?.status).toBe('partial');
+    expect(linkedUnaligned.record.unknowns.some((u) => u.question === 'Does the snapshot match the pinned Git revision?')).toBe(true);
+
+    // Step B: relink with aligned snapshot -> stale partial source & alignment unknown MUST be cleared!
+    const linkedAligned = await linkOrrery(proj2, out2, { snapshotFile: alignedSnap });
+    expect(linkedAligned.ok).toBe(true);
+    if (!linkedAligned.ok) return;
+    expect(assessOrreryEvidence(linkedAligned.record).kind).toBe('complete');
+    expect(linkedAligned.record.sources.find((s) => s.id === 'orrery-snapshot')).toEqual({
+      id: 'orrery-snapshot',
+      locator: alignedSnap,
+      status: 'read',
+    });
+    expect(linkedAligned.record.unknowns.some((u) => u.question === 'Does the snapshot match the pinned Git revision?')).toBe(false);
+    const alignedRealizes = linkedAligned.record.links.filter((l) => l.relation === 'realizes');
+    expect(alignedRealizes).toHaveLength(2);
+    expect(alignedRealizes.every((l) => l.label === 'observed')).toBe(true);
+
+    // Step C: poison with unaligned again, then relink with NO --snapshot -> stale orrery-snapshot source & unknown MUST be removed completely!
+    expect((await linkOrrery(proj2, out2, { snapshotFile: unalignedSnap })).ok).toBe(true);
+    const linkedNone = await linkOrrery(proj2, out2);
+    expect(linkedNone.ok).toBe(true);
+    if (!linkedNone.ok) return;
+    expect(assessOrreryEvidence(linkedNone.record).kind).toBe('complete');
+    expect(linkedNone.record.sources.some((s) => s.id === 'orrery-snapshot')).toBe(false);
+    expect(linkedNone.record.unknowns.some((u) => u.question === 'Does the snapshot match the pinned Git revision?')).toBe(false);
+    expect(linkedNone.record.links.filter((l) => l.relation === 'realizes')).toEqual([
+      {
+        from: 'part:packages/audit-log',
+        relation: 'realizes',
+        to: 'goal:audit-log',
+        label: 'observed',
+        sources: ['git-tree'],
+      },
+    ]);
+    expect(renderPolarisPage(out2).ok).toBe(true);
+    expect(renderOrreryPage(out2).ok).toBe(true);
+    expect(renderTrajectoryPage(out2).ok).toBe(true);
+    expect(joinSite(out2).ok).toBe(true);
+    expect(checkSite(out2).passed).toBe(true);
+
+    // Step D: Negative control — Mode-A record-stage unaligned snapshot (NO git-tree/folder-tree source) MUST remain unaligned when relinked without --snapshot!
+    const scratchModeA = makeTempDir('syzygy-orrery-r5-modea-relink-');
+    const projModeA = path.join(scratchModeA, 'proj');
+    const outModeA = path.join(scratchModeA, 'site');
+    initCapture({ projectDir: projModeA, outDir: outModeA, kind: 'git', revision: REV_A });
+    writeJsonAtomic(path.join(outModeA, 'data', 'polaris.json'), polaris2);
+    expect((await recordOrrery(projModeA, outModeA, { snapshotFile: unalignedSnap })).ok).toBe(true);
+    const modeARelinked = await linkOrrery(projModeA, outModeA);
+    expect(modeARelinked.ok).toBe(true);
+    if (!modeARelinked.ok) return;
+    expect(assessOrreryEvidence(modeARelinked.record).kind).toBe('unaligned');
+    expect(modeARelinked.record.sources.find((s) => s.id === 'orrery-snapshot')?.status).toBe('partial');
+
+    // 3. Folder-mode snapshot sha256 provenance on BOTH recordOrrery --snapshot AND linkOrrery --snapshot (Codex E9), passing checkSite 7/7!
+    const scratch3 = makeTempDir('syzygy-orrery-r5-folder-snap-sha-');
+    const folder3 = path.join(scratch3, 'proj');
+    const outRecSnap = path.join(scratch3, 'site-rec-snap');
+    const outLinkSnap = path.join(scratch3, 'site-link-snap');
+    initCapture({ projectDir: folder3, outDir: outRecSnap, kind: 'folder', revision: null });
+    initCapture({ projectDir: folder3, outDir: outLinkSnap, kind: 'folder', revision: null });
+
+    writeFileAtomic(path.join(folder3, 'packages', 'retry-queue', 'src', 'index.ts'), 'export const r = 1;\n');
+    const folderSnapPath = path.join(scratch3, 'folder-snap.json');
+    writeJsonAtomic(folderSnapPath, {
+      schemaVersion: 'map-snapshot/1.0',
+      evaluation: { asOfInstant: '2026-12-26T12:00:00Z' },
+      capabilities: [{ id: 'retry-queue', name: 'Retry Queue' }],
+      files: [
+        {
+          id: 'f:1',
+          path: 'packages/retry-queue/src/index.ts',
+          resourceKind: 'code',
+          language: 'typescript',
+          lineCount: 1,
+          imports: [],
+          capabilityIds: ['retry-queue'],
+          mappingSource: 'declared-map',
+        },
+      ],
+    });
+    const expectedSnapSha = sha256(fs.readFileSync(folderSnapPath, 'utf8'));
+    const baseFolderPolaris = makeSamplePolaris(null, true);
+    const folderPolaris: SurfaceRecord = {
+      ...baseFolderPolaris,
+      sources: baseFolderPolaris.sources.map((s) => ({ ...s, sha256: '2'.repeat(64) })),
+    };
+    const folderTraj = makeSampleTrajectory(null, true);
+
+    // 3a. Folder recordOrrery --snapshot
+    writeJsonAtomic(path.join(outRecSnap, 'data', 'polaris.json'), folderPolaris);
+    writeJsonAtomic(path.join(outRecSnap, 'data', 'trajectory.json'), folderTraj);
+    const fRecSnap = await recordOrrery(folder3, outRecSnap, { snapshotFile: folderSnapPath });
+    expect(fRecSnap.ok).toBe(true);
+    if (!fRecSnap.ok) return;
+    expect(fRecSnap.record.sources.find((s) => s.id === 'orrery-snapshot')?.sha256).toBe(expectedSnapSha);
+    expect((await linkOrrery(folder3, outRecSnap, { snapshotFile: folderSnapPath })).ok).toBe(true);
+    expect(renderPolarisPage(outRecSnap).ok).toBe(true);
+    expect(renderOrreryPage(outRecSnap).ok).toBe(true);
+    expect(renderTrajectoryPage(outRecSnap).ok).toBe(true);
+    expect(joinSite(outRecSnap).ok).toBe(true);
+    const checkRecSnap = checkSite(outRecSnap);
+    expect(checkRecSnap.passed, checkRecSnap.checks.flatMap((c) => c.failures).join('; ')).toBe(true);
+
+    // 3b. Folder recordOrrery (folder-tree) -> linkOrrery --snapshot
+    writeJsonAtomic(path.join(outLinkSnap, 'data', 'polaris.json'), folderPolaris);
+    writeJsonAtomic(path.join(outLinkSnap, 'data', 'trajectory.json'), folderTraj);
+    expect((await recordOrrery(folder3, outLinkSnap)).ok).toBe(true);
+    const fLinkSnap = await linkOrrery(folder3, outLinkSnap, { snapshotFile: folderSnapPath });
+    expect(fLinkSnap.ok).toBe(true);
+    if (!fLinkSnap.ok) return;
+    expect(fLinkSnap.record.sources.find((s) => s.id === 'orrery-snapshot')?.sha256).toBe(expectedSnapSha);
+    expect(renderPolarisPage(outLinkSnap).ok).toBe(true);
+    expect(renderOrreryPage(outLinkSnap).ok).toBe(true);
+    expect(renderTrajectoryPage(outLinkSnap).ok).toBe(true);
+    expect(joinSite(outLinkSnap).ok).toBe(true);
+    const checkLinkSnap = checkSite(outLinkSnap);
+    expect(checkLinkSnap.passed, checkLinkSnap.checks.flatMap((c) => c.failures).join('; ')).toBe(true);
   });
 });

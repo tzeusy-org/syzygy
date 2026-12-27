@@ -209,12 +209,29 @@ through one local website for an existing repository or folder. Its three
 cross-linked pages are Polaris (the north star), Trajectory (the work in
 progress) and Orrery (the current state). It is separate from the POC and
 defines the interface first: all four surfaces (`platform`, `polaris`,
-`orrery`, and `trajectory`, configured by
-[`references/providers.json`](.agents/skills/syzygy/references/providers.json))
-now run deterministically end-to-end via
-`node apps/syzygy/dist/main.js site run <project> --out <dir>`, as well as
-individual stage commands (`launch`, `polaris`, `orrery`, `trajectory`,
-`join`, `check`, `providers`) and two-capture comparison (`diff`).
+`orrery`, and `trajectory`) have deterministic CLI adapters, with
+[`references/providers.json`](.agents/skills/syzygy/references/providers.json)
+serving as the skill's agent-facing surface registry inspected and
+schema-checked by `syzygy site providers` (validating registry schema and
+declared file presence only, not a dynamic runtime loader or execution check
+for `site run`).
+
+Build once from a fresh checkout before running the CLI:
+
+```sh
+npm ci && npm run build
+
+# Strictly offline run (no remote Git check, no live bd/gh tracker calls):
+node apps/syzygy/dist/main.js site run <project> --out <dir> --no-remote --no-live-trackers
+
+# Live-tracker run (checks remote drift and queries local bd / gh where available):
+node apps/syzygy/dist/main.js site run <project> --out <dir>
+```
+
+Pass `--allow-folder` to explicitly consent to reading a plain folder without
+Git. Individual stage commands (`launch`, `polaris`, `orrery`, `trajectory`,
+`join`, `check`, `providers`) and two-capture comparison (`diff`) accept
+`--help` for flags.
 
 In this checkout, type `/syzygy <project path>` in Claude Code, or ask Codex to
 use the `syzygy` skill. To use it from any project, link it once:

@@ -98,15 +98,25 @@ Provider rules:
   "uncommitted": 3,
   "behindRemote": 0,
   "capturedAt": "2026-12-25T09:30:00Z",
+  "captureId": "gen-1-a1b2c3d4e5f6",
   "madeBy": { "tool": "…", "provider": "…" }
 }
 ```
 
 - `kind` is `git` or `folder`. A folder has null for `revision`,
   `uncommitted` and `behindRemote`.
-- `uncommitted` counts changed and untracked files, without ignored ones.
+- `uncommitted` counts changed and untracked files, without ignored ones. It is
+  `null` for plain folders, and for Git checkouts when tracked
+  credential-bearing files match index type, mode, and size and cannot be
+  opened under SEC-5.
 - `behindRemote` counts commits the remote's default branch has and the pinned
   revision lacks, or is `"unknown"`.
+- `captureId` is a required non-empty generation token matching
+  `[A-Za-z0-9._:-]+` (`<= 128` characters); the built-in launcher formats it as
+  a monotonic `gen-<n>-<hash>` bound to the canonical project path. Every
+  surface record copies it verbatim, every page renders it in the shell
+  `.meta-bar`, and Check 1 rejects missing or mismatched values across data
+  files and HTML pages.
 
 ## Surface records
 
@@ -117,6 +127,7 @@ Each specialist writes one file of this shape:
   "contract": 1,
   "surface": "trajectory",
   "revision": "4be1c0…",
+  "captureId": "gen-1-a1b2c3d4e5f6",
   "headline": { "text": "Two of five goals have work under way.", "label": "inferred", "sources": ["issues"] },
   "sources": [
     { "id": "issues", "locator": "GitHub issues", "status": "read", "readAt": "2026-12-25T09:34:00Z" },
@@ -237,7 +248,9 @@ the count is Unknown.
 ## Every page
 
 - The shell from `assets/`: project name, links to all four pages, revision,
-  capture time, `behindRemote` if it is not 0, and a key to the labels.
+  capture time, `captureId` in `.meta-bar` (so Check 1, Join, and Diff reject
+  stale pages from prior launches), `behindRemote` if it is not 0, and a key to
+  the labels.
 - The surface's question and its headline answer first, then detail.
 - Each entity in full once, with its id, label, sources, and its links in both
   directions. Say so where it has none.

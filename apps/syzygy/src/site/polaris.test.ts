@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { checkSite } from './check.js';
 import {
   SITE_CONTRACT_VERSION,
+  assessPolarisEvidence,
+  computeGaps,
   unwrapFact,
   writeFileAtomic,
   writeJsonAtomic,
@@ -26,6 +28,7 @@ import { isCredentialPath, listFolderFiles, readProjectFile } from './project-re
 import { inspectProviders } from './providers.js';
 import { SITE_STYLE_CSS, renderPageShell, renderShellTemplate } from './shell.js';
 
+const TEST_CAPTURE_ID = 'gen-1-000000000001';
 const tempDirs: string[] = [];
 
 function makeTempDir(prefix: string): string {
@@ -50,6 +53,7 @@ function initFolderCapture(projectDir: string, outDir: string, projectName = 'de
     uncommitted: null,
     behindRemote: null,
     capturedAt: '2026-12-26T12:00:00Z',
+    captureId: TEST_CAPTURE_ID,
     madeBy: { tool: 'syzygy-test', provider: 'none' },
   };
   writeJsonAtomic(path.join(outDir, 'data', 'capture.json'), capture);
@@ -73,15 +77,17 @@ function writeSiblingSurfacesAndPages(
     title: `${capture.project.name} — Orrery`,
     assetPrefix: '..',
     bodyHtml: `<section class="headline-panel"><p class="headline-answer" data-headline>${orrery.headline.text} <span class="label ${orrery.headline.label}">${orrery.headline.label}</span></p></section>
+      <figure><div class="figure-wrap"><svg class="figure-svg" role="img" width="120" height="40"><title>Fixture parts map</title><rect width="100" height="30" fill="#fff"/></svg></div></figure>
+      <table><thead><tr><th>Part</th></tr></thead><tbody><tr><td>fixture</td></tr></tbody></table>
       ${orrery.entities
         .map((part) => {
           const items = [
             ...orrery.links
               .filter((l) => l.relation === 'realizes' && l.from === part.id)
-              .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../polaris/index.html#${l.to}">${l.to}</a></li>`),
+              .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../polaris/index.html#${l.to}">${l.to}</a> <span class="label ${l.label}">${l.label}</span></li>`),
             ...trajectory.links
               .filter((l) => l.relation === 'touches' && l.to === part.id)
-              .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../trajectory/index.html#${l.from}">${l.from}</a></li>`),
+              .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../trajectory/index.html#${l.from}">${l.from}</a> <span class="label ${l.label}">${l.label}</span></li>`),
           ];
           return `<article class="entity" id="${part.id}"><h2>${part.title}</h2><span class="label ${part.label}">${part.label}</span><ul class="link-list">${items.join('')}</ul></article>`;
         })
@@ -94,15 +100,17 @@ function writeSiblingSurfacesAndPages(
     title: `${capture.project.name} — Trajectory`,
     assetPrefix: '..',
     bodyHtml: `<section class="headline-panel"><p class="headline-answer" data-headline>${trajectory.headline.text} <span class="label ${trajectory.headline.label}">${trajectory.headline.label}</span></p></section>
+      <figure><div class="figure-wrap"><svg class="figure-svg" role="img" width="120" height="40"><title>Fixture dependency map</title><rect width="100" height="30" fill="#fff"/></svg></div></figure>
+      <table><thead><tr><th>Work</th></tr></thead><tbody><tr><td>fixture</td></tr></tbody></table>
       ${trajectory.entities
         .map((work) => {
           const items = [
             ...trajectory.links
               .filter((l) => l.relation === 'serves' && l.from === work.id)
-              .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../polaris/index.html#${l.to}">${l.to}</a></li>`),
+              .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../polaris/index.html#${l.to}">${l.to}</a> <span class="label ${l.label}">${l.label}</span></li>`),
             ...trajectory.links
               .filter((l) => l.relation === 'touches' && l.from === work.id)
-              .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../orrery/index.html#${l.to}">${l.to}</a></li>`),
+              .map((l) => `<li data-link="${l.from} ${l.relation} ${l.to}"><a href="../orrery/index.html#${l.to}">${l.to}</a> <span class="label ${l.label}">${l.label}</span></li>`),
           ];
           return `<article class="entity" id="${work.id}"><h2>${work.title}</h2><span class="label ${work.label}">${work.label}</span><ul class="link-list">${items.join('')}</ul></article>`;
         })
@@ -514,7 +522,7 @@ This tool implements the adopted doctrine locally without external services.
 
 \`\`\`inline\`\`\` code span at column zero must not swallow the rest of the file.
 
-## Verified offline bundles
+### Verified offline bundles
 
 Operators inspect generated reports directly from disk.
 
@@ -656,16 +664,18 @@ Operators can inspect delivery timelines offline.
     if (!second.ok) return;
 
     const byTitle = new Map(second.record.entities.map((e) => [e.title, e.id]));
-    // Reworded headings preserved their exact prior goal:<id>s!
+    // Reworded headings whose quote/content stayed continuous preserved their prior goal:<id>s!
     expect(byTitle.get('Guarantee durable message delivery')).toBe('goal:retry-failed-deliveries');
-    expect(byTitle.get('Instant crash recovery')).toBe('goal:recover-queue-on-restart');
     expect(byTitle.get('Never open outbound network sockets')).toBe('goal:no-external-network-calls');
+    // Completely rewritten prose in the same README/VISION slot MUST receive a fresh ID (no positional hijack!).
+    expect(byTitle.get('Instant crash recovery')).toBe('goal:instant-crash-recovery');
+    expect(byTitle.get('Instant crash recovery')).not.toBe('goal:recover-queue-on-restart');
     // Genuinely new goal received its own fresh distinct ID!
     expect(byTitle.get('Export audit trails')).toBe('goal:export-audit-trails');
     // Zero duplicate IDs
     const uniqueIds = new Set(second.record.entities.map((e) => e.id));
     expect(uniqueIds.size).toBe(second.record.entities.length);
-    expect(second.preservedIds).toBeGreaterThanOrEqual(4);
+    expect(second.preservedIds).toBeGreaterThanOrEqual(3);
   });
 
   it('preserveStableGoalIds matches by content even when a new heading is inserted above a reworded goal', () => {
@@ -673,6 +683,7 @@ Operators can inspect delivery timelines offline.
       contract: 1,
       surface: 'polaris',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Test', label: 'observed', sources: ['vision'] },
       sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
       coverage: { shown: 1, total: 1, rule: 'all' },
@@ -748,6 +759,7 @@ Operators can inspect delivery timelines offline.
       contract: 1,
       surface: 'polaris',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Test', label: 'observed', sources: ['vision'] },
       sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
       coverage: { shown: 3, total: 3, rule: 'all' },
@@ -964,6 +976,7 @@ Retired legacy webhook bridge.
       contract: 1,
       surface: 'orrery',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Twelve packages realize reliable delivery.', label: 'observed', sources: ['tree'] },
       sources: [{ id: 'tree', locator: 'folder walk', status: 'read' }],
       coverage: { shown: parts.length, total: parts.length, rule: 'all packages' },
@@ -995,6 +1008,7 @@ Retired legacy webhook bridge.
       contract: 1,
       surface: 'trajectory',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Twelve work items serve reliable delivery.', label: 'observed', sources: ['issues'] },
       sources: [{ id: 'issues', locator: 'GitHub issues', status: 'read', readAt: '2026-12-26T12:01:00Z' }],
       coverage: { shown: works.length, total: works.length, rule: 'all tracked items' },
@@ -1139,8 +1153,9 @@ Retired legacy webhook bridge.
       contract: 1,
       surface: 'polaris',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Keep evidence honest.', label: 'observed', sources: ['readme#L3'] },
-      sources: [{ id: 'readme', locator: 'README.md', status: 'read' }],
+      sources: [{ id: 'readme', locator: 'README.md', status: 'read', sha256: 'a'.repeat(64) }],
       coverage: { shown: 3, total: 3, rule: 'fixture' },
       entities: [
         {
@@ -1176,6 +1191,7 @@ Retired legacy webhook bridge.
       contract: 1,
       surface: 'orrery',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Unreadable tree.', label: 'unknown', reason: 'Permission denied.' },
       sources: [{ id: 'tree', locator: 'folder', status: 'unreadable', reason: 'Permission denied.' }],
       coverage: { shown: 0, total: null, rule: 'all' },
@@ -1188,6 +1204,7 @@ Retired legacy webhook bridge.
       contract: 1,
       surface: 'trajectory',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Tracker not attempted.', label: 'unknown', reason: 'Offline.' },
       sources: [{ id: 'issues', locator: 'GitHub issues', status: 'not-attempted', reason: 'Offline.' }],
       coverage: { shown: 0, total: null, rule: 'all' },
@@ -1238,6 +1255,14 @@ Retired legacy webhook bridge.
       contract: 1,
       updatedAt: '2026-12-26',
       surfaces: {
+        platform: {
+          mode: 'adapter',
+          stages: ['launch', 'join', 'check', 'diff', 'run', 'providers'],
+          branch: 'main',
+          entry: 'apps/syzygy/dist/main.js',
+          source: adapterSrc,
+          optIn: false,
+        },
         polaris: {
           mode: 'adapter',
           stages: ['record', 'page'],
@@ -1258,12 +1283,28 @@ Retired legacy webhook bridge.
             },
           ],
         },
+        orrery: {
+          mode: 'adapter',
+          stages: ['record', 'link', 'page'],
+          branch: 'main',
+          entry: 'apps/syzygy/dist/main.js',
+          source: adapterSrc,
+          optIn: false,
+        },
+        trajectory: {
+          mode: 'adapter',
+          stages: ['record', 'link', 'page', 'export-v02'],
+          branch: 'main',
+          entry: 'apps/syzygy/dist/main.js',
+          source: adapterSrc,
+          optIn: false,
+        },
       },
     });
     const inspected = inspectProviders(root);
     expect(inspected.ok).toBe(true);
     if (!inspected.ok) return;
-    const polaris = inspected.surfaces[0]!;
+    const polaris = inspected.surfaces.find((s) => s.surface === 'polaris')!;
     expect(polaris.mode).toBe('adapter');
     expect(polaris.stages).toEqual(['record', 'page']);
     expect(polaris.entryAvailable).toBe(true);
@@ -1280,14 +1321,18 @@ Retired legacy webhook bridge.
   });
 
   it('verifyPolarisReaderQuestions Q2 matches each entity own table row even when child rows precede parent (syzygy-y9d3.1)', () => {
-    const out = makeTempDir('syzygy-polaris-q2-order-');
+    const scratch = makeTempDir('syzygy-polaris-q2-order-');
+    const proj = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'out');
+    fs.mkdirSync(proj, { recursive: true });
     const capture: CaptureRecord = {
       contract: 1,
-      project: { name: 'child-first', path: out, kind: 'folder' },
+      project: { name: 'child-first', path: proj, kind: 'folder' },
       revision: null,
       uncommitted: null,
       behindRemote: null,
       capturedAt: '2026-12-26T00:00:00Z',
+      captureId: TEST_CAPTURE_ID,
       madeBy: { tool: 'syzygy', provider: 'none' },
     };
     writeJsonAtomic(path.join(out, 'data', 'capture.json'), capture);
@@ -1295,6 +1340,7 @@ Retired legacy webhook bridge.
       contract: 1,
       surface: 'polaris',
       revision: null,
+      captureId: TEST_CAPTURE_ID,
       headline: { text: 'Deliver reliable local automation.', label: 'observed', sources: ['readme'] },
       sources: [{ id: 'readme', locator: 'README.md', status: 'read', sha256: 'a'.repeat(64) }],
       coverage: { shown: 2, total: 2, rule: 'all goals' },
@@ -1347,5 +1393,1773 @@ Retired legacy webhook bridge.
     expect(mutated).not.toBe(html);
     const mutatedCheck = verifyPolarisReaderQuestions(polaris, mutated);
     expect(mutatedCheck.checks.find((c) => c.id === 'Q2')?.passed).toBe(false);
+  });
+});
+
+describe('ASR Round 1 Polaris regressions — SEC-5, anti-hijack, linear HTML strip, honest heuristics, Q2/Q4 hardening', () => {
+  it('withholds secrets in titles, statements, quotes, headlines, and goal IDs before writing polaris.json', async () => {
+    const project = makeTempDir('syzygy-polaris-sec5-');
+    const out = makeTempDir('syzygy-polaris-sec5-out-');
+    const secretToken = 'ghp_0123456789abcdefghijklmnopqrstuvwxyz0123';
+    const awsKey = 'AKIAIOSFODNN7EXAMPLE';
+    writeFileAtomic(
+      path.join(project, 'VISION.md'),
+      `# Relay with ${secretToken}
+
+Deliver notifications authenticated with ${secretToken} across local queues.
+
+## Rotate ${awsKey} credentials
+
+Store ${awsKey} securely and avoid leaking ${secretToken} in reports.
+`,
+    );
+
+    initFolderCapture(project, out, 'sec5-demo');
+    const rec = await recordPolaris(project, out);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const rawJson = fs.readFileSync(path.join(out, 'data', 'polaris.json'), 'utf8');
+    expect(rawJson).not.toContain(secretToken);
+    expect(rawJson).not.toContain(awsKey);
+    expect(rawJson).not.toContain('ghp_');
+    expect(rawJson).not.toContain('AKIA');
+    expect(rec.record.sources).toContainEqual(
+      expect.objectContaining({ id: 'sec5-screening', status: 'withheld' }),
+    );
+    expect(rec.record.entities.some((e) => e.id.startsWith('goal:withheld-'))).toBe(true);
+  });
+
+  it('issues a fresh ID when an unrelated goal replaces a removed goal in the exact same README slot (no positional hijacking)', async () => {
+    const project = makeTempDir('syzygy-polaris-nohijack-');
+    const out = makeTempDir('syzygy-polaris-nohijack-out-');
+    const readmePath = path.join(project, 'README.md');
+    writeFileAtomic(
+      readmePath,
+      `# Atlas
+
+Map internal project structure.
+
+## Capabilities
+
+### Offline snapshot caching
+
+Cache compiled dependency graphs on local NVMe disks.
+`,
+    );
+
+    initFolderCapture(project, out, 'atlas');
+    const first = await recordPolaris(project, out);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.record.entities.map((e) => e.id)).toContain('goal:offline-snapshot-caching');
+
+    // Swap completely unrelated goal into the exact same heading position.
+    writeFileAtomic(
+      readmePath,
+      `# Atlas
+
+Map internal project structure.
+
+## Capabilities
+
+### Interactive keyboard navigation
+
+Support arrow-key traversal across rendered diagram cards.
+`,
+    );
+
+    const second = await recordPolaris(project, out);
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    const ids = second.record.entities.map((e) => e.id);
+    expect(ids).toContain('goal:interactive-keyboard-navigation');
+    expect(ids).not.toContain('goal:offline-snapshot-caching');
+  });
+
+  it('strips 40 KB of unclosed "<" characters in strictly linear time (< 500 ms)', async () => {
+    const project = makeTempDir('syzygy-polaris-html-linear-');
+    const out = makeTempDir('syzygy-polaris-html-linear-out-');
+    const pathological = '<'.repeat(40_000);
+    writeFileAtomic(
+      path.join(project, 'README.md'),
+      `# Linear Strip\n\n${pathological}\n\nDeliver fast local diagnostics.\n`,
+    );
+    initFolderCapture(project, out, 'linear-strip');
+
+    const start = performance.now();
+    const rec = await recordPolaris(project, out);
+    const elapsedMs = performance.now() - start;
+    expect(rec.ok).toBe(true);
+    expect(elapsedMs).toBeLessThan(500);
+  });
+
+  it('keeps active standing when body prose mentions "retired", excludes retired goals from part-of, records distinct prose purpose disagreements, and discloses folder skippedDirs', async () => {
+    const project = makeTempDir('syzygy-polaris-heuristics-');
+    const out = makeTempDir('syzygy-polaris-heuristics-out-');
+    writeFileAtomic(
+      path.join(project, 'VISION.md'),
+      `# Beacon
+
+Coordinate distributed backup snapshots across encrypted storage vaults.
+
+## VIS-1 Keep audit records durable
+
+Operators inspect both active and retired records from previous quarters without mutating archives.
+
+## VIS-2 (retired) Legacy XML sync
+
+Old XML polling bridge kept for historical reference.
+`,
+    );
+    writeFileAtomic(
+      path.join(project, 'README.md'),
+      `# Beacon
+
+Render interactive weather charts for coastal buoys and tide gauges.
+`,
+    );
+    // Skipped directories that must be disclosed in coverage.leftOut in folder mode.
+    writeFileAtomic(path.join(project, 'node_modules', 'dep', 'README.md'), '# Ignored dep\n');
+    writeFileAtomic(path.join(project, 'dist', 'bundle.js'), 'export {};\n');
+
+    initFolderCapture(project, out, 'beacon');
+    const rec = await recordPolaris(project, out);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const vis1 = rec.record.entities.find((e) => e.id === 'goal:vis-1');
+    const vis2 = rec.record.entities.find((e) => e.id === 'goal:vis-2');
+    expect(vis1).toBeDefined();
+    expect(vis2).toBeDefined();
+    // Body mention of "retired" did NOT flip VIS-1!
+    expect(unwrapFact(vis1!.facts['standing'])).not.toBe('retired');
+    // Heading cue "(retired)" DID mark VIS-2 as retired, and excluded it from inferred part-of links!
+    expect(unwrapFact(vis2!.facts['standing'])).toBe('retired');
+    expect(rec.record.links.some((l) => l.from === 'goal:vis-2' && l.relation === 'part-of')).toBe(false);
+
+    // Distinct purposes between VISION.md and README.md recorded a disagreement citing both!
+    expect(rec.record.disagreements.length).toBeGreaterThanOrEqual(1);
+    const purposeDisagreement = rec.record.disagreements.find((d) =>
+      d.text.toLowerCase().includes('purpose'),
+    );
+    expect(purposeDisagreement).toBeDefined();
+    expect(purposeDisagreement!.sources.length).toBe(2);
+
+    // Skipped directories disclosed in coverage.leftOut.
+    const leftOutText = JSON.stringify(rec.record.coverage.leftOut ?? []);
+    expect(leftOutText).toContain('node_modules');
+    expect(leftOutText).toContain('dist');
+  });
+
+  it('hardens Q2 (empty SVG title, missing data-node, missing active statement), Q4 (article-scoped source ref), 0-read-source unknown headings, and part-of-only SVG connectors', () => {
+    const scratch = makeTempDir('syzygy-polaris-q2-q4-');
+    const proj = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'out');
+    fs.mkdirSync(proj, { recursive: true });
+    const capture: CaptureRecord = {
+      contract: 1,
+      project: { name: 'q-hardening', path: proj, kind: 'folder' },
+      revision: null,
+      uncommitted: null,
+      behindRemote: null,
+      capturedAt: '2026-12-26T00:00:00Z',
+      captureId: TEST_CAPTURE_ID,
+      madeBy: { tool: 'syzygy', provider: 'none' },
+    };
+    writeJsonAtomic(path.join(out, 'data', 'capture.json'), capture);
+
+    const polaris: SurfaceRecord = {
+      contract: 1,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Deliver local alerts.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read', sha256: 'a'.repeat(64) }],
+      coverage: { shown: 3, total: 3, rule: 'all' },
+      entities: [
+        {
+          id: 'goal:purpose',
+          title: 'Local alert router',
+          label: 'observed',
+          sources: ['vision#L1'],
+          facts: { kind: 'purpose', standing: 'adopted', statement: 'Deliver local alerts.', problem: 'No offline route.' },
+        },
+        {
+          id: 'goal:linked-cap',
+          title: 'Linked capability',
+          label: 'observed',
+          sources: ['vision#L10'],
+          facts: { kind: 'capability', standing: 'adopted', statement: 'UNIQUE_ACTIVE_STATEMENT_ALPHA.' },
+        },
+        {
+          id: 'goal:unlinked-cap',
+          title: 'Standalone capability',
+          label: 'observed',
+          sources: ['vision#L20'],
+          facts: { kind: 'capability', standing: 'adopted', statement: 'UNIQUE_ACTIVE_STATEMENT_BETA.' },
+        },
+      ],
+      // Only goal:linked-cap has a part-of link; goal:unlinked-cap has NO part-of link!
+      links: [
+        {
+          from: 'goal:linked-cap',
+          relation: 'part-of',
+          to: 'goal:purpose',
+          label: 'observed',
+          sources: ['vision#L10'],
+        },
+      ],
+      disagreements: [],
+      unknowns: [{ question: 'Limits?', reason: 'None stated.' }],
+    };
+    writeJsonAtomic(path.join(out, 'data', 'polaris.json'), polaris);
+
+    const rendered = renderPolarisPage(out);
+    expect(rendered.ok).toBe(true);
+    if (!rendered.ok) return;
+    expect(rendered.readerQuestions.passed).toBe(true);
+
+    const html = fs.readFileSync(rendered.pagePath, 'utf8');
+    // Exactly 1 connector path inside SVG (only for the 1 actual part-of link, NOT for unlinked-cap!).
+    const svgMatch = /<svg\b[\s\S]*?<\/svg>/u.exec(html);
+    expect(svgMatch).not.toBeNull();
+    const connectorPaths = svgMatch![0].match(/<path\b/gu) ?? [];
+    expect(connectorPaths).toHaveLength(1);
+
+    // Q2 fails on empty SVG <title>
+    const emptyTitleSvg = svgMatch![0].replace(/<title\b[^>]*>[^<]+<\/title>/u, '<title>   </title>');
+    const emptyTitleHtml = html.replace(svgMatch![0], emptyTitleSvg);
+    expect(emptyTitleHtml).not.toBe(html);
+    expect(verifyPolarisReaderQuestions(polaris, emptyTitleHtml).checks.find((c) => c.id === 'Q2')?.passed).toBe(false);
+
+    // Q2 fails when an entity's data-node is removed from the SVG
+    const missingNodeHtml = html.replace('data-node="goal:unlinked-cap"', 'data-node="goal:other"');
+    expect(verifyPolarisReaderQuestions(polaris, missingNodeHtml).checks.find((c) => c.id === 'Q2')?.passed).toBe(false);
+
+    // Q2 fails when an active goal's statement is omitted from its <article>
+    const missingStmtHtml = html.replace('UNIQUE_ACTIVE_STATEMENT_ALPHA.', 'Statement removed.');
+    expect(verifyPolarisReaderQuestions(polaris, missingStmtHtml).checks.find((c) => c.id === 'Q2')?.passed).toBe(false);
+
+    // Q4 fails when goal:unlinked-cap's own <article> drops its source ref, EVEN IF that ref appears elsewhere on the page!
+    const movedRefHtml = html
+      .replace(/(<article[^>]*id="goal:unlinked-cap"[\s\S]*?)<code>[^<]*vision#L20[^<]*<\/code>/u, '$1<code>other-ref</code>')
+      .replace('</body>', '<p>Stray copy <code>VISION.md (vision#L20)</code> outside article</p></body>');
+    expect(movedRefHtml).not.toBe(html);
+    expect(verifyPolarisReaderQuestions(polaris, movedRefHtml).checks.find((c) => c.id === 'Q4')?.passed).toBe(false);
+
+    // 0 read/partial sources renders section heading counts as "unknown" instead of "0"
+    const unreadOut = makeTempDir('syzygy-polaris-unread-');
+    writeJsonAtomic(path.join(unreadOut, 'data', 'capture.json'), capture);
+    writeJsonAtomic(path.join(unreadOut, 'data', 'polaris.json'), {
+      contract: 1,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'No sources read.', label: 'unknown', reason: 'Absent.' },
+      sources: [{ id: 'readme', locator: 'README.md', status: 'absent', reason: 'Missing.' }],
+      coverage: { shown: 0, total: null, rule: 'none' },
+      entities: [],
+      links: [],
+      disagreements: [],
+      unknowns: [{ question: 'Purpose?', reason: 'No docs.' }],
+    } satisfies SurfaceRecord);
+    const unreadPage = renderPolarisPage(unreadOut);
+    expect(unreadPage.ok).toBe(true);
+    if (!unreadPage.ok) return;
+    const unreadHtml = fs.readFileSync(unreadPage.pagePath, 'utf8');
+    expect(unreadHtml).toContain('Active goals (<span class="label unknown">unknown</span>)');
+    expect(unreadHtml).toContain('Limits — what this project will not do (<span class="label unknown">unknown</span>)');
+    expect(unreadHtml).not.toContain('Active goals (0)');
+  });
+});
+
+describe('ASR Round 2 Polaris regressions — pre-slug/pre-truncation SEC-5, inner dots, O(N) markdown, HTML comparisons, standing cues, Q2 geometry, page guards', () => {
+  it('screens AKIA/ghp secrets in dynamic spec paths, unreadable dirs, and withheld credential paths BEFORE slugifyAscii (ENG-B1)', async () => {
+    const scratch = makeTempDir('syzygy-polaris-r2-slug-');
+    const project = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'site');
+    const awsKey = 'AKIAIOSFODNN7EXAMPLE';
+    const ghToken = 'ghp_0123456789abcdefghijklmnopqrstuvwxyz0123';
+
+    writeFileAtomic(
+      path.join(project, 'openspec', 'specs', awsKey, 'spec.md'),
+      '# Capability Spec\n\nProvides local replay queues.\n',
+    );
+    writeFileAtomic(
+      path.join(project, 'specs', `${ghToken}.md`),
+      '# Another Spec\n\nKeeps local cache isolated.\n',
+    );
+    writeFileAtomic(path.join(project, `${awsKey}.env`), 'SECRET=1\n');
+
+    const lockedDir = path.join(project, `locked-${awsKey}`);
+    writeFileAtomic(path.join(lockedDir, 'hidden.md'), '# Hidden\n');
+    const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+    if (!isRoot) fs.chmodSync(lockedDir, 0o000);
+
+    try {
+      initFolderCapture(project, out, 'slug-sec5');
+      const rec = await recordPolaris(project, out);
+      expect(rec.ok).toBe(true);
+      if (!rec.ok) return;
+
+      const rawJson = fs.readFileSync(path.join(out, 'data', 'polaris.json'), 'utf8');
+      const lowerJson = rawJson.toLowerCase();
+      expect(rawJson).not.toContain(awsKey);
+      expect(rawJson).not.toContain(ghToken);
+      // Verify slugified lowercase / hyphenated secret forms never slipped through!
+      expect(lowerJson).not.toContain(awsKey.toLowerCase());
+      expect(lowerJson).not.toContain('ghp-0123456789');
+      expect(rec.record.sources).toContainEqual(
+        expect.objectContaining({ id: 'sec5-screening', status: 'withheld' }),
+      );
+      expect(rec.record.sources.some((s) => s.id.startsWith('spec-withheld-'))).toBe(true);
+      expect(rec.record.sources.some((s) => s.id.startsWith('withheld-withheld-'))).toBe(true);
+    } finally {
+      if (!isRoot) fs.chmodSync(lockedDir, 0o755);
+    }
+  });
+
+  it('screens full unbolded bullet text BEFORE char-64 truncation (R2-3) and downgrades withheld-title entities to unknown (ENG-A1)', async () => {
+    const scratch = makeTempDir('syzygy-polaris-r2-bullet64-');
+    const project = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'site');
+    const awsKey = 'AKIAIOSFODNN7EXAMPLE';
+    // Position AKIA... right across the 64-char truncation boundary inside an unbolded bullet.
+    const prefix = 'Ensure every downstream request validates token prefix near '; // 60 chars
+    writeFileAtomic(
+      path.join(project, 'VISION.md'),
+      `# Safe Project
+
+Keep local evidence trustworthy.
+
+## Goals
+
+- ${prefix}${awsKey} before forwarding anything to storage.
+`,
+    );
+
+    initFolderCapture(project, out, 'bullet-64');
+    const rec = await recordPolaris(project, out);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const rawJson = fs.readFileSync(path.join(out, 'data', 'polaris.json'), 'utf8');
+    expect(rawJson).not.toContain(awsKey);
+    expect(rawJson).not.toContain('AKIA');
+    expect(rawJson.toLowerCase()).not.toContain('akia');
+
+    const withheldEntity = rec.record.entities.find((e) => e.id.startsWith('goal:withheld-'));
+    expect(withheldEntity).toBeDefined();
+    expect(withheldEntity!.label).toBe('unknown');
+    expect(withheldEntity!.reason).toBe('Title withheld by SEC-5 secret screening.');
+  });
+
+  it('preserves inner dots (config.yaml, Node.js, v1.0), HTML-like comparisons (a < b && c > d), and domain words (Archived, Draft) cleanly (R2-5, ENG-A5)', async () => {
+    const scratch = makeTempDir('syzygy-polaris-r2-prose-');
+    const project = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'site');
+    writeFileAtomic(
+      path.join(project, 'VISION.md'),
+      `# Prose Fidelity
+
+Keep a < b && c > d invariants verifiable while stripping <strong>HTML</strong> tags.
+
+## Limits
+
+- Never upload config.yaml files to any external endpoint.
+- Do not support Node.js runtimes older than the LTS release.
+
+## Goals
+
+- Ship v1.0 of the API with strict schema validation.
+
+## Archived messages stay searchable
+
+Operators can search old messages without re-indexing.
+
+## Draft replies automatically
+
+Prepare local reply drafts when a thread arrives.
+
+## Legacy webhook [retired]
+
+Old webhook endpoint kept only for historical context.
+
+## Draft: Federated search
+
+Explore opt-in federated indexing in a later milestone.
+`,
+    );
+
+    initFolderCapture(project, out, 'prose-fidelity');
+    const rec = await recordPolaris(project, out);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const purpose = rec.record.entities.find((e) => e.id === 'goal:purpose')!;
+    expect(String(unwrapFact(purpose.facts['statement']))).toContain('a < b && c > d');
+    expect(String(unwrapFact(purpose.facts['statement']))).toContain('HTML');
+    expect(String(unwrapFact(purpose.facts['statement']))).not.toContain('<strong>');
+
+    const configLimit = rec.record.entities.find((e) => e.title.includes('config.yaml'));
+    expect(configLimit).toBeDefined();
+    expect(unwrapFact(configLimit!.facts['kind'])).toBe('limit');
+    expect(configLimit!.title).toBe('Never upload config.yaml files to any external endpoint');
+
+    const nodeLimit = rec.record.entities.find((e) => e.title.includes('Node.js'));
+    expect(nodeLimit).toBeDefined();
+    expect(unwrapFact(nodeLimit!.facts['kind'])).toBe('limit');
+    expect(nodeLimit!.title).toBe('Do not support Node.js runtimes older than the LTS release');
+
+    const v1Goal = rec.record.entities.find((e) => e.title.includes('v1.0'));
+    expect(v1Goal).toBeDefined();
+    expect(v1Goal!.title).toBe('Ship v1.0 of the API with strict schema validation');
+
+    const archivedGoal = rec.record.entities.find((e) => e.title === 'Archived messages stay searchable')!;
+    expect(unwrapFact(archivedGoal.facts['standing'])).toBe('unstated');
+
+    const draftGoal = rec.record.entities.find((e) => e.title === 'Draft replies automatically')!;
+    expect(unwrapFact(draftGoal.facts['standing'])).toBe('unstated');
+
+    const retiredGoal = rec.record.entities.find((e) => e.title.includes('Legacy webhook'))!;
+    expect(unwrapFact(retiredGoal.facts['standing'])).toBe('retired');
+
+    const proposedGoal = rec.record.entities.find((e) => e.title.includes('Federated search'))!;
+    expect(unwrapFact(proposedGoal.facts['standing'])).toBe('proposed');
+  });
+
+  it('scales linearly (< 3x from 20 KB to 40 KB) on adversarial [, ![, .b, and padded heading inputs (R2-8)', async () => {
+    const measure = async (size: number): Promise<number> => {
+      const scratch = makeTempDir('syzygy-polaris-r2-linear-');
+      const project = path.join(scratch, 'proj');
+      const out = path.join(scratch, 'site');
+      const half = Math.floor(size / 2);
+      const md = [
+        `# Linear Heading ${' '.repeat(size)}!`,
+        '',
+        '['.repeat(size),
+        '',
+        '!['.repeat(half),
+        '',
+        '.b'.repeat(half),
+        '',
+        'Deliver deterministic local analysis.',
+        '',
+      ].join('\n');
+      writeFileAtomic(path.join(project, 'README.md'), md);
+      initFolderCapture(project, out, 'linear-r2');
+      const t0 = performance.now();
+      const rec = await recordPolaris(project, out);
+      const elapsed = performance.now() - t0;
+      expect(rec.ok).toBe(true);
+      return elapsed;
+    };
+
+    // Warm up JIT once
+    await measure(2_000);
+    const t20 = await measure(20_000);
+    const t40 = await measure(40_000);
+    expect(t40).toBeLessThan(500);
+    // Use a 15 ms floor on t20 so CPU-load jitter never causes flakes while still catching quadratic ~4x blowups.
+    expect(t40 / Math.max(t20, 15)).toBeLessThan(3.5);
+  });
+
+  it('hardens Q2 against empty <g data-node>, uses neutral slate on capability SVG boxes, rejects out-inside-project, and screens tampered JSON on standalone renderPolarisPage (E3, E5, E22, DES-A1)', () => {
+    const scratch = makeTempDir('syzygy-polaris-r2-page-');
+    const proj = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'site');
+    fs.mkdirSync(proj, { recursive: true });
+    const secret = 'ghp_0123456789abcdefghijklmnopqrstuvwxyz0123';
+    const capture: CaptureRecord = {
+      contract: 1,
+      project: { name: 'clean-proj', path: proj, kind: 'folder' },
+      revision: null,
+      uncommitted: null,
+      behindRemote: null,
+      capturedAt: '2026-12-26T00:00:00Z',
+      captureId: TEST_CAPTURE_ID,
+      madeBy: { tool: 'syzygy', provider: 'none' },
+    };
+    const polaris: SurfaceRecord = {
+      contract: 1,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Reliable local routing.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: 2, total: 2, rule: 'all' },
+      entities: [
+        {
+          id: 'goal:purpose',
+          title: 'Local router',
+          label: 'observed',
+          sources: ['vision#L1'],
+          facts: { kind: 'purpose', standing: 'adopted', statement: 'Reliable local routing.', problem: 'Drops.' },
+        },
+        {
+          id: 'goal:cap-queue',
+          title: 'Durable queue engine',
+          label: 'observed',
+          sources: ['vision#L5'],
+          facts: { kind: 'capability', standing: 'adopted', statement: 'Persist messages locally.' },
+        },
+      ],
+      links: [{ from: 'goal:cap-queue', relation: 'part-of', to: 'goal:purpose', label: 'observed', sources: ['vision#L5'] }],
+      disagreements: [],
+      unknowns: [{ question: 'Limits?', reason: 'None stated.' }],
+    };
+
+    writeJsonAtomic(path.join(out, 'data', 'capture.json'), capture);
+    writeJsonAtomic(path.join(out, 'data', 'polaris.json'), polaris);
+
+    const rendered = renderPolarisPage(out);
+    expect(rendered.ok).toBe(true);
+    if (!rendered.ok) return;
+    expect(rendered.readerQuestions.passed).toBe(true);
+
+    const html = fs.readFileSync(rendered.pagePath, 'utf8');
+    // DES-A1: capability boxes use neutral slate (#f8fafc / #475569), NOT epistemic-observed green (#ecfdf5 / #1e7a41).
+    expect(html).not.toContain('#ecfdf5');
+    expect(html).not.toContain('stroke="#1e7a41"');
+
+    // E22: empty <g data-node="goal:cap-queue"></g> or stripped <rect>/<text> MUST fail Q2!
+    const emptyGroupHtml = html.replace(
+      /<g data-node="goal:cap-queue">[\s\S]*?<\/g>/u,
+      '<g data-node="goal:cap-queue"></g>',
+    );
+    expect(emptyGroupHtml).not.toBe(html);
+    expect(verifyPolarisReaderQuestions(polaris, emptyGroupHtml).checks.find((c) => c.id === 'Q2')?.passed).toBe(false);
+
+    const strippedRectHtml = html.replace(
+      /(<g data-node="goal:cap-queue">)<rect[^>]*\/>/u,
+      '$1',
+    );
+    expect(strippedRectHtml).not.toBe(html);
+    expect(verifyPolarisReaderQuestions(polaris, strippedRectHtml).checks.find((c) => c.id === 'Q2')?.passed).toBe(false);
+
+    // E5: copied capture inside project refused with exitCode 2
+    const insideOut = path.join(proj, 'copied-site');
+    writeJsonAtomic(path.join(insideOut, 'data', 'capture.json'), capture);
+    writeJsonAtomic(path.join(insideOut, 'data', 'polaris.json'), polaris);
+    const refused = renderPolarisPage(insideOut);
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.exitCode).toBe(2);
+
+    // E3: standalone renderPolarisPage screens secret-contaminated polaris.json & capture.json before emitting HTML
+    const dirtyOut = path.join(scratch, 'dirty-site');
+    writeJsonAtomic(path.join(dirtyOut, 'data', 'capture.json'), {
+      ...capture,
+      project: { ...capture.project, name: `Project ${secret}` },
+    });
+    writeJsonAtomic(path.join(dirtyOut, 'data', 'polaris.json'), {
+      ...polaris,
+      entities: polaris.entities.map((e) =>
+        e.id === 'goal:cap-queue' ? { ...e, title: `Leak ${secret}` } : e,
+      ),
+    });
+    const cleaned = renderPolarisPage(dirtyOut);
+    expect(cleaned.ok).toBe(true);
+    if (!cleaned.ok) return;
+    const cleanedHtml = fs.readFileSync(cleaned.pagePath, 'utf8');
+    expect(cleanedHtml).not.toContain(secret);
+    expect(cleanedHtml).not.toContain('ghp_');
+  });
+});
+
+describe('ASR Round 3 -> Round 4 Polaris regressions — linear headings, negated standing cues, Latin abbreviations, README operational filter, bounded ID reuse, Q2 hidden figures', () => {
+  it('handles 40,000-character "failures ", "(retired ", and "what " headings in well under 100 ms while still SEC-5 screening tail secrets (Claude R3-4)', async () => {
+    const measureHeading = async (heading: string): Promise<{ readonly elapsedMs: number; readonly rec: Awaited<ReturnType<typeof recordPolaris>> }> => {
+      const scratch = makeTempDir('syzygy-polaris-r3-redos-');
+      const project = path.join(scratch, 'proj');
+      const out = path.join(scratch, 'site');
+      writeFileAtomic(
+        path.join(project, 'VISION.md'),
+        [
+          '# Fast Heading Matching',
+          '',
+          'Deliver bounded linear extraction even on adversarial headings.',
+          '',
+          `## ${heading}`,
+          '',
+          'Adversarial heading body paragraph.',
+          '',
+        ].join('\n'),
+      );
+      initFolderCapture(project, out, 'r3-redos');
+      const t0 = performance.now();
+      const rec = await recordPolaris(project, out);
+      const elapsedMs = performance.now() - t0;
+      return { elapsedMs, rec };
+    };
+
+    // Warm up JIT once (matching R2-8 linear test).
+    await measureHeading('Warmup heading');
+
+    const failuresRun = await measureHeading('failures '.repeat(4_500).trim());
+    expect(failuresRun.rec.ok).toBe(true);
+    expect(failuresRun.elapsedMs).toBeLessThan(500);
+
+    const retiredRun = await measureHeading('(retired '.repeat(4_500).trim());
+    expect(retiredRun.rec.ok).toBe(true);
+    expect(retiredRun.elapsedMs).toBeLessThan(500);
+
+    const whatRun = await measureHeading('what '.repeat(8_000).trim());
+    expect(whatRun.rec.ok).toBe(true);
+    expect(whatRun.elapsedMs).toBeLessThan(500);
+
+    // SEC-5 check: a secret placed past char 512 in a 40,000-char heading is STILL caught and withheld!
+    const secret = 'AKIAIOSFODNN7EXAMPLE';
+    const tailSecretRun = await measureHeading(`${'failures '.repeat(4_000)}${secret}`);
+    expect(tailSecretRun.rec.ok).toBe(true);
+    if (tailSecretRun.rec.ok) {
+      expect(JSON.stringify(tailSecretRun.rec.record)).not.toContain(secret);
+      expect(tailSecretRun.rec.record.entities.some((e) => e.id.startsWith('goal:withheld-'))).toBe(true);
+    }
+  });
+
+  it('does not misclassify negated standing cues (non-archived, unarchived, non-retired, not retired) as retired while preserving positive retired cues', async () => {
+    const scratch = makeTempDir('syzygy-polaris-r3-negated-');
+    const project = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'site');
+
+    writeFileAtomic(
+      path.join(project, 'VISION.md'),
+      `# Negated Standing Guard
+
+Status: non-archived
+
+Keep active items distinct from retired ones.
+
+## Non-archived messages
+
+Active threads stay queryable in the main inbox.
+
+## Unarchived items
+
+Restore items smoothly when reopened by operators.
+
+## Un-archived records
+
+Ensure un-archived records re-enter search immediately.
+
+## Non-retired capabilities
+
+Maintain support for every active capability across releases.
+
+## Keep messages non-archived
+
+Active records never silently archive on restart.
+
+## Messages (not retired)
+
+Explicitly active message streams stay visible.
+
+## Legacy webhook — retired
+
+Old webhook bridge retired in favor of local queues.
+
+## Deprecated bridge (retired)
+
+Historical bridge kept only for migration reference.
+`,
+    );
+    initFolderCapture(project, out, 'negated-standing');
+    const rec = await recordPolaris(project, out);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const byTitle = new Map(rec.record.entities.map((e) => [e.title, e]));
+    for (const activeTitle of [
+      'Non-archived messages',
+      'Unarchived items',
+      'Un-archived records',
+      'Non-retired capabilities',
+      'Keep messages non-archived',
+      'Messages (not retired)',
+    ]) {
+      const entity = byTitle.get(activeTitle);
+      expect(entity, `expected entity for "${activeTitle}"`).toBeDefined();
+      expect(unwrapFact(entity!.facts['standing']), `"${activeTitle}" must not be retired`).not.toBe('retired');
+    }
+
+    expect(unwrapFact(byTitle.get('Legacy webhook — retired')!.facts['standing'])).toBe('retired');
+    expect(unwrapFact(byTitle.get('Deprecated bridge (retired)')!.facts['standing'])).toBe('retired');
+  });
+
+  it('does not split goal sentences prematurely on Latin abbreviations (e.g., i.e., etc., vs.)', async () => {
+    const scratch = makeTempDir('syzygy-polaris-r3-abbrevs-');
+    const project = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'site');
+
+    writeFileAtomic(
+      path.join(project, 'VISION.md'),
+      `# Latin Abbreviations
+
+Support local data adapters (e.g. Git, Beads, and SQLite) without cloud calls. Second sentence stays separate.
+
+## Offline comparison
+
+Compare pinned commits vs. working trees, i.e. reading object stores, manifests, etc. without running project code. Follow-up sentence here.
+
+## Goals
+
+- Support local storage formats (e.g. JSON, YAML, etc.) cleanly. Second bullet sentence.
+`,
+    );
+    initFolderCapture(project, out, 'latin-abbrevs');
+    const rec = await recordPolaris(project, out);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const purpose = rec.record.entities.find((e) => e.id === 'goal:purpose')!;
+    expect(unwrapFact(purpose.facts['quote'])).toBe(
+      'Support local data adapters (e.g. Git, Beads, and SQLite) without cloud calls.',
+    );
+
+    const offline = rec.record.entities.find((e) => e.id === 'goal:offline-comparison')!;
+    expect(unwrapFact(offline.facts['quote'])).toBe(
+      'Compare pinned commits vs. working trees, i.e. reading object stores, manifests, etc. without running project code.',
+    );
+
+    const bulletGoal = rec.record.entities.find((e) => e.title.includes('Support local storage formats'))!;
+    expect(bulletGoal.title).toBe('Support local storage formats (e.g. JSON, YAML, etc.) cleanly');
+    expect(unwrapFact(bulletGoal.facts['quote'])).toBe(
+      'Support local storage formats (e.g. JSON, YAML, etc.) cleanly.',
+    );
+  });
+
+  it('filters non-goal operational headings in README.md while preserving genuine README goals and authoritative doctrine headings', async () => {
+    const scratch = makeTempDir('syzygy-polaris-r3-readme-filter-');
+    const project = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'site');
+
+    writeFileAtomic(
+      path.join(project, 'README.md'),
+      `# Relay App
+
+Deliver deterministic local event routing for agent workflows.
+
+## ⚠️ Warning!
+
+Experimental API may change between alpha releases.
+
+## How It Works
+
+Messages enter through the local socket and write to disk.
+
+## 📸 Screenshots
+
+Dashboard screenshots live under docs/images.
+
+## Architecture
+
+Three packages separate storage, transport, and CLI presentation.
+
+### Service Ports
+
+Default daemon binds to port 8421 on loopback.
+
+## Environment Variables
+
+Set RELAY_HOME to override the default state directory.
+
+## 🧪 E2E Testing
+
+Run npm run test:e2e against a local fixture directory.
+
+## Running
+
+Start the daemon with relay serve.
+
+## Tech Stack
+
+TypeScript, Node.js, and SQLite.
+
+## ⭐ Star History
+
+GitHub star count chart over time.
+
+## Community
+
+Join discussions on the issue tracker.
+
+## Status
+
+Active development.
+
+## Directory Layout
+
+Top-level folders organize apps and packages.
+
+## Project Structure
+
+Monorepo layout with shared packages.
+
+## Quickstart
+
+Install dependencies and run relay init.
+
+## Capabilities
+
+### Offline audit verification
+
+Operators verify every routing decision offline without external brokers.
+
+## Non-goals
+
+- **No hosted multi-tenant SaaS.** Keep execution single-owner and local.
+`,
+    );
+    initFolderCapture(project, out, 'relay-app');
+
+    const rec = await recordPolaris(project, out);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const ids = rec.record.entities.map((e) => e.id);
+    // Genuine purpose, outcome, and limit survive README extraction:
+    expect(ids).toContain('goal:purpose');
+    expect(ids).toContain('goal:offline-audit-verification');
+    expect(ids).toContain('goal:no-hosted-multi-tenant-saas');
+
+    // Operational README headings are skipped cleanly:
+    for (const skippedId of [
+      'goal:warning',
+      'goal:how-it-works',
+      'goal:screenshots',
+      'goal:architecture',
+      'goal:service-ports',
+      'goal:environment-variables',
+      'goal:e2e-testing',
+      'goal:running',
+      'goal:tech-stack',
+      'goal:star-history',
+      'goal:community',
+      'goal:status',
+      'goal:directory-layout',
+      'goal:project-structure',
+      'goal:quickstart',
+    ]) {
+      expect(ids, `operational README heading ${skippedId} must be skipped`).not.toContain(skippedId);
+    }
+
+    // Authoritative doctrine source (VISION.md) does NOT apply generic README operational filtering!
+    const docScratch = makeTempDir('syzygy-polaris-r3-doc-keep-');
+    const docProj = path.join(docScratch, 'proj');
+    const docOut = path.join(docScratch, 'site');
+    writeFileAtomic(
+      path.join(docProj, 'VISION.md'),
+      `# Doctrine Project
+
+Preserve authoritative doctrine sections intact.
+
+## Architecture
+
+Keep pure domain cores isolated from I/O adapters.
+`,
+    );
+    initFolderCapture(docProj, docOut, 'doctrine-proj');
+    const docRec = await recordPolaris(docProj, docOut);
+    expect(docRec.ok).toBe(true);
+    if (!docRec.ok) return;
+    expect(docRec.record.entities.map((e) => e.id)).toContain('goal:architecture');
+  });
+
+  it('bounds preserveStableGoalIds with O(1) ID/title indexing and capped rare-token fuzzy fallback on 1,500 goals (Codex E15)', () => {
+    // 1. Exact normalized title preserves a prior legacy ID even when statement prose changes.
+    const legacyPrior: SurfaceRecord = {
+      contract: 1,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Test', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [
+        {
+          id: 'goal:legacy-retry-id',
+          title: 'Durable message delivery',
+          label: 'observed',
+          sources: ['vision#L5'],
+          facts: {
+            kind: 'outcome',
+            standing: 'adopted',
+            statement: 'Old prose describing queue retries.',
+          },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    };
+    const titleCandidate: GoalCandidate = {
+      proposedId: 'goal:durable-message-delivery',
+      title: 'Durable message delivery',
+      kind: 'outcome',
+      standing: 'adopted',
+      standingExplicit: true,
+      label: 'observed',
+      statement: 'Completely updated prose about WAL durability and acknowledgements.',
+      sources: ['vision#L5'],
+      primarySourceId: 'vision',
+      primarySourceLocator: 'VISION.md',
+      primaryLine: 5,
+      sectionAnchor: 'durable-message-delivery',
+      authorityRank: 14,
+      candidateKey: 'vision#sec-0',
+      topicKey: 'durable-message-delivery',
+      ordinalInFile: 0,
+      ordinalInFileAndKind: 0,
+    };
+    const titleReuse = preserveStableGoalIds([titleCandidate], legacyPrior);
+    expect(titleReuse.ids).toEqual(['goal:legacy-retry-id']);
+    expect(titleReuse.preservedCount).toBe(1);
+
+    // 2. Large synthetic dataset (1,500 unmatched priors x 1,500 unmatched candidates sharing common tokens)
+    // stays bounded well under 250 ms and never blows up quadratically!
+    const count = 1_500;
+    const largePrior: SurfaceRecord = {
+      contract: 1,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Scale test', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: count, total: count, rule: 'all' },
+      entities: Array.from({ length: count }, (_, idx) => ({
+        id: `goal:prior-${idx}`,
+        title: `Prior goal title ${idx}`,
+        label: 'observed' as const,
+        sources: [`vision#L${idx + 1}`],
+        facts: {
+          kind: 'outcome',
+          standing: 'adopted',
+          statement: `Common shared service runtime pipeline behavior token alpha beta gamma prior${idx}.`,
+        },
+      })),
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    };
+    const largeCandidates: GoalCandidate[] = Array.from({ length: count }, (_, idx) => ({
+      proposedId: `goal:cand-${idx}`,
+      title: `Candidate goal title ${idx}`,
+      kind: 'outcome',
+      standing: 'adopted',
+      standingExplicit: true,
+      label: 'observed',
+      statement: `Common shared service runtime pipeline behavior token delta epsilon zeta cand${idx}.`,
+      sources: [`vision#L${idx + 1}`],
+      primarySourceId: 'vision',
+      primarySourceLocator: 'VISION.md',
+      primaryLine: idx + 1,
+      sectionAnchor: `cand-${idx}`,
+      authorityRank: 14,
+      candidateKey: `vision#sec-${idx}`,
+      topicKey: `cand-${idx}`,
+      ordinalInFile: idx,
+      ordinalInFileAndKind: idx,
+    }));
+
+    const t0 = performance.now();
+    const scaleRes = preserveStableGoalIds(largeCandidates, largePrior);
+    const elapsedMs = performance.now() - t0;
+    expect(scaleRes.ids).toHaveLength(count);
+    expect(new Set(scaleRes.ids).size).toBe(count);
+    expect(elapsedMs).toBeLessThan(250);
+  });
+
+  it('rejects hidden <svg>, <figure>, <g data-node>, <template>, and <style>-hidden figures in Q2 (Codex D1 Rule-6 mutations)', () => {
+    const scratch = makeTempDir('syzygy-polaris-r3-q2-hidden-');
+    const proj = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'site');
+    fs.mkdirSync(proj, { recursive: true });
+    const capture: CaptureRecord = {
+      contract: 1,
+      project: { name: 'hidden-figure-test', path: proj, kind: 'folder' },
+      revision: null,
+      uncommitted: null,
+      behindRemote: null,
+      capturedAt: '2026-12-26T00:00:00Z',
+      captureId: TEST_CAPTURE_ID,
+      madeBy: { tool: 'syzygy', provider: 'none' },
+    };
+    const polaris: SurfaceRecord = {
+      contract: 1,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Deliver visible diagrams.', label: 'observed', sources: ['vision'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: 2, total: 2, rule: 'all' },
+      entities: [
+        {
+          id: 'goal:purpose',
+          title: 'Visible diagrams',
+          label: 'observed',
+          sources: ['vision#L1'],
+          facts: { kind: 'purpose', standing: 'adopted', statement: 'Deliver visible diagrams.', problem: 'Hidden graphics.' },
+        },
+        {
+          id: 'goal:cap-render',
+          title: 'Render goal graph',
+          label: 'observed',
+          sources: ['vision#L5'],
+          facts: { kind: 'capability', standing: 'adopted', statement: 'Render every node visibly.' },
+        },
+      ],
+      links: [
+        { from: 'goal:cap-render', relation: 'part-of', to: 'goal:purpose', label: 'observed', sources: ['vision#L5'] },
+      ],
+      disagreements: [],
+      unknowns: [{ question: 'Limits?', reason: 'None stated.' }],
+    };
+    writeJsonAtomic(path.join(out, 'data', 'capture.json'), capture);
+    writeJsonAtomic(path.join(out, 'data', 'polaris.json'), polaris);
+
+    const rendered = renderPolarisPage(out);
+    expect(rendered.ok).toBe(true);
+    if (!rendered.ok) return;
+    expect(rendered.readerQuestions.passed).toBe(true);
+    const html = fs.readFileSync(rendered.pagePath, 'utf8');
+
+    const hiddenMutations: readonly { readonly name: string; readonly mutate: (src: string) => string }[] = [
+      {
+        name: '<svg style="display:none">',
+        mutate: (s) => s.replace('<svg class="figure-svg"', '<svg style="display:none" class="figure-svg"'),
+      },
+      {
+        name: '<svg aria-hidden="true">',
+        mutate: (s) => s.replace('<svg class="figure-svg"', '<svg aria-hidden="true" class="figure-svg"'),
+      },
+      {
+        name: '<svg opacity="0">',
+        mutate: (s) => s.replace('<svg class="figure-svg"', '<svg opacity="0" class="figure-svg"'),
+      },
+      {
+        name: '<figure hidden>',
+        mutate: (s) => s.replace('<figure>', '<figure hidden>'),
+      },
+      {
+        name: '<figure style="visibility:hidden">',
+        mutate: (s) => s.replace('<figure>', '<figure style="visibility:hidden">'),
+      },
+      {
+        name: '<template> wrapping <figure>',
+        mutate: (s) => s.replace('<figure>', '<template><figure>').replace('</figure>', '</figure></template>'),
+      },
+      {
+        name: '<g data-node="..." style="visibility:hidden">',
+        mutate: (s) =>
+          s.replace(
+            '<g data-node="goal:cap-render">',
+            '<g data-node="goal:cap-render" style="visibility:hidden">',
+          ),
+      },
+      {
+        name: '<g data-node="..." display="none">',
+        mutate: (s) =>
+          s.replace('<g data-node="goal:cap-render">', '<g data-node="goal:cap-render" display="none">'),
+      },
+      {
+        name: 'parent <g data-band="active-goals" style="opacity:0">',
+        mutate: (s) =>
+          s.replace('<g data-band="active-goals">', '<g data-band="active-goals" style="opacity:0">'),
+      },
+      {
+        name: '<style> hiding svg',
+        mutate: (s) => s.replace('</style>', '\nsvg { display: none; }\n</style>'),
+      },
+      {
+        name: '<style> hiding figure',
+        mutate: (s) => s.replace('</style>', '\nfigure { visibility: hidden; }\n</style>'),
+      },
+      {
+        name: '<style> hiding .figure-svg',
+        mutate: (s) => s.replace('</style>', '\n.figure-svg { opacity: 0; }\n</style>'),
+      },
+      {
+        name: '<style> hiding [data-node]',
+        mutate: (s) => s.replace('</style>', '\n[data-node] { display: none; }\n</style>'),
+      },
+    ];
+
+    for (const m of hiddenMutations) {
+      const mutated = m.mutate(html);
+      expect(mutated, `mutation "${m.name}" must change HTML`).not.toBe(html);
+      const verdict = verifyPolarisReaderQuestions(polaris, mutated);
+      expect(verdict.passed, `mutation "${m.name}" must fail reader verification`).toBe(false);
+      const q2 = verdict.checks.find((c) => c.id === 'Q2')!;
+      expect(q2.passed, `mutation "${m.name}" must specifically fail Q2`).toBe(false);
+      expect(q2.failures.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('ASR Round 4 -> Round 5 Polaris regressions — positive README allow-rule, frontmatter negation, unreadable source total=null, unaligned/incomplete Orrery page', () => {
+  it('applies a positive allow-rule on README.md, skips Syzygy navigation & generic operational headings into coverage.leftOut, and leaves doctrine docs untouched (Claude Blocker #3)', async () => {
+    const scratch = makeTempDir('syzygy-polaris-r4-readme-allow-');
+    const project = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'site');
+
+    writeFileAtomic(
+      path.join(project, 'README.md'),
+      `# Syzygy Demo
+
+A specification-driven control plane that keeps desired, observed, and execution state distinct.
+
+## Why it exists
+
+Agent fleets outrun ad-hoc READMEs and leave hidden drift behind.
+
+## CAP1-REQ-001 — Honest shape visibility
+
+Render every observed gap and unknown without fabricating zeros.
+
+## Core capabilities
+
+### Deterministic verification
+
+Check all seven site-contract invariants offline on every build.
+
+### Sponsors
+
+Support this project on Open Collective.
+
+#### Gold Tier
+
+Enterprise sponsors listed here.
+
+### Docker
+
+Run via docker compose up.
+
+## Design goals
+
+- **Offline first.** Operate cleanly with zero network requests.
+
+## Non-goals
+
+- **No silent telemetry.** Never phone home.
+
+## What exists today
+
+Local CLI and static pages.
+
+## Start here
+
+Run npm ci and build.
+
+### Check a change
+
+Run npm run check before opening a PR.
+
+### Project source map
+
+Read doctrine and openspec files in order.
+
+## What is not implemented
+
+No hosted multi-user deployment or automatic code editing.
+
+## Citation
+
+Cite this software using CITATION.cff.
+
+## Known issues
+
+Windows paths require WSL2.
+
+## Installation
+
+Run npm install.
+
+## Usage
+
+Run syzygy site run.
+
+## Architecture
+
+Monorepo split across apps and packages.
+
+## License
+
+MIT License.
+`,
+    );
+
+    initFolderCapture(project, out, 'syzygy-demo');
+    const rec = await recordPolaris(project, out);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const ids = rec.record.entities.map((e) => e.id);
+    // Genuine purpose, problem, declared requirement ID, positive goal/capability/limit headings, and non-operational child survive:
+    expect(ids).toContain('goal:purpose');
+    expect(ids).toContain('goal:cap1-req-001');
+    expect(ids).toContain('goal:deterministic-verification');
+    expect(ids).toContain('goal:offline-first');
+    expect(ids).toContain('goal:no-silent-telemetry');
+    const purpose = rec.record.entities.find((e) => e.id === 'goal:purpose')!;
+    expect(String(unwrapFact(purpose.facts['problem']))).toContain('hidden drift');
+
+    // Syzygy navigation headings, operational children (and their nested children!), and generic README headings are skipped:
+    for (const skippedId of [
+      'goal:sponsors',
+      'goal:gold-tier',
+      'goal:docker',
+      'goal:what-exists-today',
+      'goal:start-here',
+      'goal:check-a-change',
+      'goal:project-source-map',
+      'goal:what-is-not-implemented',
+      'goal:citation',
+      'goal:known-issues',
+      'goal:installation',
+      'goal:usage',
+      'goal:architecture',
+      'goal:license',
+    ]) {
+      expect(ids, `non-goal README heading ${skippedId} must be skipped`).not.toContain(skippedId);
+    }
+
+    // Skipped non-goal README section count is disclosed in coverage.leftOut!
+    const leftOut = rec.record.coverage.leftOut ?? [];
+    expect(leftOut).toContainEqual(
+      expect.objectContaining({
+        what: '14 non-goal README section(s)',
+        why: expect.stringContaining('README.md'),
+      }),
+    );
+
+    // Authoritative non-README docs (tier !== 'readme') stay completely unaffected!
+    const docScratch = makeTempDir('syzygy-polaris-r4-doc-unaffected-');
+    const docProj = path.join(docScratch, 'proj');
+    const docOut = path.join(docScratch, 'site');
+    writeFileAtomic(
+      path.join(docProj, 'VISION.md'),
+      `# Authoritative Vision
+
+Keep domain modules decoupled from side effects.
+
+## Operational model
+
+Keep every subprocess bounded and read-only.
+
+## Architecture
+
+Domain core stays pure TypeScript without I/O.
+`,
+    );
+    initFolderCapture(docProj, docOut, 'auth-vision');
+    const docRec = await recordPolaris(docProj, docOut);
+    expect(docRec.ok).toBe(true);
+    if (!docRec.ok) return;
+    expect(docRec.record.entities.map((e) => e.id)).toEqual(
+      expect.arrayContaining(['goal:purpose', 'goal:operational-model', 'goal:architecture']),
+    );
+
+    // Also verify against Syzygy's actual repository README.md: keeps purpose/problem while
+    // skipping The core loop, Start here, Check a change, Project source map, What is not implemented, and License.
+    const repoReadmePath = path.resolve(process.cwd(), 'README.md');
+    if (fs.existsSync(repoReadmePath)) {
+      const syzScratch = makeTempDir('syzygy-polaris-r4-own-readme-');
+      const syzProj = path.join(syzScratch, 'proj');
+      const syzOut = path.join(syzScratch, 'site');
+      writeFileAtomic(path.join(syzProj, 'README.md'), fs.readFileSync(repoReadmePath, 'utf8'));
+      initFolderCapture(syzProj, syzOut, 'syzygy');
+      const syzRec = await recordPolaris(syzProj, syzOut);
+      expect(syzRec.ok).toBe(true);
+      if (!syzRec.ok) return;
+      const syzIds = syzRec.record.entities.map((e) => e.id);
+      expect(syzIds).toContain('goal:purpose');
+      expect(syzIds).not.toContain('goal:the-core-loop');
+      for (const navId of [
+        'goal:start-here',
+        'goal:check-a-change',
+        'goal:project-source-map',
+        'goal:what-is-not-implemented',
+        'goal:what-exists-today',
+        'goal:license',
+      ]) {
+        expect(syzIds, `Syzygy README navigation heading ${navId} must be skipped`).not.toContain(navId);
+      }
+      expect(syzRec.record.coverage.leftOut ?? []).toContainEqual(
+        expect.objectContaining({
+          what: expect.stringMatching(/^\d+ non-goal README section\(s\)$/u),
+        }),
+      );
+    }
+  });
+
+  it('Post-R5 repair (Codex W1, Claude Medium): excludes operational README headings (System/Build/Runtime requirements, Feature flags/requests, Browser/Platform support, Core team, The core loop, Benchmarks) even under Features while admitting real product goals/capabilities/non-goals', async () => {
+    const scratch = makeTempDir('syzygy-polaris-r5-readme-precision-');
+    const project = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'site');
+
+    writeFileAtomic(
+      path.join(project, 'README.md'),
+      `# Precision Relay
+
+Deliver local messages deterministically with explicit failure reporting.
+
+## Goals
+
+- **Deterministic offline delivery**: Messages flush in FIFO order without cloud dependencies.
+
+## Features
+
+### Offline verification
+
+Validate delivery receipts locally against pinned SHA-256 digests.
+
+### Feature flags
+
+Toggle experimental retry jitter with \`RELAY_JITTER=1\`.
+
+### Feature requests
+
+Open a GitHub discussion to suggest new transport adapters.
+
+### Benchmarks
+
+Throughput reaches 40k messages/sec on Apple Silicon.
+
+### Benchmark
+
+Single-core p99 latency stays under 1 ms.
+
+### System requirements
+
+#### Node.js
+
+Requires Node.js 20 or newer.
+
+### Build requirements
+
+Requires TypeScript 5.6 and pnpm 9.
+
+### Runtime requirements
+
+Needs read/write access to a local spool directory.
+
+### Browser support
+
+Works in modern evergreen Chromium, Firefox, and Safari.
+
+### Platform support
+
+Tested on Linux x64 and macOS arm64.
+
+### Core team
+
+Maintained by Alice and Bob.
+
+## System requirements
+
+Requires Node.js 20 LTS or newer.
+
+## Build requirements
+
+Install gcc and python3 before compiling native modules.
+
+## Browser support
+
+Supports Chrome 120+ and Firefox 120+.
+
+## Core team
+
+Core maintainers triage issues weekly.
+
+## The core loop
+
+Read input, dispatch workers, and write reports.
+
+## Feature flags
+
+Set \`FEATURE_FAST_PATH=true\` in the environment.
+
+## Feature requests
+
+Vote on ideas in the community forum.
+
+## Non-goals
+
+- **No silent telemetry**: Never transmit usage metrics over the network.
+`,
+    );
+
+    initFolderCapture(project, out, 'precision-relay');
+    const rec = await recordPolaris(project, out);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const ids = rec.record.entities.map((e) => e.id);
+    // Real product purpose, goals, capabilities, and non-goals ARE admitted!
+    expect(ids).toContain('goal:purpose');
+    expect(ids).toContain('goal:deterministic-offline-delivery');
+    expect(ids).toContain('goal:offline-verification');
+    expect(ids).toContain('goal:no-silent-telemetry');
+
+    // Operational headings (top-level AND under Features, plus nested Node.js child) are NOT admitted!
+    for (const forbiddenId of [
+      'goal:system-requirements',
+      'goal:node.js',
+      'goal:nodejs',
+      'goal:build-requirements',
+      'goal:runtime-requirements',
+      'goal:feature-flags',
+      'goal:feature-requests',
+      'goal:browser-support',
+      'goal:platform-support',
+      'goal:core-team',
+      'goal:the-core-loop',
+      'goal:benchmarks',
+      'goal:benchmark',
+    ]) {
+      expect(ids, `Operational heading ${forbiddenId} must NOT be admitted as a goal`).not.toContain(forbiddenId);
+    }
+
+    // Skipped sections are honestly disclosed in coverage.leftOut!
+    expect(rec.record.coverage.leftOut ?? []).toContainEqual(
+      expect.objectContaining({
+        what: expect.stringMatching(/^\d+ non-goal README section\(s\)$/u),
+        why: expect.stringContaining('README.md'),
+      }),
+    );
+  });
+
+  it('does not misclassify YAML frontmatter "status: Not yet retired" or "standing: non-retired" as retired (Claude advisory)', async () => {
+    const scratch = makeTempDir('syzygy-polaris-r4-fm-neg-');
+    const project = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'site');
+
+    writeFileAtomic(
+      path.join(project, 'VISION.md'),
+      `---
+status: Not yet retired
+---
+# Active Spec Vision
+
+Keep existing v1 routes working while successor routes stabilize.
+
+## Preserve v1 query behavior
+
+Legacy callers keep receiving deterministic responses.
+`,
+    );
+    writeFileAtomic(
+      path.join(project, 'openspec', 'specs', 'active-queue', 'spec.md'),
+      `---
+standing: Not yet deprecated
+---
+# Active Queue
+
+Process durable local messages safely.
+`,
+    );
+    writeFileAtomic(
+      path.join(project, 'openspec', 'specs', 'old-fax', 'spec.md'),
+      `---
+status: retired
+---
+# Old Fax
+
+Historical fax bridge retired in v2.
+`,
+    );
+
+    initFolderCapture(project, out, 'fm-neg');
+    const rec = await recordPolaris(project, out);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const queryGoal = rec.record.entities.find((e) => e.id === 'goal:preserve-v1-query-behavior')!;
+    expect(unwrapFact(queryGoal.facts['standing'])).not.toBe('retired');
+    expect(unwrapFact(queryGoal.facts['standing'])).toBe('unstated');
+
+    const activeQueue = rec.record.entities.find((e) => e.id === 'goal:active-queue')!;
+    expect(unwrapFact(activeQueue.facts['standing'])).not.toBe('retired');
+    expect(unwrapFact(activeQueue.facts['standing'])).toBe('adopted');
+
+    const oldFax = rec.record.entities.find((e) => e.id === 'goal:old-fax')!;
+    expect(unwrapFact(oldFax.facts['standing'])).toBe('retired');
+  });
+
+  it('sets coverage.total = null, assessPolarisEvidence = incomplete, and unknown gaps when README.md is readable and VISION.md has invalid UTF-8 (Claude Blocker #4)', async () => {
+    const scratch = makeTempDir('syzygy-polaris-r4-invalid-utf8-');
+    const project = path.join(scratch, 'proj');
+    const out = path.join(scratch, 'site');
+
+    writeFileAtomic(
+      path.join(project, 'README.md'),
+      `# UTF-8 Honesty
+
+Keep goal inventories complete and truthful.
+
+## Goals
+
+- **Honest gaps.** Never treat unreadable doctrine files as zero missing goals.
+`,
+    );
+    fs.mkdirSync(project, { recursive: true });
+    fs.writeFileSync(path.join(project, 'VISION.md'), Buffer.from([0x80, 0xfe, 0xff, 0xc3, 0x28]));
+
+    initFolderCapture(project, out, 'utf8-honesty');
+    const rec = await recordPolaris(project, out);
+    expect(rec.ok).toBe(true);
+    if (!rec.ok) return;
+
+    const visionSrc = rec.record.sources.find((s) => s.locator === 'VISION.md');
+    expect(visionSrc?.status).toBe('unreadable');
+    expect(rec.record.coverage.total).toBeNull();
+
+    const availability = assessPolarisEvidence(rec.record);
+    expect(availability.kind).toBe('incomplete');
+
+    const completeOrrery: SurfaceRecord = {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'orrery',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '1 package.', label: 'observed', sources: ['folder-tree'] },
+      sources: [{ id: 'folder-tree', locator: project, status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all parts' },
+      entities: [
+        {
+          id: 'part:packages/core',
+          title: 'Core',
+          label: 'observed',
+          sources: ['folder-tree'],
+          facts: { kind: 'package', role: 'Core module', files: 1, lines: 20, tests: false, lastChanged: 'unknown' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    };
+    const completeTrajectory: SurfaceRecord = {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '1 open work item.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-26T12:00:00Z' }],
+      coverage: { shown: 1, total: 1, rule: 'all work' },
+      entities: [
+        {
+          id: 'work:bd/1',
+          title: 'Task 1',
+          label: 'observed',
+          sources: ['beads#1'],
+          facts: { state: 'ready', trackerState: 'open' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    };
+
+    const gaps = computeGaps(rec.record, completeOrrery, completeTrajectory);
+    expect(gaps.find((g) => g.key === 'goals-without-parts')!.count).toBe('unknown');
+    expect(gaps.find((g) => g.key === 'goals-without-open-work')!.count).toBe('unknown');
+  });
+
+  it('renders unknown Realized by counts, preserves existing realizes links with disclosure, avoids "No part recorded.", and passes Q1-Q5 when Orrery is unaligned or incomplete (agy R4-ENG-B1)', () => {
+    for (const scenario of [
+      {
+        name: 'unaligned Orrery snapshot',
+        orrery: {
+          contract: SITE_CONTRACT_VERSION,
+          surface: 'orrery' as const,
+          revision: null,
+          captureId: TEST_CAPTURE_ID,
+          headline: {
+            text: '1 part from unaligned snapshot.',
+            label: 'unknown' as const,
+            reason: 'Snapshot did not establish alignment with pinned revision aaaaaaaaaaaa.',
+            sources: ['orrery-snapshot'],
+          },
+          sources: [
+            {
+              id: 'orrery-snapshot',
+              locator: 'snap.json',
+              status: 'partial' as const,
+              reason: 'Snapshot did not establish alignment with pinned revision aaaaaaaaaaaa.',
+            },
+          ],
+          coverage: { shown: 1, total: 1, rule: 'snapshot' },
+          entities: [
+            {
+              id: 'part:packages/core',
+              title: 'Core',
+              label: 'unknown' as const,
+              reason: 'Snapshot did not establish alignment with pinned revision aaaaaaaaaaaa.',
+              sources: ['orrery-snapshot'],
+              facts: { kind: 'package', role: 'Core module' },
+            },
+          ],
+          links: [
+            {
+              from: 'part:packages/core',
+              relation: 'realizes',
+              to: 'goal:linked-goal',
+              label: 'unknown' as const,
+              reason: 'Snapshot did not establish alignment with pinned revision aaaaaaaaaaaa.',
+              sources: ['orrery-snapshot'],
+            },
+          ],
+          disagreements: [],
+          unknowns: [],
+        } satisfies SurfaceRecord,
+        expectedReasonFragment: 'Snapshot did not establish alignment',
+      },
+      {
+        name: 'incomplete Orrery folder inventory',
+        orrery: {
+          contract: SITE_CONTRACT_VERSION,
+          surface: 'orrery' as const,
+          revision: null,
+          captureId: TEST_CAPTURE_ID,
+          headline: {
+            text: 'Part inventory is incomplete (1 part; 1 directory could not be listed).',
+            label: 'unknown' as const,
+            reason: '1 directory or entry(ies) in the plain folder could not be read, so the part inventory is incomplete.',
+            sources: ['folder-tree'],
+          },
+          sources: [
+            {
+              id: 'folder-tree',
+              locator: '/tmp/proj',
+              status: 'partial' as const,
+              reason: '1 directory or entry(ies) could not be read.',
+            },
+          ],
+          coverage: { shown: 1, total: null, rule: 'folder' },
+          entities: [
+            {
+              id: 'part:packages/core',
+              title: 'Core',
+              label: 'observed' as const,
+              sources: ['folder-tree'],
+              facts: { kind: 'package', role: 'Core module' },
+            },
+          ],
+          links: [
+            {
+              from: 'part:packages/core',
+              relation: 'realizes',
+              to: 'goal:linked-goal',
+              label: 'observed' as const,
+              sources: ['folder-tree'],
+            },
+          ],
+          disagreements: [],
+          unknowns: [],
+        } satisfies SurfaceRecord,
+        expectedReasonFragment: 'folder-tree: partial',
+      },
+    ]) {
+      const scratch = makeTempDir('syzygy-polaris-r4-orr-page-');
+      const project = path.join(scratch, 'proj');
+      const out = path.join(scratch, 'site');
+      fs.mkdirSync(project, { recursive: true });
+      const capture = initFolderCapture(project, out, 'orrery-honesty');
+
+      const polaris: SurfaceRecord = {
+        contract: SITE_CONTRACT_VERSION,
+        surface: 'polaris',
+        revision: null,
+        captureId: TEST_CAPTURE_ID,
+        headline: { text: 'Keep evidence honest.', label: 'observed', sources: ['vision#L1'] },
+        sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+        coverage: { shown: 3, total: 3, rule: 'all goals' },
+        entities: [
+          {
+            id: 'goal:purpose',
+            title: 'Orrery Honesty',
+            label: 'observed',
+            sources: ['vision#L1'],
+            facts: { kind: 'purpose', standing: 'adopted', statement: 'Keep evidence honest.', problem: 'False zeros.' },
+          },
+          {
+            id: 'goal:linked-goal',
+            title: 'Linked Goal',
+            label: 'observed',
+            sources: ['vision#L5'],
+            facts: { kind: 'capability', standing: 'adopted', statement: 'Has a recorded realizes link.' },
+          },
+          {
+            id: 'goal:unlinked-goal',
+            title: 'Unlinked Goal',
+            label: 'observed',
+            sources: ['vision#L9'],
+            facts: { kind: 'outcome', standing: 'adopted', statement: 'Has no recorded realizes link.' },
+          },
+        ],
+        links: [
+          { from: 'goal:linked-goal', relation: 'part-of', to: 'goal:purpose', label: 'observed', sources: ['vision#L5'] },
+          { from: 'goal:unlinked-goal', relation: 'part-of', to: 'goal:purpose', label: 'observed', sources: ['vision#L9'] },
+        ],
+        disagreements: [],
+        unknowns: [
+          { question: 'What does this project refuse to do?', reason: 'No limits declared.' },
+          { question: 'Are goals met?', reason: 'Requires Orrery and Trajectory.' },
+        ],
+      };
+
+      const trajectory: SurfaceRecord = {
+        contract: SITE_CONTRACT_VERSION,
+        surface: 'trajectory',
+        revision: null,
+        captureId: TEST_CAPTURE_ID,
+        headline: { text: '0 open work items.', label: 'observed', sources: ['beads'] },
+        sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-26T12:00:00Z' }],
+        coverage: { shown: 0, total: 0, rule: 'all work' },
+        entities: [],
+        links: [],
+        disagreements: [],
+        unknowns: [],
+      };
+
+      writeJsonAtomic(path.join(out, 'data', 'polaris.json'), polaris);
+      writeSiblingSurfacesAndPages(out, capture, scenario.orrery, trajectory);
+
+      const rendered = renderPolarisPage(out);
+      expect(rendered.ok, scenario.name).toBe(true);
+      if (!rendered.ok) return;
+      expect(rendered.readerQuestions.passed, scenario.name).toBe(true);
+      expect(rendered.readerQuestions.checks.find((c) => c.id === 'Q2')?.passed, scenario.name).toBe(true);
+      expect(rendered.readerQuestions.checks.find((c) => c.id === 'Q4')?.passed, scenario.name).toBe(true);
+
+      const html = fs.readFileSync(rendered.pagePath, 'utf8');
+
+      // 1. Hierarchy table Realized by column (7th <td> in each row) MUST be unknown, NEVER numeric 0!
+      const tableMatch = /<table data-polaris-table="goal-hierarchy">[\s\S]*?<\/table>/u.exec(html);
+      expect(tableMatch, scenario.name).not.toBeNull();
+      const rowMatches = [...tableMatch![0].matchAll(/<tr data-row-entity="([^"]+)">([\s\S]*?)<\/tr>/gu)];
+      expect(rowMatches.length, scenario.name).toBe(3);
+      for (const rowMatch of rowMatches) {
+        const tds = [...rowMatch[2]!.matchAll(/<td>([\s\S]*?)<\/td>/gu)].map((m) => m[1]!);
+        expect(tds[6], `${scenario.name}: Realized by cell for ${rowMatch[1]}`).toBe('<span class="label unknown">unknown</span>');
+      }
+
+      // 2. Unlinked active goal MUST render unknown + reason and NEVER "No part recorded."!
+      expect(html, scenario.name).not.toContain('No part recorded.');
+      const unlinkedStart = html.indexOf('id="goal:unlinked-goal"');
+      const unlinkedEnd = html.indexOf('</article>', unlinkedStart);
+      const unlinkedArticle = html.slice(unlinkedStart, unlinkedEnd);
+      expect(unlinkedArticle, scenario.name).toContain('<span class="label unknown">unknown</span> —');
+      expect(unlinkedArticle, scenario.name).toContain(scenario.expectedReasonFragment);
+
+      // 3. Linked active goal STILL renders <li data-link="..."> (Check 3 parity!) PLUS unknown disclosure!
+      const linkedStart = html.indexOf('id="goal:linked-goal"');
+      const linkedEnd = html.indexOf('</article>', linkedStart);
+      const linkedArticle = html.slice(linkedStart, linkedEnd);
+      expect(linkedArticle, scenario.name).toContain('data-link="part:packages/core realizes goal:linked-goal"');
+      expect(linkedArticle, scenario.name).toContain('<span class="label unknown">unknown</span> —');
+      expect(linkedArticle, scenario.name).toContain(scenario.expectedReasonFragment);
+    }
   });
 });

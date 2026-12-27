@@ -32,13 +32,20 @@ a view where closed looks the same as achieved.
 Write `<out>/data/trajectory.json`. The headline says where the work is
 heading, or that no source says.
 
-**Where to look:** the project's issue tracker, open pull requests, plan and
-roadmap documents, then commit history for what changed. With no tracker, plans
-and commits still give a page. Say what it is missing.
+**Where to look:** the project's issue trackers (such as Beads and GitHub
+issues/pull requests), then Git commit history for revision ancestry and
+recent-commit fallback when no tracker was read. With no open-work tracker,
+commit history alone never produces a zero open-work count: headline and open
+work stay `unknown`. Verify `.beads` containment, withhold credential paths
+without opening them, screen tracker identifiers, fields, and diagnostics for
+secrets before truncation, and mark malformed or capped tracker lists `partial`
+or `unreadable` (`coverage.total: null`).
 
-**Which work to show.** All open items, meaning every item the tracker does not
-count as closed, plus those closed in the 30 days before the capture. If that is too many to read, prefer items that are active or block
-others, and record the rule and the total under `coverage`.
+**Which work to show.** All non-closed items plus items closed within the 30
+days up to and including `capture.capturedAt` (excluding older, future-dated,
+or undated closed items under `coverage.leftOut`). If that is too many to read,
+prefer items that are active or block others, and record the rule and the total
+under `coverage`.
 
 | Fact | Meaning |
 |---|---|
@@ -46,8 +53,8 @@ others, and record the rule and the total under `coverage`.
 | `trackerState` | The tracker's own word |
 | `reason` | Why the work exists, in one sentence from the item |
 | `waitsOn` | A person, decision or event outside the tracker that it waits for, if the source names one |
-| `opened`, `changed`, `closed` | Dates the source gives |
-| `inRevision` | `yes` if its merged commits are ancestors of the pinned revision, `no` if they are not, `none yet` if it has no merged change, `unknown` if the item names no commit or pull request |
+| `opened`, `changed`, `closed` | Valid ISO dates/instants the source gives, or `unknown` |
+| `inRevision` | `yes` only when every authoritative landing commit exists and is an ancestor of the pinned revision; `no` when an authoritative commit is not an ancestor (including a missing full SHA in a non-shallow repo); `none yet` for open work without authoritative commits; `unknown` otherwise |
 | `cost` | Only from a usage or time record, otherwise `unknown` |
 | `verified` | Evidence that the result met its goal, otherwise `unknown` |
 
@@ -57,129 +64,69 @@ others, and record the rule and the total under `coverage`.
 | `planned` | Accepted, but something it needs is undecided or not started |
 | `ready` | Accepted, and nothing recorded stands in its way |
 | `active` | Someone has taken it |
-| `blocked` | The tracker says so, or an item it requires is open |
+| `blocked` | The tracker says so, or any open item has an open `requires` prerequisite (keeping raw `trackerState` faithful) |
 | `review` | The change exists and waits for review or merge |
 | `deferred` | Put off on purpose |
 | `closed` | The tracker counts it as closed, for any reason |
 
 Relation inside Trajectory: `requires`, from an item to one it waits for. Take
-it from recorded links. Do not infer it from order or dates.
+it strictly from recorded blocking dependencies (such as Beads `blocks` or
+explicit `Blocked by #N` syntax). Do not infer `requires` from parent-child
+hierarchy, order, or dates.
 
 ## Link stage
 
-- `serves`, to a goal: the item, once finished, would bring the goal closer.
-  Merely respecting a goal does not count. `observed` if the item says it is for
-  that goal, otherwise `inferred`. Skip `purpose`, `limit` and retired goals.
-- `touches`, to a part: `observed` if a commit or pull request for the item
-  changed files there, `inferred` if the item only describes it.
-- Take each `why` from the item itself. One sentence reused for every item under
-  a goal is not a reason.
+The Trajectory link stage runs independently of Orrery's link stage (never
+bridge through Orrery's `realizes` links):
+
+- `serves`, to an active goal (`outcome` or `capability`, not `retired`):
+  `observed` only when the item affirmatively cites the goal id, declared
+  clause id, spec path, or capability slug outside negative context (such as
+  "do not implement" or "revert"). Skip `purpose`, `limit`, and retired goals,
+  and do not guess `serves` from generic shared words alone.
+- `touches`, to a part: `observed` when an authoritative landing commit changed
+  files in that part (root `part:.` matches strictly root-level files only),
+  or `inferred` with an item-specific `why` on non-closed items that explicitly
+  name a recorded part path.
 - For closed items, write only `observed` links. That keeps history from
   burying the work ahead.
 
 ## Page stage
 
 **Never** label a closed or merged item "done", "complete" or "verified". Never
-forecast a date or invent a priority.
+forecast a date or invent a priority. Keep work-state styling distinct from the
+epistemic label colors (`observed`, `inferred`, `unknown`).
 
 1. The goals as destinations, each with the open work that serves it. A goal
-   with no work stays visible.
-2. The path: what requires what, with blocked items and the item that the most
-   others wait for.
-3. Each open item: state, reason, what it waits on, dates, whether the pinned
-   code contains it, then its goals, parts and prerequisites. Closed items get
-   one table row each.
+   with no work stays visible (or shows `unknown` if no open-work tracker was
+   read).
+2. The dependency path: a cycle-safe figure selecting complete blocking pairs
+   so visible edges are preserved when truncated (disclosing omitted node and
+   edge counts separately), paired with an equal text table highlighting blocked
+   items and the top bottleneck.
+3. Each open and deferred item: state, reason, what it waits on, dates, whether
+   the pinned code contains it, then its goals, parts, prerequisites, and
+   dependents. Closed items get one table row each, including incoming
+   dependents where recorded.
 4. What changed recently, and whether anything shows that it met its goal.
-5. Work that serves no recorded goal.
+5. Open work that serves no recorded goal (or `unknown` if Polaris or open-work
+   trackers were unread).
 
 ## Provider
 
 Check `surfaces.trajectory` in [providers.json](../../references/providers.json)
 and follow the provider rules in
-[site-contract.md](../../references/site-contract.md#surface-providers). Run an
-`adapter` or `helper` for the stages it covers; treat a `reference` entry as a
-layout and vocabulary model only, not a generator for an arbitrary project.
+[site-contract.md](../../references/site-contract.md#surface-providers). Run the
+registered `adapter` for the stages it covers (including optional profile-0.2
+RDF atlas export; see `--help` on the declared command for current CLI flags).
+Treat a `reference` entry as a layout and vocabulary model only, not a
+generator for an arbitrary project.
 
 When reading trackers directly, use their own read-only command-line tools with
-structured output. Their defaults hide items, so raise the limit and include
-closed ones, then compare the number of rows with the tracker's own count. For
-example:
+structured output and include closed items, then compare the row count with the
+tracker's own total:
 
 ```bash
-gh issue list --state all --limit 5000 --json number,title,state,labels,createdAt,updatedAt,closedAt
-bd --readonly --sandbox list --all -n 0 --flat --json
+gh issue list --state all --limit 5000 --json number,title,state,stateReason,labels,createdAt,updatedAt,closedAt,body
+bd --readonly --sandbox list --all -n 0 --flat --long --json
 ```
-
-## Deterministic tracker importers
-
-Without calling a model, `syzygy site trajectory record <project> --out <dir>`
-verifies `<project>` against `<out>/data/capture.json` and imports work items
-into `<out>/data/trajectory.json`:
-
-1. **Beads (`beads`)** — reads `--beads-file <path>` (array or
-   `{ "issues": [...] }`) or, when live trackers are enabled and `.beads/`
-   exists, runs `bd --readonly --sandbox list --all -n 0 --flat --long --json`.
-   Emits `work:bd/<encoded-id>` (percent-encoding characters outside
-   `[A-Za-z0-9._~/:-]`) and records `requires` edges strictly from explicit
-   `blocks` dependencies (`parent-child` and `discovered-from` are ignored;
-   `requires` is never inferred from dates or order).
-2. **GitHub Issues and PRs (`gh-issues`, `gh-prs`)** — reads fixture files
-   (`--gh-issues-file`, `--gh-prs-file`) or, when live trackers are enabled on
-   a GitHub `origin` remote, runs read-only `gh issue list --state all --limit 5000`
-   and `gh pr list --state all --limit 5000`. Emits `work:gh/<number>` and
-   `work:gh/pr-<number>`, extracting recorded `requires` links only from
-   explicit body syntax (`Blocked by #N`, `Depends on #N`, `Requires #N`). If a
-   list hits the 5,000-row cap, the source is marked `partial` and
-   `coverage.total` becomes `null`.
-3. **Git history and `inRevision` ancestry (`git-log`)** — reads recent
-   commits up to `capture.revision` and checks candidate commit SHAs via
-   `git cat-file -e` and `git merge-base --is-ancestor` so `inRevision` is
-   honestly `yes`, `no`, `none yet`, or `unknown`. When no tracker was read,
-   falls back to recent Git commits (`work:git/<short-sha>`), sets
-   `coverage.total` to `null`, marks the headline `unknown`, and records explicit
-   unknowns.
-
-Credential-bearing fixture paths are withheld without opening
-(`status: "withheld"`). All non-closed items and items closed within
-`--closed-days` (default 30) before `capture.capturedAt` are shown; earlier
-closed items are counted under `coverage.leftOut`.
-
-## Deterministic linking and profile-0.2 atlas export
-
-- **`syzygy site trajectory link <project> --out <dir>`** — preserves internal
-  `requires` links and idempotently recomputes `touches` and `serves` against
-  same-revision read siblings (`orrery.json` and `polaris.json`):
-  - `touches` (`work -> part`): `observed` from `git diff-tree --no-commit-id --name-only -r -z`
-    mapped by longest prefix to recorded parts; `inferred` only on non-closed
-    items that explicitly name a part path.
-  - `serves` (`work -> active goal`): targets active goals (`outcome` or
-    `capability`, not `retired`) only; `observed` when title, reason, or labels
-    explicitly cite the goal id, declared clause id, spec path, or exact
-    capability slug; `inferred` only on non-closed items via `>= 2` distinctive
-    shared tokens or a touched part realizing a single active goal, always with
-    an item-specific `why`.
-  - **Closed-work invariant:** zero non-`observed` links are emitted on any
-    `closed` item.
-- **`syzygy site trajectory page <out>`** — renders `<out>/trajectory/index.html`
-  with goals as destinations, a cycle-safe inline `<svg role="img">` dependency
-  path (highlighting top bottleneck and blocked items in text and color, with
-  zero `id="work:..."` inside `<svg>`) paired with a text-equivalent table,
-  open and deferred articles, one table row per closed item (never labeled
-  "done", "complete", or "verified"), recent changes, unlinked open work,
-  disagreements, unknowns, and source coverage.
-- **`syzygy site trajectory export-v02 <out> --to <dir>`** — emits a screened,
-  bounded profile-0.2 RDF atlas snapshot (`trajectory-v02.nt`, `<= 100`
-  WorkItems, `<= 900` triples, `<= 500000` bytes) and `catalog-entry.json`
-  with the canonical resolved-row SHA-256 digest compatible with the profile-0.2
-  study validator (`apps/trajectory-study/v02`).
-
-## What remains unknown
-
-- **Work cost (`cost`):** always `"unknown"` until structured usage or time
-  records exist and are explicitly imported.
-- **Goal verification (`verified`):** always `"unknown"` unless goal-level
-  verification evidence is recorded; closed and merged states never prove a
-  goal was met.
-- **Next-move scenario simulation:** comparing hypothetical reorderings or
-  scope changes without modifying the project remains outside the deterministic
-  CLI stages.

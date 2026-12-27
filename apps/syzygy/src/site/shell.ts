@@ -64,6 +64,10 @@ html {
   color: var(--text-primary);
 }
 
+[id] {
+  scroll-margin-top: 5.5rem;
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
@@ -249,6 +253,29 @@ summary:focus-visible {
   border: 1px dotted var(--unknown-border);
 }
 
+.badge {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.badge-limit {
+  background: #fdf2f2;
+  color: #7f1d1d;
+  border-color: #b91c1c;
+}
+
+.badge-retired {
+  background: #f1f5f9;
+  color: #475569;
+  border-style: dashed;
+}
+
 main {
   max-width: 72rem;
   margin: 0 auto;
@@ -355,10 +382,88 @@ h3 {
   margin-bottom: 0.5rem;
 }
 
+.entity-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+  margin-bottom: 0.5rem;
+}
+
 .entity-id {
   font-family: var(--font-mono);
   font-size: 0.84rem;
   color: var(--text-secondary);
+}
+
+.facts-dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.45rem 1rem;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 0.88rem;
+}
+
+.facts-dl div {
+  margin: 0;
+}
+
+.facts-dl dt {
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.facts-dl dd {
+  margin: 0.1rem 0 0;
+}
+
+.links-group {
+  margin-top: 0.6rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.links-group h4 {
+  font-size: 0.9rem;
+  margin: 0 0 0.25rem;
+  color: var(--text-secondary);
+}
+
+.apart-section {
+  background: #f8fafc;
+  border: 1px dashed var(--border-strong);
+  border-radius: 6px;
+  padding: 1rem;
+  margin: 1.5rem 0;
+}
+
+.apart-section > h2 {
+  margin-top: 0;
+}
+
+.quote-block {
+  margin: 0.5rem 0;
+  padding: 0.45rem 0.75rem;
+  border-left: 3px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-style: italic;
+}
+
+.disagreement-list,
+.unknown-list {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+
+.disagreement-list li,
+.unknown-list li {
+  margin: 0.4rem 0;
 }
 
 .link-list {
@@ -382,6 +487,26 @@ h3 {
   color: var(--link-color);
 }
 
+.figure-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.figure-svg {
+  display: block;
+  width: 100%;
+  min-width: 36rem;
+  height: auto;
+  margin: 0 auto;
+}
+
+.figure-svg-empty {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+}
+
 .table-wrap {
   overflow-x: auto;
   max-width: 100%;
@@ -389,6 +514,13 @@ h3 {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: 6px;
+}
+
+.figure-wrap:focus-visible,
+.table-wrap:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 table {
@@ -439,6 +571,9 @@ figcaption {
 }
 
 @media (max-width: 480px) {
+  [id] {
+    scroll-margin-top: 8.5rem;
+  }
   .site-nav {
     padding: 0.5rem 0.65rem;
   }
@@ -506,9 +641,13 @@ export function renderPageShell(options: PageShellOptions): string {
   const revisionDisplay = capture.revision === null
     ? 'none (plain folder)'
     : `<code title="${escapeHtml(capture.revision)}">${escapeHtml(capture.revision.slice(0, 12))}</code>`;
-  const uncommittedDisplay = capture.uncommitted === null
-    ? ''
-    : `<span>Uncommitted excluded: <strong>${capture.uncommitted}</strong></span>`;
+  const captureIdDisplay = `<span>Capture ID: <code>${escapeHtml(capture.captureId)}</code></span>`;
+  const uncommittedDisplay =
+    capture.project.kind === 'folder'
+      ? ''
+      : capture.uncommitted === null
+        ? '<span>Uncommitted excluded: <span class="label unknown">unknown</span></span>'
+        : `<span>Uncommitted excluded: <strong>${capture.uncommitted}</strong></span>`;
   const staleHtml = renderStaleBanner(capture);
 
   return `<!DOCTYPE html>
@@ -534,6 +673,7 @@ export function renderPageShell(options: PageShellOptions): string {
     <div class="meta-bar">
       <span>Revision: ${revisionDisplay}</span>
       <span>Captured: <time datetime="${escapeHtml(capture.capturedAt)}">${escapeHtml(capture.capturedAt)}</time></span>
+      ${captureIdDisplay}
       ${uncommittedDisplay}
     </div>
     ${staleHtml}

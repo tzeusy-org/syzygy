@@ -1,10 +1,10 @@
 // `syzygy site providers`: read `.agents/skills/syzygy/references/providers.json`
-// and verify availability of each surface's declared entry and source path.
+// and verify all four required surfaces, valid modes, and entry/source availability.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { isRecord } from '@syzygy/support';
 import { resolvePathIntent } from '../path-intent.js';
-import { SITE_CONTRACT_VERSION, isWithinPath } from './contract.js';
+import { SITE_CONTRACT_VERSION, isWithinPath, readBoundedJsonFile } from './contract.js';
 
 interface ProviderSupplementStatus {
   readonly name: string;
@@ -44,6 +44,7 @@ export type ProvidersInspection =
       readonly providersFile: string;
       readonly contract: 1;
       readonly updatedAt: string | null;
+      readonly inspectionScope: string;
       readonly surfaces: readonly ProviderStatus[];
     }
   | {
@@ -53,7 +54,18 @@ export type ProvidersInspection =
       readonly error: string;
     };
 
+const PROVIDERS_INSPECTION_SCOPE =
+  'Registry validation only: checks providers.json stage declarations and entry file presence on disk; does not execute adapters or verify runtime executability.';
+
 const PROVIDERS_REL = path.join('.agents', 'skills', 'syzygy', 'references', 'providers.json');
+const REQUIRED_PROVIDER_SURFACES = ['platform', 'polaris', 'orrery', 'trajectory'] as const;
+const VALID_PROVIDER_MODES = new Set(['adapter', 'helper', 'supplement', 'reference', 'none']);
+const VALID_STAGES_BY_SURFACE: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['platform', new Set(['launch', 'join', 'check', 'diff', 'run', 'providers'])],
+  ['polaris', new Set(['record', 'page'])],
+  ['orrery', new Set(['record', 'link', 'page'])],
+  ['trajectory', new Set(['record', 'link', 'page', 'export-v02'])],
+]);
 
 function fileAvailableUnderRoot(rootReal: string, relPath: string): boolean {
   if (path.isAbsolute(relPath)) return false;
@@ -77,29 +89,11 @@ export function inspectProviders(repoRoot: string): ProvidersInspection {
   const root = rootIntent.resolved ? rootIntent.realPath : path.resolve(repoRoot);
   const providersFile = path.join(root, PROVIDERS_REL);
 
-  let text: string;
-  try {
-    text = fs.readFileSync(providersFile, 'utf8');
-  } catch (cause) {
-    return {
-      ok: false,
-      root,
-      providersFile,
-      error: `cannot read ${providersFile} (${(cause as NodeJS.ErrnoException).code ?? 'unknown-error'})`,
-    };
+  const loaded = readBoundedJsonFile(providersFile, undefined, root);
+  if (!loaded.ok) {
+    return { ok: false, root, providersFile, error: loaded.error };
   }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch (cause) {
-    return {
-      ok: false,
-      root,
-      providersFile,
-      error: `invalid JSON in ${providersFile}: ${cause instanceof Error ? cause.message : String(cause)}`,
-    };
-  }
+  const parsed = loaded.data;
 
   if (!isRecord(parsed) || parsed['contract'] !== SITE_CONTRACT_VERSION || !isRecord(parsed['surfaces'])) {
     return {
@@ -110,8 +104,20 @@ export function inspectProviders(repoRoot: string): ProvidersInspection {
     };
   }
 
+  const rawSurfaces = parsed['surfaces'];
+  for (const required of REQUIRED_PROVIDER_SURFACES) {
+    if (!Object.hasOwn(rawSurfaces, required)) {
+      return {
+        ok: false,
+        root,
+        providersFile,
+        error: `providers.json surfaces is missing required surface ${JSON.stringify(required)}`,
+      };
+    }
+  }
+
   const surfaces: ProviderStatus[] = [];
-  for (const [surfaceName, rawSpec] of Object.entries(parsed['surfaces'])) {
+  for (const [surfaceName, rawSpec] of Object.entries(rawSurfaces)) {
     if (!isRecord(rawSpec)) {
       return {
         ok: false,
@@ -120,10 +126,56 @@ export function inspectProviders(repoRoot: string): ProvidersInspection {
         error: `providers.json surfaces.${surfaceName} must be an object`,
       };
     }
-    const mode = typeof rawSpec['mode'] === 'string' ? rawSpec['mode'] : 'none';
-    const stages = Array.isArray(rawSpec['stages'])
-      ? rawSpec['stages'].filter((item): item is string => typeof item === 'string')
-      : [];
+    const mode = rawSpec['mode'];
+    if (typeof mode !== 'string' || !VALID_PROVIDER_MODES.has(mode)) {
+      return {
+        ok: false,
+        root,
+        providersFile,
+        error: `providers.json surfaces.${surfaceName}.mode must be one of ${[...VALID_PROVIDER_MODES].join(', ')}`,
+      };
+    }
+    const rawStages = rawSpec['stages'];
+    if (rawStages !== undefined && !Array.isArray(rawStages)) {
+      return {
+        ok: false,
+        root,
+        providersFile,
+        error: `providers.json surfaces.${surfaceName}.stages must be an array`,
+      };
+    }
+    const stages: string[] = [];
+    const allowedStages = VALID_STAGES_BY_SURFACE.get(surfaceName);
+    if (Array.isArray(rawStages)) {
+      for (let i = 0; i < rawStages.length; i += 1) {
+        const entry = rawStages[i];
+        if (typeof entry !== 'string' || entry.trim().length === 0) {
+          return {
+            ok: false,
+            root,
+            providersFile,
+            error: `providers.json surfaces.${surfaceName}.stages[${i}] must be a non-empty string`,
+          };
+        }
+        if (allowedStages !== undefined && !allowedStages.has(entry)) {
+          return {
+            ok: false,
+            root,
+            providersFile,
+            error: `providers.json surfaces.${surfaceName}.stages[${i}] has unknown stage ${JSON.stringify(entry)} (expected one of ${[...allowedStages].join(', ')})`,
+          };
+        }
+        stages.push(entry);
+      }
+    }
+    if (mode === 'adapter' && stages.length === 0) {
+      return {
+        ok: false,
+        root,
+        providersFile,
+        error: `providers.json surfaces.${surfaceName} has mode "adapter" and must declare a non-empty stages array`,
+      };
+    }
     const entry = asNullableString(rawSpec['entry']);
     const source = asNullableString(rawSpec['source']);
     let supplements: ProviderSupplementStatus[] | undefined;
@@ -147,11 +199,20 @@ export function inspectProviders(repoRoot: string): ProvidersInspection {
             error: `providers.json surfaces.${surfaceName}.supplements[${i}] must be an object`,
           };
         }
+        const supMode = rawSup['mode'];
+        if (typeof supMode !== 'string' || !VALID_PROVIDER_MODES.has(supMode)) {
+          return {
+            ok: false,
+            root,
+            providersFile,
+            error: `providers.json surfaces.${surfaceName}.supplements[${i}].mode must be one of ${[...VALID_PROVIDER_MODES].join(', ')}`,
+          };
+        }
         const supEntry = asNullableString(rawSup['entry']);
         const supSource = asNullableString(rawSup['source']);
         supplements.push({
           name: asNullableString(rawSup['name']) ?? `supplement-${i + 1}`,
-          mode: typeof rawSup['mode'] === 'string' ? rawSup['mode'] : 'supplement',
+          mode: supMode,
           branch: asNullableString(rawSup['branch']),
           entry: supEntry,
           entryAvailable: supEntry !== null && fileAvailableUnderRoot(root, supEntry),
@@ -188,6 +249,7 @@ export function inspectProviders(repoRoot: string): ProvidersInspection {
     providersFile,
     contract: SITE_CONTRACT_VERSION,
     updatedAt: asNullableString(parsed['updatedAt']),
+    inspectionScope: PROVIDERS_INSPECTION_SCOPE,
     surfaces,
   };
 }
