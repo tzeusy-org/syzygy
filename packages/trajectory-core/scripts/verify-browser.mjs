@@ -596,11 +596,16 @@ try {
     await p.waitForFunction(() => document.getElementById('qOpenOnly')?.checked === false);
     const focusKept = await p.evaluate(() => document.activeElement?.id === 'qOpenOnly');
     if (!focusKept) edgeErrors.push('Toggling #qOpenOnly dropped keyboard focus');
-    // Has open prereq (`linked`) MUST exclude unresolved-only (`e-unres-only`) & unknown-status-prereq (`e-dep-unk`) items (R3-F2 / R3-09).
+    // Has pending prereq (`linked`) MUST exclude unresolved-only (`e-unres-only`) & unknown-status-prereq (`e-dep-unk`) items (R3-F2 / R3-09 / R5-10).
     await p.selectOption('#qBlock', 'linked');
+    const linkedLabel = await p.locator('#qBlock option[value="linked"]').textContent();
+    const unlocksLabel = await p.locator('#qBlock option[value="unlocks"]').textContent();
+    if (linkedLabel !== 'Has pending prereq' || unlocksLabel !== 'Has downstream dependents') {
+      edgeErrors.push(`Queue filter labels wrong: linked=${linkedLabel} unlocks=${unlocksLabel}`);
+    }
     const linkedIds = await p.locator('#queue-list .qr[data-select]').evaluateAll((els) => els.map((e) => e.getAttribute('data-select')));
     if (linkedIds.includes('e-unres-only') || linkedIds.includes('e-dep-unk')) {
-      edgeErrors.push(`Has open prereq included unresolved/unknown-status items: ${linkedIds.join(',')}`);
+      edgeErrors.push(`Has pending prereq included unresolved/unknown-status items: ${linkedIds.join(',')}`);
     }
     await p.selectOption('#qBlock', 'unresolved');
     const unresIds = await p.locator('#queue-list .qr[data-select]').evaluateAll((els) => els.map((e) => e.getAttribute('data-select')));
@@ -627,7 +632,7 @@ try {
     await p.click('[data-select="e-unres-only"]');
     const unresBadge = await p.locator('#question .impacts .badge').first().textContent();
     const unresPanelText = await p.locator('#question').textContent();
-    if (unresBadge !== 'Unknown' || !unresPanelText.includes('Tracker readiness note')) {
+    if (unresBadge !== 'Unknown readiness' || !unresPanelText.includes('Tracker readiness note')) {
       edgeErrors.push(`Unresolved-only item badge/readiness note wrong: badge=${unresBadge}`);
     }
     await p.click('[data-select="e-unk-status"]');
@@ -869,6 +874,142 @@ try {
     if (timelineItems.length < 2 || !timelineItems[0].includes('newer sub-ms comment')) {
       edgeErrors.push(`Work Detail Timeline sorted .0001Z before .0008Z: ${JSON.stringify(timelineItems)}`);
     }
+
+    // 5) R5-07..R5-13 & R5-19 cross-surface checks: Evidence closure text (unknown/deferred/open), Work mix filter separation
+    //    (Unknown status vs Unknown readiness vs Open), known prereq cited only by unknown dependent + transitive unknown chain,
+    //    deferred-only dependent alignment, >60 unknown-dependent Browse all expansion, and unspecified-reason history fallback.
+    const f6 = join(tmp, 'edge-r5-contracts.html');
+    const manyUnkKids = Array.from({ length: 61 }, (_, i) => ({
+      id: `uk-${String(i + 1).padStart(2, '0')}`,
+      uri: `u:uk${i + 1}`,
+      name: `Unknown dependent ${i + 1}`,
+      kind: 'task',
+      status: 'unknown',
+      priority: 2,
+      created: '2026-12-05T00:00:00.000Z',
+      ready: null,
+      requires: ['known-only-unk'],
+      area: 0,
+      refs: [],
+    }));
+    const r5Items = [
+      { id: 'known-only-unk', uri: 'u:kou', name: 'Known prereq cited only by unknown', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+      ...manyUnkKids,
+      { id: 'chain-root', uri: 'u:cr', name: 'Chain root open', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T01:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'chain-mid', uri: 'u:cm', name: 'Chain mid open', kind: 'task', status: 'blocked', priority: 2, created: '2026-12-01T02:00:00.000Z', ready: false, requires: ['chain-root'], area: 0, refs: [] },
+      { id: 'chain-leaf-unk', uri: 'u:clu', name: 'Chain leaf unknown', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T03:00:00.000Z', ready: null, requires: ['chain-mid'], area: 0, refs: [] },
+      { id: 'def-prereq', uri: 'u:dp', name: 'Open prereq for deferred only', kind: 'task', status: 'open', priority: 2, created: '2026-12-02T00:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'def-only-kid', uri: 'u:dok', name: 'Deferred dependent', kind: 'task', status: 'deferred', priority: 3, created: '2026-12-02T01:00:00.000Z', ready: false, requires: ['def-prereq'], area: 0, refs: [] },
+      { id: 'open-unres', uri: 'u:ou', name: 'Open with unresolved prereq', kind: 'task', status: 'open', priority: 2, created: '2026-12-03T00:00:00.000Z', ready: true, requires: [], unresolvedRequires: 1, area: 0, refs: [] },
+    ];
+    const r5Snap = {
+      schema: 'trajectory-snapshot/v1',
+      project: { id: '4'.repeat(64), name: 'r5-contracts', tracker: 'beads' },
+      sha: 'a'.repeat(40),
+      at: '2026-12-20T00:00:00.000Z',
+      areas: ['Core'],
+      areaSource: 'auto-derived',
+      items: r5Items,
+      details: Object.fromEntries(r5Items.map((it) => [it.id, { labels: [], comments: [], events: [] }])),
+      gitrefs: {},
+      coverage: {
+        trackerStatus: 'read',
+        populationComplete: true,
+        dependenciesCollected: true,
+        gitStatus: 'read',
+        totalCommitsScanned: 1,
+        commitsMatchingItems: 0,
+        itemsWithCommits: 0,
+        totalItems: r5Items.length,
+        withheldFields: 0,
+        withheldTitles: 0,
+        unresolvedRequiresCount: 1,
+        historyCollected: false,
+      },
+    };
+    writeFileSync(f6, renderTrajectoryHtml(r5Snap, { enableFeedback: false }));
+    await p.goto(`file://${f6}#gates`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('[data-select="known-only-unk"]');
+    // Queue row for known-only-unk shows — / —, and chain-root shows 1 / 1+ (R5-09 / Claude Low #1).
+    const kouRowCols = await p.locator('[data-select="known-only-unk"] strong').allTextContents();
+    const crRowCols = await p.locator('[data-select="chain-root"] strong').allTextContents();
+    if (JSON.stringify(kouRowCols) !== JSON.stringify(['—', '—'])) {
+      edgeErrors.push(`known-only-unk queue row did not show — / —: ${JSON.stringify(kouRowCols)}`);
+    }
+    if (JSON.stringify(crRowCols) !== JSON.stringify(['1', '1+'])) {
+      edgeErrors.push(`chain-root queue row did not show 1 / 1+: ${JSON.stringify(crRowCols)}`);
+    }
+    // `Has downstream dependents` (`unlocks`) includes known-only-unk, chain-root, and def-prereq!
+    await p.selectOption('#qBlock', 'unlocks');
+    const downIds = await p.locator('#queue-list .qr[data-select]').evaluateAll((els) => els.map((e) => e.getAttribute('data-select')));
+    if (!downIds.includes('known-only-unk') || !downIds.includes('chain-root') || !downIds.includes('def-prereq')) {
+      edgeErrors.push(`Has downstream dependents missed expected items: ${downIds.join(',')}`);
+    }
+    await p.selectOption('#qBlock', 'all');
+    // Select known-only-unk: pills show Clears Unknown & Reach Unknown, and >60 unknown dependents expose Browse all 61 ↗ (R5-09 / R5-12).
+    await p.click('[data-select="known-only-unk"]');
+    const kouDetail = await p.locator('#question').textContent();
+    if (!kouDetail.includes('Clears Unknown') || !kouDetail.includes('Reach Unknown') || !kouDetail.includes('Browse all 61')) {
+      edgeErrors.push(`known-only-unk detail missing Unknown pills or Browse all 61: ${kouDetail}`);
+    }
+    const browseUnkBtn = p.locator('#question button', { hasText: 'Browse all 61' });
+    await browseUnkBtn.focus();
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('#modal #shown');
+    const modalShown = await p.locator('#modal #shown').textContent();
+    if (!modalShown.includes('61 of 61')) {
+      edgeErrors.push(`Browse all unknown dependents modal count wrong: ${modalShown}`);
+    }
+    await p.keyboard.press('Escape');
+    // Select chain-root: pill shows +unknown downstream.
+    await p.click('[data-select="chain-root"]');
+    const crDetail = await p.locator('#question').textContent();
+    if (!crDetail.includes('+unknown downstream')) {
+      edgeErrors.push(`chain-root detail omitted +unknown downstream note: ${crDetail}`);
+    }
+    // Select def-prereq: 0 open clears, 1 deferred downstream, excluded from open unblocking counts (R5-10).
+    await p.click('[data-select="def-prereq"]');
+    const dpDetail = await p.locator('#question').textContent();
+    if (!dpDetail.includes('Clears 0 directly') || !dpDetail.includes('1 deferred downstream') || !dpDetail.includes('excluded from open unblocking counts')) {
+      edgeErrors.push(`def-prereq deferred-dependent alignment wrong: ${dpDetail}`);
+    }
+    // Work Detail Evidence closure explanation (R5-07) & unspecified historySkippedReason fallback (R5-13):
+    for (const [id, expectedClosure] of [
+      ['uk-01', 'Closure status was unknown at capture.'],
+      ['def-only-kid', 'Work was deferred at capture.'],
+      ['def-prereq', 'Work was still open at capture.'],
+    ]) {
+      await p.evaluate((targetId) => { location.hash = `work/${targetId}`; }, id);
+      await p.waitForSelector('.detailTabs [data-pane="Evidence"]');
+      await p.click('.detailTabs [data-pane="Evidence"]');
+      const evText = await p.locator('#modal .tabContent').textContent();
+      if (!evText.includes(expectedClosure)) {
+        edgeErrors.push(`Evidence closure copy wrong for ${id}: expected "${expectedClosure}", got ${evText}`);
+      }
+    }
+    await p.click('.detailTabs [data-pane="Timeline"]');
+    const unspecTimeline = await p.locator('#modal .tabContent').textContent();
+    if (!unspecTimeline.includes('reason unspecified') || unspecTimeline.includes('No tracker events recorded at capture')) {
+      edgeErrors.push(`Missing historySkippedReason fabricated empty history: ${unspecTimeline}`);
+    }
+    await p.keyboard.press('Escape');
+    // Work mix status filter separates raw Unknown status from Unknown readiness (R5-08):
+    await p.evaluate(() => { location.hash = 'mix'; });
+    await p.waitForSelector('#mixStatus');
+    await p.click('[data-metric="created"]');
+    await p.selectOption('#mixStatus', 'Unknown status');
+    const mixUnkStatusSide = await p.locator('#mix-results .side').textContent();
+    const mixUnkStatusSum = await p.locator('#mixFilterSummary').textContent();
+    if (!mixUnkStatusSide.includes('0 open · 62 unknown status') || !mixUnkStatusSum.includes('62 created total')) {
+      edgeErrors.push(`Work mix Unknown status filter leaked open unresolved item: side=${mixUnkStatusSide} sum=${mixUnkStatusSum}`);
+    }
+    await p.selectOption('#mixStatus', 'Unknown readiness');
+    const mixUnkReadySide = await p.locator('#mix-results .side').textContent();
+    const mixUnkReadySum = await p.locator('#mixFilterSummary').textContent();
+    if (!mixUnkReadySide.includes('1 open') || mixUnkReadySide.includes('unknown status') || !mixUnkReadySum.includes('1 created total')) {
+      edgeErrors.push(`Work mix Unknown readiness filter mixed unknown status items: side=${mixUnkReadySide} sum=${mixUnkReadySum}`);
+    }
+
     await p.close();
     results.push({ name: 'synthetic-edge-ui-contracts', errors: edgeErrors });
   }

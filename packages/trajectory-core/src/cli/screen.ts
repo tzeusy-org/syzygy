@@ -3,7 +3,9 @@ import { compileSafePattern } from '../core/areas.js';
 import {
   compareText,
   HISTORY_SKIPPED_REASONS,
+  normalizeWorkStatus,
   parseStrictIsoTimestamp,
+  sliceCodeUnitsSafe,
   sortCommitRefsCanonical,
   TRAJECTORY_SCHEMA,
   type AreaRule,
@@ -34,12 +36,7 @@ const MAX_PROSE_LEN = 60_000;
 export const MAX_SHORT_TEXT_LEN = 500;
 const MAX_SHORT_LEN = MAX_SHORT_TEXT_LEN;
 
-/** Truncate to at most `maxUnits` UTF-16 code units without splitting a trailing high surrogate (Neon F-08). */
-export function sliceCodeUnitsSafe(text: string, maxUnits: number): string {
-  if (text.length <= maxUnits) return text;
-  const code = text.charCodeAt(maxUnits - 1);
-  return code >= 0xd800 && code <= 0xdbff ? text.slice(0, maxUnits - 1) : text.slice(0, maxUnits);
-}
+export { sliceCodeUnitsSafe };
 
 /** Deterministic label ordering independent of tracker enumeration order (VIS-7, R1-05): admitted strings sorted, withheld nulls last. */
 export function sortLabelsCanonical(labels: ReadonlyArray<string | null>): Array<string | null> {
@@ -85,18 +82,29 @@ export function deepCanonicalKey(value: unknown, unorderedArrayKeys: ReadonlySet
 }
 
 /**
- * Shared deterministic duplicate-row winner selection (R3-02 / S-02).
- * Invoked lazily ONLY when duplicate IDs collide; returns the canonical winner and whether rows conflicted.
+ * Shared single-pass deterministic duplicate-row winner selection (R3-02 / S-02 / S-04).
+ * Invoked lazily ONLY when duplicate IDs collide; selects the lexicographically smallest canonical key and tracks disagreement in one traversal.
  */
 export function selectCanonicalDuplicateWinner<T>(
   rows: readonly T[],
   unorderedArrayKeys: ReadonlySet<string>,
 ): { winner: T; conflicting: boolean } {
   if (rows.length === 1) return { winner: rows[0]!, conflicting: false };
-  const keyed = rows.map((raw) => ({ raw, key: deepCanonicalKey(raw, unorderedArrayKeys) }));
-  const uniqueKeys = new Set(keyed.map((r) => r.key));
-  keyed.sort((a, b) => compareText(a.key, b.key));
-  return { winner: keyed[0]!.raw, conflicting: uniqueKeys.size > 1 };
+  let winner = rows[0]!;
+  let winnerKey = deepCanonicalKey(winner, unorderedArrayKeys);
+  let conflicting = false;
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i]!;
+    const key = deepCanonicalKey(row, unorderedArrayKeys);
+    if (key !== winnerKey) {
+      conflicting = true;
+      if (compareText(key, winnerKey) < 0) {
+        winner = row;
+        winnerKey = key;
+      }
+    }
+  }
+  return { winner, conflicting };
 }
 
 export interface Screener {
@@ -279,17 +287,21 @@ export function screenOverlay(
   }
 
   if (raw.guidance && typeof raw.guidance === 'object' && !Array.isArray(raw.guidance)) {
-    const guidance: Record<string, GuidanceEntry> = {};
+    const guidanceEntries: Array<[string, GuidanceEntry]> = [];
     for (const [key, entry] of Object.entries(raw.guidance)) {
       const cleanKey = screener.id(key);
       if (!cleanKey || !entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
-      guidance[cleanKey] = {
-        title: screenRequiredText(entry.title, screener, 'Title withheld', true),
-        ask: screenRequiredText(entry.ask, screener, 'Withheld by screening', false),
-        after: screenRequiredText(entry.after, screener, 'Withheld by screening', false),
-      };
+      guidanceEntries.push([
+        cleanKey,
+        {
+          title: screenRequiredText(entry.title, screener, 'Title withheld', true),
+          ask: screenRequiredText(entry.ask, screener, 'Withheld by screening', false),
+          after: screenRequiredText(entry.after, screener, 'Withheld by screening', false),
+        },
+      ]);
     }
-    if (Object.keys(guidance).length > 0) out.guidance = guidance;
+    guidanceEntries.sort((a, b) => compareText(a[0], b[0]));
+    if (guidanceEntries.length > 0) out.guidance = Object.fromEntries(guidanceEntries);
   }
 
   if (raw.capability && typeof raw.capability === 'object' && !Array.isArray(raw.capability)) {
@@ -298,12 +310,30 @@ export function screenOverlay(
       if (compileSafePattern(pattern)) {
         const names: Record<string, string> = {};
         if (raw.capability.names && typeof raw.capability.names === 'object' && !Array.isArray(raw.capability.names)) {
+          // Canonicalize capability.names deterministically and diagnose conflicting case-equivalent keys (VIS-7 / R5-14).
+          const byUpper = new Map<string, Array<[string, string]>>();
           for (const [k, v] of Object.entries(raw.capability.names)) {
             const ck = screener.short(k);
             const cv = screener.short(v);
             if (typeof ck === 'string' && ck.length > 0) {
-              names[ck] = cv === null ? 'Withheld by screening' : (cv ?? '');
+              const up = ck.toUpperCase();
+              const val = cv === null ? 'Withheld by screening' : (cv ?? '');
+              const bucket = byUpper.get(up) ?? [];
+              bucket.push([ck, val]);
+              byUpper.set(up, bucket);
             }
+          }
+          let caseCollisions = 0;
+          for (const up of [...byUpper.keys()].sort(compareText)) {
+            const bucket = byUpper.get(up)!.sort((a, b) => compareText(a[0], b[0]) || compareText(a[1], b[1]));
+            const distinctVals = new Set(bucket.map((entry) => entry[1]));
+            if (distinctVals.size > 1) caseCollisions++;
+            names[up] = bucket[0]![1];
+          }
+          if (caseCollisions > 0) {
+            options?.onWarning?.(
+              `Overlay capability.names contained ${caseCollisions} conflicting case-equivalent key(s); retained deterministic lexicographically first entry.`,
+            );
           }
         }
         const cap: CapabilityRule = { pattern, names };
@@ -316,7 +346,7 @@ export function screenOverlay(
 
   if (raw.syntheticUsage && typeof raw.syntheticUsage === 'object' && !Array.isArray(raw.syntheticUsage)) {
     const u = raw.syntheticUsage;
-    const rates: Record<string, [number, number, number, number]> = {};
+    const rateEntries: Array<[string, [number, number, number, number]]> = [];
     if (u.rates && typeof u.rates === 'object' && !Array.isArray(u.rates)) {
       for (const [model, tuple] of Object.entries(u.rates)) {
         const cm = screener.short(model);
@@ -327,10 +357,12 @@ export function screenOverlay(
           tuple.length === 4 &&
           tuple.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)
         ) {
-          rates[cm] = [tuple[0]!, tuple[1]!, tuple[2]!, tuple[3]!];
+          rateEntries.push([cm, [tuple[0]!, tuple[1]!, tuple[2]!, tuple[3]!]]);
         }
       }
     }
+    rateEntries.sort((a, b) => compareText(a[0], b[0]));
+    const rates: Record<string, [number, number, number, number]> = Object.fromEntries(rateEntries);
     const events: SyntheticUsageCall[] = [];
     if (Array.isArray(u.events)) {
       for (const ev of u.events) {
@@ -462,8 +494,14 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
     const kind = typeof screenedKind === 'string' && screenedKind.length > 0 ? screenedKind : 'unknown';
     const screenedNative = item.nativeKind !== undefined ? screener.short(item.nativeKind) : undefined;
     const screenedStatus = screener.short(item.status);
-    const status = typeof screenedStatus === 'string' && screenedStatus.length > 0 ? screenedStatus : 'unknown';
-    const trackerState = screenText(item.trackerState, false);
+    const status = normalizeWorkStatus(screenedStatus);
+    const screenedTrackerState = screenText(item.trackerState, false);
+    const trackerState =
+      screenedTrackerState !== undefined
+        ? screenedTrackerState
+        : typeof screenedStatus === 'string' && screenedStatus.length > 0 && status === 'unknown' && screenedStatus.toLowerCase() !== 'unknown'
+          ? screenedStatus
+          : undefined;
     const screenedUri = screener.short(item.uri);
     const uri = typeof screenedUri === 'string' && screenedUri.length > 0
       ? screenedUri

@@ -134,14 +134,23 @@ export function readPublicationMarker(dirPath: string): PublicationMarker | 'cor
 export interface PublicationStateInspection {
   kind: 'legacy' | 'complete' | 'publishing' | 'corrupt';
   marker: PublicationMarker | null;
-  /** Verify whether `rawBytes` of `snapshot.json` or `baseline-snapshot.json` match the exact last committed generation (R4-01 / S-04). */
-  matchesFile: (filename: 'snapshot.json' | 'baseline-snapshot.json', rawBytes: string, contentDigest?: string) => boolean;
+  /** Verify whether `rawBytes` of `snapshot.json` or `baseline-snapshot.json` match the exact last committed generation (R4-01 / R5-01 / R5-F1). */
+  matchesFile: (
+    filename: 'snapshot.json' | 'baseline-snapshot.json',
+    rawBytes: string,
+    contentDigest?: string,
+    declaredDigest?: string,
+  ) => boolean;
   /** Consistent status/list warning and badge for an output directory (R4-03 / S-04). */
-  describeStatus: (rawSnapshotBytes?: string, contentDigest?: string) => { ok: boolean; warning?: string; listTag?: string };
+  describeStatus: (
+    rawSnapshotBytes?: string,
+    contentDigest?: string,
+    declaredDigest?: string,
+  ) => { warning?: string; listTag?: string };
 }
 
 /**
- * Shared publication-state interpreter used by automatic-prior admission, `status`, and `list` (R4-01 / R4-03 / S-04).
+ * Shared publication-state interpreter used by automatic-prior admission, `status`, and `list` (R4-01 / R4-03 / R5-01 / R5-F1 / S-04).
  */
 export function inspectPublicationState(dirPath: string): PublicationStateInspection {
   const rawMarker = readPublicationMarker(dirPath);
@@ -153,51 +162,59 @@ export function inspectPublicationState(dirPath: string): PublicationStateInspec
     filename: 'snapshot.json' | 'baseline-snapshot.json',
     rawBytes: string,
     contentDigest?: string,
+    declaredDigest?: string,
   ): boolean => {
     if (kind === 'legacy') return true;
     if (!marker) return false;
+    const matchesDigest = (expected: string | null | undefined): boolean =>
+      Boolean(expected && (contentDigest === expected || (declaredDigest !== undefined && declaredDigest === expected)));
     if (filename === 'snapshot.json') {
       if (marker.committedSnapshotSha !== undefined) {
         return marker.committedSnapshotSha !== null && sha256Utf8(rawBytes) === marker.committedSnapshotSha;
       }
-      return marker.committedDigest !== null && contentDigest === marker.committedDigest;
+      return matchesDigest(marker.committedDigest);
     }
     if (marker.committedBaselineSha !== undefined) {
       return marker.committedBaselineSha !== null && sha256Utf8(rawBytes) === marker.committedBaselineSha;
     }
-    if (marker.committedSnapshotSha !== undefined) {
+    if (
+      marker.committedSnapshotSha !== undefined &&
+      (marker.baselineDigest === undefined || marker.baselineDigest === marker.committedDigest)
+    ) {
       return marker.committedSnapshotSha !== null && sha256Utf8(rawBytes) === marker.committedSnapshotSha;
     }
     const expectedDigest = marker.baselineDigest ?? marker.committedDigest;
-    return Boolean(expectedDigest && contentDigest === expectedDigest);
+    return matchesDigest(expectedDigest);
   };
 
   const describeStatus = (
     rawSnapshotBytes?: string,
     contentDigest?: string,
-  ): { ok: boolean; warning?: string; listTag?: string } => {
+    declaredDigest?: string,
+  ): { warning?: string; listTag?: string } => {
     if (kind === 'corrupt') {
       return {
-        ok: false,
         warning: `Publication completion marker in ${dirPath} is corrupt; rerun Trajectory to reconcile.`,
         listTag: '[corrupt publication marker]',
       };
     }
     if (kind === 'publishing') {
       return {
-        ok: false,
         warning: `Prior publication in ${dirPath} did not complete; rerun Trajectory to reconcile.`,
         listTag: '[incomplete publication]',
       };
     }
-    if (kind === 'complete' && rawSnapshotBytes !== undefined && !matchesFile('snapshot.json', rawSnapshotBytes, contentDigest)) {
+    if (
+      kind === 'complete' &&
+      rawSnapshotBytes !== undefined &&
+      !matchesFile('snapshot.json', rawSnapshotBytes, contentDigest, declaredDigest)
+    ) {
       return {
-        ok: false,
         warning: `Snapshot bytes in ${dirPath} disagree with the last completed publication; rerun Trajectory to reconcile.`,
         listTag: '[uncommitted snapshot mismatch]',
       };
     }
-    return { ok: true };
+    return {};
   };
 
   return { kind, marker, matchesFile, describeStatus };

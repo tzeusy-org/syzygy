@@ -407,6 +407,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(hasReadinessConflict(unkPrereqItems[3]!, unkIdx, 'partial')).toBe(true);
 
     // Unknown-status DEPENDENT does not inflate confirmed direct unlocks or reach, while mixed known+unknown dependents clear only the known one (R4-06).
+    // Transitive unknown downstream (`c unknown -> b open -> a open`) propagates `unknownDownstreamIds` across the chain (R5-09 / Claude Low #1).
     const unkDepItems: WorkItem[] = [
       { id: 'd-ready', uri: 'u:dr', name: 'Ready enabler', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
       { id: 'd-unk-child', uri: 'u:duc', name: 'Unknown dependent', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T01:00:00Z', ready: null, requires: ['d-ready'], area: 0, refs: [] },
@@ -415,6 +416,10 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(unkDepIdx.clearsById.get('d-ready')).toBe(0);
     expect(unkDepIdx.reachCountById.get('d-ready')).toBe(0);
     expect(unkDepIdx.unknownChildrenById.get('d-ready')?.map((i) => i.id)).toEqual(['d-unk-child']);
+    expect(unkDepIdx.unknownDownstreamIds.has('d-ready')).toBe(true);
+    const unkOnlyBets = resolveBets(unkDepItems, unkDepIdx);
+    expect(unkOnlyBets[0]?.why).toMatch(/downstream impact unknown/i);
+    expect(unkOnlyBets[0]?.why).not.toContain('0 direct unlocks, 0 downstream');
     const mixedDepItems: WorkItem[] = [
       ...unkDepItems,
       { id: 'd-open-child', uri: 'u:doc', name: 'Open dependent', kind: 'task', status: 'blocked', priority: 2, created: '2026-12-01T02:00:00Z', ready: false, requires: ['d-ready'], area: 0, refs: [] },
@@ -423,6 +428,41 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(mixedDepIdx.clearsById.get('d-ready')).toBe(1);
     expect(mixedDepIdx.reachCountById.get('d-ready')).toBe(1);
     expect(mixedDepIdx.unknownChildrenById.get('d-ready')?.map((i) => i.id)).toEqual(['d-unk-child']);
+    expect(mixedDepIdx.unknownDownstreamIds.has('d-ready')).toBe(true);
+    const transitiveUnkItems: WorkItem[] = [
+      { id: 'tu-a', uri: 'u:tua', name: 'Root open', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'tu-b', uri: 'u:tub', name: 'Mid open', kind: 'task', status: 'blocked', priority: 2, created: '2026-12-01T01:00:00Z', ready: false, requires: ['tu-a'], area: 0, refs: [] },
+      { id: 'tu-c', uri: 'u:tuc', name: 'Leaf unknown', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T02:00:00Z', ready: null, requires: ['tu-b'], area: 0, refs: [] },
+    ];
+    const tuIdx = buildDependencyIndex(transitiveUnkItems);
+    expect(tuIdx.clearsById.get('tu-a')).toBe(1);
+    expect(tuIdx.reachCountById.get('tu-a')).toBe(1);
+    expect(tuIdx.unknownChildrenById.get('tu-a')).toEqual([]);
+    expect(tuIdx.unknownDownstreamIds.has('tu-a')).toBe(true);
+    expect(tuIdx.unknownDownstreamIds.has('tu-b')).toBe(true);
+
+    // Deferred dependent separation (R5-10): deferred-only dependent yields 0 open clears/reach while preserved in childrenById,
+    // and open work transitively behind a deferred link is counted in reach without inflating clears.
+    const defDepItems: WorkItem[] = [
+      { id: 'dd-x', uri: 'u:ddx', name: 'Open prereq', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'dd-d', uri: 'u:ddd', name: 'Deferred child', kind: 'task', status: 'deferred', priority: 2, created: '2026-12-01T01:00:00Z', ready: false, requires: ['dd-x'], area: 0, refs: [] },
+    ];
+    const defDepIdx = buildDependencyIndex(defDepItems);
+    expect(defDepIdx.clearsById.get('dd-x')).toBe(0);
+    expect(defDepIdx.reachCountById.get('dd-x')).toBe(0);
+    expect(defDepIdx.childrenById.get('dd-x')?.map((i) => i.id)).toEqual(['dd-d']);
+    const defDepBets = resolveBets(defDepItems, defDepIdx);
+    expect(defDepBets[0]?.next).toEqual([]);
+    expect(defDepBets[0]?.why).toContain('1 deferred dependent');
+    const mixedDefChain: WorkItem[] = [
+      ...defDepItems,
+      { id: 'dd-y', uri: 'u:ddy', name: 'Open waiting on deferred', kind: 'task', status: 'blocked', priority: 2, created: '2026-12-01T02:00:00Z', ready: false, requires: ['dd-d'], area: 0, refs: [] },
+    ];
+    const mixedDefIdx = buildDependencyIndex(mixedDefChain);
+    expect(mixedDefIdx.clearsById.get('dd-x')).toBe(0);
+    expect(mixedDefIdx.reachCountById.get('dd-x')).toBe(1);
+    expect(mixedDefIdx.reachCountById.get('dd-d')).toBe(1);
+    expect(isBlocked(mixedDefChain[2]!, mixedDefIdx)).toBe(true);
 
     // Self-loop is ignored cleanly in graph math (R2-E5).
     const selfLoop = makeFixture();
@@ -936,7 +976,38 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(unkDepSite.links.some((l) => l.from === 'work:bd/y' && l.to === 'work:bd/x')).toBe(true);
     expect(unkDepSite.headline.label).toBe('unknown');
     expect(unkDepSite.headline.text).not.toContain('x clears 1');
-    expect(unkDepSite.headline.text).toContain('1 open item');
+    expect(unkDepSite.headline.text).toContain('1 confirmed open item');
+
+    // Unknown-status-only snapshot never claims definitive "0 open items" (R5-15), deferred-only dependent does not claim clearance (R5-10),
+    // missing historySkippedReason uses explicit unspecified-reason fallback (R5-13), and firstSentence avoids splitting emoji surrogates (R5-16).
+    const unkOnlySite = toSiteContract({
+      ...snap,
+      items: [{ id: 'u1', uri: 'u:u1', name: 'Unknown state only', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [], tracker: 'beads' }],
+      details: { u1: { description: `${'a'.repeat(178)}🚀 trailing text.`, labels: [], comments: [], events: [] } },
+      gitrefs: {},
+      coverage: { ...snap.coverage, totalItems: 1, commitsMatchingItems: 0, itemsWithCommits: 0, historyCollected: false, historySkippedReason: undefined },
+    });
+    expect(unkOnlySite.headline.label).toBe('unknown');
+    expect(unkOnlySite.headline.text).toContain('Open work total unknown (0 confirmed open; 1 with unknown status)');
+    expect(unkOnlySite.headline.text).not.toContain('0 open items');
+    const emojiReason = unkOnlySite.entities[0]?.facts.reason ?? '';
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(emojiReason)).toBe(false);
+    expect((emojiReason as string & { isWellFormed(): boolean }).isWellFormed()).toBe(true);
+    expect(emojiReason).toBe(`${'a'.repeat(178)}…`);
+    expect(unkOnlySite.unknowns.some((u) => /reason unspecified/i.test(u.reason))).toBe(true);
+    expect(unkOnlySite.unknowns.some((u) => /adapter does not fetch/i.test(u.reason))).toBe(false);
+
+    const defOnlyDependentSite = toSiteContract({
+      ...snap,
+      items: [
+        { id: 'x', uri: 'u:x', name: 'Open prereq', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00.000Z', ready: true, requires: [], area: 0, refs: [], tracker: 'beads' },
+        { id: 'd', uri: 'u:d', name: 'Deferred child', kind: 'task', status: 'deferred', priority: 2, created: '2026-12-01T01:00:00.000Z', ready: false, requires: ['x'], area: 0, refs: [], tracker: 'beads' },
+      ],
+      details: { x: { labels: [], comments: [], events: [] }, d: { labels: [], comments: [], events: [] } },
+      gitrefs: {},
+      coverage: { ...snap.coverage, totalItems: 2, commitsMatchingItems: 0, itemsWithCommits: 0 },
+    });
+    expect(defOnlyDependentSite.headline.text).not.toContain('x clears 1');
 
     const partialGhSite = toSiteContract({
       ...inferredDefOnly,
@@ -1050,6 +1121,39 @@ describe('@syzygy/trajectory-core pure core', () => {
       ),
     };
     expect(renderTrajectoryHtml(keyPermSnap)).toBe(renderTrajectoryHtml(multiReqSnap));
+
+    // Shuffling unordered overlay dictionaries (`guidance`, `capability.names`, `syntheticUsage.rates`) and reversing case-equivalent
+    // `capability.names` keys produces byte-identical HTML (VIS-7 / R5-14).
+    const ovOrderA = {
+      guidance: {
+        'app-d1': { title: 'Auth choice', ask: 'Choose auth', after: 'Unblocks SSE' },
+        'app-t1': { title: 'SSE work', ask: 'Build SSE', after: 'Unblocks UI' },
+      },
+      capability: { pattern: 'cap-[0-9]+', names: { c1: 'Lower', C1: 'Upper', 'cap-2': 'Second' } },
+      syntheticUsage: {
+        label: 'Synthetic',
+        note: 'Illustrative',
+        rates: { 'model-b': [2, 8, 0.2, 1] as [number, number, number, number], 'model-a': [1, 4, 0.1, 0.5] as [number, number, number, number] },
+        events: [{ kind: 'model' as const, model: 'model-a', input: 100, output: 20 }],
+      },
+    };
+    const ovOrderB = {
+      guidance: {
+        'app-t1': { after: 'Unblocks UI', ask: 'Build SSE', title: 'SSE work' },
+        'app-d1': { after: 'Unblocks SSE', ask: 'Choose auth', title: 'Auth choice' },
+      },
+      capability: { pattern: 'cap-[0-9]+', names: { 'cap-2': 'Second', C1: 'Upper', c1: 'Lower' } },
+      syntheticUsage: {
+        label: 'Synthetic',
+        note: 'Illustrative',
+        rates: { 'model-a': [1, 4, 0.1, 0.5] as [number, number, number, number], 'model-b': [2, 8, 0.2, 1] as [number, number, number, number] },
+        events: [{ output: 20, input: 100, model: 'model-a', kind: 'model' as const }],
+      },
+    };
+    const ovHtmlA = renderTrajectoryHtml(multiReqSnap, { overlay: ovOrderA });
+    const ovHtmlB = renderTrajectoryHtml(multiReqSnap, { overlay: ovOrderB });
+    expect(ovHtmlA).toBe(ovHtmlB);
+    expect(ovHtmlA).toContain('"C1":"Upper"');
 
     // Render with tampered titleWithheld epic + foreign index must canonicalize title BEFORE bet derivation (R3-04 / R3-24).
     const tamperedEpic = makeFixture();

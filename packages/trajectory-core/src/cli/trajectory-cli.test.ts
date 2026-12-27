@@ -12,7 +12,7 @@ import { collectGit, inspectGitHead, matchSubjectItemIds } from './collect-git.j
 import { collectGitHub, normalizeGitHubItems, parseGitHubSlug } from './collect-github.js';
 import { computeCanonicalSnapshotDigest, computeTrackerContentDigest, matchesSnapshotDigest } from './digest.js';
 import { exportProfile02 } from './export-v02.js';
-import { buildSnapshot, loadCompatiblePriorSnapshot, runCli } from './main.js';
+import { buildSnapshot, loadCompatiblePriorSnapshot, publishGenerationWithMarker, runCli } from './main.js';
 import {
   assertOutsideAnyGitRepo,
   computeProjectId,
@@ -462,6 +462,41 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(screenedOv.bets?.[0]?.was).toEqual(['ok-1']);
     expect(screenedOv.guidance?.['ok-1']?.ask).toBe('Withheld by screening');
     expect(screenedOv.capability?.names).toEqual({});
+
+    // Overlay dictionary canonicalization and conflicting case-equivalent capability.names warning (VIS-7 / R5-14).
+    const capWarnings: string[] = [];
+    const ovDet1 = screenOverlay(
+      {
+        guidance: { 'b-1': { title: 'B', ask: 'ask b', after: 'after b' }, 'a-1': { title: 'A', ask: 'ask a', after: 'after a' } },
+        capability: { pattern: 'c[0-9]+', names: { c1: 'Other', C1: 'Test' } },
+        syntheticUsage: {
+          label: 'Demo',
+          note: 'Synthetic',
+          rates: { 'z-mod': [2, 6, 0.2, 1], 'a-mod': [1, 3, 0.1, 0.5] },
+          events: [],
+        },
+      },
+      createScreener(),
+      { onWarning: (m) => capWarnings.push(m) },
+    );
+    const ovDet2 = screenOverlay(
+      {
+        guidance: { 'a-1': { title: 'A', ask: 'ask a', after: 'after a' }, 'b-1': { title: 'B', ask: 'ask b', after: 'after b' } },
+        capability: { pattern: 'c[0-9]+', names: { C1: 'Test', c1: 'Other' } },
+        syntheticUsage: {
+          label: 'Demo',
+          note: 'Synthetic',
+          rates: { 'a-mod': [1, 3, 0.1, 0.5], 'z-mod': [2, 6, 0.2, 1] },
+          events: [],
+        },
+      },
+      createScreener(),
+    );
+    expect(JSON.stringify(ovDet1)).toBe(JSON.stringify(ovDet2));
+    expect(ovDet1.capability?.names).toEqual({ C1: 'Test' });
+    expect(Object.keys(ovDet1.guidance ?? {})).toEqual(['a-1', 'b-1']);
+    expect(Object.keys(ovDet1.syntheticUsage?.rates ?? {})).toEqual(['a-mod', 'z-mod']);
+    expect(capWarnings.some((w) => /case-equivalent/i.test(w))).toBe(true);
   });
 
   it('normalizes Beads issues with count cross-checks, malformed link separation, and epoch cutoffs', () => {
@@ -532,6 +567,74 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     // Malformed dependency degrades dependenciesCollected & trackerStatus without falsely invalidating item-census populationComplete (Codex R1-07).
     expect(emptyDepOnly.populationComplete).toBe(true);
     expect(emptyDepOnly.trackerStatus).toBe('partial');
+
+    // Self-blocking Beads dependency is recorded as malformed dependency evidence, withholding positive readiness and Complete RDF coverage (R5-05).
+    const selfDep = normalizeBeadsIssues(
+      [{ id: 'self-1', title: 'Self blocking item', status: 'open', dependencies: [{ type: 'blocks', depends_on_id: 'self-1' }] }],
+      new Set(['self-1']),
+      createScreener(),
+      { tracker: 'fixture' },
+    );
+    expect(selfDep.dependenciesCollected).toBe(false);
+    expect(selfDep.populationComplete).toBe(true);
+    expect(selfDep.trackerStatus).toBe('partial');
+    expect(selfDep.trackerReason).toMatch(/malformed dependency/i);
+    const selfDepSnap = {
+      schema: 'trajectory-snapshot/v1' as const,
+      project: { id: '5'.repeat(64), name: 'self-dep', tracker: 'beads' },
+      sha: 'a'.repeat(40),
+      at: '2026-12-20T00:00:00.000Z',
+      areas: ['Core'],
+      areaSource: 'auto-derived' as const,
+      items: selfDep.items,
+      details: selfDep.details,
+      gitrefs: {},
+      coverage: {
+        trackerStatus: selfDep.trackerStatus,
+        trackerReason: selfDep.trackerReason,
+        populationComplete: selfDep.populationComplete,
+        dependenciesCollected: selfDep.dependenciesCollected,
+        gitStatus: 'read' as const,
+        totalCommitsScanned: 1,
+        commitsMatchingItems: 0,
+        itemsWithCommits: 0,
+        totalItems: 1,
+        withheldFields: 0,
+        withheldTitles: 0,
+        unresolvedRequiresCount: 0,
+        historyCollected: false,
+        historySkippedReason: 'flag' as const,
+      },
+    };
+    expect(toSiteContract(selfDepSnap).entities[0]?.facts.state).toBe('unknown');
+    expect(exportProfile02(selfDepSnap).coverage).toBe('Partial');
+
+    // Unrecognized Beads statuses normalize to 'unknown' while retaining raw screened trackerState, preventing false blocking/clearance claims (R5-06).
+    const unmappedBeads = normalizeBeadsIssues(
+      [
+        { id: 'ambig', title: 'Unmapped state item', status: 'unmapped' },
+        { id: 'dep-open', title: 'Open dependent', status: 'open', dependencies: [{ type: 'blocks', depends_on_id: 'ambig' }] },
+        { id: 'norm-open', title: 'Uppercase recognized', status: 'OPEN' },
+      ],
+      new Set(['dep-open', 'norm-open']),
+      createScreener(),
+      { tracker: 'fixture' },
+    );
+    expect(unmappedBeads.items.find((i) => i.id === 'ambig')?.status).toBe('unknown');
+    expect(unmappedBeads.items.find((i) => i.id === 'ambig')?.trackerState).toBe('unmapped');
+    expect(unmappedBeads.items.find((i) => i.id === 'norm-open')?.status).toBe('open');
+    const unmappedSnap = {
+      ...selfDepSnap,
+      items: unmappedBeads.items,
+      details: unmappedBeads.details,
+      coverage: { ...selfDepSnap.coverage, trackerStatus: 'read' as const, trackerReason: undefined, dependenciesCollected: true, totalItems: 3 },
+    };
+    const unmappedSite = toSiteContract(unmappedSnap);
+    expect(unmappedSite.headline.label).toBe('unknown');
+    expect(unmappedSite.headline.text).not.toContain('ambig clears 1');
+    expect(unmappedSite.entities.find((e) => e.id === 'work:bd/ambig')?.facts.state).toBe('unknown');
+    expect(unmappedSite.entities.find((e) => e.id === 'work:bd/ambig')?.facts.trackerState).toBe('unmapped');
+    expect(unmappedSite.entities.find((e) => e.id === 'work:bd/dep-open')?.facts.state).toBe('unknown');
 
     // Epoch cutoffIso is honored and equal-timestamp comments sort deterministically (Codex R1-05 / Claude R3 S-1).
     const epochCut = normalizeBeadsIssues(
@@ -754,6 +857,14 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(reJson).not.toContain('sk-hist_flag_999');
     expect(reJson).not.toContain('sk-hist_reason_999');
     expect(reJson).not.toContain('sk-withheld_git_subj_999');
+
+    // Imported snapshot with an unrecognized status normalizes status to 'unknown' while preserving screened trackerState (R5-06).
+    const unmappedImport = buildSyntheticSnapshot(1);
+    unmappedImport.items[0]!.status = 'custom_legacy_state';
+    unmappedImport.items[0]!.trackerState = undefined;
+    const admittedUnmapped = screenImportedSnapshot(unmappedImport);
+    expect(admittedUnmapped.items[0]!.status).toBe('unknown');
+    expect(admittedUnmapped.items[0]!.trackerState).toBe('custom_legacy_state');
   });
 
   it('inspects Git HEAD states cleanly and matches commit subjects across separators', async () => {
@@ -1364,6 +1475,172 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
         inspectPublicationState(listSiteDir).describeStatus(readFileSync(join(listSiteDir, 'snapshot.json'), 'utf8'), unkListSnap.digest).listTag,
       ).toBe('[uncommitted snapshot mismatch]');
 
+      // R5-01 / R5-02 / R5-F1 / Claude Med #1: Authentic `53bf513ff` snapshot (insertion-order digest, previous comparison, item.old, gitrefs)
+      // + legacy digest-only marker (no committedSnapshotSha/committedBaselineSha) preserves automatic baseline continuity across upgrade,
+      // `status`, `list`, `--tracker git-only`, partial runs, and interrupted transitions!
+      const r4LegacyDir = join(root, 'r4-legacy-upgrade');
+      mkdirSync(r4LegacyDir, { recursive: true });
+      const r4SnapObj = {
+        schema: 'trajectory-snapshot/v1' as const,
+        project: { id: 'a'.repeat(64), name: 'r4-upgrade', repoUrl: 'https://github.com/example/r4-upgrade', tracker: 'beads' },
+        sha: 'b'.repeat(40),
+        at: '2026-12-15T00:00:00.000Z',
+        previous: '2026-12-01T00:00:00.000Z',
+        priorUnfinishedCount: 2,
+        areas: ['Core'],
+        areaSource: 'auto-derived' as const,
+        items: [
+          { id: 'r4-1', uri: 'https://github.com/example/r4-upgrade/beads/r4-1', name: 'First', kind: 'task', nativeKind: 'beads-item', status: 'open', trackerState: 'open', priority: 1, created: '2026-12-01T00:00:00.000Z', ready: true, requires: [], area: 0, refs: ['1'.repeat(40)], old: 'blocked', tracker: 'beads' },
+        ],
+        details: { 'r4-1': { labels: ['core'], comments: [], events: [] } },
+        gitrefs: { ['1'.repeat(40)]: { time: '2026-12-05T00:00:00.000Z', subject: 'feat: r4-1' } },
+        coverage: { trackerStatus: 'read' as const, populationComplete: true, dependenciesCollected: true, gitStatus: 'read' as const, totalCommitsScanned: 1, commitsMatchingItems: 1, itemsWithCommits: 1, totalItems: 1, withheldFields: 0, withheldTitles: 0, unresolvedRequiresCount: 0, historyCollected: false, historySkippedReason: 'flag' as const },
+      };
+      // Compute authentic Round-4 (`53bf513ff`) insertion-order digest (differs from Round-5 key-sorted digest!).
+      const { old: _omitOldR4, ...r4ItemNoOld } = r4SnapObj.items[0]!;
+      const r4LegacyDigest = sha256Utf8(
+        JSON.stringify({
+          project: r4SnapObj.project,
+          sha: r4SnapObj.sha,
+          areas: r4SnapObj.areas,
+          items: [r4ItemNoOld],
+          details: r4SnapObj.details,
+          gitrefs: r4SnapObj.gitrefs,
+        }),
+      );
+      const r4NewDigest = computeCanonicalSnapshotDigest(r4SnapObj);
+      expect(r4LegacyDigest).not.toBe(r4NewDigest);
+      const r4Raw = JSON.stringify({ ...r4SnapObj, digest: r4LegacyDigest });
+      writeFileSync(join(r4LegacyDir, 'snapshot.json'), r4Raw);
+      writeFileSync(join(r4LegacyDir, 'baseline-snapshot.json'), r4Raw);
+      // Digest-only `53bf513ff` completion marker (NO committedSnapshotSha / committedBaselineSha!).
+      writePublicationMarker(r4LegacyDir, captureDirIdentity(r4LegacyDir), {
+        status: 'complete',
+        committedDigest: r4LegacyDigest,
+        baselineDigest: r4LegacyDigest,
+        at: r4SnapObj.at,
+      });
+      // 1) Automatic baseline admission preserves Dec 1 window and old='blocked'!
+      const admittedR4Prior = loadCompatiblePriorSnapshot(r4LegacyDir, 'auto');
+      expect(admittedR4Prior?.previous).toBe('2026-12-01T00:00:00.000Z');
+      expect(admittedR4Prior?.items[0]?.old).toBe('blocked');
+      // 2) `status` reports ZERO mismatch warnings!
+      let r4StatusOut = '';
+      process.stdout.write = ((chunk: string | Uint8Array) => {
+        r4StatusOut += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        return true;
+      }) as typeof process.stdout.write;
+      try {
+        expect(await runCli(['status', repo, '--out', r4LegacyDir])).toBe(0);
+      } finally {
+        process.stdout.write = origStdout;
+      }
+      expect(r4StatusOut).not.toContain('disagree with the last completed publication');
+      // 3) Legacy tracker -> `--tracker git-only` -> tracker: hydrates exact `committedBaselineSha` instead of null (R5-02 / R5-F1)!
+      expect(await runCli([repo, '--tracker', 'git-only', '--out', r4LegacyDir, '--no-history'])).toBe(0);
+      const upgradedMarker = readPublicationMarker(r4LegacyDir);
+      expect(upgradedMarker).toMatchObject({
+        status: 'complete',
+        baselineDigest: r4LegacyDigest,
+        committedBaselineSha: sha256Utf8(r4Raw),
+      });
+      const baselineAfterGitOnly = loadCompatiblePriorSnapshot(r4LegacyDir, 'auto');
+      expect(baselineAfterGitOnly?.previous).toBe('2026-12-01T00:00:00.000Z');
+      expect(baselineAfterGitOnly?.items[0]?.old).toBe('blocked');
+      // 4) Negative control: marker with committedSnapshotSha set & distinct baselineDigest (omitted committedBaselineSha) never compares baseline against snapshot SHA (R5-F1).
+      const guardDir = join(root, 'r5-f1-guard');
+      mkdirSync(guardDir, { recursive: true });
+      writeFileSync(join(guardDir, 'baseline-snapshot.json'), r4Raw);
+      writePublicationMarker(guardDir, captureDirIdentity(guardDir), {
+        status: 'complete',
+        committedDigest: 'f'.repeat(64),
+        baselineDigest: r4LegacyDigest,
+        committedSnapshotSha: 'e'.repeat(64),
+      });
+      expect(inspectPublicationState(guardDir).matchesFile('baseline-snapshot.json', r4Raw, r4NewDigest, r4LegacyDigest)).toBe(true);
+      expect(inspectPublicationState(guardDir).matchesFile('baseline-snapshot.json', `${r4Raw} `, '0'.repeat(64), '0'.repeat(64))).toBe(false);
+
+      // R5-03: Failure to restore prior completion marker after rollback surfaces `PublicationRecoveryError` with original cause and recovery action!
+      const r503Dir = join(root, 'r5-03-marker-restore');
+      mkdirSync(r503Dir, { recursive: true });
+      const r503Id = captureDirIdentity(r503Dir);
+      writeFileSync(join(r503Dir, 'index.html'), 'orig-html');
+      writeFileSync(join(r503Dir, 'snapshot.json'), r4Raw);
+      writePublicationMarker(r503Dir, r503Id, {
+        status: 'complete',
+        committedDigest: r4LegacyDigest,
+        committedSnapshotSha: sha256Utf8(r4Raw),
+        at: r4SnapObj.at,
+      });
+      let r503Err: unknown;
+      try {
+        publishGenerationWithMarker({
+          outDir: r503Dir,
+          dirIdentity: r503Id,
+          snapshot: { at: '2026-12-20T00:00:00.000Z', digest: '9'.repeat(64) },
+          snapJson: '{"new":true}',
+          writesBaseline: false,
+          staticHtml: 'new-html',
+          hooks: {
+            onBeforeRename: (name) => {
+              if (name === TRAJECTORY_PUBLICATION_MARKER) throw new Error('simulated final marker rename EIO');
+            },
+            restorePriorMarker: () => {
+              throw new Error('simulated prior marker restore EROFS');
+            },
+          },
+        });
+      } catch (e) {
+        r503Err = e;
+      }
+      expect(r503Err).toBeInstanceOf(PublicationRecoveryError);
+      expect((r503Err as PublicationRecoveryError).message).toContain('simulated prior marker restore EROFS');
+      expect((r503Err as PublicationRecoveryError).message).toContain('simulated final marker rename EIO');
+      expect((r503Err as PublicationRecoveryError).recoveryDetails[0]).toContain(TRAJECTORY_PUBLICATION_MARKER);
+      // Output files were still rolled back cleanly, while marker stays flagged `publishing` for operator reconciliation!
+      expect(readFileSync(join(r503Dir, 'index.html'), 'utf8')).toBe('orig-html');
+      expect(readFileSync(join(r503Dir, 'snapshot.json'), 'utf8')).toBe(r4Raw);
+      expect(readPublicationMarker(r503Dir)).toMatchObject({ status: 'publishing' });
+
+      // R5-04: First-publication interruption (publishing marker + index.html, NO snapshot.json) is reported by BOTH `list` and `status`,
+      // while unrelated empty directories remain skipped by `list`!
+      const firstIntState = join(root, 'xdg-first-int');
+      const firstIntDir = join(firstIntState, 'syzygy', 'trajectory', 'interrupted-first-run');
+      const unrelatedEmptyDir = join(firstIntState, 'syzygy', 'trajectory', 'unrelated-empty-dir');
+      mkdirSync(firstIntDir, { recursive: true });
+      mkdirSync(unrelatedEmptyDir, { recursive: true });
+      writeFileSync(join(firstIntDir, 'index.html'), '<!doctype html>');
+      writePublicationMarker(firstIntDir, captureDirIdentity(firstIntDir), {
+        status: 'publishing',
+        committedDigest: null,
+        committedSnapshotSha: null,
+        at: '2026-12-20T00:00:00.000Z',
+      });
+      let firstIntListOut = '';
+      let firstIntStatusErr = '';
+      process.env['XDG_STATE_HOME'] = firstIntState;
+      process.stdout.write = ((chunk: string | Uint8Array) => {
+        firstIntListOut += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        return true;
+      }) as typeof process.stdout.write;
+      process.stderr.write = ((chunk: string | Uint8Array) => {
+        firstIntStatusErr += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        return true;
+      }) as typeof process.stderr.write;
+      try {
+        expect(await runCli(['list'])).toBe(0);
+        expect(await runCli(['status', repo, '--out', firstIntDir])).toBe(1);
+      } finally {
+        process.stdout.write = origStdout;
+        process.stderr.write = origErrWrite;
+        if (prevXdg === undefined) delete process.env['XDG_STATE_HOME'];
+        else process.env['XDG_STATE_HOME'] = prevXdg;
+      }
+      expect(firstIntListOut).toContain('interrupted-first-run');
+      expect(firstIntListOut).toContain('[incomplete publication]');
+      expect(firstIntListOut).not.toContain('unrelated-empty-dir');
+      expect(firstIntStatusErr).toMatch(/did not complete/i);
+
       // Successful publish reconciles marker back to complete matching exact serialized snapshot.json bytes (R4-01 / R4-02):
       expect(await runCli([repo, '--tracker', 'git-only', '--out', pubMarkerDir, '--no-history'])).toBe(0);
       const completedMarker = readPublicationMarker(pubMarkerDir);
@@ -1666,7 +1943,8 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(projected.coverage).toBe('Partial');
       expect(projected.items).toHaveLength(4);
 
-      // Profile 0.2 sub-millisecond closed ranking selects newer `.0001Z` over older `.000Z` under maxItems: 1 (R4-11).
+      // Profile 0.2 sub-millisecond closed ranking selects newer `.0001Z` over older `.000Z`,
+      // and ranks recorded closure timestamps strictly ahead of undated closures even with newer creation dates (R4-11 / R5-17).
       const subMsV02Snap = buildSyntheticSnapshot(2);
       subMsV02Snap.items[0]!.status = 'closed';
       subMsV02Snap.items[0]!.closed = '2026-12-10T00:00:00.000Z';
@@ -1675,6 +1953,31 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       const subMsV02 = exportProfile02(subMsV02Snap, { maxItems: 1 });
       const subMsProj = v02Project.project02(v02Input.resolve(v02Input.native(subMsV02.ntriples), subMsV02.authority).rows);
       expect(subMsProj.items.map((i) => i.id)).toEqual([subMsV02Snap.items[1]!.id]);
+
+      const undatedRankSnap = buildSyntheticSnapshot(3);
+      undatedRankSnap.items[0]!.status = 'closed';
+      undatedRankSnap.items[0]!.created = '2026-12-01T00:00:00.000Z';
+      undatedRankSnap.items[0]!.closed = '2026-12-12T00:00:00.000Z';
+      undatedRankSnap.items[1]!.status = 'closed';
+      undatedRankSnap.items[1]!.created = '2026-12-15T00:00:00.000Z';
+      delete undatedRankSnap.items[1]!.closed;
+      undatedRankSnap.items[2]!.status = 'closed';
+      undatedRankSnap.items[2]!.created = null;
+      delete undatedRankSnap.items[2]!.closed;
+      const datedFirst = exportProfile02(undatedRankSnap, { maxItems: 1 });
+      const datedFirstProj = v02Project.project02(v02Input.resolve(v02Input.native(datedFirst.ntriples), datedFirst.authority).rows);
+      expect(datedFirstProj.items.map((i) => i.id)).toEqual([undatedRankSnap.items[0]!.id]);
+      const undatedTwo = exportProfile02(
+        {
+          ...undatedRankSnap,
+          items: undatedRankSnap.items.slice(1),
+          details: { [undatedRankSnap.items[1]!.id]: undatedRankSnap.details[undatedRankSnap.items[1]!.id]!, [undatedRankSnap.items[2]!.id]: undatedRankSnap.details[undatedRankSnap.items[2]!.id]! },
+          coverage: { ...undatedRankSnap.coverage, totalItems: 2 },
+        },
+        { maxItems: 1 },
+      );
+      const undatedTwoProj = v02Project.project02(v02Input.resolve(v02Input.native(undatedTwo.ntriples), undatedTwo.authority).rows);
+      expect(undatedTwoProj.items.map((i) => i.id)).toEqual([undatedRankSnap.items[1]!.id]);
 
       // Complete Beads snapshot (complete population + dependenciesCollected=true) exports Complete, is invariant to requires order, and keeps emoji straddling char 320 (R1-05 / Neon F-08).
       const beadsComplete = buildSyntheticSnapshot(4);

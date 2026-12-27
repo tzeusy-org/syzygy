@@ -1,4 +1,4 @@
-import { compareText, prioritySortKey, type DependencyCoverageState, type WorkItem } from './types.js';
+import { compareText, isOpenWork, prioritySortKey, type DependencyCoverageState, type WorkItem } from './types.js';
 
 export function isClosed(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
   return Boolean(item.closed) || item.status === 'closed';
@@ -10,17 +10,19 @@ export interface DependencyIndex {
   byId: Map<string, WorkItem>;
   live: WorkItem[];
   closed: WorkItem[];
-  /** Live direct dependents of each confirmed non-closed, non-unknown live item ID. */
+  /** Live direct dependents of each confirmed non-closed, non-unknown live item ID (includes deferred dependents for inspection). */
   childrenById: Map<string, WorkItem[]>;
-  /** Confirmed live (non-closed, non-unknown) direct prerequisites of each live item ID. */
+  /** Confirmed live (non-closed, non-unknown) direct prerequisites of each live item ID (includes deferred prerequisites). */
   pendingById: Map<string, WorkItem[]>;
   /** Local direct prerequisites whose tracker status is unknown (uncertain risk, distinct from confirmed blocking; R3-10). */
   unknownPendingById: Map<string, WorkItem[]>;
-  /** Live items citing a local unknown-status item as a prerequisite (kept visible without claiming confirmed clearance; R3-10). */
+  /** Live items citing a local unknown-status item as a prerequisite, or unknown-status items citing a known item (R3-10 / R4-06). */
   unknownChildrenById: Map<string, WorkItem[]>;
-  /** Count of direct dependents whose only live prerequisite is this item ID (and with no unresolved/unknown prerequisites). */
+  /** Live item IDs with >= 1 direct or transitive unknown-status downstream record (or citing record of an unknown-status item; R5-09 / Claude Low #1). */
+  unknownDownstreamIds: Set<string>;
+  /** Count of confirmed open (non-deferred, non-unknown) direct dependents whose sole prerequisite is this item ID (R5-10). */
   clearsById: Map<string, number>;
-  /** Count of distinct transitive live dependents of each live item ID (cycle-safe). */
+  /** Count of distinct transitive confirmed open (non-deferred, non-unknown) dependents of each live item ID (cycle-safe; R5-10). */
   reachCountById: Map<string, number>;
   /** Sorted queue: decisions, blocked/waiting/unresolved items, or items with at least one live dependent. */
   queue: WorkItem[];
@@ -97,7 +99,7 @@ function popcount32(x: number): number {
  * iterative Tarjan SCC condensation + striped 32-bit bitset DP restricted to active
  * vertices participating in >= 1 edge (so large mostly isolated graphs stay O(V_active)).
  */
-function computeReachCounts(liveCount: number, adj: number[][]): Int32Array {
+function computeReachCounts(liveCount: number, adj: number[][], countedMask: Uint8Array): Int32Array {
   const reach = new Int32Array(liveCount);
   if (liveCount === 0) return reach;
 
@@ -201,6 +203,8 @@ function computeReachCounts(liveCount: number, adj: number[][]): Int32Array {
   }
 
   // Striped bitset DP across chunks of STRIPE_BITS active nodes to bound RAM while staying fast.
+  // Only vertices with `countedMask[orig] === 1` (confirmed open items) set bits so deferred nodes
+  // can transitively relay reach to open descendants without inflating reach themselves (R5-10).
   const STRIPE_BITS = 2048;
   const sccReachTotal = new Int32Array(sccCount);
   for (let stripeStart = 0; stripeStart < n; stripeStart += STRIPE_BITS) {
@@ -211,7 +215,7 @@ function computeReachCounts(liveCount: number, adj: number[][]): Int32Array {
     for (let c = 0; c < sccCount; c++) {
       const base = c * words;
       for (const v of sccNodes[c]!) {
-        if (v >= stripeStart && v < stripeStart + stripeLen) {
+        if (v >= stripeStart && v < stripeStart + stripeLen && countedMask[activeOrig[v]!] === 1) {
           const bit = v - stripeStart;
           bits[base + (bit >>> 5)]! |= 1 << (bit & 31);
         }
@@ -232,8 +236,9 @@ function computeReachCounts(liveCount: number, adj: number[][]): Int32Array {
   }
 
   for (let cv = 0; cv < n; cv++) {
-    // Subtract 1 to exclude v itself (handles both acyclic nodes and multi-node cycles accurately).
-    reach[activeOrig[cv]!] = Math.max(0, (sccReachTotal[sccOf[cv]!] ?? 1) - 1);
+    const orig = activeOrig[cv]!;
+    const selfCount = countedMask[orig] === 1 ? 1 : 0;
+    reach[orig] = Math.max(0, (sccReachTotal[sccOf[cv]!] ?? 0) - selfCount);
   }
   return reach;
 }
@@ -331,7 +336,30 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     }
   }
 
-  const reachArr = edgeCount === 0 ? new Int32Array(live.length) : computeReachCounts(live.length, adj);
+  const countedOpenMask = new Uint8Array(live.length);
+  for (let i = 0; i < live.length; i++) {
+    if (isOpenWork(live[i]!)) countedOpenMask[i] = 1;
+  }
+  const reachArr = edgeCount === 0 ? new Int32Array(live.length) : computeReachCounts(live.length, adj, countedOpenMask);
+  // Propagate unknown downstream uncertainty backwards along confirmed prerequisites in O(V+E) (R5-09 / Claude Low #1).
+  const unknownDownstreamIds = new Set<string>();
+  const unkQueue: string[] = [];
+  for (const item of live) {
+    if ((unknownChildrenById.get(item.id)?.length ?? 0) > 0) {
+      unknownDownstreamIds.add(item.id);
+      unkQueue.push(item.id);
+    }
+  }
+  for (let qHead = 0; qHead < unkQueue.length; qHead++) {
+    const curId = unkQueue[qHead]!;
+    for (const prereq of pendingById.get(curId) ?? []) {
+      if (!unknownDownstreamIds.has(prereq.id)) {
+        unknownDownstreamIds.add(prereq.id);
+        unkQueue.push(prereq.id);
+      }
+    }
+  }
+
   const clearsById = new Map<string, number>();
   const reachCountById = new Map<string, number>();
   const unlinkedBlocked: WorkItem[] = [];
@@ -343,8 +371,9 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     const pending = pendingById.get(item.id)!;
     let clears = 0;
     for (const child of kids) {
-      // Only count a child as directly cleared when this is its sole confirmed open prerequisite AND it has no unresolved/unknown prerequisites.
-      if ((pendingById.get(child.id)?.length ?? 0) === 1 && !hasUnresolvedDependency(child, idxRef)) {
+      // Only count a confirmed open (non-deferred, non-unknown) child as directly cleared when this is its sole prerequisite
+      // AND it has no unresolved/unknown prerequisites (R5-10).
+      if (isOpenWork(child) && (pendingById.get(child.id)?.length ?? 0) === 1 && !hasUnresolvedDependency(child, idxRef)) {
         clears++;
       }
     }
@@ -382,6 +411,7 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     pendingById,
     unknownPendingById,
     unknownChildrenById,
+    unknownDownstreamIds,
     clearsById,
     reachCountById,
     queue,

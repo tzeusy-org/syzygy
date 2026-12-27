@@ -46,8 +46,6 @@ function projectItem(
   } else if (opts.legacyAreaTail) {
     const { old: _omitOld, area, ...rest } = item;
     projected = { ...rest, requires: sortedRequires, refs, area };
-  } else if (item.old === undefined) {
-    projected = { ...item, requires: sortedRequires, refs };
   } else {
     const { old: _omitOld, ...rest } = item;
     projected = { ...rest, requires: sortedRequires, refs };

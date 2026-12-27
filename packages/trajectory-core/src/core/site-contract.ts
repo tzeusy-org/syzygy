@@ -14,6 +14,7 @@ import {
   isStrictIsoTimestamp,
   isTrackerUnavailable,
   SITE_CONTRACT_VERSION,
+  sliceCodeUnitsSafe,
   subtractDaysStrictIso,
   type DependencyCoverageState,
   type SiteContractEntity,
@@ -82,7 +83,7 @@ function firstSentence(text: string | null | undefined): string {
     sentence = cleaned.slice(0, m.index + 1).trim();
     break;
   }
-  return sentence.length > 180 ? `${sentence.slice(0, 179).trimEnd()}…` : sentence;
+  return sentence.length > 180 ? `${sliceCodeUnitsSafe(sentence, 179).trimEnd()}…` : sentence;
 }
 
 /**
@@ -254,10 +255,12 @@ export function toSiteContract(
     }
   }
 
-  // Per site-contract.md §Gaps: Open work excludes closed, deferred, and unknown-status items (R3-10).
+  // Operational confirmed-open items exclude closed, deferred, and unknown-status records;
+  // when unknown-status items exist, qualify the site-contract non-closed/non-deferred total explicitly (R5-15).
   const openItems = index.live.filter(isOpenWork);
   const openCount = openItems.length;
   const unknownStatusCount = index.live.filter((i) => i.status === 'unknown').length;
+  const contractualNonClosed = openCount + unknownStatusCount;
   const blockedCount = openItems.filter((i) => isBlocked(i, index)).length;
   const unresolvedOnlyCount = openItems.filter((i) => !isBlocked(i, index) && hasUnresolvedDependency(i, index)).length;
   // Provenance covers all live items contributing to inclusion OR exclusion (e.g., label-inferred deferred items; R2-08 / R2-F2).
@@ -283,17 +286,20 @@ export function toSiteContract(
       }
     : !cov.populationComplete
       ? {
-          text: `${openCount} open item${openCount === 1 ? '' : 's'} shown (${partialBlockedClause}${unknownStatusSuffix}); total population is unknown due to partial collection.`,
+          text: `${openCount} ${unknownStatusCount > 0 ? 'confirmed ' : ''}open item${openCount === 1 ? '' : 's'} shown (${partialBlockedClause}${unknownStatusSuffix}); total population is unknown due to partial collection.`,
           label: 'unknown',
           sources: ['tracker'],
           reason: cov.trackerReason ?? 'Tracker list was truncated or incomplete.',
         }
       : unknownStatusCount > 0
         ? {
-            text: `${openCount} open item${openCount === 1 ? '' : 's'} (${partialBlockedClause}${unknownStatusSuffix}) in ${snapshot.project.name}.`,
+            text:
+              openCount === 0
+                ? `Open work total unknown (0 confirmed open; ${unknownStatusCount} with unknown status) in ${snapshot.project.name}.`
+                : `${openCount} confirmed open item${openCount === 1 ? '' : 's'} (${partialBlockedClause}; ${unknownStatusCount} additional with unknown status) in ${snapshot.project.name}.`,
             label: 'unknown',
             sources: ['tracker'],
-            reason: `${unknownStatusCount} live item(s) have unknown tracker status; open/blocked totals are incomplete.`,
+            reason: `${unknownStatusCount} non-closed, non-deferred item(s) have unknown tracker status (${contractualNonClosed} non-closed/non-deferred total); confirmed open and blocked totals are incomplete.`,
           }
         : {
             text: openCount === 0
@@ -341,7 +347,9 @@ export function toSiteContract(
           ? 'Per-item history was skipped automatically above the 500-item default cutoff.'
           : cov.historySkippedReason === 'partial-error'
             ? 'One or more per-item history/comment reads failed or hit the collection budget.'
-            : 'This tracker adapter does not fetch per-item event/comment timelines.',
+            : cov.historySkippedReason === 'tracker-unsupported'
+              ? 'This tracker adapter does not fetch per-item event/comment timelines.'
+              : 'Per-item history was not collected in this capture (reason unspecified).',
     });
   }
   if (cov.unresolvedRequiresCount > 0) {

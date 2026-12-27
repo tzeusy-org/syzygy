@@ -133,8 +133,10 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const safeRepoUrl = snapshot.project.repoUrl && /^https?:\/\//i.test(snapshot.project.repoUrl) ? snapshot.project.repoUrl : undefined;
   const trackerUnavailable = isTrackerUnavailable(snapshot.coverage.trackerStatus);
   const windowSummary = computeWindowSummary(safeItems, snapshot.previous, snapshot.priorUnfinishedCount, snapshot.at);
-  // Precompute exact full-history bounded membership in core so browser Change review uses identical sub-ms precision (R4-09 / S-05).
-  const allWindowSummary = computeWindowSummary(safeItems, undefined, undefined, snapshot.at);
+  // Reuse first windowSummary when no prior comparison snapshot exists (S-03); otherwise compute exact sub-ms full-history membership once (R4-09).
+  const allWindowSummary = snapshot.previous
+    ? computeWindowSummary(safeItems, undefined, undefined, snapshot.at)
+    : windowSummary;
 
   const clearsObj: Record<string, number> = {};
   const reachObj: Record<string, number> = {};
@@ -144,21 +146,31 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   for (const [k, v] of index.reachCountById) if (v > 0) reachObj[k] = v;
   for (const [k, list] of index.unknownPendingById) if (list.length > 0) unknownPendingObj[k] = list.map((x) => x.id);
   for (const [k, list] of index.unknownChildrenById) if (list.length > 0) unknownChildrenObj[k] = list.map((x) => x.id);
+  const unknownDownstreamIds = [...index.unknownDownstreamIds].sort(compareText);
   const blockedIds = index.live.filter((t) => isBlocked(t, index)).map((t) => t.id);
   const unresolvedIds = index.live.filter((t) => hasUnresolvedDependency(t, index)).map((t) => t.id);
   const readyIds = index.live.filter((t) => isReadyToStart(t, index, depCoverage)).map((t) => t.id);
   const readinessConflictIds = index.live.filter((t) => hasReadinessConflict(t, index, depCoverage)).map((t) => t.id);
 
-  // Precompute capability bucket per item once in core using bounded pattern compilation (preserving multi-match and case-normalized names, R5-15).
+  // Precompute capability bucket per item once in core using bounded pattern compilation, canonicalizing dictionary key order
+  // and resolving case-equivalent keys deterministically independent of JS property insertion order (R5-15 / R5-14).
   let capabilityMap: Record<string, string> | null = null;
-  let normalizedCapNames: Record<string, string> = {};
+  const normalizedCapNames: Record<string, string> = {};
   if (overlay?.capability?.pattern) {
     const capRe = compileSafePattern(overlay.capability.pattern);
     if (capRe) {
       const capGlobal = new RegExp(capRe.source, 'gi');
       capabilityMap = {};
+      const capBuckets = new Map<string, Array<[string, string]>>();
       for (const [k, v] of Object.entries(overlay.capability.names ?? {})) {
-        normalizedCapNames[k.toUpperCase()] = v;
+        const up = k.toUpperCase();
+        const arr = capBuckets.get(up) ?? [];
+        arr.push([k, v]);
+        capBuckets.set(up, arr);
+      }
+      for (const up of [...capBuckets.keys()].sort(compareText)) {
+        const entries = capBuckets.get(up)!.sort((a, b) => compareText(a[0], b[0]) || compareText(a[1], b[1]));
+        normalizedCapNames[up] = entries[0]![1];
       }
       for (const item of safeItems) {
         const matches = [...new Set((item.name.slice(0, 500).match(capGlobal) ?? []).map((m) => m.toUpperCase()))];
@@ -167,6 +179,17 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
       }
     }
   }
+
+  // Canonicalize unordered overlay dictionaries so HTML bytes stay invariant to JSON object key order (VIS-7 / R5-14).
+  const canonicalGuidance = overlay?.guidance ? sortObjectKeysDeep(overlay.guidance) : {};
+  const canonicalSyntheticUsage = overlay?.syntheticUsage
+    ? {
+        label: overlay.syntheticUsage.label,
+        note: overlay.syntheticUsage.note,
+        rates: sortObjectKeysDeep(overlay.syntheticUsage.rates),
+        events: overlay.syntheticUsage.events.map((ev) => sortObjectKeysDeep(ev)),
+      }
+    : null;
 
   const sortedGitrefs = Object.fromEntries(
     Object.keys(snapshot.gitrefs)
@@ -190,9 +213,9 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     depCoverage,
     trackerUnavailable,
     bets,
-    guidance: overlay?.guidance ?? {},
+    guidance: canonicalGuidance,
     capability: overlay?.capability ? { names: normalizedCapNames, byItem: capabilityMap ?? {} } : null,
-    syntheticUsage: overlay?.syntheticUsage ?? null,
+    syntheticUsage: canonicalSyntheticUsage,
     days,
     enableFeedback,
     ...(enableFeedback && options?.feedbackToken ? { feedbackToken: options.feedbackToken } : {}),
@@ -221,6 +244,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
       readinessConflictIds,
       unknownPending: unknownPendingObj,
       unknownChildren: unknownChildrenObj,
+      unknownDownstreamIds,
     },
   };
 

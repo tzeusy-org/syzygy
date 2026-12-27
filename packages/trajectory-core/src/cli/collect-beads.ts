@@ -6,6 +6,7 @@ import {
   compareStrictIsoTimestamps,
   compareText,
   isStrictIsoTimestamp,
+  normalizeWorkStatus,
   parseStrictIsoTimestamp,
   type HistorySkippedReason,
   type SourceStatus,
@@ -180,6 +181,7 @@ function keepNewestRows(
 }
 
 interface AdmittedBatch {
+  /** Guaranteed sorted by canonical `compareText(a.id, b.id)` order (`admitRawBeadsIssues` invariant, S-06). */
   admitted: RawBeadsIssue[];
   knownIds: Set<string>;
   rejectedIdCount: number;
@@ -283,7 +285,8 @@ export function normalizeBeadsIssues(
     const screenedKind = screener.short(raw.issue_type);
     const kind = screenedKind === null ? 'unknown' : (screenedKind ?? 'unknown');
     const screenedStatus = screener.short(raw.status);
-    const status = screenedStatus === null || screenedStatus === undefined ? 'unknown' : screenedStatus;
+    // Normalize recognized statuses explicitly and route unmapped values to 'unknown' while preserving raw screened trackerState (R5-06).
+    const status = normalizeWorkStatus(screenedStatus);
     const created = parseStrictIsoTimestamp(raw.created_at) ?? null;
     const updated = parseStrictIsoTimestamp(raw.updated_at);
     // Preserve closure timestamp honestly: never fabricate closed date from updated_at/created_at/epoch (VIS-2).
@@ -337,7 +340,12 @@ export function normalizeBeadsIssues(
     for (const dep of validDeps) {
       if (depType(dep) !== 'blocks') continue;
       const target = depTarget(dep);
-      if (!target || target === raw.id) continue;
+      if (!target) continue;
+      // Record self-blocking relationships as malformed dependency evidence instead of silently dropping them (R5-05).
+      if (target === raw.id) {
+        malformedDepCount++;
+        continue;
+      }
       if (!knownIds.has(target)) {
         if (!unresolvedSet.has(target)) {
           unresolvedSet.add(target);
@@ -454,7 +462,7 @@ export function normalizeBeadsIssues(
     };
   }
 
-  items.sort((a, b) => compareText(a.id, b.id));
+  // `items` inherits canonical `compareText(a.id, b.id)` order directly from `admitRawBeadsIssues` (S-06).
   const reasons = [...(options.partialReasons ?? [])];
   if (rejectedIdCount > 0) {
     reasons.push(`${rejectedIdCount} item(s) excluded fail-closed because their ID failed SEC-5 screening.`);

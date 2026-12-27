@@ -104,14 +104,18 @@ export function exportProfile02(
       if (qa !== qb) return qa - qb;
       return prioritySortKey(a.priority) - prioritySortKey(b.priority) || compareText(a.id, b.id);
     }
-    // Compare closed timestamps with full sub-millisecond precision (dated items before undated, tie-broken by ID; R4-11).
-    const ta = a.closed ?? a.created;
-    const tb = b.closed ?? b.created;
-    if (ta && tb) {
-      const cmp = compareStrictIsoTimestamps(tb, ta);
+    // Rank closures with recorded closed timestamps strictly ahead of undated closures,
+    // then order undated closures by creation timestamp (newest first) and ID (R4-11 / R5-17).
+    if (a.closed && b.closed) {
+      const cmp = compareStrictIsoTimestamps(b.closed, a.closed);
       if (cmp !== 0) return cmp;
-    } else if (ta || tb) {
-      return ta ? -1 : 1;
+    } else if (a.closed || b.closed) {
+      return a.closed ? -1 : 1;
+    } else if (a.created && b.created) {
+      const cmp = compareStrictIsoTimestamps(b.created, a.created);
+      if (cmp !== 0) return cmp;
+    } else if (a.created || b.created) {
+      return a.created ? -1 : 1;
     }
     return compareText(a.id, b.id);
   });

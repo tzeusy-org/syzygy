@@ -168,11 +168,23 @@ export function resolveBets(
       if (c.id !== item.id) riskPool.push(c);
     }
     const title = safeItemTitle(item);
+    const clearsN = index.clearsById.get(item.id) ?? 0;
+    const reachN = index.reachCountById.get(item.id) ?? 0;
+    const directDeferredN = (index.childrenById.get(item.id) ?? []).filter((c) => c.status === 'deferred').length;
+    const directUnknownN = index.unknownChildrenById.get(item.id)?.length ?? 0;
+    const hasUnknownDownstream = index.unknownDownstreamIds.has(item.id);
+    const completeWhy = hasUnknownDownstream
+      ? clearsN === 0 && reachN === 0
+        ? `Auto-selected from Dependency lab (downstream impact unknown — cited by ${directUnknownN || 1} unknown-status record(s)${directDeferredN ? `; ${directDeferredN} deferred dependent(s)` : ''}).`
+        : `Auto-selected from Dependency lab (${clearsN} confirmed direct unlocks, ${reachN} confirmed downstream; additional unknown-status downstream records${directDeferredN ? `; ${directDeferredN} deferred dependent(s)` : ''}).`
+      : clearsN === 0 && reachN === 0 && directDeferredN > 0
+        ? `Auto-selected from Dependency lab (0 open unlocks; ${directDeferredN} deferred dependent(s) cite this item).`
+        : `Auto-selected from Dependency lab (${clearsN} direct unlocks, ${reachN} downstream${directDeferredN ? `; ${directDeferredN} deferred dependent(s)` : ''}).`;
     return {
       title,
       why:
         depState === 'complete'
-          ? `Auto-selected from Dependency lab (${index.clearsById.get(item.id) ?? 0} direct unlocks, ${index.reachCountById.get(item.id) ?? 0} downstream).`
+          ? completeWhy
           : depState === 'partial'
             ? 'Auto-selected from Dependency lab (dependency coverage is partial; retained links shown).'
             : 'Auto-selected from Dependency lab (structured blocking dependencies not collected).',
@@ -186,7 +198,7 @@ export function resolveBets(
         open: allOpen.length,
         active: activeN,
         blocked: blockedN,
-        deferred: 0,
+        deferred: directDeferredN,
         nonClosedWas: 0,
         colTotals: { next: directClear.length, risk: riskPool.length },
       },

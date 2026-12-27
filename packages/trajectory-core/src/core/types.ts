@@ -53,9 +53,39 @@ export function dependencyCoverageState(
   return tracker === 'beads' ? 'partial' : 'unsupported';
 }
 
-/** Per site-contract.md §Gaps: Confirmed open work excludes closed, deferred, and unknown-status items (R3-10). */
+/**
+ * Operational confirmed-open predicate: excludes closed, deferred, and unknown-status items.
+ * Note: site-contract.md §Gaps defines Open work as "Any state but closed and deferred";
+ * callers exporting or summarizing open counts disclose unknown-status items explicitly alongside confirmed open counts (VIS-2 / R5-15).
+ */
 export function isOpenWork(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
   return !item.closed && item.status !== 'closed' && item.status !== 'deferred' && item.status !== 'unknown';
+}
+
+/** Recognized normalized WorkItem status values; unrecognized tracker states normalize to `'unknown'` while retaining raw `trackerState` (R5-06). */
+export const NORMALIZED_WORK_STATUSES: ReadonlySet<string> = new Set([
+  'open',
+  'in_progress',
+  'blocked',
+  'review',
+  'proposed',
+  'deferred',
+  'closed',
+  'unknown',
+]);
+
+export function normalizeWorkStatus(raw: string | null | undefined): string {
+  if (typeof raw !== 'string') return 'unknown';
+  const lower = raw.trim().toLowerCase();
+  return NORMALIZED_WORK_STATUSES.has(lower) ? lower : 'unknown';
+}
+
+/** Truncate to at most `maxUnits` UTF-16 code units without splitting a trailing high surrogate (Neon F-08 / R5-16). */
+export function sliceCodeUnitsSafe(text: string, maxUnits: number): string {
+  if (text.length <= maxUnits) return text;
+  if (maxUnits <= 0) return '';
+  const code = text.charCodeAt(maxUnits - 1);
+  return code >= 0xd800 && code <= 0xdbff ? text.slice(0, maxUnits - 1) : text.slice(0, maxUnits);
 }
 
 const STRICT_ISO_TS_RE =
@@ -65,6 +95,16 @@ interface ParsedStrictIso {
   iso: string;
   utcMs: number;
   subMsNanos: number;
+}
+
+/** Shared canonical UTC ISO-8601 formatter preserving non-zero sub-millisecond digits (R3-04 / S-05). */
+function formatCanonicalUtcIso(utcMs: number, subMsNanos: number): string | undefined {
+  const utc = new Date(utcMs);
+  if (!Number.isFinite(utc.getTime())) return undefined;
+  const baseIso = utc.toISOString();
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(baseIso)) return undefined;
+  const subMsSuffix = subMsNanos > 0 ? String(subMsNanos).padStart(6, '0').replace(/0+$/, '') : '';
+  return subMsSuffix ? `${baseIso.slice(0, -1)}${subMsSuffix}Z` : baseIso;
 }
 
 function parseStrictIsoInternal(raw: unknown): ParsedStrictIso | undefined {
@@ -107,13 +147,8 @@ function parseStrictIsoInternal(raw: unknown): ParsedStrictIso | undefined {
     offsetMs = sign * (tzH * 60 + tzM) * 60_000;
   }
   const utcMs = wall.getTime() - offsetMs;
-  const utc = new Date(utcMs);
-  if (!Number.isFinite(utc.getTime())) return undefined;
-  const baseIso = utc.toISOString();
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(baseIso)) return undefined;
-  // Preserve non-zero sub-millisecond fractional digits in canonical UTC so admission and window comparisons share exact precision (R3-04).
-  const subMsSuffix = subMsNanos > 0 ? String(subMsNanos).padStart(6, '0').replace(/0+$/, '') : '';
-  const iso = subMsSuffix ? `${baseIso.slice(0, -1)}${subMsSuffix}Z` : baseIso;
+  const iso = formatCanonicalUtcIso(utcMs, subMsNanos);
+  if (!iso) return undefined;
   return { iso, utcMs, subMsNanos };
 }
 
@@ -158,17 +193,12 @@ export function sortObjectKeysDeep<T>(value: T): T {
 }
 
 /**
- * Subtract `days` UTC days from a strict ISO-8601 timestamp while preserving exact sub-millisecond fractional digits (R4-10).
+ * Subtract `days` UTC days from a strict ISO-8601 timestamp while preserving exact sub-millisecond fractional digits (R4-10 / S-05).
  */
 export function subtractDaysStrictIso(raw: string, days: number): string | undefined {
   const parsed = parseStrictIsoInternal(raw);
   if (!parsed || !Number.isFinite(days)) return undefined;
-  const shifted = new Date(parsed.utcMs - days * 86_400_000);
-  if (!Number.isFinite(shifted.getTime())) return undefined;
-  const baseIso = shifted.toISOString();
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(baseIso)) return undefined;
-  const subMsSuffix = parsed.subMsNanos > 0 ? String(parsed.subMsNanos).padStart(6, '0').replace(/0+$/, '') : '';
-  return subMsSuffix ? `${baseIso.slice(0, -1)}${subMsSuffix}Z` : baseIso;
+  return formatCanonicalUtcIso(parsed.utcMs - days * 86_400_000, parsed.subMsNanos);
 }
 
 /**
