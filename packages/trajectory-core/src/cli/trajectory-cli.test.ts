@@ -10,7 +10,7 @@ import { benchmarkRepo, benchmarkSynthetic, buildSyntheticSnapshot, formatBenchm
 import { collectHistoryOrderedBatches, normalizeBeadsIssues } from './collect-beads.js';
 import { collectGit, inspectGitHead, matchSubjectItemIds } from './collect-git.js';
 import { collectGitHub, normalizeGitHubItems, parseGitHubSlug } from './collect-github.js';
-import { computeCanonicalSnapshotDigest, matchesSnapshotDigest } from './digest.js';
+import { computeCanonicalSnapshotDigest, computeTrackerContentDigest, matchesSnapshotDigest } from './digest.js';
 import { exportProfile02 } from './export-v02.js';
 import { buildSnapshot, loadCompatiblePriorSnapshot, runCli } from './main.js';
 import {
@@ -26,12 +26,15 @@ import { createScreener, sanitizeDiagnostic, screenImportedSnapshot, screenOverl
 import {
   acquireDirLock,
   captureDirIdentity,
+  inspectPublicationState,
   isAllowedBindHost,
   PublicationRecoveryError,
   publishBatchAcrossDirs,
   publishFilesAtomically,
   readPublicationMarker,
   readRegularFileBounded,
+  serializePublicationMarker,
+  sha256Utf8,
   startLocalServer,
   TRAJECTORY_LOCK_FILENAME,
   TRAJECTORY_PUBLICATION_MARKER,
@@ -328,30 +331,44 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(sanitizeDiagnostic(rbDetails[0])).toContain(preservedBaks[0]!);
       expect(sanitizeDiagnostic(rbDetails[1])).toContain('brand-new.txt');
 
-      // Cross-directory coordinated publication rolls back first directory if second directory rename fails (R2-04).
+      // Cross-directory coordinated publication rolls back first directory AND snapshot/baseline/html when final completion marker rename fails (R2-04 / R4-02).
       const crossDirA = join(outside, 'cross-a');
       const crossDirB = join(outside, 'cross-b');
       mkdirSync(crossDirA, { recursive: true });
       mkdirSync(crossDirB, { recursive: true });
       writeFileSync(join(crossDirA, 'snapshot.json'), 'orig-a');
+      writeFileSync(join(crossDirA, 'index.html'), 'orig-html');
+      writeFileSync(join(crossDirA, TRAJECTORY_PUBLICATION_MARKER), 'orig-marker');
       writeFileSync(join(crossDirB, 'site.json'), 'orig-b');
       expect(() =>
         publishBatchAcrossDirs(
           [
-            { dirPath: crossDirA, expectedIdentity: captureDirIdentity(crossDirA), files: [{ name: 'snapshot.json', content: 'new-a' }] },
             { dirPath: crossDirB, expectedIdentity: captureDirIdentity(crossDirB), files: [{ name: 'site.json', content: 'new-b' }] },
+            {
+              dirPath: crossDirA,
+              expectedIdentity: captureDirIdentity(crossDirA),
+              files: [
+                { name: 'index.html', content: 'new-html' },
+                { name: 'snapshot.json', content: 'new-a' },
+                { name: TRAJECTORY_PUBLICATION_MARKER, content: 'new-complete-marker' },
+              ],
+            },
           ],
           {
             onBeforeRename: (name) => {
-              if (name === 'site.json') {
-                unlinkSync(join(crossDirB, 'site.json'));
-                mkdirSync(join(crossDirB, 'site.json'));
+              if (name === TRAJECTORY_PUBLICATION_MARKER) {
+                unlinkSync(join(crossDirA, TRAJECTORY_PUBLICATION_MARKER));
+                mkdirSync(join(crossDirA, TRAJECTORY_PUBLICATION_MARKER));
               }
             },
           },
         ),
       ).toThrow();
       expect(readFileSync(join(crossDirA, 'snapshot.json'), 'utf8')).toBe('orig-a');
+      expect(readFileSync(join(crossDirA, 'index.html'), 'utf8')).toBe('orig-html');
+      expect(readFileSync(join(crossDirB, 'site.json'), 'utf8')).toBe('orig-b');
+      expect(readdirSync(crossDirA).filter((n) => /\.tmp\.|\.bak\./.test(n))).toEqual([]);
+      expect(readdirSync(crossDirB).filter((n) => /\.tmp\.|\.bak\./.test(n))).toEqual([]);
 
       // Single-descriptor bounded file reader reads proportionally (never allocates 128 MiB upfront) and rejects symlinks, dirs, FIFOs, and oversize files (R5-14 / R2-F1).
       const boundDir = join(outside, 'bounded');
@@ -403,6 +420,14 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(screener.prose('secret'.repeat(9900))).toBe('secret'.repeat(9900));
     expect(screener.prose(`${'a'.repeat(29000)}secret${'a'.repeat(29000)}`)).toBe(`${'a'.repeat(29000)}secret${'a'.repeat(29000)}`);
     expect(performance.now() - tSec0).toBeLessThan(250);
+    // Normalization idempotence: 56,000-char tab-indented prose expanding past 60,000 chars is withheld on first pass so readmission never flips digest/marker (R4-12).
+    const tabExpanded = `a${'\t'.repeat(20_000)}${'a'.repeat(35_999)}`;
+    expect(tabExpanded.length).toBe(56_000);
+    expect(screener.prose(tabExpanded)).toBeNull();
+    const tabWithinLimit = `a${'\t'.repeat(1_000)}${'a'.repeat(56_999)}\r\n`;
+    const firstAdmitted = screener.prose(tabWithinLimit);
+    expect(typeof firstAdmitted).toBe('string');
+    expect(screener.prose(firstAdmitted)).toBe(firstAdmitted);
     // Surrogate-safe truncation prevents false-positive SEC-5 redaction of emoji straddling max length (Neon F-08).
     const emojiAt300 = `${'a'.repeat(299)}🚀 trailing message`;
     expect(sliceCodeUnitsSafe(emojiAt300, 300)).toBe('a'.repeat(299));
@@ -1231,67 +1256,123 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(pubStatusOut).toContain('did not complete');
       expect(pubStatusOut).toContain('1 with unresolved prerequisites');
       expect(await runCli([repo, '--tracker', 'git-only', '--out', pubMarkerDir, '--no-history', '--site-json', join(pubMarkerDir, TRAJECTORY_PUBLICATION_MARKER)])).toBe(1);
-      // Simulate interruption after each destination replacement (R3-15):
-      // (a) Interrupted BEFORE snapshot.json (e.g. after index.html / external site.json): committed snapshot.json still matches committedDigest -> recovered!
+      // Simulate interruption after each destination replacement INCLUDING identical-content generations with different at/previous/item.old (R3-15 / R4-01):
+      const pubSnapV0 = await buildSnapshot({
+        repoPath: repo,
+        asOfIso: '2026-12-01T00:00:00.000Z',
+        fixture: { issues: [{ id: 'proj-1', title: 'V0 blocked', status: 'blocked', created_at: '2026-12-01T00:00:00Z' }] },
+      });
       const pubSnapV1 = await buildSnapshot({
         repoPath: repo,
-        asOfIso: '2026-12-09T00:00:00.000Z',
+        asOfIso: '2026-12-15T00:00:00.000Z',
+        fixture: { issues: [{ id: 'proj-1', title: 'V1 open', status: 'open', created_at: '2026-12-01T00:00:00Z' }] },
+        sinceSnapshot: pubSnapV0,
+      });
+      // Identical tracker+git content as V1, but different `at` and no `previous` / `item.old`: content digest equals V1, serialized bytes differ!
+      const pubSnapV1UnchangedInterrupted = await buildSnapshot({
+        repoPath: repo,
+        asOfIso: '2026-12-16T00:00:00.000Z',
         fixture: { issues: [{ id: 'proj-1', title: 'V1 open', status: 'open', created_at: '2026-12-01T00:00:00Z' }] },
       });
-      const pubSnapV2 = await buildSnapshot({
-        repoPath: repo,
-        asOfIso: '2026-12-10T00:00:00.000Z',
-        fixture: { issues: [{ id: 'proj-1', title: 'V2 active', status: 'in_progress', created_at: '2026-12-01T00:00:00Z' }] },
-        sinceSnapshot: pubSnapV1,
-      });
+      expect(pubSnapV1UnchangedInterrupted.digest).toBe(pubSnapV1.digest);
+      const rawV1 = JSON.stringify(pubSnapV1);
+      const rawV1Interrupted = JSON.stringify(pubSnapV1UnchangedInterrupted);
+      expect(sha256Utf8(rawV1Interrupted)).not.toBe(sha256Utf8(rawV1));
+
       const simDir = join(root, 'pub-interrupt-sim');
       mkdirSync(simDir, { recursive: true });
       const simId = captureDirIdentity(simDir);
-      writeFileSync(join(simDir, 'snapshot.json'), JSON.stringify(pubSnapV1));
-      writeFileSync(join(simDir, 'baseline-snapshot.json'), JSON.stringify(pubSnapV1));
+      writeFileSync(join(simDir, 'snapshot.json'), rawV1);
+      writeFileSync(join(simDir, 'baseline-snapshot.json'), rawV1);
       writePublicationMarker(simDir, simId, {
         status: 'publishing',
         committedDigest: pubSnapV1.digest ?? null,
         baselineDigest: pubSnapV1.digest ?? null,
-        pendingDigest: pubSnapV2.digest,
-        at: pubSnapV2.at,
+        committedSnapshotSha: sha256Utf8(rawV1),
+        committedBaselineSha: sha256Utf8(rawV1),
+        pendingDigest: pubSnapV1UnchangedInterrupted.digest,
+        at: pubSnapV1UnchangedInterrupted.at,
       });
-      // After index.html or baseline-snapshot.json replacement only: snapshot.json still holds V1 === committedDigest -> baseline preserved!
-      expect(loadCompatiblePriorSnapshot(simDir, 'auto')?.digest).toBe(pubSnapV1.digest);
-      writeFileSync(join(simDir, 'baseline-snapshot.json'), JSON.stringify(pubSnapV2));
-      expect(loadCompatiblePriorSnapshot(simDir, 'auto')?.digest).toBe(pubSnapV1.digest);
-      // After BOTH baseline-snapshot.json AND snapshot.json replaced before marker completion: uncommitted V2 is refused (never silently becomes next baseline)!
-      writeFileSync(join(simDir, 'snapshot.json'), JSON.stringify(pubSnapV2));
+      // Before snapshot.json replacement: committed V1 bytes match committedSnapshotSha -> baseline with Dec 1 comparison preserved!
+      expect(loadCompatiblePriorSnapshot(simDir, 'auto')?.previous).toBe(pubSnapV0.at);
+      // After baseline-snapshot.json replaced with interrupted identical-content Dec 16, before snapshot.json: snapshot.json still preserves V1!
+      writeFileSync(join(simDir, 'baseline-snapshot.json'), rawV1Interrupted);
+      expect(loadCompatiblePriorSnapshot(simDir, 'auto')?.previous).toBe(pubSnapV0.at);
+      // After BOTH baseline-snapshot.json AND snapshot.json replaced with interrupted identical-content Dec 16: refused despite matching content digest (R4-01)!
+      writeFileSync(join(simDir, 'snapshot.json'), rawV1Interrupted);
       expect(loadCompatiblePriorSnapshot(simDir, 'auto')).toBeUndefined();
-      // Restarting with unchanged V2 or changed V3 against refused baseline produces clean fresh baseline (no comparison against uncommitted V2):
-      const restartPrior = loadCompatiblePriorSnapshot(simDir, 'auto');
-      const restartChanged = await buildSnapshot({
-        repoPath: repo,
-        asOfIso: '2026-12-11T00:00:00.000Z',
-        fixture: { issues: [{ id: 'proj-1', title: 'V3 closed', status: 'closed', created_at: '2026-12-01T00:00:00Z', closed_at: '2026-12-11T00:00:00Z' }] },
-        sinceSnapshot: restartPrior,
-        autoSince: true,
-      });
-      expect(restartChanged.previous).toBeUndefined();
-      // Completed git-only run after committed fixture baseline preserves baseline-snapshot.json via baselineDigest:
-      writeFileSync(join(simDir, 'baseline-snapshot.json'), JSON.stringify(pubSnapV1));
-      const gitOnlyAfterBase = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-11T00:00:00.000Z', tracker: 'git-only' });
-      writeFileSync(join(simDir, 'snapshot.json'), JSON.stringify(gitOnlyAfterBase));
-      writePublicationMarker(simDir, simId, {
-        status: 'complete',
-        committedDigest: gitOnlyAfterBase.digest ?? null,
-        baselineDigest: pubSnapV1.digest ?? null,
-        at: gitOnlyAfterBase.at,
-      });
-      expect(loadCompatiblePriorSnapshot(simDir, 'auto')?.digest).toBe(pubSnapV1.digest);
+      // Completed git-only run after committed fixture baseline preserves baseline-snapshot.json via committedBaselineSha:
+      writeFileSync(join(simDir, 'baseline-snapshot.json'), rawV1);
+      const gitOnlyAfterBase = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-17T00:00:00.000Z', tracker: 'git-only' });
+      const rawGitOnly = JSON.stringify(gitOnlyAfterBase);
+      writeFileSync(join(simDir, 'snapshot.json'), rawGitOnly);
+      writeFileSync(
+        join(simDir, TRAJECTORY_PUBLICATION_MARKER),
+        serializePublicationMarker({
+          status: 'complete',
+          committedDigest: gitOnlyAfterBase.digest ?? null,
+          baselineDigest: pubSnapV1.digest ?? null,
+          committedSnapshotSha: sha256Utf8(rawGitOnly),
+          committedBaselineSha: sha256Utf8(rawV1),
+          at: gitOnlyAfterBase.at,
+        }),
+      );
+      expect(loadCompatiblePriorSnapshot(simDir, 'auto')?.previous).toBe(pubSnapV0.at);
 
-      // Successful publish reconciles marker back to complete matching new snapshot digest:
+      // `trajectory list` surfaces unknown-status counts AND publication-completion tags consistently with `status` (R4-03 / Neon R4-F2 / Claude Low #2):
+      const listStateRoot = join(root, 'xdg-list-state');
+      const listSiteDir = join(listStateRoot, 'syzygy', 'trajectory', 'unk-list-site');
+      mkdirSync(listSiteDir, { recursive: true });
+      const unkListSnap = await buildSnapshot({
+        repoPath: repo,
+        asOfIso: '2026-12-10T00:00:00.000Z',
+        fixture: { issues: [{ id: 'u-1', title: 'Unknown status item', status: '' }] },
+      });
+      writeFileSync(join(listSiteDir, 'snapshot.json'), JSON.stringify(unkListSnap));
+      writePublicationMarker(listSiteDir, captureDirIdentity(listSiteDir), {
+        status: 'publishing',
+        committedDigest: null,
+        committedSnapshotSha: null,
+        at: unkListSnap.at,
+      });
+      const prevXdg = process.env['XDG_STATE_HOME'];
+      let listOut = '';
+      process.env['XDG_STATE_HOME'] = listStateRoot;
+      process.stdout.write = ((chunk: string | Uint8Array) => {
+        listOut += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        return true;
+      }) as typeof process.stdout.write;
+      try {
+        expect(await runCli(['list'])).toBe(0);
+      } finally {
+        process.stdout.write = origStdout;
+        if (prevXdg === undefined) delete process.env['XDG_STATE_HOME'];
+        else process.env['XDG_STATE_HOME'] = prevXdg;
+      }
+      expect(listOut).toContain('1 unknown status');
+      expect(listOut).toContain('[incomplete publication]');
+      // Shared inspectPublicationState covers corrupt and mismatched markers consistently across status/list/prior admission (R4-03 / S-04):
+      writeFileSync(join(listSiteDir, TRAJECTORY_PUBLICATION_MARKER), '{not-valid-json');
+      expect(inspectPublicationState(listSiteDir).describeStatus().listTag).toBe('[corrupt publication marker]');
+      writePublicationMarker(listSiteDir, captureDirIdentity(listSiteDir), {
+        status: 'complete',
+        committedDigest: unkListSnap.digest ?? null,
+        committedSnapshotSha: '0'.repeat(64),
+        at: unkListSnap.at,
+      });
+      expect(
+        inspectPublicationState(listSiteDir).describeStatus(readFileSync(join(listSiteDir, 'snapshot.json'), 'utf8'), unkListSnap.digest).listTag,
+      ).toBe('[uncommitted snapshot mismatch]');
+
+      // Successful publish reconciles marker back to complete matching exact serialized snapshot.json bytes (R4-01 / R4-02):
       expect(await runCli([repo, '--tracker', 'git-only', '--out', pubMarkerDir, '--no-history'])).toBe(0);
       const completedMarker = readPublicationMarker(pubMarkerDir);
-      expect(completedMarker).toMatchObject({ status: 'complete' });
-      expect(completedMarker && completedMarker !== 'corrupt' ? completedMarker.committedDigest : null).toBe(
-        JSON.parse(readFileSync(join(pubMarkerDir, 'snapshot.json'), 'utf8')).digest,
-      );
+      const publishedRawSnap = readFileSync(join(pubMarkerDir, 'snapshot.json'), 'utf8');
+      expect(completedMarker).toMatchObject({
+        status: 'complete',
+        committedDigest: JSON.parse(publishedRawSnap).digest,
+        committedSnapshotSha: sha256Utf8(publishedRawSnap),
+      });
 
       // Same-dir --site-json failure rolls back / preflights without mutating existing snapshot.json or baseline-snapshot.json (Codex R1-01 / Neon F-06).
       const prevSnapBytes = readFileSync(join(outDir, 'snapshot.json'), 'utf8');
@@ -1351,6 +1432,18 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
         }),
       );
       expect(await runCli(['validate', goldenTamperedPath])).toBe(1);
+      // Key-order independence of current canonical & tracker-content digests (R4-13):
+      const keyPermGolden = {
+        ...goldenBase,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        items: goldenBase.items.map((it) => Object.fromEntries(Object.entries(it).reverse()) as any),
+        details: Object.fromEntries(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          Object.entries(goldenBase.details).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).reverse()) as any]),
+        ),
+      };
+      expect(computeCanonicalSnapshotDigest(keyPermGolden)).toBe(computeCanonicalSnapshotDigest(goldenBase));
+      expect(computeTrackerContentDigest(keyPermGolden)).toBe(computeTrackerContentDigest(goldenBase));
 
       // `trajectory validate` rejects a snapshot whose content was modified beside an unchanged digest (Claude Med #1),
       // and reports specific non-regular file errors instead of opaque IO_ERROR on FIFOs (Neon R2-F1).
@@ -1572,6 +1665,16 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(projected.profile).toBe('0.2');
       expect(projected.coverage).toBe('Partial');
       expect(projected.items).toHaveLength(4);
+
+      // Profile 0.2 sub-millisecond closed ranking selects newer `.0001Z` over older `.000Z` under maxItems: 1 (R4-11).
+      const subMsV02Snap = buildSyntheticSnapshot(2);
+      subMsV02Snap.items[0]!.status = 'closed';
+      subMsV02Snap.items[0]!.closed = '2026-12-10T00:00:00.000Z';
+      subMsV02Snap.items[1]!.status = 'closed';
+      subMsV02Snap.items[1]!.closed = '2026-12-10T00:00:00.0001Z';
+      const subMsV02 = exportProfile02(subMsV02Snap, { maxItems: 1 });
+      const subMsProj = v02Project.project02(v02Input.resolve(v02Input.native(subMsV02.ntriples), subMsV02.authority).rows);
+      expect(subMsProj.items.map((i) => i.id)).toEqual([subMsV02Snap.items[1]!.id]);
 
       // Complete Beads snapshot (complete population + dependenciesCollected=true) exports Complete, is invariant to requires order, and keeps emoji straddling char 320 (R1-05 / Neon F-08).
       const beadsComplete = buildSyntheticSnapshot(4);
@@ -2020,9 +2123,11 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(gitBenchRow.withheldCommitSubjects).toBeNull();
       const gitBenchMd = formatBenchmarkMarkdown([gitBenchRow], '2026-12-27T00:00:00.000Z');
       expect(gitBenchMd).toContain('| Unknown | Unknown | Unknown | Unknown | 1 (Unknown) |');
-      // Unsupported dependency coverage (GitHub) renders marked blocked instead of unqualified blocking count (R3-11).
-      const ghBenchMd = formatBenchmarkMarkdown([{ ...rows[0]!, dependencyCoverage: 'unsupported', blockedItems: 2 }], '2026-12-27T00:00:00.000Z');
-      expect(ghBenchMd).toContain('| 2 marked |');
+      // Unsupported dependency coverage (GitHub) renders marked blocked and Unknown cycles; partial deps renders partial cycles (R3-11 / R4-15).
+      const ghBenchMd = formatBenchmarkMarkdown([{ ...rows[0]!, dependencyCoverage: 'unsupported', blockedItems: 2, cycles: null }], '2026-12-27T00:00:00.000Z');
+      expect(ghBenchMd).toContain('| 2 marked | Unknown |');
+      const partialBenchMd = formatBenchmarkMarkdown([{ ...rows[0]!, dependencyCoverage: 'partial', blockedItems: 2, unlinkedBlocked: 1, cycles: 1 }], '2026-12-27T00:00:00.000Z');
+      expect(partialBenchMd).toContain('| 2 (1; partial) | 1 (partial) |');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

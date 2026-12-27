@@ -161,34 +161,21 @@ try {
     await page.waitForSelector('#app nav.tabs');
     const loadMs = Date.now() - t0;
 
-    // Verify Bets posture -> Dependency lab destination count AND item-ID membership parity, plus absence of phantom Exclude deferred control (R5-16 / R1-25 / Neon F-04 / S-03).
+    // Verify Bets posture -> Dependency lab destination count AND item-ID membership parity using authoritative core predicates (R5-16 / R1-25 / R4-F3 / R4-07).
     let postureParityOk = trackerUnavailable ? null : true;
     if (!trackerUnavailable) {
-      const isClosedItem = (i) => Boolean(i.closed) || i.status === 'closed';
-      const isOpenItem = (i) => !isClosedItem(i) && i.status !== 'deferred';
-      const liveItems = (snap.items || []).filter((i) => !isClosedItem(i));
-      const liveIds = new Set(liveItems.map((i) => i.id));
-      const referencedLiveIds = new Set();
-      for (const i of liveItems) {
-        if (!Array.isArray(i.requires)) continue;
-        for (const r of i.requires) {
-          if (r !== i.id && liveIds.has(r)) referencedLiveIds.add(r);
-        }
-      }
-      const pendingCount = (i) => (Array.isArray(i.requires) ? i.requires.filter((r) => r !== i.id && liveIds.has(r)).length : 0);
-      const isBlockedItem = (i) => !isClosedItem(i) && (i.status === 'blocked' || pendingCount(i) > 0);
-      const queueItems = liveItems.filter(
-        (i) => i.kind === 'decision' || isBlockedItem(i) || (i.unresolvedRequires || 0) > 0 || referencedLiveIds.has(i.id),
-      );
-      const queueHasDeferred = queueItems.some((i) => !isOpenItem(i));
+      const { isOpenWork } = await import(join(pkgRoot, 'dist', 'core', 'types.js'));
+      const { buildDependencyIndex, isBlocked } = await import(join(pkgRoot, 'dist', 'core', 'graph.js'));
+      const coreIndex = buildDependencyIndex(snap.items || []);
+      const queueHasNonOpen = coreIndex.queue.some((i) => !isOpenWork(i));
 
       for (const target of ['decisions', 'blocked']) {
         await page.evaluate(() => { location.hash = 'bets'; });
         await page.waitForSelector(`[data-goto-queue="${target}"]`);
         const btn = page.locator(`[data-goto-queue="${target}"]`);
         const expectedCount = Number.parseInt((await btn.locator('b').textContent()) || '-1', 10);
-        const expectedIds = liveItems
-          .filter((i) => isOpenItem(i) && (target === 'decisions' ? i.kind === 'decision' : i.kind !== 'decision' && isBlockedItem(i)))
+        const expectedIds = coreIndex.live
+          .filter((i) => isOpenWork(i) && (target === 'decisions' ? i.kind === 'decision' : i.kind !== 'decision' && isBlocked(i, coreIndex)))
           .map((i) => i.id)
           .sort();
         const expectedIdSet = new Set(expectedIds);
@@ -198,9 +185,9 @@ try {
         const actualCount = Number.parseInt(headText, 10);
         const renderedIds = await page.evaluate(() => [...document.querySelectorAll('.qr[data-select]')].map((el) => el.dataset.select));
         const hasOpenOnlyCtrl = (await page.locator('#qOpenOnly').count()) > 0;
-        if (hasOpenOnlyCtrl !== queueHasDeferred) {
+        if (hasOpenOnlyCtrl !== queueHasNonOpen) {
           postureParityOk = false;
-          errors.push(`Exclude deferred control presence (${hasOpenOnlyCtrl}) disagreed with queueHasDeferred (${queueHasDeferred})`);
+          errors.push(`Open-only queue filter control presence (${hasOpenOnlyCtrl}) disagreed with queueHasNonOpen (${queueHasNonOpen})`);
         }
         if (actualCount !== expectedCount || expectedCount !== expectedIds.length) {
           postureParityOk = false;
@@ -644,9 +631,19 @@ try {
       edgeErrors.push(`Unresolved-only item badge/readiness note wrong: badge=${unresBadge}`);
     }
     await p.click('[data-select="e-unk-status"]');
-    const unkStatusPills = await p.locator('#question .impacts').textContent();
-    if (!unkStatusPills.includes('Clears 0 directly')) {
-      edgeErrors.push(`Unknown-status prereq falsely claimed direct clearance: ${unkStatusPills}`);
+    const unkStatusPanel = await p.locator('#question').textContent();
+    const unkDepRowCount = await p.locator('#question [data-item="e-dep-unk"]').count();
+    if (
+      !unkStatusPanel.includes('Clears Unknown') ||
+      !unkStatusPanel.includes('Reach Unknown') ||
+      unkDepRowCount < 1 ||
+      unkStatusPanel.includes('No unfinished items cite this record')
+    ) {
+      edgeErrors.push(`Unknown-status prereq displayed contradictory impact: ${unkStatusPanel}`);
+    }
+    const qCheckLabel = await p.locator('label.qcheck').textContent();
+    if (!qCheckLabel.includes('Exclude deferred & unknown')) {
+      edgeErrors.push(`Mixed deferred+unknown queue checkbox mislabeled: ${qCheckLabel}`);
     }
     await p.click('[data-select="e-unres-only"]');
     await p.click('#question [data-item="e-unres-only"]');
@@ -666,7 +663,9 @@ try {
     await p.evaluate(() => { location.hash = 'mix'; });
     await p.waitForSelector('#mix-results');
     const mixSide = await p.locator('#mix-results .side').textContent();
-    if (!mixSide.includes('deferred')) edgeErrors.push('Work mix Still open failed to separate deferred count');
+    if (!mixSide.includes('deferred') || !mixSide.includes('unknown status')) {
+      edgeErrors.push(`Work mix Still open failed to separate deferred & unknown-status counts: ${mixSide}`);
+    }
 
     // 2) Partial Beads deps + editorial bet referencing deferred blocked & reopened prior item
     const f2 = join(tmp, 'edge-partial.html');
@@ -805,6 +804,70 @@ try {
     }
     if (!unpricedRow || unpricedRow[5] !== '50%' || unpricedRow[7] !== 'Unknown (unpriced)') {
       edgeErrors.push(`Synthetic usage omitted or miscalculated unpriced-model: ${JSON.stringify(unpricedRow)}`);
+    }
+
+    // 4) Unknown-status-only snapshot NEVER claims "Only deferred work remains" / "Deferred items", AND sub-ms closure/timeline precision (R4-04 / R4-09 / R4-F1).
+    const f5 = join(tmp, 'edge-unknown-and-subms.html');
+    const unkAndSubMsSnap = {
+      schema: 'trajectory-snapshot/v1',
+      project: { id: '3'.repeat(64), name: 'unk-subms', tracker: 'beads' },
+      sha: 'a'.repeat(40),
+      at: '2026-12-20T00:00:00.0009Z',
+      areas: ['Core'],
+      areaSource: 'auto-derived',
+      items: [
+        { id: 'u-1', uri: 'u:u1', name: 'Status unknown item', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [] },
+        { id: 'c-in', uri: 'u:cin', name: 'Closed within capture ms', kind: 'task', status: 'closed', priority: 2, created: '2026-12-01T00:00:00.000Z', closed: '2026-12-20T00:00:00.0005Z', ready: false, requires: [], area: 0, refs: [] },
+        { id: 'c-after', uri: 'u:caft', name: 'Closed past capture sub-ms', kind: 'task', status: 'closed', priority: 2, created: '2026-12-01T00:00:00.000Z', closed: '2026-12-20T00:00:00.000999Z', ready: false, requires: [], area: 0, refs: [] },
+      ],
+      details: {
+        'u-1': {
+          labels: [],
+          comments: [
+            { actor: 'alice', time: '2026-12-20T00:00:00.0001Z', text: 'older sub-ms comment' },
+            { actor: 'bob', time: '2026-12-20T00:00:00.0008Z', text: 'newer sub-ms comment' },
+          ],
+          events: [],
+        },
+        'c-in': { labels: [], comments: [], events: [] },
+        'c-after': { labels: [], comments: [], events: [] },
+      },
+      gitrefs: {},
+      coverage: {
+        trackerStatus: 'read',
+        populationComplete: true,
+        dependenciesCollected: true,
+        gitStatus: 'read',
+        totalCommitsScanned: 1,
+        commitsMatchingItems: 0,
+        itemsWithCommits: 0,
+        totalItems: 3,
+        withheldFields: 0,
+        withheldTitles: 0,
+        unresolvedRequiresCount: 0,
+        historyCollected: true,
+      },
+    };
+    writeFileSync(f5, renderTrajectoryHtml(unkAndSubMsSnap, { enableFeedback: false }));
+    await p.goto(`file://${f5}#bets`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('.posture');
+    const unkBetsText = await p.locator('#app').textContent();
+    if (unkBetsText.includes('Only deferred work') || unkBetsText.includes('Deferred items') || !unkBetsText.includes('Unknown-status items · 1')) {
+      edgeErrors.push(`Unknown-only Next bets mislabeled unknown items as deferred: ${unkBetsText}`);
+    }
+    await p.evaluate(() => { location.hash = 'changes'; });
+    await p.waitForSelector('.metricbar');
+    const closedMetricText = await p.locator('.metricbar button', { hasText: 'Closed records' }).textContent();
+    if (!closedMetricText.includes('1Closed records') && !closedMetricText.includes('1 Closed records')) {
+      edgeErrors.push(`Sub-ms all-history Change review included post-capture .000999Z closure: ${closedMetricText}`);
+    }
+    await p.evaluate(() => { location.hash = 'work/u-1'; });
+    await p.waitForSelector('.detailTabs [data-pane="Timeline"]');
+    await p.click('.detailTabs [data-pane="Timeline"]');
+    await p.waitForSelector('ol.events li');
+    const timelineItems = await p.locator('ol.events li').evaluateAll((els) => els.map((e) => e.textContent || ''));
+    if (timelineItems.length < 2 || !timelineItems[0].includes('newer sub-ms comment')) {
+      edgeErrors.push(`Work Detail Timeline sorted .0001Z before .0008Z: ${JSON.stringify(timelineItems)}`);
     }
     await p.close();
     results.push({ name: 'synthetic-edge-ui-contracts', errors: edgeErrors });

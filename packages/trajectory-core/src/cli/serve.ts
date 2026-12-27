@@ -38,10 +38,25 @@ const HEX_64_MARKER_RE = /^[0-9a-f]{64}$/u;
 export interface PublicationMarker {
   schema: typeof PUBLICATION_MARKER_SCHEMA;
   status: 'publishing' | 'complete';
+  /** Content SHA-256 of last committed snapshot.json (retained for legacy marker compatibility). */
   committedDigest: string | null;
+  /** Content SHA-256 of last committed baseline-snapshot.json (retained for legacy marker compatibility). */
   baselineDigest?: string | null;
+  /** Exact serialized-byte SHA-256 of last committed snapshot.json (binds exact generation incl. at/previous/item.old/coverage; R4-01). */
+  committedSnapshotSha?: string | null;
+  /** Exact serialized-byte SHA-256 of last committed baseline-snapshot.json (R4-01). */
+  committedBaselineSha?: string | null;
   pendingDigest?: string;
   at?: string;
+}
+
+export function sha256Utf8(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+export function serializePublicationMarker(marker: Omit<PublicationMarker, 'schema'>): string {
+  const full: PublicationMarker = { schema: PUBLICATION_MARKER_SCHEMA, ...marker };
+  return `${JSON.stringify(full)}\n`;
 }
 
 /** Reject collisions with reserved Trajectory state/publication filenames in any target directory (R5-03 / R3-15). */
@@ -92,6 +107,14 @@ export function readPublicationMarker(dirPath: string): PublicationMarker | 'cor
   if (baseline !== undefined && baseline !== null && (typeof baseline !== 'string' || !HEX_64_MARKER_RE.test(baseline))) {
     return 'corrupt';
   }
+  const snapSha = rec['committedSnapshotSha'];
+  if (snapSha !== undefined && snapSha !== null && (typeof snapSha !== 'string' || !HEX_64_MARKER_RE.test(snapSha))) {
+    return 'corrupt';
+  }
+  const baseSha = rec['committedBaselineSha'];
+  if (baseSha !== undefined && baseSha !== null && (typeof baseSha !== 'string' || !HEX_64_MARKER_RE.test(baseSha))) {
+    return 'corrupt';
+  }
   const pending = rec['pendingDigest'];
   if (pending !== undefined && (typeof pending !== 'string' || !HEX_64_MARKER_RE.test(pending))) return 'corrupt';
   const at = rec['at'];
@@ -101,9 +124,83 @@ export function readPublicationMarker(dirPath: string): PublicationMarker | 'cor
     status: rec['status'],
     committedDigest: committed,
     ...(baseline !== undefined ? { baselineDigest: baseline } : {}),
+    ...(snapSha !== undefined ? { committedSnapshotSha: snapSha } : {}),
+    ...(baseSha !== undefined ? { committedBaselineSha: baseSha } : {}),
     ...(pending !== undefined ? { pendingDigest: pending } : {}),
     ...(at !== undefined ? { at } : {}),
   };
+}
+
+export interface PublicationStateInspection {
+  kind: 'legacy' | 'complete' | 'publishing' | 'corrupt';
+  marker: PublicationMarker | null;
+  /** Verify whether `rawBytes` of `snapshot.json` or `baseline-snapshot.json` match the exact last committed generation (R4-01 / S-04). */
+  matchesFile: (filename: 'snapshot.json' | 'baseline-snapshot.json', rawBytes: string, contentDigest?: string) => boolean;
+  /** Consistent status/list warning and badge for an output directory (R4-03 / S-04). */
+  describeStatus: (rawSnapshotBytes?: string, contentDigest?: string) => { ok: boolean; warning?: string; listTag?: string };
+}
+
+/**
+ * Shared publication-state interpreter used by automatic-prior admission, `status`, and `list` (R4-01 / R4-03 / S-04).
+ */
+export function inspectPublicationState(dirPath: string): PublicationStateInspection {
+  const rawMarker = readPublicationMarker(dirPath);
+  const kind: PublicationStateInspection['kind'] =
+    rawMarker === null ? 'legacy' : rawMarker === 'corrupt' ? 'corrupt' : rawMarker.status;
+  const marker = rawMarker && rawMarker !== 'corrupt' ? rawMarker : null;
+
+  const matchesFile = (
+    filename: 'snapshot.json' | 'baseline-snapshot.json',
+    rawBytes: string,
+    contentDigest?: string,
+  ): boolean => {
+    if (kind === 'legacy') return true;
+    if (!marker) return false;
+    if (filename === 'snapshot.json') {
+      if (marker.committedSnapshotSha !== undefined) {
+        return marker.committedSnapshotSha !== null && sha256Utf8(rawBytes) === marker.committedSnapshotSha;
+      }
+      return marker.committedDigest !== null && contentDigest === marker.committedDigest;
+    }
+    if (marker.committedBaselineSha !== undefined) {
+      return marker.committedBaselineSha !== null && sha256Utf8(rawBytes) === marker.committedBaselineSha;
+    }
+    if (marker.committedSnapshotSha !== undefined) {
+      return marker.committedSnapshotSha !== null && sha256Utf8(rawBytes) === marker.committedSnapshotSha;
+    }
+    const expectedDigest = marker.baselineDigest ?? marker.committedDigest;
+    return Boolean(expectedDigest && contentDigest === expectedDigest);
+  };
+
+  const describeStatus = (
+    rawSnapshotBytes?: string,
+    contentDigest?: string,
+  ): { ok: boolean; warning?: string; listTag?: string } => {
+    if (kind === 'corrupt') {
+      return {
+        ok: false,
+        warning: `Publication completion marker in ${dirPath} is corrupt; rerun Trajectory to reconcile.`,
+        listTag: '[corrupt publication marker]',
+      };
+    }
+    if (kind === 'publishing') {
+      return {
+        ok: false,
+        warning: `Prior publication in ${dirPath} did not complete; rerun Trajectory to reconcile.`,
+        listTag: '[incomplete publication]',
+      };
+    }
+    if (kind === 'complete' && rawSnapshotBytes !== undefined && !matchesFile('snapshot.json', rawSnapshotBytes, contentDigest)) {
+      return {
+        ok: false,
+        warning: `Snapshot bytes in ${dirPath} disagree with the last completed publication; rerun Trajectory to reconcile.`,
+        listTag: '[uncommitted snapshot mismatch]',
+      };
+    }
+    return { ok: true };
+  };
+
+  return { kind, marker, matchesFile, describeStatus };
 }
 
 /** Atomically write `.trajectory-published.json` after verifying directory identity & SEC-4 containment (R3-15). */
@@ -114,8 +211,7 @@ export function writePublicationMarker(
 ): void {
   assertDirIdentity(dirPath, expectedIdentity);
   assertOutsideAnyGitRepo(dirPath);
-  const full: PublicationMarker = { schema: PUBLICATION_MARKER_SCHEMA, ...marker };
-  writeFileAtomic(join(dirPath, TRAJECTORY_PUBLICATION_MARKER), `${JSON.stringify(full)}\n`, 0o600);
+  writeFileAtomic(join(dirPath, TRAJECTORY_PUBLICATION_MARKER), serializePublicationMarker(marker), 0o600);
 }
 
 const READ_CHUNK_BYTES = 64 * 1024;

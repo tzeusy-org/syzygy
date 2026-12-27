@@ -14,6 +14,7 @@ import {
   isStrictIsoTimestamp,
   isTrackerUnavailable,
   SITE_CONTRACT_VERSION,
+  subtractDaysStrictIso,
   type DependencyCoverageState,
   type SiteContractEntity,
   type SiteContractLink,
@@ -46,7 +47,7 @@ function mapState(item: WorkItem, index: DependencyIndex, depCoverage: Dependenc
   if (item.status === 'in_progress') return 'active';
   if (item.status === 'review') return 'review';
   if (item.status === 'proposed') return 'proposed';
-  if (isReadyToStart(item, index, depCoverage, { allowEpic: true })) return 'ready';
+  if (isReadyToStart(item, index, depCoverage)) return 'ready';
   // Neither acceptance into a plan nor complete-coverage readiness was established (VIS-2 / R3-08).
   return 'unknown';
 }
@@ -93,8 +94,6 @@ export function toSiteContract(
   options?: { closedWindowDays?: number; index?: DependencyIndex },
 ): SiteContractRecord {
   const closedWindowDays = options?.closedWindowDays ?? 30;
-  const captureMs = Date.parse(snapshot.at);
-  const cutoffMs = captureMs - closedWindowDays * 86_400_000;
   // Only reuse a caller-provided DependencyIndex when it was built for this exact snapshot.items reference (R3-14).
   const index = options?.index && options.index.itemsRef === snapshot.items
     ? options.index
@@ -105,7 +104,8 @@ export function toSiteContract(
   const gitReadable = cov.gitStatus === 'read' || cov.gitStatus === 'partial';
   const gitHasWithheldMatches = (cov.withheldCommitSubjects ?? 0) > 0;
   const validCaptureAt = isStrictIsoTimestamp(snapshot.at);
-  const cutoffIso = Number.isFinite(cutoffMs) ? new Date(cutoffMs).toISOString() : undefined;
+  // Preserve sub-millisecond remainder at the lower 30-day window boundary (R4-10).
+  const cutoffIso = validCaptureAt ? subtractDaysStrictIso(snapshot.at, closedWindowDays) : undefined;
 
   const included: WorkItem[] = [];
   let leftOutEarlierClosed = 0;

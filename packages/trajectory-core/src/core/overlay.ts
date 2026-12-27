@@ -146,16 +146,27 @@ export function resolveBets(
     });
   }
 
-  // Fallback when there are no open epics: surface top-leverage non-deferred queue items (include focus in counts, R1-14).
+  // Fallback when there are no open epics: surface top-leverage non-deferred queue items with the same unresolved-risk partition (R1-14 / R4-08).
   return index.queue.filter(isOpenWork).slice(0, 3).map((item) => {
     const directOpen = sortDerivedCandidates((index.childrenById.get(item.id) ?? []).filter(isOpenWork));
-    const direct = directOpen.slice(0, 3).map((c) => c.id);
+    // Only promote direct dependents whose sole open prerequisite is `item` and that carry no unresolved/unknown prerequisites (R4-08).
+    const directClear = directOpen.filter(
+      (c) => !hasUnresolvedDependency(c, index) && (index.pendingById.get(c.id)?.length ?? 0) <= 1,
+    );
+    const directRisk = directOpen.filter(
+      (c) => hasUnresolvedDependency(c, index) || (index.pendingById.get(c.id)?.length ?? 0) > 1,
+    );
+    const direct = directClear.slice(0, 3).map((c) => c.id);
     const candidateSet = new Map<string, WorkItem>([[item.id, item]]);
     for (const c of directOpen) candidateSet.set(c.id, c);
     const allOpen = [...candidateSet.values()];
     const activeN = allOpen.filter((t) => t.status === 'in_progress').length;
     const blockedN = allOpen.filter((t) => isBlocked(t, index)).length;
-    const itemHasRisk = isBlocked(item, index) || hasUnresolvedDependency(item, index);
+    const riskPool: WorkItem[] = [];
+    if (isBlocked(item, index) || hasUnresolvedDependency(item, index)) riskPool.push(item);
+    for (const c of directRisk) {
+      if (c.id !== item.id) riskPool.push(c);
+    }
     const title = safeItemTitle(item);
     return {
       title,
@@ -169,7 +180,7 @@ export function resolveBets(
       area: item.area,
       was: [],
       next: direct,
-      risk: itemHasRisk ? [item.id] : [],
+      risk: riskPool.slice(0, 3).map((c) => c.id),
       counts: {
         closed: 0,
         open: allOpen.length,
@@ -177,7 +188,7 @@ export function resolveBets(
         blocked: blockedN,
         deferred: 0,
         nonClosedWas: 0,
-        colTotals: { next: directOpen.length, ...(itemHasRisk ? { risk: 1 } : {}) },
+        colTotals: { next: directClear.length, risk: riskPool.length },
       },
       focus: item.id,
       test: 'Review the item and its dependent chain in Dependency lab.',

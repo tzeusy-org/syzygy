@@ -17,6 +17,7 @@ import {
   renderTrajectoryHtml,
   resolveBets,
   sortCommitRefsCanonical,
+  subtractDaysStrictIso,
   toSiteContract,
   TRAJECTORY_SCHEMA,
   validateSnapshot,
@@ -405,6 +406,24 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(hasReadinessConflict(unkPrereqItems[2]!, unkIdx, 'complete')).toBe(true);
     expect(hasReadinessConflict(unkPrereqItems[3]!, unkIdx, 'partial')).toBe(true);
 
+    // Unknown-status DEPENDENT does not inflate confirmed direct unlocks or reach, while mixed known+unknown dependents clear only the known one (R4-06).
+    const unkDepItems: WorkItem[] = [
+      { id: 'd-ready', uri: 'u:dr', name: 'Ready enabler', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'd-unk-child', uri: 'u:duc', name: 'Unknown dependent', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T01:00:00Z', ready: null, requires: ['d-ready'], area: 0, refs: [] },
+    ];
+    const unkDepIdx = buildDependencyIndex(unkDepItems);
+    expect(unkDepIdx.clearsById.get('d-ready')).toBe(0);
+    expect(unkDepIdx.reachCountById.get('d-ready')).toBe(0);
+    expect(unkDepIdx.unknownChildrenById.get('d-ready')?.map((i) => i.id)).toEqual(['d-unk-child']);
+    const mixedDepItems: WorkItem[] = [
+      ...unkDepItems,
+      { id: 'd-open-child', uri: 'u:doc', name: 'Open dependent', kind: 'task', status: 'blocked', priority: 2, created: '2026-12-01T02:00:00Z', ready: false, requires: ['d-ready'], area: 0, refs: [] },
+    ];
+    const mixedDepIdx = buildDependencyIndex(mixedDepItems);
+    expect(mixedDepIdx.clearsById.get('d-ready')).toBe(1);
+    expect(mixedDepIdx.reachCountById.get('d-ready')).toBe(1);
+    expect(mixedDepIdx.unknownChildrenById.get('d-ready')?.map((i) => i.id)).toEqual(['d-unk-child']);
+
     // Self-loop is ignored cleanly in graph math (R2-E5).
     const selfLoop = makeFixture();
     selfLoop.items.find((i) => i.id === 'app-t3')!.requires.push('app-t3');
@@ -741,6 +760,16 @@ describe('@syzygy/trajectory-core pure core', () => {
     ];
     const unresSoloBets = resolveBets(unresSoloItems, buildDependencyIndex(unresSoloItems));
     expect(unresSoloBets[0]?.risk).toEqual(['us-1']);
+    // Non-epic queue fallback applies the same unresolved-risk partition to dependents (R4-08).
+    const fallbackUnresDep: WorkItem[] = [
+      { id: 'fa', uri: 'u:fa', name: 'Focus enabler', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'fb', uri: 'u:fb', name: 'Dependent with external prereq', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00Z', ready: false, requires: ['fa'], unresolvedRequires: 1, area: 0, refs: [] },
+    ];
+    const fbBets = resolveBets(fallbackUnresDep, buildDependencyIndex(fallbackUnresDep));
+    expect(fbBets[0]?.focus).toBe('fa');
+    expect(fbBets[0]?.next).toEqual([]);
+    expect(fbBets[0]?.risk).toEqual(['fb']);
+    expect(fbBets[0]?.counts?.colTotals).toEqual({ next: 0, risk: 1 });
 
     // Unknown editorial focus falls back cleanly without throwing.
     const missingFocusBets = resolveBets(snap.items, idx, {
@@ -918,6 +947,28 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(partialGhSite.headline.label).toBe('unknown');
     expect(partialGhSite.headline.text).toContain('0 marked blocked; blocking dependencies not collected');
 
+    // Sub-millisecond lower 30-day closure boundary in site export and compaction (R4-10).
+    expect(subtractDaysStrictIso('2026-12-15T00:00:00.0009Z', 30)).toBe('2026-11-15T00:00:00.0009Z');
+    const lowerBoundarySnap: TrajectorySnapshot = {
+      ...snap,
+      at: '2026-12-15T00:00:00.0009Z',
+      items: [
+        { id: 'lb-before', uri: 'u:lbb', name: 'Closed 800us before 30d boundary', kind: 'task', status: 'closed', priority: 2, created: '2026-11-01T00:00:00.000Z', closed: '2026-11-15T00:00:00.0001Z', ready: false, requires: [], area: 0, refs: [], tracker: 'beads' },
+        { id: 'lb-exact', uri: 'u:lbe', name: 'Closed exactly at 30d boundary', kind: 'task', status: 'closed', priority: 2, created: '2026-11-01T00:00:00.000Z', closed: '2026-11-15T00:00:00.0009Z', ready: false, requires: [], area: 0, refs: [], tracker: 'beads' },
+      ],
+      details: {
+        'lb-before': { description: 'prose-before-boundary', labels: [], comments: [], events: [] },
+        'lb-exact': { description: 'prose-at-boundary', labels: [], comments: [], events: [] },
+      },
+      gitrefs: {},
+      coverage: { ...snap.coverage, totalItems: 2, commitsMatchingItems: 0, itemsWithCommits: 0 },
+    };
+    const lbSite = toSiteContract(lowerBoundarySnap, { closedWindowDays: 30 });
+    expect(lbSite.entities.map((e) => e.id)).toEqual(['work:bd/lb-exact']);
+    const lbHtml = renderTrajectoryHtml(lowerBoundarySnap, { compactClosedDays: 30 });
+    expect(lbHtml).not.toContain('prose-before-boundary');
+    expect(lbHtml).toContain('prose-at-boundary');
+
     // Reversing item/requires enumeration produces byte-identical site-contract JSON (VIS-7, R1-05).
     const reversedSnap: TrajectorySnapshot = {
       ...snap,
@@ -990,6 +1041,15 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(renderTrajectoryHtml(reversedSnap, { index: buildDependencyIndex(reversedSnap.items) })).toBe(
       renderTrajectoryHtml(multiReqSnap, { index: buildDependencyIndex(multiReqSnap.items) }),
     );
+    // Reversing object property insertion order on WorkItem & WorkDetail produces byte-identical HTML (R4-13).
+    const keyPermSnap: TrajectorySnapshot = {
+      ...multiReqSnap,
+      items: multiReqSnap.items.map((it) => Object.fromEntries(Object.entries(it).reverse()) as unknown as WorkItem),
+      details: Object.fromEntries(
+        Object.entries(multiReqSnap.details).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).reverse()) as unknown as WorkDetail]),
+      ),
+    };
+    expect(renderTrajectoryHtml(keyPermSnap)).toBe(renderTrajectoryHtml(multiReqSnap));
 
     // Render with tampered titleWithheld epic + foreign index must canonicalize title BEFORE bet derivation (R3-04 / R3-24).
     const tamperedEpic = makeFixture();

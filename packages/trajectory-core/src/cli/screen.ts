@@ -84,6 +84,21 @@ export function deepCanonicalKey(value: unknown, unorderedArrayKeys: ReadonlySet
   return JSON.stringify(canonicalizeForDuplicateCompare(value, unorderedArrayKeys));
 }
 
+/**
+ * Shared deterministic duplicate-row winner selection (R3-02 / S-02).
+ * Invoked lazily ONLY when duplicate IDs collide; returns the canonical winner and whether rows conflicted.
+ */
+export function selectCanonicalDuplicateWinner<T>(
+  rows: readonly T[],
+  unorderedArrayKeys: ReadonlySet<string>,
+): { winner: T; conflicting: boolean } {
+  if (rows.length === 1) return { winner: rows[0]!, conflicting: false };
+  const keyed = rows.map((raw) => ({ raw, key: deepCanonicalKey(raw, unorderedArrayKeys) }));
+  const uniqueKeys = new Set(keyed.map((r) => r.key));
+  keyed.sort((a, b) => compareText(a.key, b.key));
+  return { winner: keyed[0]!.raw, conflicting: uniqueKeys.size > 1 };
+}
+
 export interface Screener {
   /** Screen short single-line fields (titles, actors, labels, commit subjects). Returns undefined if empty, null if withheld. */
   short(value: unknown): string | null | undefined;
@@ -119,6 +134,11 @@ export function createScreener(): Screener {
         ? value.replace(/[\r\n\t]+/g, ' ').replace(/\s+/gu, ' ').trim()
         : value.replace(/\r\n?/g, '\n').replace(/\t/g, '  ').trim();
       if (!normalized) return undefined;
+      // Enforce maxLen on normalized text too (tab -> 2-space expansion can cross maxLen), guaranteeing admission idempotence (R4-12).
+      if (normalized.length > maxLen) {
+        if (countAsField) counts.withheldFields++;
+        return null;
+      }
       const flattened = singleLine ? normalized : normalized.replace(/\s+/gu, ' ');
       const variants: string[] = [normalized];
       if (value !== normalized) variants.push(value);

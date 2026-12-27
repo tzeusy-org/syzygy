@@ -10,7 +10,7 @@ import {
   type WorkItem,
 } from '../core/types.js';
 import { resolveTrustedExecutable, sanitizedTrustedPath } from './paths.js';
-import { deepCanonicalKey, MAX_SHORT_TEXT_LEN, sortLabelsCanonical, type Screener } from './screen.js';
+import { MAX_SHORT_TEXT_LEN, selectCanonicalDuplicateWinner, sortLabelsCanonical, type Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -150,8 +150,8 @@ export function normalizeGitHubItems(
   let duplicateCount = 0;
   let conflictingDuplicateCount = 0;
 
-  // Store first row directly; compute deep canonical tie-break keys lazily ONLY when duplicate numbers collide (R3-02 / S-02).
-  const dedupeRows = (rows: readonly RawGitHubPr[], isPr: boolean): RawGitHubPr[] => {
+  // Store first row directly; resolve colliding duplicate numbers via shared deep-canonical winner selection (R3-02 / S-02).
+  const dedupeRows = (rows: readonly RawGitHubPr[]): RawGitHubPr[] => {
     const byNum = new Map<number, RawGitHubPr[]>();
     for (const raw of rows) {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Number.isInteger(raw.number) || raw.number < 1) {
@@ -168,18 +168,10 @@ export function normalizeGitHubItems(
     }
     const winners: RawGitHubPr[] = [];
     for (const num of [...byNum.keys()].sort((a, b) => a - b)) {
-      const list = byNum.get(num)!;
-      if (list.length === 1) {
-        winners.push(list[0]!);
-        continue;
-      }
-      const keyed = list.map((raw) => ({ raw, key: deepCanonicalKey(raw, GITHUB_UNORDERED_ARRAY_KEYS) }));
-      const uniqueKeys = new Set(keyed.map((k) => k.key));
-      if (uniqueKeys.size > 1) conflictingDuplicateCount++;
-      keyed.sort((a, b) => compareText(a.key, b.key));
-      winners.push(keyed[0]!.raw);
+      const { winner, conflicting } = selectCanonicalDuplicateWinner(byNum.get(num)!, GITHUB_UNORDERED_ARRAY_KEYS);
+      if (conflicting) conflictingDuplicateCount++;
+      winners.push(winner);
     }
-    void isPr;
     return winners;
   };
 
@@ -319,8 +311,8 @@ export function normalizeGitHubItems(
     };
   };
 
-  for (const issue of dedupeRows(rawIssues, false)) pushRecord(issue, false);
-  for (const pr of dedupeRows(rawPrs, true)) pushRecord(pr, true);
+  for (const issue of dedupeRows(rawIssues)) pushRecord(issue, false);
+  for (const pr of dedupeRows(rawPrs)) pushRecord(pr, true);
 
   items.sort((a, b) => compareText(a.id, b.id));
 

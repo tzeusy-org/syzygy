@@ -15,7 +15,7 @@ import {
   type WorkItem,
 } from '../core/types.js';
 import { resolveTrustedExecutable, sanitizedTrustedPath } from './paths.js';
-import { deepCanonicalKey, sortLabelsCanonical, type Screener } from './screen.js';
+import { selectCanonicalDuplicateWinner, sortLabelsCanonical, type Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
 const MAX_HISTORY_ENTRIES_PER_ITEM = 500;
@@ -221,17 +221,10 @@ function admitRawBeadsIssues(rawIssues: RawBeadsIssue[], screener: Screener): Ad
   for (const cleanId of [...byId.keys()].sort(compareText)) {
     const rows = byId.get(cleanId)!;
     knownIds.add(cleanId);
-    if (rows.length === 1) {
-      // Skip canonical key serialization entirely on ordinary unique rows (S-02).
-      admitted.push(rows[0]!);
-      continue;
-    }
-    // Canonicalize unordered nested fields (labels, dependencies) & recursive keys ONLY when duplicate IDs collide (R3-02 / S-02).
-    const keyed = rows.map((raw) => ({ raw, key: deepCanonicalKey(raw, BEADS_UNORDERED_ARRAY_KEYS) }));
-    const uniqueKeys = new Set(keyed.map((r) => r.key));
-    if (uniqueKeys.size > 1) conflictingDuplicateCount++;
-    keyed.sort((a, b) => compareText(a.key, b.key));
-    admitted.push(keyed[0]!.raw);
+    // Shared lazy duplicate-winner selection skips serialization on unique rows (R3-02 / S-02).
+    const { winner, conflicting } = selectCanonicalDuplicateWinner(rows, BEADS_UNORDERED_ARRAY_KEYS);
+    if (conflicting) conflictingDuplicateCount++;
+    admitted.push(winner);
   }
   return { admitted, knownIds, rejectedIdCount, duplicateIdCount, conflictingDuplicateCount, malformedRowCount };
 }
@@ -257,6 +250,8 @@ export function normalizeBeadsIssues(
     repoUrl?: string;
     eventsById?: Map<string, Array<Record<string, unknown>>> | Record<string, Array<Record<string, unknown>>>;
     commentsById?: Map<string, Array<Record<string, unknown>>> | Record<string, Array<Record<string, unknown>>>;
+    /** Pre-normalized history returned by `collectHistoryOrderedBatches` so production runs normalize history once (S-01). */
+    normalizedHistory?: Pick<HistoryBatchFetchResult, 'commentsById' | 'eventsById'>;
     cutoffIso?: string;
     historyCollected?: boolean;
     historySkippedReason?: HistorySkippedReason;
@@ -268,8 +263,9 @@ export function normalizeBeadsIssues(
 ): BeadsCollectionResult {
   const batch = options.preAdmitted ?? admitRawBeadsIssues(rawIssues, screener);
   const { admitted: admittedRaw, knownIds, rejectedIdCount, duplicateIdCount, conflictingDuplicateCount, malformedRowCount } = batch;
-  const eventsMap = toHistoryMap(options.eventsById);
-  const commentsMap = toHistoryMap(options.commentsById);
+  const preNorm = options.normalizedHistory;
+  const eventsMap = preNorm ? preNorm.eventsById : toHistoryMap(options.eventsById);
+  const commentsMap = preNorm ? preNorm.commentsById : toHistoryMap(options.commentsById);
   const cutoffIso = options.cutoffIso !== undefined && isStrictIsoTimestamp(options.cutoffIso) ? options.cutoffIso : undefined;
 
   const uriBase = options.repoUrl ? `${options.repoUrl}/beads` : 'urn:trajectory:beads';
@@ -380,11 +376,16 @@ export function normalizeBeadsIssues(
     });
 
     const rawComments = commentsMap.get(raw.id) ?? [];
-    const keptComments = keepNewestRows(rawComments, MAX_HISTORY_ENTRIES_PER_ITEM, 'comment', cutoffIso);
-    malformedNestedHistoryCount += keptComments.malformed;
-    if (keptComments.capped) historyCappedCount++;
+    const normalizedComments = preNorm
+      ? rawComments
+      : (() => {
+          const kept = keepNewestRows(rawComments, MAX_HISTORY_ENTRIES_PER_ITEM, 'comment', cutoffIso);
+          malformedNestedHistoryCount += kept.malformed;
+          if (kept.capped) historyCappedCount++;
+          return kept.kept;
+        })();
     const comments: WorkComment[] = [];
-    for (const c of keptComments.kept) {
+    for (const c of normalizedComments) {
       const commentTime = parseStrictIsoTimestamp(c['created_at']) ?? null;
       comments.push({
         actor: screener.short(c['author']),
@@ -394,11 +395,16 @@ export function normalizeBeadsIssues(
     }
 
     const rawEvents = eventsMap.get(raw.id) ?? [];
-    const keptEvents = keepNewestRows(rawEvents, MAX_HISTORY_ENTRIES_PER_ITEM, 'event', cutoffIso);
-    malformedNestedHistoryCount += keptEvents.malformed;
-    if (keptEvents.capped) historyCappedCount++;
+    const normalizedEvents = preNorm
+      ? rawEvents
+      : (() => {
+          const kept = keepNewestRows(rawEvents, MAX_HISTORY_ENTRIES_PER_ITEM, 'event', cutoffIso);
+          malformedNestedHistoryCount += kept.malformed;
+          if (kept.capped) historyCappedCount++;
+          return kept.kept;
+        })();
     const events: WorkEvent[] = [];
-    for (const e of keptEvents.kept) {
+    for (const e of normalizedEvents) {
       const eventTime = parseStrictIsoTimestamp(e['created_at']) ?? null;
       const oldVal = safeParseJson(e['old_value']);
       const newVal = safeParseJson(e['new_value']);
@@ -533,15 +539,7 @@ export async function collectHistoryOrderedBatches(
     fetchEvents: (issueId: string, timeoutMs: number) => Promise<{ parsed: unknown; byteLength: number }>;
   },
 ): Promise<HistoryBatchFetchResult> {
-  // Skip redundant array copy + sort when the caller (e.g., admitRawBeadsIssues) already supplies canonical ID order (S-06).
-  let alreadySorted = true;
-  for (let i = 1; i < issues.length; i++) {
-    if (compareText(issues[i - 1]!.id, issues[i]!.id) > 0) {
-      alreadySorted = false;
-      break;
-    }
-  }
-  const safeIssues = alreadySorted ? issues : [...issues].sort((a, b) => compareText(a.id, b.id));
+  const safeIssues = [...issues].sort((a, b) => compareText(a.id, b.id));
   const batchSize = Math.max(1, Math.min(8, options.concurrency));
   const clock = options.now ?? Date.now;
   const deadline = clock() + options.maxHistoryMs;
@@ -773,8 +771,7 @@ export async function collectBeads(
     })(),
   ]);
 
-  let eventsById: Map<string, Array<Record<string, unknown>>> | undefined;
-  let commentsById: Map<string, Array<Record<string, unknown>>> | undefined;
+  let normalizedHistory: Pick<HistoryBatchFetchResult, 'commentsById' | 'eventsById'> | undefined;
   const withHistory = options?.withHistory !== false;
   const maxHistoryItems = options?.maxHistoryItems ?? 500;
   const maxHistoryMs = options?.maxHistoryMs ?? 25_000;
@@ -799,8 +796,7 @@ export async function collectBeads(
       fetchEvents: (issueId, timeoutMs) =>
         runBd(repoPath, ['history', '--events', '--limit', String(MAX_HISTORY_ENTRIES_PER_ITEM + 1), '--', issueId], timeoutMs, 4 * 1024 * 1024),
     });
-    commentsById = fetched.commentsById;
-    eventsById = fetched.eventsById;
+    normalizedHistory = { commentsById: fetched.commentsById, eventsById: fetched.eventsById };
 
     if (fetched.historyErrors > 0 || fetched.budgetExceeded || fetched.bytesBudgetExceeded || fetched.historyCapped) {
       historyCollected = false;
@@ -825,8 +821,7 @@ export async function collectBeads(
   return normalizeBeadsIssues(all, readyIds, screener, {
     tracker: 'beads',
     repoUrl: options?.repoUrl,
-    eventsById,
-    commentsById,
+    normalizedHistory,
     cutoffIso,
     historyCollected,
     historySkippedReason,

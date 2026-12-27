@@ -16,6 +16,21 @@ const depCoverage = data.depCoverage;
 const depsCollected = depCoverage === 'complete';
 const partialBeadsDeps = depCoverage === 'partial';
 const captureMs = Number.isFinite(Date.parse(data.at)) ? Date.parse(data.at) : Number.POSITIVE_INFINITY;
+const parseIsoPrecise = s => {
+  if (typeof s !== 'string' || !s) return null;
+  const ms = Date.parse(s);
+  if (!Number.isFinite(ms)) return null;
+  const m = /\.(\d+)(?:Z|[+-]\d{2}:\d{2})$/.exec(s);
+  const sub = m && m[1].length > 3 ? Number(m[1].slice(3, 9).padEnd(6, '0')) : 0;
+  return [ms, sub];
+};
+const cmpIso = (a, b) => {
+  const pa = parseIsoPrecise(a), pb = parseIsoPrecise(b);
+  if (!pa && !pb) return 0;
+  if (!pa) return -1;
+  if (!pb) return 1;
+  return pa[0] !== pb[0] ? (pa[0] < pb[0] ? -1 : 1) : (pa[1] < pb[1] ? -1 : pa[1] > pb[1] ? 1 : 0);
+};
 
 const by = new Map(items.map(t => [t.id, t]));
 const get = id => by.get(id);
@@ -99,8 +114,8 @@ const depsUnavailableNote = () => partialBeadsDeps
     : 'Beads dependency coverage is partial (one or more malformed or conflicting entries were skipped); retained recorded links are shown and simulation reflects partial links only.')
   : 'The ' + esc(data.project.tracker) + ' adapter does not collect structured blocking links.';
 
-// Adjacency maps (O(V+E)) + precomputed clears/reach/queue from @syzygy/trajectory-core/graph (R3-08 / R3-10 / S-05).
-const pendingMap = new Map(), unknownPendingMap = new Map(), childrenMap = new Map(), unknownChildrenMap = new Map(), epicKidsMap = new Map(), allDepsMap = new Map();
+// Confirmed adjacency maps + authoritative core-computed graph classifications from @syzygy/trajectory-core/graph (R4-05 / R4-06 / S-03).
+const pendingMap = new Map(), childrenMap = new Map(), epicKidsMap = new Map(), allDepsMap = new Map();
 for (const t of items) {
   if (t.parent) { const arr = epicKidsMap.get(t.parent) || []; arr.push(t); epicKidsMap.set(t.parent, arr); }
   for (const r of t.requires) {
@@ -108,32 +123,39 @@ for (const t of items) {
     const arr = allDepsMap.get(r) || []; arr.push(t); allDepsMap.set(r, arr);
   }
 }
-for (const t of live) { pendingMap.set(t.id, []); unknownPendingMap.set(t.id, []); childrenMap.set(t.id, []); unknownChildrenMap.set(t.id, []); }
+for (const t of live) { pendingMap.set(t.id, []); childrenMap.set(t.id, []); }
 for (const t of live) {
+  if (t.status === 'unknown') continue;
   const seen = new Set();
   const pList = pendingMap.get(t.id);
-  const uList = unknownPendingMap.get(t.id);
   for (const r of t.requires) {
     if (r === t.id || seen.has(r)) continue; seen.add(r);
     const target = by.get(r);
-    if (target && !isClosed(target)) {
-      if (target.status === 'unknown') { uList.push(target); unknownChildrenMap.get(r).push(t); }
-      else { pList.push(target); childrenMap.get(r).push(t); }
+    if (target && !isClosed(target) && target.status !== 'unknown') {
+      pList.push(target);
+      childrenMap.get(r).push(t);
     }
   }
 }
 const pending = t => pendingMap.get(t.id) || [];
-const unknownPending = t => unknownPendingMap.get(t.id) || [];
 const directKids = t => childrenMap.get(t.id) || [];
-const hasUnresolvedDep = t => !isClosed(t) && ((t.unresolvedRequires || 0) > 0 || unknownPending(t).length > 0);
-const isBlockedItem = t => !isClosed(t) && t.status !== 'unknown' && (t.status === 'blocked' || pending(t).length > 0);
-const isReadyItem = t => depsCollected && t.ready === true && t.status === 'open' && !isBlockedItem(t) && !hasUnresolvedDep(t);
-const hasReadinessConflict = t => !isClosed(t) && t.kind !== 'epic' && t.ready === true && t.status !== 'in_progress' && t.status !== 'review' && !isReadyItem(t);
+const unknownPending = t => ((data.graph?.unknownPending && Object.hasOwn(data.graph.unknownPending, t.id)) ? data.graph.unknownPending[t.id] : []).map(get).filter(Boolean);
+const unknownChildren = t => ((data.graph?.unknownChildren && Object.hasOwn(data.graph.unknownChildren, t.id)) ? data.graph.unknownChildren[t.id] : []).map(get).filter(Boolean);
+const blockedSet = new Set(data.graph?.blockedIds || []);
+const unresolvedSet = new Set(data.graph?.unresolvedIds || []);
+const readySet = new Set(data.graph?.readyIds || []);
+const readinessConflictSet = new Set(data.graph?.readinessConflictIds || []);
+const hasUnresolvedDep = t => unresolvedSet.has(t.id);
+const isBlockedItem = t => blockedSet.has(t.id);
+const isReadyItem = t => readySet.has(t.id);
+const hasReadinessConflict = t => readinessConflictSet.has(t.id);
 const clearsOf = id => (data.graph && Object.hasOwn(data.graph.clears, id)) ? data.graph.clears[id] : 0;
 const reachOf = id => (data.graph && Object.hasOwn(data.graph.reach, id)) ? data.graph.reach[id] : 0;
 const queue = (data.graph && Array.isArray(data.graph.queueIds) ? data.graph.queueIds : []).map(get).filter(Boolean);
 const queueSet = new Set(queue.map(t => t.id));
-const queueHasDeferred = queue.some(t => !isOpenWork(t));
+const queueHasDeferred = queue.some(t => t.status === 'deferred');
+const queueHasUnknown = queue.some(t => t.status === 'unknown');
+const queueHasNonOpen = queueHasDeferred || queueHasUnknown;
 
 function reachList(rootId) {
   const seen = new Set([rootId]), out = [], q = [rootId];
@@ -454,11 +476,21 @@ function betsView() {
         epicsHtml;
     }
     if (live.length > 0) {
-      const hasInferredDef = live.some(t => t.status === 'deferred' && t.statusInferred);
-      return hero('What should we invest in next?', 'Only deferred work remains in this capture' + (hasInferredDef ? ' (including label-inferred deferrals)' : '') + '; no active open work defines candidate directions.') +
-        partialBanner() + posture +
-        '<section class="panel pad" style="margin-top:20px"><div class="spread"><div><h3>Deferred items · ' + live.length + '</h3><p class="small">Excluded from open counts until resumed or reprioritized.</p></div><button class="action" data-do="all">Browse all ' + items.length + ' records ↗</button></div><div style="margin-top:12px">' + records(live.slice(0, 12)) + '</div></section>' +
-        epicsHtml;
+      const deferredLive = live.filter(t => t.status === 'deferred');
+      const unknownLive = live.filter(t => t.status === 'unknown');
+      const hasInferredDef = deferredLive.some(t => t.statusInferred);
+      const lead = deferredLive.length && unknownLive.length
+        ? 'No confirmed open work remains in this capture (' + deferredLive.length + ' deferred' + (hasInferredDef ? ', including label-inferred deferrals' : '') + '; ' + unknownLive.length + ' with unknown tracker status).'
+        : unknownLive.length
+          ? 'No confirmed open work in this capture; ' + unknownLive.length + ' non-closed record(s) have unknown tracker status.'
+          : 'Only deferred work remains in this capture' + (hasInferredDef ? ' (including label-inferred deferrals)' : '') + '; no active open work defines candidate directions.';
+      const unknownSec = unknownLive.length
+        ? '<section class="panel pad" style="margin-top:20px"><div class="spread"><div><h3>Unknown-status items · ' + unknownLive.length + '</h3><p class="small">Tracker status was missing, unrecognized, or withheld; excluded from confirmed open totals until verified.</p></div><button class="action" data-do="all">Browse all ' + items.length + ' records ↗</button></div><div style="margin-top:12px">' + records(unknownLive.slice(0, 12)) + '</div></section>'
+        : '';
+      const deferredSec = deferredLive.length
+        ? '<section class="panel pad" style="margin-top:20px"><div class="spread"><div><h3>Deferred items · ' + deferredLive.length + '</h3><p class="small">Excluded from open counts until resumed or reprioritized.</p></div>' + (unknownLive.length ? '' : '<button class="action" data-do="all">Browse all ' + items.length + ' records ↗</button>') + '</div><div style="margin-top:12px">' + records(deferredLive.slice(0, 12)) + '</div></section>'
+        : '';
+      return hero('What should we invest in next?', lead) + partialBanner() + posture + unknownSec + deferredSec + epicsHtml;
     }
     return hero('What should we invest in next?', 'No open work items were recorded in this capture.') + partialBanner() + posture + epicsHtml;
   }
@@ -530,16 +562,14 @@ function mixResultsHtml() {
   const cols = days.map(d => source.filter(t => {
     const ts = t[metric];
     if (!ts) return false;
-    const ms = Date.parse(ts);
-    return Number.isFinite(ms) && ms <= captureMs && dayKey(ts) === d;
+    return cmpIso(ts, data.at) <= 0 && dayKey(ts) === d;
   }));
   const inWindow = cols.flat();
   const firstDay = days[0], lastDay = days[days.length - 1];
   const earlierOutside = source.filter(t => { const k = dayKey(t[metric]); return Boolean(k) && k < firstDay; });
   const laterOutside = source.filter(t => {
     const ts = t[metric];
-    const ms = ts ? Date.parse(ts) : NaN;
-    return Number.isFinite(ms) && ms > captureMs;
+    return Boolean(ts) && cmpIso(ts, data.at) > 0;
   });
   const mx = Math.max(1, ...cols.map(x => x.length));
   const cells = areas.map((_, i) => cols.map(c => c.filter(t => t.area === i)));
@@ -574,6 +604,7 @@ function mixResultsHtml() {
     return { i, a, blk: a.filter(isBlockedItem).length };
   }).filter(x => x.a.length).sort((a, b) => b.a.length - a.a.length || b.blk - a.blk);
   const deferredMatching = live.filter(t => t.status === 'deferred' && (mixArea === 'all' || String(t.area) === String(mixArea)) && matchesFacet(t, f));
+  const unknownMatching = live.filter(t => t.status === 'unknown' && (mixArea === 'all' || String(t.area) === String(mixArea)) && matchesFacet(t, f));
   const openTotal = openByArea.reduce((n, x) => n + x.a.length, 0);
   const earlierDisclosure = earlierOutside.length
     ? ' · ' + group('Earlier matching ' + metric + ' records (before ' + dateFmt(firstDay) + ')', earlierOutside, 'action', '+' + earlierOutside.length + ' earlier outside ' + days.length + '-day chart ↗')
@@ -590,7 +621,7 @@ function mixResultsHtml() {
 
   return '<div class="split"><div class="panel"><div class="scrolldesc small">Swipe across the chart for earlier days.</div><div class="scroll heatScroll" tabindex="0" aria-label="Daily activity by area"><div class="graph"><div class="bargrid" style="' + gridCols + '"><div><div class="measure">' + inWindow.length + '</div><small>' + metric + ' in ' + days.length + 'd · UTC</small></div>' + bar + '</div><div class="heat" style="' + gridCols + '"><small>' + dateFmt(firstDay) + ' — ' + dateFmt(lastDay) + '</small>' + days.map((d, k) => '<span class="day">' + d.slice(8) + (k === lastIdx ? '*' : '') + '</span>').join('') + '<b>Total</b></div>' + heat + '</div></div><div class="proof">Stronger cell contrast indicates more records. Blank cells have no matching timestamps. *' + dateFmt(lastDay) + ' through ' + clockFmt(data.at) + ' UTC.' + earlierDisclosure + laterDisclosure + undatedDisclosure + compactSearchNote + '</div></div>' +
     '<div class="side"><div class="panel pad night"><div class="over">' + dateFmt(lastDay) + ' · partial day</div><div class="measure">' + last.length + '</div><p>' + esc(lastNote) + '</p>' + (cols[peakDayIdx]?.length ? '<small style="display:block;margin:-8px 0 14px">Peak in view · ' + dateFmt(days[peakDayIdx]) + ' (' + cols[peakDayIdx].length + ' ' + metric + ')</small>' : '') + group(dateFmt(lastDay) + ' · ' + metric, last, 'action', 'Inspect the day ↗') + '</div>' +
-    '<div class="panel pad"><div class="spread"><h2>Still open</h2><small>' + openTotal + ' open' + (deferredMatching.length ? ' · ' + deferredMatching.length + ' deferred' : '') + '</small></div><p class="small">Sorted by non-deferred open count for active filters.</p>' + (openByArea.map(({ i, a, blk }) => group(areas[i] + ' · open', a, 'smallrow', '<span><strong>' + esc(areas[i]) + '</strong>' + (blk ? '<span class="openTag">' + blk + ' blocked</span>' : '') + '</span><b>' + a.length + ' ↗</b>')).join('') || '<p class="small">' + (mixStatus === 'Closed' ? 'Status filter is set to Closed; clear it to view open work.' : mixStatus === 'Deferred' ? 'Status filter is set to Deferred; clear it to view open work.' : 'No open non-deferred items match these filters.') + '</p>') + (deferredMatching.length ? '<div style="margin-top:8px">' + group('Deferred matching items', deferredMatching, 'action', 'Inspect ' + deferredMatching.length + ' deferred ↗') + '</div>' : '') + '</div></div></div>';
+    '<div class="panel pad"><div class="spread"><h2>Still open</h2><small>' + openTotal + ' open' + (deferredMatching.length ? ' · ' + deferredMatching.length + ' deferred' : '') + (unknownMatching.length ? ' · ' + unknownMatching.length + ' unknown status' : '') + '</small></div><p class="small">Sorted by confirmed open count for active filters.</p>' + (openByArea.map(({ i, a, blk }) => group(areas[i] + ' · open', a, 'smallrow', '<span><strong>' + esc(areas[i]) + '</strong>' + (blk ? '<span class="openTag">' + blk + (depsCollected ? ' blocked' : partialBeadsDeps ? ' blocked, partial' : ' marked blocked') + '</span>' : '') + '</span><b>' + a.length + ' ↗</b>')).join('') || '<p class="small">' + (mixStatus === 'Closed' ? 'Status filter is set to Closed; clear it to view open work.' : mixStatus === 'Deferred' ? 'Status filter is set to Deferred; clear it to view open work.' : mixStatus === 'Unknown' ? 'Status filter is set to Unknown; inspect unknown-status records below or clear the filter.' : 'No confirmed open items match these filters.') + '</p>') + (deferredMatching.length ? '<div style="margin-top:8px">' + group('Deferred matching items', deferredMatching, 'action', 'Inspect ' + deferredMatching.length + ' deferred ↗') + '</div>' : '') + (unknownMatching.length ? '<div style="margin-top:8px">' + group('Unknown-status matching items', unknownMatching, 'action', 'Inspect ' + unknownMatching.length + ' unknown-status ↗') + '</div>' : '') + '</div></div></div>';
 }
 
 function mixSummaryText(f) {
@@ -666,7 +697,8 @@ function labBodyHtml() {
   if (!current || !set.includes(current)) { current = set[0]; simShowAll = false; }
   const t = current, g = guideFor(t), label = g?.title || t.name;
   const affected = reachList(t.id), pre = pending(t), unkPre = unknownPending(t), direct = directKids(t);
-  const unkDependents = unknownChildrenMap.get(t.id) || [];
+  const unkDependents = unknownChildren(t);
+  const impactUncertain = t.status === 'unknown' && unkDependents.length > 0;
   const clearsN = clearsOf(t.id);
   const ask = g?.ask || (
     t.status === 'unknown'
@@ -685,24 +717,28 @@ function labBodyHtml() {
                   ? !depsCollected
                     ? 'Retained links show ' + direct.length + ' direct dependent(s); dependency coverage is partial — confirm full blockers and item readiness before starting.'
                     : isReadyItem(t)
-                      ? 'Ready to execute — completing this directly clears ' + clearsN + ' item(s) and advances ' + affected.length + ' downstream.'
+                      ? 'Ready to execute — completing this directly clears ' + clearsN + ' item(s) and advances ' + affected.length + ' downstream' + (unkDependents.length ? ' (+' + unkDependents.length + ' unknown-status dependent(s)).' : '.')
                       : 'Unblocks ' + clearsN + ' item(s) directly (' + affected.length + ' downstream) once completed — confirm item status and readiness before starting.'
-                  : 'Review this decision or constraint and confirm next steps.'
+                  : unkDependents.length > 0
+                    ? unkDependents.length + ' unknown-status record(s) cite this item; confirm their status before estimating downstream unblocking.'
+                    : 'Review this decision or constraint and confirm next steps.'
   );
   const afterHtml = g?.after
     ? esc(g.after)
-    : t.status === 'unknown' && unkDependents.length > 0
+    : impactUncertain
       ? unkDependents.length + ' live item(s) cite this record, but its own tracker status is unknown — direct unblocking count is Unknown.'
       : depsCollected && clearsN > 0
-        ? 'Directly unblocks ' + clearsN + ' dependent item' + (clearsN === 1 ? '' : 's') + '.'
+        ? 'Directly unblocks ' + clearsN + ' dependent item' + (clearsN === 1 ? '' : 's') + (unkDependents.length ? ' (+' + unkDependents.length + ' unknown-status dependent(s) with uncertain impact).' : '.')
         : direct.length > 0
           ? depsCollected
             ? 'Listed prerequisite for ' + direct.length + ' dependent item' + (direct.length === 1 ? '' : 's') + ' (additional prerequisites remain).'
             : 'Retained links list this as a prerequisite for ' + direct.length + ' dependent item' + (direct.length === 1 ? '' : 's') + ' (dependency coverage is partial; direct unblocking count is Unknown).'
-          : 'Inspect item details and confirm downstream impact.';
+          : unkDependents.length > 0
+            ? 'Cited by ' + unkDependents.length + ' unknown-status record(s); confirmed direct unblocking is Unknown until their status is resolved.'
+            : 'Inspect item details and confirm downstream impact.';
   const directSet = new Set(direct.map(x => x.id));
   const further = affected.filter(x => !directSet.has(x.id));
-  const released = live.filter(v => !sim.has(v.id) && pending(v).length && !hasUnresolvedDep(v) && pending(v).every(x => sim.has(x.id)));
+  const released = live.filter(v => !sim.has(v.id) && v.status !== 'unknown' && pending(v).length && !hasUnresolvedDep(v) && pending(v).every(x => sim.has(x.id)));
   const releasedSet = new Set(released.map(v => v.id));
   const det = detailOf(t), tags = labelsOf(t);
   const holdParts = [];
@@ -739,10 +775,15 @@ function labBodyHtml() {
       (further.length ? '<div class="simGroup">Further downstream · ' + further.length + '</div>' + further.slice(0, simCap).map(simItem).join('') : '') +
       (simOverflow ? '<p style="margin-top:8px"><button class="action" data-do="simExpand">Show all ' + affected.length + ' downstream simulation controls</button></p>' : '') +
       '<div class="spread" style="margin-top:10px"><b>' + released.length + ' losing their last link</b><div class="row">' + (!sim.has(t.id) ? '<button class="action" data-sim-one="' + esc(t.id) + '">Simulate resolving ' + esc(t.id) + '</button>' : '') + '<button class="action" data-do="reset">Reset</button></div></div></details>'
-    : '<div class="ctxQuote" style="margin-top:14px"><strong>Downstream reach · ' + (depsCollected ? '0 recorded' : partialBeadsDeps ? 'Unknown (partial coverage)' : 'Unknown (not collected)') + '</strong>' + (depsCollected ? 'No unfinished items cite this record via a recorded blocking link.' : depsUnavailableNote()) + '</div>';
+    : unkDependents.length > 0
+      ? '<div class="ctxQuote" style="margin-top:14px"><strong>Downstream reach · Unknown</strong>' + unkDependents.length + ' record(s) with uncertain/unknown status cite this item (shown above); confirmed downstream reach is Unknown until status is verified.</div>'
+      : '<div class="ctxQuote" style="margin-top:14px"><strong>Downstream reach · ' + (depsCollected ? '0 recorded' : partialBeadsDeps ? 'Unknown (partial coverage)' : 'Unknown (not collected)') + '</strong>' + (depsCollected ? 'No unfinished items cite this record via a recorded blocking link.' : depsUnavailableNote()) + '</div>';
 
   const listHtml = '<div class="qscroll" role="region" aria-label="Constraint queue"><div class="qr cap"><span>Prio</span><span>Question or task</span><span>Clears</span><span>Reach</span></div>' +
-    set.slice(0, 250).map(a => '<button class="qr" aria-pressed="' + (a === t) + '" data-select="' + esc(a.id) + '"><span class="mono">' + prioHtml(a) + '</span><span><b>' + titleDisplay(a) + '</b><small>' + esc(qRowMeta(a)) + '</small></span><strong>' + (depsCollected ? clearsOf(a.id) : '—') + '</strong><strong>' + (depsCollected ? reachOf(a.id) : '—') + '</strong></button>').join('') +
+    set.slice(0, 250).map(a => {
+      const aUncertain = a.status === 'unknown' && unknownChildren(a).length > 0;
+      return '<button class="qr" aria-pressed="' + (a === t) + '" data-select="' + esc(a.id) + '"><span class="mono">' + prioHtml(a) + '</span><span><b>' + titleDisplay(a) + '</b><small>' + esc(qRowMeta(a)) + '</small></span><strong>' + (depsCollected && !aUncertain ? clearsOf(a.id) : '—') + '</strong><strong>' + (depsCollected && !aUncertain ? reachOf(a.id) : '—') + '</strong></button>';
+    }).join('') +
     (set.length > 250 ? '<p class="small" style="padding:12px">Showing first 250 of ' + set.length + ' items. Narrow queue filters to inspect the rest.</p>' : '') + '</div>' +
     '<div class="proof">' + (depsCollected ? 'Clears counts direct dependents with no other pending or unresolved link. Reach includes longer paths. Use ↑/↓ arrows to triage.' : partialBeadsDeps ? depsUnavailableNote() + ' Clears and Reach totals remain Unknown while dependency coverage is partial.' : depsUnavailableNote() + ' Clears and Reach are Unknown.') +
     (data.cycleCount ? ' ' + data.cycleCount + ' dependency cycle edge(s) detected and handled safely.' : '') +
@@ -759,13 +800,23 @@ function labBodyHtml() {
     if (unk > 0) parts.push(unk + ' unknown-status prereq(s)');
     return parts.join(' + ');
   };
-  const directHtml = direct.length
-    ? '<div class="direct"><div class="spread"><small>Direct dependents · ' + direct.length + '</small>' + (direct.length > 60 ? group(t.id + ' · direct dependents', direct, 'action', 'Browse all ' + direct.length + ' ↗', '', 'lab-direct') : '') + '</div>' + direct.slice(0, 60).map(x => itemRow(x, directNote(x))).join('') + '</div>'
-    : '';
+  const directHtml =
+    (direct.length
+      ? '<div class="direct"><div class="spread"><small>Direct dependents · ' + direct.length + '</small>' + (direct.length > 60 ? group(t.id + ' · direct dependents', direct, 'action', 'Browse all ' + direct.length + ' ↗', '', 'lab-direct') : '') + '</div>' + direct.slice(0, 60).map(x => itemRow(x, directNote(x))).join('') + '</div>'
+      : '') +
+    (unkDependents.length
+      ? '<div class="direct"><div class="spread"><small>' + (t.status === 'unknown' ? 'Citing records (uncertain impact) · ' : 'Unknown-status dependents · ') + unkDependents.length + '</small></div>' + unkDependents.slice(0, 60).map(x => itemRow(x, statusLabel(x))).join('') + '</div>'
+      : '');
+
+  const impactPills = !depsCollected
+    ? (partialBeadsDeps ? '<span class="pill warn">Deps partial</span>' : '<span class="pill warn">Deps not collected</span>')
+    : impactUncertain
+      ? '<span class="pill warn">Clears Unknown</span><span class="pill warn">Reach Unknown</span>'
+      : '<span class="pill ' + (clearsN ? 'teal' : '') + '">Clears ' + clearsN + ' directly' + (unkDependents.length ? ' (+' + unkDependents.length + ' unknown)' : '') + '</span><span class="pill">Reach ' + affected.length + (unkDependents.length ? ' (+' + unkDependents.length + ' unknown)' : '') + '</span>';
 
   const detailHtml = '<div class="spread"><span class="over">Suggested next step</span><button class="action" data-item="' + esc(t.id) + '">' + esc(t.id) + ' ↗</button></div><h2>' + (t.titleWithheld && !g?.title ? titleHtml(t) : esc(label)) + '</h2>' +
     '<div class="impacts">' + badge(t) + '<span class="pill">' + prioHtml(t) + '</span><span class="pill">' + esc(areas[t.area] || '') + '</span>' +
-    (depsCollected ? '<span class="pill ' + (clearsOf(t.id) ? 'teal' : '') + '">Clears ' + clearsOf(t.id) + ' directly</span><span class="pill">Reach ' + affected.length + '</span>' : partialBeadsDeps ? '<span class="pill warn">Deps partial</span>' : '<span class="pill warn">Deps not collected</span>') +
+    impactPills +
     tags.map(l => '<span class="pill">' + esc(l) + '</span>').join('') + '</div>' +
     '<p class="intro">' + esc(ask) + '</p>' + holdBlock + ctxBlock +
     (pre.length ? '<h3>First resolve</h3>' + pre.map(x => itemRow(x, statusLabel(x))).join('') : '') +
@@ -787,8 +838,13 @@ function labView() {
       '<button class="' + (queueMode === k ? 'on' : '') + '" aria-pressed="' + (queueMode === k) + '" data-queue="' + k + '">' + n + '</button>'
     ).join('') + '</div>';
   const { headText, qFiltered, listHtml, detailHtml } = labBodyHtml();
-  const openOnlyCtrl = queueHasDeferred
-    ? '<label class="qcheck"><input type="checkbox" id="qOpenOnly" ' + (qOpenOnly ? 'checked' : '') + '> Exclude deferred</label>'
+  const openOnlyLabel = queueHasDeferred && queueHasUnknown
+    ? 'Exclude deferred &amp; unknown'
+    : queueHasUnknown
+      ? 'Exclude unknown status'
+      : 'Exclude deferred';
+  const openOnlyCtrl = queueHasNonOpen
+    ? '<label class="qcheck"><input type="checkbox" id="qOpenOnly" ' + (qOpenOnly ? 'checked' : '') + '> ' + openOnlyLabel + '</label>'
     : '';
   const queueHasUnresolved = queue.some(hasUnresolvedDep);
   const filterStrip = '<div class="qfilters"><select id="qArea" aria-label="Filter queue by area"><option value="all">All areas</option>' + qAreas.map(i => '<option value="' + i + '" ' + (qArea === String(i) ? 'selected' : '') + '>' + esc(areas[i]) + '</option>').join('') + '</select><select id="qBlock" aria-label="Filter queue by constraint type"><option value="all">All constraints</option><option value="blocked" ' + (qBlock === 'blocked' ? 'selected' : '') + '>Blocked / waiting</option><option value="unlinked" ' + (qBlock === 'unlinked' ? 'selected' : '') + '>No listed prereq</option><option value="linked" ' + (qBlock === 'linked' ? 'selected' : '') + '>Has open prereq</option>' + (queueHasUnresolved ? '<option value="unresolved" ' + (qBlock === 'unresolved' ? 'selected' : '') + '>Unresolved links</option>' : '') + '<option value="unlocks" ' + (qBlock === 'unlocks' ? 'selected' : '') + '>Unlocks downstream</option></select>' + openOnlyCtrl + '<input id="qSearch" type="search" aria-label="Filter queue" placeholder="Filter queue…" value="' + esc(qSearch) + '"><button class="action" id="qResetBtn" data-do="resetQueue" ' + (qFiltered ? '' : 'hidden') + '>Reset</button></div>';
@@ -854,12 +910,6 @@ function demoUsage() {
     toolRows.map(r => '<tr><th class="mono">' + esc(r.tool) + '</th><td>' + r.total + '</td><td>' + r.ok + '</td><td class="' + (r.fail ? 'toolFail' : '') + '">' + (r.fail || '0') + '</td></tr>').join('') + '</tbody></table></div></div>';
 }
 
-function upToCapture(iso) {
-  if (!iso) return false;
-  const ms = Date.parse(iso);
-  return Number.isFinite(ms) && ms <= captureMs;
-}
-
 let _changeGroups = [];
 let _changeList = [];
 function changesView() {
@@ -873,8 +923,10 @@ function changesView() {
   const finished = prevMs !== null ? [...finishedDated, ...finishedUndated] : finishedDated;
   const earlierCount = ws.earlierUnfinishedCount;
   const both = (ws.createdAndClosedIds || []).map(get).filter(Boolean);
-  const allClosedBounded = closed.filter(t => !t.closed || upToCapture(t.closed));
-  const createdScope = windowed ? added : items.filter(t => upToCapture(t.created));
+  // Use core-precomputed exact sub-ms full-history membership (R4-09 / S-05).
+  const allClosedBounded = (ws.allClosedIds || []).map(get).filter(Boolean);
+  const allCreatedBounded = (ws.allCreatedIds || []).map(get).filter(Boolean);
+  const createdScope = windowed ? added : allCreatedBounded;
   const scope = windowed ? added : items;
   const list = windowed ? finished : allClosedBounded;
   _changeList = list;
@@ -924,7 +976,7 @@ function changesView() {
     (modelEffort ? '<div class="assume"><div class="spread"><small>Illustrative hours per record · updates live</small><button type="button" class="action" data-do="resetHours">Reset defaults</button></div><form id="hours">' + Object.entries(hours).map(([k, v]) => '<label>' + esc(k) + '<input required type="number" min="0" max="10000" step="0.25" name="' + esc(k) + '" value="' + esc(v) + '"></label>').join('') + '<button class="btn dark">Apply</button></form><div class="formula" id="effortFormula">' + effortFormula(list) + '</div><small style="display:block;margin-top:8px">Scenario only. No measured labor or elapsed time is used.</small></div>' : '') + '</div>' +
     '<div class="panel pad"><div class="spread"><h2>AI usage</h2><small>Unknown · no linked runs</small></div><div class="telemetry">' + ['Models', 'Input / output', 'Cache read / write', 'Est. cost'].map(l => '<div><small>' + l + '</small><b>—</b></div>').join('') + '</div><p class="small intro">Usage, model rates and tool calls were not part of this capture. Missing totals stay unknown.</p>' +
     (data.syntheticUsage ? '<button class="action" data-do="sample" aria-expanded="' + sample + '">' + (sample ? 'Hide synthetic example' : 'Show synthetic usage example') + ' →</button>' + (sample ? demoUsage() : '') : '') + '</div></div></div>' +
-    '<div class="delta">' + deltaCards.map(([l, a]) => '<div class="panel pad"><h3>' + l + '</h3>' + ([...a].sort((x, y) => (y.closed || y.created || '').localeCompare(x.closed || x.created || '')).slice(0, 3).map(t => itemRow(t, t.id)).join('') || '<p class="small">None in this window.</p>') + group(l, a, 'action', 'See ' + a.length + ' records ↗') + '</div>').join('') + '</div>';
+    '<div class="delta">' + deltaCards.map(([l, a]) => '<div class="panel pad"><h3>' + l + '</h3>' + ([...a].sort((x, y) => cmpIso(y.closed || y.created, x.closed || x.created)).slice(0, 3).map(t => itemRow(t, t.id)).join('') || '<p class="small">None in this window.</p>') + group(l, a, 'action', 'See ' + a.length + ' records ↗') + '</div>').join('') + '</div>';
 }
 
 // Modal, Browse & Work Detail
@@ -939,7 +991,7 @@ const show = (title, body) => {
 };
 function browse(title, arr, term = '', filter = 'all', opts = {}) {
   const o = { kind: opts.kind || 'all', priority: opts.priority || 'all', area: opts.area || 'all', label: opts.label || 'all', assignee: opts.assignee || 'all' };
-  const pool = arr.slice().sort((a, b) => (b.closed || b.created || '').localeCompare(a.closed || a.created || ''));
+  const pool = arr.slice().sort((a, b) => cmpIso(b.closed || b.created, a.closed || a.created));
   show(title, '<div class="row"><input type="search" aria-label="Search records" placeholder="Search ID, title, details, tag or assignee" style="flex:1;min-width:130px" id="query"><select id="filter" aria-label="Displayed status"><option value="all">All statuses</option>' + statusChoices.map(k => '<option>' + k + '</option>').join('') + '</select></div>' +
     '<div class="bfilters"><select id="bKind" aria-label="Filter by type"><option value="all">All types</option>' + kindsPresent.map(k => '<option value="' + esc(k) + '">' + esc(kindPlural(k)) + '</option>').join('') + '</select><select id="bPrio" aria-label="Filter by priority">' + prioOpts(o.priority) + '</select><select id="bArea" aria-label="Filter by area"><option value="all">All areas</option>' + areas.map((n, i) => '<option value="' + i + '">' + esc(n) + '</option>').join('') + '</select><select id="bLabel" aria-label="Filter by tag">' + labelOpts(o.label) + '</select><select id="bAssignee" aria-label="Filter by assignee">' + assigneeOpts(o.assignee) + '</select></div>' +
     '<div class="spread" style="margin-top:10px"><p class="small" id="shown" role="status" aria-live="polite"></p><button class="action" id="bClear" hidden>Clear filters</button></div><div class="results"></div>');
@@ -966,8 +1018,7 @@ const displayField = (t, v, m, compacted = false) => '<section class="fieldText"
 const timelineHtml = (x, compact = false) => {
   const list = (x.events || []).map(e => ({ ...e, caption: e.fields?.map(f => f.replaceAll('_', ' ')).join(', ') }));
   for (const c of (x.comments || [])) list.push({ ...c, type: 'comment', caption: 'Source comment' });
-  const tsOf = e => { const ms = e.time ? Date.parse(e.time) : NaN; return Number.isFinite(ms) ? ms : -Infinity; };
-  const sorted = list.sort((a, b) => tsOf(b) - tsOf(a));
+  const sorted = list.sort((a, b) => cmpIso(b.time, a.time));
   if (!sorted.length) {
     if (x.compacted) return '<p class="hush">Non-withheld events and comments omitted in compact HTML; see snapshot.json.</p>';
     return '<p class="hush">' + (!cov.historyCollected ? historySkipNote('Tracker events') : 'No tracker events recorded at capture.') + '</p>';
@@ -1306,7 +1357,7 @@ document.addEventListener('click', e => {
     } else {
       queueMode = d.gotoQueue; qBlock = 'all';
     }
-    qArea = 'all'; qOpenOnly = queueHasDeferred; qSearch = ''; sim.clear(); simShowAll = false;
+    qArea = 'all'; qOpenOnly = queueHasNonOpen; qSearch = ''; sim.clear(); simShowAll = false;
     if (location.hash === '#gates') render('[data-queue="' + queueMode + '"]'); else location.hash = 'gates';
     return;
   }

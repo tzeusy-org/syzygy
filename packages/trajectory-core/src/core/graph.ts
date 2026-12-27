@@ -58,25 +58,23 @@ export function isBlocked(item: WorkItem, index: Pick<DependencyIndex, 'pendingB
 }
 
 /**
- * Single authoritative readiness predicate matching trajectory/SKILL.md ("Accepted, and nothing recorded stands in its way", R3-08 / S-05).
+ * Single authoritative readiness predicate matching trajectory/SKILL.md ("Accepted, and nothing recorded stands in its way", R3-08 / S-03 / S-05).
  * Requires complete inventory + dependency coverage, tracker `ready === true`, accepted `open` status, and zero confirmed or uncertain prerequisites.
  */
 export function isReadyToStart(
   item: WorkItem,
   index: Pick<DependencyIndex, 'pendingById' | 'unknownPendingById'>,
   depCoverage: DependencyCoverageState = 'complete',
-  options?: { allowEpic?: boolean },
 ): boolean {
   if (depCoverage !== 'complete') return false;
   if (item.ready !== true) return false;
-  if (!options?.allowEpic && item.kind === 'epic') return false;
   if (item.status !== 'open') return false;
   return !isBlocked(item, index) && !hasUnresolvedDependency(item, index);
 }
 
 /**
  * True when the raw tracker marked a non-epic item `ready: true`, yet recorded constraints, status,
- * or incomplete dependency/inventory coverage disqualify it from being ready to start (R3-08).
+ * or incomplete dependency/inventory coverage disqualify it from being ready to start (R3-08 / S-03).
  */
 export function hasReadinessConflict(
   item: WorkItem,
@@ -283,9 +281,12 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
       seen.add(reqId);
       const target = byId.get(reqId);
       if (target && !isClosed(target)) {
-        if (target.status === 'unknown') {
-          // Retain unknown-status prerequisite relationships separately instead of treating unknown state as a confirmed blocker (R3-10).
-          unknownPending.push(target);
+        if (target.status === 'unknown' || item.status === 'unknown') {
+          // Retain edges involving unknown-status endpoints separately so neither unknown prerequisites nor unknown dependents
+          // produce confirmed blocking, direct clearance, or reach claims (R3-10 / R4-06).
+          if (target.status === 'unknown' && item.status !== 'unknown') {
+            unknownPending.push(target);
+          }
           unknownChildrenById.get(target.id)!.push(item);
         } else {
           pending.push(target);

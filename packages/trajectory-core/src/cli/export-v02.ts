@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { buildDependencyIndex, isClosed, type DependencyIndex } from '../core/graph.js';
 import {
+  compareStrictIsoTimestamps,
   compareText,
   isTrackerUnavailable,
   parseStrictIsoTimestamp,
@@ -103,7 +104,16 @@ export function exportProfile02(
       if (qa !== qb) return qa - qb;
       return prioritySortKey(a.priority) - prioritySortKey(b.priority) || compareText(a.id, b.id);
     }
-    return compareText(b.closed ?? b.created ?? '', a.closed ?? a.created ?? '') || compareText(a.id, b.id);
+    // Compare closed timestamps with full sub-millisecond precision (dated items before undated, tie-broken by ID; R4-11).
+    const ta = a.closed ?? a.created;
+    const tb = b.closed ?? b.created;
+    if (ta && tb) {
+      const cmp = compareStrictIsoTimestamps(tb, ta);
+      if (cmp !== 0) return cmp;
+    } else if (ta || tb) {
+      return ta ? -1 : 1;
+    }
+    return compareText(a.id, b.id);
   });
 
   // 9 header triples + 11..12 triples per item + 6 triples per included Requires relation.

@@ -1,13 +1,24 @@
 import { compileSafePattern } from './areas.js';
 import { TRAJECTORY_CLIENT_JS } from './client-source.js';
 import { computeWindowSummary, defaultEffortHoursFor, deriveDayAxis } from './delta.js';
-import { buildDependencyIndex, type DependencyIndex } from './graph.js';
+import {
+  buildDependencyIndex,
+  hasReadinessConflict,
+  hasUnresolvedDependency,
+  isBlocked,
+  isReadyToStart,
+  type DependencyIndex,
+} from './graph.js';
 import { resolveBets } from './overlay.js';
 import {
+  compareStrictIsoTimestamps,
   compareText,
   dependencyCoverageState,
+  isStrictIsoTimestamp,
   isTrackerUnavailable,
   sortCommitRefsCanonical,
+  sortObjectKeysDeep,
+  subtractDaysStrictIso,
   type EditorialOverlay,
   type TrajectorySnapshot,
   type WorkDetail,
@@ -76,15 +87,17 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const maxDays = options?.maxDays ?? 16;
   const compactClosedDays = options?.compactClosedDays ?? (snapshot.items.length > 1000 ? 30 : 0);
 
-  // Canonicalize item order, requires/refs order (newest-first commit refs), and withheld titles BEFORE deriving bets or rendering (VIS-7, R3-01, Claude Med #1).
+  // Canonicalize item order, object property insertion order, requires/refs order, and withheld titles BEFORE deriving bets or rendering (VIS-7, R3-01, R4-13).
   const safeItems = [...snapshot.items]
     .sort((a, b) => compareText(a.id, b.id))
-    .map((item) => ({
-      ...item,
-      ...(item.titleWithheld ? { name: 'Title withheld' } : {}),
-      requires: [...new Set(item.requires)].sort(compareText),
-      refs: sortCommitRefsCanonical(item.refs, snapshot.gitrefs),
-    }));
+    .map((item) =>
+      sortObjectKeysDeep({
+        ...item,
+        ...(item.titleWithheld ? { name: 'Title withheld' } : {}),
+        requires: [...new Set(item.requires)].sort(compareText),
+        refs: sortCommitRefsCanonical(item.refs, snapshot.gitrefs),
+      }),
+    );
   const index = options?.index && options.index.itemsRef === snapshot.items
     ? options.index
     : buildDependencyIndex(safeItems);
@@ -94,16 +107,22 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
 
   const sortedDetails: Record<string, WorkDetail & { compacted?: boolean }> = {};
   let compactedClosedCount = 0;
-  const cutoffMs = compactClosedDays > 0 ? Date.parse(snapshot.at) - compactClosedDays * 86_400_000 : Number.NaN;
+  // Preserve sub-millisecond precision at the compaction boundary (R4-10).
+  const compactCutoffIso = compactClosedDays > 0 ? subtractDaysStrictIso(snapshot.at, compactClosedDays) : undefined;
   for (const item of safeItems) {
     const det = snapshot.details[item.id];
     if (!det) continue;
-    const closedMs = compactClosedDays > 0 && item.closed ? Date.parse(item.closed) : NaN;
-    if (compactClosedDays > 0 && item.closed && Number.isFinite(closedMs) && closedMs < cutoffMs) {
+    const isOlderClosed = Boolean(
+      compactCutoffIso &&
+      item.closed &&
+      isStrictIsoTimestamp(item.closed) &&
+      compareStrictIsoTimestamps(item.closed, compactCutoffIso) < 0,
+    );
+    if (isOlderClosed) {
       compactedClosedCount++;
-      sortedDetails[item.id] = compactWorkDetail(det);
+      sortedDetails[item.id] = sortObjectKeysDeep(compactWorkDetail(det));
     } else {
-      sortedDetails[item.id] = det;
+      sortedDetails[item.id] = sortObjectKeysDeep(det);
     }
   }
   const renderedDetails = sortedDetails;
@@ -114,11 +133,21 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const safeRepoUrl = snapshot.project.repoUrl && /^https?:\/\//i.test(snapshot.project.repoUrl) ? snapshot.project.repoUrl : undefined;
   const trackerUnavailable = isTrackerUnavailable(snapshot.coverage.trackerStatus);
   const windowSummary = computeWindowSummary(safeItems, snapshot.previous, snapshot.priorUnfinishedCount, snapshot.at);
+  // Precompute exact full-history bounded membership in core so browser Change review uses identical sub-ms precision (R4-09 / S-05).
+  const allWindowSummary = computeWindowSummary(safeItems, undefined, undefined, snapshot.at);
 
   const clearsObj: Record<string, number> = {};
   const reachObj: Record<string, number> = {};
+  const unknownPendingObj: Record<string, string[]> = {};
+  const unknownChildrenObj: Record<string, string[]> = {};
   for (const [k, v] of index.clearsById) if (v > 0) clearsObj[k] = v;
   for (const [k, v] of index.reachCountById) if (v > 0) reachObj[k] = v;
+  for (const [k, list] of index.unknownPendingById) if (list.length > 0) unknownPendingObj[k] = list.map((x) => x.id);
+  for (const [k, list] of index.unknownChildrenById) if (list.length > 0) unknownChildrenObj[k] = list.map((x) => x.id);
+  const blockedIds = index.live.filter((t) => isBlocked(t, index)).map((t) => t.id);
+  const unresolvedIds = index.live.filter((t) => hasUnresolvedDependency(t, index)).map((t) => t.id);
+  const readyIds = index.live.filter((t) => isReadyToStart(t, index, depCoverage)).map((t) => t.id);
+  const readinessConflictIds = index.live.filter((t) => hasReadinessConflict(t, index, depCoverage)).map((t) => t.id);
 
   // Precompute capability bucket per item once in core using bounded pattern compilation (preserving multi-match and case-normalized names, R5-15).
   let capabilityMap: Record<string, string> | null = null;
@@ -142,11 +171,11 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const sortedGitrefs = Object.fromEntries(
     Object.keys(snapshot.gitrefs)
       .sort(compareText)
-      .map((sha) => [sha, snapshot.gitrefs[sha]!]),
+      .map((sha) => [sha, sortObjectKeysDeep(snapshot.gitrefs[sha]!)]),
   );
 
   const payload = {
-    project: { ...snapshot.project, name: projectName, ...(safeRepoUrl ? { repoUrl: safeRepoUrl } : { repoUrl: undefined }) },
+    project: sortObjectKeysDeep({ ...snapshot.project, name: projectName, ...(safeRepoUrl ? { repoUrl: safeRepoUrl } : { repoUrl: undefined }) }),
     sha: snapshot.sha,
     at: snapshot.at,
     previous: snapshot.previous ?? null,
@@ -156,8 +185,8 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     items: safeItems,
     details: renderedDetails,
     gitrefs: sortedGitrefs,
-    recentCommits: snapshot.recentCommits ?? [],
-    coverage: snapshot.coverage,
+    recentCommits: (snapshot.recentCommits ?? []).map((rc) => sortObjectKeysDeep(rc)),
+    coverage: sortObjectKeysDeep(snapshot.coverage),
     depCoverage,
     trackerUnavailable,
     bets,
@@ -177,6 +206,8 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
       closedIds: windowSummary.closed.map((t) => t.id),
       closedUndatedIds: windowSummary.closedUndated.map((t) => t.id),
       createdAndClosedIds: windowSummary.createdAndClosed.map((t) => t.id),
+      allCreatedIds: allWindowSummary.created.map((t) => t.id),
+      allClosedIds: allWindowSummary.closed.map((t) => t.id),
       otherDelta: windowSummary.otherDelta,
       netDelta: windowSummary.netDelta,
     },
@@ -184,6 +215,12 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
       clears: clearsObj,
       reach: reachObj,
       queueIds: index.queue.map((t) => t.id),
+      blockedIds,
+      unresolvedIds,
+      readyIds,
+      readinessConflictIds,
+      unknownPending: unknownPendingObj,
+      unknownChildren: unknownChildrenObj,
     },
   };
 

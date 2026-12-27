@@ -328,7 +328,7 @@ function measureSnapshot(
     liveItems: trackerUnavailable ? null : index.live.length,
     blockedItems: trackerUnavailable ? null : index.live.filter((t) => isBlocked(t, index)).length,
     unlinkedBlocked: trackerUnavailable ? null : index.unlinkedBlocked.length,
-    cycles: trackerUnavailable ? null : index.cycleCount,
+    cycles: trackerUnavailable || depCoverage === 'unsupported' ? null : index.cycleCount,
     commitsScanned: gitUnavailable ? null : snapshot.coverage.totalCommitsScanned,
     commitsMatched: trackerUnavailable || gitUnavailable ? null : snapshot.coverage.commitsMatchingItems,
     itemsWithCommits: trackerUnavailable || gitUnavailable ? null : snapshot.coverage.itemsWithCommits,
@@ -398,7 +398,7 @@ export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: strin
     '# Trajectory Core CLI — Benchmark Report',
     '',
     `[Observed] Generated at \`${generatedAt}\` on Node \`${process.version}\`. Read-only collection (` +
-      'metadata mode without per-item `bd history` loops unless requested). `OS MaxRSS` is true process high-water mark (`process.resourceUsage().maxRSS`, cumulative across rows in one process); `Cycles` counts DFS back-edges; `Blocked` distinguishes `N marked` (tracker/label-marked only when structured dependencies are unsupported) and `partial` from comprehensive blocking counts; `Stage Total` sums collect + areas + graph + validate + siteExport + render (reusing one DependencyIndex); sizes are KiB (`bytes / 1024`); `Checks` requires collection success, 0 validation issues, exact chain reach assertions, 0 external static asset URLs, and 2 `</script>` tags.',
+      'metadata mode without per-item `bd history` loops unless requested). `OS MaxRSS` is true process high-water mark (`process.resourceUsage().maxRSS`, cumulative across rows in one process); `Cycles` counts DFS back-edges (`Unknown` when structured dependencies are unsupported; `N (partial)` on partial dependency coverage); `Blocked` distinguishes `N marked` (tracker/label-marked only when structured dependencies are unsupported) and `partial` from comprehensive blocking counts; `Stage Total` sums collect + areas + graph + validate + siteExport + render (reusing one DependencyIndex); sizes are KiB (`bytes / 1024`); `Checks` requires collection success, 0 validation issues, exact chain reach assertions, 0 external static asset URLs, and 2 `</script>` tags.',
     '',
     '| Subject | Kind | Tracker (complete) | Rev / Digest | Items | Live | Blocked (unlinked) | Cycles | Commits (matched / items / withheld) | Withheld (fields+titles) | Collect ms | Graph ms | Render ms | Stage Total ms | HTML KiB | Gzip KiB | Cur/Max RSS MiB | Checks |',
     '|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|',
@@ -414,6 +414,12 @@ export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: strin
           : r.dependencyCoverage === 'partial'
             ? `${r.blockedItems} (${r.unlinkedBlocked ?? 0}; partial)`
             : `${r.blockedItems} (${r.unlinkedBlocked ?? 0})`;
+    const cyclesCell =
+      r.cycles === null
+        ? 'Unknown'
+        : r.dependencyCoverage === 'partial'
+          ? `${r.cycles} (partial)`
+          : String(r.cycles);
     const commitsCell =
       r.commitsScanned === null
         ? 'Unknown'
@@ -421,7 +427,7 @@ export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: strin
           ? `${r.commitsScanned} (Unknown)`
           : `${r.commitsScanned} (${r.commitsMatched} / ${r.itemsWithCommits} / ${r.withheldCommitSubjects})`;
     lines.push(
-      `| ${r.label} | ${r.kind} | ${r.trackerStatus} (${r.populationComplete ? 'yes' : 'no'}) | \`${r.sha}\` / \`${r.digest}\` | ${fmtOrUnknown(r.items)} | ${fmtOrUnknown(r.liveItems)} | ${blockedCell} | ${fmtOrUnknown(r.cycles)} | ${commitsCell} | ${r.withheldFields + r.withheldTitles} (${r.withheldFields}+${r.withheldTitles}) | ${r.timingsMs.collect} | ${r.timingsMs.graph} | ${r.timingsMs.render} | ${r.timingsMs.total} | ${(r.htmlBytes / 1024).toFixed(1)} | ${(r.gzipBytes / 1024).toFixed(1)} | ${r.currentRssMb}/${r.osMaxRssMb} | ${ok ? 'PASS' : 'FAIL'} |`,
+      `| ${r.label} | ${r.kind} | ${r.trackerStatus} (${r.populationComplete ? 'yes' : 'no'}) | \`${r.sha}\` / \`${r.digest}\` | ${fmtOrUnknown(r.items)} | ${fmtOrUnknown(r.liveItems)} | ${blockedCell} | ${cyclesCell} | ${commitsCell} | ${r.withheldFields + r.withheldTitles} (${r.withheldFields}+${r.withheldTitles}) | ${r.timingsMs.collect} | ${r.timingsMs.graph} | ${r.timingsMs.render} | ${r.timingsMs.total} | ${(r.htmlBytes / 1024).toFixed(1)} | ${(r.gzipBytes / 1024).toFixed(1)} | ${r.currentRssMb}/${r.osMaxRssMb} | ${ok ? 'PASS' : 'FAIL'} |`,
     );
   }
   lines.push('');

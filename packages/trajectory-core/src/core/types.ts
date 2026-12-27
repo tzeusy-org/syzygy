@@ -140,6 +140,37 @@ export function compareStrictIsoTimestamps(a: string, b: string): number {
   return 0;
 }
 
+/** Deterministic recursive object-key canonicalizer (drops undefined keys, preserves array order; VIS-7 / R4-13). */
+export function sortObjectKeysDeep<T>(value: T): T {
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    return value.map((v) => sortObjectKeysDeep(v)) as unknown as T;
+  }
+  const rec = value as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(rec).sort(compareText)) {
+    const v = rec[k];
+    if (v !== undefined) {
+      out[k] = sortObjectKeysDeep(v);
+    }
+  }
+  return out as T;
+}
+
+/**
+ * Subtract `days` UTC days from a strict ISO-8601 timestamp while preserving exact sub-millisecond fractional digits (R4-10).
+ */
+export function subtractDaysStrictIso(raw: string, days: number): string | undefined {
+  const parsed = parseStrictIsoInternal(raw);
+  if (!parsed || !Number.isFinite(days)) return undefined;
+  const shifted = new Date(parsed.utcMs - days * 86_400_000);
+  if (!Number.isFinite(shifted.getTime())) return undefined;
+  const baseIso = shifted.toISOString();
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(baseIso)) return undefined;
+  const subMsSuffix = parsed.subMsNanos > 0 ? String(parsed.subMsNanos).padStart(6, '0').replace(/0+$/, '') : '';
+  return subMsSuffix ? `${baseIso.slice(0, -1)}${subMsSuffix}Z` : baseIso;
+}
+
 /**
  * Canonical commit-reference ordering shared across collection, admission, digesting, and rendering (R3-01 / Claude Med #1):
  * deduplicates SHAs and sorts newest-first by commit timestamp, tie-broken lexically by SHA ascending.
