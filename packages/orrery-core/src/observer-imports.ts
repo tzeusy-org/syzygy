@@ -286,13 +286,20 @@ export function stripRustCommentsAndStrings(src: string): string {
         continue;
       }
     }
-    // Rust char literal ('a', '\'', '"') without misclassifying lifetimes ('static)
+    // Rust char literal ('a', '\'', '{', '"') without misclassifying lifetimes ('static):
+    // replace with spaces so `'{'` / `'}'` inside char literals never distort brace depth (`Claude R5 Eng A3`).
     if (ch === "'") {
       if (i + 3 < len && src[i + 1] === '\\' && src[i + 3] === "'") {
+        if (i > chunkStart) parts.push(src.slice(chunkStart, i));
+        parts.push(' ');
+        chunkStart = i + 4;
         i += 3;
         continue;
       }
       if (i + 2 < len && src[i + 1] !== '\\' && src[i + 1] !== '\n' && src[i + 2] === "'") {
+        if (i > chunkStart) parts.push(src.slice(chunkStart, i));
+        parts.push(' ');
+        chunkStart = i + 3;
         i += 2;
         continue;
       }
@@ -326,25 +333,208 @@ export function stripRustCommentsAndStrings(src: string): string {
   return parts.join('');
 }
 
-const RUST_CFG_TEST_RE = /#\[\s*cfg\s*\(\s*test\s*\)\s*\]/u;
-
-/** Returns true iff Rust source contains an active `#[cfg(test)]` attribute outside comments/strings. */
-export function hasRustInlineTests(src: string): boolean {
-  if (!src.includes('cfg')) return false;
-  return RUST_CFG_TEST_RE.test(stripRustCommentsAndStrings(src));
+export interface RustInlineTestRange {
+  readonly startLine: number;
+  readonly endLine: number;
 }
 
-/** Returns 1-indexed line number of the first active `#[cfg(test)]` attribute, or null. */
-export function findRustInlineTestLine(src: string): number | null {
-  if (!src.includes('cfg')) return null;
-  const cleaned = stripRustCommentsAndStrings(src);
-  const m = RUST_CFG_TEST_RE.exec(cleaned);
-  if (!m) return null;
-  let line = 1;
-  for (let i = 0; i < m.index; i += 1) {
-    if (cleaned[i] === '\n') line += 1;
+// Match direct test attribute head BEFORE optional balanced `(...)` so nested parens
+// like `#[test_case(Some(1), vec![2])]` plus `#[wasm_bindgen_test]` and `#[quickcheck]` all match (`agy R5 E-3`, `Claude R5 Eng A3`).
+const RUST_DIRECT_TEST_ATTR_HEAD_RE =
+  /^#\[\s*(?:[A-Za-z0-9_]+::)*(?:test|rstest|test_case|wasm_bindgen_test|quickcheck)\s*(?:\(|\]$)/u;
+
+function buildLineOffsetTable(src: string): number[] {
+  const starts = [0];
+  for (let i = 0; i < src.length; i += 1) {
+    if (src[i] === '\n') starts.push(i + 1);
   }
-  return line;
+  return starts;
+}
+
+function lineNumberAtOffset(lineStarts: readonly number[], offset: number): number {
+  let lo = 0;
+  let hi = lineStarts.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (lineStarts[mid]! <= offset) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return Math.max(1, lo);
+}
+
+function skipRustWs(src: string, start: number): number {
+  let i = start;
+  while (i < src.length && (src[i] === ' ' || src[i] === '\t' || src[i] === '\n' || src[i] === '\r')) i += 1;
+  return i;
+}
+
+function scanBalancedDelim(src: string, start: number, openCh: string, closeCh: string): number {
+  if (src[start] !== openCh) return -1;
+  let depth = 0;
+  for (let i = start; i < src.length; i += 1) {
+    if (src[i] === openCh) depth += 1;
+    else if (src[i] === closeCh) {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Returns exact 1-indexed bounded `{ startLine, endLine }` ranges of active inline Rust test
+ * functions (`#[test]`, `#[tokio::test]`, `#[rstest]`, `#[test_case(...)]`, `#[wasm_bindgen_test]`,
+ * `#[quickcheck]`, including inside `#[cfg(test)]` / `#[cfg(all(test, ...))]` modules) outside
+ * comments/strings (`Codex E2`, `agy R4-5 / R5 E-3`, `Claude R5 Eng A3`).
+ *
+ * Empty `#[cfg(test)] mod empty {}`, bare `#[cfg(test)] use ...;`, test-only helpers without
+ * a test attribute, and production functions placed after a test block are NEVER included!
+ */
+export function findRustInlineTestRanges(src: string): readonly RustInlineTestRange[] {
+  if (!src.includes('test') && !src.includes('quickcheck')) return [];
+  const cleaned = stripRustCommentsAndStrings(src);
+  const lineStarts = buildLineOffsetTable(cleaned);
+  const ranges: RustInlineTestRange[] = [];
+  const len = cleaned.length;
+
+  const scanBlock = (start: number, end: number): void => {
+    let i = start;
+    while (i < end) {
+      i = skipRustWs(cleaned, i);
+      if (i >= end) break;
+      if (cleaned[i] === '#' && i + 1 < end && cleaned[i + 1] === '[') {
+        const firstAttrStart = i;
+        let hasDirectTestAttr = false;
+        while (i < end && cleaned[i] === '#' && i + 1 < end && cleaned[i + 1] === '[') {
+          const closeBracket = scanBalancedDelim(cleaned, i + 1, '[', ']');
+          if (closeBracket === -1 || closeBracket >= end) {
+            i = end;
+            break;
+          }
+          const attrText = cleaned.slice(i, closeBracket + 1);
+          if (RUST_DIRECT_TEST_ATTR_HEAD_RE.test(attrText)) hasDirectTestAttr = true;
+          i = skipRustWs(cleaned, closeBracket + 1);
+        }
+        if (i >= end) break;
+
+        // Parse optional item qualifiers: pub(...), default, const, async, unsafe, extern "..."
+        let kw = '';
+        while (i < end) {
+          i = skipRustWs(cleaned, i);
+          if (i >= end) break;
+          const ws = i;
+          while (i < end && /[A-Za-z0-9_]/u.test(cleaned[i]!)) i += 1;
+          const word = cleaned.slice(ws, i);
+          if (!word) break;
+          if (word === 'pub') {
+            const p = skipRustWs(cleaned, i);
+            if (p < end && cleaned[p] === '(') {
+              const closeP = scanBalancedDelim(cleaned, p, '(', ')');
+              if (closeP !== -1 && closeP < end) i = closeP + 1;
+            }
+            continue;
+          }
+          if (word === 'async' || word === 'unsafe' || word === 'const' || word === 'default' || word === 'extern') {
+            continue;
+          }
+          kw = word;
+          break;
+        }
+
+        if (kw === 'fn') {
+          // Find the function body `{ ... }` or trailing `;` (tracking parens, angles, AND brackets so `[u8; 32]` never breaks early; `agy R5 E-3`)
+          let j = i;
+          let parenDepth = 0;
+          let angleDepth = 0;
+          let bracketDepth = 0;
+          let bodyOpen = -1;
+          while (j < end) {
+            const c = cleaned[j]!;
+            if (c === '(') parenDepth += 1;
+            else if (c === ')' && parenDepth > 0) parenDepth -= 1;
+            else if (c === '[') bracketDepth += 1;
+            else if (c === ']' && bracketDepth > 0) bracketDepth -= 1;
+            else if (c === '<' && parenDepth === 0 && bracketDepth === 0) angleDepth += 1;
+            else if (c === '>' && parenDepth === 0 && bracketDepth === 0 && angleDepth > 0) angleDepth -= 1;
+            else if (c === ';' && parenDepth === 0 && bracketDepth === 0) break;
+            else if (c === '{' && parenDepth === 0 && bracketDepth === 0) {
+              bodyOpen = j;
+              break;
+            }
+            j += 1;
+          }
+          if (bodyOpen !== -1) {
+            const bodyClose = scanBalancedDelim(cleaned, bodyOpen, '{', '}');
+            const itemEnd = bodyClose !== -1 && bodyClose < end ? bodyClose : end - 1;
+            if (hasDirectTestAttr) {
+              ranges.push({
+                startLine: lineNumberAtOffset(lineStarts, firstAttrStart),
+                endLine: lineNumberAtOffset(lineStarts, itemEnd),
+              });
+            }
+            i = itemEnd + 1;
+          } else {
+            i = j + 1;
+          }
+          continue;
+        }
+
+        if (kw === 'mod') {
+          // Find `mod foo { ... }` vs `mod foo;`
+          let j = i;
+          while (j < end && cleaned[j] !== '{' && cleaned[j] !== ';') j += 1;
+          if (j < end && cleaned[j] === '{') {
+            const modClose = scanBalancedDelim(cleaned, j, '{', '}');
+            const modEnd = modClose !== -1 && modClose < end ? modClose : end - 1;
+            // Recurse into inline `mod` bodies (whether #[cfg(test)] or nested sub-mod) to emit exact #[test] fn ranges!
+            scanBlock(j + 1, modEnd);
+            i = modEnd + 1;
+          } else {
+            i = j + 1;
+          }
+          continue;
+        }
+
+        continue;
+      }
+
+      // Recurse into unattributed inline `mod name { ... }` blocks too so `#[test]` inside ordinary modules is found.
+      if (
+        cleaned.startsWith('mod', i) &&
+        (i === start || !/[A-Za-z0-9_]/u.test(cleaned[i - 1]!)) &&
+        (i + 3 >= end || !/[A-Za-z0-9_]/u.test(cleaned[i + 3]!))
+      ) {
+        let j = i + 3;
+        while (j < end && cleaned[j] !== '{' && cleaned[j] !== ';') j += 1;
+        if (j < end && cleaned[j] === '{') {
+          const modClose = scanBalancedDelim(cleaned, j, '{', '}');
+          const modEnd = modClose !== -1 && modClose < end ? modClose : end - 1;
+          scanBlock(j + 1, modEnd);
+          i = modEnd + 1;
+          continue;
+        }
+      }
+
+      i += 1;
+    }
+  };
+
+  scanBlock(0, len);
+  return ranges;
+}
+
+/**
+ * Returns true iff Rust source contains at least one active inline test function (`#[test]`,
+ * `#[tokio::test]`, `#[rstest]`, `#[test_case::test_case(...)]`, etc.) outside comments/strings
+ * (`Codex E2`, `Codex E9`, `agy R4-5`).
+ */
+export function hasRustInlineTests(src: string): boolean {
+  return findRustInlineTestRanges(src).length > 0;
+}
+
+/** Returns 1-indexed line number of the first active inline Rust test item, or null. */
+export function findRustInlineTestLine(src: string): number | null {
+  return findRustInlineTestRanges(src)[0]?.startLine ?? null;
 }
 
 /** Phase A: extract Rust `mod` declarations, `use` trees, and crate-qualified test refs. */
@@ -427,199 +617,473 @@ function readJsStringLiteral(src: string, start: number): { value: string; next:
   return null;
 }
 
+const REGEX_PRECEDING_KEYWORDS = new Set([
+  'return',
+  'throw',
+  'case',
+  'yield',
+  'await',
+  'typeof',
+  'void',
+  'delete',
+  'in',
+  'instanceof',
+  'of',
+  'else',
+  'do',
+  'new',
+  'export',
+  'default',
+]);
+
+const REGEX_PRECEDING_PUNCT = new Set(['(', '[', '{', ',', ';', '=', ':', '!', '?', '&', '|', '^', '~', '+', '-', '*', '%', '<', '>']);
+
+function skipJsRegexLiteral(src: string, start: number): number | null {
+  const len = src.length;
+  let j = start + 1;
+  let inClass = false;
+  let esc = false;
+  while (j < len) {
+    const c = src[j]!;
+    if (c === '\n' || c === '\r') return null;
+    if (esc) {
+      esc = false;
+    } else if (c === '\\') {
+      esc = true;
+    } else if (inClass) {
+      if (c === ']') inClass = false;
+    } else if (c === '[') {
+      inClass = true;
+    } else if (c === '/') {
+      j += 1;
+      while (j < len && /[a-z]/iu.test(src[j]!)) j += 1;
+      return j;
+    }
+    j += 1;
+  }
+  return null;
+}
+
+const CONTROL_PAREN_KEYWORDS = new Set(['if', 'while', 'for', 'with']);
+
+function isJsxTagIdentStart(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95 || code === 36;
+}
+
+function isJsxTagNameChar(code: number): boolean {
+  return (
+    isJsxTagIdentStart(code) ||
+    (code >= 48 && code <= 57) ||
+    code === 45 || // '-'
+    code === 46 || // '.'
+    code === 58    // ':'
+  );
+}
+
 /**
  * Phase A: extract TypeScript / JavaScript static & dynamic import/export/require specifiers
- * via a single-pass O(N) lexer that ignores comments, string literals, and template literals so
- * example code inside strings (e.g. `const s = "import x from './fake'"`) NEVER creates fake
- * dependency edges (`Codex E10`).
+ * via a single-pass O(N) lexer that ignores comments, string literals, regex literals (including
+ * after control-statement `if (...) /.../`), JSX text (apostrophes, backticks, prose `import` text),
+ * and template text while still scanning executable `${...}` / JSX `{...}` expressions and
+ * two-argument dynamic `import('./mod', { with: ... })` (`agy R3-4`, `Claude R4 A1`, `Codex E5`).
  */
 export function extractTsImportSpecifiers(src: string): readonly string[] {
   const specs = new Set<string>();
   const len = src.length;
-  let i = 0;
+  // Memoize failed `<` offsets so nested unclosed tags like `x = <a><a>...` stay strictly O(N) (`Claude R5 B2` DoS fix)!
+  const failedJsxStarts = new Set<number>();
 
-  while (i < len) {
-    const ch = src[i]!;
-    // Skip whitespace
-    if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') {
-      i += 1;
-      continue;
-    }
-    // Skip comments
-    if (ch === '/' && i + 1 < len) {
-      if (src[i + 1] === '/') {
-        const nl = src.indexOf('\n', i + 2);
-        i = nl === -1 ? len : nl + 1;
-        continue;
+  const scanJsxElement = (startIdx: number, depth: number): number | null => {
+    if (depth > 32 || startIdx >= len || src[startIdx] !== '<' || failedJsxStarts.has(startIdx)) return null;
+    const fail = (): null => {
+      failedJsxStarts.add(startIdx);
+      return null;
+    };
+    let j = startIdx + 1;
+    let tagName = '';
+    if (j < len && src[j] === '>') {
+      // Fragment `<>...</>`
+      j += 1;
+      if (src.indexOf('</>', j) === -1) return fail();
+    } else {
+      if (j >= len || !isJsxTagIdentStart(src.charCodeAt(j))) return fail();
+      const nameStart = j;
+      while (j < len && isJsxTagNameChar(src.charCodeAt(j))) j += 1;
+      tagName = src.slice(nameStart, j);
+      // Optional TSX generic type argument list immediately after component name: `<List<Item> ...>` (`agy R5 E-3`)
+      if (j < len && src[j] === '<') {
+        let gDepth = 1;
+        let k = j + 1;
+        while (k < len && gDepth > 0) {
+          const gc = src[k]!;
+          if (gc === '\n' || gc === '\r' || gc === ';') break;
+          if (gc === '<') gDepth += 1;
+          else if (gc === '>') gDepth -= 1;
+          k += 1;
+        }
+        if (gDepth === 0) j = k;
+        else return fail();
       }
-      if (src[i + 1] === '*') {
-        const end = src.indexOf('*/', i + 2);
-        i = end === -1 ? len : end + 2;
-        continue;
-      }
-    }
-    // Skip string literals
-    if (ch === "'" || ch === '"') {
-      let j = i + 1;
-      let esc = false;
+      // Scan opening tag attributes until `>` or `/>`; reject TS generic syntax (`,`, `:`, `;`, `extends` without `=`).
       while (j < len) {
+        j = skipWsAndComments(src, j);
+        if (j >= len) return fail();
         const c = src[j]!;
-        if (esc) esc = false;
-        else if (c === '\\') esc = true;
-        else if (c === ch) {
+        if (c === '/' && j + 1 < len && src[j + 1] === '>') {
+          return j + 2; // Self-closing `<Tag ... />`
+        }
+        if (c === '>') {
           j += 1;
           break;
         }
-        j += 1;
-      }
-      i = j;
-      continue;
-    }
-    // Skip template literals (including nested ${...} safely via brace depth)
-    if (ch === '`') {
-      let j = i + 1;
-      let esc = false;
-      let exprDepth = 0;
-      while (j < len) {
-        const c = src[j]!;
-        if (esc) {
-          esc = false;
-        } else if (c === '\\') {
-          esc = true;
-        } else if (exprDepth === 0 && c === '`') {
-          j += 1;
-          break;
-        } else if (exprDepth === 0 && c === '$' && j + 1 < len && src[j + 1] === '{') {
-          exprDepth = 1;
-          j += 1;
-        } else if (exprDepth > 0) {
-          if (c === '{') exprDepth += 1;
-          else if (c === '}') exprDepth -= 1;
+        if (c === '{') {
+          j = scanRange(j + 1, true);
+          continue;
         }
-        j += 1;
-      }
-      i = j;
-      continue;
-    }
-    // Read identifier
-    if (isIdentChar(src.charCodeAt(i))) {
-      const start = i;
-      while (i < len && isIdentChar(src.charCodeAt(i))) i += 1;
-      const word = src.slice(start, i);
-      // Skip member access `.import(...)` / `.require(...)`
-      let prev = start - 1;
-      while (prev >= 0 && (src[prev] === ' ' || src[prev] === '\t')) prev -= 1;
-      const precededByDot = prev >= 0 && src[prev] === '.';
-      if (precededByDot) continue;
-
-      if (word === 'require') {
-        const p1 = skipWsAndComments(src, i);
-        if (p1 < len && src[p1] === '(') {
-          const p2 = skipWsAndComments(src, p1 + 1);
-          const lit = readJsStringLiteral(src, p2);
-          if (lit) {
-            const p3 = skipWsAndComments(src, lit.next);
-            if (p3 < len && src[p3] === ')') {
-              const trimmed = lit.value.trim();
-              if (trimmed) specs.add(trimmed);
-              i = p3 + 1;
-              continue;
-            }
-          }
+        if (c === '"' || c === "'") {
+          const lit = readJsStringLiteral(src, j);
+          if (!lit) return fail();
+          j = lit.next;
+          continue;
         }
-        continue;
-      }
-
-      if (word === 'import' || word === 'export') {
-        const p1 = skipWsAndComments(src, i);
-        if (p1 >= len) break;
-        // Dynamic import('spec')
-        if (word === 'import' && src[p1] === '(') {
-          const p2 = skipWsAndComments(src, p1 + 1);
-          const lit = readJsStringLiteral(src, p2);
-          if (lit) {
-            const p3 = skipWsAndComments(src, lit.next);
-            if (p3 < len && src[p3] === ')') {
-              const trimmed = lit.value.trim();
-              if (trimmed) specs.add(trimmed);
-              i = p3 + 1;
-              continue;
+        if (isJsxTagIdentStart(src.charCodeAt(j))) {
+          const attrStart = j;
+          while (j < len && isJsxTagNameChar(src.charCodeAt(j))) j += 1;
+          const attrWord = src.slice(attrStart, j);
+          const afterAttr = skipWsAndComments(src, j);
+          if (attrWord === 'extends' && (afterAttr >= len || src[afterAttr] !== '=')) return fail();
+          if (afterAttr < len && src[afterAttr] === '=') {
+            const valPos = skipWsAndComments(src, afterAttr + 1);
+            if (valPos >= len) return fail();
+            if (src[valPos] === '"' || src[valPos] === "'") {
+              const lit = readJsStringLiteral(src, valPos);
+              if (!lit) return fail();
+              j = lit.next;
+            } else if (src[valPos] === '{') {
+              j = scanRange(valPos + 1, true);
+            } else {
+              return fail();
             }
+          } else {
+            j = afterAttr;
           }
           continue;
         }
-        // Bare side-effect import 'spec'
-        if (word === 'import' && (src[p1] === "'" || src[p1] === '"')) {
-          const lit = readJsStringLiteral(src, p1);
-          if (lit) {
-            const trimmed = lit.value.trim();
-            if (trimmed) specs.add(trimmed);
-            i = lit.next;
-            continue;
-          }
+        // Unexpected generic punctuation (`,`, `:`, `;`, `(`, `)`, etc.) -> not JSX!
+        return fail();
+      }
+      // Fast O(1) guard: if no matching closing tag exists later in the file, this was a TS type cast `<Type>expr`.
+      if (src.indexOf(`</${tagName}`, j) === -1) return fail();
+    }
+
+    // Scan JSX children: ignore raw JSX text (apostrophes, backticks, prose words), recurse on `{...}` and nested `<...>`.
+    const closePrefix = `</${tagName}`;
+    while (j < len) {
+      const c = src[j]!;
+      if (c === '{') {
+        j = scanRange(j + 1, true);
+        continue;
+      }
+      if (c === '<') {
+        if (src.startsWith(closePrefix, j)) {
+          let k = j + closePrefix.length;
+          while (k < len && (src[k] === ' ' || src[k] === '\t' || src[k] === '\n' || src[k] === '\r')) k += 1;
+          if (k < len && src[k] === '>') return k + 1;
         }
-        // Check `export ... from 'spec'` or `import ... from 'spec'`
-        // For `export`, only `*` or `{` (after optional `type`) can precede `from`!
-        let cur = p1;
-        if (word === 'export') {
-          if (src.startsWith('type', cur) && !isIdentChar(src.charCodeAt(cur + 4))) {
-            const afterType = skipWsAndComments(src, cur + 4);
-            if (afterType < len && (src[afterType] === '*' || src[afterType] === '{')) {
-              cur = afterType;
-            } else {
-              continue;
-            }
-          } else if (src[cur] !== '*' && src[cur] !== '{') {
-            continue;
-          }
-        }
-        // Scan clause tokens up to `from` (rejecting `;`, `=`, `(`, `)`, string/template literals)
-        let braceDepth = 0;
-        while (cur < len) {
-          cur = skipWsAndComments(src, cur);
-          if (cur >= len) break;
-          const c = src[cur]!;
-          if (c === ';' || c === '=' || c === '(' || c === ')' || c === "'" || c === '"' || c === '`') {
-            break;
-          }
-          if (c === '{') {
-            braceDepth += 1;
-            cur += 1;
-            continue;
-          }
-          if (c === '}') {
-            braceDepth -= 1;
-            cur += 1;
-            if (braceDepth < 0) break;
-            continue;
-          }
-          if (c === '*' || c === ',') {
-            cur += 1;
-            continue;
-          }
-          if (isIdentChar(src.charCodeAt(cur))) {
-            const ws = cur;
-            while (cur < len && isIdentChar(src.charCodeAt(cur))) cur += 1;
-            const tok = src.slice(ws, cur);
-            if (braceDepth === 0 && tok === 'from') {
-              const pLit = skipWsAndComments(src, cur);
-              const lit = readJsStringLiteral(src, pLit);
-              if (lit) {
-                const trimmed = lit.value.trim();
-                if (trimmed) specs.add(trimmed);
-                i = lit.next;
-              }
-              break;
-            }
-            continue;
-          }
-          break;
+        const nestedEnd = scanJsxElement(j, depth + 1);
+        if (nestedEnd !== null) {
+          j = nestedEnd;
+          continue;
         }
       }
-      continue;
+      j += 1;
     }
-    i += 1;
-  }
+    return fail();
+  };
+
+  const scanRange = (startIdx: number, stopOnCloseBrace: boolean): number => {
+    let i = startIdx;
+    let braceBalance = 0;
+    let regexAllowed = true;
+    let lastWasControlKeyword = false;
+    const parenIsControl: boolean[] = [];
+
+    while (i < len) {
+      const ch = src[i]!;
+      // Skip whitespace
+      if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') {
+        i += 1;
+        continue;
+      }
+      // Skip comments & regex literals
+      if (ch === '/' && i + 1 < len) {
+        if (src[i + 1] === '/') {
+          const nl = src.indexOf('\n', i + 2);
+          i = nl === -1 ? len : nl + 1;
+          continue;
+        }
+        if (src[i + 1] === '*') {
+          const end = src.indexOf('*/', i + 2);
+          i = end === -1 ? len : end + 2;
+          continue;
+        }
+        if (regexAllowed) {
+          const regexEnd = skipJsRegexLiteral(src, i);
+          if (regexEnd !== null) {
+            i = regexEnd;
+            regexAllowed = false;
+            lastWasControlKeyword = false;
+            continue;
+          }
+        }
+      }
+      // JSX element / fragment in expression-leading position (`const x = <div>Don't break</div>; import './real'`)
+      if (ch === '<' && regexAllowed) {
+        const jsxEnd = scanJsxElement(i, 0);
+        if (jsxEnd !== null) {
+          i = jsxEnd;
+          regexAllowed = false;
+          lastWasControlKeyword = false;
+          continue;
+        }
+      }
+      // Track control-statement parens (`if (ok) /regex/`, `while (ok) /regex/`, `for (...) /regex/`)
+      if (ch === '(') {
+        parenIsControl.push(lastWasControlKeyword);
+        lastWasControlKeyword = false;
+        regexAllowed = true;
+        i += 1;
+        continue;
+      }
+      if (ch === ')') {
+        const wasControl = parenIsControl.length > 0 ? parenIsControl.pop()! : false;
+        lastWasControlKeyword = false;
+        regexAllowed = wasControl;
+        i += 1;
+        continue;
+      }
+      // Skip string literals (JS/TS strings cannot span unescaped newlines)
+      if (ch === "'" || ch === '"') {
+        let j = i + 1;
+        let esc = false;
+        let closed = false;
+        while (j < len) {
+          const c = src[j]!;
+          if (esc) {
+            esc = false;
+          } else if (c === '\\') {
+            esc = true;
+          } else if (c === '\n' || c === '\r') {
+            break;
+          } else if (c === ch) {
+            j += 1;
+            closed = true;
+            break;
+          }
+          j += 1;
+        }
+        i = closed ? j : i + 1;
+        regexAllowed = false;
+        lastWasControlKeyword = false;
+        continue;
+      }
+      // Scan template literals: ignore template text, recursively lex `${...}` expressions
+      if (ch === '`') {
+        let j = i + 1;
+        let esc = false;
+        while (j < len) {
+          const c = src[j]!;
+          if (esc) {
+            esc = false;
+            j += 1;
+          } else if (c === '\\') {
+            esc = true;
+            j += 1;
+          } else if (c === '`') {
+            j += 1;
+            break;
+          } else if (c === '$' && j + 1 < len && src[j + 1] === '{') {
+            j = scanRange(j + 2, true);
+          } else {
+            j += 1;
+          }
+        }
+        i = j;
+        regexAllowed = false;
+        lastWasControlKeyword = false;
+        continue;
+      }
+      if (ch === '{') {
+        braceBalance += 1;
+        regexAllowed = true;
+        lastWasControlKeyword = false;
+        i += 1;
+        continue;
+      }
+      if (ch === '}') {
+        if (stopOnCloseBrace && braceBalance === 0) {
+          return i + 1;
+        }
+        if (braceBalance > 0) braceBalance -= 1;
+        regexAllowed = true;
+        lastWasControlKeyword = false;
+        i += 1;
+        continue;
+      }
+      // Read identifier
+      if (isIdentChar(src.charCodeAt(i))) {
+        const start = i;
+        while (i < len && isIdentChar(src.charCodeAt(i))) i += 1;
+        const word = src.slice(start, i);
+        // Skip member access `.import(...)` / `.require(...)`
+        let prev = start - 1;
+        while (prev >= 0 && (src[prev] === ' ' || src[prev] === '\t')) prev -= 1;
+        const precededByDot = prev >= 0 && src[prev] === '.';
+        if (precededByDot) {
+          regexAllowed = false;
+          lastWasControlKeyword = false;
+          continue;
+        }
+
+        if (word === 'require') {
+          const p1 = skipWsAndComments(src, i);
+          if (p1 < len && src[p1] === '(') {
+            const p2 = skipWsAndComments(src, p1 + 1);
+            const lit = readJsStringLiteral(src, p2);
+            if (lit) {
+              const p3 = skipWsAndComments(src, lit.next);
+              if (p3 < len && src[p3] === ')') {
+                const trimmed = lit.value.trim();
+                if (trimmed) specs.add(trimmed);
+                i = p3 + 1;
+                regexAllowed = false;
+                lastWasControlKeyword = false;
+                continue;
+              }
+            }
+          }
+          regexAllowed = false;
+          lastWasControlKeyword = false;
+          continue;
+        }
+
+        if (word === 'import' || word === 'export') {
+          const p1 = skipWsAndComments(src, i);
+          if (p1 >= len) break;
+          // Dynamic import('spec') or import('spec', { with: { type: 'json' } })
+          if (word === 'import' && src[p1] === '(') {
+            const p2 = skipWsAndComments(src, p1 + 1);
+            const lit = readJsStringLiteral(src, p2);
+            if (lit) {
+              const p3 = skipWsAndComments(src, lit.next);
+              if (p3 < len && (src[p3] === ')' || src[p3] === ',')) {
+                const trimmed = lit.value.trim();
+                if (trimmed) specs.add(trimmed);
+                if (src[p3] === ')') {
+                  i = p3 + 1;
+                  regexAllowed = false;
+                } else {
+                  parenIsControl.push(false);
+                  i = p3 + 1;
+                  regexAllowed = true;
+                }
+                lastWasControlKeyword = false;
+                continue;
+              }
+            }
+            regexAllowed = false;
+            lastWasControlKeyword = false;
+            continue;
+          }
+          // Bare side-effect import 'spec'
+          if (word === 'import' && (src[p1] === "'" || src[p1] === '"')) {
+            const lit = readJsStringLiteral(src, p1);
+            if (lit) {
+              const trimmed = lit.value.trim();
+              if (trimmed) specs.add(trimmed);
+              i = lit.next;
+              regexAllowed = false;
+              lastWasControlKeyword = false;
+              continue;
+            }
+          }
+          // Check `export ... from 'spec'` or `import ... from 'spec'`
+          // For `export`, only `*` or `{` (after optional `type`) can precede `from`!
+          let cur = p1;
+          if (word === 'export') {
+            if (src.startsWith('type', cur) && !isIdentChar(src.charCodeAt(cur + 4))) {
+              const afterType = skipWsAndComments(src, cur + 4);
+              if (afterType < len && (src[afterType] === '*' || src[afterType] === '{')) {
+                cur = afterType;
+              } else {
+                regexAllowed = true;
+                lastWasControlKeyword = false;
+                continue;
+              }
+            } else if (src[cur] !== '*' && src[cur] !== '{') {
+              regexAllowed = true;
+              lastWasControlKeyword = false;
+              continue;
+            }
+          }
+          // Scan clause tokens up to `from` (rejecting `;`, `=`, `(`, `)`, string/template literals)
+          let clauseBraceDepth = 0;
+          while (cur < len) {
+            cur = skipWsAndComments(src, cur);
+            if (cur >= len) break;
+            const c = src[cur]!;
+            if (c === ';' || c === '=' || c === '(' || c === ')' || c === "'" || c === '"' || c === '`') {
+              break;
+            }
+            if (c === '{') {
+              clauseBraceDepth += 1;
+              cur += 1;
+              continue;
+            }
+            if (c === '}') {
+              clauseBraceDepth -= 1;
+              cur += 1;
+              if (clauseBraceDepth < 0) break;
+              continue;
+            }
+            if (c === '*' || c === ',') {
+              cur += 1;
+              continue;
+            }
+            if (isIdentChar(src.charCodeAt(cur))) {
+              const ws = cur;
+              while (cur < len && isIdentChar(src.charCodeAt(cur))) cur += 1;
+              const tok = src.slice(ws, cur);
+              if (clauseBraceDepth === 0 && tok === 'from') {
+                const pLit = skipWsAndComments(src, cur);
+                const lit = readJsStringLiteral(src, pLit);
+                if (lit) {
+                  const trimmed = lit.value.trim();
+                  if (trimmed) specs.add(trimmed);
+                  i = lit.next;
+                }
+                break;
+              }
+              continue;
+            }
+            break;
+          }
+          regexAllowed = true;
+          lastWasControlKeyword = false;
+          continue;
+        }
+        regexAllowed = REGEX_PRECEDING_KEYWORDS.has(word);
+        lastWasControlKeyword = CONTROL_PAREN_KEYWORDS.has(word);
+        continue;
+      }
+      regexAllowed = REGEX_PRECEDING_PUNCT.has(ch);
+      lastWasControlKeyword = false;
+      i += 1;
+    }
+    return i;
+  };
+
+  scanRange(0, false);
   return [...specs];
 }
 

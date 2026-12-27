@@ -999,7 +999,7 @@ class OrreryStudyApp {
   startTimelapseInterval() {
     window.clearInterval(this.timelapseTimer);
     this.timelapseTimer = window.setInterval(() => {
-      if (this.timelapseIndex >= this.timelapse.frames.length - 1) {
+      if (!this.timelapse || !Array.isArray(this.timelapse.frames) || this.timelapseIndex >= this.timelapse.frames.length - 1) {
         this.stopTimelapsePlayback();
         this.renderTimelapseBar();
         return;
@@ -1499,7 +1499,7 @@ class OrreryStudyApp {
         if (typeof data?.minClassificationBar === "number") this.minClassificationBar = data.minClassificationBar;
         this.classifierSpec = data?.classifier ?? null;
         if (data?.coverage) this.classificationCoverage = data.coverage;
-        void this.refreshLiveSnapshotsFromClassifier();
+        void this.refreshLiveContext({ source: "classifier" });
       } catch {
       }
     });
@@ -1535,7 +1535,7 @@ class OrreryStudyApp {
     es.addEventListener("snapshot-refreshed", (ev) => {
       try {
         const data = JSON.parse(ev.data);
-        void this.handleLiveSnapshotRefreshed(data);
+        void this.refreshLiveContext({ source: "snapshot-refreshed", meta: data, animate: true, notify: true });
       } catch {
       }
     });
@@ -1563,67 +1563,164 @@ class OrreryStudyApp {
     });
     this.timelapseMilestones = computeTimelapseMilestones(inputs, { maxPeakCommits: 6 });
   }
-  async handleLiveSnapshotRefreshed(meta) {
+  /**
+   * Single unified live context replacement operation shared by SSE `snapshot-refreshed`,
+   * SSE `classifier`, and live classifier-mode switches (`Codex D1`, `Codex S2`).
+   * Guarantees Project A's timelapse, stories, proposals, traces, and PRs can NEVER
+   * leak into Project B when switching snapshots or when timelapse returns 404.
+   */
+  async refreshLiveContext(opts = {}) {
+    if (this.mode !== "live") return;
+    // Monotonic sequence guard (`Codex R5 D2/S5`): fetch and parse ALL payloads before
+    // mutating any `this.*` field so out-of-order refreshes can never restore stale state.
+    const seq = (this.liveRefreshSeq = (this.liveRefreshSeq || 0) + 1);
     try {
-      const [snapRes, tlRes, clsRes, prsRes, tracesRes] = await Promise.all([
+      const [snapRes, tlRes, clsRes, storiesRes, propRes, prsRes, tracesRes] = await Promise.all([
         this.apiFetch("/api/snapshot"),
         this.apiFetch("/api/timelapse").catch(() => null),
         this.apiFetch("/api/classifier").catch(() => null),
+        this.apiFetch("/api/stories").catch(() => null),
+        this.apiFetch("/api/proposals").catch(() => null),
         this.apiFetch("/api/prs").catch(() => null),
         this.apiFetch("/api/traces").catch(() => null),
       ]);
       if (!snapRes.ok) return;
-      const nextSnap = await snapRes.json();
+      const [nextSnap, tlData, clsPayload, storiesPayload, propPayload, prsPayload, trPayload] = await Promise.all([
+        snapRes.json(),
+        tlRes && tlRes.ok ? tlRes.json().catch(() => null) : Promise.resolve(null),
+        clsRes && clsRes.ok ? clsRes.json().catch(() => null) : Promise.resolve(null),
+        storiesRes && storiesRes.ok ? storiesRes.json().catch(() => null) : Promise.resolve(null),
+        propRes && propRes.ok ? propRes.json().catch(() => null) : Promise.resolve(null),
+        prsRes && prsRes.ok ? prsRes.json().catch(() => null) : Promise.resolve(null),
+        tracesRes && tracesRes.ok ? tracesRes.json().catch(() => null) : Promise.resolve(null),
+      ]);
+      if (seq !== this.liveRefreshSeq) return;
+
+      const prevProjectId = this.headSnapshot?.projectId ?? this.snapshot?.projectId ?? null;
+      const projectChanged = Boolean(prevProjectId && nextSnap?.projectId && nextSnap.projectId !== prevProjectId);
+      const prevSelectedSha =
+        this.timelapseOpen && !projectChanged ? (this.timelapse?.frames?.[this.timelapseIndex]?.sha ?? null) : null;
+      const prevBaselineSha =
+        this.timelapseOpen && !projectChanged && this.timelapseBaselineIndex !== null
+          ? (this.timelapse?.frames?.[this.timelapseBaselineIndex]?.sha ?? null)
+          : null;
+
       this.sourceCache.clear();
       this.headSnapshot = nextSnap;
       this.headHomeBaseline = captureLayoutBaseline(
         projectCity(this.headSnapshot, { viewId: "home-capability", includeDocs: true, includeVaults: true, includeTests: false })
       );
-      if (clsRes && clsRes.ok) {
-        const clsPayload = await clsRes.json().catch(() => null);
-        if (clsPayload) {
-          this.minClassificationBar = clsPayload.minClassificationBar ?? this.minClassificationBar;
-          this.classifierSpec = clsPayload.classifier ?? null;
-          if (clsPayload.coverage) this.classificationCoverage = clsPayload.coverage;
-        }
+
+      if (projectChanged) {
+        this.stopTimelapsePlayback();
+        this.stopTracePlayback();
+        this.activeStoryInput = null;
+        this.activeStory = null;
+        this.activeStoryStepIndex = null;
+        this.activeProposalInput = null;
+        this.activeProposal = null;
+        this.selectedProposalItemId = null;
+        this.activeTrace = null;
+        this.activeTraceSpanId = null;
+        this.activePr = null;
+        this.activePrRawInput = null;
+        this.selectedBuildingId = null;
+        this.selectedDistrictId = null;
+        this.pinnedFileId = null;
+        this.timelapseBaselineIndex = null;
+        this.timelapseDiff = null;
+        this.annotationsByRef.clear();
+        this.seedRepoAwareDrafts();
       }
-      if (prsRes && prsRes.ok) {
-        const prsPayload = await prsRes.json().catch(() => null);
-        if (prsPayload) {
-          this.prs = Array.isArray(prsPayload.prs) ? prsPayload.prs : this.prs;
-          this.gitRefs = Array.isArray(prsPayload.gitRefs) ? prsPayload.gitRefs : this.gitRefs;
-          if (prsPayload.activePr !== undefined) this.activePr = prsPayload.activePr;
-        }
+
+      if (clsPayload) {
+        this.minClassificationBar = clsPayload.minClassificationBar ?? this.minClassificationBar;
+        this.classifierSpec = clsPayload.classifier ?? null;
+        if (clsPayload.coverage) this.classificationCoverage = clsPayload.coverage;
       }
-      if (tracesRes && tracesRes.ok) {
-        const trPayload = await tracesRes.json().catch(() => null);
-        if (trPayload) {
-          this.traces = Array.isArray(trPayload.traces) ? trPayload.traces : this.traces;
-          if (trPayload.activeTrace !== undefined) this.activeTrace = trPayload.activeTrace;
+      if (storiesPayload && Array.isArray(storiesPayload.stories)) {
+        this.stories = storiesPayload.stories.map((s) => s.input ?? s);
+        if (storiesPayload.activeStoryId) {
+          this.activeStoryInput = this.stories.find((s) => s.id === storiesPayload.activeStoryId) ?? null;
+        } else if (projectChanged) {
+          this.activeStoryInput = null;
         }
+      } else if (projectChanged) {
+        this.stories = [];
       }
-      if (tlRes && tlRes.ok) {
-        this.timelapse = await tlRes.json();
-        this.timelapseSnapCache.clear();
-        this.timelapseReplayCursor = null;
+      if (propPayload && Array.isArray(propPayload.proposals)) {
+        this.proposals = propPayload.proposals.map((p) => p.input ?? p);
+        if (propPayload.activeProposalId) {
+          this.activeProposalInput = this.proposals.find((p) => p.id === propPayload.activeProposalId) ?? null;
+        } else if (projectChanged) {
+          this.activeProposalInput = null;
+        }
+      } else if (projectChanged) {
+        this.proposals = [];
+      }
+      if (prsPayload) {
+        this.prs = Array.isArray(prsPayload.prs) ? prsPayload.prs : [];
+        this.gitRefs = Array.isArray(prsPayload.gitRefs) ? prsPayload.gitRefs : [];
+        this.hasTargetRepo = Boolean(prsPayload.hasTargetRepo);
+        if (prsPayload.activePr !== undefined) this.activePr = prsPayload.activePr;
+      } else if (projectChanged) {
+        this.prs = [];
+        this.gitRefs = [];
+        this.activePr = null;
+      }
+      if (trPayload) {
+        this.traces = Array.isArray(trPayload.traces) ? trPayload.traces : [];
+        if (trPayload.activeTrace !== undefined) this.activeTrace = trPayload.activeTrace;
+      } else if (projectChanged) {
+        this.traces = [];
+        this.activeTrace = null;
+      }
+
+      this.clearTimelapseCaches();
+      let rolledOutOfWindow = false;
+      if (tlData && Array.isArray(tlData.frames) && tlData.frames.length > 0) {
+        if (projectChanged || !this.timelapseOpen) {
+          this.stopTimelapsePlayback();
+        }
+        this.timelapse = tlData;
         this.timelapseUnionSnapshot = null;
         this.timelapseGridCache.clear();
         this.timelapseBarInitialized = false;
         this.recomputeTimelapseMilestones();
-        const maxIdx = Math.max(0, (this.timelapse?.frames?.length ?? 1) - 1);
-        if (!this.timelapseOpen) {
+        const maxIdx = Math.max(0, tlData.frames.length - 1);
+        if (projectChanged || !this.timelapseOpen) {
+          this.timelapseOpen = false;
+          this.timelapseBaselineIndex = null;
           this.timelapseIndex = maxIdx;
         } else {
-          this.timelapseIndex = Math.min(this.timelapseIndex, maxIdx);
+          // Preserve selected historical commit & diff baseline by SHA across rolling-window refresh (`Codex R5 D3`).
+          if (prevSelectedSha) {
+            const foundIdx = tlData.frames.findIndex((f) => f.sha === prevSelectedSha);
+            if (foundIdx >= 0) {
+              this.timelapseIndex = foundIdx;
+            } else {
+              this.stopTimelapsePlayback();
+              this.timelapseIndex = 0;
+              rolledOutOfWindow = true;
+            }
+          } else {
+            this.timelapseIndex = Math.min(this.timelapseIndex, maxIdx);
+          }
+          if (prevBaselineSha) {
+            const baseIdx = tlData.frames.findIndex((f) => f.sha === prevBaselineSha);
+            this.timelapseBaselineIndex = baseIdx >= 0 ? baseIdx : null;
+          } else {
+            this.timelapseBaselineIndex = null;
+          }
           this.snapshot = this.reconstructTimelapseSnapshot(this.timelapseIndex);
         }
-      } else if (tlRes && tlRes.status === 404) {
-        // Timelapse was explicitly disabled on refresh -> clear stale history (`Codex M6`)!
+      } else if (!tlRes || tlRes.status === 404 || !tlData || projectChanged) {
+        // Stop playback timer BEFORE clearing `this.timelapse` so interval ticks can never throw (`Codex R5 D1`)!
+        this.stopTimelapsePlayback();
         this.timelapse = null;
         this.timelapseOpen = false;
-        this.timelapsePlaying = false;
-        this.timelapseSnapCache.clear();
-        this.timelapseReplayCursor = null;
+        this.timelapseBaselineIndex = null;
+        this.timelapseDiff = null;
         this.timelapseUnionSnapshot = null;
         this.timelapseGridCache.clear();
         this.timelapseBarInitialized = false;
@@ -1632,35 +1729,19 @@ class OrreryStudyApp {
       if (!this.timelapseOpen) {
         this.snapshot = nextSnap;
       }
-      this.recomputeProjection(true, "Live instance refresh");
+      this.recomputeProjection(Boolean(opts.animate || projectChanged), opts.animate ? "Live instance refresh" : undefined);
       this.renderAll();
-      const rev = (meta?.snapshotRevision || nextSnap?.evaluation?.snapshotRevision || "").slice(0, 7);
-      this.showToast(`Live refresh: ${this.instanceName || nextSnap.projectId} @ ${rev}`);
-      this.announce(`Instance refreshed to revision ${rev}.`);
+      if (rolledOutOfWindow) {
+        this.showToast("Selected commit rolled outside declared history range.");
+      } else if (opts.notify) {
+        const rev = (opts.meta?.snapshotRevision || nextSnap?.evaluation?.snapshotRevision || "").slice(0, 7);
+        const freshnessTag = nextSnap?.evaluation?.freshness === "broken" ? " (BROKEN)" : "";
+        this.showToast(`Live refresh: ${this.instanceName || nextSnap.projectId} @ ${rev}${freshnessTag}`);
+        this.announce(`Instance refreshed to revision ${rev}${freshnessTag}.`);
+      }
     } catch {
       // Preserve last-good UI state cleanly
     }
-  }
-  async refreshLiveSnapshotsFromClassifier() {
-    if (this.mode !== "live") return;
-    const [snapRes, tlRes] = await Promise.all([
-      this.apiFetch("/api/snapshot"),
-      this.apiFetch("/api/timelapse").catch(() => null)
-    ]);
-    if (snapRes.ok) {
-      this.headSnapshot = await snapRes.json();
-      if (!this.timelapseOpen) this.snapshot = this.headSnapshot;
-    }
-    if (tlRes && tlRes.ok) {
-      this.timelapse = await tlRes.json();
-      if (this.timelapseOpen && this.timelapse?.frames?.[this.timelapseIndex]) {
-        this.clearTimelapseCaches();
-        this.snapshot = this.reconstructTimelapseSnapshot(this.timelapseIndex);
-      }
-    }
-    this.clearTimelapseCaches();
-    this.recomputeProjection(false);
-    this.renderAll();
   }
   async updateMinClassificationBar(nextBar, adoptionRef = "") {
     if (this.mode === "live") {
@@ -1712,7 +1793,7 @@ class OrreryStudyApp {
       }
       this.classifierSpec = data.classifier ?? null;
       this.classificationCoverage = data.coverage;
-      await this.refreshLiveSnapshotsFromClassifier();
+      await this.refreshLiveContext({ source: "classifier" });
       const pct = (this.classificationCoverage.coverageRatio * 100).toFixed(1);
       this.showToast(
         mode === "header-only"
@@ -3511,21 +3592,34 @@ class OrreryStudyApp {
             : `<p class="muted">Zero file-level geometry differences between pinned timepoints.</p>`}
         </section>`
       : "";
+    const prBaseStatus = this.activePr?.baseEvaluation?.targetRevisionStatus || "matched";
+    const prBaseRev = (this.activePr?.baseEvaluation?.snapshotRevision || "").slice(0, 12);
+    const prBaseNote = this.activePr?.baseEvaluation?.targetRevisionNote || null;
+    const prBaseWarningHtml =
+      this.activePr && prBaseStatus !== "matched"
+        ? `<p class="badge badge-unknown pr-base-warning" role="status" style="display:block;margin:6px 0;padding:6px 8px;white-space:normal;">
+            <strong>${prBaseStatus === "mismatch" ? "Base Revision Mismatch" : "Base Revision Unspecified"}</strong>
+            (effective base snapshot <span class="mono">${esc(prBaseRev || "unknown")}</span>):
+            ${esc(prBaseNote || "Target-branch merge-base did not match the loaded snapshot.")}
+          </p>`
+        : "";
     const prSectionHtml = this.activePr
       ? `<section class="parity-section" aria-label="Active Pull Request Diff and Test-Delta Tabular Parity">
-          <h4>Active Pull Request: ${this.activePr.metadata.number ? `#${this.activePr.metadata.number} ` : ""}${esc(this.activePr.metadata.title)} (${esc(this.activePr.metadata.baseRef)} \u2190 ${esc(this.activePr.metadata.headRef)})</h4>
+          <h4>Active Pull Request: ${this.activePr.metadata.number ? `#${this.activePr.metadata.number} ` : ""}${esc(this.activePr.metadata.title)} (${esc(this.activePr.metadata.baseRef)} \u2190 ${esc(this.activePr.metadata.headRef)}) · Base <span class="mono">${esc(prBaseRev || "unknown")}</span></h4>
+          ${prBaseWarningHtml}
           <p class="muted">
             <span class="pr-delta-add">+${this.activePr.summary.totalAdditions}</span> / <span class="pr-delta-del">-${this.activePr.summary.totalDeletions}</span> \xB7
             ${this.activePr.summary.totalChangedFiles} file(s) (${this.activePr.summary.addedFiles} added, ${this.activePr.summary.modifiedFiles} modified, ${this.activePr.summary.deletedFiles} deleted) \xB7
             Static Test Delta: <strong>${this.activePr.summary.staticTestedFilePct !== null ? `${this.activePr.summary.staticTestedFilePct}%` : "N/A"}</strong> (${this.activePr.summary.testedDirectFiles + this.activePr.summary.testedSuiteFiles}/${this.activePr.summary.changedCodeFiles} code files) \xB7
             Executed Diff Coverage: <strong>${this.activePr.summary.coverageAttached && this.activePr.summary.executedDiffCoveragePct !== null ? `${this.activePr.summary.executedDiffCoveragePct}% (${this.activePr.summary.totalCoveredChangedLines}/${this.activePr.summary.totalChangedExecutableLines} lines · ${this.activePr.summary.coverageGateBacked ? "gate-backed" : "unverified / non-green"})` : "Unknown (missing-evidence)"}</strong> \xB7
-            Blast Radius: <strong>${this.activePr.summary.impactedCallerCount}</strong> unchanged caller(s)
+            Blast Radius: <strong>${this.activePr.summary.blastRadiusUnknown ? "Unknown (base mismatch)" : `${this.activePr.summary.impactedCallerCount} unchanged caller(s)`}</strong>
             ${this.activePr.metadata.externalUrl ? ` \xB7 <a href="${esc(this.activePr.metadata.externalUrl.url)}" target="_blank" rel="noopener noreferrer">External forge PR \u2197</a>` : ""}
           </p>
+          <p class="muted" style="font-size:11px;">${esc(this.activePr.summary.sec5DisclosureLabel)}</p>
           <table class="parity-table pr-parity-table">
             <thead><tr><th>Path</th><th>District</th><th>Status</th><th>+/-</th><th>Static Test Delta</th><th>Linked PR Tests</th><th>Executed Diff Cov</th><th>Blast Callers</th><th>Epistemic</th></tr></thead>
             <tbody>${(this.activePr.tabularRows || []).map((prRow) => {
-              const useVerifyEpistemic = this.activeLens === "verification";
+              const useVerifyEpistemic = this.lensId === "verification";
               const effEpistemic = useVerifyEpistemic && prRow.verificationEpistemicLabel ? prRow.verificationEpistemicLabel : prRow.epistemicLabel;
               const effReason = useVerifyEpistemic && prRow.verificationEpistemicLabel ? prRow.verificationUnknownReason : prRow.unknownReason;
               const covTag = prRow.coverageProvenance === "gate-backed" ? " (gate)" : prRow.coverageProvenance === "unverified-executed" ? " (unverified)" : "";
@@ -3537,7 +3631,7 @@ class OrreryStudyApp {
               <td>${esc(prRow.staticTestDelta)}</td>
               <td class="mono">${prRow.linkedPrTestPaths.length > 0 ? esc(prRow.linkedPrTestPaths.join(", ")) : "\u2014"}</td>
               <td class="mono">${prRow.diffCoveragePct !== null ? `${prRow.diffCoveragePct}% (${prRow.coveredChangedLines}/${prRow.changedExecutableLines})${covTag}` : prRow.executedCoverageStatus === "no-executable-lines" ? "no exec lines" : "Unknown"}</td>
-              <td class="mono">${prRow.blastRadiusCallerCount}</td>
+              <td class="mono">${this.activePr.summary.blastRadiusUnknown ? "Unknown" : prRow.blastRadiusCallerCount}</td>
               <td>${esc(effEpistemic)}${effReason ? ` \xB7 ${esc(effReason)}` : ""}</td>
             </tr>`;
             }).join("")}</tbody>
@@ -4247,15 +4341,25 @@ class OrreryStudyApp {
     }
     const pr = this.activePr;
     const s = pr.summary;
+    const baseStatus = pr.baseEvaluation?.targetRevisionStatus || "matched";
+    const baseRevShort = (pr.baseEvaluation?.snapshotRevision || "").slice(0, 12);
+    const baseMismatchBadge =
+      baseStatus === "mismatch"
+        ? `<span class="badge badge-unknown pr-base-mismatch-badge" title="${esc(pr.baseEvaluation?.targetRevisionNote || "PR merge-base mismatch")}">Base Mismatch @ ${esc(baseRevShort || "unknown")} · Callers Unknown</span>`
+        : baseStatus === "unspecified"
+          ? `<span class="badge badge-unknown pr-base-mismatch-badge" title="${esc(pr.baseEvaluation?.targetRevisionNote || "Base SHA unspecified")}">Base @ ${esc(baseRevShort || "unknown")} (unspecified)</span>`
+          : `<span class="mono" style="font-size:10.5px;opacity:0.75;">base@${esc(baseRevShort)}</span>`;
     const lensSummary =
       this.lensId === "maturity"
         ? `Maturity · Static Test Delta: ${s.staticTestedFilePct !== null ? `${s.staticTestedFilePct}%` : "N/A"} (${s.testedDirectFiles + s.testedSuiteFiles}/${s.changedCodeFiles} files · non-green)`
         : this.lensId === "verification"
           ? s.coverageAttached && s.executedDiffCoveragePct !== null
-            ? `Verify · Executed Diff Coverage: ${s.executedDiffCoveragePct}% (${s.totalCoveredChangedLines}/${s.totalChangedExecutableLines} lines)`
+            ? `Verify · Executed Diff Coverage: ${s.executedDiffCoveragePct}% (${s.totalCoveredChangedLines}/${s.totalChangedExecutableLines} lines · ${s.coverageGateBacked ? "gate-backed" : "unverified / non-green"})`
             : "Verify · Executed Diff Coverage: Unknown (attach LCOV)"
           : this.lensId === "coupling"
-            ? `Coupling · Blast Radius: ${s.impactedCallerCount} unchanged caller(s) across ${s.impactedDistrictCount} district(s)`
+            ? s.blastRadiusUnknown
+              ? "Coupling · Blast Radius: Unknown (base revision mismatch)"
+              : `Coupling · Blast Radius: ${s.impactedCallerCount} unchanged caller(s) across ${s.impactedDistrictCount} district(s)`
             : this.lensId === "loc"
               ? `Hotspots · PR Delta +${s.totalAdditions}/-${s.totalDeletions} across ${s.touchedDistrictCount} district(s)`
               : `Arch · ${s.addedFiles} added · ${s.modifiedFiles} modified · ${s.deletedFiles} deleted`;
@@ -4264,6 +4368,7 @@ class OrreryStudyApp {
     this.prReviewBarEl.innerHTML = `
       <strong>${pr.metadata.number ? `PR #${pr.metadata.number}` : "PR Diff"}</strong>
       <span class="mono" style="font-size:11px;opacity:0.85;">${esc(pr.metadata.baseRef)} \u2190 ${esc(pr.metadata.headRef)}</span>
+      ${baseMismatchBadge}
       <span class="mono"><span class="pr-delta-add">+${s.totalAdditions}</span>/<span class="pr-delta-del">-${s.totalDeletions}</span></span>
       <span style="opacity:0.9;">${esc(lensSummary)}</span>
       <button type="button" class="btn ${this.prFocusMode ? "btn-active" : ""}" id="pr-bar-focus" aria-pressed="${this.prFocusMode}" title="Dim unchanged target-branch buildings">Focus PR</button>
@@ -4359,16 +4464,18 @@ class OrreryStudyApp {
             <button type="button" class="btn" id="btn-pr-clear">Exit</button>
           </h3>
           ${pr.syntheticSample ? `<div class="badge badge-inferred" style="margin-bottom:6px;">Synthetic sample PR (VIS-2 disclosure)</div>` : ""}
+          ${pr.baseEvaluation?.targetRevisionStatus && pr.baseEvaluation.targetRevisionStatus !== "matched" ? `<div class="badge badge-unknown pr-base-warning" role="status" style="display:block;margin-bottom:6px;padding:5px 7px;white-space:normal;">${pr.baseEvaluation.targetRevisionStatus === "mismatch" ? "<strong>Base Revision Mismatch</strong>: " : "<strong>Base Revision Unspecified</strong>: "}${esc(pr.baseEvaluation.targetRevisionNote || "Effective base snapshot may differ from PR merge-base.")}</div>` : ""}
           <div style="font-size:11.5px;margin-bottom:6px;">
             <span class="mono">${esc(pr.metadata.baseRef)}</span> \u2190 <span class="mono">${esc(pr.metadata.headRef)}</span>
+            \xB7 base <span class="mono">${esc((pr.baseEvaluation?.snapshotRevision || "").slice(0, 12) || "unknown")}</span>
             \xB7 by <strong>${esc(pr.metadata.author)}</strong>
             ${pr.metadata.externalUrl ? ` \xB7 <a href="${esc(pr.metadata.externalUrl.url)}" target="_blank" rel="noopener noreferrer">Open Forge PR \u2197</a>` : ""}
           </div>
           <dl class="kv-grid">
             <dt>Diff</dt><dd class="mono"><span class="pr-delta-add">+${s.totalAdditions}</span> / <span class="pr-delta-del">-${s.totalDeletions}</span> (${s.totalChangedFiles} files)</dd>
             <dt>Test Delta (Static)</dt><dd><strong>${s.staticTestedFilePct !== null ? `${s.staticTestedFilePct}%` : "N/A"}</strong> files (${s.testedDirectFiles + s.testedSuiteFiles}/${s.changedCodeFiles}) \xB7 ${s.staticTestedLinePct !== null ? `${s.staticTestedLinePct}%` : "N/A"} new code lines</dd>
-            <dt>Diff Coverage (LCOV)</dt><dd>${s.coverageAttached && s.executedDiffCoveragePct !== null ? `<strong>${s.executedDiffCoveragePct}%</strong> (${s.totalCoveredChangedLines}/${s.totalChangedExecutableLines} exec lines)` : `<span class="badge badge-unknown">Unknown \xB7 missing-evidence</span>`}</dd>
-            <dt>Blast Radius</dt><dd><strong>${s.impactedCallerCount}</strong> unchanged caller(s) in ${s.impactedDistrictCount} district(s)</dd>
+            <dt>Diff Coverage (LCOV)</dt><dd>${s.coverageAttached && s.executedDiffCoveragePct !== null ? `<strong>${s.executedDiffCoveragePct}%</strong> (${s.totalCoveredChangedLines}/${s.totalChangedExecutableLines} exec lines · ${s.coverageGateBacked ? "gate-backed" : "unverified / non-green"})` : `<span class="badge badge-unknown">Unknown \xB7 missing-evidence</span>`}</dd>
+            <dt>Blast Radius</dt><dd>${s.blastRadiusUnknown ? `<span class="badge badge-unknown">Unknown \xB7 base revision mismatch</span>` : `<strong>${s.impactedCallerCount}</strong> unchanged caller(s) in ${s.impactedDistrictCount} district(s)`}</dd>
           </dl>
           <div style="font-size:10.5px;color:var(--muted);margin-top:6px;">Static Test-Delta Breakdown (Maturity lens \xB7 non-green per RFC9-33):</div>
           <div class="pr-gauge" title="Direct: ${s.testedDirectFiles}, Suite: ${s.testedSuiteFiles}, Existing-Only: ${s.existingTestOnlyFiles}, Untested: ${s.untestedFiles}">
@@ -4512,7 +4619,7 @@ class OrreryStudyApp {
               <dt>Static Test Delta</dt><dd><strong>${esc(prEntryForB.staticTestDelta)}</strong> — ${esc(prEntryForB.staticTestDeltaReason)}</dd>
               ${prEntryForB.linkedPrTestPaths.length > 0 ? `<dt>PR Linked Tests</dt><dd class="mono">${esc(prEntryForB.linkedPrTestPaths.join(", "))}</dd>` : ""}
               <dt>Executed Diff Cov</dt><dd>${prEntryForB.executedCoverage.diffCoveragePct !== null ? `<strong>${prEntryForB.executedCoverage.diffCoveragePct}%</strong> (${prEntryForB.executedCoverage.coveredChangedLines}/${prEntryForB.executedCoverage.changedExecutableLines} lines)` : "Unknown (missing-evidence)"}</dd>
-              ${prEntryForB.blastRadiusCallerPaths.length > 0 ? `<dt>Blast Callers</dt><dd class="mono">${esc(prEntryForB.blastRadiusCallerPaths.join(", "))}</dd>` : ""}
+              ${this.activePr?.summary?.blastRadiusUnknown ? `<dt>Blast Callers</dt><dd><span class="badge badge-unknown">Unknown · base revision mismatch</span></dd>` : prEntryForB.blastRadiusCallerPaths.length > 0 ? `<dt>Blast Callers</dt><dd class="mono">${esc(prEntryForB.blastRadiusCallerPaths.join(", "))}</dd>` : ""}
             </dl>
             ${prEntryForB.patchExcerpt ? `<pre style="margin-top:6px;padding:6px;background:var(--bg);border-radius:6px;font-size:10.5px;overflow:auto;max-height:150px;">${esc(prEntryForB.patchExcerpt)}</pre>` : ""}
           </div>`

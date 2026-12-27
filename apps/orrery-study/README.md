@@ -39,7 +39,7 @@ orrery status /path/to/repo
   ```
 - **Quick local dev server (bundled `ontological`):** `npm run dev:orrery`
   > **Exposure note (`SEC-1` / D19):** `npm run dev:orrery` sets `ORRERY_DEV_NO_AUTH=1` and `ORRERY_BIND_HOST=tailnet` (binding your host's verified `tailscale*`/`utun*` `100.64.0.0/10` WireGuard interface without browser session login; fails closed if no Tailscale interface is present). For authenticated loopback-only local operation, run `orrery serve <instance>` without `--dev-no-auth`.
-- **MCP stdio bridge:** Run `node apps/orrery-study/mcp-server.mjs` with `ORRERY_SERVER_URL` (default `http://127.0.0.1:4173`; restricted fail-closed to loopback or verified tailnet endpoints) and `ORRERY_AUTH_TOKEN` (or `ORRERY_CREDENTIAL_FILE`).
+- **MCP stdio bridge:** Run `node apps/orrery-study/mcp-server.mjs` with `ORRERY_SERVER_URL` (default `http://127.0.0.1:4173`; outbound destination URL validated fail-closed to loopback, `100.64.0.0/10` CGNAT IPv4, or `*.ts.net` hostnames — distinct from the daemon's local Tailscale interface binding verification) and `ORRERY_AUTH_TOKEN` (or `ORRERY_CREDENTIAL_FILE`).
 
 ### 2. Build UI Bundle & Standalone Offline HTML
 ```bash

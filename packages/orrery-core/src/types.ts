@@ -14,7 +14,9 @@ export const MAP_CLASSIFIER_SCHEMA = 'map-classifier-rules/1.0' as const;
 export const MAP_TIMELAPSE_SCHEMA = 'map-timelapse/2.0' as const;
 export const MAP_PORTFOLIO_SCHEMA = 'map-portfolio/1.0' as const;
 
-export type ResourceKind = 'code' | 'doc' | 'spec' | 'ontology' | 'config' | 'test' | 'vault';
+export const RESOURCE_KINDS = ['code', 'doc', 'spec', 'ontology', 'config', 'test', 'vault'] as const;
+
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 
 export type EpistemicLabel = 'observed' | 'inferred' | 'unknown';
 
@@ -132,7 +134,7 @@ export interface OrrerySnapshotFile {
   readonly resourceKind: ResourceKind;
   readonly language: string;
   readonly lineCount: number | null;
-  readonly sizeBytes: number;
+  readonly sizeBytes: number | null;
   readonly commitCount: number | null;
   /** Days between last commit and evaluation.asOfInstant (never wall-clock Date.now()). */
   readonly lastCommitDaysAgo: number | null;
@@ -467,7 +469,7 @@ export interface CityBuilding {
   readonly workState?: FileWorkStateRecord;
   readonly freshness: FreshnessState;
   readonly lineCount: number | null;
-  readonly sizeBytes: number;
+  readonly sizeBytes: number | null;
   readonly commitCount: number | null;
   readonly lastCommitDaysAgo: number | null;
   readonly hasPairedTest: boolean | null;

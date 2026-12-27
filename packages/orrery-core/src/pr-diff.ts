@@ -11,17 +11,18 @@ import {
   formatSealedSecretDisclosure,
   screenTextFailClosed,
 } from './sec5-screen.js';
-import type {
-  CityBuilding,
-  CityDistrict,
-  CityProjection,
-  DomainClassifierSpec,
-  EpistemicLabel,
-  HomeLensId,
-  OrrerySnapshot,
-  ResourceKind,
-  TestLinkageKind,
-  UnknownReason,
+import {
+  RESOURCE_KINDS,
+  type CityBuilding,
+  type CityDistrict,
+  type CityProjection,
+  type DomainClassifierSpec,
+  type EpistemicLabel,
+  type HomeLensId,
+  type OrrerySnapshot,
+  type ResourceKind,
+  type TestLinkageKind,
+  type UnknownReason,
 } from './types.js';
 import { matchPathGlob } from './classifier.js';
 
@@ -119,6 +120,14 @@ export interface PullRequestInput {
   readonly sec5ExcludedPathCount?: number;
   /** True when 1..2 secret paths were withheld upstream below minimum aggregation threshold 3 (RFC6-27 / RFC9-29). */
   readonly sec5ExcludedSuppressed?: boolean;
+  /** Optional count of secret-matched metadata/patch fields already withheld upstream at ingest/CLI (`Claude R4 B1`, `Codex M1/M3`). */
+  readonly sec5WithheldTextCount?: number;
+  /** True when 1..2 secret-matched metadata/patch fields were withheld below RFC9-29 minimum aggregation threshold 3 (`Codex R5 M3`). */
+  readonly sec5WithheldTextSuppressed?: boolean;
+  /** Optional count of non-secret unscreenable blobs (binary images, >2 MiB oversize, budget overflow) excluded fail-closed (`RFC9-29`). */
+  readonly unscreenedExcludedCount?: number;
+  /** True when 1..2 unscreenable blobs were excluded below RFC9-29 minimum aggregation threshold 3 (`Codex M1`). */
+  readonly unscreenedExcludedSuppressed?: boolean;
 }
 
 export interface PrExternalUrlRef {
@@ -255,14 +264,23 @@ export interface PrDiffSummary {
   readonly executedDiffCoveragePct: number | null;
   readonly impactedCallerCount: number;
   readonly impactedDistrictCount: number;
+  /** True when the PR merge-base does not match the compiled base snapshot so target-branch callers are Unknown (`Codex D2 / M2`). */
+  readonly blastRadiusUnknown: boolean;
   readonly touchedDistrictCount: number;
   readonly touchedDistrictIds: readonly string[];
   /** Disclosed count strictly when >= 3 (or 0); null when 1..2 to obey RFC6-27 / RFC9-29 minimum aggregation. */
   readonly sec5ExcludedPathCount: number | null;
   readonly sec5SuppressedBelowThreshold: boolean;
-  readonly sec5WithheldTextCount: number;
+  /** Non-secret unscreenable blobs disclosed strictly when >= 3 (or 0); null when 1..2 to obey RFC9-29 (`Codex M1 / S3`). */
+  readonly unscreenedExcludedCount: number | null;
+  readonly unscreenedSuppressedBelowThreshold: boolean;
+  /** Secret-matched metadata/patch withholdings disclosed strictly when >= 3 (or 0); null when 1..2 to obey RFC9-29 (`Codex R5 M3`). */
+  readonly sec5WithheldTextCount: number | null;
+  readonly sec5WithheldTextSuppressedBelowThreshold: boolean;
   readonly sec5DisclosureLabel: string;
 }
+
+export type PrTargetRevisionStatus = 'matched' | 'mismatch' | 'unspecified';
 
 export type PrCoverageProvenanceState = 'gate-backed' | 'unverified-executed' | 'unknown' | 'not-applicable';
 
@@ -317,6 +335,8 @@ export interface CompiledPullRequestDiff {
     readonly asOfInstant: string;
     readonly projectId: string;
     readonly projectName: string;
+    readonly targetRevisionStatus: PrTargetRevisionStatus;
+    readonly targetRevisionNote: string | null;
   };
   readonly summary: PrDiffSummary;
   readonly files: readonly PrCompiledFileEntry[];
@@ -335,6 +355,8 @@ export interface CompiledPullRequestDiff {
 export interface CompilePullRequestOptions {
   readonly classifier?: DomainClassifierSpec | null;
   readonly minimumAggregationThreshold?: number;
+  readonly targetRevisionStatus?: PrTargetRevisionStatus;
+  readonly targetRevisionNote?: string | null;
 }
 
 const PARCEL_SIZE = 1.6;
@@ -426,8 +448,12 @@ function rectsOverlap(
   return ax + 0.08 < bx + bw && ax + aw - 0.08 > bx && az + 0.08 < bz + bd && az + ad - 0.08 > bz;
 }
 
+const NON_EXECUTABLE_TEST_PATH_EXT_RE = /\.(?:md|markdown|mdx|txt|rst|adoc|json|ya?ml|toml|ini|cfg|ttl|owl|rdf|jsonld|svg|png|jpe?g|gif|webp|pdf)$/iu;
+
 function isTestPath(path: string, resourceKind?: ResourceKind): boolean {
   if (resourceKind === 'test') return true;
+  if (resourceKind !== undefined && resourceKind !== 'code') return false;
+  if (NON_EXECUTABLE_TEST_PATH_EXT_RE.test(path)) return false;
   if (
     /(?:^|\/)(?:tests?|__tests__|spec|specs|benches)\//iu.test(path) ||
     /\.(?:test|spec)\.[a-z0-9]+$/iu.test(path) ||
@@ -437,6 +463,31 @@ function isTestPath(path: string, resourceKind?: ResourceKind): boolean {
     return true;
   }
   return false;
+}
+
+/**
+ * Single canonical PR file resource-kind classifier shared by `pr-diff.ts` AND `pr-observer.ts`
+ * (`agy R5 E-2 / S-1`, `Codex R5 E4`).
+ * Honors explicit validated kinds first, then existing base-snapshot kind, then `classifyObservedFileRole`
+ * (keeping `'spec'`, `'doc'`, `'ontology'`, `'vault'`, `'config'` intact so `openspec/specs/<cap>/spec.md`
+ * and `docs/specs/design.md` NEVER misclassify as `'test'`), applying `isTestPath` strictly to code files!
+ */
+export function classifyPrFileResourceKind(
+  normPath: string,
+  explicitKind?: ResourceKind,
+  existingKind?: ResourceKind,
+): ResourceKind {
+  if (explicitKind !== undefined && CLOSED_RESOURCE_KINDS.has(explicitKind)) {
+    return explicitKind;
+  }
+  if (existingKind !== undefined && CLOSED_RESOURCE_KINDS.has(existingKind)) {
+    return existingKind;
+  }
+  const observed = classifyObservedFileRole(normPath);
+  if (observed !== null && observed !== 'code') {
+    return observed;
+  }
+  return isTestPath(normPath, 'code') ? 'test' : 'code';
 }
 
 function normalizeCoveragePath(rawPath: string): string {
@@ -573,14 +624,42 @@ export function unquoteGitPath(raw: string): string {
 }
 
 /**
- * Pure deterministic parser for `git diff -U0` output extracting exact added/modified
- * target-file line numbers per path (zero execution, SEC-5 path screened).
+ * Pure deterministic parser for `git diff -U0` (or contextual unified diff) output extracting exact
+ * added/modified target-file line numbers per path (zero execution, SEC-5 path screened).
+ * Tracks hunk line counters so an added source line starting with `++` (rendered as `+++ ...`) inside
+ * a hunk body is NEVER misread as a new file header (`Codex E6`).
  */
 export function parseUnifiedDiffAddedLines(diffText: string): Readonly<Record<string, readonly number[]>> {
   const byPath = new Map<string, Set<number>>();
   let currentPath: string | null = null;
+  let hunkOldLeft = 0;
+  let hunkNewLeft = 0;
 
   for (const line of diffText.split(/\r?\n/u)) {
+    if (hunkOldLeft > 0 || hunkNewLeft > 0) {
+      if (line.startsWith('\\ ')) continue;
+      if (line.startsWith('+')) {
+        hunkNewLeft = Math.max(0, hunkNewLeft - 1);
+        continue;
+      }
+      if (line.startsWith('-')) {
+        hunkOldLeft = Math.max(0, hunkOldLeft - 1);
+        continue;
+      }
+      if (line.startsWith(' ')) {
+        hunkOldLeft = Math.max(0, hunkOldLeft - 1);
+        hunkNewLeft = Math.max(0, hunkNewLeft - 1);
+        continue;
+      }
+      // Unexpected non-hunk boundary line (e.g. truncated diff) resets hunk state safely.
+      hunkOldLeft = 0;
+      hunkNewLeft = 0;
+    }
+
+    if (line.startsWith('diff --git ')) {
+      currentPath = null;
+      continue;
+    }
     if (line.startsWith('+++ ')) {
       const raw = line.slice(4).trim();
       if (raw === '/dev/null') {
@@ -598,10 +677,13 @@ export function parseUnifiedDiffAddedLines(diffText: string): Readonly<Record<st
       continue;
     }
     if (line.startsWith('@@ ') && currentPath) {
-      const m = /^@@\s+-\d+(?:,\d+)?\s+\+(\d+)(?:,(\d+))?\s+@@/u.exec(line);
+      const m = /^@@\s+-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s+@@/u.exec(line);
       if (!m) continue;
-      const start = Number.parseInt(m[1]!, 10);
-      const count = m[2] !== undefined ? Number.parseInt(m[2], 10) : 1;
+      const oldCount = m[2] !== undefined ? Number.parseInt(m[2], 10) : 1;
+      const start = Number.parseInt(m[3]!, 10);
+      const count = m[4] !== undefined ? Number.parseInt(m[4], 10) : 1;
+      hunkOldLeft = Number.isInteger(oldCount) && oldCount > 0 ? oldCount : 0;
+      hunkNewLeft = Number.isInteger(count) && count > 0 ? count : 0;
       if (!Number.isInteger(start) || !Number.isInteger(count) || count <= 0) continue;
       const set = byPath.get(currentPath)!;
       for (let ln = start; ln < start + count; ln += 1) {
@@ -619,7 +701,20 @@ export function parseUnifiedDiffAddedLines(diffText: string): Readonly<Record<st
 
 const CLOSED_FORGE_PROVIDERS = new Set(['github', 'gitlab', 'gitea', 'forgejo', 'bitbucket', 'external-forge']);
 const CLOSED_PR_FILE_STATUSES = new Set<PrFileChangeStatus>(['added', 'modified', 'deleted', 'renamed']);
-const CLOSED_RESOURCE_KINDS = new Set<ResourceKind>(['code', 'doc', 'test', 'config', 'vault']);
+const CLOSED_RESOURCE_KINDS = new Set<ResourceKind>(RESOURCE_KINDS);
+
+/**
+ * Strict hex-SHA prefix comparison (`Codex M2 / E8`): requires BOTH revisions to be valid
+ * `>= 7`-character hexadecimal strings and agree across their ENTIRE common length (never
+ * truncating to 7 chars so `2c6711f2a7b8` and `2c6711ff...` never falsely match!).
+ */
+export function revisionsMatchStrict(a: string | null | undefined, b: string | null | undefined): boolean {
+  const na = typeof a === 'string' ? a.trim().toLowerCase() : '';
+  const nb = typeof b === 'string' ? b.trim().toLowerCase() : '';
+  if (!/^[0-9a-f]{7,64}$/u.test(na) || !/^[0-9a-f]{7,64}$/u.test(nb)) return false;
+  const minLen = Math.min(na.length, nb.length);
+  return na.slice(0, minLen) === nb.slice(0, minLen);
+}
 
 function normalizeExternalForgeUrl(
   rawUrl?: string,
@@ -713,26 +808,14 @@ function resolveCoverageMap(
       }
     }
   }
-  // REQ-orrery-map-surface-019 / RFC9-33 (`Claude ASR-R3 B4`, `Codex D1`, `agy R3-5`):
+  // REQ-orrery-map-surface-019 / RFC9-33 (`Claude ASR-R3 B4`, `Codex D1`, `Codex E8`, `agy R3-5`):
   // Verification green (`#3a7d5c`) requires ALL of:
   //   1. Non-synthetic PR (synthetic demos stay non-green),
   //   2. Explicit closed `gateVerified === true` provenance (display text alone NEVER turns green),
   //   3. Clean, unwithheld `evidenceRef`,
-  //   4. When `expectedHeadSha` is known, a `>= 7`-hex-char `boundRevision` matching `expectedHeadSha` ONLY
-  //      (never matching the base snapshot revision or a <7-char prefix!).
-  const normHead = typeof expectedHeadSha === 'string' && expectedHeadSha.trim() ? expectedHeadSha.trim().toLowerCase() : '';
-  const boundRaw = typeof coverage.boundRevision === 'string' ? coverage.boundRevision.trim().toLowerCase() : '';
-  let revisionMatches = false;
-  if (normHead) {
-    revisionMatches =
-      /^[0-9a-f]{7,64}$/u.test(boundRaw) &&
-      (normHead === boundRaw || normHead.startsWith(boundRaw) || boundRaw.startsWith(normHead));
-  } else if (boundRaw) {
-    revisionMatches = /^[0-9a-f]{7,64}$/u.test(boundRaw);
-  } else {
-    // Allow unit-level verified gate fixtures without a pinned headSha only when explicitly gateVerified.
-    revisionMatches = true;
-  }
+  //   4. Independently valid `>= 7`-hex-char `expectedHeadSha` AND `boundRevision` agreeing across their
+  //      entire common length (`revisionsMatchStrict` — missing or 1-char revisions never grant gate provenance!).
+  const revisionMatches = revisionsMatchStrict(expectedHeadSha, coverage.boundRevision);
   const gateBacked = !isSyntheticSample && coverage.gateVerified === true && evidenceRefClean && revisionMatches;
   if (coverage.format === 'lcov' && typeof coverage.rawLcov === 'string') {
     const parsed = parseLcovCoverage(coverage.rawLcov);
@@ -871,6 +954,7 @@ function buildLensShading(args: {
   readonly executedCoverage: PrExecutedCoverageResult;
   readonly coverageGateBacked: boolean;
   readonly blastRadiusCount: number;
+  readonly blastRadiusUnknown?: boolean;
 }): Readonly<Record<HomeLensId, PrLensShading>> {
   const {
     diffKind,
@@ -882,6 +966,7 @@ function buildLensShading(args: {
     executedCoverage,
     coverageGateBacked,
     blastRadiusCount,
+    blastRadiusUnknown = false,
   } = args;
 
   const isCivic = resourceKind === 'doc' || resourceKind === 'spec' || resourceKind === 'ontology' || resourceKind === 'vault';
@@ -1197,47 +1282,58 @@ function buildLensShading(args: {
     };
   }
 
-  // 5. Coupling lens: PR Blast Radius (highlights PR files with downstream callers in the city)
+  // 5. Coupling lens: PR Blast Radius (highlights PR files with downstream callers in the city,
+  // or degrades honestly to Unknown when target merge-base revision mismatches active snapshot; Codex D2)
   const couplingShading: PrLensShading =
-    diffKind === 'deleted'
+    blastRadiusUnknown
       ? {
-          color: PR_COLORS.deleted,
-          band: 'PR Deleted (Check Callers)',
-          badge: blastRadiusCount > 0 ? `DEL · ${blastRadiusCount} CALLERS` : 'DEL',
-          capKind: 'deleted-ghost',
-          capRatio: 1,
-          epistemicLabel: 'observed',
-          unknownReason: null,
+          color: PR_COLORS.unknown,
+          band: 'Target-Branch Blast Radius Unknown (Base Revision Mismatch)',
+          badge: 'BASE MISMATCH ?',
+          capKind: 'none',
+          capRatio: 0.25,
+          epistemicLabel: 'unknown',
+          unknownReason: 'missing-evidence',
         }
-      : blastRadiusCount >= 3
+      : diffKind === 'deleted'
         ? {
-            color: PR_COLORS.blastHub,
-            band: 'PR High Blast-Radius Module (3+ Callers)',
-            badge: `BLAST ×${blastRadiusCount}`,
-            capKind: 'blast-source',
-            capRatio: Math.min(1, 0.35 + blastRadiusCount * 0.12),
+            color: PR_COLORS.deleted,
+            band: 'PR Deleted (Check Callers)',
+            badge: blastRadiusCount > 0 ? `DEL · ${blastRadiusCount} CALLERS` : 'DEL',
+            capKind: 'deleted-ghost',
+            capRatio: 1,
             epistemicLabel: 'observed',
             unknownReason: null,
           }
-        : blastRadiusCount > 0
+        : blastRadiusCount >= 3
           ? {
-              color: PR_COLORS.modifiedGrown,
-              band: 'PR Module with Downstream Callers',
+              color: PR_COLORS.blastHub,
+              band: 'PR High Blast-Radius Module (3+ Callers)',
               badge: `BLAST ×${blastRadiusCount}`,
               capKind: 'blast-source',
-              capRatio: 0.35,
+              capRatio: Math.min(1, 0.35 + blastRadiusCount * 0.12),
               epistemicLabel: 'observed',
               unknownReason: null,
             }
-          : {
-              color: PR_COLORS.blastSource,
-              band: 'PR Isolated Leaf (0 Downstream Callers)',
-              badge: '0 CALLERS',
-              capKind: 'none',
-              capRatio: 0.2,
-              epistemicLabel: 'observed',
-              unknownReason: null,
-            };
+          : blastRadiusCount > 0
+            ? {
+                color: PR_COLORS.modifiedGrown,
+                band: 'PR Module with Downstream Callers',
+                badge: `BLAST ×${blastRadiusCount}`,
+                capKind: 'blast-source',
+                capRatio: 0.35,
+                epistemicLabel: 'observed',
+                unknownReason: null,
+              }
+            : {
+                color: PR_COLORS.blastSource,
+                band: 'PR Isolated Leaf (0 Downstream Callers)',
+                badge: '0 CALLERS',
+                capKind: 'none',
+                capRatio: 0.2,
+                epistemicLabel: 'observed',
+                unknownReason: null,
+              };
 
   return {
     architecture: archShading,
@@ -1318,6 +1414,27 @@ export function compilePullRequestDiff(
 
   const coverageInfo = resolveCoverageMap(prInput.coverage, headSha, prInput.metadata.syntheticSample === true);
   sec5WithheldTextCount += coverageInfo.withheldCount;
+
+  // Determine exact target-revision alignment (`Codex M2 / D2`):
+  // Never falsely match a 7-char prefix conflict or omit mismatch disclosure!
+  const requestedTargetRev = (mergeBaseSha || baseSha || '').trim();
+  const baseSnapRev = (baseSnapshot.evaluation.snapshotRevision || '').trim();
+  let targetRevisionStatus: PrTargetRevisionStatus;
+  let targetRevisionNote: string | null = null;
+  if (options?.targetRevisionStatus) {
+    targetRevisionStatus = options.targetRevisionStatus;
+    targetRevisionNote = options.targetRevisionNote ?? null;
+  } else if (!requestedTargetRev) {
+    targetRevisionStatus = 'unspecified';
+    targetRevisionNote = `PR omitted mergeBaseSha/baseSha; compiled against active snapshot (${baseSnapRev || 'unknown'}).`;
+  } else if (revisionsMatchStrict(requestedTargetRev, baseSnapRev)) {
+    targetRevisionStatus = 'matched';
+    targetRevisionNote = null;
+  } else {
+    targetRevisionStatus = 'mismatch';
+    targetRevisionNote = `PR target merge-base (${requestedTargetRev.slice(0, 12)}) does not match compiled base snapshot (${baseSnapRev || 'unknown'}); target-branch blast-radius evidence is Unknown.`;
+  }
+  const blastRadiusUnknown = targetRevisionStatus === 'mismatch';
 
   // Index base snapshot & projection for O(1) lookups
   const baseBuildingByPath = new Map<string, CityBuilding>();
@@ -1401,11 +1518,11 @@ export function compilePullRequestDiff(
         sec5WithheldTextCount += 1;
       }
     }
-    const inferredRole: ResourceKind =
-      validatedRawKind ??
-      existingFile?.resourceKind ??
-      (isTestPath(normPath) ? 'test' : (classifyObservedFileRole(normPath) ?? 'code'));
-    const resourceKind: ResourceKind = isTestPath(normPath, inferredRole) ? 'test' : inferredRole;
+    const resourceKind: ResourceKind = classifyPrFileResourceKind(
+      normPath,
+      validatedRawKind,
+      existingFile?.resourceKind,
+    );
     const rawLanguage = raw.language ?? existingFile?.language ?? languageForObservedPath(normPath);
     const screenedLang = screenTextFailClosed(String(rawLanguage));
     const language = screenedLang.ok ? screenedLang.text : SEC5_WITHHELD_PLACEHOLDER;
@@ -1464,19 +1581,22 @@ export function compilePullRequestDiff(
   }
 
   // Index PR-touched test files so we can compute exact Static Test Delta for every changed code file!
+  // Scope stem matching by crate/package (`${crate}:${stem}`) so unrelated groups like
+  // `crates/b/tests/foo.rs` NEVER falsely credit `crates/a/src/foo.rs` (`Codex R5 E3`)!
   const prTestFiles = cleanFiles.filter((f) => f.resourceKind === 'test' && f.status !== 'deleted');
-  const prTestByStem = new Map<string, CleanPrFile[]>();
+  const prTestByScopedStem = new Map<string, CleanPrFile[]>();
   const prTestByCrate = new Map<string, CleanPrFile[]>();
   const prTestByImportedTarget = new Map<string, CleanPrFile[]>();
 
   for (const tf of prTestFiles) {
+    const crate = deriveObservedCrateOrGroup(tf.path);
     const stem = extractFileStem(tf.path);
     if (stem && stem !== 'index' && stem !== 'mod' && stem !== 'lib' && stem !== 'conftest') {
-      const list = prTestByStem.get(stem) ?? [];
+      const scopedKey = `${crate}:${stem}`;
+      const list = prTestByScopedStem.get(scopedKey) ?? [];
       list.push(tf);
-      prTestByStem.set(stem, list);
+      prTestByScopedStem.set(scopedKey, list);
     }
-    const crate = deriveObservedCrateOrGroup(tf.path);
     const crateList = prTestByCrate.get(crate) ?? [];
     crateList.push(tf);
     prTestByCrate.set(crate, crateList);
@@ -1740,14 +1860,14 @@ export function compilePullRequestDiff(
       changedCodeFiles += 1;
       addedCodeLines += f.additions;
 
-      // Check direct PR test links: (a) inline tests changed in PR, (b) PR test file directly imports this path, (c) stem-paired PR test file
+      // Check direct PR test links: (a) inline tests changed in PR, (b) PR test file directly imports this path (cross-group allowed), (c) same-crate/package stem-paired PR test file (`Codex R5 E3`)
       const directMatches = new Set<string>();
       for (const tf of prTestByImportedTarget.get(f.path) ?? []) directMatches.add(tf.path);
+      const crate = deriveObservedCrateOrGroup(f.path);
       const stem = extractFileStem(f.path);
       if (stem) {
-        for (const tf of prTestByStem.get(stem) ?? []) directMatches.add(tf.path);
+        for (const tf of prTestByScopedStem.get(`${crate}:${stem}`) ?? []) directMatches.add(tf.path);
       }
-      const crate = deriveObservedCrateOrGroup(f.path);
       const suiteMatches = new Set<string>();
       for (const tf of prTestByCrate.get(crate) ?? []) {
         if (!directMatches.has(tf.path)) suiteMatches.add(tf.path);
@@ -1828,10 +1948,11 @@ export function compilePullRequestDiff(
     totalCoveredChangedLines += executedCoverage.coveredChangedLines;
     totalUncoveredChangedLines += executedCoverage.uncoveredChangedLines;
 
-    // Compute Blast Radius: unchanged target-branch buildings that directly import this PR-modified/deleted building
+    // Compute Blast Radius: unchanged target-branch buildings that directly import this PR-modified/deleted building.
+    // When target merge-base mismatches the compiled base snapshot (`Codex D2`), omit fabricated callers (blastRadiusUnknown = true)!
     const blastIds: string[] = [];
     const blastPaths: string[] = [];
-    if (baseBuilding && f.resourceKind === 'code') {
+    if (!blastRadiusUnknown && baseBuilding && f.resourceKind === 'code') {
       const callerSet = callersByTargetId.get(baseBuilding.id);
       if (callerSet) {
         for (const callerId of [...callerSet].sort(cmp)) {
@@ -1862,6 +1983,7 @@ export function compilePullRequestDiff(
       executedCoverage,
       coverageGateBacked: coverageInfo.gateBacked,
       blastRadiusCount: blastIds.length,
+      blastRadiusUnknown,
     });
 
     const epistemicLabel: EpistemicLabel = staticTestDelta === 'untested-in-pr' ? 'unknown' : 'observed';
@@ -1934,6 +2056,21 @@ export function compilePullRequestDiff(
       ? round1((totalCoveredChangedLines / totalChangedExecutableLines) * 100)
       : null;
 
+  // RFC9-29 / Codex R5 M3 / S4: apply ONE shared minimum-aggregation formatter (`>= 3`)
+  // across secret-excluded paths, secret-withheld metadata/patch fields, AND unscreenable blobs!
+  const priorWithheldTextCount =
+    typeof prInput.sec5WithheldTextCount === 'number' &&
+    Number.isFinite(prInput.sec5WithheldTextCount) &&
+    prInput.sec5WithheldTextCount > 0
+      ? Math.floor(prInput.sec5WithheldTextCount)
+      : 0;
+  const totalRawWithheldText = priorWithheldTextCount + sec5WithheldTextCount;
+  const withheldTextDisclosure = formatSealedSecretDisclosure(
+    totalRawWithheldText,
+    minThreshold,
+    prInput.sec5WithheldTextSuppressed === true,
+  );
+
   const totalRawSec5ExcludedPaths =
     sec5ExcludedPathCount +
     (typeof prInput.sec5ExcludedPathCount === 'number' && Number.isFinite(prInput.sec5ExcludedPathCount) && prInput.sec5ExcludedPathCount > 0
@@ -1944,12 +2081,36 @@ export function compilePullRequestDiff(
     minThreshold,
     prInput.sec5ExcludedSuppressed === true,
   );
+  const rawUnscreenedCount =
+    typeof prInput.unscreenedExcludedCount === 'number' && Number.isFinite(prInput.unscreenedExcludedCount) && prInput.unscreenedExcludedCount > 0
+      ? Math.floor(prInput.unscreenedExcludedCount)
+      : 0;
+  const unscreenedDisclosure = formatSealedSecretDisclosure(
+    rawUnscreenedCount,
+    minThreshold,
+    prInput.unscreenedExcludedSuppressed === true,
+  );
+  const unscreenedNote = unscreenedDisclosure.present
+    ? unscreenedDisclosure.disclosedCount !== null
+      ? `${unscreenedDisclosure.disclosedCount} unscreenable binary/oversize file(s) excluded fail-closed.`
+      : `unscreenable binary/oversize content excluded fail-closed (count suppressed below minimum aggregation threshold ${minThreshold}).`
+    : '';
+  const disclosureParts: string[] = [];
+  if (sec5Disclosure.present) disclosureParts.push(sec5Disclosure.label);
+  if (withheldTextDisclosure.present) {
+    disclosureParts.push(
+      withheldTextDisclosure.disclosedCount !== null
+        ? `SEC-5 screened: ${withheldTextDisclosure.disclosedCount} secret-matched metadata/patch field(s) withheld.`
+        : `SEC-5 screened: secret-matched metadata/patch content withheld (count suppressed below minimum aggregation threshold ${minThreshold}).`,
+    );
+  }
+  if (unscreenedNote) {
+    disclosureParts.push(
+      disclosureParts.length === 0 ? `SEC-5 screened: 0 secret exclusions; ${unscreenedNote}` : unscreenedNote,
+    );
+  }
   const sec5DisclosureLabel =
-    sec5Disclosure.present
-      ? sec5Disclosure.label
-      : sec5WithheldTextCount > 0
-        ? `SEC-5 screened: ${sec5WithheldTextCount} secret-matched metadata/patch field(s) withheld.`
-        : 'SEC-5 screened: 0 secret exclusions in PR diff.';
+    disclosureParts.length > 0 ? disclosureParts.join(' ') : 'SEC-5 screened: 0 secret exclusions in PR diff.';
 
   const summary: PrDiffSummary = {
     totalChangedFiles: entries.length,
@@ -1982,11 +2143,15 @@ export function compilePullRequestDiff(
     executedDiffCoveragePct,
     impactedCallerCount: blastRadiusCallers.length,
     impactedDistrictCount: impactedDistrictIds.size,
+    blastRadiusUnknown,
     touchedDistrictCount: touchedDistrictIds.size,
     touchedDistrictIds: [...touchedDistrictIds].sort(cmp),
     sec5ExcludedPathCount: sec5Disclosure.disclosedCount,
     sec5SuppressedBelowThreshold: sec5Disclosure.suppressedBelowThreshold,
-    sec5WithheldTextCount,
+    unscreenedExcludedCount: unscreenedDisclosure.disclosedCount,
+    unscreenedSuppressedBelowThreshold: unscreenedDisclosure.suppressedBelowThreshold,
+    sec5WithheldTextCount: withheldTextDisclosure.disclosedCount,
+    sec5WithheldTextSuppressedBelowThreshold: withheldTextDisclosure.suppressedBelowThreshold,
     sec5DisclosureLabel,
   };
 
@@ -2035,6 +2200,7 @@ export function compilePullRequestDiff(
       schemaVersion: MAP_PR_DIFF_SCHEMA,
       id,
       baseRevision: baseSnapshot.evaluation.snapshotRevision,
+      targetRevisionStatus,
       baseRef,
       headRef,
       headSha,
@@ -2069,6 +2235,8 @@ export function compilePullRequestDiff(
       asOfInstant: baseSnapshot.evaluation.asOfInstant,
       projectId: baseSnapshot.projectId,
       projectName: baseSnapshot.projectName,
+      targetRevisionStatus,
+      targetRevisionNote,
     },
     summary,
     files: entries,
@@ -2221,4 +2389,142 @@ export function buildSampleOntologicalPrLcov(baseSnapshot: OrrerySnapshot): stri
     lines.push('end_of_record');
   });
   return lines.join('\n') + '\n';
+}
+
+/**
+ * Single canonical SEC-5-screened `PullRequestInput` serializer shared by BOTH the daemon
+ * (`apps/syzygy/src/orrery/surface.ts`) and CLI transport (`apps/orrery-study/orrery-cli.mjs`)
+ * (`Codex Simplification #3`): parses LCOV once into path-screened JSON (zero `rawLcov` retained),
+ * preserves minimum-aggregation secret suppression & unscreened counts, strips withheld `evidenceRef`,
+ * and guarantees idempotent round-tripping across transport and storage.
+ */
+export function sanitizePullRequestInput(
+  rawInput: PullRequestInput,
+  compiled: CompiledPullRequestDiff,
+  boundSnap: OrrerySnapshot,
+): PullRequestInput {
+  const compiledByPath = new Map(compiled.files.map((f) => [f.path, f]));
+  const safeFiles: PrFileChangeInput[] = [];
+  for (const rawFile of rawInput.files) {
+    if (!rawFile || typeof rawFile.path !== 'string') continue;
+    const norm = normalizeRepoPath(rawFile.path);
+    if (!norm || isSecretExcludedPath(norm, boundSnap) || !screenTextFailClosed(norm).ok) continue;
+    const compiledEntry = compiledByPath.get(norm);
+    if (!compiledEntry) continue;
+    const safePrev =
+      rawFile.previousPath &&
+      !isSecretExcludedPath(rawFile.previousPath, boundSnap) &&
+      screenTextFailClosed(rawFile.previousPath).ok
+        ? normalizeRepoPath(rawFile.previousPath) ?? undefined
+        : undefined;
+    safeFiles.push({
+      path: norm,
+      ...(safePrev ? { previousPath: safePrev } : {}),
+      status: compiledEntry.status,
+      additions: compiledEntry.additions,
+      deletions: compiledEntry.deletions,
+      ...(Array.isArray(rawFile.addedLines)
+        ? { addedLines: rawFile.addedLines.filter((n) => Number.isInteger(n) && n >= 1) }
+        : {}),
+      ...(typeof rawFile.lineCount === 'number' && Number.isFinite(rawFile.lineCount)
+        ? { lineCount: rawFile.lineCount }
+        : {}),
+      resourceKind: compiledEntry.resourceKind,
+      language: compiledEntry.language,
+      ...(Array.isArray(rawFile.imports)
+        ? {
+            imports: rawFile.imports.filter((imp) => {
+              const ni = normalizeRepoPath(imp);
+              return Boolean(ni && !isSecretExcludedPath(ni, boundSnap) && screenTextFailClosed(ni).ok);
+            }),
+          }
+        : {}),
+      ...(rawFile.hasInlineTests ? { hasInlineTests: true } : {}),
+      ...(rawFile.inlineTestsChanged ? { inlineTestsChanged: true } : {}),
+      ...(Array.isArray(rawFile.capabilityIds)
+        ? {
+            capabilityIds: rawFile.capabilityIds
+              .map((c) => {
+                const sc = screenTextFailClosed(String(c));
+                return sc.ok ? sc.text : '';
+              })
+              .filter(Boolean),
+          }
+        : {}),
+      ...(compiledEntry.patchExcerpt ? { patchExcerpt: compiledEntry.patchExcerpt } : {}),
+    });
+  }
+
+  let safeCoverage: PrCoverageArtifactInput | undefined;
+  if (rawInput.coverage) {
+    const rawFilesMap =
+      rawInput.coverage.format === 'lcov' && typeof rawInput.coverage.rawLcov === 'string'
+        ? parseLcovCoverage(rawInput.coverage.rawLcov)
+        : rawInput.coverage.files ?? {};
+    const screenedFiles: Record<string, PrFileCoverageRecord> = {};
+    for (const [k, rec] of Object.entries(rawFilesMap)) {
+      const norm = normalizeRepoPath(k) ?? k;
+      if (!norm || isSecretExcludedPath(norm, boundSnap) || !screenTextFailClosed(norm).ok) continue;
+      screenedFiles[norm] = {
+        coveredLines: [...new Set((rec.coveredLines ?? []).filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b),
+        uncoveredLines: [...new Set((rec.uncoveredLines ?? []).filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b),
+      };
+    }
+    const cleanEvidenceRef =
+      compiled.summary.coverageEvidenceRef && compiled.summary.coverageEvidenceRef !== SEC5_WITHHELD_PLACEHOLDER
+        ? compiled.summary.coverageEvidenceRef
+        : undefined;
+    safeCoverage = {
+      format: 'json',
+      files: screenedFiles,
+      ...(compiled.summary.coverageSourceLabel ? { sourceLabel: compiled.summary.coverageSourceLabel } : {}),
+      ...(cleanEvidenceRef ? { evidenceRef: cleanEvidenceRef } : {}),
+      ...(typeof rawInput.coverage.boundRevision === 'string' && screenTextFailClosed(rawInput.coverage.boundRevision).ok
+        ? { boundRevision: rawInput.coverage.boundRevision.trim() }
+        : {}),
+      gateVerified: false,
+    };
+  }
+
+  const preservedExcludedCount =
+    typeof compiled.summary.sec5ExcludedPathCount === 'number' && compiled.summary.sec5ExcludedPathCount >= 3
+      ? compiled.summary.sec5ExcludedPathCount
+      : undefined;
+  const preservedSuppressed = compiled.summary.sec5SuppressedBelowThreshold === true ? true : undefined;
+  const preservedWithheldText =
+    typeof compiled.summary.sec5WithheldTextCount === 'number' && compiled.summary.sec5WithheldTextCount >= 3
+      ? compiled.summary.sec5WithheldTextCount
+      : undefined;
+  const preservedWithheldSuppressed = compiled.summary.sec5WithheldTextSuppressedBelowThreshold === true ? true : undefined;
+  const preservedUnscreened =
+    typeof compiled.summary.unscreenedExcludedCount === 'number' && compiled.summary.unscreenedExcludedCount >= 3
+      ? compiled.summary.unscreenedExcludedCount
+      : undefined;
+  const preservedUnscreenedSuppressed = compiled.summary.unscreenedSuppressedBelowThreshold === true ? true : undefined;
+
+  return {
+    metadata: {
+      id: compiled.id,
+      ...(compiled.metadata.number !== null ? { number: compiled.metadata.number } : {}),
+      title: compiled.metadata.title,
+      author: compiled.metadata.author,
+      baseRef: compiled.metadata.baseRef,
+      headRef: compiled.metadata.headRef,
+      ...(compiled.metadata.baseSha ? { baseSha: compiled.metadata.baseSha } : {}),
+      ...(compiled.metadata.headSha ? { headSha: compiled.metadata.headSha } : {}),
+      ...(compiled.metadata.mergeBaseSha ? { mergeBaseSha: compiled.metadata.mergeBaseSha } : {}),
+      ...(compiled.metadata.externalUrl ? { externalUrl: compiled.metadata.externalUrl.url } : {}),
+      ...(compiled.metadata.externalUrl ? { forgeProvider: compiled.metadata.externalUrl.provider } : {}),
+      state: compiled.metadata.state,
+      ...(compiled.syntheticSample ? { syntheticSample: true } : {}),
+    },
+    files: safeFiles,
+    ...(preservedExcludedCount !== undefined ? { sec5ExcludedPathCount: preservedExcludedCount } : {}),
+    ...(preservedSuppressed ? { sec5ExcludedSuppressed: true } : {}),
+    ...(preservedWithheldText !== undefined ? { sec5WithheldTextCount: preservedWithheldText } : {}),
+    ...(preservedWithheldSuppressed ? { sec5WithheldTextSuppressed: true } : {}),
+    ...(preservedUnscreened !== undefined ? { unscreenedExcludedCount: preservedUnscreened } : {}),
+    ...(preservedUnscreenedSuppressed ? { unscreenedExcludedSuppressed: true } : {}),
+    ...(safeCoverage ? { coverage: safeCoverage } : {}),
+  };
 }

@@ -40,6 +40,7 @@ TOOLS = ("node", "python3", "git", "bwrap")
 # What the command reads at run time besides its own modules, found from their place in the tree.
 READ_AT_RUN_TIME = (
     "LICENSE",
+    "apps/orrery-study/dist",
     "packages/polaris-explanation/recipe",
     "docs/polaris-explanation/DESIGN-PROFILE.md",
     ".syzygy/governance/policies/POLARIS-EXPLANATION-SECRET-CLASSIFICATION-POLICY-v1.json",
@@ -145,6 +146,12 @@ def build(repo: Repo, commit: str, work: pathlib.Path) -> tuple[bytes, str]:
     })
     if built.problem is not None:
         raise RepositoryFailure(f"the build failed ({built.problem}).\n{gate.tail(built.log)}")
+    ui_built = gate.run_check(run, {
+        "name": "orrery-ui", "run": ["npm", "run", "--silent", "build:orrery-ui"], "share": 0.2, "limit_s": 300, "env": {"HOME": "/mnt/home"},
+        "summary": r"orrery-ui: (?P<files>\d+) outputs, (?P<failed>\d+) failed",
+    })
+    if ui_built.problem is not None:
+        raise RepositoryFailure(f"the Orrery UI build failed ({ui_built.problem}).\n{gate.tail(ui_built.log)}")
     files, links = collect(run.snapshot)
     packed = archive(files, links)
     npm = gate.read_json(run.npm_directory / "package.json")["version"]

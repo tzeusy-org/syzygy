@@ -3,14 +3,13 @@ import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   buildObserverImportIndex,
-  classifyObservedFileRole,
+  classifyPrFileResourceKind,
   detectUnclassifiableContent,
   extractGoImportPaths,
   extractPythonImportSpecs,
   extractRustImportSpecs,
   extractTsImportSpecifiers,
-  findRustInlineTestLine,
-  hasRustInlineTests,
+  findRustInlineTestRanges,
   hasSecretContent,
   ISOLATED_GIT_CONFIG_ARGS,
   ISOLATED_GIT_ENV_OVERRIDES,
@@ -162,16 +161,6 @@ export interface ObserveGitPrOptions {
   readonly forgeProvider?: string;
   readonly state?: 'open' | 'merged' | 'closed' | 'draft';
   readonly coverage?: PrCoverageArtifactInput;
-}
-
-function isTestFilePath(path: string, role: ResourceKind): boolean {
-  if (role === 'test') return true;
-  return (
-    /(?:^|\/)(?:tests?|__tests__|spec|specs)\//iu.test(path) ||
-    /\.(?:test|spec)\.[a-z0-9]+$/iu.test(path) ||
-    /(?:^|\/)test_[^/]+\.py$/iu.test(path) ||
-    /_test\.(?:go|py|rs|ts|js)$/iu.test(path)
-  );
 }
 
 function countLines(text: string): number {
@@ -359,37 +348,71 @@ function extractPatchExcerpts(
   const byPath = new Map<string, string[]>();
   let cur: string | null = null;
   let curTainted = false;
+  let hunkOldLeft = 0;
+  let hunkNewLeft = 0;
   for (const line of diffText.split(/\r?\n/u)) {
-    if (line.startsWith('+++ ')) {
-      const raw = line.slice(4).trim();
-      if (raw === '/dev/null') {
+    const inHunk = hunkOldLeft > 0 || hunkNewLeft > 0;
+    if (inHunk) {
+      if (line.startsWith('\\ ')) continue;
+      if (line.startsWith('+')) {
+        hunkNewLeft = Math.max(0, hunkNewLeft - 1);
+      } else if (line.startsWith('-')) {
+        hunkOldLeft = Math.max(0, hunkOldLeft - 1);
+      } else if (line.startsWith(' ')) {
+        hunkOldLeft = Math.max(0, hunkOldLeft - 1);
+        hunkNewLeft = Math.max(0, hunkNewLeft - 1);
+      } else {
+        hunkOldLeft = 0;
+        hunkNewLeft = 0;
+      }
+    }
+    if (!inHunk) {
+      if (line.startsWith('diff --git ')) {
         cur = null;
         curTainted = false;
         continue;
       }
-      const unquoted = unquoteGitPath(raw);
-      const cleaned = normalizeRepoPath(unquoted.replace(/^b\//u, ''));
-      // SEC-5 fail-closed (Claude Blocker 2 / Codex E5): NEVER attach a patch excerpt unless
-      // the whole head blob was read and passed whole-blob SEC-5 screening!
-      if (
-        cleaned &&
-        screenedHeadPaths.has(cleaned) &&
-        !isSecretExcludedPath(cleaned) &&
-        !secretPaths.has(cleaned) &&
-        screenTextFailClosed(cleaned).ok
-      ) {
-        cur = cleaned;
-        curTainted = false;
-        if (!byPath.has(cleaned)) byPath.set(cleaned, []);
-      } else {
-        cur = null;
-        curTainted = true;
+      if (line.startsWith('+++ ')) {
+        const raw = line.slice(4).trim();
+        if (raw === '/dev/null') {
+          cur = null;
+          curTainted = false;
+          continue;
+        }
+        const unquoted = unquoteGitPath(raw);
+        const cleaned = normalizeRepoPath(unquoted.replace(/^b\//u, ''));
+        // SEC-5 fail-closed (Claude Blocker 2 / Codex E5): NEVER attach a patch excerpt unless
+        // the whole head blob was read and passed whole-blob SEC-5 screening!
+        if (
+          cleaned &&
+          screenedHeadPaths.has(cleaned) &&
+          !isSecretExcludedPath(cleaned) &&
+          !secretPaths.has(cleaned) &&
+          screenTextFailClosed(cleaned).ok
+        ) {
+          cur = cleaned;
+          curTainted = false;
+          if (!byPath.has(cleaned)) byPath.set(cleaned, []);
+        } else {
+          cur = null;
+          curTainted = true;
+        }
+        continue;
       }
-      continue;
+      if (line.startsWith('--- ')) continue;
+      if (line.startsWith('@@ ')) {
+        const m = /^@@\s+-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s+@@/u.exec(line);
+        if (m) {
+          const oldCount = m[2] !== undefined ? Number.parseInt(m[2], 10) : 1;
+          const newCount = m[4] !== undefined ? Number.parseInt(m[4], 10) : 1;
+          hunkOldLeft = Number.isInteger(oldCount) && oldCount > 0 ? oldCount : 0;
+          hunkNewLeft = Number.isInteger(newCount) && newCount > 0 ? newCount : 0;
+        }
+      }
     }
     if (!cur || curTainted) continue;
     if (line.startsWith('@@ ') || line.startsWith('+') || line.startsWith('-')) {
-      if (line.startsWith('--- ')) continue;
+      if (!inHunk && line.startsWith('--- ')) continue;
       // SEC-5: screen the FULL diff line BEFORE truncating to 200 chars!
       // Distinguish genuine secret/unclassifiable content (excludes file from PR) from an ordinary
       // source line merely mentioning a filename like `.env` (withholds excerpt only; Claude Blocker 1!).
@@ -569,21 +592,24 @@ export function observeGitPullRequest(repoPath: string, opts: ObserveGitPrOption
     for (const sp of delRes.secretPaths) secretPaths.add(sp);
     for (const up of delRes.unscreenedPaths) unscreenedPaths.add(up);
   }
-  // Fail-closed under RFC5-16 / Codex E5: any blob that could not be whole-blob screened (oversize >2 MiB,
-  // budget overflow, non-UTF8 binary, or cat-file error) is excluded from PR records and excerpts.
-  for (const up of unscreenedPaths) {
-    secretPaths.add(up);
-  }
+  // Fail-closed under RFC5-16 / Claude ASR-R3 A7: any blob that could not be whole-blob screened (non-UTF8 binary/image,
+  // oversize >2 MiB, budget overflow, or cat-file error) is excluded from PR records and excerpts, while counted in
+  // `unscreenedExcludedCount` separately from genuine secret-path/secret-content exclusions (`sec5ExcludedPathCount`).
+  const excludedUnscreened = new Set(unscreenedPaths);
   const screenedHeadPaths = new Set(blobTexts.keys());
   const patchExcerpts = extractPatchExcerpts(unifiedDiff, screenedHeadPaths, secretPaths);
   for (const sp of secretPaths) {
     knownHeadPaths.delete(sp);
+  }
+  for (const up of excludedUnscreened) {
+    knownHeadPaths.delete(up);
   }
   const importIndex = buildPrImportIndex(repoPath, headSha, knownHeadPaths);
 
   // 5. Assemble PrFileChangeInput list (SEC-5 fail-closed: omit secret-path, secret-content, and unscreened blobs before leaving observer!)
   const files: PrFileChangeInput[] = [];
   let sec5ExcludedPathCount = 0;
+  let unscreenedExcludedCount = 0;
   for (const [p, rec] of [...statusMap.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) {
     if (
       isSecretExcludedPath(p) ||
@@ -594,22 +620,27 @@ export function observeGitPullRequest(repoPath: string, opts: ObserveGitPrOption
       sec5ExcludedPathCount += 1;
       continue;
     }
+    if (excludedUnscreened.has(p)) {
+      unscreenedExcludedCount += 1;
+      continue;
+    }
     const ns = numstatMap.get(p) ?? { additions: 0, deletions: 0 };
-    const inferredRole = classifyObservedFileRole(p) ?? 'code';
-    const resourceKind: ResourceKind = isTestFilePath(p, inferredRole) ? 'test' : inferredRole;
+    // Shared canonical PR role classifier (`agy R5 E-2 / S-1`, `Codex R5 E4`): keeps `openspec/specs/*/spec.md`
+    // as `'spec'` and `docs/specs/*.md` as `'doc'` instead of misclassifying specs as test files!
+    const resourceKind: ResourceKind = classifyPrFileResourceKind(p);
     const text = blobTexts.get(p);
     const addedLines = addedLinesByPath[p] ?? [];
-    const hasInlineTests = text !== undefined && languageForObservedPath(p) === 'rust' && hasRustInlineTests(text);
     const excerpt = patchExcerpts.get(p);
 
-    // Detect if inline #[cfg(test)] lines were added/modified in the PR (outside comments/strings; Codex E10)
-    let inlineTestsChanged = false;
-    if (text && hasInlineTests && addedLines.length > 0) {
-      const cfgLine = findRustInlineTestLine(text);
-      if (cfgLine !== null) {
-        inlineTestsChanged = addedLines.some((ln) => ln >= cfgLine);
-      }
-    }
+    // Parse Rust inline test ranges ONCE per file (`Codex R5 S6`) so `hasInlineTests` and `inlineTestsChanged`
+    // share one pass and production edits outside bounded `#[test]` items NEVER get test credit (`Codex E2`).
+    const rustTestRanges =
+      text !== undefined && languageForObservedPath(p) === 'rust' ? findRustInlineTestRanges(text) : [];
+    const hasInlineTests = rustTestRanges.length > 0;
+    const inlineTestsChanged =
+      hasInlineTests &&
+      addedLines.length > 0 &&
+      addedLines.some((ln) => rustTestRanges.some((r) => ln >= r.startLine && ln <= r.endLine));
 
     const imports = text && (resourceKind === 'test' || resourceKind === 'code')
       ? extractImportsFromSource(p, text, importIndex)
@@ -649,6 +680,7 @@ export function observeGitPullRequest(repoPath: string, opts: ObserveGitPrOption
     },
     files,
     ...(sec5ExcludedPathCount > 0 ? { sec5ExcludedPathCount } : {}),
+    ...(unscreenedExcludedCount > 0 ? { unscreenedExcludedCount } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
   };
 }

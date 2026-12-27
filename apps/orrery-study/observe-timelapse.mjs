@@ -46,6 +46,12 @@ import {
   vaultGroupForObservedPath,
 } from '../../packages/orrery-core/dist/index.js';
 import { assertOutsideGitWorkTree, inspectGitWorkTree } from './lib/path-guards.mjs';
+import {
+  checkFirstParentAdvance,
+  inspectShallowBoundary,
+  readHistoryCache,
+  writeHistoryCacheAtomic,
+} from './lib/git-incremental.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MANIFEST_PATH_RE = /(?:^|\/)(?:Cargo\.toml|go\.mod|package\.json|tsconfig(?:\.[^/]+)?\.json)$/u;
@@ -56,6 +62,8 @@ function parseCliArgs(argv) {
   let maxCommits = null;
   let rev = 'HEAD';
   let skipUnchangedWrite = false;
+  let historyCachePath = null;
+  let writeHistoryCachePath = null;
   for (let i = 2; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--existing' && argv[i + 1]) {
@@ -74,6 +82,12 @@ function parseCliArgs(argv) {
         throw new Error(`Invalid --rev "${rev}": expected commit SHA or HEAD.`);
       }
       i += 1;
+    } else if (a === '--history-cache' && argv[i + 1]) {
+      historyCachePath = resolve(argv[i + 1]);
+      i += 1;
+    } else if (a === '--write-history-cache' && argv[i + 1]) {
+      writeHistoryCachePath = resolve(argv[i + 1]);
+      i += 1;
     } else if (a === '--skip-unchanged-write') {
       skipUnchangedWrite = true;
     } else {
@@ -82,7 +96,7 @@ function parseCliArgs(argv) {
   }
   const targetRepo = pos[0] || (process.env.ORRERY_TARGET_REPO || '').trim();
   if (!targetRepo) {
-    throw new Error('Usage: observe-timelapse.mjs <repoPath> [outFile] [projectId] [projectName] [--existing <path>] [--max-commits <N>] [--rev <sha>] (or set ORRERY_TARGET_REPO).');
+    throw new Error('Usage: observe-timelapse.mjs <repoPath> [outFile] [projectId] [projectName] [--existing <path>] [--max-commits <N>] [--rev <sha>] [--history-cache <path>] [--write-history-cache <path>] (or set ORRERY_TARGET_REPO).');
   }
   const wt = inspectGitWorkTree(targetRepo);
   const derivedName = basename(wt.realToplevel || resolve(targetRepo)) || 'repository';
@@ -96,6 +110,8 @@ function parseCliArgs(argv) {
     maxCommits,
     rev,
     skipUnchangedWrite,
+    historyCachePath,
+    writeHistoryCachePath,
   };
 }
 
@@ -104,12 +120,18 @@ const TARGET_REPO = CLI.targetRepo;
 const OUT_FILE = CLI.outFile;
 // SEC-4 fail-closed containment: direct timelapse invocations must never write inside the target Git repo (`Codex E3`).
 assertOutsideGitWorkTree(OUT_FILE, TARGET_REPO, 'observe-timelapse.mjs');
+if (CLI.writeHistoryCachePath) {
+  assertOutsideGitWorkTree(CLI.writeHistoryCachePath, TARGET_REPO, 'observe-timelapse.mjs');
+}
 const PROJECT_ID = screenTextFailClosed(CLI.projectId).ok ? CLI.projectId : SEC5_WITHHELD_PLACEHOLDER;
 const PROJECT_NAME = screenTextFailClosed(CLI.projectName).ok ? CLI.projectName : SEC5_WITHHELD_PLACEHOLDER;
 const EXISTING_PATH = CLI.existingPath;
 const MAX_COMMITS = CLI.maxCommits;
 const TARGET_REV = CLI.rev;
 const SKIP_UNCHANGED_WRITE = CLI.skipUnchangedWrite;
+const HISTORY_CACHE_PATH =
+  CLI.historyCachePath || (EXISTING_PATH ? resolve(dirname(resolve(EXISTING_PATH)), 'tl-cache.json') : null);
+const WRITE_HISTORY_CACHE_PATH = CLI.writeHistoryCachePath;
 
 const SANITIZED_ENV = {
   PATH: process.env.PATH || '/usr/bin:/bin',
@@ -131,6 +153,7 @@ function gitBuf(repo, args, input) {
   return execFileSync('git', [...ISOLATED_GIT_CONFIG_ARGS, ...safeArgs, '-C', realDir, ...args], {
     env: SANITIZED_ENV,
     input,
+    stdio: ['pipe', 'pipe', 'pipe'],
     maxBuffer: 256 * 1024 * 1024,
   });
 }
@@ -261,15 +284,32 @@ function getPathMeta(path) {
 
 const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true });
 
+function hintBitmask(hints) {
+  if (!hints) return 0;
+  return (
+    (hints.hasRust ? 1 : 0) |
+    (hints.hasTs ? 2 : 0) |
+    (hints.hasPy ? 4 : 0) |
+    (hints.hasGo ? 8 : 0) |
+    (hints.hasSpec ? 16 : 0) |
+    (hints.hasCargo ? 32 : 0) |
+    (hints.hasGoMod ? 64 : 0) |
+    (hints.hasPkgJson ? 128 : 0) |
+    (hints.hasTsConfig ? 256 : 0) |
+    (hints.hasUnbuilt ? 512 : 0)
+  );
+}
+
 function parseBlobFacts(buf, hints) {
-  if (!buf || buf.includes(0)) return { binaryOrSecret: true, sizeBytes: buf?.length ?? 0 };
+  const hintsMask = hintBitmask(hints);
+  if (!buf || buf.includes(0)) return { binaryOrSecret: true, sizeBytes: buf?.length ?? 0, hintsMask };
   let text;
   try {
     text = UTF8_FATAL_DECODER.decode(buf);
   } catch {
-    return { binaryOrSecret: true, sizeBytes: buf.length };
+    return { binaryOrSecret: true, sizeBytes: buf.length, hintsMask };
   }
-  if (hasSecretContent(text)) return { binaryOrSecret: true, sizeBytes: buf.length };
+  if (hasSecretContent(text)) return { binaryOrSecret: true, sizeBytes: buf.length, hintsMask };
 
   const lineCount = countLines(text);
   const topEnd = text.length > 4096 ? text.indexOf('\n', 4096) : text.length;
@@ -342,6 +382,7 @@ function parseBlobFacts(buf, hints) {
     pySpecs,
     goImports,
     rawText: hints.hasUnbuilt ? text : null,
+    hintsMask,
   };
 }
 
@@ -350,17 +391,27 @@ const MAX_SINGLE_BLOB_BYTES = 32 * 1024 * 1024;
 
 /**
  * Byte-budgeted `cat-file --batch-check` + `cat-file --batch` blob reader & parser.
- * Guarantees every `cat-file --batch` stdout stays strictly under 48 MiB (immune to `ENOBUFS`
- * regardless of repo blob sizes) and releases each chunk buffer immediately after parsing.
+ * Reuses pre-parsed non-secret OID facts from `seedFactsCache` when the required hint bitmask
+ * is already satisfied so incremental refreshes only read newly introduced blobs (`Codex E3`).
  */
-function readAndParseBlobsByOid(repo, oids, oidHints, maxOidsPerBatch = 12000) {
+function readAndParseBlobsByOid(repo, oids, oidHints, seedFactsCache = null, maxOidsPerBatch = 12000) {
   const parsedCache = new Map();
-  if (oids.length === 0) return parsedCache;
+  const uncachedOids = [];
+  for (const oid of oids) {
+    const neededMask = hintBitmask(oidHints.get(oid));
+    const hit = seedFactsCache ? seedFactsCache.get(oid) : null;
+    if (hit && typeof hit.hintsMask === 'number' && (hit.hintsMask & neededMask) === neededMask) {
+      parsedCache.set(oid, hit);
+    } else {
+      uncachedOids.push(oid);
+    }
+  }
+  if (uncachedOids.length === 0) return { parsedCache, blobsReadCount: 0 };
 
   // Step 1: Query exact blob sizes via `--batch-check` (~100ms for 50k OIDs, tiny output).
   const sizeByOid = new Map();
-  for (let start = 0; start < oids.length; start += 10000) {
-    const slice = oids.slice(start, start + 10000);
+  for (let start = 0; start < uncachedOids.length; start += 10000) {
+    const slice = uncachedOids.slice(start, start + 10000);
     const out = gitText(repo, ['cat-file', '--batch-check=%(objectname) %(objecttype) %(objectsize)'], `${slice.join('\n')}\n`);
     for (const line of out.split('\n')) {
       if (!line) continue;
@@ -389,7 +440,7 @@ function readAndParseBlobsByOid(repo, oids, oidHints, maxOidsPerBatch = 12000) {
       offset = nl + 1;
       const parts = header.split(' ');
       if (parts[1] === 'missing') {
-        parsedCache.set(oid, { binaryOrSecret: true, sizeBytes: 0 });
+        parsedCache.set(oid, { binaryOrSecret: true, sizeBytes: 0, hintsMask: hintBitmask(oidHints.get(oid)) });
         continue;
       }
       const size = Number.parseInt(parts[2], 10);
@@ -401,11 +452,11 @@ function readAndParseBlobsByOid(repo, oids, oidHints, maxOidsPerBatch = 12000) {
     batchBytes = 0;
   };
 
-  for (const oid of oids) {
+  for (const oid of uncachedOids) {
     const sz = sizeByOid.get(oid) ?? -1;
     if (sz < 0 || sz > MAX_SINGLE_BLOB_BYTES) {
       // Missing or giant (>32 MiB) blobs fail closed without blowing maxBuffer.
-      parsedCache.set(oid, { binaryOrSecret: true, sizeBytes: Math.max(0, sz) });
+      parsedCache.set(oid, { binaryOrSecret: true, sizeBytes: Math.max(0, sz), hintsMask: hintBitmask(oidHints.get(oid)) });
       continue;
     }
     const est = sz + 96;
@@ -416,7 +467,7 @@ function readAndParseBlobsByOid(repo, oids, oidHints, maxOidsPerBatch = 12000) {
     batchBytes += est;
   }
   flushBatch();
-  return parsedCache;
+  return { parsedCache, blobsReadCount: uncachedOids.length };
 }
 
 function parseLsTreeEntries(repo, rev) {
@@ -517,18 +568,6 @@ function capRecordEqual(a, b) {
   );
 }
 
-function isOnFirstParentChain(repo, candidateSha, headSha) {
-  try {
-    const out = gitText(repo, ['rev-list', '--first-parent', headSha]);
-    for (const line of out.split('\n')) {
-      if (line.trim() === candidateSha) return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
 function replayExistingFramesToMaps(existingFrames) {
   const capsById = new Map();
   const filesById = new Map();
@@ -602,20 +641,27 @@ function main() {
   const t0 = Date.now();
   const headFull = gitText(TARGET_REPO, ['rev-parse', '--verify', `${TARGET_REV}^{commit}`]).trim();
   const headShort = headFull.slice(0, 12);
-  let isShallow = false;
-  try {
-    isShallow = gitText(TARGET_REPO, ['rev-parse', '--is-shallow-repository']).trim() === 'true';
-  } catch {
-    isShallow = false;
-  }
+  const { isShallow, shallowDigest } = inspectShallowBoundary(TARGET_REPO, gitText);
   const curFidelity = isShallow ? 'shallow' : 'first-parent-no-renames';
   const identityMapDigest = loadOptionalStableFileIds(TARGET_REPO, headFull) || 'none';
-  const totalAvailableCommits = Number.parseInt(gitText(TARGET_REPO, ['rev-list', '--first-parent', '--count', headFull]).trim(), 10);
   const repoWebUrl = deriveRepoWebUrl(TARGET_REPO);
   const tagsBySha = collectTagsByCommitSha(TARGET_REPO);
+  const prevHistoryCache = HISTORY_CACHE_PATH ? readHistoryCache(HISTORY_CACHE_PATH) : null;
+
+  let totalAvailableCommits = null;
+  const getTotalAvailableCommits = () => {
+    if (totalAvailableCommits === null) {
+      totalAvailableCommits = Number.parseInt(
+        gitText(TARGET_REPO, ['rev-list', '--first-parent', '--count', headFull]).trim(),
+        10,
+      );
+    }
+    return totalAvailableCommits;
+  };
 
   let incrementalMode = false;
   let divergenceRebuilt = false;
+  let shallowDeepenedRebuilt = false;
   let rollingWindowReanchored = false;
   let existingData = null;
   let baseCommitSha = null;
@@ -636,100 +682,130 @@ function main() {
         const prevHead = parsed.headFullSha || lastFrame.sha;
         const headMatchesLastFrame = prevHead === lastFrame.sha;
         const fidelityMatches = (parsed.gitHistoryFidelity || 'first-parent-no-renames') === curFidelity;
+        const hasRecordedShallowDigest = typeof parsed.shallowDigest === 'string';
+        const shallowBoundaryMatches =
+          fidelityMatches &&
+          (hasRecordedShallowDigest ? parsed.shallowDigest === shallowDigest : !isShallow);
         const identityMatches = (parsed.identityMapDigest || 'none') === identityMapDigest;
         const prevMax = parsed.declaredCommitRange?.maxCommits ?? null;
         const rangeStillMatches =
           (MAX_COMMITS === null && prevMax === null) ||
           (MAX_COMMITS !== null && (MAX_COMMITS === prevMax || (prevMax === null && parsed.frames.length <= MAX_COMMITS)));
 
-        // Unchanged-HEAD fast reuse requires identical shallow/full fidelity, totalAvailableCommits (catches deepened shallow clones!),
-        // lastFrame parity, and unchanged file-identities.json digest (`Codex E6`).
-        if (
+        // Detect shallow boundary deepening/unshallowing explicitly and separately from branch divergence (`Claude Eng A4`, `Codex E4`).
+        if (!shallowBoundaryMatches) {
+          shallowDeepenedRebuilt = true;
+        } else if (
           headMatchesLastFrame &&
-          fidelityMatches &&
           identityMatches &&
-          parsed.totalCommits === totalAvailableCommits &&
           prevHead === headFull &&
           rangeStillMatches &&
           (MAX_COMMITS === null || parsed.frames.length <= MAX_COMMITS)
         ) {
-          let tagsChanged = false;
-          for (const frame of parsed.frames) {
-            const curTags = tagsBySha.get(frame.sha) || [];
-            const prevTags = Array.isArray(frame.tags) ? frame.tags : [];
-            if (curTags.join('\0') !== prevTags.join('\0')) {
-              if (curTags.length > 0) frame.tags = curTags;
-              else delete frame.tags;
-              tagsChanged = true;
+          // Legacy datasets without shallowDigest verify totalCommits once; datasets with shallowDigest + matching boundary avoid full rev-list walk!
+          const countStillMatches =
+            hasRecordedShallowDigest || parsed.totalCommits === getTotalAvailableCommits();
+          if (!countStillMatches) {
+            shallowDeepenedRebuilt = true;
+          } else {
+            let tagsChanged = false;
+            for (const frame of parsed.frames) {
+              const curTags = tagsBySha.get(frame.sha) || [];
+              const prevTags = Array.isArray(frame.tags) ? frame.tags : [];
+              if (curTags.join('\0') !== prevTags.join('\0')) {
+                if (curTags.length > 0) frame.tags = curTags;
+                else delete frame.tags;
+                tagsChanged = true;
+              }
             }
+            let wroteOutput = false;
+            if (tagsChanged || (!SKIP_UNCHANGED_WRITE && OUT_FILE !== EXISTING_PATH)) {
+              const serialized = JSON.stringify({ ...parsed, headFullSha: headFull, shallowDigest });
+              mkdirSync(dirname(OUT_FILE), { recursive: true });
+              const tmpPath = `${OUT_FILE}.tmp.${process.pid}`;
+              writeFileSync(tmpPath, serialized, 'utf8');
+              renameSync(tmpPath, OUT_FILE);
+              wroteOutput = true;
+            }
+            if (WRITE_HISTORY_CACHE_PATH && prevHistoryCache && prevHistoryCache.headFullSha === headFull) {
+              writeHistoryCacheAtomic(WRITE_HISTORY_CACHE_PATH, prevHistoryCache);
+            }
+            console.log(
+              JSON.stringify(
+                {
+                  ok: true,
+                  schemaVersion: parsed.schemaVersion || 'map-timelapse/2.0',
+                  incremental: true,
+                  newCommits: 0,
+                  historyWalkedCommits: 0,
+                  blobsReadCount: 0,
+                  tagsChanged,
+                  treeReused: true,
+                  datasetChanged: tagsChanged,
+                  wroteOutput,
+                  divergenceRebuilt: false,
+                  shallowDeepenedRebuilt: false,
+                  rollingWindowReanchored: false,
+                  headFullSha: headFull,
+                  shallowDigest,
+                  frames: parsed.frames.length,
+                  declaredCommitRange: parsed.declaredCommitRange ?? null,
+                  elapsedMs: Date.now() - t0,
+                  treeParityVerified: false,
+                  treeParityStatus: 'reused-unchanged-head',
+                },
+                null,
+                2,
+              ),
+            );
+            return;
           }
-          let wroteOutput = false;
-          if (tagsChanged || (!SKIP_UNCHANGED_WRITE && OUT_FILE !== EXISTING_PATH)) {
-            const serialized = JSON.stringify({ ...parsed, headFullSha: headFull });
-            mkdirSync(dirname(OUT_FILE), { recursive: true });
-            const tmpPath = `${OUT_FILE}.tmp.${process.pid}`;
-            writeFileSync(tmpPath, serialized, 'utf8');
-            renameSync(tmpPath, OUT_FILE);
-            wroteOutput = true;
-          }
-          console.log(
-            JSON.stringify(
-              {
-                ok: true,
-                schemaVersion: parsed.schemaVersion || 'map-timelapse/2.0',
-                incremental: true,
-                newCommits: 0,
-                tagsChanged,
-                treeReused: true,
-                datasetChanged: tagsChanged,
-                wroteOutput,
-                divergenceRebuilt: false,
-                rollingWindowReanchored: false,
-                headFullSha: headFull,
-                frames: parsed.frames.length,
-                declaredCommitRange: parsed.declaredCommitRange ?? null,
-                elapsedMs: Date.now() - t0,
-                treeParityVerified: false,
-                treeParityStatus: 'reused-unchanged-head',
-              },
-              null,
-              2,
-            ),
-          );
-          return;
-        }
-        // Incremental append ONLY when HEAD genuinely advanced (`prevHead !== headFull`) AND available commit
-        // depth is consistent with `parsed.totalCommits + pendingNewCount === totalAvailableCommits` (`Codex E1`):
-        // if a shallow clone deepened (at same or newer HEAD), rebuild the full declared range cleanly!
-        if (
+        } else if (
           headMatchesLastFrame &&
-          fidelityMatches &&
           identityMatches &&
           rangeStillMatches &&
           prevHead &&
           prevHead !== headFull &&
-          isOnFirstParentChain(TARGET_REPO, prevHead, headFull)
+          typeof parsed.totalCommits === 'number' &&
+          Number.isFinite(parsed.totalCommits)
         ) {
-          const pendingNewCount = Number.parseInt(
-            gitText(TARGET_REPO, ['rev-list', '--first-parent', '--count', `${prevHead}..${headFull}`]).trim(),
-            10,
-          );
-          const baselineConsistent =
-            typeof parsed.totalCommits === 'number' &&
-            Number.isFinite(parsed.totalCommits) &&
-            parsed.totalCommits + pendingNewCount === totalAvailableCommits;
-          if (!baselineConsistent) {
+          // O(newCommits) strictly bounded first-parent advance check (`REQ-016` spec.md:472, `Codex R5 E2`):
+          // NEVER walks commits at or before `prevHead` — even when advancing a full `--max-commits` rolling window!
+          const adv = checkFirstParentAdvance(TARGET_REPO, prevHead, headFull, gitText);
+          if (!adv.onFirstParent) {
             divergenceRebuilt = true;
-          } else if (MAX_COMMITS !== null && parsed.frames.length + pendingNewCount > MAX_COMMITS) {
-            rollingWindowReanchored = true;
           } else {
-            incrementalMode = true;
-            existingData = parsed;
-            baseCommitSha = prevHead;
-            priorFrames = parsed.frames.map((f) => ({ ...f, isLatest: false, supersededBy: headShort }));
-            commitNumberOffset = lastFrame.commitNumber ?? priorFrames.length;
-            if (parsed.declaredCommitRange) {
-              declaredCommitRange = { ...parsed.declaredCommitRange };
+            const pendingNewCount = adv.newCommitCount;
+            totalAvailableCommits = parsed.totalCommits + pendingNewCount;
+            const willRollWindow = MAX_COMMITS !== null && parsed.frames.length + pendingNewCount > MAX_COMMITS;
+            if (willRollWindow && pendingNewCount >= MAX_COMMITS) {
+              // More new commits than the entire window -> reanchor cleanly on the latest MAX_COMMITS commits.
+              rollingWindowReanchored = true;
+            } else {
+              incrementalMode = true;
+              existingData = parsed;
+              baseCommitSha = prevHead;
+              if (willRollWindow) rollingWindowReanchored = true;
+              // Reconcile Git tags across ALL prior frames during incremental append too (`Codex E4`)!
+              priorFrames = parsed.frames.map((f) => {
+                const curTags = tagsBySha.get(f.sha) || [];
+                const nextFrame = { ...f, isLatest: false, supersededBy: headShort };
+                if (curTags.length > 0) nextFrame.tags = curTags;
+                else delete nextFrame.tags;
+                return nextFrame;
+              });
+              commitNumberOffset = lastFrame.commitNumber ?? priorFrames.length;
+              if (parsed.declaredCommitRange) {
+                declaredCommitRange = { ...parsed.declaredCommitRange };
+              } else if (MAX_COMMITS !== null) {
+                declaredCommitRange = {
+                  scope: 'declared-commit-range',
+                  maxCommits: MAX_COMMITS,
+                  totalAvailableCommits,
+                  capturedCommits: Math.min(MAX_COMMITS, parsed.frames.length + pendingNewCount),
+                  omittedOlderCommits: Math.max(0, totalAvailableCommits - Math.min(MAX_COMMITS, parsed.frames.length + pendingNewCount)),
+                };
+              }
             }
           }
         } else {
@@ -740,6 +816,9 @@ function main() {
       divergenceRebuilt = true;
     }
   }
+
+  // Only walk total commit count when running a cold/rebuilt capture (never on incremental advance!).
+  totalAvailableCommits = getTotalAvailableCommits();
 
   // Handle explicit bounded history (--max-commits <N>, RFC9-49 declared-commit-range, never silent downsampling).
   let boundedAnchorSha = null;
@@ -887,18 +966,37 @@ function main() {
   }
 
   // Streamed batched `git cat-file --batch` + content-addressed blob-OID memoization (low peak RAM).
+  // When running incrementally with a matching `tl-cache.json`, reuse pre-parsed OID facts so ONLY
+  // newly introduced/changed blobs are read via `git cat-file` (`REQ-016`, `Codex E3`)!
+  const seedFactsCache = new Map();
+  const canReuseHistoryCache = Boolean(
+    incrementalMode &&
+      prevHistoryCache &&
+      prevHistoryCache.headFullSha === baseCommitSha &&
+      prevHistoryCache.isShallow === isShallow &&
+      prevHistoryCache.shallowDigest === shallowDigest &&
+      Array.isArray(prevHistoryCache.historyEntries),
+  );
+  if (canReuseHistoryCache && prevHistoryCache.timelapseFactsByOid && typeof prevHistoryCache.timelapseFactsByOid === 'object') {
+    for (const [oid, facts] of Object.entries(prevHistoryCache.timelapseFactsByOid)) {
+      seedFactsCache.set(oid, facts);
+    }
+  }
+
   // Also batch-fetch exact blob sizes for all vault OIDs BEFORE emitting any frame so newly added
   // vaults never report 0 bytes (`Codex E7`).
   const uniqueOidList = [...oidHints.keys()].sort();
-  const parsedCache = readAndParseBlobsByOid(TARGET_REPO, uniqueOidList, oidHints);
+  const { parsedCache, blobsReadCount } = readAndParseBlobsByOid(
+    TARGET_REPO,
+    uniqueOidList,
+    oidHints,
+    seedFactsCache.size > 0 ? seedFactsCache : null,
+  );
   const vaultSizeByOid = batchReadBlobSizesByOid(TARGET_REPO, [...vaultOidsNeeded].sort());
 
   // 3. Persistent incremental state across commits (O(commits * touched_files) instead of O(commits * files)!).
-  // Seed full path history up to seedCommitSha for BOTH bounded-anchor AND incremental modes so vault
-  // members and re-added files retain exact commit counts across refreshes (F-10).
-  const runningHistory = seedCommitSha
-    ? parseGitHistoryBaselineNameOnly(TARGET_REPO, seedCommitSha)
-    : new Map();
+  // On incremental refresh with a matching history cache, restore runningHistory directly in O(1) Git calls
+  // (ZERO `git log` traversal of prior history; `REQ-016` spec.md:472, `Codex E3`)!
   let prevCapsById = new Map();
   let prevFilesById = new Map();
 
@@ -906,6 +1004,22 @@ function main() {
     const replayed = replayExistingFramesToMaps(priorFrames);
     prevCapsById = replayed.capsById;
     prevFilesById = replayed.filesById;
+  }
+
+  let runningHistory;
+  let baselineHistoryWalked = false;
+  if (canReuseHistoryCache) {
+    runningHistory = new Map();
+    for (const entry of prevHistoryCache.historyEntries) {
+      if (Array.isArray(entry) && typeof entry[0] === 'string' && Number.isFinite(entry[1]) && Number.isFinite(entry[2])) {
+        runningHistory.set(entry[0], { commits: entry[1], lastEpoch: entry[2] });
+      }
+    }
+  } else if (seedCommitSha) {
+    runningHistory = parseGitHistoryBaselineNameOnly(TARGET_REPO, seedCommitSha);
+    baselineHistoryWalked = true;
+  } else {
+    runningHistory = new Map();
   }
 
   // Live structural sets + lightweight reverse indexes so intermediate frames stay 100% consistent without deferring updates to HEAD (F-5).
@@ -1511,6 +1625,7 @@ function main() {
     let maxCommits = 0;
     let maxEpoch = 0;
     let totalSizeBytes = 0;
+    let allSizesMeasured = true;
     for (const p of members) {
       const h = runningHistory.get(p);
       if (h) {
@@ -1518,8 +1633,10 @@ function main() {
         if (h.lastEpoch > maxEpoch) maxEpoch = h.lastEpoch;
       }
       const treeEntry = liveTree.get(p);
-      if (treeEntry && typeof treeEntry.size === 'number' && treeEntry.size > 0) {
+      if (treeEntry && typeof treeEntry.size === 'number' && Number.isFinite(treeEntry.size) && treeEntry.size >= 0) {
         totalSizeBytes += treeEntry.size;
+      } else {
+        allSizesMeasured = false;
       }
     }
     return {
@@ -1528,7 +1645,7 @@ function main() {
       resourceKind: 'vault',
       language: meta.language,
       lineCount: null,
-      sizeBytes: totalSizeBytes,
+      sizeBytes: allSizesMeasured ? totalSizeBytes : null,
       commitCount: maxCommits,
       lastEpoch: maxEpoch || fallbackEpoch,
       hasPairedTest: null,
@@ -1585,7 +1702,8 @@ function main() {
         liveTree.delete(ch.path);
         if (prevKept) removedIds.add(pm.id);
       } else {
-        const knownSize = pm.vault ? (vaultSizeByOid.get(ch.newOid) ?? 0) : undefined;
+        // Keep missing OID sizes as `null` (`Unknown`, VIS-2) instead of coercing unmeasured bytes to `0` (`Codex E10`).
+        const knownSize = pm.vault ? (vaultSizeByOid.get(ch.newOid) ?? null) : undefined;
         liveTree.set(ch.path, { oid: ch.newOid, mode: ch.newMode, ...(knownSize !== undefined ? { size: knownSize } : {}) });
         addPathToLiveSets(ch.path, ch.newOid);
       }
@@ -1810,25 +1928,47 @@ function main() {
     });
   }
 
-  // Update declaredCommitRange if incremental commits extended a previously bounded capture.
+  // If incremental advance exceeded `--max-commits`, slice the rolling window IN MEMORY (ZERO prior-history Git walks!; `Codex R5 E2`)
+  // by materializing the exact accumulated state at the new window start frame `frames[dropCount]`.
+  let finalFrames = frames;
+  if (incrementalMode && MAX_COMMITS !== null && frames.length > MAX_COMMITS) {
+    const dropCount = frames.length - MAX_COMMITS;
+    const baseState = replayExistingFramesToMaps(frames.slice(0, dropCount + 1));
+    const materializedCaps = [...baseState.capsById.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const materializedFiles = [...baseState.filesById.values()]
+      .map((rec) => {
+        const clean = { ...rec };
+        if (clean.declaredPlacements === null) delete clean.declaredPlacements;
+        return clean;
+      })
+      .sort((a, b) => (String(a.path || '') < String(b.path || '') ? -1 : String(a.path || '') > String(b.path || '') ? 1 : 0));
+    const newStartFrame = { ...frames[dropCount] };
+    delete newStartFrame.capsRemove;
+    delete newStartFrame.removes;
+    if (materializedCaps.length > 0) newStartFrame.capsUpsert = materializedCaps;
+    else delete newStartFrame.capsUpsert;
+    if (materializedFiles.length > 0) newStartFrame.upserts = materializedFiles;
+    else delete newStartFrame.upserts;
+    finalFrames = [newStartFrame, ...frames.slice(dropCount + 1)].map((fr, idx) => ({
+      ...fr,
+      frameIndex: idx,
+    }));
+    totalUpserts = finalFrames.reduce((sum, fr) => sum + (Array.isArray(fr.upserts) ? fr.upserts.length : 0), 0);
+    totalRemoves = finalFrames.reduce((sum, fr) => sum + (Array.isArray(fr.removes) ? fr.removes.length : 0), 0);
+  }
+
+  // Update declaredCommitRange if incremental commits extended or rolled a bounded capture.
   if (declaredCommitRange) {
     declaredCommitRange = {
       ...declaredCommitRange,
       totalAvailableCommits,
-      capturedCommits: frames.length,
-      omittedOlderCommits: Math.max(0, totalAvailableCommits - frames.length),
+      capturedCommits: finalFrames.length,
+      omittedOlderCommits: Math.max(0, totalAvailableCommits - finalFrames.length),
     };
   }
 
   // Self-verify replayed HEAD tree (paths AND exact blob OIDs) against independent `git ls-tree <headFull>` (Verification Rule #2, F-12).
   const expectedHeadEntries = parseLsTreeEntries(TARGET_REPO, headFull);
-  // Populate accurate blob sizes on final HEAD vault members if any vault was added via `--raw` without ls-tree size.
-  for (const [p, meta] of expectedHeadEntries.entries()) {
-    const existing = liveTree.get(p);
-    if (existing && !existing.size && meta.size) {
-      existing.size = meta.size;
-    }
-  }
   const missingInReplay = [...expectedHeadEntries.keys()].filter((p) => !liveTree.has(p));
   const extraInReplay = [...liveTree.keys()].filter((p) => !expectedHeadEntries.has(p));
   const mismatchedOids = [...expectedHeadEntries.entries()]
@@ -1849,16 +1989,17 @@ function main() {
     headRevision: headShort,
     headFullSha: headFull,
     gitHistoryFidelity: curFidelity,
+    shallowDigest,
     lineDeltaBasis: 'net-file-growth-shrinkage',
     identityMapDigest,
     totalCommits: totalAvailableCommits,
-    capturedCommits: frames.length,
+    capturedCommits: finalFrames.length,
     ...(declaredCommitRange ? { declaredCommitRange } : {}),
-    dayMilestoneCount: frames.filter((f) => f.isDayEnd).length,
+    dayMilestoneCount: finalFrames.filter((f) => f.isDayEnd).length,
     uniqueBlobsParsed: uniqueOidList.length,
     totalDeltaUpserts: totalUpserts,
     totalDeltaRemoves: totalRemoves,
-    frames,
+    frames: finalFrames,
   };
 
   mkdirSync(dirname(OUT_FILE), { recursive: true });
@@ -1867,6 +2008,28 @@ function main() {
   writeFileSync(tmpPath, serialized, 'utf8');
   renameSync(tmpPath, OUT_FILE);
 
+  if (WRITE_HISTORY_CACHE_PATH) {
+    // Persist SEC-5-screened history counters + non-secret live-tree OID parsed facts (`Codex E3`, `Claude R5 Writing A2`).
+    const safeHistoryEntries = [];
+    for (const [p, h] of runningHistory.entries()) {
+      if (isSecretExcludedPath(p) || !screenTextFailClosed(p).ok) continue;
+      safeHistoryEntries.push([p, h.commits, h.lastEpoch]);
+    }
+    const liveFactsByOid = Object.create(null);
+    for (const entry of liveTree.values()) {
+      const f = parsedCache.get(entry.oid);
+      if (f && !f.binaryOrSecret) liveFactsByOid[entry.oid] = f;
+    }
+    writeHistoryCacheAtomic(WRITE_HISTORY_CACHE_PATH, {
+      headFullSha: headFull,
+      isShallow,
+      shallowDigest,
+      totalCommits: totalAvailableCommits,
+      historyEntries: safeHistoryEntries,
+      timelapseFactsByOid: liveFactsByOid,
+    });
+  }
+
   console.log(
     JSON.stringify(
       {
@@ -1874,11 +2037,16 @@ function main() {
         schemaVersion: output.schemaVersion,
         incremental: incrementalMode,
         newCommits: commits.length,
+        historyWalkedCommits: commits.length,
+        baselineHistoryWalked,
+        blobsReadCount,
         divergenceRebuilt,
+        shallowDeepenedRebuilt,
         rollingWindowReanchored,
         headFullSha: headFull,
+        shallowDigest,
         repoWebUrl,
-        frames: frames.length,
+        frames: finalFrames.length,
         totalCommits: totalAvailableCommits,
         declaredCommitRange,
         dayMilestones: output.dayMilestoneCount,

@@ -118,6 +118,7 @@ export const E2E_TESTS: readonly string[] = [
   'apps/syzygy/src/explain/pex-req-010.test.ts',
   'apps/syzygy/src/explain/pex-req-013.test.ts',
   'apps/syzygy/src/explain/pex-req-034.test.ts',
+  'apps/syzygy/src/orrery/surface.browser.test.ts',
   'apps/three-surface-poc/src/cdp-browser.browser.test.ts',
   'apps/three-surface-poc/src/orrery.browser.test.ts',
   'apps/three-surface-poc/src/polaris-accessibility.browser.test.ts',

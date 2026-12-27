@@ -12,6 +12,7 @@ import {
   classifyObservedFileRole,
   isTailnetCgnatIpv4,
   projectCity,
+  reconstructTimelapseFrameSnapshot,
   validateNetworkExposurePolicy,
   type DomainClassifierSpec,
   type OrrerySnapshot,
@@ -23,6 +24,7 @@ import {
   persistBootstrapTokenFile,
   screenClassifierSpecAtIngest,
   screenSnapshotAtIngest,
+  screenTimelapseAtIngest,
   validateOrreryExposurePolicy,
 } from './surface.js';
 import {
@@ -3663,4 +3665,765 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
       rmSync(work, { recursive: true, force: true });
     }
   });
+
+  it('ASR Cycle 4 regressions: nullable vault sizeBytes, broken-classifier live freshness, PR withheld/RFC9-29/revision-mismatch parity, bounded Rust inline-test credit, O(newCommits) incremental refresh, tag sync, snapshot-only shallow deepening, and open --force live handoff', async () => {
+    const work = makeTempDir('orrery-asr-c4-');
+    const repoDir = join(work, 'repo');
+    const instDir = join(work, 'inst');
+    const cliPath = resolve(__dirname, '../../../orrery-study/orrery-cli.mjs');
+    const git = (args: string[], cwd = repoDir) =>
+      execFileSync('git', args, {
+        cwd,
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: 'Test',
+          GIT_AUTHOR_EMAIL: 't@example.com',
+          GIT_COMMITTER_NAME: 'Test',
+          GIT_COMMITTER_EMAIL: 't@example.com',
+        },
+        stdio: 'pipe',
+      })
+        .toString('utf8')
+        .trim();
+
+    try {
+      // 1. Nullable `sizeBytes: null` survives BOTH snapshot ingest AND timelapse delta reconstruction (measured 21 -> null -> 42; `Codex E1`, `agy R4-2`)
+      const nullSnap = screenSnapshotAtIngest({
+        schemaVersion: 'map-snapshot/1.0',
+        projectId: 'null-vault',
+        projectName: 'Null Vault',
+        selfObservation: false,
+        evaluation: {
+          snapshotRevision: '2c6711f2a7b8',
+          capturedAt: '2026-12-27T00:00:00Z',
+          asOfInstant: '2026-12-27T00:00:00Z',
+          sourceLabel: 'git',
+          freshness: 'fresh',
+        },
+        capabilities: [{ id: 'core', name: 'Core', declaredBy: 'spec.md' }],
+        files: [
+          {
+            id: 'v1',
+            path: 'vendor/data',
+            resourceKind: 'vault',
+            language: 'binary',
+            lineCount: null,
+            sizeBytes: null,
+            commitCount: 1,
+            lastCommitDaysAgo: 0,
+            hasPairedTest: null,
+            testFileCount: null,
+            imports: [],
+            capabilityIds: [],
+            vaultMemberCount: 2,
+          },
+        ],
+        secretExclusions: {
+          sealedZoneCount: 0,
+          minimumAggregationThreshold: 3,
+          suppressedBelowThreshold: false,
+          excludedPathDigests: [],
+        },
+      });
+      expect(nullSnap.files[0]?.sizeBytes).toBeNull();
+
+      const screenedTl = screenTimelapseAtIngest({
+        schemaVersion: 'map-timelapse/2.0',
+        projectId: 'null-vault',
+        projectName: 'Null Vault',
+        frames: [
+          {
+            frameIndex: 0,
+            commitNumber: 1,
+            sha: '1111111111111111111111111111111111111111',
+            shortSha: '111111111111',
+            epoch: 1_700_000_000,
+            iso: '2026-12-20T00:00:00Z',
+            day: '2026-12-20',
+            author: 'test',
+            subject: 'f0',
+            insertions: 0,
+            deletions: 0,
+            filesTouched: 1,
+            upserts: [{ id: 'v1', path: 'vendor/data', resourceKind: 'vault', language: 'binary', lineCount: null, sizeBytes: 21, commitCount: 1, lastEpoch: 1_700_000_000 }],
+          },
+          {
+            frameIndex: 1,
+            commitNumber: 2,
+            sha: '2222222222222222222222222222222222222222',
+            shortSha: '222222222222',
+            epoch: 1_700_100_000,
+            iso: '2026-12-21T00:00:00Z',
+            day: '2026-12-21',
+            author: 'test',
+            subject: 'f1',
+            insertions: 0,
+            deletions: 0,
+            filesTouched: 1,
+            upserts: [{ id: 'v1', sizeBytes: null }],
+          },
+          {
+            frameIndex: 2,
+            commitNumber: 3,
+            sha: '3333333333333333333333333333333333333333',
+            shortSha: '333333333333',
+            epoch: 1_700_200_000,
+            iso: '2026-12-22T00:00:00Z',
+            day: '2026-12-22',
+            author: 'test',
+            subject: 'f2',
+            insertions: 0,
+            deletions: 0,
+            filesTouched: 1,
+            upserts: [{ id: 'v1', sizeBytes: 42 }],
+          },
+        ],
+      });
+      expect(reconstructTimelapseFrameSnapshot(screenedTl, 0)?.files[0]?.sizeBytes).toBe(21);
+      expect(reconstructTimelapseFrameSnapshot(screenedTl, 1)?.files[0]?.sizeBytes).toBeNull();
+      expect(reconstructTimelapseFrameSnapshot(screenedTl, 2)?.files[0]?.sizeBytes).toBe(42);
+
+      // Build a multi-commit fixture repo with Rust + TS files
+      mkdirSync(join(repoDir, 'src'), { recursive: true });
+      git(['init', '-b', 'main']);
+      writeFileSync(join(repoDir, 'src/a.ts'), 'export const a = 1;\n', 'utf8');
+      writeFileSync(join(repoDir, 'src/caller.ts'), 'import { a } from "./a";\nexport const b = a + 1;\n', 'utf8');
+      writeFileSync(
+        join(repoDir, 'src/lib.rs'),
+        '#[test]\nfn check() {}\n\npub fn prod() -> i32 { 1 }\n',
+        'utf8',
+      );
+      git(['add', '.']);
+      git(['commit', '-m', 'c1 initial']);
+
+      writeFileSync(join(repoDir, 'src/a.ts'), 'export const a = 2;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'c2 bump a']);
+
+      writeFileSync(join(repoDir, 'src/a.ts'), 'export const a = 3;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'c3 bump a again']);
+
+      const prevHeadSha = git(['rev-parse', 'HEAD']);
+
+      // 2. Bounded Rust inline-test credit (`Codex E2`): editing ONLY `prod()` AFTER `#[test] fn check() {}`
+      //    must NOT set `inlineTestsChanged: true` or produce `tested-in-pr-direct`!
+      git(['checkout', '-b', 'feat/rust-prod-only']);
+      writeFileSync(
+        join(repoDir, 'src/lib.rs'),
+        '#[test]\nfn check() {}\n\npub fn prod() -> i32 { 2 }\n',
+        'utf8',
+      );
+      git(['add', '.']);
+      git(['commit', '-m', 'edit prod after test']);
+      git(['checkout', 'main']);
+      const rustProdPr = observeGitPullRequest(repoDir, { baseRef: 'main', headRef: 'feat/rust-prod-only' });
+      const rustEntry = rustProdPr.files.find((f) => f.path === 'src/lib.rs');
+      expect(rustEntry?.hasInlineTests).toBe(true);
+      expect(rustEntry?.inlineTestsChanged).toBeUndefined();
+
+      // 3. Initialize instance, advance HEAD by 1 commit (+ tag previous HEAD!), and run instrumented incremental refresh
+      const initOut = JSON.parse(await execNodeCli([cliPath, 'init', repoDir, '--out', instDir]));
+      expect(initOut.ok).toBe(true);
+
+      git(['tag', 'v1.0-prev-head', prevHeadSha]);
+      writeFileSync(join(repoDir, 'src/a.ts'), 'export const a = 4;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'c4 advance head']);
+      const newHeadSha = git(['rev-parse', 'HEAD']);
+
+      // Instrument git invocations via a temporary read-only shim on PATH to verify NO `git log` or `git rev-list`
+      // walks commits at or before `prevHeadSha` during a normal advancing-HEAD `orrery refresh` (`Codex E3`)!
+      const shimDir = join(work, 'git-shim');
+      const gitLogFile = join(work, 'git-calls.log');
+      mkdirSync(shimDir, { recursive: true });
+      const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+      const shimPath = join(shimDir, 'git');
+      writeFileSync(
+        shimPath,
+        `#!/bin/sh\nprintf '%s\\n' "$*" >> ${JSON.stringify(gitLogFile)}\nexec ${JSON.stringify(realGit)} "$@"\n`,
+        { mode: 0o755 },
+      );
+
+      const incRefRaw = await execNodeCli([cliPath, 'refresh', instDir], {
+        env: { ...process.env, PATH: `${shimDir}:${process.env['PATH'] || '/usr/bin:/bin'}` },
+      });
+      const incRef = JSON.parse(incRefRaw.trim()) as {
+        ok: boolean;
+        incremental: boolean;
+        snapshotIncremental: boolean;
+        snapshotHistoryWalkedCommits: number;
+        timelapseBaselineHistoryWalked: boolean;
+        newCommits: number;
+      };
+      expect(incRef.ok).toBe(true);
+      expect(incRef.incremental).toBe(true);
+      expect(incRef.snapshotIncremental).toBe(true);
+      expect(incRef.snapshotHistoryWalkedCommits).toBe(1);
+      expect(incRef.timelapseBaselineHistoryWalked).toBe(false);
+      expect(incRef.newCommits).toBe(1);
+
+      const gitCalls = readFileSync(gitLogFile, 'utf8').split('\n').filter(Boolean);
+      const fullHistoryWalks = gitCalls.filter(
+        (cmd) =>
+          (cmd.includes(' log ') || cmd.includes(' rev-list ')) &&
+          !cmd.includes(`${prevHeadSha}..${newHeadSha}`),
+      );
+      expect(fullHistoryWalks).toEqual([]);
+
+      // Compare incrementally refreshed snapshot & timelapse against cold clean reconstruction at newHeadSha (`Codex E3` + `Codex E4` tag sync!)
+      const coldDir = join(work, 'inst-cold');
+      const coldInit = JSON.parse(await execNodeCli([cliPath, 'init', repoDir, '--out', coldDir]));
+      expect(coldInit.ok).toBe(true);
+      const incManifest = JSON.parse(readFileSync(join(instDir, 'orrery.instance.json'), 'utf8')) as {
+        snapshotPath: string;
+        timelapsePath: string;
+      };
+      const coldManifest = JSON.parse(readFileSync(join(coldDir, 'orrery.instance.json'), 'utf8')) as {
+        snapshotPath: string;
+        timelapsePath: string;
+      };
+      const incSnap = JSON.parse(readFileSync(join(instDir, incManifest.snapshotPath), 'utf8'));
+      const coldSnap = JSON.parse(readFileSync(join(coldDir, coldManifest.snapshotPath), 'utf8'));
+      expect(incSnap.files).toEqual(coldSnap.files);
+
+      const incTl = JSON.parse(readFileSync(join(instDir, incManifest.timelapsePath), 'utf8')) as {
+        frames: Array<{ sha: string; tags?: string[] }>;
+      };
+      const prevFrame = incTl.frames.find((f) => f.sha === prevHeadSha);
+      expect(prevFrame?.tags).toContain('v1.0-prev-head');
+
+      // 4. Snapshot-only shallow clone deepened from depth 1 -> depth 2 (STILL shallow, SAME HEAD!) MUST re-observe commit counts (`Codex E4`)
+      const shRepo = join(work, 'shallow-snap-repo');
+      execFileSync('git', ['clone', '--depth', '1', `file://${repoDir}`, shRepo], { stdio: 'ignore' });
+      const shInst = join(work, 'shallow-snap-inst');
+      const shInit = JSON.parse(await execNodeCli([cliPath, 'init', shRepo, '--out', shInst, '--no-timelapse']));
+      expect(shInit.ok).toBe(true);
+      const shSnapBefore = JSON.parse(
+        readFileSync(join(shInst, JSON.parse(readFileSync(join(shInst, 'orrery.instance.json'), 'utf8')).snapshotPath), 'utf8'),
+      ) as { files: Array<{ path: string; commitCount: number | null }> };
+      expect(shSnapBefore.files.find((f) => f.path === 'src/a.ts')?.commitCount).toBe(1);
+
+      execFileSync('git', ['-C', shRepo, 'fetch', '--depth', '2', 'origin', 'main'], { stdio: 'ignore' });
+      const shRef = JSON.parse(await execNodeCli([cliPath, 'refresh', shInst, '--no-timelapse']));
+      expect(shRef.ok).toBe(true);
+      expect(shRef.unchangedFastPath).toBe(false);
+      expect(shRef.shallowDeepenedRebuilt).toBe(true);
+      const shSnapAfter = JSON.parse(
+        readFileSync(join(shInst, JSON.parse(readFileSync(join(shInst, 'orrery.instance.json'), 'utf8')).snapshotPath), 'utf8'),
+      ) as { files: Array<{ path: string; commitCount: number | null }> };
+      expect(shSnapAfter.files.find((f) => f.path === 'src/a.ts')?.commitCount).toBe(2);
+
+      // 5. Start live daemon on instDir and test:
+      //    (a) broken classifier.json -> `orrery refresh` notifies live daemon -> `GET /api/snapshot` reports `freshness: 'broken'` (`Claude B2`, `Codex M3`) -> recovers on valid classifier!
+      //    (b) PR withheld count persistence, RFC9-29 aggregation, & conflicting-prefix target revision mismatch across POST/GET/activate/coverage (`Claude B1`, `Codex M1/M2/D2`)!
+      //    (c) `orrery open --force` preserves live daemon port in `.mcp.json` AND notifies live daemon; conflicting `--port` refused (`Codex M4`, `Claude A2`)!
+      const stateDir = join(instDir, '.orrery-state');
+      const daemon = await createConsolidatedOrreryDaemon({
+        port: 0,
+        bindHost: '127.0.0.1',
+        stateDir,
+        snapshotPath: join(instDir, incManifest.snapshotPath),
+        timelapsePath: join(instDir, incManifest.timelapsePath),
+        classifierPath: join(instDir, 'classifier.json'),
+        targetRepo: repoDir,
+        instanceName: initOut.instanceName,
+        instanceSlug: initOut.slug,
+        instanceManifestPath: join(instDir, 'orrery.instance.json'),
+      });
+      // Write listening.json matching real `orrery serve` so auto-discovery & `open --force` find this live daemon
+      writeFileSync(
+        join(stateDir, 'listening.json'),
+        JSON.stringify({
+          port: daemon.daemon.port,
+          pid: process.pid,
+          host: daemon.daemon.host,
+          daemonNonce: daemon.surface.daemonNonce,
+          instanceName: initOut.instanceName,
+          slug: initOut.slug,
+        }),
+        'utf8',
+      );
+      try {
+        const base = `http://127.0.0.1:${daemon.daemon.port}`;
+        const token = readFileSync(daemon.credentialPath, 'utf8').trim();
+        const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+
+        // (a) Corrupt classifier.json -> refresh marks live daemon `broken` AND propagates to timelapse provenance (`Codex R5 M2`)!
+        // Also verify running broken refresh twice never stacks duplicate `(reason)` suffixes (`agy R5 M-1`, `Claude R5 B3`)!
+        const origClassifier = readFileSync(join(instDir, 'classifier.json'), 'utf8');
+        writeFileSync(join(instDir, 'classifier.json'), '{ invalid json', 'utf8');
+        let refreshFailed = false;
+        try {
+          await execNodeCli([cliPath, 'refresh', instDir]);
+        } catch {
+          refreshFailed = true;
+        }
+        expect(refreshFailed).toBe(true);
+        const snapBroken = (await (await fetch(`${base}/api/snapshot`, { headers })).json()) as {
+          evaluation: { freshness: string; sourceLabel: string };
+        };
+        expect(snapBroken.evaluation.freshness).toBe('broken');
+
+        // Codex R5 M2: `/api/timelapse/provenance` on latest rev MUST report `freshness: 'broken'` while live snapshot is broken!
+        const brokenProv = (await (
+          await fetch(`${base}/api/timelapse/provenance?rev=${encodeURIComponent(newHeadSha.slice(0, 12))}`, { headers })
+        ).json()) as { provenance: { freshness: string }; drawerAccess: { freshness: string } };
+        expect(brokenProv.provenance.freshness).toBe('broken');
+        expect(brokenProv.drawerAccess.freshness).toBe('broken');
+
+        // Second consecutive broken refresh must NOT stack repeated reason suffixes!
+        try {
+          await execNodeCli([cliPath, 'refresh', instDir]);
+        } catch {
+          // expected
+        }
+        const snapBroken2 = (await (await fetch(`${base}/api/snapshot`, { headers })).json()) as {
+          evaluation: { freshness: string; sourceLabel: string };
+        };
+        expect(snapBroken2.evaluation.freshness).toBe('broken');
+        expect(snapBroken2.evaluation.sourceLabel).toBe(snapBroken.evaluation.sourceLabel);
+
+        // Claude R5 B3: if a foreign project B is loaded via POST /api/snapshots, broken refresh on instance A
+        // MUST restore instance A's last-good snapshot marked `broken` (never mislabeling foreign project B as `broken`)!
+        const foreignSnap: OrrerySnapshot = {
+          ...incSnap,
+          projectId: 'foreign-project-b',
+          projectName: 'Foreign Project B',
+          evaluation: { ...incSnap.evaluation, snapshotRevision: 'f0f0f0f0f0f0', freshness: 'fresh' },
+        };
+        const foreignPost = await fetch(`${base}/api/snapshots`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ snapshot: foreignSnap }),
+        });
+        expect(foreignPost.status).toBe(201);
+        try {
+          await execNodeCli([cliPath, 'refresh', instDir]);
+        } catch {
+          // expected
+        }
+        const snapAfterForeignBroken = (await (await fetch(`${base}/api/snapshot`, { headers })).json()) as {
+          projectId: string;
+          evaluation: { freshness: string };
+        };
+        expect(snapAfterForeignBroken.projectId).toBe(incSnap.projectId);
+        expect(snapAfterForeignBroken.evaluation.freshness).toBe('broken');
+
+        // Restore valid classifier -> refresh recovers live daemon to `fresh`!
+        writeFileSync(join(instDir, 'classifier.json'), origClassifier, 'utf8');
+        const recoverOut = JSON.parse(await execNodeCli([cliPath, 'refresh', instDir]));
+        expect(recoverOut.ok).toBe(true);
+        expect(recoverOut.notifyStatus).toBe('notified');
+        const snapRecovered = (await (await fetch(`${base}/api/snapshot`, { headers })).json()) as {
+          evaluation: { freshness: string };
+        };
+        expect(snapRecovered.evaluation.freshness).toBe('fresh');
+
+        // Codex R5 E1 / Claude R5 B1: refresh with nonexistent `--token-file` MUST fail cleanly
+        // WITHOUT deleting committed generation artifacts referenced by `orrery.instance.json`!
+        writeFileSync(join(repoDir, 'src/a.ts'), 'export const a = 4.5;\n', 'utf8');
+        git(['add', '.']);
+        git(['commit', '-m', 'c4.5 for missing token file check']);
+        let missingTokenErr = false;
+        try {
+          await execNodeCli([
+            cliPath,
+            'refresh',
+            instDir,
+            '--notify-url',
+            base,
+            '--token-file',
+            join(work, 'does-not-exist.token'),
+          ]);
+        } catch {
+          missingTokenErr = true;
+        }
+        expect(missingTokenErr).toBe(true);
+        const manifestAfterMissingToken = JSON.parse(readFileSync(join(instDir, 'orrery.instance.json'), 'utf8')) as {
+          snapshotPath: string;
+          timelapsePath: string;
+        };
+        expect(existsSync(join(instDir, manifestAfterMissingToken.snapshotPath))).toBe(true);
+        expect(existsSync(join(instDir, manifestAfterMissingToken.timelapsePath))).toBe(true);
+        // Re-sync live daemon to c4.5 so curRev below matches live HEAD cleanly
+        const syncAfterToken = JSON.parse(await execNodeCli([cliPath, 'refresh', instDir]));
+        expect(syncAfterToken.ok).toBe(true);
+        const curLiveSha = git(['rev-parse', 'HEAD']);
+
+        // (b) PR withheld metadata (RFC9-29 sub-threshold suppressed, Codex R5 M3), idempotent double coverage upload (Claude Eng A5),
+        // & conflicting 7-char prefix mismatch across POST/GET/activate/coverage
+        const fakeTok = 'ghp_1234567890abcdefghijklmnopQRSTUV';
+        const curRev = curLiveSha.slice(0, 12);
+        const conflictingRev = `${curRev.slice(0, 7)}${curRev[7] === 'f' ? '0' : 'f'}00000000000000000000000000000000`;
+        const prPostRes = await fetch(`${base}/api/prs`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            metadata: {
+              id: 'pr-r4-check',
+              title: `Secret ${fakeTok}`,
+              baseRef: 'main',
+              headRef: 'feat/r4',
+              mergeBaseSha: conflictingRev,
+              headSha: 'abcdef123456',
+            },
+            files: [{ path: 'src/a.ts', status: 'modified', additions: 1, deletions: 0, addedLines: [1] }],
+            unscreenedExcludedCount: 1,
+          }),
+        });
+        expect(prPostRes.status).toBe(200);
+        const prPost = (await prPostRes.json()) as {
+          targetRevisionMatch: boolean;
+          targetRevisionStatus: string;
+          pr: {
+            baseEvaluation: { targetRevisionStatus: string; targetRevisionNote: string | null };
+            summary: {
+              sec5WithheldTextCount: number | null;
+              sec5WithheldTextSuppressedBelowThreshold: boolean;
+              unscreenedExcludedCount: number | null;
+              unscreenedSuppressedBelowThreshold: boolean;
+              blastRadiusUnknown: boolean;
+              impactedCallerCount: number;
+            };
+          };
+        };
+        expect(prPost.targetRevisionMatch).toBe(false);
+        expect(prPost.targetRevisionStatus).toBe('mismatch');
+        expect(prPost.pr.baseEvaluation.targetRevisionStatus).toBe('mismatch');
+        expect(prPost.pr.summary.blastRadiusUnknown).toBe(true);
+        expect(prPost.pr.summary.impactedCallerCount).toBe(0);
+        // Codex R5 M3: 1 withheld text field is suppressed below RFC9-29 threshold 3!
+        expect(prPost.pr.summary.sec5WithheldTextCount).toBeNull();
+        expect(prPost.pr.summary.sec5WithheldTextSuppressedBelowThreshold).toBe(true);
+        expect(prPost.pr.summary.unscreenedExcludedCount).toBeNull();
+        expect(prPost.pr.summary.unscreenedSuppressedBelowThreshold).toBe(true);
+
+        const prGet = (await (await fetch(`${base}/api/prs`, { headers })).json()) as {
+          prs: Array<typeof prPost.pr & { id: string }>;
+        };
+        const listed = prGet.prs.find((p) => p.id === 'pr-r4-check');
+        expect(listed?.baseEvaluation.targetRevisionStatus).toBe('mismatch');
+        expect(listed?.summary.sec5WithheldTextCount).toBeNull();
+        expect(listed?.summary.sec5WithheldTextSuppressedBelowThreshold).toBe(true);
+        expect(listed?.summary.unscreenedExcludedCount).toBeNull();
+        expect(listed?.summary.unscreenedSuppressedBelowThreshold).toBe(true);
+
+        const prAct = (await (await fetch(`${base}/api/prs/pr-r4-check/activate`, { method: 'POST', headers })).json()) as {
+          targetRevisionMatch: boolean;
+          pr: typeof prPost.pr;
+        };
+        expect(prAct.targetRevisionMatch).toBe(false);
+        expect(prAct.pr.summary.sec5WithheldTextCount).toBeNull();
+        expect(prAct.pr.summary.sec5WithheldTextSuppressedBelowThreshold).toBe(true);
+        expect(prAct.pr.summary.unscreenedSuppressedBelowThreshold).toBe(true);
+
+        // Claude R5 Eng A5: posting coverage twice (each with 1 tainted evidenceRef) MUST NOT accumulate withheld count into 3!
+        const covBody = JSON.stringify({
+          format: 'json',
+          files: { 'src/a.ts': { coveredLines: [1], uncoveredLines: [] } },
+          evidenceRef: `run-${fakeTok}`,
+          boundRevision: 'abcdef123456',
+        });
+        const cov1 = (await (
+          await fetch(`${base}/api/prs/pr-r4-check/coverage`, { method: 'POST', headers, body: covBody })
+        ).json()) as { pr: typeof prPost.pr };
+        const cov2 = (await (
+          await fetch(`${base}/api/prs/pr-r4-check/coverage`, { method: 'POST', headers, body: covBody })
+        ).json()) as { pr: typeof prPost.pr };
+        expect(cov1.pr.summary.sec5WithheldTextCount).toBeNull();
+        expect(cov1.pr.summary.sec5WithheldTextSuppressedBelowThreshold).toBe(true);
+        expect(cov2.pr.summary.sec5WithheldTextCount).toBeNull();
+        expect(cov2.pr.summary.sec5WithheldTextSuppressedBelowThreshold).toBe(true);
+
+        // (c) Advance commit + `orrery open --force` keeps live ephemeral port in `.mcp.json` AND reloads live daemon!
+        writeFileSync(join(repoDir, 'src/a.ts'), 'export const a = 5;\n', 'utf8');
+        git(['add', '.']);
+        git(['commit', '-m', 'c5 for open force']);
+        const c5Sha = git(['rev-parse', 'HEAD']);
+
+        // Conflicting --port on repeat `orrery open` MUST fail fast!
+        let conflictFailed = false;
+        try {
+          await execNodeCli([cliPath, 'open', repoDir, '--out', instDir, '--port', String(daemon.daemon.port === 59991 ? 59992 : 59991)]);
+        } catch (err) {
+          conflictFailed = String(err).includes('conflicts with requested --port');
+        }
+        expect(conflictFailed).toBe(true);
+
+        const forceOut = await execNodeCli([cliPath, 'open', repoDir, '--out', instDir, '--force']);
+        expect(forceOut).toContain(`http://127.0.0.1:${daemon.daemon.port}/`);
+        const mcpAfterForce = JSON.parse(readFileSync(join(instDir, '.mcp.json'), 'utf8')) as {
+          mcpServers: Record<string, { env: { ORRERY_SERVER_URL: string } }>;
+        };
+        const mcpUrl = Object.values(mcpAfterForce.mcpServers)[0]?.env.ORRERY_SERVER_URL;
+        expect(mcpUrl).toBe(`http://127.0.0.1:${daemon.daemon.port}`);
+        const snapAfterForce = (await (await fetch(`${base}/api/snapshot`, { headers })).json()) as {
+          evaluation: { snapshotRevision: string };
+        };
+        expect(snapAfterForce.evaluation.snapshotRevision).toBe(c5Sha.slice(0, 12));
+      } finally {
+        await daemon.close();
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it('verifies rolling-window --max-commits incremental advance, Git PR spec-vs-test classification, and ambiguous/historical revision resolution (Codex R5 E2/M1, agy R5 E-2)', async () => {
+    const work = makeTempDir('orrery-post-r5-');
+    try {
+      const repoDir = join(work, 'repo');
+      mkdirSync(join(repoDir, 'src'), { recursive: true });
+      const git = (args: string[]): string =>
+        execFileSync('git', ['-C', repoDir, ...args], {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            GIT_AUTHOR_NAME: 'Test',
+            GIT_AUTHOR_EMAIL: 't@example.com',
+            GIT_COMMITTER_NAME: 'Test',
+            GIT_COMMITTER_EMAIL: 't@example.com',
+          },
+        }).trim();
+
+      git(['init', '-b', 'main']);
+      writeFileSync(join(repoDir, 'src/design.ts'), 'export const v = 1;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'c1']);
+      writeFileSync(join(repoDir, 'src/design.ts'), 'export const v = 2;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'c2']);
+      writeFileSync(join(repoDir, 'src/design.ts'), 'export const v = 3;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'c3']);
+      const c3Sha = git(['rev-parse', 'HEAD']);
+
+      const cliPath = resolve(REPO_ROOT, 'apps/orrery-study/orrery-cli.mjs');
+      const winInst = join(work, 'win-inst');
+      const winInit = JSON.parse(await execNodeCli([cliPath, 'init', repoDir, '--out', winInst, '--max-commits', '3']));
+      expect(winInit.ok).toBe(true);
+      expect(winInit.timelapseFrames).toBe(3);
+
+      // Advance by 1 commit beyond full `--max-commits 3` rolling window and assert ZERO full history walks (`Codex R5 E2`)!
+      writeFileSync(join(repoDir, 'src/design.ts'), 'export const v = 4;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'c4']);
+      const c4Sha = git(['rev-parse', 'HEAD']);
+
+      const shimDir = join(work, 'git-shim');
+      mkdirSync(shimDir, { recursive: true });
+      const gitLogFile = join(work, 'git-rolling.log');
+      const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+      const shimPath = join(shimDir, 'git');
+      writeFileSync(
+        shimPath,
+        `#!/bin/sh\necho "$*" >> ${JSON.stringify(gitLogFile)}\nexec ${JSON.stringify(realGit)} "$@"\n`,
+        { mode: 0o755 },
+      );
+      const rollRef = JSON.parse(
+        await execNodeCli([cliPath, 'refresh', winInst], {
+          env: { ...process.env, PATH: `${shimDir}:${process.env.PATH ?? ''}` },
+        }),
+      );
+      expect(rollRef.ok).toBe(true);
+      expect(rollRef.incremental).toBe(true);
+      expect(rollRef.newCommits).toBe(1);
+      expect(rollRef.rollingWindowReanchored).toBe(true);
+      expect(rollRef.timelapseBaselineHistoryWalked).toBe(false);
+      expect(rollRef.timelapseFrames).toBe(3);
+
+      const gitCalls = readFileSync(gitLogFile, 'utf8').split('\n').filter(Boolean);
+      const priorWalks = gitCalls.filter(
+        (cmd) =>
+          (cmd.includes(' log ') || cmd.includes(' rev-list ')) &&
+          !cmd.includes(`${c3Sha}..${c4Sha}`),
+      );
+      expect(priorWalks).toEqual([]);
+
+      // Verify sliced timelapse matches a cold `--max-commits 3` capture cleanly
+      const coldWin = join(work, 'win-cold');
+      const coldWinInit = JSON.parse(await execNodeCli([cliPath, 'init', repoDir, '--out', coldWin, '--max-commits', '3']));
+      expect(coldWinInit.ok).toBe(true);
+      const incWinManifest = JSON.parse(readFileSync(join(winInst, 'orrery.instance.json'), 'utf8')) as {
+        timelapsePath: string;
+      };
+      const coldWinManifest = JSON.parse(readFileSync(join(coldWin, 'orrery.instance.json'), 'utf8')) as {
+        timelapsePath: string;
+      };
+      const incWinTl = JSON.parse(readFileSync(join(winInst, incWinManifest.timelapsePath), 'utf8')) as {
+        frames: Array<{ sha: string; commitNumber: number }>;
+      };
+      const coldWinTl = JSON.parse(readFileSync(join(coldWin, coldWinManifest.timelapsePath), 'utf8')) as {
+        frames: Array<{ sha: string; commitNumber: number }>;
+      };
+      expect(incWinTl.frames.map((f) => f.sha)).toEqual(coldWinTl.frames.map((f) => f.sha));
+      expect(incWinTl.frames.map((f) => f.commitNumber)).toEqual(coldWinTl.frames.map((f) => f.commitNumber));
+
+      // agy R5 E-2: real Git PR via `observeGitPullRequest` touching `openspec/specs/*/spec.md` + `docs/specs/design.md` + `src/design.ts`
+      git(['checkout', '-b', 'feat/spec-check']);
+      mkdirSync(join(repoDir, 'openspec/specs/core'), { recursive: true });
+      mkdirSync(join(repoDir, 'docs/specs'), { recursive: true });
+      writeFileSync(join(repoDir, 'openspec/specs/core/spec.md'), '# Spec\n', 'utf8');
+      writeFileSync(join(repoDir, 'docs/specs/design.md'), '# Design Spec\n', 'utf8');
+      writeFileSync(join(repoDir, 'src/design.ts'), 'export const v = 5;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'touch spec and code']);
+
+      const observedPr = observeGitPullRequest(repoDir, { baseRef: 'main', headRef: 'feat/spec-check' });
+      expect(observedPr.files.find((f) => f.path === 'openspec/specs/core/spec.md')?.resourceKind).toBe('spec');
+      expect(observedPr.files.find((f) => f.path === 'docs/specs/design.md')?.resourceKind).toBe('doc');
+      expect(observedPr.files.find((f) => f.path === 'src/design.ts')?.resourceKind).toBe('code');
+
+      // Codex R5 M1: `resolveSnapshotForRequest` must reject BOTH ambiguous 7-char prefixes matching active + historical
+      // AND full SHAs conflicting after a historical frame's 12-char `shortSha`!
+      const ambigSnapPath = join(work, 'ambig-snap.json');
+      const ambigTlPath = join(work, 'ambig-tl.json');
+      const ambigStateDir = join(work, 'ambig-state');
+      mkdirSync(ambigStateDir, { recursive: true });
+      const activeSnap: OrrerySnapshot = {
+        schemaVersion: 'map-snapshot/1.0',
+        projectId: 'ambig-demo',
+        projectName: 'Ambig Demo',
+        selfObservation: false,
+        evaluation: {
+          snapshotRevision: 'abcdef120001',
+          capturedAt: '2026-12-27T00:00:00Z',
+          asOfInstant: '2026-12-27T00:00:00Z',
+          sourceLabel: 'git@abcdef120001',
+          freshness: 'fresh',
+        },
+        capabilities: [{ id: 'core', name: 'Core', declaredBy: 'spec.md' }],
+        files: [
+          {
+            id: 'f1',
+            path: 'src/design.ts',
+            resourceKind: 'code',
+            language: 'typescript',
+            lineCount: 10,
+            sizeBytes: 200,
+            commitCount: 2,
+            lastCommitDaysAgo: 1,
+            hasPairedTest: false,
+            testFileCount: 0,
+            testLinkage: 'none',
+            imports: [],
+            capabilityIds: ['core'],
+          },
+        ],
+        secretExclusions: {
+          sealedZoneCount: 0,
+          minimumAggregationThreshold: 3,
+          suppressedBelowThreshold: false,
+          excludedPathDigests: [],
+        },
+      };
+      const ambigTl = {
+        schemaVersion: 'map-timelapse/2.0',
+        projectId: 'ambig-demo',
+        projectName: 'Ambig Demo',
+        headRevision: 'abcdef120001',
+        headFullSha: 'abcdef120001aaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        totalCommits: 2,
+        frames: [
+          {
+            frameIndex: 0,
+            commitNumber: 1,
+            sha: 'abcdef129999bbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+            shortSha: 'abcdef129999',
+            epoch: 1_798_000_000,
+            iso: '2026-12-20T00:00:00Z',
+            day: '2026-12-20',
+            author: 'a',
+            subject: 'hist',
+            filesTouched: 1,
+            insertions: 10,
+            deletions: 0,
+            codeFilesCount: 1,
+            codeLoc: 10,
+            specCount: 0,
+            isDayEnd: true,
+            isLatest: false,
+            supersededBy: 'abcdef120001',
+            capsUpsert: activeSnap.capabilities,
+            upserts: [{ ...activeSnap.files[0], lastEpoch: 1_798_000_000 }],
+          },
+          {
+            frameIndex: 1,
+            commitNumber: 2,
+            sha: 'abcdef120001aaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+            shortSha: 'abcdef120001',
+            epoch: 1_798_100_000,
+            iso: '2026-12-21T00:00:00Z',
+            day: '2026-12-21',
+            author: 'a',
+            subject: 'head',
+            filesTouched: 1,
+            insertions: 10,
+            deletions: 0,
+            codeFilesCount: 1,
+            codeLoc: 10,
+            specCount: 0,
+            isDayEnd: true,
+            isLatest: true,
+            supersededBy: null,
+            upserts: [{ ...activeSnap.files[0], lastEpoch: 1_798_100_000 }],
+          },
+        ],
+      };
+      writeFileSync(ambigSnapPath, JSON.stringify(activeSnap), 'utf8');
+      writeFileSync(ambigTlPath, JSON.stringify(ambigTl), 'utf8');
+
+      const ambigDaemon = await createConsolidatedOrreryDaemon({
+        port: 0,
+        bindHost: '127.0.0.1',
+        stateDir: ambigStateDir,
+        snapshotPath: ambigSnapPath,
+        timelapsePath: ambigTlPath,
+      });
+      try {
+        const ambigBase = `http://127.0.0.1:${ambigDaemon.daemon.port}`;
+        const ambigTok = readFileSync(ambigDaemon.credentialPath, 'utf8').trim();
+        const ambigHeaders = { authorization: `Bearer ${ambigTok}`, 'content-type': 'application/json' };
+
+        // Case 1: 7-char prefix `abcdef1` matches BOTH active (`abcdef120001`) AND historical (`abcdef129999`) -> mismatch!
+        const resAmbig = (await (
+          await fetch(`${ambigBase}/api/prs`, {
+            method: 'POST',
+            headers: ambigHeaders,
+            body: JSON.stringify({
+              metadata: { id: 'pr-ambig-7', title: 'Ambig 7', baseRef: 'main', headRef: 'feat/1', mergeBaseSha: 'abcdef1' },
+              files: [{ path: 'src/design.ts', status: 'modified', additions: 1, deletions: 0, addedLines: [1] }],
+            }),
+          })
+        ).json()) as { targetRevisionStatus: string; pr: { summary: { blastRadiusUnknown: boolean } } };
+        expect(resAmbig.targetRevisionStatus).toBe('mismatch');
+        expect(resAmbig.pr.summary.blastRadiusUnknown).toBe(true);
+
+        // Case 2: full SHA sharing historical 12-char `shortSha` (`abcdef129999`) but conflicting after char 12 -> mismatch!
+        const resConflictFull = (await (
+          await fetch(`${ambigBase}/api/prs`, {
+            method: 'POST',
+            headers: ambigHeaders,
+            body: JSON.stringify({
+              metadata: {
+                id: 'pr-conflict-full',
+                title: 'Conflict Full',
+                baseRef: 'main',
+                headRef: 'feat/2',
+                mergeBaseSha: 'abcdef129999cccccccccccccccccccccccccccc',
+              },
+              files: [{ path: 'src/design.ts', status: 'modified', additions: 1, deletions: 0, addedLines: [1] }],
+            }),
+          })
+        ).json()) as { targetRevisionStatus: string; pr: { summary: { blastRadiusUnknown: boolean } } };
+        expect(resConflictFull.targetRevisionStatus).toBe('mismatch');
+        expect(resConflictFull.pr.summary.blastRadiusUnknown).toBe(true);
+      } finally {
+        await ambigDaemon.close();
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 120_000);
 });

@@ -13,6 +13,12 @@ import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertOutsideGitWorkTree, inspectGitWorkTree } from './lib/path-guards.mjs';
+import {
+  checkFirstParentAdvance,
+  inspectShallowBoundary,
+  readHistoryCache,
+  writeHistoryCacheAtomic,
+} from './lib/git-incremental.mjs';
 
 import {
   buildObserverImportIndex,
@@ -49,6 +55,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 function parseObserveCliArgs(argv) {
   const pos = [];
   let rev = 'HEAD';
+  let historyCachePath = null;
+  let writeHistoryCachePath = null;
   for (let i = 2; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--rev' && argv[i + 1]) {
@@ -57,13 +65,19 @@ function parseObserveCliArgs(argv) {
         throw new Error(`Invalid --rev "${rev}": expected commit SHA or HEAD.`);
       }
       i += 1;
+    } else if (a === '--history-cache' && argv[i + 1]) {
+      historyCachePath = resolve(argv[i + 1]);
+      i += 1;
+    } else if (a === '--write-history-cache' && argv[i + 1]) {
+      writeHistoryCachePath = resolve(argv[i + 1]);
+      i += 1;
     } else {
       pos.push(a);
     }
   }
   const targetRepo = pos[0] || (process.env.ORRERY_TARGET_REPO || '').trim();
   if (!targetRepo) {
-    throw new Error('Usage: observe.mjs <repoPath> [outFile] [projectId] [projectName] [--rev <sha>] (or set ORRERY_TARGET_REPO).');
+    throw new Error('Usage: observe.mjs <repoPath> [outFile] [projectId] [projectName] [--rev <sha>] [--history-cache <path>] [--write-history-cache <path>] (or set ORRERY_TARGET_REPO).');
   }
   const wt = inspectGitWorkTree(targetRepo);
   const derivedName = basename(wt.realToplevel || resolve(targetRepo)) || 'repository';
@@ -74,6 +88,8 @@ function parseObserveCliArgs(argv) {
     projectId: pos[2] || derivedSlug,
     projectName: pos[3] || derivedName,
     rev,
+    historyCachePath,
+    writeHistoryCachePath,
   };
 }
 
@@ -83,9 +99,14 @@ const OUT_FILE = CLI.outFile;
 const PROJECT_ID = CLI.projectId;
 const PROJECT_NAME = CLI.projectName;
 const TARGET_REV = CLI.rev;
+const HISTORY_CACHE_PATH = CLI.historyCachePath;
+const WRITE_HISTORY_CACHE_PATH = CLI.writeHistoryCachePath;
 
 // SEC-4 fail-closed containment: direct observer invocations must never write inside the target Git repo (`Codex E3`).
 assertOutsideGitWorkTree(OUT_FILE, TARGET_REPO, 'observe.mjs');
+if (WRITE_HISTORY_CACHE_PATH) {
+  assertOutsideGitWorkTree(WRITE_HISTORY_CACHE_PATH, TARGET_REPO, 'observe.mjs');
+}
 
 // SEC-5 fail-closed screening for caller-supplied snapshot identity metadata before any repo read or file write.
 if (!screenTextFailClosed(PROJECT_ID).ok || !screenTextFailClosed(PROJECT_NAME).ok) {
@@ -234,18 +255,21 @@ function readBlobsBatch(repo, entries, maxEntriesPerChunk = 1500) {
   return map;
 }
 
-function parseGitHistoryNoRenames(repo, rev) {
+function parseGitHistoryNoRenames(repo, revSpec, seedHistory = null) {
   // Fast tree-only `--name-only` pass (10-50x faster than `--numstat` with bit-identical commit counts & epochs;
   // `--no-renames` prevents files from falsely reporting 0 commits).
-  const buf = gitBuf(repo, ['log', '--no-show-signature', '-m', '--first-parent', '--no-renames', '-z', '--name-only', '--format=%x1e%ct%x00', rev]);
+  // Supports incremental range `<prevHead>..<fullRev>` merged into `seedHistory` (`REQ-016`, `Codex E3`).
+  const buf = gitBuf(repo, ['log', '--no-show-signature', '-m', '--first-parent', '--no-renames', '-z', '--name-only', '--format=%x1e%ct%x00', revSpec]);
   const text = buf.toString('utf8');
-  const stats = new Map(); // path -> { commits, lastEpoch }
+  const stats = seedHistory ? new Map([...seedHistory.entries()].map(([k, v]) => [k, { commits: v.commits, lastEpoch: v.lastEpoch }])) : new Map();
+  let commitsWalked = 0;
   const chunks = text.split('\x1e');
   for (const chunk of chunks) {
     if (!chunk) continue;
     const tokens = chunk.split('\0');
     const epoch = Number.parseInt(tokens[0].trim(), 10);
     if (!Number.isFinite(epoch)) continue;
+    commitsWalked += 1;
     const seenInCommit = new Set();
     for (let i = 1; i < tokens.length; i += 1) {
       const filePath = tokens[i].replace(/^\r?\n+/u, '');
@@ -260,7 +284,7 @@ function parseGitHistoryNoRenames(repo, rev) {
       }
     }
   }
-  return stats;
+  return { stats, commitsWalked };
 }
 
 function countLines(text) {
@@ -282,25 +306,105 @@ function decodeSafeUtf8(buf) {
   return text;
 }
 
+function parseSourceFileFacts(path, role, lang, text) {
+  const topLines = text.split(/\r?\n/u).slice(0, 50).join('\n');
+  const headerSpecs = [...new Set([...topLines.matchAll(/openspec\/specs\/([a-z0-9-]+)/gu)].map((m) => m[1]))].sort();
+  const reqCitations = [...new Set([...text.matchAll(/\bREQ-[a-z0-9-]+-\d+\b/gu)].map((m) => m[0]))].slice(0, 8);
+  const facts = {
+    binaryOrSecret: false,
+    lineCount: countLines(text),
+    headerSpecs,
+    reqCitations,
+    hasInlineTest: role === 'code' && lang === 'rust' ? hasRustInlineTests(text) : false,
+    rustSpecs: (role === 'code' || role === 'test') && lang === 'rust' ? extractRustImportSpecs(text) : null,
+    tsSpecifiers: (role === 'code' || role === 'test') && (lang === 'typescript' || lang === 'javascript') ? extractTsImportSpecifiers(text) : null,
+    pySpecs: (role === 'code' || role === 'test') && lang === 'python' ? extractPythonImportSpecs(text) : null,
+    goImports: role === 'code' && lang === 'go' ? extractGoImportPaths(text) : null,
+  };
+  return facts;
+}
+
 function main() {
   const t0 = Date.now();
   const fullRev = gitText(TARGET_REPO, ['rev-parse', '--verify', `${TARGET_REV}^{commit}`]).trim();
   const shortRev = fullRev.slice(0, 12);
   const asOfInstant = gitText(TARGET_REPO, ['show', '-s', '--no-show-signature', '--format=%cI', fullRev]).trim();
   const asOfEpoch = Number.parseInt(gitText(TARGET_REPO, ['show', '-s', '--no-show-signature', '--format=%ct', fullRev]).trim(), 10);
-  let isShallow = false;
-  try {
-    isShallow = gitText(TARGET_REPO, ['rev-parse', '--is-shallow-repository']).trim() === 'true';
-  } catch {
-    isShallow = false;
+  const { isShallow, shallowDigest } = inspectShallowBoundary(TARGET_REPO, gitText);
+
+  const prevCache = HISTORY_CACHE_PATH ? readHistoryCache(HISTORY_CACHE_PATH) : null;
+  let incremental = false;
+  let history;
+  let historyWalkedCommits = 0;
+  let totalCommits = 0;
+  const cachedFactsByKey = new Map();
+
+  if (
+    prevCache &&
+    Array.isArray(prevCache.historyEntries) &&
+    prevCache.isShallow === isShallow &&
+    prevCache.shallowDigest === shallowDigest &&
+    typeof prevCache.totalCommits === 'number'
+  ) {
+    const seedHistory = new Map();
+    for (const entry of prevCache.historyEntries) {
+      if (Array.isArray(entry) && typeof entry[0] === 'string' && Number.isFinite(entry[1]) && Number.isFinite(entry[2])) {
+        seedHistory.set(entry[0], { commits: entry[1], lastEpoch: entry[2] });
+      }
+    }
+    if (prevCache.blobFactsByKey && typeof prevCache.blobFactsByKey === 'object') {
+      for (const [k, v] of Object.entries(prevCache.blobFactsByKey)) {
+        cachedFactsByKey.set(k, v);
+      }
+    }
+    if (prevCache.headFullSha === fullRev) {
+      incremental = true;
+      history = seedHistory;
+      historyWalkedCommits = 0;
+      totalCommits = prevCache.totalCommits;
+    } else {
+      const adv = checkFirstParentAdvance(TARGET_REPO, prevCache.headFullSha, fullRev, gitText);
+      if (adv.onFirstParent) {
+        incremental = true;
+        const inc = parseGitHistoryNoRenames(TARGET_REPO, `${prevCache.headFullSha}..${fullRev}`, seedHistory);
+        history = inc.stats;
+        historyWalkedCommits = inc.commitsWalked;
+        totalCommits = prevCache.totalCommits + adv.newCommitCount;
+      }
+    }
+  }
+
+  if (!incremental) {
+    const full = parseGitHistoryNoRenames(TARGET_REPO, fullRev);
+    history = full.stats;
+    historyWalkedCommits = full.commitsWalked;
+    totalCommits = Number.parseInt(gitText(TARGET_REPO, ['rev-list', '--first-parent', '--count', fullRev]).trim(), 10);
   }
 
   const treeEntries = parseLsTree(TARGET_REPO, fullRev);
-  const blobMap = readBlobsBatch(
-    TARGET_REPO,
-    treeEntries.filter((e) => needsBlobRead(e.path)),
-  );
-  const history = parseGitHistoryNoRenames(TARGET_REPO, fullRev);
+  const needsAlwaysRead = (p) =>
+    p === '.syzygy/map/file-identities.json' ||
+    p === 'openspec/unbuilt' ||
+    /^openspec\/specs\/([^/]+)\/spec\.md$/u.test(p) ||
+    isManifestPath(p);
+  const factCacheKey = (entry, role, lang) => `${entry.oid}:${role}:${lang}`;
+
+  const entriesToRead = [];
+  for (const entry of treeEntries) {
+    if (!needsBlobRead(entry.path)) continue;
+    if (needsAlwaysRead(entry.path)) {
+      entriesToRead.push(entry);
+      continue;
+    }
+    const role = classifyObservedFileRole(entry.path);
+    const lang = languageForObservedPath(entry.path);
+    const key = role ? factCacheKey(entry, role, lang) : null;
+    if (!key || !cachedFactsByKey.has(key)) {
+      entriesToRead.push(entry);
+    }
+  }
+  const blobMap = readBlobsBatch(TARGET_REPO, entriesToRead);
+  const blobsReadCount = entriesToRead.length;
 
   // Discover Cargo crates, Go modules, workspace package.json entries, and tsconfig.json path aliases (SEC-5 screened).
   const crateRootByName = new Map();
@@ -412,6 +516,7 @@ function main() {
   const vaultBuckets = new Map();
   const keptEntries = [];
   const allCodePathSet = new Set();
+  const nextFactsByKey = Object.create(null);
 
   for (const entry of treeEntries) {
     if (isSecretPath(entry.path)) {
@@ -443,13 +548,25 @@ function main() {
     const role = classifyObservedFileRole(entry.path);
     if (role === null) continue;
 
-    const text = decodeSafeUtf8(blobMap.get(entry.path));
-    if (text === null) {
+    const lang = languageForObservedPath(entry.path);
+    const cacheKey = factCacheKey(entry, role, lang);
+    let facts = cachedFactsByKey.get(cacheKey);
+    if (!facts) {
+      const text = decodeSafeUtf8(blobMap.get(entry.path));
+      if (text === null) {
+        // SEC-5 hygiene (`Claude R5 Writing A2`): never persist withheld/binary-or-secret OIDs to disk cache!
+        secretExcludedPaths.push(entry.path);
+        continue;
+      }
+      facts = parseSourceFileFacts(entry.path, role, lang, text);
+    }
+    if (facts.binaryOrSecret) {
       secretExcludedPaths.push(entry.path);
       continue;
     }
+    nextFactsByKey[cacheKey] = facts;
 
-    keptEntries.push({ entry, role, text });
+    keptEntries.push({ entry, role, lang, facts });
     if (role === 'code' || role === 'test') allCodePathSet.add(entry.path);
   }
 
@@ -475,7 +592,7 @@ function main() {
   const goTestStemsByDir = new Map();
   const goTestCountByDir = new Map();
 
-  for (const { entry, role, text } of keptEntries) {
+  for (const { entry, role, facts } of keptEntries) {
     if (role !== 'test') continue;
     const p = entry.path;
 
@@ -491,9 +608,10 @@ function main() {
         if (!tsJsTestStemsByGroup.has(grp)) tsJsTestStemsByGroup.set(grp, new Set());
         tsJsTestStemsByGroup.get(grp).add(stem);
       }
-      const specs = extractTsImportSpecifiers(text);
-      for (const target of resolveTsImports(p, specs, importIndex)) {
-        tsJsDirectImportedPaths.add(target);
+      if (facts.tsSpecifiers) {
+        for (const target of resolveTsImports(p, facts.tsSpecifiers, importIndex)) {
+          tsJsDirectImportedPaths.add(target);
+        }
       }
       continue;
     }
@@ -508,9 +626,10 @@ function main() {
         if (!pyTestStemsByGroup.has(grp)) pyTestStemsByGroup.set(grp, new Set());
         pyTestStemsByGroup.get(grp).add(stem);
       }
-      const pySpecs = extractPythonImportSpecs(text);
-      for (const target of resolvePythonImports(p, pySpecs, importIndex)) {
-        pyDirectImportedPaths.add(target);
+      if (facts.pySpecs) {
+        for (const target of resolvePythonImports(p, facts.pySpecs, importIndex)) {
+          pyDirectImportedPaths.add(target);
+        }
       }
       continue;
     }
@@ -533,10 +652,9 @@ function main() {
     if (!testFileStems.has(crateDir)) testFileStems.set(crateDir, new Set());
     testFileStems.get(crateDir).add(stem);
     if (!directTestImportStems.has(crateDir)) directTestImportStems.set(crateDir, new Set());
-    if (crateKey) {
-      const rustSpecs = extractRustImportSpecs(text);
+    if (crateKey && facts.rustSpecs) {
       const prefix = `${crateKey.replaceAll('-', '_')}::`;
-      for (const q of rustSpecs.testQualifiedUses) {
+      for (const q of facts.rustSpecs.testQualifiedUses) {
         if (q.startsWith(prefix)) {
           directTestImportStems.get(crateDir).add(q.slice(prefix.length));
         }
@@ -546,23 +664,17 @@ function main() {
 
   const files = [];
 
-  for (const { entry, role, text } of keptEntries) {
+  for (const { entry, role, lang, facts } of keptEntries) {
     const p = entry.path;
-    const lang = languageForObservedPath(p);
     const hist = history.get(p);
     const commitCount = hist?.commits ?? null;
     const lastCommitDaysAgo =
       hist !== undefined ? Math.max(0, Math.round((asOfEpoch - hist.lastEpoch) / 86400)) : null;
 
     // Extract deterministic openspec/specs/<slug> header citations (top 50 lines) + REQ-* IDs.
-    const topLines = text.split(/\r?\n/u).slice(0, 50).join('\n');
     const headerSpecs = new Set();
-    for (const sm of topLines.matchAll(/openspec\/specs\/([a-z0-9-]+)/gu)) {
-      if (capSlugs.has(sm[1])) headerSpecs.add(sm[1]);
-    }
-    const reqCitations = new Set();
-    for (const rm of text.matchAll(/\bREQ-[a-z0-9-]+-\d+\b/gu)) {
-      reqCitations.add(rm[0]);
+    for (const slug of facts.headerSpecs) {
+      if (capSlugs.has(slug)) headerSpecs.add(slug);
     }
     const ownSpec = /^openspec\/specs\/([^/]+)\/spec\.md$/u.exec(p);
     if (ownSpec && capSlugs.has(ownSpec[1])) {
@@ -570,7 +682,7 @@ function main() {
     }
 
     const capIds = [...headerSpecs].sort();
-    const specCitations = [...new Set([...capIds.map((s) => `openspec/specs/${s}`), ...[...reqCitations].slice(0, 8)])];
+    const specCitations = [...new Set([...capIds.map((s) => `openspec/specs/${s}`), ...facts.reqCitations])];
     const crateOrGroup = deriveObservedCrateOrGroup(p);
 
     // Multi-level static test linkage across Rust, TS/JS, Python, and Go; VIS-2 honest 'unknown' for unsupported languages.
@@ -583,7 +695,7 @@ function main() {
         const crateDir = rustLoc.crateDir;
         const stem = rustLoc.relInsideSrc.split('/').pop().replace(/\.rs$/u, '');
         const crateTests = crateTestCount.get(crateDir) ?? 0;
-        const hasInline = hasRustInlineTests(text);
+        const hasInline = facts.hasInlineTest;
         const isDirectImport = directTestImportStems.get(crateDir)?.has(stem) ?? false;
         const isStemPaired = testFileStems.get(crateDir)?.has(stem) ?? false;
 
@@ -680,14 +792,14 @@ function main() {
     // Unified static imports across Rust, TS/JS (relative + workspace + tsconfig aliases), Python, and Go.
     let imports = [];
     if (role === 'code') {
-      if (lang === 'rust') {
-        imports = resolveRustImports(p, extractRustImportSpecs(text), importIndex);
-      } else if (lang === 'typescript' || lang === 'javascript') {
-        imports = resolveTsImports(p, extractTsImportSpecifiers(text), importIndex);
-      } else if (lang === 'python') {
-        imports = resolvePythonImports(p, extractPythonImportSpecs(text), importIndex);
-      } else if (lang === 'go') {
-        imports = resolveGoImports(p, extractGoImportPaths(text), importIndex);
+      if (lang === 'rust' && facts.rustSpecs) {
+        imports = resolveRustImports(p, facts.rustSpecs, importIndex);
+      } else if ((lang === 'typescript' || lang === 'javascript') && facts.tsSpecifiers) {
+        imports = resolveTsImports(p, facts.tsSpecifiers, importIndex);
+      } else if (lang === 'python' && facts.pySpecs) {
+        imports = resolvePythonImports(p, facts.pySpecs, importIndex);
+      } else if (lang === 'go' && facts.goImports) {
+        imports = resolveGoImports(p, facts.goImports, importIndex);
       }
     }
 
@@ -703,7 +815,7 @@ function main() {
       path: p,
       resourceKind: role,
       language: lang,
-      lineCount: countLines(text),
+      lineCount: facts.lineCount,
       sizeBytes: entry.size,
       commitCount,
       lastCommitDaysAgo,
@@ -776,6 +888,23 @@ function main() {
   mkdirSync(dirname(OUT_FILE), { recursive: true });
   writeFileSync(OUT_FILE, JSON.stringify(snapshot, null, 2) + '\n', 'utf8');
 
+  if (WRITE_HISTORY_CACHE_PATH) {
+    // SEC-5: exclude any secret path before persisting reusable O(newCommits) history counters!
+    const safeHistoryEntries = [];
+    for (const [p, h] of history.entries()) {
+      if (isSecretPath(p)) continue;
+      safeHistoryEntries.push([p, h.commits, h.lastEpoch]);
+    }
+    writeHistoryCacheAtomic(WRITE_HISTORY_CACHE_PATH, {
+      headFullSha: fullRev,
+      isShallow,
+      shallowDigest,
+      totalCommits,
+      historyEntries: safeHistoryEntries,
+      blobFactsByKey: nextFactsByKey,
+    });
+  }
+
   const codeCount = files.filter((f) => f.resourceKind === 'code').length;
   const testCount = files.filter((f) => f.resourceKind === 'test').length;
   const civicCount = files.filter((f) => f.resourceKind === 'spec' || f.resourceKind === 'ontology' || f.resourceKind === 'doc').length;
@@ -789,6 +918,13 @@ function main() {
         ok: true,
         repo: TARGET_REPO,
         revision: shortRev,
+        headFullSha: fullRev,
+        incremental,
+        historyWalkedCommits,
+        blobsReadCount,
+        totalCommits,
+        isShallow,
+        shallowDigest,
         asOfInstant,
         elapsedMs: Date.now() - t0,
         outFile: OUT_FILE,

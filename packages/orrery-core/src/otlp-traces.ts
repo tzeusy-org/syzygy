@@ -121,6 +121,17 @@ export interface CompileOtlpTraceOptions {
   readonly sourceLabel?: string;
   readonly syntheticSample?: boolean;
   readonly spanMapRules?: readonly { readonly match: string; readonly path: string; readonly line?: number }[];
+  /**
+   * Withheld-item count already incurred during `sanitizeOtlpPayloadAtIngest()` (plus option screening)
+   * so compiling strictly from the pre-screened canonical payload preserves the exact SEC-5 count
+   * across POST, GET, and activate without double-counting (`agy R4-1 / S-1`, `Claude S1`).
+   */
+  readonly preSanitizedWithheldCount?: number;
+}
+
+export interface SanitizedOtlpPayloadResult {
+  readonly payload: Record<string, unknown>;
+  readonly withheldCount: number;
 }
 
 const SENSITIVE_ATTR_KEY_RE =
@@ -148,20 +159,46 @@ function normalizeOtlpId(raw: unknown): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
   if (/^[0-9a-fA-F]+$/u.test(trimmed)) return trimmed.toLowerCase();
-  // Tempo HTTP API sometimes returns base64-encoded 8-byte / 16-byte IDs
+  // Tempo HTTP API sometimes returns standard Base64-encoded 8-byte (12 chars ending `=`)
+  // or 16-byte (24 chars ending `==`) binary OTLP IDs. Strictly require those exact OTLP
+  // binary ID shapes so 20-char AWS keys (`AKIA...`/`ASIA...`) are NEVER decoded (`agy R5 E-1`)!
   try {
-    if (typeof atob === 'function' && /^[A-Za-z0-9+/=]+$/u.test(trimmed) && trimmed.length >= 8) {
+    if (
+      typeof atob === 'function' &&
+      ((trimmed.length === 24 && trimmed.endsWith('==')) || (trimmed.length === 12 && trimmed.endsWith('='))) &&
+      /^[A-Za-z0-9+/]+={1,2}$/u.test(trimmed)
+    ) {
       const bin = atob(trimmed);
-      let hex = '';
-      for (let i = 0; i < bin.length; i += 1) {
-        hex += bin.charCodeAt(i).toString(16).padStart(2, '0');
+      if (bin.length === 8 || bin.length === 16) {
+        let hex = '';
+        for (let i = 0; i < bin.length; i += 1) {
+          hex += bin.charCodeAt(i).toString(16).padStart(2, '0');
+        }
+        return hex;
       }
-      if (hex.length >= 16) return hex;
     }
   } catch {
-    // keep raw safe string
+    // keep raw string for SEC-5 screening
   }
   return trimmed;
+}
+
+/**
+ * SEC-5 fail-closed OTLP ID reader (`agy R5 E-1`): screens the RAW trimmed string BEFORE
+ * any Base64-to-hex normalization so secret tokens (including AWS AKIA/ASIA access keys)
+ * can NEVER be reversibly hex-encoded past `screenTextFailClosed`.
+ */
+function screenAndNormalizeOtlpId(raw: unknown, counter: { withheld: number }): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed === SEC5_WITHHELD_PLACEHOLDER) return SEC5_WITHHELD_PLACEHOLDER;
+  if (!screenTextFailClosed(trimmed).ok) {
+    counter.withheld += 1;
+    return SEC5_WITHHELD_PLACEHOLDER;
+  }
+  const normalized = normalizeOtlpId(trimmed);
+  return screenValue(normalized, null, counter);
 }
 
 function decodeAnyValue(val: unknown): string {
@@ -211,6 +248,10 @@ function screenValue(
   keyHint: string | null,
   counter: { withheld: number },
 ): string {
+  // Already withheld by `sanitizeOtlpPayloadAtIngest()` — preserve placeholder without double-counting!
+  if (raw === SEC5_WITHHELD_PLACEHOLDER) {
+    return SEC5_WITHHELD_PLACEHOLDER;
+  }
   if (keyHint && SENSITIVE_ATTR_KEY_RE.test(keyHint)) {
     counter.withheld += 1;
     return SEC5_WITHHELD_PLACEHOLDER;
@@ -260,7 +301,10 @@ function nanoDiffToMs(a: bigint, b: bigint): number {
   return round2(micros / 1_000);
 }
 
-function normalizeStatusCode(rawStatus: unknown): { code: OtlpSpanStatusCode; message: string | null } {
+function normalizeStatusCode(
+  rawStatus: unknown,
+  counter?: { withheld: number },
+): { code: OtlpSpanStatusCode; message: string | null } {
   if (!isRecord(rawStatus)) return { code: 'UNSET', message: null };
   const rawCode = rawStatus['code'];
   let code: OtlpSpanStatusCode = 'UNSET';
@@ -268,9 +312,246 @@ function normalizeStatusCode(rawStatus: unknown): { code: OtlpSpanStatusCode; me
     code = 'ERROR';
   } else if (rawCode === 1 || rawCode === 'STATUS_CODE_OK' || rawCode === 'OK') {
     code = 'OK';
+  } else if (rawCode !== undefined && rawCode !== 0 && rawCode !== 'STATUS_CODE_UNSET' && rawCode !== 'UNSET') {
+    if (counter && typeof rawCode === 'string' && !screenTextFailClosed(rawCode).ok) {
+      counter.withheld += 1;
+    }
   }
   const msg = typeof rawStatus['message'] === 'string' && rawStatus['message'].trim() ? rawStatus['message'].trim() : null;
   return { code, message: msg };
+}
+
+function sanitizeNanoField(raw: unknown, counter: { withheld: number }): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw === 'bigint') return raw >= 0n ? raw.toString() : '0';
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) return String(Math.trunc(raw));
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (/^\d+$/u.test(trimmed)) return trimmed;
+    if (trimmed && !screenTextFailClosed(trimmed).ok) counter.withheld += 1;
+    return '0';
+  }
+  return '0';
+}
+
+function sanitizeOtlpAnyValue(
+  val: unknown,
+  keyHint: string | null,
+  counter: { withheld: number },
+  depth = 0,
+): Record<string, unknown> {
+  if (keyHint && SENSITIVE_ATTR_KEY_RE.test(keyHint)) {
+    const decoded = decodeAnyValue(val);
+    if (decoded !== SEC5_WITHHELD_PLACEHOLDER) counter.withheld += 1;
+    return { stringValue: SEC5_WITHHELD_PLACEHOLDER };
+  }
+  if (val === null || val === undefined) return { stringValue: '' };
+  if (typeof val === 'string') return { stringValue: screenValue(val, null, counter) };
+  if (typeof val === 'boolean') return { boolValue: val };
+  if (typeof val === 'number') return Number.isFinite(val) ? { doubleValue: val } : { doubleValue: 0 };
+  if (!isRecord(val) || depth > 8) return { stringValue: screenValue(String(val), null, counter) };
+  if ('stringValue' in val) {
+    return { stringValue: screenValue(String(val['stringValue'] ?? ''), null, counter) };
+  }
+  if ('intValue' in val) {
+    const rawInt = val['intValue'];
+    if (typeof rawInt === 'number' && Number.isFinite(rawInt)) return { intValue: String(Math.trunc(rawInt)) };
+    if (typeof rawInt === 'string') {
+      const trimmed = rawInt.trim();
+      if (/^-?\d+$/u.test(trimmed)) return { intValue: trimmed };
+      return { stringValue: screenValue(trimmed, null, counter) };
+    }
+    return { intValue: '0' };
+  }
+  if ('doubleValue' in val) {
+    const rawDbl = val['doubleValue'];
+    if (typeof rawDbl === 'number' && Number.isFinite(rawDbl)) return { doubleValue: rawDbl };
+    if (typeof rawDbl === 'string') {
+      const trimmed = rawDbl.trim();
+      if (trimmed !== '' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/iu.test(trimmed)) {
+        const parsed = Number(trimmed);
+        if (Number.isFinite(parsed)) return { doubleValue: parsed };
+      }
+      return { stringValue: screenValue(trimmed, null, counter) };
+    }
+    return { stringValue: '' };
+  }
+  if ('boolValue' in val) {
+    const rawBool = val['boolValue'];
+    if (typeof rawBool === 'boolean') return { boolValue: rawBool };
+    if (rawBool === 'true') return { boolValue: true };
+    if (rawBool === 'false') return { boolValue: false };
+    return { stringValue: screenValue(String(rawBool ?? ''), null, counter) };
+  }
+  if ('arrayValue' in val && isRecord(val['arrayValue']) && Array.isArray(val['arrayValue']['values'])) {
+    return {
+      arrayValue: {
+        values: (val['arrayValue']['values'] as unknown[]).map((item) =>
+          sanitizeOtlpAnyValue(item, null, counter, depth + 1),
+        ),
+      },
+    };
+  }
+  if ('kvlistValue' in val && isRecord(val['kvlistValue']) && Array.isArray(val['kvlistValue']['values'])) {
+    const safePairs: Record<string, unknown>[] = [];
+    for (const entry of val['kvlistValue']['values'] as unknown[]) {
+      if (!isRecord(entry) || typeof entry['key'] !== 'string') continue;
+      const keyScreen = screenTextFailClosed(entry['key']);
+      if (!keyScreen.ok) {
+        counter.withheld += 1;
+        continue;
+      }
+      safePairs.push({
+        key: keyScreen.text,
+        value: sanitizeOtlpAnyValue(entry['value'], keyScreen.text, counter, depth + 1),
+      });
+    }
+    return { kvlistValue: { values: safePairs } };
+  }
+  // Plain nested JSON object (non-OTLP shorthand like `{ config: { password: "..." } }`):
+  // recursively screen every key against canonical SENSITIVE_ATTR_KEY_RE (`Claude R5 Eng A4`)!
+  const nestedPairs: Record<string, unknown>[] = [];
+  for (const k of Object.keys(val).sort()) {
+    const keyScreen = screenTextFailClosed(k);
+    if (!keyScreen.ok) {
+      counter.withheld += 1;
+      continue;
+    }
+    nestedPairs.push({
+      key: keyScreen.text,
+      value: sanitizeOtlpAnyValue(val[k], keyScreen.text, counter, depth + 1),
+    });
+  }
+  return { kvlistValue: { values: nestedPairs } };
+}
+
+function sanitizeOtlpAttributes(rawAttrs: unknown, counter: { withheld: number }): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  if (Array.isArray(rawAttrs)) {
+    for (const entry of rawAttrs) {
+      if (!isRecord(entry) || typeof entry['key'] !== 'string' || !entry['key']) continue;
+      const keyScreen = screenTextFailClosed(entry['key']);
+      if (!keyScreen.ok) {
+        counter.withheld += 1;
+        continue;
+      }
+      out.push({
+        key: keyScreen.text,
+        value: sanitizeOtlpAnyValue(entry['value'], keyScreen.text, counter),
+      });
+    }
+    return out;
+  }
+  if (isRecord(rawAttrs)) {
+    for (const key of Object.keys(rawAttrs).sort()) {
+      if (!key) continue;
+      const keyScreen = screenTextFailClosed(key);
+      if (!keyScreen.ok) {
+        counter.withheld += 1;
+        continue;
+      }
+      out.push({
+        key: keyScreen.text,
+        value: sanitizeOtlpAnyValue(rawAttrs[key], keyScreen.text, counter),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Single canonical SEC-5 OTLP JSON ingest sanitizer (`agy R4-1 / S-1`, `Claude Eng A2 / S1`).
+ * Screens EVERY field (including `kind`, timestamps, `status.code`, array + plain-object attributes,
+ * `doubleValue` numeric strings, and recursive `kvlistValue`) against canonical `SENSITIVE_ATTR_KEY_RE`
+ * and `screenTextFailClosed`, preserving exact multi-resource/multi-scope/event structure with zero
+ * arbitrary attribute/event truncation so compiling from `payload` yields bit-identical traces on
+ * POST, GET, and activate.
+ */
+export function sanitizeOtlpPayloadAtIngest(rawPayload: unknown): SanitizedOtlpPayloadResult {
+  const counter = { withheld: 0 };
+  if (!isRecord(rawPayload)) {
+    return { payload: { resourceSpans: [] }, withheldCount: 0 };
+  }
+  const rawRsList = Array.isArray(rawPayload['resourceSpans'])
+    ? (rawPayload['resourceSpans'] as unknown[])
+    : Array.isArray(rawPayload['batches'])
+      ? (rawPayload['batches'] as unknown[])
+      : [];
+
+  const resourceSpans = rawRsList
+    .filter(isRecord)
+    .map((rs) => {
+      const rawResource = isRecord(rs['resource']) ? rs['resource'] : {};
+      const rawScopeSpans = Array.isArray(rs['scopeSpans'])
+        ? (rs['scopeSpans'] as unknown[])
+        : Array.isArray(rs['instrumentationLibrarySpans'])
+          ? (rs['instrumentationLibrarySpans'] as unknown[])
+          : [];
+      const scopeSpans = rawScopeSpans
+        .filter(isRecord)
+        .map((ss) => {
+          const rawScope = isRecord(ss['scope'])
+            ? ss['scope']
+            : isRecord(ss['instrumentationLibrary'])
+              ? ss['instrumentationLibrary']
+              : {};
+          const rawSpans = Array.isArray(ss['spans']) ? (ss['spans'] as unknown[]) : [];
+          const spans = rawSpans
+            .filter(isRecord)
+            .map((sp) => {
+              const normStatus = normalizeStatusCode(sp['status'], counter);
+              const rawEvents = Array.isArray(sp['events']) ? (sp['events'] as unknown[]) : [];
+              const safeTraceId = screenAndNormalizeOtlpId(sp['traceId'], counter);
+              const safeSpanId = screenAndNormalizeOtlpId(sp['spanId'], counter);
+              const safeParentSpanId = screenAndNormalizeOtlpId(sp['parentSpanId'], counter);
+              const safeStart = sanitizeNanoField(sp['startTimeUnixNano'], counter);
+              const safeEnd = sanitizeNanoField(sp['endTimeUnixNano'], counter);
+              return {
+                ...(safeTraceId !== undefined ? { traceId: safeTraceId } : {}),
+                ...(safeSpanId !== undefined ? { spanId: safeSpanId } : {}),
+                ...(safeParentSpanId !== undefined ? { parentSpanId: safeParentSpanId } : {}),
+                name: screenValue(typeof sp['name'] === 'string' && sp['name'].trim() ? sp['name'].trim() : 'unnamed-span', null, counter),
+                kind: normalizeSpanKind(sp['kind'], counter),
+                ...(safeStart !== undefined ? { startTimeUnixNano: safeStart } : {}),
+                ...(safeEnd !== undefined ? { endTimeUnixNano: safeEnd } : {}),
+                ...(isRecord(sp['status'])
+                  ? {
+                      status: {
+                        code: normStatus.code,
+                        ...(normStatus.message !== null
+                          ? { message: screenValue(normStatus.message, null, counter) }
+                          : {}),
+                      },
+                    }
+                  : {}),
+                attributes: sanitizeOtlpAttributes(sp['attributes'], counter),
+                events: rawEvents
+                  .filter(isRecord)
+                  .map((ev) => {
+                    const safeEvTime = sanitizeNanoField(ev['timeUnixNano'], counter);
+                    return {
+                      name: screenValue(typeof ev['name'] === 'string' ? ev['name'] : 'event', null, counter),
+                      ...(safeEvTime !== undefined ? { timeUnixNano: safeEvTime } : {}),
+                      attributes: sanitizeOtlpAttributes(ev['attributes'], counter),
+                    };
+                  }),
+              };
+            });
+          return {
+            scope: {
+              ...(typeof rawScope['name'] === 'string' ? { name: screenValue(rawScope['name'], null, counter) } : {}),
+              ...(typeof rawScope['version'] === 'string' ? { version: screenValue(rawScope['version'], null, counter) } : {}),
+            },
+            spans,
+          };
+        });
+      return {
+        resource: { attributes: sanitizeOtlpAttributes(rawResource['attributes'], counter) },
+        scopeSpans,
+      };
+    });
+
+  return { payload: { resourceSpans }, withheldCount: counter.withheld };
 }
 
 const CLOSED_SPAN_KINDS = new Set(['UNSPECIFIED', 'INTERNAL', 'SERVER', 'CLIENT', 'PRODUCER', 'CONSUMER']);
@@ -437,7 +718,13 @@ export function compileOtlpTrace(
     throw new Error('OTLP payload must contain a non-empty resourceSpans (or Tempo batches) array.');
   }
 
-  const withheldCounter = { withheld: 0 };
+  const priorWithheld =
+    typeof options.preSanitizedWithheldCount === 'number' &&
+    Number.isFinite(options.preSanitizedWithheldCount) &&
+    options.preSanitizedWithheldCount > 0
+      ? Math.floor(options.preSanitizedWithheldCount)
+      : 0;
+  const withheldCounter = { withheld: priorWithheld };
   const resourceAttrsRaw: Record<string, string> = {};
   const rawSpans: RawParsedSpan[] = [];
   let primaryService = '';
@@ -470,15 +757,15 @@ export function compileOtlpTrace(
 
       for (const sp of spansList) {
         if (!isRecord(sp)) continue;
-        const traceId = normalizeOtlpId(sp['traceId']) || detectedTraceId || '00000000000000000000000000000000';
+        const traceId = screenAndNormalizeOtlpId(sp['traceId'], withheldCounter) || detectedTraceId || '00000000000000000000000000000000';
         if (!detectedTraceId && traceId) detectedTraceId = traceId;
-        const spanId = normalizeOtlpId(sp['spanId']) || sha256Hex(`${traceId}:${rawSpans.length}`).slice(0, 16);
-        const parentSpanId = normalizeOtlpId(sp['parentSpanId']) || null;
+        const spanId = screenAndNormalizeOtlpId(sp['spanId'], withheldCounter) || sha256Hex(`${traceId}:${rawSpans.length}`).slice(0, 16);
+        const parentSpanId = screenAndNormalizeOtlpId(sp['parentSpanId'], withheldCounter) || null;
         const name = typeof sp['name'] === 'string' && sp['name'].trim() ? sp['name'].trim() : 'unnamed-span';
         const startNano = parseNanoTimestamp(sp['startTimeUnixNano']);
         const rawEndNano = parseNanoTimestamp(sp['endTimeUnixNano']);
         const endNano = rawEndNano >= startNano ? rawEndNano : startNano;
-        const status = normalizeStatusCode(sp['status']);
+        const status = normalizeStatusCode(sp['status'], withheldCounter);
         const rawAttributes = extractAttributesMap(sp['attributes']);
         const rawEvents = Array.isArray(sp['events'])
           ? sp['events'].filter(isRecord).map((ev) => ({

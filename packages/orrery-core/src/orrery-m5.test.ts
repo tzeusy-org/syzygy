@@ -674,7 +674,8 @@ describe('REQ-orrery-map-surface-017: Deterministic timelapse milestones and Str
     expect(hasRustInlineTests(rustDocOnly)).toBe(false);
     expect(extractRustImportSpecs(rustDocOnly).uses).toEqual([]);
     expect(extractRustImportSpecs(rustDocOnly).mods).toEqual([]);
-    expect(hasRustInlineTests('pub fn ok() {}\n#[cfg(test)]\nmod tests {}')).toBe(true);
+    expect(hasRustInlineTests('pub fn ok() {}\n#[cfg(test)]\nmod tests {}')).toBe(false);
+    expect(hasRustInlineTests('pub fn ok() {}\n#[cfg(test)]\nmod tests { #[test] fn works() {} }')).toBe(true);
 
     // 5. OTLP span.kind closed enum prevents SEC-5 bypass through externalCategory/mappingBasis (Codex M1)
     const snap = makeFixtureSnapshot();

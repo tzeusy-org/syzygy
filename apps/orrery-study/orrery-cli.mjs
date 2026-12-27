@@ -32,14 +32,13 @@ import {
   deriveInstanceSlug,
   INSTANCE_MANIFEST_SCHEMA,
   ISOLATED_GIT_CONFIG_ARGS,
-  isSecretExcludedPath,
-  normalizeRepoPath,
-  parseLcovCoverage,
+  isTailnetCgnatIpv4,
   projectCity,
   resolveDefaultOrreryHome,
   resolveManagedInstanceLocation,
+  revisionsMatchStrict,
   safeBoundaryEcho,
-  screenTextFailClosed,
+  sanitizePullRequestInput,
   validateDomainClassifierSpec,
   validateLoopbackOrTailnetUrl,
 } from '../../packages/orrery-core/dist/index.js';
@@ -54,6 +53,7 @@ import {
   SANITIZED_GIT_ENV,
   verifyGitRepoHead,
 } from './lib/path-guards.mjs';
+import { inspectShallowBoundary } from './lib/git-incremental.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OBSERVE_SCRIPT = resolve(__dirname, 'observe.mjs');
@@ -112,7 +112,106 @@ function createGenerationStage(instanceDir) {
     snapAbs: resolve(absDir, 'snapshot.json'),
     tlRel: `${relDir}/timelapse.json`,
     tlAbs: resolve(absDir, 'timelapse.json'),
+    snapCacheAbs: resolve(absDir, 'snap-cache.json'),
+    tlCacheAbs: resolve(absDir, 'tl-cache.json'),
   };
+}
+
+function formatUrlHost(h) {
+  return h.includes(':') && !h.startsWith('[') ? `[${h}]` : h;
+}
+
+function bindFlagMatchesLiveHost(rawBind, liveHost) {
+  const b = String(rawBind || '').trim().toLowerCase();
+  const h = String(liveHost || '').trim().toLowerCase();
+  if (!b) return true;
+  if (b === 'loopback' || b === 'localhost' || b === '127.0.0.1' || b === '::1') {
+    return h === '127.0.0.1' || h === '::1' || h === 'localhost';
+  }
+  if (b === 'tailnet') {
+    return isTailnetCgnatIpv4(h);
+  }
+  return b === h;
+}
+
+function assertNoRunningFlagConflict(flags, listener, existingOrigin, instanceDir) {
+  if (flags.has('port')) {
+    const reqPort = parseStrictPort(flags.get('port'));
+    if (reqPort !== 0 && reqPort !== listener.port) {
+      throw new Error(
+        `orrery open refused: ${listener.instanceName || instanceDir} is already serving at ${existingOrigin}/ (PID ${listener.pid}), which conflicts with requested --port ${reqPort}. Stop the existing server first.`,
+      );
+    }
+  }
+  if (typeof flags.get('bind') === 'string' && flags.get('bind').trim()) {
+    const reqBind = flags.get('bind').trim();
+    if (!bindFlagMatchesLiveHost(reqBind, listener.host)) {
+      throw new Error(
+        `orrery open refused: ${listener.instanceName || instanceDir} is already serving at ${existingOrigin}/ (PID ${listener.pid}), which conflicts with requested --bind ${reqBind}. Stop the existing server first.`,
+      );
+    }
+  }
+  // Reject explicit `--dev-no-auth` mismatch against an already-running listener (`agy R5 M-1`).
+  if (typeof listener.devNoAuth === 'boolean') {
+    const reqDev = flags.get('dev-no-auth') === true;
+    if (reqDev && listener.devNoAuth === false) {
+      throw new Error(
+        `orrery open refused: ${listener.instanceName || instanceDir} is already serving in authenticated mode at ${existingOrigin}/ (PID ${listener.pid}), which conflicts with --dev-no-auth. Stop the existing server first.`,
+      );
+    }
+  }
+}
+
+/**
+ * Single unified atomic generation publisher shared by `runInit` and `runRefresh`
+ * (`Codex S5`, `Codex R5 E1 / M4`, `Claude R5 B1`):
+ * - Marks `onManifestCommitted()` IMMEDIATELY after atomic `orrery.instance.json` rename so
+ *   a subsequent notification error can NEVER delete an already-published generation!
+ * - Re-discovers a verified live listener AFTER manifest publication when no explicit `--notify-url`
+ *   was given, closing the concurrent `serve`/`refresh` missed-notification window (`Codex R5 M4`).
+ * - Prunes older generations ONLY AFTER notification while retaining `[activeGenId, prevGenId]`.
+ */
+async function publishCommittedGeneration({
+  instanceDir,
+  manifestPath,
+  manifestPayload,
+  stage,
+  wantTimelapse,
+  prevGenId,
+  explicitNotifyUrl = null,
+  notifyUrl,
+  tokenFile,
+  notifyPayload,
+  notifyOpts,
+  onManifestCommitted,
+}) {
+  writeFileAtomic(manifestPath, `${JSON.stringify(manifestPayload, null, 2)}\n`);
+  onManifestCommitted?.();
+  syncConveniencePointerAtomic(stage.snapAbs, resolve(instanceDir, 'snapshot.json'));
+  if (wantTimelapse && existsSync(stage.tlAbs)) {
+    syncConveniencePointerAtomic(stage.tlAbs, resolve(instanceDir, 'timelapse.json'));
+  } else {
+    try { rmSync(resolve(instanceDir, 'timelapse.json'), { force: true }); } catch { /* ignore */ }
+  }
+  // Re-discover any live listener that completed startup while observation ran (`Codex R5 M4`)!
+  let effectiveNotifyUrl = notifyUrl;
+  let effectiveNotifyOpts = notifyOpts;
+  if (!explicitNotifyUrl) {
+    const postPublishHint = readListeningHint(instanceDir);
+    if (postPublishHint && postPublishHint.pid !== process.pid) {
+      effectiveNotifyUrl = `http://${formatUrlHost(postPublishHint.host)}:${postPublishHint.port}/api/instances/refresh-notify`;
+      effectiveNotifyOpts = {
+        ...notifyOpts,
+        verifyLiveness: true,
+        expectedDaemonNonce: postPublishHint.daemonNonce,
+      };
+    }
+  }
+  const notifyRes = effectiveNotifyUrl
+    ? await notifyRunningInstance(effectiveNotifyUrl, tokenFile, notifyPayload, effectiveNotifyOpts)
+    : { notifyStatus: 'server-offline', notifyHttpStatus: null };
+  pruneOldGenerations(instanceDir, [stage.genId, prevGenId]);
+  return notifyRes;
 }
 
 /**
@@ -537,8 +636,6 @@ export async function runInit(args) {
       .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
       .join(' ');
 
-  const snapshotTopPath = resolve(instanceDir, 'snapshot.json');
-  const timelapseTopPath = resolve(instanceDir, 'timelapse.json');
   const mcpOutPath = resolve(instanceDir, '.mcp.json');
   const k3sOutPath = resolve(instanceDir, 'k3s-envoy-authentik.yaml');
   const manifestOutPath = resolve(instanceDir, 'orrery.instance.json');
@@ -549,14 +646,56 @@ export async function runInit(args) {
   let stage = null;
   let committedGen = false;
   try {
+    let prevGenId = null;
+    if (existsSync(manifestOutPath)) {
+      try {
+        const prevM = JSON.parse(readFileSync(manifestOutPath, 'utf8'));
+        prevGenId = extractGenIdFromRelPath(prevM?.snapshotPath);
+      } catch {
+        // Ignore unreadable previous manifest
+      }
+    }
+
+    // Check whether a verified live daemon is already serving this instance (e.g. `orrery open --force`; `Codex M4`)
+    // so we preserve its active listener URL in `.mcp.json` and notify it after publishing the new generation!
+    let verifiedLiveOrigin = null;
+    let verifiedLiveHint = null;
+    const liveHint = readListeningHint(instanceDir);
+    if (liveHint && liveHint.pid !== process.pid) {
+      const candidateOrigin = `http://${formatUrlHost(liveHint.host)}:${liveHint.port}`;
+      const liveCheck = await verifyLiveInstanceListener(candidateOrigin, liveHint.daemonNonce);
+      if (liveCheck.ok) {
+        verifiedLiveOrigin = candidateOrigin;
+        verifiedLiveHint = liveHint;
+      }
+    }
+
     stage = createGenerationStage(instanceDir);
     // 1. Read-only snapshot + full-resolution (or explicitly declared bounded) timelapse observation pinned to headFull (SEC-3).
-    runNodeScriptJson(OBSERVE_SCRIPT, [realToplevel, stage.snapAbs, derived.projectSlug, projectName, '--rev', headFull]);
+    const snapMeta = runNodeScriptJson(OBSERVE_SCRIPT, [
+      realToplevel,
+      stage.snapAbs,
+      derived.projectSlug,
+      projectName,
+      '--rev',
+      headFull,
+      '--write-history-cache',
+      stage.snapCacheAbs,
+    ]);
 
     const skipTimelapse = flags.get('no-timelapse') === true;
     let timelapseMeta = null;
     if (!skipTimelapse) {
-      const tlArgs = [realToplevel, stage.tlAbs, derived.projectSlug, projectName, '--rev', headFull];
+      const tlArgs = [
+        realToplevel,
+        stage.tlAbs,
+        derived.projectSlug,
+        projectName,
+        '--rev',
+        headFull,
+        '--write-history-cache',
+        stage.tlCacheAbs,
+      ];
       if (maxCommits !== null) {
         tlArgs.push('--max-commits', String(maxCommits));
       }
@@ -609,9 +748,9 @@ export async function runInit(args) {
       writeFileAtomic(refinementOutPath, refinementPrompt);
     }
 
-    // 3. Emit credential-free .mcp.json bound to this instance (SEC-5 / RFC5-6; uses CREDENTIAL_FILE_NAME).
-    const displayPort = port === 0 ? 4173 : port;
-    const baseUrl = `http://127.0.0.1:${displayPort}`;
+    // 3. Emit credential-free .mcp.json bound to this instance (preserving verified live daemon URL if running; `Codex M4`).
+    const displayPort = port === 0 ? (verifiedLiveHint?.port ?? 4173) : port;
+    const baseUrl = verifiedLiveOrigin ?? `http://127.0.0.1:${displayPort}`;
     const mcpConfig = buildInstanceMcpConfig({
       instanceName: derived.instanceName,
       baseUrl,
@@ -629,7 +768,7 @@ export async function runInit(args) {
     });
     writeFileAtomic(k3sOutPath, k3sYaml);
 
-    // 5. Commit generation atomically via ONE manifest rename pointing at the immutable generation directory (`Codex E4`).
+    // 5. Commit generation atomically via shared publisher (`Codex S5`, `Codex M4`) and notify live daemon if running!
     const declaredCommitRange = timelapseMeta?.declaredCommitRange ?? null;
     const manifest = {
       schema: INSTANCE_MANIFEST_SCHEMA,
@@ -643,6 +782,8 @@ export async function runInit(args) {
       observedAt: new Date().toISOString(),
       freshness: 'fresh',
       freshnessReason: null,
+      ...(typeof snapMeta?.shallowDigest === 'string' ? { shallowDigest: snapMeta.shallowDigest } : {}),
+      ...(typeof snapMeta?.totalCommits === 'number' ? { observedTotalCommits: snapMeta.totalCommits } : {}),
       ...(maxCommits !== null ? { requestedMaxCommits: maxCommits } : {}),
       ...(declaredCommitRange ? { declaredCommitRange } : {}),
       classifierAdoptionStatus: adoptionStatus,
@@ -653,15 +794,30 @@ export async function runInit(args) {
       k3sManifestPath: 'k3s-envoy-authentik.yaml',
       refinementPromptPath: refinementPrompt ? 'classifier-refinement-prompt.md' : null,
     };
-    writeFileAtomic(manifestOutPath, `${JSON.stringify(manifest, null, 2)}\n`);
-    committedGen = true;
-    syncConveniencePointerAtomic(stage.snapAbs, snapshotTopPath);
-    if (!skipTimelapse && existsSync(stage.tlAbs)) {
-      syncConveniencePointerAtomic(stage.tlAbs, timelapseTopPath);
-    } else {
-      try { rmSync(timelapseTopPath, { force: true }); } catch { /* ignore */ }
-    }
-    pruneOldGenerations(instanceDir, stage.genId);
+    const tokenFile = resolve(stateDirPath, CREDENTIAL_FILE_NAME);
+    const notifyRes = await publishCommittedGeneration({
+      instanceDir,
+      manifestPath: manifestOutPath,
+      manifestPayload: manifest,
+      stage,
+      wantTimelapse: !skipTimelapse,
+      prevGenId,
+      notifyUrl: verifiedLiveOrigin ? `${verifiedLiveOrigin}/api/instances/refresh-notify` : null,
+      tokenFile,
+      notifyPayload: {
+        instanceName: manifest.instanceName,
+        instanceSlug: manifest.slug,
+        headCommit: headFull,
+      },
+      notifyOpts: {
+        explicitTokenFile: false,
+        verifyLiveness: true,
+        expectedDaemonNonce: verifiedLiveHint?.daemonNonce ?? null,
+      },
+      onManifestCommitted: () => {
+        committedGen = true;
+      },
+    });
 
     return {
       ok: true,
@@ -680,6 +836,8 @@ export async function runInit(args) {
       mcpConfigPath: mcpOutPath,
       k3sManifestPath: k3sOutPath,
       manifestPath: manifestOutPath,
+      notifyStatus: notifyRes.notifyStatus,
+      notifyHttpStatus: notifyRes.notifyHttpStatus,
       warnings,
     };
   } finally {
@@ -708,6 +866,7 @@ function readListeningHint(instanceDir) {
         daemonNonce,
         instanceName: typeof parsed.instanceName === 'string' ? parsed.instanceName : null,
         slug: typeof parsed.slug === 'string' ? parsed.slug : null,
+        ...(typeof parsed.devNoAuth === 'boolean' ? { devNoAuth: parsed.devNoAuth } : {}),
       };
     }
   } catch {
@@ -777,10 +936,12 @@ async function postAuthenticatedJson(url, tokenFile, payload, contextLabel = 'or
       redirect: 'error',
       signal: AbortSignal.timeout(15_000),
     });
+    const responseBody = res.ok ? await res.json().catch(() => null) : null;
     return {
       ok: res.ok,
       notifyStatus: res.ok ? 'notified' : res.status === 401 || res.status === 403 ? 'auth-refused' : res.status === 409 ? 'instance-mismatch' : 'notify-error',
       notifyHttpStatus: res.status,
+      responseBody,
     };
   } catch {
     return { ok: false, notifyStatus: 'server-offline', notifyHttpStatus: null };
@@ -819,6 +980,10 @@ export async function runRefresh(args, internalOverrides = {}) {
   const tokenFile = explicitTokenFile
     ? resolve(flags.get('token-file'))
     : resolve(instanceDir, '.orrery-state', CREDENTIAL_FILE_NAME);
+  // Fail fast BEFORE staging or publishing if caller explicitly named a missing `--token-file` (`Codex R5 E1`, `Claude R5 B1`)!
+  if (explicitTokenFile && !existsSync(tokenFile)) {
+    throw new Error(`orrery refresh refused: explicit --token-file does not exist (${safeBoundaryEcho(tokenFile)}).`);
+  }
 
   // Acquire exclusive token-owned lock BEFORE reading manifest/classifier so concurrent refresh/init cannot race (`Codex E11`)!
   const lockHandle = acquireInstanceLock(instanceDir);
@@ -840,7 +1005,6 @@ export async function runRefresh(args, internalOverrides = {}) {
 
     // Auto-discovery ONLY notifies a verified live listener from listening.json (NEVER falls back to stale manifest.port; `Codex M5`).
     const liveHint = explicitNotifyUrl ? null : readListeningHint(instanceDir);
-    const formatUrlHost = (h) => (h.includes(':') && !h.startsWith('[') ? `[${h}]` : h);
     const notifyUrl =
       explicitNotifyUrl ||
       (liveHint ? `http://${formatUrlHost(liveHint.host)}:${liveHint.port}/api/instances/refresh-notify` : null);
@@ -851,6 +1015,13 @@ export async function runRefresh(args, internalOverrides = {}) {
     };
 
     const prevGenId = extractGenIdFromRelPath(manifest.snapshotPath);
+    const prevSnapCachePath = prevGenId
+      ? resolve(dirname(prevSnapPath), 'snap-cache.json')
+      : null;
+    const prevTlCachePath = prevTlPath
+      ? resolve(dirname(prevTlPath), 'tl-cache.json')
+      : null;
+
     const markBrokenPreservingLastGood = async (reason) => {
       const brokenManifest = {
         ...manifest,
@@ -863,6 +1034,7 @@ export async function runRefresh(args, internalOverrides = {}) {
         instanceName: manifest.instanceName,
         instanceSlug: manifest.slug,
         freshness: 'broken',
+        freshnessReason: reason,
       }, notifyOpts);
       return { brokenManifest, notifyOutcome };
     };
@@ -894,7 +1066,20 @@ export async function runRefresh(args, internalOverrides = {}) {
     };
 
     const observeSnapshotIntoStage = (stageTarget, realTop, revFull) => {
-      runNodeScriptJson(OBSERVE_SCRIPT, [realTop, stageTarget.snapAbs, manifest.slug, manifest.projectName, '--rev', revFull]);
+      const obsArgs = [
+        realTop,
+        stageTarget.snapAbs,
+        manifest.slug,
+        manifest.projectName,
+        '--rev',
+        revFull,
+        '--write-history-cache',
+        stageTarget.snapCacheAbs,
+      ];
+      if (!forceReobserve && prevSnapCachePath && existsSync(prevSnapCachePath)) {
+        obsArgs.push('--history-cache', prevSnapCachePath);
+      }
+      const snapMeta = runNodeScriptJson(OBSERVE_SCRIPT, obsArgs);
       const freshRawSnap = JSON.parse(readFileSync(stageTarget.snapAbs, 'utf8'));
       if (manifest.classifierAdoptionStatus === 'unadopted-scaffold' && existsSync(prevSnapPath)) {
         try {
@@ -914,12 +1099,11 @@ export async function runRefresh(args, internalOverrides = {}) {
           // Fall back to freshly observed snapshot cleanly.
         }
       }
+      return snapMeta;
     };
 
-    // Single unified validated publication helper (`Codex E2`, `Codex E3`, `Codex E4`, `Codex W1`, `agy R3-2`):
-    // Validates classifier.json BEFORE atomic manifest rename; on failure preserves last-good artifacts AND marks
-    // freshness: "broken" consistently with README; retains previous generation & prunes AFTER daemon notification.
-    const commitValidatedGeneration = async (stageTarget, headFullVal, tlRes, effMaxCommits) => {
+    // Unified validated publication helper delegating to shared `publishCommittedGeneration` (`Codex S5`, `Codex E2..E4`, `agy R3-2`).
+    const commitValidatedGeneration = async (stageTarget, headFullVal, tlRes, snapMeta, effMaxCommits) => {
       const clsCheck = validateClassifierAgainstSnapshot(stageTarget.snapAbs);
       if (!clsCheck.ok) {
         const reason = `orrery refresh aborted (last-good preserved): ${clsCheck.error}`;
@@ -931,6 +1115,18 @@ export async function runRefresh(args, internalOverrides = {}) {
           ? (tlRes.declaredCommitRange ?? null)
           : (wantTimelapse ? (manifest.declaredCommitRange ?? null) : null);
       const { declaredCommitRange: _staleRange, requestedMaxCommits: _staleReqMax, ...manifestBase } = manifest;
+      const shallowDigestVal =
+        typeof snapMeta?.shallowDigest === 'string'
+          ? snapMeta.shallowDigest
+          : typeof tlRes?.shallowDigest === 'string'
+            ? tlRes.shallowDigest
+            : manifest.shallowDigest;
+      const totalCommitsVal =
+        typeof snapMeta?.totalCommits === 'number'
+          ? snapMeta.totalCommits
+          : typeof tlRes?.totalCommits === 'number'
+            ? tlRes.totalCommits
+            : manifest.observedTotalCommits;
       const updatedManifest = {
         ...manifestBase,
         snapshotPath: stageTarget.snapRel,
@@ -939,24 +1135,31 @@ export async function runRefresh(args, internalOverrides = {}) {
         observedAt: new Date().toISOString(),
         freshness: 'fresh',
         freshnessReason: null,
+        ...(typeof shallowDigestVal === 'string' ? { shallowDigest: shallowDigestVal } : {}),
+        ...(typeof totalCommitsVal === 'number' ? { observedTotalCommits: totalCommitsVal } : {}),
         ...(effMaxCommits !== null ? { requestedMaxCommits: effMaxCommits } : {}),
         ...(declaredCommitRange ? { declaredCommitRange } : {}),
       };
-      writeFileAtomic(manifestPath, `${JSON.stringify(updatedManifest, null, 2)}\n`);
-      committedGen = true;
-      syncConveniencePointerAtomic(stageTarget.snapAbs, resolve(instanceDir, 'snapshot.json'));
-      if (wantTimelapse && existsSync(stageTarget.tlAbs)) {
-        syncConveniencePointerAtomic(stageTarget.tlAbs, resolve(instanceDir, 'timelapse.json'));
-      } else {
-        try { rmSync(resolve(instanceDir, 'timelapse.json'), { force: true }); } catch { /* ignore */ }
-      }
-      const { notifyStatus, notifyHttpStatus } = await notifyRunningInstance(notifyUrl, tokenFile, {
-        instanceName: manifest.instanceName,
-        instanceSlug: manifest.slug,
-        headCommit: headFullVal,
-      }, notifyOpts);
-      // Prune older generations AFTER notification, retaining active + immediately prior generation (`Codex E4`, `agy M-3`)!
-      pruneOldGenerations(instanceDir, [stageTarget.genId, prevGenId]);
+      const { notifyStatus, notifyHttpStatus } = await publishCommittedGeneration({
+        instanceDir,
+        manifestPath,
+        manifestPayload: updatedManifest,
+        stage: stageTarget,
+        wantTimelapse,
+        prevGenId,
+        explicitNotifyUrl,
+        notifyUrl,
+        tokenFile,
+        notifyPayload: {
+          instanceName: manifest.instanceName,
+          instanceSlug: manifest.slug,
+          headCommit: headFullVal,
+        },
+        notifyOpts,
+        onManifestCommitted: () => {
+          committedGen = true;
+        },
+      });
       return { coverageSummary: clsCheck.coverageSummary, declaredCommitRange, notifyStatus, notifyHttpStatus };
     };
 
@@ -980,19 +1183,26 @@ export async function runRefresh(args, internalOverrides = {}) {
     const effectiveMaxCommits = maxCommitsOverride !== null ? maxCommitsOverride : prevEffectiveMax;
     const rangeChanged = maxCommitsOverride !== null && maxCommitsOverride !== prevEffectiveMax;
 
-    // Detect shallow<->full history fidelity transition for snapshot-only instances too (`Codex E2`).
+    // Detect shallow<->full OR shallow-deepening boundary change for snapshot-only instances too (`Codex E4`).
     let snapshotFidelityChanged = false;
     if (!wantTimelapse && existsSync(prevSnapPath)) {
       try {
         const prevSnapMeta = JSON.parse(readFileSync(prevSnapPath, 'utf8'));
-        const isNowShallow =
+        const gitTextLocal = (repo, gitArgs) =>
           execFileSync(
             'git',
-            [...ISOLATED_GIT_CONFIG_ARGS, '-c', 'safe.directory=*', '-C', realToplevel, 'rev-parse', '--is-shallow-repository'],
+            [...ISOLATED_GIT_CONFIG_ARGS, '-c', `safe.directory=${repo}`, '-C', repo, ...gitArgs],
             { env: SANITIZED_GIT_ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-          ).trim() === 'true';
+          );
+        const boundary = inspectShallowBoundary(realToplevel, gitTextLocal);
         const prevWasShallow = prevSnapMeta?.evaluation?.gitHistoryFidelity === 'shallow';
-        if (isNowShallow !== prevWasShallow) snapshotFidelityChanged = true;
+        const prevShallowDigest = typeof manifest.shallowDigest === 'string' ? manifest.shallowDigest : (prevWasShallow ? null : 'none');
+        if (boundary.isShallow !== prevWasShallow || (prevShallowDigest !== null && boundary.shallowDigest !== prevShallowDigest)) {
+          snapshotFidelityChanged = true;
+        } else if (boundary.isShallow && prevShallowDigest === null) {
+          // Legacy shallow snapshot-only manifest without recorded shallowDigest: re-observe once to bind exact boundary!
+          snapshotFidelityChanged = true;
+        }
       } catch {
         // Ignore shallow probe failure
       }
@@ -1026,7 +1236,12 @@ export async function runRefresh(args, internalOverrides = {}) {
           '--existing',
           prevTlPath,
           '--skip-unchanged-write',
+          '--write-history-cache',
+          stage.tlCacheAbs,
         ];
+        if (prevTlCachePath && existsSync(prevTlCachePath)) {
+          tlArgs.push('--history-cache', prevTlCachePath);
+        }
         if (effectiveMaxCommits !== null) tlArgs.push('--max-commits', String(effectiveMaxCommits));
         timelapseResult = runNodeScriptJson(OBSERVE_TIMELAPSE_SCRIPT, tlArgs);
         timelapseFrames = timelapseResult?.frames ?? 0;
@@ -1035,14 +1250,18 @@ export async function runRefresh(args, internalOverrides = {}) {
       }
 
       if (rebuiltHistory || tagsOnlyUpdated) {
-        // If history changed underneath same HEAD (e.g. shallow clone deepened), re-observe snapshot so fidelity & commit counts match (`Codex E2`);
-        // if ONLY Git tags changed (`agy R3-2`, `Codex E3`), carry prevSnapPath and commit through the unified validated publisher!
+        // If history changed underneath same HEAD (e.g. shallow clone deepened), re-observe snapshot so fidelity & commit counts match (`Codex E2/E4`);
+        // if ONLY Git tags changed (`agy R3-2`, `Codex E3`), carry prevSnapPath + snap-cache and commit through the unified validated publisher!
+        let snapMeta = null;
         if (rebuiltHistory) {
-          observeSnapshotIntoStage(stage, realToplevel, headFull);
+          snapMeta = observeSnapshotIntoStage(stage, realToplevel, headFull);
         } else {
           copyFileSync(prevSnapPath, stage.snapAbs);
+          if (prevSnapCachePath && existsSync(prevSnapCachePath)) {
+            try { copyFileSync(prevSnapCachePath, stage.snapCacheAbs); } catch { /* ignore */ }
+          }
         }
-        const pub = await commitValidatedGeneration(stage, headFull, timelapseResult, effectiveMaxCommits);
+        const pub = await commitValidatedGeneration(stage, headFull, timelapseResult, snapMeta, effectiveMaxCommits);
         return {
           ok: true,
           command: 'refresh',
@@ -1054,6 +1273,7 @@ export async function runRefresh(args, internalOverrides = {}) {
           tagsChanged: tagsOnlyUpdated,
           newCommits: 0,
           divergenceRebuilt: timelapseResult?.divergenceRebuilt ?? false,
+          shallowDeepenedRebuilt: timelapseResult?.shallowDeepenedRebuilt ?? false,
           rollingWindowReanchored: timelapseResult?.rollingWindowReanchored ?? false,
           timelapseFrames,
           declaredCommitRange: pub.declaredCommitRange,
@@ -1087,6 +1307,7 @@ export async function runRefresh(args, internalOverrides = {}) {
         tagsChanged: false,
         newCommits: 0,
         divergenceRebuilt: false,
+        shallowDeepenedRebuilt: false,
         rollingWindowReanchored: false,
         timelapseFrames,
         declaredCommitRange: timelapseResult?.declaredCommitRange ?? manifest.declaredCommitRange ?? null,
@@ -1099,13 +1320,25 @@ export async function runRefresh(args, internalOverrides = {}) {
 
     // Stage complete new generation into immutable `.orrery-state/generations/<genId>/` BEFORE touching manifest or last-good artifacts!
     stage = createGenerationStage(instanceDir);
-    observeSnapshotIntoStage(stage, realToplevel, headFull);
+    const snapMeta = observeSnapshotIntoStage(stage, realToplevel, headFull);
 
     let timelapseResult = null;
     if (wantTimelapse) {
-      const tlArgs = [realToplevel, stage.tlAbs, manifest.slug, manifest.projectName, '--rev', headFull];
+      const tlArgs = [
+        realToplevel,
+        stage.tlAbs,
+        manifest.slug,
+        manifest.projectName,
+        '--rev',
+        headFull,
+        '--write-history-cache',
+        stage.tlCacheAbs,
+      ];
       if (prevTlPath && existsSync(prevTlPath) && !rangeChanged && !forceReobserve) {
         tlArgs.push('--existing', prevTlPath);
+        if (prevTlCachePath && existsSync(prevTlCachePath)) {
+          tlArgs.push('--history-cache', prevTlCachePath);
+        }
       }
       if (effectiveMaxCommits !== null) {
         tlArgs.push('--max-commits', String(effectiveMaxCommits));
@@ -1113,17 +1346,21 @@ export async function runRefresh(args, internalOverrides = {}) {
       timelapseResult = runNodeScriptJson(OBSERVE_TIMELAPSE_SCRIPT, tlArgs);
     }
 
-    const pub = await commitValidatedGeneration(stage, headFull, timelapseResult, effectiveMaxCommits);
+    const pub = await commitValidatedGeneration(stage, headFull, timelapseResult, snapMeta, effectiveMaxCommits);
     return {
       ok: true,
       command: 'refresh',
       instanceName: manifest.instanceName,
       previousCommit: manifest.lastObservedCommit,
       headCommit: headFull,
-      incremental: timelapseResult?.incremental ?? false,
+      incremental: Boolean(timelapseResult?.incremental || snapMeta?.incremental),
       unchangedFastPath: false,
-      newCommits: timelapseResult?.newCommits ?? 0,
+      newCommits: timelapseResult?.newCommits ?? snapMeta?.historyWalkedCommits ?? 0,
+      snapshotIncremental: Boolean(snapMeta?.incremental),
+      snapshotHistoryWalkedCommits: snapMeta?.historyWalkedCommits ?? null,
+      timelapseBaselineHistoryWalked: timelapseResult?.baselineHistoryWalked ?? null,
       divergenceRebuilt: timelapseResult?.divergenceRebuilt ?? false,
+      shallowDeepenedRebuilt: timelapseResult?.shallowDeepenedRebuilt ?? snapshotFidelityChanged,
       rollingWindowReanchored: timelapseResult?.rollingWindowReanchored ?? false,
       timelapseFrames: timelapseResult?.frames ?? 0,
       declaredCommitRange: pub.declaredCommitRange,
@@ -1151,16 +1388,18 @@ export async function runServe(args, internalOverrides = {}) {
   if (!existsSync(manifestPath)) {
     throw new Error(`No orrery.instance.json found at ${manifestPath}`);
   }
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  const formatUrlHost = (h) => (h.includes(':') && !h.startsWith('[') ? `[${h}]` : h);
 
-  // Serialize startup admission via exclusive lock through `listening.json` publication (`Codex E5`)!
+  // Acquire exclusive startup lock BEFORE reading manifest through `listening.json` publication &
+  // concurrent-refresh reconciliation (`Codex M5`, `Codex E5`)!
   const serveStartLock = acquireNamedLock(instanceDir, '.orrery-serve-start.lock', 'serve startup');
+  let manifest;
   let started;
   let listeningUrl;
   const stateDir = resolve(instanceDir, '.orrery-state');
   const listeningJsonPath = resolve(stateDir, 'listening.json');
   try {
+    manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+
     // Guard against launching a second concurrent daemon for the same instance!
     const existingListener = readListeningHint(instanceDir);
     if (existingListener && existingListener.pid !== process.pid) {
@@ -1223,7 +1462,7 @@ export async function runServe(args, internalOverrides = {}) {
     });
     writeFileAtomic(mcpOutPath, `${JSON.stringify(mcpConfig, null, 2)}\n`);
 
-    // Persist listening.json (with opaque daemonNonce) BEFORE releasing startup lock and printing banner!
+    // Persist listening.json (with opaque daemonNonce & devNoAuth mode) BEFORE releasing startup lock and printing banner!
     writeFileAtomic(
       listeningJsonPath,
       `${JSON.stringify({
@@ -1233,8 +1472,41 @@ export async function runServe(args, internalOverrides = {}) {
         daemonNonce: started.surface.daemonNonce,
         instanceName: manifest.instanceName,
         slug: manifest.slug,
+        devNoAuth: started.surface.devNoAuth,
       })}\n`,
     );
+
+    // Re-check manifest generation immediately after publishing listening.json (`Codex M5 / R5 M4`):
+    // if a concurrent `orrery refresh` committed a newer generation while serve was starting,
+    // self-reload AND verify reload acknowledgment BEFORE advertising readiness!
+    const latestManifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const generationAdvanced =
+      latestManifest.snapshotPath !== manifest.snapshotPath ||
+      latestManifest.timelapsePath !== manifest.timelapsePath ||
+      latestManifest.lastObservedCommit !== manifest.lastObservedCommit ||
+      latestManifest.freshness !== manifest.freshness;
+    if (generationAdvanced) {
+      const reconRes = await postAuthenticatedJson(
+        `${listeningUrl}/api/instances/refresh-notify`,
+        started.credentialPath,
+        {
+          instanceName: manifest.instanceName,
+          instanceSlug: manifest.slug,
+          headCommit: latestManifest.lastObservedCommit,
+          ...(latestManifest.freshness === 'broken' ? { freshness: 'broken', freshnessReason: latestManifest.freshnessReason ?? null } : {}),
+        },
+        'orrery serve',
+        { explicitTokenFile: true, verifyLiveness: false },
+      );
+      if (!reconRes.ok) {
+        try { rmSync(listeningJsonPath, { force: true }); } catch { /* ignore */ }
+        await started.close();
+        throw new Error(
+          `orrery serve failed to reconcile concurrent generation update during startup (status=${reconRes.notifyStatus}, http=${reconRes.notifyHttpStatus ?? 'none'}).`,
+        );
+      }
+      manifest = latestManifest;
+    }
   } finally {
     releaseInstanceLock(serveStartLock);
   }
@@ -1346,6 +1618,18 @@ export async function runOpen(args) {
   assertOutsideGitWorkTree(instanceDir, realToplevel, 'orrery open', { forbidAnyGitWorkTree: true });
   assertOutsideGitWorkTree(instanceDir, realRepo, 'orrery open');
 
+  // Fail fast BEFORE observing/mutating if an already-running daemon conflicts with explicit `--port`, `--bind`, or `--dev-no-auth` (`Claude A2`, `agy R5 M-1`).
+  if (!noServe && alreadyInitialized) {
+    const preExisting = readListeningHint(instanceDir);
+    if (preExisting && preExisting.pid !== process.pid) {
+      const preOrigin = `http://${formatUrlHost(preExisting.host)}:${preExisting.port}`;
+      const preCheck = await verifyLiveInstanceListener(preOrigin, preExisting.daemonNonce);
+      if (preCheck.ok) {
+        assertNoRunningFlagConflict(flags, preExisting, preOrigin, instanceDir);
+      }
+    }
+  }
+
   let prepResult;
   let action;
   if (alreadyInitialized && flags.get('force') !== true) {
@@ -1401,15 +1685,21 @@ export async function runOpen(args) {
   }
 
   // Repeat `orrery <repo>` while this instance is already serving refreshes the live daemon, prints
-  // the existing address, and exits 0 cleanly instead of failing in `runServe` (`Claude ASR-R3 A9`)!
-  const formatUrlHost = (h) => (h.includes(':') && !h.startsWith('[') ? `[${h}]` : h);
+  // the existing address, and exits 0 cleanly — UNLESS caller explicitly requested a conflicting
+  // `--port` or `--bind` (`Claude Microservices A2`) or forced re-init reload failed (`Codex M4`)!
   const existingListener = readListeningHint(instanceDir);
   if (existingListener && existingListener.pid !== process.pid) {
     const existingOrigin = `http://${formatUrlHost(existingListener.host)}:${existingListener.port}`;
     const liveCheck = await verifyLiveInstanceListener(existingOrigin, existingListener.daemonNonce);
     if (liveCheck.ok) {
+      assertNoRunningFlagConflict(flags, existingListener, existingOrigin, instanceDir);
+      if (prepResult?.notifyStatus && prepResult.notifyStatus !== 'notified') {
+        throw new Error(
+          `orrery open refused to claim readiness: existing daemon at ${existingOrigin}/ (PID ${existingListener.pid}) did not confirm reload (notifyStatus=${prepResult.notifyStatus}).`,
+        );
+      }
       process.stdout.write(
-        `${existingListener.instanceName || instanceDir} is already serving at ${existingOrigin}/ (PID ${existingListener.pid}; refreshed ${action}).\n`,
+        `${existingListener.instanceName || instanceDir} is already serving at ${existingOrigin}/ (PID ${existingListener.pid}; ${action}).\n`,
       );
       return {
         ...prepResult,
@@ -1541,9 +1831,7 @@ export async function runPr(argv) {
   // reflect the exact target-branch geography!
   const loadedRev = String(manifest.lastObservedCommit || snapshot.evaluation?.snapshotRevision || '');
   const targetMergeBase = prInput.metadata.mergeBaseSha || prInput.metadata.baseSha || '';
-  let snapshotRevisionMatch = Boolean(
-    loadedRev && targetMergeBase && (loadedRev.startsWith(targetMergeBase) || targetMergeBase.startsWith(loadedRev)),
-  );
+  let snapshotRevisionMatch = Boolean(loadedRev && targetMergeBase && revisionsMatchStrict(loadedRev, targetMergeBase));
   let snapshotRevisionNote = null;
   const transientBasePath = resolve(instanceDir, '.orrery-state', `pr-base-${process.pid}-${randomBytes(4).toString('hex')}.json`);
   if (!snapshotRevisionMatch && targetMergeBase) {
@@ -1573,69 +1861,13 @@ export async function runPr(argv) {
     writeFileAtomic(prOutPath, JSON.stringify(compiled, null, 2) + '\n');
   }
 
-  // Build screened transport representation before POSTing to daemon (zero raw LCOV, zero raw external URL,
-  // preserved minimum-aggregation secret suppression; `Codex M2`, `agy M-3`)!
-  const buildScreenedTransportPayload = () => {
-    let screenedCov;
-    if (prInput.coverage) {
-      const parsedCov =
-        prInput.coverage.format === 'lcov' && typeof prInput.coverage.rawLcov === 'string'
-          ? parseLcovCoverage(prInput.coverage.rawLcov)
-          : (prInput.coverage.files ?? {});
-      const safeCovFiles = {};
-      for (const [k, rec] of Object.entries(parsedCov)) {
-        const norm = normalizeRepoPath(k) ?? k;
-        if (!norm || isSecretExcludedPath(norm, snapshot) || !screenTextFailClosed(norm).ok) continue;
-        safeCovFiles[norm] = rec;
-      }
-      screenedCov = {
-        format: 'json',
-        files: safeCovFiles,
-        ...(compiled.summary.coverageSourceLabel ? { sourceLabel: compiled.summary.coverageSourceLabel } : {}),
-        ...(compiled.summary.coverageEvidenceRef ? { evidenceRef: compiled.summary.coverageEvidenceRef } : {}),
-      };
-    }
-    const compiledByPath = new Map(compiled.files.map((f) => [f.path, f]));
-    const safeFiles = [];
-    for (const rawFile of prInput.files) {
-      const norm = normalizeRepoPath(rawFile.path);
-      if (!norm) continue;
-      const cf = compiledByPath.get(norm);
-      if (!cf) continue;
-      safeFiles.push({
-        ...rawFile,
-        path: norm,
-        status: cf.status,
-        language: cf.language,
-        ...(cf.patchExcerpt ? { patchExcerpt: cf.patchExcerpt } : { patchExcerpt: undefined }),
-      });
-    }
-    return {
-      metadata: {
-        id: compiled.id,
-        ...(compiled.metadata.number !== null ? { number: compiled.metadata.number } : {}),
-        title: compiled.metadata.title,
-        author: compiled.metadata.author,
-        baseRef: compiled.metadata.baseRef,
-        headRef: compiled.metadata.headRef,
-        ...(compiled.metadata.baseSha ? { baseSha: compiled.metadata.baseSha } : {}),
-        ...(compiled.metadata.headSha ? { headSha: compiled.metadata.headSha } : {}),
-        ...(compiled.metadata.mergeBaseSha ? { mergeBaseSha: compiled.metadata.mergeBaseSha } : {}),
-        ...(compiled.metadata.externalUrl ? { externalUrl: compiled.metadata.externalUrl.url } : {}),
-        ...(compiled.metadata.externalUrl ? { forgeProvider: compiled.metadata.externalUrl.provider } : {}),
-        state: compiled.metadata.state,
-      },
-      files: safeFiles,
-      ...(typeof compiled.summary.sec5ExcludedPathCount === 'number' && compiled.summary.sec5ExcludedPathCount >= 3
-        ? { sec5ExcludedPathCount: compiled.summary.sec5ExcludedPathCount }
-        : {}),
-      ...(compiled.summary.sec5SuppressedBelowThreshold ? { sec5ExcludedSuppressed: true } : {}),
-      ...(screenedCov ? { coverage: screenedCov } : {}),
-    };
-  };
+  // Single canonical SEC-5-screened PR payload shared with daemon storage (`Codex Simplification #3`, `Claude A8`, `Codex E6`).
+  const screenedTransportPayload = sanitizePullRequestInput(prInput, compiled, snapshot);
 
   let pushed = false;
   let notifyStatus = 'not-requested';
+  let daemonTargetRevisionMatch = null;
+  let daemonTargetRevisionNote = null;
   const rawNotifyUrl = typeof flags.get('notify-url') === 'string' ? flags.get('notify-url').trim() : null;
   if (rawNotifyUrl) {
     const targetUrl = normalizeNotifyUrl(rawNotifyUrl, '/api/prs', 'orrery pr');
@@ -1643,8 +1875,16 @@ export async function runPr(argv) {
     const tokenFile = explicitTokenFile
       ? resolve(flags.get('token-file'))
       : resolve(instanceDir, '.orrery-state', CREDENTIAL_FILE_NAME);
-    const postRes = await postAuthenticatedJson(targetUrl, tokenFile, buildScreenedTransportPayload(), 'orrery pr', { explicitTokenFile });
+    const postRes = await postAuthenticatedJson(targetUrl, tokenFile, screenedTransportPayload, 'orrery pr', { explicitTokenFile });
     pushed = postRes.ok;
+    if (postRes.ok && postRes.responseBody && typeof postRes.responseBody === 'object') {
+      if (typeof postRes.responseBody.targetRevisionMatch === 'boolean') {
+        daemonTargetRevisionMatch = postRes.responseBody.targetRevisionMatch;
+      }
+      if (typeof postRes.responseBody.targetRevisionNote === 'string') {
+        daemonTargetRevisionNote = postRes.responseBody.targetRevisionNote;
+      }
+    }
     notifyStatus = postRes.ok
       ? `pushed:${postRes.notifyHttpStatus}`
       : postRes.notifyHttpStatus !== null
@@ -1660,6 +1900,8 @@ export async function runPr(argv) {
     summary: compiled.summary,
     snapshotRevisionMatch,
     ...(snapshotRevisionNote ? { snapshotRevisionNote } : {}),
+    ...(daemonTargetRevisionMatch !== null ? { daemonTargetRevisionMatch } : {}),
+    ...(daemonTargetRevisionNote ? { daemonTargetRevisionNote } : {}),
     pushed,
     notifyStatus,
   };

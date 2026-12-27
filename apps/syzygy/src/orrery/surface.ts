@@ -58,15 +58,18 @@ import {
   matchPathGlob,
   normalizeMinClassificationBar,
   normalizeRepoPath,
-  parseLcovCoverage,
   parseOwnedRepositoriesMarkdown,
   parseStoryShorthand,
   projectCity,
   projectWithHistoricalBaseline,
   readBoundedResponseText,
   reconstructTimelapseFrameSnapshot,
+  RESOURCE_KINDS,
   resolveSourceCoordinate,
+  revisionsMatchStrict,
   safeBoundaryEcho,
+  sanitizeOtlpPayloadAtIngest,
+  sanitizePullRequestInput,
   screenTextFailClosed,
   SEC5_WITHHELD_PLACEHOLDER,
   sha256Hex,
@@ -86,6 +89,7 @@ import {
   type OwnerWriteConsentRecord,
   type PrCoverageArtifactInput,
   type ProposedWorkInput,
+  type PrTargetRevisionStatus,
   type PullRequestInput,
   type ResourceKind,
   type SecAuditRecord,
@@ -411,7 +415,7 @@ function sanitizeProposalInputForStorage(
   };
 }
 
-const VALID_RESOURCE_KINDS = new Set<string>(['code', 'doc', 'spec', 'ontology', 'config', 'test', 'vault']);
+const VALID_RESOURCE_KINDS = new Set<string>(RESOURCE_KINDS);
 const VALID_FRESHNESS_STATES = new Set<string>(['fresh', 'stale', 'broken', 'superseded']);
 const VALID_HISTORY_FIDELITY = new Set<string>(['full', 'first-parent-no-renames', 'shallow', 'absent']);
 const VALID_TEST_LINKAGE = new Set<string>(['inline', 'direct-import', 'stem-paired', 'crate-tested', 'none', 'unknown']);
@@ -542,243 +546,6 @@ function sanitizeSpanMapRules(
   return clean.length > 0 ? clean : undefined;
 }
 
-/**
- * Screens an OTLP JSON payload in place at ingest (`agy M-1`, `Claude ASR-R3 B5`, `Codex M3`),
- * retaining ONLY SEC-5-screened strings while preserving exact multi-resource, multi-scope,
- * original timestamp, and event structures so live recompilation never collapses distinct scopes
- * or fabricates synthetic timestamps.
- */
-function sanitizeOtlpPayloadAtIngest(rawPayload: unknown): Record<string, unknown> {
-  const screenStr = (val: unknown): string => {
-    const s = String(val ?? '');
-    const res = screenTextFailClosed(s);
-    return res.ok ? res.text : SEC5_WITHHELD_PLACEHOLDER;
-  };
-  const screenAnyValue = (val: unknown): Record<string, unknown> => {
-    if (!val || typeof val !== 'object') return { stringValue: screenStr(val) };
-    const v = val as Record<string, unknown>;
-    if ('stringValue' in v) return { stringValue: screenStr(v['stringValue']) };
-    if ('intValue' in v) return { intValue: typeof v['intValue'] === 'number' || typeof v['intValue'] === 'string' ? screenStr(v['intValue']) : '0' };
-    if ('doubleValue' in v) return { doubleValue: typeof v['doubleValue'] === 'number' && Number.isFinite(v['doubleValue']) ? v['doubleValue'] : 0 };
-    if ('boolValue' in v) return { boolValue: Boolean(v['boolValue']) };
-    if (v['arrayValue'] && typeof v['arrayValue'] === 'object') {
-      const arr = Array.isArray((v['arrayValue'] as Record<string, unknown>)['values'])
-        ? ((v['arrayValue'] as Record<string, unknown>)['values'] as unknown[]).slice(0, 64).map(screenAnyValue)
-        : [];
-      return { arrayValue: { values: arr } };
-    }
-    return { stringValue: screenStr(JSON.stringify(v)) };
-  };
-  const screenAttrList = (attrs: unknown): Record<string, unknown>[] => {
-    if (!Array.isArray(attrs)) return [];
-    const out: Record<string, unknown>[] = [];
-    for (const entry of attrs.slice(0, 128)) {
-      if (!entry || typeof entry !== 'object') continue;
-      const rec = entry as Record<string, unknown>;
-      const rawKey = typeof rec['key'] === 'string' ? rec['key'] : '';
-      if (!rawKey) continue;
-      const screenedKey = screenTextFailClosed(rawKey);
-      if (!screenedKey.ok) continue;
-      const lowerKey = screenedKey.text.toLowerCase();
-      const sensitiveKey =
-        lowerKey.includes('token') ||
-        lowerKey.includes('secret') ||
-        lowerKey.includes('password') ||
-        lowerKey.includes('passwd') ||
-        lowerKey.includes('authorization') ||
-        lowerKey.includes('cookie') ||
-        lowerKey.includes('api_key') ||
-        lowerKey.includes('apikey') ||
-        lowerKey.includes('credential') ||
-        lowerKey.includes('private_key');
-      out.push({
-        key: screenedKey.text,
-        value: sensitiveKey ? { stringValue: SEC5_WITHHELD_PLACEHOLDER } : screenAnyValue(rec['value']),
-      });
-    }
-    return out;
-  };
-  const root = rawPayload && typeof rawPayload === 'object' ? (rawPayload as Record<string, unknown>) : {};
-  const rawRsList = Array.isArray(root['resourceSpans'])
-    ? (root['resourceSpans'] as unknown[])
-    : Array.isArray(root['batches'])
-      ? (root['batches'] as unknown[])
-      : [];
-  const resourceSpans = rawRsList
-    .filter((rs): rs is Record<string, unknown> => Boolean(rs && typeof rs === 'object'))
-    .map((rs) => {
-      const rawResource = rs['resource'] && typeof rs['resource'] === 'object' ? (rs['resource'] as Record<string, unknown>) : {};
-      const rawScopeSpans = Array.isArray(rs['scopeSpans'])
-        ? (rs['scopeSpans'] as unknown[])
-        : Array.isArray(rs['instrumentationLibrarySpans'])
-          ? (rs['instrumentationLibrarySpans'] as unknown[])
-          : [];
-      const scopeSpans = rawScopeSpans
-        .filter((ss): ss is Record<string, unknown> => Boolean(ss && typeof ss === 'object'))
-        .map((ss) => {
-          const rawScope =
-            ss['scope'] && typeof ss['scope'] === 'object'
-              ? (ss['scope'] as Record<string, unknown>)
-              : ss['instrumentationLibrary'] && typeof ss['instrumentationLibrary'] === 'object'
-                ? (ss['instrumentationLibrary'] as Record<string, unknown>)
-                : {};
-          const rawSpans = Array.isArray(ss['spans']) ? (ss['spans'] as unknown[]) : [];
-          const spans = rawSpans
-            .filter((sp): sp is Record<string, unknown> => Boolean(sp && typeof sp === 'object'))
-            .map((sp) => {
-              const rawStatus = sp['status'] && typeof sp['status'] === 'object' ? (sp['status'] as Record<string, unknown>) : null;
-              const rawEvents = Array.isArray(sp['events']) ? (sp['events'] as unknown[]) : [];
-              return {
-                ...(typeof sp['traceId'] === 'string' ? { traceId: screenStr(sp['traceId']) } : {}),
-                ...(typeof sp['spanId'] === 'string' ? { spanId: screenStr(sp['spanId']) } : {}),
-                ...(typeof sp['parentSpanId'] === 'string' && sp['parentSpanId'] ? { parentSpanId: screenStr(sp['parentSpanId']) } : {}),
-                name: screenStr(sp['name'] ?? 'span'),
-                ...(sp['kind'] !== undefined ? { kind: sp['kind'] } : {}),
-                ...(sp['startTimeUnixNano'] !== undefined ? { startTimeUnixNano: String(sp['startTimeUnixNano']) } : {}),
-                ...(sp['endTimeUnixNano'] !== undefined ? { endTimeUnixNano: String(sp['endTimeUnixNano']) } : {}),
-                ...(rawStatus
-                  ? {
-                      status: {
-                        ...(rawStatus['code'] !== undefined ? { code: rawStatus['code'] } : {}),
-                        ...(typeof rawStatus['message'] === 'string' && rawStatus['message']
-                          ? { message: screenStr(rawStatus['message']) }
-                          : {}),
-                      },
-                    }
-                  : {}),
-                attributes: screenAttrList(sp['attributes']),
-                events: rawEvents
-                  .filter((ev): ev is Record<string, unknown> => Boolean(ev && typeof ev === 'object'))
-                  .slice(0, 64)
-                  .map((ev) => ({
-                    name: screenStr(ev['name'] ?? 'event'),
-                    ...(ev['timeUnixNano'] !== undefined ? { timeUnixNano: String(ev['timeUnixNano']) } : {}),
-                    attributes: screenAttrList(ev['attributes']),
-                  })),
-              };
-            });
-          return {
-            scope: {
-              ...(typeof rawScope['name'] === 'string' ? { name: screenStr(rawScope['name']) } : {}),
-              ...(typeof rawScope['version'] === 'string' ? { version: screenStr(rawScope['version']) } : {}),
-            },
-            spans,
-          };
-        });
-      return {
-        resource: { attributes: screenAttrList(rawResource['attributes']) },
-        scopeSpans,
-      };
-    });
-  return { resourceSpans };
-}
-
-function sanitizePrInputForStorage(
-  rawInput: PullRequestInput,
-  compiled: CompiledPullRequestDiff,
-  boundSnap: OrrerySnapshot,
-): PullRequestInput {
-  const compiledByPath = new Map(compiled.files.map((f) => [f.path, f]));
-  const safeFiles: PullRequestInput['files'][number][] = [];
-  for (const rawFile of rawInput.files) {
-    if (!rawFile || typeof rawFile.path !== 'string') continue;
-    const norm = normalizeRepoPath(rawFile.path);
-    if (!norm || isSecretExcludedPath(norm, boundSnap) || !screenTextFailClosed(norm).ok) continue;
-    const compiledEntry = compiledByPath.get(norm);
-    if (!compiledEntry) continue;
-    const safePrev =
-      rawFile.previousPath &&
-      !isSecretExcludedPath(rawFile.previousPath, boundSnap) &&
-      screenTextFailClosed(rawFile.previousPath).ok
-        ? normalizeRepoPath(rawFile.previousPath) ?? undefined
-        : undefined;
-    safeFiles.push({
-      path: norm,
-      ...(safePrev ? { previousPath: safePrev } : {}),
-      status: compiledEntry.status,
-      additions: compiledEntry.additions,
-      deletions: compiledEntry.deletions,
-      ...(Array.isArray(rawFile.addedLines) ? { addedLines: rawFile.addedLines.filter((n) => Number.isInteger(n) && n >= 1) } : {}),
-      ...(typeof rawFile.lineCount === 'number' && Number.isFinite(rawFile.lineCount) ? { lineCount: rawFile.lineCount } : {}),
-      resourceKind: compiledEntry.resourceKind,
-      language: compiledEntry.language,
-      ...(Array.isArray(rawFile.imports)
-        ? {
-            imports: rawFile.imports.filter((imp) => {
-              const ni = normalizeRepoPath(imp);
-              return Boolean(ni && !isSecretExcludedPath(ni, boundSnap) && screenTextFailClosed(ni).ok);
-            }),
-          }
-        : {}),
-      ...(rawFile.hasInlineTests ? { hasInlineTests: true } : {}),
-      ...(rawFile.inlineTestsChanged ? { inlineTestsChanged: true } : {}),
-      ...(Array.isArray(rawFile.capabilityIds)
-        ? { capabilityIds: rawFile.capabilityIds.map((c) => safeBoundaryEcho(String(c))) }
-        : {}),
-      ...(compiledEntry.patchExcerpt ? { patchExcerpt: compiledEntry.patchExcerpt } : {}),
-    });
-  }
-  // Parse LCOV ONCE into path-screened JSON so raw `SF:.env` lines are never retained in memory AND
-  // secret-looking FN:/comment lines never wipe valid file coverage between POST and GET (`agy E-2`, `S-1`)!
-  let safeCoverage: PrCoverageArtifactInput | undefined;
-  if (rawInput.coverage) {
-    const rawFilesMap =
-      rawInput.coverage.format === 'lcov' && typeof rawInput.coverage.rawLcov === 'string'
-        ? parseLcovCoverage(rawInput.coverage.rawLcov)
-        : rawInput.coverage.files ?? {};
-    const screenedFiles: Record<string, { readonly coveredLines: readonly number[]; readonly uncoveredLines: readonly number[] }> = {};
-    for (const [k, rec] of Object.entries(rawFilesMap)) {
-      const norm = normalizeRepoPath(k) ?? k;
-      if (!norm || isSecretExcludedPath(norm, boundSnap) || !screenTextFailClosed(norm).ok) continue;
-      screenedFiles[norm] = {
-        coveredLines: [...new Set((rec.coveredLines ?? []).filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b),
-        uncoveredLines: [...new Set((rec.uncoveredLines ?? []).filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b),
-      };
-    }
-    const cleanEvidenceRef =
-      compiled.summary.coverageEvidenceRef && compiled.summary.coverageEvidenceRef !== SEC5_WITHHELD_PLACEHOLDER
-        ? compiled.summary.coverageEvidenceRef
-        : undefined;
-    safeCoverage = {
-      format: 'json',
-      files: screenedFiles,
-      ...(compiled.summary.coverageSourceLabel ? { sourceLabel: compiled.summary.coverageSourceLabel } : {}),
-      ...(cleanEvidenceRef ? { evidenceRef: cleanEvidenceRef } : {}),
-      ...(typeof rawInput.coverage.boundRevision === 'string' && screenTextFailClosed(rawInput.coverage.boundRevision).ok
-        ? { boundRevision: rawInput.coverage.boundRevision.trim() }
-        : {}),
-      gateVerified: false,
-    };
-  }
-  // Preserve exact compiled SEC-5 exclusion state across POST and GET /api/prs (`Claude Blocker 6`, `Codex M2`).
-  const preservedExcludedCount =
-    typeof compiled.summary.sec5ExcludedPathCount === 'number' && compiled.summary.sec5ExcludedPathCount >= 3
-      ? compiled.summary.sec5ExcludedPathCount
-      : undefined;
-  const preservedSuppressed = compiled.summary.sec5SuppressedBelowThreshold === true ? true : undefined;
-  return {
-    metadata: {
-      id: compiled.id,
-      ...(compiled.metadata.number !== null ? { number: compiled.metadata.number } : {}),
-      title: compiled.metadata.title,
-      author: compiled.metadata.author,
-      baseRef: compiled.metadata.baseRef,
-      headRef: compiled.metadata.headRef,
-      ...(compiled.metadata.baseSha ? { baseSha: compiled.metadata.baseSha } : {}),
-      ...(compiled.metadata.headSha ? { headSha: compiled.metadata.headSha } : {}),
-      ...(compiled.metadata.mergeBaseSha ? { mergeBaseSha: compiled.metadata.mergeBaseSha } : {}),
-      ...(compiled.metadata.externalUrl ? { externalUrl: compiled.metadata.externalUrl.url } : {}),
-      ...(compiled.metadata.externalUrl ? { forgeProvider: compiled.metadata.externalUrl.provider } : {}),
-      state: compiled.metadata.state,
-      ...(compiled.syntheticSample ? { syntheticSample: true } : {}),
-    },
-    files: safeFiles,
-    ...(preservedExcludedCount !== undefined ? { sec5ExcludedPathCount: preservedExcludedCount } : {}),
-    ...(preservedSuppressed ? { sec5ExcludedSuppressed: true } : {}),
-    ...(safeCoverage ? { coverage: safeCoverage } : {}),
-  };
-}
-
 export function screenSnapshotAtIngest(candSnap: OrrerySnapshot): OrrerySnapshot {
   const rawSe = candSnap.secretExclusions;
   const minThreshold =
@@ -845,7 +612,7 @@ export function screenSnapshotAtIngest(candSnap: OrrerySnapshot): OrrerySnapshot
         : 'code') as OrrerySnapshot['files'][number]['resourceKind'],
       language: safeBoundaryEcho(String(f.language ?? 'unknown')),
       lineCount: typeof f.lineCount === 'number' && Number.isFinite(f.lineCount) ? f.lineCount : null,
-      sizeBytes: typeof f.sizeBytes === 'number' && Number.isFinite(f.sizeBytes) ? f.sizeBytes : 0,
+      sizeBytes: typeof f.sizeBytes === 'number' && Number.isFinite(f.sizeBytes) ? f.sizeBytes : null,
       commitCount: typeof f.commitCount === 'number' && Number.isFinite(f.commitCount) ? f.commitCount : null,
       lastCommitDaysAgo:
         typeof f.lastCommitDaysAgo === 'number' && Number.isFinite(f.lastCommitDaysAgo) ? f.lastCommitDaysAgo : null,
@@ -1176,7 +943,7 @@ function screenTimelapseUpsertPatch(
   }
   if (patch['language'] !== undefined) safePatch['language'] = safeBoundaryEcho(String(patch['language']));
   if (typeof patch['lineCount'] === 'number' || patch['lineCount'] === null) safePatch['lineCount'] = patch['lineCount'];
-  if (typeof patch['sizeBytes'] === 'number') safePatch['sizeBytes'] = patch['sizeBytes'];
+  if (typeof patch['sizeBytes'] === 'number' || patch['sizeBytes'] === null) safePatch['sizeBytes'] = patch['sizeBytes'];
   if (typeof patch['commitCount'] === 'number' || patch['commitCount'] === null) safePatch['commitCount'] = patch['commitCount'];
   if (typeof patch['lastEpoch'] === 'number') safePatch['lastEpoch'] = patch['lastEpoch'];
   if (typeof patch['lastCommitDaysAgo'] === 'number' || patch['lastCommitDaysAgo'] === null) {
@@ -1786,6 +1553,8 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     return snap;
   }
 
+  const initialBaseSourceLabel = rawSnapshot.evaluation.sourceLabel;
+  let instanceBaseSourceLabel = initialBaseSourceLabel;
   rawSnapshot = applyManifestFreshness(rawSnapshot);
   let rawTimelapse: TimelapseDatasetLike | null = initialRawTimelapse;
   let defaultClassifierSpec: DomainClassifierSpec | null = initialDefaultClassifierSpec;
@@ -1814,7 +1583,11 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
 
   // REQ-orrery-map-surface-019: Pull Request diff registry & active PR overlay
   // SEC-5: retain ONLY screened PR inputs + compiled records (never raw unscreened payloads!).
-  const prsById = new Map<string, { compiled: CompiledPullRequestDiff; screenedInput: PullRequestInput }>();
+  // `baseScreenedInput` omits coverage so replacing coverage never accumulates previous coverage withholdings (`Claude R5 Eng A5`).
+  const prsById = new Map<
+    string,
+    { compiled: CompiledPullRequestDiff; screenedInput: PullRequestInput; baseScreenedInput: PullRequestInput }
+  >();
   let activePrId: string | null = null;
 
   function setBoundedTrace(
@@ -1869,7 +1642,10 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     persistedArtifacts.set(key, entry);
   }
 
-  function setBoundedPr(id: string, entry: { compiled: CompiledPullRequestDiff; screenedInput: PullRequestInput }): void {
+  function setBoundedPr(
+    id: string,
+    entry: { compiled: CompiledPullRequestDiff; screenedInput: PullRequestInput; baseScreenedInput: PullRequestInput },
+  ): void {
     if (prsById.has(id)) {
       prsById.delete(id);
     } else if (prsById.size >= MAX_STORED_PRS) {
@@ -2028,9 +1804,11 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       { classifier: activeClassifierSpec },
     );
     const samplePrId = samplePrInput.metadata.id ?? 'sample-pr-42';
+    const screenedSample = sanitizePullRequestInput(samplePrInput, { ...samplePrCompiled, id: samplePrId }, snapshot);
     setBoundedPr(samplePrId, {
       compiled: { ...samplePrCompiled, id: samplePrId },
-      screenedInput: sanitizePrInputForStorage(samplePrInput, { ...samplePrCompiled, id: samplePrId }, snapshot),
+      screenedInput: screenedSample,
+      baseScreenedInput: screenedSample,
     });
   }
 
@@ -2066,6 +1844,62 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     }
   }
 
+  /**
+   * Single unified project-context transition shared by `POST /api/snapshots` and
+   * `POST /api/instances/refresh-notify` (`Codex Simplification #5`, `Codex M2`):
+   * resets foreign project overlays on project switch, updates snapshot/timelapse/classifier/sourceProvider
+   * as one unit, seeds presets after `snapshot` is live, records history, and broadcasts clear events.
+   */
+  function commitProjectContextTransition(next: {
+    readonly rawSnapshot: OrrerySnapshot;
+    readonly activeClassifierSpec: DomainClassifierSpec | null;
+    readonly effectiveSnapshotOverride?: OrrerySnapshot;
+    readonly snapshotPath?: string;
+    readonly timelapsePath?: string | undefined;
+    readonly updateTimelapse?: boolean;
+    readonly rawTimelapse?: TimelapseDatasetLike | null;
+    readonly updateDefaultClassifier?: boolean;
+    readonly restoreInitialTargetRepo?: boolean;
+  }): boolean {
+    const projectChanged = next.rawSnapshot.projectId !== rawSnapshot.projectId;
+    if (projectChanged) {
+      resetProjectContextForSwitch(next.rawSnapshot.projectId);
+    }
+    if (next.snapshotPath !== undefined) snapshotPath = next.snapshotPath;
+    if (next.updateTimelapse) {
+      timelapsePath = next.timelapsePath;
+      rawTimelapse = next.rawTimelapse ?? null;
+    }
+    rawSnapshot = next.rawSnapshot;
+    activeClassifierSpec = next.activeClassifierSpec;
+    if (next.updateDefaultClassifier) {
+      defaultClassifierSpec = next.activeClassifierSpec;
+    }
+    if (next.restoreInitialTargetRepo) {
+      activeTargetRepo = initialTargetRepo;
+    }
+    rebuildClassifiedState();
+    if (next.effectiveSnapshotOverride) {
+      snapshot = next.effectiveSnapshotOverride;
+    }
+    if (next.restoreInitialTargetRepo && activeTargetRepo) {
+      sourceProvider = new SourceExcerptProvider(activeTargetRepo, snapshot);
+    }
+    if (projectChanged && next.rawSnapshot.projectId === initialProjectId) {
+      seedPresetsForProject(snapshot.projectId);
+    }
+    if (snapshot.evaluation?.snapshotRevision) {
+      setBoundedHistorical(snapshot.evaluation.snapshotRevision, snapshot);
+    }
+    if (projectChanged) {
+      broadcastSse('story-cleared', { activeStoryId: null });
+      broadcastSse('proposal-cleared', { activeProposalId: null });
+      broadcastSse('trace-cleared', { activeTraceId: null });
+      broadcastSse('pr-diff-cleared', { activePrId: null });
+    }
+    return projectChanged;
+  }
+
   seedPresetsForProject(rawSnapshot.projectId);
   let activeView: { viewId: ViewId; lensId: LensId; includeDocs: boolean; includeTests: boolean; includeVaults: boolean } = {
     viewId: 'home-capability',
@@ -2075,13 +1909,10 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     includeVaults: true,
   };
 
-  function reconstructTimelapseRev(targetRev: string): OrrerySnapshot | null {
-    if (!timelapse || !Array.isArray(timelapse.frames)) return null;
-    const rev = targetRev.trim();
-    const targetIdx = timelapse.frames.findIndex(
-      (fr) => fr.sha === rev || fr.shortSha === rev || fr.snapshot?.evaluation?.snapshotRevision === rev,
-    );
-    if (targetIdx < 0) return null;
+  function reconstructTimelapseFrameAtIndex(targetIdx: number): OrrerySnapshot | null {
+    if (!timelapse || !Array.isArray(timelapse.frames) || targetIdx < 0 || targetIdx >= timelapse.frames.length) {
+      return null;
+    }
     const rawReconstructed = reconstructTimelapseFrameSnapshot(timelapse, targetIdx, {
       projectId: snapshot.projectId,
       projectName: snapshot.projectName,
@@ -2093,6 +1924,13 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       : baseSnap;
   }
 
+  /**
+   * Single unified revision resolver across active snapshot, injected historical snapshots, and
+   * timelapse history (`Codex R5 M1 / S2`):
+   * - Uses full commit SHA (`fr.sha`) whenever available (never matching `shortSha` when full `sha` contradicts!).
+   * - Deduplicates identical canonical revisions across active vs timelapse latest frame.
+   * - Refuses ambiguous abbreviations matching > 1 distinct revision across ANY source!
+   */
   function resolveSnapshotForRequest(revOrEvalId?: string): OrrerySnapshot | null {
     const clean = (revOrEvalId || '').trim();
     if (!clean) return snapshot;
@@ -2106,31 +1944,133 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       return candidate;
     };
 
-    if (
-      revOnly === snapshot.evaluation.snapshotRevision ||
-      (snapshot.evaluation.snapshotRevision.startsWith(revOnly) && revOnly.length >= 7)
-    ) {
-      return verifyAsOf(snapshot);
+    const revMatchesCandidate = (candidateFullOrShort: string | null | undefined): boolean => {
+      const c = (candidateFullOrShort || '').trim();
+      if (!c) return false;
+      return c === revOnly || revisionsMatchStrict(c, revOnly);
+    };
+
+    interface MatchedRevisionSource {
+      readonly canonicalId: string;
+      readonly getSnap: () => OrrerySnapshot | null;
     }
-    if (injectedHistoricalByRev.has(revOnly)) {
-      return verifyAsOf(injectedHistoricalByRev.get(revOnly));
-    }
-    if (reconstructedTimelapseCache.has(revOnly)) {
-      const hit = reconstructedTimelapseCache.get(revOnly)!;
-      reconstructedTimelapseCache.delete(revOnly);
-      reconstructedTimelapseCache.set(revOnly, hit);
-      return verifyAsOf(hit);
-    }
-    const fromTl = reconstructTimelapseRev(revOnly);
-    if (fromTl) {
-      if (reconstructedTimelapseCache.size >= MAX_TIMELAPSE_CACHE) {
-        const oldestRev = reconstructedTimelapseCache.keys().next().value;
-        if (oldestRev !== undefined) reconstructedTimelapseCache.delete(oldestRev);
+    const matchedSources: MatchedRevisionSource[] = [];
+    const registerSource = (canonicalId: string, getSnap: () => OrrerySnapshot | null): void => {
+      const norm = canonicalId.trim().toLowerCase();
+      if (!norm) return;
+      // Deduplicate only when two sources genuinely represent the exact same revision (e.g. active 12-char rev == latest 40-char frame sha).
+      const existingIdx = matchedSources.findIndex(
+        (m) => m.canonicalId === norm || revisionsMatchStrict(m.canonicalId, norm),
+      );
+      if (existingIdx >= 0) {
+        // Prefer the longer canonical full SHA when deduplicating the same revision!
+        if (norm.length > matchedSources[existingIdx]!.canonicalId.length) {
+          matchedSources[existingIdx] = { canonicalId: norm, getSnap: matchedSources[existingIdx]!.getSnap };
+        }
+        return;
       }
-      reconstructedTimelapseCache.set(revOnly, fromTl);
-      return verifyAsOf(fromTl);
+      matchedSources.push({ canonicalId: norm, getSnap });
+    };
+
+    // 1. Check active snapshot (using timelapse latest full SHA if active snapshot is the latest frame!)
+    const activeRev = (snapshot.evaluation.snapshotRevision || '').trim();
+    const latestFrame =
+      timelapse && Array.isArray(timelapse.frames) && timelapse.frames.length > 0
+        ? timelapse.frames[timelapse.frames.length - 1]
+        : null;
+    const activeEffectiveRev =
+      latestFrame?.sha && revisionsMatchStrict(activeRev, latestFrame.sha) ? latestFrame.sha : activeRev;
+    if (revMatchesCandidate(activeEffectiveRev)) {
+      registerSource(activeEffectiveRev, () => snapshot);
     }
-    return null;
+
+    // 2. Check injected historical snapshots
+    for (const [hRev, hSnap] of injectedHistoricalByRev.entries()) {
+      if (revMatchesCandidate(hRev)) {
+        registerSource(hRev, () => hSnap);
+      }
+    }
+
+    // 3. Check timelapse frames (strictly comparing against full `fr.sha` when present — NEVER falling back to `shortSha` if full `sha` contradicts!)
+    if (timelapse && Array.isArray(timelapse.frames)) {
+      for (let idx = 0; idx < timelapse.frames.length; idx += 1) {
+        const fr = timelapse.frames[idx]!;
+        const authoritativeRev =
+          (typeof fr.sha === 'string' && fr.sha.trim()) ||
+          (typeof fr.snapshot?.evaluation?.snapshotRevision === 'string' && fr.snapshot.evaluation.snapshotRevision.trim()) ||
+          (typeof fr.shortSha === 'string' && fr.shortSha.trim()) ||
+          '';
+        if (!authoritativeRev) continue;
+        if (revMatchesCandidate(authoritativeRev)) {
+          const frameIdx = idx;
+          const cacheKey = authoritativeRev.toLowerCase();
+          registerSource(authoritativeRev, () => {
+            if (reconstructedTimelapseCache.has(cacheKey)) {
+              const hit = reconstructedTimelapseCache.get(cacheKey)!;
+              reconstructedTimelapseCache.delete(cacheKey);
+              reconstructedTimelapseCache.set(cacheKey, hit);
+              return hit;
+            }
+            const built = reconstructTimelapseFrameAtIndex(frameIdx);
+            if (built) {
+              if (reconstructedTimelapseCache.size >= MAX_TIMELAPSE_CACHE) {
+                const oldestKey = reconstructedTimelapseCache.keys().next().value;
+                if (oldestKey !== undefined) reconstructedTimelapseCache.delete(oldestKey);
+              }
+              reconstructedTimelapseCache.set(cacheKey, built);
+            }
+            return built;
+          });
+        }
+      }
+    }
+
+    // Fail-closed: require EXACTLY ONE unique matching revision across all sources (`Codex R5 M1`)!
+    if (matchedSources.length !== 1) return null;
+    return verifyAsOf(matchedSources[0]!.getSnap());
+  }
+
+  /**
+   * Single unified PR target-revision resolver shared by GET /api/prs, POST /api/prs,
+   * POST /api/prs/:id/activate, and POST /api/prs/:id/coverage (`Codex M2`, `Codex S1`, `Codex D2`).
+   * Never matches conflicting SHAs on a 7-char prefix and always surfaces honest mismatch status.
+   */
+  function resolvePrBaseContext(prInput: PullRequestInput): {
+    readonly boundSnap: OrrerySnapshot;
+    readonly boundProj: ReturnType<typeof currentProjection>;
+    readonly targetRevisionStatus: PrTargetRevisionStatus;
+    readonly targetRevisionMatch: boolean;
+    readonly targetRevisionNote: string | null;
+  } {
+    const requestedTargetRev = (prInput.metadata.mergeBaseSha || prInput.metadata.baseSha || '').trim();
+    if (!requestedTargetRev) {
+      return {
+        boundSnap: snapshot,
+        boundProj: currentProjection(),
+        targetRevisionStatus: 'unspecified',
+        targetRevisionMatch: false,
+        targetRevisionNote: `PR omitted mergeBaseSha/baseSha; compiled against active snapshot (${safeBoundaryEcho(snapshot.evaluation.snapshotRevision)}).`,
+      };
+    }
+    const matchedTargetSnap = resolveSnapshotForRequest(requestedTargetRev);
+    if (matchedTargetSnap) {
+      const boundProj =
+        matchedTargetSnap === snapshot ? currentProjection() : currentProjection(undefined, matchedTargetSnap);
+      return {
+        boundSnap: matchedTargetSnap,
+        boundProj,
+        targetRevisionStatus: 'matched',
+        targetRevisionMatch: true,
+        targetRevisionNote: null,
+      };
+    }
+    return {
+      boundSnap: snapshot,
+      boundProj: currentProjection(),
+      targetRevisionStatus: 'mismatch',
+      targetRevisionMatch: false,
+      targetRevisionNote: `PR target merge-base (${safeBoundaryEcho(requestedTargetRev.slice(0, 12))}) was not found in loaded snapshot or timelapse history; compiled against active snapshot (${safeBoundaryEcho(snapshot.evaluation.snapshotRevision)}) with target-branch blast-radius marked Unknown.`,
+    };
   }
 
   function resolveEntrySnapshot(entry: { boundRevision: string | null; boundAsOfInstant: string | null }): OrrerySnapshot | null {
@@ -2753,9 +2693,11 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       handle: (ctx) => {
         const actor = callerActor(ctx);
         // Verify optional caller-declared instanceName / instanceSlug matches THIS daemon before reloading (`Codex M5`).
+        let parsedReqBody: Record<string, unknown> | null = null;
         if (ctx.request.rawBody && ctx.request.rawBody.trim()) {
           try {
             const reqBody = JSON.parse(ctx.request.rawBody) as Record<string, unknown>;
+            parsedReqBody = reqBody;
             const expectedName = typeof reqBody['instanceName'] === 'string' ? reqBody['instanceName'].trim() : '';
             const expectedSlug = typeof reqBody['instanceSlug'] === 'string' ? reqBody['instanceSlug'].trim() : '';
             if ((expectedName && expectedName !== instanceName) || (expectedSlug && expectedSlug !== instanceSlug)) {
@@ -2782,12 +2724,22 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           let effectiveSnapPath = snapshotPath;
           let effectiveTlPath = timelapsePath;
           let timelapseExplicitlyDisabled = false;
+          let manifestFreshness: 'fresh' | 'stale' | 'broken' | 'superseded' | null = null;
+          let manifestFreshnessReason: string | null = null;
           if (instanceManifestPath && existsSync(instanceManifestPath)) {
             const manifestDir = dirname(instanceManifestPath);
             const mf = JSON.parse(readFileSync(instanceManifestPath, 'utf8')) as {
               snapshotPath?: string;
               timelapsePath?: string;
+              freshness?: 'fresh' | 'stale' | 'broken' | 'superseded';
+              freshnessReason?: string | null;
             };
+            if (mf.freshness && VALID_FRESHNESS_STATES.has(mf.freshness)) {
+              manifestFreshness = mf.freshness;
+            }
+            if (typeof mf.freshnessReason === 'string' && mf.freshnessReason.trim()) {
+              manifestFreshnessReason = mf.freshnessReason.trim();
+            }
             if (typeof mf.snapshotPath === 'string' && mf.snapshotPath.trim()) {
               const candSnap = resolve(manifestDir, mf.snapshotPath.trim());
               if (!isConfinedPath(candSnap, manifestDir) || !existsSync(candSnap)) {
@@ -2806,9 +2758,93 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
               timelapseExplicitlyDisabled = true;
             }
           }
-          const nextRawSnap = applyManifestFreshness(
-            screenSnapshotAtIngest(JSON.parse(readFileSync(effectiveSnapPath, 'utf8')) as OrrerySnapshot),
-          );
+
+          // Broken-refresh freshness invalidation (`Claude R4 B2`, `Claude R5 B3`, `Codex M3`):
+          // Preserve last-good validated classifier & city snapshot for THIS instance (never corrupting a
+          // foreign project B loaded via POST /api/snapshots, and never stacking duplicate `(reason)` suffixes!).
+          const bodyMarkedBroken = parsedReqBody?.['freshness'] === 'broken';
+          const bodyBrokenReason =
+            typeof parsedReqBody?.['freshnessReason'] === 'string' && parsedReqBody['freshnessReason'].trim()
+              ? parsedReqBody['freshnessReason'].trim()
+              : null;
+          if (manifestFreshness === 'broken' || bodyMarkedBroken) {
+            const brokenReason = manifestFreshnessReason ?? bodyBrokenReason;
+            const foreignProjectActive = rawSnapshot.projectId !== initialProjectId;
+            if (foreignProjectActive) {
+              // Restore the instance's own last-good snapshot marked `broken` (never mislabeling foreign project B!).
+              const instanceLastGood = screenSnapshotAtIngest(
+                JSON.parse(readFileSync(effectiveSnapPath, 'utf8')) as OrrerySnapshot,
+              );
+              instanceBaseSourceLabel = instanceLastGood.evaluation.sourceLabel;
+              const restoredBrokenSnap: OrrerySnapshot = {
+                ...instanceLastGood,
+                evaluation: {
+                  ...instanceLastGood.evaluation,
+                  freshness: 'broken',
+                  ...(brokenReason
+                    ? { sourceLabel: safeBoundaryEcho(`${instanceBaseSourceLabel} (${brokenReason})`) }
+                    : {}),
+                },
+              };
+              const restoredTl: TimelapseDatasetLike | null = timelapseExplicitlyDisabled
+                ? null
+                : effectiveTlPath && existsSync(effectiveTlPath)
+                  ? screenTimelapseAtIngest(JSON.parse(readFileSync(effectiveTlPath, 'utf8')) as TimelapseDatasetLike)
+                  : initialRawTimelapse;
+              commitProjectContextTransition({
+                rawSnapshot: restoredBrokenSnap,
+                activeClassifierSpec: defaultClassifierSpec ?? initialDefaultClassifierSpec,
+                snapshotPath: effectiveSnapPath,
+                timelapsePath: effectiveTlPath,
+                updateTimelapse: true,
+                rawTimelapse: restoredTl,
+                restoreInitialTargetRepo: true,
+              });
+            } else {
+              const brokenRawSnap: OrrerySnapshot = {
+                ...rawSnapshot,
+                evaluation: {
+                  ...rawSnapshot.evaluation,
+                  freshness: 'broken',
+                  ...(brokenReason
+                    ? { sourceLabel: safeBoundaryEcho(`${instanceBaseSourceLabel} (${brokenReason})`) }
+                    : { sourceLabel: instanceBaseSourceLabel }),
+                },
+              };
+              rawSnapshot = brokenRawSnap;
+              rebuildClassifiedState();
+            }
+            const refreshedAt = new Date().toISOString();
+            recordAudit(
+              buildSecAuditRecord({
+                eventClass: 'write-allow',
+                outcome: 'allowed',
+                code: 'req016-instance-refresh-broken-notified',
+                actor,
+                payloadDigest: sha256Hex(`${instanceName}:broken:${refreshedAt}`),
+              }),
+            );
+            const payload = {
+              ok: true,
+              instanceName,
+              instanceSlug,
+              projectId: snapshot.projectId,
+              snapshotRevision: snapshot.evaluation.snapshotRevision,
+              asOfInstant: snapshot.evaluation.asOfInstant,
+              freshness: snapshot.evaluation.freshness,
+              freshnessReason: brokenReason ? safeBoundaryEcho(brokenReason) : null,
+              gitHistoryFidelity: rawTimelapse?.gitHistoryFidelity ?? snapshot.evaluation.gitHistoryFidelity ?? null,
+              capturedCommits: rawTimelapse?.frames?.length ?? 0,
+              totalCommits: rawTimelapse?.totalCommits ?? rawTimelapse?.frames?.length ?? 0,
+              refreshedAt,
+            };
+            broadcastSse('snapshot-refreshed', payload);
+            return jsonResponse(200, payload);
+          }
+
+          const rawDiskSnap = screenSnapshotAtIngest(JSON.parse(readFileSync(effectiveSnapPath, 'utf8')) as OrrerySnapshot);
+          instanceBaseSourceLabel = rawDiskSnap.evaluation.sourceLabel;
+          const nextRawSnap = applyManifestFreshness(rawDiskSnap);
           const nextRawTimelapse: TimelapseDatasetLike | null = timelapseExplicitlyDisabled
             ? null
             : effectiveTlPath && existsSync(effectiveTlPath)
@@ -2852,34 +2888,17 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             }
             nextClassifier = screenedCls.spec;
           }
-          // Transactional project-context transition (`Codex M2`): if daemon was switched to another project,
-          // reset foreign project overlays/registries before committing startup instance state!
-          const projectSwitchedBack = nextRawSnap.projectId !== rawSnapshot.projectId;
-          if (projectSwitchedBack) {
-            resetProjectContextForSwitch(nextRawSnap.projectId);
-          }
-          snapshotPath = effectiveSnapPath;
-          timelapsePath = effectiveTlPath;
-          rawSnapshot = nextRawSnap;
-          rawTimelapse = nextRawTimelapse;
-          activeClassifierSpec = nextClassifier;
-          defaultClassifierSpec = nextClassifier;
-          activeTargetRepo = initialTargetRepo;
-          rebuildClassifiedState();
-          const nextProvider = activeTargetRepo ? new SourceExcerptProvider(activeTargetRepo, snapshot) : sourceProvider;
-          sourceProvider = nextProvider;
-          if (projectSwitchedBack && nextRawSnap.projectId === initialProjectId) {
-            seedPresetsForProject(snapshot.projectId);
-          }
-          if (snapshot.evaluation?.snapshotRevision) {
-            setBoundedHistorical(snapshot.evaluation.snapshotRevision, snapshot);
-          }
-          if (projectSwitchedBack) {
-            broadcastSse('story-cleared', { activeStoryId: null });
-            broadcastSse('proposal-cleared', { activeProposalId: null });
-            broadcastSse('trace-cleared', { activeTraceId: null });
-            broadcastSse('pr-diff-cleared', { activePrId: null });
-          }
+          // Transactional project-context transition (`Codex M2`, `Codex Simplification #5`)
+          commitProjectContextTransition({
+            rawSnapshot: nextRawSnap,
+            activeClassifierSpec: nextClassifier,
+            snapshotPath: effectiveSnapPath,
+            timelapsePath: effectiveTlPath,
+            updateTimelapse: true,
+            rawTimelapse: nextRawTimelapse,
+            updateDefaultClassifier: true,
+            restoreInitialTargetRepo: true,
+          });
           const refreshedAt = new Date().toISOString();
           recordAudit(
             buildSecAuditRecord({
@@ -3020,33 +3039,17 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           candDigest = applied.coverage.classifierDigest;
           candWarnings = [...checked.warnings, ...applied.warnings];
         }
-        const projectChanged = candSnap.projectId !== rawSnapshot.projectId;
-        if (projectChanged) {
-          resetProjectContextForSwitch(candSnap.projectId);
-        }
-        rawSnapshot = candSnap;
-        activeClassifierSpec = candClassifier;
-        rebuildClassifiedState();
-        snapshot = effectiveSnap;
-        if (projectChanged && candSnap.projectId === initialProjectId) {
-          // Seed project presets AFTER `snapshot` is updated so sample PRs/traces bind to the restored snapshot (`agy E-3`)!
-          seedPresetsForProject(snapshot.projectId);
-        }
-        if (snapshot.evaluation?.snapshotRevision) {
-          setBoundedHistorical(snapshot.evaluation.snapshotRevision, snapshot);
-        }
+        commitProjectContextTransition({
+          rawSnapshot: candSnap,
+          activeClassifierSpec: candClassifier,
+          effectiveSnapshotOverride: effectiveSnap,
+        });
         classificationCoverage = evaluateClassificationCoverage(
           snapshot,
           minClassificationBar,
           candClassifier ? { id: candClassifier.id, kind: candClassifier.kind, digest: candDigest } : undefined,
         );
         classifierWarnings = candWarnings;
-        if (projectChanged) {
-          broadcastSse('story-cleared', { activeStoryId: null });
-          broadcastSse('proposal-cleared', { activeProposalId: null });
-          broadcastSse('trace-cleared', { activeTraceId: null });
-          broadcastSse('pr-diff-cleared', { activePrId: null });
-        }
         broadcastSse('classifier', {
           minClassificationBar,
           classifier: activeClassifierSpec,
@@ -3464,11 +3467,13 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         const provenanceA = buildScreenedCommitProvenance(frameA, {
           repoWebUrl: timelapse.repoWebUrl ?? null,
           headRevision: timelapse.headRevision ?? null,
+          latestFreshness: snapshot.evaluation.freshness,
         });
         const provenanceB = buildScreenedCommitProvenance(frameB, {
           repoWebUrl: timelapse.repoWebUrl ?? null,
           compareBaseSha: frameA.sha,
           headRevision: timelapse.headRevision ?? null,
+          latestFreshness: snapshot.evaluation.freshness,
         });
         const retParsed = parseStrictIntParam(ctx.request.query.get('retentionDays'));
         if (!retParsed.ok || (retParsed.present && retParsed.value < 0)) {
@@ -3528,11 +3533,12 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           repoWebUrl: timelapse.repoWebUrl ?? null,
           compareBaseSha: baseFrame?.sha ?? null,
           headRevision: timelapse.headRevision ?? null,
+          latestFreshness: snapshot.evaluation.freshness,
         });
         const drawerAccess = evaluateHistoryRetentionAndSupersededDrawer({
           evaluationRevision: frame.shortSha,
           evaluationCapturedAt: frame.iso,
-          freshness: frame.isLatest ? 'fresh' : 'superseded',
+          freshness: frame.isLatest ? snapshot.evaluation.freshness : 'superseded',
           supersededBy: frame.isLatest ? null : (frame.supersededBy ?? timelapse.headRevision ?? null),
           retentionPolicy: {
             retentionWindowDays: retentionDays,
@@ -3826,11 +3832,13 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
               compiled.push(entry.compiled);
             }
           } else if (entry.screenedOtlp) {
-            // Recompile from screened canonical OTLP envelope preserving multi-scope hierarchy & ingest sec5WithheldCount (`agy M-1`, `Claude ASR-R3 B5`, `Codex M3`)!
+            // Recompile from pre-screened canonical OTLP envelope preserving multi-scope hierarchy & ingest sec5WithheldCount (`agy R4-1 / S-1`, `Claude S1`)!
             try {
-              const c = compileOtlpTrace(snapshot, proj, entry.screenedOtlp, entry.compileOpts);
-              const preservedWithheld = Math.max(c.sec5WithheldCount, entry.ingestSec5WithheldCount ?? 0);
-              compiled.push({ ...c, id, sec5WithheldCount: preservedWithheld });
+              const c = compileOtlpTrace(snapshot, proj, entry.screenedOtlp, {
+                ...entry.compileOpts,
+                preSanitizedWithheldCount: entry.ingestSec5WithheldCount ?? 0,
+              });
+              compiled.push({ ...c, id });
             } catch {
               compiled.push(entry.compiled);
             }
@@ -3870,21 +3878,23 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         const sourceLabel = typeof optsObj['sourceLabel'] === 'string' ? optsObj['sourceLabel'] : undefined;
         const syntheticSample = optsObj['syntheticSample'] === true;
         const spanMapRules = sanitizeSpanMapRules(optsObj['spanMapRules'], snapshot);
+        const sanitized = sanitizeOtlpPayloadAtIngest(rawPayload);
         const compileOpts = {
           ...(title ? { title } : {}),
           ...(sourceLabel ? { sourceLabel } : {}),
           ...(syntheticSample ? { syntheticSample: true } : {}),
           ...(spanMapRules ? { spanMapRules } : {}),
+          preSanitizedWithheldCount: sanitized.withheldCount,
         };
         let compiled: CompiledOtlpTrace;
         try {
-          compiled = compileOtlpTrace(snapshot, currentProjection(), rawPayload, compileOpts);
+          compiled = compileOtlpTrace(snapshot, currentProjection(), sanitized.payload, compileOpts);
         } catch (err) {
           return jsonResponse(400, { error: err instanceof Error ? err.message : String(err) });
         }
         setBoundedTrace(compiled.id, {
           compiled,
-          screenedOtlp: sanitizeOtlpPayloadAtIngest(rawPayload),
+          screenedOtlp: sanitized.payload,
           ingestSec5WithheldCount: compiled.sec5WithheldCount,
           compileOpts: {
             title: compiled.title,
@@ -3949,19 +3959,21 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         }
         const title = typeof body['title'] === 'string' ? body['title'] : undefined;
         const spanMapRules = sanitizeSpanMapRules(body['spanMapRules'], snapshot);
+        const sanitized = sanitizeOtlpPayloadAtIngest(otlpJson);
         let compiled: CompiledOtlpTrace;
         try {
-          compiled = compileOtlpTrace(snapshot, currentProjection(), otlpJson, {
+          compiled = compileOtlpTrace(snapshot, currentProjection(), sanitized.payload, {
             ...(title ? { title } : {}),
             sourceLabel: `Tempo (${new URL(tempoCheck.url).host})`,
             ...(spanMapRules ? { spanMapRules } : {}),
+            preSanitizedWithheldCount: sanitized.withheldCount,
           });
         } catch (err) {
           return jsonResponse(400, { error: err instanceof Error ? err.message : String(err) });
         }
         setBoundedTrace(compiled.id, {
           compiled,
-          screenedOtlp: sanitizeOtlpPayloadAtIngest(otlpJson),
+          screenedOtlp: sanitized.payload,
           ingestSec5WithheldCount: compiled.sec5WithheldCount,
           compileOpts: {
             title: compiled.title,
@@ -3997,9 +4009,11 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           };
         } else if (entry.screenedOtlp) {
           try {
-            const c = compileOtlpTrace(snapshot, currentProjection(), entry.screenedOtlp, entry.compileOpts);
-            const preservedWithheld = Math.max(c.sec5WithheldCount, entry.ingestSec5WithheldCount ?? 0);
-            compiled = { ...c, id, sec5WithheldCount: preservedWithheld };
+            const c = compileOtlpTrace(snapshot, currentProjection(), entry.screenedOtlp, {
+              ...entry.compileOpts,
+              preSanitizedWithheldCount: entry.ingestSec5WithheldCount ?? 0,
+            });
+            compiled = { ...c, id };
           } catch {
             compiled = entry.compiled;
           }
@@ -4038,10 +4052,12 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         const compiled: CompiledPullRequestDiff[] = [];
         for (const [id, entry] of prsById.entries()) {
           try {
-            const targetRev = entry.screenedInput.metadata.mergeBaseSha || entry.screenedInput.metadata.baseSha;
-            const boundSnap = (targetRev ? resolveSnapshotForRequest(targetRev) : null) ?? snapshot;
-            const boundProj = boundSnap === snapshot ? currentProjection() : currentProjection(undefined, boundSnap);
-            const c = compilePullRequestDiff(boundSnap, boundProj, entry.screenedInput, { classifier: activeClassifierSpec });
+            const baseCtx = resolvePrBaseContext(entry.screenedInput);
+            const c = compilePullRequestDiff(baseCtx.boundSnap, baseCtx.boundProj, entry.screenedInput, {
+              classifier: activeClassifierSpec,
+              targetRevisionStatus: baseCtx.targetRevisionStatus,
+              targetRevisionNote: baseCtx.targetRevisionNote,
+            });
             compiled.push({ ...c, id });
           } catch {
             compiled.push(entry.compiled);
@@ -4124,6 +4140,14 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
               ? { sec5ExcludedPathCount: Math.floor(body['sec5ExcludedPathCount']) }
               : {}),
             ...(body['sec5ExcludedSuppressed'] === true ? { sec5ExcludedSuppressed: true } : {}),
+            ...(typeof body['sec5WithheldTextCount'] === 'number' && Number.isFinite(body['sec5WithheldTextCount']) && body['sec5WithheldTextCount'] > 0
+              ? { sec5WithheldTextCount: Math.floor(body['sec5WithheldTextCount']) }
+              : {}),
+            ...(body['sec5WithheldTextSuppressed'] === true ? { sec5WithheldTextSuppressed: true } : {}),
+            ...(typeof body['unscreenedExcludedCount'] === 'number' && Number.isFinite(body['unscreenedExcludedCount']) && body['unscreenedExcludedCount'] > 0
+              ? { unscreenedExcludedCount: Math.floor(body['unscreenedExcludedCount']) }
+              : {}),
+            ...(body['unscreenedExcludedSuppressed'] === true ? { unscreenedExcludedSuppressed: true } : {}),
             ...(coverage ? { coverage } : {}),
           };
         } else if (typeof body['baseRef'] === 'string' && typeof body['headRef'] === 'string') {
@@ -4155,41 +4179,47 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           });
         }
 
-        // Bind PR diff against the matching target revision snapshot (via historical reconstruction when available; `Codex E6`)
-        const requestedTargetRev = prInput.metadata.mergeBaseSha || prInput.metadata.baseSha || '';
-        const matchedTargetSnap = requestedTargetRev ? resolveSnapshotForRequest(requestedTargetRev) : null;
-        const effectiveBaseSnap = matchedTargetSnap ?? snapshot;
-        const effectiveBaseProj =
-          effectiveBaseSnap === snapshot ? currentProjection() : currentProjection(undefined, effectiveBaseSnap);
-        const targetRevisionMatch = Boolean(
-          !requestedTargetRev ||
-            matchedTargetSnap !== null ||
-            snapshot.evaluation.snapshotRevision.startsWith(requestedTargetRev.slice(0, 7)) ||
-            requestedTargetRev.startsWith(snapshot.evaluation.snapshotRevision),
-        );
+        // Bind PR diff against the matching target revision snapshot via single unified resolver (`Codex M2`, `Codex S1`)
+        const baseCtx = resolvePrBaseContext(prInput);
 
         let compiled: CompiledPullRequestDiff;
         try {
-          compiled = compilePullRequestDiff(effectiveBaseSnap, effectiveBaseProj, prInput, {
+          compiled = compilePullRequestDiff(baseCtx.boundSnap, baseCtx.boundProj, prInput, {
             classifier: activeClassifierSpec,
+            targetRevisionStatus: baseCtx.targetRevisionStatus,
+            targetRevisionNote: baseCtx.targetRevisionNote,
           });
         } catch (err) {
           return jsonResponse(400, { error: safeBoundaryEcho(err instanceof Error ? err.message : String(err)) });
         }
-        const screenedInput = sanitizePrInputForStorage(prInput, compiled, effectiveBaseSnap);
-        setBoundedPr(compiled.id, { compiled, screenedInput });
+        const screenedInput = sanitizePullRequestInput(prInput, compiled, baseCtx.boundSnap);
+        // Compute baseScreenedInput (without coverage) so replacing coverage never accumulates previous coverage withholdings (`Claude R5 Eng A5`).
+        let baseScreenedInput = screenedInput;
+        if (prInput.coverage) {
+          const { coverage: _dropCov, ...prWithoutCov } = prInput;
+          const baseCompiled = compilePullRequestDiff(baseCtx.boundSnap, baseCtx.boundProj, prWithoutCov, {
+            classifier: activeClassifierSpec,
+            targetRevisionStatus: baseCtx.targetRevisionStatus,
+            targetRevisionNote: baseCtx.targetRevisionNote,
+          });
+          baseScreenedInput = sanitizePullRequestInput(prWithoutCov, { ...baseCompiled, id: compiled.id }, baseCtx.boundSnap);
+        }
+        setBoundedPr(compiled.id, { compiled, screenedInput, baseScreenedInput });
         activePrId = compiled.id;
-        broadcastSse('pr-diff', { activePrId, pr: compiled, targetRevisionMatch });
+        broadcastSse('pr-diff', {
+          activePrId,
+          pr: compiled,
+          targetRevisionMatch: baseCtx.targetRevisionMatch,
+          targetRevisionStatus: baseCtx.targetRevisionStatus,
+          ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
+        });
         return jsonResponse(200, {
           ok: true,
           activePrId,
           pr: compiled,
-          targetRevisionMatch,
-          ...(!targetRevisionMatch
-            ? {
-                targetRevisionNote: `PR target merge-base (${safeBoundaryEcho(requestedTargetRev.slice(0, 12))}) was not found in loaded snapshot or timelapse history; compiled against active snapshot (${safeBoundaryEcho(snapshot.evaluation.snapshotRevision)}).`,
-              }
-            : {}),
+          targetRevisionMatch: baseCtx.targetRevisionMatch,
+          targetRevisionStatus: baseCtx.targetRevisionStatus,
+          ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
         });
       },
     },
@@ -4204,16 +4234,31 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         if (id === null) return jsonResponse(400, { error: 'Malformed PR identifier.' });
         const entry = prsById.get(id);
         if (!entry) return jsonResponse(404, { error: `PR "${safeBoundaryEcho(id)}" not found.` });
-        const targetRev = entry.screenedInput.metadata.mergeBaseSha || entry.screenedInput.metadata.baseSha;
-        const boundSnap = (targetRev ? resolveSnapshotForRequest(targetRev) : null) ?? snapshot;
-        const boundProj = boundSnap === snapshot ? currentProjection() : currentProjection(undefined, boundSnap);
+        const baseCtx = resolvePrBaseContext(entry.screenedInput);
         const compiled = {
-          ...compilePullRequestDiff(boundSnap, boundProj, entry.screenedInput, { classifier: activeClassifierSpec }),
+          ...compilePullRequestDiff(baseCtx.boundSnap, baseCtx.boundProj, entry.screenedInput, {
+            classifier: activeClassifierSpec,
+            targetRevisionStatus: baseCtx.targetRevisionStatus,
+            targetRevisionNote: baseCtx.targetRevisionNote,
+          }),
           id,
         };
         activePrId = id;
-        broadcastSse('pr-diff', { activePrId, pr: compiled });
-        return jsonResponse(200, { ok: true, activePrId, pr: compiled });
+        broadcastSse('pr-diff', {
+          activePrId,
+          pr: compiled,
+          targetRevisionMatch: baseCtx.targetRevisionMatch,
+          targetRevisionStatus: baseCtx.targetRevisionStatus,
+          ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
+        });
+        return jsonResponse(200, {
+          ok: true,
+          activePrId,
+          pr: compiled,
+          targetRevisionMatch: baseCtx.targetRevisionMatch,
+          targetRevisionStatus: baseCtx.targetRevisionStatus,
+          ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
+        });
       },
     },
     {
@@ -4275,32 +4320,45 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           });
         }
 
-        const prInput = entry.screenedInput;
-        const updated: PullRequestInput = coverage
-          ? { ...prInput, coverage }
-          : {
-              metadata: prInput.metadata,
-              files: prInput.files,
-              ...(prInput.sec5ExcludedPathCount !== undefined ? { sec5ExcludedPathCount: prInput.sec5ExcludedPathCount } : {}),
-              ...(prInput.sec5ExcludedSuppressed ? { sec5ExcludedSuppressed: true } : {}),
-            };
-        const targetRev = updated.metadata.mergeBaseSha || updated.metadata.baseSha;
-        const boundSnap = (targetRev ? resolveSnapshotForRequest(targetRev) : null) ?? snapshot;
-        const boundProj = boundSnap === snapshot ? currentProjection() : currentProjection(undefined, boundSnap);
+        // Start from `entry.baseScreenedInput` (without previous coverage's withholdings) so repeated coverage uploads stay idempotent (`Claude R5 Eng A5`)!
+        const prBase = entry.baseScreenedInput;
+        const updated: PullRequestInput = coverage ? { ...prBase, coverage } : { ...prBase };
+        const baseCtx = resolvePrBaseContext(updated);
         // Compile & validate BEFORE mutating prsById or activePrId!
         let compiled: CompiledPullRequestDiff;
         try {
           compiled = {
-            ...compilePullRequestDiff(boundSnap, boundProj, updated, { classifier: activeClassifierSpec }),
+            ...compilePullRequestDiff(baseCtx.boundSnap, baseCtx.boundProj, updated, {
+              classifier: activeClassifierSpec,
+              targetRevisionStatus: baseCtx.targetRevisionStatus,
+              targetRevisionNote: baseCtx.targetRevisionNote,
+            }),
             id,
           };
         } catch (err) {
           return jsonResponse(400, { error: safeBoundaryEcho(err instanceof Error ? err.message : String(err)) });
         }
-        setBoundedPr(id, { compiled, screenedInput: sanitizePrInputForStorage(updated, compiled, boundSnap) });
+        setBoundedPr(id, {
+          compiled,
+          screenedInput: sanitizePullRequestInput(updated, compiled, baseCtx.boundSnap),
+          baseScreenedInput: prBase,
+        });
         activePrId = id;
-        broadcastSse('pr-diff', { activePrId, pr: compiled });
-        return jsonResponse(200, { ok: true, activePrId, pr: compiled });
+        broadcastSse('pr-diff', {
+          activePrId,
+          pr: compiled,
+          targetRevisionMatch: baseCtx.targetRevisionMatch,
+          targetRevisionStatus: baseCtx.targetRevisionStatus,
+          ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
+        });
+        return jsonResponse(200, {
+          ok: true,
+          activePrId,
+          pr: compiled,
+          targetRevisionMatch: baseCtx.targetRevisionMatch,
+          targetRevisionStatus: baseCtx.targetRevisionStatus,
+          ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
+        });
       },
     },
     {

@@ -635,6 +635,7 @@ export function buildScreenedCommitProvenance(
     readonly repoWebUrl?: string | null;
     readonly compareBaseSha?: string | null;
     readonly headRevision?: string | null;
+    readonly latestFreshness?: FreshnessState;
     readonly reachabilityState?: 'unverified' | 'reachable' | 'unreachable';
   },
 ): ScreenedCommitProvenance {
@@ -644,7 +645,7 @@ export function buildScreenedCommitProvenance(
   const subject = screenedSubject.ok ? screenedSubject.text : SEC5_WITHHELD_PLACEHOLDER;
 
   const isLatest = commit.isLatest === true || (options?.headRevision !== undefined && options.headRevision === commit.shortSha);
-  const freshness: FreshnessState = isLatest ? 'fresh' : 'superseded';
+  const freshness: FreshnessState = isLatest ? (options?.latestFreshness ?? 'fresh') : 'superseded';
   const scenarioContext: ClosedScenarioContext = isLatest ? 'base' : 'historical';
   const supersededBy = isLatest ? null : (commit.supersededBy ?? options?.headRevision ?? null);
 

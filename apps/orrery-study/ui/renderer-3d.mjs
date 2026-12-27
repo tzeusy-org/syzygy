@@ -626,6 +626,21 @@ export class City3DRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     try {
+      // Probe WebGL 2 availability on a detached canvas first (matching Three.js 0.187's WebGL 2
+      // requirement; `Codex D3`) and immediately release the probe context via `WEBGL_lose_context`
+      // (`agy R4-4`) so headless/non-WebGL2 browsers fall back cleanly to CityCanvasRenderer with
+      // zero console errors.
+      const probeCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+      const probeGl = probeCanvas ? probeCanvas.getContext('webgl2') : null;
+      const hasWebGl2 = Boolean(probeGl);
+      if (probeGl && typeof probeGl.getExtension === 'function') {
+        try {
+          probeGl.getExtension('WEBGL_lose_context')?.loseContext();
+        } catch {
+          // ignore probe context release errors
+        }
+      }
+      if (!hasWebGl2) throw new Error('webgl2-unavailable');
       const glRenderer = new THREE.WebGLRenderer({
         canvas,
         antialias: true,
@@ -639,6 +654,7 @@ export class City3DRenderer {
       glRenderer.toneMappingExposure = 1.06;
       this.renderer = glRenderer;
       this.isWebGL = true;
+      if (canvas?.dataset) canvas.dataset.renderer = 'webgl2';
 
       this.scene = new THREE.Scene();
       this.orthoCamera = new THREE.OrthographicCamera(-20, 20, 15, -15, -400, 600);
@@ -735,6 +751,7 @@ export class City3DRenderer {
       // Graceful non-WebGL fallback (RFC9-46)
       this.isWebGL = false;
       this.fallback2d = new CityCanvasRenderer(canvas);
+      if (canvas?.dataset) canvas.dataset.renderer = 'canvas2d';
     }
   }
 
