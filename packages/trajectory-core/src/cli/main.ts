@@ -1,19 +1,22 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { buildDependencyIndex, isBlocked, isClosed } from '../core/graph.js';
 import { renderTrajectoryHtml } from '../core/render.js';
 import { toSiteContract } from '../core/site-contract.js';
-import { isOpenWork, isTrackerUnavailable, type EditorialOverlay, type TrajectorySnapshot } from '../core/types.js';
+import { compareText, isOpenWork, isTrackerUnavailable, type EditorialOverlay, type TrajectorySnapshot } from '../core/types.js';
 import { validateSnapshot } from '../core/validate.js';
 import { benchmarkRepo, benchmarkSynthetic, formatBenchmarkMarkdown, type BenchmarkRow } from './benchmark.js';
 import { buildSnapshot, type BuildSnapshotOptions, type TrackerMode } from './build.js';
+import { inspectGitHead } from './collect-git.js';
+import { computeCanonicalSnapshotDigest } from './digest.js';
 import { exportProfile02 } from './export-v02.js';
 import {
   assertOutsideAnyGitRepo,
   computeProjectId,
   defaultOutputDir,
   resolvePathFailClosed,
+  sameProjectIdentity,
   trajectoryStateRoot,
 } from './paths.js';
 import { createScreener, sanitizeDiagnostic, screenImportedSnapshot } from './screen.js';
@@ -25,6 +28,7 @@ import {
   isAllowedBindHost,
   isReservedTrajectoryFilename,
   publishFilesAtomically,
+  readRegularFileBounded,
   startLocalServer,
   TRAJECTORY_LOCK_FILENAME,
   withDirLock,
@@ -33,6 +37,8 @@ import {
 export { buildSnapshot, type BuildSnapshotOptions, type TrackerMode };
 
 const VALID_TRACKERS = new Set<TrackerMode>(['auto', 'beads', 'github', 'git-only']);
+const MAX_SNAPSHOT_BYTES = 128 * 1024 * 1024;
+const MAX_OVERLAY_BYTES = 16 * 1024 * 1024;
 
 /** Fixed multiline usage error printed verbatim (never truncated to one line by diagnostic screening, R3-29). */
 class UsageError extends Error {
@@ -47,9 +53,9 @@ function usage(): string {
     'Usage:',
     '  trajectory <repo-path> [options]          Generate offline Trajectory site + snapshot.json',
     '  trajectory open <repo-path> [options]     Generate and serve on loopback with tokenized auth (SEC-1)',
-    '  trajectory status <repo-path> [--out dir] Show summary of latest generated snapshot',
+    '  trajectory status <repo-path> [--out <dir>] Show summary of latest generated snapshot',
     '  trajectory list                           List generated Trajectory sites in XDG state dir',
-    '  trajectory validate <snapshot.json>       Validate snapshot schema and graph invariants',
+    '  trajectory validate <snapshot.json>       Validate snapshot schema, digest, and graph invariants',
     '  trajectory export-site <snapshot.json> --out <trajectory.json> [--repo <dir>]',
     '  trajectory export-v02 <snapshot.json> --out <dir> [--max-items <n>] [--repo <dir>]',
     '  trajectory benchmark [--synthetic] [--repos <dir1,dir2>] [--tracker <mode>] [--max-commits <n>] [--out <file>]',
@@ -58,10 +64,12 @@ function usage(): string {
     '  --out <dir>            Output directory outside any Git checkout (default: XDG state dir)',
     '  --tracker <mode>       auto | beads | github | git-only (default: auto; auto uses local .beads,',
     '                         else queries GitHub via gh over network if origin is github.com;',
-    '                         use --tracker git-only or --tracker beads for strictly offline runs)',
+    '                         use --tracker git-only for strictly offline runs — server-backed Beads',
+    '                         may contact its configured Dolt server)',
     '  --since <snapshot>     Explicit prior snapshot.json for Change review deltas',
     '  --no-since             Disable automatic delta loading from prior output snapshot',
-    '  --overlay <file>       Editorial overlay JSON (bets, guidance, area rules, capability labels)',
+    '  --overlay <file>       Editorial overlay JSON (projectName, areas, bets, guidance, capability,',
+    '                         syntheticUsage; see packages/trajectory-core/README.md)',
     '  --site-json <file>     Also write site-contract v1 trajectory.json (outside any Git checkout)',
     '  --max-items <n>        Max items for export-v02 slice (default: 50, max: 65)',
     '  --no-history           Skip per-item bd history/comments loops (auto-skipped >500 items)',
@@ -98,19 +106,7 @@ function parseStrictInt(raw: string | undefined, name: string, fallback: number,
   return n;
 }
 
-/**
- * Shared canonical admission boundary (SEC-5, R3-04):
- * reads JSON, validates raw shape/invariants, rebuilds strictly allowlisted & screened snapshot,
- * and re-validates the canonical result before returning.
- */
-function loadValidatedSnapshot(filePath: string, label = 'snapshot'): TrajectorySnapshot {
-  let raw: string;
-  try {
-    raw = readFileSync(filePath, 'utf8');
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code ?? 'IO_ERROR';
-    throw new Error(`Cannot read ${label} "${filePath}" (${code})`);
-  }
+function parseValidatedSnapshot(raw: string, filePath: string, label: string): TrajectorySnapshot {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -122,6 +118,13 @@ function loadValidatedSnapshot(filePath: string, label = 'snapshot'): Trajectory
   if (preIssues.length > 0) {
     throw new Error(`Invalid ${label} "${filePath}": ${preIssues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
   }
+  // Verify declared digest matches the file's actual canonical content before re-screening (Claude Med #1).
+  if (initial.digest !== undefined) {
+    const computed = computeCanonicalSnapshotDigest(initial);
+    if (computed !== initial.digest) {
+      throw new Error(`Invalid ${label} "${filePath}": DIGEST_MISMATCH: snapshot content does not match declared digest`);
+    }
+  }
   const admitted = screenImportedSnapshot(initial, createScreener());
   const postIssues = validateSnapshot(admitted);
   if (postIssues.length > 0) {
@@ -130,17 +133,37 @@ function loadValidatedSnapshot(filePath: string, label = 'snapshot'): Trajectory
   return admitted;
 }
 
+/**
+ * Shared canonical admission boundary (SEC-5, R3-04, R5-14):
+ * reads bounded regular file, validates raw shape/invariants + digest, rebuilds strictly allowlisted & screened snapshot,
+ * and re-validates the canonical result before returning.
+ */
+function loadValidatedSnapshot(filePath: string, label = 'snapshot'): TrajectorySnapshot {
+  let raw: string | null;
+  try {
+    raw = readRegularFileBounded(filePath, MAX_SNAPSHOT_BYTES);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code ?? 'IO_ERROR';
+    throw new Error(`Cannot read ${label} "${filePath}" (${code})`);
+  }
+  if (raw === null) {
+    throw new Error(`Cannot read ${label} "${filePath}" (ENOENT)`);
+  }
+  return parseValidatedSnapshot(raw, filePath, label);
+}
+
 function loadCompatiblePriorSnapshot(
   outDir: string,
   requestedTracker: TrackerMode,
 ): TrajectorySnapshot | undefined {
   // Try latest snapshot.json first; if it was git-only/incomplete, fall back to last comparable baseline-snapshot.json.
-  // Project identity comparability (project.id / repoUrl) is enforced strictly inside buildSnapshot (R4-08).
+  // Uses single-descriptor O_NONBLOCK/O_NOFOLLOW bounded reads so FIFOs/symlinks in outDir fail closed without hanging (Neon F-06).
   for (const filename of ['snapshot.json', 'baseline-snapshot.json']) {
     const snapPath = join(outDir, filename);
-    if (!existsSync(snapPath)) continue;
     try {
-      const prior = loadValidatedSnapshot(snapPath, `prior ${filename}`);
+      const raw = readRegularFileBounded(snapPath, MAX_SNAPSHOT_BYTES);
+      if (raw === null) continue;
+      const prior = parseValidatedSnapshot(raw, snapPath, `prior ${filename}`);
       if (requestedTracker !== 'auto' && prior.project.tracker !== requestedTracker) continue;
       if (isTrackerUnavailable(prior.coverage.trackerStatus) || !prior.coverage.populationComplete) continue;
       if (Date.parse(prior.at) > Date.now() + 60_000) continue;
@@ -153,12 +176,15 @@ function loadCompatiblePriorSnapshot(
 }
 
 function loadRawOverlay(filePath: string): EditorialOverlay {
-  let raw: string;
+  let raw: string | null;
   try {
-    raw = readFileSync(filePath, 'utf8');
+    raw = readRegularFileBounded(filePath, MAX_OVERLAY_BYTES);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code ?? 'IO_ERROR';
     throw new Error(`Cannot read --overlay "${filePath}" (${code})`);
+  }
+  if (raw === null) {
+    throw new Error(`Cannot read --overlay "${filePath}" (ENOENT)`);
   }
   let parsed: unknown;
   try {
@@ -278,6 +304,25 @@ async function runCliInner(argv: string[]): Promise<number> {
       throw new Error(`No Trajectory snapshot found at ${snapPath}`);
     }
     const snap = loadValidatedSnapshot(snapPath);
+    // Verify loaded snapshot identity against the requested repository when --out is specified (Codex R1-22).
+    let identityMismatchNote: string | undefined;
+    if (parsed.values.out && existsSync(absRepo) && snap.project.tracker !== 'fixture') {
+      const head = await inspectGitHead(absRepo, createScreener());
+      const expectedId = computeProjectId({
+        repoUrl: head.repoUrl,
+        repoPath: absRepo,
+        name: basename(absRepo),
+        tracker: snap.project.tracker,
+      });
+      const matchesRepo = sameProjectIdentity(snap.project, {
+        id: expectedId,
+        repoUrl: head.repoUrl,
+        tracker: snap.project.tracker,
+      });
+      if (!matchesRepo) {
+        identityMismatchNote = `Snapshot in ${outDir} belongs to a different repository than ${absRepo}.`;
+      }
+    }
     const cov = snap.coverage;
     const index = buildDependencyIndex(snap.items);
     const openItems = index.live.filter(isOpenWork);
@@ -294,13 +339,17 @@ async function runCliInner(argv: string[]): Promise<number> {
       : cov.populationComplete
         ? `${snap.items.length} total (${countPart})`
         : `${snap.items.length} shown (${countPart}); total unknown (${cov.trackerReason ?? 'partial'})`;
+    const withheldCommitsPart = (cov.withheldCommitSubjects ?? 0) > 0
+      ? `, ${cov.withheldCommitSubjects} commit subjects`
+      : '';
     process.stdout.write(
       [
+        ...(identityMismatchNote ? [`warning:  ${identityMismatchNote}`] : []),
         `project:  ${snap.project.name} (${snap.project.tracker}, ${cov.trackerStatus})`,
         `captured: ${snap.at}${snap.previous ? ` (since ${snap.previous})` : ''}`,
         `head:     ${snap.sha || 'none'}`,
         `items:    ${itemsLine}`,
-        `withheld: ${cov.withheldTitles} titles, ${cov.withheldFields} fields`,
+        `withheld: ${cov.withheldTitles} titles, ${cov.withheldFields} fields${withheldCommitsPart}`,
         `digest:   ${snap.digest ?? 'none'}`,
         `html:     ${join(outDir, 'index.html')}`,
       ].join('\n') + '\n',
@@ -318,7 +367,7 @@ async function runCliInner(argv: string[]): Promise<number> {
       process.stdout.write(`No Trajectory sites found in ${root}\n`);
       return 0;
     }
-    const entries = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).sort((a, b) => a.name.localeCompare(b.name));
+    const entries = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).sort((a, b) => compareText(a.name, b.name));
     const rows: string[] = [];
     for (const entry of entries) {
       const dir = join(root, entry.name);
@@ -334,7 +383,7 @@ async function runCliInner(argv: string[]): Promise<number> {
           ? `unknown (${cov.trackerStatus})`
           : cov.populationComplete
             ? `${snap.items.length} items (${openPart})`
-            : `${snap.items.length}+ items (${openPart}, partial)`;
+            : `${snap.items.length} shown (${openPart}, partial)`;
         rows.push(`${snap.project.name}\t${snap.project.tracker}\t${countText}\t${snap.at}\t${dir}`);
       } catch {
         rows.push(`${entry.name}\tunreadable\t-\t-\t${dir}`);
@@ -530,6 +579,7 @@ async function runCliInner(argv: string[]): Promise<number> {
     const staticHtml = renderTrajectoryHtml(snapshot, { ...renderOpts, enableFeedback: false });
     const htmlPath = join(outDir, 'index.html');
     const snapJson = JSON.stringify(snapshot);
+    const siteContent = safeSiteJson ? JSON.stringify(toSiteContract(snapshot, { index }), null, 2) + '\n' : undefined;
     const filesToPublish: Array<{ name: string; content: string; mode: number }> = [
       { name: 'snapshot.json', content: snapJson, mode: 0o600 },
       { name: 'index.html', content: staticHtml, mode: 0o600 },
@@ -538,15 +588,11 @@ async function runCliInner(argv: string[]): Promise<number> {
     if (!isTrackerUnavailable(snapshot.coverage.trackerStatus) && snapshot.coverage.populationComplete) {
       filesToPublish.push({ name: 'baseline-snapshot.json', content: snapJson, mode: 0o600 });
     }
-    publishFilesAtomically(outDir, dirIdentity, filesToPublish);
-
-    if (safeSiteJson) {
-      const siteRecord = toSiteContract(snapshot, { index });
-      const siteContent = JSON.stringify(siteRecord, null, 2) + '\n';
+    // Fold same-directory --site-json into ONE atomic batch; publish cross-directory --site-json BEFORE advancing outDir/baseline (R1-01 / F-06 / S-2).
+    if (safeSiteJson && siteContent !== undefined) {
       const siteParent = dirname(safeSiteJson);
       if (siteParent === outDir) {
-        assertOutsideAnyGitRepo(safeSiteJson, absRepo);
-        publishFilesAtomically(outDir, dirIdentity, [{ name: basename(safeSiteJson), content: siteContent, mode: 0o600 }]);
+        filesToPublish.push({ name: basename(safeSiteJson), content: siteContent, mode: 0o600 });
       } else {
         withDirLock(siteParent, (siteParentId) => {
           assertOutsideAnyGitRepo(safeSiteJson, absRepo);
@@ -554,6 +600,7 @@ async function runCliInner(argv: string[]): Promise<number> {
         });
       }
     }
+    publishFilesAtomically(outDir, dirIdentity, filesToPublish);
 
     const cov = snapshot.coverage;
     const countSummary = isTrackerUnavailable(cov.trackerStatus)

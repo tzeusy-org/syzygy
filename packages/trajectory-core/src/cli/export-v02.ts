@@ -9,7 +9,7 @@ import {
   type WorkItem,
 } from '../core/types.js';
 import { computeProjectId } from './paths.js';
-import { createScreener, type Screener } from './screen.js';
+import { createScreener, sliceCodeUnitsSafe, type Screener } from './screen.js';
 
 const W = 'https://ontological.tze.how/namespaces/syzygy/work#';
 const OP = 'https://ontological.tze.how/namespaces/core/provenance#';
@@ -58,7 +58,7 @@ function escapeNtLiteral(raw: string): string {
 }
 
 function safeLiteral(raw: string, fallback: string, screener: Screener, maxLen = 460): string {
-  const cleaned = raw.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+  const cleaned = sliceCodeUnitsSafe(raw.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim(), maxLen);
   if (!cleaned) return fallback;
   const screened = screener.short(cleaned);
   return typeof screened === 'string' && screened.length > 0 ? screened : fallback;
@@ -119,7 +119,12 @@ export function exportProfile02(
     for (const prev of selected) {
       if (prev.requires.includes(item.id) && prev.id !== item.id) addedEdges++;
     }
-    const validPrio = item.priority !== null && Number.isInteger(item.priority) && item.priority >= 0 && item.priority <= 9999;
+    const validPrio =
+      !item.priorityInferred &&
+      item.priority !== null &&
+      Number.isInteger(item.priority) &&
+      item.priority >= 0 &&
+      item.priority <= 9999;
     const itemTriples = validPrio ? 12 : 11;
     const cost = itemTriples + addedEdges * 6;
     if (tripleBudget + cost > MAX_TRIPLES) break;
@@ -134,7 +139,10 @@ export function exportProfile02(
     snapshot.items.some((i) => (i.unresolvedRequires ?? 0) > 0);
   const coverage: Profile02Export['coverage'] = trackerUnavailable
     ? 'Unknown'
-    : snapshot.coverage.populationComplete && !hasAnyUnresolved && selected.length === snapshot.items.length
+    : snapshot.coverage.populationComplete &&
+        snapshot.coverage.dependenciesCollected &&
+        !hasAnyUnresolved &&
+        selected.length === snapshot.items.length
       ? 'Complete'
       : 'Partial';
 
@@ -174,10 +182,19 @@ export function exportProfile02(
     usedBindings.add(bindKey);
 
     const title = item.titleWithheld ? 'Title withheld' : safeLiteral(item.name, 'Title withheld', screener, 320);
-    const statusSlug = safeSlug(item.status || 'unknown', 'unknown', screener, 32);
-    const priority = item.priority !== null && Number.isInteger(item.priority) && item.priority >= 0 && item.priority <= 9999
-      ? item.priority
-      : null;
+    // Preserve observed provenance in Profile 0.2: never export label-inferred status/priority as observed tracker facts (R1-09).
+    const observedStatusRaw = item.statusInferred
+      ? (typeof item.trackerState === 'string' && item.trackerState.trim() ? item.trackerState.trim().toLowerCase() : 'unknown')
+      : (item.status || 'unknown');
+    const statusSlug = safeSlug(observedStatusRaw, 'unknown', screener, 32);
+    const priority =
+      !item.priorityInferred &&
+      item.priority !== null &&
+      Number.isInteger(item.priority) &&
+      item.priority >= 0 &&
+      item.priority <= 9999
+        ? item.priority
+        : null;
     return { origId: item.id, idx, nativeKind, nativeId, title, statusSlug, priority };
   });
 
@@ -185,7 +202,7 @@ export function exportProfile02(
   const preparedRels: Array<{ fromIdx: number; toIdx: number }> = [];
   for (const item of selected) {
     const fromIdx = idxByOrigId.get(item.id)!;
-    for (const reqId of new Set(item.requires)) {
+    for (const reqId of [...new Set(item.requires)].sort(compareText)) {
       if (reqId === item.id) continue;
       const toIdx = idxByOrigId.get(reqId);
       if (toIdx !== undefined) preparedRels.push({ fromIdx, toIdx });

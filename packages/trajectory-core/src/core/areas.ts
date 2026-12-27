@@ -29,18 +29,24 @@ function titleCaseLabel(label: string): string {
 }
 
 /**
- * Shared constrained regex compiler for overlay area rules and capability patterns (R4-13 / Claude #4):
- * rejects excess length, backreferences, lookarounds, any quantified group (blocking nested quantifiers
- * and repeated alternation groups), and more than 2 unbounded/variable-range quantifiers.
+ * Shared constrained regex compiler for overlay area rules and capability patterns (R4-13 / Claude #4 / Neon F-01):
+ * rejects excess length, backreferences, lookarounds, any quantified group, exponential unquantified
+ * alternation cascades (>3 groups or >2 alternation groups), >12 alternations, and >2 unbounded/range quantifiers.
  */
 export function compileSafePattern(pattern: string): RegExp | null {
   if (typeof pattern !== 'string' || !pattern || pattern.length > MAX_OVERLAY_PATTERN_LEN) return null;
   if (/(?:^|[^\\])(?:\\\\)*\\[1-9]/.test(pattern)) return null; // no backreferences
-  // Replace escaped pairs first, then character classes, so literal `\)` or `[+*]` are not misclassified.
+  // Replace escaped pairs first, then character classes, so literal `\)`, `\|`, or `[+*]` are not misclassified.
   const noEscapes = pattern.replace(/\\./g, ' ');
   const structure = noEscapes.replace(/\[[^\]]*\]/g, 'x');
   if (/\(\?[=!<]/.test(structure)) return null; // no lookarounds
   if (/\)\s*(?:[+*?]|\{\d+)/.test(structure)) return null; // no quantified groups
+  const openGroups = structure.match(/\(/g);
+  if (openGroups && openGroups.length > 3) return null; // block sequential alternation cascades like (|a)(|a)...
+  const altGroups = structure.match(/\([^()]*\|[^()]*\)/g);
+  if (altGroups && altGroups.length > 2) return null;
+  const totalAlts = structure.match(/\|/g);
+  if (totalAlts && totalAlts.length > 12) return null;
   const unbounded = structure.match(/(?:[+*]|\{\d+,\d*\})/g);
   if (unbounded && unbounded.length > 2) return null; // cap unbounded/range quantifiers against polynomial backtracking
   const allQuantifiers = structure.match(/(?:[+*?]|\{\d+(?:,\d*)?\})/g);
@@ -227,15 +233,15 @@ export function assignAreas(
       continue;
     }
     const labels = (details[item.id]?.labels ?? []).filter((l): l is string => typeof l === 'string' && l.length > 0);
-    let found = -1;
+    // Pick the highest-ranked auto-derived label area (lowest index) independent of label enumeration order (VIS-7, R1-05).
+    let bestIdx = Number.POSITIVE_INFINITY;
     for (const l of labels) {
       const idx = labelToArea.get(l.toLowerCase());
-      if (idx !== undefined) {
-        found = idx;
-        break;
+      if (idx !== undefined && idx < bestIdx) {
+        bestIdx = idx;
       }
     }
-    item.area = found >= 0 ? found : ensureFallback();
+    item.area = Number.isFinite(bestIdx) ? bestIdx : ensureFallback();
   }
 
   if (areas.length === 0) areas.push(FALLBACK_AREA);

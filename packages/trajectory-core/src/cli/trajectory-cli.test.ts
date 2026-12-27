@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { TRAJECTORY_CLIENT_JS } from '../core/client-source.js';
 import { toSiteContract } from '../core/site-contract.js';
-import { benchmarkSynthetic, buildSyntheticSnapshot } from './benchmark.js';
+import { benchmarkRepo, benchmarkSynthetic, buildSyntheticSnapshot, formatBenchmarkMarkdown } from './benchmark.js';
 import { collectHistoryOrderedBatches, normalizeBeadsIssues } from './collect-beads.js';
 import { inspectGitHead, matchSubjectItemIds } from './collect-git.js';
 import { collectGitHub, normalizeGitHubItems, parseGitHubSlug } from './collect-github.js';
@@ -21,7 +21,7 @@ import {
   sanitizedTrustedPath,
   sanitizeRepoUrl,
 } from './paths.js';
-import { createScreener, screenImportedSnapshot, screenOverlay } from './screen.js';
+import { createScreener, sanitizeDiagnostic, screenImportedSnapshot, screenOverlay, sliceCodeUnitsSafe } from './screen.js';
 import {
   acquireDirLock,
   captureDirIdentity,
@@ -48,7 +48,7 @@ function createTempGitRepo(root: string): string {
 }
 
 describe('@syzygy/trajectory-core CLI & security boundaries', () => {
-  it('enforces SEC-1 loopback bind, SEC-4 chained-symlink/bare-repo containment, atomic writes, and URL sanitization', () => {
+  it('enforces SEC-1 loopback hosts, URL credential sanitization, and embedded client byte parity', () => {
     // SEC-1: plain HTTP is restricted strictly to loopback.
     expect(isAllowedBindHost('127.0.0.1')).toBe(true);
     expect(isAllowedBindHost('localhost')).toBe(true);
@@ -70,7 +70,9 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
     const diskClient = readFileSync(join(pkgRoot, 'client', 'trajectory-client.js'), 'utf8');
     expect(TRAJECTORY_CLIENT_JS).toBe(diskClient);
+  });
 
+  it('blocks SEC-4 writes into target, sibling, bare, or symlink-chained Git repositories and restricts SEC-3 executables', () => {
     const root = mkdtempSync(join(tmpdir(), 'traj-sec4-'));
     try {
       const repo = createTempGitRepo(root);
@@ -150,6 +152,16 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       const secretDir = join(outside, 'api_key=sk-secret999999');
       mkdirSync(secretDir);
       expect(defaultOutputDir(secretDir)).not.toContain('sk-secret999999');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('publishes multi-file batches atomically with rollback recovery and bounded regular-file reads', () => {
+    const root = mkdtempSync(join(tmpdir(), 'traj-pub-'));
+    try {
+      const outside = join(root, 'outside');
+      mkdirSync(outside, { recursive: true });
 
       // Atomic write cleans up tmpfile on rename error.
       const blockerDir = join(outside, 'target-is-dir');
@@ -197,6 +209,44 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(existsSync(join(pubDir, 'fresh.txt'))).toBe(false);
       expect(readdirSync(pubDir).filter((n) => /\.tmp\.|\.bak\./.test(n))).toEqual([]);
 
+      // Rollback failure preserves recovery .bak file and surfaces its path explicitly (Codex R1-02).
+      const rbFailDir = join(outside, 'pub-rb-fail');
+      mkdirSync(rbFailDir, { recursive: true });
+      const rbFailId = captureDirIdentity(rbFailDir);
+      writeFileSync(join(rbFailDir, 'first.txt'), 'keep-me-original');
+      writeFileSync(join(rbFailDir, 'second.txt'), 'orig-second');
+      let rbErrMsg = '';
+      try {
+        publishFilesAtomically(
+          rbFailDir,
+          rbFailId,
+          [
+            { name: 'first.txt', content: 'mutated-first' },
+            { name: 'second.txt', content: 'mutated-second' },
+          ],
+          {
+            onBeforeRename: (name) => {
+              if (name === 'second.txt') {
+                unlinkSync(join(rbFailDir, 'second.txt'));
+                mkdirSync(join(rbFailDir, 'second.txt'));
+              }
+            },
+            onBeforeRollback: (name) => {
+              if (name === 'first.txt') {
+                unlinkSync(join(rbFailDir, 'first.txt'));
+                mkdirSync(join(rbFailDir, 'first.txt'));
+              }
+            },
+          },
+        );
+      } catch (e) {
+        rbErrMsg = (e as Error).message;
+      }
+      expect(rbErrMsg).toMatch(/rollback failed; preserved recovery backup/i);
+      const preservedBaks = readdirSync(rbFailDir).filter((n) => n.startsWith('first.txt.bak.'));
+      expect(preservedBaks).toHaveLength(1);
+      expect(readFileSync(join(rbFailDir, preservedBaks[0]!), 'utf8')).toBe('keep-me-original');
+
       // Single-descriptor bounded file reader rejects symlinks, directories, FIFOs (without blocking), and oversize files (R5-14).
       const boundDir = join(outside, 'bounded');
       mkdirSync(boundDir, { recursive: true });
@@ -215,7 +265,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     }
   });
 
-  it('withholds secrets across overlays, imported snapshots, IDs, blank labels, and undated Beads records (SEC-5 / VIS-2)', () => {
+  it('withholds secrets, surrogate splits, and unsafe regexes across prose, overlays, and diagnostics (SEC-5)', () => {
     const screener = createScreener();
     expect(screener.prose('Normal engineering note.')).toBe('Normal engineering note.');
     expect(screener.prose(undefined)).toBeUndefined();
@@ -223,6 +273,21 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(screener.prose('line1\npassword = \n supersecret99')).toBeNull();
     expect(screener.prose('Authorization: "Bearer supersecret123"')).toBeNull();
     expect(screener.prose('{"password":"supersecret99"}')).toBeNull();
+    // Suffixed credential variable names (AWS_SECRET_ACCESS_KEY, SECRET_KEY, DB_PASSWORD_PROD, etc.) must all be withheld (Claude High #1).
+    for (const credLine of [
+      'AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+      'CLIENT_SECRET_KEY=abcdefghijklmnopqrstuvwxyz1234567890abcd',
+      'JWT_SECRET_KEY=abcdefghijklmnopqrstuvwxyz1234567890abcd',
+      'SECRET_KEY=abcdefghijklmnopqrstuvwxyz1234567890abcd',
+      'DB_PASSWORD_PROD=abcdefghijklmnopqrstuvwxyz1234567890abcd',
+      'API_KEY_PROD=abcdefghijklmnopqrstuvwxyz1234567890abcd',
+    ]) {
+      expect(screener.prose(credLine)).toBeNull();
+    }
+    // Surrogate-safe truncation prevents false-positive SEC-5 redaction of emoji straddling max length (Neon F-08).
+    const emojiAt300 = `${'a'.repeat(299)}🚀 trailing message`;
+    expect(sliceCodeUnitsSafe(emojiAt300, 300)).toBe('a'.repeat(299));
+    expect(sanitizeDiagnostic(new Error(emojiAt300))).toBe('a'.repeat(299));
     expect(screener.prose('<script>alert(1)</script>')).toBeNull();
     expect(screener.short('bad\uD800surrogate')).toBeNull();
     expect(screener.id('<img src=x onerror=alert(1)>')).toBeNull();
@@ -253,7 +318,9 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(screenedOv.bets?.[0]?.was).toEqual(['ok-1']);
     expect(screenedOv.guidance?.['ok-1']?.ask).toBe('Withheld by screening');
     expect(screenedOv.capability?.names).toEqual({});
+  });
 
+  it('normalizes Beads issues with count cross-checks, malformed link separation, and epoch cutoffs', () => {
     // Beads normalization: undated closed item stays undated (no epoch/updated_at fallback), unresolvedRequires tracked per item,
     // `constructor` ID is prototype-safe, and duplicate/malformed rows mark populationComplete=false (R2-08, R2-11, R2-16, R2-17).
     const sc2 = createScreener();
@@ -277,7 +344,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(norm.items.find((i) => i.id === 'ok-1')?.nativeKind).toBe('beads-item');
     expect(norm.items.find((i) => i.id === 'ok-1')?.unresolvedRequires).toBe(1);
     const roundtrip = JSON.parse(JSON.stringify(norm.details['ok-1']!.labels)) as Array<string | null>;
-    expect(roundtrip).toEqual([null, 'core']);
+    expect(roundtrip).toEqual(['core', null]);
 
     // Independent tracker count disagreement marks population incomplete/partial (R3-11 / trajectory/SKILL.md).
     const countMismatch = normalizeBeadsIssues(
@@ -318,8 +385,44 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       { tracker: 'fixture' },
     );
     expect(emptyDepOnly.dependenciesCollected).toBe(false);
-    expect(emptyDepOnly.populationComplete).toBe(false);
+    // Malformed dependency degrades dependenciesCollected & trackerStatus without falsely invalidating item-census populationComplete (Codex R1-07).
+    expect(emptyDepOnly.populationComplete).toBe(true);
+    expect(emptyDepOnly.trackerStatus).toBe('partial');
 
+    // Epoch cutoffMs === 0 is honored (not skipped as falsy, Codex R1-13) and equal-timestamp comments sort deterministically (Codex R1-05).
+    const epochCut = normalizeBeadsIssues(
+      [{ id: 'ok-1', title: 'Valid item', status: 'open' }],
+      new Set(['ok-1']),
+      sc2,
+      {
+        tracker: 'fixture',
+        cutoffMs: 0,
+        commentsById: { 'ok-1': [{ author: 'alice', created_at: '2026-12-01T00:00:00Z', text: 'after epoch' }] },
+      },
+    );
+    expect(epochCut.details['ok-1']!.comments).toEqual([]);
+    const sameTsA = normalizeBeadsIssues([{ id: 'ok-1', title: 'V', status: 'open' }], new Set(['ok-1']), sc2, {
+      tracker: 'fixture',
+      commentsById: {
+        'ok-1': [
+          { author: 'b', created_at: '2026-12-01T00:00:00Z', text: 'second' },
+          { author: 'a', created_at: '2026-12-01T00:00:00Z', text: 'first' },
+        ],
+      },
+    });
+    const sameTsB = normalizeBeadsIssues([{ id: 'ok-1', title: 'V', status: 'open' }], new Set(['ok-1']), sc2, {
+      tracker: 'fixture',
+      commentsById: {
+        'ok-1': [
+          { author: 'a', created_at: '2026-12-01T00:00:00Z', text: 'first' },
+          { author: 'b', created_at: '2026-12-01T00:00:00Z', text: 'second' },
+        ],
+      },
+    });
+    expect(sameTsA.details['ok-1']!.comments).toEqual(sameTsB.details['ok-1']!.comments);
+  });
+
+  it('re-screens imported snapshots via strict allowlist and recomputes canonical digests', () => {
     // Imported snapshot strict allowlist re-screening (ZERO object spreads, R3-04 / R4-06 / R4-07 / R5-07 / R5-08):
     // strips unexpected keys, verifies subject-to-item matching, distinguishes missing/unrelated vs withheld subjects,
     // deduplicates item.refs, and recomputes canonical digest over admitted content!
@@ -389,7 +492,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(reJson).not.toContain('sk-withheld_git_subj_999');
   });
 
-  it('builds deterministic snapshots, matches slash/colon/withheld commits, enforces comparable --since, and guards exports after HEAD moves', async () => {
+  it('inspects Git HEAD states cleanly and matches commit subjects across separators', async () => {
     // Commit token matching: slashes, colons, non-numeric suffixes (Claude #7, R2-18).
     const known = new Set(['syz-12', 'a-1', 'a-2', 'ns:123', 'gh-42']);
     const lowMap = new Map<string, string | null>([...known].map((id) => [id.toLowerCase(), id]));
@@ -398,7 +501,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect([...matchSubjectItemIds('Reference #42abc should not match #42', known, lowMap, true)]).toEqual(['gh-42']);
     expect([...matchSubjectItemIds('Only #42abc here', known, lowMap, true)]).toEqual([]);
 
-    const root = mkdtempSync(join(tmpdir(), 'traj-cli-'));
+    const root = mkdtempSync(join(tmpdir(), 'traj-git-head-'));
     try {
       const nonRepo = join(root, 'not-a-repo');
       mkdirSync(nonRepo);
@@ -433,6 +536,15 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(bareHead.isGitRepo).toBe(true);
       expect(bareHead.headStatus).toBe('read');
       expect(bareHead.sha).toMatch(/^[0-9a-f]{40}$/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('builds deterministic snapshots with overlay-preserving auto-since, ordered-batch history, and comparable --since guards', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'traj-cli-'));
+    try {
+      const repo = createTempGitRepo(root);
 
       const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
       // Add a commit whose subject contains BOTH an ID and a secret -> must NOT link to the item AND records withheldCommitSubjects (R2-18 / R3-19).
@@ -467,17 +579,23 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(screenImportedSnapshot(JSON.parse(JSON.stringify(snapA))).digest).toBe(snapA.digest);
       expect(screenImportedSnapshot(JSON.parse(JSON.stringify(snapB))).digest).toBe(snapA.digest);
 
-      // Single overlay admission records overlay withheld fields in snapshot.coverage and forwards screened overlay + warnings (R5-09).
+      // Single overlay admission records overlay withheld fields in snapshot.coverage, forwards screened overlay + warnings, and preserves auto-since window when ONLY overlay changes (R5-09 / Claude Med #3 / Med #5).
       let observedOverlay: unknown;
       const ovWarnings: string[] = [];
       const snapWithOverlay = await buildSnapshot({
         repoPath: repo,
-        asOfIso: '2026-12-10T00:00:00.000Z',
+        asOfIso: '2026-12-12T00:00:00.000Z',
         fixture,
         withHistory: false,
+        sinceSnapshot: snapB,
+        autoSince: true,
         overlay: {
+          projectName: 'Renamed Display Only',
           areas: [{ name: 'Bad', pattern: '((a+))+$' }],
-          bets: [{ title: 't', why: 'password=overlay_secret_999', goal: 'g', was: [], next: [], risk: [], focus: 'proj-1', test: 't', cost: 'c' }],
+          bets: [
+            { title: 't', why: 'password=overlay_secret_999', goal: 'g', was: [], next: [], risk: [], focus: 'proj-1', test: 't', cost: 'c' },
+            { title: 'missing', why: 'w', goal: 'g', was: [], next: [], risk: [], focus: 'nonexistent-9', test: 't', cost: 'c' },
+          ],
         },
         onScreenedOverlay: (ov) => {
           observedOverlay = ov;
@@ -487,6 +605,67 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(snapWithOverlay.coverage.withheldFields).toBeGreaterThan(snapA.coverage.withheldFields);
       expect((observedOverlay as { bets?: Array<{ why: string }> })?.bets?.[0]?.why).toBe('Withheld by screening');
       expect(ovWarnings.some((w) => /safe-regex guard/i.test(w))).toBe(true);
+      expect(ovWarnings.some((w) => /focus item ID was not found/i.test(w))).toBe(true);
+      // Changing only overlay projectName/areas preserves the autoSince window (snapA.at, NOT snapB.at) when tracker+git content matches (Claude Med #3)!
+      const snapWithOverlayWithHist = await buildSnapshot({
+        repoPath: repo,
+        asOfIso: '2026-12-12T00:00:00.000Z',
+        fixture,
+        withHistory: true,
+        sinceSnapshot: snapB,
+        autoSince: true,
+        overlay: { projectName: 'Overlay Rename Only' },
+      });
+      expect(snapWithOverlayWithHist.previous).toBe(snapA.at);
+
+      // Ordered-batch history: timeout inside fetchEvents marks budgetExceeded without admitting partial unit or later items (Neon F-02); short comment fetch flags historyErrors (Codex R1-06).
+      const timeoutRes = await collectHistoryOrderedBatches(
+        [
+          { id: 't-1', title: 'T1', status: 'open', comment_count: 1 },
+          { id: 't-2', title: 'T2', status: 'open', comment_count: 0 },
+        ],
+        {
+          concurrency: 2,
+          maxHistoryMs: 5_000,
+          maxHistoryBytes: 10_000,
+          fetchComments: async () => ({
+            parsed: [{ author: 'a', created_at: '2026-12-01T00:00:00Z', text: 'ok' }],
+            byteLength: 50,
+          }),
+          fetchEvents: async (id) => {
+            if (id === 't-1') {
+              const err = new Error('timed out') as NodeJS.ErrnoException & { killed?: boolean };
+              err.killed = true;
+              err.code = 'ETIMEDOUT';
+              throw err;
+            }
+            return { parsed: [{ event_type: 'updated', created_at: '2026-12-01T00:00:00Z' }], byteLength: 40 };
+          },
+        },
+      );
+      expect(timeoutRes.budgetExceeded).toBe(true);
+      expect(timeoutRes.historyErrors).toBe(0);
+      expect(timeoutRes.commentsById.size).toBe(0);
+      expect(timeoutRes.eventsById.size).toBe(0);
+
+      const shortCommentsRes = await collectHistoryOrderedBatches(
+        [{ id: 'c-1', title: 'C1', status: 'open', comment_count: 2 }],
+        {
+          concurrency: 1,
+          maxHistoryMs: 5_000,
+          maxHistoryBytes: 10_000,
+          fetchComments: async () => ({ parsed: [], byteLength: 2 }),
+          fetchEvents: async () => ({ parsed: [], byteLength: 2 }),
+        },
+      );
+      expect(shortCommentsRes.historyErrors).toBeGreaterThanOrEqual(1);
+
+      // Shallow Git clone reports gitStatus: 'partial' (Claude Low).
+      const shallowClone = join(root, 'shallow-clone');
+      execFileSync('git', ['clone', '--depth', '1', `file://${repo}`, shallowClone], { encoding: 'utf8' });
+      const shallowSnap = await buildSnapshot({ repoPath: shallowClone, tracker: 'git-only', withHistory: false });
+      expect(shallowSnap.coverage.gitStatus).toBe('partial');
+      expect(shallowSnap.coverage.gitReason).toMatch(/shallow clone/i);
 
       // Deterministic ordered-batch Beads history fetcher yields identical prefix regardless of response timing and halts before later batches (R5-06).
       const batchIssues = ['i-1', 'i-2', 'i-3', 'i-4', 'i-5', 'i-6'].map((id) => ({ id, title: id, status: 'open' }));
@@ -554,6 +733,21 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       const futurePrior = { ...snapA, at: '2026-12-15T00:00:00.000Z' };
       const afterFuture = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-11T00:00:00.000Z', fixture, sinceSnapshot: futurePrior });
       expect(afterFuture.previous).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('enforces CLI fail-fast containment, shared locks, digest validation, FIFO guards, and status identity checks', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'traj-cli-int-'));
+    try {
+      const repo = createTempGitRepo(root);
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
+      const snapA = await buildSnapshot({
+        repoPath: repo,
+        asOfIso: '2026-12-10T00:00:00.000Z',
+        fixture: { issues: [{ id: 'proj-1', title: 'Seed baseline item', status: 'open', created_at: '2026-12-01T00:00:00Z' }] },
+      });
 
       // SEC-4 CLI integration test for `--site-json <target>/lnk/../leak.json` (Claude #2 / R4-03):
       const outDir = join(root, 'out');
@@ -634,6 +828,46 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(await runCli(['status', repo, '--out', `${outLink}/..`])).toBe(0);
       unlinkSync(outLink);
 
+      // Same-dir --site-json failure rolls back / preflights without mutating existing snapshot.json or baseline-snapshot.json (Codex R1-01 / Neon F-06).
+      const prevSnapBytes = readFileSync(join(outDir, 'snapshot.json'), 'utf8');
+      const prevBaselineBytes = readFileSync(baselineFile, 'utf8');
+      const siteBlockerDir = join(outDir, 'blocked-site.json');
+      mkdirSync(siteBlockerDir);
+      expect(await runCli([repo, '--tracker', 'git-only', '--out', outDir, '--no-history', '--site-json', siteBlockerDir])).toBe(1);
+      expect(readFileSync(join(outDir, 'snapshot.json'), 'utf8')).toBe(prevSnapBytes);
+      expect(readFileSync(baselineFile, 'utf8')).toBe(prevBaselineBytes);
+      rmSync(siteBlockerDir, { recursive: true, force: true });
+
+      // FIFO at outDir/snapshot.json fails closed without hanging loadCompatiblePriorSnapshot (Neon F-06).
+      const fifoOutDir = join(root, 'fifo-out');
+      mkdirSync(fifoOutDir, { recursive: true });
+      execFileSync('mkfifo', [join(fifoOutDir, 'snapshot.json')]);
+      expect(await runCli([repo, '--tracker', 'git-only', '--out', fifoOutDir, '--no-history'])).toBe(1);
+
+      // `trajectory validate` rejects a snapshot whose content was modified beside an unchanged digest (Claude Med #1).
+      const tamperedSnapPath = join(root, 'tampered-snap.json');
+      const tamperedObj = JSON.parse(readFileSync(join(outDir, 'snapshot.json'), 'utf8')) as { project: { name: string } };
+      tamperedObj.project.name = 'Tampered Name Without Updating Digest';
+      writeFileSync(tamperedSnapPath, JSON.stringify(tamperedObj));
+      expect(await runCli(['validate', tamperedSnapPath])).toBe(1);
+
+      // `trajectory status <other-repo> --out <outDir>` warns on repository identity mismatch (Codex R1-22).
+      const otherRepo = join(root, 'other-repo');
+      mkdirSync(otherRepo, { recursive: true });
+      execFileSync('git', ['init', '-b', 'main'], { cwd: otherRepo, encoding: 'utf8' });
+      const origOutWrite = process.stdout.write.bind(process.stdout);
+      let statusOut = '';
+      process.stdout.write = ((chunk: string | Uint8Array) => {
+        statusOut += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        return true;
+      }) as typeof process.stdout.write;
+      try {
+        expect(await runCli(['status', otherRepo, '--out', outDir])).toBe(0);
+      } finally {
+        process.stdout.write = origOutWrite;
+      }
+      expect(statusOut).toMatch(/warning:.*different repository/i);
+
       expect(await runCli(['status', repo, '--out', outDir])).toBe(0);
       expect(await runCli(['list'])).toBe(0);
       expect(await runCli(['benchmark', '--repos', join(root, 'does-not-exist')])).toBe(1);
@@ -667,7 +901,21 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(ghEdge.items.find((i) => i.id === 'gh-2')?.status).toBe('unknown');
     expect(ghEdge.items.find((i) => i.id === 'gh-3')?.closed).toBeUndefined();
     expect(ghEdge.items.find((i) => i.id === 'pr-4')?.status).toBe('unknown');
-    expect(ghEdge.dependenciesCollected).toBe(false);
+    // Multi-assignee determinism (Codex R1-10): reversed assignees produce identical canonical assignee string.
+    const ghMultiA = normalizeGitHubItems(
+      [{ number: 9, title: 'Multi', state: 'OPEN', assignees: [{ login: 'zoe' }, { login: 'amy' }] }],
+      [],
+      ghSc,
+      { tracker: 'fixture' },
+    );
+    const ghMultiB = normalizeGitHubItems(
+      [{ number: 9, title: 'Multi', state: 'OPEN', assignees: [{ login: 'amy' }, { login: 'zoe' }] }],
+      [],
+      ghSc,
+      { tracker: 'fixture' },
+    );
+    expect(ghMultiA.details['gh-9']!.assignee).toBe('amy, zoe');
+    expect(ghMultiB.details['gh-9']!.assignee).toBe('amy, zoe');
 
     const root = mkdtempSync(join(tmpdir(), 'traj-gh-v02-'));
     try {
@@ -770,12 +1018,27 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       };
 
       const exported = exportProfile02(snap);
-      expect(exported.coverage).toBe('Complete');
+      // GitHub fixture lacks structured blocking dependencies -> Profile 0.2 coverage MUST be Partial, and label-inferred status/priority are NOT exported as observed facts (Claude Med #2 / Codex R1-09).
+      expect(exported.coverage).toBe('Partial');
       expect(exported.tripleCount).toBeLessThanOrEqual(900);
+      expect(exported.ntriples).not.toContain('/options/status/blocked>');
+      expect(exported.ntriples).not.toContain('/options/priority/P0>');
       const projected = v02Project.project02(v02Input.resolve(v02Input.native(exported.ntriples), exported.authority).rows);
       expect(projected.profile).toBe('0.2');
-      expect(projected.coverage).toBe('Complete');
+      expect(projected.coverage).toBe('Partial');
       expect(projected.items).toHaveLength(4);
+
+      // Complete Beads snapshot (complete population + dependenciesCollected=true) exports Complete, is invariant to requires order, and keeps emoji straddling char 320 (R1-05 / Neon F-08).
+      const beadsComplete = buildSyntheticSnapshot(4);
+      beadsComplete.items[0]!.name = `${'a'.repeat(319)}🚀 trailing`;
+      beadsComplete.items[2]!.requires = [beadsComplete.items[0]!.id, beadsComplete.items[1]!.id];
+      const beadsExpA = exportProfile02(beadsComplete);
+      beadsComplete.items[2]!.requires = [beadsComplete.items[1]!.id, beadsComplete.items[0]!.id];
+      const beadsExpB = exportProfile02(beadsComplete);
+      expect(beadsExpA.coverage).toBe('Complete');
+      expect(beadsExpA.authority.capture).toBe(beadsExpB.authority.capture);
+      expect(beadsExpA.ntriples).toContain(`"${'a'.repeat(319)}"`);
+      expect(beadsExpA.ntriples).not.toContain('"Title withheld"');
 
       // Display-name rename OR conflicting project.id with same repoUrl preserves exact canonical issuer (R2-14 / R3-09 / R5-10).
       const renamedExport = exportProfile02({ ...snap, project: { ...snap.project, id: 'f'.repeat(64), name: 'Totally Renamed Project' } });
@@ -813,15 +1076,16 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       const headProj = v02Project.project02(v02Input.resolve(v02Input.native(headExport.ntriples), headExport.authority).rows);
       expect(headProj.revision).not.toBe(projected.revision);
 
-      // Unresolved requires (aggregate OR per-item) prevents claiming Complete in Profile 0.2 (R2-15 / R3-22).
-      const unresExport = exportProfile02({ ...snap, coverage: { ...snap.coverage, unresolvedRequiresCount: 1 } });
+      // Unresolved requires (aggregate OR per-item) flips Complete -> Partial and changes capture identity in Profile 0.2 (R2-15 / R3-22).
+      const unresExport = exportProfile02({ ...beadsComplete, coverage: { ...beadsComplete.coverage, unresolvedRequiresCount: 1 } });
       expect(unresExport.coverage).toBe('Partial');
+      expect(unresExport.authority.capture).not.toBe(beadsExpA.authority.capture);
       const perItemUnres = exportProfile02({
-        ...snap,
-        items: snap.items.map((i) => (i.id === 'gh-42' ? { ...i, unresolvedRequires: 1 } : i)),
+        ...beadsComplete,
+        items: beadsComplete.items.map((i, idx) => (idx === 0 ? { ...i, unresolvedRequires: 1 } : i)),
       });
       expect(perItemUnres.coverage).toBe('Partial');
-      expect(perItemUnres.authority.capture).not.toBe(exported.authority.capture);
+      expect(perItemUnres.authority.capture).not.toBe(beadsExpA.authority.capture);
 
       // Boundary stress: >500 char project name + secret in name/status + 120 items must still pass real verifier!
       const stressSnap = buildSyntheticSnapshot(120);
@@ -847,13 +1111,13 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     }
   });
 
-  it('hardens preview server (SEC-1 zero-cookie origin-isolated auth, tab/byte caps, project isolation, race-free lock) and benchmarks chains', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'traj-srv-'));
+  it('manages output lockfiles and stale .evict recovery guards fail-closed', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'traj-lock-'));
     try {
-      // Lockfile safety (R2-04 / R4-04): empty/corrupt lock refused; dead-PID lock auto-recovers; stale `.evict` fails closed with actionable recovery instructions (zero concurrent eviction race).
+      // Lockfile safety (R2-04 / R4-04 / Neon F-07): empty/corrupt lock refused; dead-PID lock auto-recovers; stale/unrecognized `.evict` fails closed within 300-char diagnostic budget.
       const testLock = join(root, 'test.lock');
       writeFileSync(testLock, '');
-      expect(() => acquireDirLock(testLock)).toThrow(/Unrecognized preview lock/i);
+      expect(() => acquireDirLock(testLock)).toThrow(/Unrecognized output lock/i);
       writeFileSync(testLock, '99999999:0123456789abcdef\n');
       const releaseRecovered = acquireDirLock(testLock);
       expect(readFileSync(testLock, 'utf8')).toMatch(new RegExp(`^${process.pid}:[0-9a-f]{16}\n$`));
@@ -861,7 +1125,15 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(existsSync(testLock)).toBe(false);
       expect(existsSync(`${testLock}.evict`)).toBe(false);
 
-      // Stale dead-PID `.evict` guard fails closed with operator instructions instead of racy third-party unlink (R4-04).
+      // Stale/unrecognized `.evict` guard fails closed with full path preserved under 300-char sanitizeDiagnostic limit (R4-04 / Neon F-07).
+      const deepEvictDir = join(root, 'nested-long-directory-name-for-xdg-state-path-verification');
+      mkdirSync(deepEvictDir, { recursive: true });
+      const deepLock = join(deepEvictDir, 'feedback-notes.lock');
+      writeFileSync(deepLock, '99999999:0123456789abcdef\n');
+      writeFileSync(`${deepLock}.evict`, 'corrupt-evict-guard');
+      let badEvictErr: unknown;
+      try { acquireDirLock(deepLock); } catch (e) { badEvictErr = e; }
+      expect(sanitizeDiagnostic(badEvictErr)).toContain(`${deepLock}.evict`);
       writeFileSync(testLock, '99999999:0123456789abcdef\n');
       writeFileSync(`${testLock}.evict`, '99999999:fedcba9876543210\n');
       expect(() => acquireDirLock(testLock)).toThrow(/Stale lock recovery guard.*remove/i);
@@ -885,6 +1157,14 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
         }),
       ).rejects.toThrow(/SEC-1/);
       expect(existsSync(preLockPath)).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('hardens loopback preview server with zero-cookie auth, idempotent feedback, byte caps, and project isolation', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'traj-srv-'));
+    try {
 
       const projectIdA = computeProjectId({ name: 'proj-a', tracker: 'fixture' });
       const projectIdB = computeProjectId({ name: 'proj-b', tracker: 'fixture' });
@@ -901,6 +1181,13 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       const authHeaders = { 'X-Trajectory': 'feedback-v1', 'X-Trajectory-Token': started.token };
       const pageHeaders = { 'X-Trajectory': 'page-v1', 'X-Trajectory-Token': started.pageToken };
       try {
+        // Post-listen socket error must NOT prematurely release feedback-notes.lock while server stays alive (Neon F-07).
+        started.server.emit('error', new Error('transient EMFILE'));
+        expect(existsSync(join(root, 'feedback-notes.lock'))).toBe(true);
+        // Legacy `?token=` query parameter is removed (bootstrap shell uses #auth= exclusively, S-1).
+        const shellHtml = await (await fetch(`${started.url}`)).text();
+        expect(shellHtml).not.toContain('URLSearchParams');
+
         // Second server on same outDir is rejected by single-writer lockfile.
         await expect(
           startLocalServer({
@@ -911,7 +1198,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
             host: '127.0.0.1',
             port: 0,
           }),
-        ).rejects.toThrow(/already owns|lock/i);
+        ).rejects.toThrow(/holds|already owns|lock/i);
 
         // SEC-1 zero-cookie origin-isolated auth (R4-01 / Claude #4):
         // - GET / returns static zero-data bootstrap shell with NO Set-Cookie, NO project data, NO tokens.
@@ -1140,7 +1427,14 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       } finally {
         await new Promise<void>((res) => startedB.server.close(() => res()));
       }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 
+  it('benchmarks synthetic chains and reports unavailable tracker metrics as Unknown on git-only runs', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'traj-bench-'));
+    try {
       // Invalid CLI flags are rejected loudly without crashing.
       expect(await runCli(['benchmark', '--max-commits', 'abc'])).toBe(1);
 
@@ -1150,10 +1444,19 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(rows.some((r) => r.label === 'live-chain-4000' && r.reachCheckOk)).toBe(true);
       expect(rows.every((r) => r.validationIssues === 0 && r.reachCheckOk && r.collectionOk && r.offlineAssetClean && r.noScriptBreakout)).toBe(true);
 
-      // Absent/incomplete tracker in default auto benchmark mode fails collectionOk (R4-22 / Claude #6).
+      // Absent/incomplete tracker in default auto benchmark mode fails collectionOk (R4-22 / Claude #6),
+      // while explicit git-only benchmark passes AND reports tracker-derived metrics as null / Unknown (Codex R1-21).
       const emptyBenchDir = join(root, 'empty-bench-repo');
       mkdirSync(emptyBenchDir);
       expect(await runCli(['benchmark', '--repos', emptyBenchDir])).toBe(1);
+      const gitBenchRepo = createTempGitRepo(join(root, 'git-only-bench'));
+      const gitBenchRow = await benchmarkRepo(gitBenchRepo, 'git-only-bench', { tracker: 'git-only', maxCommits: 10 });
+      expect(gitBenchRow.collectionOk).toBe(true);
+      expect(gitBenchRow.items).toBeNull();
+      expect(gitBenchRow.liveItems).toBeNull();
+      expect(gitBenchRow.blockedItems).toBeNull();
+      expect(gitBenchRow.cycles).toBeNull();
+      expect(formatBenchmarkMarkdown([gitBenchRow], '2026-12-27T00:00:00.000Z')).toContain('| Unknown | Unknown | Unknown | Unknown |');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

@@ -14,7 +14,7 @@ import {
 import { collectBeads, type BeadsCollectionOptions, type BeadsCollectionResult } from './collect-beads.js';
 import { collectGit, inspectGitHead } from './collect-git.js';
 import { collectGitHub, parseGitHubSlug, type GitHubCollectionResult, type GitHubFixture } from './collect-github.js';
-import { computeCanonicalSnapshotDigest } from './digest.js';
+import { computeCanonicalSnapshotDigest, computeTrackerContentDigest } from './digest.js';
 import { computeProjectId, resolvePathFailClosed, sameProjectIdentity } from './paths.js';
 import { createScreener, sanitizeDiagnostic, screenOverlay } from './screen.js';
 
@@ -134,6 +134,14 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
   }
 
   const itemIds = new Set(collected.items.map((t) => t.id));
+  if (screenedOverlay?.bets && screenedOverlay.bets.length > 0 && !isTrackerUnavailable(collected.trackerStatus)) {
+    const missingBets = screenedOverlay.bets.filter((b) => !itemIds.has(b.focus)).length;
+    if (missingBets > 0) {
+      options.onWarning?.(
+        `${missingBets} editorial bet(s) skipped because their focus item ID was not found in this snapshot.`,
+      );
+    }
+  }
   const matchHashNumbers = Boolean(options.githubFixture) || collected.tracker === 'github';
   const trackerUnavailable = isTrackerUnavailable(collected.trackerStatus);
 
@@ -177,9 +185,9 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
     tracker: collected.tracker,
   });
 
-  // Compute canonical content digest BEFORE attaching --since comparison fields (VIS-7 determinism).
+  // Compute canonical content digest AND overlay-independent tracker digest BEFORE attaching --since comparison fields (VIS-7, Claude Med #3).
   const sortedDetails = Object.fromEntries(collected.items.map((item) => [item.id, collected.details[item.id]!]));
-  const digest = computeCanonicalSnapshotDigest({
+  const digestInput = {
     project: { id: projectId, name, ...(git.repoUrl ? { repoUrl: git.repoUrl } : {}), tracker: collected.tracker },
     sha: git.sha,
     areas,
@@ -187,7 +195,9 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
     details: sortedDetails,
     gitrefs: git.gitrefs,
     recentCommits: git.recentCommits,
-  });
+  };
+  const digest = computeCanonicalSnapshotDigest(digestInput);
+  const trackerDigest = computeTrackerContentDigest(digestInput);
 
   // Attach comparison delta ONLY across same-project, chronological, complete tracker populations (VIS-2, R3-10).
   let previous: string | undefined;
@@ -214,8 +224,10 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
         `warning: skipping --since comparison because populations are not comparable (sameIdentity=${sameIdentity}, chronological=${chronological}, prior=${prior.project.tracker}/${prior.coverage.trackerStatus}/complete=${prior.coverage.populationComplete}, current=${collected.tracker}/${collected.trackerStatus}/complete=${collected.populationComplete}).\n`,
       );
     } else {
-      const sameContent = prior.digest !== undefined && prior.digest === digest;
-      // Preserve an earlier comparison window ONLY during auto-since re-runs; explicit --since stays exact.
+      const sameContent =
+        (prior.digest !== undefined && prior.digest === digest) ||
+        computeTrackerContentDigest(prior) === trackerDigest;
+      // Preserve an earlier comparison window ONLY during auto-since re-runs when tracker+git content is unchanged (even if overlay changed, Claude Med #3).
       if (options.autoSince && sameContent && prior.previous) {
         previous = prior.previous;
         priorHead = prior.priorHead;

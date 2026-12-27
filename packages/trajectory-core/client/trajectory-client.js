@@ -1,9 +1,4 @@
 (() => {
-// Strip any bootstrap query token from the address bar immediately while preserving the current hash.
-if (typeof location !== 'undefined' && location.search && typeof history !== 'undefined' && history.replaceState) {
-  try { history.replaceState(history.state, '', location.pathname + location.hash); } catch {}
-}
-
 const data = JSON.parse(document.getElementById('trajectory-data').textContent);
 const items = data.items;
 const areas = data.areas;
@@ -16,8 +11,10 @@ const trackerUnavailable = typeof data.trackerUnavailable === 'boolean'
   : ['absent', 'unreadable', 'not-attempted', 'withheld'].includes(cov.trackerStatus);
 const gitReadable = cov.gitStatus === 'read' || cov.gitStatus === 'partial';
 const gitHasWithheldMatches = (cov.withheldCommitSubjects || 0) > 0;
-const depsCollected = cov.dependenciesCollected !== false;
-const partialBeadsDeps = !depsCollected && data.project.tracker === 'beads';
+const gitPartial = cov.gitStatus === 'partial' || gitHasWithheldMatches;
+const depCoverage = data.depCoverage || (trackerUnavailable ? 'unavailable' : cov.dependenciesCollected !== false ? 'complete' : data.project.tracker === 'beads' ? 'partial' : 'unsupported');
+const depsCollected = depCoverage === 'complete';
+const partialBeadsDeps = depCoverage === 'partial';
 const captureMs = Number.isFinite(Date.parse(data.at)) ? Date.parse(data.at) : Number.POSITIVE_INFINITY;
 
 const by = new Map(items.map(t => [t.id, t]));
@@ -119,6 +116,7 @@ const clearsOf = id => (data.graph && Object.hasOwn(data.graph.clears, id)) ? da
 const reachOf = id => (data.graph && Object.hasOwn(data.graph.reach, id)) ? data.graph.reach[id] : 0;
 const queue = (data.graph && Array.isArray(data.graph.queueIds) ? data.graph.queueIds : []).map(get).filter(Boolean);
 const queueSet = new Set(queue.map(t => t.id));
+const queueHasDeferred = queue.some(t => !isOpenWork(t));
 
 function reachList(rootId) {
   const seen = new Set([rootId]), out = [], q = [rootId];
@@ -395,7 +393,7 @@ function betsView() {
   const slot1 = inReview.length && inProg.length
     ? group('Active and in review', [...inProg, ...inReview], '', '<b>' + (inProg.length + inReview.length) + '</b><span>Active &amp; review ↗</span><small>' + inProg.length + ' in progress · ' + inReview.length + ' in review</small>')
     : inReview.length
-      ? group('In review', inReview, '', '<b>' + inReview.length + '</b><span>In review ↗</span><small>Open pull requests waiting for review</small>')
+      ? group('In review', inReview, '', '<b>' + inReview.length + '</b><span>In review ↗</span><small>' + (inReview.every(t => t.kind === 'pr') ? 'Open pull requests waiting for review' : 'Items waiting for review') + '</small>')
       : group('In progress', inProg, '', '<b>' + inProg.length + '</b><span>In progress ↗</span><small>Active tracker items</small>');
 
   const posture = '<div class="posture" role="region" aria-label="Current backlog posture">' +
@@ -439,24 +437,12 @@ function betsView() {
   const isAuto = b.origin === 'auto';
   const betStats = x => {
     const fg = get(x.focus);
-    let closedN, openN, activeN, blockedN, nonClosedWasN = 0;
-    if (x.counts) {
-      closedN = x.counts.closed; openN = x.counts.open; activeN = x.counts.active; blockedN = x.counts.blocked;
-    } else {
-      const wasItems = x.was.map(get).filter(Boolean);
-      const nxt = x.next.map(get).filter(Boolean);
-      const rsk = x.risk.map(get).filter(Boolean);
-      const allRef = [...new Map([...wasItems, ...nxt, ...rsk].map(t => [t.id, t])).values()];
-      closedN = allRef.filter(isClosed).length;
-      openN = allRef.filter(isOpenWork).length;
-      activeN = allRef.filter(t => t.status === 'in_progress').length;
-      blockedN = allRef.filter(isBlockedItem).length;
-      nonClosedWasN = wasItems.filter(t => !isClosed(t)).length;
-    }
-    return '<span class="betMeta"><span><strong>' + closedN + '</strong> closed</span><span><strong>' + openN + '</strong> open</span>' +
-      (activeN ? '<span><strong>' + activeN + '</strong> active</span>' : '') +
-      '<span><strong>' + blockedN + '</strong> blocked</span>' +
-      (nonClosedWasN ? '<span class="openTag" style="margin-left:0"><strong>' + nonClosedWasN + '</strong> prior not closed</span>' : '') +
+    const c = x.counts || { closed: 0, open: 0, active: 0, blocked: 0, deferred: 0, nonClosedWas: 0 };
+    return '<span class="betMeta"><span><strong>' + c.closed + '</strong> closed</span><span><strong>' + c.open + '</strong> open</span>' +
+      (c.active ? '<span><strong>' + c.active + '</strong> active</span>' : '') +
+      '<span><strong>' + c.blocked + '</strong> blocked</span>' +
+      (c.deferred ? '<span><strong>' + c.deferred + '</strong> deferred</span>' : '') +
+      (c.nonClosedWas ? '<span class="openTag" style="margin-left:0"><strong>' + c.nonClosedWas + '</strong> prior not closed</span>' : '') +
       '</span>' + (fg ? '<span class="betGate">Next focus · ' + titleDisplay(fg) + '</span>' : '');
   };
   const betTitleHtml = x => {
@@ -475,7 +461,7 @@ function betsView() {
       ? '<button class="action" data-jump="' + esc(focusItem.id) + '">Review next gate · ' + titleDisplay(focusItem) + ' →</button>'
       : '<button class="action" data-item="' + esc(focusItem.id) + '">Inspect next item · ' + titleDisplay(focusItem) + ' ↗</button>')
     : '';
-  const wasNonClosed = (b.was || []).map(get).filter(t => t && !isClosed(t)).length;
+  const wasNonClosed = b.counts?.nonClosedWas || 0;
   const wasCap = wasNonClosed
     ? 'Prior records cited by this track — ' + wasNonClosed + ' currently not closed at capture.'
     : 'Closed records supporting this track.';
@@ -488,9 +474,9 @@ function betsView() {
     (b.area !== undefined && areas[b.area] ? '<button class="sublink" data-mix-area="' + esc(b.area) + '">' + esc(areas[b.area]) + ' in Work mix →</button>' : '') +
     '</div></div><div><h3>What would count as progress?</h3><p>' + esc(b.test) + '</p></div><div><h3>Trade-off</h3><p>' + esc(b.cost) + '</p></div></div>' +
     '<div class="delta">' +
-    col('was', 'Work to build on', wasCap, b.counts?.closed) +
-    col('next', 'Work to pursue', 'Check each item status before starting.', b.counts?.open) +
-    col('risk', 'Open questions and risks', 'Inspect explicit links in Dependency lab.', b.counts?.blocked) +
+    col('was', 'Work to build on', wasCap, b.counts?.colTotals?.was) +
+    col('next', 'Work to pursue', 'Check each item status before starting.', b.counts?.colTotals?.next) +
+    col('risk', 'Open questions and risks', 'Inspect explicit links in Dependency lab.', b.counts?.colTotals?.risk) +
     '</div>' +
     epicsHtml +
     '<p style="margin-top:16px" class="small">' + (isAuto ? 'Auto-grouped from tracker records — not owner commitments.' : 'Editorial proposals — not tracker commitments.') + ' Counts cannot tell us which option is cheapest or fastest.</p>';
@@ -554,9 +540,10 @@ function mixResultsHtml() {
   const peakDayIdx = cols.reduce((best, c, k) => c.length > cols[best].length ? k : best, 0);
   const lastNote = !last.length ? 'No matching timestamps on this partial day.' : topAreas.length === 1 ? areas[topAreas[0]] + ' accounts for ' + topLast + ' of these ' + metric + ' records.' : topAreas.length + ' areas tied at ' + topLast + ' each (' + topAreas.slice(0, 3).map(i => areas[i]).join(', ') + (topAreas.length > 3 ? '…' : '') + ').';
   const openByArea = visibleAreas.map(i => {
-    const a = live.filter(t => t.area === i && matchesFacet(t, f));
+    const a = live.filter(t => t.area === i && isOpenWork(t) && matchesFacet(t, f));
     return { i, a, blk: a.filter(isBlockedItem).length };
   }).filter(x => x.a.length).sort((a, b) => b.a.length - a.a.length || b.blk - a.blk);
+  const deferredMatching = live.filter(t => t.status === 'deferred' && (mixArea === 'all' || String(t.area) === String(mixArea)) && matchesFacet(t, f));
   const openTotal = openByArea.reduce((n, x) => n + x.a.length, 0);
   const earlierDisclosure = earlierOutside.length
     ? ' · ' + group('Earlier matching ' + metric + ' records (before ' + dateFmt(firstDay) + ')', earlierOutside, 'action', '+' + earlierOutside.length + ' earlier outside ' + days.length + '-day chart ↗')
@@ -573,7 +560,7 @@ function mixResultsHtml() {
 
   return '<div class="split"><div class="panel"><div class="scrolldesc small">Swipe across the chart for earlier days.</div><div class="scroll heatScroll" tabindex="0" aria-label="Daily activity by area"><div class="graph"><div class="bargrid" style="' + gridCols + '"><div><div class="measure">' + inWindow.length + '</div><small>' + metric + ' in ' + days.length + 'd · UTC</small></div>' + bar + '</div><div class="heat" style="' + gridCols + '"><small>' + dateFmt(firstDay) + ' — ' + dateFmt(lastDay) + '</small>' + days.map((d, k) => '<span class="day">' + d.slice(8) + (k === lastIdx ? '*' : '') + '</span>').join('') + '<b>Total</b></div>' + heat + '</div></div><div class="proof">Stronger cell contrast indicates more records. Blank cells have no matching timestamps. *' + dateFmt(lastDay) + ' through ' + clockFmt(data.at) + ' UTC.' + earlierDisclosure + laterDisclosure + undatedDisclosure + compactSearchNote + '</div></div>' +
     '<div class="side"><div class="panel pad night"><div class="over">' + dateFmt(lastDay) + ' · partial day</div><div class="measure">' + last.length + '</div><p>' + esc(lastNote) + '</p>' + (cols[peakDayIdx]?.length ? '<small style="display:block;margin:-8px 0 14px">Peak in view · ' + dateFmt(days[peakDayIdx]) + ' (' + cols[peakDayIdx].length + ' ' + metric + ')</small>' : '') + group(dateFmt(lastDay) + ' · ' + metric, last, 'action', 'Inspect the day ↗') + '</div>' +
-    '<div class="panel pad"><div class="spread"><h2>Still open</h2><small>' + openTotal + ' unfinished</small></div><p class="small">Sorted by unfinished count for active filters.</p>' + (openByArea.map(({ i, a, blk }) => group(areas[i] + ' · unfinished', a, 'smallrow', '<span><strong>' + esc(areas[i]) + '</strong>' + (blk ? '<span class="openTag">' + blk + ' blocked</span>' : '') + '</span><b>' + a.length + ' ↗</b>')).join('') || '<p class="small">' + (mixStatus === 'Closed' ? 'Status filter is set to Closed; clear it to view unfinished work.' : 'No unfinished items match these filters.') + '</p>') + '</div></div></div>';
+    '<div class="panel pad"><div class="spread"><h2>Still open</h2><small>' + openTotal + ' open' + (deferredMatching.length ? ' · ' + deferredMatching.length + ' deferred' : '') + '</small></div><p class="small">Sorted by non-deferred open count for active filters.</p>' + (openByArea.map(({ i, a, blk }) => group(areas[i] + ' · open', a, 'smallrow', '<span><strong>' + esc(areas[i]) + '</strong>' + (blk ? '<span class="openTag">' + blk + ' blocked</span>' : '') + '</span><b>' + a.length + ' ↗</b>')).join('') || '<p class="small">' + (mixStatus === 'Closed' ? 'Status filter is set to Closed; clear it to view open work.' : mixStatus === 'Deferred' ? 'Status filter is set to Deferred; clear it to view open work.' : 'No open non-deferred items match these filters.') + '</p>') + (deferredMatching.length ? '<div style="margin-top:8px">' + group('Deferred matching items', deferredMatching, 'action', 'Inspect ' + deferredMatching.length + ' deferred ↗') + '</div>' : '') + '</div></div></div>';
 }
 
 function mixSummaryText(f) {
@@ -599,7 +586,7 @@ function mixView() {
     '<select id="mixLabel" aria-label="Tag filter">' + labelOpts(mixLabel) + '</select>' +
     '<select id="mixAssignee" aria-label="Assignee filter">' + assigneeOpts(mixAssignee) + '</select>' +
     '<input id="mixQuery" type="search" aria-label="Filter work mix by text" placeholder="Filter by ID, title, notes…" value="' + esc(mixQuery) + '">' +
-    '<span class="fsum" id="mixFilterSummary" ' + (hasFilter ? '' : 'hidden') + '><span>' + mixSummaryText(f) + '</span><button class="action" data-do="resetMix">Reset filters</button></span></div>' +
+    '<span class="fsum" id="mixFilterSummary" role="status" aria-live="polite" ' + (hasFilter ? '' : 'hidden') + '><span>' + mixSummaryText(f) + '</span><button class="action" data-do="resetMix">Reset filters</button></span></div>' +
     '<div id="mix-results">' + mixResultsHtml() + '</div>';
 }
 
@@ -644,18 +631,34 @@ function labBodyHtml() {
   if (!current || !set.includes(current)) { current = set[0]; simShowAll = false; }
   const t = current, g = guideFor(t), label = g?.title || t.name;
   const affected = reachList(t.id), pre = pending(t), direct = directKids(t);
+  const readyEligible = t.status === 'open' || t.status === 'in_progress';
+  const clearsN = clearsOf(t.id);
   const ask = g?.ask || (
-    pre.length
-      ? 'Resolve the listed prerequisites, then confirm remaining work with the assignee.'
-      : t.unresolvedRequires
-        ? 'Inspect the unresolved blocking ID(s) outside this capture before starting.'
-        : t.status === 'blocked'
-          ? 'Confirm the source of the block and what evidence would resolve it.'
-          : direct.length > 0
-            ? 'Ready to execute — completing this directly clears ' + clearsOf(t.id) + ' item(s) and advances ' + affected.length + ' downstream.'
-            : 'Review this decision or constraint and confirm next steps.'
+    !isOpenWork(t)
+      ? 'Currently deferred — resume or reprioritize before acting.' + (direct.length > 0 ? (depsCollected ? ' ' + direct.length + ' dependent(s) cite this record.' : ' Retained links show ' + direct.length + ' dependent(s) (dependency coverage is partial).') : '')
+      : pre.length
+        ? 'Resolve the listed prerequisites, then confirm remaining work with the assignee.'
+        : t.unresolvedRequires
+          ? 'Inspect the unresolved blocking ID(s) outside this capture before starting.'
+          : t.status === 'blocked'
+            ? 'Confirm the source of the block and what evidence would resolve it.'
+            : t.status === 'proposed'
+              ? 'Currently proposed — review and accept before acting.' + (direct.length > 0 ? ' ' + direct.length + ' dependent(s) cite this record.' : '')
+              : direct.length > 0
+                ? !depsCollected
+                  ? 'Retained links show ' + direct.length + ' direct dependent(s); dependency coverage is partial — confirm full blockers and item readiness before starting.'
+                  : readyEligible && t.ready === true
+                    ? 'Ready to execute — completing this directly clears ' + clearsN + ' item(s) and advances ' + affected.length + ' downstream.'
+                    : 'Unblocks ' + clearsN + ' item(s) directly (' + affected.length + ' downstream) once completed — confirm item status and readiness before starting.'
+                : 'Review this decision or constraint and confirm next steps.'
   );
-  const afterHtml = g?.after ? esc(g.after) : titleDisplay(t);
+  const afterHtml = g?.after
+    ? esc(g.after)
+    : clearsN > 0
+      ? 'Directly unblocks ' + clearsN + ' dependent item' + (clearsN === 1 ? '' : 's') + (depsCollected ? '.' : ' (partial dependency coverage).')
+      : direct.length > 0
+        ? 'Listed prerequisite for ' + direct.length + ' dependent item' + (direct.length === 1 ? '' : 's') + (depsCollected ? ' (additional prerequisites remain).' : ' (partial dependency coverage).')
+        : 'Inspect item details and confirm downstream impact.';
   const directSet = new Set(direct.map(x => x.id));
   const further = affected.filter(x => !directSet.has(x.id));
   const released = live.filter(v => !sim.has(v.id) && pending(v).length && !(v.unresolvedRequires > 0) && pending(v).every(x => sim.has(x.id)));
@@ -728,8 +731,7 @@ function labView() {
       '<button class="' + (queueMode === k ? 'on' : '') + '" aria-pressed="' + (queueMode === k) + '" data-queue="' + k + '">' + n + '</button>'
     ).join('') + '</div>';
   const { headText, qFiltered, listHtml, detailHtml } = labBodyHtml();
-  const hasDeferredInQueue = qOpenOnly || queue.some(t => !isOpenWork(t));
-  const openOnlyCtrl = hasDeferredInQueue
+  const openOnlyCtrl = queueHasDeferred
     ? '<label class="qcheck"><input type="checkbox" id="qOpenOnly" ' + (qOpenOnly ? 'checked' : '') + '> Exclude deferred</label>'
     : '';
   const filterStrip = '<div class="qfilters"><select id="qArea" aria-label="Filter queue by area"><option value="all">All areas</option>' + qAreas.map(i => '<option value="' + i + '" ' + (qArea === String(i) ? 'selected' : '') + '>' + esc(areas[i]) + '</option>').join('') + '</select><select id="qBlock" aria-label="Filter queue by constraint type"><option value="all">All constraints</option><option value="blocked" ' + (qBlock === 'blocked' ? 'selected' : '') + '>Blocked / waiting</option><option value="unlinked" ' + (qBlock === 'unlinked' ? 'selected' : '') + '>No listed prereq</option><option value="linked" ' + (qBlock === 'linked' ? 'selected' : '') + '>Has open prereq</option><option value="unlocks" ' + (qBlock === 'unlocks' ? 'selected' : '') + '>Unlocks downstream</option></select>' + openOnlyCtrl + '<input id="qSearch" type="search" aria-label="Filter queue" placeholder="Filter queue…" value="' + esc(qSearch) + '"><button class="action" id="qResetBtn" data-do="resetQueue" ' + (qFiltered ? '' : 'hidden') + '>Reset</button></div>';
@@ -740,7 +742,7 @@ function labView() {
     : '';
   return hero('What will unblock development?', 'Ranked by work losing its last listed prerequisite, then downstream reach and tracker priority. Counts exclude closed work.', controls) +
     partialBanner() + depsNote +
-    '<div class="queue"><section class="panel"><div class="spread qhead"><h3 id="qHeadTitle">' + esc(headText) + '</h3><select id="sort" aria-label="Rank by"><option value="impact">Impact first</option><option value="priority" ' + (sort === 'priority' ? 'selected' : '') + '>Priority first</option></select></div>' + filterStrip +
+    '<div class="queue"><section class="panel"><div class="spread qhead"><h3 id="qHeadTitle" role="status" aria-live="polite">' + esc(headText) + '</h3><select id="sort" aria-label="Rank by"><option value="impact">Impact first</option><option value="priority" ' + (sort === 'priority' ? 'selected' : '') + '>Priority first</option></select></div>' + filterStrip +
     '<div id="queue-list">' + listHtml + '</div></section><section id="question" tabindex="-1" class="panel pad">' + detailHtml + '</section></div>';
 }
 
@@ -798,9 +800,7 @@ function changesView() {
   const finishedUndated = ws.closedUndatedIds.map(get).filter(Boolean);
   const finished = prevMs !== null ? [...finishedDated, ...finishedUndated] : finishedDated;
   const earlierCount = ws.earlierUnfinishedCount;
-  const both = prevMs !== null
-    ? added.filter(t => ws.closedIds.includes(t.id) || ws.closedUndatedIds.includes(t.id))
-    : [];
+  const both = (ws.createdAndClosedIds || []).map(get).filter(Boolean);
   const allClosedBounded = closed.filter(t => !t.closed || upToCapture(t.closed));
   const createdScope = windowed ? added : items.filter(t => upToCapture(t.created));
   const scope = windowed ? added : items;
@@ -835,7 +835,7 @@ function changesView() {
     ? 'All captured work through ' + dateFmt(data.at) + ', ' + clockFmt(data.at) + ' UTC.'
     : dateFmt(data.previous) + ' ' + clockFmt(data.previous) + ' → ' + dateFmt(data.at) + ' ' + clockFmt(data.at) + ' UTC. Unfinished queue moved from ' + earlierCount + ' to ' + live.length + '.';
   const commitMetricHtml = gitReadable
-    ? metricBox(gitHasWithheldMatches ? 'With admitted commits' : 'With commit references', list.filter(t => t.refs.length))
+    ? metricBox(gitPartial ? 'With admitted commits' : 'With commit references', list.filter(t => t.refs.length))
     : '<button data-do="sources"><b>Unknown</b><small>Git commits (' + esc(cov.gitStatus) + ') ↗</small></button>';
   const deltaCards = [
     [windowed ? 'New and unfinished' : 'Unfinished records', scope.filter(t => !isClosed(t))],
@@ -870,7 +870,7 @@ function browse(title, arr, term = '', filter = 'all', opts = {}) {
   const pool = arr.slice().sort((a, b) => (b.closed || b.created || '').localeCompare(a.closed || a.created || ''));
   show(title, '<div class="row"><input type="search" aria-label="Search records" placeholder="Search ID, title, details, tag or assignee" style="flex:1;min-width:130px" id="query"><select id="filter" aria-label="Displayed status"><option value="all">All statuses</option>' + statusChoices.map(k => '<option>' + k + '</option>').join('') + '</select></div>' +
     '<div class="bfilters"><select id="bKind" aria-label="Filter by type"><option value="all">All types</option>' + kindsPresent.map(k => '<option value="' + esc(k) + '">' + esc(kindPlural(k)) + '</option>').join('') + '</select><select id="bPrio" aria-label="Filter by priority">' + prioOpts(o.priority) + '</select><select id="bArea" aria-label="Filter by area"><option value="all">All areas</option>' + areas.map((n, i) => '<option value="' + i + '">' + esc(n) + '</option>').join('') + '</select><select id="bLabel" aria-label="Filter by tag">' + labelOpts(o.label) + '</select><select id="bAssignee" aria-label="Filter by assignee">' + assigneeOpts(o.assignee) + '</select></div>' +
-    '<div class="spread" style="margin-top:10px"><p class="small" id="shown"></p><button class="action" id="bClear" hidden>Clear filters</button></div><div class="results"></div>');
+    '<div class="spread" style="margin-top:10px"><p class="small" id="shown" role="status" aria-live="polite"></p><button class="action" id="bClear" hidden>Clear filters</button></div><div class="results"></div>');
   $('#query').value = term; $('#filter').value = filter; $('#bKind').value = o.kind; $('#bPrio').value = o.priority; $('#bArea').value = o.area; $('#bLabel').value = o.label; $('#bAssignee').value = o.assignee;
   function update() {
     const text = $('#query').value, choice = $('#filter').value;
@@ -913,14 +913,14 @@ function openItem(t, tab = 'Overview', via = false) {
   activeItem = t; activeTab = tab;
   const x = detailOf(t), rel = relatedOf(t), inLab = queueSet.has(t.id);
   const histKnown = cov.historyCollected && !x.compacted;
-  const commitBadge = !gitReadable ? null : (gitHasWithheldMatches && t.refs.length === 0) ? null : t.refs.length;
+  const commitBadge = !gitReadable ? null : (gitPartial && t.refs.length === 0) ? null : t.refs.length;
   const counts = [
     null,
     histKnown ? (x.events?.length || 0) + (x.comments?.length || 0) : null,
     commitBadge,
     discussionCount(t),
     null,
-    depsCollected ? rel.reduce((s, [, v]) => s + v.length, 0) : null,
+    depsCollected ? rel.reduce((s, [, v]) => s + v.length, 0) + (t.unresolvedRequires || 0) : null,
   ];
   const pairOf = (k, v) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>';
   let body = '';
@@ -941,16 +941,16 @@ function openItem(t, tab = 'Overview', via = false) {
   } else if (tab === 'Evidence') {
     const commitHeading = !gitReadable
       ? 'Referenced commits · Unknown'
-      : gitHasWithheldMatches && t.refs.length === 0
-        ? 'Referenced commits · Unknown (matching subjects withheld)'
-        : 'Referenced commits · ' + t.refs.length + (gitHasWithheldMatches ? ' admitted' : '');
+      : gitPartial && t.refs.length === 0
+        ? 'Referenced commits · Unknown (' + (gitHasWithheldMatches ? 'matching subjects withheld' : 'partial Git scan') + ')'
+        : 'Referenced commits · ' + t.refs.length + (gitPartial ? ' admitted' : '');
     const commits = !gitReadable
       ? '<p class="hush">Git commit history is ' + esc(cov.gitStatus) + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '. Commit references are Unknown.</p>'
       : t.refs.length ? t.refs.map(h => {
         const info = data.gitrefs[h] || {};
         const inner = '<div class="spread"><strong class="mono">' + esc(h.slice(0, 9)) + (repoUrl ? ' ↗' : '') + '</strong><small>' + stampFmt(info.time) + '</small></div><p>' + clean(info.subject) + '</p>';
         return repoUrl ? '<a class="commit" href="' + esc(repoUrl) + '/commit/' + esc(h) + '" target="_blank" rel="noreferrer noopener">' + inner + '</a>' : '<div class="commit">' + inner + '</div>';
-      }).join('') : '<p class="hush">' + (gitHasWithheldMatches ? 'No admitted commit subjects matched this ID; ' + cov.withheldCommitSubjects + ' matching commit subject(s) in this repo were withheld by SEC-5 screening.' : 'No matching work ID in the captured commit subjects. Other evidence may exist.') + '</p>';
+      }).join('') : '<p class="hush">' + (gitHasWithheldMatches ? 'No admitted commit subjects matched this ID; ' + cov.withheldCommitSubjects + ' matching commit subject(s) in this repo were withheld by SEC-5 screening.' : gitPartial ? 'No matching work ID in the scanned commit subset (' + esc(cov.gitReason || 'partial Git history') + '). Unscanned history may contain mentions.' : 'No matching work ID in the captured commit subjects. Other evidence may exist.') + '</p>';
     body = displayField('Closure reason', x.close_reason, isClosed(t) ? 'No closure text supplied.' : 'Work was still open at capture.', x.compacted) + '<h3>' + commitHeading + '</h3><p class="hush">Token-matched work IDs in admitted commit subjects (exact or unambiguous case-insensitive). A mention alone cannot establish verification or release.</p>' + commits + '<h3>Verification</h3><p class="hush">Independent test evidence was not collected in this capture.</p>';
   } else if (tab === 'Discussion') {
     const commentHdr = histKnown ? 'Source comments · ' + (x.comments?.length || 0) : 'Source comments';
@@ -968,19 +968,25 @@ function openItem(t, tab = 'Overview', via = false) {
       (inLab ? '<div class="detailActions" style="margin:12px 0 18px"><button class="action" data-jump="' + esc(t.id) + '">Inspect in Dependency lab →</button></div>' : '') +
       rel.map(([k, v]) => {
         const isDepSection = k === 'Requires' || k === 'Dependents';
+        const unresSuffix = k === 'Requires' && t.unresolvedRequires ? ' (+' + t.unresolvedRequires + ' unresolved link(s))' : '';
         const heading = isDepSection && !depsCollected
-          ? k + (partialBeadsDeps ? ' · ' + v.length + ' retained (partial)' : ' · Unknown (not collected)')
-          : k + ' · ' + v.length + (k === 'Requires' && t.unresolvedRequires ? ' (+' + t.unresolvedRequires + ' unresolved link(s))' : '');
+          ? k + (partialBeadsDeps ? ' · ' + v.length + ' retained (partial)' + unresSuffix : ' · Unknown (not collected)')
+          : k + ' · ' + v.length + unresSuffix;
         const emptyText = isDepSection && !depsCollected
-          ? depsUnavailableNote()
-          : 'No recorded links';
+          ? (k === 'Requires' && t.unresolvedRequires ? t.unresolvedRequires + ' unresolved blocking link(s) outside this capture. ' : '') + depsUnavailableNote()
+          : k === 'Requires' && t.unresolvedRequires
+            ? t.unresolvedRequires + ' unresolved blocking link(s) referenced IDs outside this capture.'
+            : 'No recorded links';
         return '<section class="fieldText"><h3>' + heading + '</h3>' + (v.length ? records(v) : '<small>' + emptyText + '</small>') + '</section>';
       }).join('');
   }
   show(t.id, '<article class="workDetail"><div class="spread"><div class="row">' + badge(t) + '<small>' + prioHtml(t) + ' · ' + esc(t.kind) + (t.kindInferred ? '<span class="infTag">inferred</span>' : '') + ' · ' + esc(areas[t.area] || '') + '</small></div><small>' + dateFmt(data.at) + ' · ' + clockFmt(data.at) + ' UTC</small></div><h2 class="workTitle">' + titleHtml(t) + '</h2><nav class="detailTabs" aria-label="Work detail">' + tabLabels.map((name, i) => '<button data-pane="' + name + '" aria-pressed="' + (name === tab) + '">' + name + (counts[i] === null ? '' : ' <span>' + counts[i] + '</span>') + '</button>').join('') + '</nav><div class="tabContent">' + (x.compacted ? '<p class="ctxQuote"><strong>Compact HTML view</strong>Prose and non-withheld comments/events omitted for items closed more than ' + data.compactClosedDays + ' days before capture (withheld markers preserved). See <code>snapshot.json</code> for full text.</p>' : '') + body + '</div></article>');
   const top = modal.querySelector('.sticky h2');
   top.insertAdjacentHTML('beforebegin', '<button data-do="detailBack" class="action">' + (previousItems.length ? '← Previous item' : back ? '← Results' : '← Return') + '</button>');
-  top.insertAdjacentHTML('afterend', '<button class="copyBtn" data-copy-id="' + esc(t.id) + '" aria-label="Copy ID ' + esc(t.id) + '">Copy ID</button><a class="mono directLink" href="#work/' + encodeURIComponent(t.id) + '" target="_blank" rel="noopener">Open link ↗</a>');
+  const openLinkEl = data.enableFeedback
+    ? '<button type="button" class="mono directLink" data-open-work="' + esc(t.id) + '">Open link ↗</button>'
+    : '<a class="mono directLink" href="#work/' + encodeURIComponent(t.id) + '" target="_blank" rel="noopener">Open link ↗</a>';
+  top.insertAdjacentHTML('afterend', '<button class="copyBtn" data-copy-id="' + esc(t.id) + '" aria-label="Copy ID ' + esc(t.id) + '">Copy ID</button>' + openLinkEl);
   modal.classList.add('wide');
   syncFeedbackUi();
 }
@@ -1170,25 +1176,34 @@ function updateLabIncremental() {
   syncFeedbackUi();
 }
 
+function openWorkInNewTab(workId) {
+  let tok = null;
+  try { tok = sessionStorage.getItem('trajectory_page_token'); } catch {}
+  const hashTarget = 'work/' + encodeURIComponent(workId);
+  if (tok && /^[0-9a-f]{48}$/.test(tok)) {
+    window.open('#auth=' + tok + '&' + hashTarget, '_blank', 'noopener');
+  } else {
+    window.open('#' + hashTarget, '_blank', 'noopener');
+  }
+}
+
+document.addEventListener('auxclick', e => {
+  if (e.button !== 1) return;
+  const b = e.target.closest?.('button[data-open-work]');
+  if (!b) return;
+  e.preventDefault();
+  openWorkInNewTab(b.dataset.openWork);
+});
+
 // Events
 document.addEventListener('click', e => {
   const b = e.target.closest('button,a'); if (!b) return;
   if (b.tagName === 'A') {
-    // In served mode, carry origin-scoped pageToken via #auth= fragment when opening a new tab (keeps rel="noopener" and keeps token out of DOM href, R5-13 / Neon #2).
-    if (data.enableFeedback && b.matches('a.directLink') && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-      let tok = null;
-      try { tok = sessionStorage.getItem('trajectory_page_token'); } catch {}
-      const href = b.getAttribute('href') || '';
-      if (tok && /^[0-9a-f]{48}$/.test(tok) && href.startsWith('#')) {
-        e.preventDefault();
-        window.open('#auth=' + tok + '&' + href.slice(1), '_blank', 'noopener');
-        return;
-      }
-    }
     if (modal.open && b.target !== '_blank') dismiss();
     return;
   }
   const d = b.dataset;
+  if (d.openWork) { e.preventDefault(); openWorkInNewTab(d.openWork); return; }
   if (d.item) { if (!modal.open) { back = null; previousItems = []; activeItem = null; } openItem(get(d.item), 'Overview', true); return; }
   if (d.pane && activeItem) { const tab = d.pane; openItem(activeItem, tab); const btn = modal.querySelector('.detailTabs [data-pane="' + tab + '"]'); btn?.focus({ preventScroll: true }); btn?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return; }
   if (d.do === 'detailBack') { if (previousItems.length) { const [t, tab, y] = previousItems.pop(); openItem(t, tab); modal.scrollTop = y; } else if (back) back(); else dismiss(); return; }
@@ -1215,7 +1230,7 @@ document.addEventListener('click', e => {
     } else {
       queueMode = d.gotoQueue; qBlock = 'all';
     }
-    qArea = 'all'; qOpenOnly = true; qSearch = ''; sim.clear(); simShowAll = false;
+    qArea = 'all'; qOpenOnly = queueHasDeferred; qSearch = ''; sim.clear(); simShowAll = false;
     if (location.hash === '#gates') render('[data-queue="' + queueMode + '"]'); else location.hash = 'gates';
     return;
   }

@@ -200,6 +200,9 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     if (isClosed(item)) closed.push(item);
     else live.push(item);
   }
+  // Canonicalize vertex enumeration order so cycleCount, adjacency, and queue stay invariant to input item order (VIS-7, R1-05).
+  live.sort((a, b) => compareText(a.id, b.id));
+  closed.sort((a, b) => compareText(a.id, b.id));
 
   const liveIdx = new Map<string, number>();
   const childrenById = new Map<string, WorkItem[]>();
@@ -217,7 +220,8 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     const item = live[i]!;
     const seen = new Set<string>();
     const pending = pendingById.get(item.id)!;
-    for (const reqId of item.requires) {
+    const sortedReq = [...item.requires].sort(compareText);
+    for (const reqId of sortedReq) {
       if (reqId === item.id || seen.has(reqId)) continue;
       seen.add(reqId);
       const target = byId.get(reqId);

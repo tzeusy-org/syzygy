@@ -2,6 +2,7 @@ import { compileDetectors, detectSecrets, PWB_SECRET_POLICY, scanActiveContent }
 import { compileSafePattern } from '../core/areas.js';
 import {
   compareText,
+  HISTORY_SKIPPED_REASONS,
   parseStrictIsoTimestamp,
   TRAJECTORY_SCHEMA,
   type AreaRule,
@@ -18,19 +19,31 @@ import {
   type WorkDetail,
   type WorkItem,
 } from '../core/types.js';
-import { matchSubjectItemIds } from './collect-git.js';
+import { buildLowerIdMap, matchSubjectItemIds } from './collect-git.js';
 import { computeCanonicalSnapshotDigest } from './digest.js';
 import { sanitizeRepoUrl } from './url.js';
 
-const HISTORY_SKIPPED_REASONS = new Set<HistorySkippedReason>(['flag', 'item-limit', 'tracker-unsupported', 'partial-error']);
-
 const CONTROL_CHAR_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
-const SECRET_KV_RE = /(?:^|[\s"'({\[:,])(?:Bearer\s+[^\s"']{4,}|[a-z0-9_.-]*(?:password|api[_-]?key|secret|access[_-]?token|private[_-]?key)["']?\s*[:=]\s*["']?[^\s"',}]{4,})/i;
+const SECRET_KV_RE = /(?:^|[\s"'({\[:,])(?:Bearer\s+[^\s"']{4,}|[a-z0-9_.-]*(?:password|api[_-]?key|secret|access[_-]?token|private[_-]?key)[a-z0-9_.-]*["']?\s*[:=]\s*["']?[^\s"',}]{4,})/i;
 const SAFE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 const GIT_SHA_RE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
 const HEX_64_RE = /^[0-9a-f]{64}$/u;
 const MAX_PROSE_LEN = 60_000;
 const MAX_SHORT_LEN = 500;
+
+/** Truncate to at most `maxUnits` UTF-16 code units without splitting a trailing high surrogate (Neon F-08). */
+export function sliceCodeUnitsSafe(text: string, maxUnits: number): string {
+  if (text.length <= maxUnits) return text;
+  const code = text.charCodeAt(maxUnits - 1);
+  return code >= 0xd800 && code <= 0xdbff ? text.slice(0, maxUnits - 1) : text.slice(0, maxUnits);
+}
+
+/** Deterministic label ordering independent of tracker enumeration order (VIS-7, R1-05): admitted strings sorted, withheld nulls last. */
+export function sortLabelsCanonical(labels: ReadonlyArray<string | null>): Array<string | null> {
+  const admitted = labels.filter((l): l is string => typeof l === 'string').sort(compareText);
+  const withheldCount = labels.length - admitted.length;
+  return withheldCount > 0 ? [...admitted, ...Array<null>(withheldCount).fill(null)] : admitted;
+}
 
 export interface Screener {
   /** Screen short single-line fields (titles, actors, labels, commit subjects). Returns undefined if empty, null if withheld. */
@@ -121,7 +134,7 @@ export function createScreener(): Screener {
 /** Screen diagnostic text before writing to stderr/stdout so raw error messages never leak secrets (SEC-5). */
 export function sanitizeDiagnostic(raw: unknown, screener: Screener = createScreener()): string {
   const text = raw instanceof Error ? raw.message : String(raw ?? 'error');
-  const firstLine = text.split(/\r?\n/, 1)[0]?.slice(0, 300) ?? 'error';
+  const firstLine = sliceCodeUnitsSafe(text.split(/\r?\n/, 1)[0] ?? 'error', 300);
   const screened = screener.short(firstLine);
   return typeof screened === 'string' && screened.length > 0 ? screened : 'Operation failed (detail withheld by SEC-5 screening)';
 }
@@ -460,9 +473,11 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
       ...(det.assignee !== undefined ? { assignee: screenText(det.assignee, false) } : {}),
       ...(det.created_by !== undefined ? { created_by: screenText(det.created_by, false) } : {}),
       ...(started ? { started } : {}),
-      labels: det.labels
-        .map((l) => (l === null ? null : screener.short(l)))
-        .filter((l): l is string | null => l !== undefined),
+      labels: sortLabelsCanonical(
+        det.labels
+          .map((l) => (l === null ? null : screener.short(l)))
+          .filter((l): l is string | null => l !== undefined),
+      ),
       comments: det.comments.map((c) => ({
         ...(c.actor !== undefined ? { actor: screenText(c.actor, false) } : {}),
         time: c.time === null ? null : (parseStrictIsoTimestamp(c.time) ?? null),
@@ -477,7 +492,7 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
           : undefined;
         const related = typeof e.related === 'string' ? screener.id(e.related) : null;
         return {
-          type: st === null ? 'withheld' : (st ?? 'updated'),
+          type: st === null ? 'withheld' : (st ?? 'unknown'),
           time: e.time === null ? null : (parseStrictIsoTimestamp(e.time) ?? null),
           ...(e.actor !== undefined ? { actor: screenText(e.actor, false) } : {}),
           ...(fields && fields.length > 0 ? { fields } : {}),
@@ -495,11 +510,7 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
   // - Blank/missing or unrelated subjects drop cleanly without inflating withheldCommitSubjects.
   // - Deduplicate item.refs and prune any orphaned gitrefs not referenced by an admitted item.
   const admittedItemIds = new Set(items.map((i) => i.id));
-  const lowerToId = new Map<string, string | null>();
-  for (const id of admittedItemIds) {
-    const low = id.toLowerCase();
-    lowerToId.set(low, lowerToId.has(low) ? null : id);
-  }
+  const lowerToId = buildLowerIdMap(admittedItemIds);
   const matchHashNumbers =
     tracker === 'github' ||
     (tracker === 'fixture' && items.some((i) => /^(?:gh|pr)-[1-9][0-9]*$/.test(i.id)));

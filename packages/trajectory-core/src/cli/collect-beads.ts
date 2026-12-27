@@ -13,7 +13,7 @@ import {
   type WorkItem,
 } from '../core/types.js';
 import { resolveTrustedExecutable, sanitizedTrustedPath } from './paths.js';
-import type { Screener } from './screen.js';
+import { sortLabelsCanonical, type Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
 const MAX_HISTORY_ENTRIES_PER_ITEM = 500;
@@ -83,8 +83,6 @@ export interface BeadsCollectionResult {
 const DETAIL_FIELDS = ['description', 'acceptance_criteria', 'design', 'notes', 'close_reason'] as const;
 const EVENT_FIELDS = [...DETAIL_FIELDS, 'title', 'assignee', 'status', 'priority', 'issue_type', 'labels', 'defer_until', 'estimated_minutes', 'parent'];
 
-const toIso = parseStrictIsoTimestamp;
-
 function safeParseJson(raw: unknown): Record<string, unknown> {
   if (typeof raw !== 'string') return {};
   try {
@@ -121,7 +119,13 @@ function depTarget(dep: RawBeadsDependency): string | undefined {
   return dep.depends_on_id ?? dep.id;
 }
 
-/** Sort raw Beads history/comment rows chronologically before keeping the newest N entries (R4-11). */
+function historyRowTieKey(rec: Record<string, unknown>, kind: 'comment' | 'event'): string {
+  return kind === 'comment'
+    ? `${String(rec['author'] ?? '')}\0${String(rec['text'] ?? '')}`
+    : `${String(rec['event_type'] ?? '')}\0${String(rec['actor'] ?? '')}\0${String(rec['old_value'] ?? '')}\0${String(rec['new_value'] ?? '')}`;
+}
+
+/** Sort raw Beads history/comment rows chronologically with deterministic tie-breakers before keeping the newest N entries (R4-11 / R1-05). */
 function keepNewestRows(
   rows: unknown[],
   cap: number,
@@ -135,7 +139,7 @@ function keepNewestRows(
       continue;
     }
     const rec = r as Record<string, unknown>;
-    const hasTime = Boolean(toIso(rec['created_at']));
+    const hasTime = Boolean(parseStrictIsoTimestamp(rec['created_at']));
     // Reject structurally empty `{}` records instead of manufacturing undated activity (R4-11).
     if (kind === 'event') {
       const hasType = typeof rec['event_type'] === 'string' && rec['event_type'].trim().length > 0;
@@ -153,9 +157,9 @@ function keepNewestRows(
     valid.push(rec);
   }
   valid.sort((a, b) => {
-    const ta = toIso(a['created_at']) ?? '';
-    const tb = toIso(b['created_at']) ?? '';
-    return compareText(ta, tb);
+    const ta = parseStrictIsoTimestamp(a['created_at']) ?? '';
+    const tb = parseStrictIsoTimestamp(b['created_at']) ?? '';
+    return compareText(ta, tb) || compareText(historyRowTieKey(a, kind), historyRowTieKey(b, kind));
   });
   if (valid.length > cap) {
     return { kept: valid.slice(-cap), capped: true, malformed };
@@ -248,10 +252,10 @@ export function normalizeBeadsIssues(
     const kind = screenedKind === null ? 'unknown' : (screenedKind ?? 'unknown');
     const screenedStatus = screener.short(raw.status);
     const status = screenedStatus === null || screenedStatus === undefined ? 'unknown' : screenedStatus;
-    const created = toIso(raw.created_at) ?? null;
-    const updated = toIso(raw.updated_at);
+    const created = parseStrictIsoTimestamp(raw.created_at) ?? null;
+    const updated = parseStrictIsoTimestamp(raw.updated_at);
     // Preserve closure timestamp honestly: never fabricate closed date from updated_at/created_at/epoch (VIS-2).
-    const closed = status === 'closed' ? toIso(raw.closed_at) : undefined;
+    const closed = status === 'closed' ? parseStrictIsoTimestamp(raw.closed_at) : undefined;
     const priority = typeof raw.priority === 'number' && Number.isInteger(raw.priority) && raw.priority >= 0 && raw.priority <= 9999
       ? raw.priority
       : null;
@@ -316,8 +320,8 @@ export function normalizeBeadsIssues(
       created,
       ...(updated ? { updated } : {}),
       ...(closed ? { closed } : {}),
-      ...(toIso(raw.defer_until) ? { defer: toIso(raw.defer_until) } : {}),
-      ...(toIso(raw.due_at) ? { due: toIso(raw.due_at) } : {}),
+      ...(parseStrictIsoTimestamp(raw.defer_until) ? { defer: parseStrictIsoTimestamp(raw.defer_until) } : {}),
+      ...(parseStrictIsoTimestamp(raw.due_at) ? { due: parseStrictIsoTimestamp(raw.due_at) } : {}),
       ready: readySet === null ? null : readySet.has(raw.id),
       ...(parent ? { parent } : {}),
       requires,
@@ -333,8 +337,8 @@ export function normalizeBeadsIssues(
     if (keptComments.capped) historyCappedCount++;
     const comments: WorkComment[] = [];
     for (const c of keptComments.kept) {
-      const commentTime = toIso(c['created_at']) ?? null;
-      if (options.cutoffMs && commentTime && Date.parse(commentTime) > options.cutoffMs) continue;
+      const commentTime = parseStrictIsoTimestamp(c['created_at']) ?? null;
+      if (options.cutoffMs !== undefined && commentTime && Date.parse(commentTime) > options.cutoffMs) continue;
       comments.push({
         actor: screener.short(c['author']),
         time: commentTime,
@@ -348,8 +352,8 @@ export function normalizeBeadsIssues(
     if (keptEvents.capped) historyCappedCount++;
     const events: WorkEvent[] = [];
     for (const e of keptEvents.kept) {
-      const eventTime = toIso(e['created_at']) ?? null;
-      if (options.cutoffMs && eventTime && Date.parse(eventTime) > options.cutoffMs) continue;
+      const eventTime = parseStrictIsoTimestamp(e['created_at']) ?? null;
+      if (options.cutoffMs !== undefined && eventTime && Date.parse(eventTime) > options.cutoffMs) continue;
       const oldVal = safeParseJson(e['old_value']);
       const newVal = safeParseJson(e['new_value']);
       const fields: string[] = [];
@@ -359,7 +363,7 @@ export function normalizeBeadsIssues(
         }
       }
       const screenedEv = screener.short(e['event_type']);
-      const evType = screenedEv === null ? 'withheld' : (screenedEv ?? 'updated');
+      const evType = screenedEv === null ? 'withheld' : (screenedEv ?? 'unknown');
       const event: WorkEvent = {
         type: evType,
         time: eventTime,
@@ -378,9 +382,11 @@ export function normalizeBeadsIssues(
     }
     events.sort((a, b) => compareText(a.time ?? '', b.time ?? ''));
 
-    const labels: Array<string | null> = (Array.isArray(raw.labels) ? raw.labels : [])
-      .map((l) => screener.short(l))
-      .filter((l): l is string | null => l !== undefined);
+    const labels: Array<string | null> = sortLabelsCanonical(
+      (Array.isArray(raw.labels) ? raw.labels : [])
+        .map((l) => screener.short(l))
+        .filter((l): l is string | null => l !== undefined),
+    );
 
     details[raw.id] = {
       description: screener.prose(raw.description),
@@ -390,7 +396,7 @@ export function normalizeBeadsIssues(
       close_reason: screener.prose(raw.close_reason),
       assignee: screener.short(raw.assignee),
       created_by: screener.short(raw.created_by),
-      started: toIso(raw.started_at),
+      started: parseStrictIsoTimestamp(raw.started_at),
       labels,
       comments,
       events,
@@ -425,8 +431,9 @@ export function normalizeBeadsIssues(
     countVerified = false;
     reasons.push(`Tracker count (${options.reportedCount}) disagrees with rows returned (${rawIssues.length}); population is partial.`);
   }
+  // Separate item-census completeness (`populationComplete`) from dependency completeness (`dependenciesCollected`, R1-07).
   const populationComplete =
-    countVerified && rejectedIdCount === 0 && duplicateIdCount === 0 && malformedRowCount === 0 && malformedDepCount === 0;
+    countVerified && rejectedIdCount === 0 && duplicateIdCount === 0 && malformedRowCount === 0;
   const baseHistCollected = options.historyCollected ?? Boolean(options.eventsById || options.commentsById);
   const historyIncomplete = malformedNestedHistoryCount > 0 || historyCappedCount > 0;
   const historyCollected = baseHistCollected && !historyIncomplete;
@@ -514,11 +521,17 @@ export async function collectHistoryOrderedBatches(
               const kept = keepNewestRows(c, MAX_HISTORY_ENTRIES_PER_ITEM, 'comment');
               if (kept.capped) capped = true;
               if (kept.malformed > 0) errors += kept.malformed;
+              // Cross-check reported comment_count when not capped (R1-06).
+              if (!kept.capped && c.length < issue.comment_count) errors++;
               comments = kept.kept;
             } else {
               errors++;
             }
-          } catch {
+          } catch (err) {
+            const e = err as NodeJS.ErrnoException & { killed?: boolean };
+            if (e?.killed || e?.code === 'ETIMEDOUT' || deadline - Date.now() <= 0) {
+              return { id: issue.id, comments, events, bytes, errors, capped, timedOut: true };
+            }
             errors++;
           }
         }
@@ -539,7 +552,11 @@ export async function collectHistoryOrderedBatches(
           } else {
             errors++;
           }
-        } catch {
+        } catch (err) {
+          const e = err as NodeJS.ErrnoException & { killed?: boolean };
+          if (e?.killed || e?.code === 'ETIMEDOUT' || deadline - Date.now() <= 0) {
+            return { id: issue.id, comments, events, bytes, errors, capped, timedOut: true };
+          }
           errors++;
         }
 
@@ -591,7 +608,7 @@ export async function collectBeads(
         eventsById: options.fixture.eventsById,
         commentsById: options.fixture.commentsById,
         cutoffMs: options.asOfIso ? (() => {
-          const parsed = toIso(options.asOfIso);
+          const parsed = parseStrictIsoTimestamp(options.asOfIso);
           return parsed ? Date.parse(parsed) : undefined;
         })() : undefined,
         historyCollected: hasHist,
@@ -679,8 +696,8 @@ export async function collectBeads(
     })(),
   ]);
 
-  const eventsById = new Map<string, Array<Record<string, unknown>>>();
-  const commentsById = new Map<string, Array<Record<string, unknown>>>();
+  let eventsById: Map<string, Array<Record<string, unknown>>> | undefined;
+  let commentsById: Map<string, Array<Record<string, unknown>>> | undefined;
   const withHistory = options?.withHistory !== false;
   const maxHistoryItems = options?.maxHistoryItems ?? 500;
   const maxHistoryMs = options?.maxHistoryMs ?? 25_000;
@@ -702,8 +719,8 @@ export async function collectBeads(
       fetchEvents: (issueId, timeoutMs) =>
         runBd(repoPath, ['history', '--events', '--limit', String(MAX_HISTORY_ENTRIES_PER_ITEM + 1), '--', issueId], timeoutMs, 4 * 1024 * 1024),
     });
-    for (const [k, v] of fetched.commentsById) commentsById.set(k, v);
-    for (const [k, v] of fetched.eventsById) eventsById.set(k, v);
+    commentsById = fetched.commentsById;
+    eventsById = fetched.eventsById;
 
     if (fetched.historyErrors > 0 || fetched.budgetExceeded || fetched.bytesBudgetExceeded || fetched.historyCapped) {
       historyCollected = false;
@@ -728,10 +745,10 @@ export async function collectBeads(
   return normalizeBeadsIssues(all, readyIds, screener, {
     tracker: 'beads',
     repoUrl: options?.repoUrl,
-    eventsById: withHistory && preAdmitted.admitted.length <= maxHistoryItems ? eventsById : undefined,
-    commentsById: withHistory && preAdmitted.admitted.length <= maxHistoryItems ? commentsById : undefined,
+    eventsById,
+    commentsById,
     cutoffMs: options?.asOfIso ? (() => {
-      const parsed = toIso(options.asOfIso);
+      const parsed = parseStrictIsoTimestamp(options.asOfIso);
       return parsed ? Date.parse(parsed) : undefined;
     })() : undefined,
     historyCollected,

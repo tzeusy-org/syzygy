@@ -27,7 +27,7 @@ export function computeProjectId(opts: {
   const seed = opts.repoUrl
     ? `url\0${opts.repoUrl}\0${opts.tracker}`
     : opts.repoPath
-      ? `local\0${resolveRealPath(opts.repoPath)}\0${opts.tracker}`
+      ? `local\0${resolvePathFailClosed(opts.repoPath)}\0${opts.tracker}`
       : `name\0${opts.name ?? 'unknown'}\0${opts.tracker}`;
   return createHash('sha256').update(seed).digest('hex');
 }
@@ -56,17 +56,13 @@ export function sameProjectIdentity(
  * Screens the directory slug fail-closed (SEC-5) so secret-like folder names are never echoed.
  */
 export function defaultOutputDir(repoPath: string): string {
-  const real = resolveRealPath(repoPath);
+  const real = resolvePathFailClosed(repoPath);
   const screener = createScreener();
   const screened = screener.short(basename(real));
   const rawSlug = typeof screened === 'string' ? screened : 'repo';
   const slug = rawSlug.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'repo';
   const hash = createHash('sha256').update(real).digest('hex').slice(0, 8);
   return join(trajectoryStateRoot(), `${slug}-${hash}`);
-}
-
-export function resolveRealPath(target: string): string {
-  return resolvePathFailClosed(target);
 }
 
 function isBareGitDir(dir: string): boolean {

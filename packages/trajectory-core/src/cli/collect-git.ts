@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 import { parseStrictIsoTimestamp, type GitRef, type RecentCommit } from '../core/types.js';
-import { resolveRealPath, resolveTrustedExecutable, sanitizedTrustedPath, sanitizeRepoUrl } from './paths.js';
+import { resolvePathFailClosed, resolveTrustedExecutable, sanitizedTrustedPath, sanitizeRepoUrl } from './paths.js';
 import type { Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
@@ -46,7 +46,7 @@ export interface GitCollectionResult {
 }
 
 function safeGitEnv(repoPath: string): NodeJS.ProcessEnv {
-  const real = resolveRealPath(repoPath);
+  const real = resolvePathFailClosed(repoPath);
   const trustedPath = sanitizedTrustedPath(repoPath);
   return {
     ...(trustedPath ? { PATH: trustedPath } : {}),
@@ -69,6 +69,9 @@ function classifyGitError(err: unknown): { status: 'absent' | 'unreadable' | 'ba
   if (e?.killed || e?.code === 'ETIMEDOUT') {
     return { status: 'unreadable', reason: 'Git command timed out.' };
   }
+  if (e?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+    return { status: 'unreadable', reason: 'Git log output exceeded 24 MiB buffer; reduce --max-commits.' };
+  }
   const stderr = typeof e?.stderr === 'string' ? e.stderr : '';
   if (/must be run in a work tree/i.test(stderr)) {
     return { status: 'bare-retry', reason: 'Bare repository requires git-dir inspection.' };
@@ -87,7 +90,7 @@ function classifyGitError(err: unknown): { status: 'absent' | 'unreadable' | 'ba
 
 async function runGit(repoPath: string, args: string[], maxBuffer = 24 * 1024 * 1024): Promise<string> {
   // Resolve git binary from trusted absolute PATH entries outside target repo (SEC-3, R3-07).
-  const realRepo = resolveRealPath(repoPath);
+  const realRepo = resolvePathFailClosed(repoPath);
   const gitBin = resolveTrustedExecutable('git', realRepo);
   const { stdout } = await execFileAsync(gitBin, [...SAFE_GIT_ARGS, ...args], {
     cwd: realRepo,
@@ -104,13 +107,13 @@ async function runGit(repoPath: string, args: string[], maxBuffer = 24 * 1024 * 
  * Handles normal checkouts, linked worktrees, bare repositories, unborn HEADs, and unreadable failures honestly (R3-15).
  */
 export async function inspectGitHead(repoPath: string, screener?: Screener): Promise<GitHeadInfo> {
-  const real = resolveRealPath(repoPath);
+  const real = resolvePathFailClosed(repoPath);
   let isGitRepo = false;
   let failure: { status: 'absent' | 'unreadable'; reason: string } | undefined;
 
   try {
     const top = (await runGit(repoPath, ['rev-parse', '--show-toplevel'])).trim();
-    if (top && resolveRealPath(top) === real) {
+    if (top && resolvePathFailClosed(top) === real) {
       isGitRepo = true;
     } else {
       failure = { status: 'absent', reason: 'Target path is not a Git repository root.' };
@@ -123,7 +126,7 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
     // Check bare repository (`--show-toplevel` fails with "must be run in a work tree" -> `bare-retry`).
     try {
       const gitDir = (await runGit(repoPath, ['rev-parse', '--absolute-git-dir'])).trim();
-      if (gitDir && resolveRealPath(gitDir) === real) {
+      if (gitDir && resolvePathFailClosed(gitDir) === real) {
         isGitRepo = true;
       } else {
         failure = { status: 'absent', reason: 'Target path is not a Git repository root.' };
@@ -235,6 +238,16 @@ export async function inspectGitHead(repoPath: string, screener?: Screener): Pro
   return { sha, repoUrl, isGitRepo: true, headStatus, headReason };
 }
 
+/** Build unambiguous lowercase-to-canonical ID map (colliding case variants map to null). */
+export function buildLowerIdMap(itemIds: ReadonlySet<string>): Map<string, string | null> {
+  const lowerToId = new Map<string, string | null>();
+  for (const id of itemIds) {
+    const low = id.toLowerCase();
+    lowerToId.set(low, lowerToId.has(low) ? null : id);
+  }
+  return lowerToId;
+}
+
 /**
  * Match work item IDs in a commit subject via token lookup against the known ID set.
  * Checks whole tokens first (preserving colon/slash-bearing IDs like `ns:123`), then checks
@@ -310,17 +323,20 @@ export async function collectGit(
     };
   }
 
-  const lowerToId = new Map<string, string | null>();
-  for (const id of itemIds) {
-    const low = id.toLowerCase();
-    lowerToId.set(low, lowerToId.has(low) ? null : id);
-  }
+  const lowerToId = buildLowerIdMap(itemIds);
 
   const refsByItemId = new Map<string, string[]>();
   const gitrefs: Record<string, GitRef> = {};
   const recentCommits: RecentCommit[] = [];
   const matchHashNumbers = options?.matchHashNumbers === true;
   let withheldCommitSubjects = 0;
+
+  let isShallow = false;
+  try {
+    isShallow = (await runGit(repoPath, ['rev-parse', '--is-shallow-repository'])).trim() === 'true';
+  } catch {
+    isShallow = false;
+  }
 
   let rawLog = '';
   try {
@@ -397,6 +413,7 @@ export async function collectGit(
   }
 
   const reasons: string[] = [];
+  if (isShallow) reasons.push('Git repository is a shallow clone; older commit history is unavailable.');
   if (truncated) reasons.push(`Commit scan capped at ${maxCommits} commits (--max-commits).`);
   if (withheldCommitSubjects > 0) {
     reasons.push(`${withheldCommitSubjects} matching commit subject(s) withheld by SEC-5 screening.`);
@@ -405,7 +422,7 @@ export async function collectGit(
   return {
     sha: head.sha,
     repoUrl: head.repoUrl,
-    gitStatus: truncated || withheldCommitSubjects > 0 ? 'partial' : 'read',
+    gitStatus: isShallow || truncated || withheldCommitSubjects > 0 ? 'partial' : 'read',
     ...(reasons.length > 0 ? { gitReason: reasons.join(' ') } : {}),
     totalCommitsScanned: lines.length,
     withheldCommitSubjects,

@@ -10,7 +10,7 @@ import {
   type WorkItem,
 } from '../core/types.js';
 import { resolveTrustedExecutable, sanitizedTrustedPath } from './paths.js';
-import type { Screener } from './screen.js';
+import { sortLabelsCanonical, type Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -79,8 +79,6 @@ export function parseGitHubSlug(repoUrl?: string): string | undefined {
     return undefined;
   }
 }
-
-const toIso = parseStrictIsoTimestamp;
 
 function actorLogin(raw: RawGitHubActor | string | null | undefined): string | undefined {
   if (typeof raw === 'string') return raw;
@@ -163,13 +161,15 @@ export function normalizeGitHubItems(
     seen.add(id);
 
     const t = screener.title(raw.title);
-    const screenedLabels: Array<string | null> = rawLabelNames(raw.labels)
-      .map((l) => screener.short(l))
-      .filter((l): l is string | null => l !== undefined);
+    const screenedLabels: Array<string | null> = sortLabelsCanonical(
+      rawLabelNames(raw.labels)
+        .map((l) => screener.short(l))
+        .filter((l): l is string | null => l !== undefined),
+    );
     const admittedLabels = screenedLabels.filter((l): l is string => typeof l === 'string' && l.length > 0);
 
-    const created = toIso(raw.createdAt) ?? null;
-    const updated = toIso(raw.updatedAt);
+    const created = parseStrictIsoTimestamp(raw.createdAt) ?? null;
+    const updated = parseStrictIsoTimestamp(raw.updatedAt);
     const stateRaw = screener.short(raw.state);
     const stateUp = typeof stateRaw === 'string' ? stateRaw.toUpperCase() : '';
 
@@ -198,11 +198,29 @@ export function normalizeGitHubItems(
     }
 
     const closed = status === 'closed'
-      ? (toIso(raw.mergedAt) ?? toIso(raw.closedAt))
+      ? (parseStrictIsoTimestamp(raw.mergedAt) ?? parseStrictIsoTimestamp(raw.closedAt))
       : undefined;
     const kindRes = isPr ? { kind: 'pr', inferred: false } : inferIssueKind(admittedLabels);
     const priority = inferPriority(admittedLabels);
-    const assignee = raw.assignees?.[0] ? screener.short(actorLogin(raw.assignees[0])) : undefined;
+    // Screen and deterministically join ALL assignees so enumeration order never changes responsibility (VIS-7, R1-10).
+    let assignee: string | null | undefined;
+    if (Array.isArray(raw.assignees) && raw.assignees.length > 0) {
+      const admittedAssignees = new Set<string>();
+      let withheldAssignees = 0;
+      for (const a of raw.assignees) {
+        const screenedA = screener.short(actorLogin(a));
+        if (screenedA === null) withheldAssignees++;
+        else if (typeof screenedA === 'string' && screenedA.length > 0) admittedAssignees.add(screenedA);
+      }
+      if (admittedAssignees.size > 0) {
+        const sorted = [...admittedAssignees].sort(compareText);
+        assignee = withheldAssignees > 0
+          ? `${sorted.join(', ')} (+${withheldAssignees} withheld)`
+          : sorted.join(', ');
+      } else if (withheldAssignees > 0) {
+        assignee = null;
+      }
+    }
     const createdBy = screener.short(actorLogin(raw.author));
 
     const events: WorkEvent[] = [];
@@ -298,13 +316,13 @@ export function normalizeGitHubItems(
 }
 
 async function runGhJson(args: string[], repoPath: string): Promise<unknown> {
-  // SEC-3: resolve `gh` from trusted absolute PATH outside target repo and supply sanitized PATH (R4-02 / Neon #2 / Claude #1).
+  // SEC-3: resolve `gh` from trusted absolute PATH outside target repo, supply sanitized PATH, and pin GH_HOST to github.com (R4-02 / Claude).
   const ghBin = resolveTrustedExecutable('gh', repoPath);
   const { stdout } = await execFileAsync(ghBin, args, {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
     timeout: 60_000,
-    env: { ...process.env, PATH: sanitizedTrustedPath(repoPath), GH_PROMPT_DISABLED: '1' },
+    env: { ...process.env, PATH: sanitizedTrustedPath(repoPath), GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1' },
   });
   return JSON.parse(stdout);
 }
@@ -349,7 +367,7 @@ export async function collectGitHub(
       try {
         const res = await runGhJson(
           [
-            'api', 'graphql',
+            'api', 'graphql', '--hostname', 'github.com',
             '-f', 'query=query($o:String!,$n:String!){repository(owner:$o,name:$n){issues{totalCount} pullRequests{totalCount}}}',
             '-f', `o=${owner}`,
             '-f', `n=${name}`,

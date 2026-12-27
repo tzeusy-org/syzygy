@@ -1,5 +1,7 @@
 import { buildDependencyIndex, isBlocked, isClosed, type DependencyIndex } from './graph.js';
 import {
+  compareText,
+  dependencyCoverageState,
   isOpenWork,
   isTrackerUnavailable,
   SITE_CONTRACT_VERSION,
@@ -94,7 +96,8 @@ export function toSiteContract(
   let leftOutEarlierClosed = 0;
   let leftOutFutureClosed = 0;
   let undatedClosed = 0;
-  for (const item of snapshot.items) {
+  const sortedItems = [...snapshot.items].sort((a, b) => compareText(a.id, b.id));
+  for (const item of sortedItems) {
     if (!isClosed(item)) {
       included.push(item);
       continue;
@@ -182,10 +185,10 @@ export function toSiteContract(
         ? { value: item.priority, label: 'inferred', sources: [`tracker#${item.id}`] }
         : item.priority;
 
-    // When commit subjects matching IDs were withheld by SEC-5, a zero count cannot prove zero commits (VIS-2).
+    // When Git coverage is partial (capped/shallow scan or SEC-5 withheld commit subjects), 0 admitted refs cannot prove 0 commits (VIS-2, R1-08).
     const commitMentions: number | 'unknown' = !gitReadable
       ? 'unknown'
-      : gitHasWithheldMatches && item.refs.length === 0
+      : effectiveGitStatus === 'partial' && item.refs.length === 0
         ? 'unknown'
         : item.refs.length;
 
@@ -218,7 +221,7 @@ export function toSiteContract(
   const links: SiteContractLink[] = [];
   const seenEdges = new Set<string>();
   for (const item of included) {
-    for (const reqId of item.requires) {
+    for (const reqId of [...item.requires].sort(compareText)) {
       if (reqId === item.id || !includedIds.has(reqId)) continue;
       const key = `${item.id}\0${reqId}`;
       if (seenEdges.has(key)) continue;
@@ -237,8 +240,10 @@ export function toSiteContract(
   const openItems = index.live.filter(isOpenWork);
   const openCount = openItems.length;
   const blockedCount = openItems.filter((i) => isBlocked(i, index)).length;
-  const headlineUsesInference = index.live.some((i) => i.statusInferred);
-  const top = index.queue[0];
+  const headlineUsesInference = openItems.some((i) => i.statusInferred);
+  // Foreground only eligible open (non-deferred) enablers in the headline (R1-11).
+  const top = index.queue.find(isOpenWork);
+  const depState = dependencyCoverageState(snapshot.project.tracker, cov);
 
   const headline: SiteContractRecord['headline'] = trackerMissing
     ? {
@@ -257,11 +262,11 @@ export function toSiteContract(
       : {
           text: openCount === 0
             ? 'No open non-deferred work items recorded in this capture.'
-            : top && (index.clearsById.get(top.id) ?? 0) > 0
+            : depState === 'complete' && top && (index.clearsById.get(top.id) ?? 0) > 0
               ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked); ${top.id} clears ${index.clearsById.get(top.id)} directly.`
-              : cov.dependenciesCollected
+              : depState === 'complete'
                 ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked) in ${snapshot.project.name}.`
-                : snapshot.project.tracker === 'beads'
+                : depState === 'partial'
                   ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked) in ${snapshot.project.name} (Beads dependency coverage partial).`
                   : `${openCount} open item${openCount === 1 ? '' : 's'} in ${snapshot.project.name} (structured blocking dependencies unknown).`,
           label: headlineUsesInference ? 'inferred' : 'observed',
@@ -273,10 +278,10 @@ export function toSiteContract(
     { question: 'Was closed or merged work independently verified?', reason: 'Independent test/acceptance verification was not collected; closures record tracker state only.' },
     { question: 'Which closed items have merged changes present in the pinned revision?', reason: 'Commit subject ID mentions do not establish merged change ancestry or delivery.' },
   ];
-  if (!trackerMissing && !cov.dependenciesCollected) {
+  if (depState === 'partial' || depState === 'unsupported') {
     unknowns.push({
       question: 'What blocking dependencies exist between work items?',
-      reason: snapshot.project.tracker === 'beads'
+      reason: depState === 'partial'
         ? 'One or more Beads dependency entries were malformed and skipped; blocking dependency coverage is incomplete.'
         : `The ${snapshot.project.tracker} adapter does not collect structured blocking dependency edges.`,
     });

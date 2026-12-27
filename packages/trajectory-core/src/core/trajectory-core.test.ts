@@ -5,6 +5,7 @@ import {
   compileSafePattern,
   computeWindowSummary,
   defaultEffortHoursFor,
+  dependencyCoverageState,
   deriveDayAxis,
   isBlocked,
   isStrictIsoTimestamp,
@@ -279,16 +280,42 @@ describe('@syzygy/trajectory-core pure core', () => {
       expect(map['ch']).toBe('Outside Epic');
     }
 
-    // Shared constrained pattern compiler rejects lookarounds, backreferences, quantified groups, >2 unbounded quantifiers, and long patterns (R4-13 / Claude #4).
+    // Reversing equally-applicable labels produces the exact same auto-derived area (VIS-7, R1-05 / Claude Med #4).
+    const makeLabelOrderCase = (labelsForMixed: string[]): { items: WorkItem[]; details: Record<string, WorkDetail> } => {
+      const base: WorkItem[] = [
+        { id: 'l-1', uri: 'u:1', name: 'One', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+        { id: 'l-2', uri: 'u:2', name: 'Two', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+        { id: 'l-3', uri: 'u:3', name: 'Three', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      ];
+      const det: Record<string, WorkDetail> = {
+        'l-1': { labels: ['alpha'], comments: [], events: [] },
+        'l-2': { labels: ['beta'], comments: [], events: [] },
+        'l-3': { labels: labelsForMixed, comments: [], events: [] },
+      };
+      return { items: base, details: det };
+    };
+    const lCaseA = makeLabelOrderCase(['alpha', 'beta']);
+    const lCaseB = makeLabelOrderCase(['beta', 'alpha']);
+    const lResA = assignAreas(lCaseA.items, lCaseA.details);
+    const lResB = assignAreas(lCaseB.items, lCaseB.details);
+    expect(lResA.areas).toEqual(lResB.areas);
+    expect(lCaseA.items.find((i) => i.id === 'l-3')?.area).toBe(lCaseB.items.find((i) => i.id === 'l-3')?.area);
+  });
+
+  it('rejects unsafe regex patterns in compileSafePattern and overlay area rules', () => {
+    const snap = makeFixture();
+    // Shared constrained pattern compiler rejects lookarounds, backreferences, quantified groups, alternation cascades, >2 unbounded quantifiers, and long patterns (R4-13 / Claude #4 / Neon F-01).
     expect(compileSafePattern('C[0-9]+')).not.toBeNull();
     expect(compileSafePattern('\\bC[0-9]{2}\\b')).not.toBeNull();
     expect(compileSafePattern('\\bC[0-9]{1,2}\\b')).not.toBeNull();
-    expect(compileSafePattern('(?:auth|oauth)')).not.toBeNull();
+    expect(compileSafePattern('(?:auth|oauth|login|sso)')).not.toBeNull();
     expect(compileSafePattern('(a+)+$')).toBeNull();
     expect(compileSafePattern('((a+))+$')).toBeNull();
     expect(compileSafePattern('(a+b?)+$')).toBeNull();
     expect(compileSafePattern('((a|a))*$')).toBeNull();
     expect(compileSafePattern('(a|aa)+')).toBeNull();
+    expect(compileSafePattern(`${'(|a)'.repeat(10)}b`)).toBeNull();
+    expect(compileSafePattern(`${'(a|aa)'.repeat(8)}b`)).toBeNull();
     expect(compileSafePattern('a*a*a*a*a*a*b')).toBeNull();
     expect(compileSafePattern('a+b+c+')).toBeNull();
     expect(compileSafePattern('(?=foo)bar')).toBeNull();
@@ -356,15 +383,26 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(sIdx.reachCountById.get('app-t3')).toBe(0);
     expect(sIdx.pendingById.get('app-t3')).toEqual([]);
 
-    // Cycle between app-t1 and app-t2: reach must handle multi-node SCCs accurately.
+    // Cycle between app-t1 and app-t2: reach AND cycleCount stay invariant even when input items are reversed (R1-05).
     const cyclic = makeFixture();
     cyclic.items.find((i) => i.id === 'app-t1')!.requires.push('app-t2');
     const cIdx = buildDependencyIndex(cyclic.items);
+    const cIdxRev = buildDependencyIndex([...cyclic.items].reverse());
     expect(cIdx.cycleCount).toBeGreaterThanOrEqual(1);
+    expect(cIdxRev.cycleCount).toBe(cIdx.cycleCount);
     expect(cIdx.reachCountById.get('app-d1')).toBe(2);
     expect(cIdx.reachCountById.get('app-t1')).toBe(1);
     expect(cIdx.reachCountById.get('app-t2')).toBe(1);
+    // 3-node multi-cycle graph preserves identical cycleCount regardless of input enumeration order (Codex R1-05).
+    const triCycle: WorkItem[] = [
+      { id: 'm-1', uri: 'u:m1', name: 'M1', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: false, requires: ['m-2', 'm-3'], area: 0, refs: [] },
+      { id: 'm-2', uri: 'u:m2', name: 'M2', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: false, requires: ['m-1', 'm-3'], area: 0, refs: [] },
+      { id: 'm-3', uri: 'u:m3', name: 'M3', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: false, requires: ['m-1'], area: 0, refs: [] },
+    ];
+    expect(buildDependencyIndex(triCycle).cycleCount).toBe(buildDependencyIndex([...triCycle].reverse()).cycleCount);
+  });
 
+  it('scales cleanly across 1,000-node chains and sparse or edgeless dependency graphs', () => {
     // 1,000-node live chain must compute exact transitive reach cleanly without recursion overflow.
     const chain: WorkItem[] = Array.from({ length: 1000 }, (_, i) => ({
       id: `c-${String(i).padStart(4, '0')}`,
@@ -477,7 +515,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(days.at(-1)).toBe('2026-12-10');
   });
 
-  it('validates cross-field invariants (allowing undated closures) and resolves overlay/auto bets with full counts', () => {
+  it('enforces strict ISO-8601 timestamps and cross-field snapshot validation invariants', () => {
     const snap = makeFixture();
     const { areas, areaSource } = assignAreas(snap.items, snap.details);
     snap.areas = areas;
@@ -492,14 +530,6 @@ describe('@syzygy/trajectory-core pure core', () => {
     delete undatedClosed.items.find((i) => i.id === 'app-done')!.closed;
     expect(validateSnapshot(undatedClosed)).toEqual([]);
 
-    const idx = buildDependencyIndex(snap.items);
-    const bets = resolveBets(snap.items, idx);
-    expect(bets.length).toBe(1);
-    expect(bets[0]?.origin).toBe('auto');
-    expect(bets[0]?.epic).toBe('app-e1');
-    // Both app-d1 (status blocked), app-t1 (blocked), and app-t2 (open waiting on app-t1) count as blocked!
-    expect(bets[0]?.counts).toEqual({ closed: 1, open: 3, active: 0, blocked: 3 });
-
     // Strict ISO-8601 timestamp parsing rejects zone-less strings and calendar rollovers while normalizing offsets to UTC (R5-11).
     expect(parseStrictIsoTimestamp('2026-12-01T00:00:00Z')).toBe('2026-12-01T00:00:00.000Z');
     expect(parseStrictIsoTimestamp('2026-12-13T13:53:22.123456+08:00')).toBe('2026-12-13T05:53:22.123Z');
@@ -513,7 +543,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(isStrictIsoTimestamp('2026-12-01T00:00:00+25:00')).toBe(false);
     expect(isStrictIsoTimestamp('0000-01-01T00:00:00+08:00')).toBe(false);
 
-    // validateSnapshot enforces strict timezone + calendar timestamps (R5-11).
+    // validateSnapshot enforces strict timezone/calendar timestamps, sub-ms ordering, unavailable-tracker item emptiness, and non-empty event types (R5-11 / R1-04 / R1-12).
     const badTsSnap = makeFixture();
     const btsAreas = assignAreas(badTsSnap.items, badTsSnap.details);
     badTsSnap.areas = btsAreas.areas;
@@ -524,38 +554,22 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(tsIssues.some((i) => i.code === 'CAPTURE_TIME')).toBe(true);
     expect(tsIssues.some((i) => i.code === 'ITEM_CREATED')).toBe(true);
 
-    // When blocking dependencies are not collected (e.g., GitHub) vs partial Beads deps, fallback bet copy distinguishes both (R3-25 / R5-18).
-    const noEpicItems = snap.items.filter((i) => i.kind !== 'epic').map((i) => ({ ...i, parent: undefined, requires: [] }));
-    const noDepBets = resolveBets(noEpicItems, buildDependencyIndex(noEpicItems), undefined, { dependenciesCollected: false, tracker: 'github' });
-    expect(noDepBets[0]?.why).toMatch(/dependencies not collected/i);
-    expect(noDepBets[0]?.why).not.toContain('0 direct unlocks');
-    expect(noDepBets[0]?.cost).toMatch(/dependencies were not collected/i);
-    const partialBeadsBets = resolveBets(noEpicItems, buildDependencyIndex(noEpicItems), undefined, { dependenciesCollected: false, tracker: 'beads' });
-    expect(partialBeadsBets[0]?.why).toMatch(/Beads dependency coverage is partial/i);
-    expect(partialBeadsBets[0]?.cost).toMatch(/Beads dependency coverage is partial/i);
+    const subMsSnap = makeFixture();
+    subMsSnap.areas = btsAreas.areas;
+    subMsSnap.at = '2026-12-10T04:00:00.000100Z';
+    subMsSnap.previous = '2026-12-10T04:00:00.000900Z';
+    expect(validateSnapshot(subMsSnap).some((i) => i.code === 'PREVIOUS_AFTER_CAPTURE')).toBe(true);
 
-    // Title-withheld epic must render canonical 'Title withheld' in derived bets even if raw name was tampered.
-    const withheldEpicSnap = makeFixture();
-    withheldEpicSnap.items.find((i) => i.id === 'app-e1')!.titleWithheld = true;
-    withheldEpicSnap.items.find((i) => i.id === 'app-e1')!.name = 'Tampered epic title';
-    const withheldBets = resolveBets(withheldEpicSnap.items, buildDependencyIndex(withheldEpicSnap.items));
-    expect(withheldBets[0]?.title).toBe('Title withheld');
+    const unreadableWithItems = makeFixture();
+    unreadableWithItems.areas = btsAreas.areas;
+    unreadableWithItems.coverage.trackerStatus = 'unreadable';
+    unreadableWithItems.coverage.populationComplete = false;
+    expect(validateSnapshot(unreadableWithItems).some((i) => i.code === 'COVERAGE_CONTRADICTION')).toBe(true);
 
-    // Defensive overlay bet missing was/next/risk arrays must not throw TypeError, and duplicate IDs are deduplicated (R5-17).
-    const partialOverlay = {
-      bets: [
-        { focus: 'app-d1', title: 'Short Title', goal: 'Distinct authored outcome' },
-        { focus: 'app-d1', title: 'Dedup Bet', goal: 'Outcome', was: ['app-done', 'app-done', 'app-t1'], next: ['app-t1', 'app-t1'], risk: ['app-d1', 'app-d1'] },
-      ],
-    } as unknown as Parameters<typeof resolveBets>[2];
-    const overlayBets = resolveBets(snap.items, idx, partialOverlay);
-    expect(overlayBets).toHaveLength(2);
-    expect(overlayBets[0]?.origin).toBe('editorial');
-    expect(overlayBets[0]?.goal).toBe('Distinct authored outcome');
-    expect(overlayBets[0]?.was).toEqual([]);
-    expect(overlayBets[1]?.was).toEqual(['app-done', 'app-t1']);
-    expect(overlayBets[1]?.next).toEqual(['app-t1']);
-    expect(overlayBets[1]?.risk).toEqual(['app-d1']);
+    const blankEventSnap = makeFixture();
+    blankEventSnap.areas = btsAreas.areas;
+    blankEventSnap.details['app-d1']!.events = [{ type: '', time: '2026-12-02T01:00:00.000Z' }];
+    expect(validateSnapshot(blankEventSnap).some((i) => i.code === 'DETAIL_EVENTS')).toBe(true);
 
     const bad = makeFixture();
     const badAreas = assignAreas(bad.items, bad.details);
@@ -624,19 +638,80 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(validateSnapshot({} as TrajectorySnapshot).some((i) => i.code === 'SCHEMA')).toBe(true);
   });
 
-  it('exports faithful site-contract v1 and renders syntax-valid XSS-safe offline HTML', () => {
-    // Embedded client JS must parse cleanly, never compile arbitrary overlay RegExps, and retain intact markers.
-    expect(() => new Function(TRAJECTORY_CLIENT_JS)).not.toThrow();
-    expect(TRAJECTORY_CLIENT_JS).not.toContain('new RegExp');
-    expect(TRAJECTORY_CLIENT_JS).toContain('/^https?:\\/\\//i');
-    expect(TRAJECTORY_CLIENT_JS).toContain('betOutcomeHtml');
-    expect(TRAJECTORY_CLIENT_JS).toContain('qOpenOnly');
-    expect(TRAJECTORY_CLIENT_JS).toContain('Exclude deferred');
-    expect(TRAJECTORY_CLIENT_JS).toContain('prior not closed');
-    expect(TRAJECTORY_CLIENT_JS).toContain('Partial Beads dependency coverage');
-    expect(TRAJECTORY_CLIENT_JS).toContain('Stronger cell contrast indicates more records');
-    expect(TRAJECTORY_CLIENT_JS).toContain('X-Trajectory-Token');
+  it('resolves auto-derived and editorial bets with core-computed counts and explicit dependency coverage states', () => {
+    expect(dependencyCoverageState('beads', { trackerStatus: 'read', dependenciesCollected: true })).toBe('complete');
+    expect(dependencyCoverageState('beads', { trackerStatus: 'partial', dependenciesCollected: false })).toBe('partial');
+    expect(dependencyCoverageState('github', { trackerStatus: 'read', dependenciesCollected: false })).toBe('unsupported');
+    expect(dependencyCoverageState('git-only', { trackerStatus: 'absent', dependenciesCollected: false })).toBe('unavailable');
 
+    const snap = makeFixture();
+    const { areas, areaSource } = assignAreas(snap.items, snap.details);
+    snap.areas = areas;
+    snap.areaSource = areaSource;
+    const idx = buildDependencyIndex(snap.items);
+    const bets = resolveBets(snap.items, idx);
+    expect(bets.length).toBe(1);
+    expect(bets[0]?.origin).toBe('auto');
+    expect(bets[0]?.epic).toBe('app-e1');
+    // Both app-d1 (blocked), app-t1 (blocked), and app-t2 (waiting on app-t1) count as blocked -> next colTotal is 0 (Neon F-03)!
+    expect(bets[0]?.counts).toEqual({
+      closed: 1,
+      open: 3,
+      active: 0,
+      blocked: 3,
+      deferred: 0,
+      nonClosedWas: 0,
+      colTotals: { was: 1, next: 0, risk: 3 },
+    });
+
+    // When blocking dependencies are not collected vs partial Beads deps, fallback bet copy distinguishes both AND includes focus item in counts (R3-25 / R5-18 / R1-14).
+    const noEpicItems = snap.items.filter((i) => i.kind !== 'epic').map((i) => ({ ...i, parent: undefined, requires: [] }));
+    const noDepBets = resolveBets(noEpicItems, buildDependencyIndex(noEpicItems), undefined, { dependenciesCollected: false, tracker: 'github' });
+    expect(noDepBets[0]?.why).toMatch(/dependencies not collected/i);
+    expect(noDepBets[0]?.why).not.toContain('0 direct unlocks');
+    expect(noDepBets[0]?.cost).toMatch(/dependencies were not collected/i);
+    expect(noDepBets[0]?.counts?.open).toBeGreaterThanOrEqual(1);
+    const partialBeadsBets = resolveBets(noEpicItems, buildDependencyIndex(noEpicItems), undefined, { dependenciesCollected: false, tracker: 'beads' });
+    expect(partialBeadsBets[0]?.why).toMatch(/Beads dependency coverage is partial/i);
+    expect(partialBeadsBets[0]?.cost).toMatch(/Beads dependency coverage is partial/i);
+
+    // Unknown editorial focus warns explicitly instead of vanishing silently (Claude Med #5).
+    const betWarnings: string[] = [];
+    resolveBets(
+      snap.items,
+      idx,
+      { bets: [{ focus: 'missing-id', title: 'Typo', why: 'w', goal: 'g', was: [], next: [], risk: [], test: 't', cost: 'c' }] },
+      { onWarning: (m) => betWarnings.push(m) },
+    );
+    expect(betWarnings.some((w) => /focus item ID was not found/i.test(w))).toBe(true);
+
+    // Title-withheld epic must render canonical 'Title withheld' in derived bets even if raw name was tampered.
+    const withheldEpicSnap = makeFixture();
+    withheldEpicSnap.items.find((i) => i.id === 'app-e1')!.titleWithheld = true;
+    withheldEpicSnap.items.find((i) => i.id === 'app-e1')!.name = 'Tampered epic title';
+    const withheldBets = resolveBets(withheldEpicSnap.items, buildDependencyIndex(withheldEpicSnap.items));
+    expect(withheldBets[0]?.title).toBe('Title withheld');
+
+    // Defensive overlay bet missing was/next/risk arrays must not throw TypeError, deduplicates IDs, and precomputes core counts (R5-17 / R1-15).
+    const partialOverlay = {
+      bets: [
+        { focus: 'app-d1', title: 'Short Title', goal: 'Distinct authored outcome' },
+        { focus: 'app-d1', title: 'Dedup Bet', goal: 'Outcome', was: ['app-done', 'app-done', 'app-t1'], next: ['app-t1', 'app-t1', 'app-def'], risk: ['app-d1', 'app-d1'] },
+      ],
+    } as unknown as Parameters<typeof resolveBets>[2];
+    const overlayBets = resolveBets(snap.items, idx, partialOverlay);
+    expect(overlayBets).toHaveLength(2);
+    expect(overlayBets[0]?.origin).toBe('editorial');
+    expect(overlayBets[0]?.goal).toBe('Distinct authored outcome');
+    expect(overlayBets[0]?.was).toEqual([]);
+    expect(overlayBets[0]?.counts).toEqual({ closed: 0, open: 1, active: 0, blocked: 1, deferred: 0, nonClosedWas: 0 });
+    expect(overlayBets[1]?.was).toEqual(['app-done', 'app-t1']);
+    expect(overlayBets[1]?.next).toEqual(['app-t1', 'app-def']);
+    expect(overlayBets[1]?.risk).toEqual(['app-d1']);
+    expect(overlayBets[1]?.counts).toEqual({ closed: 1, open: 2, active: 0, blocked: 2, deferred: 1, nonClosedWas: 1 });
+  });
+
+  it('exports faithful site-contract v1 across complete, partial, withheld, unreadable, and git-only coverage', () => {
     const snap = makeFixture();
     const { areas, areaSource } = assignAreas(snap.items, snap.details);
     snap.areas = areas;
@@ -693,39 +768,30 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(wcSite.unknowns.some((u) => /withheld/i.test(u.question) && /commit/i.test(u.question) && /excluded fail-closed/i.test(u.reason))).toBe(true);
     expect(wcSite.unknowns.some((u) => /unresolved/i.test(u.question))).toBe(true);
     expect(wcSite.unknowns.some((u) => /malformed and skipped/i.test(u.reason))).toBe(true);
-    // Partial Beads deps without clears distinguishes Beads partial coverage from adapter-unsupported (R5-18).
-    const partialBeadsNoClears: TrajectorySnapshot = {
+    // Partial Beads deps (even WITH clears > 0!) preserves Beads partial caveat; deferred top enabler is never foregrounded in headline (R5-18 / R1-11 / Neon F-05).
+    const partialBeadsWithClears: TrajectorySnapshot = {
       ...snap,
-      items: snap.items.map((i) => ({ ...i, requires: [] })),
       coverage: { ...snap.coverage, dependenciesCollected: false },
     };
-    expect(toSiteContract(partialBeadsNoClears).headline.text).toMatch(/Beads dependency coverage partial/i);
+    expect(toSiteContract(partialBeadsWithClears).headline.text).toMatch(/Beads dependency coverage partial/i);
+    const deferredTopSnap = makeFixture();
+    deferredTopSnap.areas = snap.areas;
+    deferredTopSnap.items.find((i) => i.id === 'app-d1')!.status = 'deferred';
+    expect(toSiteContract(deferredTopSnap).headline.text).not.toContain('app-d1 clears');
+    // Capped/partial Git scan (with 0 withheldCommitSubjects) still reports commitMentions: 'unknown' for 0-mention items (R1-08).
+    const cappedGitSnap: TrajectorySnapshot = {
+      ...snap,
+      coverage: { ...snap.coverage, gitStatus: 'partial', gitReason: 'Commit scan capped at 10 commits.' },
+    };
+    expect(toSiteContract(cappedGitSnap).entities.find((e) => e.id === 'work:bd/app-t3')?.facts.commitMentions).toBe('unknown');
+    expect(toSiteContract(cappedGitSnap).entities.find((e) => e.id === 'work:bd/app-done')?.facts.commitMentions).toBe(1);
 
-    // Render with tampered titleWithheld epic + foreign index must canonicalize title BEFORE bet derivation (R3-04 / R3-24).
-    const tamperedEpic = makeFixture();
-    const tAreas = assignAreas(tamperedEpic.items, tamperedEpic.details);
-    tamperedEpic.areas = tAreas.areas;
-    tamperedEpic.areaSource = tAreas.areaSource;
-    tamperedEpic.items.find((i) => i.id === 'app-e1')!.titleWithheld = true;
-    tamperedEpic.items.find((i) => i.id === 'app-e1')!.name = 'TAMPERED_EPIC_SECRET_MUST_NOT_APPEAR';
-    const safeHtml = renderTrajectoryHtml(tamperedEpic, {
-      index: foreignIndex,
-      overlay: { capability: { pattern: 'cap-[0-9]+', names: { 'cap-1': 'Core' } } },
-    });
-    expect(safeHtml).not.toContain('TAMPERED_EPIC_SECRET_MUST_NOT_APPEAR');
-    // Multi-capability match and lowercase capability key normalization (R5-15 / Claude #3).
-    const capSnap = makeFixture();
-    const capAreas = assignAreas(capSnap.items, capSnap.details);
-    capSnap.areas = capAreas.areas;
-    capSnap.areaSource = capAreas.areaSource;
-    capSnap.items[0]!.name = 'CAP-1 and CAP-2 shared foundation';
-    capSnap.items[1]!.name = 'cap-1 auth decision';
-    const capHtml = renderTrajectoryHtml(capSnap, {
-      overlay: { capability: { pattern: 'cap-[0-9]+', names: { 'cap-1': 'Core' } } },
-    });
-    expect(capHtml).toContain(`"${capSnap.items[0]!.id}":"__MULTI__"`);
-    expect(capHtml).toContain(`"${capSnap.items[1]!.id}":"CAP-1"`);
-    expect(capHtml).toContain('"CAP-1":"Core"');
+    // Reversing item/requires enumeration produces byte-identical site-contract JSON (VIS-7, R1-05).
+    const reversedSnap: TrajectorySnapshot = {
+      ...snap,
+      items: [...snap.items].reverse().map((i) => ({ ...i, requires: [...i.requires].reverse() })),
+    };
+    expect(JSON.stringify(toSiteContract(reversedSnap))).toBe(JSON.stringify(toSiteContract(snap)));
 
     // Unreadable Git sets commitMentions to 'unknown' (never numeric 0).
     const unreadableGit: TrajectorySnapshot = {
@@ -734,7 +800,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     };
     expect(toSiteContract(unreadableGit).entities.every((e) => e.facts.commitMentions === 'unknown')).toBe(true);
 
-    // git-only absent tracker reports total: null, unknown headline, source id 'tracker', and renders observed recent commits honestly.
+    // git-only absent tracker reports total: null, unknown headline, source id 'tracker'.
     const gitOnly: TrajectorySnapshot = {
       ...snap,
       project: { ...snap.project, tracker: 'git-only' },
@@ -758,10 +824,85 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(goSite.headline.label).toBe('unknown');
     expect(goSite.sources.find((s) => s.id === 'tracker')?.status).toBe('absent');
     expect(goSite.sources.find((s) => s.id === 'git')?.status).toBe('read');
+  });
+
+  it('renders deterministic, XSS-safe, compact offline HTML with verified client contracts', () => {
+    // Embedded client JS must parse cleanly, never compile arbitrary overlay RegExps, and retain intact markers.
+    expect(() => new Function(TRAJECTORY_CLIENT_JS)).not.toThrow();
+    expect(TRAJECTORY_CLIENT_JS).not.toContain('new RegExp');
+    expect(TRAJECTORY_CLIENT_JS).toContain('/^https?:\\/\\//i');
+    expect(TRAJECTORY_CLIENT_JS).toContain('betOutcomeHtml');
+    expect(TRAJECTORY_CLIENT_JS).toContain('qOpenOnly');
+    expect(TRAJECTORY_CLIENT_JS).toContain('Exclude deferred');
+    expect(TRAJECTORY_CLIENT_JS).toContain('prior not closed');
+    expect(TRAJECTORY_CLIENT_JS).toContain('Partial Beads dependency coverage');
+    expect(TRAJECTORY_CLIENT_JS).toContain('Stronger cell contrast indicates more records');
+    expect(TRAJECTORY_CLIENT_JS).toContain('X-Trajectory-Token');
+
+    const snap = makeFixture();
+    const { areas, areaSource } = assignAreas(snap.items, snap.details);
+    snap.areas = areas;
+    snap.areaSource = areaSource;
+    const foreignIndex = buildDependencyIndex([]);
+
+    // Reversing item/requires enumeration produces byte-identical offline HTML (VIS-7, R1-05).
+    const reversedSnap: TrajectorySnapshot = {
+      ...snap,
+      items: [...snap.items].reverse().map((i) => ({ ...i, requires: [...i.requires].reverse() })),
+    };
+    expect(renderTrajectoryHtml(reversedSnap)).toBe(renderTrajectoryHtml(snap));
+
+    // Render with tampered titleWithheld epic + foreign index must canonicalize title BEFORE bet derivation (R3-04 / R3-24).
+    const tamperedEpic = makeFixture();
+    const tAreas = assignAreas(tamperedEpic.items, tamperedEpic.details);
+    tamperedEpic.areas = tAreas.areas;
+    tamperedEpic.areaSource = tAreas.areaSource;
+    tamperedEpic.items.find((i) => i.id === 'app-e1')!.titleWithheld = true;
+    tamperedEpic.items.find((i) => i.id === 'app-e1')!.name = 'TAMPERED_EPIC_SECRET_MUST_NOT_APPEAR';
+    const safeHtml = renderTrajectoryHtml(tamperedEpic, {
+      index: foreignIndex,
+      overlay: { capability: { pattern: 'cap-[0-9]+', names: { 'cap-1': 'Core' } } },
+    });
+    expect(safeHtml).not.toContain('TAMPERED_EPIC_SECRET_MUST_NOT_APPEAR');
+
+    // Multi-capability match and lowercase capability key normalization (R5-15 / Claude #3).
+    const capSnap = makeFixture();
+    const capAreas = assignAreas(capSnap.items, capSnap.details);
+    capSnap.areas = capAreas.areas;
+    capSnap.areaSource = capAreas.areaSource;
+    capSnap.items[0]!.name = 'CAP-1 and CAP-2 shared foundation';
+    capSnap.items[1]!.name = 'cap-1 auth decision';
+    const capHtml = renderTrajectoryHtml(capSnap, {
+      overlay: { capability: { pattern: 'cap-[0-9]+', names: { 'cap-1': 'Core' } } },
+    });
+    expect(capHtml).toContain(`"${capSnap.items[0]!.id}":"__MULTI__"`);
+    expect(capHtml).toContain(`"${capSnap.items[1]!.id}":"CAP-1"`);
+    expect(capHtml).toContain('"CAP-1":"Core"');
+
+    // git-only offline HTML renders recent commits and Unknown work item total cleanly.
+    const gitOnly: TrajectorySnapshot = {
+      ...snap,
+      project: { ...snap.project, tracker: 'git-only' },
+      items: [],
+      details: {},
+      gitrefs: {},
+      recentCommits: [{ sha: 'c'.repeat(40), time: '2026-12-09T12:00:00.000Z', subject: 'chore: bootstrap repo' }],
+      coverage: {
+        ...snap.coverage,
+        trackerStatus: 'absent',
+        trackerReason: 'No Beads database (.beads) or GitHub remote detected in this repository.',
+        populationComplete: false,
+        dependenciesCollected: false,
+        totalItems: 0,
+        commitsMatchingItems: 0,
+        itemsWithCommits: 0,
+      },
+    };
     const goHtml = renderTrajectoryHtml(gitOnly, { enableFeedback: false });
     expect(goHtml).toContain('chore: bootstrap repo');
     expect(goHtml).toContain('<noscript>');
     expect(goHtml).toContain('Work item total is Unknown');
+    expect(goHtml).toContain('"depCoverage":"unavailable"');
 
     // Unsafe repoUrl scheme must not emit an anchor href; raw overlay.projectName must never override screened snapshot.project.name.
     snap.details['app-t2']!.labels = [null];
@@ -786,6 +927,10 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(html).not.toContain('javascript:alert(1)"');
     expect(html).toContain('esc(v.id)');
     expect(html).toContain('"queueIds"');
+    expect(html).toContain('"createdAndClosedIds"');
+    expect(html).not.toContain('"createdAndClosedCount"');
+    expect(html).not.toContain('"priorHead"');
+    expect(html).toContain('.night button:focus-visible,.night a:focus-visible{outline-color:var(--night-act)}');
 
     // Compact mode strips old closed prose while preserving open prose and withheld markers (including comments/events).
     const oldItem = snap.items.find((i) => i.id === 'app-old-closed')!;

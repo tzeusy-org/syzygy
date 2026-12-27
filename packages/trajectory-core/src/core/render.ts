@@ -3,7 +3,7 @@ import { TRAJECTORY_CLIENT_JS } from './client-source.js';
 import { computeWindowSummary, defaultEffortHoursFor, deriveDayAxis } from './delta.js';
 import { buildDependencyIndex, type DependencyIndex } from './graph.js';
 import { resolveBets } from './overlay.js';
-import { isTrackerUnavailable, type EditorialOverlay, type TrajectorySnapshot } from './types.js';
+import { compareText, dependencyCoverageState, isTrackerUnavailable, type EditorialOverlay, type TrajectorySnapshot } from './types.js';
 
 export interface RenderOptions {
   overlay?: EditorialOverlay;
@@ -51,50 +51,51 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const maxDays = options?.maxDays ?? 16;
   const compactClosedDays = options?.compactClosedDays ?? (snapshot.items.length > 1000 ? 30 : 0);
 
-  // Canonicalize withheld titles BEFORE deriving bets or rendering (R3-14).
-  const safeItems = snapshot.items.map((item) => (item.titleWithheld ? { ...item, name: 'Title withheld' } : item));
+  // Canonicalize item order and withheld titles BEFORE deriving bets or rendering (VIS-7, R3-14, R1-05).
+  const safeItems = [...snapshot.items]
+    .sort((a, b) => compareText(a.id, b.id))
+    .map((item) => (item.titleWithheld ? { ...item, name: 'Title withheld' } : item));
   const index = options?.index && options.index.itemsRef === snapshot.items
     ? options.index
     : buildDependencyIndex(safeItems);
+  const depCoverage = dependencyCoverageState(snapshot.project.tracker, snapshot.coverage);
   const bets = resolveBets(safeItems, index, overlay, {
+    depCoverage,
     dependenciesCollected: snapshot.coverage.dependenciesCollected,
     tracker: snapshot.project.tracker,
   });
   const days = deriveDayAxis(safeItems, snapshot.at, maxDays);
 
-  let renderedDetails = snapshot.details;
+  const sortedDetails: Record<string, typeof snapshot.details[string] & { compacted?: boolean }> = {};
   let compactedClosedCount = 0;
-  if (compactClosedDays > 0) {
-    const cutoffMs = Date.parse(snapshot.at) - compactClosedDays * 86_400_000;
-    const nextDetails: Record<string, typeof snapshot.details[string] & { compacted?: boolean }> = {};
-    for (const item of snapshot.items) {
-      const det = snapshot.details[item.id];
-      if (!det) continue;
-      const closedMs = item.closed ? Date.parse(item.closed) : NaN;
-      if (item.closed && Number.isFinite(closedMs) && closedMs < cutoffMs) {
-        compactedClosedCount++;
-        const withheldComments = det.comments.filter((c) => c.actor === null || c.text === null);
-        const withheldEvents = det.events.filter((e) => e.actor === null || e.from === null || e.to === null || e.type === 'withheld');
-        nextDetails[item.id] = {
-          description: det.description === null ? null : undefined,
-          acceptance_criteria: det.acceptance_criteria === null ? null : undefined,
-          design: det.design === null ? null : undefined,
-          notes: det.notes === null ? null : undefined,
-          close_reason: det.close_reason === null ? null : undefined,
-          assignee: det.assignee,
-          created_by: det.created_by,
-          started: det.started,
-          labels: det.labels,
-          comments: withheldComments,
-          events: withheldEvents,
-          compacted: true,
-        };
-      } else {
-        nextDetails[item.id] = det;
-      }
+  const cutoffMs = compactClosedDays > 0 ? Date.parse(snapshot.at) - compactClosedDays * 86_400_000 : Number.NaN;
+  for (const item of safeItems) {
+    const det = snapshot.details[item.id];
+    if (!det) continue;
+    const closedMs = compactClosedDays > 0 && item.closed ? Date.parse(item.closed) : NaN;
+    if (compactClosedDays > 0 && item.closed && Number.isFinite(closedMs) && closedMs < cutoffMs) {
+      compactedClosedCount++;
+      const withheldComments = det.comments.filter((c) => c.actor === null || c.text === null);
+      const withheldEvents = det.events.filter((e) => e.actor === null || e.from === null || e.to === null || e.type === 'withheld');
+      sortedDetails[item.id] = {
+        description: det.description === null ? null : undefined,
+        acceptance_criteria: det.acceptance_criteria === null ? null : undefined,
+        design: det.design === null ? null : undefined,
+        notes: det.notes === null ? null : undefined,
+        close_reason: det.close_reason === null ? null : undefined,
+        assignee: det.assignee,
+        created_by: det.created_by,
+        started: det.started,
+        labels: det.labels,
+        comments: withheldComments,
+        events: withheldEvents,
+        compacted: true,
+      };
+    } else {
+      sortedDetails[item.id] = det;
     }
-    renderedDetails = nextDetails;
   }
+  const renderedDetails = sortedDetails;
 
   const defaultHours = defaultEffortHoursFor(snapshot.items);
   // Always use already-screened snapshot.project.name (never re-read raw overlay.projectName; SEC-5).
@@ -127,21 +128,26 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     }
   }
 
+  const sortedGitrefs = Object.fromEntries(
+    Object.keys(snapshot.gitrefs)
+      .sort(compareText)
+      .map((sha) => [sha, snapshot.gitrefs[sha]!]),
+  );
+
   const payload = {
     project: { ...snapshot.project, name: projectName, ...(safeRepoUrl ? { repoUrl: safeRepoUrl } : { repoUrl: undefined }) },
     sha: snapshot.sha,
     at: snapshot.at,
     previous: snapshot.previous ?? null,
-    priorHead: snapshot.priorHead ?? null,
-    priorUnfinishedCount: snapshot.priorUnfinishedCount ?? null,
     digest: snapshot.digest ?? null,
     areas: snapshot.areas,
     areaSource: snapshot.areaSource,
     items: safeItems,
     details: renderedDetails,
-    gitrefs: snapshot.gitrefs,
+    gitrefs: sortedGitrefs,
     recentCommits: snapshot.recentCommits ?? [],
     coverage: snapshot.coverage,
+    depCoverage,
     trackerUnavailable,
     bets,
     guidance: overlay?.guidance ?? {},
@@ -159,7 +165,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
       createdIds: windowSummary.created.map((t) => t.id),
       closedIds: windowSummary.closed.map((t) => t.id),
       closedUndatedIds: windowSummary.closedUndated.map((t) => t.id),
-      createdAndClosedCount: windowSummary.createdAndClosed.length,
+      createdAndClosedIds: windowSummary.createdAndClosed.map((t) => t.id),
       otherDelta: windowSummary.otherDelta,
       netDelta: windowSummary.netDelta,
     },
@@ -247,7 +253,6 @@ kbd{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;borde
 .tabs a.active{background:var(--tab-on);color:var(--tab-on-ink)}
 .tabs a.active:hover{background:var(--tab-on-hover);color:var(--tab-on-ink);text-decoration:none}
 .tabs a:not(.active):hover{background:var(--pale);color:var(--teal);text-decoration:none}
-.tabs .right{margin-left:auto}
 .hero{margin:30px 0 22px;display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap}
 .hero>div:first-child{max-width:1100px}
 .hero p{margin-top:9px;font-size:16px;max-width:86ch}
@@ -261,6 +266,7 @@ kbd{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;borde
 .night p,.night small{color:var(--night-sub)}
 .night .over,.night .action{color:var(--night-act)}
 .night button:hover{color:#fff}
+.night button:focus-visible,.night a:focus-visible{outline-color:var(--night-act)}
 .measure{font-size:clamp(34px,3.4vw,54px);line-height:1;letter-spacing:-.05em;font-weight:500}
 .divider{border-top:1px solid var(--hair);margin:18px 0}
 .stack{display:grid;gap:14px}
@@ -464,7 +470,7 @@ dialog .close{font-size:22px;border-radius:50%;background:var(--soft);width:34px
 .withheld{display:inline-block;padding:2px 8px;border-radius:6px;background:var(--amber);color:var(--warn-ink);border:1px solid var(--warn-border);font-size:12px;font-weight:600}
 .detailActions{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:4px}
 .proposal h3{margin-top:20px}
-@media(max-width:1160px){.split{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}.tabs .right{margin-left:0}}
+@media(max-width:1160px){.split{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}}
 @media(max-width:1000px){.queue,.review{grid-template-columns:minmax(0,1fr)}.qscroll{max-height:300px}.posture,.epicGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.options,.bet{grid-template-columns:1fr;gap:12px}.bfilters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.top .wrap{padding:12px 0;gap:8px}.brand{font-size:17px}.project{font-size:14px;padding-left:10px}.hide{display:none}.tabs{display:grid;grid-template-columns:1fr 1fr;padding:10px 0;gap:4px}.tabs a{font-size:14px;padding:8px}.delta,.side,.reportGrid{grid-template-columns:1fr}.pad{padding:18px}.posture{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.posture button{padding:11px 12px}.posture b{font-size:20px}.epicGrid{grid-template-columns:1fr}.filterbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.filterbar select{max-width:none;width:100%}.filterbar input,.filterbar .fsum{grid-column:1/-1;width:100%}.bfilters{grid-template-columns:1fr}kbd{display:none}.directLink{display:none}.directLink+.close{margin-left:auto}.usage{grid-template-columns:repeat(2,1fr)}.metricbar{display:grid;grid-template-columns:1fr 1fr}.metricbar button{border:0}.qr{grid-template-columns:34px minmax(0,1fr) 40px 40px;font-size:13px;padding:9px}.heat button:first-child,.heat>small:first-child,.bargrid>div{position:sticky;left:0;z-index:1;background:var(--surface);padding-left:6px}.graph{width:740px}.scrolldesc{padding:12px 12px 0}}
 @media(min-width:761px){.scrolldesc{display:none}}

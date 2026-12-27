@@ -12,6 +12,13 @@ export type EpistemicLabel = 'observed' | 'inferred' | 'unknown';
 export type SourceStatus = 'read' | 'partial' | 'absent' | 'unreadable' | 'withheld' | 'not-attempted';
 export type HistorySkippedReason = 'flag' | 'item-limit' | 'tracker-unsupported' | 'partial-error';
 
+export const HISTORY_SKIPPED_REASONS: ReadonlySet<HistorySkippedReason> = new Set<HistorySkippedReason>([
+  'flag',
+  'item-limit',
+  'tracker-unsupported',
+  'partial-error',
+]);
+
 /** Deterministic, locale-independent UTF-16 code-unit comparator (VIS-7). */
 export function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -27,6 +34,18 @@ export function isTrackerUnavailable(status: SourceStatus): boolean {
   return status === 'absent' || status === 'unreadable' || status === 'not-attempted' || status === 'withheld';
 }
 
+export type DependencyCoverageState = 'complete' | 'partial' | 'unsupported' | 'unavailable';
+
+/** Explicit presentation state for blocking dependency coverage across core, exporters, and browser UI. */
+export function dependencyCoverageState(
+  tracker: string,
+  coverage: Pick<CoverageSummary, 'trackerStatus' | 'dependenciesCollected'>,
+): DependencyCoverageState {
+  if (isTrackerUnavailable(coverage.trackerStatus)) return 'unavailable';
+  if (coverage.dependenciesCollected) return 'complete';
+  return tracker === 'beads' ? 'partial' : 'unsupported';
+}
+
 /** Per site-contract.md §Gaps: Open work excludes closed and deferred items. */
 export function isOpenWork(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
   return !item.closed && item.status !== 'closed' && item.status !== 'deferred';
@@ -35,11 +54,13 @@ export function isOpenWork(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
 const STRICT_ISO_TS_RE =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):(\d{2}))$/;
 
-/**
- * Parse an explicit ISO-8601 timestamp with required timezone (`Z` or `±HH:MM`) and
- * reject calendar rollovers (e.g. `2026-02-30T00:00:00Z`), returning canonical UTC ISO-8601.
- */
-export function parseStrictIsoTimestamp(raw: unknown): string | undefined {
+interface ParsedStrictIso {
+  iso: string;
+  utcMs: number;
+  subMsNanos: number;
+}
+
+function parseStrictIsoInternal(raw: unknown): ParsedStrictIso | undefined {
   if (typeof raw !== 'string' || raw.length < 20 || raw.length > 40) return undefined;
   const m = STRICT_ISO_TS_RE.exec(raw);
   if (!m) return undefined;
@@ -49,13 +70,15 @@ export function parseStrictIsoTimestamp(raw: unknown): string | undefined {
   const hour = Number(m[4]);
   const minute = Number(m[5]);
   const second = Number(m[6]);
-  const frac = m[7] ? Number(m[7].slice(0, 3).padEnd(3, '0')) : 0;
+  const fracRaw = m[7] ?? '';
+  const fracMs = fracRaw ? Number(fracRaw.slice(0, 3).padEnd(3, '0')) : 0;
+  const subMsNanos = fracRaw.length > 3 ? Number(fracRaw.slice(3, 9).padEnd(6, '0')) : 0;
   if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
     return undefined;
   }
   const wall = new Date(0);
   wall.setUTCFullYear(year, month - 1, day);
-  wall.setUTCHours(hour, minute, second, frac);
+  wall.setUTCHours(hour, minute, second, fracMs);
   if (
     !Number.isFinite(wall.getTime()) ||
     wall.getUTCFullYear() !== year ||
@@ -64,7 +87,7 @@ export function parseStrictIsoTimestamp(raw: unknown): string | undefined {
     wall.getUTCHours() !== hour ||
     wall.getUTCMinutes() !== minute ||
     wall.getUTCSeconds() !== second ||
-    wall.getUTCMilliseconds() !== frac
+    wall.getUTCMilliseconds() !== fracMs
   ) {
     return undefined;
   }
@@ -76,14 +99,35 @@ export function parseStrictIsoTimestamp(raw: unknown): string | undefined {
     const sign = m[9] === '+' ? 1 : -1;
     offsetMs = sign * (tzH * 60 + tzM) * 60_000;
   }
-  const utc = new Date(wall.getTime() - offsetMs);
+  const utcMs = wall.getTime() - offsetMs;
+  const utc = new Date(utcMs);
   if (!Number.isFinite(utc.getTime())) return undefined;
   const iso = utc.toISOString();
-  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso) ? iso : undefined;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso)) return undefined;
+  return { iso, utcMs, subMsNanos };
+}
+
+/**
+ * Parse an explicit ISO-8601 timestamp with required timezone (`Z` or `±HH:MM`),
+ * reject calendar rollovers (e.g. `2026-02-30T00:00:00Z`), and normalize to
+ * canonical UTC millisecond precision (`YYYY-MM-DDTHH:MM:SS.sssZ`, truncating sub-ms digits).
+ */
+export function parseStrictIsoTimestamp(raw: unknown): string | undefined {
+  return parseStrictIsoInternal(raw)?.iso;
 }
 
 export function isStrictIsoTimestamp(raw: unknown): raw is string {
-  return parseStrictIsoTimestamp(raw) !== undefined;
+  return parseStrictIsoInternal(raw) !== undefined;
+}
+
+/** Compare two strict ISO-8601 timestamps preserving full nanosecond precision before millisecond canonicalization (R1-12). */
+export function compareStrictIsoTimestamps(a: string, b: string): number {
+  const pa = parseStrictIsoInternal(a);
+  const pb = parseStrictIsoInternal(b);
+  if (!pa || !pb) return compareText(a, b);
+  if (pa.utcMs !== pb.utcMs) return pa.utcMs < pb.utcMs ? -1 : 1;
+  if (pa.subMsNanos !== pb.subMsNanos) return pa.subMsNanos < pb.subMsNanos ? -1 : 1;
+  return 0;
 }
 
 /**
@@ -277,8 +321,16 @@ export interface BetProposal {
   next: string[];
   /** Related decisions/blockers to watch (sample up to 3 for auto bets). */
   risk: string[];
-  /** Optional full epic counts so auto-derived sample lists never understate total counts. */
-  counts?: { closed: number; open: number; active: number; blocked: number };
+  /** Core-computed candidate counts (and optional truncation totals for auto-derived sample columns). */
+  counts?: {
+    closed: number;
+    open: number;
+    active: number;
+    blocked: number;
+    deferred?: number;
+    nonClosedWas?: number;
+    colTotals?: { was?: number; next?: number; risk?: number };
+  };
   /** Primary gate/constraint ID to jump to in Dependency lab (or inspect in modal). */
   focus: string;
   test: string;

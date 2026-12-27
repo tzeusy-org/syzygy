@@ -2,7 +2,6 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   closeSync,
   constants,
-  copyFileSync,
   fstatSync,
   linkSync,
   lstatSync,
@@ -15,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { isStrictIsoTimestamp, type FeedbackNote } from '../core/types.js';
 import { assertOutsideAnyGitRepo } from './paths.js';
 import { createScreener, type Screener } from './screen.js';
@@ -145,28 +144,43 @@ export function assertDirIdentity(dirPath: string, expected: DirIdentity): void 
 }
 
 /**
- * Exclusive atomic file replacement: opens temp file exclusively (`wx`), records ownership immediately
- * on `openSync` (so even mid-write errors clean up the partial file), closes FD in `finally`, then renames (R3-16).
+ * Create a new file exclusively (`wx`), write UTF-8 contents, and close the FD cleanly;
+ * removes the partial file if writing fails (shared across writeFileAtomic, acquireDirLock, and publishFilesAtomically).
+ */
+function writeExclusiveFile(filePath: string, contents: string, mode = 0o600): void {
+  let fd: number | undefined;
+  let created = false;
+  try {
+    fd = openSync(filePath, 'wx', mode);
+    created = true;
+    writeFileSync(fd, contents, 'utf8');
+  } catch (err) {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch { /* ignore */ }
+      fd = undefined;
+    }
+    if (created) {
+      try { unlinkSync(filePath); } catch { /* ignore */ }
+    }
+    throw err;
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch { /* ignore */ }
+    }
+  }
+}
+
+/**
+ * Exclusive atomic file replacement: stages exclusively via `writeExclusiveFile`, then renames atomically (R3-16).
  */
 export function writeFileAtomic(filePath: string, contents: string, mode = 0o600): void {
   const suffix = randomBytes(8).toString('hex');
   const tmp = `${filePath}.tmp.${process.pid}.${suffix}`;
-  let fd: number | undefined;
-  let created = false;
+  writeExclusiveFile(tmp, contents, mode);
   try {
-    fd = openSync(tmp, 'wx', mode);
-    created = true;
-    writeFileSync(fd, contents, 'utf8');
-    closeSync(fd);
-    fd = undefined;
     renameSync(tmp, filePath);
   } catch (err) {
-    if (fd !== undefined) {
-      try { closeSync(fd); } catch { /* ignore */ }
-    }
-    if (created) {
-      try { unlinkSync(tmp); } catch { /* ignore */ }
-    }
+    try { unlinkSync(tmp); } catch { /* ignore */ }
     throw err;
   }
 }
@@ -181,41 +195,18 @@ function isProcessAlive(pid: number): boolean {
   }
 }
 
-function writeClaimFile(claimPath: string, content: string): void {
-  let fd: number | undefined;
-  let created = false;
-  try {
-    fd = openSync(claimPath, 'wx', 0o600);
-    created = true;
-    writeFileSync(fd, content, 'utf8');
-  } catch (err) {
-    if (fd !== undefined) {
-      try { closeSync(fd); } catch { /* ignore */ }
-      fd = undefined;
-    }
-    if (created) {
-      try { unlinkSync(claimPath); } catch { /* ignore */ }
-    }
-    throw err;
-  } finally {
-    if (fd !== undefined) {
-      try { closeSync(fd); } catch { /* ignore */ }
-    }
-  }
-}
-
 /**
  * Stage multiple files to exclusive temporary siblings inside `dirPath`, preflight every destination
  * (refusing non-regular files such as directories, symlinks, or FIFOs), snapshot existing targets via
  * same-directory hardlinks, verify `dirPath` inode identity and SEC-4 containment immediately before
  * publication, rename each staged file atomically, and roll back already-replaced targets if any
- * rename fails (R4-05 / R5-02).
+ * rename fails — preserving any backup whose rollback fails and surfacing recovery paths explicitly (R4-05 / R5-02 / R1-02).
  */
 export function publishFilesAtomically(
   dirPath: string,
   expectedIdentity: DirIdentity,
   files: ReadonlyArray<{ name: string; content: string; mode?: number }>,
-  options?: { onBeforeRename?: (name: string) => void },
+  options?: { onBeforeRename?: (name: string) => void; onBeforeRollback?: (name: string) => void },
 ): void {
   const seenNames = new Set<string>();
   for (const f of files) {
@@ -244,24 +235,21 @@ export function publishFilesAtomically(
     }
   }
 
-  const staged: Array<{ name: string; tmp: string; dest: string; bak: string; existed: boolean; committed: boolean }> = [];
+  const staged: Array<{
+    name: string;
+    tmp: string;
+    dest: string;
+    bak: string;
+    existed: boolean;
+    committed: boolean;
+    preserveBak: boolean;
+  }> = [];
   try {
     for (const f of files) {
       const dest = join(dirPath, f.name);
       const tmp = `${dest}.tmp.${process.pid}.${randomBytes(8).toString('hex')}`;
-      let fd: number | undefined;
-      try {
-        fd = openSync(tmp, 'wx', f.mode ?? 0o600);
-        staged.push({ name: f.name, tmp, dest, bak: '', existed: false, committed: false });
-        writeFileSync(fd, f.content, 'utf8');
-        closeSync(fd);
-        fd = undefined;
-      } catch (err) {
-        if (fd !== undefined) {
-          try { closeSync(fd); } catch { /* ignore */ }
-        }
-        throw err;
-      }
+      writeExclusiveFile(tmp, f.content, f.mode ?? 0o600);
+      staged.push({ name: f.name, tmp, dest, bak: '', existed: false, committed: false, preserveBak: false });
     }
 
     // Snapshot existing regular destination targets before any rename begins.
@@ -272,16 +260,7 @@ export function publishFilesAtomically(
           throw new Error(`Refusing to overwrite non-regular file at ${entry.dest}`);
         }
         const bak = `${entry.dest}.bak.${process.pid}.${randomBytes(8).toString('hex')}`;
-        try {
-          linkSync(entry.dest, bak);
-        } catch (linkErr) {
-          const code = (linkErr as NodeJS.ErrnoException).code;
-          if (code === 'EOPNOTSUPP' || code === 'ENOSYS' || code === 'EXDEV') {
-            copyFileSync(entry.dest, bak, constants.COPYFILE_EXCL);
-          } else {
-            throw linkErr;
-          }
-        }
+        linkSync(entry.dest, bak);
         entry.bak = bak;
         entry.existed = true;
       } catch (err) {
@@ -303,11 +282,13 @@ export function publishFilesAtomically(
       entry.committed = true;
     }
   } catch (err) {
-    // Roll back any destinations already replaced in this batch before cleaning up temps/backups.
+    // Roll back any destinations already replaced in this batch; preserve backups if restoration itself fails (R1-02).
+    const failedBackups: string[] = [];
     for (let i = staged.length - 1; i >= 0; i--) {
       const entry = staged[i]!;
       if (!entry.committed) continue;
       try {
+        options?.onBeforeRollback?.(entry.name);
         if (entry.bak) {
           renameSync(entry.bak, entry.dest);
           entry.bak = '';
@@ -315,8 +296,17 @@ export function publishFilesAtomically(
           unlinkSync(entry.dest);
         }
       } catch {
-        // Best-effort rollback; preserve original publication error.
+        if (entry.bak) {
+          entry.preserveBak = true;
+          failedBackups.push(entry.bak);
+        }
       }
+    }
+    if (failedBackups.length > 0) {
+      const baseMsg = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `Publication failed (${baseMsg}) and rollback failed; preserved recovery backup(s): ${failedBackups.join(', ')}`,
+      );
     }
     throw err;
   } finally {
@@ -324,7 +314,7 @@ export function publishFilesAtomically(
       if (entry.tmp) {
         try { unlinkSync(entry.tmp); } catch { /* ignore */ }
       }
-      if (entry.bak) {
+      if (entry.bak && !entry.preserveBak) {
         try { unlinkSync(entry.bak); } catch { /* ignore */ }
       }
     }
@@ -358,7 +348,7 @@ export function acquireDirLock(lockPath: string): () => void {
   const expectedContent = `${process.pid}:${token}\n`;
   const claimPath = `${lockPath}.claim.${process.pid}.${token}`;
 
-  writeClaimFile(claimPath, expectedContent);
+  writeExclusiveFile(claimPath, expectedContent, 0o600);
   try {
     let acquired = false;
     try {
@@ -373,18 +363,20 @@ export function acquireDirLock(lockPath: string): () => void {
       try {
         existingRaw = readRegularFileBounded(lockPath, MAX_LOCK_BYTES);
       } catch {
-        throw new Error(`Unable to inspect existing preview lock at ${lockPath}; refusing to overwrite.`);
+        throw new Error(`Unable to inspect existing output lock at ${lockPath}; refusing to overwrite.`);
       }
       if (existingRaw === null) {
-        throw new Error(`Unable to inspect existing preview lock at ${lockPath}; refusing to overwrite.`);
+        throw new Error(`Unable to inspect existing output lock at ${lockPath}; refusing to overwrite.`);
       }
       const m = LOCK_CONTENT_RE.exec(existingRaw);
       if (!m) {
-        throw new Error(`Unrecognized preview lock format at ${lockPath}; refusing to overwrite.`);
+        throw new Error(`Unrecognized output lock format at ${lockPath}; refusing to overwrite.`);
       }
       const ownerPid = Number(m[1]);
       if (ownerPid === process.pid || isProcessAlive(ownerPid)) {
-        throw new Error(`Another Trajectory server (PID ${ownerPid}) already owns ${lockPath}. Stop it or use a separate --out directory.`);
+        throw new Error(
+          `Another Trajectory process (PID ${ownerPid}) holds ${lockPath}. Stop it, use another output path, or remove ${lockPath} if that PID is unrelated.`,
+        );
       }
 
       // Confirmed dead owner: serialize recovery exclusively via linkSync onto `.evict` (never unlinked by another recoverer).
@@ -408,7 +400,7 @@ export function acquireDirLock(lockPath: string): () => void {
           const em = LOCK_CONTENT_RE.exec(evictRaw);
           if (!em) {
             throw new Error(
-              `Unrecognized lock recovery guard at ${evictPath}; verify no trajectory process is active on ${dirname(lockPath)} and remove ${evictPath} manually.`,
+              `Unrecognized lock recovery guard: remove ${evictPath} after confirming no trajectory process is active.`,
             );
           }
           const evictPid = Number(em[1]);
@@ -422,7 +414,7 @@ export function acquireDirLock(lockPath: string): () => void {
 
         const recheck = readRegularFileBounded(lockPath, MAX_LOCK_BYTES);
         if (recheck !== existingRaw) {
-          throw new Error(`Preview lock ${lockPath} changed hands during recovery.`);
+          throw new Error(`Output lock ${lockPath} changed hands during recovery.`);
         }
         unlinkSync(lockPath);
         linkSync(claimPath, lockPath);
@@ -523,11 +515,11 @@ export interface ServeOptions {
 }
 
 /**
- * Static zero-data, zero-cookie origin-scoped bootstrap shell (SEC-1, R4-01):
+ * Static zero-data, zero-cookie origin-scoped bootstrap shell (SEC-1, R4-01, S-1):
  * - Contains ZERO project names, items, tokens, or snapshot data.
  * - Stores the terminal-printed page token ONLY in origin-scoped `sessionStorage` (isolated strictly by scheme+host+port;
  *   never uses host-wide cookies so multiple loopback previews and unrelated localhost services never share credentials).
- * - Immediately strips `#auth=` / `?token=` from the address bar via `history.replaceState` before fetching `/app`.
+ * - Immediately strips `#auth=` from the address bar via `history.replaceState` before fetching `/app`.
  */
 const BOOTSTRAP_SHELL_HTML = `<!doctype html>
 <html lang="en">
@@ -550,18 +542,11 @@ var hm=/^#auth=([0-9a-f]{48})(?:[&#](.*))?$/i.exec(rawHash);
 if(hm){
   tok=hm[1].toLowerCase();
   cleanHash=hm[2]?(hm[2].startsWith('#')?hm[2]:'#'+hm[2]):'';
+  try{history.replaceState(null,'',location.pathname+(location.search||'')+cleanHash);}catch(e){}
 }
 window.addEventListener('hashchange',function(){
   if(/^#auth=[0-9a-f]{48}/i.test(location.hash||''))location.reload();
 });
-var sp=new URLSearchParams(location.search);
-var qt=sp.get('token');
-if(!tok&&qt&&HEX.test(qt)){tok=qt;}
-if(hm||sp.has('token')){
-  sp.delete('token');
-  var qs=sp.toString();
-  try{history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+cleanHash);}catch(e){}
-}
 if(tok&&HEX.test(tok)){try{sessionStorage.setItem(KEY,tok);}catch(e){}}
 else{try{tok=sessionStorage.getItem(KEY);}catch(e){tok=null;}}
 function deny(msg){
@@ -919,11 +904,15 @@ export async function startLocalServer(
     server.once('close', finalRelease);
 
     return await new Promise((resolve, reject) => {
-      server.once('error', (err) => {
+      const onListenError = (err: Error) => {
         finalRelease();
         reject(err);
-      });
+      };
+      server.once('error', onListenError);
       server.listen(port, host, () => {
+        // Detach startup lock-releasing error listener once listening so transient post-listen errors keep lock until close (Neon F-07).
+        server.off('error', onListenError);
+        server.on('error', () => { /* keep directory lock held until server closes */ });
         const addr = server.address();
         if (!addr || typeof addr !== 'object' || !isLoopbackAddress(addr.address)) {
           server.close(() => {

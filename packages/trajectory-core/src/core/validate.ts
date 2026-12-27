@@ -1,8 +1,9 @@
 import {
+  compareStrictIsoTimestamps,
+  HISTORY_SKIPPED_REASONS,
   isStrictIsoTimestamp,
   isTrackerUnavailable,
   TRAJECTORY_SCHEMA,
-  type HistorySkippedReason,
   type SourceStatus,
   type TrajectorySnapshot,
 } from './types.js';
@@ -15,11 +16,8 @@ export interface ValidationIssue {
 
 const SOURCE_STATUSES = new Set<SourceStatus>(['read', 'partial', 'absent', 'unreadable', 'withheld', 'not-attempted']);
 const GIT_STATUSES = new Set(['read', 'partial', 'absent', 'unreadable']);
-const HISTORY_SKIPPED_REASONS = new Set<HistorySkippedReason>(['flag', 'item-limit', 'tracker-unsupported', 'partial-error']);
 const GIT_SHA_RE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
 const HEX_64_RE = /^[0-9a-f]{64}$/u;
-
-const isValidIso = isStrictIsoTimestamp;
 
 export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
@@ -51,13 +49,13 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
   if (snapshot.priorHead !== undefined && (typeof snapshot.priorHead !== 'string' || !GIT_SHA_RE.test(snapshot.priorHead))) {
     issues.push({ code: 'PRIOR_HEAD', message: 'snapshot.priorHead must be a valid 40/64-char hex Git SHA when present' });
   }
-  if (!isValidIso(snapshot.at)) {
+  if (!isStrictIsoTimestamp(snapshot.at)) {
     issues.push({ code: 'CAPTURE_TIME', message: 'Invalid snapshot.at timestamp' });
   }
   if (snapshot.previous !== undefined) {
-    if (!isValidIso(snapshot.previous)) {
+    if (!isStrictIsoTimestamp(snapshot.previous)) {
       issues.push({ code: 'PREVIOUS_TIME', message: 'Invalid snapshot.previous timestamp' });
-    } else if (isValidIso(snapshot.at) && Date.parse(snapshot.previous) > Date.parse(snapshot.at)) {
+    } else if (isStrictIsoTimestamp(snapshot.at) && compareStrictIsoTimestamps(snapshot.previous, snapshot.at) > 0) {
       issues.push({ code: 'PREVIOUS_AFTER_CAPTURE', message: 'snapshot.previous cannot be later than snapshot.at' });
     }
   }
@@ -81,7 +79,7 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
         issues.push({ code: 'GITREF_SHA', message: 'snapshot.gitrefs contains an invalid commit SHA key' });
         break;
       }
-      if (!ref || typeof ref !== 'object' || Array.isArray(ref) || !isValidIso(ref.time)) {
+      if (!ref || typeof ref !== 'object' || Array.isArray(ref) || !isStrictIsoTimestamp(ref.time)) {
         issues.push({ code: 'GITREF_SHAPE', message: `Invalid gitref entry for ${sha}` });
         break;
       }
@@ -92,7 +90,7 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
       issues.push({ code: 'RECENT_COMMITS', message: 'snapshot.recentCommits must be an array when present' });
     } else {
       for (const rc of snapshot.recentCommits) {
-        if (!rc || typeof rc !== 'object' || Array.isArray(rc) || typeof rc.sha !== 'string' || !GIT_SHA_RE.test(rc.sha) || !isValidIso(rc.time)) {
+        if (!rc || typeof rc !== 'object' || Array.isArray(rc) || typeof rc.sha !== 'string' || !GIT_SHA_RE.test(rc.sha) || !isStrictIsoTimestamp(rc.time)) {
           issues.push({ code: 'RECENT_COMMIT_SHAPE', message: 'snapshot.recentCommits entries must be objects with valid sha and time' });
           break;
         }
@@ -211,19 +209,19 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
         itemId: item.id,
       });
     }
-    if (item.created !== null && !isValidIso(item.created)) {
+    if (item.created !== null && !isStrictIsoTimestamp(item.created)) {
       issues.push({ code: 'ITEM_CREATED', message: `Item ${item.id} has invalid created date`, itemId: item.id });
     }
-    if (item.updated !== undefined && !isValidIso(item.updated)) {
+    if (item.updated !== undefined && !isStrictIsoTimestamp(item.updated)) {
       issues.push({ code: 'ITEM_UPDATED', message: `Item ${item.id} has invalid updated date`, itemId: item.id });
     }
-    if (item.closed !== undefined && !isValidIso(item.closed)) {
+    if (item.closed !== undefined && !isStrictIsoTimestamp(item.closed)) {
       issues.push({ code: 'ITEM_CLOSED', message: `Item ${item.id} has invalid closed date`, itemId: item.id });
     }
-    if (item.defer !== undefined && !isValidIso(item.defer)) {
+    if (item.defer !== undefined && !isStrictIsoTimestamp(item.defer)) {
       issues.push({ code: 'ITEM_DEFER', message: `Item ${item.id} has invalid defer date`, itemId: item.id });
     }
-    if (item.due !== undefined && !isValidIso(item.due)) {
+    if (item.due !== undefined && !isStrictIsoTimestamp(item.due)) {
       issues.push({ code: 'ITEM_DUE', message: `Item ${item.id} has invalid due date`, itemId: item.id });
     }
     if (!Array.isArray(item.requires) || !item.requires.every((r) => typeof r === 'string')) {
@@ -284,7 +282,7 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
       if (!det || typeof det !== 'object' || Array.isArray(det)) {
         issues.push({ code: 'DETAIL_SHAPE', message: `Detail for ${item.id} must be an object`, itemId: item.id });
       } else {
-        if (det.started !== undefined && !isValidIso(det.started)) {
+        if (det.started !== undefined && !isStrictIsoTimestamp(det.started)) {
           issues.push({ code: 'DETAIL_STARTED', message: `Detail started date for ${item.id} is invalid`, itemId: item.id });
         }
         if (!Array.isArray(det.labels) || !det.labels.every((l) => l === null || typeof l === 'string')) {
@@ -297,7 +295,7 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
               Boolean(c) &&
               typeof c === 'object' &&
               !Array.isArray(c) &&
-              (c.time === null || isValidIso(c.time)),
+              (c.time === null || isStrictIsoTimestamp(c.time)),
           )
         ) {
           issues.push({ code: 'DETAIL_COMMENTS', message: `Detail comments for ${item.id} must be an array of valid comment objects`, itemId: item.id });
@@ -309,7 +307,9 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
               Boolean(e) &&
               typeof e === 'object' &&
               !Array.isArray(e) &&
-              (e.time === null || isValidIso(e.time)),
+              typeof e.type === 'string' &&
+              e.type.trim().length > 0 &&
+              (e.time === null || isStrictIsoTimestamp(e.time)),
           )
         ) {
           issues.push({ code: 'DETAIL_EVENTS', message: `Detail events for ${item.id} must be an array of valid event objects`, itemId: item.id });
@@ -320,6 +320,12 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
 
   if (snapshot.coverage && typeof snapshot.coverage === 'object' && !Array.isArray(snapshot.coverage)) {
     const c = snapshot.coverage;
+    if (isTrackerUnavailable(c.trackerStatus) && snapshot.items.length > 0) {
+      issues.push({
+        code: 'COVERAGE_CONTRADICTION',
+        message: `Unavailable tracker (${c.trackerStatus}) cannot contain ${snapshot.items.length} work item(s)`,
+      });
+    }
     if (Number.isInteger(c.totalItems) && c.totalItems !== snapshot.items.length) {
       issues.push({ code: 'COVERAGE_TOTAL_MISMATCH', message: `coverage.totalItems (${c.totalItems}) does not match items.length (${snapshot.items.length})` });
     }

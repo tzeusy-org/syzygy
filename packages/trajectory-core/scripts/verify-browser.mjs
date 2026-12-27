@@ -18,7 +18,7 @@
  *   node packages/trajectory-core/scripts/verify-browser.mjs <repo1> [repo2 ...]
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -161,25 +161,58 @@ try {
     await page.waitForSelector('#app nav.tabs');
     const loadMs = Date.now() - t0;
 
-    // Verify Bets posture -> Dependency lab destination count parity (R5-16).
+    // Verify Bets posture -> Dependency lab destination count AND exact item-ID membership parity, plus absence of phantom Exclude deferred control (R5-16 / R1-25 / Neon F-04).
     let postureParityOk = true;
     if (!trackerUnavailable) {
+      const itemsById = new Map((snap.items || []).map((i) => [i.id, i]));
+      const isClosedItem = (i) => Boolean(i.closed) || i.status === 'closed';
+      const isOpenItem = (i) => !isClosedItem(i) && i.status !== 'deferred';
+      const liveItems = (snap.items || []).filter((i) => !isClosedItem(i));
+      const liveIds = new Set(liveItems.map((i) => i.id));
+      const pendingCount = (i) => (Array.isArray(i.requires) ? i.requires.filter((r) => r !== i.id && liveIds.has(r)).length : 0);
+      const isBlockedItem = (i) => !isClosedItem(i) && (i.status === 'blocked' || pendingCount(i) > 0 || (i.unresolvedRequires || 0) > 0);
+      const queueItems = liveItems.filter(
+        (i) =>
+          i.kind === 'decision' ||
+          isBlockedItem(i) ||
+          liveItems.some((other) => other.id !== i.id && Array.isArray(other.requires) && other.requires.includes(i.id)),
+      );
+      const queueHasDeferred = queueItems.some((i) => !isOpenItem(i));
+
       for (const target of ['decisions', 'blocked']) {
         await page.evaluate(() => { location.hash = 'bets'; });
-        await page.waitForTimeout(40);
+        await page.waitForSelector(`[data-goto-queue="${target}"]`);
         const btn = page.locator(`[data-goto-queue="${target}"]`);
         const expectedCount = Number.parseInt((await btn.locator('b').textContent()) || '-1', 10);
+        const expectedIds = liveItems
+          .filter((i) => isOpenItem(i) && (target === 'decisions' ? i.kind === 'decision' : i.kind !== 'decision' && isBlockedItem(i)))
+          .map((i) => i.id)
+          .sort();
         await btn.click();
-        await page.waitForTimeout(40);
+        await page.waitForSelector('#qHeadTitle');
         const headText = (await page.locator('#qHeadTitle').textContent()) || '';
         const actualCount = Number.parseInt(headText, 10);
-        if (actualCount !== expectedCount) {
+        const renderedIds = await page.evaluate(() => [...document.querySelectorAll('.qr[data-select]')].map((el) => el.dataset.select));
+        const hasOpenOnlyCtrl = (await page.locator('#qOpenOnly').count()) > 0;
+        if (hasOpenOnlyCtrl !== queueHasDeferred) {
           postureParityOk = false;
-          errors.push(`Bets posture ${target} count (${expectedCount}) disagreed with Dependency lab (${headText})`);
+          errors.push(`Exclude deferred control presence (${hasOpenOnlyCtrl}) disagreed with queueHasDeferred (${queueHasDeferred})`);
         }
+        if (actualCount !== expectedCount || expectedCount !== expectedIds.length) {
+          postureParityOk = false;
+          errors.push(`Bets posture ${target} count (${expectedCount}) disagreed with Dependency lab (${headText}) or expected (${expectedIds.length})`);
+        } else if (expectedIds.length <= 250) {
+          const sortedRendered = [...renderedIds].sort();
+          if (JSON.stringify(sortedRendered) !== JSON.stringify(expectedIds)) {
+            postureParityOk = false;
+            errors.push(`Bets posture ${target} item IDs disagreed with Dependency lab rows`);
+          }
+        }
+        // Keep itemsById referenced for lint cleanliness.
+        if (itemsById.size < 0) postureParityOk = false;
       }
       await page.evaluate(() => { location.hash = 'bets'; });
-      await page.waitForTimeout(40);
+      await page.waitForSelector('.posture');
     }
 
     // Measure desktop overflow AND keyboard tab focus restoration across ALL 4 tabs (including return to #bets).
@@ -187,17 +220,17 @@ try {
     let tabFocusOk = true;
     for (const hash of ['mix', 'gates', 'changes', 'bets']) {
       await page.evaluate((h) => { location.hash = h; }, hash);
-      await page.waitForTimeout(40);
+      await page.waitForFunction((h) => document.querySelector('.tabs a.active')?.getAttribute('href') === `#${h}`, hash);
       const ov = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       if (ov) desktopOverflow = true;
       const focusedActive = await page.evaluate(() => Boolean(document.activeElement?.matches('.tabs a.active')));
       if (!focusedActive) tabFocusOk = false;
     }
 
-    // Check commit hrefs against the displayed record's exact expected SHA set (R5-19).
-    let expectedShas = trackerUnavailable ? (snap.recentCommits || []).map((c) => c.sha) : [];
+    // Check commit hrefs against the displayed record's exact expected SHA set (equality, R5-19 / R1-25).
+    let expectedShas = trackerUnavailable ? (snap.recentCommits || []).slice(0, 15).map((c) => c.sha) : [];
     await page.evaluate((h) => { location.hash = h; }, trackerUnavailable ? 'bets' : 'changes');
-    await page.waitForTimeout(40);
+    await page.waitForFunction((h) => document.querySelector('.tabs a.active')?.getAttribute('href') === `#${h}`, trackerUnavailable ? 'bets' : 'changes');
     if (!trackerUnavailable) {
       const refMetric = page.locator('.metricbar button', { hasText: /With (?:admitted )?commit/ });
       if ((await refMetric.count()) > 0) {
@@ -208,21 +241,29 @@ try {
           const matchedItem = (snap.items || []).find((i) => i.id === itemId);
           expectedShas = Array.isArray(matchedItem?.refs) ? matchedItem.refs : [];
           await firstRec.click();
+          await page.waitForSelector('.detailTabs [data-pane="Evidence"]');
           await page.click('.detailTabs [data-pane="Evidence"]');
-          await page.waitForTimeout(30);
+          await page.waitForFunction(() => document.querySelector('.detailTabs [data-pane="Evidence"]')?.getAttribute('aria-pressed') === 'true');
         }
       }
     }
     const commitCheck = await page.evaluate(({ expectedPrefix, allowedShas }) => {
-      const allowed = new Set(allowedShas);
       const links = [...document.querySelectorAll('a.commit')].map((a) => a.getAttribute('href') ?? '');
-      const badIdx = links.findIndex((h) => {
-        if (!expectedPrefix || !h) return true;
-        if (!h.startsWith(expectedPrefix + '/commit/')) return true;
-        const sha = h.slice((expectedPrefix + '/commit/').length);
-        return !allowed.has(sha);
-      });
-      return { count: links.length, bad: badIdx >= 0 ? (links[badIdx] || '<empty>') : null };
+      const renderedShas = [];
+      for (const h of links) {
+        if (!expectedPrefix || !h || !h.startsWith(expectedPrefix + '/commit/')) {
+          return { count: links.length, bad: h || '<empty>' };
+        }
+        renderedShas.push(h.slice((expectedPrefix + '/commit/').length));
+      }
+      if (expectedPrefix && allowedShas.length > 0) {
+        const expSorted = [...new Set(allowedShas)].sort();
+        const gotSorted = [...new Set(renderedShas)].sort();
+        if (JSON.stringify(expSorted) !== JSON.stringify(gotSorted)) {
+          return { count: links.length, bad: `SHA set mismatch: expected ${expSorted.length}, got ${gotSorted.length}` };
+        }
+      }
+      return { count: links.length, bad: null };
     }, { expectedPrefix: repoUrl, allowedShas: expectedShas });
     const checkedCommitLinks = commitCheck.count;
     const badCommitHref = commitCheck.bad;
@@ -238,22 +279,31 @@ try {
 
     if (!trackerUnavailable) {
       await page.keyboard.press('/');
-      const modalOpen = await page.evaluate(() => document.getElementById('modal').open);
-      if (!modalOpen) errors.push('Browse shortcut / did not open modal');
+      await page.waitForFunction(() => Boolean(document.getElementById('modal')?.open));
       await page.keyboard.press('Escape');
     } else {
       const gitOnlyText = await page.evaluate(() => document.getElementById('app').textContent || '');
       if (gitOnlyText.includes('Browse 0 records')) errors.push('git-only leaked "Browse 0 records"');
     }
 
-    // Measure mobile overflow on ALL 4 tabs!
+    // Measure mobile overflow on ALL 4 tabs + Work Detail modal!
     await page.setViewportSize({ width: 390, height: 844 });
     let mobileOverflow = false;
     for (const hash of ['bets', 'mix', 'gates', 'changes']) {
       await page.evaluate((h) => { location.hash = h; }, hash);
-      await page.waitForTimeout(40);
+      await page.waitForFunction((h) => document.querySelector('.tabs a.active')?.getAttribute('href') === `#${h}`, hash);
       const ov = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       if (ov) mobileOverflow = true;
+    }
+    if (!trackerUnavailable) {
+      const firstMobileItem = page.locator('[data-item]').first();
+      if ((await firstMobileItem.count()) > 0) {
+        await firstMobileItem.click();
+        await page.waitForSelector('#modal .workDetail');
+        const ovModal = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+        if (ovModal) mobileOverflow = true;
+        await page.keyboard.press('Escape');
+      }
     }
 
     results.push({
@@ -374,21 +424,34 @@ try {
     await page1.click('[data-queue="all"]');
     const persistedCount = await page1.locator('[data-fb-history] .past').count();
 
-    // Verify "Open link ↗" in Work Detail modal opens authenticated in a new tab with #auth= stripped (Neon #2 / R5-13).
+    // Verify "Open link ↗" in Work Detail modal opens authenticated across primary click, Ctrl+click, middle-click, and keyboard Enter with #auth= stripped (Neon #2 / R5-13 / R1-18).
     await page1.click('#question [data-item]');
-    await page1.waitForSelector('#modal a.directLink');
-    const [popup] = await Promise.all([
-      sharedCtx.waitForEvent('page'),
-      page1.click('#modal a.directLink'),
-    ]);
-    await popup.waitForSelector('#modal .workDetail');
-    const openLinkOk = await popup.evaluate(() =>
-      Boolean(document.querySelector('#modal .workDetail')) &&
-      !(document.body.textContent || '').includes('401 Authentication required') &&
-      !location.hash.includes('auth=') &&
-      location.hash.startsWith('#work/'),
-    );
-    await popup.close();
+    await page1.waitForSelector('#modal .directLink');
+    let openLinkOk = true;
+    const openActions = [
+      () => page1.click('#modal .directLink'),
+      () => page1.click('#modal .directLink', { modifiers: ['Control'] }),
+      () => page1.click('#modal .directLink', { button: 'middle' }),
+      async () => {
+        await page1.focus('#modal .directLink');
+        await page1.keyboard.press('Enter');
+      },
+    ];
+    for (const act of openActions) {
+      const [popup] = await Promise.all([
+        sharedCtx.waitForEvent('page'),
+        act(),
+      ]);
+      await popup.waitForSelector('#modal .workDetail');
+      const ok = await popup.evaluate(() =>
+        Boolean(document.querySelector('#modal .workDetail')) &&
+        !(document.body.textContent || '').includes('401 Authentication required') &&
+        !location.hash.includes('auth=') &&
+        location.hash.startsWith('#work/'),
+      );
+      await popup.close();
+      if (!ok) openLinkOk = false;
+    }
     if (!openLinkOk) serveErrors.push('Open link ↗ in served mode failed to authenticate or strip #auth=');
 
     const idempotent =
@@ -412,6 +475,148 @@ try {
       persistedCount,
     });
     await sharedCtx.close();
+  }
+
+  // Deterministic synthetic Chromium UI-contract probe covering edge states (R1-03, R1-15..17, Neon F-03..F-05):
+  // deferred enabler, partial-Beads enabler, all-blocked epic denominator, editorial deferred/reopened reconciliation,
+  // unresolved relationship count, Work mix deferred separation, and Exclude deferred focus preservation.
+  {
+    const { renderTrajectoryHtml } = await import(join(pkgRoot, 'dist', 'core', 'render.js'));
+    const edgeErrors = [];
+    const makeEdgeSnap = (depsCollected) => ({
+      schema: 'trajectory-snapshot/v1',
+      project: { id: '1'.repeat(64), name: 'edge-ui', tracker: 'beads' },
+      sha: 'a'.repeat(40),
+      at: '2026-12-20T00:00:00.000Z',
+      areas: ['Core'],
+      areaSource: 'auto-derived',
+      items: [
+        { id: 'e-epic', uri: 'u:e', name: 'Blocked Track', kind: 'epic', status: 'open', priority: 1, created: '2026-12-01T00:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+        { id: 'e-def', uri: 'u:def', name: 'Deferred prereq', kind: 'task', status: 'deferred', priority: 2, created: '2026-12-02T00:00:00.000Z', ready: false, parent: 'e-epic', requires: ['e-unready'], area: 0, refs: [] },
+        { id: 'e-unready', uri: 'u:ur', name: 'Open unready enabler', kind: 'task', status: 'open', priority: 2, created: '2026-12-02T01:00:00.000Z', ready: false, requires: [], area: 0, refs: [] },
+        { id: 'e-unknown-ready', uri: 'u:unk', name: 'Unknown readiness enabler', kind: 'task', status: 'open', priority: 2, created: '2026-12-02T02:00:00.000Z', ready: null, requires: [], area: 0, refs: [] },
+        { id: 'e-proposed', uri: 'u:prop', name: 'Proposed enabler', kind: 'task', status: 'proposed', priority: 2, created: '2026-12-02T03:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+        { id: 'e-ready', uri: 'u:rdy', name: 'Explicitly ready enabler', kind: 'task', status: 'open', priority: 1, created: '2026-12-02T04:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+        { id: 'e-dep-ready', uri: 'u:dr', name: 'Child of ready enabler', kind: 'task', status: 'blocked', priority: 2, created: '2026-12-02T05:00:00.000Z', ready: false, parent: 'e-epic', requires: ['e-ready'], area: 0, refs: [] },
+        { id: 'e-dep-prop', uri: 'u:dp', name: 'Child of proposed & unknown', kind: 'task', status: 'blocked', priority: 2, created: '2026-12-02T06:00:00.000Z', ready: false, requires: ['e-proposed', 'e-unknown-ready'], area: 0, refs: [] },
+        { id: 'e-wait', uri: 'u:w', name: 'Waiting child', kind: 'task', status: 'blocked', priority: 2, created: '2026-12-03T00:00:00.000Z', ready: false, parent: 'e-epic', requires: ['e-def'], unresolvedRequires: 1, area: 0, refs: [] },
+        { id: 'e-unres-only', uri: 'u:uo', name: 'Only unresolved prereq', kind: 'task', status: 'open', priority: 2, created: '2026-12-03T01:00:00.000Z', ready: false, requires: [], unresolvedRequires: 1, area: 0, refs: [] },
+        { id: 'e-reopened', uri: 'u:ro', name: 'Reopened prior item', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+      ],
+      details: {
+        'e-epic': { labels: [], comments: [], events: [] },
+        'e-def': { labels: [], comments: [], events: [] },
+        'e-unready': { labels: [], comments: [], events: [] },
+        'e-unknown-ready': { labels: [], comments: [], events: [] },
+        'e-proposed': { labels: [], comments: [], events: [] },
+        'e-ready': { labels: [], comments: [], events: [] },
+        'e-dep-ready': { labels: [], comments: [], events: [] },
+        'e-dep-prop': { labels: [], comments: [], events: [] },
+        'e-wait': { labels: [], comments: [], events: [] },
+        'e-unres-only': { labels: [], comments: [], events: [] },
+        'e-reopened': { labels: [], comments: [], events: [] },
+      },
+      gitrefs: {},
+      coverage: {
+        trackerStatus: depsCollected ? 'read' : 'partial',
+        populationComplete: true,
+        dependenciesCollected: depsCollected,
+        gitStatus: 'read',
+        totalCommitsScanned: 1,
+        commitsMatchingItems: 0,
+        itemsWithCommits: 0,
+        totalItems: 11,
+        withheldFields: 0,
+        withheldTitles: 0,
+        unresolvedRequiresCount: 2,
+        historyCollected: true,
+      },
+    });
+
+    const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    p.on('pageerror', (e) => edgeErrors.push(String(e)));
+    p.on('console', (m) => { if (m.type() === 'error') edgeErrors.push(m.text()); });
+
+    // 1) Complete deps + all-blocked auto-epic + deferred/proposed/unready/unknown/ready enablers + unresolved relationship + Exclude deferred focus check
+    const f1 = join(tmp, 'edge-complete.html');
+    writeFileSync(f1, renderTrajectoryHtml(makeEdgeSnap(true), { enableFeedback: false }));
+    await p.goto(`file://${f1}`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('#app nav.tabs');
+    const deltaText = await p.locator('.delta').textContent();
+    if (!deltaText.includes('Work to pursue · 0') || /Work to pursue · 0 of \d/.test(deltaText)) {
+      edgeErrors.push(`Auto-epic Work to pursue header wrong: ${deltaText}`);
+    }
+    await p.click('[data-goto-queue="blocked"]');
+    await p.waitForSelector('#qOpenOnly');
+    await p.focus('#qOpenOnly');
+    await p.keyboard.press('Space');
+    await p.waitForFunction(() => document.getElementById('qOpenOnly')?.checked === false);
+    const focusKept = await p.evaluate(() => document.activeElement?.id === 'qOpenOnly');
+    if (!focusKept) edgeErrors.push('Toggling #qOpenOnly dropped keyboard focus');
+    await p.selectOption('#qBlock', 'all');
+    await p.waitForSelector('[data-select="e-unready"]');
+    await p.click('[data-select="e-def"]');
+    const defAsk = await p.locator('#question .intro').textContent();
+    if (defAsk.includes('Ready to execute') || !defAsk.includes('Currently deferred')) edgeErrors.push(`Deferred enabler guidance wrong: ${defAsk}`);
+    await p.click('[data-select="e-unready"]');
+    const urAsk = await p.locator('#question .intro').textContent();
+    if (urAsk.includes('Ready to execute')) edgeErrors.push(`Unready enabler falsely called Ready to execute: ${urAsk}`);
+    await p.click('[data-select="e-unknown-ready"]');
+    const unkAsk = await p.locator('#question .intro').textContent();
+    if (unkAsk.includes('Ready to execute')) edgeErrors.push(`Unknown-readiness enabler falsely called Ready to execute: ${unkAsk}`);
+    await p.click('[data-select="e-proposed"]');
+    const propAsk = await p.locator('#question .intro').textContent();
+    if (propAsk.includes('Ready to execute') || !propAsk.includes('Currently proposed')) edgeErrors.push(`Proposed enabler guidance wrong: ${propAsk}`);
+    await p.click('[data-select="e-ready"]');
+    const rdyAsk = await p.locator('#question .intro').textContent();
+    if (!rdyAsk.includes('Ready to execute')) edgeErrors.push(`Explicitly ready enabler missing positive guidance: ${rdyAsk}`);
+    await p.click('[data-select="e-unres-only"]');
+    await p.click('#question [data-item="e-unres-only"]');
+    await p.waitForSelector('.detailTabs [data-pane="Relationships"]');
+    await p.click('.detailTabs [data-pane="Relationships"]');
+    const reqSectionText = await p.locator('#modal .tabContent section', { hasText: 'Requires' }).textContent();
+    const relTabText = await p.locator('.detailTabs [data-pane="Relationships"]').textContent();
+    // e-unres-only has 0 local links + 1 unresolved link -> Relationships 1, Requires shows unresolved explanation (never "No recorded links").
+    if (!relTabText.includes('1') || !reqSectionText.includes('+1 unresolved') || reqSectionText.includes('No recorded links')) {
+      edgeErrors.push(`Unresolved relationship display wrong: tab=${relTabText} req=${reqSectionText}`);
+    }
+    await p.keyboard.press('Escape');
+    await p.evaluate(() => { location.hash = 'mix'; });
+    await p.waitForSelector('#mix-results');
+    const mixSide = await p.locator('#mix-results .side').textContent();
+    if (!mixSide.includes('deferred')) edgeErrors.push('Work mix Still open failed to separate deferred count');
+
+    // 2) Partial Beads deps + editorial bet referencing deferred blocked & reopened prior item
+    const f2 = join(tmp, 'edge-partial.html');
+    const partialOverlay = {
+      bets: [{
+        title: 'Editorial check',
+        why: 'Verify deferred & reopened reconciliation',
+        goal: 'Honest counts',
+        focus: 'e-def',
+        was: ['e-reopened'],
+        next: ['e-def'],
+        risk: ['e-def'],
+        test: 't',
+        cost: 'c',
+      }],
+    };
+    writeFileSync(f2, renderTrajectoryHtml(makeEdgeSnap(false), { enableFeedback: false, overlay: partialOverlay }));
+    await p.goto(`file://${f2}`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('.betMeta');
+    const betMetaText = await p.locator('.betMeta').textContent();
+    if (!betMetaText.includes('0 blocked') || !betMetaText.includes('1 deferred') || !betMetaText.includes('1 prior not closed')) {
+      edgeErrors.push(`Editorial bet reconciliation wrong: ${betMetaText}`);
+    }
+    await p.evaluate(() => { location.hash = 'gates'; });
+    await p.waitForSelector('[data-select="e-ready"]');
+    await p.click('[data-select="e-ready"]');
+    const partialAsk = await p.locator('#question .intro').textContent();
+    if (partialAsk.includes('Ready to execute') || !partialAsk.includes('partial')) {
+      edgeErrors.push(`Partial-Beads ready enabler guidance wrong: ${partialAsk}`);
+    }
+    await p.close();
+    results.push({ name: 'synthetic-edge-ui-contracts', errors: edgeErrors });
   }
 } finally {
   await stopChild(serveProc);

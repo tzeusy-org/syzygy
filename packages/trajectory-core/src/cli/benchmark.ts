@@ -4,7 +4,7 @@ import { assignAreas } from '../core/areas.js';
 import { buildDependencyIndex, isBlocked } from '../core/graph.js';
 import { renderTrajectoryHtml } from '../core/render.js';
 import { toSiteContract } from '../core/site-contract.js';
-import { compareText, TRAJECTORY_SCHEMA, type SourceStatus, type TrajectorySnapshot, type WorkDetail, type WorkItem } from '../core/types.js';
+import { compareText, isTrackerUnavailable, TRAJECTORY_SCHEMA, type SourceStatus, type TrajectorySnapshot, type WorkDetail, type WorkItem } from '../core/types.js';
 import { validateSnapshot } from '../core/validate.js';
 import { buildSnapshot, type TrackerMode } from './build.js';
 import { computeProjectId } from './paths.js';
@@ -17,11 +17,11 @@ export interface BenchmarkRow {
   digest: string;
   trackerStatus: SourceStatus;
   populationComplete: boolean;
-  items: number;
-  liveItems: number;
-  blockedItems: number;
-  unlinkedBlocked: number;
-  cycles: number;
+  items: number | null;
+  liveItems: number | null;
+  blockedItems: number | null;
+  unlinkedBlocked: number | null;
+  cycles: number | null;
   commitsScanned: number;
   commitsMatched: number;
   itemsWithCommits: number;
@@ -46,7 +46,7 @@ export interface BenchmarkRow {
   };
   currentRssMb: number;
   osMaxRssMb: number;
-  itemsPerSec: number;
+  itemsPerSec: number | null;
   offlineAssetClean: boolean;
   noScriptBreakout: boolean;
 }
@@ -293,6 +293,7 @@ function measureSnapshot(
   const hasExternalAsset = /(?:src|href)=["'](?:https?:)?\/\/|url\(["']?(?:https?:)?\/\//i.test(withoutData);
 
   // Disclose collection status honestly matching BENCHMARK.md: tracker runs require read + complete population (R4-22).
+  const trackerUnavailable = isTrackerUnavailable(snapshot.coverage.trackerStatus);
   const collectionOk =
     requestedTracker === 'git-only'
       ? snapshot.coverage.gitStatus === 'read' || snapshot.coverage.gitStatus === 'partial'
@@ -305,11 +306,11 @@ function measureSnapshot(
     digest: snapshot.digest ? snapshot.digest.slice(0, 12) : 'synthetic',
     trackerStatus: snapshot.coverage.trackerStatus,
     populationComplete: snapshot.coverage.populationComplete,
-    items: snapshot.items.length,
-    liveItems: index.live.length,
-    blockedItems: index.live.filter((t) => isBlocked(t, index)).length,
-    unlinkedBlocked: index.unlinkedBlocked.length,
-    cycles: index.cycleCount,
+    items: trackerUnavailable ? null : snapshot.items.length,
+    liveItems: trackerUnavailable ? null : index.live.length,
+    blockedItems: trackerUnavailable ? null : index.live.filter((t) => isBlocked(t, index)).length,
+    unlinkedBlocked: trackerUnavailable ? null : index.unlinkedBlocked.length,
+    cycles: trackerUnavailable ? null : index.cycleCount,
     commitsScanned: snapshot.coverage.totalCommitsScanned,
     commitsMatched: snapshot.coverage.commitsMatchingItems,
     itemsWithCommits: snapshot.coverage.itemsWithCommits,
@@ -334,7 +335,7 @@ function measureSnapshot(
     },
     currentRssMb,
     osMaxRssMb,
-    itemsPerSec: totalMs > 0 ? Math.round((snapshot.items.length / (totalMs / 1000)) * 10) / 10 : 0,
+    itemsPerSec: trackerUnavailable ? null : (totalMs > 0 ? Math.round((snapshot.items.length / (totalMs / 1000)) * 10) / 10 : 0),
     offlineAssetClean: !hasExternalAsset,
     noScriptBreakout: scriptCount === 2,
   };
@@ -384,10 +385,12 @@ export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: strin
     '| Subject | Kind | Tracker (complete) | Rev / Digest | Items | Live | Blocked (unlinked) | Cycles | Commits (matched / items / withheld) | Withheld (fields+titles) | Collect ms | Graph ms | Render ms | Stage Total ms | HTML KiB | Gzip KiB | Cur/Max RSS MiB | Checks |',
     '|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|',
   ];
+  const fmtOrUnknown = (n: number | null): string => (n === null ? 'Unknown' : String(n));
   for (const r of rows) {
     const ok = r.collectionOk && r.validationIssues === 0 && r.reachCheckOk && r.offlineAssetClean && r.noScriptBreakout;
+    const blockedCell = r.blockedItems === null ? 'Unknown' : `${r.blockedItems} (${r.unlinkedBlocked ?? 0})`;
     lines.push(
-      `| ${r.label} | ${r.kind} | ${r.trackerStatus} (${r.populationComplete ? 'yes' : 'no'}) | \`${r.sha}\` / \`${r.digest}\` | ${r.items} | ${r.liveItems} | ${r.blockedItems} (${r.unlinkedBlocked}) | ${r.cycles} | ${r.commitsScanned} (${r.commitsMatched} / ${r.itemsWithCommits} / ${r.withheldCommitSubjects}) | ${r.withheldFields + r.withheldTitles} (${r.withheldFields}+${r.withheldTitles}) | ${r.timingsMs.collect} | ${r.timingsMs.graph} | ${r.timingsMs.render} | ${r.timingsMs.total} | ${(r.htmlBytes / 1024).toFixed(1)} | ${(r.gzipBytes / 1024).toFixed(1)} | ${r.currentRssMb}/${r.osMaxRssMb} | ${ok ? 'PASS' : 'FAIL'} |`,
+      `| ${r.label} | ${r.kind} | ${r.trackerStatus} (${r.populationComplete ? 'yes' : 'no'}) | \`${r.sha}\` / \`${r.digest}\` | ${fmtOrUnknown(r.items)} | ${fmtOrUnknown(r.liveItems)} | ${blockedCell} | ${fmtOrUnknown(r.cycles)} | ${r.commitsScanned} (${r.commitsMatched} / ${r.itemsWithCommits} / ${r.withheldCommitSubjects}) | ${r.withheldFields + r.withheldTitles} (${r.withheldFields}+${r.withheldTitles}) | ${r.timingsMs.collect} | ${r.timingsMs.graph} | ${r.timingsMs.render} | ${r.timingsMs.total} | ${(r.htmlBytes / 1024).toFixed(1)} | ${(r.gzipBytes / 1024).toFixed(1)} | ${r.currentRssMb}/${r.osMaxRssMb} | ${ok ? 'PASS' : 'FAIL'} |`,
     );
   }
   lines.push('');
