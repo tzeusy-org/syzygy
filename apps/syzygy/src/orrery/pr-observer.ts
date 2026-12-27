@@ -2,8 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  buildCanonicalObserverManifests,
   buildObserverImportIndex,
   classifyPrFileResourceKind,
+  countLines,
   detectUnclassifiableContent,
   extractGoImportPaths,
   extractPythonImportSpecs,
@@ -16,27 +18,22 @@ import {
   isSecretExcludedPath,
   languageForObservedPath,
   matchesSecretPathText,
-  normalizeRepoPath,
-  parseGoModModulePath,
-  parsePackageJsonDecl,
-  parseTsConfigAliases,
-  parseUnifiedDiffAddedLines,
+  normalizeGitRepoPath,
+  parseUnifiedDiffHunks,
   resolveGoImports,
   resolvePythonImports,
   resolveRustImports,
   resolveTsImports,
   safeBoundaryEcho,
   screenTextFailClosed,
-  unquoteGitPath,
-  type GoModuleDecl,
+  SEC5_WITHHELD_PLACEHOLDER,
+  type CanonicalManifestSourceEntry,
   type ObserverImportIndex,
   type PrCoverageArtifactInput,
   type PrFileChangeInput,
   type PrFileChangeStatus,
   type PullRequestInput,
   type ResourceKind,
-  type TsPathAlias,
-  type WorkspacePackageDecl,
 } from '@syzygy/orrery-core';
 
 /**
@@ -55,6 +52,29 @@ const SANITIZED_ENV: NodeJS.ProcessEnv = {
 const MAX_BLOB_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_BLOB_BYTES = 32 * 1024 * 1024;
 const MANIFEST_PATH_RE = /(?:^|\/)(?:Cargo\.toml|go\.mod|package\.json|tsconfig(?:\.[^/]+)?\.json)$/u;
+const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+function splitBufferByNul(buf: Buffer): Buffer[] {
+  const out: Buffer[] = [];
+  let start = 0;
+  for (let i = 0; i < buf.length; i += 1) {
+    if (buf[i] === 0) {
+      out.push(buf.subarray(start, i));
+      start = i + 1;
+    }
+  }
+  if (start < buf.length) out.push(buf.subarray(start));
+  return out;
+}
+
+function decodeStrictGitPath(slice: Buffer | undefined): string | null {
+  if (!slice || slice.length === 0) return null;
+  try {
+    return normalizeGitRepoPath(UTF8_FATAL_DECODER.decode(slice));
+  } catch {
+    return null;
+  }
+}
 
 function safeDirectoryArgs(repoPath: string): string[] {
   const trimmed = repoPath.trim();
@@ -163,83 +183,62 @@ export interface ObserveGitPrOptions {
   readonly coverage?: PrCoverageArtifactInput;
 }
 
-function countLines(text: string): number {
-  if (!text) return 0;
-  const lines = text.split(/\r?\n/u);
-  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-  return lines.length;
-}
-
-function parseCargoTomlCrateName(text: string): string | null {
-  const pkgIdx = text.search(/^\s*\[package\]\s*$/mu);
-  if (pkgIdx === -1) return null;
-  const slice = text.slice(pkgIdx, pkgIdx + 1200);
-  const m = /^\s*name\s*=\s*"([A-Za-z0-9_-]+)"/mu.exec(slice);
-  return m?.[1] ? m[1].replaceAll('-', '_') : null;
-}
-
 function buildPrImportIndex(
   repoPath: string,
   headSha: string,
   knownHeadPaths: ReadonlySet<string>,
 ): ObserverImportIndex {
   const allPaths = [...knownHeadPaths];
-  const manifestPaths = allPaths.filter((p) => MANIFEST_PATH_RE.test(p)).slice(0, 256);
+  // Do NOT arbitrarily truncate workspace manifests at 256 (`Codex R2-2 P2`).
+  const manifestPaths = allPaths.filter((p) => MANIFEST_PATH_RE.test(p));
   const manifestBlobs = readBlobsAtRev(repoPath, headSha, manifestPaths).texts;
 
-  const rustCrates = new Map<string, string>();
-  const workspacePackages: WorkspacePackageDecl[] = [];
-  const tsPathAliases: TsPathAlias[] = [];
-  const goModules: GoModuleDecl[] = [];
-
+  const manifestEntries: CanonicalManifestSourceEntry[] = [];
   for (const [mPath, text] of manifestBlobs.entries()) {
-    const dir = mPath.includes('/') ? mPath.slice(0, mPath.lastIndexOf('/')) : '';
     if (mPath === 'Cargo.toml' || mPath.endsWith('/Cargo.toml')) {
-      const crateName = parseCargoTomlCrateName(text);
-      if (crateName) {
-        const srcDir = dir ? `${dir}/src` : 'src';
-        const libPath = `${srcDir}/lib.rs`;
-        const mainPath = `${srcDir}/main.rs`;
-        if (knownHeadPaths.has(libPath) || knownHeadPaths.has(mainPath)) {
-          rustCrates.set(crateName, srcDir);
-          const dirSlug = (dir.split('/').pop() || '').replaceAll('-', '_');
-          if (dirSlug && !rustCrates.has(dirSlug)) rustCrates.set(dirSlug, srcDir);
-        }
+      const dir = mPath.includes('/') ? mPath.slice(0, mPath.lastIndexOf('/')) : '';
+      const srcDir = dir ? `${dir}/src` : 'src';
+      if (knownHeadPaths.has(`${srcDir}/lib.rs`) || knownHeadPaths.has(`${srcDir}/main.rs`)) {
+        manifestEntries.push({ path: mPath, cargoRaw: text });
       }
     } else if (mPath === 'go.mod' || mPath.endsWith('/go.mod')) {
-      const modPath = parseGoModModulePath(text);
-      if (modPath) goModules.push({ modulePath: modPath, rootDir: dir });
+      manifestEntries.push({ path: mPath, goModRaw: text });
     } else if (mPath === 'package.json' || mPath.endsWith('/package.json')) {
-      const decl = parsePackageJsonDecl(mPath, text);
-      if (decl) workspacePackages.push(decl);
+      manifestEntries.push({ path: mPath, pkgRaw: text });
     } else if (/(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/u.test(mPath)) {
-      tsPathAliases.push(...parseTsConfigAliases(mPath, text));
+      manifestEntries.push({ path: mPath, tsConfigRaw: text });
     }
   }
-
-  return buildObserverImportIndex(allPaths, {
-    rustCrates,
-    workspacePackages,
-    tsPathAliases,
-    goModules,
-  });
+  const manifests = buildCanonicalObserverManifests(manifestEntries, '');
+  return buildObserverImportIndex(allPaths, manifests);
 }
 
-function extractImportsFromSource(filePath: string, text: string, index: ObserverImportIndex): readonly string[] {
+function extractImportsFromSource(
+  filePath: string,
+  text: string,
+  index: ObserverImportIndex,
+): { readonly imports: readonly string[]; readonly parseFailed: boolean } {
   const lang = languageForObservedPath(filePath);
-  if (lang === 'typescript' || lang === 'javascript') {
-    return resolveTsImports(filePath, extractTsImportSpecifiers(text), index);
+  try {
+    if (lang === 'typescript' || lang === 'javascript') {
+      return {
+        imports: resolveTsImports(filePath, extractTsImportSpecifiers(text, { allowJsx: /\.[jt]sx$/iu.test(filePath) }), index),
+        parseFailed: false,
+      };
+    }
+    if (lang === 'rust') {
+      return { imports: resolveRustImports(filePath, extractRustImportSpecs(text), index), parseFailed: false };
+    }
+    if (lang === 'python') {
+      return { imports: resolvePythonImports(filePath, extractPythonImportSpecs(text), index), parseFailed: false };
+    }
+    if (lang === 'go') {
+      return { imports: resolveGoImports(filePath, extractGoImportPaths(text), index), parseFailed: false };
+    }
+  } catch {
+    return { imports: [], parseFailed: true };
   }
-  if (lang === 'rust') {
-    return resolveRustImports(filePath, extractRustImportSpecs(text), index);
-  }
-  if (lang === 'python') {
-    return resolvePythonImports(filePath, extractPythonImportSpecs(text), index);
-  }
-  if (lang === 'go') {
-    return resolveGoImports(filePath, extractGoImportPaths(text), index);
-  }
-  return [];
+  return { imports: [], parseFailed: false };
 }
 
 function readBlobsAtRev(
@@ -340,101 +339,43 @@ function readBlobsAtRev(
   return { texts, secretPaths, unscreenedPaths };
 }
 
-function extractPatchExcerpts(
-  diffText: string,
+/**
+ * Screens per-file excerpts extracted by `@syzygy/orrery-core`'s single canonical
+ * `parseUnifiedDiffHunks` parser (`Claude R2-1` diff-parser consolidation).
+ * Distinguishes genuine secret/unclassifiable content (excludes whole file) from an ordinary
+ * source line mentioning a filename like `.env` (withholds excerpt only).
+ */
+function screenParsedPatchExcerpts(
+  rawExcerptsByPath: Readonly<Record<string, string>>,
   screenedHeadPaths: ReadonlySet<string>,
   secretPaths: Set<string>,
 ): Map<string, string> {
-  const byPath = new Map<string, string[]>();
-  let cur: string | null = null;
-  let curTainted = false;
-  let hunkOldLeft = 0;
-  let hunkNewLeft = 0;
-  for (const line of diffText.split(/\r?\n/u)) {
-    const inHunk = hunkOldLeft > 0 || hunkNewLeft > 0;
-    if (inHunk) {
-      if (line.startsWith('\\ ')) continue;
-      if (line.startsWith('+')) {
-        hunkNewLeft = Math.max(0, hunkNewLeft - 1);
-      } else if (line.startsWith('-')) {
-        hunkOldLeft = Math.max(0, hunkOldLeft - 1);
-      } else if (line.startsWith(' ')) {
-        hunkOldLeft = Math.max(0, hunkOldLeft - 1);
-        hunkNewLeft = Math.max(0, hunkNewLeft - 1);
-      } else {
-        hunkOldLeft = 0;
-        hunkNewLeft = 0;
-      }
+  const excerpts = new Map<string, string>();
+  for (const [p, rawBlock] of Object.entries(rawExcerptsByPath)) {
+    if (!screenedHeadPaths.has(p) || secretPaths.has(p) || isSecretExcludedPath(p) || !screenTextFailClosed(p).ok) {
+      continue;
     }
-    if (!inHunk) {
-      if (line.startsWith('diff --git ')) {
-        cur = null;
-        curTainted = false;
-        continue;
-      }
-      if (line.startsWith('+++ ')) {
-        const raw = line.slice(4).trim();
-        if (raw === '/dev/null') {
-          cur = null;
-          curTainted = false;
-          continue;
-        }
-        const unquoted = unquoteGitPath(raw);
-        const cleaned = normalizeRepoPath(unquoted.replace(/^b\//u, ''));
-        // SEC-5 fail-closed (Claude Blocker 2 / Codex E5): NEVER attach a patch excerpt unless
-        // the whole head blob was read and passed whole-blob SEC-5 screening!
-        if (
-          cleaned &&
-          screenedHeadPaths.has(cleaned) &&
-          !isSecretExcludedPath(cleaned) &&
-          !secretPaths.has(cleaned) &&
-          screenTextFailClosed(cleaned).ok
-        ) {
-          cur = cleaned;
-          curTainted = false;
-          if (!byPath.has(cleaned)) byPath.set(cleaned, []);
-        } else {
-          cur = null;
-          curTainted = true;
-        }
-        continue;
-      }
-      if (line.startsWith('--- ')) continue;
-      if (line.startsWith('@@ ')) {
-        const m = /^@@\s+-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s+@@/u.exec(line);
-        if (m) {
-          const oldCount = m[2] !== undefined ? Number.parseInt(m[2], 10) : 1;
-          const newCount = m[4] !== undefined ? Number.parseInt(m[4], 10) : 1;
-          hunkOldLeft = Number.isInteger(oldCount) && oldCount > 0 ? oldCount : 0;
-          hunkNewLeft = Number.isInteger(newCount) && newCount > 0 ? newCount : 0;
-        }
-      }
-    }
-    if (!cur || curTainted) continue;
-    if (line.startsWith('@@ ') || line.startsWith('+') || line.startsWith('-')) {
-      if (!inHunk && line.startsWith('--- ')) continue;
-      // SEC-5: screen the FULL diff line BEFORE truncating to 200 chars!
-      // Distinguish genuine secret/unclassifiable content (excludes file from PR) from an ordinary
-      // source line merely mentioning a filename like `.env` (withholds excerpt only; Claude Blocker 1!).
+    const rawLines = rawBlock.split('\n');
+    const safeLines: string[] = [];
+    let tainted = false;
+    let secretFile = false;
+    for (const line of rawLines) {
       if (detectUnclassifiableContent(line).unclassifiable || hasSecretContent(line)) {
-        secretPaths.add(cur);
-        byPath.delete(cur);
-        curTainted = true;
-        continue;
+        secretFile = true;
+        break;
       }
       if (matchesSecretPathText(line)) {
-        byPath.delete(cur);
-        curTainted = true;
-        continue;
+        tainted = true;
+        break;
       }
-      const arr = byPath.get(cur);
-      if (arr && arr.length < 24) arr.push(line.slice(0, 200));
+      if (safeLines.length < 24) safeLines.push(line.slice(0, 200));
     }
-  }
-  const excerpts = new Map<string, string>();
-  for (const [p, lines] of byPath.entries()) {
-    if (secretPaths.has(p) || !screenedHeadPaths.has(p)) continue;
-    const joined = lines.join('\n');
+    if (secretFile) {
+      secretPaths.add(p);
+      continue;
+    }
+    if (tainted || safeLines.length === 0) continue;
+    const joined = safeLines.join('\n');
     if (detectUnclassifiableContent(joined).unclassifiable || hasSecretContent(joined)) {
       secretPaths.add(p);
       continue;
@@ -443,7 +384,6 @@ function extractPatchExcerpts(
     if (screened.ok) {
       excerpts.set(p, screened.text);
     }
-    // If only matchesSecretPathText triggered on the joined excerpt, withhold excerpt without dropping ordinary file!
   }
   return excerpts;
 }
@@ -473,82 +413,109 @@ export function observeGitPullRequest(repoPath: string, opts: ObserveGitPrOption
     );
   }
 
-  // Extract head commit metadata for default title/author when caller omitted them
-  let headSubject = `${headCheck.ref} → ${baseCheck.ref}`;
-  let headAuthor = 'unknown';
+  // Extract head commit metadata for default title/author when caller omitted them.
+  // Track every SEC-5 metadata withholding explicitly (`agy R2-1 E-7`) so `sec5WithheldTextCount` is never silently zeroed!
+  let sec5WithheldTextCount = 0;
+  const screenMetaField = (raw: string): string => {
+    const res = screenTextFailClosed(raw);
+    if (res.ok) return res.text;
+    sec5WithheldTextCount += 1;
+    return SEC5_WITHHELD_PLACEHOLDER;
+  };
+
+  let rawHeadSubject = `${headCheck.ref} → ${baseCheck.ref}`;
+  let rawHeadAuthor = 'unknown';
   let headDate: string | undefined;
   try {
     const metaOut = gitText(repoPath, ['log', '-1', '--no-show-signature', '--format=%s%x1f%an%x1f%aI', headSha]).trim();
     const [subj, auth, iso] = metaOut.split('\x1f');
-    if (subj) headSubject = safeBoundaryEcho(subj);
-    if (auth) headAuthor = safeBoundaryEcho(auth);
+    if (subj) rawHeadSubject = subj;
+    if (auth) rawHeadAuthor = auth;
     if (iso) headDate = iso;
   } catch {
     // Keep fallback metadata
   }
 
-  // 1. Name-status with NUL delimiters (`-z`) and rename detection (`-M`)
-  const nameStatusRaw = gitBuf(repoPath, ['diff', '--name-status', '-z', '-M', mergeBaseSha, headSha]).toString('utf8');
-  const nsTokens = nameStatusRaw.split('\0');
+  // 1. Name-status with NUL delimiters (`-z`) and rename detection (`-M`), decoding raw pathname slices strictly as UTF-8 (`Codex R2-2 E6`, `Codex E10`)
+  const nameStatusBuf = gitBuf(repoPath, ['diff', '--no-color', '--name-status', '-z', '-M', mergeBaseSha, headSha]);
+  const nsTokenBufs = splitBufferByNul(nameStatusBuf);
   interface StatusRec {
     status: PrFileChangeStatus;
     path: string;
     previousPath?: string;
   }
   const statusMap = new Map<string, StatusRec>();
-  for (let i = 0; i < nsTokens.length; ) {
-    const code = nsTokens[i];
+  let invalidUtf8DiffPathCount = 0;
+  for (let i = 0; i < nsTokenBufs.length; ) {
+    const code = nsTokenBufs[i]?.toString('utf8') ?? '';
     if (!code) {
       i += 1;
       continue;
     }
     const letter = code[0];
     if (letter === 'R' || letter === 'C') {
-      const prev = nsTokens[i + 1] ?? '';
-      const next = nsTokens[i + 2] ?? '';
+      const normPrev = decodeStrictGitPath(nsTokenBufs[i + 1]);
+      const normNext = decodeStrictGitPath(nsTokenBufs[i + 2]);
       i += 3;
-      const normNext = normalizeRepoPath(next);
-      const normPrev = normalizeRepoPath(prev);
       if (normNext) {
         statusMap.set(normNext, {
           status: letter === 'R' ? 'renamed' : 'added',
           path: normNext,
           ...(normPrev ? { previousPath: normPrev } : {}),
         });
+      } else {
+        invalidUtf8DiffPathCount += 1;
       }
     } else {
-      const p = nsTokens[i + 1] ?? '';
+      const normP = decodeStrictGitPath(nsTokenBufs[i + 1]);
       i += 2;
-      const normP = normalizeRepoPath(p);
-      if (!normP) continue;
+      if (!normP) {
+        invalidUtf8DiffPathCount += 1;
+        continue;
+      }
       const status: PrFileChangeStatus =
         letter === 'A' ? 'added' : letter === 'D' ? 'deleted' : 'modified';
       statusMap.set(normP, { status, path: normP });
     }
   }
 
-  // 2. Numstat with NUL delimiters (`-z`) for exact additions/deletions
-  const numstatRaw = gitBuf(repoPath, ['diff', '--numstat', '-z', '-M', mergeBaseSha, headSha]).toString('utf8');
-  const numTokens = numstatRaw.split('\0');
+  // 2. Numstat with `-U0`, `--no-ext-diff`, `--no-textconv`, and NUL delimiters (`-z`) so line addition counts
+  // match the `-U0` unified diff without triggering `diff.external` (`Claude R5 #2`, `Codex R2-2 E6`, `Codex E10`)!
+  const numstatBuf = gitBuf(repoPath, [
+    'diff',
+    '--no-color',
+    '-U0',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--numstat',
+    '-z',
+    '-M',
+    mergeBaseSha,
+    headSha,
+  ]);
+  const numTokenBufs = splitBufferByNul(numstatBuf);
   const numstatMap = new Map<string, { additions: number; deletions: number }>();
-  for (let i = 0; i < numTokens.length; ) {
-    const tok = numTokens[i];
-    if (!tok) {
+  for (let i = 0; i < numTokenBufs.length; ) {
+    const tokBuf = numTokenBufs[i];
+    if (!tokBuf || tokBuf.length === 0) {
       i += 1;
       continue;
     }
-    const parts = tok.split('\t');
-    if (parts.length >= 3) {
-      const add = parts[0] === '-' ? 0 : Number.parseInt(parts[0]!, 10) || 0;
-      const del = parts[1] === '-' ? 0 : Number.parseInt(parts[1]!, 10) || 0;
-      if (parts[2] === '') {
+    const firstTab = tokBuf.indexOf(0x09);
+    const secondTab = firstTab >= 0 ? tokBuf.indexOf(0x09, firstTab + 1) : -1;
+    if (firstTab >= 0 && secondTab >= 0) {
+      const addStr = tokBuf.subarray(0, firstTab).toString('utf8');
+      const delStr = tokBuf.subarray(firstTab + 1, secondTab).toString('utf8');
+      const add = addStr === '-' ? 0 : Number.parseInt(addStr, 10) || 0;
+      const del = delStr === '-' ? 0 : Number.parseInt(delStr, 10) || 0;
+      const pathSlice = tokBuf.subarray(secondTab + 1);
+      if (pathSlice.length === 0) {
         // Rename format under -z: "<add>\t<del>\t\0<old>\0<new>\0"
-        const next = numTokens[i + 2] ?? '';
+        const normNext = decodeStrictGitPath(numTokenBufs[i + 2]);
         i += 3;
-        const normNext = normalizeRepoPath(next);
         if (normNext) numstatMap.set(normNext, { additions: add, deletions: del });
       } else {
-        const normP = normalizeRepoPath(parts[2]!);
+        const normP = decodeStrictGitPath(pathSlice);
         i += 1;
         if (normP) numstatMap.set(normP, { additions: add, deletions: del });
       }
@@ -557,16 +524,36 @@ export function observeGitPullRequest(repoPath: string, opts: ObserveGitPrOption
     }
   }
 
-  // 3. Zero-context unified diff for exact added line numbers + screened excerpts (core.quotepath=false + unquoteGitPath; `Codex E7`)
-  const unifiedDiff = gitText(repoPath, ['-c', 'core.quotepath=false', 'diff', '-U0', '--no-ext-diff', '--no-textconv', '-M', mergeBaseSha, headSha]);
-  const addedLinesByPath = parseUnifiedDiffAddedLines(unifiedDiff);
+  // 3. Zero-context unified diff parsed ONCE via core's canonical `parseUnifiedDiffHunks` (`Claude R2-1`, `Codex E7/E10`)
+  const unifiedDiff = gitText(repoPath, [
+    '-c',
+    'core.quotepath=false',
+    '-c',
+    'color.ui=never',
+    '-c',
+    'color.diff=never',
+    '-c',
+    'diff.noprefix=false',
+    '-c',
+    'diff.mnemonicPrefix=false',
+    'diff',
+    '--no-color',
+    '-U0',
+    '--no-ext-diff',
+    '--no-textconv',
+    '-M',
+    mergeBaseSha,
+    headSha,
+  ]);
+  const parsedHunks = parseUnifiedDiffHunks(unifiedDiff, { captureExcerpts: true, maxExcerptChars: 6_000 });
+  const addedLinesByPath = parsedHunks.addedLinesByPath;
 
-  // 4. Read head tree file list (for resolving relative & manifest-backed imports accurately)
+  // 4. Read head tree file list (strict UTF-8 path preservation)
   const knownHeadPaths = new Set<string>();
   try {
-    const treeBuf = gitBuf(repoPath, ['ls-tree', '-r', '-z', '--name-only', headSha]).toString('utf8');
-    for (const p of treeBuf.split('\0')) {
-      const norm = normalizeRepoPath(p);
+    const treeBuf = gitBuf(repoPath, ['ls-tree', '-r', '-z', '--name-only', headSha]);
+    for (const pSlice of splitBufferByNul(treeBuf)) {
+      const norm = decodeStrictGitPath(pSlice);
       if (norm && !isSecretExcludedPath(norm) && screenTextFailClosed(norm).ok) knownHeadPaths.add(norm);
     }
   } catch {
@@ -597,7 +584,7 @@ export function observeGitPullRequest(repoPath: string, opts: ObserveGitPrOption
   // `unscreenedExcludedCount` separately from genuine secret-path/secret-content exclusions (`sec5ExcludedPathCount`).
   const excludedUnscreened = new Set(unscreenedPaths);
   const screenedHeadPaths = new Set(blobTexts.keys());
-  const patchExcerpts = extractPatchExcerpts(unifiedDiff, screenedHeadPaths, secretPaths);
+  const patchExcerpts = screenParsedPatchExcerpts(parsedHunks.excerptsByPath, screenedHeadPaths, secretPaths);
   for (const sp of secretPaths) {
     knownHeadPaths.delete(sp);
   }
@@ -609,7 +596,7 @@ export function observeGitPullRequest(repoPath: string, opts: ObserveGitPrOption
   // 5. Assemble PrFileChangeInput list (SEC-5 fail-closed: omit secret-path, secret-content, and unscreened blobs before leaving observer!)
   const files: PrFileChangeInput[] = [];
   let sec5ExcludedPathCount = 0;
-  let unscreenedExcludedCount = 0;
+  let unscreenedExcludedCount = invalidUtf8DiffPathCount;
   for (const [p, rec] of [...statusMap.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) {
     if (
       isSecretExcludedPath(p) ||
@@ -634,17 +621,27 @@ export function observeGitPullRequest(repoPath: string, opts: ObserveGitPrOption
 
     // Parse Rust inline test ranges ONCE per file (`Codex R5 S6`) so `hasInlineTests` and `inlineTestsChanged`
     // share one pass and production edits outside bounded `#[test]` items NEVER get test credit (`Codex E2`).
-    const rustTestRanges =
-      text !== undefined && languageForObservedPath(p) === 'rust' ? findRustInlineTestRanges(text) : [];
+    let rustTestRanges: readonly { readonly startLine: number; readonly endLine: number }[] = [];
+    let parseFailed = false;
+    if (text !== undefined && languageForObservedPath(p) === 'rust') {
+      try {
+        rustTestRanges = findRustInlineTestRanges(text);
+      } catch {
+        parseFailed = true;
+      }
+    }
     const hasInlineTests = rustTestRanges.length > 0;
     const inlineTestsChanged =
       hasInlineTests &&
       addedLines.length > 0 &&
       addedLines.some((ln) => rustTestRanges.some((r) => ln >= r.startLine && ln <= r.endLine));
 
-    const imports = text && (resourceKind === 'test' || resourceKind === 'code')
-      ? extractImportsFromSource(p, text, importIndex)
-      : [];
+    let imports: readonly string[] = [];
+    if (text && (resourceKind === 'test' || resourceKind === 'code')) {
+      const impRes = extractImportsFromSource(p, text, importIndex);
+      imports = impRes.imports;
+      if (impRes.parseFailed) parseFailed = true;
+    }
 
     files.push({
       path: p,
@@ -659,27 +656,44 @@ export function observeGitPullRequest(repoPath: string, opts: ObserveGitPrOption
       ...(imports.length > 0 ? { imports } : {}),
       ...(hasInlineTests ? { hasInlineTests: true } : {}),
       ...(inlineTestsChanged ? { inlineTestsChanged: true } : {}),
+      ...(parseFailed ? { parseFailed: true } : {}),
       ...(excerpt ? { patchExcerpt: excerpt } : {}),
     });
+  }
+
+  const safeTitle = screenMetaField(opts.title?.trim() || rawHeadSubject);
+  const safeAuthor = screenMetaField(opts.author?.trim() || rawHeadAuthor);
+  const safeBaseRef = screenMetaField(baseCheck.ref);
+  const safeHeadRef = screenMetaField(headCheck.ref);
+  const safeForgeProvider = opts.forgeProvider ? screenMetaField(opts.forgeProvider) : undefined;
+  let safeExternalUrl: string | undefined;
+  if (opts.externalUrl) {
+    const urlRes = screenTextFailClosed(opts.externalUrl);
+    if (urlRes.ok) {
+      safeExternalUrl = urlRes.text;
+    } else {
+      sec5WithheldTextCount += 1;
+    }
   }
 
   return {
     metadata: {
       ...(opts.number !== undefined ? { number: opts.number } : {}),
-      title: safeBoundaryEcho(opts.title?.trim() || headSubject),
-      author: safeBoundaryEcho(opts.author?.trim() || headAuthor),
-      baseRef: safeBoundaryEcho(baseCheck.ref),
-      headRef: safeBoundaryEcho(headCheck.ref),
+      title: safeTitle,
+      author: safeAuthor,
+      baseRef: safeBaseRef,
+      headRef: safeHeadRef,
       baseSha,
       headSha,
       mergeBaseSha,
-      ...(opts.externalUrl ? { externalUrl: opts.externalUrl } : {}),
-      ...(opts.forgeProvider ? { forgeProvider: safeBoundaryEcho(opts.forgeProvider) } : {}),
+      ...(safeExternalUrl ? { externalUrl: safeExternalUrl } : {}),
+      ...(safeForgeProvider ? { forgeProvider: safeForgeProvider } : {}),
       state: opts.state ?? 'open',
       ...(headDate ? { updatedAt: headDate } : {}),
     },
     files,
     ...(sec5ExcludedPathCount > 0 ? { sec5ExcludedPathCount } : {}),
+    ...(sec5WithheldTextCount > 0 ? { sec5WithheldTextCount } : {}),
     ...(unscreenedExcludedCount > 0 ? { unscreenedExcludedCount } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
   };

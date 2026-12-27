@@ -26,6 +26,8 @@ export type OtlpSpanStatusCode = 'OK' | 'ERROR' | 'UNSET';
 export interface CompiledTraceEvent {
   readonly name: string;
   readonly offsetMs: number;
+  /** True when the event lacked a valid timestamp or trace start could not be established (`Codex E11`, `VIS-2`). */
+  readonly timingUnknown?: boolean;
   readonly attributes: Readonly<Record<string, string>>;
 }
 
@@ -45,6 +47,8 @@ export interface CompiledTraceSpan {
   readonly durationMs: number;
   readonly selfTimeMs: number;
   readonly percentOfTrace: number;
+  /** True when start/end timestamps were missing, invalid, or reversed so timing could not be observed (`Codex R2-1 T1`, `agy R2-1 M-1`). */
+  readonly timingUnknown?: boolean;
   readonly mappingTier: TraceMappingTier;
   readonly epistemicLabel: EpistemicLabel;
   readonly mappingBasis: string;
@@ -86,6 +90,7 @@ export interface TraceTabularRow {
   readonly startMs: number;
   readonly durationMs: number;
   readonly selfTimeMs: number;
+  readonly timingUnknown: boolean;
   readonly mappingTier: TraceMappingTier;
   readonly epistemicLabel: EpistemicLabel;
   readonly location: string;
@@ -103,12 +108,22 @@ export interface CompiledOtlpTrace {
   readonly evaluationRevision: string;
   readonly asOfInstant: string;
   readonly totalDurationMs: number;
+  /** True when zero spans in the trace carried valid complete timing (`Codex E11`, `VIS-2`). */
+  readonly totalDurationUnknown?: boolean;
   readonly spanCount: number;
   readonly mappedObservedCount: number;
   readonly mappedInferredCount: number;
   readonly externalUnmappedCount: number;
   readonly errorSpanCount: number;
   readonly sec5WithheldCount: number;
+  /** Count of spans ignored because they belonged to a different traceId in a multi-trace OTLP batch (`Codex R2-1 T2`). */
+  readonly excludedOtherTraceSpanCount?: number;
+  /** Count of duplicate spanIds disambiguated rather than silently dropped (`Claude R2-1`). */
+  readonly duplicateSpanIdCount?: number;
+  /** Count of child spans whose parentSpanId matched a duplicated spanId and was left unlinked honestly (`Codex E12`). */
+  readonly ambiguousParentLinkCount?: number;
+  /** Count of spans with missing, invalid, or reversed timestamps (`Codex R2-1 T1`, `agy R2-1 M-1`). */
+  readonly timingUnknownSpanCount?: number;
   readonly resourceAttributes: Readonly<Record<string, string>>;
   readonly spans: readonly CompiledTraceSpan[];
   readonly edges: readonly CompiledTraceEdge[];
@@ -120,6 +135,8 @@ export interface CompileOtlpTraceOptions {
   readonly title?: string;
   readonly sourceLabel?: string;
   readonly syntheticSample?: boolean;
+  /** Optional explicit traceId to select when an OTLP batch contains multiple traces (`Codex R2-1 T2`). */
+  readonly traceId?: string;
   readonly spanMapRules?: readonly { readonly match: string; readonly path: string; readonly line?: number }[];
   /**
    * Withheld-item count already incurred during `sanitizeOtlpPayloadAtIngest()` (plus option screening)
@@ -134,8 +151,48 @@ export interface SanitizedOtlpPayloadResult {
   readonly withheldCount: number;
 }
 
+// Strictly monotonic SEC-5 sensitive attribute key screening (`VIS-4` Owner-Class 2):
+// - Every singular `token` segment (including `oauth.cached_token`, `security.context_token`, `login.input_token`,
+//   `token_count`) is ALWAYS withheld with ZERO exemptions (strict superset of baseline `main`).
+// - Plural `tokens` is ALSO withheld unless the FULL key is an exact OTel AI/LLM usage telemetry counter
+//   (`gen_ai.usage.*_tokens`, `llm.*_tokens`, `llm.usage.*_tokens`).
 const SENSITIVE_ATTR_KEY_RE =
-  /(?:^|[._-])(?:authorization|cookie|set-cookie|password|passwd|secret|token|api[-_]?key|private[-_]?key|credential|session[-_]?id|bearer|jwt|dsn|connection[-_]?string)(?:$|[._-])/iu;
+  /(?:^|[._-])(?:auth|authorization|proxy[-_]?authorization|basic[-_]?auth|cookie|cookies|set[-_]?cookie|password|passwords|passwd|passphrase|passphrases|pwd|pgpass|pat|github[-_]?pat|secret|secrets|token|(?:auth|access|refresh|session|bearer|csrf|xsrf|id|api|oauth|jwt|secret|security|client)[-_]?tokens?|(?:api|access|secret|signing|encryption|session|auth|ssh|private)[-_]?keys?|credential|credentials|session[-_]?id|bearer|jwt|dsn|connection[-_]?string|webhook[-_]?url|otp|totp|hotp|pin|pin[-_]?code|csrf|xsrf)(?:$|[._-])/iu;
+
+// Standalone/leaf `pass` (`pass`, `db.pass`, `smtp_pass`) catches short password keys without hiding `pass_count`/`passed` (`Claude`).
+const SENSITIVE_LEAF_PASS_RE = /(?:^|[._-])pass$/iu;
+
+const SENSITIVE_PLURAL_TOKENS_RE = /(?:^|[._-])tokens(?:$|[._-])/iu;
+const SAFE_PLURAL_LLM_USAGE_TOKEN_KEY_RE =
+  /^(?:gen_ai\.usage|llm(?:\.usage)?)\.(?:input|output|prompt|completion|total|max|cached|reasoning|cache_read|cache_creation)_tokens$/iu;
+
+// Joined-word sensitive substrings (`PGPASSWORD`, `DBPASSWORD`, `MYSQLPWD`, `SESSIONTOKEN`, `CSRFTOKEN`, `BEARERTOKEN`, `IDTOKEN`, `BASICAUTH`, `slackWebhookUrl`, etc.).
+const SENSITIVE_ATTR_SUBSTR_RE =
+  /(?:password|passwd|passphrase|pgpass|dbpass|smtppass|redispass|authpass|userpass|proxypass|secret|credential|apikey|privatekey|signingkey|accesskey|secretkey|encryptionkey|jwttoken|accesstoken|refreshtoken|sessiontoken|csrftoken|xsrftoken|bearertoken|idtoken|apitoken|authtoken|oauthtoken|securitytoken|sessionid|connectionstring|basicauth|pincode|slackwebhook|webhookurl|githubpat)/iu;
+
+function matchesSensitiveNormalizedKey(k: string): boolean {
+  if (SENSITIVE_ATTR_KEY_RE.test(k) || SENSITIVE_LEAF_PASS_RE.test(k) || SENSITIVE_ATTR_SUBSTR_RE.test(k)) {
+    return true;
+  }
+  if (SENSITIVE_PLURAL_TOKENS_RE.test(k) && !SAFE_PLURAL_LLM_USAGE_TOKEN_KEY_RE.test(k)) {
+    return true;
+  }
+  return false;
+}
+
+function isSensitiveAttrKey(key: string): boolean {
+  if (!key) return false;
+  if (matchesSensitiveNormalizedKey(key)) return true;
+  // Split BOTH acronym-PascalCase (`DBPassword` -> `DB_Password`, `HTTPAuthorization` -> `HTTP_Authorization`,
+  // `SQLDsn` -> `SQL_Dsn`, `TLSPrivateKey` -> `TLS_Private_Key`) AND camelCase (`dbPassword` -> `db_Password`) (`agy R2-2 E2`, `Claude R2-2`)!
+  const splitWords = key
+    .replace(/([A-Z]+)([A-Z][a-z])/gu, '$1_$2')
+    .replace(/([a-z0-9])([A-Z])/gu, '$1_$2');
+  return splitWords !== key && matchesSensitiveNormalizedKey(splitWords);
+}
+
+const MAX_UINT64_NANO = 18_446_744_073_709_551_615n;
+const WITHHELD_SPAN_ID_PREFIX = 'withheld-span-';
 
 const SPAN_KIND_LABELS: Readonly<Record<number, string>> = {
   0: 'UNSPECIFIED',
@@ -184,21 +241,41 @@ function normalizeOtlpId(raw: unknown): string {
 }
 
 /**
- * SEC-5 fail-closed OTLP ID reader (`agy R5 E-1`): screens the RAW trimmed string BEFORE
- * any Base64-to-hex normalization so secret tokens (including AWS AKIA/ASIA access keys)
+ * SEC-5 fail-closed OTLP ID reader (`agy R5 E-1`, `agy R2-1 M-2`): screens the RAW trimmed string
+ * BEFORE any Base64-to-hex normalization so secret tokens (including AWS AKIA/ASIA access keys)
  * can NEVER be reversibly hex-encoded past `screenTextFailClosed`.
+ * For `spanId`, secret-withheld IDs receive unique deterministic opaque placeholders (`withheld-span-N`)
+ * instead of colliding on `"[SEC-5 withheld]"`; for `parentSpanId`, secret-withheld IDs return `undefined`
+ * so unrelated spans never join into fabricated parent->child edges!
  */
-function screenAndNormalizeOtlpId(raw: unknown, counter: { withheld: number }): string | undefined {
+function screenAndNormalizeOtlpId(
+  raw: unknown,
+  counter: { withheld: number },
+  role: 'trace' | 'span' | 'parent' = 'trace',
+): string | undefined {
   if (typeof raw !== 'string') return undefined;
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
-  if (trimmed === SEC5_WITHHELD_PLACEHOLDER) return SEC5_WITHHELD_PLACEHOLDER;
+  if (trimmed === SEC5_WITHHELD_PLACEHOLDER) {
+    if (role === 'parent') return undefined;
+    return SEC5_WITHHELD_PLACEHOLDER;
+  }
+  if (role === 'span' && trimmed.startsWith(WITHHELD_SPAN_ID_PREFIX) && /^withheld-span-[0-9a-f]+$/iu.test(trimmed)) {
+    return trimmed;
+  }
   if (!screenTextFailClosed(trimmed).ok) {
     counter.withheld += 1;
+    if (role === 'parent') return undefined;
     return SEC5_WITHHELD_PLACEHOLDER;
   }
   const normalized = normalizeOtlpId(trimmed);
-  return screenValue(normalized, null, counter);
+  const res = screenTextFailClosed(normalized);
+  if (!res.ok) {
+    counter.withheld += 1;
+    if (role === 'parent') return undefined;
+    return SEC5_WITHHELD_PLACEHOLDER;
+  }
+  return res.text;
 }
 
 function decodeAnyValue(val: unknown): string {
@@ -252,7 +329,7 @@ function screenValue(
   if (raw === SEC5_WITHHELD_PLACEHOLDER) {
     return SEC5_WITHHELD_PLACEHOLDER;
   }
-  if (keyHint && SENSITIVE_ATTR_KEY_RE.test(keyHint)) {
+  if (keyHint && isSensitiveAttrKey(keyHint)) {
     counter.withheld += 1;
     return SEC5_WITHHELD_PLACEHOLDER;
   }
@@ -281,24 +358,41 @@ function screenAttributes(
   return out;
 }
 
-function parseNanoTimestamp(raw: unknown): bigint {
-  if (typeof raw === 'bigint') return raw;
-  if (typeof raw === 'number' && Number.isFinite(raw)) return BigInt(Math.trunc(raw));
-  if (typeof raw === 'string' && /^\d+$/u.test(raw.trim())) {
+/**
+ * Strictly parses valid uint64 Unix nanosecond timestamps (`0 <= v <= 2^64-1`).
+ * Missing, non-numeric, negative, or oversized (>20 digit) values return `null` so
+ * malformed spans NEVER fabricate 56-year epoch-0 durations or `Infinity`/`NaN` (`Codex R2-1 T1`, `agy R2-1 M-1`).
+ */
+function parseNanoTimestamp(raw: unknown): bigint | null {
+  if (typeof raw === 'bigint') {
+    return raw >= 0n && raw <= MAX_UINT64_NANO ? raw : null;
+  }
+  if (typeof raw === 'number') {
+    // Reject fractional floats (only exact non-negative safe integers are valid nanosecond timestamps; `Codex R2-2 T2`).
+    if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw < 0) return null;
+    const v = BigInt(raw);
+    return v <= MAX_UINT64_NANO ? v : null;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!/^\d{1,20}$/u.test(trimmed)) return null;
     try {
-      return BigInt(raw.trim());
+      const v = BigInt(trimmed);
+      return v >= 0n && v <= MAX_UINT64_NANO ? v : null;
     } catch {
-      return 0n;
+      return null;
     }
   }
-  return 0n;
+  return null;
 }
 
 function nanoDiffToMs(a: bigint, b: bigint): number {
   const diff = a >= b ? a - b : 0n;
-  // Convert to microseconds first for high precision without BigInt overflow
+  // Convert to microseconds first for high precision without BigInt overflow; guard finite output!
   const micros = Number(diff / 1_000n);
-  return round2(micros / 1_000);
+  if (!Number.isFinite(micros)) return 0;
+  const ms = round2(micros / 1_000);
+  return Number.isFinite(ms) ? ms : 0;
 }
 
 function normalizeStatusCode(
@@ -323,15 +417,13 @@ function normalizeStatusCode(
 
 function sanitizeNanoField(raw: unknown, counter: { withheld: number }): string | undefined {
   if (raw === undefined || raw === null) return undefined;
-  if (typeof raw === 'bigint') return raw >= 0n ? raw.toString() : '0';
-  if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) return String(Math.trunc(raw));
+  const parsed = parseNanoTimestamp(raw);
+  if (parsed !== null) return parsed.toString();
   if (typeof raw === 'string') {
     const trimmed = raw.trim();
-    if (/^\d+$/u.test(trimmed)) return trimmed;
     if (trimmed && !screenTextFailClosed(trimmed).ok) counter.withheld += 1;
-    return '0';
   }
-  return '0';
+  return undefined;
 }
 
 function sanitizeOtlpAnyValue(
@@ -340,7 +432,7 @@ function sanitizeOtlpAnyValue(
   counter: { withheld: number },
   depth = 0,
 ): Record<string, unknown> {
-  if (keyHint && SENSITIVE_ATTR_KEY_RE.test(keyHint)) {
+  if (keyHint && isSensitiveAttrKey(keyHint)) {
     const decoded = decodeAnyValue(val);
     if (decoded !== SEC5_WITHHELD_PLACEHOLDER) counter.withheld += 1;
     return { stringValue: SEC5_WITHHELD_PLACEHOLDER };
@@ -501,9 +593,9 @@ export function sanitizeOtlpPayloadAtIngest(rawPayload: unknown): SanitizedOtlpP
             .map((sp) => {
               const normStatus = normalizeStatusCode(sp['status'], counter);
               const rawEvents = Array.isArray(sp['events']) ? (sp['events'] as unknown[]) : [];
-              const safeTraceId = screenAndNormalizeOtlpId(sp['traceId'], counter);
-              const safeSpanId = screenAndNormalizeOtlpId(sp['spanId'], counter);
-              const safeParentSpanId = screenAndNormalizeOtlpId(sp['parentSpanId'], counter);
+              const safeTraceId = screenAndNormalizeOtlpId(sp['traceId'], counter, 'trace');
+              const safeSpanId = screenAndNormalizeOtlpId(sp['spanId'], counter, 'span');
+              const safeParentSpanId = screenAndNormalizeOtlpId(sp['parentSpanId'], counter, 'parent');
               const safeStart = sanitizeNanoField(sp['startTimeUnixNano'], counter);
               const safeEnd = sanitizeNanoField(sp['endTimeUnixNano'], counter);
               return {
@@ -679,24 +771,51 @@ function detectExternalCategory(rawName: string, attrs: Readonly<Record<string, 
 
 interface RawParsedSpan {
   spanId: string;
+  hasExplicitSpanId: boolean;
+  hadOriginalParent: boolean;
   parentSpanId: string | null;
   name: string;
   serviceName: string;
+  resourceAttrs: Readonly<Record<string, string>>;
   scopeName: string | null;
   kind: string;
   statusCode: OtlpSpanStatusCode;
   statusMessage: string | null;
+  rawStartNano: bigint | null;
+  rawEndNano: bigint | null;
   startNano: bigint;
   endNano: bigint;
+  timingUnknown: boolean;
   rawAttributes: Record<string, string>;
-  rawEvents: readonly { name: string; timeNano: bigint; rawAttributes: Record<string, string> }[];
+  rawEvents: readonly { name: string; timeNano: bigint | null; rawAttributes: Record<string, string> }[];
+  rawTraceId: string | null;
   traceId: string;
+  canonicalFingerprint: string;
+}
+
+function canonicalRecordJson(rec: Readonly<Record<string, string>>): string {
+  const keys = Object.keys(rec).sort();
+  if (keys.length === 0) return '{}';
+  const ordered: Record<string, string> = {};
+  for (const k of keys) ordered[k] = rec[k]!;
+  return JSON.stringify(ordered);
+}
+
+function canonicalEventsJson(
+  events: readonly { name: string; timeNano: bigint | null; rawAttributes: Record<string, string> }[],
+): string {
+  if (events.length === 0) return '[]';
+  return JSON.stringify(
+    events.map((ev) => [ev.name, ev.timeNano !== null ? ev.timeNano.toString() : null, canonicalRecordJson(ev.rawAttributes)]),
+  );
 }
 
 /**
  * Compiles a standard OpenTelemetry OTLP JSON trace (supporting both `resourceSpans`
  * and Tempo `batches` envelopes) into a synchronized floating flamegraph + 3D story
  * overlay bound to `(snapshot, projection)` with fail-closed SEC-5 screening.
+ * Unsanitized direct/offline callers automatically route through `sanitizeOtlpPayloadAtIngest()`
+ * (`agy R2-1 E-1 / S-1`) so nested `kvlistValue` and plain-object keys can NEVER bypass SEC-5.
  */
 export function compileOtlpTrace(
   snapshot: OrrerySnapshot,
@@ -708,36 +827,51 @@ export function compileOtlpTrace(
     throw new Error('OTLP payload must be a JSON object with resourceSpans or batches.');
   }
 
-  const rawResourceSpans = Array.isArray(otlpPayload['resourceSpans'])
+  const inputResourceSpans = Array.isArray(otlpPayload['resourceSpans'])
     ? otlpPayload['resourceSpans']
     : Array.isArray(otlpPayload['batches'])
       ? otlpPayload['batches']
       : null;
 
-  if (!rawResourceSpans || rawResourceSpans.length === 0) {
+  if (!inputResourceSpans || inputResourceSpans.length === 0) {
     throw new Error('OTLP payload must contain a non-empty resourceSpans (or Tempo batches) array.');
   }
 
-  const priorWithheld =
+  // Unified SEC-5 ingest sanitization (`agy R2-1 E-1 / S-1`):
+  // when not pre-sanitized by the daemon, sanitize the full OTLP envelope first!
+  let effectivePayload: Record<string, unknown> = otlpPayload;
+  let initialWithheld = 0;
+  if (
     typeof options.preSanitizedWithheldCount === 'number' &&
     Number.isFinite(options.preSanitizedWithheldCount) &&
-    options.preSanitizedWithheldCount > 0
-      ? Math.floor(options.preSanitizedWithheldCount)
-      : 0;
-  const withheldCounter = { withheld: priorWithheld };
-  const resourceAttrsRaw: Record<string, string> = {};
-  const rawSpans: RawParsedSpan[] = [];
-  let primaryService = '';
-  let detectedTraceId = '';
+    options.preSanitizedWithheldCount >= 0
+  ) {
+    initialWithheld = Math.floor(options.preSanitizedWithheldCount);
+  } else {
+    const sanitized = sanitizeOtlpPayloadAtIngest(otlpPayload);
+    effectivePayload = sanitized.payload;
+    initialWithheld = sanitized.withheldCount;
+  }
+
+  const rawResourceSpans = Array.isArray(effectivePayload['resourceSpans'])
+    ? effectivePayload['resourceSpans']
+    : Array.isArray(effectivePayload['batches'])
+      ? effectivePayload['batches']
+      : [];
+
+  const withheldCounter = { withheld: initialWithheld };
+  const allParsedSpans: RawParsedSpan[] = [];
+  // Screen explicit `options.traceId` via `screenAndNormalizeOtlpId` so secrets never echo in error messages (`agy R2-2 E2`)!
+  const requestedTraceId = options.traceId?.trim()
+    ? screenAndNormalizeOtlpId(options.traceId.trim(), withheldCounter, 'trace')
+    : '';
+  const explicitTraceStats = new Map<string, { count: number; minStart: bigint | null }>();
+  const seenExactExplicitByTrace = new Set<string>();
 
   for (const rs of rawResourceSpans) {
     if (!isRecord(rs)) continue;
     const rsAttrs = isRecord(rs['resource']) ? extractAttributesMap(rs['resource']['attributes']) : {};
-    for (const [k, v] of Object.entries(rsAttrs)) {
-      if (!(k in resourceAttrsRaw)) resourceAttrsRaw[k] = v;
-    }
     const serviceName = rsAttrs['service.name'] || snapshot.projectName || 'unknown-service';
-    if (!primaryService) primaryService = serviceName;
 
     const scopeBlocks = Array.isArray(rs['scopeSpans'])
       ? rs['scopeSpans']
@@ -757,14 +891,38 @@ export function compileOtlpTrace(
 
       for (const sp of spansList) {
         if (!isRecord(sp)) continue;
-        const traceId = screenAndNormalizeOtlpId(sp['traceId'], withheldCounter) || detectedTraceId || '00000000000000000000000000000000';
-        if (!detectedTraceId && traceId) detectedTraceId = traceId;
-        const spanId = screenAndNormalizeOtlpId(sp['spanId'], withheldCounter) || sha256Hex(`${traceId}:${rawSpans.length}`).slice(0, 16);
-        const parentSpanId = screenAndNormalizeOtlpId(sp['parentSpanId'], withheldCounter) || null;
+        const rawTid = screenAndNormalizeOtlpId(sp['traceId'], withheldCounter, 'trace') || null;
+        const screenedSpanId = screenAndNormalizeOtlpId(sp['spanId'], withheldCounter, 'span');
+        const hasRawParentField =
+          typeof sp['parentSpanId'] === 'string' && sp['parentSpanId'].trim().length > 0;
+        const parentSpanId = screenAndNormalizeOtlpId(sp['parentSpanId'], withheldCounter, 'parent') || null;
         const name = typeof sp['name'] === 'string' && sp['name'].trim() ? sp['name'].trim() : 'unnamed-span';
-        const startNano = parseNanoTimestamp(sp['startTimeUnixNano']);
+        const rawStartNano = parseNanoTimestamp(sp['startTimeUnixNano']);
         const rawEndNano = parseNanoTimestamp(sp['endTimeUnixNano']);
-        const endNano = rawEndNano >= startNano ? rawEndNano : startNano;
+        let timingUnknown = false;
+        let startNano = 0n;
+        let endNano = 0n;
+        if (rawStartNano !== null && rawEndNano !== null) {
+          startNano = rawStartNano;
+          if (rawEndNano >= rawStartNano) {
+            endNano = rawEndNano;
+          } else {
+            endNano = rawStartNano;
+            timingUnknown = true;
+          }
+        } else if (rawStartNano !== null) {
+          startNano = rawStartNano;
+          endNano = rawStartNano;
+          timingUnknown = true;
+        } else if (rawEndNano !== null) {
+          // Never anchor missing/invalid start to epoch 0 (1970) -> avoids 56-year fabricated spans (`Codex R2-1 T1`, `agy R2-1 M-1`)!
+          startNano = rawEndNano;
+          endNano = rawEndNano;
+          timingUnknown = true;
+        } else {
+          timingUnknown = true;
+        }
+        const kind = normalizeSpanKind(sp['kind'], withheldCounter);
         const status = normalizeStatusCode(sp['status'], withheldCounter);
         const rawAttributes = extractAttributesMap(sp['attributes']);
         const rawEvents = Array.isArray(sp['events'])
@@ -774,45 +932,249 @@ export function compileOtlpTrace(
               rawAttributes: extractAttributesMap(ev['attributes']),
             }))
           : [];
+        const contentBasis = JSON.stringify([
+          rawTid || 'anon',
+          parentSpanId ?? '',
+          name,
+          serviceName,
+          scopeName ?? '',
+          kind,
+          status.code,
+          status.message ?? '',
+          rawStartNano !== null ? rawStartNano.toString() : null,
+          rawEndNano !== null ? rawEndNano.toString() : null,
+          canonicalRecordJson(rawAttributes),
+          canonicalEventsJson(rawEvents),
+          canonicalRecordJson(rsAttrs),
+        ]);
+        // Content-hashed synthetic spanId when omitted OR secret-withheld so output is 100% input-order independent (`Claude R5`).
+        const isWithheldSpanId = screenedSpanId === SEC5_WITHHELD_PLACEHOLDER;
+        const hasExplicitSpanId = Boolean(screenedSpanId && !isWithheldSpanId);
+        const spanId = isWithheldSpanId
+          ? `${WITHHELD_SPAN_ID_PREFIX}${sha256Hex(`withheld-span:${contentBasis}`).slice(0, 12)}`
+          : (screenedSpanId || sha256Hex(contentBasis).slice(0, 16));
+        const canonicalFingerprint = JSON.stringify([spanId, contentBasis]);
 
-        rawSpans.push({
+        // Collapse exact explicit-ID resends BEFORE trace selection statistics so transport retries
+        // can NEVER inflate a trace's span count or flip automatic trace selection (`Codex R5 F6`)!
+        if (hasExplicitSpanId) {
+          const dedupKey = `${rawTid ?? ''}\u0000${canonicalFingerprint}`;
+          if (seenExactExplicitByTrace.has(dedupKey)) continue;
+          seenExactExplicitByTrace.add(dedupKey);
+        }
+
+        if (rawTid) {
+          const prev = explicitTraceStats.get(rawTid);
+          const timedStart = !timingUnknown ? startNano : null;
+          if (!prev) {
+            explicitTraceStats.set(rawTid, { count: 1, minStart: timedStart });
+          } else {
+            prev.count += 1;
+            if (timedStart !== null && (prev.minStart === null || timedStart < prev.minStart)) {
+              prev.minStart = timedStart;
+            }
+          }
+        }
+
+        allParsedSpans.push({
           spanId,
+          hasExplicitSpanId,
+          hadOriginalParent: hasRawParentField,
           parentSpanId,
           name,
           serviceName,
+          resourceAttrs: rsAttrs,
           scopeName,
-          kind: normalizeSpanKind(sp['kind'], withheldCounter),
+          kind,
           statusCode: status.code,
           statusMessage: status.message,
+          rawStartNano,
+          rawEndNano,
           startNano,
           endNano,
+          timingUnknown,
           rawAttributes,
           rawEvents,
-          traceId,
+          rawTraceId: rawTid,
+          traceId: rawTid || '00000000000000000000000000000000',
+          canonicalFingerprint,
         });
       }
     }
   }
 
-  if (rawSpans.length === 0) {
+  if (allParsedSpans.length === 0) {
     throw new Error('OTLP payload contains zero spans.');
   }
 
-  // Determine trace time bounds
-  let minStart = rawSpans[0]!.startNano;
-  let maxEnd = rawSpans[0]!.endNano;
-  for (const sp of rawSpans) {
-    if (sp.startNano < minStart) minStart = sp.startNano;
-    if (sp.endNano > maxEnd) maxEnd = sp.endNano;
+  // Strictly order-independent trace partitioning (`Codex E12`, `agy R2-2 M3`):
+  // - If `options.traceId` is requested, select strictly that traceId.
+  // - Otherwise pick winning explicit traceId deterministically by:
+  //   (1) highest span count, (2) earliest valid start timestamp, (3) lexicographic traceId.
+  // - Unidentified spans (`rawTraceId === null`) inherit `detectedTraceId` cleanly ONLY when there is at most
+  //   ONE distinct explicit traceId in the batch, and are quarantined when multiple explicit traces compete.
+  let autoSelectedTraceId = '';
+  if (!requestedTraceId && explicitTraceStats.size > 0) {
+    const ranked = [...explicitTraceStats.entries()].sort(([idA, a], [idB, b]) => {
+      if (b.count !== a.count) return b.count - a.count;
+      if (a.minStart !== null && b.minStart !== null && a.minStart !== b.minStart) {
+        return a.minStart < b.minStart ? -1 : 1;
+      }
+      if (a.minStart !== null && b.minStart === null) return -1;
+      if (a.minStart === null && b.minStart !== null) return 1;
+      return idA < idB ? -1 : idA > idB ? 1 : 0;
+    });
+    autoSelectedTraceId = ranked[0]![0];
   }
-  const totalDurationMs = Math.max(0.01, nanoDiffToMs(maxEnd, minStart));
+  const detectedTraceId = requestedTraceId || autoSelectedTraceId || '00000000000000000000000000000000';
+  const allowUnidentifiedInherit = !requestedTraceId && explicitTraceStats.size <= 1;
+  const rawSpans: RawParsedSpan[] = [];
+  let excludedOtherTraceSpanCount = 0;
+  for (const sp of allParsedSpans) {
+    if (sp.rawTraceId === null) {
+      if (allowUnidentifiedInherit) {
+        sp.traceId = detectedTraceId;
+        rawSpans.push(sp);
+      } else {
+        excludedOtherTraceSpanCount += 1;
+      }
+      continue;
+    }
+    if (sp.rawTraceId !== detectedTraceId) {
+      excludedOtherTraceSpanCount += 1;
+      continue;
+    }
+    sp.traceId = detectedTraceId;
+    rawSpans.push(sp);
+  }
+  if (rawSpans.length === 0) {
+    const safeDisp = screenTextFailClosed(detectedTraceId).ok ? detectedTraceId : SEC5_WITHHELD_PLACEHOLDER;
+    throw new Error(`OTLP payload contains zero spans matching traceId "${safeDisp}".`);
+  }
 
-  // Build parent -> children map
+  // Canonicalize span ordering BEFORE deduplicating/disambiguating spanIds so renaming is strictly permutation-invariant
+  // even when colliding spans differ only in attributes or events (`Codex E11`, `Claude`).
+  rawSpans.sort((a, b) => {
+    if (a.startNano !== b.startNano) return a.startNano < b.startNano ? -1 : 1;
+    if (a.endNano !== b.endNano) return a.endNano > b.endNano ? -1 : 1;
+    if (a.spanId !== b.spanId) return a.spanId < b.spanId ? -1 : 1;
+    if (a.name !== b.name) return a.name < b.name ? -1 : 1;
+    if (a.serviceName !== b.serviceName) return a.serviceName < b.serviceName ? -1 : 1;
+    const pa = a.parentSpanId ?? '';
+    const pb = b.parentSpanId ?? '';
+    if (pa !== pb) return pa < pb ? -1 : 1;
+    return a.canonicalFingerprint < b.canonicalFingerprint
+      ? -1
+      : a.canonicalFingerprint > b.canonicalFingerprint
+        ? 1
+        : 0;
+  });
+
+  // Collapse exact identical resends of an explicit spanId so retries do not duplicate spans or detach children (`Claude`).
+  const dedupedSpans: RawParsedSpan[] = [];
+  const seenExactExplicitFingerprints = new Set<string>();
+  for (const sp of rawSpans) {
+    if (sp.hasExplicitSpanId) {
+      if (seenExactExplicitFingerprints.has(sp.canonicalFingerprint)) continue;
+      seenExactExplicitFingerprints.add(sp.canonicalFingerprint);
+    }
+    dedupedSpans.push(sp);
+  }
+  rawSpans.length = 0;
+  rawSpans.push(...dedupedSpans);
+
+  // Disambiguate remaining distinct colliding spanIds within the same trace rather than silently overwriting/dropping spans (`Claude R2-1`)!
+  const seenSpanIdCount = new Map<string, number>();
+  const duplicatedOriginalSpanIds = new Set<string>();
+  let duplicateSpanIdCount = 0;
+  for (const sp of rawSpans) {
+    const origId = sp.spanId;
+    const prevCount = seenSpanIdCount.get(origId) ?? 0;
+    seenSpanIdCount.set(origId, prevCount + 1);
+    if (prevCount > 0) {
+      duplicateSpanIdCount += 1;
+      duplicatedOriginalSpanIds.add(origId);
+      sp.spanId = `${origId}#dup-${prevCount}`;
+    }
+  }
+
+  // Determine trace time bounds strictly from spans with valid complete timing (`!sp.timingUnknown`; `Codex R2-1 T1`, `agy R2-1 M-1`)
+  // so missing/invalid timestamps can NEVER distort `totalDurationMs` or flamegraph scale!
+  let minStart: bigint | null = null;
+  let maxEnd: bigint | null = null;
+  let timingUnknownSpanCount = 0;
+  for (const sp of rawSpans) {
+    if (sp.timingUnknown) {
+      timingUnknownSpanCount += 1;
+      continue;
+    }
+    if (minStart === null || sp.startNano < minStart) minStart = sp.startNano;
+    if (maxEnd === null || sp.endNano > maxEnd) maxEnd = sp.endNano;
+  }
+  const totalDurationUnknown = minStart === null;
+  const traceMinStart = minStart ?? 0n;
+  const traceMaxEnd = maxEnd ?? traceMinStart;
+  for (const sp of rawSpans) {
+    if (sp.timingUnknown) {
+      sp.startNano = traceMinStart;
+      sp.endNano = traceMinStart;
+    }
+  }
+  // Preserve exact 0ms for genuinely zero-duration traces (never fabricate 0.01ms into published data; `Codex R2-2 T2`).
+  const totalDurationMs = minStart !== null ? nanoDiffToMs(traceMaxEnd, traceMinStart) : 0;
+
+  // Build parent -> children map; refuse arbitrary attachment when parentSpanId was duplicated OR forms a parent cycle (`Codex E11/E12`, `VIS-2`).
+  // Linear O(N) 3-color graph state (`1 = visiting`, `2 = resolved`) avoids O(N^2) ancestor walks on deep span chains (`agy R5-H1`, `Codex R5 F12`, `Claude R5 #4`).
   const byId = new Map(rawSpans.map((s) => [s.spanId, s]));
+  const cyclicSpanIds = new Set<string>();
+  const visitState = new Map<string, 1 | 2>();
+  for (const sp of rawSpans) {
+    if (visitState.has(sp.spanId)) continue;
+    if (!sp.parentSpanId || duplicatedOriginalSpanIds.has(sp.parentSpanId)) {
+      visitState.set(sp.spanId, 2);
+      continue;
+    }
+    const pathIdx = new Map<string, number>();
+    const chain: string[] = [];
+    let cur: RawParsedSpan | undefined = sp;
+    while (cur) {
+      const state = visitState.get(cur.spanId);
+      if (state === 1) {
+        const seenAt = pathIdx.get(cur.spanId);
+        if (seenAt !== undefined) {
+          for (let k = seenAt; k < chain.length; k += 1) cyclicSpanIds.add(chain[k]!);
+        }
+        break;
+      }
+      if (state === 2) break;
+      visitState.set(cur.spanId, 1);
+      pathIdx.set(cur.spanId, chain.length);
+      chain.push(cur.spanId);
+      if (!cur.parentSpanId || duplicatedOriginalSpanIds.has(cur.parentSpanId)) break;
+      cur = byId.get(cur.parentSpanId);
+    }
+    for (const id of chain) visitState.set(id, 2);
+  }
+
   const childrenMap = new Map<string, RawParsedSpan[]>();
   const roots: RawParsedSpan[] = [];
+  let ambiguousParentLinkCount = 0;
+  let cyclicParentLinkCount = 0;
 
   for (const sp of rawSpans) {
+    if (sp.parentSpanId && duplicatedOriginalSpanIds.has(sp.parentSpanId)) {
+      ambiguousParentLinkCount += 1;
+      sp.parentSpanId = null;
+      roots.push(sp);
+      continue;
+    }
+    if (cyclicSpanIds.has(sp.spanId)) {
+      cyclicParentLinkCount += 1;
+      ambiguousParentLinkCount += 1;
+      sp.parentSpanId = null;
+      roots.push(sp);
+      continue;
+    }
     if (sp.parentSpanId && sp.parentSpanId !== sp.spanId && byId.has(sp.parentSpanId)) {
       const list = childrenMap.get(sp.parentSpanId) ?? [];
       list.push(sp);
@@ -823,27 +1185,38 @@ export function compileOtlpTrace(
   }
 
   const sortSpans = (a: RawParsedSpan, b: RawParsedSpan): number => {
+    if (a.timingUnknown !== b.timingUnknown) return a.timingUnknown ? 1 : -1;
     if (a.startNano !== b.startNano) return a.startNano < b.startNano ? -1 : 1;
     if (a.endNano !== b.endNano) return a.endNano > b.endNano ? -1 : 1;
-    return a.spanId.localeCompare(b.spanId);
+    return a.spanId < b.spanId ? -1 : a.spanId > b.spanId ? 1 : 0;
   };
   roots.sort(sortSpans);
   for (const list of childrenMap.values()) list.sort(sortSpans);
 
-  // Assign tree depth via deterministic DFS (guards against cyclic parent references)
+  // Assign tree depth via explicit iterative DFS (handles 12,000+ chained spans without stack overflow, `Claude R2-1`!)
   const depthMap = new Map<string, number>();
   const dfsOrdered: RawParsedSpan[] = [];
-  const visit = (sp: RawParsedSpan, depth: number): void => {
-    if (depthMap.has(sp.spanId)) return;
-    depthMap.set(sp.spanId, depth);
-    dfsOrdered.push(sp);
-    for (const child of childrenMap.get(sp.spanId) ?? []) {
-      visit(child, depth + 1);
+  const visitIterative = (rootSpan: RawParsedSpan): void => {
+    const stack: Array<{ sp: RawParsedSpan; depth: number }> = [{ sp: rootSpan, depth: 0 }];
+    while (stack.length > 0) {
+      const cur = stack.pop()!;
+      if (depthMap.has(cur.sp.spanId)) continue;
+      depthMap.set(cur.sp.spanId, cur.depth);
+      dfsOrdered.push(cur.sp);
+      const kids = childrenMap.get(cur.sp.spanId);
+      if (kids && kids.length > 0) {
+        for (let k = kids.length - 1; k >= 0; k -= 1) {
+          const child = kids[k]!;
+          if (!depthMap.has(child.spanId)) {
+            stack.push({ sp: child, depth: cur.depth + 1 });
+          }
+        }
+      }
     }
   };
-  for (const r of roots) visit(r, 0);
+  for (const r of roots) visitIterative(r);
   for (const sp of rawSpans) {
-    if (!depthMap.has(sp.spanId)) visit(sp, 0);
+    if (!depthMap.has(sp.spanId)) visitIterative(sp);
   }
 
   // Chronological playback order: sort by (startNano, depth, spanId)
@@ -873,20 +1246,24 @@ export function compileOtlpTrace(
 
     if (sp.statusCode === 'ERROR') errorSpanCount += 1;
 
-    const events: CompiledTraceEvent[] = sp.rawEvents.map((ev) => ({
-      name: screenValue(ev.name, null, withheldCounter),
-      offsetMs: nanoDiffToMs(ev.timeNano >= minStart ? ev.timeNano : minStart, minStart),
-      attributes: screenAttributes(ev.rawAttributes, withheldCounter),
-    }));
+    const events: CompiledTraceEvent[] = sp.rawEvents.map((ev) => {
+      const evTimingUnknown = ev.timeNano === null || minStart === null || ev.timeNano < traceMinStart;
+      return {
+        name: screenValue(ev.name, null, withheldCounter),
+        offsetMs: !evTimingUnknown ? nanoDiffToMs(ev.timeNano!, traceMinStart) : 0,
+        ...(evTimingUnknown ? { timingUnknown: true } : {}),
+        attributes: screenAttributes(ev.rawAttributes, withheldCounter),
+      };
+    });
 
-    const startMs = nanoDiffToMs(sp.startNano, minStart);
-    const endMs = nanoDiffToMs(sp.endNano, minStart);
+    const startMs = nanoDiffToMs(sp.startNano, traceMinStart);
+    const endMs = nanoDiffToMs(sp.endNano, traceMinStart);
     const durationMs = round2(Math.max(0, endMs - startMs));
 
     // Self-time = duration minus merged union of direct children intervals
     const directChildren = childrenMap.get(sp.spanId) ?? [];
     const childIntervals = directChildren
-      .map((c) => [nanoDiffToMs(c.startNano, minStart), nanoDiffToMs(c.endNano, minStart)] as const)
+      .map((c) => [nanoDiffToMs(c.startNano, traceMinStart), nanoDiffToMs(c.endNano, traceMinStart)] as const)
       .sort((a, b) => a[0] - b[0]);
     let coveredMs = 0;
     let curLo = -1;
@@ -1000,7 +1377,8 @@ export function compileOtlpTrace(
       endMs,
       durationMs,
       selfTimeMs,
-      percentOfTrace,
+      percentOfTrace: Number.isFinite(percentOfTrace) ? percentOfTrace : 0,
+      ...(sp.timingUnknown ? { timingUnknown: true } : {}),
       mappingTier,
       epistemicLabel,
       mappingBasis,
@@ -1072,8 +1450,20 @@ export function compileOtlpTrace(
     }
   }
 
+  // Derive primaryService and resourceAttributes STRICTLY from the selected trace's spans,
+  // preferring true root spans (originally parentless) before orphan spans or clock-skewed children (`Claude R5`, `Codex E12`).
+  const trueRoots = roots.filter((r) => !r.hadOriginalParent);
+  const resourceAttrsRaw: Record<string, string> = {};
+  for (const sp of [...trueRoots, ...roots, ...chronoSpans]) {
+    for (const [k, v] of Object.entries(sp.resourceAttrs)) {
+      if (!(k in resourceAttrsRaw)) resourceAttrsRaw[k] = v;
+    }
+  }
+  const primaryRoot = trueRoots[0] ?? roots[0] ?? chronoSpans[0];
+  const primaryService = primaryRoot?.serviceName || snapshot.projectName || 'unknown-service';
+
   const screenedResourceAttrs = screenAttributes(resourceAttrsRaw, withheldCounter);
-  const rootName = compiledSpans[0]?.name ?? 'OTLP Trace';
+  const rootName = primaryRoot?.name ? screenValue(primaryRoot.name, null, withheldCounter) : (compiledSpans[0]?.name ?? 'OTLP Trace');
   const rawTitle = options.title?.trim() || `${primaryService || 'trace'}: ${rootName}`;
   const safeTitle = screenValue(rawTitle, null, withheldCounter);
   const syntheticSample = options.syntheticSample === true;
@@ -1093,6 +1483,7 @@ export function compileOtlpTrace(
     startMs: s.startMs,
     durationMs: s.durationMs,
     selfTimeMs: s.selfTimeMs,
+    timingUnknown: s.timingUnknown === true,
     mappingTier: s.mappingTier,
     epistemicLabel: s.epistemicLabel,
     location: s.rawRef ?? `External (${s.externalCategory ?? 'unmapped'})`,
@@ -1102,9 +1493,30 @@ export function compileOtlpTrace(
   const safeTraceId = screenValue(detectedTraceId, null, withheldCounter);
   const safeIdSeed = safeTraceId === SEC5_WITHHELD_PLACEHOLDER ? sha256Hex(detectedTraceId).slice(0, 12) : safeTraceId.slice(0, 12);
 
+  const disclosureCaveats: string[] = [];
+  if (excludedOtherTraceSpanCount > 0) {
+    disclosureCaveats.push(`${excludedOtherTraceSpanCount} span(s) from other traceId(s) excluded to keep causal trace isolated.`);
+  }
+  if (duplicateSpanIdCount > 0) {
+    disclosureCaveats.push(`${duplicateSpanIdCount} duplicate spanId(s) disambiguated.`);
+  }
+  if (cyclicParentLinkCount > 0) {
+    disclosureCaveats.push(`${cyclicParentLinkCount} cyclic parentSpanId link(s) broken to preserve acyclic trace structure.`);
+  }
+  const dupParentCount = ambiguousParentLinkCount - cyclicParentLinkCount;
+  if (dupParentCount > 0) {
+    disclosureCaveats.push(`${dupParentCount} child span(s) referenced a duplicated parentSpanId; parent link left unattached as ambiguous.`);
+  }
+  if (timingUnknownSpanCount > 0) {
+    disclosureCaveats.push(`${timingUnknownSpanCount} span(s) had missing/invalid/reversed timestamps (timing Unknown${totalDurationUnknown ? '; total duration Unknown' : ''}).`);
+  }
+  const baseDisclosure = syntheticSample
+    ? 'Synthetic OTLP demonstration trace (not captured from a live production execution). Non-authoritative overlay (VIS-2 / VIS-6).'
+    : 'Observed OpenTelemetry OTLP trace overlay (VIS-6: never mutates observed status or home coordinates; all span attributes screened under SEC-5).';
+
   return {
     schema: OTLP_TRACE_SCHEMA,
-    id: `otlp-${safeIdSeed}-${sha256Hex(`${detectedTraceId}:${compiledSpans.length}:${totalDurationMs}`).slice(0, 6)}`,
+    id: `otlp-${safeIdSeed}-${sha256Hex(`${detectedTraceId}:${compiledSpans.length}:${totalDurationMs}:${totalDurationUnknown ? 'unk' : 'ok'}`).slice(0, 6)}`,
     traceId: safeTraceId,
     title: safeTitle,
     serviceName: screenValue(primaryService || 'unknown-service', null, withheldCounter),
@@ -1113,19 +1525,22 @@ export function compileOtlpTrace(
     evaluationRevision: snapshot.evaluation.snapshotRevision,
     asOfInstant: snapshot.evaluation.asOfInstant,
     totalDurationMs,
+    ...(totalDurationUnknown ? { totalDurationUnknown: true } : {}),
     spanCount: compiledSpans.length,
     mappedObservedCount,
     mappedInferredCount,
     externalUnmappedCount,
     errorSpanCount,
     sec5WithheldCount: withheldCounter.withheld,
+    ...(excludedOtherTraceSpanCount > 0 ? { excludedOtherTraceSpanCount } : {}),
+    ...(duplicateSpanIdCount > 0 ? { duplicateSpanIdCount } : {}),
+    ...(ambiguousParentLinkCount > 0 ? { ambiguousParentLinkCount } : {}),
+    ...(timingUnknownSpanCount > 0 ? { timingUnknownSpanCount } : {}),
     resourceAttributes: screenedResourceAttrs,
     spans: compiledSpans,
     edges,
     tabularRows,
-    provenanceDisclosure: syntheticSample
-      ? 'Synthetic OTLP demonstration trace (not captured from a live production execution). Non-authoritative overlay (VIS-2 / VIS-6).'
-      : 'Observed OpenTelemetry OTLP trace overlay (VIS-6: never mutates observed status or home coordinates; all span attributes screened under SEC-5).',
+    provenanceDisclosure: disclosureCaveats.length > 0 ? `${baseDisclosure} ${disclosureCaveats.join(' ')}` : baseDisclosure,
   };
 }
 

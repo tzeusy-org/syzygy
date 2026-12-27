@@ -12,8 +12,9 @@
  *   - Push file:line_number stories (`orrery_render_story`)
  *
  * Connects to the configured Orrery server (`ORRERY_SERVER_URL`, default
- * `http://127.0.0.1:4173`), restricted fail-closed to loopback or verified
- * tailnet endpoints (`SEC-1`: `https://*.ts.net` or explicit `100.64.0.0/10`).
+ * `http://127.0.0.1:4173`), restricted fail-closed to loopback, `100.64.0.0/10`
+ * CGNAT IPv4, or `*.ts.net` / `*.tailscale.net` hostnames (`SEC-1` outbound
+ * destination validation — distinct from the daemon's local Tailscale interface bind check).
  */
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -328,7 +329,11 @@ async function callTool(name, args = {}) {
               mappedInferredCount: t.mappedInferredCount,
               externalUnmappedCount: t.externalUnmappedCount,
               errorSpanCount: t.errorSpanCount,
+              timingUnknownSpanCount: t.timingUnknownSpanCount ?? 0,
+              totalDurationUnknown: t.totalDurationUnknown === true,
+              ambiguousParentLinkCount: t.ambiguousParentLinkCount ?? 0,
               sec5WithheldCount: t.sec5WithheldCount,
+              provenanceDisclosure: t.provenanceDisclosure,
               tabularRows: t.tabularRows,
             },
             null,
@@ -375,6 +380,7 @@ async function callTool(name, args = {}) {
               ...(res.data.targetRevisionStatus !== undefined ? { targetRevisionStatus: res.data.targetRevisionStatus } : {}),
               ...(res.data.targetRevisionNote ? { targetRevisionNote: res.data.targetRevisionNote } : {}),
               summary: pr.summary,
+              ...(pr.summary?.parseFailureCount ? { parseFailureCount: pr.summary.parseFailureCount } : {}),
               blastRadiusCallers: pr.blastRadiusCallers,
               tabularRows: pr.tabularRows,
             },
@@ -396,12 +402,22 @@ async function callTool(name, args = {}) {
     if (!res.ok) {
       return { isError: true, content: [{ type: 'text', text: JSON.stringify(res.data, null, 2) }] };
     }
+    const pr = res.data.pr;
     return {
       content: [
         {
           type: 'text',
           text: JSON.stringify(
-            { ok: true, id: res.data.pr.id, summary: res.data.pr.summary, tabularRows: res.data.pr.tabularRows },
+            {
+              ok: true,
+              id: pr.id,
+              baseEvaluation: pr.baseEvaluation,
+              ...(res.data.targetRevisionMatch !== undefined ? { targetRevisionMatch: res.data.targetRevisionMatch } : {}),
+              ...(res.data.targetRevisionStatus !== undefined ? { targetRevisionStatus: res.data.targetRevisionStatus } : {}),
+              ...(res.data.targetRevisionNote ? { targetRevisionNote: res.data.targetRevisionNote } : {}),
+              summary: pr.summary,
+              tabularRows: pr.tabularRows,
+            },
             null,
             2,
           ),

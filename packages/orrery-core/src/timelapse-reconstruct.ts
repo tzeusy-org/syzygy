@@ -127,6 +127,7 @@ export function buildTimelapseSnapshotEnvelope(
     selfObservation: false,
     evaluation: {
       snapshotRevision: shortSha,
+      ...(targetFrame.sha ? { snapshotFullSha: targetFrame.sha } : {}),
       capturedAt: targetFrame.iso || '',
       asOfInstant: targetFrame.iso || '',
       sourceLabel,
@@ -142,6 +143,30 @@ export function buildTimelapseSnapshotEnvelope(
       excludedPathDigests: [],
     },
   };
+}
+
+/**
+ * Single canonical frame-delta application helper (`Codex R2-2 S-frame`):
+ * strictly applies removals BEFORE upserts and strips `declaredPlacements: null` markers.
+ * Shared identically by core reconstruction, `observe-timelapse.mjs` replay, and browser cursor replay.
+ */
+export function applyTimelapseFrameDelta(
+  caps: Map<string, Record<string, unknown>>,
+  files: Map<string, Record<string, unknown>>,
+  frame: ReconstructableTimelapseFrame,
+): void {
+  for (const cid of frame.capsRemove ?? []) caps.delete(cid);
+  for (const c of frame.capsUpsert ?? []) caps.set(String(c['id']), c);
+  for (const fid of frame.removes ?? []) files.delete(fid);
+  for (const patch of frame.upserts ?? []) {
+    const pid = String(patch['id']);
+    const prev = files.get(pid);
+    const merged: Record<string, unknown> = prev ? { ...prev, ...patch } : { ...patch };
+    if (merged['declaredPlacements'] === null) delete merged['declaredPlacements'];
+    if (merged['specCitations'] === null) delete merged['specCitations'];
+    if (merged['parseFailed'] === null || merged['parseFailed'] === false) delete merged['parseFailed'];
+    files.set(pid, merged);
+  }
 }
 
 /**
@@ -164,17 +189,7 @@ export function reconstructTimelapseFrameSnapshot(
   const caps = new Map<string, Record<string, unknown>>();
   const files = new Map<string, Record<string, unknown>>();
   for (let i = 0; i <= targetIndex; i += 1) {
-    const fr = timelapse.frames[i]!;
-    for (const cid of fr.capsRemove ?? []) caps.delete(cid);
-    for (const c of fr.capsUpsert ?? []) caps.set(String(c['id']), c);
-    for (const fid of fr.removes ?? []) files.delete(fid);
-    for (const patch of fr.upserts ?? []) {
-      const pid = String(patch['id']);
-      const prev = files.get(pid);
-      const merged: Record<string, unknown> = prev ? { ...prev, ...patch } : { ...patch };
-      if (merged['declaredPlacements'] === null) delete merged['declaredPlacements'];
-      files.set(pid, merged);
-    }
+    applyTimelapseFrameDelta(caps, files, timelapse.frames[i]!);
   }
 
   return buildTimelapseSnapshotEnvelope(timelapse, targetFrame, targetIndex, caps.values(), files.values(), fallback);

@@ -1,5 +1,6 @@
 import {
   applyDeterministicClassifier,
+  applyTimelapseFrameDelta,
   buildClassifierTabularRows,
   buildSampleOntologicalOtlpTrace,
   buildSampleOntologicalPrDiff,
@@ -20,9 +21,11 @@ import {
   evaluateClassificationCoverage,
   evaluatePersonalHighlightState,
   evaluateVis4CoverageBarUpdate,
+  isDeltaTimelapseDataset,
   parseStoryShorthand,
   projectCity,
   resolveSourceCoordinate,
+  revisionsMatchStrict,
   screenTextFailClosed,
   SEC5_WITHHELD_PLACEHOLDER,
   validateProposedWorkInput
@@ -61,22 +64,74 @@ function sanitizeBackHref(raw) {
   if (!hasConcreteSegment || parentCount > 4) return null;
   return trimmed;
 }
-const VIEW_LIST = [
-  { id: "home-capability", key: "1", label: "Home" },
-  { id: "lines-of-code", key: "2", label: "LOC" },
-  { id: "code-maturity", key: "3", label: "Maturity" },
-  { id: "dependency-cluster", key: "4", label: "Imports" },
-  { id: "directory-anatomy", key: "5", label: "Crates" },
-  { id: "component-architecture", key: "6", label: "Components" }
-];
 function esc(value) {
   return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+function readResponseContextVersion(res) {
+  try {
+    const v = res?.headers?.get?.("x-orrery-context-version");
+    return v !== null && v !== undefined && String(v).trim() !== "" ? String(v).trim() : null;
+  } catch {
+    return null;
+  }
+}
+function readResponseDaemonNonce(res) {
+  try {
+    const v = res?.headers?.get?.("x-orrery-daemon-nonce");
+    return v !== null && v !== undefined && String(v).trim() !== "" ? String(v).trim() : null;
+  } catch {
+    return null;
+  }
+}
+/**
+ * Single shared PR coverage-provenance text formatter (`Codex R2-1 S5 / D7`, `agy R2-1 D-3`, `Claude R2-1`).
+ * Never renders `"Unknown%"` and always carries explicit `gate-backed` vs `unverified / non-green` provenance (RFC9-33).
+ */
+function formatPrCoverageText(pct, covered, total, gateBacked, status = null) {
+  if (pct !== null && pct !== undefined && Number.isFinite(pct)) {
+    const prov = gateBacked ? "gate-backed" : "unverified / non-green";
+    const linesStr =
+      typeof covered === "number" && typeof total === "number" ? `${covered}/${total} lines · ` : "";
+    return `${pct}% (${linesStr}${prov})`;
+  }
+  if (status === "no-executable-lines") return "no executable lines";
+  return "Unknown (missing-evidence)";
+}
+function renderFreshnessProvenanceBadge(prov) {
+  if (!prov) return "";
+  if (prov.freshness === "broken") {
+    return `<span class="badge badge-error">Observed \xB7 HEAD (BROKEN)</span>`;
+  }
+  if (prov.freshness === "stale") {
+    return `<span class="badge badge-warn">Observed \xB7 HEAD (STALE)</span>`;
+  }
+  if (prov.freshness === "superseded") {
+    return `<span class="badge badge-superseded">Observed \xB7 Superseded by ${esc((prov.supersededBy || "").slice(0, 7))}</span>`;
+  }
+  return `<span class="badge badge-observed">Observed \xB7 HEAD</span>`;
 }
 function prefersReducedMotion() {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 class OrreryStudyApp {
   mode;
+  daemonNonce = null;
+  liveContextVersion = null;
+  liveOverlayVersion = null;
+  liveOverlayVersionNonce = null;
+  liveContextGen = 0;
+  appliedRefreshSeq = 0;
+  prActionSeq = 0;
+  refreshInFlightCount = 0;
+  pendingOverlayResync = false;
+  get refreshInFlight() {
+    return this.refreshInFlightCount > 0;
+  }
+  set refreshInFlight(v) {
+    this.refreshInFlightCount = v ? Math.max(1, this.refreshInFlightCount) : 0;
+  }
+  hasDefaultClassifier = false;
+  timelapseStaleNotice = false;
   rawSnapshot = null;
   headSnapshot;
   headHomeBaseline = null;
@@ -371,6 +426,12 @@ class OrreryStudyApp {
         this.declaredProviders = Array.isArray(authPayload?.declaredProviders) ? authPayload.declaredProviders : [];
       }
       this.headSnapshot = await snapRes.json();
+      this.liveContextVersion = readResponseContextVersion(snapRes);
+      const initNonce = readResponseDaemonNonce(snapRes);
+      if (initNonce) {
+        this.daemonNonce = initNonce;
+        this.liveOverlayVersionNonce = initNonce;
+      }
       this.snapshot = this.headSnapshot;
       const storiesPayload = await storiesRes.json();
       this.stories = storiesPayload.stories.map((s) => s.input);
@@ -398,10 +459,22 @@ class OrreryStudyApp {
         const clsPayload = await clsRes.json();
         this.minClassificationBar = clsPayload.minClassificationBar ?? DEFAULT_MIN_CLASSIFICATION_BAR;
         this.classifierSpec = clsPayload.classifier ?? null;
-        this.defaultClassifierSpec = clsPayload.classifier ?? null;
+        this.defaultClassifierSpec = clsPayload.hasDefaultClassifier === false ? null : (clsPayload.classifier ?? null);
+        this.hasDefaultClassifier =
+          typeof clsPayload.hasDefaultClassifier === "boolean"
+            ? clsPayload.hasDefaultClassifier
+            : Boolean(clsPayload.classifier);
         this.classificationCoverage = clsPayload.coverage ?? evaluateClassificationCoverage(this.headSnapshot, this.minClassificationBar);
       } else {
         this.classificationCoverage = evaluateClassificationCoverage(this.headSnapshot, this.minClassificationBar);
+      }
+      // Check X-Orrery-Context-Version across ALL sibling responses (including annotations & 404 timelapse; `agy R2-2 M2`, `Codex R2-2 D4`).
+      const siblingVers = [tlRes, clsRes, storiesRes, propRes, prsRes, tracesRes, annRes]
+        .filter((r) => r && (r.ok || r.status === 404))
+        .map((r) => readResponseContextVersion(r))
+        .filter((v) => v !== null);
+      if (this.liveContextVersion !== null && siblingVers.some((v) => v !== this.liveContextVersion)) {
+        this._needsPostInitReconcile = true;
       }
     } else {
       let boot = window.__ORRERY_BOOTSTRAP__;
@@ -427,6 +500,7 @@ class OrreryStudyApp {
       if (!boot?.snapshot && !boot?.rawSnapshot) throw new Error("Missing offline snapshot bootstrap");
       this.classifierSpec = boot.classifierSpec ?? null;
       this.defaultClassifierSpec = boot.classifierSpec ?? null;
+      this.hasDefaultClassifier = Boolean(boot.classifierSpec);
       this.minClassificationBar = boot.minClassificationBar ?? DEFAULT_MIN_CLASSIFICATION_BAR;
       this.rawSnapshot = boot.rawSnapshot ?? boot.snapshot;
       this.headSnapshot = boot.snapshot ?? (
@@ -451,8 +525,9 @@ class OrreryStudyApp {
       }
       if (boot.sourceExcerpts) {
         const headRev = this.headSnapshot.evaluation.snapshotRevision;
+        const projId = this.headSnapshot.projectId || "";
         for (const [key, excerpt] of Object.entries(boot.sourceExcerpts)) {
-          this.sourceCache.set(`${headRev}:${key}`, { status: "ok", excerpt });
+          this.sourceCache.set(`${projId}@${headRev}:${key}:`, { status: "ok", excerpt });
         }
       }
       this.backHref = sanitizeBackHref(boot.backHref);
@@ -474,6 +549,10 @@ class OrreryStudyApp {
     this.bindKeyboardEvents();
     if (!__ORRERY_OFFLINE_ONLY__ && this.mode === "live") {
       this.connectSse();
+      if (this._needsPostInitReconcile) {
+        this._needsPostInitReconcile = false;
+        void this.refreshLiveContext({ source: "init-reconcile" });
+      }
     }
     window.__ORRERY_DEBUG__ = {
       getState: () => {
@@ -655,35 +734,24 @@ class OrreryStudyApp {
     if (!this.timelapse || !this.timelapse.frames?.length) return this.headSnapshot;
     const clamped = Math.max(0, Math.min(this.timelapse.frames.length - 1, idx));
     const frame = this.timelapse.frames[clamped];
-    if (frame.isLatest) return this.headSnapshot;
+    // Use HEAD shortcut ONLY when frame identity actually matches current headSnapshot (`Codex R2-2 D1`)!
+    const headRev =
+      this.headSnapshot?.evaluation?.snapshotFullSha || this.headSnapshot?.evaluation?.snapshotRevision || "";
+    const frameRev = frame?.sha || frame?.shortSha || "";
+    if (frame.isLatest && headRev && frameRev && revisionsMatchStrict(headRev, frameRev)) {
+      return this.headSnapshot;
+    }
     if (this.timelapseSnapCache.has(clamped)) return this.timelapseSnapCache.get(clamped);
 
     let snap;
-    if (this.timelapse.schemaVersion === "map-timelapse/2.0" || this.timelapse.schemaVersion === "orrery-timelapse/2.0") {
-      // Fast incremental cursor replay across compact sparse-delta frames (<1ms).
+    if (isDeltaTimelapseDataset(this.timelapse)) {
+      // Fast incremental cursor replay using canonical core `applyTimelapseFrameDelta` (`Codex R2-2 S-frame`).
       let cursor = this.timelapseReplayCursor;
       if (!cursor || cursor.idx > clamped) {
         cursor = { idx: -1, caps: new Map(), files: new Map() };
       }
       for (let i = cursor.idx + 1; i <= clamped; i += 1) {
-        const f = this.timelapse.frames[i];
-        if (f.capsUpsert) {
-          for (const cap of f.capsUpsert) cursor.caps.set(cap.id, cap);
-        }
-        if (f.capsRemove) {
-          for (const cid of f.capsRemove) cursor.caps.delete(cid);
-        }
-        if (f.upserts) {
-          for (const patch of f.upserts) {
-            const prev = cursor.files.get(patch.id);
-            const merged = prev ? { ...prev, ...patch } : { ...patch };
-            if (merged.declaredPlacements === null) delete merged.declaredPlacements;
-            cursor.files.set(patch.id, merged);
-          }
-        }
-        if (f.removes) {
-          for (const rid of f.removes) cursor.files.delete(rid);
-        }
+        applyTimelapseFrameDelta(cursor.caps, cursor.files, this.timelapse.frames[i]);
         cursor.idx = i;
       }
       this.timelapseReplayCursor = cursor;
@@ -711,7 +779,7 @@ class OrreryStudyApp {
   getTimelapseUnionSnapshot() {
     if (this.timelapseUnionSnapshot) return this.timelapseUnionSnapshot;
     if (!this.timelapse || !this.timelapse.frames?.length) return this.headSnapshot;
-    if (this.timelapse.schemaVersion !== "map-timelapse/2.0" && this.timelapse.schemaVersion !== "orrery-timelapse/2.0") return null;
+    if (!isDeltaTimelapseDataset(this.timelapse)) return null;
     const capById = new Map();
     const fileById = new Map();
     for (const f of this.timelapse.frames) {
@@ -758,7 +826,7 @@ class OrreryStudyApp {
     const key = `${this.viewId}:${this.lensId}:${this.includeDocs}:${this.includeTests}:${this.includeVaults}`;
     if (this.timelapseGridCache.has(key)) return this.timelapseGridCache.get(key);
     let sampleSnapshots;
-    if (this.timelapse.schemaVersion === "map-timelapse/2.0" || this.timelapse.schemaVersion === "orrery-timelapse/2.0") {
+    if (isDeltaTimelapseDataset(this.timelapse)) {
       if (this.viewId === "home-capability" || this.viewId === "directory-anatomy") {
         sampleSnapshots = [this.getTimelapseUnionSnapshot()];
       } else {
@@ -801,7 +869,7 @@ class OrreryStudyApp {
     const list = [];
     for (let i = 0; i < this.timelapse.frames.length; i += 1) {
       const f = this.timelapse.frames[i];
-      if (f.isDayEnd || f.isLatest || (this.timelapse.schemaVersion !== "map-timelapse/2.0" && this.timelapse.schemaVersion !== "orrery-timelapse/2.0")) {
+      if (f.isDayEnd || f.isLatest || !isDeltaTimelapseDataset(this.timelapse)) {
         list.push(i);
       }
     }
@@ -915,6 +983,7 @@ class OrreryStudyApp {
             repoWebUrl: this.timelapse.repoWebUrl ?? null,
             compareBaseSha: baseFrame?.sha ?? null,
             headRevision: this.timelapse.headRevision ?? null,
+            latestFreshness: this.headSnapshot?.evaluation?.freshness,
           })
         : null,
     };
@@ -1198,23 +1267,79 @@ class OrreryStudyApp {
   refKeyFor(path, line) {
     return `${path}:${line && line > 0 ? line : 1}`;
   }
-  getCachedExcerpt(path, line) {
-    const rev = this.snapshot.evaluation.snapshotRevision;
-    const normLine = line && line > 0 ? line : 1;
-    const direct = this.sourceCache.get(`${rev}:${path}:${normLine}`);
-    if (direct) return direct;
-    const headRev = this.headSnapshot?.evaluation?.snapshotRevision;
-    if (headRev && headRev === rev) {
-      return this.sourceCache.get(`${headRev}:${path}:${normLine}`) ?? null;
+  snapshotRevIdentity(snap = this.snapshot) {
+    return snap?.evaluation?.snapshotFullSha || snap?.evaluation?.snapshotRevision || "";
+  }
+  captureOpContext() {
+    return {
+      projectId: this.headSnapshot?.projectId || this.snapshot?.projectId || "",
+      contextGen: this.liveContextGen,
+      revIdentity: this.snapshotRevIdentity(this.snapshot),
+    };
+  }
+  isSameProjectOp(op) {
+    return (this.headSnapshot?.projectId || this.snapshot?.projectId || "") === op.projectId;
+  }
+  isExactOpContext(op) {
+    return (
+      this.isSameProjectOp(op) &&
+      this.liveContextGen === op.contextGen &&
+      this.snapshotRevIdentity(this.snapshot) === op.revIdentity
+    );
+  }
+  /**
+   * Single shared reply guard for delayed live requests (`Claude Simpl #4`, `Codex D2`):
+   * - Refuses applying state mutations whenever project, revision, or `liveContextGen` drifted (or `extraStillCurrent` is false).
+   * - Reports request errors whenever the user is still viewing the same project (so a concurrent same-project background refresh
+   *   never silently swallows a validation/network error toast, while foreign-project errors stay suppressed).
+   */
+  applyLiveRequestReply(op, { ok, errorMessage, onSuccess, onError, extraStillCurrent = true }) {
+    if (!ok) {
+      if (!this.isSameProjectOp(op)) return false;
+      if (onError) onError(errorMessage);
+      else if (errorMessage) this.showToast(errorMessage, true);
+      return false;
     }
-    return null;
+    if (!this.isExactOpContext(op) || !extraStillCurrent) return false;
+    onSuccess?.();
+    return true;
+  }
+  canAdmitOverlayVersion(version, nonce = this.daemonNonce) {
+    if (typeof version !== "number" || !Number.isFinite(version)) return true;
+    if (this.liveOverlayVersion === null) return true;
+    const sameDaemon = !nonce || !this.liveOverlayVersionNonce || nonce === this.liveOverlayVersionNonce;
+    if (!sameDaemon) return true;
+    return version >= this.liveOverlayVersion;
+  }
+  recordLiveOverlayVersion(version, nonce = this.daemonNonce) {
+    if (typeof version !== "number" || !Number.isFinite(version)) return;
+    if (nonce && this.liveOverlayVersionNonce && nonce !== this.liveOverlayVersionNonce) {
+      this.liveOverlayVersionNonce = nonce;
+      this.liveOverlayVersion = version;
+      return;
+    }
+    if (nonce && !this.liveOverlayVersionNonce) this.liveOverlayVersionNonce = nonce;
+    this.liveOverlayVersion = Math.max(this.liveOverlayVersion ?? 0, version);
+  }
+  getCachedExcerpt(path, line, endLine = null) {
+    const projId = this.snapshot?.projectId || "";
+    const rev = this.snapshotRevIdentity(this.snapshot);
+    const shortRev = this.snapshot?.evaluation?.snapshotRevision || rev;
+    const normLine = line && line > 0 ? line : 1;
+    const normEnd = endLine && endLine >= normLine ? endLine : "";
+    return (
+      this.sourceCache.get(`${projId}@${rev}:${path}:${normLine}:${normEnd}`) ??
+      (shortRev !== rev ? this.sourceCache.get(`${projId}@${shortRev}:${path}:${normLine}:${normEnd}`) : null) ??
+      null
+    );
   }
   ensureSourceExcerpt(path, line, endLine = null) {
     if (!path) return;
-    const rev = this.snapshot.evaluation.snapshotRevision;
+    const projId = this.snapshot?.projectId || "";
+    const rev = this.snapshotRevIdentity(this.snapshot);
     const normLine = line && line > 0 ? line : 1;
     const normEnd = endLine && endLine >= normLine ? endLine : null;
-    const cacheKey = `${rev}:${path}:${normLine}`;
+    const cacheKey = `${projId}@${rev}:${path}:${normLine}:${normEnd ?? ""}`;
     if (this.sourceCache.has(cacheKey) || this.inFlightExcerpts.has(cacheKey)) return;
     if (this.mode !== "live") {
       this.sourceCache.set(cacheKey, {
@@ -1223,12 +1348,17 @@ class OrreryStudyApp {
       });
       return;
     }
+    // Bind in-flight source lookup to `${projId}@${rev}` (NOT `liveContextGen`) so same-revision classifier or
+    // freshness refreshes keep the reply instead of stranding "Loading observed source..." (`Claude R2-2`, `Codex R2-2 M2`)!
+    const opScopeKey = `${projId}@${rev}`;
+    const isStillSameTarget = () => `${this.snapshot?.projectId || ""}@${this.snapshotRevIdentity(this.snapshot)}` === opScopeKey;
     this.inFlightExcerpts.add(cacheKey);
     const qs = new URLSearchParams({ path, line: String(normLine), rev });
     if (normEnd !== null) qs.set("endLine", String(normEnd));
     void this.apiFetch(`/api/source?${qs.toString()}`)
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
+        if (!isStillSameTarget()) return;
         if (!res.ok) {
           this.sourceCache.set(cacheKey, { status: "error", error: data.error || `HTTP ${res.status}` });
         } else {
@@ -1236,10 +1366,12 @@ class OrreryStudyApp {
         }
       })
       .catch((err) => {
+        if (!isStillSameTarget()) return;
         this.sourceCache.set(cacheKey, { status: "error", error: err instanceof Error ? err.message : String(err) });
       })
       .finally(() => {
         this.inFlightExcerpts.delete(cacheKey);
+        if (!isStillSameTarget()) return;
         if (this.surfaceMode === "3d") this.renderStageChrome();
         else this.renderTableSurface();
         if (this.drawerOpen && this.drawerTab === "inspect") this.renderInspectTab();
@@ -1249,20 +1381,30 @@ class OrreryStudyApp {
     const text = String(rawText ?? "").trim();
     if (!refKey || !text) return;
     if (this.mode === "live") {
+      const op = this.captureOpContext();
       try {
         const res = await this.apiFetch("/api/annotations", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ref: refKey, text, author: "reviewer" })
         });
-        const data = await res.json();
-        if (!res.ok) {
-          this.showToast(data.error || "Failed to save annotation", true);
-          return;
-        }
-        this.annotationsByRef.set(refKey, data.entries || []);
+        const data = await res.json().catch(() => ({}));
+        const applied = this.applyLiveRequestReply(op, {
+          ok: res.ok,
+          errorMessage: data.error || "Failed to save annotation",
+          onSuccess: () => {
+            if (typeof data.overlayVersion === "number") {
+              this.recordLiveOverlayVersion(data.overlayVersion, readResponseDaemonNonce(res));
+            }
+            this.annotationsByRef.set(refKey, data.entries || []);
+          }
+        });
+        if (!applied) return;
       } catch (err) {
-        this.showToast(err instanceof Error ? err.message : String(err), true);
+        this.applyLiveRequestReply(op, {
+          ok: false,
+          errorMessage: err instanceof Error ? err.message : String(err)
+        });
         return;
       }
     } else {
@@ -1445,24 +1587,37 @@ class OrreryStudyApp {
       return;
     }
     if (this.mode === "live") {
-      const res = await this.apiFetch("/api/stories/shorthand", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: this.composerTitle.trim() || "Live LLM Story",
-          text,
-          author: "interactive-composer"
-        })
-      });
-      const payload = await res.json();
-      if (!res.ok || !payload.rendered) {
-        this.showToast(payload.error || "Failed to render story", true);
-        return;
+      const op = this.captureOpContext();
+      try {
+        const res = await this.apiFetch("/api/stories/shorthand", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: this.composerTitle.trim() || "Live LLM Story",
+            text,
+            author: "interactive-composer"
+          })
+        });
+        const payload = await res.json().catch(() => ({}));
+        this.applyLiveRequestReply(op, {
+          ok: Boolean(res.ok && payload.rendered),
+          errorMessage: payload.error || "Failed to render story",
+          onSuccess: () => {
+            if (typeof payload.overlayVersion === "number") {
+              this.recordLiveOverlayVersion(payload.overlayVersion, readResponseDaemonNonce(res));
+            }
+            const parsed2 = parseStoryShorthand(text, { title: this.composerTitle, author: "interactive-composer" });
+            const stored2 = { ...parsed2, id: payload.rendered.id };
+            if (!this.stories.some((s) => s.id === stored2.id)) this.stories.unshift(stored2);
+            this.activateStory(stored2, true);
+          }
+        });
+      } catch (err) {
+        this.applyLiveRequestReply(op, {
+          ok: false,
+          errorMessage: err instanceof Error ? err.message : String(err)
+        });
       }
-      const parsed2 = parseStoryShorthand(text, { title: this.composerTitle, author: "interactive-composer" });
-      const stored2 = { ...parsed2, id: payload.rendered.id };
-      if (!this.stories.some((s) => s.id === stored2.id)) this.stories.unshift(stored2);
-      this.activateStory(stored2, true);
       return;
     }
     const parsed = parseStoryShorthand(text, {
@@ -1479,112 +1634,252 @@ class OrreryStudyApp {
     this.activateStory(stored, true);
   }
   connectSse() {
-    if (!__ORRERY_OFFLINE_ONLY__) {
-      const es = new EventSource(`${this.basePath}/api/events`);
-      es.addEventListener("story", (ev) => {
-        try {
-          const data = JSON.parse(ev.data);
-          if (data.input) {
-            const existingIdx = this.stories.findIndex((s) => s.id === data.input.id);
-            if (existingIdx >= 0) this.stories[existingIdx] = data.input;
-            else this.stories.unshift(data.input);
-            this.activateStory(data.input, true);
-          }
-        } catch {
+    if (__ORRERY_OFFLINE_ONLY__) return;
+    const es = new EventSource(`${this.basePath}/api/events`);
+    // Unified reconnect/restart reconciliation via daemonNonce + contextVersion + overlayVersion + active IDs (`Codex R2-2 D3`, `Claude R2-2`).
+    es.addEventListener("state-sync", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        const srvNonce = typeof data?.daemonNonce === "string" && data.daemonNonce.trim() ? data.daemonNonce.trim() : null;
+        const srvVer = data?.contextVersion !== undefined ? String(data.contextVersion) : null;
+        const srvOv = typeof data?.overlayVersion === "number" ? data.overlayVersion : null;
+        const srvRev = typeof data?.snapshotRevision === "string" ? data.snapshotRevision : null;
+        const srvProj = typeof data?.projectId === "string" ? data.projectId : null;
+        const srvFresh = typeof data?.freshness === "string" ? data.freshness : null;
+        const nonceDrifted = Boolean(srvNonce && this.daemonNonce !== null && srvNonce !== this.daemonNonce);
+        if (srvNonce && this.daemonNonce === null) this.daemonNonce = srvNonce;
+        // Scope overlay/context version tracking strictly to `daemonNonce`: when the daemon restarts with a
+        // new nonce, clear the old daemon's high-water overlay counter so restarted version 0/1 settles in ONE refresh (`Claude Blocker #2`, `Codex D3`)!
+        if (nonceDrifted) {
+          this.liveOverlayVersion = null;
+          this.liveOverlayVersionNonce = srvNonce;
+          this.liveContextVersion = null;
         }
-      });
-      es.addEventListener("story-cleared", () => {
+        if (typeof data?.hasDefaultClassifier === "boolean") this.hasDefaultClassifier = data.hasDefaultClassifier;
+        const verDrifted = srvVer !== null && this.liveContextVersion !== null && srvVer !== String(this.liveContextVersion);
+        const ovDrifted =
+          srvOv !== null &&
+          this.liveOverlayVersion !== null &&
+          (!srvNonce || !this.liveOverlayVersionNonce || srvNonce === this.liveOverlayVersionNonce) &&
+          srvOv !== this.liveOverlayVersion;
+        if (srvOv !== null && this.liveOverlayVersion === null) {
+          this.liveOverlayVersion = srvOv;
+          this.liveOverlayVersionNonce = srvNonce ?? this.daemonNonce;
+        }
+        const revDrifted = Boolean(srvRev && srvRev !== this.headSnapshot?.evaluation?.snapshotRevision);
+        const projDrifted = Boolean(srvProj && srvProj !== this.headSnapshot?.projectId);
+        const freshDrifted = Boolean(srvFresh && srvFresh !== this.headSnapshot?.evaluation?.freshness);
+        const storyIdDrifted =
+          "activeStoryId" in (data || {}) && (data.activeStoryId ?? null) !== (this.activeStoryInput?.id ?? null);
+        const propIdDrifted =
+          "activeProposalId" in (data || {}) && (data.activeProposalId ?? null) !== (this.activeProposalInput?.id ?? null);
+        const traceIdDrifted =
+          "activeTraceId" in (data || {}) && (data.activeTraceId ?? null) !== (this.activeTrace?.id ?? null);
+        const prIdDrifted =
+          "activePrId" in (data || {}) && (data.activePrId ?? null) !== (this.activePr?.id ?? null);
+        if (
+          nonceDrifted ||
+          verDrifted ||
+          ovDrifted ||
+          revDrifted ||
+          projDrifted ||
+          freshDrifted ||
+          storyIdDrifted ||
+          propIdDrifted ||
+          traceIdDrifted ||
+          prIdDrifted
+        ) {
+          void this.refreshLiveContext({ source: "state-sync", meta: data, animate: false, notify: false });
+        }
+      } catch {
+      }
+    });
+    const noteOverlaySse = (data) => {
+      const evNonce = typeof data?.daemonNonce === "string" && data.daemonNonce.trim() ? data.daemonNonce.trim() : this.daemonNonce;
+      if (typeof data?.overlayVersion === "number") {
+        if (!this.canAdmitOverlayVersion(data.overlayVersion, evNonce)) {
+          return false;
+        }
+        this.recordLiveOverlayVersion(data.overlayVersion, evNonce);
+      }
+      const curProj = this.headSnapshot?.projectId || this.snapshot?.projectId || null;
+      if (data?.projectId && curProj && data.projectId !== curProj) {
+        // Refuse mutating current project collections with foreign-project SSE overlays; resync cleanly (`Codex D1`, `Claude Blocker #4`).
+        this.pendingOverlayResync = true;
+        if (this.refreshInFlightCount === 0) {
+          void this.refreshLiveContext({ source: "sse-project-mismatch", animate: false, notify: false });
+        }
+        return false;
+      }
+      if (this.refreshInFlightCount > 0) {
+        this.pendingOverlayResync = true;
+      }
+      return true;
+    };
+    es.addEventListener("story", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (!noteOverlaySse(data)) return;
+        if (data.input) {
+          const existingIdx = this.stories.findIndex((s) => s.id === data.input.id);
+          if (existingIdx >= 0) this.stories[existingIdx] = data.input;
+          else this.stories.unshift(data.input);
+          this.activateStory(data.input, true);
+        }
+      } catch {
+      }
+    });
+    es.addEventListener("story-cleared", (ev) => {
+      try {
+        const data = JSON.parse(ev.data || "{}");
+        if (!noteOverlaySse(data)) return;
+        if (typeof data?.deletedId === "string") {
+          this.stories = this.stories.filter((s) => s.id !== data.deletedId);
+        }
+        const nextActiveId = data?.activeStoryId ?? null;
+        if (nextActiveId === null || (this.activeStoryInput && this.activeStoryInput.id !== nextActiveId)) {
+          this.activeStoryInput = nextActiveId ? (this.stories.find((s) => s.id === nextActiveId) ?? null) : null;
+          this.activeStory = this.activeStoryInput ? compileStory(this.snapshot, this.projection, this.activeStoryInput) : null;
+          this.activeStoryStepIndex = this.activeStory?.steps?.[0]?.index ?? null;
+        }
+      } catch {
         this.activeStoryInput = null;
         this.activeStory = null;
         this.activeStoryStepIndex = null;
-        this.renderAll();
-      });
-      es.addEventListener("view", (ev) => {
-        try {
-          const cfg = JSON.parse(ev.data);
-          if (typeof cfg.includeDocs === "boolean") this.includeDocs = cfg.includeDocs;
-          if (typeof cfg.includeTests === "boolean") this.includeTests = cfg.includeTests;
-          if (typeof cfg.includeVaults === "boolean") this.includeVaults = cfg.includeVaults;
-          if (cfg.viewId) this.switchView(cfg.viewId, cfg.lensId);
-        } catch {
+      }
+      this.renderAll();
+    });
+    es.addEventListener("view", (ev) => {
+      try {
+        const cfg = JSON.parse(ev.data);
+        if (typeof cfg.includeDocs === "boolean") this.includeDocs = cfg.includeDocs;
+        if (typeof cfg.includeTests === "boolean") this.includeTests = cfg.includeTests;
+        if (typeof cfg.includeVaults === "boolean") this.includeVaults = cfg.includeVaults;
+        if (cfg.viewId) this.switchView(cfg.viewId, cfg.lensId);
+      } catch {
+      }
+    });
+    es.addEventListener("annotation", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (!noteOverlaySse(data)) return;
+        if (data?.ref && Array.isArray(data.entries)) {
+          this.annotationsByRef.set(data.ref, data.entries);
+          if (this.surfaceMode === "3d") this.renderStageChrome();
+          if (this.drawerOpen) this.renderDrawer();
         }
-      });
-      es.addEventListener("annotation", (ev) => {
-        try {
-          const data = JSON.parse(ev.data);
-          if (data?.ref && Array.isArray(data.entries)) {
-            this.annotationsByRef.set(data.ref, data.entries);
-            if (this.surfaceMode === "3d") this.renderStageChrome();
-            if (this.drawerOpen) this.renderDrawer();
-          }
-        } catch {
+      } catch {
+      }
+    });
+    es.addEventListener("proposal", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (!noteOverlaySse(data)) return;
+        if (data?.input) {
+          const idx = this.proposals.findIndex((p) => p.id === data.input.id);
+          if (idx >= 0) this.proposals[idx] = data.input;
+          else this.proposals.unshift(data.input);
+          this.activateProposal(data.input, true);
         }
-      });
-      es.addEventListener("proposal", (ev) => {
-        try {
-          const data = JSON.parse(ev.data);
-          if (data?.input) {
-            const idx = this.proposals.findIndex((p) => p.id === data.input.id);
-            if (idx >= 0) this.proposals[idx] = data.input;
-            else this.proposals.unshift(data.input);
-            this.activateProposal(data.input, true);
-          }
-        } catch {
+      } catch {
+      }
+    });
+    es.addEventListener("proposal-cleared", (ev) => {
+      try {
+        const data = JSON.parse(ev.data || "{}");
+        if (!noteOverlaySse(data)) return;
+        if (typeof data?.deletedId === "string") {
+          this.proposals = this.proposals.filter((p) => p.id !== data.deletedId);
         }
-      });
-      es.addEventListener("proposal-cleared", () => {
+        const nextActiveId = data?.activeProposalId ?? null;
+        if (nextActiveId === null || (this.activeProposalInput && this.activeProposalInput.id !== nextActiveId)) {
+          this.activeProposalInput = nextActiveId ? (this.proposals.find((p) => p.id === nextActiveId) ?? null) : null;
+          this.activeProposal = this.activeProposalInput ? compileProposedWork(this.snapshot, this.projection, this.activeProposalInput) : null;
+          this.selectedProposalItemId = null;
+        }
+      } catch {
         this.activeProposalInput = null;
         this.activeProposal = null;
         this.selectedProposalItemId = null;
-        this.renderAll();
-      });
-      es.addEventListener("classifier", (ev) => {
-        try {
-          const data = JSON.parse(ev.data);
-          if (typeof data?.minClassificationBar === "number") this.minClassificationBar = data.minClassificationBar;
-          this.classifierSpec = data?.classifier ?? null;
-          if (data?.coverage) this.classificationCoverage = data.coverage;
-          void this.refreshLiveContext({ source: "classifier" });
-        } catch {
+      }
+      this.renderAll();
+    });
+    es.addEventListener("classifier", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (typeof data?.minClassificationBar === "number") this.minClassificationBar = data.minClassificationBar;
+        this.classifierSpec = data?.classifier ?? null;
+        if (typeof data?.hasDefaultClassifier === "boolean") this.hasDefaultClassifier = data.hasDefaultClassifier;
+        if (data?.coverage) this.classificationCoverage = data.coverage;
+        void this.refreshLiveContext({ source: "classifier", meta: data });
+      } catch {
+      }
+    });
+    es.addEventListener("trace", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (!noteOverlaySse(data)) return;
+        if (data?.trace) {
+          this.upsertAndActivateTrace(data.trace, false);
         }
-      });
-      es.addEventListener("trace", (ev) => {
-        try {
-          const data = JSON.parse(ev.data);
-          if (data?.trace) {
-            this.upsertAndActivateTrace(data.trace, false);
-          }
-        } catch {
+      } catch {
+      }
+    });
+    es.addEventListener("trace-cleared", (ev) => {
+      try {
+        const data = JSON.parse(ev.data || "{}");
+        if (!noteOverlaySse(data)) return;
+        if (typeof data?.deletedId === "string") {
+          this.traces = this.traces.filter((t) => t.id !== data.deletedId);
         }
-      });
-      es.addEventListener("trace-cleared", () => {
+        const nextActiveId = data?.activeTraceId ?? null;
+        if (nextActiveId === null || (this.activeTrace && this.activeTrace.id !== nextActiveId)) {
+          this.stopTracePlayback();
+          this.activeTrace = nextActiveId ? (this.traces.find((t) => t.id === nextActiveId) ?? null) : null;
+          this.activeTraceSpanId = this.activeTrace?.spans?.[0]?.spanId ?? null;
+        }
+      } catch {
         this.stopTracePlayback();
         this.activeTrace = null;
         this.activeTraceSpanId = null;
-        this.renderAll();
-      });
-      es.addEventListener("pr-diff", (ev) => {
-        try {
-          const data = JSON.parse(ev.data);
-          if (data?.pr) {
-            this.upsertAndActivatePr(data.pr, false);
-          }
-        } catch {
+      }
+      this.renderAll();
+    });
+    es.addEventListener("pr-diff", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (!noteOverlaySse(data)) return;
+        if (data?.pr) {
+          this.upsertAndActivatePr(data.pr, false);
         }
-      });
-      es.addEventListener("pr-diff-cleared", () => {
+      } catch {
+      }
+    });
+    es.addEventListener("pr-diff-cleared", (ev) => {
+      try {
+        const data = JSON.parse(ev.data || "{}");
+        if (!noteOverlaySse(data)) return;
+        if (typeof data?.deletedId === "string") {
+          this.prs = this.prs.filter((p) => p.id !== data.deletedId);
+        }
+        const nextActiveId = data?.activePrId ?? null;
+        if (nextActiveId === null || (this.activePr && this.activePr.id !== nextActiveId)) {
+          this.activePr = nextActiveId ? (this.prs.find((p) => p.id === nextActiveId) ?? null) : null;
+          this.activePrRawInput = null;
+        }
+      } catch {
         this.activePr = null;
         this.activePrRawInput = null;
-        this.renderAll();
-      });
-      es.addEventListener("snapshot-refreshed", (ev) => {
-        try {
-          const data = JSON.parse(ev.data);
-          void this.refreshLiveContext({ source: "snapshot-refreshed", meta: data, animate: true, notify: true });
-        } catch {
-        }
-      });
-    }
+      }
+      this.renderAll();
+    });
+    es.addEventListener("snapshot-refreshed", (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        void this.refreshLiveContext({ source: "snapshot-refreshed", meta: data, animate: true, notify: true });
+      } catch {
+      }
+    });
   }
   recomputeTimelapseMilestones() {
     if (!this.timelapse || !Array.isArray(this.timelapse.frames) || this.timelapse.frames.length === 0) {
@@ -1611,17 +1906,24 @@ class OrreryStudyApp {
   }
   /**
    * Single unified live context replacement operation shared by SSE `snapshot-refreshed`,
-   * SSE `classifier`, and live classifier-mode switches (`Codex D1`, `Codex S2`).
-   * Guarantees Project A's timelapse, stories, proposals, traces, and PRs can NEVER
-   * leak into Project B when switching snapshots or when timelapse returns 404.
+   * SSE `state-sync`, SSE `classifier`, and live classifier-mode switches (`Codex D1/D2/D3`, `Claude Blocker #4 + Simpl #3`).
+   * - Validates `X-Orrery-Context-Version` coherence across every sibling response (retrying on mid-transition batches).
+   * - Always replaces ALL project collections coherently on `projectChanged` (zero source-project leakage), keeps
+   *   `liveOverlayVersion` monotonic, and schedules ONE bounded follow-up resync if any SSE overlay/annotation arrived mid-fetch.
+   * - Stages baseline, milestones, and projection BEFORE mutating `this.*` (rolling back cleanly on render/commit failure).
    */
   async refreshLiveContext(opts = {}) {
     if (__ORRERY_OFFLINE_ONLY__ || this.mode !== "live") return;
-    // Monotonic sequence guard (`Codex R5 D2/S5`): fetch and parse ALL payloads before
-    // mutating any `this.*` field so out-of-order refreshes can never restore stale state.
+    const retryCount = opts._retryCount || 0;
+    const resyncDepth = opts._resyncDepth || 0;
     const seq = (this.liveRefreshSeq = (this.liveRefreshSeq || 0) + 1);
+    this.refreshInFlightCount += 1;
+    let mutated = false;
+    let syncBackup = null;
+    let batchOverlayVer = null;
+    let scheduleFollowUpResync = false;
     try {
-      const [snapRes, tlRes, clsRes, storiesRes, propRes, prsRes, tracesRes] = await Promise.all([
+      const [snapRes, tlRes, clsRes, storiesRes, propRes, prsRes, tracesRes, annRes] = await Promise.all([
         this.apiFetch("/api/snapshot"),
         this.apiFetch("/api/timelapse").catch(() => null),
         this.apiFetch("/api/classifier").catch(() => null),
@@ -1629,9 +1931,30 @@ class OrreryStudyApp {
         this.apiFetch("/api/proposals").catch(() => null),
         this.apiFetch("/api/prs").catch(() => null),
         this.apiFetch("/api/traces").catch(() => null),
+        this.apiFetch("/api/annotations").catch(() => null),
       ]);
-      if (!snapRes.ok) return;
-      const [nextSnap, tlData, clsPayload, storiesPayload, propPayload, prsPayload, trPayload] = await Promise.all([
+      if (!snapRes || !snapRes.ok) return;
+
+      const snapCtxVer = readResponseContextVersion(snapRes);
+      const snapNonce = readResponseDaemonNonce(snapRes) ?? (typeof opts.meta?.daemonNonce === "string" && opts.meta.daemonNonce.trim() ? opts.meta.daemonNonce.trim() : null);
+      if (snapCtxVer !== null) {
+        const siblings = [tlRes, clsRes, storiesRes, propRes, prsRes, tracesRes, annRes];
+        const mismatched = siblings.some((r) => {
+          if (!r || (!r.ok && r.status !== 404)) return false;
+          const v = readResponseContextVersion(r);
+          const n = readResponseDaemonNonce(r);
+          if (snapNonce && n && n !== snapNonce) return true;
+          return v !== null && v !== snapCtxVer;
+        });
+        if (mismatched) {
+          if (retryCount < 2) {
+            return await this.refreshLiveContext({ ...opts, _retryCount: retryCount + 1 });
+          }
+          return;
+        }
+      }
+
+      const [nextSnap, tlData, clsPayload, storiesPayload, propPayload, prsPayload, trPayload, annPayload] = await Promise.all([
         snapRes.json(),
         tlRes && tlRes.ok ? tlRes.json().catch(() => null) : Promise.resolve(null),
         clsRes && clsRes.ok ? clsRes.json().catch(() => null) : Promise.resolve(null),
@@ -1639,94 +1962,283 @@ class OrreryStudyApp {
         propRes && propRes.ok ? propRes.json().catch(() => null) : Promise.resolve(null),
         prsRes && prsRes.ok ? prsRes.json().catch(() => null) : Promise.resolve(null),
         tracesRes && tracesRes.ok ? tracesRes.json().catch(() => null) : Promise.resolve(null),
+        annRes && annRes.ok ? annRes.json().catch(() => null) : Promise.resolve(null),
       ]);
-      if (seq !== this.liveRefreshSeq) return;
 
+      if (seq < this.appliedRefreshSeq) return;
+      if (tlData && tlData.projectId && nextSnap?.projectId && tlData.projectId !== nextSnap.projectId) {
+        if (retryCount < 2) {
+          return await this.refreshLiveContext({ ...opts, _retryCount: retryCount + 1 });
+        }
+        return;
+      }
+
+      // Require overlay-version coherence across ALL fetched overlay endpoints so a stale v2 annotations
+      // payload can never overwrite a v3 annotation while recording live version 3 (`Codex D3`)!
+      const endpointOvVersions = [
+        storiesPayload?.overlayVersion,
+        propPayload?.overlayVersion,
+        prsPayload?.overlayVersion,
+        trPayload?.overlayVersion,
+        annPayload?.overlayVersion,
+      ].filter((v) => typeof v === "number" && Number.isFinite(v));
+      if (endpointOvVersions.length > 1) {
+        const minOv = Math.min(...endpointOvVersions);
+        const maxOv = Math.max(...endpointOvVersions);
+        if (minOv !== maxOv) {
+          if (retryCount < 2) {
+            return await this.refreshLiveContext({ ...opts, _retryCount: retryCount + 1 });
+          }
+          return;
+        }
+      }
+      batchOverlayVer =
+        endpointOvVersions.length > 0
+          ? endpointOvVersions[0]
+          : (typeof opts.meta?.overlayVersion === "number" ? opts.meta.overlayVersion : null);
+
+      const prevCtxVer = this.liveContextVersion;
+      const ctxVerChanged = snapCtxVer !== null && prevCtxVer !== null && snapCtxVer !== prevCtxVer;
       const prevProjectId = this.headSnapshot?.projectId ?? this.snapshot?.projectId ?? null;
       const projectChanged = Boolean(prevProjectId && nextSnap?.projectId && nextSnap.projectId !== prevProjectId);
+      const daemonRestarted = Boolean(snapNonce && this.daemonNonce !== null && snapNonce !== this.daemonNonce);
+      const fastReturnSameProject =
+        !projectChanged &&
+        ctxVerChanged &&
+        Number.isFinite(Number(snapCtxVer)) &&
+        Number.isFinite(Number(prevCtxVer)) &&
+        Number(snapCtxVer) - Number(prevCtxVer) >= 2;
+
+      // Stage ALL pure computations BEFORE touching `this.*` (`Codex D1 + Simpl #7`, `Claude Simpl #2`)!
+      const nextHeadHomeBaseline = captureLayoutBaseline(
+        projectCity(nextSnap, { viewId: "home-capability", includeDocs: true, includeVaults: true, includeTests: false })
+      );
+      const previewProj = projectCity(nextSnap, {
+        viewId: this.viewId,
+        lensId: this.lensId,
+        includeDocs: this.includeDocs,
+        includeVaults: this.includeVaults,
+        includeTests: this.includeTests,
+      });
+
+      // Check whether this same-daemon refresh batch is older than already-applied live SSE overlays (`Codex R5 F8`):
+      // if so, still apply fresh snapshot/timelapse/classifier updates, preserve newer overlay collections,
+      // and trigger one bounded follow-up resync instead of overwriting v3 overlays with a v2 batch!
+      const staleSameDaemonOverlayBatch =
+        !daemonRestarted &&
+        !projectChanged &&
+        typeof batchOverlayVer === "number" &&
+        !this.canAdmitOverlayVersion(batchOverlayVer, snapNonce ?? this.daemonNonce);
+      const resetMissingCollections = projectChanged || daemonRestarted;
+
+      let nextStories = resetMissingCollections ? [] : this.stories;
+      let nextActiveStoryInput = resetMissingCollections ? null : this.activeStoryInput;
+      let nextActiveStory = resetMissingCollections ? null : this.activeStory;
+      if (!staleSameDaemonOverlayBatch && storiesPayload && Array.isArray(storiesPayload.stories)) {
+        nextStories = storiesPayload.stories.map((s) => s.input ?? s);
+        if (storiesPayload.activeStoryId) {
+          nextActiveStoryInput = nextStories.find((s) => s.id === storiesPayload.activeStoryId) ?? null;
+          nextActiveStory = nextActiveStoryInput ? compileStory(nextSnap, previewProj, nextActiveStoryInput) : null;
+        } else {
+          nextActiveStoryInput = null;
+          nextActiveStory = null;
+        }
+      }
+
+      let nextProposals = resetMissingCollections ? [] : this.proposals;
+      let nextActiveProposalInput = resetMissingCollections ? null : this.activeProposalInput;
+      let nextActiveProposal = resetMissingCollections ? null : this.activeProposal;
+      if (!staleSameDaemonOverlayBatch && propPayload && Array.isArray(propPayload.proposals)) {
+        nextProposals = propPayload.proposals.map((p) => p.input ?? p);
+        if (propPayload.activeProposalId) {
+          nextActiveProposalInput = nextProposals.find((p) => p.id === propPayload.activeProposalId) ?? null;
+          nextActiveProposal = nextActiveProposalInput ? compileProposedWork(nextSnap, previewProj, nextActiveProposalInput) : null;
+        } else {
+          nextActiveProposalInput = null;
+          nextActiveProposal = null;
+        }
+      }
+
+      // Re-check refresh ordering immediately before synchronous commit (a newer refresh may have committed while awaiting!).
+      if (seq < this.appliedRefreshSeq) return;
+
+      // Capture synchronous-commit rollback state IMMEDIATELY before mutation (never before async fetch!),
+      // including transient selection/hover/pin pointers, so a failed overlapping C NEVER rolls a committed B back to A (`Codex D1`, `Claude`)!
+      syncBackup = {
+        appliedRefreshSeq: this.appliedRefreshSeq,
+        liveContextVersion: this.liveContextVersion,
+        liveOverlayVersion: this.liveOverlayVersion,
+        liveOverlayVersionNonce: this.liveOverlayVersionNonce,
+        liveContextGen: this.liveContextGen,
+        daemonNonce: this.daemonNonce,
+        headSnapshot: this.headSnapshot,
+        headHomeBaseline: this.headHomeBaseline,
+        snapshot: this.snapshot,
+        projection: this.projection,
+        classifierSpec: this.classifierSpec,
+        defaultClassifierSpec: this.defaultClassifierSpec,
+        hasDefaultClassifier: this.hasDefaultClassifier,
+        minClassificationBar: this.minClassificationBar,
+        classificationCoverage: this.classificationCoverage,
+        instanceName: this.instanceName,
+        selectedBuildingId: this.selectedBuildingId,
+        selectedDistrictId: this.selectedDistrictId,
+        hoveredBuildingId: this.hoveredBuildingId,
+        selectedVehicle: this.selectedVehicle,
+        hoveredVehicleId: this.hoveredVehicleId,
+        pinnedFileId: this.pinnedFileId,
+        pinnedOrigin: this.pinnedOrigin,
+        lastTransition: this.lastTransition,
+        stories: this.stories,
+        activeStoryInput: this.activeStoryInput,
+        activeStory: this.activeStory,
+        activeStoryStepIndex: this.activeStoryStepIndex,
+        proposals: this.proposals,
+        activeProposalInput: this.activeProposalInput,
+        activeProposal: this.activeProposal,
+        selectedProposalItemId: this.selectedProposalItemId,
+        prs: this.prs,
+        gitRefs: this.gitRefs,
+        hasTargetRepo: this.hasTargetRepo,
+        activePr: this.activePr,
+        activePrRawInput: this.activePrRawInput,
+        traces: this.traces,
+        activeTrace: this.activeTrace,
+        activeTraceSpanId: this.activeTraceSpanId,
+        annotationsByRef: new Map(this.annotationsByRef),
+        sourceCache: new Map(this.sourceCache),
+        composerDraft: this.composerDraft,
+        proposalComposerDraft: this.proposalComposerDraft,
+        timelapse: this.timelapse,
+        timelapseOpen: this.timelapseOpen,
+        timelapseIndex: this.timelapseIndex,
+        timelapseBaselineIndex: this.timelapseBaselineIndex,
+        timelapseDiff: this.timelapseDiff,
+        timelapseStaleNotice: this.timelapseStaleNotice,
+        timelapseMilestones: this.timelapseMilestones,
+        camera: this.camera,
+        homeCamera: this.homeCamera,
+      };
+
+      mutated = true;
+      this.appliedRefreshSeq = seq;
+      this.liveContextVersion = snapCtxVer ?? this.liveContextVersion;
+      if (snapNonce) {
+        this.daemonNonce = snapNonce;
+      }
+      if (daemonRestarted) {
+        // Fresh daemon restart: adopt the new daemon's overlay version cleanly without clamping to old daemon's max (`Claude Blocker #2`, `Codex D3`)!
+        this.liveOverlayVersionNonce = snapNonce;
+        this.liveOverlayVersion = typeof batchOverlayVer === "number" ? batchOverlayVer : null;
+      } else if (typeof batchOverlayVer === "number") {
+        this.recordLiveOverlayVersion(batchOverlayVer, snapNonce ?? this.daemonNonce);
+      }
+      this.liveContextGen += 1;
+
       const prevSelectedSha =
         this.timelapseOpen && !projectChanged ? (this.timelapse?.frames?.[this.timelapseIndex]?.sha ?? null) : null;
       const prevBaselineSha =
         this.timelapseOpen && !projectChanged && this.timelapseBaselineIndex !== null
           ? (this.timelapse?.frames?.[this.timelapseBaselineIndex]?.sha ?? null)
           : null;
-
-      this.sourceCache.clear();
+      const prevRevIdentity = this.snapshotRevIdentity(this.headSnapshot);
+      const nextRevIdentity = this.snapshotRevIdentity(nextSnap);
+      if (projectChanged || prevRevIdentity !== nextRevIdentity) {
+        this.sourceCache.clear();
+      }
       this.headSnapshot = nextSnap;
-      this.headHomeBaseline = captureLayoutBaseline(
-        projectCity(this.headSnapshot, { viewId: "home-capability", includeDocs: true, includeVaults: true, includeTests: false })
-      );
+      this.headHomeBaseline = nextHeadHomeBaseline;
 
       if (projectChanged) {
-        this.stopTimelapsePlayback();
-        this.stopTracePlayback();
-        this.activeStoryInput = null;
-        this.activeStory = null;
-        this.activeStoryStepIndex = null;
-        this.activeProposalInput = null;
-        this.activeProposal = null;
-        this.selectedProposalItemId = null;
-        this.activeTrace = null;
-        this.activeTraceSpanId = null;
-        this.activePr = null;
-        this.activePrRawInput = null;
         this.selectedBuildingId = null;
         this.selectedDistrictId = null;
+        this.hoveredBuildingId = null;
+        this.selectedVehicle = null;
+        this.hoveredVehicleId = null;
         this.pinnedFileId = null;
+        this.pinnedOrigin = null;
+        this.lastTransition = null;
         this.timelapseBaselineIndex = null;
         this.timelapseDiff = null;
+        this.timelapseStaleNotice = false;
         this.annotationsByRef.clear();
-        this.seedRepoAwareDrafts();
+        this.classifierSpec = null;
+        this.defaultClassifierSpec = null;
+        this.hasDefaultClassifier = false;
+        this.classificationCoverage = evaluateClassificationCoverage(nextSnap, this.minClassificationBar);
+        this.instanceName =
+          typeof opts.meta?.instanceName === "string" && opts.meta.instanceName.trim()
+            ? opts.meta.instanceName.trim()
+            : null;
+      }
+
+      if (!staleSameDaemonOverlayBatch && annPayload && annPayload.annotations && typeof annPayload.annotations === "object") {
+        this.annotationsByRef.clear();
+        for (const [k, list] of Object.entries(annPayload.annotations)) {
+          if (Array.isArray(list)) this.annotationsByRef.set(k, list);
+        }
+      } else if (fastReturnSameProject || daemonRestarted) {
+        this.annotationsByRef.clear();
       }
 
       if (clsPayload) {
         this.minClassificationBar = clsPayload.minClassificationBar ?? this.minClassificationBar;
         this.classifierSpec = clsPayload.classifier ?? null;
+        this.hasDefaultClassifier =
+          typeof clsPayload.hasDefaultClassifier === "boolean"
+            ? clsPayload.hasDefaultClassifier
+            : Boolean(clsPayload.classifier);
+        if (clsPayload.hasDefaultClassifier === false) {
+          this.defaultClassifierSpec = null;
+        } else if (clsPayload.classifier) {
+          this.defaultClassifierSpec = clsPayload.classifier;
+        } else if (!clsPayload.hasDefaultClassifier) {
+          this.defaultClassifierSpec = null;
+        }
         if (clsPayload.coverage) this.classificationCoverage = clsPayload.coverage;
       }
-      if (storiesPayload && Array.isArray(storiesPayload.stories)) {
-        this.stories = storiesPayload.stories.map((s) => s.input ?? s);
-        if (storiesPayload.activeStoryId) {
-          this.activeStoryInput = this.stories.find((s) => s.id === storiesPayload.activeStoryId) ?? null;
-        } else if (projectChanged) {
-          this.activeStoryInput = null;
-        }
-      } else if (projectChanged) {
-        this.stories = [];
-      }
-      if (propPayload && Array.isArray(propPayload.proposals)) {
-        this.proposals = propPayload.proposals.map((p) => p.input ?? p);
-        if (propPayload.activeProposalId) {
-          this.activeProposalInput = this.proposals.find((p) => p.id === propPayload.activeProposalId) ?? null;
-        } else if (projectChanged) {
-          this.activeProposalInput = null;
-        }
-      } else if (projectChanged) {
-        this.proposals = [];
-      }
-      if (prsPayload) {
+
+      this.stories = nextStories;
+      this.activeStoryInput = nextActiveStoryInput;
+      this.activeStory = nextActiveStory;
+      if (!nextActiveStory) this.activeStoryStepIndex = null;
+
+      this.proposals = nextProposals;
+      this.activeProposalInput = nextActiveProposalInput;
+      this.activeProposal = nextActiveProposal;
+      if (!nextActiveProposal) this.selectedProposalItemId = null;
+
+      if (!staleSameDaemonOverlayBatch && prsPayload) {
         this.prs = Array.isArray(prsPayload.prs) ? prsPayload.prs : [];
         this.gitRefs = Array.isArray(prsPayload.gitRefs) ? prsPayload.gitRefs : [];
         this.hasTargetRepo = Boolean(prsPayload.hasTargetRepo);
         if (prsPayload.activePr !== undefined) this.activePr = prsPayload.activePr;
-      } else if (projectChanged) {
+      } else if (resetMissingCollections) {
         this.prs = [];
         this.gitRefs = [];
+        this.hasTargetRepo = false;
         this.activePr = null;
+        this.activePrRawInput = null;
       }
-      if (trPayload) {
+
+      if (!staleSameDaemonOverlayBatch && trPayload) {
         this.traces = Array.isArray(trPayload.traces) ? trPayload.traces : [];
         if (trPayload.activeTrace !== undefined) this.activeTrace = trPayload.activeTrace;
-      } else if (projectChanged) {
+      } else if (resetMissingCollections) {
+        // On project switch OR daemon restart with failed `/api/traces`, never retain dead prior daemon's active trace (`Codex R5 F15`)!
         this.traces = [];
         this.activeTrace = null;
+        this.activeTraceSpanId = null;
       }
 
       this.clearTimelapseCaches();
       let rolledOutOfWindow = false;
+      let baselineRolledOut = false;
+      let shouldStopTimelapse = false;
+      this.timelapseStaleNotice = false;
       if (tlData && Array.isArray(tlData.frames) && tlData.frames.length > 0) {
         if (projectChanged || !this.timelapseOpen) {
-          this.stopTimelapsePlayback();
+          shouldStopTimelapse = true;
         }
         this.timelapse = tlData;
         this.timelapseUnionSnapshot = null;
@@ -1739,13 +2251,12 @@ class OrreryStudyApp {
           this.timelapseBaselineIndex = null;
           this.timelapseIndex = maxIdx;
         } else {
-          // Preserve selected historical commit & diff baseline by SHA across rolling-window refresh (`Codex R5 D3`).
           if (prevSelectedSha) {
             const foundIdx = tlData.frames.findIndex((f) => f.sha === prevSelectedSha);
             if (foundIdx >= 0) {
               this.timelapseIndex = foundIdx;
             } else {
-              this.stopTimelapsePlayback();
+              shouldStopTimelapse = true;
               this.timelapseIndex = 0;
               rolledOutOfWindow = true;
             }
@@ -1754,15 +2265,19 @@ class OrreryStudyApp {
           }
           if (prevBaselineSha) {
             const baseIdx = tlData.frames.findIndex((f) => f.sha === prevBaselineSha);
-            this.timelapseBaselineIndex = baseIdx >= 0 ? baseIdx : null;
+            if (baseIdx >= 0) {
+              this.timelapseBaselineIndex = baseIdx;
+            } else {
+              this.timelapseBaselineIndex = null;
+              baselineRolledOut = true;
+            }
           } else {
             this.timelapseBaselineIndex = null;
           }
           this.snapshot = this.reconstructTimelapseSnapshot(this.timelapseIndex);
         }
-      } else if (!tlRes || tlRes.status === 404 || !tlData || projectChanged) {
-        // Stop playback timer BEFORE clearing `this.timelapse` so interval ticks can never throw (`Codex R5 D1`)!
-        this.stopTimelapsePlayback();
+      } else if (projectChanged || (tlRes && tlRes.status === 404)) {
+        shouldStopTimelapse = true;
         this.timelapse = null;
         this.timelapseOpen = false;
         this.timelapseBaselineIndex = null;
@@ -1771,40 +2286,98 @@ class OrreryStudyApp {
         this.timelapseGridCache.clear();
         this.timelapseBarInitialized = false;
         this.timelapseMilestones = [];
+      } else if (this.timelapseOpen && this.timelapse?.frames?.length) {
+        this.timelapseStaleNotice = true;
+        this.snapshot = this.reconstructTimelapseSnapshot(this.timelapseIndex);
       }
       if (!this.timelapseOpen) {
         this.snapshot = nextSnap;
       }
       this.recomputeProjection(Boolean(opts.animate || projectChanged), opts.animate ? "Live instance refresh" : undefined);
+      if (shouldStopTimelapse || projectChanged) {
+        // Run timer/draft side effects only AFTER projection succeeds so failed projection rolls back cleanly (`Codex R5 F15`)!
+        this.stopTimelapsePlayback();
+      }
+      if (projectChanged) {
+        this.stopTracePlayback();
+        this.seedRepoAwareDrafts();
+      }
+      if (projectChanged && this.projection) {
+        this.camera = createDefaultCamera(this.projection, this.camera?.mode || "iso");
+        this.homeCamera = { ...this.camera };
+      }
       this.renderAll();
-      if (rolledOutOfWindow) {
+      if (this.timelapseStaleNotice) {
+        this.showToast("Timelapse history endpoint temporarily unavailable — showing preserved frame.", true);
+      } else if (rolledOutOfWindow) {
         this.showToast("Selected commit rolled outside declared history range.");
+      } else if (baselineRolledOut) {
+        this.showToast("Pinned comparison baseline rolled outside declared history range (reverted to previous step).");
       } else if (opts.notify) {
-        const rev = (opts.meta?.snapshotRevision || nextSnap?.evaluation?.snapshotRevision || "").slice(0, 7);
+        const rawRev = opts.meta?.snapshotRevision || nextSnap?.evaluation?.snapshotRevision || "";
+        const rev = rawRev === "[SEC-5 withheld]" ? rawRev : rawRev.slice(0, 7);
         const freshnessTag = nextSnap?.evaluation?.freshness === "broken" ? " (BROKEN)" : "";
         this.showToast(`Live refresh: ${this.instanceName || nextSnap.projectId} @ ${rev}${freshnessTag}`);
         this.announce(`Instance refreshed to revision ${rev}${freshnessTag}.`);
       }
+
+      const ovDriftForSameDaemon =
+        typeof batchOverlayVer === "number" &&
+        this.liveOverlayVersion !== null &&
+        (!this.liveOverlayVersionNonce || !this.daemonNonce || this.liveOverlayVersionNonce === this.daemonNonce) &&
+        this.liveOverlayVersion > batchOverlayVer;
+      if ((this.pendingOverlayResync || ovDriftForSameDaemon || staleSameDaemonOverlayBatch) && resyncDepth < 2) {
+        scheduleFollowUpResync = true;
+      }
     } catch {
-      // Preserve last-good UI state cleanly
+      if (mutated && syncBackup) {
+        Object.assign(this, syncBackup);
+        try {
+          this.showToast("Live refresh failed — preserved previous view.", true);
+        } catch {
+        }
+      }
+    } finally {
+      this.refreshInFlightCount = Math.max(0, this.refreshInFlightCount - 1);
+      // Even when a refresh failed (e.g. 503 during a concurrent foreign-project SSE event),
+      // trigger ONE bounded follow-up resync once no refresh remains in flight (`Claude`, `Codex D3`)!
+      const needsRetryAfterExit =
+        (scheduleFollowUpResync || (this.pendingOverlayResync && this.refreshInFlightCount === 0)) && resyncDepth < 2;
+      if (needsRetryAfterExit) {
+        this.pendingOverlayResync = false;
+        void this.refreshLiveContext({ source: "overlay-resync", animate: false, notify: false, _resyncDepth: resyncDepth + 1 });
+      }
     }
   }
   async updateMinClassificationBar(nextBar, adoptionRef = "") {
     if (this.mode === "live") {
-      const res = await this.apiFetch("/api/settings/classification-bar", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ minBar: nextBar, adoptionRef })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        this.showToast(data.error || "VIS-4 adoption required to change minimum classification bar", true);
-        this.renderAll();
-        return;
+      const op = this.captureOpContext();
+      try {
+        const res = await this.apiFetch("/api/settings/classification-bar", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ minBar: nextBar, adoptionRef })
+        });
+        const data = await res.json().catch(() => ({}));
+        this.applyLiveRequestReply(op, {
+          ok: res.ok,
+          errorMessage: data.error || "VIS-4 adoption required to change minimum classification bar",
+          onError: (msg) => {
+            this.showToast(msg, true);
+            this.renderAll();
+          },
+          onSuccess: () => {
+            this.minClassificationBar = data.minClassificationBar;
+            this.classificationCoverage = data.coverage;
+            this.renderAll();
+          }
+        });
+      } catch (err) {
+        this.applyLiveRequestReply(op, {
+          ok: false,
+          errorMessage: err instanceof Error ? err.message : String(err)
+        });
       }
-      this.minClassificationBar = data.minClassificationBar;
-      this.classificationCoverage = data.coverage;
-      this.renderAll();
       return;
     }
     const barCheck = evaluateVis4CoverageBarUpdate({
@@ -1827,25 +2400,39 @@ class OrreryStudyApp {
   }
   async toggleClassifierMode(mode) {
     if (this.mode === "live") {
-      const res = await this.apiFetch("/api/classifier", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        this.showToast(data.error || "Classifier mode switch failed", true);
-        return;
+      const op = this.captureOpContext();
+      try {
+        const res = await this.apiFetch("/api/classifier", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode })
+        });
+        const data = await res.json().catch(() => ({}));
+        let shouldRefresh = false;
+        this.applyLiveRequestReply(op, {
+          ok: res.ok,
+          errorMessage: data.error || "Classifier mode switch failed",
+          onSuccess: () => {
+            this.classifierSpec = data.classifier ?? null;
+            this.classificationCoverage = data.coverage;
+            shouldRefresh = true;
+          }
+        });
+        if (!shouldRefresh) return;
+        await this.refreshLiveContext({ source: "classifier" });
+        if (!this.isSameProjectOp(op)) return;
+        const pct = ((this.classificationCoverage?.coverageRatio ?? 0) * 100).toFixed(1);
+        this.showToast(
+          mode === "header-only"
+            ? `Raw headers only: ${pct}% classified (${this.classificationCoverage?.meetsBar ? "passes" : "fails"} ${(this.minClassificationBar * 100).toFixed(0)}% bar)`
+            : `Deterministic classifier active: ${pct}% classified (0 LLM tokens/commit)`
+        );
+      } catch (err) {
+        this.applyLiveRequestReply(op, {
+          ok: false,
+          errorMessage: err instanceof Error ? err.message : String(err)
+        });
       }
-      this.classifierSpec = data.classifier ?? null;
-      this.classificationCoverage = data.coverage;
-      await this.refreshLiveContext({ source: "classifier" });
-      const pct = (this.classificationCoverage.coverageRatio * 100).toFixed(1);
-      this.showToast(
-        mode === "header-only"
-          ? `Raw headers only: ${pct}% classified (${this.classificationCoverage.meetsBar ? "passes" : "fails"} ${(this.minClassificationBar * 100).toFixed(0)}% bar)`
-          : `Deterministic classifier active: ${pct}% classified (0 LLM tokens/commit)`
-      );
       return;
     }
     if (mode === "header-only" && this.rawSnapshot) {
@@ -1942,21 +2529,34 @@ class OrreryStudyApp {
       return;
     }
     if (this.mode === "live") {
-      const res = await this.apiFetch("/api/proposals", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(checked.input)
-      });
-      const payload = await res.json();
-      if (!res.ok || !payload.rendered) {
-        this.showToast(payload.error || "Failed to render proposed work", true);
-        return;
+      const op = this.captureOpContext();
+      try {
+        const res = await this.apiFetch("/api/proposals", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(checked.input)
+        });
+        const payload = await res.json().catch(() => ({}));
+        this.applyLiveRequestReply(op, {
+          ok: Boolean(res.ok && payload.rendered),
+          errorMessage: payload.error || "Failed to render proposed work",
+          onSuccess: () => {
+            if (typeof payload.overlayVersion === "number") {
+              this.recordLiveOverlayVersion(payload.overlayVersion, readResponseDaemonNonce(res));
+            }
+            const stored = { ...checked.input, id: payload.rendered.id };
+            const idx = this.proposals.findIndex((p) => p.id === stored.id);
+            if (idx >= 0) this.proposals[idx] = stored;
+            else this.proposals.unshift(stored);
+            this.activateProposal(stored, true);
+          }
+        });
+      } catch (err) {
+        this.applyLiveRequestReply(op, {
+          ok: false,
+          errorMessage: err instanceof Error ? err.message : String(err)
+        });
       }
-      const stored = { ...checked.input, id: payload.rendered.id };
-      const idx = this.proposals.findIndex((p) => p.id === stored.id);
-      if (idx >= 0) this.proposals[idx] = stored;
-      else this.proposals.unshift(stored);
-      this.activateProposal(stored, true);
       return;
     }
     const compiled = compileProposedWork(this.snapshot, this.projection, checked.input);
@@ -2577,7 +3177,7 @@ class OrreryStudyApp {
       <select id="min-bar-select" class="btn" style="padding:2px 5px;font-size:11px;" title="Minimum classified domains bar">
         ${[80, 85, 90, 95, 100].map((v) => `<option value="${v / 100}" ${Math.round(this.minClassificationBar * 100) === v ? "selected" : ""}>Bar ${v}%</option>`).join("")}
       </select>
-      ${this.defaultClassifierSpec ? `<button type="button" class="btn ${this.classifierSpec ? "btn-active" : ""}" id="btn-toggle-classifier" style="padding:2px 6px;font-size:11px;" title="Compare checked-in deterministic rules vs raw header citations">${this.classifierSpec ? "Rules" : "Raw headers"}</button>` : ""}
+      ${this.hasDefaultClassifier ? `<button type="button" class="btn ${this.classifierSpec ? "btn-active" : ""}" id="btn-toggle-classifier" style="padding:2px 6px;font-size:11px;" title="Compare checked-in deterministic rules vs raw header citations">${this.classifierSpec ? "Rules" : "Raw headers"}</button>` : ""}
     `) : "";
     const declaredRange = this.timelapse?.declaredCommitRange;
     const declaredRangeBadgeHtml =
@@ -2587,10 +3187,32 @@ class OrreryStudyApp {
     const hiddenBannerHtml = p.hiddenItems && p.hiddenItems.hiddenCount > 0 && p.hiddenItems.persistentBanner
       ? `<span class="badge badge-warn" id="hidden-items-banner" title="Personal filter active (RFC9-13)">${esc(p.hiddenItems.persistentBanner)}</span>`
       : "";
+    // Persistent broken/stale freshness disclosure badge (survives reload & temporary toast dismissal; `agy R2-1 D-1`, `Codex R2-1 D4`).
+    const headFreshness = this.headSnapshot?.evaluation?.freshness || p.evaluation?.freshness || "fresh";
+    const headSourceLabel = this.headSnapshot?.evaluation?.sourceLabel || p.evaluation?.sourceLabel || "";
+    const freshnessBadgeHtml =
+      headFreshness === "broken"
+        ? `<span class="badge badge-error" id="freshness-badge" role="status" title="${esc(headSourceLabel)}">Freshness: BROKEN · last-good preserved</span>`
+        : headFreshness === "stale"
+          ? `<span class="badge badge-warn" id="freshness-badge" role="status" title="${esc(headSourceLabel)}">Freshness: STALE</span>`
+          : "";
+    const historyFidelity =
+      this.timelapse?.gitHistoryFidelity ||
+      this.headSnapshot?.evaluation?.gitHistoryFidelity ||
+      p.evaluation?.gitHistoryFidelity ||
+      null;
+    const historyFidelityBadgeHtml =
+      historyFidelity === "unknown"
+        ? `<span class="badge badge-unknown" id="history-fidelity-badge" role="status" title="Git history completeness probe failed; clone completeness is Unknown (VIS-2)">History completeness: Unknown</span>`
+        : "";
+    const canvasFallbackBannerHtml =
+      this.surfaceMode === "3d" && this.renderer && this.renderer.isWebGL === false && (this.activePr || this.activeTrace)
+        ? `<span class="badge badge-unknown" id="canvas2d-overlay-notice" role="status" title="Canvas2D fallback renders simplified spatial markers; open Table for full co-equal parity">Canvas2D fallback · <button type="button" class="btn btn-mini" id="btn-canvas2d-table" style="padding:0 5px;font-size:10.5px;">Open Table</button></span>`
+        : "";
     this.contextStripEl.className = p.isHomeGeography ? "context-strip" : "context-strip analytical";
     const left = p.isHomeGeography ? `<strong>${esc(p.viewTitle)}</strong>
          <span>as-of <span class="mono">${esc(p.evaluation.asOfInstant.slice(0, 10))}</span></span>
-         <span>${a.totalBuildings} parcels \xB7 ${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown${a.vacantCapabilities > 0 ? ` \xB7 ${a.vacantCapabilities} vacant specs` : ""}${a.vaultCollapsedFiles > 0 ? ` \xB7 ${a.vaultCollapsedFiles} in ${a.vaultBuildings} vaults` : ""}</span>${declaredRangeBadgeHtml}${hiddenBannerHtml}` : `<strong>${esc(p.analyticalMarker)}</strong>${declaredRangeBadgeHtml}${hiddenBannerHtml}`;
+         <span>${a.totalBuildings} parcels \xB7 ${a.observedBuildings} Observed \xB7 ${a.unknownBuildings} Unknown${a.vacantCapabilities > 0 ? ` \xB7 ${a.vacantCapabilities} vacant specs` : ""}${a.vaultCollapsedFiles > 0 ? ` \xB7 ${a.vaultCollapsedFiles} in ${a.vaultBuildings} vaults` : ""}</span>${freshnessBadgeHtml}${historyFidelityBadgeHtml}${declaredRangeBadgeHtml}${hiddenBannerHtml}${canvasFallbackBannerHtml}` : `<strong>${esc(p.analyticalMarker)}</strong>${freshnessBadgeHtml}${historyFidelityBadgeHtml}${declaredRangeBadgeHtml}${hiddenBannerHtml}${canvasFallbackBannerHtml}`;
     const providerBadgeHtml = this.declaredProviders.length > 0
       ? `<span class="badge badge-observed" title="SEC-2 / RFC5-14 declared egress providers">Providers: ${esc(this.declaredProviders.map((pr) => `${pr.label} (${pr.declaredBy})`).join(", "))}</span>`
       : `<span class="badge badge-unknown" title="SEC-2 / RFC5-14: no declared egress provider — LLM inference degrades to Unknown (unconsented-source-or-provider)">Egress: none declared (Unknown)</span>`;
@@ -2638,6 +3260,10 @@ class OrreryStudyApp {
     });
     this.contextStripEl.querySelector("#btn-toggle-classifier")?.addEventListener("click", () => {
       void this.toggleClassifierMode(this.classifierSpec ? "header-only" : "default-rules");
+    });
+    this.contextStripEl.querySelector("#btn-canvas2d-table")?.addEventListener("click", () => {
+      this.surfaceMode = "table";
+      this.renderAll();
     });
   }
   renderStageChrome() {
@@ -3064,7 +3690,11 @@ class OrreryStudyApp {
     const pct = this.activeTrace.totalDurationMs > 0 ? (clamped / this.activeTrace.totalDurationMs) * 100 : 0;
     if (phEl) phEl.style.left = `${pct.toFixed(2)}%`;
     if (scEl && document.activeElement !== scEl) scEl.value = String(Math.round(pct * 10));
-    if (tmEl) tmEl.textContent = `${clamped.toFixed(1)}ms / ${this.activeTrace.totalDurationMs.toFixed(1)}ms`;
+    if (tmEl) {
+      tmEl.textContent = this.activeTrace.totalDurationUnknown
+        ? "Timing Unknown"
+        : `${clamped.toFixed(1)}ms / ${this.activeTrace.totalDurationMs.toFixed(1)}ms`;
+    }
     if (spanChanged) {
       this.renderFlamegraphPanel();
       this.drawCanvas();
@@ -3113,20 +3743,29 @@ class OrreryStudyApp {
       return;
     }
     if (this.mode === "live") {
+      const op = this.captureOpContext();
       try {
         const res = await this.apiFetch("/api/traces/otlp", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ trace: parsed, title: titleHint || undefined })
         });
-        const data = await res.json();
-        if (!res.ok) {
-          this.showToast(data.error || "OTLP trace submission failed", true);
-          return;
-        }
-        this.upsertAndActivateTrace(data.trace, true);
+        const data = await res.json().catch(() => ({}));
+        this.applyLiveRequestReply(op, {
+          ok: res.ok,
+          errorMessage: data.error || "OTLP trace submission failed",
+          onSuccess: () => {
+            if (typeof data.overlayVersion === "number") {
+              this.recordLiveOverlayVersion(data.overlayVersion, readResponseDaemonNonce(res));
+            }
+            this.upsertAndActivateTrace(data.trace, true);
+          }
+        });
       } catch (err) {
-        this.showToast(err instanceof Error ? err.message : String(err), true);
+        this.applyLiveRequestReply(op, {
+          ok: false,
+          errorMessage: err instanceof Error ? err.message : String(err)
+        });
       }
       return;
     }
@@ -3145,20 +3784,29 @@ class OrreryStudyApp {
       this.showToast("Tempo pull requires live Orrery daemon mode; paste OTLP JSON in offline mode.", true);
       return;
     }
+    const op = this.captureOpContext();
     try {
       const res = await this.apiFetch("/api/traces/tempo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ traceId: String(traceId || "").trim(), tempoUrl: String(tempoUrl || "").trim() })
       });
-      const data = await res.json();
-      if (!res.ok) {
-        this.showToast(data.error || "Tempo import failed", true);
-        return;
-      }
-      this.upsertAndActivateTrace(data.trace, true);
+      const data = await res.json().catch(() => ({}));
+      this.applyLiveRequestReply(op, {
+        ok: res.ok,
+        errorMessage: data.error || "Tempo import failed",
+        onSuccess: () => {
+          if (typeof data.overlayVersion === "number") {
+            this.recordLiveOverlayVersion(data.overlayVersion, readResponseDaemonNonce(res));
+          }
+          this.upsertAndActivateTrace(data.trace, true);
+        }
+      });
     } catch (err) {
-      this.showToast(err instanceof Error ? err.message : String(err), true);
+      this.applyLiveRequestReply(op, {
+        ok: false,
+        errorMessage: err instanceof Error ? err.message : String(err)
+      });
     }
   }
   renderFlamegraphPanel() {
@@ -3178,13 +3826,27 @@ class OrreryStudyApp {
       this.stage3dEl?.style.setProperty("--fg-offset", "52px");
     }
     const selSpan = t.spans.find((s) => s.spanId === this.activeTraceSpanId) ?? t.spans[0];
-    const maxDepth = t.spans.reduce((m, s) => Math.max(m, s.depth), 0);
+    // Pre-group spans by depth in ONE O(N) pass instead of rescanning the full span array per depth (`Codex Simpl #10`).
+    const spansByDepth = new Map();
+    let maxDepth = 0;
+    for (const sp of t.spans) {
+      if (sp.depth > maxDepth) maxDepth = sp.depth;
+      let list = spansByDepth.get(sp.depth);
+      if (!list) {
+        list = [];
+        spansByDepth.set(sp.depth, list);
+      }
+      list.push(sp);
+    }
+    // Keep visual bar scaling >= 0.01 purely in the renderer while showing `Unknown` when all spans lack timing (`Codex E11`, `VIS-2`).
+    const totalTimingUnknown = t.totalDurationUnknown === true;
     const totalMs = Math.max(0.01, t.totalDurationMs);
+    const displayTotalMs = typeof t.totalDurationMs === "number" && Number.isFinite(t.totalDurationMs) ? t.totalDurationMs : 0;
     const playPct = Math.max(0, Math.min(100, (this.tracePlayheadMs / totalMs) * 100));
 
     let rowsHtml = "";
     for (let d = 0; d <= maxDepth; d += 1) {
-      const depthSpans = t.spans.filter((s) => s.depth === d);
+      const depthSpans = spansByDepth.get(d) || [];
       const barsHtml = depthSpans.map((sp) => {
         const leftPct = Math.max(0, Math.min(98.5, (sp.startMs / totalMs) * 100));
         const widthPct = Math.max(1.8, Math.min(100 - leftPct, (sp.durationMs / totalMs) * 100));
@@ -3197,9 +3859,11 @@ class OrreryStudyApp {
               : "tier-external";
         const isSel = selSpan && sp.spanId === selSpan.spanId;
         const prefix = sp.statusCode === "ERROR" ? "! " : sp.mappingTier === "external-unmapped" ? "[ext] " : `${sp.orderIndex}. `;
-        return `<button type="button" class="flame-bar ${tierCls} ${isSel ? "active" : ""}" data-span-id="${esc(sp.spanId)}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;" title="${esc(`${sp.name} · ${sp.durationMs}ms (self ${sp.selfTimeMs}ms) · ${sp.mappingTier}`)}">
+        const durLabel = sp.timingUnknown ? "Unknown" : `${sp.durationMs}ms`;
+        const titleTiming = sp.timingUnknown ? "timing Unknown" : `${sp.durationMs}ms (self ${sp.selfTimeMs}ms)`;
+        return `<button type="button" class="flame-bar ${tierCls} ${isSel ? "active" : ""}" data-span-id="${esc(sp.spanId)}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;" title="${esc(`${sp.name} · ${titleTiming} · ${sp.mappingTier}`)}">
           <span style="overflow:hidden;text-overflow:ellipsis;">${esc(prefix + sp.name)}</span>
-          <span style="opacity:0.85;font-size:9.5px;flex:0 0 auto;">${esc(`${sp.durationMs}ms`)}</span>
+          <span style="opacity:0.85;font-size:9.5px;flex:0 0 auto;">${esc(durLabel)}</span>
         </button>`;
       }).join("");
       rowsHtml += `<div class="flamegraph-row">${barsHtml}</div>`;
@@ -3214,25 +3878,27 @@ class OrreryStudyApp {
       ([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`
     ).join("");
     const eventsHtml = selSpan.events?.length
-      ? `<div style="margin-top:4px;"><strong>Events (${selSpan.events.length}):</strong>${selSpan.events.map((ev) => `<div style="margin-top:3px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;background:var(--surface-2);"><span class="mono" style="font-weight:600;">@${ev.offsetMs}ms ${esc(ev.name)}</span>${Object.entries(ev.attributes || {}).map(([k, v]) => `<div class="mono" style="font-size:10px;color:var(--muted);">${esc(k)}: ${esc(v)}</div>`).join("")}</div>`).join("")}</div>`
+      ? `<div style="margin-top:4px;"><strong>Events (${selSpan.events.length}):</strong>${selSpan.events.map((ev) => `<div style="margin-top:3px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;background:var(--surface-2);"><span class="mono" style="font-weight:600;">${ev.timingUnknown ? "@Unknown" : `@${ev.offsetMs}ms`} ${esc(ev.name)}</span>${Object.entries(ev.attributes || {}).map(([k, v]) => `<div class="mono" style="font-size:10px;color:var(--muted);">${esc(k)}: ${esc(v)}</div>`).join("")}</div>`).join("")}</div>`
       : "";
 
+    const rulerHtml = totalTimingUnknown
+      ? `<span>Timing Unknown</span><span>—</span><span>—</span><span>—</span><span>Unknown</span>`
+      : `<span>0.0ms</span><span>${(totalMs * 0.25).toFixed(1)}ms</span><span>${(totalMs * 0.5).toFixed(1)}ms</span><span>${(totalMs * 0.75).toFixed(1)}ms</span><span>${totalMs.toFixed(1)}ms</span>`;
+    const playheadLabelText = totalTimingUnknown
+      ? "Timing Unknown"
+      : `${this.tracePlayheadMs.toFixed(1)}ms / ${displayTotalMs.toFixed(1)}ms`;
     const bodyHtml = this.tracePanelMinimized ? "" : `
       <div class="flamegraph-body">
         <div class="flamegraph-tracks-wrap">
           <div class="flamegraph-ruler">
-            <span>0.0ms</span>
-            <span>${(totalMs * 0.25).toFixed(1)}ms</span>
-            <span>${(totalMs * 0.5).toFixed(1)}ms</span>
-            <span>${(totalMs * 0.75).toFixed(1)}ms</span>
-            <span>${totalMs.toFixed(1)}ms</span>
+            ${rulerHtml}
           </div>
           <div class="flamegraph-grid" id="fg-grid">
             ${rowsHtml}
             <div class="flame-playhead" id="fg-playhead" style="left:${playPct.toFixed(2)}%;"></div>
           </div>
           <div class="flame-scrubber-row">
-            <span class="mono" id="fg-playhead-label">${this.tracePlayheadMs.toFixed(1)}ms / ${totalMs.toFixed(1)}ms</span>
+            <span class="mono" id="fg-playhead-label">${playheadLabelText}</span>
             <input type="range" id="fg-scrubber" min="0" max="1000" value="${Math.round(playPct * 10)}" aria-label="Scrub trace timeline" />
             <span>${t.mappedObservedCount} Obs \xB7 ${t.mappedInferredCount} Inf \xB7 ${t.externalUnmappedCount} Ext${t.sec5WithheldCount > 0 ? ` \xB7 ${t.sec5WithheldCount} SEC-5 redacted` : ""}</span>
           </div>
@@ -3246,7 +3912,9 @@ class OrreryStudyApp {
             </span>
           </div>
           <div style="color:var(--muted);font-size:10.5px;">
-            Start <strong>${selSpan.startMs}ms</strong> \xB7 Total <strong>${selSpan.durationMs}ms</strong> (${selSpan.percentOfTrace}%) \xB7 Self <strong>${selSpan.selfTimeMs}ms</strong> \xB7 Kind <strong>${esc(selSpan.kind)}</strong>
+            ${selSpan.timingUnknown
+              ? `Timing <strong>Unknown</strong> (missing/invalid span timestamps) \xB7 Kind <strong>${esc(selSpan.kind)}</strong>`
+              : `Start <strong>${selSpan.startMs}ms</strong> \xB7 Total <strong>${selSpan.durationMs}ms</strong> (${selSpan.percentOfTrace}%) \xB7 Self <strong>${selSpan.selfTimeMs}ms</strong> \xB7 Kind <strong>${esc(selSpan.kind)}</strong>`}
           </div>
           ${selSpan.statusMessage ? `<div class="badge badge-error" style="white-space:normal;">${esc(selSpan.statusMessage)}</div>` : ""}
           <div>
@@ -3430,11 +4098,30 @@ class OrreryStudyApp {
     });
   }
   renderTableSurface() {
-    // RFC9-48: preserve #table-filter focus & caret position across re-renders!
+    // RFC9-48 (`Codex R2-1 D9`): capture semantic keyboard focus identity BEFORE replacing table DOM!
+    const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const prevFilter = this.stageTableEl.querySelector("#table-filter");
-    const restoreFilterFocus = prevFilter !== null && document.activeElement === prevFilter;
+    const restoreFilterFocus = prevFilter !== null && activeEl === prevFilter;
     const prevSelStart = restoreFilterFocus ? prevFilter.selectionStart : null;
     const prevSelEnd = restoreFilterFocus ? prevFilter.selectionEnd : null;
+    let semanticFocusSelector = null;
+    if (!restoreFilterFocus && activeEl && this.stageTableEl.contains(activeEl)) {
+      if (activeEl.matches("th[data-sort]")) {
+        semanticFocusSelector = `th[data-sort="${CSS.escape(activeEl.dataset.sort || "")}"]`;
+      } else if (activeEl.matches(".data-table tbody tr[data-bid]")) {
+        semanticFocusSelector = `.data-table tbody tr[data-bid="${CSS.escape(activeEl.dataset.bid || "")}"]`;
+      } else if (activeEl.matches(".pr-parity-table tbody tr[data-pr-path]")) {
+        semanticFocusSelector = `.pr-parity-table tbody tr[data-pr-path="${CSS.escape(activeEl.dataset.prPath || "")}"]`;
+      } else if (activeEl.matches(".trace-parity-table tbody tr[data-trace-span-id]")) {
+        semanticFocusSelector = `.trace-parity-table tbody tr[data-trace-span-id="${CSS.escape(activeEl.dataset.traceSpanId || "")}"]`;
+      } else if (activeEl.matches(".story-parity-table tbody tr[data-story-step]")) {
+        semanticFocusSelector = `.story-parity-table tbody tr[data-story-step="${CSS.escape(activeEl.dataset.storyStep || "")}"]`;
+      } else if (activeEl.matches(".proposal-parity-table tbody tr[data-prop-row]")) {
+        semanticFocusSelector = `.proposal-parity-table tbody tr[data-prop-row="${CSS.escape(activeEl.dataset.propRow || "")}"]`;
+      } else if (activeEl.id) {
+        semanticFocusSelector = `#${CSS.escape(activeEl.id)}`;
+      }
+    }
 
     this.personalHighlightState = evaluatePersonalHighlightState(this.projection, {
       selectedEntityIds: [this.selectedBuildingId, this.selectedDistrictId].filter(Boolean),
@@ -3621,7 +4308,7 @@ class OrreryStudyApp {
           ${this.timelapseDiff.provenanceTarget ? `<p class="muted">
             Commit <strong>#${this.timelapseDiff.provenanceTarget.commitNumber}</strong>
             (<span class="mono">${esc(this.timelapseDiff.provenanceTarget.shortSha)}</span> · ${esc(this.timelapseDiff.provenanceTarget.day)}) ·
-            <span class="badge ${this.timelapseDiff.provenanceTarget.freshness === "superseded" ? "badge-superseded" : "badge-observed"}">${esc(this.timelapseDiff.provenanceTarget.epistemicLabel)} · ${esc(this.timelapseDiff.provenanceTarget.freshness)}${this.timelapseDiff.provenanceTarget.supersededBy ? ` by ${esc(this.timelapseDiff.provenanceTarget.supersededBy.slice(0, 7))}` : ""}</span>
+            ${renderFreshnessProvenanceBadge(this.timelapseDiff.provenanceTarget)}
             ${this.timelapseDiff.provenanceTarget.commitLink ? ` · <a href="${esc(this.timelapseDiff.provenanceTarget.commitLink.url)}" target="_blank" rel="noopener noreferrer" title="External forge URL (unreachability never falsifies internal graph)">External forge commit \u2197</a>` : ""}
             ${this.timelapseDiff.provenanceTarget.compareLink ? ` · <a href="${esc(this.timelapseDiff.provenanceTarget.compareLink.url)}" target="_blank" rel="noopener noreferrer" title="External forge compare URL (unreachability never falsifies internal graph)">External forge A..B compare \u2197</a>` : ""}
           </p>` : ""}
@@ -3665,7 +4352,7 @@ class OrreryStudyApp {
             Blast Radius: <strong>${this.activePr.summary.blastRadiusUnknown ? "Unknown (base mismatch)" : `${this.activePr.summary.impactedCallerCount} unchanged caller(s)`}</strong>
             ${this.activePr.metadata.externalUrl ? ` \xB7 <a href="${esc(this.activePr.metadata.externalUrl.url)}" target="_blank" rel="noopener noreferrer">External forge PR \u2197</a>` : ""}
           </p>
-          <p class="muted" style="font-size:11px;">${esc(this.activePr.summary.sec5DisclosureLabel)}</p>
+          <p class="muted" style="font-size:11px;">${esc(this.activePr.summary.sec5DisclosureLabel)}${this.activePr.summary.parseFailureCount ? ` \xB7 VIS-2 disclosure: ${this.activePr.summary.parseFailureCount} file(s) failed static parsing (linkage Unknown).` : ""}</p>
           <table class="parity-table pr-parity-table">
             <thead><tr><th>Path</th><th>District</th><th>Status</th><th>+/-</th><th>Static Test Delta</th><th>Linked PR Tests</th><th>Executed Diff Cov</th><th>Blast Callers</th><th>Epistemic</th></tr></thead>
             <tbody>${(this.activePr.tabularRows || []).map((prRow) => {
@@ -3678,11 +4365,11 @@ class OrreryStudyApp {
               <td>${esc(prRow.districtLabel)}</td>
               <td>${esc(prRow.diffKind)}</td>
               <td class="mono"><span class="pr-delta-add">+${prRow.additions}</span>/<span class="pr-delta-del">-${prRow.deletions}</span></td>
-              <td>${esc(prRow.staticTestDelta)}</td>
+              <td>${esc(prRow.staticTestDelta)}${prRow.parseFailed ? " (parse failed)" : ""}</td>
               <td class="mono">${prRow.linkedPrTestPaths.length > 0 ? esc(prRow.linkedPrTestPaths.join(", ")) : "\u2014"}</td>
               <td class="mono">${prRow.diffCoveragePct !== null ? `${prRow.diffCoveragePct}% (${prRow.coveredChangedLines}/${prRow.changedExecutableLines})${covTag}` : prRow.executedCoverageStatus === "no-executable-lines" ? "no exec lines" : "Unknown"}</td>
               <td class="mono">${this.activePr.summary.blastRadiusUnknown ? "Unknown" : prRow.blastRadiusCallerCount}</td>
-              <td>${esc(effEpistemic)}${effReason ? ` \xB7 ${esc(effReason)}` : ""}</td>
+              <td>${esc(effEpistemic)}${effReason ? ` \xB7 ${esc(effReason)}` : ""}${prRow.parseFailed ? " \xB7 parse-failed" : ""}</td>
             </tr>`;
             }).join("")}</tbody>
           </table>
@@ -3693,7 +4380,7 @@ class OrreryStudyApp {
           <h4>Active Runtime Trace (OTLP · REQ-018 / RFC9-46): ${esc(this.activeTrace.title)}</h4>
           <p class="muted">
             Trace <span class="mono">${esc(this.activeTrace.traceId)}</span> · Service: <strong>${esc(this.activeTrace.serviceName)}</strong> ·
-            ${this.activeTrace.spanCount} span(s) · ${this.activeTrace.totalDurationMs}ms total ·
+            ${this.activeTrace.spanCount} span(s) · ${this.activeTrace.totalDurationUnknown ? "Timing Unknown" : `${this.activeTrace.totalDurationMs}ms total`} ·
             <strong>${this.activeTrace.mappedObservedCount}</strong> Observed / <strong>${this.activeTrace.mappedInferredCount}</strong> Inferred / <strong>${this.activeTrace.externalUnmappedCount}</strong> External ·
             ${this.activeTrace.errorSpanCount} error span(s) · ${esc(this.activeTrace.provenanceDisclosure)}
           </p>
@@ -3703,8 +4390,8 @@ class OrreryStudyApp {
               <td class="mono">${trRow.orderIndex}</td>
               <td class="mono">${"&nbsp;&nbsp;".repeat(Math.min(trRow.depth, 8))}${esc(trRow.name)}</td>
               <td>${esc(trRow.statusCode)}</td>
-              <td class="mono">${trRow.startMs}</td>
-              <td class="mono">${trRow.durationMs} / ${trRow.selfTimeMs}</td>
+              <td class="mono">${trRow.timingUnknown ? "Unknown" : trRow.startMs}</td>
+              <td class="mono">${trRow.timingUnknown ? "Unknown" : `${trRow.durationMs} / ${trRow.selfTimeMs}`}</td>
               <td>${esc(trRow.mappingTier)}</td>
               <td>${esc(trRow.epistemicLabel)}</td>
               <td class="mono">${esc(trRow.location)}</td>
@@ -3772,6 +4459,9 @@ class OrreryStudyApp {
           // Ignore selection range errors on unsupported input types.
         }
       }
+    } else if (semanticFocusSelector) {
+      const targetEl = this.stageTableEl.querySelector(semanticFocusSelector);
+      if (targetEl instanceof HTMLElement) targetEl.focus();
     }
     filterInput.addEventListener("input", () => {
       this.tableFilter = filterInput.value;
@@ -4143,11 +4833,23 @@ class OrreryStudyApp {
   }
   async refreshActivePrFromServer() {
     if (!this.activePr || this.mode !== "live") return;
+    // Use read-only GET /api/prs (NEVER mutating POST /activate) and bind to both active PR id and action seq (`Codex R2-2 D6`)!
+    const op = this.captureOpContext();
+    const wantPrId = this.activePr.id;
+    const reqPrSeq = this.prActionSeq;
     try {
-      const res = await this.apiFetch(`/api/prs/${encodeURIComponent(this.activePr.id)}/activate`, { method: "POST" });
+      const res = await this.apiFetch("/api/prs");
       if (res.ok) {
         const data = await res.json();
-        if (data?.pr) this.upsertAndActivatePr(data.pr, false);
+        if (!this.isExactOpContext(op) || reqPrSeq !== this.prActionSeq || this.activePr?.id !== wantPrId) return;
+        const respNonce = readResponseDaemonNonce(res);
+        // Reject obsolete delayed GET /api/prs responses older than already-applied SSE overlay state (`Codex R5 F7`)!
+        if (!this.canAdmitOverlayVersion(data?.overlayVersion, respNonce)) return;
+        if (typeof data?.overlayVersion === "number") {
+          this.recordLiveOverlayVersion(data.overlayVersion, respNonce);
+        }
+        const found = (Array.isArray(data?.prs) ? data.prs : []).find((p) => p.id === wantPrId);
+        if (found) this.upsertAndActivatePr(found, false);
       }
     } catch {
       // Ignore transient refresh failure
@@ -4155,17 +4857,28 @@ class OrreryStudyApp {
   }
   async activatePrById(id) {
     if (this.mode === "live") {
+      const op = this.captureOpContext();
+      const reqPrSeq = (this.prActionSeq += 1);
       try {
         const res = await this.apiFetch(`/api/prs/${encodeURIComponent(id)}/activate`, { method: "POST" });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          this.showToast(data.error || "Failed to activate PR", true);
-          return;
-        }
-        this.upsertAndActivatePr(data.pr, true);
+        this.applyLiveRequestReply(op, {
+          ok: res.ok,
+          errorMessage: data.error || "Failed to activate PR",
+          extraStillCurrent: reqPrSeq === this.prActionSeq,
+          onSuccess: () => {
+            if (typeof data.overlayVersion === "number") {
+              this.recordLiveOverlayVersion(data.overlayVersion, readResponseDaemonNonce(res));
+            }
+            this.upsertAndActivatePr(data.pr, true);
+          }
+        });
         return;
       } catch (err) {
-        this.showToast(err instanceof Error ? err.message : String(err), true);
+        this.applyLiveRequestReply(op, {
+          ok: false,
+          errorMessage: err instanceof Error ? err.message : String(err)
+        });
         return;
       }
     }
@@ -4279,6 +4992,8 @@ class OrreryStudyApp {
       this.showToast("Local Git ref diff requires live `orrery serve`. Use Sample PR in offline mode.", true);
       return;
     }
+    const op = this.captureOpContext();
+    const reqPrSeq = (this.prActionSeq += 1);
     try {
       const payload = {
         baseRef,
@@ -4293,38 +5008,59 @@ class OrreryStudyApp {
         body: JSON.stringify(payload)
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        this.showToast(data.error || "Failed to load PR diff", true);
-        return;
-      }
-      this.upsertAndActivatePr(data.pr, true);
+      this.applyLiveRequestReply(op, {
+        ok: res.ok,
+        errorMessage: data.error || "Failed to load PR diff",
+        extraStillCurrent: reqPrSeq === this.prActionSeq,
+        onSuccess: () => {
+          if (typeof data.overlayVersion === "number") {
+            this.recordLiveOverlayVersion(data.overlayVersion, readResponseDaemonNonce(res));
+          }
+          this.upsertAndActivatePr(data.pr, true);
+        }
+      });
     } catch (err) {
-      this.showToast(err instanceof Error ? err.message : String(err), true);
+      this.applyLiveRequestReply(op, {
+        ok: false,
+        errorMessage: err instanceof Error ? err.message : String(err)
+      });
     }
   }
   async attachPrCoverage(opts = {}) {
     if (!this.activePr) return;
     if (this.mode === "live" && !this.activePrRawInput) {
+      const op = this.captureOpContext();
+      const targetPrId = this.activePr.id;
       try {
-        const res = await this.apiFetch(`/api/prs/${encodeURIComponent(this.activePr.id)}/coverage`, {
+        const res = await this.apiFetch(`/api/prs/${encodeURIComponent(targetPrId)}/coverage`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(opts)
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          this.showToast(data.error || "Failed to attach PR coverage", true);
-          return;
-        }
-        this.upsertAndActivatePr(data.pr, false);
-        this.showToast(
-          opts.clear
-            ? "Detached coverage artifact (Verification lens reverted to Unknown)."
-            : `Attached LCOV coverage — executed diff coverage: ${data.pr.summary.executedDiffCoveragePct ?? "Unknown"}%`
-        );
+        this.applyLiveRequestReply(op, {
+          ok: res.ok,
+          errorMessage: data.error || "Failed to attach PR coverage",
+          extraStillCurrent: this.activePr?.id === targetPrId,
+          onSuccess: () => {
+            if (typeof data.overlayVersion === "number") {
+              this.recordLiveOverlayVersion(data.overlayVersion, readResponseDaemonNonce(res));
+            }
+            this.upsertAndActivatePr(data.pr, false);
+            const s = data.pr.summary;
+            this.showToast(
+              opts.clear
+                ? "Detached coverage artifact (Verification lens reverted to Unknown)."
+                : `Attached LCOV coverage — executed diff coverage: ${formatPrCoverageText(s.executedDiffCoveragePct, s.totalCoveredChangedLines, s.totalChangedExecutableLines, s.coverageGateBacked)}`
+            );
+          }
+        });
         return;
       } catch (err) {
-        this.showToast(err instanceof Error ? err.message : String(err), true);
+        this.applyLiveRequestReply(op, {
+          ok: false,
+          errorMessage: err instanceof Error ? err.message : String(err)
+        });
         return;
       }
     }
@@ -4419,11 +5155,16 @@ class OrreryStudyApp {
               ? `Hotspots · PR Delta +${s.totalAdditions}/-${s.totalDeletions} across ${s.touchedDistrictCount} district(s)`
               : `Arch · ${s.addedFiles} added · ${s.modifiedFiles} modified · ${s.deletedFiles} deleted`;
 
+    const focusedBarBtnId =
+      document.activeElement instanceof HTMLElement && this.prReviewBarEl.contains(document.activeElement)
+        ? document.activeElement.id
+        : null;
     this.prReviewBarEl.style.display = "flex";
     this.prReviewBarEl.innerHTML = `
       <strong>${pr.metadata.number ? `PR #${pr.metadata.number}` : "PR Diff"}</strong>
       <span class="mono" style="font-size:11px;opacity:0.85;">${esc(pr.metadata.baseRef)} \u2190 ${esc(pr.metadata.headRef)}</span>
       ${baseMismatchBadge}
+      ${s.parseFailureCount ? `<span class="badge badge-unknown" title="Some PR files failed static parsing; linkage is Unknown (VIS-2).">Parse Failed: ${s.parseFailureCount}</span>` : ""}
       <span class="mono"><span class="pr-delta-add">+${s.totalAdditions}</span>/<span class="pr-delta-del">-${s.totalDeletions}</span></span>
       <span style="opacity:0.9;">${esc(lensSummary)}</span>
       <button type="button" class="btn ${this.prFocusMode ? "btn-active" : ""}" id="pr-bar-focus" aria-pressed="${this.prFocusMode}" title="Dim unchanged target-branch buildings">Focus PR</button>
@@ -4455,6 +5196,10 @@ class OrreryStudyApp {
       this.renderDrawer();
     });
     this.prReviewBarEl.querySelector("#pr-bar-exit")?.addEventListener("click", () => this.clearActivePr());
+    if (focusedBarBtnId) {
+      const nextBtn = this.prReviewBarEl.querySelector(`#${CSS.escape(focusedBarBtnId)}`);
+      if (nextBtn instanceof HTMLElement) nextBtn.focus();
+    }
   }
   renderPrTab() {
     const refDatalist = this.gitRefs.length > 0
@@ -4491,7 +5236,7 @@ class OrreryStudyApp {
         const isSel = f.buildingId === this.selectedBuildingId;
         const covLabel =
           f.executedCoverage.diffCoveragePct !== null
-            ? `Cov ${f.executedCoverage.diffCoveragePct}%`
+            ? `Cov ${f.executedCoverage.diffCoveragePct}% (${s.coverageGateBacked ? "gate" : "unverified"})`
             : f.resourceKind === "code" && f.diffKind !== "deleted"
               ? "Cov Unknown"
               : "";
@@ -4506,6 +5251,7 @@ class OrreryStudyApp {
           <div class="pr-file-meta">
             <span class="badge">${esc(shade?.badge || f.diffKind)}</span>
             <span>${esc(f.staticTestDelta)}</span>
+            ${f.parseFailed ? `<span class="badge badge-unknown">Parse Unknown</span>` : ""}
             ${covLabel ? `<span>\xB7 ${esc(covLabel)}</span>` : ""}
             ${f.blastRadiusCallerIds.length > 0 ? `<span>\xB7 ${f.blastRadiusCallerIds.length} caller(s)</span>` : ""}
           </div>
@@ -4519,6 +5265,7 @@ class OrreryStudyApp {
             <button type="button" class="btn" id="btn-pr-clear">Exit</button>
           </h3>
           ${pr.syntheticSample ? `<div class="badge badge-inferred" style="margin-bottom:6px;">Synthetic sample PR (VIS-2 disclosure)</div>` : ""}
+          ${s.parseFailureCount ? `<div class="badge badge-unknown" role="status" style="display:block;margin-bottom:6px;padding:5px 7px;white-space:normal;"><strong>Static Parse Failure (VIS-2)</strong>: ${s.parseFailureCount} PR file(s) failed static parsing; test linkage for affected files is disclosed as Unknown.</div>` : ""}
           ${pr.baseEvaluation?.targetRevisionStatus && pr.baseEvaluation.targetRevisionStatus !== "matched" ? `<div class="badge badge-unknown pr-base-warning" role="status" style="display:block;margin-bottom:6px;padding:5px 7px;white-space:normal;">${pr.baseEvaluation.targetRevisionStatus === "mismatch" ? "<strong>Base Revision Mismatch</strong>: " : "<strong>Base Revision Unspecified</strong>: "}${esc(pr.baseEvaluation.targetRevisionNote || "Effective base snapshot may differ from PR merge-base.")}</div>` : ""}
           <div style="font-size:11.5px;margin-bottom:6px;">
             <span class="mono">${esc(pr.metadata.baseRef)}</span> \u2190 <span class="mono">${esc(pr.metadata.headRef)}</span>
@@ -4529,7 +5276,7 @@ class OrreryStudyApp {
           <dl class="kv-grid">
             <dt>Diff</dt><dd class="mono"><span class="pr-delta-add">+${s.totalAdditions}</span> / <span class="pr-delta-del">-${s.totalDeletions}</span> (${s.totalChangedFiles} files)</dd>
             <dt>Test Delta (Static)</dt><dd><strong>${s.staticTestedFilePct !== null ? `${s.staticTestedFilePct}%` : "N/A"}</strong> files (${s.testedDirectFiles + s.testedSuiteFiles}/${s.changedCodeFiles}) \xB7 ${s.staticTestedLinePct !== null ? `${s.staticTestedLinePct}%` : "N/A"} new code lines</dd>
-            <dt>Diff Coverage (LCOV)</dt><dd>${s.coverageAttached && s.executedDiffCoveragePct !== null ? `<strong>${s.executedDiffCoveragePct}%</strong> (${s.totalCoveredChangedLines}/${s.totalChangedExecutableLines} exec lines · ${s.coverageGateBacked ? "gate-backed" : "unverified / non-green"})` : `<span class="badge badge-unknown">Unknown \xB7 missing-evidence</span>`}</dd>
+            <dt>Diff Coverage (LCOV)</dt><dd>${s.coverageAttached && s.executedDiffCoveragePct !== null ? `<strong>${s.executedDiffCoveragePct}%</strong> (${s.totalCoveredChangedLines}/${s.totalChangedExecutableLines} exec lines · ${s.coverageGateBacked ? "gate-backed" : "unverified / non-green"})` : s.coverageRevisionMismatch ? `<span class="badge badge-unknown">Unknown · revision mismatch</span><div style="font-size:10.5px;color:var(--muted);margin-top:2px;">${esc(s.coverageRevisionNote || "Coverage boundRevision conflicts with PR headSha.")}</div>` : `<span class="badge badge-unknown">Unknown \xB7 missing-evidence</span>`}</dd>
             <dt>Blast Radius</dt><dd>${s.blastRadiusUnknown ? `<span class="badge badge-unknown">Unknown \xB7 base revision mismatch</span>` : `<strong>${s.impactedCallerCount}</strong> unchanged caller(s) in ${s.impactedDistrictCount} district(s)`}</dd>
           </dl>
           <div style="font-size:10.5px;color:var(--muted);margin-top:6px;">Static Test-Delta Breakdown (Maturity lens \xB7 non-green per RFC9-33):</div>
@@ -4646,16 +5393,26 @@ class OrreryStudyApp {
     if (addedPrB && this.activePr) {
       const prEntry = this.activePr.byBuildingId?.[addedPrB.buildingId] || this.activePr.byPath?.[addedPrB.path];
       const shade = prEntry?.lensShading?.[this.lensId] || prEntry?.lensShading?.architecture;
+      const baseStatus = this.activePr.baseEvaluation?.targetRevisionStatus || "matched";
+      const covStr = formatPrCoverageText(
+        prEntry?.executedCoverage?.diffCoveragePct,
+        prEntry?.executedCoverage?.coveredChangedLines,
+        prEntry?.executedCoverage?.changedExecutableLines,
+        this.activePr.summary?.coverageGateBacked,
+        prEntry?.executedCoverage?.status,
+      );
       this.drawerBodyEl.innerHTML = `
         <div class="section-card">
           <h3><span>PR Added: ${esc(addedPrB.label)}</span> <span class="badge">${esc(shade?.badge || "NEW")}</span></h3>
           <div class="mono" style="font-size:11px;margin-bottom:6px;">${esc(addedPrB.path)}</div>
+          ${baseStatus !== "matched" ? `<div class="badge badge-unknown pr-base-warning" role="status" style="display:block;margin-bottom:6px;padding:4px 6px;white-space:normal;">${baseStatus === "mismatch" ? "Base Revision Mismatch" : "Base Revision Unspecified"}: ${esc(this.activePr.baseEvaluation?.targetRevisionNote || "Effective base snapshot may differ from PR merge-base.")}</div>` : ""}
           <dl class="kv-grid">
             <dt>District</dt><dd>${esc(addedPrB.districtLabel)}</dd>
             <dt>Placement</dt><dd>${esc(addedPrB.mappingNote)}</dd>
             <dt>PR Delta</dt><dd class="mono"><span class="pr-delta-add">+${prEntry?.additions ?? 0}</span> / <span class="pr-delta-del">-${prEntry?.deletions ?? 0}</span></dd>
             <dt>Static Test Delta</dt><dd><strong>${esc(prEntry?.staticTestDelta || "unknown")}</strong> — ${esc(prEntry?.staticTestDeltaReason || "")}</dd>
-            <dt>Executed Diff Cov</dt><dd>${prEntry?.executedCoverage?.diffCoveragePct !== null && prEntry?.executedCoverage?.diffCoveragePct !== undefined ? `${prEntry.executedCoverage.diffCoveragePct}% (${prEntry.executedCoverage.coveredChangedLines}/${prEntry.executedCoverage.changedExecutableLines})` : "Unknown (missing-evidence)"}</dd>
+            <dt>Executed Diff Cov</dt><dd>${esc(covStr)}</dd>
+            ${this.activePr.summary?.blastRadiusUnknown ? `<dt>Blast Callers</dt><dd><span class="badge badge-unknown">Unknown · base revision mismatch</span></dd>` : ""}
           </dl>
           ${prEntry?.patchExcerpt ? `<pre style="margin-top:8px;padding:6px;background:var(--bg);border-radius:6px;font-size:10.5px;overflow:auto;max-height:180px;">${esc(prEntry.patchExcerpt)}</pre>` : ""}
         </div>
@@ -4673,7 +5430,7 @@ class OrreryStudyApp {
               <dt>Delta</dt><dd class="mono"><span class="pr-delta-add">+${prEntryForB.additions}</span> / <span class="pr-delta-del">-${prEntryForB.deletions}</span></dd>
               <dt>Static Test Delta</dt><dd><strong>${esc(prEntryForB.staticTestDelta)}</strong> — ${esc(prEntryForB.staticTestDeltaReason)}</dd>
               ${prEntryForB.linkedPrTestPaths.length > 0 ? `<dt>PR Linked Tests</dt><dd class="mono">${esc(prEntryForB.linkedPrTestPaths.join(", "))}</dd>` : ""}
-              <dt>Executed Diff Cov</dt><dd>${prEntryForB.executedCoverage.diffCoveragePct !== null ? `<strong>${prEntryForB.executedCoverage.diffCoveragePct}%</strong> (${prEntryForB.executedCoverage.coveredChangedLines}/${prEntryForB.executedCoverage.changedExecutableLines} lines)` : "Unknown (missing-evidence)"}</dd>
+              <dt>Executed Diff Cov</dt><dd>${esc(formatPrCoverageText(prEntryForB.executedCoverage.diffCoveragePct, prEntryForB.executedCoverage.coveredChangedLines, prEntryForB.executedCoverage.changedExecutableLines, this.activePr?.summary?.coverageGateBacked, prEntryForB.executedCoverage.status))}</dd>
               ${this.activePr?.summary?.blastRadiusUnknown ? `<dt>Blast Callers</dt><dd><span class="badge badge-unknown">Unknown · base revision mismatch</span></dd>` : prEntryForB.blastRadiusCallerPaths.length > 0 ? `<dt>Blast Callers</dt><dd class="mono">${esc(prEntryForB.blastRadiusCallerPaths.join(", "))}</dd>` : ""}
             </dl>
             ${prEntryForB.patchExcerpt ? `<pre style="margin-top:6px;padding:6px;background:var(--bg);border-radius:6px;font-size:10.5px;overflow:auto;max-height:150px;">${esc(prEntryForB.patchExcerpt)}</pre>` : ""}
@@ -4759,6 +5516,7 @@ class OrreryStudyApp {
             <dt>Silhouette</dt><dd>${esc(b.explanation.resourceKindReason)}</dd>
           </dl>
         </div>
+        ${file?.parseFailed === true ? `<div class="section-card"><div class="badge badge-unknown">Static Parse Failed (Unknown · VIS-2)</div><p style="margin:4px 0 0 0;font-size:11px;color:var(--muted);">Static import and inline-test parsing threw an exception for this file; test linkage is disclosed as Unknown rather than 0.</p></div>` : ""}
         ${b.specCitations.length > 0 ? `<div class="section-card"><h3>Observed Spec Citations</h3><div class="mono" style="font-size:11px;">${b.specCitations.map(esc).join("<br/>")}</div></div>` : ""}
         ${file && file.imports.length > 0 ? `<div class="section-card"><h3>Static Imports (${file.imports.length})</h3><div class="link-list">${file.imports.map((p) => `<button type="button" class="link-item" data-jump="${esc(p)}">${esc(p)}</button>`).join("")}</div></div>` : ""}
         ${importedBy.length > 0 ? `<div class="section-card"><h3>Imported By (${importedBy.length})</h3><div class="link-list">${importedBy.map((p) => `<button type="button" class="link-item" data-jump="${esc(p)}">${esc(p)}</button>`).join("")}</div></div>` : ""}
@@ -4961,7 +5719,7 @@ class OrreryStudyApp {
       const isAct = this.activeTrace?.id === tr.id;
       return `<button type="button" class="btn btn-wrap ${isAct ? "btn-primary" : ""}" style="width:100%;" data-trace-id="${esc(tr.id)}">
         ${isAct ? "\u25CF " : "\u25B6 "}${esc(tr.title)}
-        <div style="font-size:10px;opacity:0.85;margin-top:2px;">${tr.syntheticSample ? "Synthetic sample \xB7 " : ""}${tr.spanCount} spans \xB7 ${tr.totalDurationMs}ms (${tr.mappedObservedCount} Obs / ${tr.mappedInferredCount} Inf / ${tr.externalUnmappedCount} Ext)</div>
+        <div style="font-size:10px;opacity:0.85;margin-top:2px;">${tr.syntheticSample ? "Synthetic sample \xB7 " : ""}${tr.spanCount} spans \xB7 ${tr.totalDurationUnknown ? "Timing Unknown" : `${tr.totalDurationMs}ms`} (${tr.mappedObservedCount} Obs / ${tr.mappedInferredCount} Inf / ${tr.externalUnmappedCount} Ext)</div>
       </button>`;
     }).join("");
     const emptyTraceHtml =
@@ -5399,6 +6157,7 @@ class OrreryStudyApp {
       repoWebUrl: this.timelapse.repoWebUrl ?? null,
       compareBaseSha: baseFrame?.sha ?? null,
       headRevision: this.timelapse.headRevision ?? null,
+      latestFreshness: this.headSnapshot?.evaluation?.freshness,
     });
     const shaShort = prov.shortSha.slice(0, 7);
     const timeStr = f.iso ? f.iso.replace("T", " ").slice(0, 16) : f.day;
@@ -5423,14 +6182,15 @@ class OrreryStudyApp {
       ? `<a class="tl-pop-sha" href="${esc(prov.commitLink.url)}" target="_blank" rel="noopener noreferrer" title="External forge commit URL (unreachability never falsifies internal project graph)">${esc(shaShort)} (external) \u2197</a>`
       : `<span class="tl-pop-sha">${esc(shaShort)}</span>`;
     const isPreview = clamped !== this.timelapseIndex;
-    const freshnessBadge = prov.freshness === "superseded"
-      ? `<span class="badge badge-superseded">Observed \xB7 Superseded by ${esc((prov.supersededBy || "").slice(0, 7))}</span>`
-      : `<span class="badge badge-observed">Observed \xB7 HEAD</span>`;
+    const freshnessBadge = renderFreshnessProvenanceBadge(prov);
 
-    const isShallowHistory = this.timelapse.gitHistoryFidelity === "shallow";
-    const shallowBadge = isShallowHistory
-      ? `<span class="badge badge-inferred" title="Observed clone is shallow; older git commits are unavailable (VIS-2)">Shallow history</span>`
-      : "";
+    const tlFidelity = this.timelapse.gitHistoryFidelity;
+    const shallowBadge =
+      tlFidelity === "shallow"
+        ? `<span class="badge badge-inferred" title="Observed clone is shallow; older git commits are unavailable (VIS-2)">Shallow history</span>`
+        : tlFidelity === "unknown"
+          ? `<span class="badge badge-unknown" title="Git history completeness probe failed; clone completeness is Unknown (VIS-2)">History: Unknown</span>`
+          : "";
     const isNetFileDelta = this.timelapse.lineDeltaBasis !== "git-diff-lines";
     const deltaTitle = isNetFileDelta
       ? "Net per-file line growth/shrinkage across non-secret files (equal-length replacements report +0 / -0)"
@@ -5544,6 +6304,7 @@ class OrreryStudyApp {
     const barProv = buildScreenedCommitProvenance(frame, {
       repoWebUrl: this.timelapse.repoWebUrl ?? null,
       headRevision: this.timelapse.headRevision ?? null,
+      latestFreshness: this.headSnapshot?.evaluation?.freshness,
     });
     const shaShort = barProv.shortSha.slice(0, 7);
     const shaHtml = barProv.commitLink
@@ -5553,9 +6314,7 @@ class OrreryStudyApp {
     const diffLabel = this.timelapseBaselineIndex !== null
       ? `vs A #${frames[this.timelapseBaselineIndex].commitNumber}`
       : st?.baseCommit ? `vs #${st.baseCommit}` : "initial";
-    const statusBadge = barProv.freshness === "fresh"
-      ? `<span class="badge badge-observed">Observed \xB7 HEAD</span>`
-      : `<span class="badge badge-superseded">Observed \xB7 Superseded by ${esc((barProv.supersededBy || "").slice(0, 7))}</span>`;
+    const statusBadge = renderFreshnessProvenanceBadge(barProv);
 
     const activeMilestone = this.timelapseMilestones.find((m) => m.index === this.timelapseIndex) ?? null;
     const eraBadgeHtml = activeMilestone

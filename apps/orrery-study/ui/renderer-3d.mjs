@@ -50,7 +50,11 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { computeLivingCityCues } from '../../../packages/orrery-core/dist/index.js';
+import {
+  computeLivingCityCues,
+  selectPrBuildingVisualState,
+  selectPrVisualOverlayState,
+} from '../../../packages/orrery-core/dist/index.js';
 import { CityCanvasRenderer, createDefaultCamera } from './renderer.mjs';
 
 const THREE = {
@@ -1145,13 +1149,21 @@ export class City3DRenderer {
 
       buildingPositions.set(b.id, { x: wx, y: 0.21 + h, z: wz, w, d, h });
 
-      const prEntry = prActive ? (activePr.byBuildingId?.[b.id] || activePr.byFileId?.[b.fileId] || null) : null;
-      const prLens = prEntry ? (prEntry.lensShading?.[activeLens] || prEntry.lensShading?.architecture || null) : null;
-      const prBlastCaller = prActive ? (activePr.blastRadiusByBuildingId?.[b.id] || null) : null;
-      const isPrBlastHighlighted = Boolean(prBlastCaller && activeLens === 'coupling');
+      const prVisB = selectPrBuildingVisualState(
+        prActive ? activePr : null,
+        b.id,
+        b.fileId,
+        activeLens,
+        prFocusOn,
+        b.id === selectedBuildingId,
+        b.id === hoveredBuildingId,
+      );
+      const prEntry = prVisB.prEntry;
+      const prLens = prVisB.prLens;
+      const isPrBlastHighlighted = prVisB.isBlastHighlighted;
 
       const isUnknown = prEntry && prLens
-        ? prLens.epistemicLabel === 'unknown'
+        ? prVisB.isUnknown
         : b.epistemicLabel === 'unknown' || b.heightUnknown || b.colorUnknown;
       const isSelected = b.id === selectedBuildingId;
       const isHovered = b.id === hoveredBuildingId;
@@ -1159,9 +1171,7 @@ export class City3DRenderer {
       const isAdded = Boolean(isDeltaAdded || diffEntry?.kind === 'added');
       const isGrown = diffEntry?.kind === 'grew';
       const isShrunk = diffEntry?.kind === 'shrunk';
-      const isDimmedByPr = Boolean(
-        prFocusOn && !prEntry && !isPrBlastHighlighted && !isSelected && !isHovered,
-      );
+      const isDimmedByPr = prVisB.isDimmedByPr;
       const isDimmedByDiffFocus = Boolean(
         isDimmedByPr ||
         (timelapseDiff?.focusMode && diffEntry && diffEntry.kind === 'unchanged' && !isSelected && !isHovered),
@@ -1509,119 +1519,102 @@ export class City3DRenderer {
     }
 
     // REQ-orrery-map-surface-019: PR Added Preview Buildings, Deleted Ghost Wireframes, Test-Delta Arcs & Blast-Radius Arcs
+    // Selected via shared `selectPrVisualOverlayState` matching Canvas2D 1:1 (`RFC9-46`, `Codex D4 + Simpl #8`).
     if (prActive) {
-      if (Array.isArray(activePr.addedBuildings)) {
-        for (const ab of activePr.addedBuildings) {
-          const entry = activePr.byBuildingId?.[ab.buildingId] || activePr.byPath?.[ab.path] || null;
-          const lensShade = entry?.lensShading?.[activeLens] || entry?.lensShading?.architecture || null;
-          const isUnkAdded = lensShade?.epistemicLabel === 'unknown';
-          const col = isUnkAdded
-            ? new THREE.Color(darkTheme ? 0xe2e8f0 : 0xf1f5f9)
-            : parseColorSafe(lensShade?.color, 0x36809e);
-          const sw = Math.max(0.55, ab.width * 0.86);
-          const sd = Math.max(0.55, ab.depth * 0.86);
-          const sh = Math.max(0.55, ab.height * 0.78);
-          const wx = ab.x + ab.width / 2;
-          const wz = ab.z + ab.depth / 2;
-          const isSel = ab.buildingId === selectedBuildingId;
-          const isHov = ab.buildingId === hoveredBuildingId;
+      const prVis = selectPrVisualOverlayState(activePr, activeLens, prShowArcs);
+      for (const ab of prVis.addedBuildings) {
+        const entry = activePr.byBuildingId?.[ab.buildingId] || activePr.byPath?.[ab.path] || null;
+        const lensShade = entry?.lensShading?.[activeLens] || entry?.lensShading?.architecture || null;
+        const isUnkAdded = lensShade?.epistemicLabel === 'unknown';
+        const col = isUnkAdded
+          ? new THREE.Color(darkTheme ? 0xe2e8f0 : 0xf1f5f9)
+          : parseColorSafe(lensShade?.color, 0x36809e);
+        const sw = Math.max(0.55, ab.width * 0.86);
+        const sd = Math.max(0.55, ab.depth * 0.86);
+        const sh = Math.max(0.55, ab.height * 0.78);
+        const wx = ab.x + ab.width / 2;
+        const wz = ab.z + ab.depth / 2;
+        const isSel = ab.buildingId === selectedBuildingId;
+        const isHov = ab.buildingId === hoveredBuildingId;
 
-          buildingPositions.set(ab.buildingId, { x: wx, y: 0.21 + sh, z: wz, w: sw, d: sd, h: sh });
+        buildingPositions.set(ab.buildingId, { x: wx, y: 0.21 + sh, z: wz, w: sw, d: sd, h: sh });
 
-          const addedMat = new THREE.MeshStandardMaterial({
-            color: col,
-            map: isUnkAdded ? hatchTex : null,
-            roughness: isUnkAdded ? 0.85 : 0.45,
-            metalness: 0.08,
-            emissive: isSel ? new THREE.Color(palette.selectGold) : isHov ? new THREE.Color(palette.hoverCyan) : isUnkAdded ? new THREE.Color(0x334155) : col,
-            emissiveIntensity: isSel ? 0.35 : isHov ? 0.22 : isUnkAdded ? 0.35 : 0.18,
-          });
-          const tower = new THREE.Mesh(this.boxGeo, addedMat);
-          tower.scale.set(sw, sh, sd);
-          tower.position.set(wx, 0.21 + sh / 2, wz);
-          tower.castShadow = true;
-          tower.receiveShadow = true;
-          tower.userData = { kind: 'building', id: ab.buildingId };
-          this.buildingsGroup.add(tower);
-          this.pickables.push(tower);
+        const addedMat = new THREE.MeshStandardMaterial({
+          color: col,
+          map: isUnkAdded ? hatchTex : null,
+          roughness: isUnkAdded ? 0.85 : 0.45,
+          metalness: 0.08,
+          emissive: isSel ? new THREE.Color(palette.selectGold) : isHov ? new THREE.Color(palette.hoverCyan) : isUnkAdded ? new THREE.Color(0x334155) : col,
+          emissiveIntensity: isSel ? 0.35 : isHov ? 0.22 : isUnkAdded ? 0.35 : 0.18,
+        });
+        const tower = new THREE.Mesh(this.boxGeo, addedMat);
+        tower.scale.set(sw, sh, sd);
+        tower.position.set(wx, 0.21 + sh / 2, wz);
+        tower.castShadow = true;
+        tower.receiveShadow = true;
+        tower.userData = { kind: 'building', id: ab.buildingId };
+        this.buildingsGroup.add(tower);
+        this.pickables.push(tower);
 
-          const collar = new THREE.LineSegments(
-            new THREE.EdgesGeometry(this.boxGeo),
-            new THREE.LineBasicMaterial({ color: isUnkAdded ? 0xe11d48 : 0x38bdf8 }),
-          );
-          collar.scale.set(sw + 0.16, sh + 0.14, sd + 0.16);
-          collar.position.set(wx, 0.21 + sh / 2, wz);
-          this.overlay3dGroup.add(collar);
-        }
+        const collar = new THREE.LineSegments(
+          new THREE.EdgesGeometry(this.boxGeo),
+          new THREE.LineBasicMaterial({ color: isUnkAdded ? 0xe11d48 : 0x38bdf8 }),
+        );
+        collar.scale.set(sw + 0.16, sh + 0.14, sd + 0.16);
+        collar.position.set(wx, 0.21 + sh / 2, wz);
+        this.overlay3dGroup.add(collar);
       }
 
-      if (Array.isArray(activePr.deletedBuildings)) {
-        for (const slot of activePr.deletedBuildings) {
-          const sw = Math.max(0.6, (slot.width || 1.1) * 0.85);
-          const sd = Math.max(0.6, (slot.depth || 1.1) * 0.85);
-          const sh = Math.max(0.45, (slot.height || 1.0) * 0.78);
-          const wire = new THREE.LineSegments(
-            new THREE.EdgesGeometry(this.boxGeo),
-            new THREE.LineBasicMaterial({ color: palette.diffDeleted }),
-          );
-          wire.scale.set(sw, sh, sd);
-          wire.position.set(slot.x + (slot.width || 1.1) / 2, 0.21 + sh / 2, slot.z + (slot.depth || 1.1) / 2);
-          this.overlay3dGroup.add(wire);
-        }
+      for (const slot of prVis.deletedBuildings) {
+        const sw = Math.max(0.6, (slot.width || 1.1) * 0.85);
+        const sd = Math.max(0.6, (slot.depth || 1.1) * 0.85);
+        const sh = Math.max(0.45, (slot.height || 1.0) * 0.78);
+        const wire = new THREE.LineSegments(
+          new THREE.EdgesGeometry(this.boxGeo),
+          new THREE.LineBasicMaterial({ color: palette.diffDeleted }),
+        );
+        wire.scale.set(sw, sh, sd);
+        wire.position.set(slot.x + (slot.width || 1.1) / 2, 0.21 + sh / 2, slot.z + (slot.depth || 1.1) / 2);
+        this.overlay3dGroup.add(wire);
       }
 
-      if (prShowArcs !== false) {
-        // Test-Delta Linkage Arcs (connects PR test buildings to the PR code buildings they cover!)
-        if (
-          (activeLens === 'maturity' || activeLens === 'verification' || activeLens === 'architecture') &&
-          Array.isArray(activePr.testLinkageArcs)
-        ) {
-          for (const arc of activePr.testLinkageArcs) {
-            const fromPos = buildingPositions.get(arc.fromBuildingId);
-            const toPos = buildingPositions.get(arc.toBuildingId);
-            if (!fromPos || !toPos || arc.fromBuildingId === arc.toBuildingId) continue;
-            const start = new THREE.Vector3(fromPos.x, fromPos.y + 0.35, fromPos.z);
-            const end = new THREE.Vector3(toPos.x, toPos.y + 0.35, toPos.z);
-            const mid = start.clone().lerp(end, 0.5);
-            mid.y = Math.max(start.y, end.y) + Math.min(5.2, 1.5 + start.distanceTo(end) * 0.18);
-            const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-            const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
-            const arcColor = arc.kind === 'direct' ? 0x38bdf8 : 0xa78bfa;
-            let line;
-            if (arc.kind === 'direct') {
-              line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: arcColor, linewidth: 2 }));
-            } else {
-              line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: arcColor, dashSize: 0.45, gapSize: 0.28 }));
-              line.computeLineDistances();
-            }
-            this.overlay3dGroup.add(line);
-          }
+      for (const arc of prVis.testLinkageArcs) {
+        const fromPos = buildingPositions.get(arc.fromBuildingId);
+        const toPos = buildingPositions.get(arc.toBuildingId);
+        if (!fromPos || !toPos || arc.fromBuildingId === arc.toBuildingId) continue;
+        const start = new THREE.Vector3(fromPos.x, fromPos.y + 0.35, fromPos.z);
+        const end = new THREE.Vector3(toPos.x, toPos.y + 0.35, toPos.z);
+        const mid = start.clone().lerp(end, 0.5);
+        mid.y = Math.max(start.y, end.y) + Math.min(5.2, 1.5 + start.distanceTo(end) * 0.18);
+        const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+        const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
+        const arcColor = arc.kind === 'direct' ? 0x38bdf8 : 0xa78bfa;
+        let line;
+        if (arc.kind === 'direct') {
+          line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: arcColor, linewidth: 2 }));
+        } else {
+          line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: arcColor, dashSize: 0.45, gapSize: 0.28 }));
+          line.computeLineDistances();
         }
+        this.overlay3dGroup.add(line);
+      }
 
-        // Coupling Blast-Radius Arcs (PR modified module -> unchanged target-branch caller)
-        if (activeLens === 'coupling' && Array.isArray(activePr.blastRadiusCallers)) {
-          for (const caller of activePr.blastRadiusCallers) {
-            const toPos = buildingPositions.get(caller.buildingId);
-            if (!toPos) continue;
-            for (const prPath of caller.importedPrPaths || []) {
-              const prEntry = activePr.byPath?.[prPath];
-              const fromPos = prEntry ? buildingPositions.get(prEntry.buildingId) : null;
-              if (!fromPos || prEntry.buildingId === caller.buildingId) continue;
-              const start = new THREE.Vector3(fromPos.x, fromPos.y + 0.35, fromPos.z);
-              const end = new THREE.Vector3(toPos.x, toPos.y + 0.35, toPos.z);
-              const mid = start.clone().lerp(end, 0.5);
-              mid.y = Math.max(start.y, end.y) + Math.min(5.5, 1.6 + start.distanceTo(end) * 0.18);
-              const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-              const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
-              const line = new THREE.Line(
-                geo,
-                new THREE.LineDashedMaterial({ color: darkTheme ? 0xf0abfc : 0xa21caf, dashSize: 0.4, gapSize: 0.25 }),
-              );
-              line.computeLineDistances();
-              this.overlay3dGroup.add(line);
-            }
-          }
-        }
+      for (const arc of prVis.blastRadiusArcs) {
+        const fromPos = buildingPositions.get(arc.fromBuildingId);
+        const toPos = buildingPositions.get(arc.toBuildingId);
+        if (!fromPos || !toPos || arc.fromBuildingId === arc.toBuildingId) continue;
+        const start = new THREE.Vector3(fromPos.x, fromPos.y + 0.35, fromPos.z);
+        const end = new THREE.Vector3(toPos.x, toPos.y + 0.35, toPos.z);
+        const mid = start.clone().lerp(end, 0.5);
+        mid.y = Math.max(start.y, end.y) + Math.min(5.5, 1.6 + start.distanceTo(end) * 0.18);
+        const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+        const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
+        const line = new THREE.Line(
+          geo,
+          new THREE.LineDashedMaterial({ color: darkTheme ? 0xf0abfc : 0xa21caf, dashSize: 0.4, gapSize: 0.25 }),
+        );
+        line.computeLineDistances();
+        this.overlay3dGroup.add(line);
       }
     }
 

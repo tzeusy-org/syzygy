@@ -199,10 +199,25 @@ describe.skipIf(executable === undefined)('Orrery live browser E2E usability, pa
     const snap = makeBrowserFixtureSnapshot();
     const snapPath = join(work, 'snapshot.json');
     const tlPath = join(work, 'timelapse.json');
+    const clsPath = join(work, 'classifier.json');
     const stateDir = join(work, 'state');
     mkdirSync(stateDir, { recursive: true });
     writeFileSync(snapPath, JSON.stringify(snap), 'utf8');
     writeFileSync(tlPath, JSON.stringify(makeBrowserFixtureTimelapse(snap)), 'utf8');
+    writeFileSync(
+      clsPath,
+      JSON.stringify({
+        schemaVersion: 'map-classifier-rules/1.0',
+        id: 'browser-fixture-cls',
+        name: 'Browser Fixture Classifier',
+        kind: 'deterministic-rules',
+        rules: [
+          { id: 'r-engine', pathPrefix: 'src/engine/', capabilityIds: ['engine'] },
+          { id: 'r-http', pathPrefix: 'src/http/', capabilityIds: ['http'] },
+        ],
+      }),
+      'utf8',
+    );
 
     const daemon = await createConsolidatedOrreryDaemon({
       port: 0,
@@ -212,6 +227,7 @@ describe.skipIf(executable === undefined)('Orrery live browser E2E usability, pa
       distDir: ORRERY_DIST_DIR,
       snapshotPath: snapPath,
       timelapsePath: tlPath,
+      classifierPath: clsPath,
       instanceName: 'orrery-browser-fixture',
       instanceSlug: 'browser-fixture',
     });
@@ -341,6 +357,22 @@ describe.skipIf(executable === undefined)('Orrery live browser E2E usability, pa
       }))()`);
       expect(prVerify3d.bar).toContain('unverified / non-green');
       expect(prVerify3d.drawer).toContain('unverified / non-green');
+
+      // ASR Run 2 (`Claude`, `Codex D7/D9`, `agy D-3`):
+      // (a) Pressing Enter on `#pr-bar-focus` MUST preserve keyboard focus across PR bar redraw!
+      await page.evaluate(`document.querySelector('#pr-bar-focus')?.focus()`);
+      await page.press('Enter');
+      const barFocusKept = await page.evaluate<boolean>(`document.activeElement?.id === 'pr-bar-focus'`);
+      expect(barFocusKept).toBe(true);
+
+      // (b) Inspecting a PR-modified building MUST show `unverified / non-green` provenance in the Inspector too!
+      await page.evaluate(`(() => {
+        document.querySelector('#drawer-body button[data-pr-file="src/engine/commit.ts"]')?.click();
+        document.querySelector('button[data-tab="inspect"]')?.click();
+      })()`);
+      const inspectPrText = await page.evaluate<string>(`document.querySelector('#drawer-body')?.textContent || ''`);
+      expect(inspectPrText).toContain('unverified / non-green');
+
       void prBarText;
       // Re-activate trace so tabular trace parity & flamegraph assertions below still exercise both overlays!
       const tracesList = (await (await fetch(`${base}/api/traces`, { headers })).json()) as { traces: Array<{ id: string }> };
@@ -510,6 +542,14 @@ describe.skipIf(executable === undefined)('Orrery live browser E2E usability, pa
         await new Promise((r) => setTimeout(r, 100));
       }
       expect(switchedToB).toBe(true);
+      // ASR Run 2 Round 3 (`agy R3-D1/R3-D2`): foreign Project B MUST NOT display Project A's instanceName
+      // AND applying a session classifier with `hasDefaultClassifier: false` MUST keep `#btn-toggle-classifier` hidden!
+      const foreignBrandCheck = await page.evaluate<{ topbarText: string; hasToggle: boolean }>(`(() => ({
+        topbarText: document.querySelector('.topbar')?.textContent || '',
+        hasToggle: Boolean(document.querySelector('#btn-toggle-classifier')),
+      }))()`);
+      expect(foreignBrandCheck.topbarText).not.toContain('orrery-browser-fixture');
+      expect(foreignBrandCheck.hasToggle).toBe(false);
       // Let any stray timelapse interval tick fire if playback hadn't been stopped (`Codex R5 D1`)!
       await new Promise((r) => setTimeout(r, 650));
 
@@ -531,6 +571,35 @@ describe.skipIf(executable === undefined)('Orrery live browser E2E usability, pa
         await new Promise((r) => setTimeout(r, 100));
       }
       expect(restoredA).toBe(true);
+
+      // ASR Run 2 (`agy D-1`, `Codex D4`): Persistent `#freshness-badge` on broken snapshot survives reload & shows BROKEN on timelapse HEAD!
+      const brokenSnap: OrrerySnapshot = {
+        ...snap,
+        evaluation: {
+          ...snap.evaluation,
+          freshness: 'broken',
+          sourceLabel: 'git@111122223333 (classifier validation failed)',
+        },
+      };
+      expect(
+        (await fetch(`${base}/api/snapshots`, { method: 'POST', headers, body: JSON.stringify({ snapshot: brokenSnap }) })).status,
+      ).toBe(201);
+      await waitForSelector((e) => page.evaluate(e), '#freshness-badge');
+      const brokenBadgeText = await page.evaluate<string>(`document.querySelector('#freshness-badge')?.textContent || ''`);
+      expect(brokenBadgeText).toContain('BROKEN');
+
+      // ASR Run 2 Round 2 (`agy D2`): reload while daemon is in `header-only` mode MUST retain `#btn-toggle-classifier`!
+      const headerOnlyRes = await fetch(`${base}/api/classifier`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ mode: 'header-only' }),
+      });
+      expect(headerOnlyRes.status).toBe(200);
+      await page.navigate(`${base}/`);
+      await waitForSelector((e) => page.evaluate(e), '#city-canvas[role="img"]');
+      await waitForSelector((e) => page.evaluate(e), '#btn-toggle-classifier');
+      const clsToggleText = await page.evaluate<string | null>(`document.querySelector('#btn-toggle-classifier')?.textContent || null`);
+      expect(clsToggleText).toContain('Raw headers');
 
       expect(pageErrors).toEqual([]);
       expect(consoleErrors).toEqual([]);

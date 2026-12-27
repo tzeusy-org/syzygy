@@ -16,6 +16,7 @@ import {
   ISOLATED_GIT_ENV_OVERRIDES,
   isSecretExcludedPath,
   languageForObservedPath,
+  normalizeGitRepoPath,
   normalizeRepoPath,
   screenTextFailClosed,
   type OrrerySnapshot,
@@ -261,14 +262,14 @@ export class SourceExcerptProvider {
     snapshotOverride?: OrrerySnapshot,
   ): SourceExcerptResult {
     const activeSnap = snapshotOverride || this.snapshot;
-    const normalized = normalizeRepoPath(rawPath || '');
+    const normalized = normalizeGitRepoPath(rawPath || '') ?? normalizeRepoPath(rawPath || '');
     if (!normalized) {
       return { ok: false, status: 400, error: 'Invalid repository path.' };
     }
     if (isSecretExcludedPath(normalized, activeSnap) || !screenTextFailClosed(normalized).ok) {
       return { ok: false, status: 403, error: 'Sealed secret-excluded path (SEC-5 / RFC9-29): source content withheld.' };
     }
-    const rev = (revOverride || activeSnap.evaluation.snapshotRevision).trim();
+    const rev = (revOverride || activeSnap.evaluation.snapshotFullSha || activeSnap.evaluation.snapshotRevision).trim();
     if (!/^[0-9a-f]{7,64}$/iu.test(rev)) {
       return { ok: false, status: 400, error: 'Invalid pinned revision.' };
     }

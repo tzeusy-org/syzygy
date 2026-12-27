@@ -556,15 +556,13 @@ describe('REQ-orrery-map-surface-019: PR diff rendering, layered test delta & le
     const snap = makeBaseSnapshot();
     const baseProj = projectCity(snap, { viewId: 'home-capability', lensId: 'verification' });
 
-    // 1. Arbitrary caller `evidenceRef: "abc"` WITHOUT `gateVerified: true`, withheld placeholder,
-    //    short 1-char `boundRevision`, or base-only `boundRevision` MUST NEVER produce green #3a7d5c (`Claude B4`, `Codex D1`)!
-    const cases = [
+    // 1a. Arbitrary caller `evidenceRef: "abc"` WITHOUT `gateVerified: true` or withheld placeholder
+    //     on a matching revision stays unverified-executed (NEVER green #3a7d5c; `Claude B4`, `Codex D1`)!
+    const unverifiedCases = [
       { evidenceRef: 'abc', boundRevision: 'deadbeef1234', gateVerified: undefined },
       { evidenceRef: SEC5_WITHHELD_PLACEHOLDER, boundRevision: 'deadbeef1234', gateVerified: true },
-      { evidenceRef: 'ci-run-1', boundRevision: 'd', gateVerified: true },
-      { evidenceRef: 'ci-run-1', boundRevision: 'abc1234', gateVerified: true }, // matches base, NOT headSha!
     ] as const;
-    for (const c of cases) {
+    for (const c of unverifiedCases) {
       const compiled = compilePullRequestDiff(snap, baseProj, {
         metadata: { title: 'Coverage gate check', baseRef: 'main', headRef: 'feat/cov', baseSha: 'abc1234', headSha: 'deadbeef1234' },
         files: [{ path: 'src/engine/commit.ts', status: 'modified', additions: 1, deletions: 0, addedLines: [10] }],
@@ -577,11 +575,39 @@ describe('REQ-orrery-map-surface-019: PR diff rendering, layered test delta & le
         },
       });
       expect(compiled.summary.coverageGateBacked).toBe(false);
+      expect(compiled.summary.coverageRevisionMismatch).toBeFalsy();
       expect(compiled.byPath['src/engine/commit.ts']?.lensShading.verification.color).not.toBe('#3a7d5c');
-      // Tabular row carries explicit verification provenance & epistemic state (`Codex D3`)!
       const row = compiled.tabularRows.find((r) => r.path === 'src/engine/commit.ts');
       expect(row?.coverageProvenance).toBe('unverified-executed');
       expect(row?.verificationEpistemicLabel).toBe('inferred');
+    }
+
+    // 1b. Explicitly conflicting or short ambiguous `boundRevision` (`d` or base-only `abc1234` vs `headSha: deadbeef1234`)
+    //     fails closed to Unknown with `coverageRevisionMismatch: true` (`Codex R2-1 P1`, `agy R2-1 M-3`)!
+    const mismatchCases = [
+      { evidenceRef: 'ci-run-1', boundRevision: 'd', gateVerified: true },
+      { evidenceRef: 'ci-run-1', boundRevision: 'abc1234', gateVerified: true },
+    ] as const;
+    for (const c of mismatchCases) {
+      const compiled = compilePullRequestDiff(snap, baseProj, {
+        metadata: { title: 'Coverage mismatch check', baseRef: 'main', headRef: 'feat/cov', baseSha: 'abc1234', headSha: 'deadbeef1234' },
+        files: [{ path: 'src/engine/commit.ts', status: 'modified', additions: 1, deletions: 0, addedLines: [10] }],
+        coverage: {
+          format: 'json',
+          files: { 'src/engine/commit.ts': { coveredLines: [10], uncoveredLines: [] } },
+          evidenceRef: c.evidenceRef,
+          boundRevision: c.boundRevision,
+          gateVerified: c.gateVerified,
+        },
+      });
+      expect(compiled.summary.coverageGateBacked).toBe(false);
+      expect(compiled.summary.coverageRevisionMismatch).toBe(true);
+      expect(compiled.summary.coverageAttached).toBe(false);
+      expect(compiled.summary.executedDiffCoveragePct).toBeNull();
+      expect(compiled.byPath['src/engine/commit.ts']?.lensShading.verification.color).not.toBe('#3a7d5c');
+      const row = compiled.tabularRows.find((r) => r.path === 'src/engine/commit.ts');
+      expect(row?.coverageProvenance).toBe('unknown');
+      expect(row?.verificationEpistemicLabel).toBe('unknown');
     }
 
     // 2. Closed runtime validation for `resourceKind` blocks untrusted secret-like strings (`Codex M1`)

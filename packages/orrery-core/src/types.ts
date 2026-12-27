@@ -89,13 +89,25 @@ export type MappingSourceKind =
 
 export type TestLinkageKind = 'inline' | 'direct-import' | 'stem-paired' | 'crate-tested' | 'none' | 'unknown';
 
+export const GIT_HISTORY_FIDELITIES = [
+  'full',
+  'first-parent-no-renames',
+  'shallow',
+  'absent',
+  'unknown',
+] as const;
+
+export type GitHistoryFidelity = (typeof GIT_HISTORY_FIDELITIES)[number];
+
 export interface OrreryEvaluation {
   readonly snapshotRevision: string;
   readonly capturedAt: string;
   readonly asOfInstant: string;
   readonly sourceLabel: string;
   readonly freshness: FreshnessState;
-  readonly gitHistoryFidelity?: 'full' | 'first-parent-no-renames' | 'shallow' | 'absent';
+  readonly gitHistoryFidelity?: GitHistoryFidelity;
+  /** Authoritative full Git commit SHA (40 or 64 hex chars) when observed from Git (`Codex R2-1 M1`). */
+  readonly snapshotFullSha?: string;
 }
 
 export interface ComponentBlockDeclaration {
@@ -172,6 +184,8 @@ export interface OrrerySnapshotFile {
   readonly challenges?: readonly ChallengeRecord[];
   /** Optional secondary Unknown reasons (disclosed separately from primary reason, RFC6-17/22). */
   readonly secondaryUnknownReasons?: readonly UnknownReason[];
+  /** True when static AST/regex source parsing threw an exception (imports/inline-tests degraded to Unknown; VIS-2). */
+  readonly parseFailed?: boolean;
   /** Optional RFC 0008 / RFC2-18 Execution work state fields (verbatim, never conflated with estimates). */
   readonly workState?: FileWorkStateRecord;
 }

@@ -1,5 +1,6 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -2843,6 +2844,7 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
           selfObservation: false,
           evaluation: {
             snapshotRevision: baseSha.slice(0, 7),
+            snapshotFullSha: baseSha,
             capturedAt: '2026-12-18T12:00:00Z',
             asOfInstant: '2026-12-18T12:00:00Z',
             sourceLabel: 'main',
@@ -4421,6 +4423,1751 @@ describe('@syzygy/http-host additive browser-session routes & consolidated share
         expect(resConflictFull.pr.summary.blastRadiusUnknown).toBe(true);
       } finally {
         await ambigDaemon.close();
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it('ASR Run 2 end-to-end regressions: full frame-by-frame cold vs chained-incremental vs snapshot parity (testFileCount, forward imports, leading-newline paths, cache validation, policy version), daemon revision/timelapse/broken/A->B->A/409, and CLI symmetric dev-no-auth/flag refusal', async () => {
+    const work = makeTempDir('orrery-asr2-e2e-');
+    const repoDir = join(work, 'repo');
+    mkdirSync(repoDir, { recursive: true });
+    const git = (args: string[]) =>
+      execFileSync('git', ['-C', repoDir, ...args], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: 'Test',
+          GIT_AUTHOR_EMAIL: 'test@example.com',
+          GIT_COMMITTER_NAME: 'Test',
+          GIT_COMMITTER_EMAIL: 'test@example.com',
+        },
+      }).trim();
+
+    try {
+      git(['init', '-b', 'main']);
+      const cliPath = resolve(REPO_ROOT, 'apps/orrery-study/orrery-cli.mjs');
+
+      // Commit 1: `src/x.ts` imports `./y` BEFORE `src/y.ts` exists (`Codex E2`, `Claude`), plus 0 tests -> 1 test (`Codex E1`, `Claude`)
+      mkdirSync(join(repoDir, 'src'), { recursive: true });
+      writeFileSync(join(repoDir, 'src/x.ts'), 'import "./y";\nexport const x = 1;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'c1: importer before target, 0 tests']);
+
+      const incInst = join(work, 'inc-inst');
+      const win1Inst = join(work, 'win1-inst');
+      expect(JSON.parse(await execNodeCli([cliPath, 'init', repoDir, '--out', incInst, '--max-commits', '3'])).ok).toBe(true);
+      expect(JSON.parse(await execNodeCli([cliPath, 'init', repoDir, '--out', win1Inst, '--max-commits', '1'])).ok).toBe(true);
+
+      // Commit 2: add `src/y.ts` (resolving forward import in `src/x.ts`), first test `src/x.test.ts` (`0->1`), AND valid leading-newline filename (`Codex E3a`)
+      writeFileSync(join(repoDir, 'src/y.ts'), 'export const y = 2;\n', 'utf8');
+      writeFileSync(join(repoDir, 'src/x.test.ts'), 'import { x } from "./x";\nexpect(x).toBe(1);\n', 'utf8');
+      writeFileSync(join(repoDir, 'src/\nleading.ts'), 'export const nl = 1;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'c2: target y.ts + first test + leading newline path']);
+      expect(JSON.parse(await execNodeCli([cliPath, 'refresh', incInst])).ok).toBe(true);
+
+      // Commit 3: add second test `src/z.test.ts` (`testFileCount` 1->2!), modify leading-newline file
+      writeFileSync(join(repoDir, 'src/z.test.ts'), 'export const t2 = true;\n', 'utf8');
+      writeFileSync(join(repoDir, 'src/\nleading.ts'), 'export const nl = 2;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'c3: second test 1->2 + modify leading newline']);
+      expect(JSON.parse(await execNodeCli([cliPath, 'refresh', incInst])).ok).toBe(true);
+
+      // Commit 4: remove `src/z.test.ts` (`testFileCount` 2->1) and touch unrelated file
+      rmSync(join(repoDir, 'src/z.test.ts'));
+      writeFileSync(join(repoDir, 'src/extra.ts'), 'export const e = 4;\n', 'utf8');
+      git(['add', '-A']);
+      git(['commit', '-m', 'c4: remove second test 2->1']);
+      expect(JSON.parse(await execNodeCli([cliPath, 'refresh', incInst])).ok).toBe(true);
+
+      // Commit 5: remove `src/x.test.ts` (`testFileCount` 1->0) and test `--max-commits 1` incremental advance without prior history walk (`Codex E8`)
+      rmSync(join(repoDir, 'src/x.test.ts'));
+      git(['add', '-A']);
+      git(['commit', '-m', 'c5: remove last test 1->0']);
+      expect(JSON.parse(await execNodeCli([cliPath, 'refresh', incInst])).ok).toBe(true);
+      const win1Ref = JSON.parse(await execNodeCli([cliPath, 'refresh', win1Inst]));
+      expect(win1Ref.ok).toBe(true);
+      expect(win1Ref.incremental).toBe(true);
+      expect(win1Ref.timelapseBaselineHistoryWalked).toBe(false);
+
+      // Cold capture at same HEAD with `--max-commits 3` -> compare EVERY reconstructed frame & HEAD snapshot field-for-field!
+      const coldInst = join(work, 'cold-inst');
+      expect(JSON.parse(await execNodeCli([cliPath, 'init', repoDir, '--out', coldInst, '--max-commits', '3'])).ok).toBe(true);
+
+      const incManifest = JSON.parse(readFileSync(join(incInst, 'orrery.instance.json'), 'utf8')) as {
+        snapshotPath: string;
+        timelapsePath: string;
+        observationPolicyVersion: string;
+      };
+      const coldManifest = JSON.parse(readFileSync(join(coldInst, 'orrery.instance.json'), 'utf8')) as {
+        snapshotPath: string;
+        timelapsePath: string;
+      };
+      const incTl = JSON.parse(readFileSync(join(incInst, incManifest.timelapsePath), 'utf8'));
+      const coldTl = JSON.parse(readFileSync(join(coldInst, coldManifest.timelapsePath), 'utf8'));
+      const incSnap = JSON.parse(readFileSync(join(incInst, incManifest.snapshotPath), 'utf8')) as OrrerySnapshot;
+      const coldSnap = JSON.parse(readFileSync(join(coldInst, coldManifest.snapshotPath), 'utf8')) as OrrerySnapshot;
+
+      expect(incTl.frames.length).toBe(3);
+      expect(coldTl.frames.length).toBe(3);
+      expect(incTl.uniqueBlobsParsed).toBeUndefined();
+      expect(coldTl.uniqueBlobsParsed).toBeUndefined();
+
+      const normalizeFilesForParity = (files: OrrerySnapshot['files']) =>
+        files.map((f) => ({
+          path: f.path,
+          resourceKind: f.resourceKind,
+          lineCount: f.lineCount,
+          sizeBytes: f.sizeBytes,
+          commitCount: f.commitCount,
+          testFileCount: f.testFileCount,
+          hasPairedTest: f.hasPairedTest,
+          testLinkage: f.testLinkage,
+          imports: [...f.imports].sort(),
+        }));
+
+      for (let i = 0; i < coldTl.frames.length; i += 1) {
+        const incRec = reconstructTimelapseFrameSnapshot(incTl, i);
+        const coldRec = reconstructTimelapseFrameSnapshot(coldTl, i);
+        expect(incRec).not.toBeNull();
+        expect(coldRec).not.toBeNull();
+        expect(normalizeFilesForParity(incRec!.files)).toEqual(normalizeFilesForParity(coldRec!.files));
+      }
+      // HEAD reconstructed frame also agrees with standalone `observe.mjs` snapshot (`Codex E1/E2/E3a`)!
+      const headRec = reconstructTimelapseFrameSnapshot(incTl, incTl.frames.length - 1)!;
+      expect(normalizeFilesForParity(headRec.files)).toEqual(normalizeFilesForParity(incSnap.files));
+      expect(normalizeFilesForParity(incSnap.files)).toEqual(normalizeFilesForParity(coldSnap.files));
+      // Verify forward-resolved import AND leading-newline commitCount=2 explicitly!
+      expect(incSnap.files.find((f) => f.path === 'src/x.ts')?.imports).toContain('src/y.ts');
+      expect(incSnap.files.find((f) => f.path === 'src/\nleading.ts')?.commitCount).toBe(2);
+
+      // Damaged/incomplete history cache falls back to full walk cleanly (`Codex E3b`)
+      const snapCachePath = resolve(dirname(join(incInst, incManifest.snapshotPath)), 'snap-cache.json');
+      const damagedCache = JSON.parse(readFileSync(snapCachePath, 'utf8'));
+      damagedCache.historyEntries = [];
+      writeFileSync(snapCachePath, JSON.stringify(damagedCache), 'utf8');
+      // Also bump manifest observationPolicyVersion to mismatch -> forces artifact re-observation even at unchanged HEAD (`Codex E5`)!
+      const tamperedManifest = { ...incManifest, observationPolicyVersion: 'stale-policy-v0' };
+      writeFileSync(join(incInst, 'orrery.instance.json'), JSON.stringify(tamperedManifest, null, 2), 'utf8');
+      const policyRefresh = JSON.parse(await execNodeCli([cliPath, 'refresh', incInst]));
+      expect(policyRefresh.ok).toBe(true);
+      expect(policyRefresh.unchangedFastPath).toBe(false);
+      expect(policyRefresh.policyVersionRebuilt).toBe(true);
+      const afterPolicySnap = JSON.parse(
+        readFileSync(join(incInst, JSON.parse(readFileSync(join(incInst, 'orrery.instance.json'), 'utf8')).snapshotPath), 'utf8'),
+      ) as OrrerySnapshot;
+      expect(afterPolicySnap.files.find((f) => f.path === 'src/\nleading.ts')?.commitCount).toBe(2);
+
+      // `observeGitPullRequest` metadata withholding increments `sec5WithheldTextCount` (`agy E-7`)
+      const fakeTok = 'ghp_1234567890abcdefghijklmnopQRSTUV';
+      const prevCommitSha = git(['rev-parse', 'HEAD~1']);
+      const prMetaObs = observeGitPullRequest(repoDir, {
+        baseRef: prevCommitSha,
+        headRef: 'HEAD',
+        title: `PR title ${fakeTok}`,
+        author: `dev-${fakeTok}`,
+        externalUrl: `https://github.com/org/repo/pull/1?t=${fakeTok}`,
+      });
+      expect(prMetaObs.sec5WithheldTextCount).toBeGreaterThanOrEqual(3);
+      expect(JSON.stringify(prMetaObs)).not.toContain(fakeTok);
+
+      // CLI `orrery open` refuses silently ignored init-only flags (`--name`, `--classifier`) without `--force` (`Claude`)
+      await expect(
+        execNodeCli([cliPath, 'open', repoDir, '--out', incInst, '--no-serve', '--name', 'Renamed Without Force']),
+      ).rejects.toThrow(/pass --force/iu);
+
+      // Daemon tests: POST /api/prs secret lineCount rejection, POST /api/prs/:id/coverage HTTP 409,
+      // refresh --no-timelapse clearing served /api/timelapse to 404 (`Codex M4`), A->B->A latest history (`Codex D3`),
+      // GET /api/timelapse broken latestFreshness (`agy M-5`, `Codex D4`), and ambiguous/all-digit/colliding-12-char timelapse endpoints (`Codex M3`, `agy M-4`)!
+      const stateDir = join(work, 'daemon-state');
+      mkdirSync(stateDir, { recursive: true });
+      const liveManifest = JSON.parse(readFileSync(join(incInst, 'orrery.instance.json'), 'utf8')) as {
+        snapshotPath: string;
+        timelapsePath: string;
+        classifierPath: string;
+        instanceName: string;
+        slug: string;
+      };
+      const daemon = await createConsolidatedOrreryDaemon({
+        port: 0,
+        bindHost: '127.0.0.1',
+        stateDir,
+        snapshotPath: join(incInst, liveManifest.snapshotPath),
+        timelapsePath: join(incInst, liveManifest.timelapsePath),
+        classifierPath: join(incInst, liveManifest.classifierPath),
+        targetRepo: repoDir,
+        instanceName: liveManifest.instanceName,
+        instanceSlug: liveManifest.slug,
+        instanceManifestPath: join(incInst, 'orrery.instance.json'),
+      });
+      try {
+        const base = `http://127.0.0.1:${daemon.daemon.port}`;
+        const tok = readFileSync(daemon.credentialPath, 'utf8').trim();
+        const hdrs = { authorization: `Bearer ${tok}`, 'content-type': 'application/json' };
+
+        // 1. Secret string in `files[0].lineCount` MUST be rejected with HTTP 400 and NEVER echo back (`Claude R2-1/R2-2`)
+        const badPrRes = await fetch(`${base}/api/prs`, {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({
+            metadata: { id: 'pr-linecount-test', title: 'Test', baseRef: 'main', headRef: 'feat/x', headSha: 'deadbeef1234' },
+            files: [{ path: 'src/x.ts', status: 'modified', additions: 1, deletions: 0, addedLines: [1], lineCount: fakeTok }],
+          }),
+        });
+        expect(badPrRes.status).toBe(400);
+        const badPrText = await badPrRes.text();
+        expect(badPrText).not.toContain(fakeTok);
+
+        // Register a valid PR first so we can verify HTTP 409 on POST /api/prs/:id/coverage (`Codex P1`, `agy M-3`)
+        const okPrRes = await fetch(`${base}/api/prs`, {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({
+            metadata: { id: 'pr-linecount-test', title: 'Test', baseRef: 'main', headRef: 'feat/x', headSha: 'deadbeef1234' },
+            files: [{ path: 'src/x.ts', status: 'modified', additions: 1, deletions: 0, addedLines: [1], lineCount: 10 }],
+          }),
+        });
+        expect(okPrRes.status).toBe(200);
+
+        // 2. Conflicting `boundRevision` on POST /api/prs/:id/coverage returns HTTP 409 (`Codex P1`, `agy M-3`)
+        const cov409 = await fetch(`${base}/api/prs/pr-linecount-test/coverage`, {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({
+            format: 'json',
+            files: { 'src/x.ts': { coveredLines: [1], uncoveredLines: [] } },
+            boundRevision: '000011112222',
+          }),
+        });
+        expect(cov409.status).toBe(409);
+
+        // 3. `refresh --no-timelapse` clears served /api/timelapse to 404 even with active classifier (`Codex M4`)!
+        const noTlRef = JSON.parse(
+          await execNodeCli([
+            cliPath,
+            'refresh',
+            incInst,
+            '--no-timelapse',
+            '--notify-url',
+            base,
+            '--token-file',
+            daemon.credentialPath,
+          ]),
+        );
+        expect(noTlRef.ok).toBe(true);
+        expect(noTlRef.notifyStatus).toBe('notified');
+        const tlAfterDisable = await fetch(`${base}/api/timelapse`, { headers: hdrs });
+        expect(tlAfterDisable.status).toBe(404);
+
+        // Re-enable timelapse and verify A -> B -> A restores the LATEST committed history (not stale startup history; `Codex D3`)!
+        writeFileSync(join(repoDir, 'src/after-reenable.ts'), 'export const r = 9;\n', 'utf8');
+        git(['add', '.']);
+        git(['commit', '-m', 'c6: post-reenable commit']);
+        const newHeadSha = git(['rev-parse', 'HEAD']);
+        const reEnableRef = JSON.parse(
+          await execNodeCli([
+            cliPath,
+            'refresh',
+            incInst,
+            '--max-commits',
+            '3',
+            '--notify-url',
+            base,
+            '--token-file',
+            daemon.credentialPath,
+          ]),
+        );
+        expect(reEnableRef.ok).toBe(true);
+        expect(reEnableRef.notifyStatus).toBe('notified');
+        const tlC6 = (await (await fetch(`${base}/api/timelapse`, { headers: hdrs })).json()) as { headRevision: string };
+        expect(tlC6.headRevision).toBe(newHeadSha.slice(0, 12));
+
+        // Switch to foreign project B and then back to A (at c6)
+        const foreignSnap: OrrerySnapshot = {
+          ...incSnap,
+          projectId: 'foreign-b',
+          projectName: 'Foreign B',
+          evaluation: { ...incSnap.evaluation, snapshotRevision: 'bbbbbbbb0001' },
+        };
+        expect((await fetch(`${base}/api/snapshots`, { method: 'POST', headers: hdrs, body: JSON.stringify({ snapshot: foreignSnap }) })).status).toBe(201);
+        const latestASnap = JSON.parse(
+          readFileSync(join(incInst, JSON.parse(readFileSync(join(incInst, 'orrery.instance.json'), 'utf8')).snapshotPath), 'utf8'),
+        ) as OrrerySnapshot;
+        expect((await fetch(`${base}/api/snapshots`, { method: 'POST', headers: hdrs, body: JSON.stringify({ snapshot: latestASnap }) })).status).toBe(201);
+        const tlRestored = (await (await fetch(`${base}/api/timelapse`, { headers: hdrs })).json()) as { headRevision: string };
+        expect(tlRestored.headRevision).toBe(newHeadSha.slice(0, 12));
+
+        // 4. Mark broken -> GET /api/timelapse HEAD provenance reflects `freshness: 'broken'` (`agy M-5`, `Codex D4`)
+        const brkRes = await fetch(`${base}/api/instances/refresh-notify`, {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({
+            instanceName: liveManifest.instanceName,
+            instanceSlug: liveManifest.slug,
+            freshness: 'broken',
+            freshnessReason: 'test-broken-marker',
+          }),
+        });
+        expect(brkRes.status).toBe(200);
+        // Wait: disk manifest is still 'fresh', so stale body-only broken notify MUST NOT overwrite disk-authoritative fresh (`Codex M8`)!
+        const snapStillFresh = (await (await fetch(`${base}/api/snapshot`, { headers: hdrs })).json()) as OrrerySnapshot;
+        expect(snapStillFresh.evaluation.freshness).toBe('fresh');
+        // Now delete required classifier.json on disk & run refresh -> marks disk manifest broken and notifies daemon (`Codex M6`)!
+        rmSync(join(incInst, liveManifest.classifierPath));
+        await expect(
+          execNodeCli([cliPath, 'refresh', incInst, '--notify-url', base, '--token-file', daemon.credentialPath]),
+        ).rejects.toThrow(/missing on disk/iu);
+        const tlBrokenUnscoped = (await (await fetch(`${base}/api/timelapse`, { headers: hdrs })).json()) as {
+          freshness?: string;
+        };
+        expect(tlBrokenUnscoped.freshness).toBe('broken');
+        const tlBrokenScoped = (await (await fetch(`${base}/api/timelapse?stride=1`, { headers: hdrs })).json()) as {
+          freshness?: string;
+          selectedFrames: Array<{ provenance?: { freshness?: string } }>;
+        };
+        expect(tlBrokenScoped.freshness).toBe('broken');
+        expect(tlBrokenScoped.selectedFrames[tlBrokenScoped.selectedFrames.length - 1]?.provenance?.freshness).toBe('broken');
+      } finally {
+        await daemon.close();
+      }
+
+      // 5. Strict timelapse provenance/diff lookup: ambiguous prefix -> 404, 1-char -> 404, colliding 12-char full SHAs -> 200 diff, all-digit 7-char SHA -> 200 (`Codex M3`, `agy M-4`, `Claude`)
+      const colSnapPath = join(work, 'col-snap.json');
+      const colTlPath = join(work, 'col-tl.json');
+      const colStateDir = join(work, 'col-state');
+      mkdirSync(colStateDir, { recursive: true });
+      const colSnap: OrrerySnapshot = {
+        ...incSnap,
+        evaluation: {
+          ...incSnap.evaluation,
+          snapshotRevision: '1234567890ab',
+          snapshotFullSha: '1234567890ab2222222222222222222222222222',
+        },
+      };
+      const colTl = {
+        schemaVersion: 'map-timelapse/2.0',
+        projectId: colSnap.projectId,
+        projectName: colSnap.projectName,
+        headRevision: '1234567890ab',
+        headFullSha: '1234567890ab2222222222222222222222222222',
+        totalCommits: 3,
+        frames: [
+          {
+            frameIndex: 0,
+            commitNumber: 1,
+            sha: '1234567890ab1111111111111111111111111111',
+            shortSha: '1234567890ab',
+            epoch: 1_798_000_000,
+            iso: '2026-12-20T00:00:00Z',
+            day: '2026-12-20',
+            author: 'a',
+            subject: 'first-12char-collision',
+            filesTouched: 1,
+            insertions: 1,
+            deletions: 0,
+            codeFilesCount: 1,
+            codeLoc: 10,
+            specCount: 0,
+            isDayEnd: true,
+            isLatest: false,
+            supersededBy: '1234567890ab',
+            capsUpsert: colSnap.capabilities,
+            upserts: [{ ...colSnap.files[0], lastEpoch: 1_798_000_000 }],
+          },
+          {
+            frameIndex: 1,
+            commitNumber: 2,
+            sha: '9988776655443322110099887766554433221100',
+            shortSha: '998877665544',
+            epoch: 1_798_050_000,
+            iso: '2026-12-20T12:00:00Z',
+            day: '2026-12-20',
+            author: 'a',
+            subject: 'all-digit-sha',
+            filesTouched: 1,
+            insertions: 2,
+            deletions: 0,
+            codeFilesCount: 1,
+            codeLoc: 12,
+            specCount: 0,
+            isDayEnd: false,
+            isLatest: false,
+            supersededBy: '1234567890ab',
+            upserts: [{ ...colSnap.files[0], lineCount: 12, lastEpoch: 1_798_050_000 }],
+          },
+          {
+            frameIndex: 2,
+            commitNumber: 3,
+            sha: '1234567890ab2222222222222222222222222222',
+            shortSha: '1234567890ab',
+            epoch: 1_798_100_000,
+            iso: '2026-12-21T00:00:00Z',
+            day: '2026-12-21',
+            author: 'a',
+            subject: 'second-12char-collision-head',
+            filesTouched: 1,
+            insertions: 5,
+            deletions: 0,
+            codeFilesCount: 1,
+            codeLoc: 15,
+            specCount: 0,
+            isDayEnd: true,
+            isLatest: true,
+            supersededBy: null,
+            upserts: [{ ...colSnap.files[0], lineCount: 15, lastEpoch: 1_798_100_000 }],
+          },
+        ],
+      };
+      writeFileSync(colSnapPath, JSON.stringify(colSnap), 'utf8');
+      writeFileSync(colTlPath, JSON.stringify(colTl), 'utf8');
+      const colDaemon = await createConsolidatedOrreryDaemon({
+        port: 0,
+        bindHost: '127.0.0.1',
+        stateDir: colStateDir,
+        snapshotPath: colSnapPath,
+        timelapsePath: colTlPath,
+      });
+      try {
+        const cBase = `http://127.0.0.1:${colDaemon.daemon.port}`;
+        const cTok = readFileSync(colDaemon.credentialPath, 'utf8').trim();
+        const cHdr = { authorization: `Bearer ${cTok}` };
+        // Ambiguous 12-char prefix matching frames 0 and 2 -> 404!
+        expect((await fetch(`${cBase}/api/timelapse/provenance?rev=1234567890ab`, { headers: cHdr })).status).toBe(404);
+        // 1-char prefix -> 404!
+        expect((await fetch(`${cBase}/api/timelapse/provenance?rev=9`, { headers: cHdr })).status).toBe(404);
+        // All-digit 8-char SHA prefix resolves frame 1 cleanly (NOT mistaken for commitNumber 99887766)!
+        const digitProv = await fetch(`${cBase}/api/timelapse/provenance?rev=99887766`, { headers: cHdr });
+        expect(digitProv.status).toBe(200);
+        expect(((await digitProv.json()) as { provenance: { commitNumber: number } }).provenance.commitNumber).toBe(2);
+        // Diff between two full SHAs sharing the same 12-char shortSha succeeds!
+        const colDiff = await fetch(
+          `${cBase}/api/timelapse/diff?a=1234567890ab1111111111111111111111111111&b=1234567890ab2222222222222222222222222222`,
+          { headers: cHdr },
+        );
+        expect(colDiff.status).toBe(200);
+      } finally {
+        await colDaemon.close();
+      }
+
+      // 6. Symmetric `--dev-no-auth` refusal: plain authenticated `orrery open` refuses reusing a running `--dev-no-auth` daemon (`agy M-6`, `Claude`)!
+      const devDaemon = await createConsolidatedOrreryDaemon({
+        port: 0,
+        bindHost: '127.0.0.1',
+        devNoAuth: true,
+        stateDir: join(coldInst, '.orrery-state'),
+        snapshotPath: join(coldInst, coldManifest.snapshotPath),
+        timelapsePath: join(coldInst, coldManifest.timelapsePath),
+        instanceName: 'orrery-cold-dev',
+        instanceSlug: 'cold-dev',
+      });
+      try {
+        writeFileSync(
+          join(coldInst, '.orrery-state', 'listening.json'),
+          JSON.stringify({
+            port: devDaemon.daemon.port,
+            pid: process.pid,
+            host: devDaemon.daemon.host,
+            daemonNonce: devDaemon.surface.daemonNonce,
+            instanceName: 'orrery-cold-dev',
+            slug: 'cold-dev',
+            devNoAuth: true,
+          }),
+          'utf8',
+        );
+        await expect(execNodeCli([cliPath, 'open', repoDir, '--out', coldInst])).rejects.toThrow(/unauthenticated --dev-no-auth mode/iu);
+      } finally {
+        await devDaemon.close();
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it('ASR Run 2 Round 2 regressions: Go/TS/Python intermediate parity, seed-tree cache validation, fallback classifier recovery, PR 400/409, full-SHA historical keys & version headers', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'orrery-asr2-r2-'));
+    try {
+      const repoDir = join(work, 'parity-r2');
+      const otherRepoDir = join(work, 'other-repo');
+      mkdirSync(repoDir, { recursive: true });
+      mkdirSync(otherRepoDir, { recursive: true });
+      const gitEnv = {
+        ...process.env,
+        GIT_AUTHOR_NAME: 'Test Author',
+        GIT_AUTHOR_EMAIL: 'test@example.com',
+        GIT_COMMITTER_NAME: 'Test Author',
+        GIT_COMMITTER_EMAIL: 'test@example.com',
+      };
+      const g = (cwd: string, args: string[]) =>
+        execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+      g(otherRepoDir, ['init', '-b', 'main']);
+      writeFileSync(join(otherRepoDir, 'index.ts'), 'export const other = 1;\n', 'utf8');
+      g(otherRepoDir, ['add', '.']);
+      g(otherRepoDir, ['commit', '-m', 'other repo init']);
+
+      g(repoDir, ['init', '-b', 'main']);
+      g(repoDir, ['remote', 'add', 'origin', 'https://example.org/org/one.git']);
+      mkdirSync(join(repoDir, 'src/sub'), { recursive: true });
+      mkdirSync(join(repoDir, 'pkg'), { recursive: true });
+      mkdirSync(join(repoDir, 'app'), { recursive: true });
+      mkdirSync(join(repoDir, 'tests'), { recursive: true });
+      mkdirSync(join(repoDir, 'other'), { recursive: true });
+
+      // C1: TS importing `./sub/index` (target not yet added), Go module + pkg/z.go + main.go, Python app/foo.py + tests/test_x.py + REQ citation
+      writeFileSync(join(repoDir, 'go.mod'), 'module example.org/r2\n\ngo 1.22\n', 'utf8');
+      writeFileSync(join(repoDir, 'pkg/z.go'), 'package pkg\nfunc Z() {}\n', 'utf8');
+      writeFileSync(join(repoDir, 'main.go'), 'package main\nimport "example.org/r2/pkg"\nfunc main() { pkg.Z() }\n', 'utf8');
+      writeFileSync(join(repoDir, 'src/x.ts'), '// REQ-demo-001\nimport "./sub/index";\nexport const x = 1;\n', 'utf8');
+      writeFileSync(join(repoDir, 'app/foo.py'), 'def foo():\n    return 1\n', 'utf8');
+      writeFileSync(join(repoDir, 'tests/test_x.py'), 'import app.foo\ndef test_x():\n    assert app.foo.foo() == 1\n', 'utf8');
+      g(repoDir, ['add', '.']);
+      g(repoDir, ['commit', '-m', 'c1: initial mixed repo']);
+      const sha1 = g(repoDir, ['rev-parse', 'HEAD']);
+
+      const cliPath = resolve(REPO_ROOT, 'apps/orrery-study/orrery-cli.mjs');
+      const obsSnap = resolve(REPO_ROOT, 'apps/orrery-study/observe.mjs');
+      const obsTl = resolve(REPO_ROOT, 'apps/orrery-study/observe-timelapse.mjs');
+      const incInst = join(work, 'inc-inst');
+      await execNodeCli([cliPath, 'init', repoDir, '--out', incInst]);
+
+      // C2: unrelated file + unrelated Python test (must NOT inflate app/foo.py testFileCount; `Codex E7`!)
+      writeFileSync(join(repoDir, 'other/test_y.py'), 'def test_y():\n    assert True\n', 'utf8');
+      g(repoDir, ['add', '.']);
+      g(repoDir, ['commit', '-m', 'c2: unrelated python test']);
+      const sha2 = g(repoDir, ['rev-parse', 'HEAD']);
+      await execNodeCli([cliPath, 'refresh', incInst]);
+
+      // C3: add `src/sub/index.ts` (forward index import!) AND `pkg/pkg.go` (Go package entry replacement!)
+      writeFileSync(join(repoDir, 'src/sub/index.ts'), 'export const idx = 1;\n', 'utf8');
+      writeFileSync(join(repoDir, 'pkg/pkg.go'), 'package pkg\nfunc Pkg() {}\n', 'utf8');
+      g(repoDir, ['add', '.']);
+      g(repoDir, ['commit', '-m', 'c3: add sub/index.ts and pkg/pkg.go']);
+      const sha3 = g(repoDir, ['rev-parse', 'HEAD']);
+      await execNodeCli([cliPath, 'refresh', incInst]);
+
+      // C4: unrelated change so C3 is strictly an INTERMEDIATE frame!
+      writeFileSync(join(repoDir, 'src/unrelated.ts'), 'export const u = 4;\n', 'utf8');
+      g(repoDir, ['add', '.']);
+      g(repoDir, ['commit', '-m', 'c4: unrelated']);
+      const sha4 = g(repoDir, ['rev-parse', 'HEAD']);
+      await execNodeCli([cliPath, 'refresh', incInst]);
+
+      const coldInst = join(work, 'cold-inst');
+      await execNodeCli([cliPath, 'init', repoDir, '--out', coldInst]);
+
+      const incManifest = JSON.parse(readFileSync(join(incInst, 'orrery.instance.json'), 'utf8')) as {
+        snapshotPath: string;
+        timelapsePath: string;
+        classifierPath: string;
+        committedClassifierPath: string;
+      };
+      const coldManifest = JSON.parse(readFileSync(join(coldInst, 'orrery.instance.json'), 'utf8')) as {
+        timelapsePath: string;
+      };
+      const incTl = JSON.parse(readFileSync(join(incInst, incManifest.timelapsePath), 'utf8'));
+      const coldTl = JSON.parse(readFileSync(join(coldInst, coldManifest.timelapsePath), 'utf8'));
+      expect(incTl.frames.length).toBe(4);
+      expect(coldTl.frames.length).toBe(4);
+
+      // Compare EVERY frame (C1..C4) across cold, chained incremental, AND standalone observe.mjs --rev!
+      for (const [idx, revSha] of [
+        [0, sha1],
+        [1, sha2],
+        [2, sha3],
+        [3, sha4],
+      ] as const) {
+        const incFrameSnap = reconstructTimelapseFrameSnapshot(incTl, idx)!;
+        const coldFrameSnap = reconstructTimelapseFrameSnapshot(coldTl, idx)!;
+        const standalonePath = join(work, `standalone-${idx}.json`);
+        await execNodeCli([obsSnap, repoDir, standalonePath, 'parity-r2', 'parity-r2', '--rev', revSha]);
+        const standaloneSnap = JSON.parse(readFileSync(standalonePath, 'utf8')) as OrrerySnapshot;
+
+        const pick = (s: OrrerySnapshot, p: string) => s.files.find((f) => f.path === p);
+        expect(pick(incFrameSnap, 'src/x.ts')?.imports).toEqual(pick(coldFrameSnap, 'src/x.ts')?.imports);
+        expect(pick(incFrameSnap, 'src/x.ts')?.imports).toEqual(pick(standaloneSnap, 'src/x.ts')?.imports);
+        expect(pick(incFrameSnap, 'src/x.ts')?.specCitations).toEqual(['REQ-demo-001']);
+        expect(pick(incFrameSnap, 'main.go')?.imports).toEqual(pick(coldFrameSnap, 'main.go')?.imports);
+        expect(pick(incFrameSnap, 'main.go')?.imports).toEqual(pick(standaloneSnap, 'main.go')?.imports);
+        expect(pick(incFrameSnap, 'app/foo.py')?.testFileCount).toBe(1);
+        expect(pick(standaloneSnap, 'app/foo.py')?.testFileCount).toBe(1);
+      }
+      // Explicitly confirm C3 intermediate frame resolved `./sub/index` AND flipped Go package entry to `pkg/pkg.go`!
+      const c3Cold = reconstructTimelapseFrameSnapshot(coldTl, 2)!;
+      const c3Inc = reconstructTimelapseFrameSnapshot(incTl, 2)!;
+      expect(c3Cold.files.find((f) => f.path === 'src/x.ts')?.imports).toEqual(['src/sub/index.ts']);
+      expect(c3Inc.files.find((f) => f.path === 'src/x.ts')?.imports).toEqual(['src/sub/index.ts']);
+      expect(c3Cold.files.find((f) => f.path === 'main.go')?.imports).toEqual(['pkg/pkg.go']);
+      expect(c3Inc.files.find((f) => f.path === 'main.go')?.imports).toEqual(['pkg/pkg.go']);
+
+      // 2. Damaged snapshot cache (missing entry for a file touched in next commit + totalCommits: 0) MUST fall back to cold count (`Codex E2/E3`)!
+      const snapCachePath = join(work, 'damaged-snap-cache.json');
+      const snapC4Out = join(work, 'snap-c4.json');
+      await execNodeCli([obsSnap, repoDir, snapC4Out, 'parity-r2', 'parity-r2', '--write-history-cache', snapCachePath]);
+      const cacheObj = JSON.parse(readFileSync(snapCachePath, 'utf8')) as {
+        historyEntries: [string, number, number][];
+        totalCommits: number;
+      };
+      // Remove `src/x.ts` from seed cache, then modify `src/x.ts` in C5!
+      cacheObj.historyEntries = cacheObj.historyEntries.filter(([p]) => p !== 'src/x.ts');
+      writeFileSync(snapCachePath, JSON.stringify(cacheObj), 'utf8');
+      writeFileSync(join(repoDir, 'src/x.ts'), '// REQ-demo-001\nimport "./sub/index";\nexport const x = 2;\n', 'utf8');
+      g(repoDir, ['add', '.']);
+      g(repoDir, ['commit', '-m', 'c5: modify x.ts']);
+      const snapC5Out = join(work, 'snap-c5.json');
+      const snapC5Meta = JSON.parse(
+        await execNodeCli([obsSnap, repoDir, snapC5Out, 'parity-r2', 'parity-r2', '--history-cache', snapCachePath]),
+      ) as { incremental: boolean };
+      expect(snapC5Meta.incremental).toBe(false);
+      const snapC5 = JSON.parse(readFileSync(snapC5Out, 'utf8')) as OrrerySnapshot;
+      expect(snapC5.files.find((f) => f.path === 'src/x.ts')?.commitCount).toBe(2);
+
+      // Impossible totalCommits: 0 cache on populated repo must also be rejected (`Codex E3`)
+      const zeroCachePath = join(work, 'zero-cache.json');
+      await execNodeCli([obsSnap, repoDir, snapC5Out, 'parity-r2', 'parity-r2', '--write-history-cache', zeroCachePath]);
+      const zeroCache = JSON.parse(readFileSync(zeroCachePath, 'utf8')) as { totalCommits: number; historyEntries: unknown[] };
+      zeroCache.totalCommits = 0;
+      zeroCache.historyEntries = [];
+      writeFileSync(zeroCachePath, JSON.stringify(zeroCache), 'utf8');
+      const zeroMeta = JSON.parse(
+        await execNodeCli([obsSnap, repoDir, snapC5Out, 'parity-r2', 'parity-r2', '--history-cache', zeroCachePath]),
+      ) as { incremental: boolean };
+      expect(zeroMeta.incremental).toBe(false);
+
+      // 3. Unchanged-head timelapse reuse rejects origin URL change, projectId change, and truncated upserts (`Codex E3/E5`)!
+      const reuseTlPath = join(work, 'reuse-tl.json');
+      await execNodeCli([obsTl, repoDir, reuseTlPath, 'proj-a', 'Proj A']);
+      g(repoDir, ['remote', 'set-url', 'origin', 'https://example.org/org/two.git']);
+      const urlChangeOut = JSON.parse(
+        await execNodeCli([obsTl, repoDir, reuseTlPath, 'proj-a', 'Proj A', '--existing', reuseTlPath]),
+      ) as { repoWebUrl: string; treeReused?: boolean };
+      expect(urlChangeOut.repoWebUrl).toBe('https://example.org/org/two');
+      expect(urlChangeOut.treeReused).not.toBe(true);
+      const projChangeOut = JSON.parse(
+        await execNodeCli([obsTl, repoDir, reuseTlPath, 'proj-b', 'Proj B', '--existing', reuseTlPath]),
+      ) as { treeReused?: boolean };
+      expect(projChangeOut.treeReused).not.toBe(true);
+      const tlDoc = JSON.parse(readFileSync(reuseTlPath, 'utf8')) as { frames: Array<{ upserts?: unknown[] }> };
+      for (const fr of tlDoc.frames) delete fr.upserts;
+      writeFileSync(reuseTlPath, JSON.stringify(tlDoc), 'utf8');
+      const truncOut = JSON.parse(
+        await execNodeCli([obsTl, repoDir, reuseTlPath, 'proj-b', 'Proj B', '--existing', reuseTlPath]),
+      ) as { treeReused?: boolean };
+      expect(truncOut.treeReused).not.toBe(true);
+
+      // 4. Cross-repo `init --force` refused (`Codex M6`) & `pendingClassifierMirror` crash recovery (`Claude`, `Codex M5`)!
+      await expect(execNodeCli([cliPath, 'init', otherRepoDir, '--out', incInst, '--force'])).rejects.toThrow(
+        /tracks a different repository/iu,
+      );
+
+      // 5. Fallback `committedClassifierPath` boot -> edit `classifier.json` -> 2 refreshes (pruning gen1) recovers cleanly (`agy M1`, `Codex M3`)!
+      const liveInst = join(work, 'cls-recovery-inst');
+      await execNodeCli([cliPath, 'init', repoDir, '--out', liveInst]);
+      const initMf = JSON.parse(readFileSync(join(liveInst, 'orrery.instance.json'), 'utf8')) as {
+        snapshotPath: string;
+        timelapsePath: string;
+        classifierPath: string;
+        committedClassifierPath: string;
+        instanceName: string;
+        slug: string;
+      };
+      // Boot daemon directly using committedClassifierPath (simulating broken/missing editable classifier fallback boot!)
+      const recDaemon = await createConsolidatedOrreryDaemon({
+        port: 0,
+        bindHost: '127.0.0.1',
+        stateDir: join(liveInst, '.orrery-state'),
+        snapshotPath: join(liveInst, initMf.snapshotPath),
+        timelapsePath: join(liveInst, initMf.timelapsePath),
+        classifierPath: join(liveInst, initMf.committedClassifierPath),
+        initialBrokenReason: 'simulated missing editable classifier at boot',
+        targetRepo: repoDir,
+        instanceName: initMf.instanceName,
+        instanceSlug: initMf.slug,
+        instanceManifestPath: join(liveInst, 'orrery.instance.json'),
+      });
+      try {
+        const recBase = `http://127.0.0.1:${recDaemon.daemon.port}`;
+        const recTok = readFileSync(recDaemon.credentialPath, 'utf8').trim();
+        const recHdr = { authorization: `Bearer ${recTok}`, 'content-type': 'application/json' };
+
+        // Restore/update editable classifier.json with distinct ID `cls-restored-b`
+        const curCls = JSON.parse(readFileSync(join(liveInst, initMf.classifierPath), 'utf8')) as Record<string, unknown>;
+        writeFileSync(
+          join(liveInst, initMf.classifierPath),
+          JSON.stringify({ ...curCls, id: 'cls-restored-b', name: 'Restored Classifier B' }, null, 2),
+          'utf8',
+        );
+        // Refresh #1 (unchanged HEAD, classifierDigest changed!) -> must publish new generation and load `cls-restored-b`!
+        const ref1 = JSON.parse(
+          await execNodeCli([cliPath, 'refresh', liveInst, '--notify-url', recBase, '--token-file', recDaemon.credentialPath]),
+        ) as { notifyStatus: string; unchangedFastPath: boolean };
+        expect(ref1.unchangedFastPath).toBe(false);
+        expect(ref1.notifyStatus).toBe('notified');
+        const clsAfter1 = (await (await fetch(`${recBase}/api/classifier`, { headers: recHdr })).json()) as {
+          classifier: { id: string } | null;
+        };
+        expect(clsAfter1.classifier?.id).toBe('cls-restored-b');
+
+        // Refresh #2 (new commit -> prunes gen1 where committedClassifierPath originally lived!) -> MUST STILL SUCCEED!
+        writeFileSync(join(repoDir, 'src/extra.ts'), 'export const extra = 2;\n', 'utf8');
+        g(repoDir, ['add', '.']);
+        g(repoDir, ['commit', '-m', 'c6: prune gen1']);
+        const ref2 = JSON.parse(
+          await execNodeCli([cliPath, 'refresh', liveInst, '--notify-url', recBase, '--token-file', recDaemon.credentialPath]),
+        ) as { notifyStatus: string };
+        expect(ref2.notifyStatus).toBe('notified');
+
+        // 6. Daemon PR 400 (malformed rows) + PR 409 (conflicting coverage) + X-Orrery-Context-Version on /api/annotations & custom /api/classifier (`Claude`, `Codex P6/M7/D4`, `agy M2/M3`)
+        const badPrRes = await fetch(`${recBase}/api/prs`, {
+          method: 'POST',
+          headers: recHdr,
+          body: JSON.stringify({
+            metadata: { title: 'Bad Rows', baseRef: 'main', headRef: 'feat/bad' },
+            files: [{ path: 'src/x.ts', status: 'modified', additions: '500', deletions: 0 }],
+          }),
+        });
+        expect(badPrRes.status).toBe(400);
+
+        const conflictPrRes = await fetch(`${recBase}/api/prs`, {
+          method: 'POST',
+          headers: recHdr,
+          body: JSON.stringify({
+            metadata: { title: 'Conflict Cov', baseRef: 'main', headRef: 'feat/cov', headSha: 'aaaa1111bbbb' },
+            files: [{ path: 'src/x.ts', status: 'modified', additions: 1, deletions: 0, addedLines: [1] }],
+            coverage: {
+              format: 'json',
+              boundRevision: '999988887777',
+              files: { 'src/x.ts': { coveredLines: [1], uncoveredLines: [] } },
+            },
+          }),
+        });
+        expect(conflictPrRes.status).toBe(409);
+
+        const annGet = await fetch(`${recBase}/api/annotations`, { headers: recHdr });
+        expect(annGet.status).toBe(200);
+        expect(annGet.headers.get('x-orrery-context-version')).toBeTruthy();
+        const verBefore = Number(annGet.headers.get('x-orrery-context-version'));
+        const customClsPost = await fetch(`${recBase}/api/classifier`, {
+          method: 'POST',
+          headers: recHdr,
+          body: JSON.stringify({ ...curCls, id: 'cls-bump-ver', minClassificationBar: 0.9 }),
+        });
+        expect(customClsPost.status).toBe(201);
+        expect(Number(customClsPost.headers.get('x-orrery-context-version'))).toBeGreaterThan(verBefore);
+      } finally {
+        await recDaemon.close();
+      }
+
+      // 7. Colliding-12-char injected `historicalSnapshots` both remain individually resolvable while 12-char prefix is 404 (`Codex M1`)
+      const baseSnap = JSON.parse(readFileSync(join(incInst, incManifest.snapshotPath), 'utf8')) as OrrerySnapshot;
+      const histA: OrrerySnapshot = {
+        ...baseSnap,
+        evaluation: {
+          ...baseSnap.evaluation,
+          snapshotRevision: 'abcdef012345',
+          snapshotFullSha: 'abcdef0123451111111111111111111111111111',
+          asOfInstant: '2026-12-20T00:00:00Z',
+        },
+      };
+      const histB: OrrerySnapshot = {
+        ...baseSnap,
+        evaluation: {
+          ...baseSnap.evaluation,
+          snapshotRevision: 'abcdef012345',
+          snapshotFullSha: 'abcdef0123452222222222222222222222222222',
+          asOfInstant: '2026-12-21T00:00:00Z',
+        },
+      };
+      const histState = join(work, 'hist-state');
+      mkdirSync(histState, { recursive: true });
+      const histDaemon = await createConsolidatedOrreryDaemon({
+        port: 0,
+        bindHost: '127.0.0.1',
+        stateDir: histState,
+        snapshotPath: join(incInst, incManifest.snapshotPath),
+        historicalSnapshots: [histA, histB],
+      });
+      try {
+        const hBase = `http://127.0.0.1:${histDaemon.daemon.port}`;
+        const hTok = readFileSync(histDaemon.credentialPath, 'utf8').trim();
+        const hHdr = { authorization: `Bearer ${hTok}` };
+        // Missing timelapse 404 MUST include X-Orrery-Context-Version (`agy M2`)!
+        const tl404 = await fetch(`${hBase}/api/timelapse`, { headers: hHdr });
+        expect(tl404.status).toBe(404);
+        expect(tl404.headers.get('x-orrery-context-version')).toBeTruthy();
+
+        // Ambiguous 12-char prefix -> 404; both full SHAs -> 200 with exact distinct asOfInstant!
+        expect((await fetch(`${hBase}/api/resolve?ref=src/x.ts:1&rev=abcdef012345`, { headers: hHdr })).status).toBe(404);
+        const resA = await fetch(`${hBase}/api/resolve?ref=src/x.ts:1&rev=abcdef0123451111111111111111111111111111`, { headers: hHdr });
+        const resB = await fetch(`${hBase}/api/resolve?ref=src/x.ts:1&rev=abcdef0123452222222222222222222222222222`, { headers: hHdr });
+        expect(resA.status).toBe(200);
+        expect(resB.status).toBe(200);
+        expect(((await resA.json()) as { asOfInstant: string }).asOfInstant).toBe('2026-12-20T00:00:00Z');
+        expect(((await resB.json()) as { asOfInstant: string }).asOfInstant).toBe('2026-12-21T00:00:00Z');
+      } finally {
+        await histDaemon.close();
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it('ASR Run 2 Round 3 end-to-end regressions: Rust use std::fs timelapse, TS/Python/Rust/test intermediate shadowing, deleted-path cache & advancing-frame tampering, U+FEFF BOM paths, daemon ingest/Tempo/PR/provenance/broken-classifier recovery, and pendingClassifierMirror edit preservation', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'orrery-asr2-r3-'));
+    const cliPath = resolve(REPO_ROOT, 'apps/orrery-study/orrery-cli.mjs');
+    const obsSnap = resolve(REPO_ROOT, 'apps/orrery-study/observe.mjs');
+    const obsTl = resolve(REPO_ROOT, 'apps/orrery-study/observe-timelapse.mjs');
+    const g = (cwd: string, args: string[]) =>
+      execFileSync('git', ['-C', cwd, ...args], {
+        env: { ...process.env, GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 't@example.com' },
+      }).toString('utf8').trim();
+
+    try {
+      // 1. Rust `use std::fs;` + ALL 4 intermediate shadowing cases (TS index->file, Python __init__->module, Rust mod.rs->file.rs, TS->test file) (`Claude Blocker`, `Codex E1`)
+      const shadowRepo = join(work, 'shadow-repo');
+      mkdirSync(join(shadowRepo, 'src/foo'), { recursive: true });
+      mkdirSync(join(shadowRepo, 'pkg'), { recursive: true });
+      mkdirSync(join(shadowRepo, 'crates/demo/src/sub'), { recursive: true });
+      g(shadowRepo, ['init', '-b', 'main']);
+      writeFileSync(join(shadowRepo, 'crates/demo/Cargo.toml'), '[package]\nname = "demo"\nversion = "0.1.0"\n', 'utf8');
+      writeFileSync(join(shadowRepo, 'crates/demo/src/lib.rs'), 'use std::fs;\nmod sub;\npub fn run() { let _ = fs::read("."); }\n', 'utf8');
+      writeFileSync(join(shadowRepo, 'crates/demo/src/sub/mod.rs'), 'pub fn sub_fn() {}\n', 'utf8');
+      writeFileSync(join(shadowRepo, 'src/foo/index.ts'), 'export const v = 1;\n', 'utf8');
+      writeFileSync(join(shadowRepo, 'src/x.ts'), 'import "./foo";\nimport "./late.test";\nexport const x = 1;\n', 'utf8');
+      writeFileSync(join(shadowRepo, 'src/x.test.ts'), 'import "./foo";\nexport const t = 1;\n', 'utf8');
+      writeFileSync(join(shadowRepo, 'pkg/__init__.py'), 'foo = 1\n', 'utf8');
+      writeFileSync(join(shadowRepo, 'app.py'), 'from pkg import foo\n', 'utf8');
+      g(shadowRepo, ['add', '.']);
+      g(shadowRepo, ['commit', '-m', 'c1: initial shadowing fixture']);
+
+      const shadowInst = join(work, 'shadow-inst');
+      await execNodeCli([cliPath, 'init', shadowRepo, '--out', shadowInst]);
+
+      // C2: add shadowing targets (`src/foo.ts`, `pkg/foo.py`, `crates/demo/src/sub.rs`, `src/late.test.ts`)
+      writeFileSync(join(shadowRepo, 'src/foo.ts'), 'export const v = 2;\n', 'utf8');
+      writeFileSync(join(shadowRepo, 'pkg/foo.py'), 'def foo():\n    return 2\n', 'utf8');
+      writeFileSync(join(shadowRepo, 'crates/demo/src/sub.rs'), 'pub fn sub_fn() {}\n', 'utf8');
+      writeFileSync(join(shadowRepo, 'src/late.test.ts'), 'export const lt = 1;\n', 'utf8');
+      g(shadowRepo, ['add', '.']);
+      g(shadowRepo, ['commit', '-m', 'c2: shadow targets appear']);
+      const c2Sha = g(shadowRepo, ['rev-parse', 'HEAD']);
+      await execNodeCli([cliPath, 'refresh', shadowInst]);
+
+      // C3: unrelated file so C2 is strictly an intermediate frame!
+      writeFileSync(join(shadowRepo, 'src/other.ts'), 'export const o = 3;\n', 'utf8');
+      g(shadowRepo, ['add', '.']);
+      g(shadowRepo, ['commit', '-m', 'c3: unrelated']);
+      await execNodeCli([cliPath, 'refresh', shadowInst]);
+
+      const coldShadowInst = join(work, 'shadow-cold');
+      await execNodeCli([cliPath, 'init', shadowRepo, '--out', coldShadowInst]);
+      const incMf = JSON.parse(readFileSync(join(shadowInst, 'orrery.instance.json'), 'utf8')) as { timelapsePath: string };
+      const coldMf = JSON.parse(readFileSync(join(coldShadowInst, 'orrery.instance.json'), 'utf8')) as { timelapsePath: string };
+      const incTl = JSON.parse(readFileSync(join(shadowInst, incMf.timelapsePath), 'utf8'));
+      const coldTl = JSON.parse(readFileSync(join(coldShadowInst, coldMf.timelapsePath), 'utf8'));
+
+      const standaloneC2Path = join(work, 'shadow-c2-standalone.json');
+      await execNodeCli([obsSnap, shadowRepo, standaloneC2Path, 'shadow', 'Shadow', '--rev', c2Sha]);
+      const standaloneC2 = JSON.parse(readFileSync(standaloneC2Path, 'utf8')) as OrrerySnapshot;
+      const incC2 = reconstructTimelapseFrameSnapshot(incTl, 1)!;
+      const coldC2 = reconstructTimelapseFrameSnapshot(coldTl, 1)!;
+
+      for (const frameSnap of [coldC2, incC2]) {
+        const byP = (s: OrrerySnapshot, p: string) => s.files.find((f) => f.path === p);
+        expect(byP(frameSnap, 'src/x.ts')?.imports).toEqual(['src/foo.ts', 'src/late.test.ts']);
+        expect(byP(frameSnap, 'src/x.ts')?.imports).toEqual(byP(standaloneC2, 'src/x.ts')?.imports);
+        expect(byP(frameSnap, 'src/foo.ts')?.testLinkage).toBe('direct-import');
+        expect(byP(frameSnap, 'src/foo/index.ts')?.testLinkage).toBe('none');
+        expect(byP(frameSnap, 'src/foo/index.ts')?.testFileCount).toBe(0);
+        expect(byP(frameSnap, 'src/foo/index.ts')?.testLinkage).toBe(byP(standaloneC2, 'src/foo/index.ts')?.testLinkage);
+        expect(byP(frameSnap, 'app.py')?.imports).toEqual(['pkg/foo.py']);
+        expect(byP(frameSnap, 'crates/demo/src/lib.rs')?.imports).toEqual(['crates/demo/src/sub.rs']);
+      }
+
+      // 2. Deleted-path cache tampering (`Codex E2`), advancing-frame corruption + false `totalCommits: 22` (`Codex E3`), and U+FEFF BOM paths (`Codex E4`)
+      const cacheRepo = join(work, 'cache-repo');
+      mkdirSync(cacheRepo, { recursive: true });
+      g(cacheRepo, ['init', '-b', 'main']);
+      writeFileSync(join(cacheRepo, 'a.ts'), 'export const a = 1;\n', 'utf8');
+      writeFileSync(join(cacheRepo, 'b.ts'), 'export const b = 1;\n', 'utf8');
+      writeFileSync(join(cacheRepo, '\uFEFFb.ts'), 'export const bom = 1;\n', 'utf8');
+      g(cacheRepo, ['add', '.']);
+      g(cacheRepo, ['commit', '-m', 'c1: add a, b, bom-b']);
+      rmSync(join(cacheRepo, 'a.ts'));
+      g(cacheRepo, ['add', '-A']);
+      g(cacheRepo, ['commit', '-m', 'c2: delete a']);
+
+      const c2CachePath = join(work, 'c2-cache.json');
+      const c2SnapPath = join(work, 'c2-snap.json');
+      const c2TlPath = join(work, 'c2-tl.json');
+      await execNodeCli([obsSnap, cacheRepo, c2SnapPath, 'c-repo', 'C Repo', '--write-history-cache', c2CachePath]);
+      const c2Snap = JSON.parse(readFileSync(c2SnapPath, 'utf8')) as OrrerySnapshot;
+      // U+FEFF BOM pathname stays distinct from `b.ts` (`Codex E4`)!
+      expect(c2Snap.files.some((f) => f.path === 'b.ts')).toBe(true);
+      expect(c2Snap.files.some((f) => f.path === '\uFEFFb.ts')).toBe(true);
+
+      // Remove deleted path `a.ts` from history cache, then reintroduce `a.ts` in C3 (`Codex E2`)
+      const tamperedCache = JSON.parse(readFileSync(c2CachePath, 'utf8')) as { historyEntries: [string, number, number][] };
+      tamperedCache.historyEntries = tamperedCache.historyEntries.filter(([p]) => p !== 'a.ts');
+      writeFileSync(c2CachePath, JSON.stringify(tamperedCache), 'utf8');
+      await execNodeCli([obsTl, cacheRepo, c2TlPath, 'c-repo', 'C Repo']);
+
+      // Corrupt C1 frame upserts AND mutate totalCommits -> 22 before advancing to C3 (`Codex E3`)
+      const corruptTl = JSON.parse(readFileSync(c2TlPath, 'utf8')) as { totalCommits: number; frames: Array<{ upserts?: unknown[] }> };
+      delete corruptTl.frames[0]!.upserts;
+      corruptTl.totalCommits = 22;
+      writeFileSync(c2TlPath, JSON.stringify(corruptTl), 'utf8');
+
+      writeFileSync(join(cacheRepo, 'a.ts'), 'export const a = 3;\n', 'utf8');
+      g(cacheRepo, ['add', '.']);
+      g(cacheRepo, ['commit', '-m', 'c3: re-add a']);
+
+      const c3SnapPath = join(work, 'c3-snap.json');
+      const c3SnapMeta = JSON.parse(
+        await execNodeCli([obsSnap, cacheRepo, c3SnapPath, 'c-repo', 'C Repo', '--history-cache', c2CachePath]),
+      ) as { incremental: boolean };
+      expect(c3SnapMeta.incremental).toBe(false);
+      const c3Snap = JSON.parse(readFileSync(c3SnapPath, 'utf8')) as OrrerySnapshot;
+      expect(c3Snap.files.find((f) => f.path === 'a.ts')?.commitCount).toBe(3);
+
+      const c3TlMeta = JSON.parse(
+        await execNodeCli([obsTl, cacheRepo, c2TlPath, 'c-repo', 'C Repo', '--existing', c2TlPath]),
+      ) as { incremental: boolean; divergenceRebuilt: boolean; totalCommits: number };
+      expect(c3TlMeta.incremental).toBe(false);
+      expect(c3TlMeta.divergenceRebuilt).toBe(true);
+      expect(c3TlMeta.totalCommits).toBe(3);
+      const c3TlRebuilt = JSON.parse(readFileSync(c2TlPath, 'utf8'));
+      const c3Frame0 = reconstructTimelapseFrameSnapshot(c3TlRebuilt, 0)!;
+      expect(c3Frame0.files.some((f) => f.path === 'a.ts')).toBe(true);
+
+      // 3. `pendingClassifierMirror` preserves post-crash user edits, refuses missing committedClassifierPath, and `init --force` refuses corrupt/incomplete manifest (`Claude`, `Codex M2/M5`)
+      const mInst = join(work, 'mirror-inst');
+      await execNodeCli([cliPath, 'init', cacheRepo, '--out', mInst]);
+      const mPath = join(mInst, 'orrery.instance.json');
+      const clsFile = join(mInst, 'classifier.json');
+      const prevRawDigest = createHash('sha256').update(readFileSync(clsFile)).digest('hex');
+      const curMf = JSON.parse(readFileSync(mPath, 'utf8')) as Record<string, unknown>;
+      // Simulate post-crash user edit while `pendingClassifierMirror` is set
+      const editedCls = JSON.parse(readFileSync(clsFile, 'utf8')) as { name: string };
+      editedCls.name = 'User Post-Crash Edit';
+      writeFileSync(clsFile, `${JSON.stringify(editedCls, null, 2)}\n`, 'utf8');
+      writeFileSync(
+        mPath,
+        `${JSON.stringify({ ...curMf, pendingClassifierMirror: true, pendingClassifierPrevRawDigest: prevRawDigest }, null, 2)}\n`,
+        'utf8',
+      );
+      await execNodeCli([cliPath, 'refresh', mInst]);
+      expect((JSON.parse(readFileSync(clsFile, 'utf8')) as { name: string }).name).toBe('User Post-Crash Edit');
+
+      // Corrupt existing manifest must be refused by `init --force` (`Codex M5`)
+      const badMfInst = join(work, 'bad-mf-inst');
+      mkdirSync(badMfInst, { recursive: true });
+      writeFileSync(join(badMfInst, 'orrery.instance.json'), '{not-valid-json', 'utf8');
+      await expect(execNodeCli([cliPath, 'init', cacheRepo, '--out', badMfInst, '--force'])).rejects.toThrow(/orrery init refused/iu);
+
+      // 4. Daemon regressions: `specCitations: null` & `parseFailed` ingest preservation (`Codex E7`), Tempo multi-trace `traceId` persistence across `GET /api/traces` (`Claude Blocker #2`), complete `POST /api/prs` row validation (`Codex E11`), abbreviated vs full injected rev + missing provenance `baseRev` 404 (`Codex M1`), and broken newer generation loading new `committedClassifierPath` (`Claude`, `Codex M4`)
+      const tempoServer = createHttpServer((_req, res) => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            batches: [
+              {
+                resource: { attributes: [{ key: 'service.name', value: { stringValue: 'Alpha' } }] },
+                scopeSpans: [{ spans: [{ traceId: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', spanId: '1111111111111111', name: 'alpha_span', startTimeUnixNano: '1700000000001000000', endTimeUnixNano: '1700000000002000000' }] }],
+              },
+              {
+                resource: { attributes: [{ key: 'service.name', value: { stringValue: 'Beta' } }] },
+                scopeSpans: [{ spans: [{ traceId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', spanId: '2222222222222222', name: 'beta_span', startTimeUnixNano: '1700000000003000000', endTimeUnixNano: '1700000000004000000' }] }],
+              },
+            ],
+          }),
+        );
+      });
+      await new Promise<void>((r) => tempoServer.listen(0, '127.0.0.1', () => r()));
+      const tempoPort = (tempoServer.address() as { port: number }).port;
+
+      const dWork = join(work, 'daemon-inst');
+      mkdirSync(join(dWork, '.orrery-state/generations/gen-1'), { recursive: true });
+      mkdirSync(join(dWork, '.orrery-state/generations/gen-2'), { recursive: true });
+      const baseSnap1: OrrerySnapshot = {
+        ...c3Snap,
+        files: c3Snap.files.map((f) => (f.path === 'a.ts' ? { ...f, parseFailed: true } : f)),
+      };
+      const cls1 = { schemaVersion: 'orrery-domain-classifier/1.0', id: 'cls-g1', name: 'G1 Rules', kind: 'deterministic-rules', minClassificationBar: 0.9, rules: [{ id: 'r1', pathGlob: '**/*.ts', capabilityIds: ['cap-g1'] }] };
+      const cls2 = { schemaVersion: 'orrery-domain-classifier/1.0', id: 'cls-g2', name: 'G2 Rules', kind: 'deterministic-rules', minClassificationBar: 0.9, rules: [{ id: 'r2', pathGlob: '**/*.ts', capabilityIds: ['cap-g2'] }] };
+      const tlNullCit = {
+        schemaVersion: 'map-timelapse/2.0',
+        surfaceName: 'map',
+        projectId: baseSnap1.projectId,
+        projectName: baseSnap1.projectName,
+        headRevision: baseSnap1.evaluation.snapshotRevision,
+        headFullSha: baseSnap1.evaluation.snapshotFullSha,
+        totalCommits: 2,
+        capturedCommits: 2,
+        frames: [
+          {
+            frameIndex: 0,
+            commitNumber: 1,
+            sha: '1111111111111111111111111111111111111111',
+            shortSha: '111111111111',
+            epoch: 1700000000,
+            iso: '2026-12-20T00:00:00Z',
+            day: '2026-12-20',
+            author: 'test',
+            subject: 'c1',
+            insertions: 1,
+            deletions: 0,
+            filesTouched: 1,
+            codeFilesCount: 1,
+            codeLoc: 1,
+            specCount: 0,
+            isDayEnd: true,
+            isLatest: false,
+            upserts: [{ id: 'f:a', path: 'a.ts', resourceKind: 'code', language: 'typescript', lineCount: 1, sizeBytes: 10, commitCount: 1, lastEpoch: 1700000000, hasPairedTest: false, testFileCount: 0, testLinkage: 'none', imports: [], capabilityIds: [], specCitations: ['REQ-alpha-001'], parseFailed: true, mappingSource: 'unmapped', crateOrGroup: 'root' }],
+          },
+          {
+            frameIndex: 1,
+            commitNumber: 2,
+            sha: baseSnap1.evaluation.snapshotFullSha,
+            shortSha: baseSnap1.evaluation.snapshotRevision,
+            epoch: 1700000100,
+            iso: '2026-12-20T00:01:40Z',
+            day: '2026-12-20',
+            author: 'test',
+            subject: 'c2',
+            insertions: 0,
+            deletions: 0,
+            filesTouched: 1,
+            codeFilesCount: 1,
+            codeLoc: 1,
+            specCount: 0,
+            isDayEnd: true,
+            isLatest: true,
+            upserts: [{ id: 'f:a', commitCount: 2, specCitations: null, parseFailed: null }],
+          },
+        ],
+      };
+      writeFileSync(join(dWork, '.orrery-state/generations/gen-1/snapshot.json'), JSON.stringify(baseSnap1), 'utf8');
+      writeFileSync(join(dWork, '.orrery-state/generations/gen-1/timelapse.json'), JSON.stringify(tlNullCit), 'utf8');
+      writeFileSync(join(dWork, '.orrery-state/generations/gen-1/classifier.json'), JSON.stringify(cls1), 'utf8');
+      writeFileSync(join(dWork, '.orrery-state/generations/gen-2/snapshot.json'), JSON.stringify(baseSnap1), 'utf8');
+      writeFileSync(join(dWork, '.orrery-state/generations/gen-2/timelapse.json'), JSON.stringify(tlNullCit), 'utf8');
+      writeFileSync(join(dWork, '.orrery-state/generations/gen-2/classifier.json'), JSON.stringify(cls2), 'utf8');
+      const dMfPath = join(dWork, 'orrery.instance.json');
+      writeFileSync(
+        dMfPath,
+        JSON.stringify({
+          generationId: 'gen-1',
+          snapshotPath: '.orrery-state/generations/gen-1/snapshot.json',
+          timelapsePath: '.orrery-state/generations/gen-1/timelapse.json',
+          classifierPath: 'classifier.json',
+          committedClassifierPath: '.orrery-state/generations/gen-1/classifier.json',
+          freshness: 'fresh',
+        }),
+        'utf8',
+      );
+      writeFileSync(join(dWork, 'classifier.json'), JSON.stringify(cls1), 'utf8');
+
+      // Abbreviated + full injected historical snapshots sharing 12-char prefix (`Codex M1`)
+      const histShort: OrrerySnapshot = {
+        ...baseSnap1,
+        evaluation: { ...baseSnap1.evaluation, snapshotRevision: 'deadbeef1234', snapshotFullSha: undefined },
+      };
+      const histFullA: OrrerySnapshot = {
+        ...baseSnap1,
+        evaluation: { ...baseSnap1.evaluation, snapshotRevision: 'deadbeef1234', snapshotFullSha: 'deadbeef1234aaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+      };
+      const daemon = await createConsolidatedOrreryDaemon({
+        port: 0,
+        bindHost: '127.0.0.1',
+        stateDir: join(dWork, '.orrery-state'),
+        snapshotPath: join(dWork, '.orrery-state/generations/gen-1/snapshot.json'),
+        timelapsePath: join(dWork, '.orrery-state/generations/gen-1/timelapse.json'),
+        classifierPath: join(dWork, '.orrery-state/generations/gen-1/classifier.json'),
+        instanceName: 'orrery-r3-daemon',
+        instanceSlug: 'r3-daemon',
+        instanceManifestPath: dMfPath,
+        historicalSnapshots: [histShort, histFullA],
+      });
+      try {
+        const dBase = `http://127.0.0.1:${daemon.daemon.port}`;
+        const dTok = readFileSync(daemon.credentialPath, 'utf8').trim();
+        const dHdr = { authorization: `Bearer ${dTok}`, 'content-type': 'application/json' };
+
+        // `parseFailed: true` preserved through snapshot ingest; `specCitations: null` & `parseFailed: null` preserved through timelapse ingest (`Codex E7`)
+        const liveSnap = (await (await fetch(`${dBase}/api/snapshot`, { headers: dHdr })).json()) as OrrerySnapshot;
+        expect(liveSnap.files.find((f) => f.path === 'a.ts')?.parseFailed).toBe(true);
+        const liveTl = (await (await fetch(`${dBase}/api/timelapse`, { headers: dHdr })).json()) as { frames: Array<{ upserts?: Array<Record<string, unknown>> }> };
+        expect(liveTl.frames[1]!.upserts?.[0]?.['specCitations']).toBeNull();
+        expect(liveTl.frames[1]!.upserts?.[0]?.['parseFailed']).toBeNull();
+
+        // Tempo multi-trace `traceId` persists across `GET /api/traces` (`Claude Blocker #2`)
+        const tempoPost = await fetch(`${dBase}/api/traces/tempo`, {
+          method: 'POST',
+          headers: dHdr,
+          body: JSON.stringify({ traceId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', tempoUrl: `http://127.0.0.1:${tempoPort}` }),
+        });
+        expect(tempoPost.status).toBe(200);
+        const tempoGet = (await (await fetch(`${dBase}/api/traces`, { headers: dHdr })).json()) as { traces: Array<{ traceId: string; serviceName: string }> };
+        expect(tempoGet.traces[0]?.traceId).toBe('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+        expect(tempoGet.traces[0]?.serviceName).toBe('Beta');
+
+        // Complete PR row validation rejects unknown status and missing additions (`Codex E11`)
+        const badStatusPr = await fetch(`${dBase}/api/prs`, {
+          method: 'POST',
+          headers: dHdr,
+          body: JSON.stringify({ metadata: { title: 'Bad Status', baseRef: 'main', headRef: 'feat/x' }, files: [{ path: 'a.ts', status: 'copied', additions: 1, deletions: 0 }] }),
+        });
+        expect(badStatusPr.status).toBe(400);
+        const missingAddPr = await fetch(`${dBase}/api/prs`, {
+          method: 'POST',
+          headers: dHdr,
+          body: JSON.stringify({ metadata: { title: 'Missing Add', baseRef: 'main', headRef: 'feat/x' }, files: [{ path: 'a.ts', status: 'modified', deletions: 0 }] }),
+        });
+        expect(missingAddPr.status).toBe(400);
+
+        // Contradictory full SHA `deadbeef1234bbbb...` MUST NOT resolve via abbreviated `deadbeef1234`, and missing provenance `baseRev` returns 404 (`Codex M1`)
+        expect((await fetch(`${dBase}/api/resolve?ref=a.ts:1&rev=deadbeef1234bbbbbbbbbbbbbbbbbbbbbbbbbbbb`, { headers: dHdr })).status).toBe(404);
+        expect((await fetch(`${dBase}/api/timelapse/provenance?rev=111111111111&baseRev=999999999999`, { headers: dHdr })).status).toBe(404);
+
+        // Broken newer generation G2 reloads G2's `committedClassifierPath` (not stale G1 classifier; `Claude`, `Codex M4`)
+        writeFileSync(
+          dMfPath,
+          JSON.stringify({
+            generationId: 'gen-2',
+            snapshotPath: '.orrery-state/generations/gen-2/snapshot.json',
+            timelapsePath: '.orrery-state/generations/gen-2/timelapse.json',
+            classifierPath: 'classifier.json',
+            committedClassifierPath: '.orrery-state/generations/gen-2/classifier.json',
+            freshness: 'broken',
+            freshnessReason: 'editable classifier corrupt on G2',
+          }),
+          'utf8',
+        );
+        writeFileSync(join(dWork, 'classifier.json'), '{broken', 'utf8');
+        const brkRes = await fetch(`${dBase}/api/instances/refresh-notify`, {
+          method: 'POST',
+          headers: dHdr,
+          body: JSON.stringify({ instanceName: 'orrery-r3-daemon', instanceSlug: 'r3-daemon', generationId: 'gen-2', freshness: 'broken', freshnessReason: 'editable classifier corrupt on G2' }),
+        });
+        expect(brkRes.status).toBe(200);
+        const clsAfterBroken = (await (await fetch(`${dBase}/api/classifier`, { headers: dHdr })).json()) as { classifier: { id: string } | null };
+        expect(clsAfterBroken.classifier?.id).toBe('cls-g2');
+      } finally {
+        await daemon.close();
+        await new Promise<void>((r) => tempoServer.close(() => r()));
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it('ASR Run 2 Round 4 end-to-end regressions: Rust manifest order parity, explicit-vs-generated file-ID collisions, fail-closed shallow probe, full dataset receipt, color.ui PR diff, daemon abbreviated-active M1 & broken-G2 M4, and staged pendingPublication recovery', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'orrery-asr2-r4-'));
+    try {
+      // 1. Rust manifest insertion-order vs lexical-order parity + file-identity collision + spec title >50 lines (`Codex E1/E2/E4/E5`)
+      const repo = join(work, 'repo');
+      mkdirSync(repo, { recursive: true });
+      const rGit = (args: string[]) =>
+        execFileSync('git', ['-C', repo, ...args], {
+          env: {
+            PATH: process.env['PATH'] || '/usr/bin:/bin',
+            GIT_AUTHOR_NAME: 'Test',
+            GIT_AUTHOR_EMAIL: 't@example.com',
+            GIT_COMMITTER_NAME: 'Test',
+            GIT_COMMITTER_EMAIL: 't@example.com',
+            GIT_CONFIG_NOSYSTEM: '1',
+            GIT_CONFIG_GLOBAL: '/dev/null',
+          },
+          encoding: 'utf8',
+        }).trim();
+      rGit(['init', '-q']);
+      rGit(['config', 'color.ui', 'always']);
+      const writeCommit = (files: Record<string, string>, msg: string) => {
+        for (const [rel, content] of Object.entries(files)) {
+          const abs = join(repo, rel);
+          mkdirSync(dirname(abs), { recursive: true });
+          writeFileSync(abs, content, 'utf8');
+        }
+        rGit(['add', '-A']);
+        rGit(['commit', '-q', '-m', msg]);
+        return rGit(['rev-parse', 'HEAD']);
+      };
+
+      const aGenId = `f:${createHash('sha256').update('src/a.ts', 'utf8').digest('hex').slice(0, 10)}`;
+      const c1 = writeCommit(
+        {
+          'z/utils/Cargo.toml': '[package]\nname = "utils"\nversion = "0.1.0"\n',
+          'z/utils/src/lib.rs': 'pub fn f() {}\n',
+          'main/Cargo.toml': '[package]\nname = "main_app"\nversion = "0.1.0"\n',
+          'main/src/lib.rs': 'use utils::f;\npub fn run() { f(); }\n',
+          'src/a.ts': 'export const a = 1;\n',
+          'openspec/specs/deep/spec.md': `${'\n'.repeat(55)}# Deep Title Specification\n`,
+        },
+        'c1',
+      );
+      const c2 = writeCommit(
+        {
+          'a/utils/Cargo.toml': '[package]\nname = "other-utils"\nversion = "0.1.0"\n',
+          'a/utils/src/lib.rs': 'pub fn g() {}\n',
+          'src/b.ts': 'export const b = 2;\n',
+          '.syzygy/map/file-identities.json': JSON.stringify({ 'src/b.ts': aGenId }),
+        },
+        'c2',
+      );
+      const c3 = writeCommit({ 'src/c.ts': 'export const c = 3;\n' }, 'c3');
+
+      const tlColdPath = join(work, 'tl-cold.json');
+      const tlIncPath = join(work, 'tl-inc.json');
+      const snapC3Path = join(work, 'snap-c3.json');
+      await execNodeCli([resolve(REPO_ROOT, 'apps/orrery-study/observe-timelapse.mjs'), repo, tlColdPath, 'r4', 'R4', '--rev', c3]);
+      await execNodeCli([resolve(REPO_ROOT, 'apps/orrery-study/observe-timelapse.mjs'), repo, tlIncPath, 'r4', 'R4', '--rev', c1]);
+      await execNodeCli([resolve(REPO_ROOT, 'apps/orrery-study/observe-timelapse.mjs'), repo, tlIncPath, 'r4', 'R4', '--rev', c2, '--existing', tlIncPath]);
+      await execNodeCli([resolve(REPO_ROOT, 'apps/orrery-study/observe-timelapse.mjs'), repo, tlIncPath, 'r4', 'R4', '--rev', c3, '--existing', tlIncPath]);
+      await execNodeCli([resolve(REPO_ROOT, 'apps/orrery-study/observe.mjs'), repo, snapC3Path, 'r4', 'R4', '--rev', c3]);
+
+      const coldTl = JSON.parse(readFileSync(tlColdPath, 'utf8')) as Record<string, unknown> & { frames: Array<Record<string, unknown>> };
+      const incTl = JSON.parse(readFileSync(tlIncPath, 'utf8')) as Record<string, unknown> & { frames: Array<Record<string, unknown>> };
+      const snapC3 = JSON.parse(readFileSync(snapC3Path, 'utf8')) as OrrerySnapshot;
+      const coldReconstructed = reconstructTimelapseFrameSnapshot(coldTl as unknown as Parameters<typeof reconstructTimelapseFrameSnapshot>[0], 2)!;
+      const incReconstructed = reconstructTimelapseFrameSnapshot(incTl as unknown as Parameters<typeof reconstructTimelapseFrameSnapshot>[0], 2)!;
+
+      // Cold == Incremental == Standalone: declared crate `utils` wins over directory slug `a/utils` (`Codex E1`)
+      expect(coldReconstructed.files.find((f) => f.path === 'main/src/lib.rs')?.imports).toEqual(['z/utils/src/lib.rs']);
+      expect(incReconstructed.files.find((f) => f.path === 'main/src/lib.rs')?.imports).toEqual(['z/utils/src/lib.rs']);
+      expect(snapC3.files.find((f) => f.path === 'main/src/lib.rs')?.imports).toEqual(['z/utils/src/lib.rs']);
+
+      // Explicit-vs-generated file-ID collision: BOTH `src/a.ts` and `src/b.ts` survive with distinct IDs (`Codex E2`)
+      const snapA = snapC3.files.find((f) => f.path === 'src/a.ts')!;
+      const snapB = snapC3.files.find((f) => f.path === 'src/b.ts')!;
+      expect(snapA.id).not.toBe(snapB.id);
+      expect(coldReconstructed.files.find((f) => f.path === 'src/a.ts')?.id).toBe(snapA.id);
+      expect(coldReconstructed.files.find((f) => f.path === 'src/b.ts')?.id).toBe(snapB.id);
+
+      // Capability title beyond line 50 matches between standalone and timelapse (`Codex E5`)
+      expect(snapC3.capabilities.find((c) => c.id === 'deep')?.name).toBe('Deep Title');
+      expect(coldReconstructed.capabilities.find((c) => c.id === 'deep')?.name).toBe('Deep Title');
+
+      // Tampering `lineDeltaBasis` or `headRevision` invalidates unchanged-head reuse (`Codex E4`)
+      const tamperedTlPath = join(work, 'tl-tampered.json');
+      writeFileSync(tamperedTlPath, JSON.stringify({ ...coldTl, lineDeltaBasis: 'git-diff-lines' }), 'utf8');
+      const rebuildOut = JSON.parse(
+        await execNodeCli([resolve(REPO_ROOT, 'apps/orrery-study/observe-timelapse.mjs'), repo, tamperedTlPath, 'r4', 'R4', '--rev', c3, '--existing', tamperedTlPath]),
+      ) as { divergenceRebuilt: boolean; treeParityStatus: string };
+      expect(rebuildOut.divergenceRebuilt).toBe(true);
+      expect(rebuildOut.treeParityStatus).toBe('verified-against-ls-tree');
+
+      // 2. `observeGitPullRequest` parses exact `addedLines` even with `color.ui=always` configured on repo (`Codex E10`)
+      const prColorRes = observeGitPullRequest(repo, { baseRef: c2, headRef: c3 });
+      expect(prColorRes.files.find((f) => f.path === 'src/c.ts')?.addedLines).toEqual([1]);
+
+      // 3. `inspectShallowBoundary` fails closed on failing Git probes (`Codex E3`)
+      const gitIncMod = (await import(resolve(REPO_ROOT, 'apps/orrery-study/lib/git-incremental.mjs'))) as {
+        inspectShallowBoundary: (r: string, fn: (rp: string, a: string[]) => string) => { ok: boolean; isShallow: boolean | null; shallowDigest: string | null };
+      };
+      const failProbe = gitIncMod.inspectShallowBoundary(repo, () => {
+        throw new Error('git failed');
+      });
+      expect(failProbe.ok).toBe(false);
+      expect(failProbe.isShallow).toBeNull();
+      expect(failProbe.shallowDigest).toBeNull();
+      const unreadableShallow = gitIncMod.inspectShallowBoundary(repo, (_r, a) => {
+        if (a.includes('--is-shallow-repository')) return 'true\n';
+        return join(work, 'nonexistent-shallow-file');
+      });
+      expect(unreadableShallow.ok).toBe(false);
+      expect(unreadableShallow.shallowDigest).toBeNull();
+
+      // 4. Daemon abbreviated active snapshot (`Codex M1`), broken G2 classifier isolation (`Codex M4`), PR duplicate 400 + parseFailureCount (`Codex E9`, `agy R4-E2`), and `X-Orrery-Daemon-Nonce` header
+      const dWork = join(work, 'dwork');
+      mkdirSync(join(dWork, '.orrery-state/generations/gen-1'), { recursive: true });
+      mkdirSync(join(dWork, '.orrery-state/generations/gen-2'), { recursive: true });
+      const prefix12 = 'ffffffffffff';
+      const fullA = `${prefix12}${'a'.repeat(28)}`;
+      const fullB = `${prefix12}${'b'.repeat(28)}`;
+      const mkSnap = (rev: string, full: string | undefined, fname: string): OrrerySnapshot => ({
+        schemaVersion: 'map-snapshot/1.0',
+        projectId: 'r4-daemon',
+        projectName: 'R4 Daemon',
+        selfObservation: false,
+        evaluation: { snapshotRevision: rev, ...(full ? { snapshotFullSha: full } : {}), capturedAt: '2026-12-27T00:00:00Z', asOfInstant: '2026-12-27T00:00:00Z', sourceLabel: 'test', freshness: 'fresh' },
+        capabilities: [{ id: 'core', name: 'Core', declaredBy: 'openspec/specs/core/spec.md' }],
+        files: [{ id: `f:${fname}`, path: fname, resourceKind: 'code', language: 'typescript', lineCount: 10, sizeBytes: 100, commitCount: 1, lastCommitDaysAgo: 1, hasPairedTest: false, testFileCount: 0, testLinkage: 'none', imports: [], capabilityIds: ['core'], crateOrGroup: '.' }],
+        secretExclusions: { sealedZoneCount: 0, minimumAggregationThreshold: 3, suppressedBelowThreshold: false, excludedPathDigests: [] },
+      });
+      writeFileSync(join(dWork, '.orrery-state/generations/gen-1/snapshot.json'), JSON.stringify(mkSnap(prefix12, undefined, 'active.ts')), 'utf8');
+      writeFileSync(join(dWork, '.orrery-state/generations/gen-2/snapshot.json'), JSON.stringify(mkSnap(fullB.slice(0, 12), fullB, 'g2.ts')), 'utf8');
+      writeFileSync(
+        join(dWork, '.orrery-state/generations/gen-1/classifier.json'),
+        JSON.stringify({ schemaVersion: 'orrery-domain-classifier/1.0', id: 'cls-g1', version: '1.0', kind: 'deterministic-rules', defaultCapabilityId: 'core', rules: [{ pathGlob: '**/*.ts', capabilityId: 'core' }] }),
+        'utf8',
+      );
+      const dMf = join(dWork, 'orrery.instance.json');
+      writeFileSync(dMf, JSON.stringify({ generationId: 'gen-1', snapshotPath: '.orrery-state/generations/gen-1/snapshot.json', classifierPath: 'classifier.json', committedClassifierPath: '.orrery-state/generations/gen-1/classifier.json', freshness: 'fresh' }), 'utf8');
+      const daemon = await createConsolidatedOrreryDaemon({
+        port: 0,
+        bindHost: '127.0.0.1',
+        stateDir: join(dWork, '.orrery-state'),
+        snapshotPath: join(dWork, '.orrery-state/generations/gen-1/snapshot.json'),
+        classifierPath: join(dWork, '.orrery-state/generations/gen-1/classifier.json'),
+        instanceName: 'orrery-r4-daemon',
+        instanceSlug: 'r4-daemon',
+        instanceManifestPath: dMf,
+        historicalSnapshots: [mkSnap(prefix12, fullA, 'only-a.ts'), mkSnap(prefix12, fullB, 'only-b.ts')],
+      });
+      try {
+        const dBase = `http://127.0.0.1:${daemon.daemon.port}`;
+        const dTok = readFileSync(daemon.credentialPath, 'utf8').trim();
+        const dHdr = { authorization: `Bearer ${dTok}`, 'content-type': 'application/json' };
+
+        const snapResp = await fetch(`${dBase}/api/snapshot`, { headers: dHdr });
+        expect(snapResp.headers.get('x-orrery-daemon-nonce')).toBe(daemon.surface.daemonNonce);
+
+        // Abbreviated active `ffffffffffff` MUST NOT override exact full-SHA historical snapshots (`Codex M1`)!
+        const resOnlyA = await fetch(`${dBase}/api/resolve?ref=only-a.ts:1&rev=${fullA}`, { headers: dHdr });
+        expect(resOnlyA.status).toBe(200);
+        expect(((await resOnlyA.json()) as { resolution: { status: string } }).resolution.status).toBe('resolved');
+        const resActiveAtA = await fetch(`${dBase}/api/resolve?ref=active.ts:1&rev=${fullA}`, { headers: dHdr });
+        expect(resActiveAtA.status).toBe(200);
+        expect(((await resActiveAtA.json()) as { resolution: { status: string } }).resolution.status).toBe('unresolved-path');
+        const resOnlyB = await fetch(`${dBase}/api/resolve?ref=only-b.ts:1&rev=${fullB}`, { headers: dHdr });
+        expect(resOnlyB.status).toBe(200);
+        expect(((await resOnlyB.json()) as { resolution: { status: string } }).resolution.status).toBe('resolved');
+        // Ambiguous short prefix `ffffffffffff` fails closed with HTTP 404
+        expect((await fetch(`${dBase}/api/resolve?ref=active.ts:1&rev=${prefix12}`, { headers: dHdr })).status).toBe(404);
+
+        // Contradictory duplicate PR rows rejected with HTTP 400 (`Codex E9`), and top-level `parseFailureCount` forwarded (`agy R4-E2`)
+        const dupRes = await fetch(`${dBase}/api/prs`, {
+          method: 'POST',
+          headers: dHdr,
+          body: JSON.stringify({
+            metadata: { title: 'Conflicting Dups', baseRef: 'main', headRef: 'feat/dup' },
+            files: [
+              { path: 'active.ts', status: 'added', additions: 1, deletions: 0 },
+              { path: 'active.ts', status: 'deleted', additions: 0, deletions: 1 },
+            ],
+          }),
+        });
+        expect(dupRes.status).toBe(400);
+        const pfRes = await fetch(`${dBase}/api/prs`, {
+          method: 'POST',
+          headers: dHdr,
+          body: JSON.stringify({
+            metadata: { title: 'Parse Fail Count', baseRef: 'main', headRef: 'feat/pf' },
+            files: [{ path: 'active.ts', status: 'modified', additions: 1, deletions: 0, addedLines: [1] }],
+            parseFailureCount: 3,
+          }),
+        });
+        expect(pfRes.status).toBe(200);
+        const pfBody = (await pfRes.json()) as { pr: { summary: { parseFailureCount?: number } } };
+        expect(pfBody.pr.summary.parseFailureCount).toBe(3);
+
+        // Broken G2 whose committed & editable classifiers are both missing MUST NOT inherit G1's classifier (`Codex M4`, `Claude`)
+        writeFileSync(
+          dMf,
+          JSON.stringify({
+            generationId: 'gen-2',
+            snapshotPath: '.orrery-state/generations/gen-2/snapshot.json',
+            classifierPath: 'classifier.json',
+            committedClassifierPath: '.orrery-state/generations/gen-2/classifier.json',
+            freshness: 'broken',
+            freshnessReason: 'G2 missing classifier',
+          }),
+          'utf8',
+        );
+        const brkG2 = await fetch(`${dBase}/api/instances/refresh-notify`, {
+          method: 'POST',
+          headers: dHdr,
+          body: JSON.stringify({ instanceName: 'orrery-r4-daemon', instanceSlug: 'r4-daemon', generationId: 'gen-2', freshness: 'broken' }),
+        });
+        expect(brkG2.status).toBe(200);
+        const clsG2 = (await (await fetch(`${dBase}/api/classifier`, { headers: dHdr })).json()) as { classifier: unknown };
+        expect(clsG2.classifier).toBeNull();
+      } finally {
+        await daemon.close();
+      }
+
+      // 5. CLI staged `pendingPublication` replays ancillary copies AND refuses unreadable `classifier.json` / tampered committed source (`Codex M2`, `Claude`)
+      const cliMod = (await import(pathToFileURL(resolve(REPO_ROOT, 'apps/orrery-study/orrery-cli.mjs')).href)) as {
+        runInit: (args: string[]) => Promise<Record<string, unknown>>;
+        runRefresh: (args: string[]) => Promise<Record<string, unknown>>;
+      };
+      const instDir = join(work, 'inst-r4');
+      await cliMod.runInit([repo, '--out', instDir, '--no-timelapse']);
+      const mfPath = join(instDir, 'orrery.instance.json');
+      const mf = JSON.parse(readFileSync(mfPath, 'utf8')) as Record<string, unknown>;
+      const genDir = `.orrery-state/generations/${String(mf['generationId'])}`;
+      const stagedMcpRel = `${genDir}/replay-mcp.staged`;
+      const stagedMcpAbs = join(instDir, stagedMcpRel);
+      const replayMcpContent = '{"replayed":true}\n';
+      writeFileSync(stagedMcpAbs, replayMcpContent, 'utf8');
+      const clsCommittedAbs = join(instDir, String(mf['committedClassifierPath']));
+      const committedDigest = createHash('sha256').update(readFileSync(clsCommittedAbs)).digest('hex');
+      const stagedMcpDigest = createHash('sha256').update(replayMcpContent).digest('hex');
+      writeFileSync(
+        mfPath,
+        JSON.stringify({
+          ...mf,
+          pendingPublication: {
+            classifierMirror: {
+              src: String(mf['committedClassifierPath']),
+              dst: 'classifier.json',
+              prevRawDigest: committedDigest,
+              targetRawDigest: committedDigest,
+            },
+            copies: [{ src: stagedMcpRel, dst: '.mcp.json', targetRawDigest: stagedMcpDigest }],
+            removes: [],
+          },
+        }),
+        'utf8',
+      );
+      rmSync(join(instDir, '.mcp.json'), { force: true });
+      await cliMod.runRefresh([instDir]);
+      expect(readFileSync(join(instDir, '.mcp.json'), 'utf8')).toBe(replayMcpContent);
+      expect(JSON.parse(readFileSync(mfPath, 'utf8'))['pendingPublication']).toBeUndefined();
+
+      // Tampered `targetRawDigest` must refuse clearing the recovery journal (`Codex M2`)
+      writeFileSync(
+        mfPath,
+        JSON.stringify({
+          ...mf,
+          pendingPublication: {
+            classifierMirror: {
+              src: String(mf['committedClassifierPath']),
+              dst: 'classifier.json',
+              prevRawDigest: committedDigest,
+              targetRawDigest: '0'.repeat(64),
+            },
+            copies: [],
+            removes: [],
+          },
+        }),
+        'utf8',
+      );
+      await expect(cliMod.runRefresh([instDir])).rejects.toThrow(/digest changed/u);
+      expect(JSON.parse(readFileSync(mfPath, 'utf8'))['pendingPublication']).toBeDefined();
+
+      // Unreadable editable `classifier.json` must fail closed rather than being overwritten as missing (`Claude`)
+      const editableClsAbs = join(instDir, 'classifier.json');
+      writeFileSync(
+        mfPath,
+        JSON.stringify({
+          ...mf,
+          pendingPublication: {
+            classifierMirror: {
+              src: String(mf['committedClassifierPath']),
+              dst: 'classifier.json',
+              prevRawDigest: '1'.repeat(64),
+              targetRawDigest: committedDigest,
+            },
+            copies: [],
+            removes: [],
+          },
+        }),
+        'utf8',
+      );
+      chmodSync(editableClsAbs, 0o000);
+      try {
+        await expect(cliMod.runRefresh([instDir])).rejects.toThrow(/EACCES|permission denied/iu);
+      } finally {
+        chmodSync(editableClsAbs, 0o644);
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it('ASR Run 2 Round 5 post-cap end-to-end regressions: revision identity F1, HTTP uncertainty parity F5, unknown history fidelity F10, explicit classifierPath:null F13, mapped rename continuity & canonical receipts F9/F11, and strict journal validation F14', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'orrery-asr2-r5-'));
+    try {
+      // 1. Daemon F1 (abbreviated active snapshot & `asOfInstant`), F5 (HTTP `addedLinesInvalid` & `ambiguousPaths`), F10 (`gitHistoryFidelity: 'unknown'`)
+      const full1 = 'abcdef123456' + '1'.repeat(28);
+      const full2 = 'abcdef123456' + '2'.repeat(28);
+      const makeSnap = (rev: string, fullSha: string | undefined, asOf: string, path: string, fidelity?: 'full' | 'unknown'): OrrerySnapshot => ({
+        schemaVersion: 'map-snapshot/1.0',
+        projectId: 'r5-rev',
+        projectName: 'R5 Rev',
+        selfObservation: false,
+        evaluation: {
+          snapshotRevision: rev,
+          ...(fullSha ? { snapshotFullSha: fullSha } : {}),
+          capturedAt: asOf,
+          asOfInstant: asOf,
+          sourceLabel: `snap-${rev}`,
+          freshness: 'fresh',
+          ...(fidelity ? { gitHistoryFidelity: fidelity } : {}),
+        },
+        capabilities: [{ id: 'core', name: 'Core', declaredBy: 'openspec/specs/core/spec.md' }],
+        files: [
+          {
+            id: `f:${path}`,
+            path,
+            resourceKind: 'code',
+            language: 'typescript',
+            lineCount: 10,
+            sizeBytes: 100,
+            commitCount: 1,
+            lastCommitDaysAgo: 0,
+            hasPairedTest: false,
+            testFileCount: 0,
+            testLinkage: 'none',
+            imports: [],
+            capabilityIds: ['core'],
+            mappingSource: 'header-citation',
+            crateOrGroup: 'src',
+          },
+        ],
+        secretExclusions: { sealedZoneCount: 0, minimumAggregationThreshold: 3, suppressedBelowThreshold: false, excludedPathDigests: [] },
+      });
+
+      const snapPath = join(work, 'r5-snap.json');
+      writeFileSync(snapPath, JSON.stringify(makeSnap('abcdef123456', undefined, '2026-12-27T02:00:00Z', 'src/active.ts', 'unknown')), 'utf8');
+      const started = await createConsolidatedOrreryDaemon({
+        snapshotPath: snapPath,
+        stateDir: join(work, 'state'),
+        port: 0,
+        bindHost: '127.0.0.1',
+      });
+      try {
+        const base = `http://127.0.0.1:${started.daemon.port}`;
+        const tok = readFileSync(started.credentialPath, 'utf8').trim();
+        const hdr = { authorization: `Bearer ${tok}`, 'content-type': 'application/json' };
+        // F10 / Claude #5: `gitHistoryFidelity: 'unknown'` is preserved by daemon ingest!
+        const snapGet = await fetch(`${base}/api/snapshot`, { headers: hdr }).then((r) => r.json() as Promise<OrrerySnapshot>);
+        expect(snapGet.evaluation.gitHistoryFidelity).toBe('unknown');
+
+        // F1 case A: abbreviated 12-char active snapshot without authoritative full SHA must NOT satisfy unproven 40-char requests!
+        const resUnproven1 = await fetch(`${base}/api/resolve?ref=src/active.ts:1&rev=${full1}`, { headers: hdr });
+        expect(resUnproven1.status).toBe(404);
+        const resUnproven2 = await fetch(`${base}/api/resolve?ref=src/active.ts:1&rev=${full2}`, { headers: hdr });
+        expect(resUnproven2.status).toBe(404);
+
+        // F1 case B: with two full historical revisions sharing `abcdef123456`, neither is masked by active snapshot;
+        // AND `rev@asOf` selects historical matching evaluation rather than active evaluation with different `asOfInstant`!
+        const p1 = await fetch(`${base}/api/snapshots`, {
+          method: 'POST',
+          headers: hdr,
+          body: JSON.stringify(makeSnap(full1.slice(0, 12), full1, '2026-12-27T01:00:00Z', 'src/first.ts')),
+        });
+        expect(p1.status).toBe(201);
+        const p2 = await fetch(`${base}/api/snapshots`, {
+          method: 'POST',
+          headers: hdr,
+          body: JSON.stringify(makeSnap(full2.slice(0, 12), full2, '2026-12-27T02:00:00Z', 'src/second_newer.ts')),
+        });
+        expect(p2.status).toBe(201);
+        const evalRes = await fetch(`${base}/api/resolve?ref=src/first.ts:1&rev=${full1}@2026-12-27T01:00:00Z`, { headers: hdr });
+        expect(evalRes.status).toBe(200);
+        expect(((await evalRes.json()) as { resolution: { status: string } }).resolution.status).toBe('resolved');
+
+        // F5: HTTP `POST /api/prs` forwards `addedLinesInvalid` and `POST /api/prs/:id/coverage` forwards `ambiguousPaths`!
+        const prPost = await fetch(`${base}/api/prs`, {
+          method: 'POST',
+          headers: hdr,
+          body: JSON.stringify({
+            metadata: { title: 'F5-PR', baseRef: 'main', headRef: 'feat/f5', mergeBaseSha: full2 },
+            files: [{ path: 'src/second_newer.ts', status: 'modified', additions: 1, deletions: 0, addedLinesInvalid: true }],
+            coverage: { format: 'json', files: { 'src/second_newer.ts': { coveredLines: [1], uncoveredLines: [] } } },
+          }),
+        });
+        expect(prPost.status).toBe(200);
+        const prData = (await prPost.json()) as { pr: { id: string; byPath: Record<string, { executedCoverage: { status: string } }> } };
+        expect(prData.pr.byPath['src/second_newer.ts']?.executedCoverage.status).toBe('unknown');
+
+        const prPost2 = await fetch(`${base}/api/prs`, {
+          method: 'POST',
+          headers: hdr,
+          body: JSON.stringify({
+            metadata: { title: 'F5-CovAmb', baseRef: 'main', headRef: 'feat/f5b', mergeBaseSha: full2 },
+            files: [{ path: 'src/second_newer.ts', status: 'modified', additions: 1, deletions: 0, addedLines: [1] }],
+          }),
+        });
+        const prId2 = ((await prPost2.json()) as { pr: { id: string } }).pr.id;
+        const covPost = await fetch(`${base}/api/prs/${encodeURIComponent(prId2)}/coverage`, {
+          method: 'POST',
+          headers: hdr,
+          body: JSON.stringify({
+            format: 'json',
+            files: { 'src/second_newer.ts': { coveredLines: [1], uncoveredLines: [] } },
+            ambiguousPaths: ['src/second_newer.ts'],
+          }),
+        });
+        expect(covPost.status).toBe(200);
+        const covData = (await covPost.json()) as { pr: { byPath: Record<string, { executedCoverage: { status: string } }> } };
+        expect(covData.pr.byPath['src/second_newer.ts']?.executedCoverage.status).toBe('unknown');
+      } finally {
+        await started.daemon.close();
+      }
+
+      // 2. Observer F9 (canonical rolling-window receipt), F11 (generated-ID uniqueness), Claude #6 (mapped rename continuity)
+      const commonMod = (await import(pathToFileURL(resolve(REPO_ROOT, 'apps/orrery-study/lib/observer-common.mjs')).href)) as {
+        createFileIdAllocator: (
+          idMap: string | null,
+          isSec: (p: string) => boolean,
+          hasSec: (s: string) => boolean,
+          opts?: { hashHex?: (s: string) => string },
+        ) => { allocateIdsForPaths: (paths: Iterable<string>) => Map<string, string>; idForPath: (p: string) => string };
+      };
+      const collidingAlloc = commonMod.createFileIdAllocator(
+        null,
+        () => false,
+        () => false,
+        {
+          hashHex: (s: string) => (s.startsWith('collision:') ? createHash('sha256').update(s).digest('hex') : 'deadbeef00112233'),
+        },
+      );
+      const allocMap = collidingAlloc.allocateIdsForPaths(['src/a.ts', 'src/b.ts']);
+      expect(allocMap.get('src/a.ts')).not.toBe(allocMap.get('src/b.ts'));
+      expect(collidingAlloc.idForPath('src/x.ts')).not.toBe(collidingAlloc.idForPath('src/y.ts'));
+
+      const repo = join(work, 'repo-r5');
+      mkdirSync(join(repo, 'src'), { recursive: true });
+      const git = (args: string[]) =>
+        execFileSync('git', ['-C', repo, ...args], {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            GIT_AUTHOR_NAME: 'Test',
+            GIT_AUTHOR_EMAIL: 'test@example.com',
+            GIT_COMMITTER_NAME: 'Test',
+            GIT_COMMITTER_EMAIL: 'test@example.com',
+          },
+        });
+      git(['init']);
+      // Commit 1: `src/old.ts` cites `openspec/specs/abc` BEFORE `spec.md` exists (Codex F9 + Claude #6)
+      writeFileSync(join(repo, 'src/old.ts'), '// openspec/specs/abc\nexport const v = 1;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'c1']);
+      const oldNaturalId = `f:${createHash('sha256').update('src/old.ts', 'utf8').digest('hex').slice(0, 10)}`;
+
+      // Commit 2: rename `src/old.ts` -> `src/renamed.ts` with `.syzygy/map/file-identities.json` mapping to `oldNaturalId`, AND add `openspec/specs/abc/spec.md`
+      mkdirSync(join(repo, '.syzygy/map'), { recursive: true });
+      mkdirSync(join(repo, 'openspec/specs/abc'), { recursive: true });
+      rmSync(join(repo, 'src/old.ts'));
+      writeFileSync(join(repo, 'src/renamed.ts'), '// openspec/specs/abc\nexport const v = 2;\n', 'utf8');
+      writeFileSync(join(repo, '.syzygy/map/file-identities.json'), JSON.stringify({ byPath: { 'src/renamed.ts': oldNaturalId } }), 'utf8');
+      writeFileSync(join(repo, 'openspec/specs/abc/spec.md'), '# Abc Spec\n', 'utf8');
+      git(['add', '-A']);
+      git(['commit', '-m', 'c2']);
+
+      // Commit 3: unrelated file for bounded rolling-window parity check (`Codex F9`)
+      writeFileSync(join(repo, 'src/extra.ts'), 'export const e = 3;\n', 'utf8');
+      git(['add', '.']);
+      git(['commit', '-m', 'c3']);
+
+      // Verify mapped rename continuity across Frame 0 -> Frame 1 (`Claude R5 #6`)
+      const fullTlOut = join(work, 'full-tl.json');
+      await execNodeCli([resolve(REPO_ROOT, 'apps/orrery-study/observe-timelapse.mjs'), repo, fullTlOut, 'r5-repo', 'R5 Repo']);
+      const fullTl = JSON.parse(readFileSync(fullTlOut, 'utf8')) as {
+        frames: Array<{ upserts?: Array<{ id: string; path?: string }>; removes?: string[] }>;
+      };
+      const f0Old = fullTl.frames[0]?.upserts?.find((u) => u.path === 'src/old.ts');
+      const f1Renamed = fullTl.frames[1]?.upserts?.find((u) => u.path === 'src/renamed.ts');
+      expect(f0Old?.id).toBe(oldNaturalId);
+      expect(f1Renamed?.id).toBe(oldNaturalId);
+      expect(fullTl.frames[1]?.removes ?? []).not.toContain(oldNaturalId);
+
+      // Verify rolling-window `--max-commits 2` incremental vs cold receipt equality (`Codex F9`)
+      const c2Sha = git(['rev-parse', 'HEAD~1']).trim();
+      const coldMax2 = join(work, 'cold-m2.json');
+      const incMax2 = join(work, 'inc-m2.json');
+      const incCache = join(work, 'inc-m2-cache.json');
+      await execNodeCli([
+        resolve(REPO_ROOT, 'apps/orrery-study/observe-timelapse.mjs'),
+        repo,
+        incMax2,
+        'r5-repo',
+        'R5 Repo',
+        '--rev',
+        c2Sha,
+        '--max-commits',
+        '2',
+        '--write-history-cache',
+        incCache,
+      ]);
+      await execNodeCli([
+        resolve(REPO_ROOT, 'apps/orrery-study/observe-timelapse.mjs'),
+        repo,
+        incMax2,
+        'r5-repo',
+        'R5 Repo',
+        '--existing',
+        incMax2,
+        '--history-cache',
+        incCache,
+        '--write-history-cache',
+        incCache,
+        '--max-commits',
+        '2',
+      ]);
+      await execNodeCli([
+        resolve(REPO_ROOT, 'apps/orrery-study/observe-timelapse.mjs'),
+        repo,
+        coldMax2,
+        'r5-repo',
+        'R5 Repo',
+        '--max-commits',
+        '2',
+      ]);
+      const coldDoc = JSON.parse(readFileSync(coldMax2, 'utf8')) as { datasetIntegritySha256: string };
+      const incDoc = JSON.parse(readFileSync(incMax2, 'utf8')) as { datasetIntegritySha256: string };
+      expect(incDoc.datasetIntegritySha256).toBe(coldDoc.datasetIntegritySha256);
+
+      // 3. CLI F14 (malformed `pendingPublication` rejected + convenience copies replayed) & F13 (explicit `classifierPath: null`)
+      const cliMod = (await import(pathToFileURL(resolve(REPO_ROOT, 'apps/orrery-study/orrery-cli.mjs')).href)) as {
+        runInit: (args: string[]) => Promise<Record<string, unknown>>;
+        runRefresh: (args: string[]) => Promise<Record<string, unknown>>;
+      };
+      const instDir = join(work, 'inst-r5');
+      await cliMod.runInit([repo, '--out', instDir, '--no-timelapse']);
+      const mfPath = join(instDir, 'orrery.instance.json');
+      const mf = JSON.parse(readFileSync(mfPath, 'utf8')) as Record<string, unknown>;
+
+      // Malformed `copies` container must refuse recovery instead of silently clearing the journal (`Codex F14`)
+      writeFileSync(mfPath, JSON.stringify({ ...mf, pendingPublication: { copies: 'invalid', removes: [] } }), 'utf8');
+      await expect(cliMod.runRefresh([instDir])).rejects.toThrow(/malformed pendingPublication journal/u);
+      expect(JSON.parse(readFileSync(mfPath, 'utf8'))['pendingPublication']).toBeDefined();
+
+      // Copy entry missing `targetRawDigest` must refuse recovery (`Codex F14`)
+      writeFileSync(
+        mfPath,
+        JSON.stringify({ ...mf, pendingPublication: { copies: [{ src: String(mf['snapshotPath']), dst: 'snapshot.json' }], removes: [] } }),
+        'utf8',
+      );
+      await expect(cliMod.runRefresh([instDir])).rejects.toThrow(/targetRawDigest are required/u);
+
+      // Restore clean manifest and verify `classifierPath: null` clears classifier even with `committedClassifierPath` populated (`Codex F13`)
+      writeFileSync(mfPath, JSON.stringify(mf), 'utf8');
+      const startedF13 = await createConsolidatedOrreryDaemon({
+        snapshotPath: join(instDir, String(mf['snapshotPath'])),
+        classifierPath: join(instDir, String(mf['classifierPath'])),
+        instanceManifestPath: mfPath,
+        instanceName: String(mf['instanceName']),
+        instanceSlug: String(mf['slug']),
+        stateDir: join(instDir, '.orrery-state'),
+        port: 0,
+        bindHost: '127.0.0.1',
+      });
+      try {
+        const f13Base = `http://127.0.0.1:${startedF13.daemon.port}`;
+        const f13Tok = readFileSync(startedF13.credentialPath, 'utf8').trim();
+        const f13Hdr = { authorization: `Bearer ${f13Tok}`, 'content-type': 'application/json' };
+        // Confirm classifier is initially loaded
+        const clsBefore = await fetch(`${f13Base}/api/classifier`, { headers: f13Hdr }).then((r) => r.json() as Promise<{ classifier: unknown }>);
+        expect(clsBefore.classifier).not.toBeNull();
+        // Set `classifierPath: null` while keeping `committedClassifierPath` present, then trigger reload!
+        writeFileSync(mfPath, JSON.stringify({ ...mf, classifierPath: null }), 'utf8');
+        const notifyRes = await fetch(`${f13Base}/api/instances/refresh-notify`, {
+          method: 'POST',
+          headers: f13Hdr,
+          body: JSON.stringify({ generationId: mf['generationId'] }),
+        });
+        expect(notifyRes.status).toBe(200);
+        const clsAfter = await fetch(`${f13Base}/api/classifier`, { headers: f13Hdr }).then((r) => r.json() as Promise<{ classifier: unknown }>);
+        expect(clsAfter.classifier).toBeNull();
+      } finally {
+        await startedF13.daemon.close();
       }
     } finally {
       rmSync(work, { recursive: true, force: true });

@@ -7,41 +7,43 @@
  * is NEVER mutated, hooks/config NEVER execute, and metrics are strictly pinned
  * to `evaluation.asOfInstant` (never wall-clock Date.now()).
  */
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertOutsideGitWorkTree, inspectGitWorkTree } from './lib/path-guards.mjs';
 import {
   checkFirstParentAdvance,
   inspectShallowBoundary,
+  OBSERVATION_POLICY_VERSION,
   readHistoryCache,
+  validateHistoryCacheCompleteness,
   writeHistoryCacheAtomic,
 } from './lib/git-incremental.mjs';
+import {
+  createFileIdAllocator,
+  extractTopHeaderLines,
+  gitText,
+  parseGitHistoryNoRenames,
+  parseLsTreeEntries,
+  safeExtractSourceImportAndTestFacts,
+  streamGitBlobsBatch,
+} from './lib/observer-common.mjs';
 
 import {
+  buildCanonicalObserverManifests,
   buildObserverImportIndex,
   classifyObservedFileRole,
+  countLines,
   deriveObservedCrateOrGroup,
   detectUnclassifiableContent,
-  extractGoImportPaths,
-  extractPythonImportSpecs,
-  extractRustImportSpecs,
-  extractTsImportSpecifiers,
   formatSealedSecretDisclosure,
-  hasRustInlineTests,
   hasSecretContent as coreHasSecretContent,
-  ISOLATED_GIT_CONFIG_ARGS,
-  ISOLATED_GIT_ENV_OVERRIDES,
   isIgnoredObserverPath,
   isSecretExcludedPath,
   isTestLinkageObservedLanguage,
   languageForObservedPath,
-  parseGoModModulePath,
-  parsePackageJsonDecl,
   parseRustSourceLocation,
-  parseTsConfigAliases,
   resolveGoImports,
   resolvePythonImports,
   resolveRustImports,
@@ -120,44 +122,7 @@ if (!screenTextFailClosed(PROJECT_ID).ok || !screenTextFailClosed(PROJECT_NAME).
   process.exit(1);
 }
 
-const SANITIZED_ENV = {
-  PATH: process.env.PATH || '/usr/bin:/bin',
-  ...ISOLATED_GIT_ENV_OVERRIDES,
-};
-
 const MANIFEST_PATH_RE = /(?:^|\/)(?:Cargo\.toml|go\.mod|package\.json|tsconfig(?:\.[^/]+)?\.json)$/u;
-
-function safeDirectoryArgs(repo) {
-  const trimmed = String(repo || '').trim();
-  if (!trimmed || trimmed === '*') return [];
-  const lexical = resolve(trimmed);
-  const dirs = new Set();
-  try {
-    dirs.add(realpathSync(lexical));
-  } catch {
-    // Keep lexical path when repo cannot be resolved.
-  }
-  dirs.add(lexical);
-  const args = [];
-  for (const dir of dirs) {
-    if (dir && dir !== '*') {
-      args.push('-c', `safe.directory=${dir}`);
-    }
-  }
-  return args;
-}
-
-function gitBuf(repo, args, input) {
-  return execFileSync('git', [...ISOLATED_GIT_CONFIG_ARGS, ...safeDirectoryArgs(repo), '-C', repo, ...args], {
-    env: SANITIZED_ENV,
-    input,
-    maxBuffer: 256 * 1024 * 1024,
-  });
-}
-
-function gitText(repo, args) {
-  return gitBuf(repo, args).toString('utf8');
-}
 
 function sha256(str) {
   return createHash('sha256').update(str, 'utf8').digest('hex');
@@ -185,113 +150,25 @@ function needsBlobRead(path) {
 }
 
 function parseLsTree(repo, rev) {
-  const buf = gitBuf(repo, ['ls-tree', '-r', '-z', '-l', rev]);
   const entries = [];
-  let start = 0;
-  for (let i = 0; i < buf.length; i += 1) {
-    if (buf[i] !== 0) continue;
-    const rec = buf.subarray(start, i).toString('utf8');
-    start = i + 1;
-    if (!rec) continue;
-    const tabIdx = rec.indexOf('\t');
-    if (tabIdx === -1) continue;
-    const meta = rec.slice(0, tabIdx).trim().split(/\s+/u);
-    const path = rec.slice(tabIdx + 1);
-    const mode = meta[0];
-    const type = meta[1];
-    const oid = meta[2];
-    const size = meta[3] === '-' ? 0 : Number.parseInt(meta[3], 10);
-    // Drop gitlinks (160000) and symlinks (120000) per SEC-3 / working-tree-free policy.
-    if (type !== 'blob' || (mode !== '100644' && mode !== '100755')) continue;
-    entries.push({ mode, oid, size, path });
+  for (const [path, meta] of parseLsTreeEntries(repo, rev).entries()) {
+    entries.push({ mode: meta.mode, oid: meta.oid, size: meta.size, path });
   }
   entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   return entries;
 }
 
-const MAX_CAT_FILE_BATCH_BYTES = 48 * 1024 * 1024;
-const MAX_SINGLE_BLOB_BYTES = 32 * 1024 * 1024;
-
 function readBlobsBatch(repo, entries, maxEntriesPerChunk = 1500) {
-  if (entries.length === 0) return new Map();
   const map = new Map();
-  let chunk = [];
-  let chunkBytes = 0;
-
-  const flushChunk = () => {
-    if (chunk.length === 0) return;
-    const input = chunk.map((e) => e.oid).join('\n') + '\n';
-    const out = gitBuf(repo, ['cat-file', '--batch'], input);
-    let offset = 0;
-    for (const entry of chunk) {
-      const nl = out.indexOf(0x0a, offset);
-      if (nl === -1) break;
-      const header = out.subarray(offset, nl).toString('utf8');
-      offset = nl + 1;
-      const parts = header.split(' ');
-      if (parts[1] === 'missing') continue;
-      const size = Number.parseInt(parts[2], 10);
-      const body = out.subarray(offset, offset + size);
-      offset += size + 1; // trailing newline
-      map.set(entry.path, body);
-    }
-    chunk = [];
-    chunkBytes = 0;
-  };
-
-  for (const entry of entries) {
-    const est = Math.max(0, entry.size || 0) + 96;
-    if (entry.size > MAX_SINGLE_BLOB_BYTES) {
-      // Fail closed on giant >32 MiB blobs without blowing maxBuffer (treated as unclassifiable/excluded).
-      continue;
-    }
-    if (chunk.length > 0 && (chunk.length >= maxEntriesPerChunk || chunkBytes + est > MAX_CAT_FILE_BATCH_BYTES)) {
-      flushChunk();
-    }
-    chunk.push(entry);
-    chunkBytes += est;
-  }
-  flushChunk();
+  streamGitBlobsBatch(
+    repo,
+    entries,
+    (entry, body) => {
+      if (body !== null) map.set(entry.path, body);
+    },
+    maxEntriesPerChunk,
+  );
   return map;
-}
-
-function parseGitHistoryNoRenames(repo, revSpec, seedHistory = null) {
-  // Fast tree-only `--name-only` pass (10-50x faster than `--numstat` with bit-identical commit counts & epochs;
-  // `--no-renames` prevents files from falsely reporting 0 commits).
-  // Supports incremental range `<prevHead>..<fullRev>` merged into `seedHistory` (`REQ-016`, `Codex E3`).
-  const buf = gitBuf(repo, ['log', '--no-show-signature', '-m', '--first-parent', '--no-renames', '-z', '--name-only', '--format=%x1e%ct%x00', revSpec]);
-  const text = buf.toString('utf8');
-  const stats = seedHistory ? new Map([...seedHistory.entries()].map(([k, v]) => [k, { commits: v.commits, lastEpoch: v.lastEpoch }])) : new Map();
-  let commitsWalked = 0;
-  const chunks = text.split('\x1e');
-  for (const chunk of chunks) {
-    if (!chunk) continue;
-    const tokens = chunk.split('\0');
-    const epoch = Number.parseInt(tokens[0].trim(), 10);
-    if (!Number.isFinite(epoch)) continue;
-    commitsWalked += 1;
-    const seenInCommit = new Set();
-    for (let i = 1; i < tokens.length; i += 1) {
-      const filePath = tokens[i].replace(/^\r?\n+/u, '');
-      if (!filePath || seenInCommit.has(filePath)) continue;
-      seenInCommit.add(filePath);
-      const cur = stats.get(filePath);
-      if (cur === undefined) {
-        stats.set(filePath, { commits: 1, lastEpoch: epoch });
-      } else {
-        cur.commits += 1;
-        if (epoch > cur.lastEpoch) cur.lastEpoch = epoch;
-      }
-    }
-  }
-  return { stats, commitsWalked };
-}
-
-function countLines(text) {
-  if (!text) return 0;
-  const lines = text.split(/\r?\n/u);
-  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-  return lines.length;
 }
 
 function decodeSafeUtf8(buf) {
@@ -307,21 +184,17 @@ function decodeSafeUtf8(buf) {
 }
 
 function parseSourceFileFacts(path, role, lang, text) {
-  const topLines = text.split(/\r?\n/u).slice(0, 50).join('\n');
+  const topLines = extractTopHeaderLines(text, 50);
   const headerSpecs = [...new Set([...topLines.matchAll(/openspec\/specs\/([a-z0-9-]+)/gu)].map((m) => m[1]))].sort();
   const reqCitations = [...new Set([...text.matchAll(/\bREQ-[a-z0-9-]+-\d+\b/gu)].map((m) => m[0]))].slice(0, 8);
-  const facts = {
+  const parsed = safeExtractSourceImportAndTestFacts(path, role, lang, text);
+  return {
     binaryOrSecret: false,
     lineCount: countLines(text),
     headerSpecs,
     reqCitations,
-    hasInlineTest: role === 'code' && lang === 'rust' ? hasRustInlineTests(text) : false,
-    rustSpecs: (role === 'code' || role === 'test') && lang === 'rust' ? extractRustImportSpecs(text) : null,
-    tsSpecifiers: (role === 'code' || role === 'test') && (lang === 'typescript' || lang === 'javascript') ? extractTsImportSpecifiers(text) : null,
-    pySpecs: (role === 'code' || role === 'test') && lang === 'python' ? extractPythonImportSpecs(text) : null,
-    goImports: role === 'code' && lang === 'go' ? extractGoImportPaths(text) : null,
+    ...parsed,
   };
-  return facts;
 }
 
 function main() {
@@ -330,7 +203,10 @@ function main() {
   const shortRev = fullRev.slice(0, 12);
   const asOfInstant = gitText(TARGET_REPO, ['show', '-s', '--no-show-signature', '--format=%cI', fullRev]).trim();
   const asOfEpoch = Number.parseInt(gitText(TARGET_REPO, ['show', '-s', '--no-show-signature', '--format=%ct', fullRev]).trim(), 10);
-  const { isShallow, shallowDigest } = inspectShallowBoundary(TARGET_REPO, gitText);
+  const shallowBoundary = inspectShallowBoundary(TARGET_REPO, gitText);
+  const isShallow = shallowBoundary.ok ? shallowBoundary.isShallow : null;
+  const shallowDigest = shallowBoundary.ok ? shallowBoundary.shallowDigest : null;
+  const treeEntries = parseLsTree(TARGET_REPO, fullRev);
 
   const prevCache = HISTORY_CACHE_PATH ? readHistoryCache(HISTORY_CACHE_PATH) : null;
   let incremental = false;
@@ -340,6 +216,7 @@ function main() {
   const cachedFactsByKey = new Map();
 
   if (
+    shallowBoundary.ok &&
     prevCache &&
     Array.isArray(prevCache.historyEntries) &&
     prevCache.isShallow === isShallow &&
@@ -352,24 +229,40 @@ function main() {
         seedHistory.set(entry[0], { commits: entry[1], lastEpoch: entry[2] });
       }
     }
-    if (prevCache.blobFactsByKey && typeof prevCache.blobFactsByKey === 'object') {
-      for (const [k, v] of Object.entries(prevCache.blobFactsByKey)) {
-        cachedFactsByKey.set(k, v);
-      }
-    }
     if (prevCache.headFullSha === fullRev) {
-      incremental = true;
-      history = seedHistory;
-      historyWalkedCommits = 0;
-      totalCommits = prevCache.totalCommits;
+      if (validateHistoryCacheCompleteness(seedHistory, treeEntries.map((e) => e.path), isSecretPath, prevCache.totalCommits)) {
+        incremental = true;
+        history = seedHistory;
+        historyWalkedCommits = 0;
+        totalCommits = prevCache.totalCommits;
+      }
     } else {
       const adv = checkFirstParentAdvance(TARGET_REPO, prevCache.headFullSha, fullRev, gitText);
       if (adv.onFirstParent) {
-        incremental = true;
-        const inc = parseGitHistoryNoRenames(TARGET_REPO, `${prevCache.headFullSha}..${fullRev}`, seedHistory);
-        history = inc.stats;
-        historyWalkedCommits = inc.commitsWalked;
-        totalCommits = prevCache.totalCommits + adv.newCommitCount;
+        // Validate cached seed history against the SEED HEAD tree BEFORE merging the new delta
+        // so a missing entry for a file touched in the next commit cannot slip through (`Codex R2-2 E2`)!
+        let seedTreeValid = false;
+        try {
+          const seedTree = parseLsTreeEntries(TARGET_REPO, prevCache.headFullSha);
+          seedTreeValid = validateHistoryCacheCompleteness(seedHistory, seedTree.keys(), isSecretPath, prevCache.totalCommits);
+        } catch {
+          seedTreeValid = false;
+        }
+        if (seedTreeValid) {
+          const inc = parseGitHistoryNoRenames(TARGET_REPO, `${prevCache.headFullSha}..${fullRev}`, seedHistory);
+          const nextTotal = prevCache.totalCommits + adv.newCommitCount;
+          if (validateHistoryCacheCompleteness(inc.stats, treeEntries.map((e) => e.path), isSecretPath, nextTotal)) {
+            incremental = true;
+            history = inc.stats;
+            historyWalkedCommits = inc.commitsWalked;
+            totalCommits = nextTotal;
+          }
+        }
+      }
+    }
+    if (incremental && prevCache.blobFactsByKey && typeof prevCache.blobFactsByKey === 'object') {
+      for (const [k, v] of Object.entries(prevCache.blobFactsByKey)) {
+        cachedFactsByKey.set(k, v);
       }
     }
   }
@@ -380,14 +273,14 @@ function main() {
     historyWalkedCommits = full.commitsWalked;
     totalCommits = Number.parseInt(gitText(TARGET_REPO, ['rev-list', '--first-parent', '--count', fullRev]).trim(), 10);
   }
-
-  const treeEntries = parseLsTree(TARGET_REPO, fullRev);
   const needsAlwaysRead = (p) =>
     p === '.syzygy/map/file-identities.json' ||
     p === 'openspec/unbuilt' ||
     /^openspec\/specs\/([^/]+)\/spec\.md$/u.test(p) ||
     isManifestPath(p);
-  const factCacheKey = (entry, role, lang) => `${entry.oid}:${role}:${lang}`;
+  // Include JSX parse mode in the blob-fact cache key so identical bytes at `.ts` and `.tsx` paths
+  // never alias incompatible parse results (`Codex R2-2 E4`).
+  const factCacheKey = (entry, role, lang) => `${entry.oid}:${role}:${lang}:${/\.[jt]sx$/iu.test(entry.path) ? 1 : 0}`;
 
   const entriesToRead = [];
   for (const entry of treeEntries) {
@@ -406,62 +299,23 @@ function main() {
   const blobMap = readBlobsBatch(TARGET_REPO, entriesToRead);
   const blobsReadCount = entriesToRead.length;
 
-  // Discover Cargo crates, Go modules, workspace package.json entries, and tsconfig.json path aliases (SEC-5 screened).
-  const crateRootByName = new Map();
-  const goModules = [];
-  const workspacePackages = [];
-  const tsPathAliases = [];
-
+  // Discover Cargo crates, Go modules, workspace package.json entries, and tsconfig.json path aliases
+  // through ONE shared canonical manifest normalizer (strict lexical order, declared names win over slugs, collisions omitted; `Codex E1 + Simpl #1`).
+  const manifestSourceEntries = [];
   for (const entry of treeEntries) {
     if (!isManifestPath(entry.path)) continue;
     const text = decodeSafeUtf8(blobMap.get(entry.path));
     if (text === null) continue;
-
-    if (/(?:^|\/)Cargo\.toml$/u.test(entry.path)) {
-      const crateDir = entry.path === 'Cargo.toml' ? '' : entry.path.slice(0, -'/Cargo.toml'.length);
-      const dirSlug = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
-      const srcDir = crateDir ? `${crateDir}/src` : 'src';
-      const nameMatch = /^\s*name\s*=\s*"([^"]+)"/mu.exec(text);
-      const crateName = (nameMatch ? nameMatch[1] : dirSlug).replaceAll('-', '_');
-      crateRootByName.set(crateName, srcDir);
-      if (dirSlug) crateRootByName.set(dirSlug.replaceAll('-', '_'), srcDir);
-    } else if (/(?:^|\/)go\.mod$/u.test(entry.path)) {
-      const modPath = parseGoModModulePath(text);
-      if (modPath) {
-        const rootDir = entry.path === 'go.mod' ? '' : entry.path.slice(0, -'/go.mod'.length);
-        goModules.push({ modulePath: modPath, rootDir });
-      }
-    } else if (/(?:^|\/)package\.json$/u.test(entry.path)) {
-      const decl = parsePackageJsonDecl(entry.path, text);
-      if (decl && decl.dir) workspacePackages.push(decl);
-    } else if (/(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/u.test(entry.path)) {
-      tsPathAliases.push(...parseTsConfigAliases(entry.path, text));
-    }
+    if (/(?:^|\/)Cargo\.toml$/u.test(entry.path)) manifestSourceEntries.push({ path: entry.path, cargoRaw: text });
+    else if (/(?:^|\/)go\.mod$/u.test(entry.path)) manifestSourceEntries.push({ path: entry.path, goModRaw: text });
+    else if (/(?:^|\/)package\.json$/u.test(entry.path)) manifestSourceEntries.push({ path: entry.path, pkgRaw: text });
+    else if (/(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/u.test(entry.path)) manifestSourceEntries.push({ path: entry.path, tsConfigRaw: text });
   }
+  const canonicalManifests = buildCanonicalObserverManifests(manifestSourceEntries, PROJECT_ID);
 
-  // Optional refactor-stable adapter identity map (`.syzygy/map/file-identities.json`) so path renames preserve file.id (RFC9-17).
-  const stableIdByPath = new Map();
+  // Optional refactor-stable adapter identity map (`.syzygy/map/file-identities.json`) via shared collision-free allocator (`Codex E2`, `RFC9-17`).
   const idMapText = decodeSafeUtf8(blobMap.get('.syzygy/map/file-identities.json'));
-  if (idMapText !== null) {
-    try {
-      const parsed = JSON.parse(idMapText);
-      const entries = parsed && typeof parsed === 'object' ? (parsed.byPath ?? parsed) : null;
-      if (entries && typeof entries === 'object') {
-        const seenIds = new Set();
-        const candidatePairs = Object.entries(entries).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-        for (const [p, fid] of candidatePairs) {
-          if (typeof p !== 'string' || typeof fid !== 'string') continue;
-          const trimmedId = fid.trim();
-          if (!trimmedId || isSecretPath(p) || hasSecretContent(p) || hasSecretContent(trimmedId)) continue;
-          if (seenIds.has(trimmedId)) continue;
-          seenIds.add(trimmedId);
-          stableIdByPath.set(p, trimmedId);
-        }
-      }
-    } catch {
-      // Malformed optional identity map falls back cleanly to path-hash IDs.
-    }
-  }
+  const fileIdAllocator = createFileIdAllocator(idMapText, isSecretPath, hasSecretContent);
 
   // Read openspec/unbuilt list if present.
   const unbuiltSlugs = new Set();
@@ -571,24 +425,18 @@ function main() {
   }
 
   // Build unified multi-language O(1) import index across Rust, TS/JS, Python, and Go.
-  const importIndex = buildObserverImportIndex(allCodePathSet, {
-    rustCrates: crateRootByName,
-    workspacePackages,
-    tsPathAliases,
-    goModules,
-  });
+  const importIndex = buildObserverImportIndex(allCodePathSet, canonicalManifests);
 
   // Build repo-agnostic multi-level static test linkage index across Rust, TS/JS, Python, and Go.
   const crateTestCount = new Map();
   const directTestImportStems = new Map();
   const testFileStems = new Map();
-  const tsJsDirectImportedPaths = new Set();
+  const tsJsDirectImporterCountByPath = new Map();
   const tsJsTestStemsByGroup = new Map();
   const tsJsTestCountByGroup = new Map();
-  const pyDirectImportedPaths = new Set();
+  const pyDirectImporterCountByPath = new Map();
   const pyTestStemsByGroup = new Map();
   const pyTestCountByGroup = new Map();
-  let pyTotalTestCount = 0;
   const goTestStemsByDir = new Map();
   const goTestCountByDir = new Map();
 
@@ -610,14 +458,13 @@ function main() {
       }
       if (facts.tsSpecifiers) {
         for (const target of resolveTsImports(p, facts.tsSpecifiers, importIndex)) {
-          tsJsDirectImportedPaths.add(target);
+          tsJsDirectImporterCountByPath.set(target, (tsJsDirectImporterCountByPath.get(target) ?? 0) + 1);
         }
       }
       continue;
     }
 
     if (/\.py$/iu.test(p)) {
-      pyTotalTestCount += 1;
       const grp = deriveObservedCrateOrGroup(p);
       pyTestCountByGroup.set(grp, (pyTestCountByGroup.get(grp) ?? 0) + 1);
       const base = (p.split('/').pop() ?? '').replace(/\.py$/iu, '').toLowerCase();
@@ -628,7 +475,7 @@ function main() {
       }
       if (facts.pySpecs) {
         for (const target of resolvePythonImports(p, facts.pySpecs, importIndex)) {
-          pyDirectImportedPaths.add(target);
+          pyDirectImporterCountByPath.set(target, (pyDirectImporterCountByPath.get(target) ?? 0) + 1);
         }
       }
       continue;
@@ -646,14 +493,16 @@ function main() {
     const tm = /^(?:(.+)\/)?tests\/(.+)\.rs$/u.exec(p);
     if (!tm) continue;
     const crateDir = tm[1] ?? '';
-    const crateKey = crateDir ? crateDir.split('/').pop() : PROJECT_ID;
+    const declaredCrateKey = importIndex.rustDeclaredNameByDir?.get(crateDir) ?? null;
+    const fallbackSlug = (crateDir ? crateDir.split('/').pop() : PROJECT_ID)?.replaceAll('-', '_') ?? null;
+    const crateKey = declaredCrateKey || fallbackSlug;
     const stem = tm[2].split('/').pop();
     crateTestCount.set(crateDir, (crateTestCount.get(crateDir) ?? 0) + 1);
     if (!testFileStems.has(crateDir)) testFileStems.set(crateDir, new Set());
     testFileStems.get(crateDir).add(stem);
     if (!directTestImportStems.has(crateDir)) directTestImportStems.set(crateDir, new Set());
     if (crateKey && facts.rustSpecs) {
-      const prefix = `${crateKey.replaceAll('-', '_')}::`;
+      const prefix = `${crateKey}::`;
       for (const q of facts.rustSpecs.testQualifiedUses) {
         if (q.startsWith(prefix)) {
           directTestImportStems.get(crateDir).add(q.slice(prefix.length));
@@ -663,6 +512,7 @@ function main() {
   }
 
   const files = [];
+  const allocatedIdsByPath = fileIdAllocator.allocateIdsForPaths(keptEntries.map((k) => k.entry.path));
 
   for (const { entry, role, lang, facts } of keptEntries) {
     const p = entry.path;
@@ -685,18 +535,27 @@ function main() {
     const specCitations = [...new Set([...capIds.map((s) => `openspec/specs/${s}`), ...facts.reqCitations])];
     const crateOrGroup = deriveObservedCrateOrGroup(p);
 
-    // Multi-level static test linkage across Rust, TS/JS, Python, and Go; VIS-2 honest 'unknown' for unsupported languages.
+    // Multi-level static test linkage across Rust, TS/JS, Python, and Go; VIS-2 honest 'unknown' on parser failure or unsupported languages.
     let testLinkage = 'unknown';
     let hasPairedTest = null;
     let testFileCount = null;
     const rustLoc = parseRustSourceLocation(p);
     if (role === 'code') {
-      if (rustLoc) {
+      if (facts.parseFailed === true) {
+        testLinkage = 'unknown';
+        hasPairedTest = null;
+        testFileCount = null;
+      } else if (rustLoc) {
         const crateDir = rustLoc.crateDir;
-        const stem = rustLoc.relInsideSrc.split('/').pop().replace(/\.rs$/u, '');
+        const relInside = rustLoc.relInsideSrc;
+        const stem = relInside.split('/').pop().replace(/\.rs$/u, '');
+        // `demo::foo` strictly identifies top-level crate module `src/foo.rs` or `src/foo/mod.rs`,
+        // NEVER an unrelated nested `src/bar/foo.rs` (`Codex E6`)!
+        const topLevelModMatch = /^([^/]+)(?:\/mod)?\.rs$/u.exec(relInside);
+        const topLevelMod = topLevelModMatch ? topLevelModMatch[1] : null;
         const crateTests = crateTestCount.get(crateDir) ?? 0;
         const hasInline = facts.hasInlineTest;
-        const isDirectImport = directTestImportStems.get(crateDir)?.has(stem) ?? false;
+        const isDirectImport = Boolean(topLevelMod && directTestImportStems.get(crateDir)?.has(topLevelMod));
         const isStemPaired = testFileStems.get(crateDir)?.has(stem) ?? false;
 
         if (hasInline) {
@@ -722,11 +581,12 @@ function main() {
         }
       } else if (lang === 'typescript' || lang === 'javascript') {
         const grpTestCount = tsJsTestCountByGroup.get(crateOrGroup) ?? 0;
+        const directImporters = tsJsDirectImporterCountByPath.get(p) ?? 0;
         const stem = p.split('/').pop().replace(/\.(?:ts|tsx|js|jsx|mjs|cjs)$/iu, '').toLowerCase();
-        if (tsJsDirectImportedPaths.has(p)) {
+        if (directImporters > 0) {
           testLinkage = 'direct-import';
           hasPairedTest = true;
-          testFileCount = Math.max(1, grpTestCount);
+          testFileCount = Math.max(directImporters, grpTestCount);
         } else if (tsJsTestStemsByGroup.get(crateOrGroup)?.has(stem)) {
           testLinkage = 'stem-paired';
           hasPairedTest = true;
@@ -743,10 +603,12 @@ function main() {
       } else if (lang === 'python') {
         const stem = p.split('/').pop().replace(/\.py$/iu, '').toLowerCase();
         const grpTests = pyTestCountByGroup.get(crateOrGroup) ?? 0;
-        if (pyDirectImportedPaths.has(p)) {
+        const directImporters = pyDirectImporterCountByPath.get(p) ?? 0;
+        if (directImporters > 0) {
+          // Count distinct directly importing Python tests (never unrelated repo-wide tests; `Codex R2-2 E7`)!
           testLinkage = 'direct-import';
           hasPairedTest = true;
-          testFileCount = Math.max(1, grpTests || pyTotalTestCount);
+          testFileCount = Math.max(directImporters, grpTests);
         } else if (pyTestStemsByGroup.get(crateOrGroup)?.has(stem)) {
           testLinkage = 'stem-paired';
           hasPairedTest = true;
@@ -811,7 +673,7 @@ function main() {
     }
 
     files.push({
-      id: stableIdByPath.get(p) ?? `f:${sha256(p).slice(0, 10)}`,
+      id: allocatedIdsByPath.get(p) ?? fileIdAllocator.idForPath(p),
       path: p,
       resourceKind: role,
       language: lang,
@@ -825,6 +687,7 @@ function main() {
       imports,
       capabilityIds: capIds,
       ...(declaredPlacements ? { declaredPlacements } : {}),
+      ...(facts.parseFailed === true ? { parseFailed: true } : {}),
       mappingSource: ownSpec ? 'declared-map' : capIds.length > 0 ? 'header-citation' : 'unmapped',
       ...(specCitations.length > 0 ? { specCitations } : {}),
       crateOrGroup,
@@ -868,11 +731,12 @@ function main() {
     selfObservation: false,
     evaluation: {
       snapshotRevision: shortRev,
+      snapshotFullSha: fullRev,
       capturedAt: asOfInstant,
       asOfInstant,
       sourceLabel: `read-only git snapshot (${PROJECT_ID}@${shortRev})`,
       freshness: 'fresh',
-      gitHistoryFidelity: isShallow ? 'shallow' : 'first-parent-no-renames',
+      gitHistoryFidelity: shallowBoundary.ok ? (isShallow ? 'shallow' : 'first-parent-no-renames') : 'unknown',
     },
     capabilities,
     files,
@@ -888,7 +752,7 @@ function main() {
   mkdirSync(dirname(OUT_FILE), { recursive: true });
   writeFileSync(OUT_FILE, JSON.stringify(snapshot, null, 2) + '\n', 'utf8');
 
-  if (WRITE_HISTORY_CACHE_PATH) {
+  if (WRITE_HISTORY_CACHE_PATH && shallowBoundary.ok) {
     // SEC-5: exclude any secret path before persisting reusable O(newCommits) history counters!
     const safeHistoryEntries = [];
     for (const [p, h] of history.entries()) {
@@ -911,6 +775,7 @@ function main() {
   const vaultCount = files.filter((f) => f.resourceKind === 'vault').length;
   const vaultTotal = files.reduce((s, f) => s + (f.vaultMemberCount ?? 0), 0);
   const importEdgeCount = files.reduce((s, f) => s + f.imports.length, 0);
+  const parseFailureCount = files.filter((f) => f.parseFailed === true).length;
 
   console.log(
     JSON.stringify(
@@ -918,6 +783,7 @@ function main() {
         ok: true,
         repo: TARGET_REPO,
         revision: shortRev,
+        observationPolicyVersion: OBSERVATION_POLICY_VERSION,
         headFullSha: fullRev,
         incremental,
         historyWalkedCommits,
@@ -925,6 +791,7 @@ function main() {
         totalCommits,
         isShallow,
         shallowDigest,
+        shallowUnavailable: !shallowBoundary.ok,
         asOfInstant,
         elapsedMs: Date.now() - t0,
         outFile: OUT_FILE,
@@ -935,6 +802,7 @@ function main() {
         vaultParcels: vaultCount,
         vaultCollapsedFiles: vaultTotal,
         staticImportEdges: importEdgeCount,
+        parseFailureCount,
         secretDisclosure: formatSealedSecretDisclosure(secretExcludedPaths.length, minThreshold),
       },
       null,

@@ -28,6 +28,7 @@ export const SECRET_CONTENT_PATTERNS: readonly RegExp[] = [
   /(?:AKIA|ASIA)[0-9A-Z]{16}/u,
   /sk-(?:live|test|proj|ant-api)[A-Za-z0-9_-]{16,}/u,
   /xox[baprs]-[A-Za-z0-9-]{10,}/u,
+  /https:\/\/hooks\.slack\.com\/(?:services|workflows)\/[A-Za-z0-9/_-]{10,}/iu,
   /\bBearer\s+[A-Za-z0-9._-]{24,}/u,
   /eyJ[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}/u,
   /(?:https?|postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp):\/\/[^/@\s]+:[^/@\s]+@/iu,
@@ -49,6 +50,18 @@ const SECRET_CONTENT_COMPILED_RES: readonly RegExp[] = (() => {
   }
   return [...byFlags.entries()].map(([flags, sources]) => new RegExp(sources.join('|'), flags));
 })();
+
+/**
+ * Deterministic digest derived directly from `SECRET_PATH_PATTERNS` and `SECRET_CONTENT_PATTERNS`
+ * so observer history caches automatically invalidate whenever secret-screening rules change
+ * without relying on manual version bumps (`Claude R2-1`, `agy R2-1`).
+ */
+export const SECRET_POLICY_DIGEST: string = sha256Hex(
+  JSON.stringify({
+    paths: SECRET_PATH_PATTERNS.map((r) => `${r.source}/${r.flags}`),
+    content: SECRET_CONTENT_PATTERNS.map((r) => `${r.source}/${r.flags}`),
+  }),
+).slice(0, 16);
 
 const FATAL_UTF8_DECODER = new TextDecoder('utf-8', { fatal: true });
 

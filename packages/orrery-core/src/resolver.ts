@@ -31,6 +31,25 @@ export function normalizeRepoPath(rawPath: string): string | null {
 }
 
 /**
+ * Preserves exact Git POSIX pathname characters (including leading/trailing spaces and literal
+ * backslashes in valid UTF-8 repo paths; `Codex R2-2 E6`), rejecting NUL bytes, absolute roots,
+ * and `..` traversal segments.
+ */
+export function normalizeGitRepoPath(rawPath: string): string | null {
+  if (!rawPath || rawPath.includes('\0')) return null;
+  let cleaned = rawPath;
+  while (cleaned.startsWith('./')) cleaned = cleaned.slice(2);
+  if (cleaned === '' || cleaned.startsWith('/')) return null;
+  const parts: string[] = [];
+  for (const part of cleaned.split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') return null;
+    parts.push(part);
+  }
+  return parts.length === 0 ? null : parts.join('/');
+}
+
+/**
  * Computes the secret-exclusion path digest using an optional per-evaluation
  * salt (preventing offline dictionary probing of browser payloads per V1/V4).
  */
@@ -78,16 +97,24 @@ export function parseSourceRef(raw: string): ParsedSourceRef | null {
 
 export function isSecretExcludedPath(path: string, snapshot?: OrrerySnapshot): boolean {
   const normalized = normalizeRepoPath(path);
-  if (normalized === null) return false;
-  if (SECRET_PATH_PATTERNS.some((pattern) => pattern.test(normalized))) {
-    return true;
+  const gitNorm = normalizeGitRepoPath(path);
+  const candidates = new Set<string>();
+  if (normalized !== null) candidates.add(normalized);
+  if (gitNorm !== null) candidates.add(gitNorm);
+  if (candidates.size === 0) return false;
+  for (const cand of candidates) {
+    if (SECRET_PATH_PATTERNS.some((pattern) => pattern.test(cand))) {
+      return true;
+    }
   }
   if (snapshot !== undefined && snapshot.secretExclusions.excludedPathDigests.length > 0) {
-    const digest = computeExcludedPathDigest(normalized, snapshot.secretExclusions.excludedPathSalt);
     // Full scan with constant-time compare avoids early-exit timing signals (V4).
     let matched = false;
-    for (const candidate of snapshot.secretExclusions.excludedPathDigests) {
-      if (constantTimeEquals(candidate, digest)) matched = true;
+    for (const cand of candidates) {
+      const digest = computeExcludedPathDigest(cand, snapshot.secretExclusions.excludedPathSalt);
+      for (const candidate of snapshot.secretExclusions.excludedPathDigests) {
+        if (constantTimeEquals(candidate, digest)) matched = true;
+      }
     }
     return matched;
   }

@@ -47,6 +47,7 @@ export interface WorkspacePackageDecl {
 
 export interface ObserverManifestInputs {
   readonly rustCrates?: ReadonlyMap<string, string>;
+  readonly rustDeclaredNameByDir?: ReadonlyMap<string, string>;
   readonly workspacePackages?: readonly WorkspacePackageDecl[];
   readonly tsPathAliases?: readonly TsPathAlias[];
   readonly goModules?: readonly GoModuleDecl[];
@@ -55,12 +56,38 @@ export interface ObserverManifestInputs {
 export interface ObserverImportIndex {
   readonly allPathSet: ReadonlySet<string>;
   readonly crateRootByName: ReadonlyMap<string, string>;
+  readonly rustDeclaredNameByDir?: ReadonlyMap<string, string>;
   readonly tsWorkspaceEntryByName: ReadonlyMap<string, string>;
   readonly tsWorkspaceDirByName: ReadonlyMap<string, string>;
+  readonly tsWorkspaceCandidatesByName?: ReadonlyMap<string, readonly string[]>;
   readonly tsPathAliases: readonly TsPathAlias[];
   readonly pyModuleToPath: ReadonlyMap<string, string>;
   readonly goModules: readonly GoModuleDecl[];
   readonly goPackageEntryByDir: ReadonlyMap<string, string>;
+}
+
+export interface CanonicalManifestSourceEntry {
+  readonly path: string;
+  readonly cargoName?: string | null;
+  readonly cargoRaw?: string | null;
+  readonly goModPath?: string | null;
+  readonly goModRaw?: string | null;
+  readonly pkgRaw?: string | null;
+  readonly tsConfigRaw?: string | null;
+}
+
+export interface FileImportFacts {
+  readonly rustSpecs?: RustImportSpecs;
+  readonly tsSpecifiers?: readonly string[];
+  readonly pySpecs?: readonly PythonImportSpec[];
+  readonly goImportPaths?: readonly string[];
+}
+
+export interface ResolvedFileImportsWithWatchlist {
+  readonly imports: readonly string[];
+  readonly watchedPaths: readonly string[];
+  readonly watchedPyModules: readonly string[];
+  readonly watchedGoDirs: readonly string[];
 }
 
 const TS_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'] as const;
@@ -95,7 +122,7 @@ function normalizePosixJoin(baseDir: string, rel: string): string {
  * Uses chunk slicing (zero char-by-char string allocation) and an instant fast-path when no comment markers exist.
  * Pass `singleQuotes: false` for Rust/Go so Rust lifetimes (`'a`, `'static`) never open a string state.
  */
-export function stripCStyleComments(
+function stripCStyleComments(
   src: string,
   options: { readonly singleQuotes?: boolean; readonly backticks?: boolean; readonly rawBackticks?: boolean } = {},
 ): string {
@@ -171,45 +198,55 @@ export function stripCStyleComments(
   return parts.join('');
 }
 
-/** Expand Rust `use a::{b, c::{d, e}, self}` trees into flat `::` paths. */
-export function expandRustUseTree(prefix: string, body: string): string[] {
+/**
+ * Single-pass O(N) Rust `use a::{b, c::{d, e}, self}` expander (`Claude`, `Codex E6`).
+ * Stores only per-level path segments (zero nested substring slicing or O(depth^2) prefix concatenation),
+ * so 20,000 nested `use a::{` levels stay strictly linear in time and memory.
+ */
+function expandRustUseTree(prefix: string, body: string): string[] {
   const results: string[] = [];
-  const trimmed = body.trim();
-  const braceStart = trimmed.indexOf('{');
-  if (braceStart === -1) {
+  const nonEmptySegs: string[] = prefix ? [prefix] : [];
+  const pushedNonEmpty: boolean[] = [];
+  let segStart = 0;
+
+  const flushLeaf = (rawLeaf: string): void => {
+    // Do NOT fabricate a misleading valid-looking path when nesting exceeds cap; leave over-deep paths unresolved (`Codex E6`, `VIS-2`).
+    if (nonEmptySegs.length > 64) return;
+    const trimmed = rawLeaf.trim();
+    if (!trimmed) return;
     const clean = trimmed.replace(/\s+as\s+[A-Za-z0-9_]+$/u, '').trim();
-    if (clean && clean !== '*') results.push(prefix ? `${prefix}::${clean}` : clean);
-    return results;
-  }
-  const head = trimmed.slice(0, braceStart).replace(/::\s*$/u, '').trim();
-  const fullPrefix = head ? (prefix ? `${prefix}::${head}` : head) : prefix;
-  const braceEnd = trimmed.lastIndexOf('}');
-  const inner = braceEnd > braceStart ? trimmed.slice(braceStart + 1, braceEnd) : trimmed.slice(braceStart + 1);
-  const parts: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < inner.length; i += 1) {
-    const ch = inner[i];
-    if (ch === '{') depth += 1;
-    else if (ch === '}') depth -= 1;
-    else if (ch === ',' && depth === 0) {
-      parts.push(inner.slice(start, i));
-      start = i + 1;
+    if (!clean || clean === '*') return;
+    const curPrefix = nonEmptySegs.join('::');
+    if (clean === 'self') {
+      if (curPrefix) results.push(curPrefix);
+      return;
+    }
+    results.push(curPrefix ? `${curPrefix}::${clean}` : clean);
+  };
+
+  for (let i = 0; i < body.length; i += 1) {
+    const ch = body[i]!;
+    if (ch === '{') {
+      const head = body.slice(segStart, i).replace(/::\s*$/u, '').trim();
+      if (head) {
+        nonEmptySegs.push(head);
+        pushedNonEmpty.push(true);
+      } else {
+        pushedNonEmpty.push(false);
+      }
+      segStart = i + 1;
+    } else if (ch === ',') {
+      flushLeaf(body.slice(segStart, i));
+      segStart = i + 1;
+    } else if (ch === '}') {
+      flushLeaf(body.slice(segStart, i));
+      if (pushedNonEmpty.length > 0 && pushedNonEmpty.pop()) {
+        nonEmptySegs.pop();
+      }
+      segStart = i + 1;
     }
   }
-  parts.push(inner.slice(start));
-  for (const part of parts) {
-    const p = part.trim();
-    if (!p) continue;
-    if (p === 'self') {
-      if (fullPrefix) results.push(fullPrefix);
-    } else if (p.includes('{')) {
-      results.push(...expandRustUseTree(fullPrefix, p));
-    } else {
-      const clean = p.replace(/\s+as\s+[A-Za-z0-9_]+$/u, '').trim();
-      if (clean && clean !== '*') results.push(fullPrefix ? `${fullPrefix}::${clean}` : clean);
-    }
-  }
+  if (segStart < body.length) flushLeaf(body.slice(segStart));
   return results;
 }
 
@@ -218,7 +255,7 @@ export function expandRustUseTree(prefix: string, body: string): string[] {
  * `b"..."`, `br#"..."#`) while preserving newlines so line numbers stay exact and documentary examples
  * never trigger false-positive `use`/`mod`/`#[cfg(test)]` matches (`Codex E10`).
  */
-export function stripRustCommentsAndStrings(src: string): string {
+function stripRustCommentsAndStrings(src: string): string {
   const parts: string[] = [];
   let chunkStart = 0;
   const len = src.length;
@@ -260,12 +297,12 @@ export function stripRustCommentsAndStrings(src: string): string {
       i = j - 1;
       continue;
     }
-    // Rust raw string literal: r"...", r#"..."#, br"...", br#"..."#
+    // Rust raw string literal: r"...", r#"..."#, br"...", br#"..."#, cr"...", cr#"..."# (Rust 1.77+ C-strings, `agy R2-1 E-3`)
     if (
-      (ch === 'r' || (ch === 'b' && i + 1 < len && src[i + 1] === 'r')) &&
+      (ch === 'r' || ((ch === 'b' || ch === 'c') && i + 1 < len && src[i + 1] === 'r')) &&
       (i === 0 || !/[A-Za-z0-9_]/u.test(src[i - 1]!))
     ) {
-      let j = ch === 'b' ? i + 2 : i + 1;
+      let j = ch === 'b' || ch === 'c' ? i + 2 : i + 1;
       let hashes = 0;
       while (j < len && src[j] === '#') {
         hashes += 1;
@@ -368,51 +405,207 @@ function skipRustWs(src: string, start: number): number {
   return i;
 }
 
-function scanBalancedDelim(src: string, start: number, openCh: string, closeCh: string): number {
-  if (src[start] !== openCh) return -1;
-  let depth = 0;
-  for (let i = start; i < src.length; i += 1) {
-    if (src[i] === openCh) depth += 1;
-    else if (src[i] === closeCh) {
-      depth -= 1;
-      if (depth === 0) return i;
+/**
+ * Single O(N) pass precomputing matching delimiter indices for `{ }`, `( )`, `[ ]`
+ * so deeply nested Rust modules never trigger O(N^2) overlapping delimiter scans (`Codex R2-2 P3`).
+ */
+function buildRustDelimMatchTable(src: string): Int32Array {
+  const len = src.length;
+  const match = new Int32Array(len).fill(-1);
+  const stack: Array<{ ch: string; idx: number }> = [];
+  for (let i = 0; i < len; i += 1) {
+    const c = src[i]!;
+    if (c === '{' || c === '(' || c === '[') {
+      stack.push({ ch: c, idx: i });
+    } else if (c === '}' || c === ')' || c === ']') {
+      const want = c === '}' ? '{' : c === ')' ? '(' : '[';
+      for (let s = stack.length - 1; s >= 0; s -= 1) {
+        if (stack[s]!.ch === want) {
+          match[stack[s]!.idx] = i;
+          stack.length = s;
+          break;
+        }
+      }
     }
   }
-  return -1;
+  return match;
 }
+
+type RustCfgTruth = 'true' | 'false' | 'unknown';
+
+function splitTopLevelRustArgs(src: string): string[] {
+  const args: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < src.length; i += 1) {
+    const c = src[i]!;
+    if (c === '(' || c === '[' || c === '{') depth += 1;
+    else if ((c === ')' || c === ']' || c === '}') && depth > 0) depth -= 1;
+    else if (c === ',' && depth === 0) {
+      args.push(src.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  const tail = src.slice(start).trim();
+  if (tail) args.push(tail);
+  return args;
+}
+
+/**
+ * Three-valued evaluator for Rust `#[cfg(...)]` / `#[cfg_attr(<cond>, ...)]` boolean predicates under
+ * `--test` (`test` = `'true'`, `false`/`any()` = `'false'`, `true`/`all()` = `'true'`, other flags = `'unknown'`),
+ * handling arbitrarily nested `all(not(test))`, `any(not(test), any())`, etc. (`Codex E6`).
+ */
+function evalRustCfgExpr(rawExpr: string, depth = 0): RustCfgTruth {
+  if (depth > 16 || rawExpr.length > 4096) return 'unknown';
+  const expr = rawExpr.trim();
+  if (!expr) return 'unknown';
+  if (expr === 'test' || expr === 'true') return 'true';
+  if (expr === 'false') return 'false';
+  const callMatch = /^(all|any|not)\s*\(([\s\S]*)\)$/u.exec(expr);
+  if (!callMatch) return 'unknown';
+  const op = callMatch[1]!;
+  const args = splitTopLevelRustArgs(callMatch[2]!);
+  if (op === 'not') {
+    if (args.length !== 1) return 'unknown';
+    const inner = evalRustCfgExpr(args[0]!, depth + 1);
+    return inner === 'true' ? 'false' : inner === 'false' ? 'true' : 'unknown';
+  }
+  if (op === 'all') {
+    if (args.length === 0) return 'true';
+    let hasUnknown = false;
+    for (const arg of args) {
+      const val = evalRustCfgExpr(arg, depth + 1);
+      if (val === 'false') return 'false';
+      if (val === 'unknown') hasUnknown = true;
+    }
+    return hasUnknown ? 'unknown' : 'true';
+  }
+  // `any(...)`
+  if (args.length === 0) return 'false';
+  let hasUnknown = false;
+  for (const arg of args) {
+    const val = evalRustCfgExpr(arg, depth + 1);
+    if (val === 'true') return 'true';
+    if (val === 'unknown') hasUnknown = true;
+  }
+  return hasUnknown ? 'unknown' : 'false';
+}
+
+function classifyRustAttrForTests(
+  attrText: string,
+  depth = 0,
+): { readonly isDirectTest: boolean; readonly alwaysDisabled: boolean } {
+  // Strictly bounded in depth & length so deeply nested `#[cfg_attr(cfg_attr(...))]` is O(1) with zero stack overflow (`Claude`, `Codex E6`).
+  if (depth > 16 || attrText.length > 4096) {
+    return { isDirectTest: false, alwaysDisabled: false };
+  }
+  if (RUST_DIRECT_TEST_ATTR_HEAD_RE.test(attrText)) {
+    return { isDirectTest: true, alwaysDisabled: false };
+  }
+  const cfgMatch = /^#\[\s*cfg\s*\(([\s\S]*)\)\s*\]$/u.exec(attrText);
+  if (cfgMatch) {
+    return { isDirectTest: false, alwaysDisabled: evalRustCfgExpr(cfgMatch[1]!) === 'false' };
+  }
+  const cfgAttrMatch = /^#\[\s*cfg_attr\s*\(([\s\S]*)\)\s*\]$/u.exec(attrText);
+  if (cfgAttrMatch) {
+    const args = splitTopLevelRustArgs(cfgAttrMatch[1]!);
+    if (args.length >= 2) {
+      const condVal = evalRustCfgExpr(args[0]!);
+      // VIS-2 fail-closed: unresolved feature flags (`condVal === 'unknown'`) MUST NOT award unconditional inline-test credit (`Codex E6`, `Claude`)!
+      if (condVal !== 'true') return { isDirectTest: false, alwaysDisabled: false };
+      let isDirectTest = false;
+      let alwaysDisabled = false;
+      for (let k = 1; k < args.length; k += 1) {
+        const inner = classifyRustAttrForTests(`#[${args[k]!}]`, depth + 1);
+        if (inner.isDirectTest) isDirectTest = true;
+        if (inner.alwaysDisabled) alwaysDisabled = true;
+      }
+      return { isDirectTest, alwaysDisabled };
+    }
+  }
+  return { isDirectTest: false, alwaysDisabled: false };
+}
+
+/**
+ * Fail-closed Rust macro allowlist for inline-test scanning (`Codex E6`, `Claude`):
+ * ONLY known test-transparent pass-through macros (`proptest!`, `cfg_if!`, `paste!`) have their
+ * token trees scanned for `#[test]` items. All other macro invocations (`macro_rules!`, `quote!`,
+ * `parse_quote!`, `stringify!`, and arbitrary user-defined discarding macros) are skipped fail-closed.
+ */
+const RUST_TEST_TRANSPARENT_MACROS = new Set(['proptest', 'cfg_if', 'paste']);
 
 /**
  * Returns exact 1-indexed bounded `{ startLine, endLine }` ranges of active inline Rust test
  * functions (`#[test]`, `#[tokio::test]`, `#[rstest]`, `#[test_case(...)]`, `#[wasm_bindgen_test]`,
- * `#[quickcheck]`, including inside `#[cfg(test)]` / `#[cfg(all(test, ...))]` modules) outside
- * comments/strings (`Codex E2`, `agy R4-5 / R5 E-3`, `Claude R5 Eng A3`).
- *
- * Empty `#[cfg(test)] mod empty {}`, bare `#[cfg(test)] use ...;`, test-only helpers without
- * a test attribute, and production functions placed after a test block are NEVER included!
+ * `#[quickcheck]`, `#[cfg_attr(test, test)]`, including inside `#[cfg(test)]` modules and `proptest!`)
+ * outside comments, strings, opaque/quoting macros, and `#[cfg(...)]` blocks disabled in test builds.
  */
 export function findRustInlineTestRanges(src: string): readonly RustInlineTestRange[] {
   if (!src.includes('test') && !src.includes('quickcheck')) return [];
   const cleaned = stripRustCommentsAndStrings(src);
   const lineStarts = buildLineOffsetTable(cleaned);
+  const delimMatch = buildRustDelimMatchTable(cleaned);
   const ranges: RustInlineTestRange[] = [];
   const len = cleaned.length;
 
-  const scanBlock = (start: number, end: number): void => {
+  const workStack: Array<{ start: number; end: number }> = [{ start: 0, end: len }];
+  while (workStack.length > 0) {
+    const frame = workStack.pop()!;
+    const start = frame.start;
+    const end = frame.end;
     let i = start;
     while (i < end) {
       i = skipRustWs(cleaned, i);
       if (i >= end) break;
+
+      // Skip ALL non-transparent Rust macros (`macro_rules!`, `quote!`, `parse_quote!`, `stringify!`, user-defined discarding macros)
+      // fail-closed while preserving known test-wrapper macros (`proptest!`, `cfg_if!`, `paste!`; `Claude`, `Codex E6`).
+      if (/[A-Za-z_]/u.test(cleaned[i]!) && (i === start || !/[A-Za-z0-9_]/u.test(cleaned[i - 1]!))) {
+        let wEnd = i;
+        while (wEnd < end && /[A-Za-z0-9_]/u.test(cleaned[wEnd]!)) wEnd += 1;
+        const identWord = cleaned.slice(i, wEnd);
+        const afterWord = skipRustWs(cleaned, wEnd);
+        if (afterWord < end && cleaned[afterWord] === '!' && !RUST_TEST_TRANSPARENT_MACROS.has(identWord)) {
+          let j = skipRustWs(cleaned, afterWord + 1);
+          if (identWord === 'macro_rules') {
+            while (j < end && /[A-Za-z0-9_]/u.test(cleaned[j]!)) j += 1;
+            j = skipRustWs(cleaned, j);
+          }
+          if (j < end && (cleaned[j] === '{' || cleaned[j] === '(' || cleaned[j] === '[')) {
+            const closeIdx = delimMatch[j]!;
+            i = closeIdx !== -1 && closeIdx < end ? closeIdx + 1 : end;
+            continue;
+          }
+        }
+        // Unattributed inline `mod name { ... }` block
+        if (identWord === 'mod') {
+          let j = wEnd;
+          while (j < end && cleaned[j] !== '{' && cleaned[j] !== ';') j += 1;
+          if (j < end && cleaned[j] === '{') {
+            const modClose = delimMatch[j]!;
+            const modEnd = modClose !== -1 && modClose < end ? modClose : end - 1;
+            workStack.push({ start: j + 1, end: modEnd });
+            i = modEnd + 1;
+            continue;
+          }
+        }
+      }
+
       if (cleaned[i] === '#' && i + 1 < end && cleaned[i + 1] === '[') {
         const firstAttrStart = i;
         let hasDirectTestAttr = false;
+        let alwaysDisabled = false;
         while (i < end && cleaned[i] === '#' && i + 1 < end && cleaned[i + 1] === '[') {
-          const closeBracket = scanBalancedDelim(cleaned, i + 1, '[', ']');
+          const closeBracket = delimMatch[i + 1]!;
           if (closeBracket === -1 || closeBracket >= end) {
             i = end;
             break;
           }
           const attrText = cleaned.slice(i, closeBracket + 1);
-          if (RUST_DIRECT_TEST_ATTR_HEAD_RE.test(attrText)) hasDirectTestAttr = true;
+          const classified = classifyRustAttrForTests(attrText);
+          if (classified.isDirectTest) hasDirectTestAttr = true;
+          if (classified.alwaysDisabled) alwaysDisabled = true;
           i = skipRustWs(cleaned, closeBracket + 1);
         }
         if (i >= end) break;
@@ -429,7 +622,7 @@ export function findRustInlineTestRanges(src: string): readonly RustInlineTestRa
           if (word === 'pub') {
             const p = skipRustWs(cleaned, i);
             if (p < end && cleaned[p] === '(') {
-              const closeP = scanBalancedDelim(cleaned, p, '(', ')');
+              const closeP = delimMatch[p]!;
               if (closeP !== -1 && closeP < end) i = closeP + 1;
             }
             continue;
@@ -442,7 +635,6 @@ export function findRustInlineTestRanges(src: string): readonly RustInlineTestRa
         }
 
         if (kw === 'fn') {
-          // Find the function body `{ ... }` or trailing `;` (tracking parens, angles, AND brackets so `[u8; 32]` never breaks early; `agy R5 E-3`)
           let j = i;
           let parenDepth = 0;
           let angleDepth = 0;
@@ -450,23 +642,27 @@ export function findRustInlineTestRanges(src: string): readonly RustInlineTestRa
           let bodyOpen = -1;
           while (j < end) {
             const c = cleaned[j]!;
+            if (c === '-' && j + 1 < end && cleaned[j + 1] === '>') {
+              j += 2;
+              continue;
+            }
             if (c === '(') parenDepth += 1;
             else if (c === ')' && parenDepth > 0) parenDepth -= 1;
             else if (c === '[') bracketDepth += 1;
             else if (c === ']' && bracketDepth > 0) bracketDepth -= 1;
             else if (c === '<' && parenDepth === 0 && bracketDepth === 0) angleDepth += 1;
             else if (c === '>' && parenDepth === 0 && bracketDepth === 0 && angleDepth > 0) angleDepth -= 1;
-            else if (c === ';' && parenDepth === 0 && bracketDepth === 0) break;
-            else if (c === '{' && parenDepth === 0 && bracketDepth === 0) {
+            else if (c === ';' && parenDepth === 0 && bracketDepth === 0 && angleDepth === 0) break;
+            else if (c === '{' && parenDepth === 0 && bracketDepth === 0 && angleDepth === 0) {
               bodyOpen = j;
               break;
             }
             j += 1;
           }
           if (bodyOpen !== -1) {
-            const bodyClose = scanBalancedDelim(cleaned, bodyOpen, '{', '}');
+            const bodyClose = delimMatch[bodyOpen]!;
             const itemEnd = bodyClose !== -1 && bodyClose < end ? bodyClose : end - 1;
-            if (hasDirectTestAttr) {
+            if (hasDirectTestAttr && !alwaysDisabled) {
               ranges.push({
                 startLine: lineNumberAtOffset(lineStarts, firstAttrStart),
                 endLine: lineNumberAtOffset(lineStarts, itemEnd),
@@ -480,14 +676,14 @@ export function findRustInlineTestRanges(src: string): readonly RustInlineTestRa
         }
 
         if (kw === 'mod') {
-          // Find `mod foo { ... }` vs `mod foo;`
           let j = i;
           while (j < end && cleaned[j] !== '{' && cleaned[j] !== ';') j += 1;
           if (j < end && cleaned[j] === '{') {
-            const modClose = scanBalancedDelim(cleaned, j, '{', '}');
+            const modClose = delimMatch[j]!;
             const modEnd = modClose !== -1 && modClose < end ? modClose : end - 1;
-            // Recurse into inline `mod` bodies (whether #[cfg(test)] or nested sub-mod) to emit exact #[test] fn ranges!
-            scanBlock(j + 1, modEnd);
+            if (!alwaysDisabled) {
+              workStack.push({ start: j + 1, end: modEnd });
+            }
             i = modEnd + 1;
           } else {
             i = j + 1;
@@ -498,29 +694,44 @@ export function findRustInlineTestRanges(src: string): readonly RustInlineTestRa
         continue;
       }
 
-      // Recurse into unattributed inline `mod name { ... }` blocks too so `#[test]` inside ordinary modules is found.
-      if (
-        cleaned.startsWith('mod', i) &&
-        (i === start || !/[A-Za-z0-9_]/u.test(cleaned[i - 1]!)) &&
-        (i + 3 >= end || !/[A-Za-z0-9_]/u.test(cleaned[i + 3]!))
-      ) {
-        let j = i + 3;
-        while (j < end && cleaned[j] !== '{' && cleaned[j] !== ';') j += 1;
-        if (j < end && cleaned[j] === '{') {
-          const modClose = scanBalancedDelim(cleaned, j, '{', '}');
-          const modEnd = modClose !== -1 && modClose < end ? modClose : end - 1;
-          scanBlock(j + 1, modEnd);
-          i = modEnd + 1;
-          continue;
-        }
-      }
-
       i += 1;
     }
-  };
+  }
 
-  scanBlock(0, len);
+  ranges.sort((a, b) => a.startLine - b.startLine || a.endLine - b.endLine);
   return ranges;
+}
+
+/** Shared newline counter used across observers (`agy R2-1 S-2`, `Claude R2-1`). */
+export function countLines(text: string): number {
+  if (!text) return 0;
+  let n = 1;
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charCodeAt(i) === 10) n += 1;
+  }
+  return text.endsWith('\n') ? n - 1 : n;
+}
+
+/**
+ * Shared `[package]`-scoped Cargo.toml crate-name parser used by `observe.mjs`,
+ * `observe-timelapse.mjs`, and `pr-observer.ts` so `[dependencies] name = "..."`
+ * never overrides `[package] name = "..."` (`agy R2-1 S-2`).
+ */
+export function parseCargoTomlCrateName(tomlText: string): string | null {
+  let inPackage = false;
+  for (const rawLine of tomlText.split(/\r?\n/u)) {
+    const line = rawLine.replace(/#.*$/u, '').trim();
+    if (!line) continue;
+    if (line.startsWith('[')) {
+      inPackage = line === '[package]';
+      continue;
+    }
+    if (inPackage) {
+      const m = /^name\s*=\s*["']([^"']+)["']/u.exec(line);
+      if (m?.[1]) return m[1].trim().replace(/-/gu, '_');
+    }
+  }
+  return null;
 }
 
 /**
@@ -530,11 +741,6 @@ export function findRustInlineTestRanges(src: string): readonly RustInlineTestRa
  */
 export function hasRustInlineTests(src: string): boolean {
   return findRustInlineTestRanges(src).length > 0;
-}
-
-/** Returns 1-indexed line number of the first active inline Rust test item, or null. */
-export function findRustInlineTestLine(src: string): number | null {
-  return findRustInlineTestRanges(src)[0]?.startLine ?? null;
 }
 
 /** Phase A: extract Rust `mod` declarations, `use` trees, and crate-qualified test refs. */
@@ -596,22 +802,53 @@ function skipWsAndComments(src: string, start: number): number {
   return i;
 }
 
+function decodeJsEscape(src: string, idx: number): { ch: string; next: number } {
+  if (idx >= src.length) return { ch: '', next: idx };
+  const esc = src[idx]!;
+  if (esc === 'x' && idx + 2 < src.length && /^[0-9a-fA-F]{2}$/u.test(src.slice(idx + 1, idx + 3))) {
+    return { ch: String.fromCharCode(Number.parseInt(src.slice(idx + 1, idx + 3), 16)), next: idx + 3 };
+  }
+  if (esc === 'u') {
+    if (src[idx + 1] === '{') {
+      const close = src.indexOf('}', idx + 2);
+      if (close !== -1 && /^[0-9a-fA-F]{1,6}$/u.test(src.slice(idx + 2, close))) {
+        const cp = Number.parseInt(src.slice(idx + 2, close), 16);
+        if (cp <= 0x10ffff) return { ch: String.fromCodePoint(cp), next: close + 1 };
+      }
+    } else if (idx + 4 < src.length && /^[0-9a-fA-F]{4}$/u.test(src.slice(idx + 1, idx + 5))) {
+      return { ch: String.fromCharCode(Number.parseInt(src.slice(idx + 1, idx + 5), 16)), next: idx + 5 };
+    }
+  }
+  const simple: Record<string, string> = { n: '\n', r: '\r', t: '\t', '\\': '\\', "'": "'", '"': '"', '`': '`', '0': '\0' };
+  return { ch: simple[esc] ?? esc, next: idx + 1 };
+}
+
 function readJsStringLiteral(src: string, start: number): { value: string; next: number } | null {
   const quote = src[start];
   if (quote !== "'" && quote !== '"') return null;
   let i = start + 1;
-  let esc = false;
+  let hasEscape = false;
+  let out = '';
   while (i < src.length) {
     const ch = src[i]!;
-    if (esc) {
-      esc = false;
-    } else if (ch === '\\') {
-      esc = true;
-    } else if (ch === '\n' || ch === '\r') {
-      return null;
-    } else if (ch === quote) {
-      return { value: src.slice(start + 1, i), next: i + 1 };
+    if (ch === '\\') {
+      if (!hasEscape) {
+        out = src.slice(start + 1, i);
+        hasEscape = true;
+      }
+      if (i + 1 >= src.length) return null;
+      const dec = decodeJsEscape(src, i + 1);
+      out += dec.ch;
+      i = dec.next;
+      continue;
     }
+    if (ch === '\n' || ch === '\r') {
+      return null;
+    }
+    if (ch === quote) {
+      return { value: hasEscape ? out : src.slice(start + 1, i), next: i + 1 };
+    }
+    if (hasEscape) out += ch;
     i += 1;
   }
   return null;
@@ -638,8 +875,37 @@ const REGEX_PRECEDING_KEYWORDS = new Set([
 
 const REGEX_PRECEDING_PUNCT = new Set(['(', '[', '{', ',', ';', '=', ':', '!', '?', '&', '|', '^', '~', '+', '-', '*', '%', '<', '>']);
 
-function skipJsRegexLiteral(src: string, start: number): number | null {
+interface RegexLineHint {
+  lineStart: number;
+  lineEnd: number;
+  lastSlash: number;
+  lastCloseBracket: number;
+}
+
+function skipJsRegexLiteral(src: string, start: number, hint?: RegexLineHint): number | null {
   const len = src.length;
+  if (hint) {
+    if (start < hint.lineStart || start >= hint.lineEnd) {
+      let ls = start;
+      while (ls > 0 && src[ls - 1] !== '\n' && src[ls - 1] !== '\r') ls -= 1;
+      let le = start;
+      let lastSlash = -1;
+      let lastCloseBracket = -1;
+      while (le < len) {
+        const cc = src[le]!;
+        if (cc === '\n' || cc === '\r') break;
+        if (cc === '/') lastSlash = le;
+        else if (cc === ']') lastCloseBracket = le;
+        le += 1;
+      }
+      hint.lineStart = ls;
+      hint.lineEnd = le;
+      hint.lastSlash = lastSlash;
+      hint.lastCloseBracket = lastCloseBracket;
+    }
+    // O(1) rejection when no closing `/` exists later on the same line (eliminates O(N^2) on `'=/['.repeat(20_000)`; `Claude`).
+    if (hint.lastSlash <= start) return null;
+  }
   let j = start + 1;
   let inClass = false;
   let esc = false;
@@ -653,6 +919,7 @@ function skipJsRegexLiteral(src: string, start: number): number | null {
     } else if (inClass) {
       if (c === ']') inClass = false;
     } else if (c === '[') {
+      if (hint && hint.lastCloseBracket <= j) return null;
       inClass = true;
     } else if (c === '/') {
       j += 1;
@@ -665,19 +932,47 @@ function skipJsRegexLiteral(src: string, start: number): number | null {
 }
 
 const CONTROL_PAREN_KEYWORDS = new Set(['if', 'while', 'for', 'with']);
+const UNICODE_JSX_START_RE = /^[\p{ID_Start}$_]/u;
+const UNICODE_JSX_CHAR_RE = /^[\p{ID_Continue}$_.:-]/u;
 
-function isJsxTagIdentStart(code: number): boolean {
-  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95 || code === 36;
+function isJsxTagIdentStart(src: string, idx: number): boolean {
+  const code = src.charCodeAt(idx);
+  if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95 || code === 36) return true;
+  if (code >= 0x80) {
+    const cp = src.codePointAt(idx);
+    if (cp !== undefined) return UNICODE_JSX_START_RE.test(String.fromCodePoint(cp));
+  }
+  return false;
 }
 
-function isJsxTagNameChar(code: number): boolean {
-  return (
-    isJsxTagIdentStart(code) ||
-    (code >= 48 && code <= 57) ||
-    code === 45 || // '-'
-    code === 46 || // '.'
-    code === 58    // ':'
-  );
+function advanceJsxTagName(src: string, start: number): number {
+  let j = start;
+  const len = src.length;
+  while (j < len) {
+    const code = src.charCodeAt(j);
+    if (
+      (code >= 65 && code <= 90) ||
+      (code >= 97 && code <= 122) ||
+      (code >= 48 && code <= 57) ||
+      code === 95 ||
+      code === 36 ||
+      code === 45 ||
+      code === 46 ||
+      code === 58
+    ) {
+      j += 1;
+      continue;
+    }
+    if (code >= 0x80) {
+      const cp = src.codePointAt(j)!;
+      if (UNICODE_JSX_CHAR_RE.test(String.fromCodePoint(cp))) {
+        j += cp > 0xffff ? 2 : 1;
+        continue;
+      }
+    }
+    break;
+  }
+  return j;
 }
 
 /**
@@ -687,31 +982,108 @@ function isJsxTagNameChar(code: number): boolean {
  * and template text while still scanning executable `${...}` / JSX `{...}` expressions and
  * two-argument dynamic `import('./mod', { with: ... })` (`agy R3-4`, `Claude R4 A1`, `Codex E5`).
  */
-export function extractTsImportSpecifiers(src: string): readonly string[] {
+const IMPORT_CLAUSE_STOP_KEYWORDS = new Set([
+  'import',
+  'export',
+  'const',
+  'let',
+  'var',
+  'function',
+  'class',
+  'return',
+  'if',
+  'for',
+  'while',
+  'switch',
+  'try',
+  'catch',
+  'throw',
+  'interface',
+  'enum',
+]);
+
+function readJsStaticTemplateLiteral(src: string, start: number): { value: string; next: number } | null {
+  if (src[start] !== '`') return null;
+  let j = start + 1;
+  let out = '';
+  while (j < src.length) {
+    const c = src[j]!;
+    if (c === '\\') {
+      if (j + 1 >= src.length) return null;
+      const dec = decodeJsEscape(src, j + 1);
+      out += dec.ch;
+      j = dec.next;
+      continue;
+    }
+    if (c === '$' && j + 1 < src.length && src[j + 1] === '{') return null; // dynamic interpolation -> not static
+    if (c === '`') return { value: out, next: j + 1 };
+    out += c;
+    j += 1;
+  }
+  return null;
+}
+
+export interface ExtractTsImportOptions {
+  /** Enable JSX/TSX scanning. Callers with a path should pass `/\.[jt]sx$/iu.test(path)` (`agy R2-1 E-2`). Defaults to `true`. */
+  readonly allowJsx?: boolean;
+}
+
+/**
+ * Phase A: extract TypeScript / JavaScript static & dynamic import/export/require specifiers
+ * via a bounded linear-time lexer (`agy R3-4 / R2-1 E-2 / R2-2 E1`, `Claude R4 A1 / R2-1 / R2-2`, `Codex E5 / T3 / P2`).
+ * Pre-indexes every exact `</tagName\s*>` and `</>` in ONE O(N) regex pass (never rescanning per distinct
+ * tag name), memoizes failed generic `<...>` boundaries, and enforces monotonic advancement across broken
+ * import clauses so crafted `.ts`/`.tsx` inputs stay strictly O(N).
+ */
+export function extractTsImportSpecifiers(src: string, options?: ExtractTsImportOptions): readonly string[] {
   const specs = new Set<string>();
   const len = src.length;
-  // Memoize failed `<` offsets so nested unclosed tags like `x = <a><a>...` stay strictly O(N) (`Claude R5 B2` DoS fix)!
+  const allowJsx = options?.allowJsx !== false;
   const failedJsxStarts = new Set<number>();
+  const lastExactCloseTagByName = new Map<string, number>();
+  let lastFragmentClose = -1;
+  // One single O(N) pass indexing the rightmost exact `</tagName\s*>` (including non-ASCII JSX tags; `Claude`, `Codex E6`).
+  if (allowJsx && src.includes('</')) {
+    const closeTagRe = /<\/([\p{ID_Start}$_][\p{ID_Continue}$_.:-]*)?[ \t\r\n]*>/gu;
+    let m: RegExpExecArray | null;
+    while ((m = closeTagRe.exec(src)) !== null) {
+      const name = m[1] ?? '';
+      if (name) lastExactCloseTagByName.set(name, m.index);
+      else lastFragmentClose = m.index;
+    }
+  }
+  const regexLineHint: RegexLineHint = { lineStart: -1, lineEnd: -1, lastSlash: -1, lastCloseBracket: -1 };
+  // Track failed TSX generic type-argument spans `[failStart, failEnd)` so `=<a<...` never rescans to EOF (`Claude R2-2`).
+  let failedGenericEnd = -1;
+
+  const hasCloseTagAfter = (tagName: string, fromIdx: number): boolean => {
+    const last = lastExactCloseTagByName.get(tagName);
+    return last !== undefined && last >= fromIdx;
+  };
+
+  const hasFragmentCloseAfter = (fromIdx: number): boolean => lastFragmentClose >= fromIdx;
 
   const scanJsxElement = (startIdx: number, depth: number): number | null => {
-    if (depth > 32 || startIdx >= len || src[startIdx] !== '<' || failedJsxStarts.has(startIdx)) return null;
+    if (!allowJsx || startIdx >= len || src[startIdx] !== '<' || failedJsxStarts.has(startIdx)) return null;
     const fail = (): null => {
       failedJsxStarts.add(startIdx);
       return null;
     };
+    if (depth > 32) return fail();
     let j = startIdx + 1;
     let tagName = '';
     if (j < len && src[j] === '>') {
       // Fragment `<>...</>`
       j += 1;
-      if (src.indexOf('</>', j) === -1) return fail();
+      if (!hasFragmentCloseAfter(j)) return fail();
     } else {
-      if (j >= len || !isJsxTagIdentStart(src.charCodeAt(j))) return fail();
+      if (j >= len || !isJsxTagIdentStart(src, j)) return fail();
       const nameStart = j;
-      while (j < len && isJsxTagNameChar(src.charCodeAt(j))) j += 1;
+      j = advanceJsxTagName(src, j);
       tagName = src.slice(nameStart, j);
       // Optional TSX generic type argument list immediately after component name: `<List<Item> ...>` (`agy R5 E-3`)
       if (j < len && src[j] === '<') {
+        if (j < failedGenericEnd) return fail();
         let gDepth = 1;
         let k = j + 1;
         while (k < len && gDepth > 0) {
@@ -722,9 +1094,13 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
           k += 1;
         }
         if (gDepth === 0) j = k;
-        else return fail();
+        else {
+          if (k > failedGenericEnd) failedGenericEnd = k;
+          return fail();
+        }
       }
       // Scan opening tag attributes until `>` or `/>`; reject TS generic syntax (`,`, `:`, `;`, `extends` without `=`).
+      let hadAttrs = false;
       while (j < len) {
         j = skipWsAndComments(src, j);
         if (j >= len) return fail();
@@ -737,21 +1113,26 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
           break;
         }
         if (c === '{') {
-          j = scanRange(j + 1, true);
+          hadAttrs = true;
+          const endPos = scanRange(j + 1, true, depth + 1);
+          if (endPos >= len) return len; // Unclosed `{` already scanned all remaining tokens to EOF (`Claude R2-2`)!
+          j = endPos;
           continue;
         }
         if (c === '"' || c === "'") {
           const lit = readJsStringLiteral(src, j);
           if (!lit) return fail();
+          hadAttrs = true;
           j = lit.next;
           continue;
         }
-        if (isJsxTagIdentStart(src.charCodeAt(j))) {
+        if (isJsxTagIdentStart(src, j)) {
           const attrStart = j;
-          while (j < len && isJsxTagNameChar(src.charCodeAt(j))) j += 1;
+          j = advanceJsxTagName(src, j);
           const attrWord = src.slice(attrStart, j);
           const afterAttr = skipWsAndComments(src, j);
           if (attrWord === 'extends' && (afterAttr >= len || src[afterAttr] !== '=')) return fail();
+          hadAttrs = true;
           if (afterAttr < len && src[afterAttr] === '=') {
             const valPos = skipWsAndComments(src, afterAttr + 1);
             if (valPos >= len) return fail();
@@ -760,7 +1141,9 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
               if (!lit) return fail();
               j = lit.next;
             } else if (src[valPos] === '{') {
-              j = scanRange(valPos + 1, true);
+              const endPos = scanRange(valPos + 1, true, depth + 1);
+              if (endPos >= len) return len;
+              j = endPos;
             } else {
               return fail();
             }
@@ -772,8 +1155,37 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
         // Unexpected generic punctuation (`,`, `:`, `;`, `(`, `)`, etc.) -> not JSX!
         return fail();
       }
-      // Fast O(1) guard: if no matching closing tag exists later in the file, this was a TS type cast `<Type>expr`.
-      if (src.indexOf(`</${tagName}`, j) === -1) return fail();
+      // Reject TS generic arrow functions (single- OR multi-line!) like `const id = <T>(\n x: T\n): T => x;` (`agy R2-2 E1`).
+      if (!hadAttrs && j < len && src[j] === '(') {
+        let pDepth = 1;
+        let k = j + 1;
+        let scanned = 0;
+        while (k < len && pDepth > 0 && scanned < 2048) {
+          const pc = src[k]!;
+          if (pc === '(') pDepth += 1;
+          else if (pc === ')') pDepth -= 1;
+          k += 1;
+          scanned += 1;
+        }
+        if (pDepth === 0) {
+          let afterP = skipWsAndComments(src, k);
+          // Skip optional return-type annotation `: ...` up to `=>` or `{` or `;`
+          if (afterP < len && src[afterP] === ':') {
+            let rtScan = 0;
+            while (afterP < len && rtScan < 256) {
+              if (src[afterP] === '=' && src[afterP + 1] === '>') break;
+              if (src[afterP] === ';' || src[afterP] === '{') break;
+              afterP += 1;
+              rtScan += 1;
+            }
+          }
+          if (afterP + 1 < len && src[afterP] === '=' && src[afterP + 1] === '>') {
+            return fail();
+          }
+        }
+      }
+      // O(1) memoized exact closing-tag check (requires whitespace or `>` after `</tagName`).
+      if (!hasCloseTagAfter(tagName, j)) return fail();
     }
 
     // Scan JSX children: ignore raw JSX text (apostrophes, backticks, prose words), recurse on `{...}` and nested `<...>`.
@@ -781,7 +1193,9 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
     while (j < len) {
       const c = src[j]!;
       if (c === '{') {
-        j = scanRange(j + 1, true);
+        const endPos = scanRange(j + 1, true, depth + 1);
+        if (endPos >= len) return len; // Unclosed `{` already scanned all remaining tokens to EOF (`Claude R2-2`)!
+        j = endPos;
         continue;
       }
       if (c === '<') {
@@ -801,7 +1215,7 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
     return fail();
   };
 
-  const scanRange = (startIdx: number, stopOnCloseBrace: boolean): number => {
+  const scanRange = (startIdx: number, stopOnCloseBrace: boolean, nestingDepth: number): number => {
     let i = startIdx;
     let braceBalance = 0;
     let regexAllowed = true;
@@ -828,7 +1242,7 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
           continue;
         }
         if (regexAllowed) {
-          const regexEnd = skipJsRegexLiteral(src, i);
+          const regexEnd = skipJsRegexLiteral(src, i, regexLineHint);
           if (regexEnd !== null) {
             i = regexEnd;
             regexAllowed = false;
@@ -839,9 +1253,16 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
       }
       // JSX element / fragment in expression-leading position (`const x = <div>Don't break</div>; import './real'`)
       if (ch === '<' && regexAllowed) {
-        const jsxEnd = scanJsxElement(i, 0);
+        const jsxEnd = scanJsxElement(i, nestingDepth);
         if (jsxEnd !== null) {
           i = jsxEnd;
+          regexAllowed = false;
+          lastWasControlKeyword = false;
+          continue;
+        }
+        // Failed JSX starting with `</...` (e.g. stray `</ab>; import "./ok"`): do NOT treat the `/` as a regex literal (`agy R2-1 E-2`)!
+        if (i + 1 < len && src[i + 1] === '/') {
+          i += 2;
           regexAllowed = false;
           lastWasControlKeyword = false;
           continue;
@@ -887,7 +1308,7 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
         lastWasControlKeyword = false;
         continue;
       }
-      // Scan template literals: ignore template text, recursively lex `${...}` expressions
+      // Scan template literals: ignore template text, lex `${...}` expressions with bounded stack depth (`Claude R2-1`)!
       if (ch === '`') {
         let j = i + 1;
         let esc = false;
@@ -903,7 +1324,22 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
             j += 1;
             break;
           } else if (c === '$' && j + 1 < len && src[j + 1] === '{') {
-            j = scanRange(j + 2, true);
+            if (nestingDepth < 48) {
+              j = scanRange(j + 2, true, nestingDepth + 1);
+            } else {
+              // Iterative balance skip beyond depth 48 so 15KB nested templates never overflow the call stack!
+              let bd = 1;
+              j += 2;
+              while (j < len && bd > 0) {
+                if (src[j] === '\\') {
+                  j += 2;
+                  continue;
+                }
+                if (src[j] === '{') bd += 1;
+                else if (src[j] === '}') bd -= 1;
+                j += 1;
+              }
+            }
           } else {
             j += 1;
           }
@@ -949,7 +1385,7 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
           const p1 = skipWsAndComments(src, i);
           if (p1 < len && src[p1] === '(') {
             const p2 = skipWsAndComments(src, p1 + 1);
-            const lit = readJsStringLiteral(src, p2);
+            const lit = readJsStringLiteral(src, p2) ?? readJsStaticTemplateLiteral(src, p2);
             if (lit) {
               const p3 = skipWsAndComments(src, lit.next);
               if (p3 < len && src[p3] === ')') {
@@ -970,10 +1406,10 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
         if (word === 'import' || word === 'export') {
           const p1 = skipWsAndComments(src, i);
           if (p1 >= len) break;
-          // Dynamic import('spec') or import('spec', { with: { type: 'json' } })
+          // Dynamic import('spec') / import(`spec`) or import('spec', { with: { type: 'json' } }) (`Codex R2-1 T3`)
           if (word === 'import' && src[p1] === '(') {
             const p2 = skipWsAndComments(src, p1 + 1);
-            const lit = readJsStringLiteral(src, p2);
+            const lit = readJsStringLiteral(src, p2) ?? readJsStaticTemplateLiteral(src, p2);
             if (lit) {
               const p3 = skipWsAndComments(src, lit.next);
               if (p3 < len && (src[p3] === ')' || src[p3] === ',')) {
@@ -1026,28 +1462,74 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
               continue;
             }
           }
-          // Scan clause tokens up to `from` (rejecting `;`, `=`, `(`, `)`, string/template literals)
+          // Strictly linear clause scanner up to `from` (zero arbitrary named-specifier cap, zero quadratic backtracking):
+          // - Named ES/TS import clauses never nest `{`, so a second `{` aborts immediately.
+          // - Bare `import`/`export` inside `{...}` (not preceded by `as`) aborts at that token.
+          // - Every abort advances `i` monotonically (rewinding at most 1 token for `require(`/ `import(`),
+          //   guaranteeing O(N) time even on `'import {'.repeat(20_000) + '('` (`Claude`).
           let clauseBraceDepth = 0;
+          let lastIdentWord = '';
+          let lastIdentStart = -1;
           while (cur < len) {
             cur = skipWsAndComments(src, cur);
-            if (cur >= len) break;
+            if (cur >= len) {
+              i = cur;
+              break;
+            }
             const c = src[cur]!;
-            if (c === ';' || c === '=' || c === '(' || c === ')' || c === "'" || c === '"' || c === '`') {
+            if (c === ';') {
+              i = cur + 1;
+              break;
+            }
+            if (c === '(') {
+              i = lastIdentWord === 'require' || lastIdentWord === 'import' ? lastIdentStart : cur;
+              break;
+            }
+            if (c === '=' || c === ')' || c === '`') {
+              i = cur;
+              break;
+            }
+            if (c === "'" || c === '"') {
+              if (clauseBraceDepth > 0) {
+                const qLit = readJsStringLiteral(src, cur);
+                if (!qLit) {
+                  i = cur;
+                  break;
+                }
+                cur = qLit.next;
+                lastIdentWord = '';
+                lastIdentStart = -1;
+                continue;
+              }
+              i = cur;
               break;
             }
             if (c === '{') {
-              clauseBraceDepth += 1;
+              if (clauseBraceDepth >= 1) {
+                i = cur;
+                break;
+              }
+              clauseBraceDepth = 1;
               cur += 1;
+              lastIdentWord = '';
+              lastIdentStart = -1;
               continue;
             }
             if (c === '}') {
-              clauseBraceDepth -= 1;
+              if (clauseBraceDepth === 0) {
+                i = cur;
+                break;
+              }
+              clauseBraceDepth = 0;
               cur += 1;
-              if (clauseBraceDepth < 0) break;
+              lastIdentWord = '';
+              lastIdentStart = -1;
               continue;
             }
             if (c === '*' || c === ',') {
               cur += 1;
+              lastIdentWord = '';
+              lastIdentStart = -1;
               continue;
             }
             if (isIdentChar(src.charCodeAt(cur))) {
@@ -1061,11 +1543,32 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
                   const trimmed = lit.value.trim();
                   if (trimmed) specs.add(trimmed);
                   i = lit.next;
+                  break;
                 }
+                lastIdentWord = tok;
+                lastIdentStart = ws;
+                continue;
+              }
+              if (clauseBraceDepth === 0 && IMPORT_CLAUSE_STOP_KEYWORDS.has(tok)) {
+                i = ws;
                 break;
               }
+              if (clauseBraceDepth > 0 && (tok === 'import' || tok === 'export') && lastIdentWord !== 'as') {
+                // Legal ES `import { import as x } from "./x"` / `export { export as y } from "./y"` (`agy R4-E1`, `Codex E6`, `Claude`).
+                const nextPos = skipWsAndComments(src, cur);
+                let nextEnd = nextPos;
+                while (nextEnd < len && isIdentChar(src.charCodeAt(nextEnd))) nextEnd += 1;
+                const nextWord = src.slice(nextPos, nextEnd);
+                if (nextWord !== 'as') {
+                  i = ws;
+                  break;
+                }
+              }
+              lastIdentWord = tok;
+              lastIdentStart = ws;
               continue;
             }
+            i = cur;
             break;
           }
           regexAllowed = true;
@@ -1083,98 +1586,265 @@ export function extractTsImportSpecifiers(src: string): readonly string[] {
     return i;
   };
 
-  scanRange(0, false);
+  scanRange(0, false, 0);
   return [...specs];
 }
 
 /**
- * Phase A: extract Python `import ...` and `from ... import (...)` statements (including multi-line).
- * Ignores `#` comments safely while remaining fast and linear-time.
+ * Single-pass O(N) Python string and comment stripper (`agy R2-1 E-3`, `Codex R2-1 T3`):
+ * strips `#` comments, triple-quoted (`"""..."""`, `'''...'''`), and single/double-quoted
+ * string literals (preserving line counts) so multi-line string assignments like
+ * `x = """\nimport fake\n"""\nimport real` NEVER invert docstring state or fabricate imports!
+ */
+function stripPythonStringsAndComments(src: string): string {
+  const len = src.length;
+  const parts: string[] = [];
+  let chunkStart = 0;
+
+  for (let i = 0; i < len; i += 1) {
+    const ch = src[i]!;
+    if (ch === '#') {
+      if (i > chunkStart) parts.push(src.slice(chunkStart, i));
+      const nl = src.indexOf('\n', i + 1);
+      if (nl === -1) {
+        chunkStart = len;
+        break;
+      }
+      chunkStart = nl;
+      i = nl - 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      // Check optional raw/byte/format prefix (r/b/f/u, up to 2 chars) strictly to know whether backslash escapes quotes
+      let prefixStart = i;
+      while (prefixStart > chunkStart && /[rRbBfFuU]/u.test(src[prefixStart - 1]!)) {
+        prefixStart -= 1;
+      }
+      if (prefixStart > 0 && /[A-Za-z0-9_]/u.test(src[prefixStart - 1]!)) {
+        prefixStart = i;
+      }
+      const prefix = src.slice(prefixStart, i).toLowerCase();
+      const isRaw = prefix.includes('r');
+      const isTriple = i + 2 < len && src[i + 1] === ch && src[i + 2] === ch;
+      if (prefixStart > chunkStart) parts.push(src.slice(chunkStart, prefixStart));
+      let j = i + (isTriple ? 3 : 1);
+      let nls = 0;
+      let esc = false;
+      while (j < len) {
+        const c = src[j]!;
+        if (esc) {
+          if (c === '\n') nls += 1;
+          esc = false;
+          j += 1;
+          continue;
+        }
+        if (c === '\\') {
+          // In Python's tokenizer, a backslash inside BOTH regular and raw strings escapes the
+          // immediately following character (so `\\` does NOT escape a closing quote in `r"""...\\"""`,
+          // while `\"` does not close the string; `agy R2-2 E3`)!
+          if (isRaw) {
+            if (j + 1 < len) {
+              if (src[j + 1] === '\n') nls += 1;
+              j += 2;
+              continue;
+            }
+          } else {
+            esc = true;
+            j += 1;
+            continue;
+          }
+        }
+        if (isTriple) {
+          if (c === ch && j + 2 < len && src[j + 1] === ch && src[j + 2] === ch) {
+            j += 3;
+            break;
+          }
+        } else if (c === ch) {
+          j += 1;
+          break;
+        } else if (c === '\n') {
+          nls += 1;
+          j += 1;
+          break;
+        }
+        if (c === '\n') nls += 1;
+        j += 1;
+      }
+      parts.push(nls > 0 ? `${' '.repeat(1)}${'\n'.repeat(nls)}` : ' ');
+      chunkStart = j;
+      i = j - 1;
+    }
+  }
+  if (chunkStart < len) parts.push(src.slice(chunkStart));
+  return parts.join('');
+}
+
+const PYTHON_COMPOUND_SUITE_HEAD_RE =
+  /^(?:(?:async\s+)?(?:def|for|with)|if|elif|else|try|except|finally|while|class|case)\b/u;
+
+/**
+ * Strips a single-line Python compound header (`if vals[1:]:`, `def f(x: str):`, `while lambda: 0:`, `async def f():`, `case 1:`)
+ * by finding the first `:` at bracket/paren/brace depth 0 outside any `lambda ...:` expression (`Codex E6`, `Claude`).
+ */
+function stripPythonCompoundSuiteHeader(stmt: string): string {
+  if (!PYTHON_COMPOUND_SUITE_HEAD_RE.test(stmt)) return stmt;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let braceDepth = 0;
+  let lambdaDepth = 0;
+  for (let i = 0; i < stmt.length; i += 1) {
+    const ch = stmt[i]!;
+    if (ch === '(') parenDepth += 1;
+    else if (ch === ')' && parenDepth > 0) parenDepth -= 1;
+    else if (ch === '[') bracketDepth += 1;
+    else if (ch === ']' && bracketDepth > 0) bracketDepth -= 1;
+    else if (ch === '{') braceDepth += 1;
+    else if (ch === '}' && braceDepth > 0) braceDepth -= 1;
+    else if (
+      parenDepth === 0 &&
+      bracketDepth === 0 &&
+      braceDepth === 0 &&
+      ch === 'l' &&
+      stmt.startsWith('lambda', i) &&
+      (i === 0 || !/[A-Za-z0-9_]/u.test(stmt[i - 1]!)) &&
+      (i + 6 >= stmt.length || !/[A-Za-z0-9_]/u.test(stmt[i + 6]!))
+    ) {
+      lambdaDepth += 1;
+      i += 5;
+    } else if (ch === ':' && parenDepth === 0 && bracketDepth === 0 && braceDepth === 0) {
+      if (lambdaDepth > 0) {
+        lambdaDepth -= 1;
+      } else {
+        return stmt.slice(i + 1).trim();
+      }
+    }
+  }
+  return stmt;
+}
+
+const PY_IDENT_RE = /^[\p{ID_Start}_][\p{ID_Continue}]*$/u;
+const PY_DOTTED_IDENT_RE = /^[\p{ID_Start}_][\p{ID_Continue}]*(?:\.[\p{ID_Start}_][\p{ID_Continue}]*)*$/u;
+
+function parsePythonFromHeader(stmt: string): { level: number; module: string; rest: string } | null {
+  // Linear zero-backtracking parser replacing overlapping `\.*[\p{ID_Continue}.]*` regex (`Claude`: 1.8s -> <2ms on 20k dots/spaces).
+  if (!stmt.startsWith('from')) return null;
+  let j = 4;
+  const len = stmt.length;
+  if (j >= len || (stmt[j] !== ' ' && stmt[j] !== '\t')) return null;
+  while (j < len && (stmt[j] === ' ' || stmt[j] === '\t')) j += 1;
+  let level = 0;
+  while (j < len && stmt[j] === '.') {
+    level += 1;
+    j += 1;
+  }
+  const modStart = j;
+  while (j < len && stmt[j] !== ' ' && stmt[j] !== '\t') j += 1;
+  const mod = stmt.slice(modStart, j);
+  if (mod && !PY_DOTTED_IDENT_RE.test(mod)) return null;
+  if (level === 0 && !mod) return null;
+  if (j >= len || (stmt[j] !== ' ' && stmt[j] !== '\t')) return null;
+  while (j < len && (stmt[j] === ' ' || stmt[j] === '\t')) j += 1;
+  if (!stmt.startsWith('import', j)) return null;
+  j += 6;
+  if (j >= len) return null;
+  if (stmt[j] !== ' ' && stmt[j] !== '\t' && stmt[j] !== '(') return null;
+  const rest = stmt.slice(j).trim();
+  if (!rest) return null;
+  return { level, module: mod, rest };
+}
+
+function stripPythonAliasSuffix(rawPart: string): string {
+  const t = rawPart.trim();
+  if (!t) return '';
+  let end = t.length;
+  while (end > 0 && (t[end - 1] === ' ' || t[end - 1] === '\t')) end -= 1;
+  let aliasStart = end;
+  while (aliasStart > 0 && t[aliasStart - 1] !== ' ' && t[aliasStart - 1] !== '\t') aliasStart -= 1;
+  if (aliasStart > 0) {
+    let wsBeforeAlias = aliasStart;
+    while (wsBeforeAlias > 0 && (t[wsBeforeAlias - 1] === ' ' || t[wsBeforeAlias - 1] === '\t')) wsBeforeAlias -= 1;
+    if (
+      wsBeforeAlias >= 2 &&
+      t.slice(wsBeforeAlias - 2, wsBeforeAlias) === 'as' &&
+      (wsBeforeAlias === 2 || t[wsBeforeAlias - 3] === ' ' || t[wsBeforeAlias - 3] === '\t')
+    ) {
+      const alias = t.slice(aliasStart, end);
+      if (PY_IDENT_RE.test(alias)) {
+        return t.slice(0, wsBeforeAlias - 2).trim();
+      }
+    }
+  }
+  return t;
+}
+
+/**
+ * Phase A: extract Python `import ...` and `from ... import (...)` statements (including multi-line,
+ * Unicode identifiers, compound one-line suites, and semicolon-separated statements). Uses full
+ * string/comment stripping so docstrings and multi-line string constants never fabricate imports.
  */
 export function extractPythonImportSpecs(src: string): readonly PythonImportSpec[] {
   const results: PythonImportSpec[] = [];
-  const lines = src.split(/\r?\n/u);
+  const stripped = stripPythonStringsAndComments(src);
+  const lines = stripped.split(/\r?\n/u);
   let i = 0;
-  let inTriple: '"' | "'" | null = null;
 
   while (i < lines.length) {
-    let rawLine = lines[i] ?? '';
+    let line = (lines[i] ?? '').trim();
     i += 1;
-
-    // Fast skip over triple-quoted docstrings so doc examples aren't parsed as imports.
-    if (inTriple !== null) {
-      const marker = inTriple === '"' ? '"""' : "'''";
-      if (rawLine.includes(marker)) {
-        const count = rawLine.split(marker).length - 1;
-        if (count % 2 === 1) inTriple = null;
-      }
-      continue;
-    }
-    const trimmedStart = rawLine.trimStart();
-    if (trimmedStart.startsWith('"""') || trimmedStart.startsWith("'''")) {
-      const q = trimmedStart[0] as '"' | "'";
-      const marker = q === '"' ? '"""' : "'''";
-      const count = trimmedStart.split(marker).length - 1;
-      if (count % 2 === 1) inTriple = q;
-      continue;
-    }
-
-    // Strip inline `#` comment outside quotes (fast path when no `#`).
-    const hashIdx = rawLine.indexOf('#');
-    if (hashIdx >= 0) {
-      rawLine = rawLine.slice(0, hashIdx);
-    }
-    let line = rawLine.trim();
     if (!line) continue;
 
     // Join explicit Python backslash line continuations (`from pkg import \\\n a, b`).
     while (line.endsWith('\\') && i < lines.length) {
-      let cont = lines[i] ?? '';
+      const cont = (lines[i] ?? '').trim();
       i += 1;
-      const ch = cont.indexOf('#');
-      if (ch >= 0) cont = cont.slice(0, ch);
-      line = `${line.slice(0, -1).trimEnd()} ${cont.trim()}`.trim();
+      line = `${line.slice(0, -1).trimEnd()} ${cont}`.trim();
     }
 
-    // Handle `from <dots><module> import <names>` (including multi-line parenthesized imports).
-    const fromMatch = /^from\s+(\.*)([A-Za-z0-9_.]*)\s+import\s+(.+)$/u.exec(line);
-    if (fromMatch) {
-      const level = fromMatch[1]!.length;
-      const mod = fromMatch[2] ?? '';
-      let rest = fromMatch[3]!.trim();
-      if (rest.startsWith('(') && !rest.includes(')')) {
-        const buf = [rest];
+    // Handle multi-line parenthesized `from ... import (\n ... \n)` in strictly O(N) time without regex backtracking.
+    if (line.includes('from') && line.includes('import') && line.includes('(') && !line.includes(')')) {
+      const hasParenFrom = line.split(';').some((seg) => {
+        const hdr = parsePythonFromHeader(stripPythonCompoundSuiteHeader(seg.trim()));
+        return Boolean(hdr && hdr.rest.startsWith('('));
+      });
+      if (hasParenFrom) {
+        const buf = [line];
         while (i < lines.length) {
-          let cont = lines[i] ?? '';
+          const cont = (lines[i] ?? '').trim();
           i += 1;
-          const ch = cont.indexOf('#');
-          if (ch >= 0) cont = cont.slice(0, ch);
-          buf.push(cont.trim());
+          buf.push(cont);
           if (cont.includes(')')) break;
         }
-        rest = buf.join(' ');
+        line = buf.join(' ');
       }
-      const cleanedRest = rest.replace(/[()]/gu, ' ').trim();
-      const names: string[] = [];
-      for (const part of cleanedRest.split(',')) {
-        const seg = part.trim().replace(/\s+as\s+[A-Za-z0-9_]+$/u, '').trim();
-        if (seg && seg !== '*' && /^[A-Za-z_][A-Za-z0-9_]*$/u.test(seg)) {
-          names.push(seg);
-        }
-      }
-      if (level > 0 || mod.length > 0) {
-        results.push({ level, module: mod, names });
-      }
-      continue;
     }
 
-    // Handle `import a.b, c.d as e`
-    const impMatch = /^import\s+(.+)$/u.exec(line);
-    if (impMatch) {
-      for (const part of impMatch[1]!.split(',')) {
-        const mod = part.trim().replace(/\s+as\s+[A-Za-z0-9_]+$/u, '').trim();
-        if (mod && /^[A-Za-z_][A-Za-z0-9_.]*$/u.test(mod)) {
-          results.push({ level: 0, module: mod, names: [] });
+    for (const rawStmt of line.split(';')) {
+      let stmt = rawStmt.trim();
+      if (!stmt) continue;
+      stmt = stripPythonCompoundSuiteHeader(stmt);
+      if (!stmt) continue;
+
+      const fromHdr = parsePythonFromHeader(stmt);
+      if (fromHdr) {
+        const cleanedRest = fromHdr.rest.replace(/[()]/gu, ' ').trim();
+        const names: string[] = [];
+        for (const part of cleanedRest.split(',')) {
+          const seg = stripPythonAliasSuffix(part);
+          if (seg && seg !== '*' && PY_IDENT_RE.test(seg)) {
+            names.push(seg);
+          }
+        }
+        results.push({ level: fromHdr.level, module: fromHdr.module, names });
+        continue;
+      }
+
+      if (stmt.startsWith('import') && stmt.length > 6 && (stmt[6] === ' ' || stmt[6] === '\t')) {
+        const rest = stmt.slice(7).trim();
+        for (const part of rest.split(',')) {
+          const mod = stripPythonAliasSuffix(part);
+          if (mod && PY_DOTTED_IDENT_RE.test(mod)) {
+            results.push({ level: 0, module: mod, names: [] });
+          }
         }
       }
     }
@@ -1182,17 +1852,193 @@ export function extractPythonImportSpecs(src: string): readonly PythonImportSpec
   return results;
 }
 
-/** Phase A: extract Go import paths from single-line and parenthesized `import (...)` blocks. */
+/**
+ * Phase A: extract Go import paths from single-line and parenthesized `import (...)` blocks
+ * using a single-pass token scanner that skips comments, runes, double-quoted strings, and
+ * raw backtick strings outside `import` declarations (`agy R2-1 E-3`, `Codex R2-1 T3`).
+ */
 export function extractGoImportPaths(src: string): readonly string[] {
-  const cleaned = stripCStyleComments(src, { singleQuotes: false, backticks: true, rawBackticks: true });
   const paths = new Set<string>();
-  for (const block of cleaned.matchAll(/\bimport\s*\(([\s\S]*?)\)/gu)) {
-    for (const m of (block[1] ?? '').matchAll(/"([^"\n]+)"/gu)) {
-      if (m[1]) paths.add(m[1].trim());
+  const len = src.length;
+
+  const skipGoWsAndComments = (start: number): number => {
+    let j = start;
+    while (j < len) {
+      const c = src[j]!;
+      if (c === ' ' || c === '\t' || c === '\n' || c === '\r') {
+        j += 1;
+        continue;
+      }
+      if (c === '/' && j + 1 < len && src[j + 1] === '/') {
+        const nl = src.indexOf('\n', j + 2);
+        j = nl === -1 ? len : nl + 1;
+        continue;
+      }
+      if (c === '/' && j + 1 < len && src[j + 1] === '*') {
+        const end = src.indexOf('*/', j + 2);
+        j = end === -1 ? len : end + 2;
+        continue;
+      }
+      break;
     }
-  }
-  for (const single of cleaned.matchAll(/\bimport\s+(?:[A-Za-z0-9_.]+\s+)?"([^"\n]+)"/gu)) {
-    if (single[1]) paths.add(single[1].trim());
+    return j;
+  };
+
+  const goUtf8Decoder = new TextDecoder('utf-8', { fatal: false });
+  const readGoString = (start: number): { value: string; next: number } | null => {
+    const q = src[start];
+    if (q === '"') {
+      let j = start + 1;
+      let val = '';
+      const rawBytes: number[] = [];
+      const flushRawBytes = () => {
+        if (rawBytes.length === 0) return;
+        val += goUtf8Decoder.decode(new Uint8Array(rawBytes));
+        rawBytes.length = 0;
+      };
+      while (j < len) {
+        const c = src[j]!;
+        if (c === '\\') {
+          if (j + 1 >= len) return null;
+          const esc = src[j + 1]!;
+          // Go 3-digit octal byte escape `\000`..`\377` (`Codex E6`)
+          if (j + 3 < len && /^[0-7]{3}$/u.test(src.slice(j + 1, j + 4))) {
+            const byteVal = Number.parseInt(src.slice(j + 1, j + 4), 8);
+            if (byteVal <= 255) rawBytes.push(byteVal);
+            j += 4;
+            continue;
+          }
+          if (esc === 'x' && j + 3 < len && /^[0-9a-fA-F]{2}$/u.test(src.slice(j + 2, j + 4))) {
+            rawBytes.push(Number.parseInt(src.slice(j + 2, j + 4), 16));
+            j += 4;
+            continue;
+          }
+          flushRawBytes();
+          if (esc === 'u' && j + 5 < len && /^[0-9a-fA-F]{4}$/u.test(src.slice(j + 2, j + 6))) {
+            val += String.fromCharCode(Number.parseInt(src.slice(j + 2, j + 6), 16));
+            j += 6;
+            continue;
+          }
+          if (esc === 'U' && j + 9 < len && /^[0-9a-fA-F]{8}$/u.test(src.slice(j + 2, j + 10))) {
+            const cp = Number.parseInt(src.slice(j + 2, j + 10), 16);
+            if (cp <= 0x10ffff) val += String.fromCodePoint(cp);
+            j += 10;
+            continue;
+          }
+          const simpleEsc: Record<string, string> = {
+            a: '\x07',
+            b: '\b',
+            f: '\f',
+            n: '\n',
+            r: '\r',
+            t: '\t',
+            v: '\v',
+            '\\': '\\',
+            '"': '"',
+          };
+          val += simpleEsc[esc] ?? esc;
+          j += 2;
+          continue;
+        }
+        if (c === '"') {
+          flushRawBytes();
+          return { value: val, next: j + 1 };
+        }
+        if (c === '\n') return null;
+        flushRawBytes();
+        val += c;
+        j += 1;
+      }
+      return null;
+    }
+    if (q === '`') {
+      const end = src.indexOf('`', start + 1);
+      if (end === -1) return null;
+      return { value: src.slice(start + 1, end), next: end + 1 };
+    }
+    return null;
+  };
+
+  let i = 0;
+  while (i < len) {
+    i = skipGoWsAndComments(i);
+    if (i >= len) break;
+    const ch = src[i]!;
+    // Skip non-import string / raw backtick / rune literals completely!
+    if (ch === '"' || ch === '`') {
+      const lit = readGoString(i);
+      i = lit ? lit.next : i + 1;
+      continue;
+    }
+    if (ch === "'") {
+      let j = i + 1;
+      while (j < len) {
+        if (src[j] === '\\') {
+          j += 2;
+          continue;
+        }
+        if (src[j] === "'" || src[j] === '\n') {
+          j += 1;
+          break;
+        }
+        j += 1;
+      }
+      i = j;
+      continue;
+    }
+    if (/[A-Za-z_]/u.test(ch)) {
+      const start = i;
+      while (i < len && /[A-Za-z0-9_]/u.test(src[i]!)) i += 1;
+      const word = src.slice(start, i);
+      if (word !== 'import') continue;
+      let j = skipGoWsAndComments(i);
+      if (j >= len) break;
+      if (src[j] === '(') {
+        j += 1;
+        while (j < len) {
+          j = skipGoWsAndComments(j);
+          if (j >= len || src[j] === ')') {
+            if (j < len) j += 1;
+            break;
+          }
+          // Optional alias / `.` / `_` before import path
+          if (src[j] === '.' || /[A-Za-z_]/u.test(src[j]!)) {
+            if (src[j] === '.') j += 1;
+            else while (j < len && /[A-Za-z0-9_]/u.test(src[j]!)) j += 1;
+            j = skipGoWsAndComments(j);
+          }
+          if (j < len && (src[j] === '"' || src[j] === '`')) {
+            const lit = readGoString(j);
+            if (lit) {
+              const p = lit.value.trim();
+              if (p) paths.add(p);
+              j = lit.next;
+              continue;
+            }
+          }
+          j += 1;
+        }
+        i = j;
+        continue;
+      }
+      // Single import: `import [alias|.|_] "pkg/path"`
+      if (src[j] === '.' || /[A-Za-z_]/u.test(src[j]!)) {
+        if (src[j] === '.') j += 1;
+        else while (j < len && /[A-Za-z0-9_]/u.test(src[j]!)) j += 1;
+        j = skipGoWsAndComments(j);
+      }
+      if (j < len && (src[j] === '"' || src[j] === '`')) {
+        const lit = readGoString(j);
+        if (lit) {
+          const p = lit.value.trim();
+          if (p) paths.add(p);
+          i = lit.next;
+          continue;
+        }
+      }
+      continue;
+    }
+    i += 1;
   }
   return [...paths];
 }
@@ -1295,21 +2141,151 @@ export function parsePackageJsonDecl(pkgJsonPath: string, src: string): Workspac
   }
 }
 
-function resolveTsCandidate(baseNoExtOrPath: string, allPathSet: ReadonlySet<string>): string | null {
+function resolveTsCandidate(
+  baseNoExtOrPath: string,
+  allPathSet: ReadonlySet<string>,
+  watchedPaths?: Set<string>,
+): string | null {
+  watchedPaths?.add(baseNoExtOrPath);
   if (allPathSet.has(baseNoExtOrPath)) return baseNoExtOrPath;
   const stripped = baseNoExtOrPath.replace(/\.(?:js|mjs|cjs|ts|tsx|jsx)$/u, '');
   for (const ext of TS_EXTENSIONS) {
     const direct = `${stripped}${ext}`;
+    watchedPaths?.add(direct);
     if (allPathSet.has(direct)) return direct;
   }
   for (const ext of TS_EXTENSIONS) {
     const idx = `${stripped}/index${ext}`;
+    watchedPaths?.add(idx);
     if (allPathSet.has(idx)) return idx;
   }
   return null;
 }
 
 const PY_SOURCE_ROOT_RE = /^(?:src|lib|app|backend|scripts|roster\/[^/]+)\/(.+)$/u;
+
+/**
+ * Returns the canonical Python dotted module keys registered by a `.py` repository path
+ * (stripped source-root form first, then full repo-relative dotted form), shared by
+ * `buildObserverImportIndex` and incremental timelapse invalidation (`Codex E1`, `Claude Simpl #1`).
+ */
+export function pyModuleKeysForPath(filePath: string): readonly string[] {
+  if (!filePath.endsWith('.py')) return [];
+  const keys: string[] = [];
+  const addKey = (rel: string) => {
+    const noExt = rel.slice(0, -3);
+    const mod = noExt.endsWith('/__init__')
+      ? noExt.slice(0, -'/__init__'.length).replaceAll('/', '.')
+      : noExt.replaceAll('/', '.');
+    if (mod && !keys.includes(mod)) keys.push(mod);
+  };
+  const rootMatch = PY_SOURCE_ROOT_RE.exec(filePath);
+  if (rootMatch?.[1]) addKey(rootMatch[1]);
+  addKey(filePath);
+  return keys;
+}
+
+/**
+ * Single canonical manifest normalizer shared by `observe.mjs`, `observe-timelapse.mjs`,
+ * and `pr-observer.ts` (`Codex E1 + E6 + Simpl #1`):
+ * - Processes manifests strictly in deterministic lexical path order (never historical insertion order).
+ * - Gives declared Cargo `[package] name` strict precedence over inferred directory-slug aliases.
+ * - Treats ambiguous duplicate declared crate names, ambiguous duplicate directory slugs (with no declared
+ *   winner), and duplicate workspace package names as ambiguous (omitted rather than last-write-wins).
+ */
+export function buildCanonicalObserverManifests(
+  entries: Iterable<CanonicalManifestSourceEntry>,
+  projectId: string,
+): ObserverManifestInputs {
+  const sorted = [...entries].sort((a, b) => cmp(a.path, b.path));
+  const declaredCrateDirsByName = new Map<string, Set<string>>();
+  const aliasCrateDirsByName = new Map<string, Set<string>>();
+  const rustDeclaredNameByDir = new Map<string, string>();
+  const goModules: GoModuleDecl[] = [];
+  const workspacePackagesRaw: WorkspacePackageDecl[] = [];
+  const tsPathAliases: TsPathAlias[] = [];
+
+  for (const entry of sorted) {
+    const p = entry.path;
+    if (/(?:^|\/)Cargo\.toml$/u.test(p)) {
+      const crateDir = p === 'Cargo.toml' ? '' : p.slice(0, -'/Cargo.toml'.length);
+      const dirSlug = crateDir ? crateDir.split('/').pop() ?? '' : projectId;
+      const srcDir = crateDir ? `${crateDir}/src` : 'src';
+      const parsedName =
+        entry.cargoName !== undefined
+          ? entry.cargoName
+          : typeof entry.cargoRaw === 'string'
+            ? parseCargoTomlCrateName(entry.cargoRaw)
+            : null;
+      const declaredNorm = parsedName ? parsedName.replaceAll('-', '_') : null;
+      const slugNorm = dirSlug ? dirSlug.replaceAll('-', '_') : null;
+      if (declaredNorm) {
+        rustDeclaredNameByDir.set(crateDir, declaredNorm);
+        let s = declaredCrateDirsByName.get(declaredNorm);
+        if (!s) {
+          s = new Set<string>();
+          declaredCrateDirsByName.set(declaredNorm, s);
+        }
+        s.add(srcDir);
+      }
+      if (slugNorm && slugNorm !== declaredNorm) {
+        let s = aliasCrateDirsByName.get(slugNorm);
+        if (!s) {
+          s = new Set<string>();
+          aliasCrateDirsByName.set(slugNorm, s);
+        }
+        s.add(srcDir);
+      }
+    } else if (/(?:^|\/)go\.mod$/u.test(p)) {
+      const modPath =
+        entry.goModPath !== undefined
+          ? entry.goModPath
+          : typeof entry.goModRaw === 'string'
+            ? parseGoModModulePath(entry.goModRaw)
+            : null;
+      if (modPath) {
+        const rootDir = p === 'go.mod' ? '' : p.slice(0, -'/go.mod'.length);
+        goModules.push({ modulePath: modPath, rootDir });
+      }
+    } else if (/(?:^|\/)package\.json$/u.test(p) && typeof entry.pkgRaw === 'string') {
+      const decl = parsePackageJsonDecl(p, entry.pkgRaw);
+      if (decl && decl.dir) workspacePackagesRaw.push(decl);
+    } else if (/(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/u.test(p) && typeof entry.tsConfigRaw === 'string') {
+      tsPathAliases.push(...parseTsConfigAliases(p, entry.tsConfigRaw));
+    }
+  }
+
+  const rustCrates = new Map<string, string>();
+  for (const [name, dirs] of [...declaredCrateDirsByName.entries()].sort((a, b) => cmp(a[0], b[0]))) {
+    if (dirs.size === 1) {
+      rustCrates.set(name, [...dirs][0]!);
+    }
+  }
+  for (const [slug, dirs] of [...aliasCrateDirsByName.entries()].sort((a, b) => cmp(a[0], b[0]))) {
+    // Declared crate names ALWAYS win over inferred directory slugs; omit colliding aliases as ambiguous.
+    if (declaredCrateDirsByName.has(slug)) continue;
+    if (dirs.size === 1) {
+      rustCrates.set(slug, [...dirs][0]!);
+    }
+  }
+
+  // Omit ambiguous colliding workspace package names rather than letting insertion order win (`Codex E1`).
+  const wsCountByName = new Map<string, number>();
+  for (const pkg of workspacePackagesRaw) {
+    wsCountByName.set(pkg.name, (wsCountByName.get(pkg.name) ?? 0) + 1);
+  }
+  const workspacePackages = workspacePackagesRaw
+    .filter((pkg) => wsCountByName.get(pkg.name) === 1)
+    .sort((a, b) => cmp(a.dir, b.dir) || cmp(a.name, b.name));
+
+  return {
+    rustCrates,
+    rustDeclaredNameByDir,
+    workspacePackages,
+    tsPathAliases,
+    goModules,
+  };
+}
 
 /**
  * Phase B: construct O(1) lookup tables over all tracked code/test paths and parsed manifests.
@@ -1327,20 +2303,11 @@ export function buildObserverImportIndex(
     allPathSet.add(p);
 
     if (p.endsWith('.py')) {
-      const registerPy = (rel: string) => {
-        const noExt = rel.slice(0, -3);
-        const mod = noExt.endsWith('/__init__')
-          ? noExt.slice(0, -'/__init__'.length).replaceAll('/', '.')
-          : noExt.replaceAll('/', '.');
-        if (mod && !pyModuleToPath.has(mod)) {
+      for (const mod of pyModuleKeysForPath(p)) {
+        if (!pyModuleToPath.has(mod)) {
           pyModuleToPath.set(mod, p);
         }
-      };
-      // Register stripped source-root form first (e.g. `src/butlers/daemon.py` -> `butlers.daemon`),
-      // then also full repo-relative dotted path (`src.butlers.daemon`).
-      const rootMatch = PY_SOURCE_ROOT_RE.exec(p);
-      if (rootMatch?.[1]) registerPy(rootMatch[1]);
-      registerPy(p);
+      }
     } else if (p.endsWith('.go') && !p.endsWith('_test.go')) {
       const dir = dirnamePosix(p);
       const list = goFilesByDir.get(dir);
@@ -1360,11 +2327,19 @@ export function buildObserverImportIndex(
     if (preferred) goPackageEntryByDir.set(dir, preferred);
   }
 
-  // Resolve workspace package entry points (`@scope/pkg` -> `packages/pkg/src/index.ts`).
+  // Resolve workspace package entry points (`@scope/pkg` -> `packages/pkg/src/index.ts`),
+  // treating duplicate package names as ambiguous (`Codex E1`).
   const tsWorkspaceEntryByName = new Map<string, string>();
   const tsWorkspaceDirByName = new Map<string, string>();
+  const tsWorkspaceCandidatesByName = new Map<string, readonly string[]>();
+  const wsCounts = new Map<string, number>();
   for (const pkg of manifests.workspacePackages ?? []) {
     if (!pkg.dir) continue;
+    wsCounts.set(pkg.name, (wsCounts.get(pkg.name) ?? 0) + 1);
+  }
+  const sortedWsPkgs = [...(manifests.workspacePackages ?? [])].sort((a, b) => cmp(a.dir, b.dir) || cmp(a.name, b.name));
+  for (const pkg of sortedWsPkgs) {
+    if (!pkg.dir || wsCounts.get(pkg.name) !== 1) continue;
     tsWorkspaceDirByName.set(pkg.name, pkg.dir);
     const candidates: string[] = [];
     if (pkg.mainRel) {
@@ -1376,6 +2351,7 @@ export function buildObserverImportIndex(
       }
     }
     candidates.push(`${pkg.dir}/src/index`, `${pkg.dir}/index`);
+    tsWorkspaceCandidatesByName.set(pkg.name, candidates);
     for (const cand of candidates) {
       const hit = resolveTsCandidate(cand, allPathSet);
       if (hit) {
@@ -1398,8 +2374,10 @@ export function buildObserverImportIndex(
   return {
     allPathSet,
     crateRootByName: manifests.rustCrates ?? new Map(),
+    ...(manifests.rustDeclaredNameByDir ? { rustDeclaredNameByDir: manifests.rustDeclaredNameByDir } : {}),
     tsWorkspaceEntryByName,
     tsWorkspaceDirByName,
+    tsWorkspaceCandidatesByName,
     tsPathAliases,
     pyModuleToPath,
     goModules,
@@ -1407,11 +2385,17 @@ export function buildObserverImportIndex(
   };
 }
 
-/** Phase B: resolve Rust `mod` + `use` specs against the tree index (supports both `src/` and `tests/` files). */
-export function resolveRustImports(
+interface WatchCollector {
+  readonly paths: Set<string>;
+  readonly pyModules: Set<string>;
+  readonly goDirs: Set<string>;
+}
+
+function resolveRustImportsInternal(
   filePath: string,
   specs: RustImportSpecs,
   index: ObserverImportIndex,
+  watch?: WatchCollector,
 ): readonly string[] {
   const loc = parseRustSourceLocation(filePath);
   const relInsideSrc = loc?.relInsideSrc ?? null;
@@ -1421,22 +2405,31 @@ export function resolveRustImports(
 
   const resolveModInDir = (baseDir: string, modName: string): string | null => {
     const direct = `${baseDir}/${modName}.rs`;
+    watch?.paths.add(direct);
     if (index.allPathSet.has(direct)) return direct;
     const nested = `${baseDir}/${modName}/mod.rs`;
+    watch?.paths.add(nested);
     if (index.allPathSet.has(nested)) return nested;
     return null;
   };
 
   for (const modName of specs.mods) {
-    const hit = resolveModInDir(curDir, modName);
+    // In Rust, non-root files like `src/outer.rs` look ONLY inside `src/outer/<mod>.rs` (or `src/outer/<mod>/mod.rs`),
+    // never sibling `src/<mod>.rs`; crate roots (`lib.rs`, `main.rs`, `bin/<name>.rs`, `bin/<name>/main.rs`, and `.../mod.rs`)
+    // look in `curDir` (`Codex E6`, `Claude R5 #3`).
+    const stem = relInsideSrc ? relInsideSrc.replace(/\.rs$/u, '') : null;
+    const isCrateOrDirRoot = Boolean(
+      !stem ||
+        stem === 'lib' ||
+        stem === 'main' ||
+        stem.endsWith('/mod') ||
+        /^bin\/[^/]+$/u.test(stem) ||
+        /^bin\/[^/]+\/main$/u.test(stem),
+    );
+    const isNonRootModFile = Boolean(stem && crateSrcDir && !isCrateOrDirRoot);
+    const searchDir = isNonRootModFile ? `${crateSrcDir}/${stem}` : curDir;
+    const hit = resolveModInDir(searchDir, modName);
     if (hit && hit !== filePath) targets.add(hit);
-    if (relInsideSrc && crateSrcDir) {
-      const stem = relInsideSrc.replace(/\.rs$/u, '');
-      if (stem !== 'lib' && stem !== 'main' && !stem.endsWith('/mod')) {
-        const subHit = resolveModInDir(`${crateSrcDir}/${stem}`, modName);
-        if (subHit && subHit !== filePath) targets.add(subHit);
-      }
-    }
   }
 
   for (const item of specs.uses) {
@@ -1449,16 +2442,20 @@ export function resolveRustImports(
       if (hit && hit !== filePath) targets.add(hit);
     } else if (segs[0] === 'super' && segs.length >= 2 && crateSrcDir) {
       const parentDir = dirnamePosix(curDir);
-      const hit =
-        resolveModInDir(parentDir, segs[1]!) ||
-        resolveModInDir(curDir, segs[1]!) ||
-        (index.allPathSet.has(`${parentDir}/lib.rs`) ? `${parentDir}/lib.rs` : null);
+      let hit = resolveModInDir(parentDir, segs[1]!) || resolveModInDir(curDir, segs[1]!);
+      if (hit === null) {
+        const libPath = `${parentDir}/lib.rs`;
+        watch?.paths.add(libPath);
+        if (index.allPathSet.has(libPath)) hit = libPath;
+      }
       if (hit && hit !== filePath) targets.add(hit);
     } else if (index.crateRootByName.has(segs[0]!)) {
       const targetCrateDir = index.crateRootByName.get(segs[0]!)!;
       let hit = segs.length >= 2 ? resolveModInDir(targetCrateDir, segs[1]!) : null;
-      if (hit === null && index.allPathSet.has(`${targetCrateDir}/lib.rs`)) {
-        hit = `${targetCrateDir}/lib.rs`;
+      if (hit === null) {
+        const libPath = `${targetCrateDir}/lib.rs`;
+        watch?.paths.add(libPath);
+        if (index.allPathSet.has(libPath)) hit = libPath;
       }
       if (hit && hit !== filePath) targets.add(hit);
     }
@@ -1467,11 +2464,20 @@ export function resolveRustImports(
   return [...targets].sort(cmp);
 }
 
-/** Phase B: resolve TS/JS relative, workspace-package, and `tsconfig` path-alias imports. */
-export function resolveTsImports(
+/** Phase B: resolve Rust `mod` + `use` specs against the tree index (supports both `src/` and `tests/` files). */
+export function resolveRustImports(
+  filePath: string,
+  specs: RustImportSpecs,
+  index: ObserverImportIndex,
+): readonly string[] {
+  return resolveRustImportsInternal(filePath, specs, index);
+}
+
+function resolveTsImportsInternal(
   filePath: string,
   specifiers: readonly string[],
   index: ObserverImportIndex,
+  watch?: WatchCollector,
 ): readonly string[] {
   if (specifiers.length === 0) return [];
   const baseDir = dirnamePosix(filePath);
@@ -1480,16 +2486,33 @@ export function resolveTsImports(
   for (const spec of specifiers) {
     if (spec.startsWith('.')) {
       const rel = normalizePosixJoin(baseDir, spec);
-      const hit = resolveTsCandidate(rel, index.allPathSet);
+      const hit = resolveTsCandidate(rel, index.allPathSet, watch?.paths);
       if (hit && hit !== filePath) targets.add(hit);
       continue;
     }
 
-    // 1. Direct workspace package hit (`@syzygy/orrery-core`)
-    const directWs = index.tsWorkspaceEntryByName.get(spec);
-    if (directWs && directWs !== filePath) {
-      targets.add(directWs);
-      continue;
+    // 1. Direct workspace package hit (`@syzygy/orrery-core`), evaluating candidates in priority order
+    // so adding a higher-priority entry (e.g. `src/index.ts` shadowing `index.ts`) triggers invalidation (`Codex E1`, `Claude`).
+    const wsCandidates = index.tsWorkspaceCandidatesByName?.get(spec);
+    if (wsCandidates) {
+      let hit: string | null = null;
+      for (const cand of wsCandidates) {
+        hit = resolveTsCandidate(cand, index.allPathSet, watch?.paths);
+        if (hit) break;
+      }
+      if (hit && hit !== filePath) {
+        targets.add(hit);
+        continue;
+      }
+    } else {
+      const directWs = index.tsWorkspaceEntryByName.get(spec);
+      if (directWs) {
+        watch?.paths.add(directWs);
+        if (directWs !== filePath) {
+          targets.add(directWs);
+          continue;
+        }
+      }
     }
 
     // 2. Workspace package subpath (`@syzygy/orrery-core/foo` or `pkg/sub`)
@@ -1500,8 +2523,8 @@ export function resolveTsImports(
       const wsDir = index.tsWorkspaceDirByName.get(pkgName);
       if (wsDir && subPath) {
         const hit =
-          resolveTsCandidate(`${wsDir}/src/${subPath}`, index.allPathSet) ??
-          resolveTsCandidate(`${wsDir}/${subPath}`, index.allPathSet);
+          resolveTsCandidate(`${wsDir}/src/${subPath}`, index.allPathSet, watch?.paths) ??
+          resolveTsCandidate(`${wsDir}/${subPath}`, index.allPathSet, watch?.paths);
         if (hit && hit !== filePath) {
           targets.add(hit);
           continue;
@@ -1527,7 +2550,7 @@ export function resolveTsImports(
         const candidate = alias.hasWildcard && targetPattern.includes('*')
           ? targetPattern.replace('*', wildcard)
           : targetPattern;
-        const hit = resolveTsCandidate(candidate, index.allPathSet);
+        const hit = resolveTsCandidate(candidate, index.allPathSet, watch?.paths);
         if (hit && hit !== filePath) {
           targets.add(hit);
           matched = true;
@@ -1541,11 +2564,20 @@ export function resolveTsImports(
   return [...targets].sort(cmp);
 }
 
-/** Phase B: resolve Python absolute & relative imports against the repo module index. */
-export function resolvePythonImports(
+/** Phase B: resolve TS/JS relative, workspace-package, and `tsconfig` path-alias imports. */
+export function resolveTsImports(
+  filePath: string,
+  specifiers: readonly string[],
+  index: ObserverImportIndex,
+): readonly string[] {
+  return resolveTsImportsInternal(filePath, specifiers, index);
+}
+
+function resolvePythonImportsInternal(
   filePath: string,
   specs: readonly PythonImportSpec[],
   index: ObserverImportIndex,
+  watch?: WatchCollector,
 ): readonly string[] {
   if (specs.length === 0) return [];
   const targets = new Set<string>();
@@ -1553,6 +2585,7 @@ export function resolvePythonImports(
 
   const tryModule = (modPath: string): string | null => {
     if (!modPath) return null;
+    watch?.pyModules.add(modPath);
     const hit = index.pyModuleToPath.get(modPath);
     if (hit && hit !== filePath) return hit;
     return null;
@@ -1571,8 +2604,10 @@ export function resolvePythonImports(
         if (parts.length === 0) return null;
         const joined = parts.join('/');
         const direct = `${joined}.py`;
+        watch?.paths.add(direct);
         if (index.allPathSet.has(direct) && direct !== filePath) return direct;
         const init = `${joined}/__init__.py`;
+        watch?.paths.add(init);
         if (index.allPathSet.has(init) && init !== filePath) return init;
         return null;
       };
@@ -1620,11 +2655,20 @@ export function resolvePythonImports(
   return [...targets].sort(cmp);
 }
 
-/** Phase B: resolve internal Go module imports against `go.mod` declarations. */
-export function resolveGoImports(
+/** Phase B: resolve Python absolute & relative imports against the repo module index. */
+export function resolvePythonImports(
+  filePath: string,
+  specs: readonly PythonImportSpec[],
+  index: ObserverImportIndex,
+): readonly string[] {
+  return resolvePythonImportsInternal(filePath, specs, index);
+}
+
+function resolveGoImportsInternal(
   filePath: string,
   importPaths: readonly string[],
   index: ObserverImportIndex,
+  watch?: WatchCollector,
 ): readonly string[] {
   if (importPaths.length === 0 || index.goModules.length === 0) return [];
   const targets = new Set<string>();
@@ -1636,6 +2680,7 @@ export function resolveGoImports(
       const rel = imp === mod.modulePath ? '' : imp.slice(mod.modulePath.length + 1);
       const targetDir = mod.rootDir ? (rel ? `${mod.rootDir}/${rel}` : mod.rootDir) : rel;
       if (targetDir === curDir) break;
+      watch?.goDirs.add(targetDir);
       const entry = index.goPackageEntryByDir.get(targetDir);
       if (entry && entry !== filePath) {
         targets.add(entry);
@@ -1645,6 +2690,50 @@ export function resolveGoImports(
   }
 
   return [...targets].sort(cmp);
+}
+
+/** Phase B: resolve internal Go module imports against `go.mod` declarations. */
+export function resolveGoImports(
+  filePath: string,
+  importPaths: readonly string[],
+  index: ObserverImportIndex,
+): readonly string[] {
+  return resolveGoImportsInternal(filePath, importPaths, index);
+}
+
+/**
+ * Single typed import resolver + candidate-path dependency recorder shared by incremental timelapse
+ * observation (`Codex E1`, `Claude Blocker + Simpl #1`). Records EVERY candidate path, Python module
+ * key, and Go package directory probed in priority order up to and including the winning match, so
+ * later additions/deletions that shadow or uncover a match trigger exact re-resolution.
+ */
+export function resolveFileImportsWithWatchlist(
+  filePath: string,
+  language: string,
+  facts: FileImportFacts,
+  index: ObserverImportIndex,
+): ResolvedFileImportsWithWatchlist {
+  const watch: WatchCollector = {
+    paths: new Set<string>(),
+    pyModules: new Set<string>(),
+    goDirs: new Set<string>(),
+  };
+  let imports: readonly string[] = [];
+  if (language === 'rust' && facts.rustSpecs) {
+    imports = resolveRustImportsInternal(filePath, facts.rustSpecs, index, watch);
+  } else if ((language === 'typescript' || language === 'javascript') && facts.tsSpecifiers) {
+    imports = resolveTsImportsInternal(filePath, facts.tsSpecifiers, index, watch);
+  } else if (language === 'python' && facts.pySpecs) {
+    imports = resolvePythonImportsInternal(filePath, facts.pySpecs, index, watch);
+  } else if (language === 'go' && facts.goImportPaths) {
+    imports = resolveGoImportsInternal(filePath, facts.goImportPaths, index, watch);
+  }
+  return {
+    imports,
+    watchedPaths: [...watch.paths],
+    watchedPyModules: [...watch.pyModules],
+    watchedGoDirs: [...watch.goDirs],
+  };
 }
 
 /**

@@ -1,3 +1,5 @@
+import { selectPrBuildingVisualState, selectPrVisualOverlayState } from "../../../packages/orrery-core/dist/index.js";
+
 const LIGHT_THEME = {
   ground: "#f2efe9",
   gridLine: "rgba(130, 118, 100, 0.13)",
@@ -590,7 +592,18 @@ export class CityCanvasRenderer {
   render(state) {
     this.resize();
     const ctx = this.ctx;
-    const { projection, camera, theme, activeStory, activeProposal = null } = state;
+    const {
+      projection,
+      camera,
+      theme,
+      activeStory,
+      activeProposal = null,
+      activePr = null,
+      activeTrace = null,
+      activeTraceSpanId = null,
+      prFocusMode = true,
+      prShowArcs = true
+    } = state;
     const linkMode = state.linkMode || "selected";
     const tokens = theme === "dark" ? DARK_THEME : LIGHT_THEME;
     this.hitPolys = [];
@@ -845,6 +858,17 @@ export class CityCanvasRenderer {
     }
     renderQueue.sort((a, b) => a.centerDepth - b.centerDepth);
 
+    // Pre-index active trace spans by buildingId ONCE per frame (O(spans) instead of O(buildings * spans); `Codex R2-2 S-trace-idx`).
+    const traceSpanByBuildingId = activeTrace ? new Map() : null;
+    if (traceSpanByBuildingId && Array.isArray(activeTrace.spans)) {
+      for (const sp of activeTrace.spans) {
+        if (!sp?.buildingId) continue;
+        if (!traceSpanByBuildingId.has(sp.buildingId) || sp.spanId === activeTraceSpanId) {
+          traceSpanByBuildingId.set(sp.buildingId, sp);
+        }
+      }
+    }
+
     const renderedPosById = new Map();
     this._curCam = camera;
     // Exact 2D screen-space back-face test for outward-oriented side quads [p0, p1, p2, p3]:
@@ -894,10 +918,22 @@ export class CityCanvasRenderer {
       const isSuperseded = b.freshness === "superseded";
       const isStoryMember = storyBuildingIds.has(b.id);
       const isLinkNeighbor = linkConnectedIds.has(b.id);
+      const prVisB = selectPrBuildingVisualState(
+        activePr,
+        b.id,
+        b.fileId,
+        projection.lensId || "architecture",
+        prFocusMode,
+        isSelected,
+        isHovered
+      );
+      const prEntryForB = prVisB.prEntry;
+      const prLensForB = prVisB.prLens;
+      const isPrBlastHighlighted = prVisB.isBlastHighlighted;
       const dimmedByStory = activeStory !== null && !isStoryMember && !isSelected && !isPinned;
       const dimmedByLinkFocus = dimUnconnectedSelection && !isLinkNeighbor && !isPinned;
       const dimmedByDiffFocus = Boolean(tlDiff?.focusMode) && diffEntry === null && !isSelected && !isPinned && !isHovered && !isStoryMember;
-      const dimmed = dimmedByStory || dimmedByLinkFocus || dimmedByDiffFocus;
+      const dimmed = dimmedByStory || dimmedByLinkFocus || dimmedByDiffFocus || prVisB.isDimmedByPr;
 
       const shPts = [
         this.projectPoint(x + 0.22, 0.05, z + 0.22, camera),
@@ -907,14 +943,21 @@ export class CityCanvasRenderer {
       ];
       this.drawPoly(shPts, tokens.shadow, null);
 
-      const isUnknownB = b.epistemicLabel === "unknown" || b.heightUnknown || b.colorUnknown;
-      const hatchColor = isUnknownB ? tokens.hatchDark : null;
+      const isUnknownB = prEntryForB && prLensForB
+        ? prVisB.isUnknown
+        : b.epistemicLabel === "unknown" || b.heightUnknown || b.colorUnknown;
+      const hatchColor = isUnknownB ? (theme === "dark" ? tokens.hatchLight : tokens.hatchDark) : null;
       const isDiffAdded = diffEntry?.kind === "added";
       const isDiffGrew = diffEntry?.kind === "grew";
       const isDiffShrunk = diffEntry?.kind === "shrunk";
       const isDiffTouched = diffEntry?.kind === "touched";
 
-      const baseHex = isDiffAdded ? tokens.deltaAdded : dimmed ? tokens.clayDim : b.color;
+      const baseHex = prEntryForB && prLensForB
+        ? (isUnknownB ? (theme === "dark" ? "#64748b" : "#cbd5e1") : prLensForB.color)
+        : isPrBlastHighlighted ? (theme === "dark" ? "#e879f9" : "#a21caf")
+        : isDiffAdded ? tokens.deltaAdded
+        : dimmed ? tokens.clayDim
+        : b.color;
       // RFC9-25: saturation/chroma drop (`desat = 0.8`) is reserved EXCLUSIVELY for `stale` freshness;
       // selection/diff focus dimming uses neutral clayDim fill and outline contrast instead of stealing saturation.
       const desat = b.freshness === "stale" ? 0.8 : 0;
@@ -922,12 +965,15 @@ export class CityCanvasRenderer {
       const edgeStroke = isSelected ? tokens.focusRing
         : isPinned ? tokens.pinRing
         : isHovered ? tokens.focusRing
+        : prEntryForB && isUnknownB ? "#e11d48"
+        : prEntryForB && prLensForB ? prLensForB.color
+        : isPrBlastHighlighted ? "#c026d3"
         : isDiffAdded ? shadeHex(tokens.deltaAdded, theme === "dark" ? 1.35 : 0.72, 0)
         : isDiffGrew ? tokens.deltaGrew
         : isDiffShrunk ? tokens.deltaShrunk
         : isDiffTouched ? tokens.deltaChanged
         : shadeHex(baseHex, theme === "dark" ? 0.52 : 0.62, desat);
-      const strokeW = isSelected || isPinned ? 2.1 : isHovered || diffEntry ? 1.55 : 0.75;
+      const strokeW = isSelected || isPinned ? 2.1 : (prEntryForB && isUnknownB) ? 1.85 : isHovered || diffEntry || prEntryForB || isPrBlastHighlighted ? 1.55 : 0.75;
 
       // RFC9-24 / RFC9-41: Superseded evaluations render visibly ghosted (translucent 0.78 alpha + dashed roof collar),
       // pairwise distinct from stale desaturation, RFC9-56 wireframes, RFC9-32 scaffolding, and A -> B diff caps!
@@ -1013,10 +1059,11 @@ export class CityCanvasRenderer {
         }
       }
 
-      // Base ring for Selected / Pinned / Timelapse Diff (Added, Grew, Shrunk, Modified).
+      // Base ring for Selected / Pinned / Timelapse Diff / PR Changed / OTLP Trace Span.
+      const traceSpanMatch = traceSpanByBuildingId ? (traceSpanByBuildingId.get(b.id) ?? null) : null;
       const isDeltaAdded = isDiffAdded || (state.deltaAddedIds?.has(b.fileId) ?? false);
       const isDeltaChanged = !isDeltaAdded && (Boolean(diffEntry) || (state.deltaChangedIds?.has(b.fileId) ?? false));
-      if (isSelected || isPinned || isDeltaAdded || isDeltaChanged) {
+      if (isSelected || isPinned || isDeltaAdded || isDeltaChanged || prEntryForB || isPrBlastHighlighted || traceSpanMatch) {
         const ringPad = 0.25;
         const hPts = [
           this.projectPoint(x - ringPad, 0.08, z - ringPad, camera),
@@ -1024,13 +1071,17 @@ export class CityCanvasRenderer {
           this.projectPoint(x + b.width + ringPad, 0.08, z + b.depth + ringPad, camera),
           this.projectPoint(x - ringPad, 0.08, z + b.depth + ringPad, camera)
         ];
+        const prColor = isUnknownB ? "#e11d48" : (prLensForB?.color || tokens.deltaChanged);
         const ringCol = isSelected ? tokens.focusRing
+          : traceSpanMatch ? (traceSpanMatch.spanId === activeTraceSpanId ? tokens.focusRing : tokens.storySolid)
+          : prEntryForB ? prColor
+          : isPrBlastHighlighted ? "#c026d3"
           : isPinned ? tokens.pinRing
           : isDeltaAdded ? tokens.deltaAdded
           : isDiffShrunk ? tokens.deltaShrunk
           : isDiffGrew ? tokens.deltaGrew
           : tokens.deltaChanged;
-        this.drawPoly(hPts, null, ringCol, isSelected || isPinned ? 2.4 : 2.1);
+        this.drawPoly(hPts, null, ringCol, isSelected || isPinned || prEntryForB || traceSpanMatch ? 2.4 : 2.1);
       }
 
       const hull = [b0, b1, b2, b3, t0, t1, t2, t3];
@@ -1275,6 +1326,153 @@ export class CityCanvasRenderer {
       }
     }
 
+    // 9c. Canvas2D Fallback Spatial Parity for Active PR Diff & OTLP Runtime Traces (`RFC9-46`, `Codex D4 + Simpl #8`).
+    if (activePr !== null) {
+      const prVis = selectPrVisualOverlayState(activePr, projection.lensId || "architecture", prShowArcs);
+      for (const ab of prVis.addedBuildings) {
+        const topY = Math.max(1.2, ab.height || 2.0);
+        const abEntry = activePr.byBuildingId?.[ab.buildingId] || activePr.byPath?.[ab.path] || null;
+        const abLens = abEntry?.lensShading?.[projection.lensId || "architecture"] || abEntry?.lensShading?.architecture || null;
+        const isUnkAdded = abLens?.epistemicLabel === "unknown";
+        const prTint = isUnkAdded
+          ? (theme === "dark" ? "#64748b" : "#cbd5e1")
+          : (abLens?.color || "#36809e");
+        const isFront = (p0, p1, p3) =>
+          (p1.x - p0.x) * (p3.y - p0.y) - (p1.y - p0.y) * (p3.x - p0.x) < -1e-4;
+        const edgeCol = state.selectedBuildingId === ab.buildingId
+          ? tokens.focusRing
+          : isUnkAdded ? "#e11d48" : "#0f3d56";
+        // Parity with WebGL (`Claude`, `RFC9-46`): Unknown PR-added buildings receive explicit hatching + rose `#e11d48` outline!
+        const addedHatch = isUnkAdded ? (theme === "dark" ? tokens.hatchLight : tokens.hatchDark) : null;
+        const { b0, b1, b2, b3, t0, t1, t2, t3 } = this.drawSolidSegment(
+          ab.x,
+          ab.z,
+          ab.width,
+          ab.depth,
+          0.05,
+          topY,
+          prTint,
+          theme,
+          0,
+          edgeCol,
+          isUnkAdded ? 1.85 : 1.4,
+          isFront,
+          addedHatch
+        );
+        if (isUnkAdded) {
+          const ringPad = 0.22;
+          const uPts = [
+            this.projectPoint(ab.x - ringPad, 0.08, ab.z - ringPad, camera),
+            this.projectPoint(ab.x + ab.width + ringPad, 0.08, ab.z - ringPad, camera),
+            this.projectPoint(ab.x + ab.width + ringPad, 0.08, ab.z + ab.depth + ringPad, camera),
+            this.projectPoint(ab.x - ringPad, 0.08, ab.z + ab.depth + ringPad, camera)
+          ];
+          this.drawPoly(uPts, null, "#e11d48", 2.1);
+        }
+        renderedPosById.set(ab.buildingId, {
+          x: ab.x,
+          z: ab.z,
+          w: ab.width,
+          d: ab.depth,
+          h: topY,
+          districtId: ab.districtId
+        });
+        const hullPts = [b0, b1, b2, b3, t0, t1, t2, t3];
+        this.hitPolys.push({
+          kind: "building",
+          id: ab.buildingId,
+          pts: [
+            { x: Math.min(...hullPts.map((p) => p.x)), y: Math.min(...hullPts.map((p) => p.y)) },
+            { x: Math.max(...hullPts.map((p) => p.x)), y: Math.min(...hullPts.map((p) => p.y)) },
+            { x: Math.max(...hullPts.map((p) => p.x)), y: Math.max(...hullPts.map((p) => p.y)) },
+            { x: Math.min(...hullPts.map((p) => p.x)), y: Math.max(...hullPts.map((p) => p.y)) }
+          ]
+        });
+      }
+      // Deleted PR building ghost wireframes matching WebGL (`RFC9-46`, `Codex D4`).
+      for (const slot of prVis.deletedBuildings) {
+        const sw = Math.max(0.6, (slot.width || 1.1) * 0.85);
+        const sd = Math.max(0.6, (slot.depth || 1.1) * 0.85);
+        const sh = Math.max(0.45, (slot.height || 1.0) * 0.78);
+        const ox = slot.x + ((slot.width || 1.1) - sw) * 0.5;
+        const oz = slot.z + ((slot.depth || 1.1) - sd) * 0.5;
+        const b0 = this.projectPoint(ox, 0.05, oz, camera);
+        const b1 = this.projectPoint(ox + sw, 0.05, oz, camera);
+        const b2 = this.projectPoint(ox + sw, 0.05, oz + sd, camera);
+        const b3 = this.projectPoint(ox, 0.05, oz + sd, camera);
+        const t0 = this.projectPoint(ox, sh, oz, camera);
+        const t1 = this.projectPoint(ox + sw, sh, oz, camera);
+        const t2 = this.projectPoint(ox + sw, sh, oz + sd, camera);
+        const t3 = this.projectPoint(ox, sh, oz + sd, camera);
+        ctx.save();
+        ctx.strokeStyle = tokens.deltaDeleted;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 3]);
+        const drawSeg = (p, q) => {
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+          ctx.stroke();
+        };
+        for (const [p, q] of [
+          [b0, b1], [b1, b2], [b2, b3], [b3, b0],
+          [t0, t1], [t1, t2], [t2, t3], [t3, t0],
+          [b0, t0], [b1, t1], [b2, t2], [b3, t3]
+        ]) {
+          drawSeg(p, q);
+        }
+        ctx.restore();
+      }
+      // Lens-matched PR test-linkage & blast-radius arcs from shared `selectPrVisualOverlayState` (`Codex D4`).
+      for (const arc of prVis.testLinkageArcs) {
+        const fromPos = renderedPosById.get(arc.fromBuildingId);
+        const toPos = renderedPosById.get(arc.toBuildingId);
+        if (!fromPos || !toPos) continue;
+        this.drawElevatedArc(fromPos, toPos, camera, {
+          color: arc.kind === "direct" ? "#3b73a3" : "#4f829c",
+          width: 2.0,
+          dash: arc.kind === "direct" ? void 0 : [5, 3],
+          chevron: true,
+          chevronSize: 5.5,
+          liftBase: 2.3
+        });
+      }
+      for (const arc of prVis.blastRadiusArcs) {
+        const fromPos = renderedPosById.get(arc.fromBuildingId);
+        const toPos = renderedPosById.get(arc.toBuildingId);
+        if (!fromPos || !toPos) continue;
+        this.drawElevatedArc(fromPos, toPos, camera, {
+          color: "#c026d3",
+          width: 2.1,
+          dash: [6, 3],
+          chevron: true,
+          chevronSize: 5.8,
+          liftBase: 2.8
+        });
+      }
+    }
+
+    if (activeTrace !== null) {
+      const spanById = new Map((activeTrace.spans || []).map((sp) => [sp.spanId, sp]));
+      for (const edge of activeTrace.edges || []) {
+        const fromSp = spanById.get(edge.fromSpanId);
+        const toSp = spanById.get(edge.toSpanId);
+        if (!fromSp?.buildingId || !toSp?.buildingId || fromSp.buildingId === toSp.buildingId) continue;
+        const fromPos = renderedPosById.get(fromSp.buildingId);
+        const toPos = renderedPosById.get(toSp.buildingId);
+        if (!fromPos || !toPos) continue;
+        const isActiveEdge = fromSp.spanId === activeTraceSpanId || toSp.spanId === activeTraceSpanId;
+        this.drawElevatedArc(fromPos, toPos, camera, {
+          color: edge.epistemicLabel === "inferred" ? tokens.storyInferred : tokens.storySolid,
+          width: isActiveEdge ? 3.2 : 2.1,
+          dash: edge.epistemicLabel === "inferred" ? [6, 4] : void 0,
+          chevron: true,
+          chevronSize: isActiveEdge ? 7 : 5.5,
+          liftBase: 2.6
+        });
+      }
+    }
+
     // 10. Priority-ranked 2D screen-space labels with greedy AABB collision avoidance.
     const placedBoxes = [];
     const collides = (box) => placedBoxes.some((o) => box.x < o.x + o.w + 4 && box.x + box.w + 4 > o.x && box.y < o.y + o.h + 3 && box.y + box.h + 3 > o.y);
@@ -1351,6 +1549,58 @@ export class CityCanvasRenderer {
           border: accent,
           dash: [5, 3],
           font: "700 10.5px ui-sans-serif, system-ui, -apple-system, sans-serif"
+        });
+      }
+    }
+
+    // Priority 1c: Active PR Changed-File & OTLP Trace Span Beacons (Canvas2D fallback parity; `Codex R2-1 D8`, `Claude`).
+    // Cap full text pills at 10, AND stamp a compact `?` marker on every remaining Unknown PR building so >10 Unknown files stay visibly marked!
+    if (activePr !== null) {
+      const prFiles = activePr.files || [];
+      for (let pi = 0; pi < prFiles.length; pi += 1) {
+        const entry = prFiles[pi];
+        const pos = renderedPosById.get(entry.buildingId);
+        if (!pos) continue;
+        const shade = entry.lensShading?.[projection.lensId || "architecture"] || entry.lensShading?.architecture;
+        const isUnk = shade?.epistemicLabel === "unknown";
+        const roof = this.projectPoint(pos.x + pos.w * 0.5, pos.h + 0.35, pos.z + pos.d * 0.5, camera);
+        if (pi < 10 || entry.buildingId === state.selectedBuildingId) {
+          const shortName = entry.path.split("/").pop() || entry.path;
+          drawPill(roof.x, roof.y - 12, `${shade?.badge || entry.diffKind} · ${shortName}`, {
+            bg: tokens.labelBg,
+            fg: tokens.labelFg,
+            border: isUnk ? "#e11d48" : (shade?.color || tokens.deltaChanged),
+            font: "700 10px ui-monospace, SFMono-Regular, Menlo, monospace",
+            force: entry.buildingId === state.selectedBuildingId,
+            pinTo: roof
+          });
+        } else if (isUnk) {
+          drawPill(roof.x, roof.y - 10, "?", {
+            bg: tokens.labelBg,
+            fg: "#e11d48",
+            border: "#e11d48",
+            font: "700 10px ui-monospace, SFMono-Regular, Menlo, monospace",
+            force: true,
+            pinTo: roof
+          });
+        }
+      }
+    }
+    if (activeTrace !== null) {
+      for (const sp of activeTrace.spans || []) {
+        if (!sp.buildingId) continue;
+        const isCur = sp.spanId === activeTraceSpanId;
+        if (!isCur && sp.orderIndex > 8) continue;
+        const pos = renderedPosById.get(sp.buildingId);
+        if (!pos) continue;
+        const roof = this.projectPoint(pos.x + pos.w * 0.5, pos.h + 0.4, pos.z + pos.d * 0.5, camera);
+        drawPill(roof.x, roof.y - (isCur ? 18 : 10), `#${sp.orderIndex} ${sp.name}`, {
+          bg: isCur ? tokens.focusRing : tokens.labelBg,
+          fg: isCur ? (theme === "dark" ? "#071012" : "#ffffff") : tokens.labelFg,
+          border: isCur ? "#ffffff" : tokens.storySolid,
+          font: "700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace",
+          force: isCur,
+          pinTo: roof
         });
       }
     }

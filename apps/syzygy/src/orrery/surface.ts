@@ -52,7 +52,9 @@ import {
   evaluateSec2EgressBoundary,
   evaluateSec4WriteBoundary,
   evaluateVis4CoverageBarUpdate,
+  GIT_HISTORY_FIDELITIES,
   isCommittedOwnerDecisionFilename,
+  isDeltaTimelapseDataset,
   isSecretExcludedPath,
   isTailnetCgnatIpv4,
   matchPathGlob,
@@ -299,10 +301,6 @@ interface TimelapseDatasetLike {
   readonly [key: string]: unknown;
 }
 
-function isTimelapseV2(tl: TimelapseDatasetLike | null): boolean {
-  return Boolean(tl && (tl.schemaVersion === 'map-timelapse/2.0' || tl.schemaVersion === 'orrery-timelapse/2.0'));
-}
-
 function sanitizeStoryInputForStorage(
   rawInput: StoryInput,
   rendered: ReturnType<typeof compileStory>,
@@ -417,7 +415,7 @@ function sanitizeProposalInputForStorage(
 
 const VALID_RESOURCE_KINDS = new Set<string>(RESOURCE_KINDS);
 const VALID_FRESHNESS_STATES = new Set<string>(['fresh', 'stale', 'broken', 'superseded']);
-const VALID_HISTORY_FIDELITY = new Set<string>(['full', 'first-parent-no-renames', 'shallow', 'absent']);
+const VALID_HISTORY_FIDELITY = new Set<string>(GIT_HISTORY_FIDELITIES);
 const VALID_TEST_LINKAGE = new Set<string>(['inline', 'direct-import', 'stem-paired', 'crate-tested', 'none', 'unknown']);
 const VALID_MAPPING_SOURCE = new Set<string>([
   'declared-map',
@@ -580,6 +578,10 @@ export function screenSnapshotAtIngest(candSnap: OrrerySnapshot): OrrerySnapshot
     selfObservation: Boolean(candSnap.selfObservation),
     evaluation: {
       snapshotRevision: safeBoundaryEcho(String(candSnap.evaluation?.snapshotRevision ?? '')),
+      ...(typeof candSnap.evaluation?.snapshotFullSha === 'string' &&
+      /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/iu.test(candSnap.evaluation.snapshotFullSha.trim())
+        ? { snapshotFullSha: candSnap.evaluation.snapshotFullSha.trim().toLowerCase() }
+        : {}),
       capturedAt: safeBoundaryEcho(String(candSnap.evaluation?.capturedAt ?? '')),
       asOfInstant: safeBoundaryEcho(String(candSnap.evaluation?.asOfInstant ?? '')),
       sourceLabel: safeBoundaryEcho(String(candSnap.evaluation?.sourceLabel ?? '')),
@@ -665,6 +667,7 @@ export function screenSnapshotAtIngest(candSnap: OrrerySnapshot): OrrerySnapshot
       ...(Array.isArray(f.specCitations)
         ? { specCitations: f.specCitations.map((cit) => safeBoundaryEcho(String(cit))) }
         : {}),
+      ...(f.parseFailed === true ? { parseFailed: true } : {}),
       ...(f.crateOrGroup !== undefined ? { crateOrGroup: safeBoundaryEcho(String(f.crateOrGroup)) } : {}),
       ...(typeof f.vaultMemberCount === 'number' && Number.isFinite(f.vaultMemberCount)
         ? { vaultMemberCount: f.vaultMemberCount }
@@ -979,8 +982,13 @@ function screenTimelapseUpsertPatch(
   if (patch['mappingSource'] !== undefined && VALID_MAPPING_SOURCE.has(String(patch['mappingSource']))) {
     safePatch['mappingSource'] = patch['mappingSource'];
   }
-  if (Array.isArray(patch['specCitations'])) {
+  if (patch['specCitations'] === null) {
+    safePatch['specCitations'] = null;
+  } else if (Array.isArray(patch['specCitations'])) {
     safePatch['specCitations'] = patch['specCitations'].map((cit) => safeBoundaryEcho(String(cit)));
+  }
+  if (patch['parseFailed'] === true || patch['parseFailed'] === null) {
+    safePatch['parseFailed'] = patch['parseFailed'];
   }
   if (patch['crateOrGroup'] !== undefined) safePatch['crateOrGroup'] = safeBoundaryEcho(String(patch['crateOrGroup']));
   if (typeof patch['vaultMemberCount'] === 'number') safePatch['vaultMemberCount'] = patch['vaultMemberCount'];
@@ -1105,15 +1113,16 @@ export function screenTimelapseAtIngest(tl: TimelapseDatasetLike): TimelapseData
     ...(typeof rawTl['headFullSha'] === 'string' && /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(rawTl['headFullSha'])
       ? { headFullSha: rawTl['headFullSha'] }
       : {}),
-    ...(rawTl['gitHistoryFidelity'] === 'shallow' ||
-    rawTl['gitHistoryFidelity'] === 'first-parent-no-renames' ||
-    rawTl['gitHistoryFidelity'] === 'full' ||
-    rawTl['gitHistoryFidelity'] === 'absent'
+    ...(typeof rawTl['gitHistoryFidelity'] === 'string' && VALID_HISTORY_FIDELITY.has(rawTl['gitHistoryFidelity'])
       ? { gitHistoryFidelity: rawTl['gitHistoryFidelity'] }
       : {}),
     ...(rawTl['lineDeltaBasis'] === 'net-file-growth-shrinkage' || rawTl['lineDeltaBasis'] === 'git-diff-lines'
       ? { lineDeltaBasis: rawTl['lineDeltaBasis'] }
       : {}),
+    ...(typeof rawTl['observationPolicyVersion'] === 'string' && screenTextFailClosed(rawTl['observationPolicyVersion']).ok
+      ? { observationPolicyVersion: rawTl['observationPolicyVersion'] }
+      : {}),
+    ...(rawTl['hasUnmeasuredVaultSizes'] === true ? { hasUnmeasuredVaultSizes: true } : {}),
     frames: safeFrames,
   };
   for (const numKey of [
@@ -1187,6 +1196,8 @@ export interface OrrerySurfaceOptions {
   readonly instanceSlug?: string;
   readonly instanceHostname?: string;
   readonly instanceManifestPath?: string;
+  /** Optional startup broken-freshness override (e.g. when editable classifier.json is missing/corrupt on disk while serving committed last-good classifier; `Codex R2-1 M6`). */
+  readonly initialBrokenReason?: string;
   readonly distDir?: string;
   /** Tailnet mount prefix (e.g. `/orrery`), applied ONLY when Host matches `tailnetHost` (`tailnet.ts` parity). */
   readonly basePath?: string;
@@ -1352,7 +1363,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
   let snapshotPath = configuredSnapshotPath || resolve(DEFAULT_STUDY_DIR, 'snapshots/ontological.json');
   let timelapsePath: string | undefined =
     configuredTimelapsePath || (usingDefaultStudySnapshot ? resolve(DEFAULT_STUDY_DIR, 'snapshots/ontological-timelapse.json') : undefined);
-  const classifierPath =
+  let classifierPath: string | undefined =
     configuredClassifierPath || (usingDefaultStudySnapshot ? resolve(DEFAULT_STUDY_DIR, 'classifiers/ontological.classifier.json') : undefined);
   const initialTargetRepo = configuredTargetRepo || '';
   let activeTargetRepo = initialTargetRepo;
@@ -1529,6 +1540,15 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     (options.instanceHostname ?? process.env['ORRERY_INSTANCE_HOSTNAME'] ?? '').trim() ||
     `${instanceName}.local`;
   const instanceManifestPath = (options.instanceManifestPath ?? process.env['ORRERY_INSTANCE_MANIFEST_PATH'] ?? '').trim() || null;
+  let loadedGenerationId: string | null = (() => {
+    if (!instanceManifestPath || !existsSync(instanceManifestPath)) return null;
+    try {
+      const mf = JSON.parse(readFileSync(instanceManifestPath, 'utf8')) as { generationId?: string | null };
+      return typeof mf.generationId === 'string' && mf.generationId.trim() ? mf.generationId.trim() : null;
+    } catch {
+      return null;
+    }
+  })();
 
   function applyManifestFreshness(snap: OrrerySnapshot): OrrerySnapshot {
     if (!instanceManifestPath || !existsSync(instanceManifestPath)) return snap;
@@ -1556,8 +1576,39 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
   const initialBaseSourceLabel = rawSnapshot.evaluation.sourceLabel;
   let instanceBaseSourceLabel = initialBaseSourceLabel;
   rawSnapshot = applyManifestFreshness(rawSnapshot);
+  if (typeof options.initialBrokenReason === 'string' && options.initialBrokenReason.trim() && rawSnapshot.evaluation.freshness !== 'broken') {
+    const safeReason = safeBoundaryEcho(options.initialBrokenReason.trim());
+    rawSnapshot = {
+      ...rawSnapshot,
+      evaluation: {
+        ...rawSnapshot.evaluation,
+        freshness: 'broken',
+        sourceLabel: safeBoundaryEcho(`${initialBaseSourceLabel} (${safeReason})`),
+      },
+    };
+  }
   let rawTimelapse: TimelapseDatasetLike | null = initialRawTimelapse;
   let defaultClassifierSpec: DomainClassifierSpec | null = initialDefaultClassifierSpec;
+  let loadedFromInstanceDisk = true;
+  // Track latest committed instance context (updated on every committed refresh-notify) so A -> B -> A
+  // restores the latest committed history/classifier instead of stale startup state (`Codex R2-1 D3`, `Claude R2-1`)!
+  let committedInstanceTimelapse: TimelapseDatasetLike | null = initialRawTimelapse;
+  let committedInstanceDefaultClassifier: DomainClassifierSpec | null = initialDefaultClassifierSpec;
+  let contextVersion = 1;
+  let overlayVersion = 0;
+  const bumpOverlayVersion = (): number => {
+    overlayVersion += 1;
+    return overlayVersion;
+  };
+  const activeInstanceName = (): string | null => (snapshot.projectId === initialProjectId ? instanceName : null);
+  const authoritativeRevisionFor = (snap: OrrerySnapshot): string =>
+    (typeof snap.evaluation?.snapshotFullSha === 'string' && snap.evaluation.snapshotFullSha.trim()) ||
+    (snap.evaluation?.snapshotRevision || '').trim();
+  const ctxJson = (status: number, payload: unknown): RouteResponse =>
+    jsonResponse(status, payload, {
+      'x-orrery-context-version': String(contextVersion),
+      'x-orrery-daemon-nonce': daemonNonce,
+    });
   const persistedArtifacts = new Map<
     string,
     { digest: string; storageScope: string; adoptionRef: string | null; actor: string; payload: unknown }
@@ -1571,6 +1622,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       screenedOtlp?: Record<string, unknown>;
       ingestSec5WithheldCount?: number;
       compileOpts?: {
+        readonly traceId?: string;
         readonly title?: string;
         readonly sourceLabel?: string;
         readonly syntheticSample?: boolean;
@@ -1597,6 +1649,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       screenedOtlp?: Record<string, unknown>;
       ingestSec5WithheldCount?: number;
       compileOpts?: {
+        readonly traceId?: string;
         readonly title?: string;
         readonly sourceLabel?: string;
         readonly syntheticSample?: boolean;
@@ -1663,10 +1716,12 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
   const injectedHistoricalByRev = new Map<string, OrrerySnapshot>();
   if (Array.isArray(options.historicalSnapshots)) {
     for (const hs of options.historicalSnapshots) {
-      if (hs?.evaluation?.snapshotRevision) {
+      const revKey = hs ? authoritativeRevisionFor(hs) : '';
+      if (revKey) {
         const screenedHs = screenSnapshotAtIngest(hs);
-        initialHistoricalByRev.set(screenedHs.evaluation.snapshotRevision, screenedHs);
-        injectedHistoricalByRev.set(screenedHs.evaluation.snapshotRevision, screenedHs);
+        const screenedKey = authoritativeRevisionFor(screenedHs) || revKey;
+        initialHistoricalByRev.set(screenedKey, screenedHs);
+        injectedHistoricalByRev.set(screenedKey, screenedHs);
       }
     }
   }
@@ -1695,7 +1750,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       classificationCoverage = applied.coverage;
       classifierWarnings = [...applied.warnings];
       if (rawTimelapse) {
-        timelapse = isTimelapseV2(rawTimelapse)
+        timelapse = isDeltaTimelapseDataset(rawTimelapse)
           ? rawTimelapse
           : {
               ...rawTimelapse,
@@ -1711,6 +1766,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
                   : {}),
               })),
             };
+      } else {
+        // Always clear derived timelapse when rawTimelapse is disabled/null (`Codex R2-1 M4`)!
+        timelapse = null;
       }
     } else {
       snapshot = rawSnapshot;
@@ -1724,6 +1782,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
   const initialSourceProvider: SourceExcerptProvider | null = initialTargetRepo
     ? new SourceExcerptProvider(initialTargetRepo, rawSnapshot)
     : null;
+  let committedInstanceSourceProvider: SourceExcerptProvider | null = initialSourceProvider;
   let sourceProvider: SourceExcerptProvider | null = initialSourceProvider;
   const annotationsByRef = new Map<string, Array<{ id: string; ref: string; author: string; text: string; createdAt: string }>>();
 
@@ -1742,6 +1801,106 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       storageScope: 'session-local' | 'governed-map';
     }
   >();
+  function recompileTraceEntry(
+    id: string,
+    entry: {
+      compiled: CompiledOtlpTrace;
+      screenedOtlp?: Record<string, unknown>;
+      ingestSec5WithheldCount?: number;
+      compileOpts?: {
+        readonly traceId?: string;
+        readonly title?: string;
+        readonly sourceLabel?: string;
+        readonly syntheticSample?: boolean;
+        readonly spanMapRules?: readonly { readonly match: string; readonly path: string; readonly line?: number }[];
+      };
+      builtInSample?: boolean;
+    },
+    proj = currentProjection(),
+  ): CompiledOtlpTrace {
+    if (entry.builtInSample) {
+      try {
+        return {
+          ...compileOtlpTrace(snapshot, proj, buildSampleOntologicalOtlpTrace(), {
+            title: 'Sample OTLP Trace: Engine::commit → SQLite → Outbox → Projection',
+            sourceLabel: 'Synthetic OTLP sample trace (demonstration)',
+            syntheticSample: true,
+          }),
+          id,
+        };
+      } catch {
+        return entry.compiled;
+      }
+    }
+    if (entry.screenedOtlp) {
+      try {
+        return {
+          ...compileOtlpTrace(snapshot, proj, entry.screenedOtlp, {
+            ...entry.compileOpts,
+            preSanitizedWithheldCount: entry.ingestSec5WithheldCount ?? 0,
+          }),
+          id,
+        };
+      } catch {
+        return entry.compiled;
+      }
+    }
+    return entry.compiled;
+  }
+
+  function respondAndBroadcastPr(
+    prId: string,
+    compiled: CompiledPullRequestDiff,
+    baseCtx: ReturnType<typeof resolvePrBaseContext>,
+  ): RouteResponse {
+    activePrId = prId;
+    const nextOverlayVersion = bumpOverlayVersion();
+    const payload = {
+      contextVersion,
+      overlayVersion: nextOverlayVersion,
+      projectId: snapshot.projectId,
+      activePrId,
+      pr: compiled,
+      targetRevisionMatch: baseCtx.targetRevisionMatch,
+      targetRevisionStatus: baseCtx.targetRevisionStatus,
+      ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
+    };
+    broadcastSse('pr-diff', payload);
+    return ctxJson(200, { ok: true, ...payload });
+  }
+
+  /**
+   * Single centralized classified-state publisher (`Codex R2-2 M7`, `agy R2-2 M2/S2`):
+   * advances `contextVersion` on EVERY observable classifier or classification-bar change,
+   * rebuilds derived state, and broadcasts consistent SSE classifier metadata.
+   */
+  function publishClassifiedState(
+    nextSpec: DomainClassifierSpec | null,
+    opts?: { readonly minBar?: number; readonly warnings?: readonly string[]; readonly adoptionRef?: string | null },
+  ): void {
+    activeClassifierSpec = nextSpec;
+    if (opts?.minBar !== undefined) {
+      minClassificationBar = opts.minBar;
+    }
+    contextVersion += 1;
+    rebuildClassifiedState();
+    if (opts?.warnings) {
+      classifierWarnings = [...opts.warnings];
+    }
+    broadcastSse('classifier', {
+      contextVersion,
+      projectId: snapshot.projectId,
+      instanceName: activeInstanceName(),
+      minClassificationBar,
+      ...(opts?.adoptionRef ? { adoptionRef: opts.adoptionRef } : {}),
+      classifier: activeClassifierSpec,
+      hasDefaultClassifier: Boolean(defaultClassifierSpec),
+      coverage: classificationCoverage,
+      tabularRows: buildClassifierTabularRows(classificationCoverage, activeClassifierSpec),
+      warnings: classifierWarnings,
+    });
+  }
+
   function setBoundedStory(
     id: string,
     entry: { input: StoryInput & { readonly id: string }; boundRevision: string | null; boundAsOfInstant: string | null },
@@ -1831,9 +1990,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       for (const [rev, hs] of initialHistoricalByRev.entries()) {
         injectedHistoricalByRev.set(rev, hs);
       }
-      rawTimelapse = initialRawTimelapse;
-      defaultClassifierSpec = initialDefaultClassifierSpec;
-      sourceProvider = initialSourceProvider;
+      rawTimelapse = committedInstanceTimelapse;
+      defaultClassifierSpec = committedInstanceDefaultClassifier;
+      sourceProvider = committedInstanceSourceProvider;
       activeTargetRepo = initialTargetRepo;
     } else {
       rawTimelapse = null;
@@ -1846,9 +2005,10 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
 
   /**
    * Single unified project-context transition shared by `POST /api/snapshots` and
-   * `POST /api/instances/refresh-notify` (`Codex Simplification #5`, `Codex M2`):
+   * `POST /api/instances/refresh-notify` (`Codex Simplification #5`, `Codex M2 / D3 / S3`):
    * resets foreign project overlays on project switch, updates snapshot/timelapse/classifier/sourceProvider
-   * as one unit, seeds presets after `snapshot` is live, records history, and broadcasts clear events.
+   * as one unit, bumps `contextVersion`, seeds presets after `snapshot` is live, records authoritative
+   * full revision history, and broadcasts clear events.
    */
   function commitProjectContextTransition(next: {
     readonly rawSnapshot: OrrerySnapshot;
@@ -1860,6 +2020,8 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     readonly rawTimelapse?: TimelapseDatasetLike | null;
     readonly updateDefaultClassifier?: boolean;
     readonly restoreInitialTargetRepo?: boolean;
+    readonly updateCommittedInstance?: boolean;
+    readonly fromInstanceDisk?: boolean;
   }): boolean {
     const projectChanged = next.rawSnapshot.projectId !== rawSnapshot.projectId;
     if (projectChanged) {
@@ -1869,6 +2031,19 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     if (next.updateTimelapse) {
       timelapsePath = next.timelapsePath;
       rawTimelapse = next.rawTimelapse ?? null;
+    } else if (rawTimelapse) {
+      // Clear mismatched timelapse unconditionally (including across A -> B -> A injected revision; `Codex M4`).
+      const nextRev = authoritativeRevisionFor(next.rawSnapshot);
+      const tlHead =
+        (typeof rawTimelapse['headFullSha'] === 'string' && String(rawTimelapse['headFullSha']).trim()) ||
+        (typeof rawTimelapse.headRevision === 'string' && rawTimelapse.headRevision.trim()) ||
+        '';
+      if (tlHead && nextRev && !revisionsMatchStrict(nextRev, tlHead)) {
+        rawTimelapse = null;
+      }
+    }
+    if (next.fromInstanceDisk !== undefined) {
+      loadedFromInstanceDisk = next.fromInstanceDisk;
     }
     rawSnapshot = next.rawSnapshot;
     activeClassifierSpec = next.activeClassifierSpec;
@@ -1885,17 +2060,47 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     if (next.restoreInitialTargetRepo && activeTargetRepo) {
       sourceProvider = new SourceExcerptProvider(activeTargetRepo, snapshot);
     }
+    if (next.updateCommittedInstance) {
+      committedInstanceTimelapse = rawTimelapse;
+      committedInstanceDefaultClassifier = defaultClassifierSpec;
+      committedInstanceSourceProvider = sourceProvider;
+    }
     if (projectChanged && next.rawSnapshot.projectId === initialProjectId) {
       seedPresetsForProject(snapshot.projectId);
     }
-    if (snapshot.evaluation?.snapshotRevision) {
-      setBoundedHistorical(snapshot.evaluation.snapshotRevision, snapshot);
+    contextVersion += 1;
+    // Register historical snapshot under its authoritative FULL SHA whenever unambiguously known (`Codex R2-1 M1`, `Codex R5 F1`),
+    // never promoting an ambiguous short abbreviation to the latest timelapse frame!
+    const latestTlFrame =
+      timelapse && Array.isArray(timelapse.frames) && timelapse.frames.length > 0
+        ? timelapse.frames[timelapse.frames.length - 1]
+        : null;
+    const rawSnapRev = (snapshot.evaluation?.snapshotRevision || '').trim();
+    const matchingTlShas =
+      rawSnapRev && timelapse && Array.isArray(timelapse.frames)
+        ? new Set(
+            timelapse.frames
+              .map((fr) => (typeof fr.sha === 'string' ? fr.sha.trim().toLowerCase() : ''))
+              .filter((sha) => sha.length >= 40 && revisionsMatchStrict(rawSnapRev, sha)),
+          )
+        : new Set<string>();
+    const snapRevKey =
+      (typeof snapshot.evaluation?.snapshotFullSha === 'string' && snapshot.evaluation.snapshotFullSha.trim()) ||
+      (latestTlFrame?.sha &&
+      matchingTlShas.size === 1 &&
+      revisionsMatchStrict(rawSnapRev, latestTlFrame.sha)
+        ? latestTlFrame.sha
+        : rawSnapRev);
+    if (snapRevKey) {
+      setBoundedHistorical(snapRevKey, snapshot);
     }
     if (projectChanged) {
-      broadcastSse('story-cleared', { activeStoryId: null });
-      broadcastSse('proposal-cleared', { activeProposalId: null });
-      broadcastSse('trace-cleared', { activeTraceId: null });
-      broadcastSse('pr-diff-cleared', { activePrId: null });
+      const nextOv = bumpOverlayVersion();
+      const clearMeta = { contextVersion, overlayVersion: nextOv, projectId: snapshot.projectId };
+      broadcastSse('story-cleared', { ...clearMeta, activeStoryId: null });
+      broadcastSse('proposal-cleared', { ...clearMeta, activeProposalId: null });
+      broadcastSse('trace-cleared', { ...clearMeta, activeTraceId: null });
+      broadcastSse('pr-diff-cleared', { ...clearMeta, activePrId: null });
     }
     return projectChanged;
   }
@@ -1913,22 +2118,34 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     if (!timelapse || !Array.isArray(timelapse.frames) || targetIdx < 0 || targetIdx >= timelapse.frames.length) {
       return null;
     }
+    const fr = timelapse.frames[targetIdx]!;
     const rawReconstructed = reconstructTimelapseFrameSnapshot(timelapse, targetIdx, {
       projectId: snapshot.projectId,
       projectName: snapshot.projectName,
     });
     if (!rawReconstructed) return null;
     const baseSnap = screenSnapshotAtIngest(rawReconstructed);
-    return activeClassifierSpec
+    const classified = activeClassifierSpec
       ? applyDeterministicClassifier(baseSnap, activeClassifierSpec, { minBar: minClassificationBar, enforceBar: false }).snapshot
       : baseSnap;
+    const activeRev = (snapshot.evaluation.snapshotFullSha || snapshot.evaluation.snapshotRevision || '').trim();
+    const isCurrentLatest = Boolean(fr.isLatest && fr.sha && revisionsMatchStrict(activeRev, fr.sha));
+    return {
+      ...classified,
+      evaluation: {
+        ...classified.evaluation,
+        ...(typeof fr.sha === 'string' && /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/iu.test(fr.sha) ? { snapshotFullSha: fr.sha.toLowerCase() } : {}),
+        freshness: isCurrentLatest ? snapshot.evaluation.freshness : 'superseded',
+      },
+    };
   }
 
   /**
-   * Single unified revision resolver across active snapshot, injected historical snapshots, and
-   * timelapse history (`Codex R5 M1 / S2`):
-   * - Uses full commit SHA (`fr.sha`) whenever available (never matching `shortSha` when full `sha` contradicts!).
-   * - Deduplicates identical canonical revisions across active vs timelapse latest frame.
+   * Single unified revision resolver across active snapshot, timelapse history, and injected
+   * historical snapshots (`Codex R5 M1 / R2-1 M1 / M2 / S2`, `agy R2-1 M-4 / S-5`):
+   * - Authoritative source rank: (1) active snapshot, (2) timelapse frame (always carrying full SHA &
+   *   superseded freshness relative to current active revision), (3) injected historical snapshot (derived
+   *   `superseded` when not active, and skipped if a known full SHA already disproves a short alias!).
    * - Refuses ambiguous abbreviations matching > 1 distinct revision across ANY source!
    */
   function resolveSnapshotForRequest(revOrEvalId?: string): OrrerySnapshot | null {
@@ -1944,67 +2161,129 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       return candidate;
     };
 
+    // An unproven shorter revision abbreviation can NEVER satisfy a longer requested SHA (`Codex R5 F1`):
+    // require candidate length >= requested length unless exact equality holds!
     const revMatchesCandidate = (candidateFullOrShort: string | null | undefined): boolean => {
       const c = (candidateFullOrShort || '').trim();
       if (!c) return false;
-      return c === revOnly || revisionsMatchStrict(c, revOnly);
+      if (c === revOnly || c.toLowerCase() === revOnly.toLowerCase()) return true;
+      if (revOnly.length > c.length) return false;
+      return revisionsMatchStrict(c, revOnly);
     };
 
-    interface MatchedRevisionSource {
-      readonly canonicalId: string;
-      readonly getSnap: () => OrrerySnapshot | null;
-    }
-    const matchedSources: MatchedRevisionSource[] = [];
-    const registerSource = (canonicalId: string, getSnap: () => OrrerySnapshot | null): void => {
-      const norm = canonicalId.trim().toLowerCase();
-      if (!norm) return;
-      // Deduplicate only when two sources genuinely represent the exact same revision (e.g. active 12-char rev == latest 40-char frame sha).
-      const existingIdx = matchedSources.findIndex(
-        (m) => m.canonicalId === norm || revisionsMatchStrict(m.canonicalId, norm),
-      );
-      if (existingIdx >= 0) {
-        // Prefer the longer canonical full SHA when deduplicating the same revision!
-        if (norm.length > matchedSources[existingIdx]!.canonicalId.length) {
-          matchedSources[existingIdx] = { canonicalId: norm, getSnap: matchedSources[existingIdx]!.getSnap };
-        }
-        return;
-      }
-      matchedSources.push({ canonicalId: norm, getSnap });
-    };
-
-    // 1. Check active snapshot (using timelapse latest full SHA if active snapshot is the latest frame!)
+    // Collect known authoritative full SHAs across active snapshot, timelapse, and injected history FIRST
+    // so an abbreviated active revision is NEVER promoted to the latest frame when multiple full commits
+    // share its prefix (`Codex R5 F1`, `Codex R2-1 M1`)!
     const activeRev = (snapshot.evaluation.snapshotRevision || '').trim();
+    const activeFullSha =
+      typeof snapshot.evaluation.snapshotFullSha === 'string' && snapshot.evaluation.snapshotFullSha.trim().length >= 40
+        ? snapshot.evaluation.snapshotFullSha.trim()
+        : '';
     const latestFrame =
       timelapse && Array.isArray(timelapse.frames) && timelapse.frames.length > 0
         ? timelapse.frames[timelapse.frames.length - 1]
         : null;
-    const activeEffectiveRev =
-      latestFrame?.sha && revisionsMatchStrict(activeRev, latestFrame.sha) ? latestFrame.sha : activeRev;
-    if (revMatchesCandidate(activeEffectiveRev)) {
-      registerSource(activeEffectiveRev, () => snapshot);
-    }
 
-    // 2. Check injected historical snapshots
-    for (const [hRev, hSnap] of injectedHistoricalByRev.entries()) {
-      if (revMatchesCandidate(hRev)) {
-        registerSource(hRev, () => hSnap);
+    const knownFullShaSet = new Set<string>();
+    if (activeFullSha) knownFullShaSet.add(activeFullSha.toLowerCase());
+    if (activeRev.length >= 40) knownFullShaSet.add(activeRev.toLowerCase());
+    if (timelapse && Array.isArray(timelapse.frames)) {
+      for (const fr of timelapse.frames) {
+        if (typeof fr.sha === 'string' && fr.sha.trim().length >= 40) {
+          knownFullShaSet.add(fr.sha.trim().toLowerCase());
+        }
       }
     }
+    for (const [hRev, hSnap] of injectedHistoricalByRev.entries()) {
+      const fullCand =
+        (typeof hSnap.evaluation?.snapshotFullSha === 'string' && hSnap.evaluation.snapshotFullSha.trim()) || hRev.trim();
+      if (fullCand.length >= 40) knownFullShaSet.add(fullCand.toLowerCase());
+    }
+    const knownFullShas = [...knownFullShaSet];
 
-    // 3. Check timelapse frames (strictly comparing against full `fr.sha` when present — NEVER falling back to `shortSha` if full `sha` contradicts!)
+    const matchingFullShasForPrefix = (abbrRev: string): string[] =>
+      knownFullShas.filter((full) => revisionsMatchStrict(full, abbrRev));
+
+    const activeRevMatchingFullShas =
+      !activeFullSha && activeRev.length < 40 ? matchingFullShasForPrefix(activeRev) : [];
+    const activeEffectiveRev =
+      activeFullSha ||
+      (latestFrame?.sha &&
+      latestFrame.sha.trim().length >= 40 &&
+      activeRevMatchingFullShas.length === 1 &&
+      revisionsMatchStrict(activeRev, latestFrame.sha)
+        ? latestFrame.sha.trim()
+        : activeRev);
+
+    // Determine whether the active snapshot's revision is unambiguously bound when abbreviated (`Codex M1`, `Codex R5 F1`).
+    const activeMatchingFullShas =
+      activeEffectiveRev.length < 40 ? matchingFullShasForPrefix(activeEffectiveRev) : [activeEffectiveRev.toLowerCase()];
+    const activeAbbrevIsAmbiguous = activeEffectiveRev.length < 40 && activeMatchingFullShas.length > 1;
+    const activeAbbrevDisprovenByQuery =
+      activeEffectiveRev.length < 40 &&
+      activeMatchingFullShas.length === 1 &&
+      !revMatchesCandidate(activeMatchingFullShas[0]!);
+
+    interface MatchedRevisionSource {
+      readonly canonicalId: string;
+      readonly priority: number; // 1 = active, 2 = timelapse, 3 = injected
+      readonly getSnap: () => OrrerySnapshot | null;
+    }
+    const matchedSources: MatchedRevisionSource[] = [];
+    const registerSource = (canonicalId: string, priority: number, getSnap: () => OrrerySnapshot | null): void => {
+      const norm = canonicalId.trim().toLowerCase();
+      if (!norm) return;
+      const existingIdx = matchedSources.findIndex(
+        (m) => m.canonicalId === norm || revisionsMatchStrict(m.canonicalId, norm),
+      );
+      if (existingIdx >= 0) {
+        const cur = matchedSources[existingIdx]!;
+        const bestId = norm.length > cur.canonicalId.length ? norm : cur.canonicalId;
+        const bestPriority = Math.min(cur.priority, priority);
+        const curIsAbbrevUpgradedToFull = cur.canonicalId.length < 40 && norm.length >= 40;
+        const curAbbrevAmbiguous = curIsAbbrevUpgradedToFull && matchingFullShasForPrefix(cur.canonicalId).length > 1;
+        // Prefer higher-authority priority UNLESS the higher-priority source was an ambiguous abbreviated SHA
+        // upgraded by an exact full SHA, and at equal priority prefer the longer canonical SHA (`Codex M1`)!
+        const preferNew =
+          curAbbrevAmbiguous ||
+          priority < cur.priority ||
+          (priority === cur.priority && norm.length > cur.canonicalId.length);
+        const bestGetter = preferNew ? getSnap : cur.getSnap;
+        matchedSources[existingIdx] = { canonicalId: bestId, priority: bestPriority, getSnap: bestGetter };
+        return;
+      }
+      matchedSources.push({ canonicalId: norm, priority, getSnap });
+    };
+
+    // 1. Active snapshot (priority 1 — check `expectedAsOf` eligibility BEFORE ranking so a newer evaluation
+    // never masks a historical copy matching the requested `asOfInstant`, and refuse unproven shorter prefixes; `Codex R5 F1`!)
+    const activeAsOfOk = !expectedAsOf || snapshot.evaluation?.asOfInstant === expectedAsOf;
+    const activeEligibleForQuery =
+      activeAsOfOk &&
+      revMatchesCandidate(activeEffectiveRev) &&
+      !activeAbbrevDisprovenByQuery &&
+      !(activeAbbrevIsAmbiguous && revOnly.length > activeEffectiveRev.length);
+    if (activeEligibleForQuery) {
+      registerSource(activeEffectiveRev, 1, () => snapshot);
+    }
+
+    // 2. Timelapse frames (priority 2 — authoritative full SHA + derived freshness)
     if (timelapse && Array.isArray(timelapse.frames)) {
       for (let idx = 0; idx < timelapse.frames.length; idx += 1) {
         const fr = timelapse.frames[idx]!;
         const authoritativeRev =
           (typeof fr.sha === 'string' && fr.sha.trim()) ||
+          (typeof fr.snapshot?.evaluation?.snapshotFullSha === 'string' && fr.snapshot.evaluation.snapshotFullSha.trim()) ||
           (typeof fr.snapshot?.evaluation?.snapshotRevision === 'string' && fr.snapshot.evaluation.snapshotRevision.trim()) ||
           (typeof fr.shortSha === 'string' && fr.shortSha.trim()) ||
           '';
         if (!authoritativeRev) continue;
+        const frameAsOf = fr.snapshot?.evaluation?.asOfInstant ?? fr.iso ?? null;
+        if (expectedAsOf && frameAsOf !== expectedAsOf) continue;
         if (revMatchesCandidate(authoritativeRev)) {
           const frameIdx = idx;
-          const cacheKey = authoritativeRev.toLowerCase();
-          registerSource(authoritativeRev, () => {
+          const cacheKey = `${authoritativeRev.toLowerCase()}:${contextVersion}`;
+          registerSource(authoritativeRev, 2, () => {
             if (reconstructedTimelapseCache.has(cacheKey)) {
               const hit = reconstructedTimelapseCache.get(cacheKey)!;
               reconstructedTimelapseCache.delete(cacheKey);
@@ -2025,7 +2304,37 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       }
     }
 
-    // Fail-closed: require EXACTLY ONE unique matching revision across all sources (`Codex R5 M1`)!
+    // 3. Injected historical snapshots (priority 3 — check `expectedAsOf` eligibility BEFORE ranking,
+    // skip abbreviated keys whose known full SHA contradicts `revOnly`, and mark non-active copies `superseded`)
+    for (const [hRev, hSnap] of injectedHistoricalByRev.entries()) {
+      if (expectedAsOf && hSnap.evaluation?.asOfInstant !== expectedAsOf) continue;
+      const effectiveHRev =
+        (typeof hSnap.evaluation?.snapshotFullSha === 'string' && hSnap.evaluation.snapshotFullSha.trim()) || hRev;
+      if (effectiveHRev.length < 40) {
+        const matchingKnownFull = knownFullShas.filter((full) => revisionsMatchStrict(full, effectiveHRev));
+        if (matchingKnownFull.length > 0 && !matchingKnownFull.some((full) => revMatchesCandidate(full))) {
+          continue;
+        }
+      }
+      if (revMatchesCandidate(effectiveHRev)) {
+        const isCurrentActive =
+          activeAsOfOk &&
+          !activeAbbrevIsAmbiguous &&
+          !activeAbbrevDisprovenByQuery &&
+          (activeEffectiveRev.length >= 40
+            ? revisionsMatchStrict(effectiveHRev, activeEffectiveRev) || effectiveHRev === activeEffectiveRev
+            : effectiveHRev.length < 40 && effectiveHRev === activeEffectiveRev);
+        registerSource(effectiveHRev, 3, () => {
+          if (isCurrentActive) return snapshot;
+          if (hSnap.evaluation.freshness === 'fresh') {
+            return { ...hSnap, evaluation: { ...hSnap.evaluation, freshness: 'superseded' } };
+          }
+          return hSnap;
+        });
+      }
+    }
+
+    // Fail-closed: require EXACTLY ONE unique matching revision across all sources (`Codex R5 M1 / R2-1 M1`)!
     if (matchedSources.length !== 1) return null;
     return verifyAsOf(matchedSources[0]!.getSnap());
   }
@@ -2064,12 +2373,16 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         targetRevisionNote: null,
       };
     }
+    const safeTargetRevDisplay =
+      requestedTargetRev === SEC5_WITHHELD_PLACEHOLDER
+        ? SEC5_WITHHELD_PLACEHOLDER
+        : safeBoundaryEcho(requestedTargetRev.slice(0, 12));
     return {
       boundSnap: snapshot,
       boundProj: currentProjection(),
       targetRevisionStatus: 'mismatch',
       targetRevisionMatch: false,
-      targetRevisionNote: `PR target merge-base (${safeBoundaryEcho(requestedTargetRev.slice(0, 12))}) was not found in loaded snapshot or timelapse history; compiled against active snapshot (${safeBoundaryEcho(snapshot.evaluation.snapshotRevision)}) with target-branch blast-radius marked Unknown.`,
+      targetRevisionNote: `PR target merge-base (${safeTargetRevDisplay}) was not found in loaded snapshot or timelapse history; compiled against active snapshot (${safeBoundaryEcho(snapshot.evaluation.snapshotRevision)}) with target-branch blast-radius marked Unknown.`,
     };
   }
 
@@ -2161,15 +2474,29 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
   }, 25_000);
   heartbeat.unref();
 
+  /**
+   * Strict unique timelapse frame lookup (`Codex R2-1 M3 / S2`, `agy R2-1 M-4 / S-5`, `Claude R2-1`):
+   * - Hex selectors (`>= 7` hex chars) use `revisionsMatchStrict` against full `fr.sha` and fail closed
+   *   (`null`) on ambiguous prefixes (including all-digit 7+ char SHA prefixes!).
+   * - Exact base-10 commit numbers resolve explicitly when no hex SHA matched.
+   */
   const findTimelapseFrame = (refStr: string): TimelapseFrameLike | null => {
     if (!timelapse || !Array.isArray(timelapse.frames)) return null;
     const clean = String(refStr || '').trim();
     if (!clean) return null;
-    if (/^\d+$/u.test(clean)) {
+    if (/^[0-9a-f]{7,64}$/iu.test(clean)) {
+      const hexMatches = timelapse.frames.filter((fr) => {
+        const authRev = (typeof fr.sha === 'string' && fr.sha.trim()) || (typeof fr.shortSha === 'string' && fr.shortSha.trim()) || '';
+        return authRev !== '' && revisionsMatchStrict(authRev, clean);
+      });
+      if (hexMatches.length === 1) return hexMatches[0]!;
+      if (hexMatches.length > 1) return null;
+    }
+    if (/^[1-9]\d*$/u.test(clean)) {
       const num = Number.parseInt(clean, 10);
       return timelapse.frames.find((fr) => fr.commitNumber === num) ?? null;
     }
-    return timelapse.frames.find((fr) => fr.sha === clean || fr.shortSha === clean || fr.sha?.startsWith(clean)) ?? null;
+    return null;
   };
 
   // Host-aware path normalization (only strips tailnetBasePath on requests carrying Host === tailnetHost).
@@ -2441,12 +2768,20 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
     const sanitizedInput = sanitizeStoryInputForStorage(storyInput, rendered);
     setBoundedStory(rendered.id, {
       input: sanitizedInput,
-      boundRevision: requestedRev ? boundSnap.evaluation.snapshotRevision : null,
+      boundRevision: requestedRev ? authoritativeRevisionFor(boundSnap) : null,
       boundAsOfInstant: requestedRev ? boundSnap.evaluation.asOfInstant : null,
     });
     activeStoryId = rendered.id;
-    broadcastSse('story', { activeStoryId, input: sanitizedInput, rendered });
-    return jsonResponse(201, { ok: true, activeStoryId, rendered });
+    const nextOv = bumpOverlayVersion();
+    broadcastSse('story', {
+      contextVersion,
+      overlayVersion: nextOv,
+      projectId: snapshot.projectId,
+      activeStoryId,
+      input: sanitizedInput,
+      rendered,
+    });
+    return ctxJson(201, { ok: true, contextVersion, overlayVersion: nextOv, activeStoryId, rendered });
   };
 
   const allRoutes: Route<CredentialClass>[] = [
@@ -2715,25 +3050,75 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         const backupRawSnap = rawSnapshot;
         const backupRawTl = rawTimelapse;
         const backupTimelapsePath = timelapsePath;
+        const backupClassifierPath = classifierPath;
+        const backupLoadedGenerationId = loadedGenerationId;
+        const backupLoadedFromInstanceDisk = loadedFromInstanceDisk;
         const backupActiveCls = activeClassifierSpec;
         const backupDefaultCls = defaultClassifierSpec;
         const backupSourceProvider = sourceProvider;
         const backupActiveTargetRepo = activeTargetRepo;
         try {
-          // Reload atomic generation snapshotPath & timelapsePath as a single unit from instanceManifestPath (`Codex E4`, `Codex M5`).
+          // Reload atomic generation snapshotPath, timelapsePath, AND classifierPath as a single unit from instanceManifestPath
+          // (`Codex M4 + Simpl #2`, `Claude`).
           let effectiveSnapPath = snapshotPath;
           let effectiveTlPath = timelapsePath;
+          let effectiveClassifierPath = classifierPath;
+          let effectiveCommittedClassifierPath: string | undefined;
           let timelapseExplicitlyDisabled = false;
           let manifestFreshness: 'fresh' | 'stale' | 'broken' | 'superseded' | null = null;
           let manifestFreshnessReason: string | null = null;
+          let manifestGenerationId: string | null = null;
+          let manifestRequiresClassifier = false;
           if (instanceManifestPath && existsSync(instanceManifestPath)) {
             const manifestDir = dirname(instanceManifestPath);
+            const resolveConfinedManifestPath = (rawRel: string, label: string, mustExist: boolean): string => {
+              const cand = resolve(manifestDir, rawRel.trim());
+              const lexRel = relative(resolve(manifestDir), cand);
+              const lexConfined = lexRel === '' || (lexRel !== '..' && !lexRel.startsWith(`..${sep}`) && !isAbsolute(lexRel));
+              if (!lexConfined || (existsSync(cand) && !isConfinedPath(cand, manifestDir))) {
+                throw new Error(`Manifest ${label} escapes instance directory.`);
+              }
+              if (mustExist && !existsSync(cand)) {
+                throw new Error(`Manifest ${label} is missing.`);
+              }
+              return cand;
+            };
             const mf = JSON.parse(readFileSync(instanceManifestPath, 'utf8')) as {
               snapshotPath?: string;
               timelapsePath?: string;
+              classifierPath?: string | null;
+              committedClassifierPath?: string | null;
+              generationId?: string | null;
               freshness?: 'fresh' | 'stale' | 'broken' | 'superseded';
               freshnessReason?: string | null;
             };
+            let manifestExplicitlyClearedClassifier = false;
+            if (typeof mf.generationId === 'string' && mf.generationId.trim()) {
+              manifestGenerationId = mf.generationId.trim();
+            }
+            if (typeof mf.classifierPath === 'string' && mf.classifierPath.trim()) {
+              manifestRequiresClassifier = true;
+              effectiveClassifierPath = resolveConfinedManifestPath(mf.classifierPath, 'classifierPath', false);
+            } else if ('classifierPath' in mf) {
+              effectiveClassifierPath = undefined;
+              if (mf.classifierPath === null || mf.classifierPath === '') {
+                manifestExplicitlyClearedClassifier = true;
+              }
+            }
+            if (
+              !manifestExplicitlyClearedClassifier &&
+              typeof mf.committedClassifierPath === 'string' &&
+              mf.committedClassifierPath.trim()
+            ) {
+              effectiveCommittedClassifierPath = resolveConfinedManifestPath(
+                mf.committedClassifierPath,
+                'committedClassifierPath',
+                false,
+              );
+            } else if (manifestExplicitlyClearedClassifier) {
+              // Explicit `classifierPath: null` clears classification even if a legacy `committedClassifierPath` remained (`Codex R5 F13`)!
+              effectiveCommittedClassifierPath = undefined;
+            }
             if (mf.freshness && VALID_FRESHNESS_STATES.has(mf.freshness)) {
               manifestFreshness = mf.freshness;
             }
@@ -2741,37 +3126,55 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
               manifestFreshnessReason = mf.freshnessReason.trim();
             }
             if (typeof mf.snapshotPath === 'string' && mf.snapshotPath.trim()) {
-              const candSnap = resolve(manifestDir, mf.snapshotPath.trim());
-              if (!isConfinedPath(candSnap, manifestDir) || !existsSync(candSnap)) {
-                throw new Error('Manifest snapshotPath is missing or escapes instance directory.');
-              }
-              effectiveSnapPath = candSnap;
+              effectiveSnapPath = resolveConfinedManifestPath(mf.snapshotPath, 'snapshotPath', true);
             }
             if (typeof mf.timelapsePath === 'string' && mf.timelapsePath.trim()) {
-              const candidate = resolve(manifestDir, mf.timelapsePath.trim());
-              if (!isConfinedPath(candidate, manifestDir) || !existsSync(candidate)) {
-                throw new Error('Manifest timelapsePath is missing or escapes instance directory.');
-              }
-              effectiveTlPath = candidate;
+              effectiveTlPath = resolveConfinedManifestPath(mf.timelapsePath, 'timelapsePath', true);
             } else if ('timelapsePath' in mf) {
               effectiveTlPath = undefined;
               timelapseExplicitlyDisabled = true;
             }
           }
 
-          // Broken-refresh freshness invalidation (`Claude R4 B2`, `Claude R5 B3`, `Codex M3`):
-          // Preserve last-good validated classifier & city snapshot for THIS instance (never corrupting a
-          // foreign project B loaded via POST /api/snapshots, and never stacking duplicate `(reason)` suffixes!).
+          const tryLoadSafeClassifierFromDisk = (clsPath: string | undefined): DomainClassifierSpec | null => {
+            if (!clsPath || !existsSync(clsPath)) return null;
+            try {
+              const rawDiskSpec = JSON.parse(readFileSync(clsPath, 'utf8')) as unknown;
+              const checked = validateDomainClassifierSpec(rawDiskSpec);
+              if (!checked.ok) return null;
+              const screenedCls = screenClassifierSpecAtIngest(checked.spec);
+              return screenedCls.hadSecretRedaction ? null : screenedCls.spec;
+            } catch {
+              return null;
+            }
+          };
+
+          // Broken-refresh freshness invalidation (`Codex M4`, `Claude`):
+          // Reload disk generation whenever a foreign project is active, an injected snapshot replaced disk state
+          // (`!loadedFromInstanceDisk`), OR disk generation/paths changed — loading the new generation's
+          // `committedClassifierPath` rather than retaining a preceding generation's classifier!
           const bodyMarkedBroken = parsedReqBody?.['freshness'] === 'broken';
+          const bodyGenId =
+            typeof parsedReqBody?.['generationId'] === 'string' && parsedReqBody['generationId'].trim()
+              ? parsedReqBody['generationId'].trim()
+              : null;
+          const staleDelayedBroken =
+            manifestFreshness === 'fresh' &&
+            bodyMarkedBroken &&
+            Boolean(instanceManifestPath && existsSync(instanceManifestPath)) &&
+            (!bodyGenId || (manifestGenerationId !== null && bodyGenId !== manifestGenerationId));
           const bodyBrokenReason =
             typeof parsedReqBody?.['freshnessReason'] === 'string' && parsedReqBody['freshnessReason'].trim()
               ? parsedReqBody['freshnessReason'].trim()
               : null;
-          if (manifestFreshness === 'broken' || bodyMarkedBroken) {
+          if (manifestFreshness === 'broken' || (bodyMarkedBroken && !staleDelayedBroken)) {
             const brokenReason = manifestFreshnessReason ?? bodyBrokenReason;
             const foreignProjectActive = rawSnapshot.projectId !== initialProjectId;
-            if (foreignProjectActive) {
-              // Restore the instance's own last-good snapshot marked `broken` (never mislabeling foreign project B!).
+            const diskGenerationDiffers =
+              Boolean(manifestGenerationId && loadedGenerationId && manifestGenerationId !== loadedGenerationId) ||
+              effectiveSnapPath !== snapshotPath ||
+              effectiveTlPath !== timelapsePath;
+            if (foreignProjectActive || !loadedFromInstanceDisk || diskGenerationDiffers) {
               const instanceLastGood = screenSnapshotAtIngest(
                 JSON.parse(readFileSync(effectiveSnapPath, 'utf8')) as OrrerySnapshot,
               );
@@ -2790,16 +3193,33 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
                 ? null
                 : effectiveTlPath && existsSync(effectiveTlPath)
                   ? screenTimelapseAtIngest(JSON.parse(readFileSync(effectiveTlPath, 'utf8')) as TimelapseDatasetLike)
-                  : initialRawTimelapse;
+                  : committedInstanceTimelapse;
+              // Prefer the target generation's own classifier; NEVER inherit a prior generation's classifier
+              // onto a different broken generation when the new generation's committed & editable copies are missing/invalid (`Codex M4`, `Claude`)!
+              const restoredFromDisk =
+                tryLoadSafeClassifierFromDisk(effectiveCommittedClassifierPath) ??
+                tryLoadSafeClassifierFromDisk(effectiveClassifierPath);
+              const manifestExplicitlyClearsClassifier =
+                Boolean(manifestRequiresClassifier === false && !effectiveClassifierPath && !effectiveCommittedClassifierPath);
+              const restoredClassifier =
+                restoredFromDisk ??
+                (diskGenerationDiffers || manifestRequiresClassifier || manifestExplicitlyClearsClassifier
+                  ? null
+                  : (defaultClassifierSpec ?? committedInstanceDefaultClassifier));
+              classifierPath = effectiveCommittedClassifierPath ?? effectiveClassifierPath;
               commitProjectContextTransition({
                 rawSnapshot: restoredBrokenSnap,
-                activeClassifierSpec: defaultClassifierSpec ?? initialDefaultClassifierSpec,
+                activeClassifierSpec: restoredClassifier,
                 snapshotPath: effectiveSnapPath,
                 timelapsePath: effectiveTlPath,
                 updateTimelapse: true,
                 rawTimelapse: restoredTl,
+                updateDefaultClassifier: true,
                 restoreInitialTargetRepo: true,
+                updateCommittedInstance: true,
+                fromInstanceDisk: true,
               });
+              if (manifestGenerationId) loadedGenerationId = manifestGenerationId;
             } else {
               const brokenRawSnap: OrrerySnapshot = {
                 ...rawSnapshot,
@@ -2812,7 +3232,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
                 },
               };
               rawSnapshot = brokenRawSnap;
+              contextVersion += 1;
               rebuildClassifiedState();
+              if (manifestGenerationId) loadedGenerationId = manifestGenerationId;
             }
             const refreshedAt = new Date().toISOString();
             recordAudit(
@@ -2826,10 +3248,14 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             );
             const payload = {
               ok: true,
+              contextVersion,
+              ...(loadedGenerationId ? { generationId: loadedGenerationId } : {}),
               instanceName,
               instanceSlug,
               projectId: snapshot.projectId,
               snapshotRevision: snapshot.evaluation.snapshotRevision,
+              loadedSnapshotRevision: snapshot.evaluation.snapshotRevision,
+              loadedSnapshotFullSha: snapshot.evaluation.snapshotFullSha ?? null,
               asOfInstant: snapshot.evaluation.asOfInstant,
               freshness: snapshot.evaluation.freshness,
               freshnessReason: brokenReason ? safeBoundaryEcho(brokenReason) : null,
@@ -2839,7 +3265,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
               refreshedAt,
             };
             broadcastSse('snapshot-refreshed', payload);
-            return jsonResponse(200, payload);
+            return ctxJson(200, payload);
           }
 
           const rawDiskSnap = screenSnapshotAtIngest(JSON.parse(readFileSync(effectiveSnapPath, 'utf8')) as OrrerySnapshot);
@@ -2851,8 +3277,8 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
               ? screenTimelapseAtIngest(JSON.parse(readFileSync(effectiveTlPath, 'utf8')) as TimelapseDatasetLike)
               : null;
           let nextClassifier: DomainClassifierSpec | null = activeClassifierSpec;
-          if (classifierPath && existsSync(classifierPath)) {
-            const rawDiskSpec = JSON.parse(readFileSync(classifierPath, 'utf8')) as unknown;
+          if (effectiveClassifierPath && existsSync(effectiveClassifierPath)) {
+            const rawDiskSpec = JSON.parse(readFileSync(effectiveClassifierPath, 'utf8')) as unknown;
             const checked = validateDomainClassifierSpec(rawDiskSpec);
             if (!checked.ok) {
               recordAudit(
@@ -2887,8 +3313,20 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
               });
             }
             nextClassifier = screenedCls.spec;
+          } else if (effectiveClassifierPath && manifestRequiresClassifier) {
+            // Required classifier referenced by manifest is missing on disk (`Codex R2-1 M6`) -> fail closed!
+            return jsonResponse(400, {
+              ok: false,
+              code: 'req016-missing-required-classifier',
+              error: 'RFC9-55 fail-closed: required instance classifier file is missing on disk.',
+            });
+          } else if (!effectiveClassifierPath && !effectiveCommittedClassifierPath) {
+            // Manifest explicitly cleared `classifierPath: null` -> do not silently retain prior classifier (`agy R4 note`).
+            nextClassifier = null;
           }
-          // Transactional project-context transition (`Codex M2`, `Codex Simplification #5`)
+          // Transactional project-context transition (`Codex M2 / D3`, `Codex Simplification #5`, `agy R2-2 M1`)
+          classifierPath = effectiveClassifierPath;
+          if (manifestGenerationId) loadedGenerationId = manifestGenerationId;
           commitProjectContextTransition({
             rawSnapshot: nextRawSnap,
             activeClassifierSpec: nextClassifier,
@@ -2898,6 +3336,8 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             rawTimelapse: nextRawTimelapse,
             updateDefaultClassifier: true,
             restoreInitialTargetRepo: true,
+            updateCommittedInstance: true,
+            fromInstanceDisk: true,
           });
           const refreshedAt = new Date().toISOString();
           recordAudit(
@@ -2911,10 +3351,14 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           );
           const payload = {
             ok: true,
+            contextVersion,
+            ...(loadedGenerationId ? { generationId: loadedGenerationId } : {}),
             instanceName,
             instanceSlug,
             projectId: snapshot.projectId,
             snapshotRevision: snapshot.evaluation.snapshotRevision,
+            loadedSnapshotRevision: snapshot.evaluation.snapshotRevision,
+            loadedSnapshotFullSha: snapshot.evaluation.snapshotFullSha ?? null,
             asOfInstant: snapshot.evaluation.asOfInstant,
             freshness: snapshot.evaluation.freshness,
             gitHistoryFidelity: rawTimelapse?.gitHistoryFidelity ?? snapshot.evaluation.gitHistoryFidelity ?? null,
@@ -2923,10 +3367,13 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             refreshedAt,
           };
           broadcastSse('snapshot-refreshed', payload);
-          return jsonResponse(200, payload);
+          return ctxJson(200, payload);
         } catch (err) {
           snapshotPath = backupSnapshotPath;
           timelapsePath = backupTimelapsePath;
+          classifierPath = backupClassifierPath;
+          loadedGenerationId = backupLoadedGenerationId;
+          loadedFromInstanceDisk = backupLoadedFromInstanceDisk;
           rawSnapshot = backupRawSnap;
           rawTimelapse = backupRawTl;
           activeClassifierSpec = backupActiveCls;
@@ -2977,7 +3424,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       method: 'GET',
       path: routePath('/api/snapshot'),
       credentialClass: 'browser-session',
-      handle: () => jsonResponse(200, snapshot),
+      handle: () => ctxJson(200, snapshot),
     },
     {
       method: 'POST',
@@ -3043,6 +3490,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           rawSnapshot: candSnap,
           activeClassifierSpec: candClassifier,
           effectiveSnapshotOverride: effectiveSnap,
+          fromInstanceDisk: false,
         });
         classificationCoverage = evaluateClassificationCoverage(
           snapshot,
@@ -3051,14 +3499,19 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         );
         classifierWarnings = candWarnings;
         broadcastSse('classifier', {
+          contextVersion,
+          projectId: snapshot.projectId,
+          instanceName: activeInstanceName(),
           minClassificationBar,
           classifier: activeClassifierSpec,
+          hasDefaultClassifier: Boolean(defaultClassifierSpec),
           coverage: classificationCoverage,
           tabularRows: buildClassifierTabularRows(classificationCoverage, activeClassifierSpec),
           warnings: classifierWarnings,
         });
-        return jsonResponse(201, {
+        return ctxJson(201, {
           ok: true,
+          contextVersion,
           projectId: snapshot.projectId,
           snapshotRevision: snapshot.evaluation?.snapshotRevision,
           coverage: classificationCoverage,
@@ -3072,7 +3525,8 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       path: routePath('/api/classifier'),
       credentialClass: 'browser-session',
       handle: () =>
-        jsonResponse(200, {
+        ctxJson(200, {
+          contextVersion,
           minClassificationBar,
           classifier: activeClassifierSpec,
           hasDefaultClassifier: Boolean(defaultClassifierSpec),
@@ -3118,8 +3572,10 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             minClassificationBar: barCheck.retainedMinBar,
           });
         }
-        minClassificationBar = barCheck.nextMinBar;
-        rebuildClassifiedState();
+        publishClassifiedState(activeClassifierSpec, {
+          minBar: barCheck.nextMinBar,
+          adoptionRef: barCheck.adoptionRef,
+        });
         recordAudit(
           buildSecAuditRecord({
             eventClass: 'write-allow',
@@ -3129,16 +3585,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             payloadDigest: sha256Hex(`${barCheck.adoptionRef}:${minClassificationBar}`),
           }),
         );
-        broadcastSse('classifier', {
-          minClassificationBar,
-          adoptionRef: barCheck.adoptionRef,
-          classifier: activeClassifierSpec,
-          coverage: classificationCoverage,
-          tabularRows: buildClassifierTabularRows(classificationCoverage, activeClassifierSpec),
-          warnings: classifierWarnings,
-        });
-        return jsonResponse(200, {
+        return ctxJson(200, {
           ok: true,
+          contextVersion,
           minClassificationBar,
           adoptionRef: barCheck.adoptionRef,
           coverage: classificationCoverage,
@@ -3160,17 +3609,10 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           return jsonResponse(400, { error: 'Invalid JSON payload' });
         }
         if (parsed['mode'] === 'header-only') {
-          activeClassifierSpec = null;
-          rebuildClassifiedState();
-          broadcastSse('classifier', {
-            minClassificationBar,
-            classifier: null,
-            coverage: classificationCoverage,
-            tabularRows: buildClassifierTabularRows(classificationCoverage, null),
-            warnings: classifierWarnings,
-          });
-          return jsonResponse(200, {
+          publishClassifiedState(null);
+          return ctxJson(200, {
             ok: true,
+            contextVersion,
             mode: 'header-only',
             minClassificationBar,
             coverage: classificationCoverage,
@@ -3180,17 +3622,10 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           });
         }
         if (parsed['mode'] === 'default-rules' && defaultClassifierSpec) {
-          activeClassifierSpec = defaultClassifierSpec;
-          rebuildClassifiedState();
-          broadcastSse('classifier', {
-            minClassificationBar,
-            classifier: activeClassifierSpec,
-            coverage: classificationCoverage,
-            tabularRows: buildClassifierTabularRows(classificationCoverage, activeClassifierSpec),
-            warnings: classifierWarnings,
-          });
-          return jsonResponse(200, {
+          publishClassifiedState(defaultClassifierSpec);
+          return ctxJson(200, {
             ok: true,
+            contextVersion,
             mode: 'default-rules',
             minClassificationBar,
             classifier: activeClassifierSpec,
@@ -3296,18 +3731,10 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           };
         }
 
-        activeClassifierSpec = screenedCls.spec;
-        rebuildClassifiedState();
-        classifierWarnings = allWarnings;
-        broadcastSse('classifier', {
-          minClassificationBar,
-          classifier: activeClassifierSpec,
-          coverage: classificationCoverage,
-          tabularRows: buildClassifierTabularRows(classificationCoverage, activeClassifierSpec),
-          warnings: classifierWarnings,
-        });
-        return jsonResponse(201, {
+        publishClassifiedState(screenedCls.spec, { warnings: allWarnings });
+        return ctxJson(201, {
           ok: true,
+          contextVersion,
           minClassificationBar,
           classifier: activeClassifierSpec,
           coverage: classificationCoverage,
@@ -3324,7 +3751,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       credentialClass: 'browser-session',
       handle: (ctx) => {
         if (!timelapse) {
-          return jsonResponse(404, { error: 'Timelapse dataset not built. Run: node apps/orrery-study/observe-timelapse.mjs' });
+          return ctxJson(404, { error: 'Timelapse dataset not built. Run: node apps/orrery-study/observe-timelapse.mjs' });
         }
         const framesList = Array.isArray(timelapse.frames) ? timelapse.frames : [];
         const minCapturedCommit = framesList.length > 0 ? framesList[0]!.commitNumber : 1;
@@ -3384,10 +3811,16 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             const prov = buildScreenedCommitProvenance(fr, {
               repoWebUrl: timelapse!.repoWebUrl ?? null,
               headRevision: timelapse!.headRevision ?? null,
+              latestFreshness: snapshot.evaluation.freshness,
             });
             return { ...fr, author: prov.author, subject: prov.subject };
           });
-          return jsonResponse(200, { ...timelapse, frames: screenedFrames, declaredScope: scopeRes.scope });
+          return ctxJson(200, {
+            ...timelapse,
+            freshness: snapshot.evaluation.freshness,
+            frames: screenedFrames,
+            declaredScope: scopeRes.scope,
+          });
         }
         const selectedSet = new Set(scopeRes.scope.selectedCommitIndices);
         const selectedFrames = framesList
@@ -3408,13 +3841,15 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             provenance: buildScreenedCommitProvenance(fr, {
               repoWebUrl: timelapse!.repoWebUrl ?? null,
               headRevision: timelapse!.headRevision ?? null,
+              latestFreshness: snapshot.evaluation.freshness,
             }),
           }));
-        return jsonResponse(200, {
+        return ctxJson(200, {
           schemaVersion: timelapse.schemaVersion,
           surfaceName: 'map',
           projectId: timelapse.projectId,
           projectName: timelapse.projectName,
+          freshness: snapshot.evaluation.freshness,
           repoWebUrl: timelapse.repoWebUrl ?? null,
           headRevision: timelapse.headRevision,
           ...(timelapse.gitHistoryFidelity ? { gitHistoryFidelity: timelapse.gitHistoryFidelity } : {}),
@@ -3450,8 +3885,11 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         const includeTests = parseBoolParam(ctx.request.query.get('tests'), false);
         const includeVaults = parseBoolParam(ctx.request.query.get('vaults'), true);
 
-        const snapA = resolveSnapshotForRequest(frameA.shortSha || frameA.sha);
-        const snapB = resolveSnapshotForRequest(frameB.shortSha || frameB.sha);
+        // Reconstruct resolved frames directly by full SHA / frameIndex (NEVER passing shortSha before sha; `agy R2-1 M-4`, `Claude R2-1`)!
+        const snapA =
+          resolveSnapshotForRequest(frameA.sha || frameA.shortSha) ?? reconstructTimelapseFrameAtIndex(frameA.frameIndex);
+        const snapB =
+          resolveSnapshotForRequest(frameB.sha || frameB.shortSha) ?? reconstructTimelapseFrameAtIndex(frameB.frameIndex);
         if (!snapA || !snapB) {
           return jsonResponse(404, { error: 'Historical snapshots for commits A/B could not be reconstructed.' });
         }
@@ -3522,8 +3960,14 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         if (!frame) {
           return jsonResponse(404, { error: 'Requested commit not found in timelapse history.' });
         }
-        const baseRevParam = ctx.request.query.get('baseRev') || '';
+        const baseRevParam = (ctx.request.query.get('baseRev') || '').trim();
         const baseFrame = baseRevParam ? findTimelapseFrame(baseRevParam) : null;
+        if (baseRevParam && !baseFrame) {
+          return jsonResponse(404, {
+            ok: false,
+            error: 'Requested comparison baseRev not found in timelapse history.',
+          });
+        }
         const retParsed = parseStrictIntParam(ctx.request.query.get('retentionDays'));
         if (!retParsed.ok || (retParsed.present && retParsed.value < 0)) {
           return jsonResponse(400, { ok: false, error: 'retentionDays must be a non-negative integer.' });
@@ -3566,7 +4010,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         if (!sourceProvider) {
           return jsonResponse(404, { error: 'Source repository is not configured for the active snapshot.' });
         }
-        const result = sourceProvider.getExcerpt(rawPath, lineParam, boundSnap.evaluation.snapshotRevision, endLineParam, boundSnap);
+        const result = sourceProvider.getExcerpt(rawPath, lineParam, authoritativeRevisionFor(boundSnap), endLineParam, boundSnap);
         if (!result.ok) {
           return jsonResponse(result.status, { error: result.error });
         }
@@ -3580,7 +4024,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       handle: () => {
         const obj: Record<string, unknown> = {};
         for (const [k, v] of annotationsByRef.entries()) obj[k] = v;
-        return jsonResponse(200, { annotations: obj });
+        return ctxJson(200, { contextVersion, overlayVersion, annotations: obj });
       },
     },
     {
@@ -3625,8 +4069,15 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           annotationsByRef.delete(oldestRef);
         }
         annotationsByRef.set(refKey, list);
-        broadcastSse('annotation', { ref: refKey, entries: list });
-        return jsonResponse(201, { ok: true, ref: refKey, entry, entries: list });
+        const nextOv = bumpOverlayVersion();
+        broadcastSse('annotation', {
+          contextVersion,
+          overlayVersion: nextOv,
+          projectId: snapshot.projectId,
+          ref: refKey,
+          entries: list,
+        });
+        return ctxJson(201, { ok: true, contextVersion, overlayVersion: nextOv, ref: refKey, entry, entries: list });
       },
     },
     {
@@ -3741,7 +4192,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             rendered: compileStory(boundSnap, proj, entry.input),
           });
         }
-        return jsonResponse(200, {
+        return ctxJson(200, {
+          contextVersion,
+          overlayVersion,
           activeStoryId,
           snapshotRevision: snapshot.evaluation.snapshotRevision,
           stories: compiled,
@@ -3783,8 +4236,16 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         }
         activeStoryId = id;
         const rendered = compileStory(boundSnap, currentProjection(undefined, boundSnap), entry.input);
-        broadcastSse('story', { activeStoryId, input: entry.input, rendered });
-        return jsonResponse(200, { ok: true, activeStoryId, rendered });
+        const nextOv = bumpOverlayVersion();
+        broadcastSse('story', {
+          contextVersion,
+          overlayVersion: nextOv,
+          projectId: snapshot.projectId,
+          activeStoryId,
+          input: entry.input,
+          rendered,
+        });
+        return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activeStoryId, rendered });
       },
     },
     {
@@ -3800,16 +4261,24 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         }
         if (id === 'active') {
           activeStoryId = null;
-          broadcastSse('story-cleared', { activeStoryId: null });
-          return jsonResponse(200, { ok: true, activeStoryId: null });
+          const nextOv = bumpOverlayVersion();
+          broadcastSse('story-cleared', { contextVersion, overlayVersion: nextOv, projectId: snapshot.projectId, activeStoryId: null });
+          return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activeStoryId: null });
         }
         if (!storiesById.has(id)) {
           return jsonResponse(404, { error: `Story "${safeBoundaryEcho(id)}" not found` });
         }
         if (!presetIds.has(id)) storiesById.delete(id);
         if (activeStoryId === id) activeStoryId = null;
-        broadcastSse('story-cleared', { activeStoryId, deletedId: safeBoundaryEcho(id) });
-        return jsonResponse(200, { ok: true, activeStoryId, deletedId: safeBoundaryEcho(id) });
+        const nextOv = bumpOverlayVersion();
+        broadcastSse('story-cleared', {
+          contextVersion,
+          overlayVersion: nextOv,
+          projectId: snapshot.projectId,
+          activeStoryId,
+          deletedId: safeBoundaryEcho(id),
+        });
+        return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activeStoryId, deletedId: safeBoundaryEcho(id) });
       },
     },
     {
@@ -3820,34 +4289,10 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         const proj = currentProjection();
         const compiled: CompiledOtlpTrace[] = [];
         for (const [id, entry] of tracesById.entries()) {
-          if (entry.builtInSample) {
-            try {
-              const c = compileOtlpTrace(snapshot, proj, buildSampleOntologicalOtlpTrace(), {
-                title: 'Sample OTLP Trace: Engine::commit → SQLite → Outbox → Projection',
-                sourceLabel: 'Synthetic OTLP sample trace (demonstration)',
-                syntheticSample: true,
-              });
-              compiled.push({ ...c, id });
-            } catch {
-              compiled.push(entry.compiled);
-            }
-          } else if (entry.screenedOtlp) {
-            // Recompile from pre-screened canonical OTLP envelope preserving multi-scope hierarchy & ingest sec5WithheldCount (`agy R4-1 / S-1`, `Claude S1`)!
-            try {
-              const c = compileOtlpTrace(snapshot, proj, entry.screenedOtlp, {
-                ...entry.compileOpts,
-                preSanitizedWithheldCount: entry.ingestSec5WithheldCount ?? 0,
-              });
-              compiled.push({ ...c, id });
-            } catch {
-              compiled.push(entry.compiled);
-            }
-          } else {
-            compiled.push(entry.compiled);
-          }
+          compiled.push(recompileTraceEntry(id, entry, proj));
         }
         const activeTrace = activeTraceId ? compiled.find((t) => t.id === activeTraceId) ?? null : null;
-        return jsonResponse(200, { activeTraceId, activeTrace, traces: compiled });
+        return ctxJson(200, { contextVersion, overlayVersion, activeTraceId, activeTrace, traces: compiled });
       },
     },
     {
@@ -3874,12 +4319,15 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           });
         }
         const optsObj = body as Record<string, unknown>;
+        const requestedTraceId =
+          typeof optsObj['traceId'] === 'string' && optsObj['traceId'].trim() ? optsObj['traceId'].trim() : undefined;
         const title = typeof optsObj['title'] === 'string' ? optsObj['title'] : undefined;
         const sourceLabel = typeof optsObj['sourceLabel'] === 'string' ? optsObj['sourceLabel'] : undefined;
         const syntheticSample = optsObj['syntheticSample'] === true;
         const spanMapRules = sanitizeSpanMapRules(optsObj['spanMapRules'], snapshot);
         const sanitized = sanitizeOtlpPayloadAtIngest(rawPayload);
         const compileOpts = {
+          ...(requestedTraceId ? { traceId: requestedTraceId } : {}),
           ...(title ? { title } : {}),
           ...(sourceLabel ? { sourceLabel } : {}),
           ...(syntheticSample ? { syntheticSample: true } : {}),
@@ -3897,6 +4345,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           screenedOtlp: sanitized.payload,
           ingestSec5WithheldCount: compiled.sec5WithheldCount,
           compileOpts: {
+            ...(requestedTraceId ? { traceId: requestedTraceId } : {}),
             title: compiled.title,
             sourceLabel: compiled.sourceLabel,
             ...(compiled.syntheticSample ? { syntheticSample: true } : {}),
@@ -3904,8 +4353,15 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           },
         });
         activeTraceId = compiled.id;
-        broadcastSse('trace', { activeTraceId, trace: compiled });
-        return jsonResponse(200, { ok: true, activeTraceId, trace: compiled });
+        const nextOv = bumpOverlayVersion();
+        broadcastSse('trace', {
+          contextVersion,
+          overlayVersion: nextOv,
+          projectId: snapshot.projectId,
+          activeTraceId,
+          trace: compiled,
+        });
+        return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activeTraceId, trace: compiled });
       },
     },
     {
@@ -3936,6 +4392,10 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         if (!tempoCheck.ok) {
           return jsonResponse(403, { error: tempoCheck.reason });
         }
+        // Snapshot context BEFORE awaiting remote Tempo response so a mid-flight project switch or
+        // refresh NEVER compiles/attaches Project A's Tempo trace onto Project B (`Codex R2-2 D2`)!
+        const startContextVersion = contextVersion;
+        const startProjectId = snapshot.projectId;
         const fetchUrl = `${tempoCheck.url}/api/traces/${encodeURIComponent(traceId)}`;
         let otlpJson: unknown;
         try {
@@ -3957,12 +4417,21 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             error: `Tempo fetch failed: ${safeBoundaryEcho(err instanceof Error ? err.message : String(err))}`,
           });
         }
+        if (contextVersion !== startContextVersion || snapshot.projectId !== startProjectId) {
+          return jsonResponse(409, {
+            ok: false,
+            code: 'context-changed-during-fetch',
+            error: 'Active project or context changed while fetching Tempo trace; retry against the current snapshot.',
+          });
+        }
         const title = typeof body['title'] === 'string' ? body['title'] : undefined;
         const spanMapRules = sanitizeSpanMapRules(body['spanMapRules'], snapshot);
         const sanitized = sanitizeOtlpPayloadAtIngest(otlpJson);
         let compiled: CompiledOtlpTrace;
         try {
           compiled = compileOtlpTrace(snapshot, currentProjection(), sanitized.payload, {
+            // Pass requested traceId explicitly so multi-trace Tempo responses select the exact requested trace (`Codex R2-2 T1`)!
+            traceId,
             ...(title ? { title } : {}),
             sourceLabel: `Tempo (${new URL(tempoCheck.url).host})`,
             ...(spanMapRules ? { spanMapRules } : {}),
@@ -3976,14 +4445,22 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           screenedOtlp: sanitized.payload,
           ingestSec5WithheldCount: compiled.sec5WithheldCount,
           compileOpts: {
+            traceId,
             title: compiled.title,
             sourceLabel: compiled.sourceLabel,
             ...(spanMapRules ? { spanMapRules } : {}),
           },
         });
         activeTraceId = compiled.id;
-        broadcastSse('trace', { activeTraceId, trace: compiled });
-        return jsonResponse(200, { ok: true, activeTraceId, trace: compiled });
+        const nextOv = bumpOverlayVersion();
+        broadcastSse('trace', {
+          contextVersion,
+          overlayVersion: nextOv,
+          projectId: snapshot.projectId,
+          activeTraceId,
+          trace: compiled,
+        });
+        return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activeTraceId, trace: compiled });
       },
     },
     {
@@ -3997,30 +4474,17 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         if (id === null) return jsonResponse(400, { error: 'Malformed trace identifier.' });
         const entry = tracesById.get(id);
         if (!entry) return jsonResponse(404, { error: `Trace "${safeBoundaryEcho(id)}" not found` });
-        let compiled = entry.compiled;
-        if (entry.builtInSample) {
-          compiled = {
-            ...compileOtlpTrace(snapshot, currentProjection(), buildSampleOntologicalOtlpTrace(), {
-              title: 'Sample OTLP Trace: Engine::commit → SQLite → Outbox → Projection',
-              sourceLabel: 'Synthetic OTLP sample trace (demonstration)',
-              syntheticSample: true,
-            }),
-            id,
-          };
-        } else if (entry.screenedOtlp) {
-          try {
-            const c = compileOtlpTrace(snapshot, currentProjection(), entry.screenedOtlp, {
-              ...entry.compileOpts,
-              preSanitizedWithheldCount: entry.ingestSec5WithheldCount ?? 0,
-            });
-            compiled = { ...c, id };
-          } catch {
-            compiled = entry.compiled;
-          }
-        }
+        const compiled = recompileTraceEntry(id, entry);
         activeTraceId = id;
-        broadcastSse('trace', { activeTraceId, trace: compiled });
-        return jsonResponse(200, { ok: true, activeTraceId, trace: compiled });
+        const nextOv = bumpOverlayVersion();
+        broadcastSse('trace', {
+          contextVersion,
+          overlayVersion: nextOv,
+          projectId: snapshot.projectId,
+          activeTraceId,
+          trace: compiled,
+        });
+        return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activeTraceId, trace: compiled });
       },
     },
     {
@@ -4034,14 +4498,22 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         if (id === null) return jsonResponse(400, { error: 'Malformed trace identifier.' });
         if (id === 'active') {
           activeTraceId = null;
-          broadcastSse('trace-cleared', { activeTraceId: null });
-          return jsonResponse(200, { ok: true, activeTraceId: null });
+          const nextOv = bumpOverlayVersion();
+          broadcastSse('trace-cleared', { contextVersion, overlayVersion: nextOv, projectId: snapshot.projectId, activeTraceId: null });
+          return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activeTraceId: null });
         }
         if (!tracesById.has(id)) return jsonResponse(404, { error: `Trace "${safeBoundaryEcho(id)}" not found` });
         if (id !== 'sample-ontological-commit') tracesById.delete(id);
         if (activeTraceId === id) activeTraceId = null;
-        broadcastSse('trace-cleared', { activeTraceId, deletedId: safeBoundaryEcho(id) });
-        return jsonResponse(200, { ok: true, activeTraceId, deletedId: safeBoundaryEcho(id) });
+        const nextOv = bumpOverlayVersion();
+        broadcastSse('trace-cleared', {
+          contextVersion,
+          overlayVersion: nextOv,
+          projectId: snapshot.projectId,
+          activeTraceId,
+          deletedId: safeBoundaryEcho(id),
+        });
+        return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activeTraceId, deletedId: safeBoundaryEcho(id) });
       },
     },
     {
@@ -4065,7 +4537,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         }
         const activePr = activePrId ? compiled.find((p) => p.id === activePrId) ?? null : null;
         const gitRefs = activeTargetRepo ? listGitRefsForPr(activeTargetRepo) : [];
-        return jsonResponse(200, {
+        return ctxJson(200, {
+          contextVersion,
+          overlayVersion,
           activePrId,
           activePr,
           prs: compiled,
@@ -4117,6 +4591,121 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           const title = typeof rawMeta['title'] === 'string' && rawMeta['title'].trim() ? rawMeta['title'].trim() : 'Pull Request';
           const baseRef = typeof rawMeta['baseRef'] === 'string' && rawMeta['baseRef'].trim() ? rawMeta['baseRef'].trim() : 'main';
           const headRef = typeof rawMeta['headRef'] === 'string' && rawMeta['headRef'].trim() ? rawMeta['headRef'].trim() : 'HEAD';
+          // Strict fail-closed validation of untrusted `body.files` (`Claude R2-1`, `Claude R2-2`):
+          // NEVER silently drop malformed rows or coerce `"500"` -> `0` (and NEVER echo raw secret strings)!
+          const validatedFiles: PullRequestInput['files'][number][] = [];
+          const rawFilesArr = body['files'] as unknown[];
+          for (let fi = 0; fi < rawFilesArr.length; fi += 1) {
+            const rawItem = rawFilesArr[fi];
+            if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) {
+              return jsonResponse(400, {
+                ok: false,
+                code: 'malformed-pr-file-entry',
+                error: `Malformed files[${fi}]: expected a JSON object with a non-empty string path.`,
+              });
+            }
+            const rec = rawItem as Record<string, unknown>;
+            if (typeof rec['path'] !== 'string' || !rec['path'].trim()) {
+              return jsonResponse(400, {
+                ok: false,
+                code: 'malformed-pr-file-entry',
+                error: `Malformed files[${fi}]: path must be a non-empty string.`,
+              });
+            }
+            const parseStrictNonNegInt = (
+              fieldName: string,
+              v: unknown,
+              opts: { required: boolean; allowNull: boolean },
+            ): { ok: true; value: number | undefined } | { ok: false; res: RouteResponse } => {
+              if (v === undefined) {
+                if (!opts.required) return { ok: true, value: undefined };
+                return {
+                  ok: false,
+                  res: jsonResponse(400, {
+                    ok: false,
+                    code: 'malformed-pr-file-entry',
+                    error: `Malformed files[${fi}].${fieldName}: required non-negative integer.`,
+                  }),
+                };
+              }
+              if (opts.allowNull && v === null) return { ok: true, value: undefined };
+              if (typeof v === 'number' && Number.isInteger(v) && v >= 0) return { ok: true, value: v };
+              return {
+                ok: false,
+                res: jsonResponse(400, {
+                  ok: false,
+                  code: 'malformed-pr-file-entry',
+                  error: `Malformed files[${fi}].${fieldName}: expected a non-negative integer.`,
+                }),
+              };
+            };
+            const VALID_PR_FILE_STATUSES = new Set(['added', 'modified', 'deleted', 'renamed']);
+            if (typeof rec['status'] !== 'string' || !VALID_PR_FILE_STATUSES.has(rec['status'])) {
+              return jsonResponse(400, {
+                ok: false,
+                code: 'malformed-pr-file-entry',
+                error: `Malformed files[${fi}].status: expected one of added, modified, deleted, renamed.`,
+              });
+            }
+            const addRes = parseStrictNonNegInt('additions', rec['additions'], { required: true, allowNull: false });
+            if (!addRes.ok) return addRes.res;
+            const delRes = parseStrictNonNegInt('deletions', rec['deletions'], { required: true, allowNull: false });
+            if (!delRes.ok) return delRes.res;
+            const locRes = parseStrictNonNegInt('lineCount', rec['lineCount'], { required: false, allowNull: true });
+            if (!locRes.ok) return locRes.res;
+            let addedLines: number[] | undefined;
+            if (rec['addedLines'] !== undefined) {
+              if (!Array.isArray(rec['addedLines'])) {
+                return jsonResponse(400, {
+                  ok: false,
+                  code: 'malformed-pr-file-entry',
+                  error: `Malformed files[${fi}].addedLines: expected an array of positive integers.`,
+                });
+              }
+              addedLines = [];
+              for (const n of rec['addedLines'] as unknown[]) {
+                if (typeof n !== 'number' || !Number.isInteger(n) || n < 1) {
+                  return jsonResponse(400, {
+                    ok: false,
+                    code: 'malformed-pr-file-entry',
+                    error: `Malformed files[${fi}].addedLines: all entries must be positive integers.`,
+                  });
+                }
+                addedLines.push(n);
+              }
+            }
+            validatedFiles.push({
+              path: rec['path'],
+              ...(typeof rec['previousPath'] === 'string' ? { previousPath: rec['previousPath'] } : {}),
+              status: rec['status'] as PullRequestInput['files'][number]['status'],
+              additions: addRes.value!,
+              deletions: delRes.value!,
+              ...(addedLines ? { addedLines } : {}),
+              ...(rec['addedLinesInvalid'] === true ? { addedLinesInvalid: true } : {}),
+              ...(locRes.value !== undefined ? { lineCount: locRes.value } : {}),
+              ...(typeof rec['resourceKind'] === 'string'
+                ? { resourceKind: rec['resourceKind'] as PullRequestInput['files'][number]['resourceKind'] }
+                : {}),
+              ...(typeof rec['language'] === 'string' ? { language: rec['language'] } : {}),
+              ...(Array.isArray(rec['imports'])
+                ? { imports: rec['imports'].filter((s): s is string => typeof s === 'string') }
+                : {}),
+              ...(rec['hasInlineTests'] === true ? { hasInlineTests: true } : {}),
+              ...(rec['inlineTestsChanged'] === true ? { inlineTestsChanged: true } : {}),
+              ...(rec['parseFailed'] === true ? { parseFailed: true } : {}),
+              ...(Array.isArray(rec['capabilityIds'])
+                ? { capabilityIds: rec['capabilityIds'].filter((s): s is string => typeof s === 'string') }
+                : {}),
+              ...(typeof rec['patchExcerpt'] === 'string' ? { patchExcerpt: rec['patchExcerpt'] } : {}),
+            });
+          }
+          const incomingWithheld =
+            typeof body['sec5WithheldTextCount'] === 'number' &&
+            Number.isFinite(body['sec5WithheldTextCount']) &&
+            body['sec5WithheldTextCount'] > 0
+              ? Math.floor(body['sec5WithheldTextCount'])
+              : 0;
+          const totalIncomingWithheld = incomingWithheld;
           prInput = {
             metadata: {
               ...(typeof rawMeta['id'] === 'string' && rawMeta['id'].trim() ? { id: rawMeta['id'].trim() } : {}),
@@ -4130,24 +4719,27 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
               ...(typeof rawMeta['mergeBaseSha'] === 'string' ? { mergeBaseSha: rawMeta['mergeBaseSha'] } : {}),
               ...(typeof rawMeta['externalUrl'] === 'string' ? { externalUrl: rawMeta['externalUrl'] } : {}),
               ...(typeof rawMeta['forgeProvider'] === 'string' ? { forgeProvider: rawMeta['forgeProvider'] } : {}),
+              ...(typeof rawMeta['createdAt'] === 'string' ? { createdAt: rawMeta['createdAt'] } : {}),
+              ...(typeof rawMeta['updatedAt'] === 'string' ? { updatedAt: rawMeta['updatedAt'] } : {}),
               ...(rawMeta['state'] === 'open' || rawMeta['state'] === 'merged' || rawMeta['state'] === 'closed' || rawMeta['state'] === 'draft'
                 ? { state: rawMeta['state'] }
                 : {}),
               ...(rawMeta['syntheticSample'] === true ? { syntheticSample: true } : {}),
             },
-            files: body['files'] as PullRequestInput['files'],
+            files: validatedFiles,
             ...(typeof body['sec5ExcludedPathCount'] === 'number' && Number.isFinite(body['sec5ExcludedPathCount']) && body['sec5ExcludedPathCount'] > 0
               ? { sec5ExcludedPathCount: Math.floor(body['sec5ExcludedPathCount']) }
               : {}),
             ...(body['sec5ExcludedSuppressed'] === true ? { sec5ExcludedSuppressed: true } : {}),
-            ...(typeof body['sec5WithheldTextCount'] === 'number' && Number.isFinite(body['sec5WithheldTextCount']) && body['sec5WithheldTextCount'] > 0
-              ? { sec5WithheldTextCount: Math.floor(body['sec5WithheldTextCount']) }
-              : {}),
+            ...(totalIncomingWithheld > 0 ? { sec5WithheldTextCount: totalIncomingWithheld } : {}),
             ...(body['sec5WithheldTextSuppressed'] === true ? { sec5WithheldTextSuppressed: true } : {}),
             ...(typeof body['unscreenedExcludedCount'] === 'number' && Number.isFinite(body['unscreenedExcludedCount']) && body['unscreenedExcludedCount'] > 0
               ? { unscreenedExcludedCount: Math.floor(body['unscreenedExcludedCount']) }
               : {}),
             ...(body['unscreenedExcludedSuppressed'] === true ? { unscreenedExcludedSuppressed: true } : {}),
+            ...(typeof body['parseFailureCount'] === 'number' && Number.isInteger(body['parseFailureCount']) && body['parseFailureCount'] > 0
+              ? { parseFailureCount: body['parseFailureCount'] }
+              : {}),
             ...(coverage ? { coverage } : {}),
           };
         } else if (typeof body['baseRef'] === 'string' && typeof body['headRef'] === 'string') {
@@ -4192,6 +4784,14 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         } catch (err) {
           return jsonResponse(400, { error: safeBoundaryEcho(err instanceof Error ? err.message : String(err)) });
         }
+        // Unified HTTP 409 coverage-revision conflict check matching `POST /api/prs/:id/coverage` BEFORE mutating state (`Codex R2-2 P6`, `agy R2-2 M3`)!
+        if (compiled.summary.coverageRevisionMismatch) {
+          return jsonResponse(409, {
+            ok: false,
+            code: 'coverage-revision-mismatch',
+            error: compiled.summary.coverageRevisionNote || 'Coverage boundRevision conflicts with PR headSha.',
+          });
+        }
         const screenedInput = sanitizePullRequestInput(prInput, compiled, baseCtx.boundSnap);
         // Compute baseScreenedInput (without coverage) so replacing coverage never accumulates previous coverage withholdings (`Claude R5 Eng A5`).
         let baseScreenedInput = screenedInput;
@@ -4205,22 +4805,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           baseScreenedInput = sanitizePullRequestInput(prWithoutCov, { ...baseCompiled, id: compiled.id }, baseCtx.boundSnap);
         }
         setBoundedPr(compiled.id, { compiled, screenedInput, baseScreenedInput });
-        activePrId = compiled.id;
-        broadcastSse('pr-diff', {
-          activePrId,
-          pr: compiled,
-          targetRevisionMatch: baseCtx.targetRevisionMatch,
-          targetRevisionStatus: baseCtx.targetRevisionStatus,
-          ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
-        });
-        return jsonResponse(200, {
-          ok: true,
-          activePrId,
-          pr: compiled,
-          targetRevisionMatch: baseCtx.targetRevisionMatch,
-          targetRevisionStatus: baseCtx.targetRevisionStatus,
-          ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
-        });
+        return respondAndBroadcastPr(compiled.id, compiled, baseCtx);
       },
     },
     {
@@ -4243,22 +4828,7 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           }),
           id,
         };
-        activePrId = id;
-        broadcastSse('pr-diff', {
-          activePrId,
-          pr: compiled,
-          targetRevisionMatch: baseCtx.targetRevisionMatch,
-          targetRevisionStatus: baseCtx.targetRevisionStatus,
-          ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
-        });
-        return jsonResponse(200, {
-          ok: true,
-          activePrId,
-          pr: compiled,
-          targetRevisionMatch: baseCtx.targetRevisionMatch,
-          targetRevisionStatus: baseCtx.targetRevisionStatus,
-          ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
-        });
+        return respondAndBroadcastPr(id, compiled, baseCtx);
       },
     },
     {
@@ -4309,6 +4879,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
           coverage = {
             format: 'json',
             files: body['files'] as PrCoverageArtifactInput['files'],
+            ...(Array.isArray(body['ambiguousPaths'])
+              ? { ambiguousPaths: body['ambiguousPaths'].filter((s): s is string => typeof s === 'string') }
+              : {}),
             ...(typeof body['sourceLabel'] === 'string' ? { sourceLabel: body['sourceLabel'] } : {}),
             ...(typeof body['evidenceRef'] === 'string' ? { evidenceRef: body['evidenceRef'] } : {}),
             ...(typeof body['boundRevision'] === 'string' ? { boundRevision: body['boundRevision'] } : {}),
@@ -4338,27 +4911,20 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         } catch (err) {
           return jsonResponse(400, { error: safeBoundaryEcho(err instanceof Error ? err.message : String(err)) });
         }
+        // Fail closed with HTTP 409 when caller explicitly binds coverage to a conflicting commit SHA (`Codex R2-1 P1`, `agy R2-1 M-3`)!
+        if (compiled.summary.coverageRevisionMismatch) {
+          return jsonResponse(409, {
+            ok: false,
+            code: 'coverage-revision-mismatch',
+            error: compiled.summary.coverageRevisionNote || 'Coverage boundRevision conflicts with PR headSha.',
+          });
+        }
         setBoundedPr(id, {
           compiled,
           screenedInput: sanitizePullRequestInput(updated, compiled, baseCtx.boundSnap),
           baseScreenedInput: prBase,
         });
-        activePrId = id;
-        broadcastSse('pr-diff', {
-          activePrId,
-          pr: compiled,
-          targetRevisionMatch: baseCtx.targetRevisionMatch,
-          targetRevisionStatus: baseCtx.targetRevisionStatus,
-          ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
-        });
-        return jsonResponse(200, {
-          ok: true,
-          activePrId,
-          pr: compiled,
-          targetRevisionMatch: baseCtx.targetRevisionMatch,
-          targetRevisionStatus: baseCtx.targetRevisionStatus,
-          ...(baseCtx.targetRevisionNote ? { targetRevisionNote: baseCtx.targetRevisionNote } : {}),
-        });
+        return respondAndBroadcastPr(id, compiled, baseCtx);
       },
     },
     {
@@ -4367,8 +4933,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
       credentialClass: 'browser-session',
       handle: () => {
         activePrId = null;
-        broadcastSse('pr-diff-cleared', { activePrId: null });
-        return jsonResponse(200, { ok: true, activePrId: null });
+        const nextOv = bumpOverlayVersion();
+        broadcastSse('pr-diff-cleared', { contextVersion, overlayVersion: nextOv, projectId: snapshot.projectId, activePrId: null });
+        return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activePrId: null });
       },
     },
     {
@@ -4382,14 +4949,22 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         if (id === null) return jsonResponse(400, { error: 'Malformed PR identifier.' });
         if (id === 'active') {
           activePrId = null;
-          broadcastSse('pr-diff-cleared', { activePrId: null });
-          return jsonResponse(200, { ok: true, activePrId: null });
+          const nextOv = bumpOverlayVersion();
+          broadcastSse('pr-diff-cleared', { contextVersion, overlayVersion: nextOv, projectId: snapshot.projectId, activePrId: null });
+          return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activePrId: null });
         }
         if (!prsById.has(id)) return jsonResponse(404, { error: `PR "${safeBoundaryEcho(id)}" not found.` });
         if (id !== 'sample-pr-42') prsById.delete(id);
         if (activePrId === id) activePrId = null;
-        broadcastSse('pr-diff-cleared', { activePrId, deletedId: safeBoundaryEcho(id) });
-        return jsonResponse(200, { ok: true, activePrId, deletedId: safeBoundaryEcho(id) });
+        const nextOv = bumpOverlayVersion();
+        broadcastSse('pr-diff-cleared', {
+          contextVersion,
+          overlayVersion: nextOv,
+          projectId: snapshot.projectId,
+          activePrId,
+          deletedId: safeBoundaryEcho(id),
+        });
+        return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activePrId, deletedId: safeBoundaryEcho(id) });
       },
     },
     {
@@ -4422,7 +4997,9 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             rendered: compileProposedWork(boundSnap, proj, entry.input, { storageScope: entry.storageScope }),
           });
         }
-        return jsonResponse(200, {
+        return ctxJson(200, {
+          contextVersion,
+          overlayVersion,
           activeProposalId,
           snapshotRevision: snapshot.evaluation.snapshotRevision,
           proposals: compiled,
@@ -4552,14 +5129,24 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         const sanitizedInput = sanitizeProposalInputForStorage(checked.input, rendered, boundSnap);
         setBoundedProposal(rendered.id, {
           input: sanitizedInput,
-          boundRevision: requestedRev ? boundSnap.evaluation.snapshotRevision : null,
+          boundRevision: requestedRev ? authoritativeRevisionFor(boundSnap) : null,
           boundAsOfInstant: requestedRev ? boundSnap.evaluation.asOfInstant : null,
           storageScope,
         });
         activeProposalId = rendered.id;
-        broadcastSse('proposal', { activeProposalId, input: sanitizedInput, rendered });
-        return jsonResponse(201, {
+        const nextOv = bumpOverlayVersion();
+        broadcastSse('proposal', {
+          contextVersion,
+          overlayVersion: nextOv,
+          projectId: snapshot.projectId,
+          activeProposalId,
+          input: sanitizedInput,
+          rendered,
+        });
+        return ctxJson(201, {
           ok: true,
+          contextVersion,
+          overlayVersion: nextOv,
           activeProposalId,
           rendered,
           ...(persistenceReceipt ? { persisted: persistenceReceipt } : {}),
@@ -4635,8 +5222,16 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         const rendered = compileProposedWork(boundSnap, currentProjection(undefined, boundSnap), entry.input, {
           storageScope: entry.storageScope,
         });
-        broadcastSse('proposal', { activeProposalId, input: entry.input, rendered });
-        return jsonResponse(200, { ok: true, activeProposalId, rendered });
+        const nextOv = bumpOverlayVersion();
+        broadcastSse('proposal', {
+          contextVersion,
+          overlayVersion: nextOv,
+          projectId: snapshot.projectId,
+          activeProposalId,
+          input: entry.input,
+          rendered,
+        });
+        return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activeProposalId, rendered });
       },
     },
     {
@@ -4652,16 +5247,24 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
         }
         if (id === 'active') {
           activeProposalId = null;
-          broadcastSse('proposal-cleared', { activeProposalId: null });
-          return jsonResponse(200, { ok: true, activeProposalId: null });
+          const nextOv = bumpOverlayVersion();
+          broadcastSse('proposal-cleared', { contextVersion, overlayVersion: nextOv, projectId: snapshot.projectId, activeProposalId: null });
+          return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activeProposalId: null });
         }
         if (!proposalsById.has(id)) {
           return jsonResponse(404, { error: `Proposal "${safeBoundaryEcho(id)}" not found` });
         }
         if (!presetProposalIds.has(id)) proposalsById.delete(id);
         if (activeProposalId === id) activeProposalId = null;
-        broadcastSse('proposal-cleared', { activeProposalId, deletedId: safeBoundaryEcho(id) });
-        return jsonResponse(200, { ok: true, activeProposalId, deletedId: safeBoundaryEcho(id) });
+        const nextOv = bumpOverlayVersion();
+        broadcastSse('proposal-cleared', {
+          contextVersion,
+          overlayVersion: nextOv,
+          projectId: snapshot.projectId,
+          activeProposalId,
+          deletedId: safeBoundaryEcho(id),
+        });
+        return ctxJson(200, { ok: true, contextVersion, overlayVersion: nextOv, activeProposalId, deletedId: safeBoundaryEcho(id) });
       },
     },
     {
@@ -4721,8 +5324,18 @@ export function createOrrerySurface(options: OrrerySurfaceOptions = {}): OrreryS
             const activePropSnap = activePropEntry ? resolveEntrySnapshot(activePropEntry) : null;
             res.write(
               `event: state-sync\ndata: ${JSON.stringify({
+                daemonNonce,
+                contextVersion,
+                overlayVersion,
+                instanceName: activeInstanceName(),
+                hasDefaultClassifier: Boolean(defaultClassifierSpec),
+                projectId: snapshot.projectId,
+                snapshotRevision: snapshot.evaluation.snapshotRevision,
+                freshness: snapshot.evaluation.freshness,
                 activeStoryId,
                 activeProposalId,
+                activeTraceId,
+                activePrId,
                 activeView,
                 stories: [...storiesById.values()].map((e) => e.input),
                 proposals: [...proposalsById.values()].map((e) => e.input),
