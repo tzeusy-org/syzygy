@@ -211,9 +211,13 @@ try {
             postureParityOk = false;
             errors.push(`Bets posture ${target} item IDs disagreed with Dependency lab rows`);
           }
-        } else if (renderedIds.length !== 250 || !renderedIds.every((id) => expectedIdSet.has(id))) {
+        } else if (
+          renderedIds.length !== 250 ||
+          new Set(renderedIds).size !== renderedIds.length ||
+          !renderedIds.every((id) => expectedIdSet.has(id))
+        ) {
           postureParityOk = false;
-          errors.push(`Bets posture ${target} paginated rows (${renderedIds.length}) did not match expected set`);
+          errors.push(`Bets posture ${target} paginated rows (${renderedIds.length}, unique ${new Set(renderedIds).size}) did not match expected set`);
         }
       }
       await page.evaluate(() => { location.hash = 'bets'; });
@@ -234,9 +238,9 @@ try {
       if (!focusedActive) tabFocusOk = false;
     }
 
-    // Check commit hrefs against the displayed record's exact expected SHA set (including empty set equality, R5-19 / R1-25 / R2-21).
+    // Check commit hrefs against exact expected SHA sets for BOTH a commit-bearing record AND an empty-ref record (R5-19 / R1-25 / R2-21 / R3-16).
     let expectedShas = trackerUnavailable ? (snap.recentCommits || []).slice(0, 15).map((c) => c.sha) : [];
-    let inspectedRecord = trackerUnavailable;
+    let inspectedCommitRecord = trackerUnavailable ? true : null;
     await page.evaluate((h) => { location.hash = h; }, trackerUnavailable ? 'bets' : 'changes');
     await page.waitForFunction((h) => document.querySelector('.tabs a.active')?.getAttribute('href') === `#${h}`, trackerUnavailable ? 'bets' : 'changes');
     if (!trackerUnavailable) {
@@ -248,7 +252,7 @@ try {
           const itemId = await firstRec.getAttribute('data-item');
           const matchedItem = (snap.items || []).find((i) => i.id === itemId);
           expectedShas = Array.isArray(matchedItem?.refs) ? matchedItem.refs : [];
-          inspectedRecord = true;
+          inspectedCommitRecord = true;
           await firstRec.click();
           await page.waitForSelector('.detailTabs [data-pane="Evidence"]');
           await page.click('.detailTabs [data-pane="Evidence"]');
@@ -273,10 +277,24 @@ try {
         }
       }
       return { count: links.length, bad: null };
-    }, { expectedPrefix: repoUrl, allowedShas: expectedShas, checkExactSet: inspectedRecord });
+    }, { expectedPrefix: repoUrl, allowedShas: expectedShas, checkExactSet: inspectedCommitRecord === true });
     const checkedCommitLinks = commitCheck.count;
-    const badCommitHref = commitCheck.bad;
+    let badCommitHref = commitCheck.bad;
     await page.keyboard.press('Escape');
+
+    // Explicitly exercise a zero-reference item when present and require exact empty SHA set equality (R3-16).
+    const emptyRefItem = !trackerUnavailable ? (snap.items || []).find((i) => Array.isArray(i.refs) && i.refs.length === 0) : null;
+    if (emptyRefItem) {
+      await page.evaluate((id) => { location.hash = `work/${encodeURIComponent(id)}`; }, emptyRefItem.id);
+      await page.waitForSelector('.detailTabs [data-pane="Evidence"]');
+      await page.click('.detailTabs [data-pane="Evidence"]');
+      await page.waitForFunction(() => document.querySelector('.detailTabs [data-pane="Evidence"]')?.getAttribute('aria-pressed') === 'true');
+      const emptyRefCount = await page.evaluate(() => document.querySelectorAll('a.commit').length);
+      if (emptyRefCount !== 0) {
+        badCommitHref = `Expected 0 commit links on empty-ref item ${emptyRefItem.id}, got ${emptyRefCount}`;
+      }
+      await page.keyboard.press('Escape');
+    }
 
     // Verify dark mode toggle AND persistence across page reload (R3-27).
     await page.selectOption('[data-theme-choice]', 'dark');
@@ -295,17 +313,19 @@ try {
       if (gitOnlyText.includes('Browse 0 records')) errors.push('git-only leaked "Browse 0 records"');
     }
 
-    // Measure mobile overflow on ALL 4 tabs + Work Detail dialog's own scroll container (Claude Low #3 / R2-21)!
+    // Measure mobile overflow on ALL 4 tabs + Work Detail dialog's own scroll container (Claude Low #3 / R2-21 / R3-16).
+    // Initialize unmeasured check to null so skipping the dialog probe fails rather than silently passing.
     await page.setViewportSize({ width: 390, height: 844 });
     let mobileOverflow = false;
-    let mobileModalOverflow = trackerUnavailable ? null : false;
+    let mobileModalOverflow = null;
     for (const hash of ['bets', 'mix', 'gates', 'changes']) {
       await page.evaluate((h) => { location.hash = h; }, hash);
       await page.waitForFunction((h) => document.querySelector('.tabs a.active')?.getAttribute('href') === `#${h}`, hash);
       const ov = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       if (ov) mobileOverflow = true;
     }
-    if (!trackerUnavailable) {
+    const hasItems = !trackerUnavailable && (snap.items || []).length > 0;
+    if (hasItems) {
       const firstMobileItem = page.locator('[data-item]').first();
       if ((await firstMobileItem.count()) > 0) {
         await firstMobileItem.click();
@@ -317,10 +337,8 @@ try {
             Boolean(dlg && dlg.scrollWidth > dlg.clientWidth + 1)
           );
         });
-        if (ovModal) {
-          mobileOverflow = true;
-          mobileModalOverflow = true;
-        }
+        mobileModalOverflow = ovModal;
+        if (ovModal) mobileOverflow = true;
         await page.keyboard.press('Escape');
       }
     }
@@ -330,7 +348,10 @@ try {
       loadMs,
       errors,
       extReqs,
+      trackerUnavailable,
+      hasItems,
       expectsCommitLinks,
+      inspectedCommitRecord,
       checkedCommitLinks,
       badCommitHref,
       desktopOverflow,
@@ -520,8 +541,10 @@ try {
         { id: 'e-dep-ready', uri: 'u:dr', name: 'Child of ready enabler', kind: 'task', status: 'blocked', priority: 2, created: '2026-12-02T05:00:00.000Z', ready: false, parent: 'e-epic', requires: ['e-ready'], area: 0, refs: [] },
         { id: 'e-dep-prop', uri: 'u:dp', name: 'Child of proposed & unknown', kind: 'task', status: 'blocked', priority: 2, created: '2026-12-02T06:00:00.000Z', ready: false, requires: ['e-proposed', 'e-unknown-ready'], area: 0, refs: [] },
         { id: 'e-wait', uri: 'u:w', name: 'Waiting child', kind: 'task', status: 'blocked', priority: 2, created: '2026-12-03T00:00:00.000Z', ready: false, parent: 'e-epic', requires: ['e-def'], unresolvedRequires: 1, area: 0, refs: [] },
-        { id: 'e-unres-only', uri: 'u:uo', name: 'Only unresolved prereq', kind: 'task', status: 'open', priority: 2, created: '2026-12-03T01:00:00.000Z', ready: false, requires: [], unresolvedRequires: 1, area: 0, refs: [] },
+        { id: 'e-unres-only', uri: 'u:uo', name: 'Only unresolved prereq', kind: 'task', status: 'open', priority: 2, created: '2026-12-03T01:00:00.000Z', ready: true, requires: [], unresolvedRequires: 1, area: 0, refs: [] },
         { id: 'e-reopened', uri: 'u:ro', name: 'Reopened prior item', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+        { id: 'e-unk-status', uri: 'u:us', name: 'Unknown-status prereq', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T02:00:00.000Z', ready: null, requires: [], area: 0, refs: [] },
+        { id: 'e-dep-unk', uri: 'u:du', name: 'Depends on unknown-status item', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T03:00:00.000Z', ready: true, requires: ['e-unk-status'], area: 0, refs: [] },
       ],
       details: {
         'e-epic': { labels: [], comments: [], events: [] },
@@ -535,6 +558,8 @@ try {
         'e-wait': { labels: [], comments: [], events: [] },
         'e-unres-only': { labels: [], comments: [], events: [] },
         'e-reopened': { labels: [], comments: [], events: [] },
+        'e-unk-status': { labels: [], comments: [], events: [] },
+        'e-dep-unk': { labels: [], comments: [], events: [] },
       },
       gitrefs: {},
       coverage: {
@@ -545,7 +570,7 @@ try {
         totalCommitsScanned: 1,
         commitsMatchingItems: 0,
         itemsWithCommits: 0,
-        totalItems: 11,
+        totalItems: 13,
         withheldFields: 0,
         withheldTitles: 0,
         unresolvedRequiresCount: 2,
@@ -557,7 +582,7 @@ try {
     p.on('pageerror', (e) => edgeErrors.push(String(e)));
     p.on('console', (m) => { if (m.type() === 'error') edgeErrors.push(m.text()); });
 
-    // 1) Complete deps + all-blocked auto-epic + deferred/proposed/unready/unknown/ready enablers + unresolved relationship + Exclude deferred focus check
+    // 1) Complete deps + all-blocked auto-epic + deferred/proposed/unready/unknown/ready enablers + unresolved/unknown-status prereqs + Exclude deferred focus check
     const f1 = join(tmp, 'edge-complete.html');
     writeFileSync(f1, renderTrajectoryHtml(makeEdgeSnap(true), { enableFeedback: false }));
     await p.goto(`file://${f1}`, { waitUntil: 'domcontentloaded' });
@@ -565,6 +590,11 @@ try {
     const deltaText = await p.locator('.delta').textContent();
     if (!deltaText.includes('Work to pursue · 0') || /Work to pursue · 0 of \d/.test(deltaText)) {
       edgeErrors.push(`Auto-epic Work to pursue header wrong: ${deltaText}`);
+    }
+    // Ready posture excludes e-proposed (proposed), e-unres-only (unresolved), and e-dep-unk (unknown-status prereq): only e-ready + e-reopened = 2 (R3-08).
+    const readyPostureText = await p.locator('.posture button', { hasText: 'Ready to start' }).textContent();
+    if (!readyPostureText.includes('2')) {
+      edgeErrors.push(`Ready to start posture did not exclude unresolved/proposed/unknown-prereq items: ${readyPostureText}`);
     }
     await p.click('[data-goto-queue="blocked"]');
     await p.waitForSelector('#qOpenOnly');
@@ -579,6 +609,17 @@ try {
     await p.waitForFunction(() => document.getElementById('qOpenOnly')?.checked === false);
     const focusKept = await p.evaluate(() => document.activeElement?.id === 'qOpenOnly');
     if (!focusKept) edgeErrors.push('Toggling #qOpenOnly dropped keyboard focus');
+    // Has open prereq (`linked`) MUST exclude unresolved-only (`e-unres-only`) & unknown-status-prereq (`e-dep-unk`) items (R3-F2 / R3-09).
+    await p.selectOption('#qBlock', 'linked');
+    const linkedIds = await p.locator('#queue-list .qr[data-select]').evaluateAll((els) => els.map((e) => e.getAttribute('data-select')));
+    if (linkedIds.includes('e-unres-only') || linkedIds.includes('e-dep-unk')) {
+      edgeErrors.push(`Has open prereq included unresolved/unknown-status items: ${linkedIds.join(',')}`);
+    }
+    await p.selectOption('#qBlock', 'unresolved');
+    const unresIds = await p.locator('#queue-list .qr[data-select]').evaluateAll((els) => els.map((e) => e.getAttribute('data-select')));
+    if (!unresIds.includes('e-unres-only') || !unresIds.includes('e-dep-unk')) {
+      edgeErrors.push(`Unresolved links filter missed unresolved/unknown-status items: ${unresIds.join(',')}`);
+    }
     await p.selectOption('#qBlock', 'all');
     await p.waitForSelector('[data-select="e-unready"]');
     await p.click('[data-select="e-def"]');
@@ -597,8 +638,23 @@ try {
     const rdyAsk = await p.locator('#question .intro').textContent();
     if (!rdyAsk.includes('Ready to execute')) edgeErrors.push(`Explicitly ready enabler missing positive guidance: ${rdyAsk}`);
     await p.click('[data-select="e-unres-only"]');
+    const unresBadge = await p.locator('#question .impacts .badge').first().textContent();
+    const unresPanelText = await p.locator('#question').textContent();
+    if (unresBadge !== 'Unknown' || !unresPanelText.includes('Tracker readiness note')) {
+      edgeErrors.push(`Unresolved-only item badge/readiness note wrong: badge=${unresBadge}`);
+    }
+    await p.click('[data-select="e-unk-status"]');
+    const unkStatusPills = await p.locator('#question .impacts').textContent();
+    if (!unkStatusPills.includes('Clears 0 directly')) {
+      edgeErrors.push(`Unknown-status prereq falsely claimed direct clearance: ${unkStatusPills}`);
+    }
+    await p.click('[data-select="e-unres-only"]');
     await p.click('#question [data-item="e-unres-only"]');
     await p.waitForSelector('.detailTabs [data-pane="Relationships"]');
+    const ovText = await p.locator('#modal .tabContent').textContent();
+    if (!ovText.includes('Tracker readiness')) {
+      edgeErrors.push('Work detail Overview omitted raw Tracker readiness conflict observation');
+    }
     await p.click('.detailTabs [data-pane="Relationships"]');
     const reqSectionText = await p.locator('#modal .tabContent section', { hasText: 'Requires' }).textContent();
     const relTabText = await p.locator('.detailTabs [data-pane="Relationships"]').textContent();
@@ -680,8 +736,12 @@ try {
       areaSource: 'auto-derived',
       items: [
         { id: 'gh-1', uri: 'u:gh1', name: 'Solo open epic', kind: 'epic', status: 'open', priority: null, created: '2026-12-01T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [] },
+        { id: 'gh-old', uri: 'u:ghold', name: 'Old closed multi-assignee', kind: 'issue', status: 'closed', priority: null, created: '2026-09-01T00:00:00.000Z', closed: '2026-09-02T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [] },
       ],
-      details: { 'gh-1': { labels: ['epic'], comments: [], events: [] } },
+      details: {
+        'gh-1': { labels: ['epic'], comments: [], events: [] },
+        'gh-old': { assignee: 'alex, sam', assignees: ['alex', 'sam'], labels: [], comments: [], events: [] },
+      },
       gitrefs: {},
       coverage: {
         trackerStatus: 'read',
@@ -691,7 +751,7 @@ try {
         totalCommitsScanned: 1,
         commitsMatchingItems: 0,
         itemsWithCommits: 0,
-        totalItems: 1,
+        totalItems: 2,
         withheldFields: 0,
         withheldTitles: 0,
         unresolvedRequiresCount: 0,
@@ -699,15 +759,52 @@ try {
         historySkippedReason: 'tracker-unsupported',
       },
     };
-    writeFileSync(f4, renderTrajectoryHtml(epicOnlySnap, { enableFeedback: false }));
+    const synthOverlay = {
+      syntheticUsage: {
+        label: 'Illustrative usage',
+        note: 'Synthetic test data.',
+        rates: { 'priced-model': [3, 15, 0.3, 3.75] },
+        events: [
+          { kind: 'model', model: 'priced-model', input: 1000, output: 200 },
+          { kind: 'model', model: 'unpriced-model', input: 500, output: 100, cacheRead: 250, cacheWrite: 0 },
+        ],
+      },
+    };
+    writeFileSync(f4, renderTrajectoryHtml(epicOnlySnap, { enableFeedback: false, compactClosedDays: 30, overlay: synthOverlay }));
     await p.goto(`file://${f4}#bets`, { waitUntil: 'domcontentloaded' });
     await p.waitForSelector('.posture');
     const epicOnlyText = await p.locator('#app').textContent();
     if (!epicOnlyText.includes('1Open items') && !epicOnlyText.includes('1 Open items')) {
       edgeErrors.push(`Epic-only posture open count disagreed with Open work · 1`);
     }
+    if (!epicOnlyText.includes('Marked blocked')) {
+      edgeErrors.push('GitHub unsupported-dependency posture did not label blocked count as Marked blocked');
+    }
     if (epicOnlyText.includes('no epics, blocking dependencies')) {
       edgeErrors.push(`Epic-only empty state falsely claimed no epics exist`);
+    }
+    // Compact HTML (>30d closed item) MUST retain individual assignees in #mixAssignee (R3-F1 / R3-07).
+    await p.evaluate(() => { location.hash = 'mix'; });
+    await p.waitForSelector('#mixAssignee');
+    const compactAssigneeOpts = await p.locator('#mixAssignee option').evaluateAll((els) => els.map((e) => e.getAttribute('value')));
+    if (!compactAssigneeOpts.includes('v:alex') || !compactAssigneeOpts.includes('v:sam')) {
+      edgeErrors.push(`Compact HTML dropped individual assignees: ${compactAssigneeOpts.join(',')}`);
+    }
+    // Synthetic usage renders unpriced models and shows Unknown cache % when cacheRead is missing (R3-12).
+    await p.evaluate(() => { location.hash = 'changes'; });
+    await p.waitForSelector('[data-do="sample"]');
+    await p.click('[data-do="sample"]');
+    await p.waitForSelector('.demo table');
+    const modelRows = await p.locator('.demo table').first().locator('tbody tr').evaluateAll((rows) =>
+      rows.map((tr) => [...tr.querySelectorAll('th,td')].map((c) => c.textContent?.trim() || '')),
+    );
+    const pricedRow = modelRows.find((r) => r[0] === 'priced-model');
+    const unpricedRow = modelRows.find((r) => r[0] === 'unpriced-model');
+    if (!pricedRow || pricedRow[4] !== 'Unknown' || pricedRow[5] !== 'Unknown') {
+      edgeErrors.push(`Synthetic usage fabricated 0/0% for missing cacheRead on priced-model: ${JSON.stringify(pricedRow)}`);
+    }
+    if (!unpricedRow || unpricedRow[5] !== '50%' || unpricedRow[7] !== 'Unknown (unpriced)') {
+      edgeErrors.push(`Synthetic usage omitted or miscalculated unpriced-model: ${JSON.stringify(unpricedRow)}`);
     }
     await p.close();
     results.push({ name: 'synthetic-edge-ui-contracts', errors: edgeErrors });
@@ -725,9 +822,10 @@ const failed = results.filter(
     (r.errors?.length || 0) > 0 ||
     (r.extReqs?.length || 0) > 0 ||
     Boolean(r.badCommitHref) ||
-    (r.expectsCommitLinks && r.checkedCommitLinks === 0) ||
+    (r.expectsCommitLinks && (r.inspectedCommitRecord !== true || r.checkedCommitLinks === 0)) ||
     r.desktopOverflow ||
     r.mobileOverflow ||
+    (r.hasItems && r.mobileModalOverflow !== false) ||
     r.isDark === false ||
     r.tabFocusOk === false ||
     r.postureParityOk === false ||

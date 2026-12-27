@@ -1,10 +1,20 @@
-import { buildDependencyIndex, hasUnresolvedDependency, isBlocked, isClosed, type DependencyIndex } from './graph.js';
 import {
+  buildDependencyIndex,
+  hasUnresolvedDependency,
+  isBlocked,
+  isClosed,
+  isReadyToStart,
+  type DependencyIndex,
+} from './graph.js';
+import {
+  compareStrictIsoTimestamps,
   compareText,
   dependencyCoverageState,
   isOpenWork,
+  isStrictIsoTimestamp,
   isTrackerUnavailable,
   SITE_CONTRACT_VERSION,
+  type DependencyCoverageState,
   type SiteContractEntity,
   type SiteContractLink,
   type SiteContractRecord,
@@ -26,18 +36,18 @@ function encodeSegment(raw: string): string {
     .replace(/%7E/gi, '~');
 }
 
-function mapState(item: WorkItem, index: DependencyIndex): SiteContractState {
+function mapState(item: WorkItem, index: DependencyIndex, depCoverage: DependencyCoverageState): SiteContractState {
   if (item.status === 'unknown') return 'unknown';
   if (isClosed(item)) return 'closed';
   if (item.status === 'deferred') return 'deferred';
   if (isBlocked(item, index)) return 'blocked';
-  // An unresolved external prerequisite leaves blocking/readiness status unknown rather than observed blocked or ready (R2-10).
-  if (hasUnresolvedDependency(item)) return 'unknown';
+  // Unresolved external links or unknown-status local prerequisites leave readiness/blocking unknown (R2-10 / R3-10).
+  if (hasUnresolvedDependency(item, index)) return 'unknown';
   if (item.status === 'in_progress') return 'active';
   if (item.status === 'review') return 'review';
   if (item.status === 'proposed') return 'proposed';
-  if (item.ready === true) return 'ready';
-  // Neither acceptance into a plan nor readiness was established when ready is false/null without a blocker (VIS-2).
+  if (isReadyToStart(item, index, depCoverage, { allowEpic: true })) return 'ready';
+  // Neither acceptance into a plan nor complete-coverage readiness was established (VIS-2 / R3-08).
   return 'unknown';
 }
 
@@ -90,9 +100,12 @@ export function toSiteContract(
     ? options.index
     : buildDependencyIndex(snapshot.items);
   const cov = snapshot.coverage;
+  const depState = dependencyCoverageState(snapshot.project.tracker, cov);
   const trackerMissing = isTrackerUnavailable(cov.trackerStatus);
   const gitReadable = cov.gitStatus === 'read' || cov.gitStatus === 'partial';
   const gitHasWithheldMatches = (cov.withheldCommitSubjects ?? 0) > 0;
+  const validCaptureAt = isStrictIsoTimestamp(snapshot.at);
+  const cutoffIso = Number.isFinite(cutoffMs) ? new Date(cutoffMs).toISOString() : undefined;
 
   const included: WorkItem[] = [];
   let leftOutEarlierClosed = 0;
@@ -109,11 +122,14 @@ export function toSiteContract(
       included.push(item);
       continue;
     }
-    const closedMs = Date.parse(item.closed);
-    if (Number.isFinite(closedMs) && closedMs >= cutoffMs && closedMs <= captureMs) {
-      included.push(item);
-    } else if (Number.isFinite(closedMs) && closedMs > captureMs) {
-      leftOutFutureClosed++;
+    if (validCaptureAt && cutoffIso && isStrictIsoTimestamp(item.closed)) {
+      if (compareStrictIsoTimestamps(item.closed, snapshot.at) > 0) {
+        leftOutFutureClosed++;
+      } else if (compareStrictIsoTimestamps(item.closed, cutoffIso) >= 0) {
+        included.push(item);
+      } else {
+        leftOutEarlierClosed++;
+      }
     } else {
       leftOutEarlierClosed++;
     }
@@ -173,7 +189,7 @@ export function toSiteContract(
     const safeTitle = item.titleWithheld ? 'Title withheld' : item.name;
     const rawTrackerState = typeof item.trackerState === 'string' && item.trackerState ? item.trackerState : 'unknown';
     const det = snapshot.details[item.id];
-    const mappedState = mapState(item, index);
+    const mappedState = mapState(item, index, depState);
     const stateFact: SiteContractEntity['facts']['state'] =
       item.statusInferred && mappedState !== 'unknown'
         ? { value: mappedState, label: 'inferred', sources: [`tracker#${item.id}`] }
@@ -238,18 +254,25 @@ export function toSiteContract(
     }
   }
 
-  // Per site-contract.md §Gaps: Open work excludes both closed and deferred items.
+  // Per site-contract.md §Gaps: Open work excludes closed, deferred, and unknown-status items (R3-10).
   const openItems = index.live.filter(isOpenWork);
   const openCount = openItems.length;
+  const unknownStatusCount = index.live.filter((i) => i.status === 'unknown').length;
   const blockedCount = openItems.filter((i) => isBlocked(i, index)).length;
-  const unresolvedOnlyCount = openItems.filter((i) => !isBlocked(i, index) && hasUnresolvedDependency(i)).length;
+  const unresolvedOnlyCount = openItems.filter((i) => !isBlocked(i, index) && hasUnresolvedDependency(i, index)).length;
   // Provenance covers all live items contributing to inclusion OR exclusion (e.g., label-inferred deferred items; R2-08 / R2-F2).
   const headlineUsesInference = index.live.some((i) => i.statusInferred);
   const hasInferredDeferred = index.live.some((i) => i.status === 'deferred' && i.statusInferred);
-  // Foreground only eligible open (non-deferred) enablers in the headline (R1-11).
+  // Foreground only eligible open (non-deferred, non-unknown) enablers in the headline (R1-11).
   const top = index.queue.find(isOpenWork);
-  const depState = dependencyCoverageState(snapshot.project.tracker, cov);
   const unresolvedSuffix = unresolvedOnlyCount > 0 ? `; ${unresolvedOnlyCount} with unresolved links` : '';
+  const unknownStatusSuffix = unknownStatusCount > 0 ? `; ${unknownStatusCount} with unknown status` : '';
+  const partialBlockedClause =
+    depState === 'unsupported'
+      ? `${blockedCount} marked blocked; blocking dependencies not collected`
+      : depState === 'partial'
+        ? `${blockedCount} blocked${unresolvedSuffix}; dependency coverage partial`
+        : `${blockedCount} blocked${unresolvedSuffix}`;
 
   const headline: SiteContractRecord['headline'] = trackerMissing
     ? {
@@ -260,26 +283,35 @@ export function toSiteContract(
       }
     : !cov.populationComplete
       ? {
-          text: `${openCount} open item${openCount === 1 ? '' : 's'} shown (${blockedCount} blocked${unresolvedSuffix}); total population is unknown due to partial collection.`,
+          text: `${openCount} open item${openCount === 1 ? '' : 's'} shown (${partialBlockedClause}${unknownStatusSuffix}); total population is unknown due to partial collection.`,
           label: 'unknown',
           sources: ['tracker'],
           reason: cov.trackerReason ?? 'Tracker list was truncated or incomplete.',
         }
-      : {
-          text: openCount === 0
-            ? hasInferredDeferred
-              ? 'No open non-deferred work items recorded in this capture (inferred deferred items excluded).'
-              : 'No open non-deferred work items recorded in this capture.'
-            : depState === 'complete' && top && (index.clearsById.get(top.id) ?? 0) > 0
-              ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked${unresolvedSuffix}); ${top.id} clears ${index.clearsById.get(top.id)} directly.`
-              : depState === 'complete'
-                ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked${unresolvedSuffix}) in ${snapshot.project.name}.`
-                : depState === 'partial'
-                  ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked${unresolvedSuffix}) in ${snapshot.project.name} (Beads dependency coverage partial).`
-                  : `${openCount} open item${openCount === 1 ? '' : 's'} in ${snapshot.project.name} (structured blocking dependencies unknown).`,
-          label: headlineUsesInference ? 'inferred' : 'observed',
-          sources: ['tracker'],
-        };
+      : unknownStatusCount > 0
+        ? {
+            text: `${openCount} open item${openCount === 1 ? '' : 's'} (${partialBlockedClause}${unknownStatusSuffix}) in ${snapshot.project.name}.`,
+            label: 'unknown',
+            sources: ['tracker'],
+            reason: `${unknownStatusCount} live item(s) have unknown tracker status; open/blocked totals are incomplete.`,
+          }
+        : {
+            text: openCount === 0
+              ? hasInferredDeferred
+                ? 'No open non-deferred work items recorded in this capture (inferred deferred items excluded).'
+                : 'No open non-deferred work items recorded in this capture.'
+              : depState === 'complete' && top && (index.clearsById.get(top.id) ?? 0) > 0
+                ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked${unresolvedSuffix}); ${top.id} clears ${index.clearsById.get(top.id)} directly.`
+                : depState === 'complete'
+                  ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked${unresolvedSuffix}) in ${snapshot.project.name}.`
+                  : depState === 'partial'
+                    ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} blocked${unresolvedSuffix}) in ${snapshot.project.name} (Beads dependency coverage partial).`
+                    : blockedCount > 0
+                      ? `${openCount} open item${openCount === 1 ? '' : 's'} (${blockedCount} marked blocked; structured blocking dependencies unknown) in ${snapshot.project.name}.`
+                      : `${openCount} open item${openCount === 1 ? '' : 's'} in ${snapshot.project.name} (structured blocking dependencies unknown).`,
+            label: headlineUsesInference ? 'inferred' : 'observed',
+            sources: ['tracker'],
+          };
 
   const unknowns: SiteContractRecord['unknowns'] = [
     { question: 'What did this work cost or how much effort did it take?', reason: 'No actual labor or AI usage/cost reports were supplied in this capture.' },

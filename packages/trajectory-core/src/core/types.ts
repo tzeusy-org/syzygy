@@ -34,6 +34,11 @@ export function isTrackerUnavailable(status: SourceStatus): boolean {
   return status === 'absent' || status === 'unreadable' || status === 'not-attempted' || status === 'withheld';
 }
 
+/** Single authoritative predicate for unavailable/unreadable Git history across CLI and benchmarks (R3-18). */
+export function isGitUnavailable(status: CoverageSummary['gitStatus']): boolean {
+  return status === 'absent' || status === 'unreadable';
+}
+
 export type DependencyCoverageState = 'complete' | 'partial' | 'unsupported' | 'unavailable';
 
 /** Explicit presentation state for blocking dependency coverage across core, exporters, and browser UI. */
@@ -48,9 +53,9 @@ export function dependencyCoverageState(
   return tracker === 'beads' ? 'partial' : 'unsupported';
 }
 
-/** Per site-contract.md §Gaps: Open work excludes closed and deferred items. */
+/** Per site-contract.md §Gaps: Confirmed open work excludes closed, deferred, and unknown-status items (R3-10). */
 export function isOpenWork(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
-  return !item.closed && item.status !== 'closed' && item.status !== 'deferred';
+  return !item.closed && item.status !== 'closed' && item.status !== 'deferred' && item.status !== 'unknown';
 }
 
 const STRICT_ISO_TS_RE =
@@ -104,15 +109,18 @@ function parseStrictIsoInternal(raw: unknown): ParsedStrictIso | undefined {
   const utcMs = wall.getTime() - offsetMs;
   const utc = new Date(utcMs);
   if (!Number.isFinite(utc.getTime())) return undefined;
-  const iso = utc.toISOString();
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso)) return undefined;
+  const baseIso = utc.toISOString();
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(baseIso)) return undefined;
+  // Preserve non-zero sub-millisecond fractional digits in canonical UTC so admission and window comparisons share exact precision (R3-04).
+  const subMsSuffix = subMsNanos > 0 ? String(subMsNanos).padStart(6, '0').replace(/0+$/, '') : '';
+  const iso = subMsSuffix ? `${baseIso.slice(0, -1)}${subMsSuffix}Z` : baseIso;
   return { iso, utcMs, subMsNanos };
 }
 
 /**
  * Parse an explicit ISO-8601 timestamp with required timezone (`Z` or `±HH:MM`),
  * reject calendar rollovers (e.g. `2026-02-30T00:00:00Z`), and normalize to
- * canonical UTC millisecond precision (`YYYY-MM-DDTHH:MM:SS.sssZ`, truncating sub-ms digits).
+ * canonical UTC (`YYYY-MM-DDTHH:MM:SS.sssZ`, preserving non-zero sub-millisecond digits up to nanoseconds; R3-04).
  */
 export function parseStrictIsoTimestamp(raw: unknown): string | undefined {
   return parseStrictIsoInternal(raw)?.iso;
@@ -122,7 +130,7 @@ export function isStrictIsoTimestamp(raw: unknown): raw is string {
   return parseStrictIsoInternal(raw) !== undefined;
 }
 
-/** Compare two strict ISO-8601 timestamps preserving full nanosecond precision before millisecond canonicalization (R1-12). */
+/** Compare two strict ISO-8601 timestamps preserving full nanosecond precision (R1-12 / R3-04). */
 export function compareStrictIsoTimestamps(a: string, b: string): number {
   const pa = parseStrictIsoInternal(a);
   const pb = parseStrictIsoInternal(b);
@@ -130,6 +138,27 @@ export function compareStrictIsoTimestamps(a: string, b: string): number {
   if (pa.utcMs !== pb.utcMs) return pa.utcMs < pb.utcMs ? -1 : 1;
   if (pa.subMsNanos !== pb.subMsNanos) return pa.subMsNanos < pb.subMsNanos ? -1 : 1;
   return 0;
+}
+
+/**
+ * Canonical commit-reference ordering shared across collection, admission, digesting, and rendering (R3-01 / Claude Med #1):
+ * deduplicates SHAs and sorts newest-first by commit timestamp, tie-broken lexically by SHA ascending.
+ */
+export function sortCommitRefsCanonical(
+  refs: readonly string[],
+  gitrefs: Readonly<Record<string, Pick<GitRef, 'time'>>>,
+): string[] {
+  return [...new Set(refs)].sort((a, b) => {
+    const ta = Object.hasOwn(gitrefs, a) ? gitrefs[a]?.time : undefined;
+    const tb = Object.hasOwn(gitrefs, b) ? gitrefs[b]?.time : undefined;
+    if (ta && tb) {
+      const cmp = compareStrictIsoTimestamps(tb, ta);
+      if (cmp !== 0) return cmp;
+    } else if (ta || tb) {
+      return ta ? -1 : 1;
+    }
+    return compareText(a, b);
+  });
 }
 
 /**

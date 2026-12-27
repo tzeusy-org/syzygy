@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
-import { parseStrictIsoTimestamp, type GitRef, type RecentCommit } from '../core/types.js';
+import { parseStrictIsoTimestamp, sortCommitRefsCanonical, type GitRef, type RecentCommit } from '../core/types.js';
 import { resolvePathFailClosed, resolveTrustedExecutable, sanitizedTrustedPath, sanitizeRepoUrl } from './paths.js';
 import type { Screener } from './screen.js';
 
@@ -423,6 +423,11 @@ export async function collectGit(
         inRevision: true,
       };
     }
+  }
+
+  // Canonicalize each item's commit references newest-first (tie-broken by SHA) to match admission, digesting, and rendering (R3-01 / Claude Med #1).
+  for (const [id, arr] of refsByItemId) {
+    refsByItemId.set(id, sortCommitRefsCanonical(arr, gitrefs));
   }
 
   const reasons: string[] = [];

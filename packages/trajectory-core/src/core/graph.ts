@@ -1,4 +1,4 @@
-import { compareText, prioritySortKey, type WorkItem } from './types.js';
+import { compareText, prioritySortKey, type DependencyCoverageState, type WorkItem } from './types.js';
 
 export function isClosed(item: Pick<WorkItem, 'closed' | 'status'>): boolean {
   return Boolean(item.closed) || item.status === 'closed';
@@ -10,37 +10,82 @@ export interface DependencyIndex {
   byId: Map<string, WorkItem>;
   live: WorkItem[];
   closed: WorkItem[];
-  /** Live direct dependents of each live item ID. */
+  /** Live direct dependents of each confirmed non-closed, non-unknown live item ID. */
   childrenById: Map<string, WorkItem[]>;
-  /** Live direct prerequisites of each live item ID. */
+  /** Confirmed live (non-closed, non-unknown) direct prerequisites of each live item ID. */
   pendingById: Map<string, WorkItem[]>;
-  /** Count of direct dependents whose only live prerequisite is this item ID. */
+  /** Local direct prerequisites whose tracker status is unknown (uncertain risk, distinct from confirmed blocking; R3-10). */
+  unknownPendingById: Map<string, WorkItem[]>;
+  /** Live items citing a local unknown-status item as a prerequisite (kept visible without claiming confirmed clearance; R3-10). */
+  unknownChildrenById: Map<string, WorkItem[]>;
+  /** Count of direct dependents whose only live prerequisite is this item ID (and with no unresolved/unknown prerequisites). */
   clearsById: Map<string, number>;
   /** Count of distinct transitive live dependents of each live item ID (cycle-safe). */
   reachCountById: Map<string, number>;
-  /** Sorted queue: decisions, blocked/waiting items, or items with at least one live dependent. */
+  /** Sorted queue: decisions, blocked/waiting/unresolved items, or items with at least one live dependent. */
   queue: WorkItem[];
-  /** Blocked live items with zero live local prerequisites and zero unresolved links. */
+  /** Blocked live items with zero confirmed live local prerequisites and zero unresolved/unknown links. */
   unlinkedBlocked: WorkItem[];
-  /** Total detected back-edges among live items. */
+  /** Total detected back-edges among confirmed live blocking edges. */
   cycleCount: number;
 }
 
-/** True when a live item cites >= 1 blocking prerequisite outside the loaded capture (uncertain risk, distinct from confirmed blocking). */
-export function hasUnresolvedDependency(item: Pick<WorkItem, 'closed' | 'status' | 'unresolvedRequires'>): boolean {
-  return !isClosed(item) && (item.unresolvedRequires ?? 0) > 0;
+/**
+ * True when a live item cites >= 1 blocking prerequisite outside the loaded capture OR a local prerequisite
+ * whose tracker status is unknown (uncertain risk, distinct from confirmed blocking; R2-10 / R3-10).
+ */
+export function hasUnresolvedDependency(
+  item: Pick<WorkItem, 'id' | 'closed' | 'status' | 'unresolvedRequires'>,
+  index?: Pick<DependencyIndex, 'unknownPendingById'>,
+): boolean {
+  return (
+    !isClosed(item) &&
+    ((item.unresolvedRequires ?? 0) > 0 || (index?.unknownPendingById.get(item.id)?.length ?? 0) > 0)
+  );
 }
 
 /**
  * Single authoritative confirmed-blocking predicate matching trajectory/SKILL.md:
- * blocked iff the tracker marks it blocked OR at least one required item is known live/open.
- * Unresolved external links stay separate (`hasUnresolvedDependency`) so uncertain prerequisites are never labeled observed blockers (R2-10).
+ * blocked iff the tracker marks it blocked OR at least one required local item is confirmed live/open (non-unknown).
+ * Unresolved external links and unknown-status prerequisites stay separate (`hasUnresolvedDependency`, R2-10 / R3-10).
  */
 export function isBlocked(item: WorkItem, index: Pick<DependencyIndex, 'pendingById'>): boolean {
   return (
     !isClosed(item) &&
+    item.status !== 'unknown' &&
     (item.status === 'blocked' || (index.pendingById.get(item.id)?.length ?? 0) > 0)
   );
+}
+
+/**
+ * Single authoritative readiness predicate matching trajectory/SKILL.md ("Accepted, and nothing recorded stands in its way", R3-08 / S-05).
+ * Requires complete inventory + dependency coverage, tracker `ready === true`, accepted `open` status, and zero confirmed or uncertain prerequisites.
+ */
+export function isReadyToStart(
+  item: WorkItem,
+  index: Pick<DependencyIndex, 'pendingById' | 'unknownPendingById'>,
+  depCoverage: DependencyCoverageState = 'complete',
+  options?: { allowEpic?: boolean },
+): boolean {
+  if (depCoverage !== 'complete') return false;
+  if (item.ready !== true) return false;
+  if (!options?.allowEpic && item.kind === 'epic') return false;
+  if (item.status !== 'open') return false;
+  return !isBlocked(item, index) && !hasUnresolvedDependency(item, index);
+}
+
+/**
+ * True when the raw tracker marked a non-epic item `ready: true`, yet recorded constraints, status,
+ * or incomplete dependency/inventory coverage disqualify it from being ready to start (R3-08).
+ */
+export function hasReadinessConflict(
+  item: WorkItem,
+  index: Pick<DependencyIndex, 'pendingById' | 'unknownPendingById'>,
+  depCoverage: DependencyCoverageState = 'complete',
+): boolean {
+  if (isClosed(item) || item.kind === 'epic' || item.ready !== true) return false;
+  if (item.status === 'in_progress' || item.status === 'review') return false;
+  return !isReadyToStart(item, index, depCoverage);
 }
 
 function popcount32(x: number): number {
@@ -214,12 +259,16 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
   const liveIdx = new Map<string, number>();
   const childrenById = new Map<string, WorkItem[]>();
   const pendingById = new Map<string, WorkItem[]>();
+  const unknownPendingById = new Map<string, WorkItem[]>();
+  const unknownChildrenById = new Map<string, WorkItem[]>();
   const adj: number[][] = Array.from({ length: live.length }, () => []);
   for (let i = 0; i < live.length; i++) {
     const item = live[i]!;
     liveIdx.set(item.id, i);
     childrenById.set(item.id, []);
     pendingById.set(item.id, []);
+    unknownPendingById.set(item.id, []);
+    unknownChildrenById.set(item.id, []);
   }
 
   let edgeCount = 0;
@@ -227,17 +276,24 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
     const item = live[i]!;
     const seen = new Set<string>();
     const pending = pendingById.get(item.id)!;
+    const unknownPending = unknownPendingById.get(item.id)!;
     const sortedReq = [...item.requires].sort(compareText);
     for (const reqId of sortedReq) {
       if (reqId === item.id || seen.has(reqId)) continue;
       seen.add(reqId);
       const target = byId.get(reqId);
       if (target && !isClosed(target)) {
-        pending.push(target);
-        childrenById.get(target.id)!.push(item);
-        const tIdx = liveIdx.get(target.id)!;
-        adj[tIdx]!.push(i);
-        edgeCount++;
+        if (target.status === 'unknown') {
+          // Retain unknown-status prerequisite relationships separately instead of treating unknown state as a confirmed blocker (R3-10).
+          unknownPending.push(target);
+          unknownChildrenById.get(target.id)!.push(item);
+        } else {
+          pending.push(target);
+          childrenById.get(target.id)!.push(item);
+          const tIdx = liveIdx.get(target.id)!;
+          adj[tIdx]!.push(i);
+          edgeCount++;
+        }
       }
     }
   }
@@ -279,34 +335,35 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
   const reachCountById = new Map<string, number>();
   const unlinkedBlocked: WorkItem[] = [];
 
+  const idxRef = { unknownPendingById };
   for (let i = 0; i < live.length; i++) {
     const item = live[i]!;
     const kids = childrenById.get(item.id)!;
     const pending = pendingById.get(item.id)!;
     let clears = 0;
     for (const child of kids) {
-      // Only count a child as directly cleared when this is its sole open prerequisite AND it has no unresolved links.
-      if ((pendingById.get(child.id)?.length ?? 0) === 1 && !(child.unresolvedRequires && child.unresolvedRequires > 0)) {
+      // Only count a child as directly cleared when this is its sole confirmed open prerequisite AND it has no unresolved/unknown prerequisites.
+      if ((pendingById.get(child.id)?.length ?? 0) === 1 && !hasUnresolvedDependency(child, idxRef)) {
         clears++;
       }
     }
     clearsById.set(item.id, clears);
     reachCountById.set(item.id, reachArr[i]!);
-    if (item.status === 'blocked' && pending.length === 0 && !(item.unresolvedRequires && item.unresolvedRequires > 0)) {
+    if (item.status === 'blocked' && pending.length === 0 && !hasUnresolvedDependency(item, idxRef)) {
       unlinkedBlocked.push(item);
     }
   }
 
-  // Include every decision, every blocked/waiting item (including open leaves with pending/unresolved prereqs),
-  // and every item with >= 1 live dependent so Next bets "Blocked work" and Dependency lab always agree.
+  // Include every decision, every blocked/waiting/unresolved item, and every item cited by >= 1 live dependent.
   const queue = live
     .filter(
       (t) =>
         t.kind === 'decision' ||
         t.status === 'blocked' ||
         (pendingById.get(t.id)?.length ?? 0) > 0 ||
-        (t.unresolvedRequires ?? 0) > 0 ||
-        (childrenById.get(t.id)?.length ?? 0) > 0,
+        hasUnresolvedDependency(t, idxRef) ||
+        (childrenById.get(t.id)?.length ?? 0) > 0 ||
+        (unknownChildrenById.get(t.id)?.length ?? 0) > 0,
     )
     .sort((a, b) =>
       (clearsById.get(b.id) ?? 0) - (clearsById.get(a.id) ?? 0) ||
@@ -315,5 +372,19 @@ export function buildDependencyIndex(items: WorkItem[]): DependencyIndex {
       compareText(a.id, b.id),
     );
 
-  return { itemsRef: items, byId, live, closed, childrenById, pendingById, clearsById, reachCountById, queue, unlinkedBlocked, cycleCount };
+  return {
+    itemsRef: items,
+    byId,
+    live,
+    closed,
+    childrenById,
+    pendingById,
+    unknownPendingById,
+    unknownChildrenById,
+    clearsById,
+    reachCountById,
+    queue,
+    unlinkedBlocked,
+    cycleCount,
+  };
 }

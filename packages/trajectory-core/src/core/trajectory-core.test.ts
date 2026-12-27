@@ -7,13 +7,16 @@ import {
   defaultEffortHoursFor,
   dependencyCoverageState,
   deriveDayAxis,
+  hasReadinessConflict,
   hasUnresolvedDependency,
   isBlocked,
+  isReadyToStart,
   isStrictIsoTimestamp,
   parseStrictIsoTimestamp,
   prioritySortKey,
   renderTrajectoryHtml,
   resolveBets,
+  sortCommitRefsCanonical,
   toSiteContract,
   TRAJECTORY_SCHEMA,
   validateSnapshot,
@@ -375,8 +378,32 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(uIdx.clearsById.get('app-d1')).toBe(0);
     const extWait = withUnres.items.find((i) => i.id === 'app-ext-wait')!;
     expect(isBlocked(extWait, uIdx)).toBe(false);
-    expect(hasUnresolvedDependency(extWait)).toBe(true);
+    expect(hasUnresolvedDependency(extWait, uIdx)).toBe(true);
+    expect(isReadyToStart(extWait, uIdx, 'complete')).toBe(false);
+    expect(hasReadinessConflict(extWait, uIdx, 'complete')).toBe(true);
     expect(uIdx.queue.map((t) => t.id)).toContain('app-ext-wait');
+
+    // Local prerequisite with unknown tracker status stays visible without claiming confirmed blocking or direct clearance (R3-10).
+    const unkPrereqItems: WorkItem[] = [
+      { id: 'u-x', uri: 'u:x', name: 'Unknown status prereq', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T00:00:00Z', ready: null, requires: [], area: 0, refs: [] },
+      { id: 'u-y', uri: 'u:y', name: 'Open dependent', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00Z', ready: true, requires: ['u-x'], area: 0, refs: [] },
+      { id: 'u-p', uri: 'u:p', name: 'Proposed ready', kind: 'task', status: 'proposed', priority: 2, created: '2026-12-01T02:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'u-ok', uri: 'u:ok', name: 'Truly ready open', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T03:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+    ];
+    const unkIdx = buildDependencyIndex(unkPrereqItems);
+    expect(isBlocked(unkPrereqItems[1]!, unkIdx)).toBe(false);
+    expect(hasUnresolvedDependency(unkPrereqItems[1]!, unkIdx)).toBe(true);
+    expect(unkIdx.clearsById.get('u-x')).toBe(0);
+    expect(unkIdx.unknownPendingById.get('u-y')?.map((i) => i.id)).toEqual(['u-x']);
+    expect(unkIdx.queue.map((i) => i.id)).toContain('u-x');
+    expect(unkIdx.queue.map((i) => i.id)).toContain('u-y');
+    // Centralized readiness across status, unresolved prereqs, and coverage completeness (R3-08 / S-05).
+    expect(isReadyToStart(unkPrereqItems[1]!, unkIdx, 'complete')).toBe(false);
+    expect(isReadyToStart(unkPrereqItems[2]!, unkIdx, 'complete')).toBe(false);
+    expect(isReadyToStart(unkPrereqItems[3]!, unkIdx, 'complete')).toBe(true);
+    expect(isReadyToStart(unkPrereqItems[3]!, unkIdx, 'partial')).toBe(false);
+    expect(hasReadinessConflict(unkPrereqItems[2]!, unkIdx, 'complete')).toBe(true);
+    expect(hasReadinessConflict(unkPrereqItems[3]!, unkIdx, 'partial')).toBe(true);
 
     // Self-loop is ignored cleanly in graph math (R2-E5).
     const selfLoop = makeFixture();
@@ -513,6 +540,14 @@ describe('@syzygy/trajectory-core pure core', () => {
     const prOnly: WorkItem[] = [{ ...snap.items[0]!, id: 'pr-1', kind: 'pr' }];
     expect(defaultEffortHoursFor(prOnly)['pr']).toBe(2);
 
+    // Sub-millisecond window boundaries compare identically across validation and Change review (R3-04).
+    const subWinItems: WorkItem[] = [
+      { id: 'sm-1', uri: 'u:sm1', name: 'Created inside same ms', kind: 'task', status: 'closed', priority: 2, created: '2026-12-10T04:00:00.000500Z', closed: '2026-12-10T04:00:00.000700Z', ready: false, requires: [], area: 0, refs: [] },
+    ];
+    const subWin = computeWindowSummary(subWinItems, '2026-12-10T04:00:00.000100Z', 0, '2026-12-10T04:00:00.000900Z');
+    expect(subWin.created.map((t) => t.id)).toEqual(['sm-1']);
+    expect(subWin.closed.map((t) => t.id)).toEqual(['sm-1']);
+
     const days = deriveDayAxis(snap.items, snap.at, 10);
     expect(days).toHaveLength(10);
     expect(days.at(-1)).toBe('2026-12-10');
@@ -533,9 +568,10 @@ describe('@syzygy/trajectory-core pure core', () => {
     delete undatedClosed.items.find((i) => i.id === 'app-done')!.closed;
     expect(validateSnapshot(undatedClosed)).toEqual([]);
 
-    // Strict ISO-8601 timestamp parsing rejects zone-less strings and calendar rollovers while normalizing offsets to UTC (R5-11).
+    // Strict ISO-8601 timestamp parsing rejects zone-less strings and calendar rollovers while preserving sub-ms UTC precision (R5-11 / R3-04).
     expect(parseStrictIsoTimestamp('2026-12-01T00:00:00Z')).toBe('2026-12-01T00:00:00.000Z');
-    expect(parseStrictIsoTimestamp('2026-12-13T13:53:22.123456+08:00')).toBe('2026-12-13T05:53:22.123Z');
+    expect(parseStrictIsoTimestamp('2026-12-13T13:53:22.123456+08:00')).toBe('2026-12-13T05:53:22.123456Z');
+    expect(parseStrictIsoTimestamp('2026-12-13T13:53:22.123000+08:00')).toBe('2026-12-13T05:53:22.123Z');
     expect(parseStrictIsoTimestamp('2024-02-29T12:00:00Z')).toBe('2024-02-29T12:00:00.000Z');
     expect(isStrictIsoTimestamp('2026-12-01T00:00:00')).toBe(false);
     expect(isStrictIsoTimestamp('2026-12-01')).toBe(false);
@@ -692,6 +728,20 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(partialDepsBets[0]?.why).toMatch(/dependency coverage is partial/i);
     expect(partialDepsBets[0]?.cost).toMatch(/dependency coverage is partial/i);
 
+    // Auto-bets keep unresolved-prerequisite items out of work-to-pursue and disclose them in risk (Claude Low #2).
+    const unresEpicItems: WorkItem[] = [
+      { id: 'ue-1', uri: 'u:ue1', name: 'Epic with unresolved child', kind: 'epic', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'ue-c', uri: 'u:uec', name: 'Unresolved child', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00Z', ready: true, parent: 'ue-1', requires: [], unresolvedRequires: 1, area: 0, refs: [] },
+    ];
+    const unresEpicBets = resolveBets(unresEpicItems, buildDependencyIndex(unresEpicItems));
+    expect(unresEpicBets[0]?.next).toEqual([]);
+    expect(unresEpicBets[0]?.risk).toEqual(['ue-c']);
+    const unresSoloItems: WorkItem[] = [
+      { id: 'us-1', uri: 'u:us1', name: 'Standalone unresolved', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], unresolvedRequires: 1, area: 0, refs: [] },
+    ];
+    const unresSoloBets = resolveBets(unresSoloItems, buildDependencyIndex(unresSoloItems));
+    expect(unresSoloBets[0]?.risk).toEqual(['us-1']);
+
     // Unknown editorial focus falls back cleanly without throwing.
     const missingFocusBets = resolveBets(snap.items, idx, {
       bets: [{ focus: 'missing-id', title: 'Typo', why: 'w', goal: 'g', was: [], next: [], risk: [], test: 't', cost: 'c' }],
@@ -839,6 +889,34 @@ describe('@syzygy/trajectory-core pure core', () => {
     const uSite = toSiteContract(unresOnlySnap);
     expect(uSite.entities[0]?.facts.state).toBe('unknown');
     expect(uSite.headline.text).toContain('0 blocked; 1 with unresolved links');
+
+    // Local unknown-status prerequisite does NOT make dependent confirmed blocked or claim direct clearance (R3-10),
+    // and partial GitHub inventory qualifies blocked totals as marked blocked with dependencies not collected (R3-11).
+    const unkDepSite = toSiteContract({
+      ...snap,
+      items: [
+        { id: 'x', uri: 'u:x', name: 'Unknown prereq', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [], tracker: 'beads' },
+        { id: 'y', uri: 'u:y', name: 'Dependent open', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00.000Z', ready: true, requires: ['x'], area: 0, refs: [], tracker: 'beads' },
+      ],
+      details: { x: { labels: [], comments: [], events: [] }, y: { labels: [], comments: [], events: [] } },
+      gitrefs: {},
+      coverage: { ...snap.coverage, totalItems: 2, commitsMatchingItems: 0, itemsWithCommits: 0 },
+    });
+    expect(unkDepSite.entities.find((e) => e.id === 'work:bd/x')?.facts.state).toBe('unknown');
+    expect(unkDepSite.entities.find((e) => e.id === 'work:bd/y')?.facts.state).toBe('unknown');
+    expect(unkDepSite.links.some((l) => l.from === 'work:bd/y' && l.to === 'work:bd/x')).toBe(true);
+    expect(unkDepSite.headline.label).toBe('unknown');
+    expect(unkDepSite.headline.text).not.toContain('x clears 1');
+    expect(unkDepSite.headline.text).toContain('1 open item');
+
+    const partialGhSite = toSiteContract({
+      ...inferredDefOnly,
+      items: [{ id: 'gh-1', uri: 'u:gh1', name: 'Open GH issue', kind: 'issue', status: 'open', trackerState: 'OPEN', priority: null, created: '2026-12-01T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [], tracker: 'github' }],
+      details: { 'gh-1': { labels: [], comments: [], events: [] } },
+      coverage: { ...inferredDefOnly.coverage, trackerStatus: 'partial', populationComplete: false, dependenciesCollected: false, totalItems: 1 },
+    });
+    expect(partialGhSite.headline.label).toBe('unknown');
+    expect(partialGhSite.headline.text).toContain('0 marked blocked; blocking dependencies not collected');
 
     // Reversing item/requires enumeration produces byte-identical site-contract JSON (VIS-7, R1-05).
     const reversedSnap: TrajectorySnapshot = {
@@ -993,16 +1071,27 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(html).not.toContain('"priorHead"');
     expect(html).toContain('.night button:focus-visible,.night a:focus-visible{outline-color:var(--night-act)}');
 
-    // Compact mode strips old closed prose while preserving open prose and withheld markers (including comments/events).
+    // Compact mode strips old closed prose while preserving open prose, individual assignees (incl. withheld nulls), and withheld markers (R3-F1 / R3-07 / S-04).
     const oldItem = snap.items.find((i) => i.id === 'app-old-closed')!;
+    snap.details[oldItem.id]!.assignee = 'alex, sam (+1 withheld)';
+    snap.details[oldItem.id]!.assignees = ['alex', 'sam', null];
     snap.details[oldItem.id]!.comments = [{ time: oldItem.created!, actor: null, text: 'kept because actor withheld' }];
     snap.details[oldItem.id]!.events = [{ type: 'closed', time: oldItem.closed!, actor: null }];
+    // Multi-commit item displays commits newest-first (not arbitrary lexical SHA order, Claude R3 Med #1).
+    const shaOld = '1'.repeat(40);
+    const shaNew = 'f'.repeat(40);
+    snap.gitrefs[shaOld] = { time: '2026-12-05T01:00:00.000Z', subject: 'Earlier commit for app-done' };
+    snap.gitrefs[shaNew] = { time: '2026-12-06T03:00:00.000Z', subject: 'Newest commit for app-done' };
+    snap.items.find((i) => i.id === 'app-done')!.refs = [shaOld, shaNew];
+    expect(sortCommitRefsCanonical([shaOld, shaNew], snap.gitrefs)).toEqual([shaNew, shaOld]);
     const compact = renderTrajectoryHtml(snap, { compactClosedDays: 30 });
     expect(compact).toContain('Description for app-e1');
     expect(compact).not.toContain('Description for app-old-closed');
     expect(compact).toContain('"description":null');
+    expect(compact).toContain('"assignees":["alex","sam",null]');
     expect(compact).toContain('"compacted":true');
     expect(compact).toContain('kept because actor withheld');
     expect(compact).toContain('"actor":null');
+    expect(compact).toContain(`"refs":["${shaNew}","${shaOld}"]`);
   });
 });

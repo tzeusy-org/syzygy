@@ -3,7 +3,15 @@ import { TRAJECTORY_CLIENT_JS } from './client-source.js';
 import { computeWindowSummary, defaultEffortHoursFor, deriveDayAxis } from './delta.js';
 import { buildDependencyIndex, type DependencyIndex } from './graph.js';
 import { resolveBets } from './overlay.js';
-import { compareText, dependencyCoverageState, isTrackerUnavailable, type EditorialOverlay, type TrajectorySnapshot } from './types.js';
+import {
+  compareText,
+  dependencyCoverageState,
+  isTrackerUnavailable,
+  sortCommitRefsCanonical,
+  type EditorialOverlay,
+  type TrajectorySnapshot,
+  type WorkDetail,
+} from './types.js';
 
 export interface RenderOptions {
   overlay?: EditorialOverlay;
@@ -40,6 +48,23 @@ function escapeHtml(text: string): string {
     .replaceAll('"', '&quot;');
 }
 
+/** Compact long prose and non-withheld history while preserving all structured metadata (including assignees; R3-F1 / R3-07 / S-04). */
+function compactWorkDetail(det: WorkDetail): WorkDetail & { compacted: true } {
+  const withheldComments = det.comments.filter((c) => c.actor === null || c.text === null);
+  const withheldEvents = det.events.filter((e) => e.actor === null || e.from === null || e.to === null || e.type === 'withheld');
+  return {
+    ...det,
+    description: det.description === null ? null : undefined,
+    acceptance_criteria: det.acceptance_criteria === null ? null : undefined,
+    design: det.design === null ? null : undefined,
+    notes: det.notes === null ? null : undefined,
+    close_reason: det.close_reason === null ? null : undefined,
+    comments: withheldComments,
+    events: withheldEvents,
+    compacted: true,
+  };
+}
+
 /**
  * Pure, standalone, zero-network HTML renderer for Trajectory.
  * Carries the polished th-design 4-tab UI (#bets, #mix, #gates, #changes, #work/<id>),
@@ -51,14 +76,14 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const maxDays = options?.maxDays ?? 16;
   const compactClosedDays = options?.compactClosedDays ?? (snapshot.items.length > 1000 ? 30 : 0);
 
-  // Canonicalize item order, requires/refs order, and withheld titles BEFORE deriving bets or rendering (VIS-7, R3-14, R1-05, R2-05).
+  // Canonicalize item order, requires/refs order (newest-first commit refs), and withheld titles BEFORE deriving bets or rendering (VIS-7, R3-01, Claude Med #1).
   const safeItems = [...snapshot.items]
     .sort((a, b) => compareText(a.id, b.id))
     .map((item) => ({
       ...item,
       ...(item.titleWithheld ? { name: 'Title withheld' } : {}),
       requires: [...new Set(item.requires)].sort(compareText),
-      refs: [...new Set(item.refs)].sort(compareText),
+      refs: sortCommitRefsCanonical(item.refs, snapshot.gitrefs),
     }));
   const index = options?.index && options.index.itemsRef === snapshot.items
     ? options.index
@@ -67,7 +92,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const bets = resolveBets(safeItems, index, overlay, { depCoverage });
   const days = deriveDayAxis(safeItems, snapshot.at, maxDays);
 
-  const sortedDetails: Record<string, typeof snapshot.details[string] & { compacted?: boolean }> = {};
+  const sortedDetails: Record<string, WorkDetail & { compacted?: boolean }> = {};
   let compactedClosedCount = 0;
   const cutoffMs = compactClosedDays > 0 ? Date.parse(snapshot.at) - compactClosedDays * 86_400_000 : Number.NaN;
   for (const item of safeItems) {
@@ -76,22 +101,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     const closedMs = compactClosedDays > 0 && item.closed ? Date.parse(item.closed) : NaN;
     if (compactClosedDays > 0 && item.closed && Number.isFinite(closedMs) && closedMs < cutoffMs) {
       compactedClosedCount++;
-      const withheldComments = det.comments.filter((c) => c.actor === null || c.text === null);
-      const withheldEvents = det.events.filter((e) => e.actor === null || e.from === null || e.to === null || e.type === 'withheld');
-      sortedDetails[item.id] = {
-        description: det.description === null ? null : undefined,
-        acceptance_criteria: det.acceptance_criteria === null ? null : undefined,
-        design: det.design === null ? null : undefined,
-        notes: det.notes === null ? null : undefined,
-        close_reason: det.close_reason === null ? null : undefined,
-        assignee: det.assignee,
-        created_by: det.created_by,
-        started: det.started,
-        labels: det.labels,
-        comments: withheldComments,
-        events: withheldEvents,
-        compacted: true,
-      };
+      sortedDetails[item.id] = compactWorkDetail(det);
     } else {
       sortedDetails[item.id] = det;
     }

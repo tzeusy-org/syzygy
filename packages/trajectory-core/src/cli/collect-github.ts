@@ -10,7 +10,7 @@ import {
   type WorkItem,
 } from '../core/types.js';
 import { resolveTrustedExecutable, sanitizedTrustedPath } from './paths.js';
-import { MAX_SHORT_TEXT_LEN, sortLabelsCanonical, type Screener } from './screen.js';
+import { deepCanonicalKey, MAX_SHORT_TEXT_LEN, sortLabelsCanonical, type Screener } from './screen.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -128,6 +128,8 @@ function inferIssueStatus(stateRaw: string | null | undefined, admittedLabels: s
   return { status: 'open', inferred: false };
 }
 
+const GITHUB_UNORDERED_ARRAY_KEYS = new Set(['labels', 'assignees']);
+
 export function normalizeGitHubItems(
   rawIssues: RawGitHubIssue[],
   rawPrs: RawGitHubPr[],
@@ -144,21 +146,45 @@ export function normalizeGitHubItems(
   const items: WorkItem[] = [];
   const details: Record<string, WorkDetail> = {};
   const uriBase = options.repoUrl && /^https?:\/\//i.test(options.repoUrl) ? options.repoUrl : 'urn:trajectory:github';
-  const seen = new Set<string>();
   let malformedCount = 0;
   let duplicateCount = 0;
+  let conflictingDuplicateCount = 0;
+
+  // Store first row directly; compute deep canonical tie-break keys lazily ONLY when duplicate numbers collide (R3-02 / S-02).
+  const dedupeRows = (rows: readonly RawGitHubPr[], isPr: boolean): RawGitHubPr[] => {
+    const byNum = new Map<number, RawGitHubPr[]>();
+    for (const raw of rows) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Number.isInteger(raw.number) || raw.number < 1) {
+        malformedCount++;
+        continue;
+      }
+      const list = byNum.get(raw.number);
+      if (!list) {
+        byNum.set(raw.number, [raw]);
+      } else {
+        duplicateCount++;
+        list.push(raw);
+      }
+    }
+    const winners: RawGitHubPr[] = [];
+    for (const num of [...byNum.keys()].sort((a, b) => a - b)) {
+      const list = byNum.get(num)!;
+      if (list.length === 1) {
+        winners.push(list[0]!);
+        continue;
+      }
+      const keyed = list.map((raw) => ({ raw, key: deepCanonicalKey(raw, GITHUB_UNORDERED_ARRAY_KEYS) }));
+      const uniqueKeys = new Set(keyed.map((k) => k.key));
+      if (uniqueKeys.size > 1) conflictingDuplicateCount++;
+      keyed.sort((a, b) => compareText(a.key, b.key));
+      winners.push(keyed[0]!.raw);
+    }
+    void isPr;
+    return winners;
+  };
 
   const pushRecord = (raw: RawGitHubPr, isPr: boolean): void => {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Number.isInteger(raw.number) || raw.number < 1) {
-      malformedCount++;
-      return;
-    }
     const id = `${isPr ? 'pr' : 'gh'}-${raw.number}`;
-    if (seen.has(id)) {
-      duplicateCount++;
-      return;
-    }
-    seen.add(id);
 
     const t = screener.title(raw.title);
     const screenedLabels: Array<string | null> = sortLabelsCanonical(
@@ -293,16 +319,8 @@ export function normalizeGitHubItems(
     };
   };
 
-  // Deduplicate/order duplicate issue/PR numbers deterministically independent of source order (VIS-7, R2-07).
-  const canonicalRowOrder = (rows: readonly RawGitHubPr[]): RawGitHubPr[] =>
-    [...rows].sort((a, b) => {
-      const na = typeof a?.number === 'number' ? a.number : Number.MAX_SAFE_INTEGER;
-      const nb = typeof b?.number === 'number' ? b.number : Number.MAX_SAFE_INTEGER;
-      if (na !== nb) return na - nb;
-      return compareText(JSON.stringify(a ?? null), JSON.stringify(b ?? null));
-    });
-  for (const issue of canonicalRowOrder(rawIssues)) pushRecord(issue, false);
-  for (const pr of canonicalRowOrder(rawPrs)) pushRecord(pr, true);
+  for (const issue of dedupeRows(rawIssues, false)) pushRecord(issue, false);
+  for (const pr of dedupeRows(rawPrs, true)) pushRecord(pr, true);
 
   items.sort((a, b) => compareText(a.id, b.id));
 
@@ -320,7 +338,11 @@ export function normalizeGitHubItems(
   if (issuesCapped) reasons.push(`issues hit limit (${maxIssues})`);
   if (prsCapped) reasons.push(`pull requests hit limit (${maxPrs})`);
   if (malformedCount > 0) reasons.push(`${malformedCount} malformed row(s) skipped`);
-  if (duplicateCount > 0) reasons.push(`${duplicateCount} duplicate record(s) dropped`);
+  if (conflictingDuplicateCount > 0) {
+    reasons.push(`${conflictingDuplicateCount} conflicting duplicate record(s) detected (deterministic tie-break retained)`);
+  } else if (duplicateCount > 0) {
+    reasons.push(`${duplicateCount} duplicate record(s) dropped`);
+  }
   let countVerified = true;
   if (options.reportedIssueCount === null || options.reportedPrCount === null) {
     countVerified = false;

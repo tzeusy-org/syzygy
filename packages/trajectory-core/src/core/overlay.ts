@@ -1,4 +1,4 @@
-import { isBlocked, isClosed, type DependencyIndex } from './graph.js';
+import { hasUnresolvedDependency, isBlocked, isClosed, type DependencyIndex } from './graph.js';
 import {
   compareText,
   isOpenWork,
@@ -108,15 +108,21 @@ export function resolveBets(
     return activeEpics.map(({ epic, kids, openKids, blockedKids, activeKids }) => {
       const closedKids = kids.filter((k) => isClosed(k));
       const deferredKids = kids.filter((k) => !isClosed(k) && k.status === 'deferred');
-      const nextPool = [...activeKids, ...openKids.filter((k) => !isBlocked(k, index) && k.status !== 'in_progress')];
+      const unresolvedKids = openKids.filter((k) => !isBlocked(k, index) && hasUnresolvedDependency(k, index));
+      const riskKids = openKids.filter((k) => isBlocked(k, index) || hasUnresolvedDependency(k, index));
+      // Keep items with unresolved/unknown prerequisites out of unqualified work-to-pursue and surface them under risk (Claude Low #2).
+      const nextPool = [
+        ...activeKids.filter((k) => !isBlocked(k, index) && !hasUnresolvedDependency(k, index)),
+        ...openKids.filter((k) => !isBlocked(k, index) && !hasUnresolvedDependency(k, index) && k.status !== 'in_progress'),
+      ];
       const was = closedKids.slice(0, 3).map((k) => k.id);
       const next = nextPool.slice(0, 3).map((k) => k.id);
-      const risk = blockedKids.slice(0, 3).map((k) => k.id);
-      const focusItem = blockedKids[0] ?? activeKids[0] ?? openKids[0] ?? epic;
+      const risk = riskKids.slice(0, 3).map((k) => k.id);
+      const focusItem = blockedKids[0] ?? unresolvedKids[0] ?? activeKids[0] ?? openKids[0] ?? epic;
       const epicTitle = safeItemTitle(epic);
       return {
         title: epicTitle,
-        why: `Auto-grouped from active epic ${epic.id} (${openKids.length} open, ${blockedKids.length} blocked).`,
+        why: `Auto-grouped from active epic ${epic.id} (${openKids.length} open, ${blockedKids.length} blocked${unresolvedKids.length ? `, ${unresolvedKids.length} with unresolved prerequisites` : ''}).`,
         goal: epicTitle,
         epic: epic.id,
         area: epic.area,
@@ -130,7 +136,7 @@ export function resolveBets(
           blocked: blockedKids.length,
           deferred: deferredKids.length,
           nonClosedWas: 0,
-          colTotals: { was: closedKids.length, next: nextPool.length, risk: blockedKids.length },
+          colTotals: { was: closedKids.length, next: nextPool.length, risk: riskKids.length },
         },
         focus: focusItem.id,
         test: 'Acceptance criteria not supplied in an editorial overlay. Inspect the underlying items before committing.',
@@ -149,6 +155,7 @@ export function resolveBets(
     const allOpen = [...candidateSet.values()];
     const activeN = allOpen.filter((t) => t.status === 'in_progress').length;
     const blockedN = allOpen.filter((t) => isBlocked(t, index)).length;
+    const itemHasRisk = isBlocked(item, index) || hasUnresolvedDependency(item, index);
     const title = safeItemTitle(item);
     return {
       title,
@@ -162,7 +169,7 @@ export function resolveBets(
       area: item.area,
       was: [],
       next: direct,
-      risk: isBlocked(item, index) ? [item.id] : [],
+      risk: itemHasRisk ? [item.id] : [],
       counts: {
         closed: 0,
         open: allOpen.length,
@@ -170,7 +177,7 @@ export function resolveBets(
         blocked: blockedN,
         deferred: 0,
         nonClosedWas: 0,
-        colTotals: { next: directOpen.length },
+        colTotals: { next: directOpen.length, ...(itemHasRisk ? { risk: 1 } : {}) },
       },
       focus: item.id,
       test: 'Review the item and its dependent chain in Dependency lab.',

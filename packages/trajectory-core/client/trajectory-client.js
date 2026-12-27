@@ -23,7 +23,7 @@ const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').repl
 const escSel = s => (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(String(s)) : String(s).replace(/[^a-zA-Z0-9_-]/g, '\\$&');
 const fmt = x => Number(x).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const isClosed = t => Boolean(t.closed) || t.status === 'closed';
-const isOpenWork = t => !isClosed(t) && t.status !== 'deferred';
+const isOpenWork = t => !isClosed(t) && t.status !== 'deferred' && t.status !== 'unknown';
 const live = items.filter(t => !isClosed(t));
 const closed = items.filter(isClosed);
 
@@ -99,8 +99,8 @@ const depsUnavailableNote = () => partialBeadsDeps
     : 'Beads dependency coverage is partial (one or more malformed or conflicting entries were skipped); retained recorded links are shown and simulation reflects partial links only.')
   : 'The ' + esc(data.project.tracker) + ' adapter does not collect structured blocking links.';
 
-// Adjacency maps (O(V+E)) + precomputed clears/reach/queue from @syzygy/trajectory-core/graph.
-const pendingMap = new Map(), childrenMap = new Map(), epicKidsMap = new Map(), allDepsMap = new Map();
+// Adjacency maps (O(V+E)) + precomputed clears/reach/queue from @syzygy/trajectory-core/graph (R3-08 / R3-10 / S-05).
+const pendingMap = new Map(), unknownPendingMap = new Map(), childrenMap = new Map(), unknownChildrenMap = new Map(), epicKidsMap = new Map(), allDepsMap = new Map();
 for (const t of items) {
   if (t.parent) { const arr = epicKidsMap.get(t.parent) || []; arr.push(t); epicKidsMap.set(t.parent, arr); }
   for (const r of t.requires) {
@@ -108,20 +108,27 @@ for (const t of items) {
     const arr = allDepsMap.get(r) || []; arr.push(t); allDepsMap.set(r, arr);
   }
 }
-for (const t of live) { pendingMap.set(t.id, []); childrenMap.set(t.id, []); }
+for (const t of live) { pendingMap.set(t.id, []); unknownPendingMap.set(t.id, []); childrenMap.set(t.id, []); unknownChildrenMap.set(t.id, []); }
 for (const t of live) {
   const seen = new Set();
   const pList = pendingMap.get(t.id);
+  const uList = unknownPendingMap.get(t.id);
   for (const r of t.requires) {
     if (r === t.id || seen.has(r)) continue; seen.add(r);
     const target = by.get(r);
-    if (target && !isClosed(target)) { pList.push(target); childrenMap.get(r).push(t); }
+    if (target && !isClosed(target)) {
+      if (target.status === 'unknown') { uList.push(target); unknownChildrenMap.get(r).push(t); }
+      else { pList.push(target); childrenMap.get(r).push(t); }
+    }
   }
 }
 const pending = t => pendingMap.get(t.id) || [];
+const unknownPending = t => unknownPendingMap.get(t.id) || [];
 const directKids = t => childrenMap.get(t.id) || [];
-const hasUnresolvedDep = t => !isClosed(t) && (t.unresolvedRequires || 0) > 0;
-const isBlockedItem = t => !isClosed(t) && (t.status === 'blocked' || pending(t).length > 0);
+const hasUnresolvedDep = t => !isClosed(t) && ((t.unresolvedRequires || 0) > 0 || unknownPending(t).length > 0);
+const isBlockedItem = t => !isClosed(t) && t.status !== 'unknown' && (t.status === 'blocked' || pending(t).length > 0);
+const isReadyItem = t => depsCollected && t.ready === true && t.status === 'open' && !isBlockedItem(t) && !hasUnresolvedDep(t);
+const hasReadinessConflict = t => !isClosed(t) && t.kind !== 'epic' && t.ready === true && t.status !== 'in_progress' && t.status !== 'review' && !isReadyItem(t);
 const clearsOf = id => (data.graph && Object.hasOwn(data.graph.clears, id)) ? data.graph.clears[id] : 0;
 const reachOf = id => (data.graph && Object.hasOwn(data.graph.reach, id)) ? data.graph.reach[id] : 0;
 const queue = (data.graph && Array.isArray(data.graph.queueIds) ? data.graph.queueIds : []).map(get).filter(Boolean);
@@ -148,8 +155,9 @@ const statusLabel = t => {
   if (t.status === 'deferred') return 'Deferred';
   if (t.status === 'review') return 'Review';
   if (t.status === 'proposed') return 'Proposed';
-  if (pending(t).length || (t.unresolvedRequires || 0) > 0) return 'Waiting';
-  if (t.ready === true) return 'Ready';
+  if (pending(t).length) return 'Waiting';
+  if (hasUnresolvedDep(t)) return 'Unknown';
+  if (isReadyItem(t)) return 'Ready';
   return 'Open';
 };
 const badge = t => {
@@ -394,11 +402,12 @@ function betsView() {
   const inReview = live.filter(t => t.status === 'review');
   const openItems = live.filter(isOpenWork);
   const openNonEpic = openItems.filter(t => t.kind !== 'epic');
-  const readyWork = openNonEpic.filter(t => t.ready === true);
+  const readyWork = openNonEpic.filter(isReadyItem);
   const waitingDecs = openItems.filter(t => t.kind === 'decision');
   const otherBlocked = openItems.filter(t => t.kind !== 'decision' && isBlockedItem(t));
-  const otherHiddenHolds = otherBlocked.filter(t => t.status === 'blocked' && !pending(t).length && !(t.unresolvedRequires > 0));
-  const readinessUnknown = openItems.length > 0 && openItems.every(t => t.ready === null);
+  const otherHiddenHolds = otherBlocked.filter(t => t.status === 'blocked' && !pending(t).length && !hasUnresolvedDep(t));
+  const readinessUnknown = !depsCollected || (openItems.length > 0 && openItems.every(t => t.ready === null));
+  const trackerMarkedAnyReady = openItems.some(t => t.ready === true);
 
   const slot1 = inReview.length && inProg.length
     ? group('Active and in review', [...inProg, ...inReview], '', '<b>' + (inProg.length + inReview.length) + '</b><span>Active &amp; review ↗</span><small>' + inProg.length + ' in progress · ' + inReview.length + ' in review</small>')
@@ -406,13 +415,19 @@ function betsView() {
       ? group('In review', inReview, '', '<b>' + inReview.length + '</b><span>In review ↗</span><small>' + (inReview.every(t => t.kind === 'pr') ? 'Open pull requests waiting for review' : 'Items waiting for review') + '</small>')
       : group('In progress', inProg, '', '<b>' + inProg.length + '</b><span>In progress ↗</span><small>Active tracker items</small>');
 
+  const blockedBtnLabel = depsCollected ? 'Blocked work →' : partialBeadsDeps ? 'Blocked (partial) →' : 'Marked blocked →';
+  const blockedBtnSub = depsCollected
+    ? (otherHiddenHolds.length + ' of ' + otherBlocked.length + ' blocked lack listed prereq')
+    : partialBeadsDeps
+      ? 'Dependency coverage partial'
+      : 'Structured dependencies not collected';
   const posture = '<div class="posture" role="region" aria-label="Current backlog posture">' +
     slot1 +
     (readinessUnknown
-      ? group('Open work (non-deferred)', openItems, '', '<b>' + openItems.length + '</b><span>Open items ↗</span><small>Dependency readiness not structured</small>')
-      : group('Ready to start · non-epic', readyWork, '', '<b>' + readyWork.length + '</b><span>Ready to start ↗</span><small>Marked ready by tracker</small>')) +
+      ? group('Open work (non-deferred)', openItems, '', '<b>' + openItems.length + '</b><span>Open items ↗</span><small>' + (!depsCollected && trackerMarkedAnyReady ? 'Coverage incomplete — readiness unverified' : 'Dependency readiness not structured') + '</small>')
+      : group('Ready to start · non-epic', readyWork, '', '<b>' + readyWork.length + '</b><span>Ready to start ↗</span><small>Open, ready, and no recorded constraints</small>')) +
     '<button data-goto-queue="decisions"><b>' + waitingDecs.length + '</b><span>Decisions waiting →</span><small>Open decisions in Dependency lab</small></button>' +
-    '<button data-goto-queue="blocked"><b>' + otherBlocked.length + '</b><span>Blocked work →</span><small>' + (depsCollected ? (otherHiddenHolds.length + ' of ' + otherBlocked.length + ' blocked lack listed prereq') : partialBeadsDeps ? 'Dependency coverage partial' : 'Structured dependencies not collected') + '</small></button></div>';
+    '<button data-goto-queue="blocked"><b>' + otherBlocked.length + '</b><span>' + blockedBtnLabel + '</span><small>' + blockedBtnSub + '</small></button></div>';
 
   const activeEpics = live.filter(t => t.kind === 'epic' && isOpenWork(t)).map(e => {
     const kids = epicKidsMap.get(e.id) || [];
@@ -424,7 +439,7 @@ function betsView() {
   const epicsHtml = allEpics.length ? '<section class="panel pad epicsPanel"><div class="spread"><div><h3>Active epics · ' + activeEpics.length + '</h3><p class="small">Optional product tracks. Counts show closed child records, not verified delivery.</p></div><button class="action" data-do="epics">All ' + allEpics.length + ' epics ↗</button></div><div class="epicGrid">' +
     (activeEpics.slice(0, 8).map(({ e, kids, closedK, blockedK, rem }) => {
       const pct = kids.length ? Math.round(100 * closedK / kids.length) : 0;
-      return '<button class="epicCard" data-item="' + esc(e.id) + '"><div class="spread"><small class="mono">' + esc(e.id) + '</small>' + badge(e) + '</div><b>' + titleHtml(e) + '</b><div class="epicBar"><i style="width:' + pct + '%"></i></div><small>' + closedK + ' of ' + kids.length + ' closed' + (rem ? ' · ' + rem + ' left' : '') + (blockedK ? ' (' + blockedK + ' blocked)' : '') + '</small></button>';
+      return '<button class="epicCard" data-item="' + esc(e.id) + '"><div class="spread"><small class="mono">' + esc(e.id) + '</small>' + badge(e) + '</div><b>' + titleHtml(e) + '</b><div class="epicBar"><i style="width:' + pct + '%"></i></div><small>' + closedK + ' of ' + kids.length + ' closed' + (rem ? ' · ' + rem + ' left' : '') + (blockedK ? ' (' + blockedK + (depsCollected ? ' blocked' : partialBeadsDeps ? ' blocked, partial' : ' marked blocked') + ')' : '') + '</small></button>';
     }).join('') || '<p class="small">No open epics at this capture.</p>') + '</div></section>' : '';
 
   if (!data.bets.length) {
@@ -455,7 +470,7 @@ function betsView() {
     const c = x.counts || { closed: 0, open: 0, active: 0, blocked: 0, deferred: 0, nonClosedWas: 0 };
     return '<span class="betMeta"><span><strong>' + c.closed + '</strong> closed</span><span><strong>' + c.open + '</strong> open</span>' +
       (c.active ? '<span><strong>' + c.active + '</strong> active</span>' : '') +
-      '<span><strong>' + c.blocked + '</strong> blocked</span>' +
+      '<span><strong>' + c.blocked + '</strong> ' + (depsCollected ? 'blocked' : partialBeadsDeps ? 'blocked (partial)' : 'marked blocked') + '</span>' +
       (c.deferred ? '<span><strong>' + c.deferred + '</strong> deferred</span>' : '') +
       (c.nonClosedWas ? '<span class="openTag" style="margin-left:0"><strong>' + c.nonClosedWas + '</strong> prior not closed</span>' : '') +
       '</span>' + (fg ? '<span class="betGate">Next focus · ' + titleDisplay(fg) + '</span>' : '');
@@ -612,8 +627,8 @@ function qSubset() {
     if (qArea !== 'all' && String(t.area) !== String(qArea)) return false;
     if (qBlock === 'blocked' && !isBlockedItem(t)) return false;
     if (qBlock === 'unresolved' && !hasUnresolvedDep(t)) return false;
-    if (qBlock === 'unlinked' && !(t.status === 'blocked' && !pending(t).length && !(t.unresolvedRequires > 0))) return false;
-    if (qBlock === 'linked' && !pending(t).length && !(t.unresolvedRequires > 0)) return false;
+    if (qBlock === 'unlinked' && !(t.status === 'blocked' && !pending(t).length && !hasUnresolvedDep(t))) return false;
+    if (qBlock === 'linked' && !pending(t).length) return false;
     if (qBlock === 'unlocks' && !reachOf(t.id)) return false;
     if (qSearch.trim()) {
       const hay = [t.id, titleOf(t), t.name, areas[t.area] || '', ...labelsOf(t)].join(' ').toLowerCase();
@@ -624,8 +639,12 @@ function qSubset() {
 }
 const qRowMeta = a => {
   const cnt = notesFor(a.id).length;
-  const unres = a.unresolvedRequires ? ' · +' + a.unresolvedRequires + ' unresolved link' + (a.unresolvedRequires === 1 ? '' : 's') : '';
-  const hold = a.kind !== 'decision' && a.status === 'blocked' && !pending(a).length && !(a.unresolvedRequires > 0) ? ' · No listed prereq' : '';
+  const unkN = unknownPending(a).length;
+  const unresParts = [];
+  if (a.unresolvedRequires) unresParts.push(a.unresolvedRequires + ' external');
+  if (unkN) unresParts.push(unkN + ' unknown-status');
+  const unres = unresParts.length ? ' · +' + unresParts.join(', ') + ' uncertain prereq' : '';
+  const hold = a.kind !== 'decision' && a.status === 'blocked' && !pending(a).length && !hasUnresolvedDep(a) ? ' · No listed prereq' : '';
   return a.id + ' · ' + (areas[a.area] || '') + hold + unres + (cnt ? ' · Notes ' + cnt : '');
 };
 
@@ -646,51 +665,67 @@ function labBodyHtml() {
   }
   if (!current || !set.includes(current)) { current = set[0]; simShowAll = false; }
   const t = current, g = guideFor(t), label = g?.title || t.name;
-  const affected = reachList(t.id), pre = pending(t), direct = directKids(t);
-  const readyEligible = t.status === 'open' || t.status === 'in_progress';
+  const affected = reachList(t.id), pre = pending(t), unkPre = unknownPending(t), direct = directKids(t);
+  const unkDependents = unknownChildrenMap.get(t.id) || [];
   const clearsN = clearsOf(t.id);
   const ask = g?.ask || (
-    !isOpenWork(t)
-      ? 'Currently deferred — resume or reprioritize before acting.' + (direct.length > 0 ? (depsCollected ? ' ' + direct.length + ' dependent(s) cite this record.' : ' Retained links show ' + direct.length + ' dependent(s) (dependency coverage is partial).') : '')
-      : pre.length
-        ? 'Resolve the listed prerequisites, then confirm remaining work with the assignee.'
-        : t.unresolvedRequires
-          ? 'Inspect the unresolved blocking ID(s) outside this capture before starting.'
-          : t.status === 'blocked'
-            ? 'Confirm the source of the block and what evidence would resolve it.'
-            : t.status === 'proposed'
-              ? 'Currently proposed — review and accept before acting.' + (direct.length > 0 ? ' ' + direct.length + ' dependent(s) cite this record.' : '')
-              : direct.length > 0
-                ? !depsCollected
-                  ? 'Retained links show ' + direct.length + ' direct dependent(s); dependency coverage is partial — confirm full blockers and item readiness before starting.'
-                  : readyEligible && t.ready === true
-                    ? 'Ready to execute — completing this directly clears ' + clearsN + ' item(s) and advances ' + affected.length + ' downstream.'
-                    : 'Unblocks ' + clearsN + ' item(s) directly (' + affected.length + ' downstream) once completed — confirm item status and readiness before starting.'
-                : 'Review this decision or constraint and confirm next steps.'
+    t.status === 'unknown'
+      ? 'Tracker status is unknown — confirm whether this item is open or closed before evaluating downstream impact.' + (unkDependents.length ? ' ' + unkDependents.length + ' live item(s) cite this record.' : '')
+      : !isOpenWork(t)
+        ? 'Currently deferred — resume or reprioritize before acting.' + (direct.length > 0 ? (depsCollected ? ' ' + direct.length + ' dependent(s) cite this record.' : ' Retained links show ' + direct.length + ' dependent(s) (dependency coverage is partial).') : '')
+        : pre.length
+          ? 'Resolve the listed prerequisites, then confirm remaining work with the assignee.'
+          : hasUnresolvedDep(t)
+            ? 'Inspect the unresolved or unknown-status prerequisite(s) before starting.'
+            : t.status === 'blocked'
+              ? 'Confirm the source of the block and what evidence would resolve it.'
+              : t.status === 'proposed'
+                ? 'Currently proposed — review and accept before acting.' + (direct.length > 0 ? ' ' + direct.length + ' dependent(s) cite this record.' : '')
+                : direct.length > 0
+                  ? !depsCollected
+                    ? 'Retained links show ' + direct.length + ' direct dependent(s); dependency coverage is partial — confirm full blockers and item readiness before starting.'
+                    : isReadyItem(t)
+                      ? 'Ready to execute — completing this directly clears ' + clearsN + ' item(s) and advances ' + affected.length + ' downstream.'
+                      : 'Unblocks ' + clearsN + ' item(s) directly (' + affected.length + ' downstream) once completed — confirm item status and readiness before starting.'
+                  : 'Review this decision or constraint and confirm next steps.'
   );
   const afterHtml = g?.after
     ? esc(g.after)
-    : depsCollected && clearsN > 0
-      ? 'Directly unblocks ' + clearsN + ' dependent item' + (clearsN === 1 ? '' : 's') + '.'
-      : direct.length > 0
-        ? depsCollected
-          ? 'Listed prerequisite for ' + direct.length + ' dependent item' + (direct.length === 1 ? '' : 's') + ' (additional prerequisites remain).'
-          : 'Retained links list this as a prerequisite for ' + direct.length + ' dependent item' + (direct.length === 1 ? '' : 's') + ' (dependency coverage is partial; direct unblocking count is Unknown).'
-        : 'Inspect item details and confirm downstream impact.';
+    : t.status === 'unknown' && unkDependents.length > 0
+      ? unkDependents.length + ' live item(s) cite this record, but its own tracker status is unknown — direct unblocking count is Unknown.'
+      : depsCollected && clearsN > 0
+        ? 'Directly unblocks ' + clearsN + ' dependent item' + (clearsN === 1 ? '' : 's') + '.'
+        : direct.length > 0
+          ? depsCollected
+            ? 'Listed prerequisite for ' + direct.length + ' dependent item' + (direct.length === 1 ? '' : 's') + ' (additional prerequisites remain).'
+            : 'Retained links list this as a prerequisite for ' + direct.length + ' dependent item' + (direct.length === 1 ? '' : 's') + ' (dependency coverage is partial; direct unblocking count is Unknown).'
+          : 'Inspect item details and confirm downstream impact.';
   const directSet = new Set(direct.map(x => x.id));
   const further = affected.filter(x => !directSet.has(x.id));
-  const released = live.filter(v => !sim.has(v.id) && pending(v).length && !(v.unresolvedRequires > 0) && pending(v).every(x => sim.has(x.id)));
+  const released = live.filter(v => !sim.has(v.id) && pending(v).length && !hasUnresolvedDep(v) && pending(v).every(x => sim.has(x.id)));
   const releasedSet = new Set(released.map(v => v.id));
   const det = detailOf(t), tags = labelsOf(t);
-  const holdBlock = t.kind !== 'decision' && t.status === 'blocked' && !pre.length && !(t.unresolvedRequires > 0)
-    ? '<div class="holdNote"><strong>No open local prerequisite recorded</strong> · Marked blocked with 0 pending local links — confirm the unrecorded or external hold.</div>'
-    : t.unresolvedRequires
-      ? '<div class="holdNote"><strong>Unresolved recorded prerequisites · ' + t.unresolvedRequires + '</strong> · This record cites ' + t.unresolvedRequires + ' blocking ID(s) outside the loaded capture; resolving local prerequisites alone will not clear it.</div>'
-      : '';
+  const holdParts = [];
+  if (t.kind !== 'decision' && t.status === 'blocked' && !pre.length && !hasUnresolvedDep(t)) {
+    holdParts.push('<div class="holdNote"><strong>No open local prerequisite recorded</strong> · Marked blocked with 0 pending local links — confirm the unrecorded or external hold.</div>');
+  }
+  if (t.unresolvedRequires) {
+    holdParts.push('<div class="holdNote"><strong>Unresolved recorded prerequisites · ' + t.unresolvedRequires + '</strong> · This record cites ' + t.unresolvedRequires + ' blocking ID(s) outside the loaded capture; resolving local prerequisites alone will not clear it.</div>');
+  }
+  if (unkPre.length) {
+    holdParts.push('<div class="holdNote"><strong>Unknown-status prerequisites · ' + unkPre.length + '</strong> · ' + unkPre.length + ' local prerequisite(s) have unknown tracker status; blocking and readiness remain uncertain until confirmed.</div>');
+  }
+  if (hasReadinessConflict(t)) {
+    holdParts.push('<div class="holdNote"><strong>Tracker readiness note</strong> · Raw tracker marked this item ready, but recorded constraints, item status, or incomplete coverage prevent treating it as ready to start.</div>');
+  }
+  const holdBlock = holdParts.join('');
   const ctxBlock = det.description === null ? '<div class="ctxQuote"><strong>Tracker description</strong><span class="withheld">Withheld by screening</span></div>' : det.description ? '<div class="ctxQuote"><strong>Tracker context</strong>' + esc(det.description.length > 240 ? det.description.slice(0, 239).trimEnd() + '…' : det.description) + '</div>' : '';
   const simItem = x => {
     const remIds = pending(x).filter(v => !sim.has(v.id)).map(v => esc(v.id)).join(' + ');
-    const unresSuffix = x.unresolvedRequires ? (remIds ? ' + ' : '') + x.unresolvedRequires + ' unresolved link(s)' : '';
+    const unresBits = [];
+    if (x.unresolvedRequires) unresBits.push(x.unresolvedRequires + ' unresolved link(s)');
+    if (unknownPending(x).length) unresBits.push(unknownPending(x).length + ' unknown-status prereq(s)');
+    const unresSuffix = unresBits.length ? (remIds ? ' + ' : '') + unresBits.join(' + ') : '';
     const simNote = sim.has(x.id) ? 'Assumed resolved' : releasedSet.has(x.id) ? 'Last listed prerequisite cleared' : (remIds + unresSuffix) || esc(statusLabel(x));
     return '<div class="simrow"><input aria-label="Assume ' + esc(x.id) + ' resolved" type="checkbox" data-sim="' + esc(x.id) + '" ' + (sim.has(x.id) ? 'checked' : '') + '><button data-item="' + esc(x.id) + '">' + titleDisplay(x) + '<small>' + simNote + '</small></button></div>';
   };
@@ -716,10 +751,12 @@ function labBodyHtml() {
   const directNote = x => {
     const others = pending(x).length - 1;
     const ext = x.unresolvedRequires || 0;
-    if (others === 0 && ext === 0) return 'Last listed blocker';
+    const unk = unknownPending(x).length;
+    if (others === 0 && ext === 0 && unk === 0) return 'Last listed blocker';
     const parts = [];
     if (others > 0) parts.push(others + ' other pending');
     if (ext > 0) parts.push(ext + ' unresolved link(s)');
+    if (unk > 0) parts.push(unk + ' unknown-status prereq(s)');
     return parts.join(' + ');
   };
   const directHtml = direct.length
@@ -732,6 +769,7 @@ function labBodyHtml() {
     tags.map(l => '<span class="pill">' + esc(l) + '</span>').join('') + '</div>' +
     '<p class="intro">' + esc(ask) + '</p>' + holdBlock + ctxBlock +
     (pre.length ? '<h3>First resolve</h3>' + pre.map(x => itemRow(x, statusLabel(x))).join('') : '') +
+    (unkPre.length ? '<h3>Uncertain prerequisites (status unknown)</h3>' + unkPre.map(x => itemRow(x, 'Status unknown')).join('') : '') +
     '<div class="todo"><b>What follows</b><p>' + afterHtml + '</p></div>' +
     directHtml +
     simSection + '<div class="divider"></div>' + renderFeedbackBox(t, 'lab');
@@ -786,17 +824,32 @@ function demoUsage() {
   const u = data.syntheticUsage; if (!u) return '';
   const models = u.events.filter(e => e.kind === 'model'), tools = u.events.filter(e => e.kind === 'tool');
   const cols = ['input', 'output', 'cacheRead', 'cacheWrite'];
+  const ratesObj = u.rates || {};
+  // Render EVERY admitted model present in events or rates (never silently drop unpriced models, R3-12).
+  const modelNames = [...new Set([
+    ...Object.keys(ratesObj),
+    ...models.map(e => (typeof e.model === 'string' && e.model ? e.model : 'Unknown model')),
+  ])];
   const toolMap = new Map();
   for (const e of tools) { const r = toolMap.get(e.tool) || { tool: e.tool, total: 0, ok: 0, fail: 0 }; r.total++; if (e.outcome === 'succeeded') r.ok++; else r.fail++; toolMap.set(e.tool, r); }
   const toolRows = [...toolMap.values()].sort((a, b) => b.total - a.total || (a.tool < b.tool ? -1 : 1));
   return '<div class="demo"><b>' + esc(u.label) + '</b><p class="small">' + esc(u.note) + '</p><h4>Model tokens &amp; estimated cost</h4><div class="scroll"><table><thead><tr><th>Model</th><th>Calls</th><th>In</th><th>Out</th><th>Cache read</th><th>Cache %</th><th>Cache write</th><th>Est. cost</th></tr></thead><tbody>' +
-    Object.entries(u.rates).map(([name, rate]) => {
-      const m = models.filter(e => e.model === name);
-      const sums = cols.map(k => m.reduce((v, e) => v + (e[k] ?? 0), 0));
-      const complete = cols.map(k => m.every(e => Number.isFinite(e[k])));
-      const pct = sums[0] ? Math.round(100 * sums[2] / sums[0]) + '%' : '—';
-      const price = sums.reduce((tot, n, i) => tot + n * rate[i], 0) / 1e6;
-      return '<tr><th>' + esc(name) + '</th><td>' + m.length + '</td><td>' + fmt(sums[0]) + (complete[0] ? '' : '+') + '</td><td>' + fmt(sums[1]) + (complete[1] ? '' : '+') + '</td><td>' + fmt(sums[2]) + (complete[2] ? '' : '+') + '</td><td>' + pct + '</td><td>' + fmt(sums[3]) + (complete[3] ? '' : '+') + '</td><td>' + (complete.every(Boolean) ? '' : '≥ ') + '$' + price.toFixed(5) + '</td></tr>';
+    modelNames.map(name => {
+      const rate = Object.hasOwn(ratesObj, name) ? ratesObj[name] : null;
+      const m = models.filter(e => (typeof e.model === 'string' && e.model ? e.model : 'Unknown model') === name);
+      const sums = cols.map(k => m.reduce((v, e) => v + (Number.isFinite(e[k]) ? e[k] : 0), 0));
+      const hasAny = cols.map(k => m.some(e => Number.isFinite(e[k])));
+      const allFinite = cols.map(k => m.length > 0 && m.every(e => Number.isFinite(e[k])));
+      const fmtCol = i => !m.length ? '0' : !hasAny[i] ? 'Unknown' : fmt(sums[i]) + (allFinite[i] ? '' : '+');
+      const pct = !m.length ? '—' : (!allFinite[0] || !allFinite[2]) ? 'Unknown' : sums[0] > 0 ? Math.round(100 * sums[2] / sums[0]) + '%' : '—';
+      const costCell = !rate
+        ? 'Unknown (unpriced)'
+        : !m.length
+          ? '$0.00000'
+          : !hasAny.some(Boolean)
+            ? 'Unknown'
+            : (allFinite.every(Boolean) ? '' : '≥ ') + '$' + (sums.reduce((tot, n, i) => tot + n * rate[i], 0) / 1e6).toFixed(5);
+      return '<tr><th>' + esc(name) + '</th><td>' + m.length + '</td><td>' + fmtCol(0) + '</td><td>' + fmtCol(1) + '</td><td>' + fmtCol(2) + '</td><td>' + pct + '</td><td>' + fmtCol(3) + '</td><td>' + costCell + '</td></tr>';
     }).join('') + '</tbody></table></div><h4>Tool calls · ' + tools.length + ' recorded</h4><div class="scroll"><table><thead><tr><th>Tool</th><th>Calls</th><th>Succeeded</th><th>Failed / other</th></tr></thead><tbody>' +
     toolRows.map(r => '<tr><th class="mono">' + esc(r.tool) + '</th><td>' + r.total + '</td><td>' + r.ok + '</td><td class="' + (r.fail ? 'toolFail' : '') + '">' + (r.fail || '0') + '</td></tr>').join('') + '</tbody></table></div></div>';
 }
@@ -952,6 +1005,7 @@ function openItem(t, tab = 'Overview', via = false) {
     body = '<div class="reportGrid"><div>' + displayField('Description', x.description, undefined, x.compacted) + displayField('Acceptance criteria', x.acceptance_criteria, undefined, x.compacted) + (isClosed(t) ? displayField('Closure reason', x.close_reason, undefined, x.compacted) : '') + (x.design !== undefined ? displayField('Design', x.design, undefined, x.compacted) : '') + '<div class="detailActions"><button class="action" data-pane="Discussion">Read notes and feedback →</button>' + (inLab ? '<button class="action" data-jump="' + esc(t.id) + '">Inspect in Dependency lab →</button>' : '') + '</div></div><aside class="facts"><dl>' +
       pairOf('Assignee', clean(x.assignee, 'Not supplied')) + pairOf('Created by', clean(x.created_by)) + pairOf('Created', stampFmt(t.created)) + (t.updated ? pairOf('Updated', stampFmt(t.updated)) : '') + pairOf('Started', stampFmt(x.started)) + (t.closed ? pairOf('Closed', stampFmt(t.closed)) : isClosed(t) ? pairOf('Closed', '<span class="missing">Unknown date</span>') : '') + (t.defer ? pairOf('Deferred until', stampFmt(t.defer)) : '') +
       (inferredFields.length ? pairOf('Inferred', esc(inferredFields.join(', ') + ' (from labels/draft state)')) : '') +
+      (hasReadinessConflict(t) ? pairOf('Tracker readiness', 'Marked ready by tracker (not ready under recorded constraints or coverage)') : '') +
       (x.labels?.length ? pairOf('Labels', x.labels.map(v => '<span class="label">' + clean(v) + '</span>').join(' ')) : '') +
       (t.parent ? pairOf('Parent', '<button data-item="' + esc(t.parent) + '" class="action">' + esc(t.parent) + ' ↗</button>') : '') +
       '</dl><div class="divider"></div><h3>Recent activity</h3>' + timelineHtml(x, true) + '<button class="action" data-pane="Timeline">Full timeline →</button></aside></div>';

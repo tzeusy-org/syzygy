@@ -14,7 +14,7 @@ import {
   writeSync,
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { compareText, isStrictIsoTimestamp, type FeedbackNote } from '../core/types.js';
 import { assertOutsideAnyGitRepo } from './paths.js';
 import { createScreener, type Screener } from './screen.js';
@@ -30,13 +30,27 @@ const CANONICAL_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 const ALLOWED_NOTE_KEYS = ['request', 'id', 'intent', 'text', 'at'] as const;
 
 export const TRAJECTORY_LOCK_FILENAME = 'feedback-notes.lock' as const;
+export const TRAJECTORY_PUBLICATION_MARKER = '.trajectory-published.json' as const;
+const PUBLICATION_MARKER_SCHEMA = 'syzygy.trajectory.publication.v1' as const;
+const MAX_PUBLICATION_MARKER_BYTES = 8 * 1024;
+const HEX_64_MARKER_RE = /^[0-9a-f]{64}$/u;
 
-/** Reject collisions with reserved Trajectory state/publication filenames in any target directory (R5-03). */
+export interface PublicationMarker {
+  schema: typeof PUBLICATION_MARKER_SCHEMA;
+  status: 'publishing' | 'complete';
+  committedDigest: string | null;
+  baselineDigest?: string | null;
+  pendingDigest?: string;
+  at?: string;
+}
+
+/** Reject collisions with reserved Trajectory state/publication filenames in any target directory (R5-03 / R3-15). */
 export function isReservedTrajectoryFilename(name: string): boolean {
   return (
     name === 'index.html' ||
     name === 'snapshot.json' ||
     name === 'baseline-snapshot.json' ||
+    name === TRAJECTORY_PUBLICATION_MARKER ||
     name === TRAJECTORY_LOCK_FILENAME ||
     name === `${TRAJECTORY_LOCK_FILENAME}.evict` ||
     name === 'feedback-notes.json' ||
@@ -45,6 +59,63 @@ export function isReservedTrajectoryFilename(name: string): boolean {
     /\.bak\.\d+\.[0-9a-f]+$/.test(name) ||
     /^feedback-notes\.lock\.claim\.\d+\.[0-9a-f]+$/.test(name)
   );
+}
+
+/**
+ * Read the flat-directory publication completion marker (R3-15):
+ * - Returns `null` when absent (legacy flat directory or first run).
+ * - Returns `'corrupt'` when unreadable, non-regular, or malformed JSON (fail closed).
+ * - Returns parsed `PublicationMarker` when valid.
+ */
+export function readPublicationMarker(dirPath: string): PublicationMarker | 'corrupt' | null {
+  const markerPath = join(dirPath, TRAJECTORY_PUBLICATION_MARKER);
+  let raw: string | null;
+  try {
+    raw = readRegularFileBounded(markerPath, MAX_PUBLICATION_MARKER_BYTES);
+  } catch {
+    return 'corrupt';
+  }
+  if (raw === null) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return 'corrupt';
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 'corrupt';
+  const rec = parsed as Record<string, unknown>;
+  if (rec['schema'] !== PUBLICATION_MARKER_SCHEMA) return 'corrupt';
+  if (rec['status'] !== 'publishing' && rec['status'] !== 'complete') return 'corrupt';
+  const committed = rec['committedDigest'];
+  if (committed !== null && (typeof committed !== 'string' || !HEX_64_MARKER_RE.test(committed))) return 'corrupt';
+  const baseline = rec['baselineDigest'];
+  if (baseline !== undefined && baseline !== null && (typeof baseline !== 'string' || !HEX_64_MARKER_RE.test(baseline))) {
+    return 'corrupt';
+  }
+  const pending = rec['pendingDigest'];
+  if (pending !== undefined && (typeof pending !== 'string' || !HEX_64_MARKER_RE.test(pending))) return 'corrupt';
+  const at = rec['at'];
+  if (at !== undefined && (typeof at !== 'string' || !isStrictIsoTimestamp(at))) return 'corrupt';
+  return {
+    schema: PUBLICATION_MARKER_SCHEMA,
+    status: rec['status'],
+    committedDigest: committed,
+    ...(baseline !== undefined ? { baselineDigest: baseline } : {}),
+    ...(pending !== undefined ? { pendingDigest: pending } : {}),
+    ...(at !== undefined ? { at } : {}),
+  };
+}
+
+/** Atomically write `.trajectory-published.json` after verifying directory identity & SEC-4 containment (R3-15). */
+export function writePublicationMarker(
+  dirPath: string,
+  expectedIdentity: DirIdentity,
+  marker: Omit<PublicationMarker, 'schema'>,
+): void {
+  assertDirIdentity(dirPath, expectedIdentity);
+  assertOutsideAnyGitRepo(dirPath);
+  const full: PublicationMarker = { schema: PUBLICATION_MARKER_SCHEMA, ...marker };
+  writeFileAtomic(join(dirPath, TRAJECTORY_PUBLICATION_MARKER), `${JSON.stringify(full)}\n`, 0o600);
 }
 
 const READ_CHUNK_BYTES = 64 * 1024;
@@ -171,28 +242,29 @@ export function writeExclusiveFile(
     unlinkSync: typeof unlinkSync;
   } = { openSync, writeSync, closeSync, unlinkSync },
 ): void {
-  const fd = ops.openSync(
+  // Single descriptor-ownership state prevents double-close on closeSync failure while cleaning staged file on any write/close error (R3-F3 / R3-13 / S-03).
+  let openFd: number | null = ops.openSync(
     filePath,
     constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0),
     mode,
   );
-  let closed = false;
-  let succeeded = false;
+  let stagedPath: string | null = filePath;
   try {
     const data = Buffer.from(contents, 'utf8');
     let offset = 0;
     while (offset < data.length) {
-      offset += ops.writeSync(fd, data, offset, data.length - offset);
+      offset += ops.writeSync(openFd, data, offset, data.length - offset);
     }
-    ops.closeSync(fd);
-    closed = true;
-    succeeded = true;
+    const fdToClose = openFd;
+    openFd = null;
+    ops.closeSync(fdToClose);
+    stagedPath = null;
   } finally {
-    if (!closed) {
-      try { ops.closeSync(fd); } catch { /* preserve primary write error */ }
+    if (openFd !== null) {
+      try { ops.closeSync(openFd); } catch { /* preserve primary write error */ }
     }
-    if (!succeeded) {
-      try { ops.unlinkSync(filePath); } catch { /* best-effort cleanup; preserve primary error */ }
+    if (stagedPath !== null) {
+      try { ops.unlinkSync(stagedPath); } catch { /* best-effort cleanup; preserve primary error */ }
     }
   }
 }
@@ -328,7 +400,7 @@ export function publishBatchAcrossDirs(
     }
   } catch (err) {
     // Roll back committed destinations across all groups; track BOTH failed backup restores and unremoved new files (R2-02).
-    const failedBackups: string[] = [];
+    const failedBackups: Array<{ bak: string; dest: string }> = [];
     const leftoverNewFiles: string[] = [];
     for (let i = staged.length - 1; i >= 0; i--) {
       const entry = staged[i]!;
@@ -344,7 +416,7 @@ export function publishBatchAcrossDirs(
       } catch {
         if (entry.bak) {
           entry.preserveBak = true;
-          failedBackups.push(entry.bak);
+          failedBackups.push({ bak: entry.bak, dest: entry.dest });
         } else if (!entry.existed) {
           leftoverNewFiles.push(entry.dest);
         }
@@ -354,19 +426,19 @@ export function publishBatchAcrossDirs(
       const dirs = [...new Set(groups.map((g) => g.dirPath))];
       const parts: string[] = [];
       if (failedBackups.length > 0) {
-        parts.push(`preserved recovery backup(s): ${failedBackups.map((p) => basename(p)).join(', ')}`);
+        parts.push(`restore backup(s): ${failedBackups.map((p) => `${basename(p.bak)} -> ${basename(p.dest)}`).join(', ')}`);
       }
       if (leftoverNewFiles.length > 0) {
-        parts.push(`remaining new file(s): ${leftoverNewFiles.map((p) => basename(p)).join(', ')}`);
+        parts.push(`remove new file(s): ${leftoverNewFiles.map((p) => basename(p)).join(', ')}`);
       }
       const baseMsg = err instanceof Error ? err.message : String(err);
+      // Lead EVERY recovery line with basename + required action so long nested paths never truncate the backup identity at 300 chars (R3-14).
       const recoveryDetails = [
-        ...failedBackups.map((p) => `recovery backup preserved: ${p}`),
-        ...leftoverNewFiles.map((p) => `recovery manual cleanup needed (new file left behind): ${p}`),
+        ...failedBackups.map((p) => `Restore backup ${basename(p.bak)} -> ${basename(p.dest)} (dir: ${dirname(p.bak)})`),
+        ...leftoverNewFiles.map((p) => `Remove newly created ${basename(p)} (dir: ${dirname(p)})`),
       ];
-      // Put dir + filenames BEFORE the raw rename cause so single-line diagnostics stay actionable under 300 chars (R2-19 / R2-F4).
       throw new PublicationRecoveryError(
-        `Rollback incomplete in ${dirs.join(', ')}: ${parts.join('; ')} (cause: ${baseMsg})`,
+        `Rollback incomplete — ${parts.join('; ')} (dirs: ${dirs.join(', ')}; cause: ${baseMsg})`,
         recoveryDetails,
       );
     }

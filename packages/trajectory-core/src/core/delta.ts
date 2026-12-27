@@ -1,5 +1,5 @@
 import { isClosed } from './graph.js';
-import type { WorkItem } from './types.js';
+import { compareStrictIsoTimestamps, isStrictIsoTimestamp, type WorkItem } from './types.js';
 
 export const DEFAULT_EFFORT_HOURS: Readonly<Record<string, number>> = {
   task: 1,
@@ -39,13 +39,12 @@ export function computeWindowSummary(
   captureAt?: string,
 ): WindowSummary {
   const unfinishedNow = items.filter((t) => !isClosed(t));
-  const captureMs = captureAt ? Date.parse(captureAt) : Number.POSITIVE_INFINITY;
-  const upperBound = Number.isFinite(captureMs) ? captureMs : Number.POSITIVE_INFINITY;
+  const validCapture = captureAt && isStrictIsoTimestamp(captureAt) ? captureAt : undefined;
+  const validPrevious = previousAt && isStrictIsoTimestamp(previousAt) ? previousAt : undefined;
 
   const upToCapture = (iso: string | null | undefined): boolean => {
-    if (!iso) return false;
-    const ms = Date.parse(iso);
-    return Number.isFinite(ms) && ms <= upperBound;
+    if (!iso || !isStrictIsoTimestamp(iso)) return false;
+    return !validCapture || compareStrictIsoTimestamps(iso, validCapture) <= 0;
   };
 
   if (!previousAt) {
@@ -60,11 +59,12 @@ export function computeWindowSummary(
       netDelta: unfinishedNow.length,
     };
   }
-  const cutoff = Date.parse(previousAt);
   const inRange = (iso: string | null | undefined): boolean => {
-    if (!iso) return false;
-    const ms = Date.parse(iso);
-    return Number.isFinite(ms) && ms > cutoff && ms <= upperBound;
+    if (!iso || !isStrictIsoTimestamp(iso) || !validPrevious) return false;
+    return (
+      compareStrictIsoTimestamps(iso, validPrevious) > 0 &&
+      (!validCapture || compareStrictIsoTimestamps(iso, validCapture) <= 0)
+    );
   };
   const created = items.filter((t) => inRange(t.created));
   const closed = items.filter((t) => inRange(t.closed));

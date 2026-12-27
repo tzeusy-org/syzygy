@@ -4,6 +4,7 @@ import {
   compareText,
   HISTORY_SKIPPED_REASONS,
   parseStrictIsoTimestamp,
+  sortCommitRefsCanonical,
   TRAJECTORY_SCHEMA,
   type AreaRule,
   type BetProposal,
@@ -24,8 +25,8 @@ import { computeCanonicalSnapshotDigest } from './digest.js';
 import { sanitizeRepoUrl } from './url.js';
 
 const CONTROL_CHAR_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
-// Bound both identifier runs around secret keywords to <=64 chars so pathological single-token inputs run in linear time (SEC-5, Claude Med #1).
-const SECRET_KV_RE = /(?:^|[\s"'({\[:,])(?:Bearer\s+[^\s"']{4,}|[a-z0-9_.-]{0,64}(?:password|api[_-]?key|secret|access[_-]?token|private[_-]?key)[a-z0-9_.-]{0,64}["']?\s*[:=]\s*["']?[^\s"',}]{4,})/i;
+// Unbounded linear-time lookahead preserves full credential-name coverage (including >64-char prefixes/suffixes) without ReDoS (SEC-5, Claude R3 Med #2).
+const SECRET_KV_RE = /(?:^|[\s"'({\[:,])(?:Bearer\s+[^\s"']{4,}|(?=[a-z0-9_.-]*(?:password|api[_-]?key|secret|access[_-]?token|private[_-]?key))[a-z0-9_.-]+["']?\s*[:=]\s*["']?[^\s"',}]{4,})/i;
 const SAFE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 const GIT_SHA_RE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
 const HEX_64_RE = /^[0-9a-f]{64}$/u;
@@ -45,6 +46,42 @@ export function sortLabelsCanonical(labels: ReadonlyArray<string | null>): Array
   const admitted = labels.filter((l): l is string => typeof l === 'string').sort(compareText);
   const withheldCount = labels.length - admitted.length;
   return withheldCount > 0 ? [...admitted, ...Array<null>(withheldCount).fill(null)] : admitted;
+}
+
+/**
+ * Deep canonical JSON serializer for deterministic duplicate-row resolution (R3-02 / S-02).
+ * Sorts object keys recursively and canonicalizes explicitly unordered array fields (e.g. labels, assignees, dependencies)
+ * while preserving order on all other arrays. Invoked lazily ONLY when duplicate IDs occur.
+ */
+export function canonicalizeForDuplicateCompare(
+  value: unknown,
+  unorderedArrayKeys: ReadonlySet<string>,
+  parentKey?: string,
+): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    const mapped = value.map((v) => canonicalizeForDuplicateCompare(v, unorderedArrayKeys));
+    if (parentKey !== undefined && unorderedArrayKeys.has(parentKey)) {
+      return mapped
+        .map((v) => ({ v, k: JSON.stringify(v) }))
+        .sort((a, b) => compareText(a.k, b.k))
+        .map((x) => x.v);
+    }
+    return mapped;
+  }
+  const rec = value as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(rec).sort(compareText)) {
+    const v = rec[k];
+    if (v !== undefined) {
+      out[k] = canonicalizeForDuplicateCompare(v, unorderedArrayKeys, k);
+    }
+  }
+  return out;
+}
+
+export function deepCanonicalKey(value: unknown, unorderedArrayKeys: ReadonlySet<string>): string {
+  return JSON.stringify(canonicalizeForDuplicateCompare(value, unorderedArrayKeys));
 }
 
 export interface Screener {
@@ -574,8 +611,7 @@ export function screenImportedSnapshot(snapshot: TrajectorySnapshot, screener: S
         }
       }
     }
-    keptRefs.sort(compareText);
-    item.refs = keptRefs;
+    item.refs = sortCommitRefsCanonical(keptRefs, candidateGitrefs);
   }
 
   const projectObj: TrajectorySnapshot['project'] = {

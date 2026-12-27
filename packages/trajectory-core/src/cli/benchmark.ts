@@ -4,7 +4,18 @@ import { assignAreas } from '../core/areas.js';
 import { buildDependencyIndex, isBlocked } from '../core/graph.js';
 import { renderTrajectoryHtml } from '../core/render.js';
 import { toSiteContract } from '../core/site-contract.js';
-import { compareText, isTrackerUnavailable, TRAJECTORY_SCHEMA, type SourceStatus, type TrajectorySnapshot, type WorkDetail, type WorkItem } from '../core/types.js';
+import {
+  compareText,
+  dependencyCoverageState,
+  isGitUnavailable,
+  isTrackerUnavailable,
+  TRAJECTORY_SCHEMA,
+  type DependencyCoverageState,
+  type SourceStatus,
+  type TrajectorySnapshot,
+  type WorkDetail,
+  type WorkItem,
+} from '../core/types.js';
 import { validateSnapshot } from '../core/validate.js';
 import { buildSnapshot, type TrackerMode } from './build.js';
 import { computeProjectId } from './paths.js';
@@ -17,12 +28,13 @@ export interface BenchmarkRow {
   digest: string;
   trackerStatus: SourceStatus;
   populationComplete: boolean;
+  dependencyCoverage: DependencyCoverageState;
   items: number | null;
   liveItems: number | null;
   blockedItems: number | null;
   unlinkedBlocked: number | null;
   cycles: number | null;
-  commitsScanned: number;
+  commitsScanned: number | null;
   commitsMatched: number | null;
   itemsWithCommits: number | null;
   withheldCommitSubjects: number | null;
@@ -295,9 +307,11 @@ function measureSnapshot(
   // Disclose collection status honestly matching BENCHMARK.md: tracker runs require verified complete population
   // (plus complete blocking dependencies for Beads); source-data ambiguity like multi-parent items stays visible as `partial (yes)`.
   const trackerUnavailable = isTrackerUnavailable(snapshot.coverage.trackerStatus);
+  const gitUnavailable = isGitUnavailable(snapshot.coverage.gitStatus);
+  const depCoverage = dependencyCoverageState(snapshot.project.tracker, snapshot.coverage);
   const collectionOk =
     requestedTracker === 'git-only'
-      ? snapshot.coverage.gitStatus === 'read' || snapshot.coverage.gitStatus === 'partial'
+      ? !gitUnavailable
       : !trackerUnavailable &&
         snapshot.coverage.populationComplete &&
         (snapshot.project.tracker !== 'beads' || snapshot.coverage.dependenciesCollected);
@@ -309,15 +323,16 @@ function measureSnapshot(
     digest: snapshot.digest ? snapshot.digest.slice(0, 12) : 'synthetic',
     trackerStatus: snapshot.coverage.trackerStatus,
     populationComplete: snapshot.coverage.populationComplete,
+    dependencyCoverage: depCoverage,
     items: trackerUnavailable ? null : snapshot.items.length,
     liveItems: trackerUnavailable ? null : index.live.length,
     blockedItems: trackerUnavailable ? null : index.live.filter((t) => isBlocked(t, index)).length,
     unlinkedBlocked: trackerUnavailable ? null : index.unlinkedBlocked.length,
     cycles: trackerUnavailable ? null : index.cycleCount,
-    commitsScanned: snapshot.coverage.totalCommitsScanned,
-    commitsMatched: trackerUnavailable ? null : snapshot.coverage.commitsMatchingItems,
-    itemsWithCommits: trackerUnavailable ? null : snapshot.coverage.itemsWithCommits,
-    withheldCommitSubjects: trackerUnavailable ? null : (snapshot.coverage.withheldCommitSubjects ?? 0),
+    commitsScanned: gitUnavailable ? null : snapshot.coverage.totalCommitsScanned,
+    commitsMatched: trackerUnavailable || gitUnavailable ? null : snapshot.coverage.commitsMatchingItems,
+    itemsWithCommits: trackerUnavailable || gitUnavailable ? null : snapshot.coverage.itemsWithCommits,
+    withheldCommitSubjects: trackerUnavailable || gitUnavailable ? null : (snapshot.coverage.withheldCommitSubjects ?? 0),
     withheldFields: snapshot.coverage.withheldFields,
     withheldTitles: snapshot.coverage.withheldTitles,
     validationIssues: issues.length,
@@ -383,7 +398,7 @@ export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: strin
     '# Trajectory Core CLI — Benchmark Report',
     '',
     `[Observed] Generated at \`${generatedAt}\` on Node \`${process.version}\`. Read-only collection (` +
-      'metadata mode without per-item `bd history` loops unless requested). `OS MaxRSS` is true process high-water mark (`process.resourceUsage().maxRSS`, cumulative across rows in one process); `Cycles` counts DFS back-edges; `Stage Total` sums collect + areas + graph + validate + siteExport + render (reusing one DependencyIndex); sizes are KiB (`bytes / 1024`); `Checks` requires collection success, 0 validation issues, exact chain reach assertions, 0 external static asset URLs, and 2 `</script>` tags.',
+      'metadata mode without per-item `bd history` loops unless requested). `OS MaxRSS` is true process high-water mark (`process.resourceUsage().maxRSS`, cumulative across rows in one process); `Cycles` counts DFS back-edges; `Blocked` distinguishes `N marked` (tracker/label-marked only when structured dependencies are unsupported) and `partial` from comprehensive blocking counts; `Stage Total` sums collect + areas + graph + validate + siteExport + render (reusing one DependencyIndex); sizes are KiB (`bytes / 1024`); `Checks` requires collection success, 0 validation issues, exact chain reach assertions, 0 external static asset URLs, and 2 `</script>` tags.',
     '',
     '| Subject | Kind | Tracker (complete) | Rev / Digest | Items | Live | Blocked (unlinked) | Cycles | Commits (matched / items / withheld) | Withheld (fields+titles) | Collect ms | Graph ms | Render ms | Stage Total ms | HTML KiB | Gzip KiB | Cur/Max RSS MiB | Checks |',
     '|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|',
@@ -391,11 +406,20 @@ export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: strin
   const fmtOrUnknown = (n: number | null): string => (n === null ? 'Unknown' : String(n));
   for (const r of rows) {
     const ok = r.collectionOk && r.validationIssues === 0 && r.reachCheckOk && r.offlineAssetClean && r.noScriptBreakout;
-    const blockedCell = r.blockedItems === null ? 'Unknown' : `${r.blockedItems} (${r.unlinkedBlocked ?? 0})`;
+    const blockedCell =
+      r.blockedItems === null
+        ? 'Unknown'
+        : r.dependencyCoverage === 'unsupported'
+          ? `${r.blockedItems} marked`
+          : r.dependencyCoverage === 'partial'
+            ? `${r.blockedItems} (${r.unlinkedBlocked ?? 0}; partial)`
+            : `${r.blockedItems} (${r.unlinkedBlocked ?? 0})`;
     const commitsCell =
-      r.commitsMatched === null || r.itemsWithCommits === null || r.withheldCommitSubjects === null
-        ? `${r.commitsScanned} (Unknown)`
-        : `${r.commitsScanned} (${r.commitsMatched} / ${r.itemsWithCommits} / ${r.withheldCommitSubjects})`;
+      r.commitsScanned === null
+        ? 'Unknown'
+        : r.commitsMatched === null || r.itemsWithCommits === null || r.withheldCommitSubjects === null
+          ? `${r.commitsScanned} (Unknown)`
+          : `${r.commitsScanned} (${r.commitsMatched} / ${r.itemsWithCommits} / ${r.withheldCommitSubjects})`;
     lines.push(
       `| ${r.label} | ${r.kind} | ${r.trackerStatus} (${r.populationComplete ? 'yes' : 'no'}) | \`${r.sha}\` / \`${r.digest}\` | ${fmtOrUnknown(r.items)} | ${fmtOrUnknown(r.liveItems)} | ${blockedCell} | ${fmtOrUnknown(r.cycles)} | ${commitsCell} | ${r.withheldFields + r.withheldTitles} (${r.withheldFields}+${r.withheldTitles}) | ${r.timingsMs.collect} | ${r.timingsMs.graph} | ${r.timingsMs.render} | ${r.timingsMs.total} | ${(r.htmlBytes / 1024).toFixed(1)} | ${(r.gzipBytes / 1024).toFixed(1)} | ${r.currentRssMb}/${r.osMaxRssMb} | ${ok ? 'PASS' : 'FAIL'} |`,
     );

@@ -4,6 +4,7 @@ import { performance } from 'node:perf_hooks';
 import { assignAreas } from '../core/areas.js';
 import { isClosed } from '../core/graph.js';
 import {
+  compareStrictIsoTimestamps,
   isTrackerUnavailable,
   parseStrictIsoTimestamp,
   TRAJECTORY_SCHEMA,
@@ -209,7 +210,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
       repoUrl: git.repoUrl,
       tracker: collected.tracker,
     });
-    const chronological = Date.parse(prior.at) <= Date.parse(at);
+    const chronological = compareStrictIsoTimestamps(prior.at, at) <= 0;
     const comparable =
       sameIdentity &&
       chronological &&
