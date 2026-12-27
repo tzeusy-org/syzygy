@@ -12,7 +12,7 @@ import { collectGit, inspectGitHead, matchSubjectItemIds } from './collect-git.j
 import { collectGitHub, normalizeGitHubItems, parseGitHubSlug } from './collect-github.js';
 import { computeCanonicalSnapshotDigest, computeTrackerContentDigest, matchesSnapshotDigest } from './digest.js';
 import { exportProfile02 } from './export-v02.js';
-import { buildSnapshot, loadCompatiblePriorSnapshot, publishGenerationWithMarker, runCli } from './main.js';
+import { buildSnapshot, inspectBaselineFile, loadCompatiblePriorSnapshot, publishGenerationWithMarker, runCli } from './main.js';
 import {
   assertOutsideAnyGitRepo,
   computeProjectId,
@@ -31,7 +31,6 @@ import {
   PublicationRecoveryError,
   publishBatchAcrossDirs,
   publishFilesAtomically,
-  readPublicationMarker,
   readRegularFileBounded,
   serializePublicationMarker,
   sha256Utf8,
@@ -423,11 +422,15 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       `${'y'.repeat(80)}_SECRET_KEY=abcd1234efgh`,
       `SECRET_KEY_${'z'.repeat(80)}=abcd1234efgh`,
       `PASSWORD_${'q'.repeat(80)}=abcd1234efgh`,
-      // Common Markdown, backtick, CLI-flag, and URL credential spellings (SEC-5, Claude #4 / F3 / R3-1..R3-2 / Neon R2-F6).
+      // Common Markdown (including bold-italic), backtick, CLI-flag, and URL credential spellings (SEC-5, Claude #4 / F3 / R3-1..R3-2 / R4-1 / Neon R2-F6).
       '**password**: supersecret99',
       '**password:** supersecret99',
+      '_**password**_: supersecret99',
+      '- _**API key**_: sk-live-9876543210',
+      '_`password`_: supersecret99',
       '**Token:** supersecret99',
       '- **Token**: `supersecret99`',
+      '_**Token**_: supersecret99',
       '- **API key:** sk-live-9876543210',
       '`password:` supersecret99',
       '**api_key:** sk-live-9876543210',
@@ -454,7 +457,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     // Normal prose mentioning flags without values or URLs without credentials stays admitted.
     expect(screener.prose('Use https://example.internal/docs for setup.')).toBe('Use https://example.internal/docs for setup.');
     expect(screener.prose('Pass --token --help to inspect options.')).toBe('Pass --token --help to inspect options.');
-    // Linear-time SEC-5 detectors complete fast on pathological repeated-keyword, repeated-flag, underscore, quote, and whitespace inputs (Claude Med #1 / R3 Med #2 / F2 / R3-2 / Neon R2-F1).
+    // Linear-time SEC-5 detectors complete fast on pathological repeated-keyword, repeated-flag, underscore, quote, and whitespace inputs (Claude Med #1 / R3 Med #2 / F2 / R3-2 / R4-1 / Neon R2-F1).
     const tSec0 = performance.now();
     expect(screener.prose('secret'.repeat(9900))).toBe('secret'.repeat(9900));
     expect(screener.prose(`${'a'.repeat(29000)}secret${'a'.repeat(29000)}`)).toBe(`${'a'.repeat(29000)}secret${'a'.repeat(29000)}`);
@@ -464,6 +467,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(screener.prose('--a '.repeat(14000))).toBe('--a '.repeat(14000).trim());
     expect(screener.prose('_'.repeat(59000))).toBe('_'.repeat(59000));
     expect(screener.prose(`password${'_'.repeat(59000)}`)).toBe(`password${'_'.repeat(59000)}`);
+    expect(screener.prose(`password*${'_'.repeat(59000)}`)).toBe(`password*${'_'.repeat(59000)}`);
     expect(screener.prose(`password:${' '.repeat(59000)}`)).toBe('password:');
     expect(screener.prose(`password:${'"'.repeat(59000)}`)).toBe(`password:${'"'.repeat(59000)}`);
     expect(screener.prose(`api_key${'*'.repeat(59000)}`)).toBe(`api_key${'*'.repeat(59000)}`);
@@ -1596,7 +1600,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
         pendingDigest: pubMarkerSnap.digest,
         at: pubMarkerSnap.at,
       });
-      expect(readPublicationMarker(pubMarkerDir)).toMatchObject({ status: 'publishing', committedDigest: null });
+      expect(inspectPublicationState(pubMarkerDir).marker).toMatchObject({ status: 'publishing', committedDigest: null });
       let pubStatusOut = '';
       process.stdout.write = ((chunk: string | Uint8Array) => {
         pubStatusOut += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
@@ -1677,7 +1681,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(existsSync(join(singleLegacyDir, 'baseline-snapshot.json'))).toBe(false);
       expect(await runCli([repo, '--tracker', 'git-only', '--out', singleLegacyDir, '--no-history'])).toBe(0);
       expect(existsSync(join(singleLegacyDir, 'baseline-snapshot.json'))).toBe(true);
-      expect(readPublicationMarker(singleLegacyDir)).toMatchObject({
+      expect(inspectPublicationState(singleLegacyDir).marker).toMatchObject({
         status: 'complete',
         committedBaselineSha: sha256Utf8(rawV1),
       });
@@ -1697,7 +1701,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       });
       expect(await runCli([repo, '--tracker', 'git-only', '--out', damagedBaseDir, '--no-history'])).toBe(0);
       expect(readFileSync(join(damagedBaseDir, 'baseline-snapshot.json'), 'utf8')).toBe(rawV1);
-      expect(readPublicationMarker(damagedBaseDir)).toMatchObject({
+      expect(inspectPublicationState(damagedBaseDir).marker).toMatchObject({
         status: 'complete',
         committedBaselineSha: sha256Utf8(rawV1),
       });
@@ -1803,7 +1807,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
         };
       };
 
-      // Case 1: Complete baseline + git-only snapshot, EIO reading baseline-snapshot.json during another git-only publish.
+      // Case 1: Complete baseline + git-only snapshot, EIO reading baseline-snapshot.json during BOTH non-baseline AND complete-capture publish (Codex R3-01 / R4-02).
       const eioBaseDir = join(root, 'r301-eio-baseline');
       mkdirSync(eioBaseDir, { recursive: true });
       writeFileSync(join(eioBaseDir, 'snapshot.json'), rawGitOnly);
@@ -1827,9 +1831,94 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
           staticHtml: '<!doctype html>retry',
           hooks: { readFile: makeEioReader('baseline-snapshot.json') },
         }),
-      ).toThrow(/aborting non-baseline publication/i);
+      ).toThrow(/aborting publication/i);
       expect(readFileSync(join(eioBaseDir, TRAJECTORY_PUBLICATION_MARKER), 'utf8')).toBe(eioBaseMarkerBefore);
       expect(readFileSync(join(eioBaseDir, 'baseline-snapshot.json'), 'utf8')).toBe(rawV1);
+
+      // Codex R4-02: Complete-capture publication (`writesBaseline: true`) also aborts BEFORE writing publishing marker on baseline EIO,
+      // AND when interrupted before first rename without EIO, preserves untouched baseline SHA so automatic prior loading still admits A!
+      expect(() =>
+        publishGenerationWithMarker({
+          outDir: eioBaseDir,
+          dirIdentity: captureDirIdentity(eioBaseDir),
+          snapshot: pubSnapV1UnchangedInterrupted,
+          snapJson: rawV1Interrupted,
+          writesBaseline: true,
+          staticHtml: '<!doctype html>complete-b',
+          hooks: { readFile: makeEioReader('baseline-snapshot.json') },
+        }),
+      ).toThrow(/aborting publication/i);
+      expect(readFileSync(join(eioBaseDir, TRAJECTORY_PUBLICATION_MARKER), 'utf8')).toBe(eioBaseMarkerBefore);
+      expect(loadCompatiblePriorSnapshot(eioBaseDir, 'auto')?.previous).toBe(pubSnapV0.at);
+
+      // Interrupt complete-capture B mid-rename (leaving publishing marker via throwing restorePriorMarker) -> untouched baseline A stays admissible!
+      const eioInterruptDir = join(root, 'r402-complete-interrupt');
+      mkdirSync(eioInterruptDir, { recursive: true });
+      writeFileSync(join(eioInterruptDir, 'snapshot.json'), rawGitOnly);
+      writeFileSync(join(eioInterruptDir, 'baseline-snapshot.json'), rawV1);
+      writeFileSync(join(eioInterruptDir, TRAJECTORY_PUBLICATION_MARKER), eioBaseMarkerBefore);
+      expect(() =>
+        publishGenerationWithMarker({
+          outDir: eioInterruptDir,
+          dirIdentity: captureDirIdentity(eioInterruptDir),
+          snapshot: pubSnapV1UnchangedInterrupted,
+          snapJson: rawV1Interrupted,
+          writesBaseline: true,
+          staticHtml: '<!doctype html>complete-b',
+          hooks: {
+            onBeforeRename: (name) => {
+              if (name === 'index.html') throw new Error('simulated power loss before first rename');
+            },
+            restorePriorMarker: () => {
+              throw new Error('process killed before rollback');
+            },
+          },
+        }),
+      ).toThrow(PublicationRecoveryError);
+      expect(inspectPublicationState(eioInterruptDir).kind).toBe('publishing');
+      expect(inspectPublicationState(eioInterruptDir).marker?.committedBaselineSha).toBe(sha256Utf8(rawV1));
+      expect(loadCompatiblePriorSnapshot(eioInterruptDir, 'auto')?.previous).toBe(pubSnapV0.at);
+
+      // Codex R4-01: Transient EIO during automatic prior selection throws (never silently drops comparison window), then clean retry admits prior!
+      expect(() => loadCompatiblePriorSnapshot(eioBaseDir, 'auto', makeEioReader(TRAJECTORY_PUBLICATION_MARKER))).toThrow(/--no-since/i);
+      expect(() => loadCompatiblePriorSnapshot(eioBaseDir, 'auto', makeEioReader('snapshot.json'))).toThrow(/--no-since/i);
+      expect(() => loadCompatiblePriorSnapshot(eioBaseDir, 'auto', makeEioReader('baseline-snapshot.json'))).toThrow(/--no-since/i);
+      expect(loadCompatiblePriorSnapshot(eioBaseDir, 'auto')?.previous).toBe(pubSnapV0.at);
+
+      // Codex R4-03 + Claude R4-2: inspectBaselineFile & describeStatus separate EIO/EACCES (`[baseline unreadable]`), symlink/ELOOP (`[baseline mismatch]`), and marker symlink (`corrupt`, not `io-error`).
+      const eioPubState = inspectPublicationState(eioBaseDir);
+      const eioBaseCheck = inspectBaselineFile(eioBaseDir, eioPubState, makeEioReader('baseline-snapshot.json'));
+      expect(eioBaseCheck?.ioError).toBe(true);
+      const eioBaseDesc = eioPubState.describeStatus(rawGitOnly, gitOnlyAfterBase.digest, undefined, eioBaseCheck);
+      expect(eioBaseDesc.listTag).toBe('[baseline unreadable]');
+      expect(eioBaseDesc.warning).toMatch(/permissions|disk health/i);
+      expect(eioBaseDesc.warning).toMatch(/retry before rebuilding/i);
+      const eaccesBaseCheck = inspectBaselineFile(eioBaseDir, eioPubState, (fp, mb) => {
+        if (fp.endsWith('/baseline-snapshot.json')) {
+          const e = new Error('EACCES') as NodeJS.ErrnoException;
+          e.code = 'EACCES';
+          throw e;
+        }
+        return readRegularFileBounded(fp, mb);
+      });
+      expect(eaccesBaseCheck?.ioError).toBe(true);
+      expect(eioPubState.describeStatus(rawGitOnly, gitOnlyAfterBase.digest, undefined, eaccesBaseCheck).listTag).toBe('[baseline unreadable]');
+
+      const symDir = join(root, 'r402-symlinks');
+      mkdirSync(symDir, { recursive: true });
+      const symTarget = join(root, 'sym-target.json');
+      writeFileSync(symTarget, eioBaseMarkerBefore);
+      symlinkSync(symTarget, join(symDir, TRAJECTORY_PUBLICATION_MARKER));
+      expect(inspectPublicationState(symDir).kind).toBe('corrupt');
+      expect(inspectPublicationState(symDir).describeStatus().warning).not.toMatch(/disk health/i);
+      unlinkSync(join(symDir, TRAJECTORY_PUBLICATION_MARKER));
+      writeFileSync(join(symDir, TRAJECTORY_PUBLICATION_MARKER), eioBaseMarkerBefore);
+      symlinkSync(symTarget, join(symDir, 'baseline-snapshot.json'));
+      const symBaseCheck = inspectBaselineFile(symDir, inspectPublicationState(symDir));
+      expect(symBaseCheck?.ioError).toBeUndefined();
+      expect(symBaseCheck?.readable).toBe(false);
+      expect(inspectPublicationState(symDir).describeStatus(rawGitOnly, gitOnlyAfterBase.digest, undefined, symBaseCheck).listTag).toBe('[baseline mismatch]');
+
       // Clean retry succeeds and preserves comparison baseline!
       publishGenerationWithMarker({
         outDir: eioBaseDir,
@@ -1855,7 +1944,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
           staticHtml: '<!doctype html>retry',
           hooks: { readFile: makeEioReader('snapshot.json') },
         }),
-      ).toThrow(/aborting non-baseline publication/i);
+      ).toThrow(/aborting publication/i);
       expect(readFileSync(join(eioLegacyDir, 'snapshot.json'), 'utf8')).toBe(rawV1);
       expect(existsSync(join(eioLegacyDir, TRAJECTORY_PUBLICATION_MARKER))).toBe(false);
       // Clean retry materializes baseline-snapshot.json and preserves comparison baseline!
@@ -2063,7 +2152,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       }
       expect(r4StatusOut).not.toContain('disagree with the last completed publication');
       expect(await runCli([repo, '--tracker', 'git-only', '--out', r4LegacyDir, '--no-history'])).toBe(0);
-      const upgradedMarker = readPublicationMarker(r4LegacyDir);
+      const upgradedMarker = inspectPublicationState(r4LegacyDir).marker;
       expect(upgradedMarker).toMatchObject({
         status: 'complete',
         baselineDigest: r4LegacyDigest,
@@ -2124,7 +2213,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect((r503Err as PublicationRecoveryError).recoveryDetails[0]).toContain(TRAJECTORY_PUBLICATION_MARKER);
       expect(readFileSync(join(r503Dir, 'index.html'), 'utf8')).toBe('orig-html');
       expect(readFileSync(join(r503Dir, 'snapshot.json'), 'utf8')).toBe(r4Raw);
-      expect(readPublicationMarker(r503Dir)).toMatchObject({ status: 'publishing' });
+      expect(inspectPublicationState(r503Dir).marker).toMatchObject({ status: 'publishing' });
 
       // R5-04: First-publication interruption (publishing marker + index.html, NO snapshot.json) is reported by BOTH `list` and `status`.
       const firstIntState = join(root, 'xdg-first-int');
@@ -2174,7 +2263,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(existsSync(join(pubReconcileDir, 'index.html.tmp.99999999.aabbccdd00112233'))).toBe(false);
       expect(existsSync(join(pubReconcileDir, 'backup.tar.bak.20261227.01'))).toBe(true);
       expect(existsSync(join(pubReconcileDir, 'index.html.bak.99999999.aabbccdd00112233'))).toBe(true);
-      const completedMarker = readPublicationMarker(pubReconcileDir);
+      const completedMarker = inspectPublicationState(pubReconcileDir).marker;
       const publishedRawSnap = readFileSync(join(pubReconcileDir, 'snapshot.json'), 'utf8');
       expect(completedMarker).toMatchObject({
         status: 'complete',
@@ -2304,6 +2393,34 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(statusOut).toMatch(/warning:.*different repository/i);
       expect(statusOut).toMatch(/warning:.*not found.*unverified/i);
       expect(await runCli(['status', repo, '--out', outDir])).toBe(0);
+
+      // Codex R4-06: CLI `status` translates legacy `SEC-5 screening` in stored trackerReason without mutating snapshot.json.
+      const legacyReasonDir = join(root, 'legacy-status-reason');
+      mkdirSync(legacyReasonDir, { recursive: true });
+      const legacyPartialSnap = {
+        ...goldenBase,
+        coverage: {
+          ...goldenBase.coverage,
+          trackerStatus: 'partial' as const,
+          populationComplete: false,
+          trackerReason: '1 item(s) excluded fail-closed because their ID failed SEC-5 screening.',
+        },
+      };
+      const legacyPartialRaw = JSON.stringify({ ...legacyPartialSnap, digest: computeCanonicalSnapshotDigest(legacyPartialSnap) });
+      writeFileSync(join(legacyReasonDir, 'snapshot.json'), legacyPartialRaw);
+      let legacyReasonOut = '';
+      process.stdout.write = ((chunk: string | Uint8Array) => {
+        legacyReasonOut += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        return true;
+      }) as typeof process.stdout.write;
+      try {
+        expect(await runCli(['status', repo, '--out', legacyReasonDir])).toBe(0);
+      } finally {
+        process.stdout.write = origOutWrite;
+      }
+      expect(legacyReasonOut).toContain('content screening');
+      expect(legacyReasonOut).not.toContain('SEC-5');
+      expect(readFileSync(join(legacyReasonDir, 'snapshot.json'), 'utf8')).toBe(legacyPartialRaw);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

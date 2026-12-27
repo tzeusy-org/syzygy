@@ -429,7 +429,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(unkDepIdx.reachCountById.get('d-ready')).toBe(0);
     expect(unkDepIdx.unknownChildrenById.get('d-ready')?.map((i) => i.id)).toEqual(['d-unk-child']);
     expect(unkDepIdx.unknownDownstreamIds.has('d-ready')).toBe(true);
-    const unkOnlyBets = resolveBets(unkDepItems, unkDepIdx);
+    const unkOnlyBets = resolveBets(unkDepItems);
     expect(unkOnlyBets[0]?.why).toMatch(/downstream impact unknown/i);
     expect(unkOnlyBets[0]?.why).not.toContain('0 direct unlocks, 0 downstream');
     const mixedDepItems: WorkItem[] = [
@@ -463,7 +463,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(defDepIdx.clearsById.get('dd-x')).toBe(0);
     expect(defDepIdx.reachCountById.get('dd-x')).toBe(0);
     expect(defDepIdx.childrenById.get('dd-x')?.map((i) => i.id)).toEqual(['dd-d']);
-    const defDepBets = resolveBets(defDepItems, defDepIdx);
+    const defDepBets = resolveBets(defDepItems);
     expect(defDepBets[0]?.next).toEqual([]);
     expect(defDepBets[0]?.why).toContain('1 deferred dependent');
     const mixedDefChain: WorkItem[] = [
@@ -816,8 +816,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     const { areas, areaSource } = assignAreas(snap.items, snap.details);
     snap.areas = areas;
     snap.areaSource = areaSource;
-    const idx = buildDependencyIndex(snap.items);
-    const bets = resolveBets(snap.items, idx);
+    const bets = resolveBets(snap.items);
     expect(bets.length).toBe(1);
     expect(bets[0]?.origin).toBe('auto');
     expect(bets[0]?.epic).toBe('app-e1');
@@ -839,20 +838,20 @@ describe('@syzygy/trajectory-core pure core', () => {
       { id: 'ch-b', uri: 'u:b', name: 'Child B', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: true, parent: 'ep-1', requires: [], area: 0, refs: [] },
       { id: 'ch-a', uri: 'u:a', name: 'Child A', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T00:00:00Z', ready: true, parent: 'ep-1', requires: [], area: 0, refs: [] },
     ];
-    const orderBets1 = resolveBets(orderItems, buildDependencyIndex(orderItems));
-    const orderBets2 = resolveBets([...orderItems].reverse(), buildDependencyIndex([...orderItems].reverse()));
+    const orderBets1 = resolveBets(orderItems);
+    const orderBets2 = resolveBets([...orderItems].reverse());
     expect(orderBets1).toEqual(orderBets2);
     expect(orderBets1[0]?.focus).toBe('ch-a');
     expect(orderBets1[0]?.next).toEqual(['ch-a', 'ch-b']);
 
     // When blocking dependencies are unsupported vs partial, fallback bet copy distinguishes both AND includes focus item in counts (R3-25 / R5-18 / R1-14 / S-02).
     const noEpicItems = snap.items.filter((i) => i.kind !== 'epic').map((i) => ({ ...i, parent: undefined, requires: [] }));
-    const noDepBets = resolveBets(noEpicItems, buildDependencyIndex(noEpicItems), undefined, { depCoverage: 'unsupported' });
+    const noDepBets = resolveBets(noEpicItems, undefined, { depCoverage: 'unsupported' });
     expect(noDepBets[0]?.why).toMatch(/dependencies not collected/i);
     expect(noDepBets[0]?.why).not.toContain('0 direct unlocks');
     expect(noDepBets[0]?.cost).toMatch(/dependencies were not collected/i);
     expect(noDepBets[0]?.counts?.open).toBeGreaterThanOrEqual(1);
-    const partialDepsBets = resolveBets(noEpicItems, buildDependencyIndex(noEpicItems), undefined, { depCoverage: 'partial' });
+    const partialDepsBets = resolveBets(noEpicItems, undefined, { depCoverage: 'partial' });
     expect(partialDepsBets[0]?.why).toMatch(/dependency coverage is partial/i);
     expect(partialDepsBets[0]?.cost).toMatch(/dependency coverage is partial/i);
 
@@ -861,27 +860,27 @@ describe('@syzygy/trajectory-core pure core', () => {
       { id: 'ue-1', uri: 'u:ue1', name: 'Epic with unresolved child', kind: 'epic', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
       { id: 'ue-c', uri: 'u:uec', name: 'Unresolved child', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00Z', ready: true, parent: 'ue-1', requires: [], unresolvedRequires: 1, area: 0, refs: [] },
     ];
-    const unresEpicBets = resolveBets(unresEpicItems, buildDependencyIndex(unresEpicItems));
+    const unresEpicBets = resolveBets(unresEpicItems);
     expect(unresEpicBets[0]?.next).toEqual([]);
     expect(unresEpicBets[0]?.risk).toEqual(['ue-c']);
     const unresSoloItems: WorkItem[] = [
       { id: 'us-1', uri: 'u:us1', name: 'Standalone unresolved', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], unresolvedRequires: 1, area: 0, refs: [] },
     ];
-    const unresSoloBets = resolveBets(unresSoloItems, buildDependencyIndex(unresSoloItems));
+    const unresSoloBets = resolveBets(unresSoloItems);
     expect(unresSoloBets[0]?.risk).toEqual(['us-1']);
     // Non-epic queue fallback applies the same unresolved-risk partition to dependents (R4-08).
     const fallbackUnresDep: WorkItem[] = [
       { id: 'fa', uri: 'u:fa', name: 'Focus enabler', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
       { id: 'fb', uri: 'u:fb', name: 'Dependent with external prereq', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00Z', ready: false, requires: ['fa'], unresolvedRequires: 1, area: 0, refs: [] },
     ];
-    const fbBets = resolveBets(fallbackUnresDep, buildDependencyIndex(fallbackUnresDep));
+    const fbBets = resolveBets(fallbackUnresDep);
     expect(fbBets[0]?.focus).toBe('fa');
     expect(fbBets[0]?.next).toEqual([]);
     expect(fbBets[0]?.risk).toEqual(['fb']);
     expect(fbBets[0]?.counts?.colTotals).toEqual({ next: 0, risk: 1 });
 
     // Unknown editorial focus falls back cleanly without throwing.
-    const missingFocusBets = resolveBets(snap.items, idx, {
+    const missingFocusBets = resolveBets(snap.items, {
       bets: [{ focus: 'missing-id', title: 'Typo', why: 'w', goal: 'g', was: [], next: [], risk: [], test: 't', cost: 'c' }],
     });
     expect(missingFocusBets[0]?.origin).toBe('auto');
@@ -890,7 +889,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     const withheldEpicSnap = makeFixture();
     withheldEpicSnap.items.find((i) => i.id === 'app-e1')!.titleWithheld = true;
     withheldEpicSnap.items.find((i) => i.id === 'app-e1')!.name = 'Tampered epic title';
-    const withheldBets = resolveBets(withheldEpicSnap.items, buildDependencyIndex(withheldEpicSnap.items));
+    const withheldBets = resolveBets(withheldEpicSnap.items);
     expect(withheldBets[0]?.title).toBe('Title withheld');
 
     // Defensive overlay bet missing was/next/risk arrays must not throw TypeError, deduplicates IDs, and precomputes core counts (R5-17 / R1-15).
@@ -899,8 +898,8 @@ describe('@syzygy/trajectory-core pure core', () => {
         { focus: 'app-d1', title: 'Short Title', goal: 'Distinct authored outcome' },
         { focus: 'app-d1', title: 'Dedup Bet', goal: 'Outcome', was: ['app-done', 'app-done', 'app-t1'], next: ['app-t1', 'app-t1', 'app-def'], risk: ['app-d1', 'app-d1'] },
       ],
-    } as unknown as Parameters<typeof resolveBets>[2];
-    const overlayBets = resolveBets(snap.items, idx, partialOverlay);
+    } as unknown as Parameters<typeof resolveBets>[1];
+    const overlayBets = resolveBets(snap.items, partialOverlay);
     expect(overlayBets).toHaveLength(2);
     expect(overlayBets[0]?.origin).toBe('editorial');
     expect(overlayBets[0]?.goal).toBe('Distinct authored outcome');
@@ -919,31 +918,36 @@ describe('@syzygy/trajectory-core pure core', () => {
       { id: 'br-u1', uri: 'u:bru1', name: 'Unknown leaf 1', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T02:00:00Z', ready: null, requires: ['br-d'], area: 0, refs: [] },
       { id: 'br-u2', uri: 'u:bru2', name: 'Unknown leaf 2', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T03:00:00Z', ready: null, requires: ['br-d'], area: 0, refs: [] },
     ];
-    const brIdx = buildDependencyIndex(bridgeItems);
-    const brBets = resolveBets(bridgeItems, brIdx);
+    const brBets = resolveBets(bridgeItems);
     expect(brBets[0]?.focus).toBe('br-a');
     expect(brBets[0]?.why).not.toContain('cited by 1');
     expect(brBets[0]?.why).toMatch(/downstream impact unknown.*further downstream/i);
-    const brEditorial = resolveBets(bridgeItems, brIdx, {
+    const brEditorial = resolveBets(bridgeItems, {
       bets: [{ focus: 'br-a', title: 'Track with unknown', why: 'w', goal: 'g', was: [], next: ['br-a'], risk: ['br-u1'], test: 't', cost: 'c' }],
     });
     expect(brEditorial[0]?.counts?.unknown).toBe(1);
 
-    // Raw uppercase/whitespace ` IN_PROGRESS ` normalizes to active & stays in auto-bet `next` (Neon R2-F3 / Codex R2-04),
-    // and resolving current items by ID produces fresh bet titles even if an older index was constructed before a title replacement.
+    // Public resolveBets builds a fresh matching index per call so dependency mutations, status changes, and item replacements
+    // always reflect current items cleanly (Neon R2-F3 / Codex R2-04 / R4-04).
     const rawActiveItems: WorkItem[] = [
       { id: 'ra-e', uri: 'u:rae', name: 'Original Epic', kind: 'epic', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
       { id: 'ra-1', uri: 'u:ra1', name: 'Active child', kind: 'task', status: ' IN_PROGRESS ', priority: 2, created: '2026-12-01T01:00:00Z', ready: true, parent: 'ra-e', requires: [], area: 0, refs: [] },
     ];
-    const raIdx = buildDependencyIndex(rawActiveItems);
-    const raBets = resolveBets(rawActiveItems, raIdx);
+    const raBets = resolveBets(rawActiveItems);
     expect(raBets[0]?.next).toEqual(['ra-1']);
     expect(raBets[0]?.counts?.active).toBe(1);
     const replacedTitleItems: WorkItem[] = [
       { ...rawActiveItems[0]!, name: 'Renamed Epic' },
       rawActiveItems[1]!,
     ];
-    expect(resolveBets(replacedTitleItems, raIdx)[0]?.title).toBe('Renamed Epic');
+    expect(resolveBets(replacedTitleItems)[0]?.title).toBe('Renamed Epic');
+    const depMutItems: WorkItem[] = [
+      { id: 'dm-a', uri: 'u:dma', name: 'Task A', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'dm-b', uri: 'u:dmb', name: 'Task B', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00Z', ready: false, requires: ['dm-a'], area: 0, refs: [] },
+    ];
+    expect(resolveBets(depMutItems)[0]?.next).toEqual(['dm-b']);
+    depMutItems[1]!.requires = [];
+    expect(resolveBets(depMutItems)).toEqual([]);
   });
 
   it('exports faithful site-contract v1 across complete, partial, withheld, unreadable, and git-only coverage', () => {

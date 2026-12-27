@@ -118,24 +118,6 @@ function parsePublicationMarkerRaw(raw: string): PublicationMarker | 'corrupt' {
   };
 }
 
-/**
- * Read the flat-directory publication completion marker (R3-15):
- * - Returns `null` when absent (legacy flat directory or first run).
- * - Returns `'corrupt'` when unreadable, non-regular, or malformed JSON (fail closed).
- * - Returns parsed `PublicationMarker` when valid.
- */
-export function readPublicationMarker(dirPath: string): PublicationMarker | 'corrupt' | null {
-  const markerPath = join(dirPath, TRAJECTORY_PUBLICATION_MARKER);
-  let raw: string | null;
-  try {
-    raw = readRegularFileBounded(markerPath, MAX_PUBLICATION_MARKER_BYTES);
-  } catch {
-    return 'corrupt';
-  }
-  if (raw === null) return null;
-  return parsePublicationMarkerRaw(raw);
-}
-
 export type ExpectedFileIdentity =
   | { kind: 'any' }
   | { kind: 'sha'; sha: string }
@@ -146,6 +128,8 @@ export type ExpectedFileIdentity =
 export interface BaselineFileCheck {
   exists: boolean;
   readable: boolean;
+  /** True when reading the baseline failed with an indeterminate filesystem I/O or permissions error (Codex R4-03). */
+  ioError?: boolean;
   rawBytes?: string;
   contentDigest?: string;
   declaredDigest?: string;
@@ -262,7 +246,7 @@ export function inspectPublicationState(
   ): { warning?: string; listTag?: string } => {
     if (kind === 'io-error') {
       return {
-        warning: `Publication completion marker in ${dirPath} could not be read due to an I/O error; verify disk health and retry.`,
+        warning: `Publication completion marker in ${dirPath} could not be read due to an I/O or permissions error; check file permissions and disk health, then retry.`,
         listTag: '[publication marker unreadable]',
       };
     }
@@ -297,6 +281,12 @@ export function inspectPublicationState(
         return {
           warning: `Baseline snapshot in ${dirPath} is missing relative to the last completed publication; rerun Trajectory with a readable issue tracker to rebuild the comparison baseline.`,
           listTag: '[missing baseline]',
+        };
+      }
+      if (baselineCheck.ioError) {
+        return {
+          warning: `Baseline snapshot in ${dirPath} could not be read due to an I/O or permissions error; check file permissions and disk health, then retry before rebuilding the comparison baseline.`,
+          listTag: '[baseline unreadable]',
         };
       }
       if (
@@ -354,7 +344,11 @@ export function readRegularFileBounded(filePath: string, maxBytes: number): stri
     try {
       fd = openSync(filePath, flags);
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT') return null;
+      if (code === 'ELOOP') {
+        throw codedError(`Refusing to read symlink/non-regular file at ${filePath}`, 'E_NON_REGULAR_FILE');
+      }
       throw err;
     }
     const st = fstatSync(fd);

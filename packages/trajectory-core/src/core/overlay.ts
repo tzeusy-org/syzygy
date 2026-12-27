@@ -1,4 +1,4 @@
-import { hasUnresolvedDependency, isBlocked, isClosed, type DependencyIndex } from './graph.js';
+import { buildDependencyIndex, hasUnresolvedDependency, isBlocked, isClosed, type DependencyIndex } from './graph.js';
 import {
   compareText,
   isOpenWork,
@@ -20,21 +20,18 @@ function sortDerivedCandidates(items: WorkItem[]): WorkItem[] {
 }
 
 /**
- * Resolve Next Bets proposals:
- * - Uses valid editorial bets from the overlay when present (defensively filtering unknown/malformed fields
- *   and precomputing reconciled counts in core, preserving intentional editorial order).
- * - Otherwise auto-derives up to 3 deterministic candidate proposals from non-deferred active epics or top-leverage
- *   blockers, using unified `isOpenWork`, `isBlocked`, and explicit `DependencyCoverageState`.
+ * Internal indexed bet resolver used by callers (such as `renderTrajectoryHtml`) that have just built a fresh
+ * `DependencyIndex` from `items`. Not exported from the public core barrel so external callers cannot pass a stale index
+ * (Codex R4-04 / Claude simplification).
  */
-export function resolveBets(
+export function resolveBetsWithIndex(
   items: WorkItem[],
   index: DependencyIndex,
   overlay?: EditorialOverlay,
   options?: { depCoverage?: DependencyCoverageState },
 ): BetProposal[] {
   const depState: DependencyCoverageState = options?.depCoverage ?? 'complete';
-  // Resolve item presentation fields through the canonical `items` collection by ID rather than stale index object refs (Codex R2-04).
-  const itemById = new Map<string, WorkItem>(items.map((t) => [t.id, t]));
+  const itemById = index.byId;
 
   if (overlay && Array.isArray(overlay.bets) && overlay.bets.length > 0) {
     const valid: BetProposal[] = [];
@@ -154,14 +151,9 @@ export function resolveBets(
   }
 
   // Fallback when there are no open epics: surface top-leverage non-deferred queue items with the same unresolved-risk partition (R1-14 / R4-08).
-  const queueItems = index.queue
-    .map((q) => itemById.get(q.id))
-    .filter((it): it is WorkItem => Boolean(it && isOpenWork(it)))
-    .slice(0, 3);
+  const queueItems = index.queue.filter(isOpenWork).slice(0, 3);
   return queueItems.map((item) => {
-    const directChildren = (index.childrenById.get(item.id) ?? [])
-      .map((c) => itemById.get(c.id))
-      .filter((c): c is WorkItem => Boolean(c));
+    const directChildren = index.childrenById.get(item.id) ?? [];
     const directOpen = sortDerivedCandidates(directChildren.filter(isOpenWork));
     // Only promote direct dependents whose sole open prerequisite is `item` and that carry no unresolved/unknown prerequisites (R4-08).
     const directClear = directOpen.filter(
@@ -233,4 +225,19 @@ export function resolveBets(
       origin: 'auto' as const,
     };
   });
+}
+
+/**
+ * Resolve Next Bets proposals from current `items` using a freshly built `DependencyIndex` (Codex R4-04):
+ * - Uses valid editorial bets from the overlay when present (defensively filtering unknown/malformed fields
+ *   and precomputing reconciled counts in core, preserving intentional editorial order).
+ * - Otherwise auto-derives up to 3 deterministic candidate proposals from non-deferred active epics or top-leverage
+ *   blockers, using unified `isOpenWork`, `isBlocked`, and explicit `DependencyCoverageState`.
+ */
+export function resolveBets(
+  items: WorkItem[],
+  overlay?: EditorialOverlay,
+  options?: { depCoverage?: DependencyCoverageState },
+): BetProposal[] {
+  return resolveBetsWithIndex(items, buildDependencyIndex(items), overlay, options);
 }

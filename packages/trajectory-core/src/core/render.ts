@@ -8,12 +8,13 @@ import {
   isBlocked,
   isReadyToStart,
 } from './graph.js';
-import { resolveBets } from './overlay.js';
+import { resolveBetsWithIndex } from './overlay.js';
 import {
   canonicalizeKeyedEntries,
   compareStrictIsoTimestamps,
   compareText,
   dependencyCoverageState,
+  formatScreeningReason,
   isStrictIsoTimestamp,
   isTrackerUnavailable,
   normalizeWorkStatus,
@@ -102,7 +103,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   // Always build a fresh index from canonicalized safeItems so stale or mutated reuse is impossible (Claude R3-3 / Codex R3-02).
   const index = buildDependencyIndex(safeItems);
   const depCoverage = dependencyCoverageState(snapshot.project.tracker, snapshot.coverage);
-  const bets = resolveBets(safeItems, index, overlay, { depCoverage });
+  const bets = resolveBetsWithIndex(safeItems, index, overlay, { depCoverage });
   const days = deriveDayAxis(safeItems, snapshot.at, maxDays);
 
   const sortedDetails: Record<string, WorkDetail & { compacted?: boolean }> = {};
@@ -200,6 +201,13 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
       .map((sha) => [sha, sortObjectKeysDeep(snapshot.gitrefs[sha]!)]),
   );
 
+  // Translate legacy internal screening wording once at presentation boundary without mutating stored snapshot (Claude R4 / Codex R4-06).
+  const displayCoverage = sortObjectKeysDeep({
+    ...snapshot.coverage,
+    ...(snapshot.coverage.trackerReason !== undefined ? { trackerReason: formatScreeningReason(snapshot.coverage.trackerReason) } : {}),
+    ...(snapshot.coverage.gitReason !== undefined ? { gitReason: formatScreeningReason(snapshot.coverage.gitReason) } : {}),
+  });
+
   const payload = {
     project: sortObjectKeysDeep({ ...snapshot.project, name: projectName, ...(safeRepoUrl ? { repoUrl: safeRepoUrl } : { repoUrl: undefined }) }),
     sha: snapshot.sha,
@@ -212,7 +220,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     details: renderedDetails,
     gitrefs: sortedGitrefs,
     recentCommits: (snapshot.recentCommits ?? []).map((rc) => sortObjectKeysDeep(rc)),
-    coverage: sortObjectKeysDeep(snapshot.coverage),
+    coverage: displayCoverage,
     depCoverage,
     trackerUnavailable,
     bets,
@@ -259,13 +267,13 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     : "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'";
 
   const title = `Trajectory · ${escapeHtml(projectName)}`;
-  const cov = snapshot.coverage;
+  const cov = displayCoverage;
   const recentClosedTotal = windowSummary.closed.length + windowSummary.closedUndated.length;
   const recentClosedNote = windowSummary.closedUndated.length > 0
     ? `${recentClosedTotal} closed (${windowSummary.closedUndated.length} undated)`
     : `${windowSummary.closed.length} closed`;
   const noscriptSummary = trackerUnavailable
-    ? `Tracker status: ${escapeHtml(cov.trackerStatus)} (${escapeHtml((cov.trackerReason ?? 'no issue tracker read').replace(/\bSEC-5 screening\b/g, 'content screening'))}). Work item total is Unknown.`
+    ? `Tracker status: ${escapeHtml(cov.trackerStatus)} (${escapeHtml(cov.trackerReason ?? 'no issue tracker read')}). Work item total is Unknown.`
     : `${snapshot.items.length} work item(s) captured (${windowSummary.unfinishedNow.length} unfinished${windowSummary.unknownStatusNow.length > 0 ? `, ${windowSummary.unknownStatusNow.length} unknown status` : ''}, ${index.closed.length} closed${snapshot.previous ? `; ${windowSummary.created.length} created and ${recentClosedNote} since ${escapeHtml(snapshot.previous)}` : ''}${cov.populationComplete ? '' : '; partial collection — full total Unknown'}).`;
 
   return `<!doctype html>

@@ -7,6 +7,7 @@ import { toSiteContract } from '../core/site-contract.js';
 import {
   compareText,
   dependencyCoverageState,
+  formatScreeningReason,
   isOpenWork,
   isTrackerUnavailable,
   type EditorialOverlay,
@@ -237,10 +238,16 @@ function loadCommittedSnapshot(
 export function loadCompatiblePriorSnapshot(
   outDir: string,
   requestedTracker: TrackerMode,
+  readFile: (filePath: string, maxBytes: number) => string | null = readRegularFileBounded,
 ): TrajectorySnapshot | undefined {
-  // Use shared publication-state interpreter binding exact serialized snapshot bytes (with legacy digest compatibility via verifiedDeclaredDigest, R4-01 / R5-01 / S-01).
-  const pubState = inspectPublicationState(outDir);
-  if (pubState.kind === 'corrupt' || pubState.kind === 'io-error') {
+  // Use shared publication-state interpreter binding exact serialized snapshot bytes (with legacy digest compatibility via verifiedDeclaredDigest, R4-01 / R5-01 / S-01 / Codex R4-01).
+  const pubState = inspectPublicationState(outDir, readFile);
+  if (pubState.kind === 'io-error') {
+    throw new Error(
+      `Cannot read ${TRAJECTORY_PUBLICATION_MARKER} in ${outDir} (${sanitizeDiagnostic(pubState.ioError)}); retry or pass --no-since to ignore prior comparison.`,
+    );
+  }
+  if (pubState.kind === 'corrupt') {
     process.stderr.write(`warning: ignoring automatic prior baseline in ${outDir} (publication completion marker is unreadable or invalid)\n`);
     return undefined;
   }
@@ -249,15 +256,20 @@ export function loadCompatiblePriorSnapshot(
   }
 
   // Try latest snapshot.json first; if git-only/incomplete or uncommitted, fall back to last committed baseline-snapshot.json.
-  // Uses single-descriptor O_NONBLOCK/O_NOFOLLOW bounded reads so FIFOs/symlinks in outDir fail closed without hanging (Neon F-06).
+  // Indeterminate filesystem I/O errors fail closed so a transient fault never erases the comparison window (Codex R4-01).
   for (const filename of ['snapshot.json', 'baseline-snapshot.json'] as const) {
-    const admitted = loadCommittedSnapshot(outDir, filename, pubState);
+    const admitted = loadCommittedSnapshot(outDir, filename, pubState, readFile);
     if (admitted.status === 'missing') continue;
+    if (admitted.status === 'io-error') {
+      throw new Error(
+        `Cannot read prior ${filename} in ${outDir} (${sanitizeDiagnostic(admitted.error)}); retry or pass --no-since to ignore prior comparison.`,
+      );
+    }
     if (admitted.status === 'uncommitted') {
       process.stderr.write(`warning: ignoring uncommitted prior ${filename} in ${outDir} (does not match last completed publication)\n`);
       continue;
     }
-    if (admitted.status === 'invalid' || admitted.status === 'io-error') {
+    if (admitted.status === 'invalid') {
       process.stderr.write(`warning: ignoring prior ${filename} (${sanitizeDiagnostic(admitted.error)})\n`);
       continue;
     }
@@ -280,14 +292,22 @@ function formatCliItemPopulation(snapshot: TrajectorySnapshot): string {
     : `${snapshot.items.length} shown (partial; total unknown)`;
 }
 
-function inspectBaselineFile(outDir: string, pubState: PublicationStateInspection): BaselineFileCheck | undefined {
+export function inspectBaselineFile(
+  outDir: string,
+  pubState: PublicationStateInspection,
+  readFile: (filePath: string, maxBytes: number) => string | null = readRegularFileBounded,
+): BaselineFileCheck | undefined {
   if (pubState.kind !== 'complete') return undefined;
   const basePath = join(outDir, 'baseline-snapshot.json');
   let raw: string | null;
   try {
-    raw = readRegularFileBounded(basePath, MAX_SNAPSHOT_BYTES);
-  } catch {
-    return { exists: true, readable: false };
+    raw = readFile(basePath, MAX_SNAPSHOT_BYTES);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'E_NON_REGULAR_FILE' || code === 'E_FILE_TOO_LARGE') {
+      return { exists: true, readable: false };
+    }
+    return { exists: true, readable: false, ioError: true };
   }
   if (raw === null) return { exists: false, readable: false };
   const expected = pubState.resolveExpectedFile('baseline-snapshot.json');
@@ -345,9 +365,20 @@ export function publishGenerationWithMarker(options: {
 
   // Verify actual on-disk committed files via the single shared admission helper so missing, damaged, or
   // interrupted baseline files never defeat baseline preservation during non-baseline runs, while indeterminate
-  // filesystem I/O errors abort BEFORE writing the publishing marker so valid baselines survive (Codex R2-02 / R3-01).
+  // filesystem I/O errors abort BEFORE writing the publishing marker in BOTH publication modes so untouched
+  // prior baselines remain admissible after interruption (Codex R2-02 / R3-01 / R4-02).
   const committedSnapRes = loadCommittedSnapshot(outDir, 'snapshot.json', prevPubState, readFile);
   const committedBaseRes = loadCommittedSnapshot(outDir, 'baseline-snapshot.json', prevPubState, readFile);
+  if (committedBaseRes.status === 'io-error') {
+    throw new Error(
+      `Cannot read existing baseline-snapshot.json in ${outDir} (${sanitizeDiagnostic(committedBaseRes.error)}); aborting publication to preserve comparison baseline.`,
+    );
+  }
+  if (committedSnapRes.status === 'io-error') {
+    throw new Error(
+      `Cannot read existing snapshot.json in ${outDir} (${sanitizeDiagnostic(committedSnapRes.error)}); aborting publication before modifying output files.`,
+    );
+  }
   const committedSnap = committedSnapRes.status === 'admitted' ? committedSnapRes.loaded : undefined;
   const committedBase = committedBaseRes.status === 'admitted' ? committedBaseRes.loaded : undefined;
 
@@ -375,24 +406,12 @@ export function publishGenerationWithMarker(options: {
   if (committedBase && isUsableBaseline(committedBase.snapshot)) {
     prevBaselineDigest = committedDigestFor('baseline-snapshot.json', committedBase);
     prevCommittedBaselineSha = committedBase.rawSha256;
-  } else if (!writesBaseline) {
-    if (committedBaseRes.status === 'io-error') {
-      throw new Error(
-        `Cannot read existing baseline-snapshot.json in ${outDir} (${sanitizeDiagnostic(committedBaseRes.error)}); aborting non-baseline publication to preserve comparison baseline.`,
-      );
-    }
-    if (committedSnapRes.status === 'io-error') {
-      throw new Error(
-        `Cannot read existing snapshot.json in ${outDir} (${sanitizeDiagnostic(committedSnapRes.error)}); aborting non-baseline publication to avoid overwriting an unverified capture.`,
-      );
-    }
-    if (committedSnap && isUsableBaseline(committedSnap.snapshot)) {
-      // No admissible complete baseline-snapshot.json on disk (missing, damaged, or interrupted);
-      // materialize the verified committed complete snapshot.json transactionally before overwriting it (ASR-02 / Codex R2-02).
-      materializeBaselineRaw = committedSnap.raw;
-      prevBaselineDigest = committedDigestFor('snapshot.json', committedSnap);
-      prevCommittedBaselineSha = committedSnap.rawSha256;
-    }
+  } else if (!writesBaseline && committedSnap && isUsableBaseline(committedSnap.snapshot)) {
+    // No admissible complete baseline-snapshot.json on disk (missing, damaged, or interrupted);
+    // materialize the verified committed complete snapshot.json transactionally before overwriting it (ASR-02 / Codex R2-02).
+    materializeBaselineRaw = committedSnap.raw;
+    prevBaselineDigest = committedDigestFor('snapshot.json', committedSnap);
+    prevCommittedBaselineSha = committedSnap.rawSha256;
   }
 
   const completeMarkerContent = serializePublicationMarker({
@@ -688,11 +707,12 @@ async function runCliInner(argv: string[]): Promise<number> {
       unresolvedCount ? `${unresolvedCount} with unresolved prerequisites` : '',
     ].filter(Boolean);
     const countPart = `${openItems.length} open, ${extraParts.join(', ')}`;
+    const trackerReasonText = formatScreeningReason(cov.trackerReason);
     const itemsLine = isTrackerUnavailable(cov.trackerStatus)
-      ? `unknown (${cov.trackerStatus}: ${cov.trackerReason ?? 'no tracker read'})`
+      ? `unknown (${cov.trackerStatus}: ${trackerReasonText ?? 'no tracker read'})`
       : cov.populationComplete
         ? `${snap.items.length} total (${countPart})`
-        : `${snap.items.length} shown (${countPart}); total unknown (${cov.trackerReason ?? 'partial'})`;
+        : `${snap.items.length} shown (${countPart}); total unknown (${trackerReasonText ?? 'partial'})`;
     const withheldCommitsPart = (cov.withheldCommitSubjects ?? 0) > 0
       ? `, ${cov.withheldCommitSubjects} commit subjects`
       : '';

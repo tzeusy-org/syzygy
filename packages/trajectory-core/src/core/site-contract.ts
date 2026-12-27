@@ -10,6 +10,7 @@ import {
   compareStrictIsoTimestamps,
   compareText,
   dependencyCoverageState,
+  formatScreeningReason,
   isOpenWork,
   isStrictIsoTimestamp,
   isTrackerUnavailable,
@@ -90,11 +91,6 @@ function firstSentence(text: string | null | undefined): string {
   return sentence.length > 180 ? `${sliceCodeUnitsSafe(sentence, 179).trimEnd()}…` : sentence;
 }
 
-/** Translate legacy internal screening terminology at presentation boundaries without mutating stored snapshot data (Claude R3-5 / Codex R3-07). */
-function displayScreeningReason(reason: string | undefined): string | undefined {
-  return reason?.replace(/\bSEC-5 screening\b/g, 'content screening');
-}
-
 /**
  * Deterministic mapper from TrajectorySnapshot to `.agents/skills/syzygy/references/site-contract.md`
  * contract 1 (`data/trajectory.json`) and `.agents/skills/syzygy/subskills/trajectory/SKILL.md`.
@@ -150,8 +146,8 @@ export function toSiteContract(
     : snapshot.project.tracker === 'github'
       ? 'GitHub Issues & PRs (gh read-only)'
       : snapshot.project.tracker;
-  const trackerReasonText = displayScreeningReason(cov.trackerReason);
-  const gitReasonText = displayScreeningReason(cov.gitReason);
+  const trackerReasonText = formatScreeningReason(cov.trackerReason);
+  const gitReasonText = formatScreeningReason(cov.gitReason);
   sources.push({
     id: 'tracker',
     locator: trackerLocator,

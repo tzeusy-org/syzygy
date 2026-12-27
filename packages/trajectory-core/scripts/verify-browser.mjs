@@ -1233,8 +1233,8 @@ try {
     }
     await p.keyboard.press('Escape');
 
-    // Direct render of pre-A-546 historical snapshot (previous + priorUnfinishedCount, NO priorUnfinishedBasis):
-    // Change review must NOT fabricate "moved from 1 to 0" or "-1 reopened/adjusted" (Codex R3-03)!
+    // Direct render of historical snapshot lacking `priorUnfinishedBasis` (both pre-A-546 and A-546-shaped):
+    // Change review must NOT fabricate "moved from X to Y" or "reopened/adjusted" and uses neutral basis wording (Codex R3-03 / R4-05)!
     const f7d = join(tmp, 'edge-r3-legacy-basis.html');
     const legacyBasisSnap = {
       schema: 'trajectory-snapshot/v1',
@@ -1272,10 +1272,14 @@ try {
     const legacyChangesText = await p.locator('#app').textContent();
     if (
       !legacyChangesText.includes('Earlier confirmed unfinished count and net movement are Unknown') ||
+      !legacyChangesText.includes('the earlier snapshot does not establish how unfinished work was counted') ||
+      !legacyChangesText.includes('stored historical count: 1') ||
+      legacyChangesText.includes('predates confirmed-live') ||
+      legacyChangesText.includes('raw historical non-closed count') ||
       legacyChangesText.includes('moved from 1 to 0') ||
       legacyChangesText.includes('reopened/adjusted')
     ) {
-      edgeErrors.push(`Direct render of pre-A-546 snapshot manufactured queue movement: ${legacyChangesText}`);
+      edgeErrors.push(`Direct render of historical snapshot without basis manufactured movement or overstated era: ${legacyChangesText}`);
     }
 
     const f7c = join(tmp, 'edge-r2-cond-blocks.html');

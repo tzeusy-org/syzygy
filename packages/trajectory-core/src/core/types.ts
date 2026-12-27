@@ -123,6 +123,11 @@ export function sliceCodeUnitsSafe(text: string, maxUnits: number): string {
   return code >= 0xd800 && code <= 0xdbff ? text.slice(0, maxUnits - 1) : text.slice(0, maxUnits);
 }
 
+/** Translate legacy internal screening terminology at presentation boundaries without mutating stored snapshot data (Claude R3-5 / R4 / Codex R3-07 / R4-06). */
+export function formatScreeningReason(reason: string | undefined): string | undefined {
+  return reason ? reason.replace(/\bSEC-5 screening\b/g, 'content screening') : reason;
+}
+
 const STRICT_ISO_TS_RE =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):(\d{2}))$/;
 
