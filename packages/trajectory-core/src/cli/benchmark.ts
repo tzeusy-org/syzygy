@@ -287,11 +287,11 @@ function measureSnapshot(
   const validateMs = performance.now() - tVal0;
 
   const tSite0 = performance.now();
-  const site = toSiteContract(snapshot, { index });
+  const site = toSiteContract(snapshot);
   const siteExportMs = performance.now() - tSite0;
 
   const tRender0 = performance.now();
-  const html = renderTrajectoryHtml(snapshot, { enableFeedback: false, index });
+  const html = renderTrajectoryHtml(snapshot, { enableFeedback: false });
   const renderMs = performance.now() - tRender0;
 
   const htmlBuf = Buffer.from(html, 'utf8');
@@ -398,7 +398,7 @@ export function formatBenchmarkMarkdown(rows: BenchmarkRow[], generatedAt: strin
     '# Trajectory Core CLI — Benchmark Report',
     '',
     `[Observed] Generated at \`${generatedAt}\` on Node \`${process.version}\`. Read-only collection (` +
-      'metadata mode without per-item `bd history` loops unless requested). `OS MaxRSS` is true process high-water mark (`process.resourceUsage().maxRSS`, cumulative across rows in one process); `Cycles` counts DFS back-edges (`Unknown` when structured dependencies are unsupported; `N (partial)` on partial dependency coverage); `Blocked` distinguishes `N marked` (tracker/label-marked only when structured dependencies are unsupported) and `partial` from comprehensive blocking counts; `Stage Total` sums collect + areas + graph + validate + siteExport + render (reusing one DependencyIndex); sizes are KiB (`bytes / 1024`); `Checks` requires collection success, 0 validation issues, exact chain reach assertions, 0 external static asset URLs, and 2 `</script>` tags.',
+      'metadata mode without per-item `bd history` loops unless requested). `OS MaxRSS` is true process high-water mark (`process.resourceUsage().maxRSS`, cumulative across rows in one process); `Cycles` counts DFS back-edges (`Unknown` when structured dependencies are unsupported; `N (partial)` on partial dependency coverage); `Blocked` distinguishes `N marked` (tracker/label-marked only when structured dependencies are unsupported) and `partial` from comprehensive blocking counts; `Stage Total` sums collect + areas + graph + validate + siteExport + render (each export/render stage builds a fresh DependencyIndex from its input); sizes are KiB (`bytes / 1024`); `Checks` requires collection success, 0 validation issues, exact chain reach assertions, 0 external static asset URLs, and 2 `</script>` tags.',
     '',
     '| Subject | Kind | Tracker (complete) | Rev / Digest | Items | Live | Blocked (unlinked) | Cycles | Commits (matched / items / withheld) | Withheld (fields+titles) | Collect ms | Graph ms | Render ms | Stage Total ms | HTML KiB | Gzip KiB | Cur/Max RSS MiB | Checks |',
     '|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|',

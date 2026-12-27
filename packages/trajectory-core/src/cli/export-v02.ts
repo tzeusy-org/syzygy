@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { buildDependencyIndex, isClosed, isDependencyIndexFresh, type DependencyIndex } from '../core/graph.js';
+import { buildDependencyIndex, isClosed } from '../core/graph.js';
 import {
   compareStrictIsoTimestamps,
   compareText,
@@ -78,7 +78,7 @@ function safeLiteral(raw: string, fallback: string, screener: Screener, maxLen =
  */
 export function exportProfile02(
   snapshot: TrajectorySnapshot,
-  options?: { maxItems?: number; index?: DependencyIndex },
+  options?: { maxItems?: number },
 ): Profile02Export {
   const screener = createScreener();
   const limit = Math.max(1, Math.min(MAX_ITEMS, options?.maxItems ?? 50));
@@ -88,10 +88,7 @@ export function exportProfile02(
     throw new Error('Invalid snapshot.at timestamp for Profile 0.2 export.');
   }
 
-  // Only reuse caller-provided DependencyIndex when reference, length, and structural graph fingerprint match (R3-14 / ASR-09).
-  const index = isDependencyIndexFresh(options?.index, snapshot.items)
-    ? options.index
-    : buildDependencyIndex(snapshot.items);
+  const index = buildDependencyIndex(snapshot.items);
   const liveOrder = new Map<string, number>();
   index.queue.forEach((item, idx) => liveOrder.set(item.id, idx));
   const ranked: WorkItem[] = [...snapshot.items].sort((a, b) => {

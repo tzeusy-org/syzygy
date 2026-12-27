@@ -77,21 +77,7 @@ export function isReservedTrajectoryFilename(name: string): boolean {
   );
 }
 
-/**
- * Read the flat-directory publication completion marker (R3-15):
- * - Returns `null` when absent (legacy flat directory or first run).
- * - Returns `'corrupt'` when unreadable, non-regular, or malformed JSON (fail closed).
- * - Returns parsed `PublicationMarker` when valid.
- */
-export function readPublicationMarker(dirPath: string): PublicationMarker | 'corrupt' | null {
-  const markerPath = join(dirPath, TRAJECTORY_PUBLICATION_MARKER);
-  let raw: string | null;
-  try {
-    raw = readRegularFileBounded(markerPath, MAX_PUBLICATION_MARKER_BYTES);
-  } catch {
-    return 'corrupt';
-  }
-  if (raw === null) return null;
+function parsePublicationMarkerRaw(raw: string): PublicationMarker | 'corrupt' {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -132,6 +118,24 @@ export function readPublicationMarker(dirPath: string): PublicationMarker | 'cor
   };
 }
 
+/**
+ * Read the flat-directory publication completion marker (R3-15):
+ * - Returns `null` when absent (legacy flat directory or first run).
+ * - Returns `'corrupt'` when unreadable, non-regular, or malformed JSON (fail closed).
+ * - Returns parsed `PublicationMarker` when valid.
+ */
+export function readPublicationMarker(dirPath: string): PublicationMarker | 'corrupt' | null {
+  const markerPath = join(dirPath, TRAJECTORY_PUBLICATION_MARKER);
+  let raw: string | null;
+  try {
+    raw = readRegularFileBounded(markerPath, MAX_PUBLICATION_MARKER_BYTES);
+  } catch {
+    return 'corrupt';
+  }
+  if (raw === null) return null;
+  return parsePublicationMarkerRaw(raw);
+}
+
 export type ExpectedFileIdentity =
   | { kind: 'any' }
   | { kind: 'sha'; sha: string }
@@ -148,8 +152,10 @@ export interface BaselineFileCheck {
 }
 
 export interface PublicationStateInspection {
-  kind: 'legacy' | 'complete' | 'publishing' | 'corrupt';
+  kind: 'legacy' | 'complete' | 'publishing' | 'corrupt' | 'io-error';
   marker: PublicationMarker | null;
+  /** Original filesystem I/O error when `kind === 'io-error'` (Codex R3-01). */
+  ioError?: unknown;
   /** Single authoritative expected-file policy shared by admission, migration, `status`, and `list` (ASR-01 / Neon S-2). */
   resolveExpectedFile: (filename: 'snapshot.json' | 'baseline-snapshot.json') => ExpectedFileIdentity;
   /** Verify whether `rawBytes` of `snapshot.json` or `baseline-snapshot.json` match the exact last committed generation (R4-01 / R5-01 / R5-F1 / ASR-01). */
@@ -159,7 +165,7 @@ export interface PublicationStateInspection {
     contentDigest?: string,
     declaredDigest?: string,
   ) => boolean;
-  /** Consistent status/list warning and badge for an output directory including baseline integrity (R4-03 / S-04 / ASR-16). */
+  /** Consistent status/list warning and badge for an output directory including baseline integrity (R4-03 / S-04 / ASR-16 / Claude R3-4 / Codex R3-01). */
   describeStatus: (
     rawSnapshotBytes?: string,
     contentDigest?: string,
@@ -170,13 +176,38 @@ export interface PublicationStateInspection {
 
 /**
  * Shared publication-state interpreter used by automatic-prior admission, marker migration, `status`, and `list`
- * (R4-01 / R4-03 / R5-01 / R5-F1 / S-04 / ASR-01 / ASR-16 / Neon S-2).
+ * (R4-01 / R4-03 / R5-01 / R5-F1 / S-04 / ASR-01 / ASR-16 / Neon S-2 / Codex R3-01).
  */
-export function inspectPublicationState(dirPath: string): PublicationStateInspection {
-  const rawMarker = readPublicationMarker(dirPath);
-  const kind: PublicationStateInspection['kind'] =
-    rawMarker === null ? 'legacy' : rawMarker === 'corrupt' ? 'corrupt' : rawMarker.status;
-  const marker = rawMarker && rawMarker !== 'corrupt' ? rawMarker : null;
+export function inspectPublicationState(
+  dirPath: string,
+  readFile: (filePath: string, maxBytes: number) => string | null = readRegularFileBounded,
+): PublicationStateInspection {
+  const markerPath = join(dirPath, TRAJECTORY_PUBLICATION_MARKER);
+  let kind: PublicationStateInspection['kind'];
+  let marker: PublicationMarker | null = null;
+  let ioError: unknown;
+  try {
+    const raw = readFile(markerPath, MAX_PUBLICATION_MARKER_BYTES);
+    if (raw === null) {
+      kind = 'legacy';
+    } else {
+      const parsed = parsePublicationMarkerRaw(raw);
+      if (parsed === 'corrupt') {
+        kind = 'corrupt';
+      } else {
+        kind = parsed.status;
+        marker = parsed;
+      }
+    }
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'E_NON_REGULAR_FILE' || code === 'E_FILE_TOO_LARGE') {
+      kind = 'corrupt';
+    } else {
+      kind = 'io-error';
+      ioError = err;
+    }
+  }
 
   const resolveExpectedFile = (filename: 'snapshot.json' | 'baseline-snapshot.json'): ExpectedFileIdentity => {
     if (kind === 'legacy') return { kind: 'any' };
@@ -229,6 +260,12 @@ export function inspectPublicationState(dirPath: string): PublicationStateInspec
     declaredDigest?: string,
     baselineCheck?: BaselineFileCheck,
   ): { warning?: string; listTag?: string } => {
+    if (kind === 'io-error') {
+      return {
+        warning: `Publication completion marker in ${dirPath} could not be read due to an I/O error; verify disk health and retry.`,
+        listTag: '[publication marker unreadable]',
+      };
+    }
     if (kind === 'corrupt') {
       return {
         warning: `Publication completion marker in ${dirPath} is corrupt; rerun Trajectory to reconcile.`,
@@ -258,7 +295,7 @@ export function inspectPublicationState(dirPath: string): PublicationStateInspec
         (expectedBase.kind === 'digest' && marker?.baselineDigest !== undefined && marker.baselineDigest !== null);
       if (baselineRequired && !baselineCheck.exists) {
         return {
-          warning: `Baseline snapshot in ${dirPath} is missing relative to the last completed publication; rerun Trajectory to reconcile.`,
+          warning: `Baseline snapshot in ${dirPath} is missing relative to the last completed publication; rerun Trajectory with a readable issue tracker to rebuild the comparison baseline.`,
           listTag: '[missing baseline]',
         };
       }
@@ -270,7 +307,7 @@ export function inspectPublicationState(dirPath: string): PublicationStateInspec
           !matchesFile('baseline-snapshot.json', baselineCheck.rawBytes, baselineCheck.contentDigest, baselineCheck.declaredDigest))
       ) {
         return {
-          warning: `Baseline snapshot in ${dirPath} disagrees with the last completed publication; rerun Trajectory to reconcile.`,
+          warning: `Baseline snapshot in ${dirPath} disagrees with the last completed publication; rerun Trajectory with a readable issue tracker to rebuild the comparison baseline.`,
           listTag: '[baseline mismatch]',
         };
       }
@@ -278,7 +315,7 @@ export function inspectPublicationState(dirPath: string): PublicationStateInspec
     return {};
   };
 
-  return { kind, marker, resolveExpectedFile, matchesFile, describeStatus };
+  return { kind, marker, ...(ioError !== undefined ? { ioError } : {}), resolveExpectedFile, matchesFile, describeStatus };
 }
 
 /** Atomically write `.trajectory-published.json` after verifying directory identity & SEC-4 containment (R3-15). */

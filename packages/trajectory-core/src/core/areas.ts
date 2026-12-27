@@ -46,10 +46,11 @@ function splitTopLevelBranches(structure: string): string[] {
 }
 
 /**
- * Shared constrained regex compiler for overlay area rules and capability patterns (R4-13 / Neon F-1 / Claude #5):
+ * Shared constrained regex compiler for overlay area rules and capability patterns (R4-13 / Neon F-1 / Claude #5 / Neon R2-F4):
  * rejects excess length, backreferences, lookarounds/modifier groups, quantified groups, alternation cascades,
- * and multiplicative backtracking per top-level branch (at most 1 wide quantifier per branch; bounded product of
- * optional/range/alternation choices <= 4 alongside a wide quantifier, or <= 64 otherwise).
+ * and multiplicative backtracking per top-level branch (at most 1 wide quantifier per branch and at most 2 wide
+ * branches per pattern; no optional/range/alternation multipliers alongside a wide quantifier — `choiceProduct === 1`
+ * and `!hasParenAlt` — or `choiceProduct <= 64` when no wide quantifier is present).
  */
 export function compileSafePattern(pattern: string): RegExp | null {
   if (typeof pattern !== 'string' || !pattern || pattern.length > MAX_OVERLAY_PATTERN_LEN) return null;

@@ -198,28 +198,39 @@ type CommittedFileResult =
   | { status: 'admitted'; loaded: AdmittedSnapshotIdentity }
   | { status: 'missing' }
   | { status: 'uncommitted' }
-  | { status: 'error'; error: unknown };
+  | { status: 'invalid'; error: unknown }
+  | { status: 'io-error'; error: unknown };
 
 /**
  * Shared committed-file admission helper used by both automatic `--since` loading and publication baseline preservation
- * (Codex R2-02 & simplification: one place validates file bounds, schema/digest, and marker match).
+ * (Codex R2-02 / R3-01: distinguishes missing, definitively invalid/uncommitted content, and indeterminate I/O failures).
  */
 function loadCommittedSnapshot(
   outDir: string,
   filename: 'snapshot.json' | 'baseline-snapshot.json',
   pubState: PublicationStateInspection,
+  readFile: (filePath: string, maxBytes: number) => string | null = readRegularFileBounded,
 ): CommittedFileResult {
   const snapPath = join(outDir, filename);
+  let raw: string | null;
   try {
-    const raw = readRegularFileBounded(snapPath, MAX_SNAPSHOT_BYTES);
-    if (raw === null) return { status: 'missing' };
+    raw = readFile(snapPath, MAX_SNAPSHOT_BYTES);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'E_NON_REGULAR_FILE' || code === 'E_FILE_TOO_LARGE') {
+      return { status: 'invalid', error };
+    }
+    return { status: 'io-error', error };
+  }
+  if (raw === null) return { status: 'missing' };
+  try {
     const { snapshot, verifiedDeclaredDigest } = parseValidatedSnapshotWithIdentity(raw, snapPath, `prior ${filename}`);
     if (!pubState.matchesFile(filename, raw, snapshot.digest, verifiedDeclaredDigest)) {
       return { status: 'uncommitted' };
     }
     return { status: 'admitted', loaded: { snapshot, raw, verifiedDeclaredDigest, rawSha256: sha256Utf8(raw) } };
   } catch (error) {
-    return { status: 'error', error };
+    return { status: 'invalid', error };
   }
 }
 
@@ -229,7 +240,7 @@ export function loadCompatiblePriorSnapshot(
 ): TrajectorySnapshot | undefined {
   // Use shared publication-state interpreter binding exact serialized snapshot bytes (with legacy digest compatibility via verifiedDeclaredDigest, R4-01 / R5-01 / S-01).
   const pubState = inspectPublicationState(outDir);
-  if (pubState.kind === 'corrupt') {
+  if (pubState.kind === 'corrupt' || pubState.kind === 'io-error') {
     process.stderr.write(`warning: ignoring automatic prior baseline in ${outDir} (publication completion marker is unreadable or invalid)\n`);
     return undefined;
   }
@@ -246,7 +257,7 @@ export function loadCompatiblePriorSnapshot(
       process.stderr.write(`warning: ignoring uncommitted prior ${filename} in ${outDir} (does not match last completed publication)\n`);
       continue;
     }
-    if (admitted.status === 'error') {
+    if (admitted.status === 'invalid' || admitted.status === 'io-error') {
       process.stderr.write(`warning: ignoring prior ${filename} (${sanitizeDiagnostic(admitted.error)})\n`);
       continue;
     }
@@ -312,23 +323,31 @@ export function publishGenerationWithMarker(options: {
   staticHtml: string;
   siteTarget?: { dirPath: string; expectedIdentity: DirIdentity; name: string; content: string };
   hooks?: {
+    readFile?: (filePath: string, maxBytes: number) => string | null;
     onBeforeRename?: (name: string) => void;
     onBeforeRollback?: (name: string) => void;
     restorePriorMarker?: (prior: PublicationMarker | null, kind: PublicationStateInspection['kind']) => void;
   };
 }): void {
   const { outDir, dirIdentity, snapshot, snapJson, writesBaseline, staticHtml, siteTarget } = options;
+  const readFile = options.hooks?.readFile ?? readRegularFileBounded;
   const snapSha = sha256Utf8(snapJson);
-  const prevPubState = inspectPublicationState(outDir);
+  const prevPubState = inspectPublicationState(outDir, readFile);
+  if (prevPubState.kind === 'io-error') {
+    throw new Error(
+      `Cannot read ${TRAJECTORY_PUBLICATION_MARKER} in ${outDir} (${sanitizeDiagnostic(prevPubState.ioError)}); aborting publication before modifying output files.`,
+    );
+  }
   const priorCompleteMarker: PublicationMarker | null = prevPubState.kind === 'complete' ? prevPubState.marker : null;
 
   const isUsableBaseline = (snap: TrajectorySnapshot): boolean =>
     !isTrackerUnavailable(snap.coverage.trackerStatus) && snap.coverage.populationComplete;
 
   // Verify actual on-disk committed files via the single shared admission helper so missing, damaged, or
-  // interrupted baseline files never defeat baseline preservation during non-baseline runs (Codex R2-02).
-  const committedSnapRes = loadCommittedSnapshot(outDir, 'snapshot.json', prevPubState);
-  const committedBaseRes = loadCommittedSnapshot(outDir, 'baseline-snapshot.json', prevPubState);
+  // interrupted baseline files never defeat baseline preservation during non-baseline runs, while indeterminate
+  // filesystem I/O errors abort BEFORE writing the publishing marker so valid baselines survive (Codex R2-02 / R3-01).
+  const committedSnapRes = loadCommittedSnapshot(outDir, 'snapshot.json', prevPubState, readFile);
+  const committedBaseRes = loadCommittedSnapshot(outDir, 'baseline-snapshot.json', prevPubState, readFile);
   const committedSnap = committedSnapRes.status === 'admitted' ? committedSnapRes.loaded : undefined;
   const committedBase = committedBaseRes.status === 'admitted' ? committedBaseRes.loaded : undefined;
 
@@ -356,12 +375,24 @@ export function publishGenerationWithMarker(options: {
   if (committedBase && isUsableBaseline(committedBase.snapshot)) {
     prevBaselineDigest = committedDigestFor('baseline-snapshot.json', committedBase);
     prevCommittedBaselineSha = committedBase.rawSha256;
-  } else if (!writesBaseline && committedSnap && isUsableBaseline(committedSnap.snapshot)) {
-    // No admissible complete baseline-snapshot.json on disk (missing, damaged, unreadable, or interrupted);
-    // materialize the verified committed complete snapshot.json transactionally before overwriting it (ASR-02 / Codex R2-02).
-    materializeBaselineRaw = committedSnap.raw;
-    prevBaselineDigest = committedDigestFor('snapshot.json', committedSnap);
-    prevCommittedBaselineSha = committedSnap.rawSha256;
+  } else if (!writesBaseline) {
+    if (committedBaseRes.status === 'io-error') {
+      throw new Error(
+        `Cannot read existing baseline-snapshot.json in ${outDir} (${sanitizeDiagnostic(committedBaseRes.error)}); aborting non-baseline publication to preserve comparison baseline.`,
+      );
+    }
+    if (committedSnapRes.status === 'io-error') {
+      throw new Error(
+        `Cannot read existing snapshot.json in ${outDir} (${sanitizeDiagnostic(committedSnapRes.error)}); aborting non-baseline publication to avoid overwriting an unverified capture.`,
+      );
+    }
+    if (committedSnap && isUsableBaseline(committedSnap.snapshot)) {
+      // No admissible complete baseline-snapshot.json on disk (missing, damaged, or interrupted);
+      // materialize the verified committed complete snapshot.json transactionally before overwriting it (ASR-02 / Codex R2-02).
+      materializeBaselineRaw = committedSnap.raw;
+      prevBaselineDigest = committedDigestFor('snapshot.json', committedSnap);
+      prevCommittedBaselineSha = committedSnap.rawSha256;
+    }
   }
 
   const completeMarkerContent = serializePublicationMarker({
@@ -913,8 +944,7 @@ async function runCliInner(argv: string[]): Promise<number> {
     assertDirIdentity(outDir, dirIdentity);
     if (safeSiteJson) assertOutsideAnyGitRepo(safeSiteJson, absRepo);
 
-    const index = buildDependencyIndex(snapshot.items);
-    const renderOpts = { overlay: screenedOverlay, index, ...(parsed.values['full-html'] ? { compactClosedDays: 0 } : {}) };
+    const renderOpts = { overlay: screenedOverlay, ...(parsed.values['full-html'] ? { compactClosedDays: 0 } : {}) };
     const staticHtml = renderTrajectoryHtml(snapshot, { ...renderOpts, enableFeedback: false });
     const htmlPath = join(outDir, 'index.html');
     const snapJson = JSON.stringify(snapshot);
@@ -924,7 +954,7 @@ async function runCliInner(argv: string[]): Promise<number> {
         `Generated snapshot (${snapBytes} bytes) exceeds maximum supported snapshot size (${MAX_SNAPSHOT_BYTES} bytes); rerun with --no-history or smaller --max-commits.`,
       );
     }
-    const siteContent = safeSiteJson ? JSON.stringify(toSiteContract(snapshot, { index }), null, 2) + '\n' : undefined;
+    const siteContent = safeSiteJson ? JSON.stringify(toSiteContract(snapshot), null, 2) + '\n' : undefined;
     const writesBaseline = !isTrackerUnavailable(snapshot.coverage.trackerStatus) && snapshot.coverage.populationComplete;
 
     publishGenerationWithMarker({

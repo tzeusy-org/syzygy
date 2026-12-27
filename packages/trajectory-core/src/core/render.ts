@@ -6,9 +6,7 @@ import {
   hasReadinessConflict,
   hasUnresolvedDependency,
   isBlocked,
-  isDependencyIndexFresh,
   isReadyToStart,
-  type DependencyIndex,
 } from './graph.js';
 import { resolveBets } from './overlay.js';
 import {
@@ -29,8 +27,6 @@ import {
 
 export interface RenderOptions {
   overlay?: EditorialOverlay;
-  /** Optional precomputed dependency index to avoid rebuilding across exports/renders. */
-  index?: DependencyIndex;
   /** When true, enables same-origin POST/GET /feedback in the browser UI. Default false (offline static HTML). */
   enableFeedback?: boolean;
   /** Per-session loopback auth token embedded only in live served HTML (never in disk static HTML). */
@@ -103,9 +99,8 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
         refs: sortCommitRefsCanonical(item.refs, snapshot.gitrefs),
       }),
     );
-  const index = isDependencyIndexFresh(options?.index, safeItems)
-    ? options.index
-    : buildDependencyIndex(safeItems);
+  // Always build a fresh index from canonicalized safeItems so stale or mutated reuse is impossible (Claude R3-3 / Codex R3-02).
+  const index = buildDependencyIndex(safeItems);
   const depCoverage = dependencyCoverageState(snapshot.project.tracker, snapshot.coverage);
   const bets = resolveBets(safeItems, index, overlay, { depCoverage });
   const days = deriveDayAxis(safeItems, snapshot.at, maxDays);
@@ -137,7 +132,13 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
   const projectName = snapshot.project.name;
   const safeRepoUrl = snapshot.project.repoUrl && /^https?:\/\//i.test(snapshot.project.repoUrl) ? snapshot.project.repoUrl : undefined;
   const trackerUnavailable = isTrackerUnavailable(snapshot.coverage.trackerStatus);
-  const windowSummary = computeWindowSummary(safeItems, snapshot.previous, snapshot.priorUnfinishedCount, snapshot.at);
+  const windowSummary = computeWindowSummary(
+    safeItems,
+    snapshot.previous,
+    snapshot.priorUnfinishedCount,
+    snapshot.at,
+    snapshot.priorUnfinishedBasis,
+  );
   // Reuse first windowSummary when no prior comparison snapshot exists (S-03); otherwise compute exact sub-ms full-history membership once (R4-09).
   const allWindowSummary = snapshot.previous
     ? computeWindowSummary(safeItems, undefined, undefined, snapshot.at)
@@ -226,7 +227,9 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     compactedClosedCount,
     defaultHours,
     windowSummary: {
+      priorUnfinishedBasisKnown: windowSummary.priorUnfinishedBasisKnown,
       earlierUnfinishedCount: windowSummary.earlierUnfinishedCount,
+      rawPriorUnfinishedCount: windowSummary.rawPriorUnfinishedCount ?? null,
       createdIds: windowSummary.created.map((t) => t.id),
       closedIds: windowSummary.closed.map((t) => t.id),
       closedUndatedIds: windowSummary.closedUndated.map((t) => t.id),
@@ -262,7 +265,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
     ? `${recentClosedTotal} closed (${windowSummary.closedUndated.length} undated)`
     : `${windowSummary.closed.length} closed`;
   const noscriptSummary = trackerUnavailable
-    ? `Tracker status: ${escapeHtml(cov.trackerStatus)} (${escapeHtml(cov.trackerReason ?? 'no issue tracker read')}). Work item total is Unknown.`
+    ? `Tracker status: ${escapeHtml(cov.trackerStatus)} (${escapeHtml((cov.trackerReason ?? 'no issue tracker read').replace(/\bSEC-5 screening\b/g, 'content screening'))}). Work item total is Unknown.`
     : `${snapshot.items.length} work item(s) captured (${windowSummary.unfinishedNow.length} unfinished${windowSummary.unknownStatusNow.length > 0 ? `, ${windowSummary.unknownStatusNow.length} unknown status` : ''}, ${index.closed.length} closed${snapshot.previous ? `; ${windowSummary.created.length} created and ${recentClosedNote} since ${escapeHtml(snapshot.previous)}` : ''}${cov.populationComplete ? '' : '; partial collection — full total Unknown'}).`;
 
   return `<!doctype html>

@@ -1144,7 +1144,7 @@ try {
         populationComplete: true,
         dependenciesCollected: true,
         gitStatus: 'partial',
-        gitReason: '1 matching commit subject(s) withheld by content screening.',
+        gitReason: '1 matching commit subject(s) withheld by SEC-5 screening.',
         withheldCommitSubjects: 1,
         totalCommitsScanned: 3,
         commitsMatchingItems: 0,
@@ -1170,26 +1170,112 @@ try {
     if (!r2RootDetail.includes('Clears 1 directly (+1 unknown)') || !r2RootDetail.includes('Reach 1 (+unknown downstream)') || r2RootDetail.includes('Reach 1 (+1 unknown)')) {
       edgeErrors.push(`Mixed direct+transitive unknown downstream pills wrong: ${r2RootDetail}`);
     }
+    // Historical collector SEC-5 wording is translated at presentation boundary in Sources modal AND Evidence tab (Codex R3-07).
     await p.click('button[data-do="sources"]');
     await p.waitForSelector('#modal .proposal');
     const r2SourcesText = await p.locator('#modal .proposal').textContent();
-    if (r2SourcesText.includes('SEC-5') || r2SourcesText.includes('VIS-2')) {
-      edgeErrors.push(`Sources modal leaked internal governance code: ${r2SourcesText}`);
+    if (r2SourcesText.includes('SEC-5') || r2SourcesText.includes('VIS-2') || !r2SourcesText.includes('content screening')) {
+      edgeErrors.push(`Sources modal leaked internal governance code or missed translation: ${r2SourcesText}`);
+    }
+    await p.keyboard.press('Escape');
+    await p.evaluate(() => { location.hash = 'work/r2-root'; });
+    await p.waitForSelector('.detailTabs [data-pane="Evidence"]');
+    await p.click('.detailTabs [data-pane="Evidence"]');
+    const r2EvText = await p.locator('#modal .tabContent').textContent();
+    if (r2EvText.includes('SEC-5') || r2EvText.includes('VIS-2')) {
+      edgeErrors.push(`Evidence tab leaked internal governance code: ${r2EvText}`);
     }
     await p.keyboard.press('Escape');
 
-    // Mixed non-epic readiness disclosure + Beads conditional-blocks partial dep wording (Codex R2-06 / R2-07 / Neon R2-F2):
+    // Unified unknown-readiness membership across Next bets, Work mix, Browse, and Badges (Codex R2-06 / R3-04):
+    // r2-open-null (open, ready:null) MUST be the sole Unknown readiness item; r2-b (blocked, ready:null) is Blocked, never Unknown readiness!
     const f7b = join(tmp, 'edge-r2-mixed-ready-and-cond.html');
+    const r2MixedItems = [
+      ...r2Items.map((it) => (it.id === 'r2-root' ? { ...it, ready: true } : it)),
+      { id: 'r2-open-null', uri: 'u:r2on', name: 'Open without readiness', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T06:00:00.000Z', ready: null, requires: [], area: 0, refs: [] },
+    ];
     const r2MixedSnap = {
       ...r2BaseSnap,
-      items: r2Items.map((it) => (it.id === 'r2-root' ? { ...it, ready: true } : it)),
+      items: r2MixedItems,
+      details: Object.fromEntries(r2MixedItems.map((it) => [it.id, { labels: [], comments: [], events: [] }])),
+      coverage: { ...r2BaseSnap.coverage, totalItems: r2MixedItems.length },
     };
     writeFileSync(f7b, renderTrajectoryHtml(r2MixedSnap, { enableFeedback: false }));
     await p.goto(`file://${f7b}#bets`, { waitUntil: 'domcontentloaded' });
     await p.waitForSelector('.posture');
     const r2MixedPosture = await p.locator('.posture').textContent();
     if (!r2MixedPosture.includes('Ready to start (non-epic)') || !r2MixedPosture.includes('1 open non-epic item(s) have unknown readiness')) {
-      edgeErrors.push(`Mixed non-epic readiness omitted unknown-readiness disclosure: ${r2MixedPosture}`);
+      edgeErrors.push(`Mixed non-epic readiness omitted or miscounted unknown-readiness disclosure: ${r2MixedPosture}`);
+    }
+    await p.evaluate(() => { location.hash = 'mix'; });
+    await p.waitForSelector('#mixStatus');
+    await p.click('[data-metric="created"]');
+    await p.selectOption('#mixStatus', 'Unknown readiness');
+    const r2MixUnkReadySum = await p.locator('#mixFilterSummary').textContent();
+    if (!r2MixUnkReadySum.includes('1 created total')) {
+      edgeErrors.push(`Work mix Unknown readiness disagreed with Next bets (expected 1): ${r2MixUnkReadySum}`);
+    }
+    await p.click('button[data-do="all"]');
+    await p.waitForSelector('#modal #filter');
+    await p.selectOption('#modal #filter', 'Unknown readiness');
+    const browseUnkReadyIds = await p.locator('#modal .results .record').evaluateAll((els) => els.map((e) => e.getAttribute('data-item')));
+    if (JSON.stringify(browseUnkReadyIds) !== JSON.stringify(['r2-open-null'])) {
+      edgeErrors.push(`Browse Unknown readiness IDs disagreed with Next bets: ${JSON.stringify(browseUnkReadyIds)}`);
+    }
+    const openNullBadge = await p.locator('#modal .results .record[data-item="r2-open-null"] .badge').textContent();
+    if (openNullBadge !== 'Unknown readiness') {
+      edgeErrors.push(`Null-readiness unblocked item badge wrong: ${openNullBadge}`);
+    }
+    await p.selectOption('#modal #filter', 'Blocked');
+    const blockedBadge = await p.locator('#modal .results .record[data-item="r2-b"] .badge').textContent();
+    if (blockedBadge !== 'Blocked') {
+      edgeErrors.push(`Blocked null-readiness item badge wrong: ${blockedBadge}`);
+    }
+    await p.keyboard.press('Escape');
+
+    // Direct render of pre-A-546 historical snapshot (previous + priorUnfinishedCount, NO priorUnfinishedBasis):
+    // Change review must NOT fabricate "moved from 1 to 0" or "-1 reopened/adjusted" (Codex R3-03)!
+    const f7d = join(tmp, 'edge-r3-legacy-basis.html');
+    const legacyBasisSnap = {
+      schema: 'trajectory-snapshot/v1',
+      project: { id: '6'.repeat(64), name: 'legacy-basis', tracker: 'beads' },
+      sha: 'a'.repeat(40),
+      at: '2026-12-20T00:00:00.000Z',
+      previous: '2026-12-10T00:00:00.000Z',
+      priorUnfinishedCount: 1,
+      areas: ['Core'],
+      areaSource: 'auto-derived',
+      items: [
+        { id: 'leg-u', uri: 'u:lu', name: 'Unchanged unknown item', kind: 'task', status: 'unknown', old: 'unknown', priority: 2, created: '2026-12-01T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [] },
+        { id: 'leg-c', uri: 'u:lc', name: 'Dated window closure', kind: 'task', status: 'closed', old: 'open', priority: 2, created: '2026-12-01T00:00:00.000Z', closed: '2026-12-15T00:00:00.000Z', ready: false, requires: [], area: 0, refs: [] },
+      ],
+      details: { 'leg-u': { labels: [], comments: [], events: [] }, 'leg-c': { labels: [], comments: [], events: [] } },
+      gitrefs: {},
+      coverage: {
+        trackerStatus: 'read',
+        populationComplete: true,
+        dependenciesCollected: true,
+        gitStatus: 'read',
+        totalCommitsScanned: 1,
+        commitsMatchingItems: 0,
+        itemsWithCommits: 0,
+        totalItems: 2,
+        withheldFields: 0,
+        withheldTitles: 0,
+        unresolvedRequiresCount: 0,
+        historyCollected: true,
+      },
+    };
+    writeFileSync(f7d, renderTrajectoryHtml(legacyBasisSnap, { enableFeedback: false }));
+    await p.goto(`file://${f7d}#changes`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('.flowNote');
+    const legacyChangesText = await p.locator('#app').textContent();
+    if (
+      !legacyChangesText.includes('Earlier confirmed unfinished count and net movement are Unknown') ||
+      legacyChangesText.includes('moved from 1 to 0') ||
+      legacyChangesText.includes('reopened/adjusted')
+    ) {
+      edgeErrors.push(`Direct render of pre-A-546 snapshot manufactured queue movement: ${legacyChangesText}`);
     }
 
     const f7c = join(tmp, 'edge-r2-cond-blocks.html');
@@ -1210,7 +1296,7 @@ try {
       edgeErrors.push(`Beads conditional-blocks partial dep wording blamed malformed entries: ${condProof}`);
     }
 
-    // 7) Windowed queue pagination + O(1) queue row rendering on live-chain-4000 (Codex R2-08 / R2-10 / Claude F5):
+    // 7) Windowed queue pagination + O(1) queue row rendering on live-chain-4000 & 2,000-unknown-dependent fan-out (Codex R2-08 / R2-10 / R3-06 / Claude F5):
     const { buildSyntheticSnapshot } = await import(join(pkgRoot, 'dist', 'cli', 'benchmark.js'));
     const f8 = join(tmp, 'edge-chain-4000.html');
     const chainSnap = buildSyntheticSnapshot(4000, { liveChain: true });
@@ -1234,6 +1320,56 @@ try {
     const prevPageSummary = await p.locator('#queue-list').textContent();
     if (!prevPageSummary.includes('Showing items 3501–3750 of 4000')) {
       edgeErrors.push(`Previous 250 pagination failed: ${prevPageSummary.slice(-200)}`);
+    }
+
+    const f8b = join(tmp, 'edge-fanout-2000.html');
+    const fanItems = [
+      { id: 'fan-root', uri: 'u:fr', name: 'High fan-out root', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T00:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+      ...Array.from({ length: 2000 }, (_, i) => ({
+        id: `fan-u-${String(i + 1).padStart(4, '0')}`,
+        uri: `u:fu${i + 1}`,
+        name: `Unknown fan-out ${i + 1}`,
+        kind: 'task',
+        status: 'unknown',
+        priority: 2,
+        created: '2026-12-02T00:00:00.000Z',
+        ready: null,
+        requires: ['fan-root'],
+        area: 0,
+        refs: [],
+      })),
+    ];
+    const fanSnap = {
+      schema: 'trajectory-snapshot/v1',
+      project: { id: '7'.repeat(64), name: 'fanout-2000', tracker: 'beads' },
+      sha: 'a'.repeat(40),
+      at: '2026-12-20T00:00:00.000Z',
+      areas: ['Core'],
+      areaSource: 'auto-derived',
+      items: fanItems,
+      details: Object.fromEntries(fanItems.map((it) => [it.id, { labels: [], comments: [], events: [] }])),
+      gitrefs: {},
+      coverage: {
+        trackerStatus: 'read',
+        populationComplete: true,
+        dependenciesCollected: true,
+        gitStatus: 'read',
+        totalCommitsScanned: 1,
+        commitsMatchingItems: 0,
+        itemsWithCommits: 0,
+        totalItems: fanItems.length,
+        withheldFields: 0,
+        withheldTitles: 0,
+        unresolvedRequiresCount: 0,
+        historyCollected: true,
+      },
+    };
+    writeFileSync(f8b, renderTrajectoryHtml(fanSnap, { enableFeedback: false }));
+    await p.goto(`file://${f8b}#gates`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('#queue-list .qr[data-select="fan-root"]');
+    const fanDetail = await p.locator('#question').textContent();
+    if (!fanDetail.includes('Clears Unknown') || !fanDetail.includes('Reach Unknown') || !fanDetail.includes('Browse all 2000')) {
+      edgeErrors.push(`High unknown-dependent fan-out rendering wrong: ${fanDetail.slice(0, 250)}`);
     }
 
     await p.close();

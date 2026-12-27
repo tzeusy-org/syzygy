@@ -4,6 +4,7 @@ import {
   isStrictIsoTimestamp,
   isUnknownStatus,
   normalizeWorkStatus,
+  type PriorUnfinishedBasis,
   type WorkItem,
 } from './types.js';
 
@@ -22,8 +23,12 @@ export function defaultEffortHoursFor(items: readonly WorkItem[]): Record<string
 }
 
 export interface WindowSummary {
-  /** Confirmed non-closed, non-unknown unfinished count in the prior comparison capture. */
-  earlierUnfinishedCount: number;
+  /** True when `earlierUnfinishedCount` uses verified confirmed-live semantics (or no prior comparison window applies; Codex R3-03). */
+  priorUnfinishedBasisKnown: boolean;
+  /** Confirmed non-closed, non-unknown unfinished count in the prior comparison capture (`null` when legacy historical basis is unverified). */
+  earlierUnfinishedCount: number | null;
+  /** Raw legacy prior count preserved for disclosure when `priorUnfinishedBasisKnown === false`. */
+  rawPriorUnfinishedCount?: number;
   created: WorkItem[];
   /** Dated closures strictly within `(previousAt, captureAt]` (or `<= captureAt` when `previousAt` is omitted; disjoint from `closedUndated`, Neon F-8). */
   closed: WorkItem[];
@@ -36,22 +41,24 @@ export interface WindowSummary {
   unfinishedNow: WorkItem[];
   /** Live records with unknown/unrecognized tracker status at capture (kept distinct from confirmed unfinished work, ASR-03). */
   unknownStatusNow: WorkItem[];
-  /** Unexplained delta from reopened, removed, unknown-status, or backdated items so earlier + created - closed - closedUndated + otherDelta === unfinishedNow. */
-  otherDelta: number;
-  netDelta: number;
+  /** Unexplained delta from reopened, removed, unknown-status, or backdated items (`null` when prior baseline basis is unverified). */
+  otherDelta: number | null;
+  netDelta: number | null;
 }
 
 /**
  * Compute bounded change-window summary (`(previousAt, captureAt]` when `previousAt` is supplied).
  * Keeps `closed` (dated) and `closedUndated` strictly disjoint in both modes (Neon F-8), separates confirmed
- * unfinished items from unknown-status items, and requires a known non-closed prior status before attributing
- * an undated closure to the comparison window (ASR-03).
+ * unfinished items from unknown-status items, requires a known non-closed prior status before attributing
+ * an undated closure to the comparison window (ASR-03), and leaves earlier confirmed queue totals / net movement
+ * `null` when a historical snapshot lacks verified `confirmed-live-v2` baseline semantics (Codex R3-03).
  */
 export function computeWindowSummary(
   items: WorkItem[],
   previousAt?: string,
   priorUnfinishedCount?: number,
   captureAt?: string,
+  priorUnfinishedBasis?: PriorUnfinishedBasis,
 ): WindowSummary {
   const unfinishedNow = items.filter((t) => !isClosed(t) && !isUnknownStatus(t));
   const unknownStatusNow = items.filter((t) => !isClosed(t) && isUnknownStatus(t));
@@ -65,6 +72,7 @@ export function computeWindowSummary(
 
   if (!previousAt) {
     return {
+      priorUnfinishedBasisKnown: true,
       earlierUnfinishedCount: 0,
       created: items.filter((t) => upToCapture(t.created)),
       closed: items.filter((t) => isClosed(t) && Boolean(t.closed) && upToCapture(t.closed)),
@@ -99,13 +107,19 @@ export function computeWindowSummary(
     (t) => isClosed(t) && !t.closed && oldNormOf(t) === 'unknown' && !inRange(t.created),
   );
   const createdAndClosed = created.filter((t) => inRange(t.closed) || (isClosed(t) && !t.closed));
-  const earlierUnfinishedCount =
-    typeof priorUnfinishedCount === 'number' && Number.isInteger(priorUnfinishedCount) && priorUnfinishedCount >= 0
-      ? priorUnfinishedCount
-      : items.filter(hadKnownNonClosedOld).length;
-  const otherDelta = unfinishedNow.length - (earlierUnfinishedCount + created.length - closed.length - closedUndated.length);
+  const hasValidPriorCount =
+    typeof priorUnfinishedCount === 'number' && Number.isInteger(priorUnfinishedCount) && priorUnfinishedCount >= 0;
+  const priorUnfinishedBasisKnown = hasValidPriorCount && priorUnfinishedBasis === 'confirmed-live-v2';
+  const earlierUnfinishedCount = priorUnfinishedBasisKnown ? priorUnfinishedCount : null;
+  const otherDelta =
+    earlierUnfinishedCount !== null
+      ? unfinishedNow.length - (earlierUnfinishedCount + created.length - closed.length - closedUndated.length)
+      : null;
+  const netDelta = earlierUnfinishedCount !== null ? unfinishedNow.length - earlierUnfinishedCount : null;
   return {
+    priorUnfinishedBasisKnown,
     earlierUnfinishedCount,
+    ...(!priorUnfinishedBasisKnown && hasValidPriorCount ? { rawPriorUnfinishedCount: priorUnfinishedCount } : {}),
     created,
     closed,
     closedUndated,
@@ -114,7 +128,7 @@ export function computeWindowSummary(
     unfinishedNow,
     unknownStatusNow,
     otherDelta,
-    netDelta: unfinishedNow.length - earlierUnfinishedCount,
+    netDelta,
   };
 }
 

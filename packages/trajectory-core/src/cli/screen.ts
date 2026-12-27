@@ -28,21 +28,25 @@ import { computeCanonicalSnapshotDigest } from './digest.js';
 import { sanitizeRepoUrl } from './url.js';
 
 const CONTROL_CHAR_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
-// Linear-time SEC-5 credential detectors (monotonically strengthening prior SECRET_KV_RE with strictly additive
-// Markdown **key**/backtick, CLI --flag value, and URL authority credential detectors; Claude R3 Med #2 / Claude #4 / Claude F2-F3 / Neon R2-F1, R2-F6).
+// Linear-time SEC-5 credential detectors (monotonically strengthening prior SECRET_KV_RE & A-546 with strictly additive
+// Markdown **key**/backtick, CLI --flag value, and URL authority credential detectors; Claude R3 Med #2 / Claude #4 / F2-F3 / R3-1..R3-2 / Neon R2-F1, R2-F6).
 const SECRET_KV_RE = /(?:^|[\s"'({\[:,])(?:Bearer\s+[^\s"']{4,}|(?=[a-z0-9_.-]*(?:password|api[_-]?key|secret|access[_-]?token|private[_-]?key))[a-z0-9_.-]+["']?\s*[:=]\s*["']?[^\s"',}]{4,})/i;
-const SECRET_MD_KV_RE = /(?:^|[\s"'({\[:,`*])(?:_{1,3})?(?:Bearer\s+[^\s"'`]{4,}|(?:(?=[a-z0-9_.-]*(?:password|passwd|api[_-]?key|secret|access[_-]?token|private[_-]?key|auth[_-]?token))[a-z0-9_.-]+|(?:api|access|private|secret|auth)\s+(?:key|token|password|secret))["'`*_]{0,3}\s*[:=]["'`*_]{0,3}\s*["'`]?[^\s"',`}\])]{4,})/i;
-const CLI_FLAG_VALUE_RE = /(?:^|[\s"'({\[:,`])--([a-z0-9_-]+)(?:\s+|=)["'`]?(?!--)[^\s"',`}\])]{4,}/gi;
+const SECRET_MD_KV_RE = /(?:^|[\s"'({\[:,`*])(?:_{1,3})?(?:Bearer\s+[^\s"'`]{4,}|(?:(?=[a-z0-9_.-]*(?:password|passwd|api[_-]?key|secret|access[_-]?token|private[_-]?key|auth[_-]?token))[a-z0-9_.-]+|token|(?:api|access|private|secret|auth)\s+(?:key|token|password|secret))_{0,3}["'`*]*\s*[:=]["'`*_]*\s*["'`]?[^\s"',`}\])]{4,})/i;
+const CLI_FLAG_CANDIDATE_RE = /(?:^|[\s"'({\[:,`])--([a-z0-9_-]+)(?=(?:\s+|=)["'`]?([^\s"',`}\])]{4,}))/gi;
 const SENSITIVE_FLAG_NAME_RE = /(?:^|[-_])(?:password|passwd|api[-_]?key|access[-_]?token|private[-_]?key|auth[-_]?token|token)$|(?:^|[-_])secret(?:$|[-_])/i;
 const SECRET_URL_CRED_RE = /\b[a-z][a-z0-9+.-]{1,15}:\/\/[^\/\s@"'`<>:]{0,128}:[^\/\s@"'`<>]{3,}@[^\s"'`<>]+/i;
 
 function containsSecretFlag(text: string): boolean {
   if (!text.includes('--')) return false;
-  CLI_FLAG_VALUE_RE.lastIndex = 0;
+  CLI_FLAG_CANDIDATE_RE.lastIndex = 0;
   let match: RegExpExecArray | null;
-  while ((match = CLI_FLAG_VALUE_RE.exec(text)) !== null) {
+  while ((match = CLI_FLAG_CANDIDATE_RE.exec(text)) !== null) {
     const flagName = match[1];
-    if (flagName && SENSITIVE_FLAG_NAME_RE.test(flagName)) return true;
+    const value = match[2];
+    if (!flagName || !value || !SENSITIVE_FLAG_NAME_RE.test(flagName)) continue;
+    // Allow harmless `--token --help` CLI usage prose while preserving A-546 detection for `--password --<val>`, `--secret --<val>`, etc.
+    if (flagName.toLowerCase() === 'token' && value.startsWith('--')) continue;
+    return true;
   }
   return false;
 }

@@ -5,7 +5,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { TRAJECTORY_CLIENT_JS } from '../core/client-source.js';
-import { buildDependencyIndex } from '../core/graph.js';
 import { toSiteContract } from '../core/site-contract.js';
 import { benchmarkRepo, benchmarkSynthetic, buildSyntheticSnapshot, formatBenchmarkMarkdown } from './benchmark.js';
 import { buildSafeBeadsEnv, collectHistoryOrderedBatches, normalizeBeadsIssues } from './collect-beads.js';
@@ -424,17 +423,23 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       `${'y'.repeat(80)}_SECRET_KEY=abcd1234efgh`,
       `SECRET_KEY_${'z'.repeat(80)}=abcd1234efgh`,
       `PASSWORD_${'q'.repeat(80)}=abcd1234efgh`,
-      // Common Markdown, backtick, CLI-flag, and URL credential spellings (SEC-5, Claude #4 / F3 / Neon R2-F6).
+      // Common Markdown, backtick, CLI-flag, and URL credential spellings (SEC-5, Claude #4 / F3 / R3-1..R3-2 / Neon R2-F6).
       '**password**: supersecret99',
       '**password:** supersecret99',
+      '**Token:** supersecret99',
+      '- **Token**: `supersecret99`',
       '- **API key:** sk-live-9876543210',
       '`password:` supersecret99',
       '**api_key:** sk-live-9876543210',
       '*password:* supersecret99',
       '__secret:__ supersecret99',
       '__api_key__: sk-live-9876543210',
+      '"password"""": supersecret99',
       'Use `Bearer eyJhbGciOiJIUzI1NiJ9_secret` to call the API',
       'curl --password supersecret99 https://example.internal',
+      'curl --opts run(--password supersecret99) https://example.internal',
+      'curl --cmd=exec:--password supersecret99 https://example.internal',
+      'curl --password --supersecret99 https://example.internal',
       'curl --token supersecret99 https://example.internal',
       'curl --token=supersecret99 https://example.internal',
       'psql --api-key=sk-live-9876543210',
@@ -449,16 +454,18 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     // Normal prose mentioning flags without values or URLs without credentials stays admitted.
     expect(screener.prose('Use https://example.internal/docs for setup.')).toBe('Use https://example.internal/docs for setup.');
     expect(screener.prose('Pass --token --help to inspect options.')).toBe('Pass --token --help to inspect options.');
-    // Linear-time SEC-5 detectors complete fast on pathological repeated-keyword, repeated-flag, underscore, and whitespace inputs (Claude Med #1 / R3 Med #2 / F2 / Neon R2-F1).
+    // Linear-time SEC-5 detectors complete fast on pathological repeated-keyword, repeated-flag, underscore, quote, and whitespace inputs (Claude Med #1 / R3 Med #2 / F2 / R3-2 / Neon R2-F1).
     const tSec0 = performance.now();
     expect(screener.prose('secret'.repeat(9900))).toBe('secret'.repeat(9900));
     expect(screener.prose(`${'a'.repeat(29000)}secret${'a'.repeat(29000)}`)).toBe(`${'a'.repeat(29000)}secret${'a'.repeat(29000)}`);
     expect(screener.prose(`--${'secret-'.repeat(8400)}`)).toBe(`--${'secret-'.repeat(8400)}`);
     expect(screener.prose(` \t--${'secret-'.repeat(8400)}\r\nx`)).toBe(`--${'secret-'.repeat(8400)}\nx`);
     expect(screener.prose(`--${'token-'.repeat(8400)} x`)).toBe(`--${'token-'.repeat(8400)} x`);
+    expect(screener.prose('--a '.repeat(14000))).toBe('--a '.repeat(14000).trim());
     expect(screener.prose('_'.repeat(59000))).toBe('_'.repeat(59000));
     expect(screener.prose(`password${'_'.repeat(59000)}`)).toBe(`password${'_'.repeat(59000)}`);
     expect(screener.prose(`password:${' '.repeat(59000)}`)).toBe('password:');
+    expect(screener.prose(`password:${'"'.repeat(59000)}`)).toBe(`password:${'"'.repeat(59000)}`);
     expect(screener.prose(`api_key${'*'.repeat(59000)}`)).toBe(`api_key${'*'.repeat(59000)}`);
     expect(performance.now() - tSec0).toBeLessThan(250);
     // Normalization idempotence: 56,000-char tab-indented prose expanding past 60,000 chars is withheld on first pass so readmission never flips digest/marker (R4-12).
@@ -1749,7 +1756,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       } finally {
         process.stdout.write = origStdout;
       }
-      expect(baseMismatchStatus).toMatch(/Baseline snapshot.*disagrees/i);
+      expect(baseMismatchStatus).toMatch(/Baseline snapshot.*disagrees.*readable issue tracker/i);
       expect(baseMismatchList).toContain('[baseline mismatch]');
 
       // Delete baseline-snapshot.json
@@ -1776,13 +1783,133 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
         if (prevXdg === undefined) delete process.env['XDG_STATE_HOME'];
         else process.env['XDG_STATE_HOME'] = prevXdg;
       }
-      expect(baseMissingStatus).toMatch(/Baseline snapshot.*missing/i);
+      expect(baseMissingStatus).toMatch(/Baseline snapshot.*missing.*readable issue tracker/i);
       expect(baseMissingList).toContain('[missing baseline]');
+
+      // Codex R3-01: Transient I/O read errors (EIO) on baseline-snapshot.json, snapshot.json (legacy single-file), or
+      // .trajectory-published.json abort non-baseline publication BEFORE mutating files/markers, and retry succeeds cleanly!
+      const gitOnlyAfterBase = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-17T00:00:00.000Z', tracker: 'git-only' });
+      const rawGitOnly = JSON.stringify(gitOnlyAfterBase);
+      const makeEioReader = (failBasename: string) => {
+        let failedOnce = false;
+        return (filePath: string, maxBytes: number): string | null => {
+          if (!failedOnce && filePath.endsWith(`/${failBasename}`)) {
+            failedOnce = true;
+            const err = new Error(`simulated EIO reading ${failBasename}`) as NodeJS.ErrnoException;
+            err.code = 'EIO';
+            throw err;
+          }
+          return readRegularFileBounded(filePath, maxBytes);
+        };
+      };
+
+      // Case 1: Complete baseline + git-only snapshot, EIO reading baseline-snapshot.json during another git-only publish.
+      const eioBaseDir = join(root, 'r301-eio-baseline');
+      mkdirSync(eioBaseDir, { recursive: true });
+      writeFileSync(join(eioBaseDir, 'snapshot.json'), rawGitOnly);
+      writeFileSync(join(eioBaseDir, 'baseline-snapshot.json'), rawV1);
+      const eioBaseMarkerBefore = serializePublicationMarker({
+        status: 'complete',
+        committedDigest: gitOnlyAfterBase.digest ?? null,
+        baselineDigest: pubSnapV1.digest ?? null,
+        committedSnapshotSha: sha256Utf8(rawGitOnly),
+        committedBaselineSha: sha256Utf8(rawV1),
+        at: gitOnlyAfterBase.at,
+      });
+      writeFileSync(join(eioBaseDir, TRAJECTORY_PUBLICATION_MARKER), eioBaseMarkerBefore);
+      expect(() =>
+        publishGenerationWithMarker({
+          outDir: eioBaseDir,
+          dirIdentity: captureDirIdentity(eioBaseDir),
+          snapshot: gitOnlyAfterBase,
+          snapJson: rawGitOnly,
+          writesBaseline: false,
+          staticHtml: '<!doctype html>retry',
+          hooks: { readFile: makeEioReader('baseline-snapshot.json') },
+        }),
+      ).toThrow(/aborting non-baseline publication/i);
+      expect(readFileSync(join(eioBaseDir, TRAJECTORY_PUBLICATION_MARKER), 'utf8')).toBe(eioBaseMarkerBefore);
+      expect(readFileSync(join(eioBaseDir, 'baseline-snapshot.json'), 'utf8')).toBe(rawV1);
+      // Clean retry succeeds and preserves comparison baseline!
+      publishGenerationWithMarker({
+        outDir: eioBaseDir,
+        dirIdentity: captureDirIdentity(eioBaseDir),
+        snapshot: gitOnlyAfterBase,
+        snapJson: rawGitOnly,
+        writesBaseline: false,
+        staticHtml: '<!doctype html>retry',
+      });
+      expect(loadCompatiblePriorSnapshot(eioBaseDir, 'auto')?.previous).toBe(pubSnapV0.at);
+
+      // Case 2: Legacy single-file directory (only snapshot.json), EIO reading snapshot.json during git-only publish.
+      const eioLegacyDir = join(root, 'r301-eio-legacy');
+      mkdirSync(eioLegacyDir, { recursive: true });
+      writeFileSync(join(eioLegacyDir, 'snapshot.json'), rawV1);
+      expect(() =>
+        publishGenerationWithMarker({
+          outDir: eioLegacyDir,
+          dirIdentity: captureDirIdentity(eioLegacyDir),
+          snapshot: gitOnlyAfterBase,
+          snapJson: rawGitOnly,
+          writesBaseline: false,
+          staticHtml: '<!doctype html>retry',
+          hooks: { readFile: makeEioReader('snapshot.json') },
+        }),
+      ).toThrow(/aborting non-baseline publication/i);
+      expect(readFileSync(join(eioLegacyDir, 'snapshot.json'), 'utf8')).toBe(rawV1);
+      expect(existsSync(join(eioLegacyDir, TRAJECTORY_PUBLICATION_MARKER))).toBe(false);
+      // Clean retry materializes baseline-snapshot.json and preserves comparison baseline!
+      publishGenerationWithMarker({
+        outDir: eioLegacyDir,
+        dirIdentity: captureDirIdentity(eioLegacyDir),
+        snapshot: gitOnlyAfterBase,
+        snapJson: rawGitOnly,
+        writesBaseline: false,
+        staticHtml: '<!doctype html>retry',
+      });
+      expect(readFileSync(join(eioLegacyDir, 'baseline-snapshot.json'), 'utf8')).toBe(rawV1);
+      expect(loadCompatiblePriorSnapshot(eioLegacyDir, 'auto')?.previous).toBe(pubSnapV0.at);
+
+      // Case 3: Complete SHA-bound publication, EIO reading .trajectory-published.json during git-only publish.
+      const eioMarkerDir = join(root, 'r301-eio-marker');
+      mkdirSync(eioMarkerDir, { recursive: true });
+      writeFileSync(join(eioMarkerDir, 'snapshot.json'), rawV1);
+      writeFileSync(join(eioMarkerDir, 'baseline-snapshot.json'), rawV1);
+      const eioMarkerBefore = serializePublicationMarker({
+        status: 'complete',
+        committedDigest: pubSnapV1.digest ?? null,
+        baselineDigest: pubSnapV1.digest ?? null,
+        committedSnapshotSha: sha256Utf8(rawV1),
+        committedBaselineSha: sha256Utf8(rawV1),
+        at: pubSnapV1.at,
+      });
+      writeFileSync(join(eioMarkerDir, TRAJECTORY_PUBLICATION_MARKER), eioMarkerBefore);
+      expect(() =>
+        publishGenerationWithMarker({
+          outDir: eioMarkerDir,
+          dirIdentity: captureDirIdentity(eioMarkerDir),
+          snapshot: gitOnlyAfterBase,
+          snapJson: rawGitOnly,
+          writesBaseline: false,
+          staticHtml: '<!doctype html>retry',
+          hooks: { readFile: makeEioReader(TRAJECTORY_PUBLICATION_MARKER) },
+        }),
+      ).toThrow(/aborting publication/i);
+      expect(readFileSync(join(eioMarkerDir, TRAJECTORY_PUBLICATION_MARKER), 'utf8')).toBe(eioMarkerBefore);
+      expect(readFileSync(join(eioMarkerDir, 'snapshot.json'), 'utf8')).toBe(rawV1);
+      expect(inspectPublicationState(eioMarkerDir, makeEioReader(TRAJECTORY_PUBLICATION_MARKER)).describeStatus().listTag).toBe('[publication marker unreadable]');
+      publishGenerationWithMarker({
+        outDir: eioMarkerDir,
+        dirIdentity: captureDirIdentity(eioMarkerDir),
+        snapshot: gitOnlyAfterBase,
+        snapJson: rawGitOnly,
+        writesBaseline: false,
+        staticHtml: '<!doctype html>retry',
+      });
+      expect(loadCompatiblePriorSnapshot(eioMarkerDir, 'auto')?.previous).toBe(pubSnapV0.at);
 
       // Completed git-only run after committed fixture baseline preserves baseline-snapshot.json via committedBaselineSha:
       writeFileSync(join(simDir, 'baseline-snapshot.json'), rawV1);
-      const gitOnlyAfterBase = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-17T00:00:00.000Z', tracker: 'git-only' });
-      const rawGitOnly = JSON.stringify(gitOnlyAfterBase);
       writeFileSync(join(simDir, 'snapshot.json'), rawGitOnly);
       writeFileSync(
         join(simDir, TRAJECTORY_PUBLICATION_MARKER),
@@ -2391,13 +2518,12 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(undatedTwoProj.items.map((i) => i.id)).toEqual([undatedRankSnap.items[1]!.id]);
 
       // Complete Beads snapshot (complete population + dependenciesCollected=true) exports Complete, is invariant to requires order,
-      // detects stale mutated reused DependencyIndex (ASR-09), and keeps emoji straddling char 320 (R1-05 / Neon F-08).
+      // and keeps emoji straddling char 320 (R1-05 / Neon F-08 / Claude R3-3).
       const beadsComplete = buildSyntheticSnapshot(4);
       beadsComplete.items[0]!.name = `${'a'.repeat(319)}🚀 trailing`;
       beadsComplete.items[2]!.requires = [beadsComplete.items[0]!.id, beadsComplete.items[1]!.id];
-      const staleV02Idx = buildDependencyIndex(beadsComplete.items);
+      const beadsExpA = exportProfile02(beadsComplete);
       beadsComplete.items[2]!.requires = [beadsComplete.items[1]!.id, beadsComplete.items[0]!.id];
-      const beadsExpA = exportProfile02(beadsComplete, { index: staleV02Idx });
       const beadsExpB = exportProfile02(beadsComplete);
       expect(beadsExpA.coverage).toBe('Complete');
       expect(beadsExpA.authority.capture).toBe(beadsExpB.authority.capture);

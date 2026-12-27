@@ -3,7 +3,6 @@ import {
   hasUnresolvedDependency,
   isBlocked,
   isClosed,
-  isDependencyIndexFresh,
   isReadyToStart,
   type DependencyIndex,
 } from './graph.js';
@@ -91,19 +90,22 @@ function firstSentence(text: string | null | undefined): string {
   return sentence.length > 180 ? `${sliceCodeUnitsSafe(sentence, 179).trimEnd()}…` : sentence;
 }
 
+/** Translate legacy internal screening terminology at presentation boundaries without mutating stored snapshot data (Claude R3-5 / Codex R3-07). */
+function displayScreeningReason(reason: string | undefined): string | undefined {
+  return reason?.replace(/\bSEC-5 screening\b/g, 'content screening');
+}
+
 /**
  * Deterministic mapper from TrajectorySnapshot to `.agents/skills/syzygy/references/site-contract.md`
  * contract 1 (`data/trajectory.json`) and `.agents/skills/syzygy/subskills/trajectory/SKILL.md`.
  */
 export function toSiteContract(
   snapshot: TrajectorySnapshot,
-  options?: { closedWindowDays?: number; index?: DependencyIndex },
+  options?: { closedWindowDays?: number },
 ): SiteContractRecord {
   const closedWindowDays = options?.closedWindowDays ?? 30;
-  // Reuse caller-provided DependencyIndex ONLY when reference, length, and structural graph fingerprint match (R3-14 / ASR-09).
-  const index = isDependencyIndexFresh(options?.index, snapshot.items)
-    ? options.index
-    : buildDependencyIndex(snapshot.items);
+  // Always build a fresh index from the current snapshot items so stale/mutated reuse is impossible (Claude R3-3 / Codex R3-02).
+  const index = buildDependencyIndex(snapshot.items);
   const cov = snapshot.coverage;
   const depState = dependencyCoverageState(snapshot.project.tracker, cov);
   const trackerMissing = isTrackerUnavailable(cov.trackerStatus);
@@ -148,13 +150,15 @@ export function toSiteContract(
     : snapshot.project.tracker === 'github'
       ? 'GitHub Issues & PRs (gh read-only)'
       : snapshot.project.tracker;
+  const trackerReasonText = displayScreeningReason(cov.trackerReason);
+  const gitReasonText = displayScreeningReason(cov.gitReason);
   sources.push({
     id: 'tracker',
     locator: trackerLocator,
     status: cov.trackerStatus,
     ...(cov.trackerStatus === 'read' || cov.trackerStatus === 'partial' ? { readAt: snapshot.at } : {}),
     ...(cov.trackerStatus !== 'read'
-      ? { reason: cov.trackerReason ?? 'Tracker coverage is incomplete or unavailable.' }
+      ? { reason: trackerReasonText ?? 'Tracker coverage is incomplete or unavailable.' }
       : {}),
   });
   const effectiveGitStatus = gitReadable && gitHasWithheldMatches ? 'partial' : cov.gitStatus;
@@ -166,9 +170,9 @@ export function toSiteContract(
     ...(effectiveGitStatus !== 'read'
       ? {
           reason: [
-            cov.gitReason,
-            gitHasWithheldMatches && !cov.gitReason?.toLowerCase().includes('withheld')
-              ? `${cov.withheldCommitSubjects} commit subject(s) matching work IDs were withheld by SEC-5 screening.`
+            gitReasonText,
+            gitHasWithheldMatches && !gitReasonText?.toLowerCase().includes('withheld')
+              ? `${cov.withheldCommitSubjects} commit subject(s) matching work IDs were withheld by content screening.`
               : undefined,
           ].filter(Boolean).join(' ') || 'Git history could not be read.',
         }
@@ -177,7 +181,7 @@ export function toSiteContract(
   if (cov.withheldFields > 0 || cov.withheldTitles > 0 || gitHasWithheldMatches) {
     sources.push({
       id: 'sec5-screening',
-      locator: 'SEC-5 screening policy',
+      locator: 'Content screening policy',
       status: 'withheld',
       reason: `${cov.withheldTitles} title(s), ${cov.withheldFields} text field(s)${gitHasWithheldMatches ? `, and ${cov.withheldCommitSubjects} matching commit subject(s)` : ''} withheld by secret/active-content screening.`,
     });
@@ -198,7 +202,7 @@ export function toSiteContract(
   const entities: SiteContractEntity[] = included.map((item) => {
     const unknownTitle = Boolean(item.titleWithheld || item.titleMissing);
     const titleReason = item.titleWithheld
-      ? 'Title withheld by SEC-5 screening.'
+      ? 'Title withheld by content screening.'
       : item.titleMissing
         ? 'Title not supplied by tracker.'
         : undefined;
@@ -297,14 +301,14 @@ export function toSiteContract(
         text: `Work item count is unknown (${cov.trackerStatus} tracker).`,
         label: 'unknown',
         sources: ['tracker'],
-        reason: cov.trackerReason ?? 'No issue tracker was read for this repository.',
+        reason: trackerReasonText ?? 'No issue tracker was read for this repository.',
       }
     : !cov.populationComplete
       ? {
           text: `${openCount} ${unknownStatusCount > 0 ? 'confirmed ' : ''}open item${openCount === 1 ? '' : 's'} shown (${partialBlockedClause}${unknownStatusSuffix}); total population is unknown due to partial collection.`,
           label: 'unknown',
           sources: ['tracker'],
-          reason: cov.trackerReason ?? 'Tracker list was truncated or incomplete.',
+          reason: trackerReasonText ?? 'Tracker list was truncated or incomplete.',
         }
       : unknownStatusCount > 0
         ? {
@@ -343,8 +347,8 @@ export function toSiteContract(
     unknowns.push({
       question: 'What blocking dependencies exist between work items?',
       reason: depState === 'partial'
-        ? (cov.trackerReason
-            ? `Beads blocking dependency coverage is partial: ${cov.trackerReason}`
+        ? (trackerReasonText
+            ? `Beads blocking dependency coverage is partial: ${trackerReasonText}`
             : 'Beads blocking dependency coverage is partial (one or more dependency entries were malformed or unmodeled).')
         : `The ${snapshot.project.tracker} adapter does not collect structured blocking dependency edges.`,
     });
@@ -352,7 +356,7 @@ export function toSiteContract(
   if (trackerMissing || !cov.populationComplete) {
     unknowns.push({
       question: 'What is the complete work item inventory for this repository?',
-      reason: cov.trackerReason ?? 'Tracker inventory was absent, unreadable, or truncated.',
+      reason: trackerReasonText ?? 'Tracker inventory was absent, unreadable, or truncated.',
     });
   }
   if (!cov.historyCollected && !trackerMissing) {
@@ -383,8 +387,8 @@ export function toSiteContract(
   }
   if (gitHasWithheldMatches) {
     unknowns.push({
-      question: 'Which work items were referenced in SEC-5 withheld commit subjects?',
-      reason: `${cov.withheldCommitSubjects} commit subject(s) matched a work item ID but were excluded fail-closed by SEC-5 screening.`,
+      question: 'Which work items were referenced in withheld commit subjects?',
+      reason: `${cov.withheldCommitSubjects} commit subject(s) matched a work item ID but were excluded fail-closed by content screening.`,
     });
   }
 
@@ -396,7 +400,7 @@ export function toSiteContract(
     leftOut.push({ what: `${leftOutFutureClosed} items`, why: 'Closure timestamp is after the capture timestamp.' });
   }
   if (!cov.populationComplete && !trackerMissing) {
-    leftOut.push({ what: 'unknown additional items', why: cov.trackerReason ?? 'Tracker list hit fetch cap or returned partial data.' });
+    leftOut.push({ what: 'unknown additional items', why: trackerReasonText ?? 'Tracker list hit fetch cap or returned partial data.' });
   }
 
   return {

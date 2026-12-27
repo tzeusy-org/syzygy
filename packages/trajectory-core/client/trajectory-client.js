@@ -111,10 +111,11 @@ const hasWithheldAssignee = t => {
 const prioText = t => t.priority === null || t.priority === undefined ? 'P?' : 'P' + esc(t.priority);
 const prioHtml = t => prioText(t) + (t.priorityInferred ? '<span class="infTag" title="Inferred from tracker labels">inferred</span>' : '');
 const kindPlural = k => k === 'pr' ? 'Pull requests' : k ? k[0].toUpperCase() + k.slice(1) + 's' : 'Items';
+const displayReason = s => (typeof s === 'string' && s) ? s.replace(/\bSEC-5 screening\b/g, 'content screening') : '';
 const depsUnavailableNote = () => partialBeadsDeps
   ? (!cov.populationComplete
     ? 'Tracker inventory is partial; downstream reach, clears, and unblocking counts remain Unknown.'
-    : 'Beads blocking dependency coverage is partial' + (cov.trackerReason ? ' (' + esc(cov.trackerReason.replace(/\.+$/, '')) + ')' : ' (one or more dependency entries were malformed or unmodeled)') + '; retained recorded links are shown and simulation reflects partial links only.')
+    : 'Beads blocking dependency coverage is partial' + (cov.trackerReason ? ' (' + esc(displayReason(cov.trackerReason).replace(/\.+$/, '')) + ')' : ' (one or more dependency entries were malformed or unmodeled)') + '; retained recorded links are shown and simulation reflects partial links only.')
   : 'The ' + esc(data.project.tracker) + ' adapter does not collect structured blocking links.';
 
 // Confirmed adjacency maps + authoritative core-computed graph classifications from @syzygy/trajectory-core/graph (R4-05 / R4-06 / S-03).
@@ -142,8 +143,12 @@ for (const t of live) {
 }
 const pending = t => pendingMap.get(t.id) || [];
 const directKids = t => childrenMap.get(t.id) || [];
-const unknownPending = t => ((data.graph?.unknownPending && Object.hasOwn(data.graph.unknownPending, t.id)) ? data.graph.unknownPending[t.id] : []).map(get).filter(Boolean);
-const unknownChildren = t => ((data.graph?.unknownChildren && Object.hasOwn(data.graph.unknownChildren, t.id)) ? data.graph.unknownChildren[t.id] : []).map(get).filter(Boolean);
+const unknownPendingRaw = data.graph?.unknownPending || {};
+const unknownChildrenRaw = data.graph?.unknownChildren || {};
+const unknownPendingCount = t => Object.hasOwn(unknownPendingRaw, t.id) ? unknownPendingRaw[t.id].length : 0;
+const unknownChildCount = t => Object.hasOwn(unknownChildrenRaw, t.id) ? unknownChildrenRaw[t.id].length : 0;
+const unknownPending = t => (Object.hasOwn(unknownPendingRaw, t.id) ? unknownPendingRaw[t.id] : []).map(get).filter(Boolean);
+const unknownChildren = t => (Object.hasOwn(unknownChildrenRaw, t.id) ? unknownChildrenRaw[t.id] : []).map(get).filter(Boolean);
 const unknownDownstreamSet = new Set(data.graph?.unknownDownstreamIds || []);
 const hasUnknownDownstream = t => unknownDownstreamSet.has(t.id);
 const blockedSet = new Set(data.graph?.blockedIds || []);
@@ -185,6 +190,7 @@ const statusLabel = t => {
   if (pending(t).length) return 'Waiting';
   if (hasUnresolvedDep(t)) return 'Unknown readiness';
   if (isReadyItem(t)) return 'Ready';
+  if (depsCollected && t.ready === null) return 'Unknown readiness';
   return 'Open';
 };
 const badge = t => {
@@ -260,6 +266,7 @@ const assigneeOpts = cur => '<option value="all">All assignees</option><option v
 
 // State (separate replaceable labDrill map avoids unbounded drill[] growth on incremental queue search, R3-23)
 const tabs = ['bets', 'mix', 'gates', 'changes'], tabNames = ['Next bets', 'Work mix', 'Dependency lab', 'Change review'];
+const QUEUE_PAGE = 250;
 const app = document.getElementById('app'), modal = document.getElementById('modal');
 const $ = s => document.querySelector(s);
 const defaultQueueMode = queue.some(t => t.kind === 'decision') ? 'decisions' : queue.some(t => t.kind !== 'decision') ? 'work' : 'all';
@@ -306,10 +313,10 @@ const metricBox = (label, list) => group(label, list, '', '<b>' + list.length + 
 const partialBanner = () => {
   if (trackerUnavailable) return '';
   if (!cov.populationComplete) {
-    return '<div class="holdNote" style="margin:0 0 18px"><strong>Partial tracker coverage</strong> · ' + esc(cov.trackerReason || 'Tracker inventory may be incomplete; full population total is Unknown.') + '</div>';
+    return '<div class="holdNote" style="margin:0 0 18px"><strong>Partial tracker coverage</strong> · ' + esc(displayReason(cov.trackerReason) || 'Tracker inventory may be incomplete; full population total is Unknown.') + '</div>';
   }
   if (cov.trackerStatus === 'partial' && cov.trackerReason) {
-    return '<div class="holdNote" style="margin:0 0 18px"><strong>Partial field coverage</strong> · ' + esc(cov.trackerReason) + '</div>';
+    return '<div class="holdNote" style="margin:0 0 18px"><strong>Partial field coverage</strong> · ' + esc(displayReason(cov.trackerReason)) + '</div>';
   }
   return '';
 };
@@ -327,7 +334,7 @@ const recentCommitsPanel = () => {
 
 const trackerUnknownView = (question) =>
   hero(question, 'Work item counts are Unknown because no issue tracker was read for this capture.') +
-  '<div class="panel pad"><div class="over">Tracker status · ' + esc(cov.trackerStatus) + '</div><p class="intro">' + esc(cov.trackerReason || 'No issue tracker detected in this repository.') + '</p><p class="small">Trajectory shows Unknown rather than 0 when tracker data is absent or unreadable. Inspect Sources for scanned Git commits and capture details.</p><div style="margin-top:12px"><button class="action" data-do="sources">Inspect Sources &amp; limits →</button></div></div>' +
+  '<div class="panel pad"><div class="over">Tracker status · ' + esc(cov.trackerStatus) + '</div><p class="intro">' + esc(displayReason(cov.trackerReason) || 'No issue tracker detected in this repository.') + '</p><p class="small">Trajectory shows Unknown rather than 0 when tracker data is absent or unreadable. Inspect Sources for scanned Git commits and capture details.</p><div style="margin-top:12px"><button class="action" data-do="sources">Inspect Sources &amp; limits →</button></div></div>' +
   recentCommitsPanel();
 
 const historySkipNote = (kindLabel) => {
@@ -440,9 +447,9 @@ function betsView() {
   const otherBlocked = openItems.filter(t => t.kind !== 'decision' && isBlockedItem(t));
   const otherHiddenHolds = otherBlocked.filter(t => t.status === 'blocked' && !pending(t).length && !hasUnresolvedDep(t));
   const readyKnownNonEpic = openNonEpic.filter(t => t.ready !== null);
-  const readyUnknownNonEpic = openNonEpic.filter(t => t.ready === null);
-  const readinessUnknown = !depsCollected || (openNonEpic.length > 0 && readyKnownNonEpic.length === 0);
-  const readinessPartial = !readinessUnknown && readyUnknownNonEpic.length > 0;
+  const unknownReadinessNonEpic = openNonEpic.filter(t => statusLabel(t) === 'Unknown readiness');
+  const readinessUnknown = !depsCollected || (unknownReadinessNonEpic.length > 0 && readyKnownNonEpic.length === 0);
+  const readinessPartial = !readinessUnknown && unknownReadinessNonEpic.length > 0;
   const trackerMarkedAnyReady = openNonEpic.some(t => t.ready === true);
 
   const slot1 = inReview.length && inProg.length
@@ -461,7 +468,7 @@ function betsView() {
     slot1 +
     (readinessUnknown
       ? group('Open work (non-deferred)', openItems, '', '<b>' + openItems.length + '</b><span>Open items ↗</span><small>' + (!depsCollected ? (trackerMarkedAnyReady ? 'Coverage incomplete — readiness unverified' : partialBeadsDeps ? 'Dependency coverage partial — readiness unverified' : 'Structured dependencies not collected') : 'Non-epic readiness not recorded') + '</small>')
-      : group('Ready to start (non-epic)', readyWork, '', '<b>' + readyWork.length + '</b><span>Ready to start (non-epic) ↗</span><small>' + (readinessPartial ? readyUnknownNonEpic.length + ' open non-epic item(s) have unknown readiness' : 'Open non-epic items with no recorded constraints') + '</small>')) +
+      : group('Ready to start (non-epic)', readyWork, '', '<b>' + readyWork.length + '</b><span>Ready to start (non-epic) ↗</span><small>' + (readinessPartial ? unknownReadinessNonEpic.length + ' open non-epic item(s) have unknown readiness' : 'Open non-epic items with no recorded constraints') + '</small>')) +
     '<button data-goto-queue="decisions"><b>' + waitingDecs.length + '</b><span>Decisions waiting →</span><small>Open decisions in Dependency lab</small></button>' +
     '<button data-goto-queue="blocked"><b>' + otherBlocked.length + '</b><span>' + blockedBtnLabel + '</span><small>' + blockedBtnSub + '</small></button></div>';
 
@@ -685,7 +692,7 @@ function qSubset() {
 }
 const qRowMeta = a => {
   const cnt = notesFor(a.id).length;
-  const unkN = unknownPending(a).length;
+  const unkN = unknownPendingCount(a);
   const unresParts = [];
   if (a.unresolvedRequires) unresParts.push(a.unresolvedRequires + ' external');
   if (unkN) unresParts.push(unkN + ' unknown-status');
@@ -694,29 +701,29 @@ const qRowMeta = a => {
   return a.id + ' · ' + (areas[a.area] || '') + hold + unres + (cnt ? ' · Notes ' + cnt : '');
 };
 
-/** O(1) Dependency lab impact summary shared by queue rows and detail pills without graph traversal (Claude F5 / Codex R2-10 / Neon R2-F5). */
+/** O(1) Dependency lab impact summary reading precomputed counts without graph traversal or dependent-array allocation (Claude F5 / Codex R2-10, R3-06 / Neon R2-F5). */
 function impactSummary(item) {
-  const unkDependents = unknownChildren(item);
+  const unkDepCount = unknownChildCount(item);
   const hasUnkDown = hasUnknownDownstream(item);
   const clearsN = clearsOf(item.id);
   const reachN = reachOf(item.id);
-  const selfUnknownCited = item.status === 'unknown' && unkDependents.length > 0;
-  const clearsUncertain = !depsCollected || selfUnknownCited || (unkDependents.length > 0 && clearsN === 0);
+  const selfUnknownCited = item.status === 'unknown' && unkDepCount > 0;
+  const clearsUncertain = !depsCollected || selfUnknownCited || (unkDepCount > 0 && clearsN === 0);
   const reachUncertain = !depsCollected || selfUnknownCited || (hasUnkDown && reachN === 0);
-  const clearsCell = clearsUncertain ? '—' : unkDependents.length > 0 ? clearsN + '+' : String(clearsN);
+  const clearsCell = clearsUncertain ? '—' : unkDepCount > 0 ? clearsN + '+' : String(clearsN);
   const reachCell = reachUncertain ? '—' : hasUnkDown ? reachN + '+' : String(reachN);
   const clearsPill = !depsCollected
     ? null
     : clearsUncertain
       ? '<span class="pill warn">Clears Unknown</span>'
-      : '<span class="pill ' + (clearsN ? 'teal' : '') + '">Clears ' + clearsN + ' directly' + (unkDependents.length ? ' (+' + unkDependents.length + ' unknown)' : '') + '</span>';
+      : '<span class="pill ' + (clearsN ? 'teal' : '') + '">Clears ' + clearsN + ' directly' + (unkDepCount ? ' (+' + unkDepCount + ' unknown)' : '') + '</span>';
   const reachPill = !depsCollected
     ? null
     : reachUncertain
       ? '<span class="pill warn">Reach Unknown</span>'
       : '<span class="pill">Reach ' + reachN + (hasUnkDown ? ' (+unknown downstream)' : '') + '</span>';
   return {
-    unkDependents,
+    unkDepCount,
     hasUnkDown,
     clearsN,
     reachN,
@@ -730,15 +737,16 @@ function impactSummary(item) {
   };
 }
 
-/** Selected-item expansion computing direct/downstream lists once per render (Claude F5 / Codex R2-10). */
+/** Selected-item expansion resolving direct, unknown-dependent, and downstream lists once per render (Claude F5 / Codex R2-10, R3-06). */
 function impactDetail(item) {
   const summary = impactSummary(item);
+  const unkDependents = unknownChildren(item);
   const direct = directKids(item);
   const affected = reachList(item.id);
   const directOpen = direct.filter(isOpenWork);
   const directDeferred = direct.filter(x => x.status === 'deferred');
   const deferredAffected = affected.filter(x => x.status === 'deferred');
-  return { ...summary, direct, affected, directOpen, directDeferred, deferredAffected };
+  return { ...summary, unkDependents, direct, affected, directOpen, directDeferred, deferredAffected };
 }
 
 /** Pure renderer for Dependency lab list + detail (returns header text/state without DOM side effects). */
@@ -857,8 +865,7 @@ function labBodyHtml() {
       ? '<div class="ctxQuote" style="margin-top:14px"><strong>Downstream reach · Unknown</strong>' + (selfUnknownCited ? unkDependents.length + ' live record(s) cite this item (shown above), but its own tracker status is unknown; confirmed downstream reach is Unknown until verified.' : unkDependents.length + ' unknown-status record(s) cite this item (shown above); confirmed downstream reach is Unknown until their status is verified.') + '</div>'
       : '<div class="ctxQuote" style="margin-top:14px"><strong>Downstream reach · ' + (depsCollected ? '0 recorded' : partialBeadsDeps ? 'Unknown (partial coverage)' : 'Unknown (not collected)') + '</strong>' + (depsCollected ? 'No unfinished items cite this record via a recorded blocking link.' : depsUnavailableNote()) + '</div>';
 
-  // Windowed 250-row page containing the active item so jumps past row 250 always render & scroll the selected row into view (Codex R2-08).
-  const QUEUE_PAGE = 250;
+  // Windowed QUEUE_PAGE-row slice containing the active item so jumps past row 250 always render & scroll the selected row into view (Codex R2-08).
   const curIdx = Math.max(0, set.indexOf(t));
   const pageStart = Math.floor(curIdx / QUEUE_PAGE) * QUEUE_PAGE;
   const pageEnd = Math.min(set.length, pageStart + QUEUE_PAGE);
@@ -1052,12 +1059,18 @@ function changesView() {
   const groups = [...buckets].map(([area, a]) => ({ area, a })).sort((x, y) => y.a.length - x.a.length);
   _changeGroups = groups;
   const maxG = groups.length ? Math.max(1, groups[0].a.length) : 1;
+  const basisKnown = ws.priorUnfinishedBasisKnown !== false && earlierCount !== null && earlierCount !== undefined;
   const net = ws.netDelta;
   const otherDelta = ws.otherDelta;
   const undatedPart = finishedUndated.length ? ' − ' + finishedUndated.length + ' closed (date unknown)' : '';
-  const adjustPart = otherDelta !== 0 ? (otherDelta > 0 ? ' + ' + otherDelta : ' − ' + Math.abs(otherDelta)) + ' reopened/adjusted' : '';
+  const adjustPart = basisKnown && otherDelta !== 0 ? (otherDelta > 0 ? ' + ' + otherDelta : ' − ' + Math.abs(otherDelta)) + ' reopened/adjusted' : '';
+  const flowActions = group('Created and closed in window', both, 'action', both.length + ' created &amp; closed in window ↗') +
+    (finishedUnknownPrior.length ? group('Undated closures from unknown prior status', finishedUnknownPrior, 'action', '+' + finishedUnknownPrior.length + ' undated closure(s) from unknown prior ↗') : '') +
+    (unknownLive.length ? group('Unknown-status records', unknownLive, 'action', 'Inspect ' + unknownLive.length + ' unknown-status ↗') : '');
   const flowLine = windowed
-    ? '<div class="flowNote"><span><strong>Queue flow:</strong> ' + earlierCount + ' earlier + ' + added.length + ' created − ' + finishedDated.length + ' closed' + undatedPart + adjustPart + ' = <strong>' + unfinishedNow.length + ' unfinished</strong> (' + (net >= 0 ? '+' : '') + net + ' net)' + (unknownLive.length ? ' · ' + unknownLive.length + ' unknown-status excluded' : '') + '</span><span class="row">' + group('Created and closed in window', both, 'action', both.length + ' created &amp; closed in window ↗') + (finishedUnknownPrior.length ? group('Undated closures from unknown prior status', finishedUnknownPrior, 'action', '+' + finishedUnknownPrior.length + ' undated closure(s) from unknown prior ↗') : '') + (unknownLive.length ? group('Unknown-status records', unknownLive, 'action', 'Inspect ' + unknownLive.length + ' unknown-status ↗') : '') + '</span></div>'
+    ? (basisKnown
+      ? '<div class="flowNote"><span><strong>Queue flow:</strong> ' + earlierCount + ' earlier + ' + added.length + ' created − ' + finishedDated.length + ' closed' + undatedPart + adjustPart + ' = <strong>' + unfinishedNow.length + ' unfinished</strong> (' + (net >= 0 ? '+' : '') + net + ' net)' + (unknownLive.length ? ' · ' + unknownLive.length + ' unknown-status excluded' : '') + '</span><span class="row">' + flowActions + '</span></div>'
+      : '<div class="flowNote"><span><strong>Queue flow:</strong> Earlier confirmed unfinished total and net movement are Unknown' + (ws.rawPriorUnfinishedCount !== null && ws.rawPriorUnfinishedCount !== undefined ? ' (raw historical non-closed count: ' + ws.rawPriorUnfinishedCount + ')' : '') + ' · ' + added.length + ' created · ' + finishedDated.length + ' closed' + (finishedUndated.length ? ' · ' + finishedUndated.length + ' closed (date unknown)' : '') + ' · <strong>' + unfinishedNow.length + ' confirmed unfinished now</strong>' + (unknownLive.length ? ' (' + unknownLive.length + ' unknown-status excluded)' : '') + '</span><span class="row">' + flowActions + '</span></div>')
     : unknownLive.length
       ? '<div class="flowNote"><span><strong>Status disclosure:</strong> ' + unknownLive.length + ' non-closed record(s) have unknown tracker status and are excluded from confirmed unfinished totals.</span>' + group('Unknown-status records', unknownLive, 'action', 'Inspect ' + unknownLive.length + ' unknown-status ↗') + '</div>'
       : '';
@@ -1066,7 +1079,9 @@ function changesView() {
     : '';
   const desc = !windowed
     ? 'All captured work through ' + dateFmt(data.at) + ', ' + clockFmt(data.at) + ' UTC.'
-    : dateFmt(data.previous) + ' ' + clockFmt(data.previous) + ' → ' + dateFmt(data.at) + ' ' + clockFmt(data.at) + ' UTC. Confirmed unfinished queue moved from ' + earlierCount + ' to ' + unfinishedNow.length + (unknownLive.length ? ' (excluding ' + unknownLive.length + ' unknown-status record(s))' : '') + '.';
+    : basisKnown
+      ? dateFmt(data.previous) + ' ' + clockFmt(data.previous) + ' → ' + dateFmt(data.at) + ' ' + clockFmt(data.at) + ' UTC. Confirmed unfinished queue moved from ' + earlierCount + ' to ' + unfinishedNow.length + (unknownLive.length ? ' (excluding ' + unknownLive.length + ' unknown-status record(s))' : '') + '.'
+      : dateFmt(data.previous) + ' ' + clockFmt(data.previous) + ' → ' + dateFmt(data.at) + ' ' + clockFmt(data.at) + ' UTC. Earlier confirmed unfinished count and net movement are Unknown (historical snapshot predates confirmed-live baseline separation).';
   const commitMetricHtml = gitReadable
     ? metricBox(gitPartial ? 'With admitted commits' : 'With commit references', list.filter(t => t.refs.length))
     : '<button data-do="sources"><b>Unknown</b><small>Git commits (' + esc(cov.gitStatus) + ') ↗</small></button>';
@@ -1181,12 +1196,12 @@ function openItem(t, tab = 'Overview', via = false) {
         ? 'Referenced commits · Unknown (' + (gitHasWithheldMatches ? 'matching subjects withheld' : 'partial Git scan') + ')'
         : 'Referenced commits · ' + t.refs.length + (gitPartial ? ' admitted' : '');
     const commits = !gitReadable
-      ? '<p class="hush">Git commit history is ' + esc(cov.gitStatus) + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '. Commit references are Unknown.</p>'
+      ? '<p class="hush">Git commit history is ' + esc(cov.gitStatus) + (cov.gitReason ? ' (' + esc(displayReason(cov.gitReason)) + ')' : '') + '. Commit references are Unknown.</p>'
       : t.refs.length ? t.refs.map(h => {
         const info = data.gitrefs[h] || {};
         const inner = '<div class="spread"><strong class="mono">' + esc(h.slice(0, 9)) + (repoUrl ? ' ↗' : '') + '</strong><small>' + stampFmt(info.time) + '</small></div><p>' + clean(info.subject) + '</p>';
         return repoUrl ? '<a class="commit" href="' + esc(repoUrl) + '/commit/' + esc(h) + '" target="_blank" rel="noreferrer noopener">' + inner + '</a>' : '<div class="commit">' + inner + '</div>';
-      }).join('') : '<p class="hush">' + (gitHasWithheldMatches ? 'No admitted commit subjects matched this ID; ' + cov.withheldCommitSubjects + ' matching commit subject(s) in this repo were withheld by content screening.' : gitPartial ? 'No matching work ID in the scanned commit subset (' + esc(cov.gitReason || 'partial Git history') + '). Unscanned history may contain mentions.' : 'No matching work ID in the captured commit subjects. Other evidence may exist.') + '</p>';
+      }).join('') : '<p class="hush">' + (gitHasWithheldMatches ? 'No admitted commit subjects matched this ID; ' + cov.withheldCommitSubjects + ' matching commit subject(s) in this repo were withheld by content screening.' : gitPartial ? 'No matching work ID in the scanned commit subset (' + esc(displayReason(cov.gitReason) || 'partial Git history') + '). Unscanned history may contain mentions.' : 'No matching work ID in the captured commit subjects. Other evidence may exist.') + '</p>';
     const closureMissingText = isClosed(t)
       ? 'No closure text supplied.'
       : t.status === 'unknown'
@@ -1236,16 +1251,18 @@ function openItem(t, tab = 'Overview', via = false) {
 }
 
 function sourcesModal() {
+  const trackerNote = displayReason(cov.trackerReason);
+  const gitNote = displayReason(cov.gitReason);
   const itemSummary = trackerUnavailable
-    ? 'Work item total is Unknown (' + esc(cov.trackerStatus) + ': ' + esc(cov.trackerReason || 'no tracker read') + ').'
+    ? 'Work item total is Unknown (' + esc(cov.trackerStatus) + ': ' + esc(trackerNote || 'no tracker read') + ').'
     : (cov.populationComplete
-      ? cov.totalItems + ' work items (' + closed.length + ' closed, ' + unfinishedNow.length + ' unfinished' + (unknownLive.length ? ', ' + unknownLive.length + ' unknown status' : '') + ').' + (cov.trackerReason ? ' Note: ' + esc(cov.trackerReason) : '')
-      : cov.totalItems + ' work items shown (' + closed.length + ' closed, ' + unfinishedNow.length + ' unfinished' + (unknownLive.length ? ', ' + unknownLive.length + ' unknown status' : '') + '); full population total is Unknown (' + esc(cov.trackerReason || 'partial collection') + ').');
+      ? cov.totalItems + ' work items (' + closed.length + ' closed, ' + unfinishedNow.length + ' unfinished' + (unknownLive.length ? ', ' + unknownLive.length + ' unknown status' : '') + ').' + (trackerNote ? ' Note: ' + esc(trackerNote) : '')
+      : cov.totalItems + ' work items shown (' + closed.length + ' closed, ' + unfinishedNow.length + ' unfinished' + (unknownLive.length ? ', ' + unknownLive.length + ' unknown status' : '') + '); full population total is Unknown (' + esc(trackerNote || 'partial collection') + ').');
   const gitSummary = gitReadable
     ? (trackerUnavailable
-      ? cov.totalCommitsScanned + ' commit subject(s) scanned (work-item matching unavailable without a tracker)' + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '.'
-      : cov.commitsMatchingItems + ' admitted commit(s) matched ' + cov.itemsWithCommits + ' work item(s) across ' + cov.totalCommitsScanned + ' scanned commit subject(s)' + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '.')
-    : 'Git history: ' + esc(cov.gitStatus) + (cov.gitReason ? ' (' + esc(cov.gitReason) + ')' : '') + '.';
+      ? cov.totalCommitsScanned + ' commit subject(s) scanned (work-item matching unavailable without a tracker)' + (gitNote ? ' (' + esc(gitNote) + ')' : '') + '.'
+      : cov.commitsMatchingItems + ' admitted commit(s) matched ' + cov.itemsWithCommits + ' work item(s) across ' + cov.totalCommitsScanned + ' scanned commit subject(s)' + (gitNote ? ' (' + esc(gitNote) + ')' : '') + '.')
+    : 'Git history: ' + esc(cov.gitStatus) + (gitNote ? ' (' + esc(gitNote) + ')' : '') + '.';
   const histLine = !trackerUnavailable && !cov.historyCollected ? historySkipNote('Per-item history') + ' ' : '';
   show('Sources and limits', '<div class="proposal"><h3>Capture</h3><p>' + esc(data.project.name) + ' · tracker: ' + esc(data.project.tracker) + ' (' + esc(cov.trackerStatus) + ')' + (data.sha ? ' · HEAD ' + esc(data.sha.slice(0, 12)) : ' · no Git revision') + ' · captured ' + dateFmt(data.at) + ' ' + clockFmt(data.at) + ' UTC.</p>' +
     '<p>' + itemSummary + ' ' + gitSummary + ' Mentions and closures never prove delivery or verification.</p>' +
@@ -1616,7 +1633,7 @@ document.addEventListener('keydown', e => {
     if (target) {
       current = target; sim.clear(); simShowAll = false;
       const y = $('.qscroll')?.scrollTop || 0;
-      const samePage = Math.floor(curIdx / 250) === Math.floor(nextIdx / 250);
+      const samePage = Math.floor(curIdx / QUEUE_PAGE) === Math.floor(nextIdx / QUEUE_PAGE);
       render();
       const qs = $('.qscroll');
       if (qs && samePage) qs.scrollTop = y;

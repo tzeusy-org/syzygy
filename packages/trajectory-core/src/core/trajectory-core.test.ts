@@ -10,7 +10,6 @@ import {
   hasReadinessConflict,
   hasUnresolvedDependency,
   isBlocked,
-  isDependencyIndexFresh,
   isOpenWork,
   isReadyToStart,
   isStrictIsoTimestamp,
@@ -360,7 +359,6 @@ describe('@syzygy/trajectory-core pure core', () => {
 
     const snap = makeFixture();
     const idx = buildDependencyIndex(snap.items);
-    expect(idx.itemsRef).toBe(snap.items);
     expect(idx.clearsById.get('app-d1')).toBe(1);
     expect(idx.reachCountById.get('app-d1')).toBe(2);
     expect(idx.unlinkedBlocked.map((t) => t.id).sort()).toEqual(['app-d1', 'app-t3']);
@@ -504,7 +502,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     ];
     expect(buildDependencyIndex(triCycle).cycleCount).toBe(buildDependencyIndex([...triCycle].reverse()).cycleCount);
 
-    // Public core helpers classify unmapped statuses as unknown (never open) and reject mutated reused DependencyIndex (ASR-05 / ASR-09).
+    // Public core helpers classify unmapped statuses as unknown (never open) (ASR-05).
     const unmappedCore: WorkItem[] = [
       { id: 'um-1', uri: 'u:um1', name: 'Unmapped raw status', kind: 'task', status: 'new_state', priority: 2, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
       { id: 'um-2', uri: 'u:um2', name: 'Open waiting on unmapped', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T01:00:00Z', ready: true, requires: ['um-1'], area: 0, refs: [] },
@@ -515,15 +513,6 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(umIdx.unknownPendingById.get('um-2')?.map((i) => i.id)).toEqual(['um-1']);
     expect(isBlocked(unmappedCore[1]!, umIdx)).toBe(false);
     expect(hasUnresolvedDependency(unmappedCore[1]!, umIdx)).toBe(true);
-    expect(isDependencyIndexFresh(umIdx, unmappedCore)).toBe(true);
-    unmappedCore[1]!.requires.push('um-2');
-    expect(isDependencyIndexFresh(umIdx, unmappedCore)).toBe(false);
-    const freshAfterReq = buildDependencyIndex(unmappedCore);
-    expect(isDependencyIndexFresh(freshAfterReq, unmappedCore)).toBe(true);
-    unmappedCore[0]!.status = 'closed';
-    expect(isDependencyIndexFresh(freshAfterReq, unmappedCore)).toBe(false);
-    unmappedCore.push({ id: 'um-3', uri: 'u:um3', name: 'Pushed later', kind: 'task', status: 'open', priority: 2, created: '2026-12-01T02:00:00Z', ready: true, requires: [], area: 0, refs: [] });
-    expect(isDependencyIndexFresh(freshAfterReq, unmappedCore)).toBe(false);
   });
 
   it('scales cleanly across 1,000-node chains and sparse or edgeless dependency graphs', () => {
@@ -598,13 +587,14 @@ describe('@syzygy/trajectory-core pure core', () => {
       },
     );
     // Simulate app-d1 having been reopened since prior capture (priorUnfinishedCount = 5: 4 prior + app-closed-undated -> otherDelta = 1).
-    const win = computeWindowSummary(snap.items, snap.previous, 5, snap.at);
+    const win = computeWindowSummary(snap.items, snap.previous, 5, snap.at, 'confirmed-live-v2');
+    expect(win.priorUnfinishedBasisKnown).toBe(true);
     expect(win.created.map((t) => t.id)).toEqual(['app-t3', 'app-def']);
     expect(win.closed.map((t) => t.id)).toEqual(['app-done']);
     expect(win.closedUndated.map((t) => t.id)).toEqual(['app-closed-undated']);
     expect(win.createdAndClosed).toEqual([]);
     expect(
-      win.earlierUnfinishedCount + win.created.length - win.closed.length - win.closedUndated.length + win.otherDelta,
+      win.earlierUnfinishedCount! + win.created.length - win.closed.length - win.closedUndated.length + win.otherDelta!,
     ).toBe(win.unfinishedNow.length);
     expect(win.otherDelta).toBe(1);
 
@@ -643,12 +633,25 @@ describe('@syzygy/trajectory-core pure core', () => {
       { id: 'up-1', uri: 'u:up1', name: 'Unknown prior now undated closed', kind: 'task', status: 'closed', old: 'unknown', priority: 2, created: '2026-12-01T00:00:00.000Z', ready: false, requires: [], area: 0, refs: [] },
       { id: 'up-2', uri: 'u:up2', name: 'Still unknown status', kind: 'task', status: 'unknown', old: 'unknown', priority: 2, created: '2026-12-01T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [] },
     ];
-    const unkPriorWin = computeWindowSummary(unkPriorItems, '2026-12-05T00:00:00.000Z', 0, '2026-12-10T00:00:00.000Z');
+    const unkPriorWin = computeWindowSummary(unkPriorItems, '2026-12-05T00:00:00.000Z', 0, '2026-12-10T00:00:00.000Z', 'confirmed-live-v2');
     expect(unkPriorWin.closedUndated).toEqual([]);
     expect(unkPriorWin.closedUndatedUnknownPrior.map((t) => t.id)).toEqual(['up-1']);
     expect(unkPriorWin.unfinishedNow).toEqual([]);
     expect(unkPriorWin.unknownStatusNow.map((t) => t.id)).toEqual(['up-2']);
     expect(unkPriorWin.netDelta).toBe(0);
+
+    // Pre-A-546 historical snapshot lacking `priorUnfinishedBasis` retains dated activity while keeping earlier confirmed count / net delta unknown (Codex R3-03).
+    const legacyBasisItems: WorkItem[] = [
+      { id: 'lb-u', uri: 'u:lbu', name: 'Unchanged unknown', kind: 'task', status: 'unknown', old: 'unknown', priority: 2, created: '2026-12-01T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [] },
+      { id: 'lb-c', uri: 'u:lbc', name: 'Closed in window', kind: 'task', status: 'closed', old: 'open', priority: 2, created: '2026-12-01T00:00:00.000Z', closed: '2026-12-07T00:00:00.000Z', ready: false, requires: [], area: 0, refs: [] },
+    ];
+    const legacyBasisWin = computeWindowSummary(legacyBasisItems, '2026-12-05T00:00:00.000Z', 2, '2026-12-10T00:00:00.000Z');
+    expect(legacyBasisWin.priorUnfinishedBasisKnown).toBe(false);
+    expect(legacyBasisWin.earlierUnfinishedCount).toBeNull();
+    expect(legacyBasisWin.rawPriorUnfinishedCount).toBe(2);
+    expect(legacyBasisWin.netDelta).toBeNull();
+    expect(legacyBasisWin.otherDelta).toBeNull();
+    expect(legacyBasisWin.closed.map((t) => t.id)).toEqual(['lb-c']);
 
     // Default effort rate map includes `pr: 2` only when PR records exist.
     expect(defaultEffortHoursFor(snap.items)['pr']).toBeUndefined();
@@ -659,7 +662,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     const subWinItems: WorkItem[] = [
       { id: 'sm-1', uri: 'u:sm1', name: 'Created inside same ms', kind: 'task', status: 'closed', priority: 2, created: '2026-12-10T04:00:00.000500Z', closed: '2026-12-10T04:00:00.000700Z', ready: false, requires: [], area: 0, refs: [] },
     ];
-    const subWin = computeWindowSummary(subWinItems, '2026-12-10T04:00:00.000100Z', 0, '2026-12-10T04:00:00.000900Z');
+    const subWin = computeWindowSummary(subWinItems, '2026-12-10T04:00:00.000100Z', 0, '2026-12-10T04:00:00.000900Z', 'confirmed-live-v2');
     expect(subWin.created.map((t) => t.id)).toEqual(['sm-1']);
     expect(subWin.closed.map((t) => t.id)).toEqual(['sm-1']);
 
@@ -927,7 +930,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(brEditorial[0]?.counts?.unknown).toBe(1);
 
     // Raw uppercase/whitespace ` IN_PROGRESS ` normalizes to active & stays in auto-bet `next` (Neon R2-F3 / Codex R2-04),
-    // and replacing an item's title in `items` produces fresh bet titles even if a stale DependencyIndex is passed (Codex R2-04).
+    // and resolving current items by ID produces fresh bet titles even if an older index was constructed before a title replacement.
     const rawActiveItems: WorkItem[] = [
       { id: 'ra-e', uri: 'u:rae', name: 'Original Epic', kind: 'epic', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
       { id: 'ra-1', uri: 'u:ra1', name: 'Active child', kind: 'task', status: ' IN_PROGRESS ', priority: 2, created: '2026-12-01T01:00:00Z', ready: true, parent: 'ra-e', requires: [], area: 0, refs: [] },
@@ -940,7 +943,6 @@ describe('@syzygy/trajectory-core pure core', () => {
       { ...rawActiveItems[0]!, name: 'Renamed Epic' },
       rawActiveItems[1]!,
     ];
-    expect(isDependencyIndexFresh(raIdx, replacedTitleItems)).toBe(false);
     expect(resolveBets(replacedTitleItems, raIdx)[0]?.title).toBe('Renamed Epic');
   });
 
@@ -953,8 +955,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     snap.items.find((i) => i.id === 'app-t1')!.titleWithheld = true;
     snap.items.find((i) => i.id === 'app-t1')!.name = 'Tampered title that must not leak';
     snap.details['app-done']!.description = '# Heading to skip\n\n1. Support odd inputs, e.g. tabs vs. spaces. Second sentence should stop.';
-    const foreignIndex = buildDependencyIndex([]);
-    const site = toSiteContract(snap, { closedWindowDays: 30, index: foreignIndex });
+    const site = toSiteContract(snap, { closedWindowDays: 30 });
     expect(site.contract).toBe(1);
     expect(site.surface).toBe('trajectory');
     expect(site.coverage.total).toBe(snap.items.length);
@@ -986,8 +987,10 @@ describe('@syzygy/trajectory-core pure core', () => {
       items: snap.items.map((i) => (i.id === 'app-d1' ? { ...i, statusInferred: true } : i)),
       coverage: {
         ...snap.coverage,
+        trackerStatus: 'partial',
+        trackerReason: '1 historical record(s) excluded by SEC-5 screening.',
         gitStatus: 'partial',
-        gitReason: '2 matching commit subject(s) withheld by content screening.',
+        gitReason: '2 matching commit subject(s) withheld by SEC-5 screening.',
         withheldCommitSubjects: 2,
         unresolvedRequiresCount: 1,
         dependenciesCollected: false,
@@ -997,10 +1000,20 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(wcSite.entities.find((e) => e.id === 'work:bd/app-t3')?.facts.commitMentions).toBe('unknown');
     expect(wcSite.entities.find((e) => e.id === 'work:bd/app-done')?.facts.commitMentions).toBe(1);
     expect(wcSite.headline.label).toBe('inferred');
+    // Historical SEC-5 wording is translated to reader-facing content screening across exported prose while keeping stable source id 'sec5-screening' (Claude R3-5 / Codex R3-07).
     expect(wcSite.sources.find((s) => s.id === 'git')?.reason).toBe('2 matching commit subject(s) withheld by content screening.');
-    expect(wcSite.unknowns.some((u) => /withheld/i.test(u.question) && /commit/i.test(u.question) && /excluded fail-closed/i.test(u.reason))).toBe(true);
+    expect(wcSite.sources.find((s) => s.id === 'tracker')?.reason).toBe('1 historical record(s) excluded by content screening.');
+    expect(wcSite.sources.find((s) => s.id === 'sec5-screening')?.locator).toBe('Content screening policy');
+    expect(JSON.stringify(wcSite)).not.toContain('SEC-5');
+    expect(wcSite.unknowns.some((u) => /withheld/i.test(u.question) && /commit/i.test(u.question) && /excluded fail-closed by content screening/i.test(u.reason))).toBe(true);
     expect(wcSite.unknowns.some((u) => /unresolved/i.test(u.question))).toBe(true);
-    expect(wcSite.unknowns.some((u) => /malformed or unmodeled/i.test(u.reason))).toBe(true);
+    expect(wcSite.unknowns.some((u) => /Beads blocking dependency coverage is partial/i.test(u.reason))).toBe(true);
+    // When trackerReason is absent on partial Beads deps, neutral unmodeled wording is emitted (Neon R2-F2 / Codex R2-07).
+    const noReasonPartialSite = toSiteContract({
+      ...snap,
+      coverage: { ...snap.coverage, dependenciesCollected: false, trackerReason: undefined },
+    });
+    expect(noReasonPartialSite.unknowns.some((u) => /malformed or unmodeled/i.test(u.reason))).toBe(true);
     // Beads conditional-blocks/waits-for partial dependency reason surfaces trackerReason without misreporting malformed entries (Neon R2-F2 / Codex R2-07).
     const condBlocksSite = toSiteContract({
       ...snap,
@@ -1219,15 +1232,21 @@ describe('@syzygy/trajectory-core pure core', () => {
     };
     expect(() => toSiteContract(ghCollisionSnap)).toThrow(/Duplicate site-contract entity ID/i);
 
+    // Cloning, mutating original items, or changing provenance (`statusInferred`) always reflects the current input snapshot cleanly (Claude R3-3 / Codex R3-02).
     const mutSnap = makeFixture();
     mutSnap.areas = snap.areas;
     mutSnap.areaSource = snap.areaSource;
-    const staleIdx = buildDependencyIndex(mutSnap.items);
-    expect(toSiteContract(mutSnap, { index: staleIdx }).entities.find((e) => e.id === 'work:bd/app-t2')?.facts.state).toBe('blocked');
+    const clonedSnap: TrajectorySnapshot = structuredClone(mutSnap);
+    expect(toSiteContract(mutSnap).entities.find((e) => e.id === 'work:bd/app-t2')?.facts.state).toBe('blocked');
     mutSnap.items.find((i) => i.id === 'app-t1')!.status = 'closed';
     mutSnap.items.find((i) => i.id === 'app-t1')!.closed = '2026-12-09T00:00:00.000Z';
     mutSnap.items.find((i) => i.id === 'app-t2')!.ready = true;
-    expect(toSiteContract(mutSnap, { index: staleIdx }).entities.find((e) => e.id === 'work:bd/app-t2')?.facts.state).toBe('ready');
+    expect(toSiteContract(mutSnap).entities.find((e) => e.id === 'work:bd/app-t2')?.facts.state).toBe('ready');
+    expect(toSiteContract(clonedSnap).entities.find((e) => e.id === 'work:bd/app-t2')?.facts.state).toBe('blocked');
+    const inferredClone: TrajectorySnapshot = structuredClone(clonedSnap);
+    inferredClone.items.find((i) => i.id === 'app-def')!.statusInferred = true;
+    expect(toSiteContract(clonedSnap).headline.label).toBe('observed');
+    expect(toSiteContract(inferredClone).headline.label).toBe('inferred');
   });
 
   it('renders deterministic, XSS-safe, compact offline HTML with verified client contracts', () => {
@@ -1247,9 +1266,8 @@ describe('@syzygy/trajectory-core pure core', () => {
     const { areas, areaSource } = assignAreas(snap.items, snap.details);
     snap.areas = areas;
     snap.areaSource = areaSource;
-    const foreignIndex = buildDependencyIndex([]);
 
-    // Reversing item AND multi-element `requires` enumeration produces byte-identical offline HTML with or without a supplied index (VIS-7, R1-05, R2-05).
+    // Reversing item AND multi-element `requires` enumeration produces byte-identical offline HTML (VIS-7, R1-05, R2-05).
     const multiReqSnap = makeFixture();
     multiReqSnap.areas = areas;
     multiReqSnap.areaSource = areaSource;
@@ -1259,9 +1277,6 @@ describe('@syzygy/trajectory-core pure core', () => {
       items: [...multiReqSnap.items].reverse().map((i) => ({ ...i, requires: [...i.requires].reverse() })),
     };
     expect(renderTrajectoryHtml(reversedSnap)).toBe(renderTrajectoryHtml(multiReqSnap));
-    expect(renderTrajectoryHtml(reversedSnap, { index: buildDependencyIndex(reversedSnap.items) })).toBe(
-      renderTrajectoryHtml(multiReqSnap, { index: buildDependencyIndex(multiReqSnap.items) }),
-    );
     // Reversing object property insertion order on WorkItem & WorkDetail produces byte-identical HTML (R4-13).
     const keyPermSnap: TrajectorySnapshot = {
       ...multiReqSnap,
@@ -1329,23 +1344,19 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(ratesColA).toBe(ratesColB);
     expect(ratesColA).toContain('"Model A":[9,9,0.9,0.9]');
 
-    // Mutated reused index (status change OR item title replacement) passed to renderTrajectoryHtml is detected and rebuilt cleanly (ASR-09 / Codex R2-04).
-    const renderMut = makeFixture();
-    renderMut.areas = areas;
-    renderMut.areaSource = areaSource;
-    const renderStaleIdx = buildDependencyIndex(renderMut.items);
-    renderMut.items.find((i) => i.id === 'app-d1')!.status = 'closed';
-    renderMut.items.find((i) => i.id === 'app-d1')!.closed = '2026-12-09T00:00:00.000Z';
-    expect(renderTrajectoryHtml(renderMut, { index: renderStaleIdx })).toBe(renderTrajectoryHtml(renderMut));
+    // Direct rendering of a pre-A-546 snapshot without priorUnfinishedBasis marks earlier confirmed total unknown (Codex R3-03),
+    // and title replacements always appear cleanly in rendered HTML (Codex R3-02).
     const renderTitleSnap = makeFixture();
     renderTitleSnap.areas = areas;
     renderTitleSnap.areaSource = areaSource;
-    const renderTitleIdx = buildDependencyIndex(renderTitleSnap.items);
+    renderTitleSnap.priorUnfinishedCount = 4;
     renderTitleSnap.items[0] = { ...renderTitleSnap.items[0]!, name: 'Replaced Epic Heading' };
-    expect(renderTrajectoryHtml(renderTitleSnap, { index: renderTitleIdx })).toBe(renderTrajectoryHtml(renderTitleSnap));
-    expect(renderTrajectoryHtml(renderTitleSnap, { index: renderTitleIdx })).toContain('Replaced Epic Heading');
+    const legacyRenderedHtml = renderTrajectoryHtml(renderTitleSnap);
+    expect(legacyRenderedHtml).toContain('Replaced Epic Heading');
+    expect(legacyRenderedHtml).toContain('"priorUnfinishedBasisKnown":false');
+    expect(legacyRenderedHtml).toContain('"earlierUnfinishedCount":null');
 
-    // Render with tampered titleWithheld epic + foreign index must canonicalize title BEFORE bet derivation (R3-04 / R3-24).
+    // Render with tampered titleWithheld epic must canonicalize title BEFORE bet derivation (R3-04 / R3-24).
     const tamperedEpic = makeFixture();
     const tAreas = assignAreas(tamperedEpic.items, tamperedEpic.details);
     tamperedEpic.areas = tAreas.areas;
@@ -1353,7 +1364,6 @@ describe('@syzygy/trajectory-core pure core', () => {
     tamperedEpic.items.find((i) => i.id === 'app-e1')!.titleWithheld = true;
     tamperedEpic.items.find((i) => i.id === 'app-e1')!.name = 'TAMPERED_EPIC_SECRET_MUST_NOT_APPEAR';
     const safeHtml = renderTrajectoryHtml(tamperedEpic, {
-      index: foreignIndex,
       overlay: { capability: { pattern: 'cap-[0-9]+', names: { 'cap-1': 'Core' } } },
     });
     expect(safeHtml).not.toContain('TAMPERED_EPIC_SECRET_MUST_NOT_APPEAR');
