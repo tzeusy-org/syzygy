@@ -4,6 +4,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { resolvePathIntent } from '../path-intent.js';
+import { detectSiteCompanions, renderInteractiveCompanionBanner } from './companions.js';
 import {
   hasReadSource,
   isActiveGoal,
@@ -1533,6 +1534,10 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
       trajectoryUnavailableReason,
     });
 
+  const companions = detectSiteCompanions(outReal);
+  const companionBannerHtml =
+    companions.polarisFolio !== null ? renderInteractiveCompanionBanner(companions.polarisFolio) : '';
+
   const supplementLinked = hasExplanationSupplement(outReal);
   const supplementHtml = supplementLinked
     ? `<aside class="polaris-supplement" aria-label="Opt-in Polaris code explanation supplement">
@@ -1569,6 +1574,8 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
         </div>
       </div>
     </section>
+
+    ${companionBannerHtml}
 
     ${supplementHtml}
 
@@ -1661,6 +1668,7 @@ export function renderPolarisPage(outDir: string): PolarisPageResult | PolarisPa
     assetPrefix: '..',
     bodyHtml,
     extraHeadHtml: POLARIS_PAGE_STYLE,
+    companions,
   });
 
   const readerQuestions = verifyPolarisReaderQuestions(polaris, html);

@@ -3951,4 +3951,120 @@ describe('Post-R5 Blocker Repair Worker B regressions — sibling record consump
       expect(incidentCount.get(nodeId) ?? 0, `Displayed node ${nodeId} must have >= 1 rendered incident edge`).toBeGreaterThanOrEqual(1);
     }
   });
+
+  it('renders Trajectory Work Atlas companion banner + nav strip when present, omits when absent or outside symlink, and passes checkSite 7/7', () => {
+    const scratch = makeTempDir('syzygy-traj-atlas-comp-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    const capture = initFolderCapture(projectDir, outDir, 'atlas-demo', '2026-12-27T08:00:00Z');
+
+    const polaris: SurfaceRecord = {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'polaris',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Deliver work cleanly.', label: 'observed', sources: ['readme'] },
+      sources: [{ id: 'readme', locator: 'README.md', status: 'read', sha256: 'a'.repeat(64) }],
+      coverage: { shown: 2, total: 2, rule: 'all' },
+      entities: [
+        { id: 'goal:purpose', title: 'Atlas Demo', label: 'observed', sources: ['readme'], facts: { kind: 'purpose', standing: 'adopted', statement: 'Deliver work cleanly.', problem: 'Manual tracking.' } },
+        { id: 'goal:ship', title: 'Ship Atlas', label: 'observed', sources: ['readme'], facts: { kind: 'outcome', standing: 'adopted', statement: 'Ship interactive Work Atlas.' } },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [{ question: 'What does this project refuse to do?', reason: 'No limits declared.' }],
+    };
+    const orrery: SurfaceRecord = {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'orrery',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'One app.', label: 'observed', sources: ['tree'] },
+      sources: [{ id: 'tree', locator: 'tree', status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [{ id: 'part:apps/demo', title: 'Demo App', label: 'observed', sources: ['tree'], facts: { kind: 'app' } }],
+      links: [{ from: 'part:apps/demo', relation: 'realizes', to: 'goal:ship', label: 'observed', sources: ['tree'] }],
+      disagreements: [],
+      unknowns: [],
+    };
+    const trajectory: SurfaceRecord = {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'trajectory',
+      revision: null,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: '1 open work item.', label: 'observed', sources: ['beads'] },
+      sources: [{ id: 'beads', locator: 'beads.json', status: 'read', readAt: '2026-12-27T08:00:00Z' }],
+      coverage: { shown: 1, total: 1, rule: 'all' },
+      entities: [
+        {
+          id: 'work:bd/atlas-1',
+          title: 'Wire interactive Work Atlas banner',
+          label: 'observed',
+          sources: ['beads#atlas-1'],
+          facts: { state: 'active', trackerState: 'in_progress', reason: 'Link atlas companion.', waitsOn: 'unknown', opened: '2026-12-26', changed: '2026-12-27', closed: 'unknown', inRevision: 'none yet', cost: 'unknown', verified: 'unknown' },
+        },
+      ],
+      links: [
+        { from: 'work:bd/atlas-1', relation: 'serves', to: 'goal:ship', label: 'observed', sources: ['beads#atlas-1'] },
+        { from: 'work:bd/atlas-1', relation: 'touches', to: 'part:apps/demo', label: 'observed', sources: ['beads#atlas-1'] },
+      ],
+      disagreements: [],
+      unknowns: [{ question: 'Cost?', reason: 'Unknown.' }],
+    };
+
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), polaris);
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), trajectory);
+    writeOrrerySurfaceAndPage(outDir, capture, orrery, trajectory);
+
+    // 1. Without companions: no .companion-banner and no .site-nav-companions
+    const renderedAbsent = renderTrajectoryPage(outDir);
+    expect(renderedAbsent.ok).toBe(true);
+    if (!renderedAbsent.ok) return;
+    const absentHtml = fs.readFileSync(renderedAbsent.pagePath, 'utf8');
+    expect(absentHtml).not.toContain('companion-banner');
+    expect(absentHtml).not.toContain('site-nav-companions');
+
+    // 2. With Work Atlas + sibling Folio present: renders banner directly beneath headline + nav strip + passes checkSite 7/7!
+    writeFileAtomic(
+      path.join(outDir, 'trajectory', 'atlas', 'index.html'),
+      '<!doctype html><html lang="en"><head><title>Work Atlas</title></head><body><script id="observations" type="application/json">{"iri":"https://ontological.tze.how/x"}</script></body></html>\n',
+    );
+    writeFileAtomic(
+      path.join(outDir, 'polaris', 'folio', 'index.html'),
+      '<!doctype html><html lang="en"><head><title>Folio</title></head><body>Folio</body></html>\n',
+    );
+    expect(renderPolarisPage(outDir).ok).toBe(true);
+    const renderedPresent = renderTrajectoryPage(outDir);
+    expect(renderedPresent.ok).toBe(true);
+    if (!renderedPresent.ok) return;
+    const presentHtml = fs.readFileSync(renderedPresent.pagePath, 'utf8');
+    expect(presentHtml).toContain('class="site-nav-companions"');
+    expect(presentHtml).toContain('<a href="atlas/index.html">Work Atlas</a>');
+    expect(presentHtml).toContain('<a href="../polaris/folio/index.html">Folio</a>');
+    expect(presentHtml).toContain('class="companion-banner" data-companion="atlas"');
+    expect(presentHtml).toContain('<a class="companion-cta" href="atlas/index.html">Open Trajectory Work Atlas &rarr;</a>');
+    const headlineCloseIdx = presentHtml.indexOf('</section>', presentHtml.indexOf('data-trajectory-section="headline"'));
+    const bannerIdx = presentHtml.indexOf('data-companion="atlas"');
+    const destIdx = presentHtml.indexOf('data-trajectory-section="destinations"');
+    expect(bannerIdx).toBeGreaterThan(headlineCloseIdx);
+    expect(bannerIdx).toBeLessThan(destIdx);
+
+    expect(joinSite(outDir).ok).toBe(true);
+    const checked = checkSite(outDir);
+    expect(checked.passed, checked.checks.flatMap((c) => c.failures).join('\n')).toBe(true);
+
+    // 3. Replacing trajectory/atlas with an outside symlink causes banner to disappear cleanly!
+    const outsideAtlas = path.join(scratch, 'outside-atlas');
+    writeFileAtomic(path.join(outsideAtlas, 'index.html'), '<!doctype html><html><body>outside</body></html>\n');
+    fs.rmSync(path.join(outDir, 'trajectory', 'atlas'), { recursive: true, force: true });
+    fs.symlinkSync(outsideAtlas, path.join(outDir, 'trajectory', 'atlas'));
+    const renderedEscape = renderTrajectoryPage(outDir);
+    expect(renderedEscape.ok).toBe(true);
+    if (!renderedEscape.ok) return;
+    const escapeHtml = fs.readFileSync(renderedEscape.pagePath, 'utf8');
+    expect(escapeHtml).not.toContain('data-companion="atlas"');
+    expect(escapeHtml).not.toContain('href="atlas/index.html"');
+    expect(escapeHtml).not.toContain('>Work Atlas</a>');
+    expect(escapeHtml).toContain('<a href="../polaris/folio/index.html">Folio</a>');
+  });
 });

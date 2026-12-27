@@ -2,6 +2,11 @@
 // contract gaps, and render `<out>/index.html` using the shared visual shell.
 import * as path from 'node:path';
 import {
+  detectSiteCompanions,
+  type InteractiveCompanion,
+  type SiteCompanions,
+} from './companions.js';
+import {
   OWNER_RULING_TRACKED_READS,
   SURFACES,
   computeGaps,
@@ -117,7 +122,16 @@ function renderGapCard(gap: GapMetric): string {
         </article>`;
 }
 
-function renderSurfaceCards(records: Readonly<Record<SurfaceName, SurfaceRecord>>): string {
+function companionForSurface(companions: SiteCompanions, surface: SurfaceName): InteractiveCompanion | null {
+  if (surface === 'polaris') return companions.polarisFolio;
+  if (surface === 'trajectory') return companions.trajectoryAtlas;
+  return companions.orreryCity;
+}
+
+function renderSurfaceCards(
+  records: Readonly<Record<SurfaceName, SurfaceRecord>>,
+  companions: SiteCompanions,
+): string {
   const order: readonly SurfaceName[] = ['polaris', 'trajectory', 'orrery'];
   return order
     .map((surface) => {
@@ -125,12 +139,17 @@ function renderSurfaceCards(records: Readonly<Record<SurfaceName, SurfaceRecord>
       const meta = SURFACE_META[surface];
       const label = normalizeLabel(record.headline.label);
       const totalStr = record.coverage.total === null ? 'unknown total' : `${record.coverage.total} total`;
+      const companion = companions.all.length > 0 ? companionForSurface(companions, surface) : null;
+      const actionsHtml =
+        companion !== null
+          ? `<p class="surface-card-actions"><a class="companion-cta" href="${escapeHtml(companion.relPath)}">Open ${escapeHtml(companion.title)} &rarr;</a> <a href="${surface}/index.html">Open ${meta.title} ledger</a></p>`
+          : `<p><a href="${surface}/index.html">Open ${meta.title} page</a></p>`;
       return `<article class="surface-card">
           <h3><a href="${surface}/index.html">${meta.title}</a> <span class="muted">(${meta.state})</span></h3>
           <p class="muted">${escapeHtml(meta.question)}</p>
           <p>${escapeHtml(record.headline.text)} <span class="label ${label}">${label}</span></p>
           <p class="muted">${record.entities.length} recorded entities · ${record.links.length} links · shown ${record.coverage.shown} (${totalStr})</p>
-          <p><a href="${surface}/index.html">Open ${meta.title} page</a></p>
+          ${actionsHtml}
         </article>`;
     })
     .join('\n        ');
@@ -287,6 +306,7 @@ export function joinSite(outDir: string): JoinResult | JoinError {
   const records: Readonly<Record<SurfaceName, SurfaceRecord>> = { polaris, orrery, trajectory };
 
   const pagesPresent = detectSurfacePagesPresent(outReal, capture);
+  const companions = detectSiteCompanions(outReal);
 
   const gaps = computeGaps(polaris, orrery, trajectory, { pagesPresent });
   const headline = formatOverviewHeadline(gaps);
@@ -301,7 +321,7 @@ export function joinSite(outDir: string): JoinResult | JoinError {
     <section aria-labelledby="surfaces-heading">
       <h2 id="surfaces-heading">Three surfaces</h2>
       <div class="card-grid">
-        ${renderSurfaceCards(records)}
+        ${renderSurfaceCards(records, companions)}
       </div>
     </section>
 
@@ -328,6 +348,7 @@ export function joinSite(outDir: string): JoinResult | JoinError {
     title: `${capture.project.name} — Syzygy Site`,
     assetPrefix: '.',
     bodyHtml,
+    companions,
   });
 
   const indexPath = path.join(outReal, 'index.html');

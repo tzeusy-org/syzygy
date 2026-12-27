@@ -72,6 +72,7 @@
           "source": "packages/polaris-folio/src/cli/cli.ts",
           "package": "packages/polaris-folio",
           "command": "npm run polaris -- <repo-or-url> [--journey <topic>] [--out <dir>] [--serve]",
+          "targetDir": "polaris/folio/",
           "optIn": true,
           "prerequisites": [
             "Local Git repository or Git URL",
@@ -112,14 +113,15 @@
           "package": "packages/orrery-core",
           "command": "node apps/orrery-study/orrery-cli.mjs init <project> --out <new-dir-outside-project> --no-timelapse",
           "produces": "snapshot.json",
+          "targetDir": "orrery/city/",
           "optIn": false,
           "prerequisites": [
             "Git repository",
             "npm ci && npm run build in the Syzygy checkout"
           ],
-          "observedAt": "2026-12-26",
+          "observedAt": "2026-12-27",
           "evidence": "syzygy-orpw",
-          "notes": "One-shot CLI (`orrery <project>` / `init`) and snapshot generator emitting `map-snapshot/1.0` JSON consumable by `syzygy site orrery record --snapshot <path>` and `link --snapshot <path>`. During headless site generation, invoke only `init`/`refresh`/`--no-serve` rather than starting a background 3D server."
+          "notes": "One-shot CLI (`orrery <project>` / `init`) and snapshot generator emitting `map-snapshot/1.0` JSON consumable by `syzygy site orrery record --snapshot <path>` and `link --snapshot <path>`, plus offline 3D City companion bundle built via `node apps/orrery-study/build-study.mjs --out <site>/orrery/city/index.html`. During headless site generation, invoke only `init`/`refresh`/`--no-serve` and offline `build-study.mjs` rather than starting a background 3D server."
         }
       ]
     },
@@ -151,13 +153,14 @@
           "entry": "apps/trajectory-study/v02/build.mjs",
           "docs": "apps/trajectory-study/v02/README.md",
           "command": "node apps/syzygy/dist/main.js site trajectory export-v02 <out> --to <dir>",
+          "targetDir": "trajectory/atlas/",
           "optIn": false,
           "prerequisites": [
             "npm ci && npm run build in the Syzygy checkout"
           ],
-          "observedAt": "2026-12-26",
+          "observedAt": "2026-12-27",
           "evidence": "syzygy-7yod",
-          "notes": "Profile-0.2 RDF atlas study vocabulary and validator (apps/trajectory-study/v02); export-v02 emits bounded trajectory-v02.nt and catalog-entry.json matching its schema and canonical digest."
+          "notes": "Profile-0.2 RDF atlas study vocabulary and validator (apps/trajectory-study/v02); export-v02 emits bounded trajectory-v02.nt and catalog-entry.json matching its schema and canonical digest, and interactive Work Atlas companion builds land in trajectory/atlas/."
         }
       ]
     }

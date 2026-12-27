@@ -87,6 +87,16 @@ Provider rules:
 - **Living pointer.** When a run discovers a provider has moved, landed on
   `main`, or broken, note the drift and update `providers.json` (with
   `observedAt` and `evidence`), not the subskills.
+- **Optional interactive companion views.** Offline interactive companion
+  bundles may live under their owning surface directory at
+  `polaris/folio/index.html`, `orrery/city/index.html`, and
+  `trajectory/atlas/index.html`. When present and symlink-contained inside
+  `<out>/`, the shared shell navigation and owning surface header link to them
+  cleanly while the static surface ledgers remain the authoritative contract
+  record. Every companion file stays subject to SEC-5 screening and Check 7's
+  offline guarantee (zero external network loads; inert data `<script>` blocks,
+  strict `window.<ident> = <JSON>` data assignments, and standard W3C SVG/XHTML
+  DOM XML namespace constants are permitted).
 
 ## Capture
 
@@ -258,7 +268,10 @@ the count is Unknown.
 - Labels told apart by text as well as color.
 - Plain HTML and CSS that opens from disk and makes no network request. Add
   script only for an interaction the reader needs, and keep the content
-  readable without it.
+  readable without it. Optional interactive companion views
+  (`polaris/folio/index.html`, `orrery/city/index.html`,
+  `trajectory/atlas/index.html`) link cleanly from the shared shell and surface
+  headers when present and obey the same Check 7 offline guarantee.
 - No entity inside a closed `<details>`: a link to it would strand keyboard
   readers. A list of links can be folded, and should be past about ten, with
   its count showing.

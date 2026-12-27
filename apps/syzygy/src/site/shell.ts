@@ -1,5 +1,6 @@
 // Shared visual shell, stylesheet, and HTML escaping for all four pages of a Syzygy site.
 // Zero external network requests; WCAG 2.2 AA contrast (>= 4.5:1); responsive down to 320px.
+import { companionHref, type SiteCompanions } from './companions.js';
 import type { CaptureRecord, SurfaceName } from './contract.js';
 
 type PageKind = 'front' | SurfaceName;
@@ -12,6 +13,7 @@ interface PageShellOptions {
   readonly bodyHtml: string;
   readonly extraHeadHtml?: string;
   readonly extraScriptsHtml?: string;
+  readonly companions?: SiteCompanions;
 }
 
 /** Escape arbitrary project or tracker text before inserting it into HTML content or attributes. */
@@ -161,6 +163,100 @@ summary:focus-visible {
 .site-nav-list a[aria-current="page"] {
   background: var(--link-color);
   color: #ffffff;
+}
+
+.site-nav-companions {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--border-color);
+  max-width: 100%;
+}
+
+.site-nav-companions-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.site-nav-companions a {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+  border: 1px solid var(--inferred-border);
+  background: var(--inferred-bg);
+  color: var(--link-color);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  max-width: 100%;
+}
+
+.site-nav-companions a:hover {
+  background: var(--link-color);
+  color: #ffffff;
+  border-color: var(--link-color);
+}
+
+.companion-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  background: var(--inferred-bg);
+  border: 1px solid var(--inferred-border);
+  border-left: 4px solid var(--link-color);
+  border-radius: 6px;
+  padding: 0.9rem 1.1rem;
+  margin: 1rem 0 1.25rem;
+}
+
+.companion-banner-copy {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.companion-banner-title {
+  margin: 0 0 0.25rem;
+  color: var(--text-primary);
+}
+
+.companion-banner-copy .muted {
+  margin: 0;
+}
+
+.companion-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 5px;
+  background: #0b4f8c;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-decoration: none;
+  white-space: normal;
+  text-align: center;
+  max-width: 100%;
+}
+
+.companion-cta:hover {
+  background: var(--link-hover);
+  color: #ffffff;
+}
+
+.surface-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+  margin: 0.75rem 0 0;
 }
 
 .site-header-meta {
@@ -623,7 +719,7 @@ function renderStaleBanner(capture: CaptureRecord): string {
 
 /** Render a complete HTML document using the shared Syzygy site shell. */
 export function renderPageShell(options: PageShellOptions): string {
-  const { capture, page, title, assetPrefix, bodyHtml, extraHeadHtml = '', extraScriptsHtml = '' } = options;
+  const { capture, page, title, assetPrefix, bodyHtml, extraHeadHtml = '', extraScriptsHtml = '', companions } = options;
   const cssHref = assetPrefix === '.' ? 'assets/style.css' : '../assets/style.css';
   const navItems: readonly { readonly kind: PageKind; readonly label: string }[] = [
     { kind: 'front', label: 'Overview' },
@@ -637,6 +733,15 @@ export function renderPageShell(options: PageShellOptions): string {
       return `<li><a href="${pageHref(assetPrefix, item.kind)}"${current}>${item.label}</a></li>`;
     })
     .join('\n        ');
+  const companionsNavHtml =
+    companions !== undefined && companions.all.length > 0
+      ? `\n      <div class="site-nav-companions" aria-label="Interactive companion views">\n        <span class="site-nav-companions-label">Interactive:</span>\n        ${companions.all
+          .map(
+            (c) =>
+              `<a href="${escapeHtml(companionHref(assetPrefix, page, c))}">${escapeHtml(c.shortLabel)}</a>`,
+          )
+          .join('\n        ')}\n      </div>`
+      : '';
 
   const revisionDisplay = capture.revision === null
     ? 'none (plain folder)'
@@ -646,7 +751,7 @@ export function renderPageShell(options: PageShellOptions): string {
     capture.project.kind === 'folder'
       ? ''
       : capture.uncommitted === null
-        ? '<span>Uncommitted excluded: <span class="label unknown">unknown</span></span>'
+        ? '<span title="One or more tracked credential-bearing files matched index size and were not opened under SEC-5">Uncommitted excluded: <span class="label unknown">unknown</span></span>'
         : `<span>Uncommitted excluded: <strong>${capture.uncommitted}</strong></span>`;
   const staleHtml = renderStaleBanner(capture);
 
@@ -666,7 +771,7 @@ export function renderPageShell(options: PageShellOptions): string {
       <span class="site-brand">${escapeHtml(capture.project.name)}</span>
       <ul class="site-nav-list">
         ${navHtml}
-      </ul>
+      </ul>${companionsNavHtml}
     </div>
   </nav>
   <header class="site-header-meta">

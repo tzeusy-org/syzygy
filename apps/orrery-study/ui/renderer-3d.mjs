@@ -1925,7 +1925,7 @@ export class City3DRenderer {
                 title: isObserved ? 'Story Propagation Courier' : 'Inferred Story Hop Courier',
                 epistemicLabel: isObserved ? 'observed' : 'inferred',
                 epistemicNote: isObserved
-                  ? 'Active story hop backed by an observed static file import (not a live runtime trace).'
+                  ? 'Active story hop backed by an observed static file import \u2014 not a live runtime trace.'
                   : 'Inferred hop proposed by the story emitter (not backed by a direct static import).',
                 relation: edge.relation || (isObserved ? 'observed-file-import' : 'inferred-hop'),
                 storyTitle: activeStory.title,

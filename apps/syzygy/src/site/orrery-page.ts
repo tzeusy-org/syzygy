@@ -4,6 +4,7 @@
 // neutral monochromatic counted-line shading + distinct Unknown look (zero red/amber/green
 // health colors on part tiles), paired text-equivalent table, zero network loads.
 import * as path from 'node:path';
+import { detectSiteCompanions, renderInteractiveCompanionBanner } from './companions.js';
 import {
   hasReadSource,
   isActiveGoal,
@@ -40,6 +41,7 @@ export interface OrreryPageResult {
   readonly partsRendered: number;
   readonly mapGroupsRendered: number;
   readonly incomingTouches: number;
+  readonly cityLinked: boolean;
 }
 
 interface OrreryPageError {
@@ -48,14 +50,24 @@ interface OrreryPageError {
   readonly error: string;
 }
 
+interface GoalMapEntry {
+  readonly id: string;
+  readonly goalId: string;
+  readonly label: string;
+  readonly goalHref: string;
+}
+
 interface MapGroup {
   readonly id: string;
   readonly label: string;
   readonly kind: 'goal' | 'shared' | 'unlinked' | 'unknown';
   readonly goalHref?: string;
   readonly emptyNote?: string;
+  readonly sharedOnlyGoals?: readonly GoalMapEntry[];
   readonly parts: readonly SurfaceEntity[];
 }
+
+const ORRERY_LINK_FOLD_THRESHOLD = 5;
 
 interface ShadeStyle {
   readonly fill: string;
@@ -88,9 +100,9 @@ const ORRERY_PAGE_STYLE = `<style>
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem 1rem;
-  margin: 0.75rem 0 0.25rem;
-  padding: 0.55rem 0.75rem;
+  gap: 0.55rem 0.9rem;
+  margin: 0.65rem 0 0.25rem;
+  padding: 0.5rem 0.7rem;
   background: var(--bg-subtle);
   border: 1px solid var(--border-color);
   border-radius: 4px;
@@ -123,6 +135,113 @@ const ORRERY_PAGE_STYLE = `<style>
     #fde68a 8px
   );
   border: 1.5px dashed #92400e;
+}
+.orrery-tile-link,
+.orrery-goal-link,
+.orrery-group-link {
+  cursor: pointer;
+  text-decoration: none;
+}
+.orrery-tile-link:hover .orrery-tile-rect,
+.orrery-tile-link:focus-visible .orrery-tile-rect {
+  stroke: var(--link-color);
+  stroke-width: 2.5;
+}
+.orrery-goal-link:hover .orrery-goal-pill-rect,
+.orrery-goal-link:focus-visible .orrery-goal-pill-rect,
+.orrery-goal-link:hover .orrery-empty-goal-rect,
+.orrery-goal-link:focus-visible .orrery-empty-goal-rect {
+  stroke: var(--link-color);
+  stroke-width: 2;
+}
+.orrery-group-link:hover text,
+.orrery-group-link:focus-visible text {
+  text-decoration: underline;
+}
+.orrery-part-card {
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.65rem;
+}
+.orrery-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  margin-bottom: 0.35rem;
+}
+.orrery-part-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.orrery-part-summary {
+  margin: 0 0 0.45rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.orrery-part-sources {
+  font-size: 0.84rem;
+}
+.orrery-facts-strip {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  margin: 0;
+  padding: 0;
+}
+.orrery-fact-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.5rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+.orrery-fact-key {
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.orrery-links-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.45rem 0.9rem;
+  margin-top: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border-color);
+}
+@media (min-width: 48rem) {
+  .orrery-links-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.orrery-links-cell {
+  min-width: 0;
+}
+.orrery-links-cell h4 {
+  font-size: 0.84rem;
+  margin: 0 0 0.2rem;
+  color: var(--text-secondary);
+}
+.orrery-links-cell .muted {
+  margin: 0;
+  font-size: 0.84rem;
+}
+.orrery-links-cell .link-list {
+  margin: 0.15rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.84rem;
+}
+.orrery-links-cell .link-list li {
+  margin: 0.15rem 0;
+}
+.orrery-links-cell .folded-links {
+  margin-top: 0.15rem;
+  padding-top: 0.15rem;
+  border-top: none;
+  font-size: 0.84rem;
 }
 </style>`;
 
@@ -173,6 +292,8 @@ function buildDeterministicMapGroups(params: {
   readonly realizedActiveGoalsByPart: ReadonlyMap<string, readonly string[]>;
 }): {
   readonly groups: readonly MapGroup[];
+  readonly sharedOnlyGoals: readonly GoalMapEntry[];
+  readonly unrealizedGoals: readonly GoalMapEntry[];
   readonly groupLabelByPart: ReadonlyMap<string, string>;
 } {
   const { sortedParts, goalsSurface, goalsObserved, realizedActiveGoalsByPart } = params;
@@ -192,6 +313,8 @@ function buildDeterministicMapGroups(params: {
           parts: sortedParts,
         },
       ],
+      sharedOnlyGoals: [],
+      unrealizedGoals: [],
       groupLabelByPart,
     };
   }
@@ -222,6 +345,7 @@ function buildDeterministicMapGroups(params: {
         bucket.push(part);
       } else {
         unlinkedParts.push(part);
+        groupLabelByPart.set(part.id, 'No goal recorded');
       }
     } else if (goals.length >= 2) {
       sharedParts.push(part);
@@ -232,37 +356,60 @@ function buildDeterministicMapGroups(params: {
     }
   }
 
+  // Tier 1: populated exclusive-goal groups (sorted by goal.id).
+  // Partition non-exclusive active goals into shared-only (rendered compactly inside Shared)
+  // vs unrealized (rendered in a dashed bottom band so zero gaps are ever hidden).
   const groups: MapGroup[] = [];
+  const sharedOnlyGoals: GoalMapEntry[] = [];
+  const unrealizedGoals: GoalMapEntry[] = [];
+
   for (const goal of activeGoals) {
     const exclusive = exclusiveByGoal.get(goal.id) ?? [];
     const totalRealizing = totalByGoal.get(goal.id) ?? 0;
     const label = `${goal.title} (${goal.id})`;
-    for (const part of exclusive) {
-      groupLabelByPart.set(part.id, label);
+    const goalHref = `../polaris/index.html#${goal.id}`;
+
+    if (exclusive.length > 0) {
+      for (const part of exclusive) {
+        groupLabelByPart.set(part.id, label);
+      }
+      groups.push({
+        id: `group:${goal.id}`,
+        label,
+        kind: 'goal',
+        goalHref,
+        parts: exclusive,
+      });
+    } else if (totalRealizing > 0) {
+      sharedOnlyGoals.push({
+        id: `group:${goal.id}`,
+        goalId: goal.id,
+        label,
+        goalHref,
+      });
+    } else {
+      unrealizedGoals.push({
+        id: `group:${goal.id}`,
+        goalId: goal.id,
+        label,
+        goalHref,
+      });
     }
-    groups.push({
-      id: `group:${goal.id}`,
-      label,
-      kind: 'goal',
-      goalHref: `../polaris/index.html#${goal.id}`,
-      emptyNote:
-        totalRealizing === 0
-          ? 'No part recorded realizing this goal'
-          : 'Realized only by shared part(s) (see Shared group)',
-      parts: exclusive,
-    });
   }
 
+  // Tier 2: Shared parts (with shared-only active goals listed compactly inside the bottom of Shared).
   if (sharedParts.length > 0) {
     groups.push({
       id: 'group:shared',
       label: 'Shared',
       kind: 'shared',
+      sharedOnlyGoals,
       parts: sharedParts,
     });
   }
 
-  if (unlinkedParts.length > 0 || groups.length === 0) {
+  // Tier 3: Parts with no active goal recorded.
+  if (unlinkedParts.length > 0 || (groups.length === 0 && unrealizedGoals.length === 0)) {
     groups.push({
       id: 'group:no-goal',
       label: 'No goal recorded',
@@ -272,38 +419,64 @@ function buildDeterministicMapGroups(params: {
     });
   }
 
-  return { groups, groupLabelByPart };
+  return { groups, sharedOnlyGoals, unrealizedGoals, groupLabelByPart };
 }
 
 function renderSpatialMapSvg(params: {
   readonly projectName: string;
   readonly groups: readonly MapGroup[];
+  readonly sharedOnlyGoals: readonly GoalMapEntry[];
+  readonly unrealizedGoals: readonly GoalMapEntry[];
   readonly maxLines: number;
 }): string {
-  const { projectName, groups, maxLines } = params;
+  const { projectName, groups, sharedOnlyGoals, unrealizedGoals, maxLines } = params;
   const svgW = 920;
   const outerPadX = 20;
-  const outerPadY = 20;
+  const outerPadY = 18;
+  const groupW = svgW - outerPadX * 2;
   const groupPadX = 14;
-  const groupHeaderH = 30;
+  const innerW = groupW - groupPadX * 2;
+  const groupHeaderH = 28;
   const groupPadBottom = 14;
-  const groupGapY = 16;
+  const groupGapY = 14;
   const tileCols = 3;
   const tileW = 272;
-  const tileH = 66;
+  const tileH = 58;
   const tileGapX = 18;
-  const tileGapY = 14;
+  const tileGapY = 12;
   const emptyBoxH = 40;
+
+  // Compact 2-column pill grid for shared-only goals inside `group:shared`.
+  const pillCols = 2;
+  const pillGapX = 12;
+  const pillGapY = 6;
+  const pillW = Math.floor((innerW - pillGapX) / pillCols);
+  const pillH = 26;
+  const sharedDividerGapTop = 10;
+  const sharedSectionHeaderH = 24;
+
+  // Compact 2-column dashed grid for unrealized active goals at the bottom.
+  const emptyGoalCols = 2;
+  const emptyGoalGapX = 12;
+  const emptyGoalGapY = 10;
+  const emptyGoalBoxW = Math.floor((innerW - emptyGoalGapX) / emptyGoalCols);
+  const emptyGoalBoxH = 46;
 
   let cursorY = outerPadY;
   const groupMarkup: string[] = [];
 
   for (const group of groups) {
-    const groupW = svgW - outerPadX * 2;
     const rows = group.parts.length === 0 ? 0 : Math.ceil(group.parts.length / tileCols);
-    const bodyH =
+    const partsBodyH =
       rows === 0 ? emptyBoxH : rows * tileH + Math.max(0, rows - 1) * tileGapY;
-    const groupH = groupHeaderH + bodyH + groupPadBottom;
+    const inlineSharedGoals = group.kind === 'shared' ? (group.sharedOnlyGoals ?? []) : [];
+    const pillRows =
+      inlineSharedGoals.length > 0 ? Math.ceil(inlineSharedGoals.length / pillCols) : 0;
+    const sharedGoalsExtraH =
+      pillRows > 0
+        ? sharedDividerGapTop + sharedSectionHeaderH + pillRows * pillH + Math.max(0, pillRows - 1) * pillGapY
+        : 0;
+    const groupH = groupHeaderH + partsBodyH + sharedGoalsExtraH + groupPadBottom;
 
     const borderStroke =
       group.kind === 'unknown' ? '#92400e' : group.kind === 'unlinked' ? '#64748b' : '#475569';
@@ -315,7 +488,7 @@ function renderSpatialMapSvg(params: {
     if (group.parts.length === 0) {
       const noteText = group.emptyNote ?? 'No part recorded realizing this goal';
       innerParts.push(
-        `<rect x="${outerPadX + groupPadX}" y="${cursorY + groupHeaderH}" width="${groupW - groupPadX * 2}" height="${emptyBoxH}" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="4 3"/>` +
+        `<rect x="${outerPadX + groupPadX}" y="${cursorY + groupHeaderH}" width="${innerW}" height="${emptyBoxH}" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="4 3"/>` +
           `<text x="${Math.round(svgW / 2)}" y="${cursorY + groupHeaderH + 24}" text-anchor="middle" font-size="12" font-family="ui-sans-serif, system-ui, sans-serif" fill="#475569">${escapeHtml(noteText)}</text>`,
       );
     } else {
@@ -338,20 +511,55 @@ function renderSpatialMapSvg(params: {
         // NEVER emit id="part:..." inside <svg> (Check 4 requires each entity ID exactly once on its owning element).
         innerParts.push(
           `<g data-part-id="${escapeHtml(part.id)}" data-lines="${lines === 'unknown' ? 'unknown' : String(lines)}">` +
-            `<rect x="${x}" y="${y}" width="${tileW}" height="${tileH}" rx="5" fill="${shade.fill}" stroke="${shade.stroke}" stroke-width="1.5"${dashAttr}/>` +
-            `<text x="${x + 10}" y="${y + 20}" font-size="11.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, monospace" fill="${shade.text}">${escapeHtml(truncateSvgText(part.id, 34))}</text>` +
-            `<text x="${x + 10}" y="${y + 39}" font-size="11.5" font-family="ui-sans-serif, system-ui, sans-serif" fill="${shade.text}">${escapeHtml(truncateSvgText(`${kind} · ${filesLabel}`, 36))}</text>` +
-            `<text x="${x + 10}" y="${y + 56}" font-size="11" font-weight="600" font-family="ui-sans-serif, system-ui, sans-serif" fill="${shade.subtext}">${escapeHtml(linesLabel)}</text>` +
+            `<a class="orrery-tile-link" href="#${escapeHtml(part.id)}">` +
+            `<rect class="orrery-tile-rect" x="${x}" y="${y}" width="${tileW}" height="${tileH}" rx="5" fill="${shade.fill}" stroke="${shade.stroke}" stroke-width="1.5"${dashAttr}/>` +
+            `<text x="${x + 10}" y="${y + 18}" font-size="11.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, monospace" fill="${shade.text}">${escapeHtml(truncateSvgText(part.id, 34))}</text>` +
+            `<text x="${x + 10}" y="${y + 34}" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" fill="${shade.text}">${escapeHtml(truncateSvgText(`${kind} · ${filesLabel}`, 38))}</text>` +
+            `<text x="${x + 10}" y="${y + 49}" font-size="11" font-weight="600" font-family="ui-sans-serif, system-ui, sans-serif" fill="${shade.subtext}">${escapeHtml(linesLabel)}</text>` +
+            `</a>` +
             `</g>`,
         );
       }
     }
 
-    const headerMeta = `${group.label} — ${group.parts.length} ${group.parts.length === 1 ? 'part' : 'parts'}`;
+    if (inlineSharedGoals.length > 0) {
+      const dividerY = cursorY + groupHeaderH + partsBodyH + sharedDividerGapTop;
+      const pillsStartY = dividerY + sharedSectionHeaderH;
+      innerParts.push(
+        `<line x1="${outerPadX + groupPadX}" y1="${dividerY}" x2="${outerPadX + groupW - groupPadX}" y2="${dividerY}" stroke="#cbd5e1" stroke-width="1"/>` +
+          `<text x="${outerPadX + groupPadX}" y="${dividerY + 17}" font-size="11.5" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif" fill="#334155">Shared-only goals (${inlineSharedGoals.length}):</text>`,
+      );
+      for (let i = 0; i < inlineSharedGoals.length; i += 1) {
+        const goal = inlineSharedGoals[i]!;
+        const col = i % pillCols;
+        const row = Math.floor(i / pillCols);
+        const px = outerPadX + groupPadX + col * (pillW + pillGapX);
+        const py = pillsStartY + row * (pillH + pillGapY);
+        innerParts.push(
+          `<g data-group-id="${escapeHtml(goal.id)}" data-group-kind="goal-shared-only">` +
+            `<a class="orrery-goal-link" href="${escapeHtml(goal.goalHref)}">` +
+            `<rect class="orrery-goal-pill-rect" x="${px}" y="${py}" width="${pillW}" height="${pillH}" rx="13" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>` +
+            `<text x="${px + 12}" y="${py + 17}" font-size="11" font-weight="600" font-family="ui-sans-serif, system-ui, sans-serif" fill="#1e293b">${escapeHtml(truncateSvgText(goal.label, 58))}</text>` +
+            `</a>` +
+            `</g>`,
+        );
+      }
+    }
+
+    const partsSummary = `${group.parts.length} ${group.parts.length === 1 ? 'part' : 'parts'}`;
+    const headerMeta =
+      inlineSharedGoals.length > 0
+        ? `${group.label} — ${partsSummary} · ${inlineSharedGoals.length} shared-only ${inlineSharedGoals.length === 1 ? 'goal' : 'goals'}`
+        : `${group.label} — ${partsSummary}`;
+    const headerTextEl =
+      group.goalHref !== undefined
+        ? `<a class="orrery-group-link" href="${escapeHtml(group.goalHref)}"><text x="${outerPadX + groupPadX}" y="${cursorY + 19}" font-size="12.5" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif" fill="#0b4f8c">${escapeHtml(truncateSvgText(headerMeta, 96))}</text></a>`
+        : `<text x="${outerPadX + groupPadX}" y="${cursorY + 19}" font-size="12.5" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif" fill="#14191f">${escapeHtml(truncateSvgText(headerMeta, 96))}</text>`;
+
     groupMarkup.push(
       `<g data-group-id="${escapeHtml(group.id)}" data-group-kind="${escapeHtml(group.kind)}">` +
         `<rect x="${outerPadX}" y="${cursorY}" width="${groupW}" height="${groupH}" rx="8" fill="${groupBg}" stroke="${borderStroke}" stroke-width="1.5"${borderDash}/>` +
-        `<text x="${outerPadX + groupPadX}" y="${cursorY + 20}" font-size="12.5" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif" fill="#14191f">${escapeHtml(truncateSvgText(headerMeta, 96))}</text>` +
+        `${headerTextEl}` +
         `${innerParts.join('')}` +
         `</g>`,
     );
@@ -359,10 +567,51 @@ function renderSpatialMapSvg(params: {
     cursorY += groupH + groupGapY;
   }
 
+  // Tier 4: Unrealized active goals (`totalRealizing === 0`, true `goals-without-parts` gaps).
+  if (unrealizedGoals.length > 0) {
+    const emptyRows = Math.ceil(unrealizedGoals.length / emptyGoalCols);
+    const bodyH = emptyRows * emptyGoalBoxH + Math.max(0, emptyRows - 1) * emptyGoalGapY;
+    const boxH = groupHeaderH + bodyH + groupPadBottom;
+    const innerBoxes: string[] = [];
+
+    for (let i = 0; i < unrealizedGoals.length; i += 1) {
+      const goal = unrealizedGoals[i]!;
+      const col = i % emptyGoalCols;
+      const row = Math.floor(i / emptyGoalCols);
+      const bx = outerPadX + groupPadX + col * (emptyGoalBoxW + emptyGoalGapX);
+      const by = cursorY + groupHeaderH + row * (emptyGoalBoxH + emptyGoalGapY);
+      innerBoxes.push(
+        `<g data-group-id="${escapeHtml(goal.id)}" data-group-kind="goal-empty">` +
+          `<a class="orrery-goal-link" href="${escapeHtml(goal.goalHref)}">` +
+          `<rect class="orrery-empty-goal-rect" x="${bx}" y="${by}" width="${emptyGoalBoxW}" height="${emptyGoalBoxH}" rx="5" fill="#ffffff" stroke="#94a3b8" stroke-width="1.25" stroke-dasharray="4 3"/>` +
+          `<text x="${bx + 10}" y="${by + 18}" font-size="11.5" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif" fill="#14191f">${escapeHtml(truncateSvgText(goal.label, 54))}</text>` +
+          `<text x="${bx + 10}" y="${by + 36}" font-size="11" font-family="ui-sans-serif, system-ui, sans-serif" fill="#475569">No part recorded realizing this goal</text>` +
+          `</a>` +
+          `</g>`,
+      );
+    }
+
+    const unrealizedHeader = `Active goals with no recorded part — ${unrealizedGoals.length} ${unrealizedGoals.length === 1 ? 'goal' : 'goals'}`;
+    groupMarkup.push(
+      `<g data-map-section="unrealized-goals">` +
+        `<rect x="${outerPadX}" y="${cursorY}" width="${groupW}" height="${boxH}" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6 4"/>` +
+        `<text x="${outerPadX + groupPadX}" y="${cursorY + 19}" font-size="12.5" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif" fill="#14191f">${escapeHtml(unrealizedHeader)}</text>` +
+        `${innerBoxes.join('')}` +
+        `</g>`,
+    );
+
+    cursorY += boxH + groupGapY;
+  }
+
   const totalH = Math.max(120, cursorY + 4);
   const totalParts = groups.reduce((sum, g) => sum + g.parts.length, 0);
   const titleText = `${projectName} Orrery spatial map`;
-  const descText = `${totalParts} part(s) across ${groups.length} deterministic group(s), shaded solely by counted lines with a distinct hatched swatch for unknown line counts.`;
+  const descParts = [
+    `${totalParts} part(s) across ${groups.length} deterministic group(s)`,
+    ...(sharedOnlyGoals.length > 0 ? [`${sharedOnlyGoals.length} shared-only active goal(s)`] : []),
+    ...(unrealizedGoals.length > 0 ? [`${unrealizedGoals.length} active goal(s) with no recorded part`] : []),
+  ];
+  const descText = `${descParts.join(', ')}, shaded solely by counted lines with a distinct hatched swatch for unknown line counts.`;
 
   return `<svg class="figure-svg" viewBox="0 0 ${svgW} ${totalH}" role="img" aria-labelledby="orrery-map-title orrery-map-desc" xmlns="http://www.w3.org/2000/svg">
         <title id="orrery-map-title">${escapeHtml(titleText)}</title>
@@ -418,9 +667,18 @@ function renderPartsMapTable(params: {
   readonly realizesByPart: ReadonlyMap<string, readonly SurfaceLink[]>;
   readonly dependsOnByPart: ReadonlyMap<string, readonly SurfaceLink[]>;
   readonly goalsObserved: boolean;
-  readonly emptyGoalGroups: readonly MapGroup[];
+  readonly sharedOnlyGoals: readonly GoalMapEntry[];
+  readonly unrealizedGoals: readonly GoalMapEntry[];
 }): string {
-  const { sortedParts, groupLabelByPart, realizesByPart, dependsOnByPart, goalsObserved, emptyGoalGroups } = params;
+  const {
+    sortedParts,
+    groupLabelByPart,
+    realizesByPart,
+    dependsOnByPart,
+    goalsObserved,
+    sharedOnlyGoals,
+    unrealizedGoals,
+  } = params;
 
   const rowsHtml =
     sortedParts.length > 0
@@ -452,16 +710,23 @@ function renderPartsMapTable(params: {
           .join('\n            ')
       : '<tr><td colspan="9" class="muted">No parts were recorded in data/orrery.json.</td></tr>';
 
-  const emptyGoalsNote =
-    emptyGoalGroups.length > 0
-      ? `<p class="muted"><strong>Active goals with empty map groups:</strong> ${emptyGoalGroups
-          .map((g) =>
-            g.goalHref !== undefined
-              ? `<a href="${escapeHtml(g.goalHref)}">${escapeHtml(g.label)}</a> (${escapeHtml(g.emptyNote ?? 'No part recorded realizing this goal')})`
-              : escapeHtml(g.label),
-          )
-          .join('; ')}.</p>`
-      : '';
+  const notes: string[] = [];
+  if (sharedOnlyGoals.length > 0) {
+    const links = sharedOnlyGoals
+      .map((g) => `<a href="${escapeHtml(g.goalHref)}">${escapeHtml(g.label)}</a>`)
+      .join(', ');
+    notes.push(
+      `<p class="muted"><strong>Shared-only active goals (${sharedOnlyGoals.length}):</strong> realized only by parts in the Shared group — ${links}.</p>`,
+    );
+  }
+  if (unrealizedGoals.length > 0) {
+    const links = unrealizedGoals
+      .map((g) => `<a href="${escapeHtml(g.goalHref)}">${escapeHtml(g.label)}</a>`)
+      .join(', ');
+    notes.push(
+      `<p class="muted"><strong>Active goals with no recorded part (${unrealizedGoals.length}):</strong> ${links}.</p>`,
+    );
+  }
 
   const tableHtml = `<table data-orrery-table="parts-map">
           <thead>
@@ -482,8 +747,7 @@ function renderPartsMapTable(params: {
           </tbody>
         </table>`;
 
-  return `${renderTableWrap(tableHtml, 'Orrery parts map')}
-      ${emptyGoalsNote}`;
+  return `${renderTableWrap(tableHtml, 'Orrery parts map')}${notes.length > 0 ? `\n      ${notes.join('\n      ')}` : ''}`;
 }
 
 function renderPartArticle(params: {
@@ -530,7 +794,7 @@ function renderPartArticle(params: {
         why: link.why ?? (link.label === 'unknown' ? link.reason : undefined),
       }),
     );
-    dependsOnHtml = renderFoldableLinkList(items, 'dependencies');
+    dependsOnHtml = renderFoldableLinkList(items, 'dependencies', ORRERY_LINK_FOLD_THRESHOLD);
   } else {
     dependsOnHtml = '<p class="muted">No dependencies recorded.</p>';
   }
@@ -549,7 +813,7 @@ function renderPartArticle(params: {
         why: link.why ?? (link.label === 'unknown' ? link.reason : undefined),
       }),
     );
-    dependedOnByHtml = renderFoldableLinkList(items, 'dependent parts');
+    dependedOnByHtml = renderFoldableLinkList(items, 'dependent parts', ORRERY_LINK_FOLD_THRESHOLD);
   } else {
     dependedOnByHtml = '<p class="muted">No other recorded part depends on this part.</p>';
   }
@@ -568,7 +832,7 @@ function renderPartArticle(params: {
         why: link.why ?? (link.label === 'unknown' ? link.reason : undefined),
       }),
     );
-    const listHtml = renderFoldableLinkList(items, 'realized goals');
+    const listHtml = renderFoldableLinkList(items, 'realized goals', ORRERY_LINK_FOLD_THRESHOLD);
     const reason = params.polarisUnavailableReason ?? 'Polaris evidence is incomplete.';
     realizesHtml = params.polarisObserved
       ? listHtml
@@ -594,7 +858,7 @@ function renderPartArticle(params: {
         why: link.why,
       }),
     );
-    const listHtml = renderFoldableLinkList(items, 'touching work items');
+    const listHtml = renderFoldableLinkList(items, 'touching work items', ORRERY_LINK_FOLD_THRESHOLD);
     const reason = params.trajectoryUnavailableReason ?? 'Trajectory evidence is incomplete.';
     touchedByHtml = params.trajectoryObserved
       ? listHtml
@@ -611,39 +875,38 @@ function renderPartArticle(params: {
       ? `<p class="muted">${escapeHtml(part.reason)}</p>`
       : '';
 
-  return `<article class="entity" id="${escapeHtml(part.id)}" data-kind="${escapeHtml(kind)}">
-        <div class="entity-header">
+  return `<article class="entity orrery-part-card" id="${escapeHtml(part.id)}" data-kind="${escapeHtml(kind)}">
+        <div class="orrery-part-head">
           <h3>${escapeHtml(part.title)}</h3>
           <span class="entity-id">${escapeHtml(part.id)}</span>
-        </div>
-        <div class="entity-meta-row">
           <span class="label ${label}">${label}</span>
           <span class="badge">kind: ${escapeHtml(kind)}</span>
         </div>
         ${unknownNote}
-        <p><strong>Role:</strong> ${renderStringOrUnknown(role)}</p>
-        <dl class="facts-dl">
-          <div><dt>Files</dt><dd>${renderIntOrUnknown(files)}</dd></div>
-          <div><dt>Lines</dt><dd>${renderIntOrUnknown(lines)}</dd></div>
-          <div><dt>Tests</dt><dd>${renderTestsCell(tests, true)}</dd></div>
-          <div><dt>Last changed</dt><dd>${renderStringOrUnknown(lastChanged)}</dd></div>
-        </dl>
-        <p class="muted"><strong>Sources:</strong> ${sourceList}</p>
-        <div class="links-group">
-          <h4>Depends on</h4>
-          ${dependsOnHtml}
-        </div>
-        <div class="links-group">
-          <h4>Depended on by</h4>
-          ${dependedOnByHtml}
-        </div>
-        <div class="links-group">
-          <h4>Realizes</h4>
-          ${realizesHtml}
-        </div>
-        <div class="links-group">
-          <h4>Touched by</h4>
-          ${touchedByHtml}
+        <p class="orrery-part-summary"><strong>Role:</strong> ${renderStringOrUnknown(role)} <span class="orrery-part-sources muted">· <strong>Sources:</strong> ${sourceList}</span></p>
+        <ul class="orrery-facts-strip" aria-label="Part facts">
+          <li class="orrery-fact-pill"><span class="orrery-fact-key">Files</span> <span>${renderIntOrUnknown(files)}</span></li>
+          <li class="orrery-fact-pill"><span class="orrery-fact-key">Lines</span> <span>${renderIntOrUnknown(lines)}</span></li>
+          <li class="orrery-fact-pill"><span class="orrery-fact-key">Tests</span> <span>${renderTestsCell(tests, true)}</span></li>
+          <li class="orrery-fact-pill"><span class="orrery-fact-key">Last changed</span> <span>${renderStringOrUnknown(lastChanged)}</span></li>
+        </ul>
+        <div class="orrery-links-grid">
+          <div class="orrery-links-cell">
+            <h4>Depends on</h4>
+            ${dependsOnHtml}
+          </div>
+          <div class="orrery-links-cell">
+            <h4>Depended on by</h4>
+            ${dependedOnByHtml}
+          </div>
+          <div class="orrery-links-cell">
+            <h4>Realizes</h4>
+            ${realizesHtml}
+          </div>
+          <div class="orrery-links-cell">
+            <h4>Touched by</h4>
+            ${touchedByHtml}
+          </div>
         </div>
       </article>`;
 }
@@ -731,13 +994,18 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
     }
   }
 
-  const { groups, groupLabelByPart } = buildDeterministicMapGroups({
+  const { groups, sharedOnlyGoals, unrealizedGoals, groupLabelByPart } = buildDeterministicMapGroups({
     sortedParts,
     goalsSurface,
     goalsObserved,
     realizedActiveGoalsByPart,
   });
-  const emptyGoalGroups = groups.filter((g) => g.kind === 'goal' && g.parts.length === 0);
+
+  const companions = detectSiteCompanions(outReal);
+  const companionBannerHtml =
+    companions.orreryCity !== null
+      ? `\n    ${renderInteractiveCompanionBanner(companions.orreryCity)}`
+      : '';
 
   const orreryObserved = hasReadSource(orrery);
   const headlineLabel = normalizeLabel(orrery.headline.label);
@@ -756,6 +1024,8 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
   const mapSvgHtml = renderSpatialMapSvg({
     projectName: capture.project.name,
     groups,
+    sharedOnlyGoals,
+    unrealizedGoals,
     maxLines,
   });
   const legendHtml = renderLegendHtml(maxLines);
@@ -765,7 +1035,8 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
     realizesByPart,
     dependsOnByPart,
     goalsObserved,
-    emptyGoalGroups,
+    sharedOnlyGoals,
+    unrealizedGoals,
   });
 
   const partsHtml =
@@ -800,7 +1071,7 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
       <p class="headline-question">What exists today, where does it live, and in what state?</p>
       <p class="headline-answer" data-headline>${escapeHtml(orrery.headline.text)} <span class="label ${headlineLabel}">${headlineLabel}</span></p>
       ${headlineReasonHtml}
-    </section>
+    </section>${companionBannerHtml}
 
     <section data-orrery-section="map" aria-labelledby="map-heading">
       <h2 id="map-heading">Spatial map</h2>
@@ -808,7 +1079,7 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
       <figure>
         ${renderFigureWrap(mapSvgHtml, 'Orrery spatial map diagram')}
         ${legendHtml}
-        <figcaption>Groups and parts are strictly ordered by id so places stay put across runs. Tile shade encodes counted lines only; presence is not health or verification. The table below carries the same facts.</figcaption>
+        <figcaption>Groups and parts are strictly ordered by id so places stay put across runs. Active goals realized only by shared parts appear inside Shared; active goals with no recorded part appear in the dashed band below. Click any part tile to jump to its ledger entry. Tile shade encodes counted lines only; presence is not health or verification. The table below carries the same facts.</figcaption>
       </figure>
       ${mapTableHtml}
     </section>
@@ -840,6 +1111,7 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
     assetPrefix: '..',
     bodyHtml,
     extraHeadHtml: ORRERY_PAGE_STYLE,
+    companions,
   });
 
   const pagePath = path.join(outReal, 'orrery', 'index.html');
@@ -850,7 +1122,8 @@ export function renderOrreryPage(outDir: string): OrreryPageResult | OrreryPageE
     outDir: outReal,
     pagePath,
     partsRendered: sortedParts.length,
-    mapGroupsRendered: groups.length,
+    mapGroupsRendered: groups.length + (unrealizedGoals.length > 0 ? 1 : 0),
     incomingTouches,
+    cityLinked: companions.orreryCity !== null,
   };
 }

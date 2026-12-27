@@ -183,12 +183,21 @@ export function hasElementDirectHiding(
   return null;
 }
 
-/** Parse HTML/SVG tag attributes and detect trailing `/` self-closing syntax. */
+/** Parse HTML/SVG tag attributes preserving HTML5 first-wins semantics and detect trailing `/` self-closing syntax. */
 export function parseTagAttributes(rawAttrs: string): {
   readonly attrs: Map<string, string>;
   readonly hasTrailingSlash: boolean;
+  readonly duplicateAttrNames: ReadonlySet<string>;
 } {
   const attrs = new Map<string, string>();
+  const duplicateAttrNames = new Set<string>();
+  const recordAttr = (name: string, val: string): void => {
+    if (attrs.has(name)) {
+      duplicateAttrNames.add(name);
+    } else {
+      attrs.set(name, val);
+    }
+  };
   let hasTrailingSlash = false;
   let i = 0;
   const len = rawAttrs.length;
@@ -213,13 +222,13 @@ export function parseTagAttributes(rawAttrs: string): {
     }
     while (i < len && /\s/u.test(rawAttrs[i]!)) i += 1;
     if (rawAttrs[i] !== '=') {
-      attrs.set(name, '');
+      recordAttr(name, '');
       continue;
     }
     i += 1;
     while (i < len && /\s/u.test(rawAttrs[i]!)) i += 1;
     if (i >= len) {
-      attrs.set(name, '');
+      recordAttr(name, '');
       break;
     }
     let value = '';
@@ -241,13 +250,13 @@ export function parseTagAttributes(rawAttrs: string): {
       }
       value = rawAttrs.slice(valStart, i);
       if (hasTrailingSlash) {
-        attrs.set(name, decodeHtmlEntities(value));
+        recordAttr(name, decodeHtmlEntities(value));
         break;
       }
     }
-    attrs.set(name, decodeHtmlEntities(value));
+    recordAttr(name, decodeHtmlEntities(value));
   }
-  return { attrs, hasTrailingSlash };
+  return { attrs, hasTrailingSlash, duplicateAttrNames };
 }
 
 /** Find the closing `>` of an HTML/SVG tag starting after `<`, respecting single/double quotes. */

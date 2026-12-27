@@ -32,6 +32,35 @@ import {
   createDefaultCamera
 } from "./renderer-3d.mjs";
 import { highlightCodeLine } from "./syntax.mjs";
+// Compile-time flag injected by apps/orrery-study/build-study.mjs via esbuild `define`
+// (`true` for standalone offline Check-7-clean HTML, `false` for live loopback dist/app.js).
+const SAFE_RELATIVE_BACK_HREF_RE = /^(?:\.\.\/)*[A-Za-z0-9._\/-]+(?:#[A-Za-z0-9._:~%-]+)?$/u;
+function sanitizeBackHref(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/") || trimmed.startsWith("//") || /^[a-zA-Z][a-zA-Z0-9+.-]*:/u.test(trimmed)) {
+    return null;
+  }
+  if (!SAFE_RELATIVE_BACK_HREF_RE.test(trimmed)) return null;
+  const pathPart = trimmed.split("#", 1)[0];
+  if (pathPart.includes("//")) return null;
+  const segments = pathPart.split("/");
+  let seenNonParent = false;
+  let hasConcreteSegment = false;
+  let parentCount = 0;
+  for (const seg of segments) {
+    if (seg === "..") {
+      if (seenNonParent) return null;
+      parentCount += 1;
+    } else {
+      seenNonParent = true;
+      if (seg.length > 0 && seg !== ".") hasConcreteSegment = true;
+    }
+  }
+  if (!hasConcreteSegment || parentCount > 4) return null;
+  return trimmed;
+}
 const VIEW_LIST = [
   { id: "home-capability", key: "1", label: "Home" },
   { id: "lines-of-code", key: "2", label: "LOC" },
@@ -94,6 +123,8 @@ class OrreryStudyApp {
   theme = "light";
   schematicMode = false;
   instanceName = null;
+  backHref = null;
+  backLabel = "Orrery";
   timelapseMilestones = [];
   drawerOpen = false;
   drawerTab = "inspect";
@@ -116,7 +147,7 @@ class OrreryStudyApp {
   tracePanelMinimized = false;
   tracePanelHeightPx = 248;
   otlpDraft = "";
-  tempoUrlDraft = "http://127.0.0.1:3200";
+  tempoUrlDraft = __ORRERY_OFFLINE_ONLY__ ? "" : "http://127.0.0.1:3200";
   tempoTraceIdDraft = "";
   prs = [];
   gitRefs = [];
@@ -224,17 +255,23 @@ class OrreryStudyApp {
   constructor(root) {
     this.root = root;
     const domMode = document.documentElement.dataset.orreryMode;
-    this.mode = domMode === "live" || window.__ORRERY_BOOTSTRAP__?.mode === "live" ? "live" : "offline";
+    this.mode = __ORRERY_OFFLINE_ONLY__
+      ? "offline"
+      : (domMode === "live" || window.__ORRERY_BOOTSTRAP__?.mode === "live" ? "live" : "offline");
     this.basePath = (document.documentElement.dataset.orreryBase || "").replace(/\/+$/u, "");
     this.csrfToken = "";
   }
   apiFetch(path, init = {}) {
-    const headers = { ...(init.headers || {}) };
-    if (this.csrfToken) headers["X-Orrery-Csrf"] = this.csrfToken;
-    return fetch(`${this.basePath}${path}`, { credentials: "same-origin", ...init, headers });
+    if (!__ORRERY_OFFLINE_ONLY__) {
+      const headers = { ...(init.headers || {}) };
+      if (this.csrfToken) headers["X-Orrery-Csrf"] = this.csrfToken;
+      return fetch(`${this.basePath}${path}`, { credentials: "same-origin", ...init, headers });
+    }
+    return Promise.reject(new Error("Live daemon API unavailable in offline standalone mode."));
   }
   renderAuthBootstrapGate(errMsg = "") {
-    this.root.innerHTML = `
+    if (!__ORRERY_OFFLINE_ONLY__) {
+      this.root.innerHTML = `
       <main style="max-width:460px;margin:80px auto;padding:24px;border:1px solid var(--border,#ccc);border-radius:10px;background:var(--surface,#fff);color:var(--ink,#1b2228);font-family:system-ui,sans-serif;">
         <h2 style="margin:0 0 8px;">Owner Session Required (SEC-1 / RFC5-4)</h2>
         <p style="margin:0 0 14px;font-size:13px;color:var(--muted,#53606b);">Enter the owner-attended bootstrap token from the daemon state directory (browser-bootstrap.token) to establish an HttpOnly browser session via POST /api/auth/session.</p>
@@ -246,36 +283,37 @@ class OrreryStudyApp {
         </form>
       </main>
     `;
-    this.root.querySelector("#auth-bootstrap-form")?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const submitBtn = this.root.querySelector("#auth-bootstrap-submit");
-      if (submitBtn instanceof HTMLButtonElement) {
-        if (submitBtn.disabled) return;
-        submitBtn.disabled = true;
-        submitBtn.textContent = "Verifying...";
-      }
-      const tok = this.root.querySelector("#auth-bootstrap-input")?.value?.trim() || "";
-      try {
-        const res = await fetch(`${this.basePath}/api/auth/session`, {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ bootstrapToken: tok })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          this.renderAuthBootstrapGate(data.error || "Invalid bootstrap token.");
-          return;
+      this.root.querySelector("#auth-bootstrap-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const submitBtn = this.root.querySelector("#auth-bootstrap-submit");
+        if (submitBtn instanceof HTMLButtonElement) {
+          if (submitBtn.disabled) return;
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Verifying...";
         }
-        this.csrfToken = data.csrfToken || "";
-        await this.init();
-      } catch {
-        this.renderAuthBootstrapGate("Unable to reach daemon session endpoint.");
-      }
-    });
+        const tok = this.root.querySelector("#auth-bootstrap-input")?.value?.trim() || "";
+        try {
+          const res = await fetch(`${this.basePath}/api/auth/session`, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ bootstrapToken: tok })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            this.renderAuthBootstrapGate(data.error || "Invalid bootstrap token.");
+            return;
+          }
+          this.csrfToken = data.csrfToken || "";
+          await this.init();
+        } catch {
+          this.renderAuthBootstrapGate("Unable to reach daemon session endpoint.");
+        }
+      });
+    }
   }
   async init() {
-    if (this.mode === "live") {
+    if (!__ORRERY_OFFLINE_ONLY__ && this.mode === "live") {
       // RFC5-4: verify established HttpOnly browser session & fetch per-session CSRF token before reading data!
       const sessRes = await this.apiFetch("/api/auth/session");
       if (!sessRes.ok) {
@@ -417,6 +455,10 @@ class OrreryStudyApp {
           this.sourceCache.set(`${headRev}:${key}`, { status: "ok", excerpt });
         }
       }
+      this.backHref = sanitizeBackHref(boot.backHref);
+      if (typeof boot.backLabel === "string" && boot.backLabel.trim()) {
+        this.backLabel = boot.backLabel.trim();
+      }
     }
     this.seedRepoAwareDrafts();
     this.headHomeBaseline = captureLayoutBaseline(
@@ -430,7 +472,7 @@ class OrreryStudyApp {
     this.renderer = new City3DRenderer(this.canvasEl);
     this.bindCanvasEvents();
     this.bindKeyboardEvents();
-    if (this.mode === "live") {
+    if (!__ORRERY_OFFLINE_ONLY__ && this.mode === "live") {
       this.connectSse();
     }
     window.__ORRERY_DEBUG__ = {
@@ -505,6 +547,8 @@ class OrreryStudyApp {
           drawerOpen: this.drawerOpen,
           drawerTab: this.drawerTab,
           instanceName: this.instanceName ?? `orrery-${this.snapshot.projectId}`,
+          backHref: this.backHref,
+          backLabel: this.backLabel,
           schematicMode: this.schematicMode,
           isWebGL: Boolean(this.renderer?.isWebGL),
           livingCues: this.renderer?.getLivingCues?.() ?? null,
@@ -1435,110 +1479,112 @@ class OrreryStudyApp {
     this.activateStory(stored, true);
   }
   connectSse() {
-    const es = new EventSource(`${this.basePath}/api/events`);
-    es.addEventListener("story", (ev) => {
-      try {
-        const data = JSON.parse(ev.data);
-        if (data.input) {
-          const existingIdx = this.stories.findIndex((s) => s.id === data.input.id);
-          if (existingIdx >= 0) this.stories[existingIdx] = data.input;
-          else this.stories.unshift(data.input);
-          this.activateStory(data.input, true);
+    if (!__ORRERY_OFFLINE_ONLY__) {
+      const es = new EventSource(`${this.basePath}/api/events`);
+      es.addEventListener("story", (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (data.input) {
+            const existingIdx = this.stories.findIndex((s) => s.id === data.input.id);
+            if (existingIdx >= 0) this.stories[existingIdx] = data.input;
+            else this.stories.unshift(data.input);
+            this.activateStory(data.input, true);
+          }
+        } catch {
         }
-      } catch {
-      }
-    });
-    es.addEventListener("story-cleared", () => {
-      this.activeStoryInput = null;
-      this.activeStory = null;
-      this.activeStoryStepIndex = null;
-      this.renderAll();
-    });
-    es.addEventListener("view", (ev) => {
-      try {
-        const cfg = JSON.parse(ev.data);
-        if (typeof cfg.includeDocs === "boolean") this.includeDocs = cfg.includeDocs;
-        if (typeof cfg.includeTests === "boolean") this.includeTests = cfg.includeTests;
-        if (typeof cfg.includeVaults === "boolean") this.includeVaults = cfg.includeVaults;
-        if (cfg.viewId) this.switchView(cfg.viewId, cfg.lensId);
-      } catch {
-      }
-    });
-    es.addEventListener("annotation", (ev) => {
-      try {
-        const data = JSON.parse(ev.data);
-        if (data?.ref && Array.isArray(data.entries)) {
-          this.annotationsByRef.set(data.ref, data.entries);
-          if (this.surfaceMode === "3d") this.renderStageChrome();
-          if (this.drawerOpen) this.renderDrawer();
+      });
+      es.addEventListener("story-cleared", () => {
+        this.activeStoryInput = null;
+        this.activeStory = null;
+        this.activeStoryStepIndex = null;
+        this.renderAll();
+      });
+      es.addEventListener("view", (ev) => {
+        try {
+          const cfg = JSON.parse(ev.data);
+          if (typeof cfg.includeDocs === "boolean") this.includeDocs = cfg.includeDocs;
+          if (typeof cfg.includeTests === "boolean") this.includeTests = cfg.includeTests;
+          if (typeof cfg.includeVaults === "boolean") this.includeVaults = cfg.includeVaults;
+          if (cfg.viewId) this.switchView(cfg.viewId, cfg.lensId);
+        } catch {
         }
-      } catch {
-      }
-    });
-    es.addEventListener("proposal", (ev) => {
-      try {
-        const data = JSON.parse(ev.data);
-        if (data?.input) {
-          const idx = this.proposals.findIndex((p) => p.id === data.input.id);
-          if (idx >= 0) this.proposals[idx] = data.input;
-          else this.proposals.unshift(data.input);
-          this.activateProposal(data.input, true);
+      });
+      es.addEventListener("annotation", (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (data?.ref && Array.isArray(data.entries)) {
+            this.annotationsByRef.set(data.ref, data.entries);
+            if (this.surfaceMode === "3d") this.renderStageChrome();
+            if (this.drawerOpen) this.renderDrawer();
+          }
+        } catch {
         }
-      } catch {
-      }
-    });
-    es.addEventListener("proposal-cleared", () => {
-      this.activeProposalInput = null;
-      this.activeProposal = null;
-      this.selectedProposalItemId = null;
-      this.renderAll();
-    });
-    es.addEventListener("classifier", (ev) => {
-      try {
-        const data = JSON.parse(ev.data);
-        if (typeof data?.minClassificationBar === "number") this.minClassificationBar = data.minClassificationBar;
-        this.classifierSpec = data?.classifier ?? null;
-        if (data?.coverage) this.classificationCoverage = data.coverage;
-        void this.refreshLiveContext({ source: "classifier" });
-      } catch {
-      }
-    });
-    es.addEventListener("trace", (ev) => {
-      try {
-        const data = JSON.parse(ev.data);
-        if (data?.trace) {
-          this.upsertAndActivateTrace(data.trace, false);
+      });
+      es.addEventListener("proposal", (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (data?.input) {
+            const idx = this.proposals.findIndex((p) => p.id === data.input.id);
+            if (idx >= 0) this.proposals[idx] = data.input;
+            else this.proposals.unshift(data.input);
+            this.activateProposal(data.input, true);
+          }
+        } catch {
         }
-      } catch {
-      }
-    });
-    es.addEventListener("trace-cleared", () => {
-      this.stopTracePlayback();
-      this.activeTrace = null;
-      this.activeTraceSpanId = null;
-      this.renderAll();
-    });
-    es.addEventListener("pr-diff", (ev) => {
-      try {
-        const data = JSON.parse(ev.data);
-        if (data?.pr) {
-          this.upsertAndActivatePr(data.pr, false);
+      });
+      es.addEventListener("proposal-cleared", () => {
+        this.activeProposalInput = null;
+        this.activeProposal = null;
+        this.selectedProposalItemId = null;
+        this.renderAll();
+      });
+      es.addEventListener("classifier", (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (typeof data?.minClassificationBar === "number") this.minClassificationBar = data.minClassificationBar;
+          this.classifierSpec = data?.classifier ?? null;
+          if (data?.coverage) this.classificationCoverage = data.coverage;
+          void this.refreshLiveContext({ source: "classifier" });
+        } catch {
         }
-      } catch {
-      }
-    });
-    es.addEventListener("pr-diff-cleared", () => {
-      this.activePr = null;
-      this.activePrRawInput = null;
-      this.renderAll();
-    });
-    es.addEventListener("snapshot-refreshed", (ev) => {
-      try {
-        const data = JSON.parse(ev.data);
-        void this.refreshLiveContext({ source: "snapshot-refreshed", meta: data, animate: true, notify: true });
-      } catch {
-      }
-    });
+      });
+      es.addEventListener("trace", (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (data?.trace) {
+            this.upsertAndActivateTrace(data.trace, false);
+          }
+        } catch {
+        }
+      });
+      es.addEventListener("trace-cleared", () => {
+        this.stopTracePlayback();
+        this.activeTrace = null;
+        this.activeTraceSpanId = null;
+        this.renderAll();
+      });
+      es.addEventListener("pr-diff", (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (data?.pr) {
+            this.upsertAndActivatePr(data.pr, false);
+          }
+        } catch {
+        }
+      });
+      es.addEventListener("pr-diff-cleared", () => {
+        this.activePr = null;
+        this.activePrRawInput = null;
+        this.renderAll();
+      });
+      es.addEventListener("snapshot-refreshed", (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          void this.refreshLiveContext({ source: "snapshot-refreshed", meta: data, animate: true, notify: true });
+        } catch {
+        }
+      });
+    }
   }
   recomputeTimelapseMilestones() {
     if (!this.timelapse || !Array.isArray(this.timelapse.frames) || this.timelapse.frames.length === 0) {
@@ -1570,7 +1616,7 @@ class OrreryStudyApp {
    * leak into Project B when switching snapshots or when timelapse returns 404.
    */
   async refreshLiveContext(opts = {}) {
-    if (this.mode !== "live") return;
+    if (__ORRERY_OFFLINE_ONLY__ || this.mode !== "live") return;
     // Monotonic sequence guard (`Codex R5 D2/S5`): fetch and parse ALL payloads before
     // mutating any `this.*` field so out-of-order refreshes can never restore stale state.
     const seq = (this.liveRefreshSeq = (this.liveRefreshSeq || 0) + 1);
@@ -2408,7 +2454,11 @@ class OrreryStudyApp {
       (c) => `<option value="${c.id}" ${this.viewId === c.id ? "selected" : ""}>Cluster: ${esc(c.label)}</option>`
     ).join("");
     const sampleCodeFile = this.snapshot?.files?.find((f) => f.resourceKind === "code")?.path || "src/index.ts";
+    const backLinkHtml = this.backHref
+      ? `<a class="btn back-link" href="${esc(this.backHref)}" title="Back to ${esc(this.backLabel)}" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;gap:4px;">&larr; ${esc(this.backLabel)}</a>`
+      : "";
     this.topbarEl.innerHTML = `
+      ${backLinkHtml}
       <div class="brand">
         <span>${esc(this.instanceName || `orrery-${this.snapshot.projectId}`)}</span>
         <span class="rev-chip">${esc(this.snapshot.evaluation.snapshotRevision.slice(0, 7))}</span>
@@ -3091,7 +3141,7 @@ class OrreryStudyApp {
     }
   }
   async submitTempoImport(traceId, tempoUrl) {
-    if (this.mode !== "live") {
+    if (__ORRERY_OFFLINE_ONLY__ || this.mode !== "live") {
       this.showToast("Tempo pull requires live Orrery daemon mode; paste OTLP JSON in offline mode.", true);
       return;
     }
@@ -4020,19 +4070,27 @@ class OrreryStudyApp {
       `;
     }
 
-    const mcpSnippet = JSON.stringify(
-      {
-        mcpServers: {
-          "syzygy-orrery": {
-            command: "node",
-            args: ["apps/orrery-study/mcp-server.mjs"],
-            env: { ORRERY_SERVER_URL: this.mode === "live" ? `${window.location.origin}${this.basePath}` : "http://127.0.0.1:4173" }
-          }
-        }
-      },
-      null,
-      2
-    );
+    const mcpDetailsHtml = __ORRERY_OFFLINE_ONLY__
+      ? ""
+      : (() => {
+          const mcpSnippet = JSON.stringify(
+            {
+              mcpServers: {
+                "syzygy-orrery": {
+                  command: "node",
+                  args: ["apps/orrery-study/mcp-server.mjs"],
+                  env: { ORRERY_SERVER_URL: this.mode === "live" ? `${window.location.origin}${this.basePath}` : "http://127.0.0.1:4173" }
+                }
+              }
+            },
+            null,
+            2
+          );
+          return `<details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-size:11.5px;color:var(--muted);">MCP stdio server config (<code>orrery_render_proposed_work</code>)</summary>
+          <pre class="mono" style="white-space:pre-wrap;font-size:10.5px;background:var(--surface);padding:6px;border-radius:4px;border:1px solid var(--border);margin:6px 0 0 0;">${esc(mcpSnippet)}</pre>
+        </details>`;
+        })();
 
     this.drawerBodyEl.innerHTML = `
       <div class="section-card">
@@ -4047,10 +4105,7 @@ class OrreryStudyApp {
         <div style="display:flex;gap:6px;margin-top:6px;">
           <button type="button" class="btn btn-primary" id="btn-render-proposal">Render Hollow Outlines</button>
         </div>
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-size:11.5px;color:var(--muted);">MCP stdio server config (<code>orrery_render_proposed_work</code>)</summary>
-          <pre class="mono" style="white-space:pre-wrap;font-size:10.5px;background:var(--surface);padding:6px;border-radius:4px;border:1px solid var(--border);margin:6px 0 0 0;">${esc(mcpSnippet)}</pre>
-        </details>
+        ${mcpDetailsHtml}
       </div>
     `;
 
@@ -4538,7 +4593,7 @@ class OrreryStudyApp {
             <input id="pr-title-input" value="${esc(this.prTitleDraft)}" placeholder="Auto from HEAD commit" />
           </label>
           <label style="font-size:11px;">Forge PR URL (optional)
-            <input id="pr-url-input" value="${esc(this.prUrlDraft)}" placeholder="https://github.com/..." />
+            <input id="pr-url-input" value="${esc(this.prUrlDraft)}" placeholder="${__ORRERY_OFFLINE_ONLY__ ? "Optional PR reference" : "https://github.com/..."}" />
           </label>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -4886,14 +4941,22 @@ class OrreryStudyApp {
         </div>
       `;
     }
-    const origin = this.mode === "live" ? `${window.location.origin}${this.basePath}` : "http://127.0.0.1:4173";
-    const sampleCodeFiles = (this.snapshot?.files || []).filter((f) => f.resourceKind === "code").slice(0, 2);
-    const exA = sampleCodeFiles[0]?.path || "src/main.ts";
-    const exB = sampleCodeFiles[1]?.path || exA;
-    const curlAuthLine = this.mode === "live" && !this.devNoAuth ? ` \\\n  -H "Authorization: Bearer $(cat <stateDir>/machine-credential.token)"` : "";
-    const curlExample = `curl -s -X POST "${origin}/api/stories/shorthand?title=Agent+Trace"${curlAuthLine} \\
+    const curlDetailsHtml = __ORRERY_OFFLINE_ONLY__
+      ? ""
+      : (() => {
+          const origin = this.mode === "live" ? `${window.location.origin}${this.basePath}` : "http://127.0.0.1:4173";
+          const sampleCodeFiles = (this.snapshot?.files || []).filter((f) => f.resourceKind === "code").slice(0, 2);
+          const exA = sampleCodeFiles[0]?.path || "src/main.ts";
+          const exB = sampleCodeFiles[1]?.path || exA;
+          const curlAuthLine = this.mode === "live" && !this.devNoAuth ? ` \\\n  -H "Authorization: Bearer $(cat <stateDir>/machine-credential.token)"` : "";
+          const curlExample = `curl -s -X POST "${origin}/api/stories/shorthand?title=Agent+Trace"${curlAuthLine} \\
   -H "Content-Type: text/plain" \\
   --data-binary $'${exA}:1 # Entry point\\n${exB}:1 # Next step'`;
+          return `<details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-size:11.5px;color:var(--muted);">LLM / curl endpoint example</summary>
+          <pre class="mono" style="white-space:pre-wrap;font-size:10.5px;background:var(--surface);padding:6px;border-radius:4px;border:1px solid var(--border);margin:6px 0 0 0;">${esc(curlExample)}</pre>
+        </details>`;
+        })();
     const traceButtonsHtml = this.traces.map((tr) => {
       const isAct = this.activeTrace?.id === tr.id;
       return `<button type="button" class="btn btn-wrap ${isAct ? "btn-primary" : ""}" style="width:100%;" data-trace-id="${esc(tr.id)}">
@@ -4904,7 +4967,17 @@ class OrreryStudyApp {
     const emptyTraceHtml =
       this.snapshot?.projectId === "ontological"
         ? `<button type="button" class="btn" id="btn-load-sample-trace">\u25B6 Load Sample OTLP Trace (Synthetic Demo)</button>`
-        : `<div style="font-size:11px;color:var(--muted);">No traces loaded yet — paste OTLP JSON or fetch a Tempo traceId below.</div>`;
+        : `<div style="font-size:11px;color:var(--muted);">${__ORRERY_OFFLINE_ONLY__ ? "No traces loaded yet \u2014 upload or paste OTLP JSON below." : "No traces loaded yet \u2014 paste OTLP JSON or fetch a Tempo traceId below."}</div>`;
+    const tempoSectionHtml = __ORRERY_OFFLINE_ONLY__
+      ? `<div style="border-top:1px solid var(--border);padding-top:6px;margin-top:2px;font-size:10.5px;color:var(--muted);">Offline standalone snapshot: upload or paste OTLP JSON locally (live Tempo queries require the Orrery daemon).</div>`
+      : `<div style="border-top:1px solid var(--border);padding-top:6px;margin-top:2px;display:flex;flex-direction:column;gap:5px;">
+              <span style="font-size:10.5px;color:var(--muted);">Read-only Tempo fetch (loopback / tailnet <code>*.ts.net</code> only):</span>
+              <input id="tempo-url-input" class="jump-input" value="${esc(this.tempoUrlDraft)}" placeholder="http://127.0.0.1:3200 or https://tempo.<tailnet>.ts.net" aria-label="Tempo base URL" />
+              <div style="display:flex;gap:5px;">
+                <input id="tempo-traceid-input" class="jump-input" value="${esc(this.tempoTraceIdDraft)}" placeholder="32-hex traceId" aria-label="Tempo trace ID" />
+                <button type="button" class="btn" id="btn-import-tempo">Fetch</button>
+              </div>
+            </div>`;
     const tracesSectionHtml = `
       <div class="section-card">
         <h3>
@@ -4918,20 +4991,13 @@ class OrreryStudyApp {
           ${traceButtonsHtml || emptyTraceHtml}
         </div>
         <details>
-          <summary style="cursor:pointer;font-size:11.5px;font-weight:600;color:var(--link-accent);">Import OTLP JSON or Pull from Tempo</summary>
+          <summary style="cursor:pointer;font-size:11.5px;font-weight:600;color:var(--link-accent);">${__ORRERY_OFFLINE_ONLY__ ? "Import OTLP JSON" : "Import OTLP JSON or Pull from Tempo"}</summary>
           <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
             <label style="font-size:10.5px;color:var(--muted);">Upload OTLP <code>.json</code> file or paste JSON below:</label>
             <input type="file" id="otlp-file-input" accept=".json,application/json" style="font-size:11px;" />
             <textarea id="otlp-json-input" class="code-area" style="min-height:92px;" placeholder='{"resourceSpans":[...]} or Tempo {"batches":[...]}'>${esc(this.otlpDraft)}</textarea>
             <button type="button" class="btn btn-primary" id="btn-import-otlp">Render OTLP Trace &amp; Flamegraph</button>
-            <div style="border-top:1px solid var(--border);padding-top:6px;margin-top:2px;display:flex;flex-direction:column;gap:5px;">
-              <span style="font-size:10.5px;color:var(--muted);">Read-only Tempo fetch (loopback / tailnet <code>*.ts.net</code> only):</span>
-              <input id="tempo-url-input" class="jump-input" value="${esc(this.tempoUrlDraft)}" placeholder="http://127.0.0.1:3200 or https://tempo.<tailnet>.ts.net" aria-label="Tempo base URL" />
-              <div style="display:flex;gap:5px;">
-                <input id="tempo-traceid-input" class="jump-input" value="${esc(this.tempoTraceIdDraft)}" placeholder="32-hex traceId" aria-label="Tempo trace ID" />
-                <button type="button" class="btn" id="btn-import-tempo">Fetch</button>
-              </div>
-            </div>
+            ${tempoSectionHtml}
           </div>
         </details>
       </div>
@@ -4954,10 +5020,7 @@ class OrreryStudyApp {
         <div style="display:flex;gap:6px;margin-top:6px;">
           <button type="button" class="btn btn-primary" id="btn-render-story">Render Story</button>
         </div>
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-size:11.5px;color:var(--muted);">LLM / curl endpoint example</summary>
-          <pre class="mono" style="white-space:pre-wrap;font-size:10.5px;background:var(--surface);padding:6px;border-radius:4px;border:1px solid var(--border);margin:6px 0 0 0;">${esc(curlExample)}</pre>
-        </details>
+        ${curlDetailsHtml}
       </div>
     `;
     this.drawerBodyEl.querySelectorAll("button[data-trace-id]").forEach((btn) => {
@@ -4982,13 +5045,15 @@ class OrreryStudyApp {
     this.drawerBodyEl.querySelector("#btn-import-otlp")?.addEventListener("click", () => {
       void this.submitOtlpJsonText(this.otlpDraft);
     });
-    const tempoUrlEl = this.drawerBodyEl.querySelector("#tempo-url-input");
-    const tempoIdEl = this.drawerBodyEl.querySelector("#tempo-traceid-input");
-    tempoUrlEl?.addEventListener("input", () => { this.tempoUrlDraft = tempoUrlEl.value; });
-    tempoIdEl?.addEventListener("input", () => { this.tempoTraceIdDraft = tempoIdEl.value; });
-    this.drawerBodyEl.querySelector("#btn-import-tempo")?.addEventListener("click", () => {
-      void this.submitTempoImport(this.tempoTraceIdDraft, this.tempoUrlDraft);
-    });
+    if (!__ORRERY_OFFLINE_ONLY__) {
+      const tempoUrlEl = this.drawerBodyEl.querySelector("#tempo-url-input");
+      const tempoIdEl = this.drawerBodyEl.querySelector("#tempo-traceid-input");
+      tempoUrlEl?.addEventListener("input", () => { this.tempoUrlDraft = tempoUrlEl.value; });
+      tempoIdEl?.addEventListener("input", () => { this.tempoTraceIdDraft = tempoIdEl.value; });
+      this.drawerBodyEl.querySelector("#btn-import-tempo")?.addEventListener("click", () => {
+        void this.submitTempoImport(this.tempoTraceIdDraft, this.tempoUrlDraft);
+      });
+    }
     this.drawerBodyEl.querySelectorAll("button[data-story-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const found = this.stories.find((s) => (s.id ?? s.title) === btn.dataset.storyId);
@@ -5037,7 +5102,7 @@ class OrreryStudyApp {
     if (this.activeStory !== null) {
       items.push(
         { color: dark ? "#78e1d1" : "#1f648a", dashed: false, label: "Observed import" },
-        { color: dark ? "#88d4a6" : "#3d7c68", dashed: false, label: "Reverse import (trait)" },
+        { color: dark ? "#88d4a6" : "#3d7c68", dashed: false, label: "Reverse import \u2014 trait" },
         { color: dark ? "#f3c56f" : "#b8621b", dashed: true, label: "Inferred hop" },
         { color: dark ? "#b98eff" : "#6d3be6", dashed: true, label: "Same-file jump" }
       );
@@ -5063,7 +5128,7 @@ class OrreryStudyApp {
       const pCol = this.activeProposal.workState === "in-progress"
         ? (dark ? "#f5bc5b" : "#c77416")
         : (dark ? "#5de2f5" : "#0d84a6");
-      items.push({ color: pCol, dashed: true, label: "Estimated import (Inferred)" });
+      items.push({ color: pCol, dashed: true, label: "Estimated import \u2014 Inferred" });
     }
     if (items.length === 0) return "";
     return `<div class="legend-arrows" id="legend-arrows"><strong>Arrows:</strong>${items.map((it) => `<span class="legend-arrow-item">${this.arrowSwatch(it.color, it.dashed)}<span>${esc(it.label)}</span></span>`).join("")}</div>`;
@@ -5074,9 +5139,9 @@ class OrreryStudyApp {
       <div class="section-card">
         <h3>3D Arrows & Links Legend</h3>
         <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
-          <div class="legend-arrow-item">${this.arrowSwatch(dark ? "#78e1d1" : "#1f6fa8", false)}<span><strong>Solid blue / cyan:</strong> Outgoing static import (<code>Imports \u2192</code>) or Story <code>Observed import</code></span></div>
+          <div class="legend-arrow-item">${this.arrowSwatch(dark ? "#78e1d1" : "#1f6fa8", false)}<span><strong>Solid blue / cyan:</strong> Outgoing static import: <code>Imports \u2192</code>, or Story <code>Observed import</code></span></div>
           <div class="legend-arrow-item">${this.arrowSwatch(dark ? "#f3c56f" : "#c7741a", true)}<span><strong>Dashed yellow / amber:</strong> Incoming static importer (<code>\u2190 Imported by</code>), Story <code>Inferred hop</code> (no direct static import), or separated capability dependency</span></div>
-          <div class="legend-arrow-item">${this.arrowSwatch(dark ? "#88d4a6" : "#3d7c68", false)}<span><strong>Solid teal / green:</strong> Story reverse import (trait inversion) or Honored capability dependency</span></div>
+          <div class="legend-arrow-item">${this.arrowSwatch(dark ? "#88d4a6" : "#3d7c68", false)}<span><strong>Solid teal / green:</strong> Story reverse import \u2014 trait inversion \u2014 or Honored capability dependency</span></div>
           <div class="legend-arrow-item">${this.arrowSwatch(dark ? "#b98eff" : "#6d3be6", true)}<span><strong>Dashed violet:</strong> Same-file story jump between two functions inside one module</span></div>
           <div class="legend-arrow-item">${this.arrowSwatch(dark ? "#5de2f5" : "#0d84a6", true)}<span><strong>Dashed blueprint cyan:</strong> Estimated import link from a hollow proposed outline (<code>Inferred</code>)</span></div>
         </div>

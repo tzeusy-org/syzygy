@@ -276,8 +276,164 @@ function findCssNetworkLoads(css: string): string[] {
   return hits;
 }
 
-/** Scan inline `<script>` bodies and external `.js` files for network APIs or external URLs. */
-function findScriptNetworkLoads(script: string): string[] {
+const STANDARD_DOM_XML_NAMESPACES: ReadonlySet<string> = new Set([
+  'http://www.w3.org/2000/svg',
+  'http://www.w3.org/1999/xhtml',
+]);
+
+const PURE_WINDOW_JSON_PREFIX_RE = /^(?:window|globalThis)\.([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*/u;
+
+// Window/Global builtin or setter-bearing properties where assignment can navigate or execute code.
+const FORBIDDEN_WINDOW_DATA_PROPS: ReadonlySet<string> = new Set([
+  'location',
+  'href',
+  'document',
+  'opener',
+  'top',
+  'parent',
+  'frames',
+  'self',
+  'window',
+  'globalThis',
+  'status',
+  'name',
+  'eval',
+  'Function',
+  'setTimeout',
+  'setInterval',
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+
+/**
+ * True ONLY when an external `.js` file is a single strict JSON object assignment onto a safe,
+ * non-builtin `window`/`globalThis` data property (`window.POLARIS_EDITION = {...};`) whose RHS
+ * parses cleanly via `JSON.parse`. Rejects arrays, setter/navigation properties (`location`, `on*`,
+ * etc.), extra statements, and non-JSON JS expressions so any bypass falls through fail-closed.
+ */
+function isPureWindowJsonDataScript(script: string): boolean {
+  let trimmed = script.trim();
+  if (trimmed.endsWith(';')) trimmed = trimmed.slice(0, -1).trimEnd();
+  const prefixMatch = PURE_WINDOW_JSON_PREFIX_RE.exec(trimmed);
+  if (prefixMatch === null) return false;
+  const propName = prefixMatch[1]!;
+  if (FORBIDDEN_WINDOW_DATA_PROPS.has(propName) || /^on/iu.test(propName)) {
+    return false;
+  }
+  const rhs = trimmed.slice(prefixMatch[0].length);
+  if (!(rhs.startsWith('{') && rhs.endsWith('}'))) {
+    return false;
+  }
+  try {
+    const parsed: unknown = JSON.parse(rhs);
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * HTML5-compliant linear scanner for raw-text `<style>` and script-data `<script>` closing tags.
+ * Handles end tags with trailing attributes/slashes (`</script x>`, `</script/>`) and WHATWG §13.2.5.18–31
+ * script-data escaped (`<!--`) and double-escaped (`<!--<script>...</script>`) states so parser
+ * differentials cannot smuggle executable code inside an inert data block.
+ */
+function isHtmlTagDelimiter(ch: string | undefined): boolean {
+  return ch === '\t' || ch === '\n' || ch === '\f' || ch === '\r' || ch === ' ' || ch === '/' || ch === '>';
+}
+
+function findRawTextElementClose(
+  html: string,
+  start: number,
+  tag: 'script' | 'style',
+): { readonly bodyEnd: number; readonly nextPos: number } {
+  const len = html.length;
+  if (tag === 'style') {
+    const closeRe = /<\/style(?=[\t\n\f\r />])/giu;
+    closeRe.lastIndex = start;
+    const match = closeRe.exec(html);
+    if (match === null) return { bodyEnd: len, nextPos: len };
+    const gt = findTagEnd(html, match.index + 2);
+    return { bodyEnd: match.index, nextPos: gt < 0 ? len : gt + 1 };
+  }
+
+  let state: 'normal' | 'escaped' | 'double-escaped' = 'normal';
+  let i = start;
+  while (i < len) {
+    const ch = html[i]!;
+    if (state === 'normal') {
+      if (ch === '<') {
+        if (html.startsWith('<!--', i)) {
+          state = 'escaped';
+          i += 4;
+          continue;
+        }
+        if (
+          i + 8 < len &&
+          html.slice(i, i + 8).toLowerCase() === '</script' &&
+          isHtmlTagDelimiter(html[i + 8])
+        ) {
+          const gt = findTagEnd(html, i + 2);
+          return { bodyEnd: i, nextPos: gt < 0 ? len : gt + 1 };
+        }
+      }
+      i += 1;
+    } else if (state === 'escaped') {
+      if (ch === '-' && html.startsWith('-->', i)) {
+        state = 'normal';
+        i += 3;
+        continue;
+      }
+      if (ch === '<') {
+        if (
+          i + 8 < len &&
+          html.slice(i, i + 8).toLowerCase() === '</script' &&
+          isHtmlTagDelimiter(html[i + 8])
+        ) {
+          const gt = findTagEnd(html, i + 2);
+          return { bodyEnd: i, nextPos: gt < 0 ? len : gt + 1 };
+        }
+        if (
+          i + 7 < len &&
+          html.slice(i, i + 7).toLowerCase() === '<script' &&
+          isHtmlTagDelimiter(html[i + 7])
+        ) {
+          state = 'double-escaped';
+          i += 7;
+          continue;
+        }
+      }
+      i += 1;
+    } else {
+      // double-escaped state: `-->` returns to normal; `</script[delim]` exits to escaped (does NOT close `<script>`).
+      if (ch === '-' && html.startsWith('-->', i)) {
+        state = 'normal';
+        i += 3;
+        continue;
+      }
+      if (
+        ch === '<' &&
+        i + 8 < len &&
+        html.slice(i, i + 8).toLowerCase() === '</script' &&
+        isHtmlTagDelimiter(html[i + 8])
+      ) {
+        state = 'escaped';
+        i += 8;
+        continue;
+      }
+      i += 1;
+    }
+  }
+  return { bodyEnd: len, nextPos: len };
+}
+
+/** Scan inline `<script>` bodies, `on*` handlers, and external `.js` files for network APIs or external URLs. */
+function findScriptNetworkLoads(
+  script: string,
+  options?: { readonly allowWindowJsonData?: boolean },
+): string[] {
+  if (options?.allowWindowJsonData === true && isPureWindowJsonDataScript(script)) return [];
   const hits: string[] = [];
   const apiChecks: readonly { readonly re: RegExp; readonly label: string }[] = [
     { re: /\bfetch\s*\(/u, label: 'fetch(' },
@@ -291,7 +447,9 @@ function findScriptNetworkLoads(script: string): string[] {
     if (check.re.test(script)) hits.push(check.label);
   }
   for (const match of script.matchAll(/(?:https?|ftp|wss?):\/\/[^\s"'`)<>]+/giu)) {
-    hits.push(match[0]!);
+    const url = match[0]!;
+    if (STANDARD_DOM_XML_NAMESPACES.has(url)) continue;
+    hits.push(url);
   }
   for (const match of script.matchAll(/(?:["'`])\s*(\/\/[^/\s"'`<>\\][^\s"'`<>]*)/gu)) {
     hits.push(match[1]!);
@@ -591,7 +749,7 @@ function scanHtml(html: string, depth = 0): ScannedHtml {
     if (nameMatch === null) continue;
     const tag = nameMatch[1]!.toLowerCase();
     const attrSlice = trimmed.slice(tag.length);
-    const { attrs, hasTrailingSlash } = parseTagAttributes(attrSlice);
+    const { attrs, hasTrailingSlash, duplicateAttrNames } = parseTagAttributes(attrSlice);
 
     // Per HTML parsing rules, `/>` only self-closes foreign (SVG/MathML) elements;
     // regular HTML elements only self-close if they are void elements.
@@ -906,11 +1064,8 @@ function scanHtml(html: string, depth = 0): ScannedHtml {
 
     // Scan raw text inside <script> and <style> for network calls, CSS network URLs, and CSS hiding rules.
     if (!isSelfClosing && (tag === 'script' || tag === 'style')) {
-      const closeRe = new RegExp(`<\\/${tag}\\s*>`, 'giu');
-      closeRe.lastIndex = pos;
-      const closeMatch = closeRe.exec(html);
-      const rawEnd = closeMatch === null ? len : closeMatch.index;
-      const rawBody = html.slice(pos, rawEnd);
+      const closed = findRawTextElementClose(html, pos, tag);
+      const rawBody = html.slice(pos, closed.bodyEnd);
       if (tag === 'style') {
         for (const hit of findCssNetworkLoads(rawBody)) {
           networkLoads.push(`<style>${hit}</style>`);
@@ -919,11 +1074,20 @@ function scanHtml(html: string, depth = 0): ScannedHtml {
           inlineStyles.push(rawBody);
         }
       } else {
-        for (const hit of findScriptNetworkLoads(rawBody)) {
-          networkLoads.push(`<script>${hit}</script>`);
+        const scriptType = (attrs.get('type') ?? '').trim().toLowerCase().split(';')[0]!.trim();
+        const isInertDataScript =
+          !duplicateAttrNames.has('type') &&
+          (scriptType === 'application/json' ||
+            scriptType === 'application/ld+json' ||
+            scriptType === 'text/plain') &&
+          !/<\/script(?=[\t\n\f\r />])/iu.test(rawBody);
+        if (!isInertDataScript) {
+          for (const hit of findScriptNetworkLoads(rawBody, { allowWindowJsonData: false })) {
+            networkLoads.push(`<script>${hit}</script>`);
+          }
         }
       }
-      pos = closeMatch === null ? len : closeMatch.index + closeMatch[0].length;
+      pos = closed.nextPos;
     }
   }
 
@@ -2295,7 +2459,7 @@ function runCheck7NoNetworkLoads(
       failures.push(`${jsRel}: ${read.error}`);
       continue;
     }
-    for (const hit of findScriptNetworkLoads(read.text)) {
+    for (const hit of findScriptNetworkLoads(read.text, { allowWindowJsonData: true })) {
       failures.push(`${jsRel}: external network load forbidden: ${hit}`);
     }
   }

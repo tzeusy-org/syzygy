@@ -672,6 +672,7 @@ describe('renderOrreryPage — deterministic spatial SVG map, neutral shading, u
     if (!orrPage.ok) return;
     expect(orrPage.partsRendered).toBe(5);
     expect(orrPage.incomingTouches).toBe(1);
+    expect(orrPage.cityLinked).toBe(false);
     const trajPage = renderTrajectoryPage(outDir);
     expect(trajPage.ok).toBe(true);
     const joined = joinSite(outDir);
@@ -687,6 +688,9 @@ describe('renderOrreryPage — deterministic spatial SVG map, neutral shading, u
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(html).not.toContain('<img onerror=1>');
 
+    // Companion banner omitted when orrery/city/index.html is absent.
+    expect(html).not.toContain('data-companion="city"');
+
     // Extract inline <svg> block and assert layout + color invariants.
     const svgMatch = /<svg\b[\s\S]*?<\/svg>/u.exec(html);
     expect(svgMatch).not.toBeNull();
@@ -696,16 +700,25 @@ describe('renderOrreryPage — deterministic spatial SVG map, neutral shading, u
     expect(svg).not.toMatch(/(?:^|[\s<])id="goal:/u);
     expect(svg).not.toMatch(/(?:^|[\s<])id="work:/u);
 
-    // Deterministic group order: active goals sorted by id (audit-log, retry-queue, telemetry-export), then Shared, then No goal recorded.
+    // Every part tile inside <svg> is clickable via <a ... href="#part:...">!
+    for (const part of orrery.entities) {
+      expect(svg).toContain(`href="#${part.id}"`);
+    }
+
+    // Deterministic group order: populated exclusive goals (retry-queue), then Shared (with shared-only goal pills inside: audit-log),
+    // then No goal recorded, then unrealized active goals (telemetry-export).
     const groupOrder = [...svg.matchAll(/data-group-id="([^"]+)"/gu)].map((m) => m[1]);
     expect(groupOrder).toEqual([
-      'group:goal:audit-log',
       'group:goal:retry-queue',
-      'group:goal:telemetry-export',
       'group:shared',
+      'group:goal:audit-log',
       'group:no-goal',
+      'group:goal:telemetry-export',
     ]);
-    // Unrealized active goal keeps empty group with explicit message!
+    // Shared-only goal appears as a compact pill inside Shared; unrealized active goal keeps explicit gap text!
+    expect(svg).toContain('data-group-id="group:goal:audit-log" data-group-kind="goal-shared-only"');
+    expect(svg).toContain('Shared-only goals (1):');
+    expect(svg).toContain('data-group-id="group:goal:telemetry-export" data-group-kind="goal-empty"');
     expect(svg).toContain('No part recorded realizing this goal');
 
     // Within retry-queue group, parts are strictly sorted by part.id (alpha before zeta).
@@ -724,6 +737,13 @@ describe('renderOrreryPage — deterministic spatial SVG map, neutral shading, u
     expect(svg).toContain('0 lines');
     expect(svg).not.toMatch(/#(?:ef4444|dc2626|22c55e|16a34a|10b981|b91c1c)/iu);
 
+    // Compact part cards use .orrery-facts-strip + 2x2 .orrery-links-grid, keep exact Tests wording,
+    // and never wrap <article class="entity ..."> inside <details>.
+    expect(html).toContain('class="orrery-facts-strip"');
+    expect(html).toContain('class="orrery-links-grid"');
+    expect(html).toContain('present (presence is not passing)');
+    expect(html).not.toMatch(/<details\b[^>]*>[\s\S]*?<article\b[^>]*class="[^"]*\bentity\b/u);
+
     // Paired text-equivalent table carries every part.
     const tableMatch = /<table data-orrery-table="parts-map">[\s\S]*?<\/table>/u.exec(html);
     expect(tableMatch).not.toBeNull();
@@ -732,7 +752,7 @@ describe('renderOrreryPage — deterministic spatial SVG map, neutral shading, u
     }
   });
 
-  it('renders Goal mapping unknown when Polaris has 0 read sources and folds link lists past 10', () => {
+  it('renders Goal mapping unknown when Polaris has 0 read sources and folds link lists past 5 (including 11 deps)', () => {
     const scratch = makeTempDir('syzygy-orrery-fold-');
     const projectDir = path.join(scratch, 'proj');
     const outDir = path.join(scratch, 'site');
@@ -745,13 +765,31 @@ describe('renderOrreryPage — deterministic spatial SVG map, neutral shading, u
       sources: ['tree'],
       facts: { kind: 'package', role: `Package ${idx} role`, files: 1, lines: 10 + idx, tests: false, lastChanged: '2026-12-20' },
     }));
-    const manyDeps = manyParts.slice(1).map((p) => ({
-      from: manyParts[0]!.id,
-      relation: 'depends-on',
-      to: p.id,
-      label: 'observed' as const,
-      sources: ['tree'],
-    }));
+    const manyDeps = [
+      ...manyParts.slice(1).map((p) => ({
+        from: manyParts[0]!.id,
+        relation: 'depends-on',
+        to: p.id,
+        label: 'observed' as const,
+        sources: ['tree'],
+      })),
+      // 6 dependencies on p01 -> folds at threshold 5
+      ...manyParts.slice(2, 8).map((p) => ({
+        from: manyParts[1]!.id,
+        relation: 'depends-on',
+        to: p.id,
+        label: 'observed' as const,
+        sources: ['tree'],
+      })),
+      // 5 dependencies on p02 -> stays unfolded at threshold 5
+      ...manyParts.slice(3, 8).map((p) => ({
+        from: manyParts[2]!.id,
+        relation: 'depends-on',
+        to: p.id,
+        label: 'observed' as const,
+        sources: ['tree'],
+      })),
+    ];
 
     writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), makeSamplePolaris(REV_A, false));
     writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), makeSampleTrajectory(REV_A, false));
@@ -778,6 +816,241 @@ describe('renderOrreryPage — deterministic spatial SVG map, neutral shading, u
     expect(html).toContain('Trajectory had no read or partial sources');
     expect(html).toContain('<details class="folded-links">');
     expect(html).toContain('Show all 11 dependencies');
+    expect(html).toContain('Show all 6 dependencies');
+    expect(html).not.toContain('Show all 5 dependencies');
+  });
+
+  it('keeps 12 shared-only active goals compact inside Shared (< 1,500 px SVG) while visibly preserving unrealized goal gaps', () => {
+    const scratch = makeTempDir('syzygy-orrery-compact-shared-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir, outDir, kind: 'git', revision: REV_A });
+
+    const sharedGoals = Array.from({ length: 12 }, (_, idx) => {
+      const slug = `cap-${String(idx + 1).padStart(2, '0')}`;
+      return {
+        id: `goal:${slug}`,
+        title: `Shared Capability ${idx + 1}`,
+        label: 'observed' as const,
+        sources: ['vision#L1'],
+        facts: { kind: 'capability', standing: 'adopted', statement: `Deliver capability ${idx + 1}.` },
+      };
+    });
+    const polaris: SurfaceRecord = {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'polaris',
+      revision: REV_A,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Multi-goal control plane.', label: 'observed', sources: ['vision#L1'] },
+      sources: [{ id: 'vision', locator: 'VISION.md', status: 'read' }],
+      coverage: { shown: 15, total: 15, rule: 'all declared goals' },
+      entities: [
+        {
+          id: 'goal:purpose',
+          title: 'Multi-goal platform',
+          label: 'observed',
+          sources: ['vision#L1'],
+          facts: { kind: 'purpose', standing: 'adopted', statement: 'Coordinate capabilities.' },
+        },
+        {
+          id: 'goal:alpha-exclusive',
+          title: 'Alpha Exclusive Goal',
+          label: 'observed',
+          sources: ['vision#L2'],
+          facts: { kind: 'capability', standing: 'adopted', statement: 'Owned by one dedicated package.' },
+        },
+        ...sharedGoals,
+        {
+          id: 'goal:zeta-unrealized',
+          title: 'Zeta Unrealized Goal',
+          label: 'observed',
+          sources: ['vision#L3'],
+          facts: { kind: 'outcome', standing: 'adopted', statement: 'Not yet backed by any recorded part.' },
+        },
+      ],
+      links: [],
+      disagreements: [],
+      unknowns: [],
+    };
+
+    const orrery: SurfaceRecord = {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'orrery',
+      revision: REV_A,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'Four parts realizing 13 of 14 active goals.', label: 'observed', sources: ['tree'] },
+      sources: [{ id: 'tree', locator: 'git ls-tree', status: 'read' }],
+      coverage: { shown: 4, total: 4, rule: 'all parts' },
+      entities: [
+        {
+          id: 'part:packages/dedicated',
+          title: 'Dedicated',
+          label: 'observed',
+          sources: ['tree'],
+          facts: { kind: 'package', role: 'Dedicated module', files: 3, lines: 180, tests: true, lastChanged: '2026-12-25' },
+        },
+        {
+          id: 'part:packages/core-a',
+          title: 'Core A',
+          label: 'observed',
+          sources: ['tree'],
+          facts: { kind: 'package', role: 'Shared core A', files: 8, lines: 640, tests: true, lastChanged: '2026-12-25' },
+        },
+        {
+          id: 'part:packages/core-b',
+          title: 'Core B',
+          label: 'observed',
+          sources: ['tree'],
+          facts: { kind: 'package', role: 'Shared core B', files: 6, lines: 420, tests: true, lastChanged: '2026-12-24' },
+        },
+        {
+          id: 'part:scripts',
+          title: 'Scripts',
+          label: 'observed',
+          sources: ['tree'],
+          facts: { kind: 'scripts', role: 'Repo helpers', files: 2, lines: 90, tests: false, lastChanged: '2026-12-20' },
+        },
+      ],
+      links: [
+        { from: 'part:packages/dedicated', relation: 'realizes', to: 'goal:alpha-exclusive', label: 'observed', sources: ['tree'] },
+        ...sharedGoals.slice(0, 6).map((g) => ({
+          from: 'part:packages/core-a',
+          relation: 'realizes',
+          to: g.id,
+          label: 'observed' as const,
+          sources: ['tree'],
+        })),
+        ...sharedGoals.slice(6).map((g) => ({
+          from: 'part:packages/core-b',
+          relation: 'realizes',
+          to: g.id,
+          label: 'observed' as const,
+          sources: ['tree'],
+        })),
+      ],
+      disagreements: [],
+      unknowns: [],
+    };
+    const trajectory = makeSampleTrajectory(REV_A, true);
+
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), polaris);
+    writeJsonAtomic(path.join(outDir, 'data', 'orrery.json'), orrery);
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), trajectory);
+
+    expect(renderPolarisPage(outDir).ok).toBe(true);
+    const orrPage = renderOrreryPage(outDir);
+    expect(orrPage.ok).toBe(true);
+    if (!orrPage.ok) return;
+    expect(renderTrajectoryPage(outDir).ok).toBe(true);
+    expect(joinSite(outDir).ok).toBe(true);
+
+    const checked = checkSite(outDir);
+    expect(checked.passed, checked.checks.flatMap((c) => c.failures).join('; ')).toBe(true);
+
+    const html = fs.readFileSync(orrPage.pagePath, 'utf8');
+    const svg = /<svg\b[\s\S]*?<\/svg>/u.exec(html)![0];
+    const viewBoxMatch = /viewBox="0 0 (\d+) (\d+)"/u.exec(svg);
+    expect(viewBoxMatch).not.toBeNull();
+    const svgHeight = Number.parseInt(viewBoxMatch![2]!, 10);
+    // 12 shared-only goals rendered as a compact 2-column pill grid inside Shared keeps total SVG well under 1,500 px!
+    expect(svgHeight).toBeLessThan(1500);
+
+    const groupOrder = [...svg.matchAll(/data-group-id="([^"]+)"/gu)].map((m) => m[1]);
+    expect(groupOrder).toEqual([
+      'group:goal:alpha-exclusive',
+      'group:shared',
+      ...sharedGoals.map((g) => `group:${g.id}`),
+      'group:no-goal',
+      'group:goal:zeta-unrealized',
+    ]);
+    expect(svg).toContain('Shared-only goals (12):');
+    expect(svg.match(/data-group-kind="goal-shared-only"/gu)?.length).toBe(12);
+    expect(svg).toContain('data-group-id="group:goal:zeta-unrealized" data-group-kind="goal-empty"');
+    expect(svg).toContain('No part recorded realizing this goal');
+
+    // Compact table notes distinguish shared-only vs unrealized goals cleanly.
+    expect(html).toContain('Shared-only active goals (12):');
+    expect(html).toContain('Active goals with no recorded part (1):');
+  });
+
+  it('links interactive 3D City companion banner only when orrery/city/index.html is safely contained inside outDir', () => {
+    const scratch = makeTempDir('syzygy-orrery-companion-');
+    const projectDir = path.join(scratch, 'proj');
+    const outDir = path.join(scratch, 'site');
+    initCapture({ projectDir, outDir, kind: 'git', revision: REV_A });
+
+    const polaris = makeSamplePolaris(REV_A, true);
+    const orrery: SurfaceRecord = {
+      contract: SITE_CONTRACT_VERSION,
+      surface: 'orrery',
+      revision: REV_A,
+      captureId: TEST_CAPTURE_ID,
+      headline: { text: 'One part.', label: 'observed', sources: ['tree'] },
+      sources: [{ id: 'tree', locator: 'git ls-tree', status: 'read' }],
+      coverage: { shown: 1, total: 1, rule: 'all parts' },
+      entities: [
+        {
+          id: 'part:packages/core',
+          title: 'Core',
+          label: 'observed',
+          sources: ['tree'],
+          facts: { kind: 'package', role: 'Core module', files: 2, lines: 100, tests: true, lastChanged: '2026-12-25' },
+        },
+      ],
+      links: [
+        { from: 'part:packages/core', relation: 'realizes', to: 'goal:retry-queue', label: 'observed', sources: ['tree'] },
+      ],
+      disagreements: [],
+      unknowns: [],
+    };
+    const trajectory = makeSampleTrajectory(REV_A, true);
+    writeJsonAtomic(path.join(outDir, 'data', 'polaris.json'), polaris);
+    writeJsonAtomic(path.join(outDir, 'data', 'orrery.json'), orrery);
+    writeJsonAtomic(path.join(outDir, 'data', 'trajectory.json'), trajectory);
+
+    // 1. Absent -> no banner.
+    const absentRes = renderOrreryPage(outDir);
+    expect(absentRes.ok).toBe(true);
+    if (!absentRes.ok) return;
+    expect(absentRes.cityLinked).toBe(false);
+    const absentHtml = fs.readFileSync(absentRes.pagePath, 'utf8');
+    expect(absentHtml).not.toContain('data-companion="city"');
+    expect(absentHtml).not.toContain('href="city/index.html"');
+
+    // 2. Contained file inside outDir -> banner rendered right beneath headline and above Spatial map, passing checkSite 7/7!
+    const cityHtmlPath = path.join(outDir, 'orrery', 'city', 'index.html');
+    writeFileAtomic(cityHtmlPath, '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>City</title></head><body><h1>Orrery 3D City</h1></body></html>\n');
+    const presentRes = renderOrreryPage(outDir);
+    expect(presentRes.ok).toBe(true);
+    if (!presentRes.ok) return;
+    expect(presentRes.cityLinked).toBe(true);
+    const presentHtml = fs.readFileSync(presentRes.pagePath, 'utf8');
+    expect(presentHtml).toContain('data-companion="city"');
+    expect(presentHtml).toContain('href="city/index.html"');
+    const headlineEnd = presentHtml.indexOf('</section>', presentHtml.indexOf('data-orrery-section="headline"'));
+    const bannerIdx = presentHtml.indexOf('data-companion="city"');
+    const mapIdx = presentHtml.indexOf('data-orrery-section="map"');
+    expect(bannerIdx).toBeGreaterThan(headlineEnd);
+    expect(mapIdx).toBeGreaterThan(bannerIdx);
+
+    expect(renderPolarisPage(outDir).ok).toBe(true);
+    expect(renderTrajectoryPage(outDir).ok).toBe(true);
+    expect(joinSite(outDir).ok).toBe(true);
+    const checked = checkSite(outDir);
+    expect(checked.passed, checked.checks.flatMap((c) => c.failures).join('; ')).toBe(true);
+
+    // 3. Symlink escaping outside outDir -> refused (banner NOT linked)!
+    const outsideHtml = path.join(scratch, 'outside-city.html');
+    writeFileAtomic(outsideHtml, '<!DOCTYPE html><title>Outside</title>\n');
+    fs.unlinkSync(cityHtmlPath);
+    fs.symlinkSync(outsideHtml, cityHtmlPath);
+    const escapedRes = renderOrreryPage(outDir);
+    expect(escapedRes.ok).toBe(true);
+    if (!escapedRes.ok) return;
+    expect(escapedRes.cityLinked).toBe(false);
+    const escapedHtml = fs.readFileSync(escapedRes.pagePath, 'utf8');
+    expect(escapedHtml).not.toContain('data-companion="city"');
+    expect(escapedHtml).not.toContain('href="city/index.html"');
   });
 });
 

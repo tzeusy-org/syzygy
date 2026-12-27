@@ -3,6 +3,7 @@
 // Zero network loads; accessible inline SVG dependency path + text-equivalent table;
 // never labels closed/merged items as "done", "complete", or "verified".
 import * as path from 'node:path';
+import { detectSiteCompanions, renderInteractiveCompanionBanner } from './companions.js';
 import {
   assessTrajectoryOpenWorkEvidence,
   hasReadSource,
@@ -1140,12 +1141,18 @@ export function renderTrajectoryPage(outDir: string): TrajectoryPageResult | Tra
     }
   }
 
+  const companions = detectSiteCompanions(outReal);
+  const companionBannerHtml =
+    companions.trajectoryAtlas !== null ? renderInteractiveCompanionBanner(companions.trajectoryAtlas) : '';
+
   const bodyHtml = `    <section class="headline-panel" data-trajectory-section="headline" aria-labelledby="trajectory-heading">
       <h1 id="trajectory-heading">${escapeHtml(capture.project.name)} — Trajectory</h1>
       <p class="headline-question">Where is this project heading, what is in the way, and what depends on the next choice?</p>
       <p class="headline-answer" data-headline>${escapeHtml(trajectory.headline.text)} <span class="label ${headlineLabel}">${headlineLabel}</span></p>
       ${headlineReasonHtml}
     </section>
+
+    ${companionBannerHtml}
 
     <section data-trajectory-section="destinations" aria-labelledby="destinations-heading">
       <h2 id="destinations-heading">Goals as destinations</h2>
@@ -1206,6 +1213,7 @@ export function renderTrajectoryPage(outDir: string): TrajectoryPageResult | Tra
     assetPrefix: '..',
     bodyHtml,
     extraHeadHtml: TRAJECTORY_PAGE_STYLE,
+    companions,
   });
 
   const pagePath = path.join(outReal, 'trajectory', 'index.html');
