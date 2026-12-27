@@ -46,6 +46,7 @@ export interface LoadedScreeningPolicy {
   readonly policyPath: string;
   readonly policyId: string;
   readonly policyVersion: string;
+  readonly policySha256: string;
   readonly detectors: readonly DetectorMatcher[];
   readonly deniedPathRules: DeniedPathRules;
   readonly redactedClasses: ReadonlySet<string>;
@@ -140,8 +141,11 @@ function buildOffsetFinder(detector: SecretDetector): (text: string) => readonly
 export function loadScreeningPolicy(policyPath?: string): LoadedScreeningPolicy {
   const targetPath = policyPath ?? resolveDefaultPolicyPath();
   let parsed: Record<string, unknown>;
+  let policySha256: string;
   try {
-    const raw = readFileSync(targetPath, 'utf8');
+    const rawBytes = readFileSync(targetPath);
+    policySha256 = sha256(rawBytes);
+    const raw = rawBytes.toString('utf8');
     const obj: unknown = JSON.parse(raw);
     if (!isRecord(obj)) {
       throw new Error('policy root is not a JSON object');
@@ -241,6 +245,7 @@ export function loadScreeningPolicy(policyPath?: string): LoadedScreeningPolicy 
     policyPath: targetPath,
     policyId,
     policyVersion,
+    policySha256,
     detectors,
     deniedPathRules,
     redactedClasses,
@@ -339,13 +344,22 @@ export type ScreenedFileOutcome =
   | {
       readonly outcome: 'withheld';
       readonly contentClass?: ContentClass;
-      readonly reason: 'denied-path' | 'contains-nul' | 'not-utf-8' | 'secret-matched' | 'secret-matched-rescreen';
+      readonly reason:
+        | 'denied-path'
+        | 'unclassifiable-excluded'
+        | 'contains-nul'
+        | 'not-utf-8'
+        | 'secret-matched'
+        | 'secret-matched-rescreen';
       readonly detail?: string;
       readonly detectors?: readonly string[];
       readonly sha256?: string;
     };
 
 function splitLinesWithOffsets(text: string): { readonly lines: string[]; readonly starts: number[] } {
+  if (text.length === 0) {
+    return { lines: [], starts: [] };
+  }
   const lines: string[] = [];
   const starts: number[] = [];
   let i = 0;
@@ -423,6 +437,10 @@ export function screenPinnedFile(
   }
   const contentClass = classifyPathForRedaction(relPath, policy);
   const digest = sha256(rawBytes);
+  // SEC-5 fail-closed classification: unclassifiable (indeterminate) files are always excluded whole.
+  if (contentClass === 'indeterminate') {
+    return { outcome: 'withheld', contentClass, reason: 'unclassifiable-excluded', sha256: digest };
+  }
   if (rawBytes.includes(0)) {
     return { outcome: 'withheld', contentClass, reason: 'contains-nul', sha256: digest };
   }
@@ -476,19 +494,29 @@ export function screenPinnedFile(
   }
 
   const redactedLines = [...withheldLineSet].sort((a, b) => a - b);
-  const rescreenText = lines.map((line, i) => (withheldLineSet.has(i + 1) ? '' : line)).join('\n');
-  const rescreenHit = detectAll(policy, rescreenText);
-  if (rescreenHit.detectors.length > 0) {
+  const emptyRetained = lines.map((line, i) => (withheldLineSet.has(i + 1) ? '' : line)).join('\n');
+  const emptyRescreenHit = detectAll(policy, emptyRetained);
+  if (emptyRescreenHit.detectors.length > 0) {
     return {
       outcome: 'withheld',
       contentClass,
       reason: 'secret-matched-rescreen',
-      detectors: rescreenHit.detectors,
+      detectors: emptyRescreenHit.detectors,
       sha256: digest,
     };
   }
 
   const retainedLines = lines.map((line, i) => (withheldLineSet.has(i + 1) ? REDACTED_LINE_MARKER : line));
+  const markedRescreenHit = detectAll(policy, retainedLines.join('\n'));
+  if (markedRescreenHit.detectors.length > 0) {
+    return {
+      outcome: 'withheld',
+      contentClass,
+      reason: 'secret-matched-rescreen',
+      detectors: markedRescreenHit.detectors,
+      sha256: digest,
+    };
+  }
   return {
     outcome: 'redacted-span',
     contentClass,

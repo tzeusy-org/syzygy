@@ -1,87 +1,91 @@
 # Polaris Folio Benchmark Report (`polaris-folio` 1.0.0)
 
-> Non-authoritative engineering evidence for `@syzygy/polaris-folio` (`openspec/changes/polaris-folio-cli/specs/polaris-folio/spec.md`, adopted under `VIS-4` in `.syzygy/governance/decisions/AGENT-ADOPTIONS.md` row `A-552`).
+> Non-authoritative engineering evidence for `@syzygy/polaris-folio` (`openspec/changes/polaris-folio-cli/specs/polaris-folio/spec.md`, adopted under `VIS-4` in `.syzygy/governance/decisions/AGENT-ADOPTIONS.md` rows `A-552` and `A-554`).
 > Substantive claims are labeled `[Observed]`, `[Inferred]`, or `[Unknown]` per `VIS-2`.
 
 ## 1. Benchmark Scope & Method
 
-`[Observed]` The benchmark harness (`packages/polaris-folio/src/cli/benchmark.ts`) and headless Chromium CDP oracle (`packages/polaris-folio/src/cli/browser-oracle.ts`) evaluate `@syzygy/polaris-folio` across four subjects spanning Go, TypeScript, and Python with **zero hand-authored diagram pixel coordinates** (`--strip-coords` strips any `x`/`y`/`w`/`h`/`viewBox`/`curve` fields before bundling so every `flow`, `tree`, `state`, and `map` diagram is laid out purely by `packages/polaris-folio/src/core/layout.ts`):
+`[Observed]` The benchmark harness (`packages/polaris-folio/src/cli/benchmark.ts`) and headless Chromium CDP oracle (`packages/polaris-folio/src/cli/browser-oracle.ts`) evaluate `@syzygy/polaris-folio` with **zero hand-authored diagram pixel coordinates** (`layoutDiagram()` unconditionally computes fresh geometry via `packages/polaris-folio/src/core/layout.ts` and `stripEditionGeometry()` strips any legacy coordinate fields before bundling).
 
-1. **`go-chi/chi`** (Go, pinned upstream commit `3a33ba578e0dd93444e0ff386cc26e665d92e31e` / local snapshot `6066cd1`): multi-tier radix router with `sync.Pool` context reuse and middleware chain freeze.
-2. **`sindresorhus/p-queue`** (TypeScript, pinned upstream commit `7f272ab5ff2254c0dc2537b7977e88ede1cd55e8` / local snapshot `6b7630e`): async priority + concurrency + fixed/sliding-window rate-limited queue, including the Protocol 2 idle-wake gate (`#doesIntervalAllowAnother` vs `#isIntervalPausedAt`).
-3. **`pallets/itsdangerous`** (Python, unseen real repository at upstream commit `672971d66a2ef9f85151e53283113f33d642dabd`): authored **live end-to-end from cold start** via one-shot `polaris <repo>` (`claude` CLI with `--tools Read,Glob,Grep`, exercising the bounded 1-turn mechanical repair pass) with zero manual coordinates or hand-editing.
-4. **`synthetic/dispatch-gate`** (Python, built-in synthetic two-decision fixture in `packages/polaris-folio/src/cli/branch-verify.ts`): models the `syzygy-3c97` comment-vs-gate conflation bug class with matched `true`, `false-comment-trap`, and `unknown` editions.
+For every subject in a non-empty corpus (empty corpora fail closed; disabled `--browser` runs emit `null` rather than `0` for browser totals under `VIS-2`), `polaris benchmark --browser` checks:
+- **Structural, commit, & anchor integrity (`PFOL-REQ-001`, `PFOL-REQ-002`):** `subject.commit` and `subject.tag` match the resolved Git pin on `git-resolved` subjects (distinct from `synthetic-fixture` inline subjects), `scene.group` matches the spine `groups[].start` partition, every `file:line` anchor resolves within `1..lineCount` and avoids SEC-5 redacted lines, and every explicit `quote` matches the whitespace-normalized pinned lines.
+- **Automatic layered layout geometry (`PFOL-REQ-004`):** static pairwise intersection check (`findNodeOverlaps(nodes, 1) === []`) AND adaptive de Casteljau (`< 0.25px` / depth 12) + Liang-Barsky segment-vs-AABB rendered-path edge-to-node collision check (`findEdgeNodeCollisions(diagram, 0) === []`) across all laid-out graph diagrams and module maps (counted as node occurrences across all diagrams, and surfaced in Markdown via `Layout (Ov/Edge)`), backed by unit tests asserting single-source `edge.path` clearance (including guaranteed orthogonal-corridor fallback) across 8- and 9-node trees, 5-node cyclic trees, 10-node horizontal flows, wide parents with middle-child upward returns, 3 parallel shortcuts, 5-node fan-out state machines, adjacent return label column gaps, uncapped wide-glyph sequence message spacing, and horizontal/vertical viewBox label bounds.
+- **5 injected validator defects (`PFOL-REQ-010`):** injects 5 controlled defects per subject (`out-of-bounds-anchor`, `dangling-node-ref` across graph/sequence/map diagrams with explicit `applicable` tracking, `quotation-mismatch`, `planted-secret-prose` asserting non-echo of matched secret text, and `redacted-line-citation`) and requires every applicable defect to be refused fail-closed.
+- **Two-decision branch verification (`PFOL-REQ-009`):** verifies `predicateTrace` guard/action anchors against comment- and string-stripped executable code using a unified bracket-aware condition scanner (`scanConditionalHeader()`) and statement-boundary classifier (requiring a non-ternary enclosing executable conditional whose complete Boolean shape — across multiline headers, slice colons, and trailing operators/comparisons after `)` — and declared polarity — treating omitted `negated` as `false`, tracking `} else {` transitions, mid-line/leading `}` on action lines, cross-function scope exits, `switch`/`case` labels, `elif`/`else if` non-fallthrough, non-reopening `else:` ownership, `while { break }`, and unguarded top-level early exits excluding Ruby postfix `return if` — prove control over the action's final executable statement, rejecting uncalled helpers even on wide anchors, reporting bare mentions, partial coverage, ternaries, and unverifiable control/polarity as `unknown` with exit `3`), and runs the 3-way synthetic check on `synthetic/dispatch-gate`.
+- **Offline Chromium geometry & interaction oracle (`PFOL-REQ-005`):** opens the bundled site from `file://` in headless Chromium under offline network emulation at `1440x900` (desktop) and `390x844` (mobile), checking:
+  - 0 external HTTP(S) requests, 0 console errors, 0 page errors;
+  - 0 rendered SVG node-box overlaps and 0 horizontal or vertical SVG text clips (measured cumulatively across every prelude beat, scene, scenario pill, `#sheet svg` map overlay, and every mobile view);
+  - 0 element-level horizontal overflow or `#top` navigation button clipping at `1440x900` and `390x844`;
+  - in-place Prelude beat-tab focus preservation across beats;
+  - exact scenario pill count vs `edition.scenes[].scenarios`, exact file + contiguous line-range + exact active SVG node/participant and edge/message set equality, and `#stage.scrollTop` preservation on every scenario click;
+  - exact-once rendering across scenes of every declared check in `edition.checks`, verifying both an incorrect choice (`"Incorrect"` badge) and the edition's `correct: true` choice (`"Correct"` badge) without resetting scroll;
+  - non-empty vermilion thread path at `1440x900`;
+  - order-independent Focused Lens folding, unfolding, and Explore round-trip preservation whenever an actually visited anchor in a scene falls inside a foldable source file (`> 240` lines with the `±14`-line snippet window hiding lines above or below);
+  - keyboard navigation (`o`, `Escape`, `Alt+ArrowLeft` ignored, `ArrowLeft` to Prelude, `ArrowRight` back to Scene 1);
+  - Map overlay (`#sheet svg` node measurements, `Escape` focus return to `#btn-map`, and `tabindex="0"`/`role="button"` + `Enter` navigation verified across every scene-linked map node against independent `edition.map.nodes` destinations and `.spine-seg.current`, while supporting static non-interactive maps cleanly) when present;
+  - Provenance overlay (`aria-labelledby="sheet-title"`, pinned commit prefix, screening section);
+  - Mobile (`390x844`) reachability of `#btn-provenance` and focus-managed source-citation drawer (`#focus-anchor` → `#btn-expand` focus transfer, `#btn-expand` → `#focus-anchor` focus restoration, and `Escape` closing the drawer while `#file-select` holds focus).
 
-For every subject, `polaris benchmark --browser --strip-coords` checks:
-- **Structural & anchor integrity (`PFOL-REQ-001`, `PFOL-REQ-002`):** every file:line anchor resolves within `1..lineCount`, avoids SEC-5 redacted lines, and every explicit `quote` matches the whitespace-normalized pinned lines.
-- **Automatic layout geometry (`PFOL-REQ-004`):** static pairwise intersection check (`findNodeOverlaps(nodes, 1) === []`) across all laid-out graph diagrams and module maps.
-- **5-mutant kill suite (`PFOL-REQ-010`):** injects 5 defects per subject (`out-of-bounds-anchor`, `dangling-node-ref`, `quotation-mismatch`, `planted-secret-prose` checking non-echo of matched secret text, and `redacted-line-citation`) and requires `5/5` kills.
-- **Two-decision branch verification (`PFOL-REQ-009`):** verifies `predicateTrace` guard/action anchors against comment-stripped executable code and checks 3-way separation on `synthetic/dispatch-gate`.
-- **Offline Chromium geometry & interaction oracle (`PFOL-REQ-005`):** opens the bundled site from `file://` in headless Chromium (`chromium-1260`) under offline network emulation at `1440x900` (desktop) and `390x844` (mobile), visiting every prelude beat, scene, scenario pill, map overlay, and provenance overlay while measuring rendered `getBoundingClientRect()` node overlaps, text clipping, horizontal overflow, Code Desk active-line sync, vermilion thread rendering, Focused Lens folding on `>240`-line files, and keyboard navigation (`ArrowRight`, `ArrowLeft`, `o`, `Escape`).
+## 2. Reproducible In-Repo Offline Benchmark (2026-12-27)
 
-## 2. Observed Results (2026-12-26)
+`[Observed]` Reproduced offline directly from this repository on 2026-12-27 with Node `v24.6.0` and Chromium (`chromium-1260`) via `npm run build:polaris && node packages/polaris-folio/dist/cli/cli.js benchmark --browser`:
 
-`[Observed]` Executed on 2026-12-26 with Node `v24.6.0` and headless Chromium `chromium-1260` on the hardened `@syzygy/polaris-folio` build across all 4 subjects (`21` scenes, `58` interactive scenarios, `202` verified source anchors, `129` distinct auto-laid-out graph nodes / `368` cumulative Chromium rendered SVG node checks across every prelude beat, scene, scenario pill, and map overlay, `20/20` injected mutants killed):
+| Subject | Lang | Provenance | Origin | Scenes | Scenarios | Anchors | Quotes | Injected Defects Refused | Static Node Occurrences / Edge Collisions / Cumulative Browser Checks | Chromium Overlaps / Clips (H+V, Desktop+Mobile) | Console / Page / Ext Req | Desktop / Mobile Overflow & Nav Clip | Mobile Interactive | Branch Check | Bundle Bytes | Bundle Digest (`sha256`, prefix) |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|---:|---|
+| `synthetic/dispatch-gate` | py | `synthetic-fixture` (`aaaaaaa`) | Built-in fixture | 1 | 2 | 13/13 | 1/1 | 5/5 (`secretLeaked: false`) | 8 / 0 / 20 | 0 / 0 | 0 / 0 / 0 | No / No | Pass | `pass` (3/3 traces, 2/2 scenarios, 1/1 checks) | 99,327 | `c8477afd4406` |
 
-| Subject | Lang | Origin | Manual Coords | Scenes | Scenarios | Anchors | Quotes | Mutants Killed | Distinct / Cumulative SVG Node Checks | Chromium Overlaps / Clips | Console / Page / Ext Req | Desktop / Mobile Overflow (All Scenes) | Branch Check | Bundle KB | Bundle Digest (`sha256`, prefix) |
-|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---:|---|
-| `go-chi/chi` (`3a33ba57`) | Go | Pinned auto-layout | No | 7 | 18 | 56/56 | 0 | 5/5 | 43 / 119 | 0 / 0 | 0 / 0 / 0 | No / No | `unknown` (0 traces, 3 unknowns) | 200.0 | `03d3a652fa17` |
-| `sindresorhus/p-queue` (`7f272ab5`) | TS | Pinned auto-layout | No | 7 | 22 | 62/62 | 0 | 5/5 | 34 / 122 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (1 trace, 0 defects) | 202.2 | `c8b06d29c0a0` |
-| `pallets/itsdangerous` (`672971d6`) | Py | **Live one-shot CLI** (2 attempts, 272s) | No | 6 | 16 | 71/71 | 6/6 | 5/5 | 44 / 115 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (5 traces, 0 defects) | 163.2 | `4c14703976c7` |
-| `synthetic/dispatch-gate` | Py | Built-in fixture | No | 1 | 2 | 13/13 | 1/1 | 5/5 | 8 / 12 | 0 / 0 | 0 / 0 / 0 | No / No | `pass` (3 traces, 0 defects) | 84.5 | `dfeda901475e` |
-| **Total (4/4 PASS)** | 3 langs | — | **0/4** | **21** | **58** | **202/202** | **7/7** | **20/20** | **129 / 368** | **0 / 0** | **0 / 0 / 0** | **0 / 0** | **3 pass, 1 unknown, 0 fail** | — | — |
+Full `manifest.json` `bundleDigest` for `synthetic/dispatch-gate`:
+- `c8477afd4406ba0550ad1989e5beefb51345a2c6978be76e297041e698866a17` (`99,327` bytes across `edition.js`, `index.html`, `polaris.css`, `polaris.js`).
 
-Full bundle SHA-256 digests (`manifest.json` `bundleDigest`):
-- `go-chi/chi`: `03d3a652fa171b5820331161cce1ed6c3835b92a8813c09588f38192f4d4e85c` (204,751 bytes)
-- `sindresorhus/p-queue`: `c8b06d29c0a0ae9bba30db3d1a1f810916c8d2e6c5fba5a4fcd79fae24757417` (207,094 bytes)
-- `pallets/itsdangerous`: `4c14703976c7a68ca56e8586fc5b794ef40158e3f3d664dec2e18c6089dc6e0d` (167,136 bytes)
-- `synthetic/dispatch-gate`: `dfeda901475eb4648b38ae01384591b0c7930f4871841bb464ad68d4f3913412` (86,510 bytes)
+### Built-In Synthetic Two-Decision 3-Way Check (`syzygy-3c97`)
 
-Additional `[Observed]` browser oracle invariants across the 4 subjects:
-- **Vermilion thread attachment:** `4/4` rendered non-empty Bezier path connecting active Code Desk line to active scene heading at `1440x900`.
-- **Scenario-pill Code Desk synchronization:** `58/58` scenario clicks updated active Code Desk lines to the exact scenario anchor `[start, end]`.
-- **Focused Lens (`>240` line files):** `3/3` eligible subjects (`chi`, `p-queue`, `itsdangerous`) verified folding distant lines and interactively clicking `.code-fold` to unfold the full file (`dispatch-gate` has 22 lines, below the 240-line threshold).
-- **Mobile viewport (`390x844`) all-scene sweep:** `0` horizontal overflow across Prelude and every scene (`25/25` total views across the 4 subjects).
-- **Keyboard navigation (`ArrowRight`, `ArrowLeft`, `o`, `Escape`) & Provenance disclosure:** `4/4` verified.
-- **SEC-5 non-echo mutation proof:** `4/4` planted-secret mutants were refused with `secret-detected` and `secretLeaked: false`.
+`[Observed]` Running `node packages/polaris-folio/dist/cli/cli.js verify-branches --synthetic` on `synthetic/dispatch-gate` (`dispatch_gate.py`, where a stale comment on line 17 names `is_window_paused()` while line 18 actually gates on `can_admit_slot()`):
 
-Note on reproducibility: `synthetic/dispatch-gate` is embedded directly in `packages/polaris-folio/src/cli/branch-verify.ts` and reproduces offline from this repository with `node packages/polaris-folio/dist/cli/cli.js benchmark --browser`; the three external real-repo runs require passing local clones of the three pinned upstream commits listed above via `--corpus`.
-
-### Synthetic Two-Decision 3-Way Check (`syzygy-3c97`)
-
-`[Observed]` Running `polaris verify-branches --synthetic` on `synthetic/dispatch-gate` (where a stale comment on line 17 names `is_window_paused()` while line 18 actually gates on `can_admit_slot()`):
-
-| Variant | Expected | Observed Status | Defects |
+| Variant | Expected | Observed Status | Details |
 |---|---|---|---|
-| `true` (names `can_admit_slot` at lines 13–14 / 18–22) | `pass` | `pass` | 0 |
-| `false-comment-trap` (falls for comment naming `is_window_paused`) | `fail` (`comment-gate-conflation`) | `fail` | 2 (`comment-gate-conflation`) |
-| `unknown` (marks external timer caller explicitly `unknown`) | `unknown` (`VIS-2` preserved) | `unknown` | 0 (`unknownCount: 2`) |
+| `true` (traces `can_admit_slot` on both scenarios + check) | `pass` | `pass` | 0 defects; 3/3 traces verified, 2/2 scenarios traced, 1/1 check verified |
+| `false-comment-trap` (falls for stale comment naming `is_window_paused`) | `fail` (`comment-gate-conflation`) | `fail` | 2 `comment-gate-conflation` defects |
+| `unknown` (marks external timer caller explicitly `unknown`) | `unknown` (`VIS-2` preserved) | `unknown` | 0 defects; `unknownCount: 2` |
 
-## 3. Quantitative Comparison vs Polaris v17 Baselines
+`[Observed]` Separately, `packages/polaris-folio/src/cli/folio.browser.test.ts` exercises a second reproducible multi-diagram in-repo fixture (`e2e/multi-diagram`: 2 Prelude beats, `flow`, `tree`, cyclic `state`, `sequence` including a 160-character wide-glyph message variant, top-level `map`, 265-line Focused Lens file, and self-checks — including multi-`isCheckScene` and unreachable-long-anchor variants) offline in Chromium, passing all static, desktop, keyboard, Focused Lens, Map (`Escape` + independent `Enter`), Provenance, and mobile interactive invariants (`0` overlaps, `0` horizontal/vertical clips, `0` errors, `0` external requests).
 
-`[Observed]` Direct measurements comparing `@syzygy/polaris-folio` 1.0.0 against historical Polaris v17 records in this repository (commit `33cbcddff` for `go-chi/chi` M5 C1 looped run and git tag `evidence/polaris-transfer-results-2fbe09d5b` for `sindresorhus/p-queue` Protocol 2 transfer trials):
+## 3. Historical External Trial Observations (Pre-Hardening, Out-of-Repo Editions)
 
-| Metric | Polaris v17 (Historical Baseline) | `@syzygy/polaris-folio` 1.0.0 | Notes |
+`[Observed on 2026-12-26 pre-hardening build]` During development prior to the Round 1 ASR hardening pass, three external real repositories were also run through the benchmark harness using local clones and out-of-repo `edition.json` files:
+
+| Subject (Upstream Commit) | Lang | Trial Workflow | Scenes | Scenarios | Anchors | Injected Defects Refused | Static Node Occurrences / Browser Checks | Historical Notes |
+|---|---|---|---|---:|---:|---:|---:|---|
+| `go-chi/chi` (`3a33ba578e0d`) | Go | Pinned auto-layout (`--strip-coords`) | 7 | 18 | 56/56 | 5/5 | 43 / 119 | 0 overlaps/clips/errors; `unknown` branch status (0 declared traces, 3 explicit unknowns) |
+| `sindresorhus/p-queue` (`7f272ab5ff22`) | TS | Pinned auto-layout (`--strip-coords`) | 7 | 22 | 62/62 | 5/5 | 34 / 122 | 0 overlaps/clips/errors; 1 declared trace on `#doesIntervalAllowAnother` (note: under the hardened partial-coverage rule, 1/22 traced scenarios reports `unknown` rather than unconditional `pass`) |
+| `pallets/itsdangerous` (`672971d66a2e`) | Py | Live one-shot `polaris <repo>` (2 attempts, 272s) | 6 | 16 | 71/71 | 5/5 | 44 / 115 | 0 overlaps/clips/errors; 5 declared traces, 0 defects; authored live without manual coordinates |
+
+`[Unknown]` **External trial reproducibility boundary:** The three external `edition.json` artifacts and upstream clones above are **not committed** to this repository; independently reproducing those three rows requires supplying both local clones of the upstream commits and authored `edition.json` files via `--corpus`. Additionally, those 2026-12-26 runs predate the Round 1 ASR hardening of the Reader, mobile nav/drawer, branch verifier partial-coverage gate, and element-level browser oracle checks.
+
+## 4. Quantitative Comparison vs Historical Polaris v17 Records
+
+`[Observed]` Context comparing `@syzygy/polaris-folio` 1.0.0 against historical Polaris v17 records in this repository (commit `33cbcddff` for `go-chi/chi` M5 C1 looped run and git tag `evidence/polaris-transfer-results-2fbe09d5b` for `sindresorhus/p-queue` Protocol 2 transfer trials):
+
+| Metric | Polaris v17 (Historical Record) | `@syzygy/polaris-folio` 1.0.0 | Notes |
 |---|---|---|---|
-| End-to-end live wall-clock (one repo) | `1602.56s` (~26.7 min) on `chi` (historical commit `33cbcddff`, pair-1 looped run metadata) | `272s` (~4.5 min) on unseen `pallets/itsdangerous` (2 attempts, 1 repair turn) | `[Observed]` Different subject repos (`chi` Go vs `itsdangerous` Python); both are compact single-library repositories (~1–3k LOC). |
-| LLM loop structure | Multi-stage author + 3 coach rounds + 2 repair rounds (`33cbcddff`) | 1-shot structured `edition.json` + max 1 targeted mechanical repair pass | `[Observed]` Mechanical defects return structured `ValidationDiagnostic[]` JSON (`code`, `path`, `message`). |
-| Diagram coordinates authored by LLM | Inline SVG authored directly in HTML | **0 manual coordinates** (Sugiyama/layered auto-layout) | `[Observed]` 368 rendered SVG nodes across 4 subjects measured 0 overlaps and 0 text clips in Chromium. |
-| Interactive reading experience | 11 static HTML/CSS pages (`221–250 KB`, 0 JS, separate source/evidence views) | 5-file offline bundle (`84–202 KB`), synchronized dark Code Desk, Focused Lens, Scenario Pills, Symbol Cards, Asides, Self-Checks | `[Observed]` 0 external requests under offline network emulation in Chromium. |
-| `p-queue` two-decision idle-wake trap (`syzygy-3c97`) | Both assessed drafts disqualified on `p-queue` (`evidence/polaris-transfer-results-2fbe09d5b`, `37.16M` tokens) | `predicateTrace` + `verifyBranches` passes `p-queue` (`#doesIntervalAllowAnother` vs `#isIntervalPausedAt`) and catches comment-gate conflation on synthetic fixture | `[Inferred]` Structured `predicateTrace` + comment-stripped verification catches comment-conflation defects statically; human blind-reader scoring on live Folio outputs remains `[Unknown]`. |
-| Unscreened tracked-file reads by authoring tool | Governed by admitted-only harness (`polaris-explanation` 0.2.15) | Directly disclosed in `manifest.json` and Provenance overlay (`D11` / `OWNER-RULING-SYZYGY-SKILL-TRACKED-READS-2026-12-25`); outputs & pinned bundles screened fail-closed under `SEC-5` | `[Observed]` Existing `packages/polaris-explanation/` and `compatibility/` baselines remain untouched. |
+| End-to-end live wall-clock (one repo) | `1602.56s` (~26.7 min) on `chi` (historical commit `33cbcddff`, pair-1 looped run) | `272s` (~4.5 min) on unseen `pallets/itsdangerous` (2026-12-26 live trial, 2 attempts) | `[Observed]` Different subject repos (`chi` Go vs `itsdangerous` Python) and different workflows; not an identical-subject A/B timing comparison. |
+| Authoring loop structure | Multi-stage author + 3 coach rounds + 2 repair rounds (`33cbcddff`) | 1-shot structured `edition.json` + max 1 targeted mechanical repair pass | `[Observed]` Mechanical defects return structured `ValidationDiagnostic[]` JSON (`code`, `path`, `message`). |
+| Diagram coordinates authored by LLM | Inline SVG authored directly in HTML | **0 manual coordinates** (deterministic layered auto-layout) | `[Observed]` Reproducible in-repo benchmarks (`synthetic/dispatch-gate` + `e2e/multi-diagram`) pass 0 overlaps and 0 text clips in headless Chromium. |
+| Interactive reading experience | 11 static HTML/CSS pages (`221–250 KB`, 0 JS, separate source/evidence views) | 5-file offline bundle (`~97.0 KB` on `dispatch-gate`), synchronized dark Code Desk, Focused Lens, Scenario Pills, Symbol Cards, Asides, Self-Checks | `[Observed]` 0 external requests under offline network emulation in Chromium. |
+| Secret screening boundary (`SEC-2`/`SEC-5`) | Admitted-only harness (`polaris-explanation` 0.2.15) | Every file materialized for live authoring is screened fail-closed under the canonical `SEC-5` policy BEFORE provider egress (`indeterminate` excluded, eligible spans redacted); bundled outputs re-screened fail-closed | `[Observed]` Existing `packages/polaris-explanation/`, `apps/syzygy/src/explain/`, and `compatibility/v0.0.0/` remain untouched. |
+| Two-decision comment-vs-gate discipline (`syzygy-3c97`) | Both assessed drafts disqualified on `p-queue` (`evidence/polaris-transfer-results-2fbe09d5b`, `37.16M` tokens) | Static `predicateTrace` verifier catches comment, docstring, string-literal, and uncalled-helper traps and preserves `unknown` on partial coverage | `[Inferred]` Static verifier catches comment-conflation traps without executing observed code (`SEC-3`); human blind-reader scoring remains `[Unknown]`. |
 
-## 4. Residual Limitations (`[Unknown]` / Out of Scope)
+## 5. Residual Limitations (`[Unknown]` / Out of Scope)
 
-- `[Unknown]` **Human blind-reader comprehension scores** on live-authored Polaris Folio sites have not yet been measured against a human reader panel; this benchmark verifies structural fidelity, branch-predicate integrity, SEC-5 screening, mutation kills, and Chromium rendering geometry.
-- `[Unknown]` **Large monorepo scaling (>100k LOC)** has not yet been benchmarked end-to-end; `buildAuthorPrompt()` caps the file inventory listing at 80 tracked paths and Focused Lens handles long individual files (`>240` lines), while multi-journey repo slicing remains follow-up work.
-- `[Observed]` **Static branch verification scope:** `verifyBranches()` verifies declared `predicateTrace` guard/action anchors and comment-vs-gate conflation statically; it does not execute target repository code (`SEC-3`).
+- `[Unknown]` **Human blind-reader comprehension scores** on live-authored Polaris Folio sites have not yet been measured against a human reader panel; this benchmark verifies structural fidelity, commit binding, branch-predicate integrity, SEC-5 screening, injected-defect refusal, and Chromium rendering/interaction invariants.
+- `[Unknown]` **Screen-reader live announcements & 200%+ browser zoom** have been designed via standard ARIA roles/states and focus trapping, but live screen-reader (NVDA/VoiceOver/Orca) sessions have not been recorded.
+- `[Observed]` **Static branch verification scope:** `verifyBranches()` verifies declared `predicateTrace` guard/action anchors and comment-vs-gate conflation statically without executing target repository code (`SEC-3`), returning `unknown` whenever static enclosure, polarity, or full coverage cannot be proven.
 
-## 5. How to Reproduce
+## 6. How to Reproduce
 
-Run the built-in offline benchmark (synthetic two-decision fixture + 5-mutant kill suite + headless Chromium geometry oracle):
+Run the built-in offline benchmark (synthetic two-decision fixture + 5 injected validator defects + headless Chromium geometry & interaction oracle):
 
 ```bash
-npm run build
+npm run build:polaris
 node packages/polaris-folio/dist/cli/cli.js benchmark --browser
 ```
 
@@ -91,10 +95,10 @@ Run the synthetic two-decision 3-way check standalone:
 node packages/polaris-folio/dist/cli/cli.js verify-branches --synthetic
 ```
 
-Run a custom multi-repository corpus JSON with automatic coordinate stripping:
+Run a custom multi-repository corpus JSON (each entry specifying `{ id, label, repoPath, commit, editionPath }` or `inline`):
 
 ```bash
-node packages/polaris-folio/dist/cli/cli.js benchmark --corpus <corpus.json> --strip-coords --browser --json report.json --md report.md
+node packages/polaris-folio/dist/cli/cli.js benchmark --corpus <corpus.json> --browser --json report.json --md report.md
 ```
 
 Run the automated unit, integration, and Chromium E2E test tiers:

@@ -61,9 +61,6 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const isNonEmptyString = (v: unknown): v is string =>
   typeof v === 'string' && v.trim().length > 0;
 
-const isFiniteNum = (v: unknown): v is number =>
-  typeof v === 'number' && Number.isFinite(v);
-
 /** Normalizes whitespace runs to a single space for exact quotation verification. */
 export function normalizeWhitespace(text: string): string {
   return text.replace(/\s+/gu, ' ').trim();
@@ -89,6 +86,10 @@ export function quoteMatchesLines(quote: string, lines: readonly string[]): bool
 export interface ValidateEditionOptions {
   /** Required fail-closed SEC-5 text screener. Omitting it fails closed unless `allowUnscreenedForUnitTests` is explicitly set. */
   readonly screenText?: TextScreener;
+  /** When provided, `subject.commit` MUST equal this resolved pinned commit SHA (prevents false provenance). */
+  readonly expectedCommit?: string;
+  /** When provided and `subject.tag` is set, verifies `subject.tag` is one of the exact tags pointing at the pinned commit. */
+  readonly expectedTags?: readonly string[];
   /** Explicit escape hatch solely for pure schema unit tests that test non-secret diagnostics. */
   readonly allowUnscreenedForUnitTests?: boolean;
 }
@@ -185,6 +186,56 @@ export function validateEdition(
     }
   }
 
+  if (raw['authorProvenance'] !== undefined) {
+    const ap = raw['authorProvenance'];
+    const rawRead = isRecord(ap) ? ap['authorReadUnscreenedTrackedFiles'] : undefined;
+    const validRead = typeof rawRead === 'boolean' || rawRead === 'unknown';
+    const validMode =
+      !isRecord(ap)
+      || ap['sourceMode'] === undefined
+      || ap['sourceMode'] === 'supplied'
+      || ap['sourceMode'] === 'stand-in'
+      || ap['sourceMode'] === 'live-screened';
+    const validCounts =
+      !isRecord(ap)
+      || ((ap['withheldFiles'] === undefined || (Number.isInteger(ap['withheldFiles']) && (ap['withheldFiles'] as number) >= 0))
+        && (ap['redactedSpanFiles'] === undefined || (Number.isInteger(ap['redactedSpanFiles']) && (ap['redactedSpanFiles'] as number) >= 0)));
+    if (
+      !isRecord(ap)
+      || (ap['provider'] !== null && typeof ap['provider'] !== 'string')
+      || !validRead
+      || !validMode
+      || !validCounts
+    ) {
+      fail(
+        'schema-invalid',
+        '$.authorProvenance',
+        'authorProvenance requires provider (string | null) and authorReadUnscreenedTrackedFiles (boolean | "unknown")',
+      );
+    } else if (
+      (ap['sourceMode'] === 'live-screened' || ap['sourceMode'] === 'stand-in')
+      && rawRead !== false
+    ) {
+      fail(
+        'schema-invalid',
+        '$.authorProvenance',
+        `authorProvenance.sourceMode=${JSON.stringify(ap['sourceMode'])} contradicts authorReadUnscreenedTrackedFiles=${JSON.stringify(rawRead)} (must be false)`,
+      );
+    } else if (ap['sourceMode'] === 'live-screened' && (!isNonEmptyString(ap['provider']) || ap['provider'] === 'stand-in')) {
+      fail(
+        'schema-invalid',
+        '$.authorProvenance.provider',
+        'authorProvenance.sourceMode="live-screened" requires a non-empty external provider name (not "stand-in")',
+      );
+    } else if (ap['sourceMode'] === 'stand-in' && ap['provider'] !== null && ap['provider'] !== 'stand-in') {
+      fail(
+        'schema-invalid',
+        '$.authorProvenance.provider',
+        `authorProvenance.sourceMode="stand-in" contradicts provider=${JSON.stringify(ap['provider'])} (expected "stand-in" or null)`,
+      );
+    }
+  }
+
   let anchorsChecked = 0;
   let quotationsChecked = 0;
 
@@ -270,6 +321,21 @@ export function validateEdition(
     });
   };
 
+  const checkPredicateTrace = (path: string, pt: unknown): void => {
+    if (!isRecord(pt) || !isNonEmptyString(pt['predicate'])) {
+      fail('schema-invalid', path, 'predicateTrace requires predicate, guardAnchor, and actionAnchor');
+      return;
+    }
+    if (pt['negated'] !== undefined && typeof pt['negated'] !== 'boolean') {
+      fail('schema-invalid', `${path}.negated`, 'predicateTrace.negated must be a boolean');
+    }
+    if (pt['nonGatingHelper'] !== undefined && typeof pt['nonGatingHelper'] !== 'string') {
+      fail('schema-invalid', `${path}.nonGatingHelper`, 'predicateTrace.nonGatingHelper must be a string');
+    }
+    checkAnchor(`${path}.guardAnchor`, pt['guardAnchor']);
+    checkAnchor(`${path}.actionAnchor`, pt['actionAnchor']);
+  };
+
   // Validate subject
   const subject = raw['subject'];
   if (!isRecord(subject)) {
@@ -280,8 +346,32 @@ export function validateEdition(
         fail('schema-invalid', `$.subject.${field}`, `subject.${field} must be a non-empty string`);
       }
     }
+    if (
+      options.expectedCommit !== undefined
+      && isNonEmptyString(subject['commit'])
+      && subject['commit'] !== options.expectedCommit
+    ) {
+      fail(
+        'commit-mismatch',
+        '$.subject.commit',
+        `subject.commit (${subject['commit']}) does not match resolved pinned commit (${options.expectedCommit})`,
+      );
+    }
     if (subject['tag'] !== undefined && typeof subject['tag'] !== 'string') {
       fail('schema-invalid', '$.subject.tag', 'subject.tag must be a string when present');
+    } else if (
+      options.expectedTags !== undefined
+      && typeof subject['tag'] === 'string'
+      && subject['tag'].length > 0
+      && !options.expectedTags.includes(subject['tag'])
+    ) {
+      fail(
+        'commit-mismatch',
+        '$.subject.tag',
+        options.expectedTags.length === 0
+          ? `subject.tag (${subject['tag']}) is claimed, but pinned commit has no exact Git tag`
+          : `subject.tag (${subject['tag']}) does not match pinned commit tags (${options.expectedTags.join(', ')})`,
+      );
     }
     if (subject['scope'] !== undefined && typeof subject['scope'] !== 'string') {
       fail('schema-invalid', '$.subject.scope', 'subject.scope must be a string when present');
@@ -312,9 +402,6 @@ export function validateEdition(
       fail('schema-invalid', `${path}.caption`, 'Diagram caption must be a non-empty string');
     }
     if (kind === 'sequence') {
-      if (diagram['width'] !== undefined && (!isFiniteNum(diagram['width']) || diagram['width'] <= 0 || diagram['width'] > 10000)) {
-        fail('schema-invalid', `${path}.width`, 'Sequence diagram width must be a positive finite number <= 10000');
-      }
       const participants = diagram['participants'];
       const messages = diagram['messages'];
       if (!Array.isArray(participants) || participants.length < 2) {
@@ -356,14 +443,6 @@ export function validateEdition(
       fail('schema-invalid', `${path}.kind`, `Unsupported diagram kind ${JSON.stringify(kind)}; expected flow, tree, state, or sequence`);
       return { nodeIds, edgeIds };
     }
-    if (diagram['viewBox'] !== undefined) {
-      if (
-        typeof diagram['viewBox'] !== 'string'
-        || !/^\s*-?\d+(?:\.\d+)?(?:\s+-?\d+(?:\.\d+)?){3}\s*$/u.test(diagram['viewBox'])
-      ) {
-        fail('schema-invalid', `${path}.viewBox`, 'Diagram viewBox must contain 4 finite numbers (minX minY width height)');
-      }
-    }
     const nodes = diagram['nodes'];
     const edges = diagram['edges'];
     if (!Array.isArray(nodes) || nodes.length === 0) {
@@ -383,16 +462,6 @@ export function validateEdition(
         }
         if (n['rank'] !== undefined && (!Number.isInteger(n['rank']) || (n['rank'] as number) < 0 || (n['rank'] as number) > maxRankAllowed)) {
           fail('schema-invalid', `${path}.nodes[${idx}].rank`, `Node rank must be an integer within 0..${maxRankAllowed}`);
-        }
-        for (const coord of ['x', 'y'] as const) {
-          if (n[coord] !== undefined && !isFiniteNum(n[coord])) {
-            fail('schema-invalid', `${path}.nodes[${idx}].${coord}`, `Node ${coord} must be a finite number when present`);
-          }
-        }
-        for (const dim of ['w', 'h'] as const) {
-          if (n[dim] !== undefined && (!isFiniteNum(n[dim]) || (n[dim] as number) <= 0)) {
-            fail('schema-invalid', `${path}.nodes[${idx}].${dim}`, `Node ${dim} must be a positive finite number when present`);
-          }
         }
         if (nodeIds.has(n['id'])) fail('duplicate-id', `${path}.nodes[${idx}].id`, `Duplicate node id ${JSON.stringify(n['id'])}`);
         nodeIds.add(n['id']);
@@ -414,9 +483,6 @@ export function validateEdition(
         }
         if (e['dashed'] !== undefined && typeof e['dashed'] !== 'boolean') {
           fail('schema-invalid', `${path}.edges[${idx}].dashed`, 'Edge dashed must be a boolean when present');
-        }
-        if (e['curve'] !== undefined && (!isFiniteNum(e['curve']) || Math.abs(e['curve']) > 2000)) {
-          fail('schema-invalid', `${path}.edges[${idx}].curve`, 'Edge curve must be a finite number within [-2000, 2000]');
         }
         const eid = isNonEmptyString(e['id']) ? e['id'] : `e-${idx}`;
         if (edgeIds.has(eid)) fail('duplicate-id', `${path}.edges[${idx}].id`, `Duplicate edge id ${JSON.stringify(eid)}`);
@@ -456,8 +522,8 @@ export function validateEdition(
           checkOptionalStringArray(`$.prelude.beats[${idx}].activeNodes`, beat['activeNodes'], ids.nodeIds, 'dangling-node-ref');
           checkOptionalStringArray(`$.prelude.beats[${idx}].activeEdges`, beat['activeEdges'], ids.edgeIds, 'dangling-edge-ref');
         } else {
-          checkOptionalStringArray(`$.prelude.beats[${idx}].activeNodes`, beat['activeNodes']);
-          checkOptionalStringArray(`$.prelude.beats[${idx}].activeEdges`, beat['activeEdges']);
+          checkOptionalStringArray(`$.prelude.beats[${idx}].activeNodes`, beat['activeNodes'], new Set(), 'dangling-node-ref');
+          checkOptionalStringArray(`$.prelude.beats[${idx}].activeEdges`, beat['activeEdges'], new Set(), 'dangling-edge-ref');
         }
       });
     }
@@ -465,6 +531,7 @@ export function validateEdition(
 
   // Validate groups (first group must start at 0 so Prelude is included on the spine)
   const groupIds = new Set<string>();
+  const validGroups: { readonly id: string; readonly start: number }[] = [];
   const groups = raw['groups'];
   const scenesRaw = raw['scenes'];
   const totalViews = Array.isArray(scenesRaw) ? 1 + scenesRaw.length : 1;
@@ -484,10 +551,20 @@ export function validateEdition(
         fail('schema-invalid', '$.groups[0].start', `First group must start at 0 (Prelude), got ${start}`);
       } else if (start < 0 || start >= totalViews || start <= prevStart) {
         fail('schema-invalid', `$.groups[${idx}].start`, `Group start ${start} must be strictly ascending within 0..${totalViews - 1}`);
+      } else {
+        validGroups.push({ id: g['id'], start });
       }
       prevStart = start;
     });
   }
+
+  const groupIdForViewIndex = (viewIdx: number): string | null => {
+    let owner: string | null = null;
+    for (const g of validGroups) {
+      if (g.start <= viewIdx) owner = g.id;
+    }
+    return owner;
+  };
 
   // Pre-collect tension ids
   const tensionIds = new Set<string>();
@@ -525,8 +602,19 @@ export function validateEdition(
         if (sceneKeys.has(sc['key'])) fail('duplicate-id', `${sp}.key`, `Duplicate scene key ${JSON.stringify(sc['key'])}`);
         sceneKeys.add(sc['key']);
       }
-      if (isNonEmptyString(sc['group']) && !groupIds.has(sc['group'])) {
-        fail('dangling-group-ref', `${sp}.group`, `Scene references unknown group ${JSON.stringify(sc['group'])}`);
+      if (isNonEmptyString(sc['group'])) {
+        if (!groupIds.has(sc['group'])) {
+          fail('dangling-group-ref', `${sp}.group`, `Scene references unknown group ${JSON.stringify(sc['group'])}`);
+        } else {
+          const expectedGroup = groupIdForViewIndex(idx + 1);
+          if (expectedGroup !== null && sc['group'] !== expectedGroup) {
+            fail(
+              'dangling-group-ref',
+              `${sp}.group`,
+              `Scene at view index ${idx + 1} declares group ${JSON.stringify(sc['group'])} but spine groups[].start assigns it to ${JSON.stringify(expectedGroup)}`,
+            );
+          }
+        }
       }
       if (sc['callStack'] !== undefined) {
         if (!Array.isArray(sc['callStack']) || sc['callStack'].some((c) => !isNonEmptyString(c))) {
@@ -574,26 +662,14 @@ export function validateEdition(
             scenIds.add(s['id']);
             checkAnchor(`${scp}.anchor`, s['anchor']);
             if (s['predicateTrace'] !== undefined) {
-              const pt = s['predicateTrace'];
-              if (!isRecord(pt) || !isNonEmptyString(pt['predicate'])) {
-                fail('schema-invalid', `${scp}.predicateTrace`, 'predicateTrace requires predicate, guardAnchor, and actionAnchor');
-              } else {
-                if (pt['negated'] !== undefined && typeof pt['negated'] !== 'boolean') {
-                  fail('schema-invalid', `${scp}.predicateTrace.negated`, 'predicateTrace.negated must be a boolean');
-                }
-                if (pt['nonGatingHelper'] !== undefined && typeof pt['nonGatingHelper'] !== 'string') {
-                  fail('schema-invalid', `${scp}.predicateTrace.nonGatingHelper`, 'predicateTrace.nonGatingHelper must be a string');
-                }
-                checkAnchor(`${scp}.predicateTrace.guardAnchor`, pt['guardAnchor']);
-                checkAnchor(`${scp}.predicateTrace.actionAnchor`, pt['actionAnchor']);
-              }
+              checkPredicateTrace(`${scp}.predicateTrace`, s['predicateTrace']);
             }
             if (diagramIds !== null) {
               checkOptionalStringArray(`${scp}.activeNodes`, s['activeNodes'], diagramIds.nodeIds, 'dangling-node-ref');
               checkOptionalStringArray(`${scp}.activeEdges`, s['activeEdges'], diagramIds.edgeIds, 'dangling-edge-ref');
             } else {
-              checkOptionalStringArray(`${scp}.activeNodes`, s['activeNodes']);
-              checkOptionalStringArray(`${scp}.activeEdges`, s['activeEdges']);
+              checkOptionalStringArray(`${scp}.activeNodes`, s['activeNodes'], new Set(), 'dangling-node-ref');
+              checkOptionalStringArray(`${scp}.activeEdges`, s['activeEdges'], new Set(), 'dangling-edge-ref');
             }
           });
         }
@@ -734,19 +810,7 @@ export function validateEdition(
           }
         }
         if (c['predicateTrace'] !== undefined) {
-          const pt = c['predicateTrace'];
-          if (!isRecord(pt) || !isNonEmptyString(pt['predicate'])) {
-            fail('schema-invalid', `${cp}.predicateTrace`, 'predicateTrace requires predicate, guardAnchor, and actionAnchor');
-          } else {
-            if (pt['negated'] !== undefined && typeof pt['negated'] !== 'boolean') {
-              fail('schema-invalid', `${cp}.predicateTrace.negated`, 'predicateTrace.negated must be a boolean');
-            }
-            if (pt['nonGatingHelper'] !== undefined && typeof pt['nonGatingHelper'] !== 'string') {
-              fail('schema-invalid', `${cp}.predicateTrace.nonGatingHelper`, 'predicateTrace.nonGatingHelper must be a string');
-            }
-            checkAnchor(`${cp}.predicateTrace.guardAnchor`, pt['guardAnchor']);
-            checkAnchor(`${cp}.predicateTrace.actionAnchor`, pt['actionAnchor']);
-          }
+          checkPredicateTrace(`${cp}.predicateTrace`, c['predicateTrace']);
         }
       });
     }

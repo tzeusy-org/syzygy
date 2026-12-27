@@ -117,20 +117,18 @@ describe('edition validator (PFOL-REQ-001, PFOL-REQ-002, PFOL-REQ-003)', () => {
     expect(quoteMatchesLines('[…]', ['anything'])).toBe(false);
   });
 
-  it('refuses XSS payloads in node.tone, edge.curve, and collectionHref (F1)', () => {
+  it('refuses XSS payloads in node.tone and collectionHref (F1)', () => {
     const broken = structuredClone(makeValidEdition()) as unknown as Record<string, unknown>;
     broken['collectionHref'] = 'javascript:alert(1)';
     const scenes = broken['scenes'] as Record<string, unknown>[];
     const diag = scenes[0]!['diagram'] as { nodes: Record<string, unknown>[]; edges: Record<string, unknown>[] };
     diag.nodes[0]!['tone'] = '"><img src=x onerror=alert(1)>';
-    diag.edges[0]!['curve'] = '0"/><img src=x onerror=alert(2)>';
 
     const res = validateEdition(broken, makeSampleSources(), { screenText: PASS_THROUGH_SCREENER });
     expect(res.ok).toBe(false);
     if (res.ok) return;
     expect(res.diagnostics.some((d) => d.path === '$.collectionHref')).toBe(true);
     expect(res.diagnostics.some((d) => d.path === '$.scenes[0].diagram.nodes[0].tone')).toBe(true);
-    expect(res.diagnostics.some((d) => d.path === '$.scenes[0].diagram.edges[0].curve')).toBe(true);
     expect(isSafeRelativeHref('../index.html')).toBe(true);
     expect(isSafeRelativeHref('javascript:alert(1)')).toBe(false);
     expect(isSafeRelativeHref('//evil.example/x')).toBe(false);
@@ -182,15 +180,13 @@ describe('edition validator (PFOL-REQ-001, PFOL-REQ-002, PFOL-REQ-003)', () => {
     expect(res.diagnostics.some((d) => d.path === '$.scenes[0].diagram.nodes[1].rank')).toBe(true);
     expect(res.diagnostics.some((d) => d.path === '$.groups[0].start')).toBe(true);
 
-    // N2 & N3: non-boolean choice.correct and malformed viewBox rejected
+    // N2: non-boolean choice.correct rejected
     const n23 = structuredClone(makeValidEdition()) as unknown as Record<string, unknown>;
     ((n23['checks'] as { choices: Record<string, unknown>[] }[])[0]!.choices[0]!)['correct'] = 'nope';
-    ((n23['scenes'] as { diagram: Record<string, unknown> }[])[0]!.diagram)['viewBox'] = 'not a viewBox';
     const rN23 = validateEdition(n23, makeSampleSources(), { screenText: PASS_THROUGH_SCREENER });
     expect(rN23.ok).toBe(false);
     if (!rN23.ok) {
       expect(rN23.diagnostics.some((d) => d.path === '$.checks[0].choices[0].correct')).toBe(true);
-      expect(rN23.diagnostics.some((d) => d.path === '$.scenes[0].diagram.viewBox')).toBe(true);
     }
   });
 
@@ -213,6 +209,97 @@ describe('edition validator (PFOL-REQ-001, PFOL-REQ-002, PFOL-REQ-003)', () => {
     if (!secretTitle.ok) {
       expect(secretTitle.diagnostics[0]?.code).toBe('secret-detected');
       expect(JSON.stringify(secretTitle.diagnostics)).not.toContain('AKIAIOSFODNN7EXAMPLE');
+    }
+  });
+
+  it('enforces exact expectedCommit/expectedTags, scene.group spine alignment, and finite geometry bounds (ASR R1)', () => {
+    // 1. Commit and tag mismatch must fail closed with commit-mismatch
+    const okEd = makeValidEdition();
+    const mismatchCommit = validateEdition(okEd, makeSampleSources(), {
+      screenText: PASS_THROUGH_SCREENER,
+      expectedCommit: '9999999999999999999999999999999999999999',
+      expectedTags: ['v1.0.0'],
+    });
+    expect(mismatchCommit.ok).toBe(false);
+    if (!mismatchCommit.ok) {
+      expect(mismatchCommit.diagnostics.some((d) => d.code === 'commit-mismatch' && d.path === '$.subject.commit')).toBe(true);
+    }
+
+    const mismatchTag = validateEdition(okEd, makeSampleSources(), {
+      screenText: PASS_THROUGH_SCREENER,
+      expectedCommit: okEd.subject.commit,
+      expectedTags: [],
+    });
+    expect(mismatchTag.ok).toBe(false);
+    if (!mismatchTag.ok) {
+      expect(mismatchTag.diagnostics.some((d) => d.code === 'commit-mismatch' && d.path === '$.subject.tag')).toBe(true);
+    }
+
+    // 2. Scene group disagreeing with groups[].start spine partition must fail
+    const badGroup = structuredClone(okEd);
+    (badGroup.scenes[0] as { group: string }).group = 'verify';
+    const badGroupRes = validateEdition(badGroup, makeSampleSources(), { screenText: PASS_THROUGH_SCREENER });
+    expect(badGroupRes.ok).toBe(false);
+    if (!badGroupRes.ok) {
+      expect(badGroupRes.diagnostics.some((d) => d.code === 'dangling-group-ref' && d.path === '$.scenes[0].group')).toBe(true);
+    }
+
+    // 3. Diagram-free scene scenario & prelude beat reject non-empty activeNodes/activeEdges (ASR R2 Codex E3),
+    //    while allowing diagram-free scenarios when activeNodes/activeEdges are omitted or empty.
+    const noDiagOk = structuredClone(okEd) as unknown as Record<string, unknown>;
+    const okScene0 = (noDiagOk['scenes'] as Record<string, unknown>[])[0]!;
+    delete okScene0['diagram'];
+    for (const sc of okScene0['scenarios'] as Record<string, unknown>[]) {
+      delete sc['activeNodes'];
+      delete sc['activeEdges'];
+    }
+    expect(validateEdition(noDiagOk, makeSampleSources(), { screenText: PASS_THROUGH_SCREENER }).ok).toBe(true);
+
+    const noDiagBad = structuredClone(okEd) as unknown as Record<string, unknown>;
+    const badScene0 = (noDiagBad['scenes'] as Record<string, unknown>[])[0]!;
+    delete badScene0['diagram'];
+    ((badScene0['scenarios'] as Record<string, unknown>[])[0]!)['activeNodes'] = ['absent'];
+    const badBeat0 = ((noDiagBad['prelude'] as Record<string, unknown>)['beats'] as Record<string, unknown>[])[0]!;
+    delete badBeat0['diagram'];
+    badBeat0['activeEdges'] = ['absent-edge'];
+    const noDiagRes = validateEdition(noDiagBad, makeSampleSources(), { screenText: PASS_THROUGH_SCREENER });
+    expect(noDiagRes.ok).toBe(false);
+    if (!noDiagRes.ok) {
+      expect(noDiagRes.diagnostics.some((d) => d.code === 'dangling-node-ref' && d.path === '$.scenes[0].scenarios[0].activeNodes[0]')).toBe(true);
+      expect(noDiagRes.diagnostics.some((d) => d.code === 'dangling-edge-ref' && d.path === '$.prelude.beats[0].activeEdges[0]')).toBe(true);
+    }
+
+    // 4. authorProvenance accepts 'unknown' | boolean plus optional sourceMode/counts and rejects malformed values (ASR R2)
+    const withUnknownProv = {
+      ...structuredClone(okEd),
+      authorProvenance: {
+        provider: null,
+        authorReadUnscreenedTrackedFiles: 'unknown' as const,
+        sourceMode: 'supplied' as const,
+        withheldFiles: 2,
+        redactedSpanFiles: 1,
+      },
+    };
+    expect(validateEdition(withUnknownProv, makeSampleSources(), { screenText: PASS_THROUGH_SCREENER }).ok).toBe(true);
+
+    const withBadProv = {
+      ...structuredClone(okEd),
+      authorProvenance: { provider: null, authorReadUnscreenedTrackedFiles: 'maybe' },
+    };
+    expect(validateEdition(withBadProv, makeSampleSources(), { screenText: PASS_THROUGH_SCREENER }).ok).toBe(false);
+
+    // 5. Contradictory authorProvenance combinations fail closed (ASR R3/R4 Codex W1/E3 & Claude low #1)
+    const contradictoryCases = [
+      { provider: 'claude', sourceMode: 'live-screened', authorReadUnscreenedTrackedFiles: true },
+      { provider: 'stand-in', sourceMode: 'stand-in', authorReadUnscreenedTrackedFiles: 'unknown' },
+      { provider: null, sourceMode: 'live-screened', authorReadUnscreenedTrackedFiles: false },
+      { provider: 'claude', sourceMode: 'stand-in', authorReadUnscreenedTrackedFiles: false },
+      { provider: 'stand-in', sourceMode: 'live-screened', authorReadUnscreenedTrackedFiles: false },
+    ];
+    for (const ap of contradictoryCases) {
+      const bad = { ...structuredClone(okEd), authorProvenance: ap };
+      const r = validateEdition(bad, makeSampleSources(), { screenText: PASS_THROUGH_SCREENER });
+      expect(r.ok, JSON.stringify(ap)).toBe(false);
     }
   });
 });

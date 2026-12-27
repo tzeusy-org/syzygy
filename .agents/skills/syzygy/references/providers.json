@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "updatedAt": "2026-12-26",
+  "updatedAt": "2026-12-27",
   "maintenance": "Update only this file when a surface implementation lands, moves branches, gains adapter stages, or retires. Record observedAt and evidence (branch/commit or bead) on the changed surface. Leave SKILL.md and subskills untouched unless references/site-contract.md changes.",
   "surfaces": {
     "platform": {
@@ -62,6 +62,24 @@
           "observedAt": "2026-12-26",
           "evidence": "origin/main@63b30b1e9",
           "notes": "Explains how code works as a separate checked-citation site copied unchanged into polaris/explanation/ and linked from polaris/index.html. Supplements Polaris and does not supply polaris.json goals."
+        },
+        {
+          "name": "polaris-folio",
+          "mode": "supplement",
+          "branch": "main",
+          "entry": "packages/polaris-folio/dist/cli/cli.js",
+          "source": "packages/polaris-folio/src/cli/cli.ts",
+          "package": "packages/polaris-folio",
+          "command": "npm run polaris -- <repo-or-url> [--journey <topic>] [--out <dir>] [--serve]",
+          "optIn": true,
+          "prerequisites": [
+            "Local Git repository or Git URL",
+            "npm ci && npm run build:polaris in the Syzygy checkout",
+            "Claude Code CLI (or --edition / --stand-in for offline deterministic bundling)"
+          ],
+          "observedAt": "2026-12-27",
+          "evidence": "syzygy-c7by (AGENT-ADOPTIONS.md A-552, A-554; spec/polaris-folio-1.0.0)",
+          "notes": "One-shot Folio editorial codebase walkthrough CLI (@syzygy/polaris-folio): produces a 5-file offline interactive reading with layered auto-layout, synchronized Code Desk, Focused Lens, fail-closed SEC-5 pre-egress snapshot screening, SEC-1 loopback-only serve guard (pair `--allow-host <node>.ts.net` with `tailscale serve` for TLS tailnet access), and Chromium geometry benchmarking. Supplements Polaris and does not supply polaris.json goals."
         }
       ]
     },

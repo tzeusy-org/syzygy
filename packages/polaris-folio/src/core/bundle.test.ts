@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bundleAtlas, bundleFolio, serializeScriptJson } from './bundle.js';
+import { bundleAtlas, bundleFolio, serializeScriptJson, stripEditionGeometry } from './bundle.js';
 import { findNodeOverlaps } from './layout.js';
 import {
   makeSampleSources,
@@ -23,6 +23,8 @@ describe('offline Folio and Atlas bundler (PFOL-REQ-005)', () => {
     expect(r1.manifest.bundleDigest).toBe(r2.manifest.bundleDigest);
     expect(r1.files).toEqual(r2.files);
     expect(r1.manifest.stats.pinnedFiles).toBe(2);
+    // VIS-2: without explicit provenance disclosure, unscreened-read history must be 'unknown' (never false).
+    expect(r1.manifest.disclosure.authorReadUnscreenedTrackedFiles).toBe('unknown');
 
     // Every emitted asset must avoid loading external http(s) resources.
     for (const [name, content] of Object.entries(r1.files)) {
@@ -132,5 +134,19 @@ describe('offline Folio and Atlas bundler (PFOL-REQ-005)', () => {
         entries: [{ slug: '..', name: 'x', commit: 'abc1234', tagline: 't', scenes: 1, anchors: 1, language: 'go' }],
       }),
     ).toThrow(/Unsafe atlas entry slug/u);
+  });
+
+  it('stripEditionGeometry strips generated coordinates so saved editions rebuild to the identical bundleDigest (ASR R1)', () => {
+    const sources = makeSampleSources();
+    const r1 = bundleFolio(makeValidEdition(), sources, { screenText: PASS_THROUGH_SCREENER });
+    expect(r1.ok).toBe(true);
+    if (!r1.ok) return;
+
+    const { sources: _s, disclosure: _d, ...withLayout } = r1.edition;
+    const stripped = stripEditionGeometry(withLayout);
+    const r2 = bundleFolio(stripped, sources, { screenText: PASS_THROUGH_SCREENER });
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+    expect(r2.manifest.bundleDigest).toBe(r1.manifest.bundleDigest);
   });
 });

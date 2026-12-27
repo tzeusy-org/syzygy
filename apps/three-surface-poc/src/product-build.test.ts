@@ -77,11 +77,12 @@ describe('the product build', () => {
     const scripts = Object.entries(manifest.scripts);
     expect(scripts.filter(([, script]) => /--force|\btsc\b/u.test(script)).map(([name]) => name)).toEqual(['typecheck']);
     expect(projectsOf(manifest.scripts['build:poc'])?.every((project) => projects.includes(project))).toBe(true);
-    // A tool runs a built module only after one of the two builds, in the same script. poc:restart replaces a running listener
+    expect(projectsOf(manifest.scripts['build:polaris'])?.every((project) => projects.includes(project))).toBe(true);
+    // A tool runs a built module only after one of the clean builds, in the same script. poc:restart replaces a running listener
     // with an identical successor from the dist that listener runs, so it builds nothing.
     const tools = scripts.filter(([, script]) => /\bnode (?:apps|packages)\/[^ ]+\/dist\//u.test(script)).map(([name, script]) => ({ name, script }));
     expect(tools.length).toBeGreaterThanOrEqual(10);
-    expect(tools.filter(({ script }) => !/^npm run build(?::poc)? --silent && node /u.test(script)).map(({ name }) => name))
+    expect(tools.filter(({ script }) => !/^npm run build(?::poc|:polaris)? --silent(?: >&2)? && node /u.test(script)).map(({ name }) => name))
       .toEqual(['poc:restart']);
   });
 

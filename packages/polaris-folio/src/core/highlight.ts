@@ -168,6 +168,50 @@ export function escapeHtml(text: string): string {
     .replace(/'/gu, '&#39;');
 }
 
+const LANGUAGE_ALIASES: Readonly<Record<string, HighlightLanguage>> = {
+  go: 'go',
+  golang: 'go',
+  ts: 'ts',
+  tsx: 'ts',
+  typescript: 'ts',
+  js: 'js',
+  jsx: 'js',
+  mjs: 'js',
+  cjs: 'js',
+  javascript: 'js',
+  py: 'py',
+  python: 'py',
+  python3: 'py',
+  rs: 'rs',
+  rust: 'rs',
+  c: 'c',
+  cpp: 'c',
+  'c++': 'c',
+  cxx: 'c',
+  java: 'java',
+  rb: 'rb',
+  ruby: 'rb',
+  sh: 'sh',
+  bash: 'sh',
+  zsh: 'sh',
+  shell: 'sh',
+  sql: 'sql',
+  json: 'json',
+  jsonc: 'json',
+  yaml: 'yaml',
+  yml: 'yaml',
+  plain: 'plain',
+};
+
+/** Normalizes a language alias (e.g. "Python", "TypeScript") or file path to a HighlightLanguage. */
+export function normalizeLanguageAlias(nameOrPath: string): HighlightLanguage {
+  const lower = nameOrPath.trim().toLowerCase();
+  if (Object.hasOwn(LANGUAGE_ALIASES, lower)) {
+    return LANGUAGE_ALIASES[lower]!;
+  }
+  return detectLanguage(nameOrPath);
+}
+
 export function detectLanguage(filePath: string): HighlightLanguage {
   const lower = filePath.toLowerCase();
   if (lower.endsWith('.go')) return 'go';
@@ -185,31 +229,58 @@ export function detectLanguage(filePath: string): HighlightLanguage {
   return 'plain';
 }
 
-const GRAMMAR_SETS = new Map<string, { readonly lineComment: string | null; readonly blockComment: boolean; readonly kw: ReadonlySet<string>; readonly ty: ReadonlySet<string> }>(
+interface CompiledGrammar {
+  readonly lineComment: string | null;
+  readonly blockComment: boolean;
+  readonly kw: ReadonlySet<string>;
+  readonly ty: ReadonlySet<string>;
+}
+
+const GRAMMAR_SETS = new Map<string, CompiledGrammar>(
   Object.entries(LANGUAGE_GRAMMARS).map(([lang, g]) => [
     lang,
     { lineComment: g.lineComment, blockComment: g.blockComment, kw: new Set(g.keywords), ty: new Set(g.types) },
   ]),
 );
 
-/** Pure single-line syntax highlighter with guaranteed HTML escaping of all raw characters. */
-export function highlightCodeLine(line: string, lang: HighlightLanguage): string {
-  const g = GRAMMAR_SETS.get(lang);
-  if (g === undefined) return escapeHtml(line) || ' ';
+function highlightLineStateful(
+  line: string,
+  g: CompiledGrammar | undefined,
+  inBlockComment: boolean,
+): { readonly html: string; readonly inBlockComment: boolean } {
+  if (g === undefined) return { html: escapeHtml(line) || ' ', inBlockComment: false };
 
   let out = '';
   let i = 0;
   const n = line.length;
+  let inBlock = inBlockComment;
+
   while (i < n) {
+    if (inBlock) {
+      const end = line.indexOf('*/', i);
+      if (end === -1) {
+        out += `<span class="tok-com">${escapeHtml(line.slice(i))}</span>`;
+        i = n;
+        break;
+      }
+      out += `<span class="tok-com">${escapeHtml(line.slice(i, end + 2))}</span>`;
+      i = end + 2;
+      inBlock = false;
+      continue;
+    }
     if (g.lineComment !== null && line.startsWith(g.lineComment, i)) {
       out += `<span class="tok-com">${escapeHtml(line.slice(i))}</span>`;
       break;
     }
     if (g.blockComment && line[i] === '/' && line[i + 1] === '*') {
       const end = line.indexOf('*/', i + 2);
-      const stop = end === -1 ? n : end + 2;
-      out += `<span class="tok-com">${escapeHtml(line.slice(i, stop))}</span>`;
-      i = stop;
+      if (end === -1) {
+        out += `<span class="tok-com">${escapeHtml(line.slice(i))}</span>`;
+        inBlock = true;
+        break;
+      }
+      out += `<span class="tok-com">${escapeHtml(line.slice(i, end + 2))}</span>`;
+      i = end + 2;
       continue;
     }
     const ch = line[i]!;
@@ -250,5 +321,48 @@ export function highlightCodeLine(line: string, lang: HighlightLanguage): string
     out += escapeHtml(ch);
     i += 1;
   }
-  return out || ' ';
+  return { html: out || ' ', inBlockComment: inBlock };
+}
+
+/** Pure single-line syntax highlighter with guaranteed HTML escaping of all raw characters. */
+export function highlightCodeLine(line: string, lang: HighlightLanguage): string {
+  return highlightLineStateful(line, GRAMMAR_SETS.get(lang), false).html;
+}
+
+/** Stateful multi-line highlighter carrying block-comment state across lines. */
+export function highlightCodeLines(lines: readonly string[], lang: HighlightLanguage): readonly string[] {
+  const g = GRAMMAR_SETS.get(lang);
+  let inBlock = false;
+  return lines.map((line) => {
+    const res = highlightLineStateful(line, g, inBlock);
+    inBlock = res.inBlockComment;
+    return res.html;
+  });
+}
+
+/**
+ * Generates the exact offline browser highlighter functions from the single source of truth above
+ * so `polaris.js` and `highlight.ts` can never drift.
+ */
+export function renderBrowserHighlightModule(): string {
+  const grammarsJson = JSON.stringify(LANGUAGE_GRAMMARS);
+  const aliasesJson = JSON.stringify(LANGUAGE_ALIASES);
+  // Serialize the compiled JS bodies of the tested functions directly (single source of truth).
+  return `  const RAW_GRAMMARS = ${grammarsJson};
+  const LANGUAGE_ALIASES = ${aliasesJson};
+  const GRAMMARS = new Map(Object.entries(RAW_GRAMMARS).map(([k, g]) => [k, { lineComment: g.lineComment, blockComment: g.blockComment, kw: new Set(g.keywords), ty: new Set(g.types) }]));
+  ${escapeHtml.toString()}
+  ${detectLanguage.toString()}
+  ${normalizeLanguageAlias.toString()}
+  ${highlightLineStateful.toString()}
+  function highlightLine(line, lang) { return highlightLineStateful(line, GRAMMARS.get(lang), false).html; }
+  function highlightLines(lines, lang) {
+    const g = GRAMMARS.get(lang);
+    let inBlock = false;
+    return lines.map((line) => {
+      const res = highlightLineStateful(line, g, inBlock);
+      inBlock = res.inBlockComment;
+      return res.html;
+    });
+  }`;
 }

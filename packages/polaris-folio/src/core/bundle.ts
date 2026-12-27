@@ -5,6 +5,7 @@ import { sha256 } from '@syzygy/support';
 import {
   FOLIO_EDITION_VERSION,
   type AtlasEntry,
+  type DiagramInput,
   type DisclosureRecord,
   type PinnedSourceFile,
   type PolarisFolioEdition,
@@ -75,9 +76,10 @@ export function serializeScriptJson(value: unknown): string {
 }
 
 const DEFAULT_DISCLOSURE: DisclosureRecord = {
-  authorReadUnscreenedTrackedFiles: false,
+  authorReadUnscreenedTrackedFiles: 'unknown',
   provider: null,
-  statement: 'Bundled from a supplied edition against SEC-5 screened pinned sources.',
+  statement:
+    'Bundled from a supplied edition without recorded authoring provenance (whether the original author read unscreened tracked files is Unknown); all bundled sources and authored strings were screened fail-closed under SEC-5.',
   withheldFiles: 0,
   redactedSpanFiles: 0,
 };
@@ -118,6 +120,72 @@ function layoutEdition(
     checks: input.checks ?? [],
     sources: sortedSources,
     disclosure,
+  };
+}
+
+/** Strips generated diagram coordinates so saved editions remain coordinate-free and rebuild identically. */
+export function stripEditionGeometry(edition: PolarisFolioEditionInput): PolarisFolioEditionInput {
+  const stripNode = (n: Record<string, unknown>): Record<string, unknown> => {
+    const out = { ...n };
+    delete out['x'];
+    delete out['y'];
+    delete out['w'];
+    delete out['h'];
+    return out;
+  };
+  const stripEdge = (e: Record<string, unknown>): Record<string, unknown> => {
+    const out = { ...e };
+    delete out['curve'];
+    delete out['backEdge'];
+    delete out['skipEdge'];
+    delete out['selfLoopSide'];
+    delete out['selfLoopIndex'];
+    delete out['path'];
+    delete out['labelX'];
+    delete out['labelY'];
+    delete out['labelAnchor'];
+    return out;
+  };
+  const stripDiagram = (d: DiagramInput): DiagramInput => {
+    if (d.kind === 'sequence') {
+      const { width: _w, participantW: _pw, colSpacing: _cs, padX: _px, ...rest } = d;
+      return rest;
+    }
+    const raw = { ...(d as unknown as Record<string, unknown>) };
+    delete raw['viewBox'];
+    return {
+      ...(raw as unknown as typeof d),
+      nodes: d.nodes.map((n) => stripNode(n as unknown as Record<string, unknown>) as unknown as (typeof d.nodes)[number]),
+      edges: d.edges.map((e) => stripEdge(e as unknown as Record<string, unknown>) as unknown as (typeof d.edges)[number]),
+    };
+  };
+
+  return {
+    ...edition,
+    prelude: {
+      ...edition.prelude,
+      beats: edition.prelude.beats.map(({ diagram, ...rest }) => ({
+        ...rest,
+        ...(diagram !== undefined ? { diagram: stripDiagram(diagram) } : {}),
+      })),
+    },
+    scenes: edition.scenes.map(({ diagram, ...rest }) => ({
+      ...rest,
+      ...(diagram !== undefined ? { diagram: stripDiagram(diagram) } : {}),
+    })),
+    ...(edition.map !== undefined
+      ? {
+          map: (() => {
+            const raw = { ...(edition.map! as unknown as Record<string, unknown>) };
+            delete raw['viewBox'];
+            return {
+              ...(raw as unknown as typeof edition.map),
+              nodes: edition.map!.nodes.map((n) => stripNode(n as unknown as Record<string, unknown>) as unknown as (typeof edition.map.nodes)[number]),
+              edges: edition.map!.edges.map((e) => stripEdge(e as unknown as Record<string, unknown>) as unknown as (typeof edition.map.edges)[number]),
+            };
+          })(),
+        }
+      : {}),
   };
 }
 

@@ -28,6 +28,8 @@
     "check:all": "npm run check && npm run test:tiers && npm run test:integration && npm run test:e2e && npm run check:battery",
     "test:system": "npm run build && vitest run --config packages/cap1-system/vitest.config.ts",
     "build": "node scripts/clean_build.mjs packages/support packages/cap1-core packages/http-host packages/cap1-daemon packages/three-surface-poc-core packages/polaris-explanation packages/orrery-core packages/polaris-folio apps/syzygy apps/three-surface-poc",
+    "build:polaris": "node scripts/clean_build.mjs packages/support packages/three-surface-poc-core packages/polaris-folio",
+    "polaris": "npm run build:polaris --silent >&2 && node packages/polaris-folio/dist/cli/cli.js",
     "postbuild": "npm run build:orrery-ui",
     "build:orrery-ui": "node apps/orrery-study/build-study.mjs --live-only",
     "orrery": "node apps/orrery-study/orrery-cli.mjs",

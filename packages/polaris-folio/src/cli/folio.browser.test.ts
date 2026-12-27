@@ -98,6 +98,11 @@ function buildRichMultiDiagramSubject(): {
           activeNodes: ['in', 'chk'],
           activeEdges: ['f1'],
         },
+        {
+          tab: 'Settle',
+          title: 'Slot release loop',
+          text: 'When work finishes, settle() releases the slot so deferred tasks can run.',
+        },
       ],
     },
     groups: [
@@ -224,6 +229,7 @@ function buildRichMultiDiagramSubject(): {
             id: 'handoff',
             label: 'Normal handoff',
             anchor: { file: 'src/scheduler.ts', lines: [120, 123] },
+            activeNodes: ['caller', 'sched'],
             activeEdges: ['m1', 'm2'],
             state: { step: 'handoff' },
             note: 'Dispatches directly to WorkerSlot.',
@@ -295,6 +301,7 @@ describe('Polaris Folio offline Chromium geometry & interaction oracle (PFOL-REQ
     expect(m.threadRendered).toBe(true);
     expect(m.keyboardNavVerified).toBe(true);
     expect(m.provenanceChecked).toBe(true);
+    expect(m.mobileInteractiveChecked).toBe(true);
     expect(m.passed).toBe(true);
   }, 45_000);
 
@@ -319,10 +326,95 @@ describe('Polaris Folio offline Chromium geometry & interaction oracle (PFOL-REQ
     expect(m.desktopOverflow).toBe(false);
     expect(m.mobileOverflow).toBe(false);
     expect(m.threadRendered).toBe(true);
+    expect(m.focusedLensEligible).toBe(true);
     expect(m.focusedLensVerified).toBe(true);
     expect(m.keyboardNavVerified).toBe(true);
+    expect(m.mapPresent).toBe(true);
     expect(m.mapOverlayChecked).toBe(true);
     expect(m.provenanceChecked).toBe(true);
+    expect(m.mobileInteractiveChecked).toBe(true);
     expect(m.passed).toBe(true);
   }, 45_000);
+
+  it('never silently drops self-checks even when multiple isCheckScene scenes are declared (ASR R2 Codex D1)', async () => {
+    const policy = loadScreeningPolicy();
+    const { edition, sources } = buildRichMultiDiagramSubject();
+    // Mark a second scene as isCheckScene: true; every declared check must still render exactly once across scenes.
+    const multiCheckEd = structuredClone(edition);
+    (multiCheckEd.scenes[0] as { isCheckScene?: boolean }).isCheckScene = true;
+    const bundled = bundleFolio(multiCheckEd, sources, {
+      screenText: createEditionTextScreener(policy),
+    });
+    expect(bundled.ok).toBe(true);
+    if (!bundled.ok) return;
+
+    const dir = writeBundle(bundled.files);
+    const m = await measureFolioInChromium(dir);
+    expect(m.pageErrors).toEqual([]);
+    expect(m.consoleErrors).toEqual([]);
+    expect(m.svgOverlaps).toBe(0);
+    expect(m.svgTextClips).toBe(0);
+    expect(m.passed).toBe(true);
+  }, 45_000);
+
+  it('handles static non-interactive maps and order-independent Focused Lens verification (ASR R3 Codex D2 & D3)', async () => {
+    const policy = loadScreeningPolicy();
+    const { edition, sources } = buildRichMultiDiagramSubject();
+    const variant = structuredClone(edition);
+    // Static map: strip `scene` links from map nodes (valid per schema; oracle must still pass cleanly).
+    if (variant.map) {
+      for (const n of variant.map.nodes as unknown as { scene?: string }[]) {
+        delete n.scene;
+      }
+    }
+    // Put a long-file scenario FIRST followed by a short-file scenario SECOND on the same scene (D3 order independence).
+    const mutScenes = variant.scenes as unknown as {
+      anchor: { file: string; lines: [number, number] };
+      scenarios?: { anchor: { file: string; lines: [number, number] } }[];
+    }[];
+    mutScenes[1]!.scenarios![1]!.anchor = { file: 'src/router.ts', lines: [1, 2] };
+    // Also remove long-file anchors from scenes 2 and 3 so scene 1 pill 0 is the ONLY place the long file appears!
+    mutScenes[2]!.anchor = { file: 'src/router.ts', lines: [1, 4] };
+    mutScenes[2]!.scenarios![0]!.anchor = { file: 'src/router.ts', lines: [1, 2] };
+    mutScenes[3]!.anchor = { file: 'src/router.ts', lines: [1, 4] };
+
+    const bundled = bundleFolio(variant, sources, {
+      screenText: createEditionTextScreener(policy),
+    });
+    expect(bundled.ok).toBe(true);
+    if (!bundled.ok) return;
+
+    const dir = writeBundle(bundled.files);
+    const m = await measureFolioInChromium(dir);
+    expect(m.pageErrors).toEqual([]);
+    expect(m.mapPresent).toBe(true);
+    expect(m.mapOverlayChecked).toBe(true);
+    expect(m.focusedLensEligible).toBe(true);
+    expect(m.focusedLensVerified).toBe(true);
+    expect(m.passed).toBe(true);
+
+    // Also confirm unreachable long scene anchor (when all scenarios cite a short file) is NOT counted as eligible (ASR R4 Codex D1)
+    // AND a 160-character sequence message label renders with 0 SVG text clips and 0 desktop/mobile overflow (ASR R5 Codex D2).
+    const unreachableLong = structuredClone(variant);
+    const mutUnreach = unreachableLong.scenes as unknown as {
+      scenarios?: { anchor: { file: string; lines: [number, number] } }[];
+      diagram?: { kind: string; messages?: { label: string }[] };
+    }[];
+    mutUnreach[1]!.scenarios![0]!.anchor = { file: 'src/router.ts', lines: [1, 2] };
+    const seqScene = mutUnreach.find((s) => s.diagram?.kind === 'sequence');
+    if (seqScene?.diagram?.messages?.[0]) {
+      seqScene.diagram.messages[0].label = 'W'.repeat(160);
+    }
+    const bundledUnreach = bundleFolio(unreachableLong, sources, {
+      screenText: createEditionTextScreener(policy),
+    });
+    expect(bundledUnreach.ok).toBe(true);
+    if (!bundledUnreach.ok) return;
+    const m2 = await measureFolioInChromium(writeBundle(bundledUnreach.files));
+    expect(m2.focusedLensEligible).toBe(false);
+    expect(m2.svgTextClips).toBe(0);
+    expect(m2.desktopOverflow).toBe(false);
+    expect(m2.mobileOverflow).toBe(false);
+    expect(m2.passed).toBe(true);
+  }, 60_000);
 });

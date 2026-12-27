@@ -19,22 +19,26 @@ export {
   listTrackedBlobs,
   materializeReadOnlySnapshot,
   readPinnedSources,
+  redactTargetUrl,
   resolveTargetRepository,
   validateGitRev,
+  type MaterializedSnapshotResult,
   type PinnedSourceSnapshot,
   type ResolvedRepository,
   type TrackedBlobEntry,
 } from './git-pin.js';
 export {
-  isTailscaleCgnatIpv4,
   startFolioServer,
+  validateAllowHost,
   validateServeHost,
+  type AllowHostCheck,
   type ServeHostCheck,
   type StartedFolioServer,
 } from './serve.js';
 export {
   buildSyntheticTwoDecisionFixture,
   stripLineComments,
+  summarizeBranchReport,
   verifyBranches,
   type BranchDefect,
   type BranchDefectCode,
@@ -42,9 +46,12 @@ export {
   type SyntheticTwoDecisionFixture,
 } from './branch-verify.js';
 export {
+  InterruptedError,
   buildAuthorPrompt,
+  buildCanonicalDisclosure,
   buildRepairPrompt,
   extractJsonObject,
+  extractSavedProvenance,
   runAuthorSession,
   type AuthorPromptInput,
   type AuthorSessionOptions,

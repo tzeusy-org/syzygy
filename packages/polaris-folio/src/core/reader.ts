@@ -1,6 +1,6 @@
 // Self-contained Editorial Folio Reader generator (zero external network assets).
-// Emits index.html, polaris.css, and polaris.js with all 12 offline syntax grammars embedded.
-import { LANGUAGE_GRAMMARS } from './highlight.js';
+// Emits index.html, polaris.css, and polaris.js embedding the single-source-of-truth highlighter from highlight.ts.
+import { renderBrowserHighlightModule } from './highlight.js';
 
 export function renderFolioHtml(title = 'Polaris · Guided Codebase Reading'): string {
   const safeTitle = title
@@ -22,11 +22,11 @@ export function renderFolioHtml(title = 'Polaris · Guided Codebase Reading'): s
     <button id="brand" class="brand" type="button" data-scene="0"></button>
     <span id="where" class="where"></span>
     <nav aria-label="Views">
-      <button id="btn-map" type="button">Map</button>
-      <button id="btn-glossary" type="button">Glossary</button>
-      <button id="btn-tensions" type="button">Tensions</button>
-      <button id="btn-explore" type="button">Explore file</button>
-      <button id="btn-provenance" class="commit-chip" type="button"></button>
+      <button id="btn-map" type="button" title="Module map">Map</button>
+      <button id="btn-glossary" type="button" title="Symbol glossary">Glossary</button>
+      <button id="btn-tensions" type="button" title="Tensions and unknowns">Tensions</button>
+      <button id="btn-explore" type="button" title="Toggle code desk (o)">Explore file</button>
+      <button id="btn-provenance" class="commit-chip" type="button" title="Pinned source and provenance"></button>
     </nav>
   </header>
 
@@ -66,8 +66,8 @@ export function renderFolioHtml(title = 'Polaris · Guided Codebase Reading'): s
   </svg>
 
   <div id="tip" role="tooltip" hidden></div>
-  <div id="symcard" role="dialog" aria-label="Symbol details" hidden></div>
-  <div id="overlay" role="dialog" aria-modal="true" hidden>
+  <div id="symcard" role="dialog" aria-labelledby="sym-title" hidden></div>
+  <div id="overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
     <div id="sheet"></div>
   </div>
 
@@ -91,7 +91,8 @@ export function renderFolioCss(): string {
   --desk-bar: #1f2126;
   --desk-border: #2c2f36;
   --desk-ink: #e4e1d8;
-  --desk-muted: #8a877e;
+  --desk-muted: #a3a098;
+  --desk-focus: #f06a54;
   --desk-active: rgba(179, 43, 22, 0.17);
   --desk-ref: rgba(217, 170, 99, 0.08);
   --desk-redacted: rgba(154, 91, 19, 0.18);
@@ -151,9 +152,12 @@ button, a {
   text-decoration: none;
 }
 
-button:focus-visible, a:focus-visible, select:focus-visible, #code-scroll:focus-visible {
+button:focus-visible, a:focus-visible, select:focus-visible, #code-scroll:focus-visible, .map-node:focus-visible {
   outline: 2px solid var(--rubric);
   outline-offset: 2px;
+}
+#desk button:focus-visible, #desk select:focus-visible, #code-scroll:focus-visible {
+  outline-color: var(--desk-focus);
 }
 
 /* ── Top bar ─────────────────────────────────────────────────────────── */
@@ -326,7 +330,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, #code-scroll:focus-
 .code-line .ln {
   text-align: right;
   padding-right: 12px;
-  color: #5d6069;
+  color: #9498a4;
   user-select: none;
   font-variant-numeric: tabular-nums;
 }
@@ -367,7 +371,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, #code-scroll:focus-
 .tok-type { color: #8cb7c7; }
 .tok-str { color: #a7c080; }
 .tok-num { color: #d9a773; }
-.tok-com { color: #757882; font-style: italic; }
+.tok-com { color: #9599a6; font-style: italic; }
 
 #compare-box {
   flex: none;
@@ -574,12 +578,13 @@ body.prelude-mode #stage { grid-column: 1 / -1; }
   border-radius: 4px;
   padding: 14px 12px 10px;
 }
+.diagram-svg-slot { overflow-x: auto; max-width: 100%; min-width: 0; -webkit-overflow-scrolling: touch; }
 .diagram-frame svg { width: 100%; height: auto; display: block; }
 .diagram-caption { margin-top: 8px; font: italic 0.88rem/1.4 var(--serif); color: var(--muted); }
 
 .d-node rect {
   fill: #faf7f0;
-  stroke: #b9b1a1;
+  stroke: #8f8779;
   stroke-width: 1.25;
   transition: fill 0.2s ease, stroke 0.2s ease, opacity 0.2s ease;
 }
@@ -597,7 +602,7 @@ body.prelude-mode #stage { grid-column: 1 / -1; }
 
 .d-edge path {
   fill: none;
-  stroke: #aba393;
+  stroke: #8a8274;
   stroke-width: 1.35;
   transition: stroke 0.2s ease, stroke-width 0.2s ease, opacity 0.2s ease;
 }
@@ -615,12 +620,14 @@ body.prelude-mode #stage { grid-column: 1 / -1; }
 }
 .d-edge.active text { fill: var(--rubric); font-weight: 600; }
 
-.seq-lane line { stroke: #d7d0c2; stroke-width: 1; stroke-dasharray: 4 4; }
-.seq-lane rect { fill: #faf7f0; stroke: #b9b1a1; stroke-width: 1.2; }
+.seq-lane line { stroke: #b8b0a0; stroke-width: 1; stroke-dasharray: 4 4; }
+.seq-lane rect { fill: #faf7f0; stroke: #8f8779; stroke-width: 1.2; transition: fill 0.2s ease, stroke 0.2s ease, opacity 0.2s ease; }
+.seq-lane.dim { opacity: 0.35; }
+.seq-lane.active rect { fill: #fff6f3; stroke: var(--rubric); stroke-width: 2; }
 .seq-lane text.n-title { font-family: var(--mono); font-size: 11px; font-weight: 600; fill: var(--ink); }
 .seq-lane text.n-sub { font-family: var(--sans); font-size: 9.5px; fill: var(--muted); }
 
-.seq-msg line, .seq-msg path { fill: none; stroke: #aba393; stroke-width: 1.35; }
+.seq-msg line, .seq-msg path { fill: none; stroke: #8a8274; stroke-width: 1.35; }
 .seq-msg.dashed line, .seq-msg.dashed path { stroke-dasharray: 4 3; }
 .seq-msg.dim { opacity: 0.2; }
 .seq-msg.active line, .seq-msg.active path { stroke: var(--rubric); stroke-width: 2.2; }
@@ -716,6 +723,15 @@ body.prelude-mode #stage { grid-column: 1 / -1; }
   color: var(--ink-soft);
 }
 .check-result p { margin: 0 0 6px; }
+.check-badge {
+  display: inline-block;
+  font: 600 11px/1.2 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-right: 8px;
+}
+.check-badge.ok { color: var(--ok); }
+.check-badge.wrong { color: var(--rubric); }
 
 /* ── Scene Footer Nav ────────────────────────────────────────────────── */
 
@@ -755,17 +771,27 @@ body.prelude-mode #stage { grid-column: 1 / -1; }
   white-space: nowrap;
 }
 .spine-group.active-group .spine-group-label { color: var(--ink); }
-.spine-bars { display: flex; gap: 4px; }
+.spine-bars { display: flex; gap: 4px; align-items: center; }
 .spine-seg {
   flex: 1;
-  height: 7px;
-  background: #dfd8ca;
-  border-radius: 1.5px;
+  min-width: 24px;
+  height: 24px;
+  padding: 8px 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+}
+.spine-bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  background: #948c7d;
+  border-radius: 2px;
   transition: background-color 0.2s ease;
 }
-.spine-seg:hover { background: #b5a996; }
-.spine-seg.seen { background: #bfb7a7; }
-.spine-seg.current { background: var(--rubric); }
+.spine-seg:hover .spine-bar, .spine-seg:focus-visible .spine-bar { background: #5c564b; }
+.spine-seg.seen .spine-bar { background: #6e675b; }
+.spine-seg.current .spine-bar { background: var(--rubric); }
 
 /* ── Vermilion Thread Overlay ────────────────────────────────────────── */
 
@@ -904,18 +930,35 @@ body.prelude-mode #thread, body.explore-mode #thread { display: none; }
 @media (max-width: 900px) {
   body {
     grid-template-columns: 100%;
-    grid-template-rows: 48px minmax(0, 1fr) 54px;
+    grid-template-rows: 48px minmax(0, 1fr) 58px;
     width: 100vw;
     overflow-x: hidden;
   }
-  #top { padding: 0 14px; gap: 0.65rem; }
-  .where, .commit-chip { display: none; }
-  .brand { margin-right: auto; }
-  #top nav { gap: 0.85rem; font-size: 10.5px; }
+  #top { padding: 0 10px; gap: 0.5rem; }
+  .where { display: none; }
+  .brand {
+    flex: 1 1 70px;
+    min-width: 56px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.95rem;
+    margin-right: 0;
+  }
+  #top nav {
+    flex: 0 1 auto;
+    gap: 0.55rem;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    overflow-x: auto;
+    max-width: 74vw;
+    scrollbar-width: none;
+  }
+  #top nav::-webkit-scrollbar { display: none; }
+  .commit-chip { padding: 3px 6px; font-size: 10px; }
 
   #desk {
     position: fixed;
-    inset: 48px 0 54px 0;
+    inset: 48px 0 58px 0;
     width: 100vw;
     transform: translateX(-100%);
     transition: transform 0.35s var(--ease);
@@ -924,9 +967,10 @@ body.prelude-mode #thread, body.explore-mode #thread { display: none; }
   body.explore-mode #desk { transform: translateX(0); }
 
   #stage { grid-column: 1; padding: 20px 18px 48px; width: 100%; }
-  .prelude { grid-template-columns: 1fr; }
+  .prelude { grid-template-columns: minmax(0, 1fr); }
+  .prelude-left, .prelude-right { min-width: 0; }
   .prelude-right { border-left: 0; border-top: 1px solid var(--hair); padding-left: 0; padding-top: 22px; }
-  .tension-split { grid-template-columns: 1fr; }
+  .tension-split { grid-template-columns: minmax(0, 1fr); }
   #thread { display: none !important; }
 }
 
@@ -937,7 +981,7 @@ body.prelude-mode #thread, body.explore-mode #thread { display: none; }
 }
 
 export function renderFolioJs(): string {
-  const grammarsJson = JSON.stringify(LANGUAGE_GRAMMARS);
+  const highlightModuleJs = renderBrowserHighlightModule();
   return `(() => {
   'use strict';
 
@@ -947,20 +991,16 @@ export function renderFolioJs(): string {
   const $ = (q, root = document) => root.querySelector(q);
   const $$ = (q, root = document) => [...root.querySelectorAll(q)];
 
-  const GRAMMARS_RAW = ${grammarsJson};
-  const GRAMMARS = Object.assign(
-    Object.create(null),
-    Object.fromEntries(
-      Object.entries(GRAMMARS_RAW).map(([k, v]) => [
-        k,
-        { lineComment: v.lineComment, blockComment: v.blockComment, kw: new Set(v.keywords), ty: new Set(v.types) },
-      ])
-    )
-  );
+${highlightModuleJs}
+  const esc = (s) => escapeHtml(String(s));
+  const langOf = (file) => detectLanguage(String(file || ''));
   const ALLOWED_TONES = new Set(['default', 'ok', 'warn', 'muted', 'external']);
   const isSafeHref = (h) => typeof h === 'string' && h.length > 0 && h === h.trim() && !/^[a-zA-Z][a-zA-Z0-9+.-]*:|\\/\\/|[\\u0000-\\u001f\\u007f\\\\]/.test(h);
 
   let markerSeq = 0;
+  let lastOverlayTrigger = null;
+  let lastSymTrigger = null;
+  let lastDrawerTrigger = null;
 
   const state = {
     index: 0,
@@ -971,6 +1011,7 @@ export function renderFolioJs(): string {
     activeLines: [1, 1],
     explore: false,
     focusedLens: true,
+    preferredFocusedLens: true,
     checkAnswers: Object.create(null),
   };
 
@@ -986,87 +1027,6 @@ export function renderFolioJs(): string {
       lines: sc.anchor.lines,
     });
   });
-
-  // ── Utilities & Multi-Language Offline Syntax Highlighting ───────────
-
-  const esc = (s) =>
-    String(s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-
-  function langOf(file) {
-    const lower = String(file || '').toLowerCase();
-    if (lower.endsWith('.go')) return 'go';
-    if (lower.endsWith('.ts') || lower.endsWith('.tsx') || lower.endsWith('.mts') || lower.endsWith('.cts')) return 'ts';
-    if (lower.endsWith('.js') || lower.endsWith('.jsx') || lower.endsWith('.mjs') || lower.endsWith('.cjs')) return 'js';
-    if (lower.endsWith('.py') || lower.endsWith('.pyi')) return 'py';
-    if (lower.endsWith('.rs')) return 'rs';
-    if (lower.endsWith('.c') || lower.endsWith('.h') || lower.endsWith('.cc') || lower.endsWith('.cpp') || lower.endsWith('.hpp')) return 'c';
-    if (lower.endsWith('.java')) return 'java';
-    if (lower.endsWith('.rb')) return 'rb';
-    if (lower.endsWith('.sh') || lower.endsWith('.bash') || lower.endsWith('.zsh')) return 'sh';
-    if (lower.endsWith('.sql')) return 'sql';
-    if (lower.endsWith('.json') || lower.endsWith('.jsonc')) return 'json';
-    if (lower.endsWith('.yaml') || lower.endsWith('.yml')) return 'yaml';
-    return 'plain';
-  }
-
-  function highlightLine(line, lang) {
-    const g = GRAMMARS[lang];
-    if (!g) return esc(line) || ' ';
-
-    let out = '';
-    let i = 0;
-    const n = line.length;
-    while (i < n) {
-      if (g.lineComment && line.startsWith(g.lineComment, i)) {
-        out += '<span class="tok-com">' + esc(line.slice(i)) + '</span>';
-        break;
-      }
-      if (g.blockComment && line[i] === '/' && line[i + 1] === '*') {
-        const end = line.indexOf('*/', i + 2);
-        const stop = end === -1 ? n : end + 2;
-        out += '<span class="tok-com">' + esc(line.slice(i, stop)) + '</span>';
-        i = stop;
-        continue;
-      }
-      const ch = line[i];
-      if (ch === '"' || ch === "'" || ch === '\`') {
-        let j = i + 1;
-        while (j < n) {
-          if (ch !== '\`' && line[j] === '\\\\') { j += 2; continue; }
-          if (line[j] === ch) { j++; break; }
-          j++;
-        }
-        out += '<span class="tok-str">' + esc(line.slice(i, j)) + '</span>';
-        i = j;
-        continue;
-      }
-      if (/[0-9]/.test(ch) && (i === 0 || !/[A-Za-z0-9_#]/.test(line[i - 1]))) {
-        let j = i + 1;
-        while (j < n && /[0-9a-fA-Fx_.n]/.test(line[j])) j++;
-        out += '<span class="tok-num">' + esc(line.slice(i, j)) + '</span>';
-        i = j;
-        continue;
-      }
-      if (/[A-Za-z_#]/.test(ch)) {
-        let j = i + 1;
-        while (j < n && /[A-Za-z0-9_]/.test(line[j])) j++;
-        const word = line.slice(i, j);
-        if (g.kw.has(word)) out += '<span class="tok-kw">' + esc(word) + '</span>';
-        else if (g.ty.has(word)) out += '<span class="tok-type">' + esc(word) + '</span>';
-        else out += esc(word);
-        i = j;
-        continue;
-      }
-      out += esc(ch);
-      i++;
-    }
-    return out || ' ';
-  }
 
   function formatProse(text) {
     const syms = E.symbols || {};
@@ -1129,6 +1089,7 @@ export function renderFolioJs(): string {
       .join('');
     sel.addEventListener('change', () => {
       state.focusedLens = false;
+      state.preferredFocusedLens = false;
       renderCodeFile(sel.value, null, false, true);
     });
 
@@ -1141,6 +1102,7 @@ export function renderFolioJs(): string {
     $('#btn-expand').addEventListener('click', () => toggleExplore());
     $('#btn-lens').addEventListener('click', () => {
       state.focusedLens = !state.focusedLens;
+      state.preferredFocusedLens = state.focusedLens;
       renderCodeFile(state.file, state.activeLines, true, true);
     });
 
@@ -1155,28 +1117,36 @@ export function renderFolioJs(): string {
         openSymbolCard(symBtn.dataset.sym, symBtn);
         return;
       }
-      if (!target || !target.closest('#symcard')) closeSymbolCard();
+      if (!target || !target.closest('#symcard')) closeSymbolCard(false);
     });
 
     document.addEventListener('keydown', (ev) => {
-      if (ev.target && typeof ev.target.matches === 'function' && ev.target.matches('input, textarea, select')) return;
       if (ev.key === 'Escape') {
         if (!$('#overlay').hidden) { closeOverlay(); return; }
         if (!$('#symcard').hidden) { closeSymbolCard(); return; }
         if (state.explore) { toggleExplore(false); return; }
       }
-      if (!$('#overlay').hidden) return;
+      if (!$('#overlay').hidden) {
+        if (ev.key === 'Tab') trapModalTab(ev, $('#sheet'));
+        return;
+      }
+      if (!$('#symcard').hidden) {
+        if (ev.key === 'Tab') trapModalTab(ev, $('#symcard'));
+        return;
+      }
+      if (ev.target && typeof ev.target.matches === 'function' && ev.target.matches('input, textarea, select')) return;
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
       if (ev.key === 'ArrowRight' || ev.key === 'j') {
         if (state.index === 0 && state.beat < E.prelude.beats.length - 1) {
           state.beat++;
-          renderPrelude();
+          updatePreludeBeat();
         } else if (state.index < totalViews - 1) {
           goTo(state.index + 1);
         }
       } else if (ev.key === 'ArrowLeft' || ev.key === 'k') {
         if (state.index === 0 && state.beat > 0) {
           state.beat--;
-          renderPrelude();
+          updatePreludeBeat();
         } else if (state.index > 0) {
           goTo(state.index - 1);
         }
@@ -1185,22 +1155,72 @@ export function renderFolioJs(): string {
       }
     });
 
-    window.addEventListener('resize', () => requestAnimationFrame(drawThread));
+    window.addEventListener('resize', () => {
+      syncDeskInert();
+      requestAnimationFrame(drawThread);
+    });
     $('#code-scroll').addEventListener('scroll', () => requestAnimationFrame(drawThread));
     $('#stage').addEventListener('scroll', () => requestAnimationFrame(drawThread));
   }
 
+  function syncDeskInert() {
+    const desk = $('#desk');
+    const hiddenOnMobile = window.innerWidth <= 900 && !state.explore;
+    const hiddenInPrelude = state.index === 0;
+    const isHidden = hiddenInPrelude || hiddenOnMobile;
+    if ('inert' in desk) desk.inert = isHidden;
+    desk.setAttribute('aria-hidden', String(isHidden));
+  }
+
+  function trapModalTab(ev, container) {
+    const focusables = $$('button:not([disabled]):not([hidden]), a[href], [tabindex]:not([tabindex="-1"])', container);
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (ev.shiftKey && document.activeElement === first) {
+      ev.preventDefault();
+      last.focus();
+    } else if (!ev.shiftKey && document.activeElement === last) {
+      ev.preventDefault();
+      first.focus();
+    }
+  }
+
   function toggleExplore(force) {
     if (state.index === 0 && (force === undefined || force === true)) goTo(1);
-    state.explore = force !== undefined ? force : !state.explore;
+    const next = force !== undefined ? force : !state.explore;
+    if (next === state.explore) return;
+    state.explore = next;
     document.body.classList.toggle('explore-mode', state.explore);
     $('#btn-explore').textContent = state.explore ? 'Back to reading' : 'Explore file';
-    $('#btn-expand').textContent = state.explore ? 'Close' : 'Expand';
-    if (state.explore && state.focusedLens) {
+    $('#btn-expand').textContent = state.explore ? '← Back' : 'Expand';
+    if (state.explore) {
       state.focusedLens = false;
       renderCodeFile(state.file, state.activeLines, true, true);
+      syncDeskInert();
+      if (window.innerWidth <= 900) {
+        $('#btn-expand')?.focus();
+      }
+    } else {
+      state.focusedLens = state.preferredFocusedLens;
+      renderCodeFile(state.file, state.activeLines, true, true);
+      syncDeskInert();
+      if (lastDrawerTrigger && typeof lastDrawerTrigger.focus === 'function' && document.contains(lastDrawerTrigger)) {
+        lastDrawerTrigger.focus();
+      }
+      lastDrawerTrigger = null;
+      setTimeout(drawThread, 680);
     }
-    if (!state.explore) setTimeout(drawThread, 680);
+  }
+
+  function jumpToSource(file, lines, opts = { revealOnMobile: true }) {
+    const opener = document.activeElement;
+    if (state.index === 0) goTo(1);
+    renderCodeFile(file, lines, true, true);
+    if (opts.revealOnMobile && window.innerWidth <= 900 && !state.explore) {
+      lastDrawerTrigger = opener;
+      toggleExplore(true);
+    }
   }
 
   // ── Code Desk (with Focused Lens for long files + SEC-5 redaction) ───
@@ -1231,6 +1251,7 @@ export function renderFolioJs(): string {
     const redactedSet = new Set(src.redactedLines || []);
 
     const lang = langOf(file);
+    const highlightedAll = highlightLines(src.lines, lang);
     const pad = 14;
     const useLens = isLong && state.focusedLens;
     const visStart = useLens ? Math.max(1, activeLines[0] - pad) : 1;
@@ -1259,7 +1280,7 @@ export function renderFolioJs(): string {
       const jumpHtml = jump
         ? \`<button type="button" class="scene-jump" data-jump="\${jump.viewIdx}">\${esc(jump.label)}</button>\`
         : '<span></span>';
-      const renderedSrc = isRedacted ? esc(text) : highlightLine(text, lang);
+      const renderedSrc = isRedacted ? esc(text) : (highlightedAll[ln - 1] ?? ' ');
       parts.push(
         \`<div class="\${cls}" data-ln="\${ln}"><span class="ln">\${ln}</span><span class="src">\${renderedSrc}</span>\${jumpHtml}</div>\`
       );
@@ -1284,6 +1305,7 @@ export function renderFolioJs(): string {
     container.querySelectorAll('.code-fold').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.focusedLens = false;
+        state.preferredFocusedLens = false;
         renderCodeFile(file, activeLines, true, true);
       });
     });
@@ -1364,22 +1386,27 @@ export function renderFolioJs(): string {
 
   // ── Declarative Diagrams (flow | tree | state | sequence) ────────────
 
-  function renderSequenceSvg(diagram, activeMessages) {
+  function renderSequenceSvg(diagram, activeNodes, activeMessages) {
     const lanes = diagram.participants || [];
     const msgs = diagram.messages || [];
-    const hasFilter = activeMessages && activeMessages.length > 0;
-    const activeSet = new Set(activeMessages || []);
-    const maxParticipantW = Math.max(
+    const safeNodes = Array.isArray(activeNodes) ? activeNodes : [];
+    const safeMsgs = Array.isArray(activeMessages) ? activeMessages : [];
+    const hasNodeFilter = safeNodes.length > 0;
+    const hasMsgFilter = safeMsgs.length > 0;
+    const activeNodeSet = new Set(safeNodes);
+    const activeSet = new Set(safeMsgs);
+    const participantW = diagram.participantW || Math.max(
       110,
-      ...lanes.map((p) => Math.ceil(Math.max(p.label.length * 7.8, (p.sub || '').length * 6.2)) + 28)
+      ...lanes.map((p) => Math.ceil(Math.max(p.label.length * 7.8, (p.sub || '').length * 6.4)) + 28)
     );
-    const padX = Math.ceil(maxParticipantW / 2) + 18;
+    const padX = diagram.padX || (Math.ceil(participantW / 2) + 18);
     const lastId = lanes[lanes.length - 1]?.id;
     const rightExtra = Math.max(
       0,
       ...msgs.filter((m) => m.from === m.to && m.from === lastId).map((m) => 46 + Math.ceil(m.label.length * 6.8))
     );
-    const W = Math.max(diagram.width || 620, padX * 2 + Math.max(1, lanes.length - 1) * (maxParticipantW + 20) + rightExtra);
+    const colSpacing = diagram.colSpacing || (participantW + 24);
+    const W = diagram.width || Math.max(540, padX * 2 + Math.max(1, lanes.length - 1) * colSpacing + rightExtra);
     const topY = 12;
     const boxH = 44;
     const stepY = 44;
@@ -1390,11 +1417,13 @@ export function renderFolioJs(): string {
     lanes.forEach((p, i) => xById.set(p.id, padX + i * span));
     const mid = 'seq-' + (++markerSeq);
 
-    const laneW = Math.min(maxParticipantW, Math.max(104, span - 14));
+    const laneW = Math.min(participantW, Math.max(104, span - 14));
     const lanesSvg = lanes
       .map((p) => {
         const cx = xById.get(p.id);
-        return \`<g class="seq-lane">
+        const isAct = hasNodeFilter && activeNodeSet.has(p.id);
+        const cls = \`seq-lane\${hasNodeFilter ? (isAct ? ' active' : ' dim') : ''}\`;
+        return \`<g class="\${cls}" data-node-id="\${esc(p.id)}">
           <line x1="\${cx}" y1="\${topY + boxH}" x2="\${cx}" y2="\${H - 10}"/>
           <rect x="\${cx - laneW / 2}" y="\${topY}" width="\${laneW}" height="\${boxH}" rx="4"/>
           <text class="n-title" x="\${cx}" y="\${topY + (p.sub ? 18 : 26)}" text-anchor="middle">\${esc(p.label)}</text>
@@ -1409,27 +1438,29 @@ export function renderFolioJs(): string {
         const x2 = xById.get(m.to);
         if (x1 === undefined || x2 === undefined) return '';
         const y = topY + boxH + 28 + idx * stepY;
-        const isAct = hasFilter && activeSet.has(m.id);
-        const cls = \`seq-msg\${m.dashed ? ' dashed' : ''}\${hasFilter ? (isAct ? ' active' : ' dim') : ''}\`;
+        const isAct = hasMsgFilter && activeSet.has(m.id);
+        const cls = \`seq-msg\${m.dashed ? ' dashed' : ''}\${hasMsgFilter ? (isAct ? ' active' : ' dim') : ''}\`;
         const marker = isAct ? \`url(#\${mid}-on)\` : \`url(#\${mid})\`;
         if (m.from === m.to) {
           const loopW = 34;
-          return \`<g class="\${cls}">
+          return \`<g class="\${cls}" data-edge-id="\${esc(m.id)}">
             <path d="M \${x1} \${y - 8} H \${x1 + loopW} V \${y + 10} H \${x1 + 3}" marker-end="\${marker}"/>
             <text x="\${x1 + loopW + 6}" y="\${y + 4}" text-anchor="start">\${esc(m.label)}</text>
           </g>\`;
         }
         const dir = x2 > x1 ? 1 : -1;
-        return \`<g class="\${cls}">
+        return \`<g class="\${cls}" data-edge-id="\${esc(m.id)}">
           <line x1="\${x1}" y1="\${y}" x2="\${x2 - dir * 5}" y2="\${y}" marker-end="\${marker}"/>
           <text x="\${(x1 + x2) / 2}" y="\${y - 6}" text-anchor="middle">\${esc(m.label)}</text>
         </g>\`;
       })
       .join('');
 
-    return \`<svg viewBox="0 0 \${W} \${H}" role="img" aria-label="\${esc(diagram.caption)}">
+    const minW = W > 420 ? Math.round(W * 0.68) : 0;
+    const styleAttr = minW > 0 ? \` style="min-width:\${minW}px"\` : '';
+    return \`<svg viewBox="0 0 \${W} \${H}"\${styleAttr} role="img" aria-label="\${esc(diagram.caption)}">
       <defs>
-        <marker id="\${mid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L9 5L0 9z" fill="#aba393"/></marker>
+        <marker id="\${mid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L9 5L0 9z" fill="#8a8274"/></marker>
         <marker id="\${mid}-on" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L9 5L0 9z" fill="#b32b16"/></marker>
       </defs>
       \${lanesSvg}
@@ -1437,69 +1468,11 @@ export function renderFolioJs(): string {
     </svg>\`;
   }
 
-  function renderGraphEdgeGeometry(diagramKind, a, b, curve) {
-    if (a.id === b.id) {
-      const cx = a.x + a.w / 2;
-      const top = a.y;
-      const d = \`M \${cx - 14} \${top} C \${cx - 32} \${top - 34}, \${cx + 32} \${top - 34}, \${cx + 14} \${top - 2}\`;
-      return { d, mx: cx, my: top - 28 };
-    }
-    if (diagramKind === 'tree' || (Math.abs(a.x - b.x) < 20 && b.y > a.y + a.h - 4)) {
-      const x1 = a.x + a.w / 2;
-      const y1 = a.y + a.h;
-      const x2 = b.x + b.w / 2;
-      const y2 = b.y;
-      const cy = (y1 + y2) / 2;
-      const d = \`M \${x1} \${y1} C \${x1 + curve} \${cy}, \${x2 + curve} \${cy}, \${x2} \${y2 - 2}\`;
-      return { d, mx: (x1 + x2) / 2 + curve * 0.7, my: cy - 4 };
-    }
-    if (Math.abs(a.x - b.x) < 20 && b.y + b.h < a.y + 4) {
-      const x1 = a.x + a.w / 2;
-      const y1 = a.y;
-      const x2 = b.x + b.w / 2;
-      const y2 = b.y + b.h;
-      const cx = x1 + (curve || 36);
-      const d = \`M \${x1} \${y1} Q \${cx} \${(y1 + y2) / 2}, \${x2} \${y2 + 2}\`;
-      return { d, mx: (x1 + cx) / 2, my: (y1 + y2) / 2 };
-    }
-    if (b.x + b.w <= a.x + 4) {
-      const goTop = curve < 0;
-      const mag = Math.abs(curve || 44);
-      const x1 = a.x + a.w / 2;
-      const x2 = b.x + b.w / 2;
-      if (goTop) {
-        const y1 = a.y;
-        const y2 = b.y;
-        const cy = Math.min(y1, y2) - mag;
-        const d = \`M \${x1} \${y1} Q \${(x1 + x2) / 2} \${cy}, \${x2} \${y2 - 2}\`;
-        return { d, mx: (x1 + x2) / 2, my: Math.min(y1, y2) - mag * 0.55 - 4 };
-      }
-      const y1 = a.y + a.h;
-      const y2 = b.y + b.h;
-      const cy = Math.max(y1, y2) + mag;
-      const d = \`M \${x1} \${y1} Q \${(x1 + x2) / 2} \${cy}, \${x2} \${y2 + 2}\`;
-      return { d, mx: (x1 + x2) / 2, my: Math.max(y1, y2) + mag * 0.55 + 10 };
-    }
-    const x1 = a.x + a.w;
-    const y1 = a.y + a.h / 2;
-    const x2 = b.x;
-    const y2 = b.y + b.h / 2;
-    const cx = (x1 + x2) / 2;
-    if (curve) {
-      const cy = (y1 + y2) / 2 + curve;
-      const d = \`M \${x1} \${y1} Q \${cx} \${cy}, \${x2 - 2} \${y2}\`;
-      return { d, mx: cx, my: (y1 + y2) / 2 + curve * 0.52 - 4 };
-    }
-    const d = \`M \${x1} \${y1} C \${cx} \${y1}, \${cx} \${y2}, \${x2 - 2} \${y2}\`;
-    return { d, mx: cx, my: (y1 + y2) / 2 - 6 };
-  }
-
   function renderDiagramSvg(diagram, activeNodes, activeEdges, clickableMap = false) {
     if (diagram.kind === 'sequence') {
-      return renderSequenceSvg(diagram, activeEdges);
+      return renderSequenceSvg(diagram, activeNodes, activeEdges);
     }
 
-    const nodeMap = new Map(diagram.nodes.map((n) => [n.id, n]));
     const safeNodes = Array.isArray(activeNodes) ? activeNodes : [];
     const safeEdges = Array.isArray(activeEdges) ? activeEdges : [];
     const hasFilter = safeNodes.length > 0 || safeEdges.length > 0;
@@ -1511,17 +1484,14 @@ export function renderFolioJs(): string {
     const edgePaths = [];
     const edgeLabels = [];
     for (const e of diagram.edges) {
-      const a = nodeMap.get(e.from);
-      const b = nodeMap.get(e.to);
-      if (!a || !b) continue;
+      if (!e.path) continue;
       const isActive = hasFilter && edgeSet.has(e.id);
       const cls = \`d-edge\${e.dashed ? ' dashed' : ''}\${hasFilter ? (isActive ? ' active' : ' dim') : ''}\`;
-      const safeCurve = typeof e.curve === 'number' && Number.isFinite(e.curve) ? e.curve : 0;
-      const geom = renderGraphEdgeGeometry(diagram.kind, a, b, safeCurve);
       const strokeMarker = isActive ? \`url(#\${markerId}-on)\` : \`url(#\${markerId})\`;
-      edgePaths.push(\`<g class="\${cls}"><path d="\${geom.d}" marker-end="\${strokeMarker}"/></g>\`);
+      edgePaths.push(\`<g class="\${cls}" data-edge-id="\${esc(e.id)}"><path d="\${esc(e.path)}" marker-end="\${strokeMarker}"/></g>\`);
       if (e.label) {
-        edgeLabels.push(\`<g class="\${cls}"><text x="\${geom.mx}" y="\${geom.my}" text-anchor="middle">\${esc(e.label)}</text></g>\`);
+        const anchor = e.labelAnchor === 'start' || e.labelAnchor === 'end' ? e.labelAnchor : 'middle';
+        edgeLabels.push(\`<g class="\${cls}"><text x="\${e.labelX}" y="\${e.labelY}" text-anchor="\${anchor}">\${esc(e.label)}</text></g>\`);
       }
     }
 
@@ -1531,12 +1501,15 @@ export function renderFolioJs(): string {
         const dim = hasFilter && !isActive ? ' dim' : '';
         const tone = ALLOWED_TONES.has(n.tone) ? \` tone-\${n.tone}\` : '';
         const act = isActive ? ' active' : '';
-        const mapCls = clickableMap && n.scene ? ' map-node' : '';
-        const sceneAttr = clickableMap && n.scene ? \` data-scene-key="\${esc(n.scene)}"\` : '';
+        const isMapInteractive = clickableMap && Boolean(n.scene);
+        const mapCls = isMapInteractive ? ' map-node' : '';
+        const sceneAttr = isMapInteractive
+          ? \` data-scene-key="\${esc(n.scene)}" tabindex="0" role="button" aria-label="Jump to \${esc(n.label)}"\`
+          : '';
         const cx = n.x + n.w / 2;
         const ty = n.sub ? n.y + n.h / 2 - 4 : n.y + n.h / 2 + 4;
         const rx = isState ? Math.min(22, n.h / 2) : 4;
-        return \`<g class="d-node\${mapCls}\${tone}\${act}\${dim}"\${sceneAttr}>
+        return \`<g class="d-node\${mapCls}\${tone}\${act}\${dim}" data-node-id="\${esc(n.id)}"\${sceneAttr}>
           <rect x="\${n.x}" y="\${n.y}" width="\${n.w}" height="\${n.h}" rx="\${rx}"/>
           <text class="n-title" x="\${cx}" y="\${ty}" text-anchor="middle">\${esc(n.label)}</text>
           \${n.sub ? \`<text class="n-sub" x="\${cx}" y="\${ty + 15}" text-anchor="middle">\${esc(n.sub)}</text>\` : ''}
@@ -1544,9 +1517,16 @@ export function renderFolioJs(): string {
       })
       .join('');
 
-    return \`<svg viewBox="\${esc(diagram.viewBox || '0 0 620 190')}" role="img" aria-label="\${esc(diagram.caption)}">
+    const vbStr = diagram.viewBox || '0 0 620 190';
+    const vbParts = String(vbStr).trim().split(/\\s+/).map(Number);
+    const vbW = Number.isFinite(vbParts[2]) ? vbParts[2] : 620;
+    const minW = vbW > 420 ? Math.round(vbW * 0.65) : 0;
+    const styleAttr = minW > 0 ? \` style="min-width:\${minW}px"\` : '';
+    const svgRole = clickableMap ? 'group' : 'img';
+
+    return \`<svg viewBox="\${esc(vbStr)}"\${styleAttr} role="\${svgRole}" aria-label="\${esc(diagram.caption)}">
       <defs>
-        <marker id="\${markerId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L9 5L0 9z" fill="#aba393"/></marker>
+        <marker id="\${markerId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L9 5L0 9z" fill="#8a8274"/></marker>
         <marker id="\${markerId}-on" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L9 5L0 9z" fill="#b32b16"/></marker>
       </defs>
       \${edgePaths.join('')}
@@ -1570,11 +1550,11 @@ export function renderFolioJs(): string {
 
     const tabsHtml = E.prelude.beats
       .map(
-        (b, i) => \`<button type="button" class="beat-tab\${i === state.beat ? ' active' : ''}" data-beat="\${i}">\${i + 1}. \${esc(b.tab || b.title)}</button>\`
+        (b, i) => \`<button type="button" role="tab" aria-selected="\${i === state.beat}" class="beat-tab\${i === state.beat ? ' active' : ''}" data-beat="\${i}">\${i + 1}. \${esc(b.tab || b.title)}</button>\`
       )
       .join('');
 
-    const lang = E.subject.language || 'plain';
+    const lang = normalizeLanguageAlias(E.subject.language || 'plain');
     const visualHtml = beat.diagram
       ? renderDiagramSvg(beat.diagram, beat.activeNodes, beat.activeEdges)
       : '';
@@ -1588,22 +1568,22 @@ export function renderFolioJs(): string {
           <p class="prelude-tagline">\${esc(E.subject.tagline)}</p>
           <dl class="facts-strip">\${factsHtml}</dl>
           <div class="example-block">
-            <pre>\${E.prelude.example.code.split('\\n').map((l) => highlightLine(l, lang)).join('\\n')}</pre>
+            <pre>\${highlightLines(E.prelude.example.code.split('\\n'), lang).join('\\n')}</pre>
             <div class="example-cap">
               <span>\${esc(E.prelude.example.caption)}</span>
               <button type="button" class="fact-ref" data-ref="\${esc(E.prelude.example.ref)}">Open source</button>
             </div>
           </div>
-          <button type="button" class="prelude-cta" id="start-walkthrough">Begin walkthrough →</button>
+          <button type="button" class="prelude-cta" id="start-walkthrough" title="Begin walkthrough (→ or j)">Begin walkthrough →</button>
         </div>
         <div class="prelude-right">
-          <div class="beat-tabs" role="tablist">\${tabsHtml}</div>
-          <h2 class="beat-title">\${esc(beat.title)}</h2>
-          <p class="beat-text">\${esc(beat.text)}</p>
-          \${visualHtml ? \`<div class="prelude-svg-wrap">\${visualHtml}</div>\` : ''}
+          <div class="beat-tabs" role="tablist" aria-label="Prelude overview">\${tabsHtml}</div>
+          <h2 class="beat-title" id="beat-title">\${esc(beat.title)}</h2>
+          <p class="beat-text" id="beat-text">\${esc(beat.text)}</p>
+          <div id="beat-visual-slot">\${visualHtml ? \`<div class="prelude-svg-wrap"><div class="diagram-svg-slot">\${visualHtml}</div></div>\` : ''}</div>
           <div class="beat-nav">
-            <button type="button" id="beat-prev" \${state.beat === 0 ? 'disabled' : ''}>← Previous beat</button>
-            <button type="button" id="beat-next">\${state.beat === E.prelude.beats.length - 1 ? 'Enter walkthrough →' : 'Next beat →'}</button>
+            <button type="button" id="beat-prev" title="Previous beat (← or k)" \${state.beat === 0 ? 'disabled' : ''}>← Previous beat</button>
+            <button type="button" id="beat-next" title="Next beat (→ or j)">\${state.beat === E.prelude.beats.length - 1 ? 'Enter walkthrough →' : 'Next beat →'}</button>
           </div>
         </div>
       </section>
@@ -1611,29 +1591,105 @@ export function renderFolioJs(): string {
 
     $('#start-walkthrough').addEventListener('click', () => goTo(1));
     $('#beat-prev').addEventListener('click', () => {
-      if (state.beat > 0) { state.beat--; renderPrelude(); }
+      if (state.beat > 0) { state.beat--; updatePreludeBeat(); }
     });
     $('#beat-next').addEventListener('click', () => {
-      if (state.beat < E.prelude.beats.length - 1) { state.beat++; renderPrelude(); }
+      if (state.beat < E.prelude.beats.length - 1) { state.beat++; updatePreludeBeat(); }
       else goTo(1);
     });
     $$('.beat-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.beat = Number(btn.dataset.beat);
-        renderPrelude();
+        updatePreludeBeat();
       });
     });
     $$('.fact-ref').forEach((btn) => {
       btn.addEventListener('click', () => {
         const parsed = parseRef(btn.dataset.ref);
         if (!parsed) return;
-        goTo(1);
-        renderCodeFile(parsed.file, parsed.lines, true, true);
+        jumpToSource(parsed.file, parsed.lines, { revealOnMobile: true });
+      });
+    });
+    syncDeskInert();
+  }
+
+  function updatePreludeBeat() {
+    const beat = E.prelude.beats[state.beat];
+    if (!beat) return;
+    $$('.beat-tab').forEach((btn) => {
+      const active = Number(btn.dataset.beat) === state.beat;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    const titleEl = $('#beat-title');
+    if (titleEl) titleEl.textContent = beat.title;
+    const textEl = $('#beat-text');
+    if (textEl) textEl.textContent = beat.text;
+    const visSlot = $('#beat-visual-slot');
+    if (visSlot) {
+      const visualHtml = beat.diagram ? renderDiagramSvg(beat.diagram, beat.activeNodes, beat.activeEdges) : '';
+      visSlot.innerHTML = visualHtml ? \`<div class="prelude-svg-wrap"><div class="diagram-svg-slot">\${visualHtml}</div></div>\` : '';
+    }
+    const prevBtn = $('#beat-prev');
+    if (prevBtn) prevBtn.disabled = state.beat === 0;
+    const nextBtn = $('#beat-next');
+    if (nextBtn) nextBtn.textContent = state.beat === E.prelude.beats.length - 1 ? 'Enter walkthrough →' : 'Next beat →';
+  }
+
+  // ── Scene Renderer (in-place Scenario & Self-Check updates) ──────────
+
+  function renderScenarioStateHtml(activeScenario) {
+    if (!activeScenario) return '';
+    const pt = activeScenario.predicateTrace;
+    const bv = E.disclosure && E.disclosure.branchVerification ? E.disclosure.branchVerification : null;
+    const bvBadge = bv ? \` <span style="opacity:0.75">[\${esc(bv.status)}]</span>\` : '';
+    const traceHtml = pt
+      ? \`<div class="trace-line">
+          <span>Gate: <code>\${pt.negated ? '!' : ''}\${esc(pt.predicate)}</code>\${bvBadge}</span>
+          <button type="button" class="aside-jump" data-file="\${esc(pt.guardAnchor.file)}" data-a="\${pt.guardAnchor.lines[0]}" data-b="\${pt.guardAnchor.lines[1]}">guard \${esc(pt.guardAnchor.file)}:\${pt.guardAnchor.lines[0]}–\${pt.guardAnchor.lines[1]}</button>
+          <button type="button" class="aside-jump" data-file="\${esc(pt.actionAnchor.file)}" data-a="\${pt.actionAnchor.lines[0]}" data-b="\${pt.actionAnchor.lines[1]}">action \${esc(pt.actionAnchor.file)}:\${pt.actionAnchor.lines[0]}–\${pt.actionAnchor.lines[1]}</button>
+        </div>\`
+      : '';
+    return \`<div class="state-strip">
+      <div class="state-kv">\${Object.entries(activeScenario.state)
+        .map(([k, v]) => \`<div class="state-item"><span class="k">\${esc(k)}</span><span class="v">\${esc(v)}</span></div>\`)
+        .join('')}</div>
+      <p class="state-note">\${esc(activeScenario.note)}</p>
+      \${traceHtml}
+    </div>\`;
+  }
+
+  function renderCheckResultHtml(chk, picked) {
+    if (!picked) return '';
+    const chosen = chk.choices.find((ch) => ch.id === picked);
+    const isCorrect = Boolean(chosen && chosen.correct === true);
+    const badge = isCorrect
+      ? '<span class="check-badge ok">✓ Correct</span>'
+      : '<span class="check-badge wrong">✕ Incorrect</span>';
+    return \`<div class="check-result">
+      <p>\${badge}\${esc(chk.explanation)}</p>
+      <button type="button" class="aside-jump" data-file="\${esc(chk.anchor.file)}" data-a="\${chk.anchor.lines[0]}" data-b="\${chk.anchor.lines[1]}">Show deciding lines (\${esc(chk.anchor.file)}:\${chk.anchor.lines[0]}–\${chk.anchor.lines[1]})</button>
+    </div>\`;
+  }
+
+  function bindAsideJumps(root) {
+    $$('.aside-jump', root).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        jumpToSource(btn.dataset.file, [Number(btn.dataset.a), Number(btn.dataset.b)], { revealOnMobile: true });
       });
     });
   }
 
-  // ── Scene Renderer ───────────────────────────────────────────────────
+  function checksForScene(sc) {
+    if (!E.checks || E.checks.length === 0) return [];
+    const checkScenes = E.scenes.filter((s) => s.isCheckScene === true);
+    // When exactly one summary check scene is declared, collect all checks there so every check renders once.
+    // Otherwise render each check directly on its own referenced chk.scene (never dropping any check).
+    if (checkScenes.length === 1) {
+      return sc.isCheckScene === true ? E.checks : [];
+    }
+    return E.checks.filter((c) => c.scene === sc.key);
+  }
 
   function renderScene(sceneIdx, anchorOverride = null) {
     document.body.classList.remove('prelude-mode');
@@ -1653,42 +1709,27 @@ export function renderFolioJs(): string {
     const proseHtml = sc.prose.map((p) => \`<p>\${formatProse(p)}</p>\`).join('');
 
     let diagramHtml = '';
-    if (sc.diagram) {
+    if (sc.diagram || scenarios.length > 0) {
       const pillsHtml = scenarios.length
         ? \`<div class="scenario-bar" role="group" aria-label="Trace scenarios">\${scenarios
             .map(
               (s) =>
-                \`<button type="button" class="scenario-pill\${s.id === activeScenarioId ? ' active' : ''}" data-scenario="\${esc(s.id)}">\${esc(s.label)}</button>\`
+                \`<button type="button" class="scenario-pill\${s.id === activeScenarioId ? ' active' : ''}" aria-pressed="\${s.id === activeScenarioId}" data-scenario="\${esc(s.id)}">\${esc(s.label)}</button>\`
             )
             .join('')}</div>\`
         : '';
 
-      const pt = activeScenario && activeScenario.predicateTrace;
-      const traceHtml = pt
-        ? \`<div class="trace-line">
-            <span>Gate: <code>\${pt.negated ? '!' : ''}\${esc(pt.predicate)}</code></span>
-            <button type="button" class="aside-jump" data-file="\${esc(pt.guardAnchor.file)}" data-a="\${pt.guardAnchor.lines[0]}" data-b="\${pt.guardAnchor.lines[1]}">guard \${esc(pt.guardAnchor.file)}:\${pt.guardAnchor.lines[0]}–\${pt.guardAnchor.lines[1]}</button>
-            <button type="button" class="aside-jump" data-file="\${esc(pt.actionAnchor.file)}" data-a="\${pt.actionAnchor.lines[0]}" data-b="\${pt.actionAnchor.lines[1]}">action \${esc(pt.actionAnchor.file)}:\${pt.actionAnchor.lines[0]}–\${pt.actionAnchor.lines[1]}</button>
-          </div>\`
-        : '';
-
-      const stateHtml = activeScenario
-        ? \`<div class="state-strip">
-            <div class="state-kv">\${Object.entries(activeScenario.state)
-              .map(([k, v]) => \`<div class="state-item"><span class="k">\${esc(k)}</span><span class="v">\${esc(v)}</span></div>\`)
-              .join('')}</div>
-            <p class="state-note">\${esc(activeScenario.note)}</p>
-            \${traceHtml}
-          </div>\`
+      const svgSlotHtml = sc.diagram
+        ? \`<div class="diagram-svg-slot" id="scene-diagram-svg">\${renderDiagramSvg(sc.diagram, activeScenario?.activeNodes, activeScenario?.activeEdges)}</div>\`
         : '';
 
       diagramHtml = \`<section class="diagram-block">
         \${pillsHtml}
         <div class="diagram-frame">
-          \${renderDiagramSvg(sc.diagram, activeScenario?.activeNodes, activeScenario?.activeEdges)}
-          \${stateHtml}
+          \${svgSlotHtml}
+          <div id="scene-state-slot">\${renderScenarioStateHtml(activeScenario)}</div>
         </div>
-        <div class="diagram-caption">\${esc(sc.diagram.caption)}</div>
+        \${sc.diagram ? \`<div class="diagram-caption">\${esc(sc.diagram.caption)}</div>\` : ''}
       </section>\`;
     }
 
@@ -1708,9 +1749,10 @@ export function renderFolioJs(): string {
           .join('')}</div>\`
       : '';
 
+    const sceneChecks = checksForScene(sc);
     let checksHtml = '';
-    if (sc.isCheckScene && E.checks && E.checks.length > 0) {
-      checksHtml = \`<div class="checks-list">\${E.checks
+    if (sceneChecks.length > 0) {
+      checksHtml = \`<div class="checks-list">\${sceneChecks
         .map((chk) => {
           const picked = state.checkAnswers[chk.id];
           const choicesHtml = chk.choices
@@ -1720,19 +1762,13 @@ export function renderFolioJs(): string {
                 if (ch.correct === true) cls += ' picked-right';
                 else if (picked === ch.id) cls += ' picked-wrong';
               }
-              return \`<button type="button" class="\${cls}" data-chk="\${esc(chk.id)}" data-choice="\${esc(ch.id)}">\${esc(ch.label)}</button>\`;
+              return \`<button type="button" class="\${cls}" aria-pressed="\${picked === ch.id}" data-chk="\${esc(chk.id)}" data-choice="\${esc(ch.id)}">\${esc(ch.label)}</button>\`;
             })
             .join('');
-          const resHtml = picked
-            ? \`<div class="check-result">
-                <p>\${esc(chk.explanation)}</p>
-                <button type="button" class="aside-jump" data-file="\${esc(chk.anchor.file)}" data-a="\${chk.anchor.lines[0]}" data-b="\${chk.anchor.lines[1]}">Show deciding lines (\${esc(chk.anchor.file)}:\${chk.anchor.lines[0]}–\${chk.anchor.lines[1]})</button>
-              </div>\`
-            : '';
-          return \`<article class="check-card">
+          return \`<article class="check-card" data-check-id="\${esc(chk.id)}">
             <p class="check-prompt">\${esc(chk.prompt)}</p>
             <div class="check-choices">\${choicesHtml}</div>
-            \${resHtml}
+            <div class="check-result-slot" aria-live="polite">\${renderCheckResultHtml(chk, picked)}</div>
           </article>\`;
         })
         .join('')}</div>\`;
@@ -1770,22 +1806,45 @@ export function renderFolioJs(): string {
         \${asidesHtml}
         \${margHtml}
         <nav class="scene-nav" aria-label="Scene navigation">
-          <button type="button" id="nav-prev">\${esc(prevLabel)}</button>
-          <button type="button" id="nav-next" \${sceneIdx >= E.scenes.length - 1 ? 'disabled' : ''}>\${esc(nextLabel)}</button>
+          <button type="button" id="nav-prev" title="Previous scene (← or k)">\${esc(prevLabel)}</button>
+          <button type="button" id="nav-next" title="Next scene (→ or j)" \${sceneIdx >= E.scenes.length - 1 ? 'disabled' : ''}>\${esc(nextLabel)}</button>
         </nav>
       </article>
     \`;
 
     $('#stage').scrollTop = 0;
 
+    let currentAnchor = activeAnchor;
     $('#focus-anchor').addEventListener('click', () => {
-      renderCodeFile(activeAnchor.file, activeAnchor.lines, true, true);
+      jumpToSource(currentAnchor.file, currentAnchor.lines, { revealOnMobile: true });
     });
 
+    // Update scenarios in-place so scrollTop, open asides, and keyboard focus stay intact.
     $$('.scenario-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.scenarioByScene[sc.key] = btn.dataset.scenario;
-        renderScene(sceneIdx);
+        const nextId = btn.dataset.scenario;
+        const nextScenario = scenarios.find((s) => s.id === nextId) || null;
+        if (!nextScenario) return;
+        state.scenarioByScene[sc.key] = nextId;
+        $$('.scenario-pill').forEach((p) => {
+          const isAct = p.dataset.scenario === nextId;
+          p.classList.toggle('active', isAct);
+          p.setAttribute('aria-pressed', String(isAct));
+        });
+        if (sc.diagram) {
+          const svgSlot = $('#scene-diagram-svg');
+          if (svgSlot) {
+            svgSlot.innerHTML = renderDiagramSvg(sc.diagram, nextScenario.activeNodes, nextScenario.activeEdges);
+          }
+        }
+        const stateSlot = $('#scene-state-slot');
+        if (stateSlot) {
+          stateSlot.innerHTML = renderScenarioStateHtml(nextScenario);
+          bindAsideJumps(stateSlot);
+        }
+        currentAnchor = nextScenario.anchor || sc.anchor;
+        $('#focus-anchor').textContent = \`\${currentAnchor.file}:\${currentAnchor.lines[0]}–\${currentAnchor.lines[1]}\`;
+        renderCodeFile(currentAnchor.file, currentAnchor.lines, true, false);
       });
     });
 
@@ -1800,17 +1859,33 @@ export function renderFolioJs(): string {
       });
     });
 
-    $$('.aside-jump').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        renderCodeFile(btn.dataset.file, [Number(btn.dataset.a), Number(btn.dataset.b)], true, true);
-      });
-    });
+    bindAsideJumps($('#stage'));
 
+    // Update self-check answers in-place so scrollTop, open asides, and keyboard focus stay intact.
     $$('.check-choice').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.checkAnswers[btn.dataset.chk] = btn.dataset.choice;
-        const chk = (E.checks || []).find((c) => c.id === btn.dataset.chk);
-        renderScene(sceneIdx, chk ? chk.anchor : null);
+        const chkId = btn.dataset.chk;
+        const choiceId = btn.dataset.choice;
+        state.checkAnswers[chkId] = choiceId;
+        const chk = (E.checks || []).find((c) => c.id === chkId);
+        if (!chk) return;
+        const card = btn.closest('.check-card');
+        if (card) {
+          $$('.check-choice', card).forEach((b) => {
+            const ch = chk.choices.find((c) => c.id === b.dataset.choice);
+            b.classList.toggle('picked-right', Boolean(ch && ch.correct === true));
+            b.classList.toggle('picked-wrong', b.dataset.choice === choiceId && !(ch && ch.correct === true));
+            b.setAttribute('aria-pressed', String(b.dataset.choice === choiceId));
+          });
+          const slot = $('.check-result-slot', card);
+          if (slot) {
+            slot.innerHTML = renderCheckResultHtml(chk, choiceId);
+            bindAsideJumps(slot);
+          }
+        }
+        currentAnchor = chk.anchor;
+        $('#focus-anchor').textContent = \`\${currentAnchor.file}:\${currentAnchor.lines[0]}–\${currentAnchor.lines[1]}\`;
+        renderCodeFile(chk.anchor.file, chk.anchor.lines, true, true);
       });
     });
 
@@ -1822,6 +1897,7 @@ export function renderFolioJs(): string {
       if (state.index < totalViews - 1) goTo(state.index + 1);
     });
 
+    syncDeskInert();
     setTimeout(drawThread, 680);
     requestAnimationFrame(drawThread);
   }
@@ -1840,9 +1916,10 @@ export function renderFolioJs(): string {
         for (let i = start; i <= end; i++) {
           const label = i === 0 ? 'Prelude' : E.scenes[i - 1].label;
           const takeaway = i === 0 ? E.subject.tagline : E.scenes[i - 1].takeaway;
-          const cls = i === state.index ? 'spine-seg current' : state.seen.has(i) ? 'spine-seg seen' : 'spine-seg';
+          const isCur = i === state.index;
+          const cls = isCur ? 'spine-seg current' : state.seen.has(i) ? 'spine-seg seen' : 'spine-seg';
           segs.push(
-            \`<button type="button" class="\${cls}" data-go="\${i}" data-label="\${esc(label)}" data-takeaway="\${esc(takeaway)}" aria-label="\${esc(label)}"></button>\`
+            \`<button type="button" class="\${cls}"\${isCur ? ' aria-current="step"' : ''} data-go="\${i}" data-label="\${esc(label)}" data-takeaway="\${esc(takeaway)}" aria-label="\${esc(label)}"><span class="spine-bar"></span></button>\`
           );
         }
         return \`<div class="spine-group\${isCurrentGroup ? ' active-group' : ''}">
@@ -1854,21 +1931,25 @@ export function renderFolioJs(): string {
     spine.innerHTML = html;
 
     const tip = $('#tip');
+    const showTip = (seg) => {
+      tip.innerHTML = \`<strong>\${esc(seg.dataset.label)}</strong>\${esc(seg.dataset.takeaway)}\`;
+      tip.hidden = false;
+      const r = seg.getBoundingClientRect();
+      const tw = tip.offsetWidth;
+      const left = Math.max(12, Math.min(window.innerWidth - tw - 12, r.left + r.width / 2 - tw / 2));
+      tip.style.left = left + 'px';
+      tip.style.top = (r.top - tip.offsetHeight - 6) + 'px';
+    };
+    const hideTip = () => { tip.hidden = true; };
     $$('.spine-seg', spine).forEach((seg) => {
       seg.addEventListener('click', () => {
         if (state.explore) toggleExplore(false);
         goTo(Number(seg.dataset.go));
       });
-      seg.addEventListener('mouseenter', () => {
-        tip.innerHTML = \`<strong>\${esc(seg.dataset.label)}</strong>\${esc(seg.dataset.takeaway)}\`;
-        tip.hidden = false;
-        const r = seg.getBoundingClientRect();
-        const tw = tip.offsetWidth;
-        const left = Math.max(12, Math.min(window.innerWidth - tw - 12, r.left + r.width / 2 - tw / 2));
-        tip.style.left = left + 'px';
-        tip.style.top = (r.top - tip.offsetHeight - 10) + 'px';
-      });
-      seg.addEventListener('mouseleave', () => { tip.hidden = true; });
+      seg.addEventListener('mouseenter', () => showTip(seg));
+      seg.addEventListener('mouseleave', hideTip);
+      seg.addEventListener('focus', () => showTip(seg));
+      seg.addEventListener('blur', hideTip);
     });
   }
 
@@ -1877,10 +1958,11 @@ export function renderFolioJs(): string {
   function openSymbolCard(name, triggerEl) {
     const info = E.symbols && Object.prototype.hasOwnProperty.call(E.symbols, name) ? E.symbols[name] : null;
     if (!info) return;
+    lastSymTrigger = triggerEl;
     const card = $('#symcard');
     card.innerHTML = \`
       <div class="symcard-head">
-        <span class="symcard-name">\${esc(name)}</span>
+        <span class="symcard-name" id="sym-title">\${esc(name)}</span>
         <span class="symcard-kind">\${esc(info.kind)}</span>
       </div>
       <div>\${esc(info.summary)}</div>
@@ -1898,51 +1980,76 @@ export function renderFolioJs(): string {
     card.style.left = left + 'px';
     card.style.top = top + 'px';
 
-    $('#sym-close').addEventListener('click', closeSymbolCard);
+    $('#sym-close').addEventListener('click', () => closeSymbolCard(true));
     $('#sym-jump').addEventListener('click', () => {
       const parsed = parseRef(info.ref);
-      closeSymbolCard();
-      if (parsed) {
-        if (state.index === 0) goTo(1);
-        renderCodeFile(parsed.file, parsed.lines, true, true);
-      }
+      closeSymbolCard(false);
+      if (parsed) jumpToSource(parsed.file, parsed.lines, { revealOnMobile: true });
     });
+    $('#sym-jump').focus();
   }
 
-  function closeSymbolCard() { $('#symcard').hidden = true; }
+  function closeSymbolCard(restoreFocus = true) {
+    const card = $('#symcard');
+    if (card.hidden) return;
+    card.hidden = true;
+    if (restoreFocus && lastSymTrigger && typeof lastSymTrigger.focus === 'function') {
+      lastSymTrigger.focus();
+    }
+    lastSymTrigger = null;
+  }
 
   // ── Overlays ─────────────────────────────────────────────────────────
 
   function showOverlay(title, bodyHtml) {
+    lastOverlayTrigger = document.activeElement;
     $('#sheet').innerHTML = \`
       <div class="sheet-head">
-        <h2>\${esc(title)}</h2>
+        <h2 id="sheet-title">\${esc(title)}</h2>
         <button type="button" class="sheet-close" id="sheet-close">Close</button>
       </div>
       \${bodyHtml}
     \`;
     $('#overlay').hidden = false;
-    $('#sheet-close').addEventListener('click', closeOverlay);
+    $('#sheet-close').addEventListener('click', () => closeOverlay(true));
+    $('#sheet-close').focus();
   }
 
-  function closeOverlay() { $('#overlay').hidden = true; }
+  function closeOverlay(restoreFocus = true) {
+    const ov = $('#overlay');
+    if (ov.hidden) return;
+    ov.hidden = true;
+    if (restoreFocus && lastOverlayTrigger && typeof lastOverlayTrigger.focus === 'function') {
+      lastOverlayTrigger.focus();
+    }
+    lastOverlayTrigger = null;
+  }
 
   function openMapOverlay() {
     if (!E.map) return;
     const m = E.map;
+    const hasSceneLinks = (m.nodes || []).some((n) => Boolean(n.scene));
+    const mapHint = hasSceneLinks ? ' — click or press Enter on any linked module to jump to its scene.' : '';
     showOverlay(
       'Module Map',
       \`<div class="diagram-frame">
-        \${renderDiagramSvg({ ...m, kind: 'flow' }, [], [], true)}
+        <div class="diagram-svg-slot">\${renderDiagramSvg({ ...m, kind: 'flow' }, [], [], true)}</div>
       </div>
-      <p class="diagram-caption">\${esc(m.caption)} — click any module to jump to its scene.</p>\`
+      <p class="diagram-caption">\${esc(m.caption)}\${mapHint}</p>\`
     );
 
+    const activateNode = (g) => {
+      const idx = E.scenes.findIndex((s) => s.key === g.dataset.sceneKey);
+      closeOverlay(false);
+      if (idx >= 0) goTo(idx + 1);
+    };
     $$('.map-node', $('#sheet')).forEach((g) => {
-      g.addEventListener('click', () => {
-        const idx = E.scenes.findIndex((s) => s.key === g.dataset.sceneKey);
-        closeOverlay();
-        if (idx >= 0) goTo(idx + 1);
+      g.addEventListener('click', () => activateNode(g));
+      g.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          activateNode(g);
+        }
       });
     });
   }
@@ -1964,11 +2071,8 @@ export function renderFolioJs(): string {
     $$('.gloss-ref', $('#sheet')).forEach((btn) => {
       btn.addEventListener('click', () => {
         const parsed = parseRef(btn.dataset.ref);
-        closeOverlay();
-        if (parsed) {
-          if (state.index === 0) goTo(1);
-          renderCodeFile(parsed.file, parsed.lines, true, true);
-        }
+        closeOverlay(false);
+        if (parsed) jumpToSource(parsed.file, parsed.lines, { revealOnMobile: true });
       });
     });
   }
@@ -2009,7 +2113,7 @@ export function renderFolioJs(): string {
     $$('.tension-jump', $('#sheet')).forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = E.scenes.findIndex((s) => s.key === btn.dataset.sceneKey);
-        closeOverlay();
+        closeOverlay(false);
         if (idx >= 0) goTo(idx + 1);
       });
     });
@@ -2023,11 +2127,18 @@ export function renderFolioJs(): string {
       )
       .join('');
     const disc = E.disclosure;
+    const unscreenedLabel = disc
+      ? (disc.authorReadUnscreenedTrackedFiles === true ? 'yes' : disc.authorReadUnscreenedTrackedFiles === false ? 'no' : 'unknown')
+      : 'unknown';
+    const bv = disc && disc.branchVerification ? disc.branchVerification : null;
+    const bvPart = bv
+      ? \` · Branch check: \${esc(bv.status)} (\${bv.tracesVerified}/\${bv.scenariosChecked + bv.checksTotal} verified)\`
+      : '';
     const discHtml = disc
       ? \`<div class="prov-disclosure">
           <strong>Screening &amp; Read Disclosure</strong>
           <div>\${esc(disc.statement)}</div>
-          <div style="margin-top:4px;font:11px/1.4 var(--mono);color:var(--muted)">Withheld files: \${disc.withheldFiles} · Span-redacted files: \${disc.redactedSpanFiles}\${disc.provider ? ' · Author tool: ' + esc(disc.provider) : ''}</div>
+          <div style="margin-top:4px;font:11px/1.4 var(--mono);color:var(--muted)">Unscreened author reads: \${unscreenedLabel} · Withheld files: \${disc.withheldFiles} · Span-redacted files: \${disc.redactedSpanFiles}\${disc.provider ? ' · Provider: ' + esc(disc.provider) : ''}\${disc.policyId ? ' · Policy: ' + esc(disc.policyId) + (disc.policySha256 ? ' (' + esc(disc.policySha256.slice(0, 12)) + ')' : '') : ''}\${bvPart}</div>
         </div>\`
       : '';
     showOverlay(
