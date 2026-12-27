@@ -65,6 +65,12 @@ export function validateSnapshot(snapshot: TrajectorySnapshot): ValidationIssue[
   ) {
     issues.push({ code: 'PRIOR_UNFINISHED', message: 'snapshot.priorUnfinishedCount must be a non-negative integer' });
   }
+  if (snapshot.priorUnfinishedBasis !== undefined && snapshot.priorUnfinishedBasis !== 'confirmed-live-v2') {
+    issues.push({
+      code: 'PRIOR_UNFINISHED_BASIS',
+      message: 'snapshot.priorUnfinishedBasis must be "confirmed-live-v2" when present',
+    });
+  }
   if (snapshot.digest !== undefined && (typeof snapshot.digest !== 'string' || !HEX_64_RE.test(snapshot.digest))) {
     issues.push({ code: 'DIGEST', message: 'snapshot.digest must be a 64-character lowercase hex SHA-256 string when present' });
   }

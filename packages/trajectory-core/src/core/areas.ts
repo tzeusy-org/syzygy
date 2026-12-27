@@ -66,6 +66,7 @@ export function compileSafePattern(pattern: string): RegExp | null {
   const totalAlts = structure.match(/\|/g);
   if (totalAlts && totalAlts.length > 12) return null;
 
+  let wideBranchCount = 0;
   for (const branch of splitTopLevelBranches(structure)) {
     // Strip non-capturing `(?:` markers so `?` inside `(?:a|b)` is not counted as an optional quantifier.
     const normalized = branch.replace(/\(\?:/g, '(');
@@ -114,7 +115,11 @@ export function compileSafePattern(pattern: string): RegExp | null {
       }
       if (wideQuantifiers > 1 || choiceProduct > 64) return null;
     }
-    if (wideQuantifiers === 1 && (choiceProduct > 4 || hasParenAlt)) return null;
+    if (wideQuantifiers === 1) {
+      wideBranchCount++;
+      // Disallow optional/range/alternation multipliers in the same branch as a wide quantifier and cap wide branches to <= 2 (Neon R2-F4).
+      if (wideBranchCount > 2 || choiceProduct > 1 || hasParenAlt) return null;
+    }
   }
 
   try {

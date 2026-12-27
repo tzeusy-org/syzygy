@@ -101,6 +101,7 @@ const SCRUBBED_BEADS_ENV_VARS = [
   'BEADS_DB',
   'BEADS_DATABASE',
   'BEADS_DOLT_DATA_DIR',
+  'BEADS_DOLT_SERVER_DATABASE',
   'BD_DIR',
   'BD_DB',
 ] as const;
@@ -505,7 +506,7 @@ export function normalizeBeadsIssues(
   // `items` inherits canonical `compareText(a.id, b.id)` order directly from `admitRawBeadsIssues` (S-06).
   const reasons = [...(options.partialReasons ?? [])];
   if (rejectedIdCount > 0) {
-    reasons.push(`${rejectedIdCount} item(s) excluded fail-closed because their ID failed SEC-5 screening.`);
+    reasons.push(`${rejectedIdCount} item(s) excluded fail-closed because their ID failed content screening.`);
   }
   if (conflictingDuplicateCount > 0) {
     reasons.push(`${conflictingDuplicateCount} conflicting duplicate item ID(s) detected (deterministic tie-break retained).`);

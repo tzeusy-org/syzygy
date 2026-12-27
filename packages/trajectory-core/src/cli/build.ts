@@ -217,10 +217,11 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
   };
   const digest = computeCanonicalSnapshotDigest(digestInput);
 
-  // Attach comparison delta ONLY across same-project, chronological, complete tracker populations (VIS-2, R3-10).
+  // Attach comparison delta ONLY across same-project, chronological, complete tracker populations (VIS-2, R3-10, Codex R2-03).
   let previous: string | undefined;
   let priorHead: string | undefined;
   let priorUnfinishedCount: number | undefined;
+  let priorUnfinishedBasis: 'confirmed-live-v2' | undefined;
   if (options.sinceSnapshot) {
     const prior = options.sinceSnapshot;
     const sameIdentity = sameProjectIdentity(prior.project, {
@@ -243,15 +244,18 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
       );
     } else {
       // Preserve an earlier comparison window ONLY during auto-since re-runs when tracker+git content is unchanged
-      // (lazily computing tracker-content digest only when snapshot digests differ; covers overlay-only and --no-history reruns, Claude Med #3 / S-01).
+      // AND prior comparison metadata already uses `confirmed-live-v2` semantics (so pre-A-546 counts including unknown-status
+      // records cannot fabricate net queue reductions across upgrades; Claude Med #3 / S-01 / Codex R2-03).
+      const hasCompatibleBasis = prior.priorUnfinishedBasis === 'confirmed-live-v2';
       const sameContent =
-        Boolean(options.autoSince && prior.previous) &&
+        Boolean(options.autoSince && prior.previous && hasCompatibleBasis) &&
         ((prior.digest !== undefined && prior.digest === digest) ||
           computeTrackerContentDigest(prior) === computeTrackerContentDigest(digestInput));
       if (options.autoSince && sameContent && prior.previous) {
         previous = prior.previous;
         priorHead = prior.priorHead;
         priorUnfinishedCount = prior.priorUnfinishedCount;
+        priorUnfinishedBasis = 'confirmed-live-v2';
         const oldMap = new Map(prior.items.map((t) => [t.id, t.old]));
         for (const item of collected.items) {
           const prevOld = oldMap.get(item.id);
@@ -260,8 +264,9 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
       } else {
         previous = prior.at;
         priorHead = prior.sha || undefined;
-        // Count only confirmed non-closed, non-unknown items in priorUnfinishedCount so unknown prior states never fabricate net reductions (ASR-03).
+        // Count only confirmed non-closed, non-unknown items in priorUnfinishedCount so unknown prior states never fabricate net reductions (ASR-03 / Codex R2-03).
         priorUnfinishedCount = prior.items.filter((t) => !isClosed(t) && !isUnknownStatus(t)).length;
+        priorUnfinishedBasis = 'confirmed-live-v2';
         const oldStatus = new Map(prior.items.map((t) => [t.id, t.status]));
         for (const item of collected.items) {
           const prevSt = oldStatus.get(item.id);
@@ -284,6 +289,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Traj
     ...(previous ? { previous } : {}),
     ...(priorHead ? { priorHead } : {}),
     ...(priorUnfinishedCount !== undefined ? { priorUnfinishedCount } : {}),
+    ...(priorUnfinishedBasis ? { priorUnfinishedBasis } : {}),
     digest,
     areas,
     areaSource,

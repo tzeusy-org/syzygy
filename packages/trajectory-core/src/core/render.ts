@@ -103,7 +103,7 @@ export function renderTrajectoryHtml(snapshot: TrajectorySnapshot, options?: Ren
         refs: sortCommitRefsCanonical(item.refs, snapshot.gitrefs),
       }),
     );
-  const index = isDependencyIndexFresh(options?.index, snapshot.items)
+  const index = isDependencyIndexFresh(options?.index, safeItems)
     ? options.index
     : buildDependencyIndex(safeItems);
   const depCoverage = dependencyCoverageState(snapshot.project.tracker, snapshot.coverage);

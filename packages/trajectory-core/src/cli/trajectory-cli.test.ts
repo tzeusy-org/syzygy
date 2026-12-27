@@ -424,11 +424,19 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       `${'y'.repeat(80)}_SECRET_KEY=abcd1234efgh`,
       `SECRET_KEY_${'z'.repeat(80)}=abcd1234efgh`,
       `PASSWORD_${'q'.repeat(80)}=abcd1234efgh`,
-      // Common Markdown, backtick, CLI-flag, and URL credential spellings (SEC-5, Claude #4).
+      // Common Markdown, backtick, CLI-flag, and URL credential spellings (SEC-5, Claude #4 / F3 / Neon R2-F6).
       '**password**: supersecret99',
+      '**password:** supersecret99',
+      '- **API key:** sk-live-9876543210',
+      '`password:` supersecret99',
+      '**api_key:** sk-live-9876543210',
+      '*password:* supersecret99',
+      '__secret:__ supersecret99',
       '__api_key__: sk-live-9876543210',
       'Use `Bearer eyJhbGciOiJIUzI1NiJ9_secret` to call the API',
       'curl --password supersecret99 https://example.internal',
+      'curl --token supersecret99 https://example.internal',
+      'curl --token=supersecret99 https://example.internal',
       'psql --api-key=sk-live-9876543210',
       'postgres://alice:supersecret99@db.internal:5432/app',
       'redis://:redispass999@cache.internal:6379/0',
@@ -441,10 +449,17 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     // Normal prose mentioning flags without values or URLs without credentials stays admitted.
     expect(screener.prose('Use https://example.internal/docs for setup.')).toBe('Use https://example.internal/docs for setup.');
     expect(screener.prose('Pass --token --help to inspect options.')).toBe('Pass --token --help to inspect options.');
-    // Unbounded linear-time lookahead SECRET_KV_RE completes fast on pathological repeated-keyword prose (Claude Med #1 & R3 Med #2).
+    // Linear-time SEC-5 detectors complete fast on pathological repeated-keyword, repeated-flag, underscore, and whitespace inputs (Claude Med #1 / R3 Med #2 / F2 / Neon R2-F1).
     const tSec0 = performance.now();
     expect(screener.prose('secret'.repeat(9900))).toBe('secret'.repeat(9900));
     expect(screener.prose(`${'a'.repeat(29000)}secret${'a'.repeat(29000)}`)).toBe(`${'a'.repeat(29000)}secret${'a'.repeat(29000)}`);
+    expect(screener.prose(`--${'secret-'.repeat(8400)}`)).toBe(`--${'secret-'.repeat(8400)}`);
+    expect(screener.prose(` \t--${'secret-'.repeat(8400)}\r\nx`)).toBe(`--${'secret-'.repeat(8400)}\nx`);
+    expect(screener.prose(`--${'token-'.repeat(8400)} x`)).toBe(`--${'token-'.repeat(8400)} x`);
+    expect(screener.prose('_'.repeat(59000))).toBe('_'.repeat(59000));
+    expect(screener.prose(`password${'_'.repeat(59000)}`)).toBe(`password${'_'.repeat(59000)}`);
+    expect(screener.prose(`password:${' '.repeat(59000)}`)).toBe('password:');
+    expect(screener.prose(`api_key${'*'.repeat(59000)}`)).toBe(`api_key${'*'.repeat(59000)}`);
     expect(performance.now() - tSec0).toBeLessThan(250);
     // Normalization idempotence: 56,000-char tab-indented prose expanding past 60,000 chars is withheld on first pass so readmission never flips digest/marker (R4-12).
     const tabExpanded = `a${'\t'.repeat(20_000)}${'a'.repeat(35_999)}`;
@@ -874,13 +889,14 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(parentEdgeBeads.trackerReason).toMatch(/self-referential parent-child/i);
     expect(parentEdgeBeads.trackerReason).toMatch(/parent-child link.*outside/i);
 
-    // buildSafeBeadsEnv scrubs inherited Beads DB/dir env overrides so another repo's database can never bleed in (Claude #1).
+    // buildSafeBeadsEnv scrubs inherited Beads DB/dir/database env overrides so another repo's database can never bleed in (Claude #1 / F4).
     const safeBeadsEnv = buildSafeBeadsEnv('/tmp/repo-b', {
       PATH: '/usr/bin',
       BEADS_DIR: '/tmp/repo-a/.beads',
       BEADS_DB: '/tmp/repo-a/.beads/beads.db',
       BEADS_DATABASE: 'repo_a',
       BEADS_DOLT_DATA_DIR: '/tmp/repo-a/dolt',
+      BEADS_DOLT_SERVER_DATABASE: 'repo_a_dolt',
       BD_DIR: '/tmp/repo-a/.beads',
       BD_DB: '/tmp/repo-a/.beads/beads.db',
     });
@@ -888,8 +904,11 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(safeBeadsEnv['BEADS_DB']).toBeUndefined();
     expect(safeBeadsEnv['BEADS_DATABASE']).toBeUndefined();
     expect(safeBeadsEnv['BEADS_DOLT_DATA_DIR']).toBeUndefined();
+    expect(safeBeadsEnv['BEADS_DOLT_SERVER_DATABASE']).toBeUndefined();
     expect(safeBeadsEnv['BD_DIR']).toBeUndefined();
     expect(safeBeadsEnv['BD_DB']).toBeUndefined();
+    // Collector trackerReason never exposes internal SEC-5 governance codes (Codex R2-13).
+    expect(norm.trackerReason ?? '').not.toContain('SEC-5');
   });
 
   it('re-screens imported snapshots via strict allowlist and recomputes canonical digests', () => {
@@ -944,8 +963,9 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     expect(reScreened.coverage.commitsMatchingItems).toBe(1);
     expect(reScreened.coverage.itemsWithCommits).toBe(1);
     expect(reScreened.coverage.gitStatus).toBe('partial');
-    // Only the withheld subject counts as withheldCommitSubjects (blank & unrelated are NOT counted as withheld!).
+    // Only the withheld subject counts as withheldCommitSubjects (blank & unrelated are NOT counted as withheld!), and gitReason omits internal SEC-5 codes (Codex R2-13).
     expect(reScreened.coverage.withheldCommitSubjects).toBe(1);
+    expect(reScreened.coverage.gitReason ?? '').not.toContain('SEC-5');
     // Recomputed canonical digest overwrote tampered '0'.repeat(64) (R5-08).
     expect(reScreened.digest).toMatch(/^[0-9a-f]{64}$/);
     expect(reScreened.digest).not.toBe('0'.repeat(64));
@@ -1334,10 +1354,11 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       // Chronological history cap (R3-18): 505 reverse-ordered events retain the 500 newest chronologically.
       expect(snapA.details['proj-1']!.events).toHaveLength(500);
       expect(snapA.details['proj-1']!.events[0]!.time).toBe(new Date(Date.parse('2026-12-01T00:00:00.000Z') + 6 * 60_000).toISOString());
-      // Secret-bearing commit mentioning proj-e1 was withheld BEFORE association and disclosed via withheldCommitSubjects (R3-19).
+      // Secret-bearing commit mentioning proj-e1 was withheld BEFORE association and disclosed via withheldCommitSubjects without exposing SEC-5 codes (R3-19 / Codex R2-13).
       expect(snapA.items.find((i) => i.id === 'proj-e1')?.refs).toEqual([]);
       expect(snapA.coverage.withheldCommitSubjects).toBe(1);
       expect(snapA.coverage.gitStatus).toBe('partial');
+      expect(snapA.coverage.gitReason ?? '').not.toContain('SEC-5');
       expect(snapA.coverage.commitsMatchingItems).toBe(4);
       expect(snapA.coverage.itemsWithCommits).toBe(3);
       expect(snapA.items.find((i) => i.id === 'my-project-ab1')?.refs).toHaveLength(1);
@@ -1364,7 +1385,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       const futurePrior = { ...snapA, at: '2026-12-15T00:00:00.000Z' };
       const afterFuture = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-11T00:00:00.000Z', fixture, sinceSnapshot: futurePrior });
       expect(afterFuture.previous).toBeUndefined();
-      // 5) priorUnfinishedCount excludes unknown-status items from earlier unfinished baseline (ASR-03).
+      // 5) priorUnfinishedCount excludes unknown-status items, stamps priorUnfinishedBasis: 'confirmed-live-v2', and pre-A-546 snapshots without that basis rebase cleanly on unchanged automatic reruns (ASR-03 / Codex R2-03).
       const unkPriorSnap = await buildSnapshot({
         repoPath: repo,
         asOfIso: '2026-12-09T00:00:00.000Z',
@@ -1382,6 +1403,30 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
         sinceSnapshot: unkPriorSnap,
       });
       expect(afterUnkPrior.priorUnfinishedCount).toBe(1);
+      expect(afterUnkPrior.priorUnfinishedBasis).toBe('confirmed-live-v2');
+      expect(screenImportedSnapshot(JSON.parse(JSON.stringify(afterUnkPrior))).priorUnfinishedBasis).toBe('confirmed-live-v2');
+
+      const legacyBasisPrior = await buildSnapshot({
+        repoPath: repo,
+        asOfIso: '2026-12-10T00:00:00.000Z',
+        fixture: { issues: [{ id: 'u-only', title: 'Unknown status item', status: '' }] },
+      });
+      const preA546Snapshot = {
+        ...legacyBasisPrior,
+        previous: '2026-12-09T00:00:00.000Z',
+        priorUnfinishedCount: 1,
+      };
+      delete (preA546Snapshot as { priorUnfinishedBasis?: string }).priorUnfinishedBasis;
+      const rebasedAutoRerun = await buildSnapshot({
+        repoPath: repo,
+        asOfIso: '2026-12-11T00:00:00.000Z',
+        fixture: { issues: [{ id: 'u-only', title: 'Unknown status item', status: '' }] },
+        sinceSnapshot: preA546Snapshot,
+        autoSince: true,
+      });
+      expect(rebasedAutoRerun.previous).toBe(preA546Snapshot.at);
+      expect(rebasedAutoRerun.priorUnfinishedCount).toBe(0);
+      expect(rebasedAutoRerun.priorUnfinishedBasis).toBe('confirmed-live-v2');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -1516,7 +1561,7 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
     }
   });
 
-  it('governs publication markers, legacy single-file migration, baseline integrity checks, and dead-PID artifact cleanup', async () => {
+  it('governs publication markers, legacy single-file migration, and baseline integrity checks', async () => {
     const root = mkdtempSync(join(tmpdir(), 'traj-cli-pub-'));
     try {
       const repo = createTempGitRepo(root);
@@ -1631,6 +1676,42 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       });
       expect(loadCompatiblePriorSnapshot(singleLegacyDir, 'auto')?.previous).toBe(pubSnapV0.at);
 
+      // Codex R2-02: Damaged or mismatching existing `baseline-snapshot.json` alongside a valid committed complete `snapshot.json`
+      // is repaired from the committed snapshot on `--tracker git-only` so the prior complete baseline is preserved!
+      const damagedBaseDir = join(root, 'r202-damaged-baseline');
+      mkdirSync(damagedBaseDir, { recursive: true });
+      writeFileSync(join(damagedBaseDir, 'snapshot.json'), rawV1);
+      writeFileSync(join(damagedBaseDir, 'baseline-snapshot.json'), '{corrupt-prior-baseline');
+      writePublicationMarker(damagedBaseDir, captureDirIdentity(damagedBaseDir), {
+        status: 'complete',
+        committedDigest: pubSnapV1.digest ?? null,
+        committedSnapshotSha: sha256Utf8(rawV1),
+        at: pubSnapV1.at,
+      });
+      expect(await runCli([repo, '--tracker', 'git-only', '--out', damagedBaseDir, '--no-history'])).toBe(0);
+      expect(readFileSync(join(damagedBaseDir, 'baseline-snapshot.json'), 'utf8')).toBe(rawV1);
+      expect(readPublicationMarker(damagedBaseDir)).toMatchObject({
+        status: 'complete',
+        committedBaselineSha: sha256Utf8(rawV1),
+      });
+      expect(loadCompatiblePriorSnapshot(damagedBaseDir, 'auto')?.previous).toBe(pubSnapV0.at);
+
+      const mismatchBaseDir = join(root, 'r202-mismatch-baseline');
+      mkdirSync(mismatchBaseDir, { recursive: true });
+      writeFileSync(join(mismatchBaseDir, 'snapshot.json'), rawV1);
+      writeFileSync(join(mismatchBaseDir, 'baseline-snapshot.json'), rawV1Interrupted);
+      writePublicationMarker(mismatchBaseDir, captureDirIdentity(mismatchBaseDir), {
+        status: 'complete',
+        committedDigest: pubSnapV1.digest ?? null,
+        baselineDigest: pubSnapV1.digest ?? null,
+        committedSnapshotSha: sha256Utf8(rawV1),
+        committedBaselineSha: sha256Utf8(rawV1),
+        at: pubSnapV1.at,
+      });
+      expect(await runCli([repo, '--tracker', 'git-only', '--out', mismatchBaseDir, '--no-history'])).toBe(0);
+      expect(readFileSync(join(mismatchBaseDir, 'baseline-snapshot.json'), 'utf8')).toBe(rawV1);
+      expect(loadCompatiblePriorSnapshot(mismatchBaseDir, 'auto')?.previous).toBe(pubSnapV0.at);
+
       // ASR-16: `status` and `list` detect BOTH tampered `baseline-snapshot.json` (`[baseline mismatch]`) AND deleted `baseline-snapshot.json` (`[missing baseline]`)!
       const baseStateRoot = join(root, 'xdg-base-check');
       const baseSiteDir = join(baseStateRoot, 'syzygy', 'trajectory', 'baseline-check-site');
@@ -1698,21 +1779,6 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(baseMissingStatus).toMatch(/Baseline snapshot.*missing/i);
       expect(baseMissingList).toContain('[missing baseline]');
 
-      // Dead-PID artifact cleanup removes dead-PID `.tmp`/`.claim`/`.bak` after successful publish while keeping live-PID files & `.evict` (Claude hygiene).
-      const sweepDir = join(root, 'dead-pid-sweep');
-      mkdirSync(sweepDir, { recursive: true });
-      writeFileSync(join(sweepDir, 'index.html.tmp.99999999.deadbeef01234567'), 'stale-tmp');
-      writeFileSync(join(sweepDir, 'index.html.bak.99999999.deadbeef01234567'), 'stale-bak');
-      writeFileSync(join(sweepDir, 'feedback-notes.lock.claim.99999999.deadbeef01234567'), 'stale-claim');
-      writeFileSync(join(sweepDir, `index.html.tmp.${process.pid}.0123456789abcdef`), 'live-tmp');
-      writeFileSync(join(sweepDir, 'feedback-notes.lock.evict'), '99999999:0123456789abcdef\n');
-      expect(sweepDeadPidArtifacts(sweepDir, { includeBak: false })).toBe(2);
-      expect(existsSync(join(sweepDir, 'index.html.bak.99999999.deadbeef01234567'))).toBe(true);
-      expect(sweepDeadPidArtifacts(sweepDir, { includeBak: true })).toBe(1);
-      expect(existsSync(join(sweepDir, 'index.html.bak.99999999.deadbeef01234567'))).toBe(false);
-      expect(existsSync(join(sweepDir, `index.html.tmp.${process.pid}.0123456789abcdef`))).toBe(true);
-      expect(existsSync(join(sweepDir, 'feedback-notes.lock.evict'))).toBe(true);
-
       // Completed git-only run after committed fixture baseline preserves baseline-snapshot.json via committedBaselineSha:
       writeFileSync(join(simDir, 'baseline-snapshot.json'), rawV1);
       const gitOnlyAfterBase = await buildSnapshot({ repoPath: repo, asOfIso: '2026-12-17T00:00:00.000Z', tracker: 'git-only' });
@@ -1730,6 +1796,46 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
         }),
       );
       expect(loadCompatiblePriorSnapshot(simDir, 'auto')?.previous).toBe(pubSnapV0.at);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('handles legacy digest upgrades, marker rollback recovery, first-run interruptions, and owned dead-PID cleanup', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'traj-cli-rec-'));
+    try {
+      const repo = createTempGitRepo(root);
+      const origStdout = process.stdout.write.bind(process.stdout);
+      const origErrWrite = process.stderr.write.bind(process.stderr);
+      const prevXdg = process.env['XDG_STATE_HOME'];
+
+      // Dead-PID artifact cleanup removes ONLY owned `.tmp`/`.claim` with exact 16-hex suffix; preserves ALL `.bak` recovery backups, unrelated files, live PIDs, and `.evict` (Claude F1 / Codex R2-01).
+      const sweepDir = join(root, 'dead-pid-sweep');
+      mkdirSync(sweepDir, { recursive: true });
+      writeFileSync(join(sweepDir, 'index.html.tmp.99999999.deadbeef01234567'), 'stale-tmp');
+      writeFileSync(join(sweepDir, 'index.html.bak.99999999.deadbeef01234567'), 'preserved-rollback-bak');
+      writeFileSync(join(sweepDir, 'feedback-notes.lock.claim.99999999.deadbeef01234567'), 'stale-claim');
+      writeFileSync(join(sweepDir, 'backup.tar.bak.20261227.01'), 'user-backup-1');
+      writeFileSync(join(sweepDir, 'db.sqlite.bak.20250101.2'), 'user-backup-2');
+      writeFileSync(join(sweepDir, 'foreign.bak.1700.aaa'), 'user-backup-3');
+      writeFileSync(join(sweepDir, 'foreign.tmp.99999999.0123456789abcdef'), 'foreign-tmp');
+      writeFileSync(join(sweepDir, `index.html.tmp.${process.pid}.0123456789abcdef`), 'live-tmp');
+      writeFileSync(join(sweepDir, 'feedback-notes.lock.evict'), '99999999:0123456789abcdef\n');
+      expect(
+        sweepDeadPidArtifacts(sweepDir, {
+          ownedTargetNames: ['index.html', 'snapshot.json', 'baseline-snapshot.json', TRAJECTORY_PUBLICATION_MARKER],
+          includeLockClaims: true,
+        }),
+      ).toBe(2);
+      expect(existsSync(join(sweepDir, 'index.html.tmp.99999999.deadbeef01234567'))).toBe(false);
+      expect(existsSync(join(sweepDir, 'feedback-notes.lock.claim.99999999.deadbeef01234567'))).toBe(false);
+      expect(existsSync(join(sweepDir, 'index.html.bak.99999999.deadbeef01234567'))).toBe(true);
+      expect(existsSync(join(sweepDir, 'backup.tar.bak.20261227.01'))).toBe(true);
+      expect(existsSync(join(sweepDir, 'db.sqlite.bak.20250101.2'))).toBe(true);
+      expect(existsSync(join(sweepDir, 'foreign.bak.1700.aaa'))).toBe(true);
+      expect(existsSync(join(sweepDir, 'foreign.tmp.99999999.0123456789abcdef'))).toBe(true);
+      expect(existsSync(join(sweepDir, `index.html.tmp.${process.pid}.0123456789abcdef`))).toBe(true);
+      expect(existsSync(join(sweepDir, 'feedback-notes.lock.evict'))).toBe(true);
 
       // `trajectory list` surfaces unknown-status counts AND publication-completion tags consistently with `status` (R4-03 / Neon R4-F2 / Claude Low #2):
       const listStateRoot = join(root, 'xdg-list-state');
@@ -1931,12 +2037,18 @@ describe('@syzygy/trajectory-core CLI & security boundaries', () => {
       expect(firstIntListOut).not.toContain('unrelated-empty-dir');
       expect(firstIntStatusErr).toMatch(/did not complete/i);
 
-      // Successful publish reconciles marker back to complete matching exact serialized snapshot.json bytes AND sweeps dead-PID artifacts.
-      writeFileSync(join(pubMarkerDir, 'index.html.tmp.99999999.aabbccdd00112233'), 'orphan');
-      expect(await runCli([repo, '--tracker', 'git-only', '--out', pubMarkerDir, '--no-history'])).toBe(0);
-      expect(existsSync(join(pubMarkerDir, 'index.html.tmp.99999999.aabbccdd00112233'))).toBe(false);
-      const completedMarker = readPublicationMarker(pubMarkerDir);
-      const publishedRawSnap = readFileSync(join(pubMarkerDir, 'snapshot.json'), 'utf8');
+      // Successful publish reconciles marker back to complete matching exact serialized snapshot.json bytes, sweeps ONLY owned dead-PID tmpfiles, and preserves user backups & rollback `.bak` files.
+      const pubReconcileDir = join(root, 'pub-reconcile-out');
+      mkdirSync(pubReconcileDir, { recursive: true });
+      writeFileSync(join(pubReconcileDir, 'index.html.tmp.99999999.aabbccdd00112233'), 'orphan');
+      writeFileSync(join(pubReconcileDir, 'backup.tar.bak.20261227.01'), 'keep-user-backup');
+      writeFileSync(join(pubReconcileDir, 'index.html.bak.99999999.aabbccdd00112233'), 'keep-rollback-bak');
+      expect(await runCli([repo, '--tracker', 'git-only', '--out', pubReconcileDir, '--no-history'])).toBe(0);
+      expect(existsSync(join(pubReconcileDir, 'index.html.tmp.99999999.aabbccdd00112233'))).toBe(false);
+      expect(existsSync(join(pubReconcileDir, 'backup.tar.bak.20261227.01'))).toBe(true);
+      expect(existsSync(join(pubReconcileDir, 'index.html.bak.99999999.aabbccdd00112233'))).toBe(true);
+      const completedMarker = readPublicationMarker(pubReconcileDir);
+      const publishedRawSnap = readFileSync(join(pubReconcileDir, 'snapshot.json'), 'utf8');
       expect(completedMarker).toMatchObject({
         status: 'complete',
         committedDigest: JSON.parse(publishedRawSnap).digest,

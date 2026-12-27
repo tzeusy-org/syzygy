@@ -464,33 +464,44 @@ function isProcessAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'EPERM';
+    // Treat only confirmed ESRCH as dead; EPERM or indeterminate errors remain conservatively alive (Codex R2-01).
+    return (err as NodeJS.ErrnoException).code !== 'ESRCH';
   }
 }
 
-const DEAD_TMP_RE = /\.tmp\.(\d+)\.[0-9a-f]+$/;
-const DEAD_CLAIM_RE = /^feedback-notes\.lock\.claim\.(\d+)\.[0-9a-f]+$/;
-const DEAD_BAK_RE = /\.bak\.(\d+)\.[0-9a-f]+$/;
+const DEAD_TMP_RE = /^(.+)\.tmp\.(\d+)\.([0-9a-f]{16})$/;
+const DEAD_CLAIM_RE = /^feedback-notes\.lock\.claim\.(\d+)\.([0-9a-f]{16})$/;
 
 /**
- * Remove orphaned Trajectory `.tmp.<pid>.<hex>`, `.claim.<pid>.<hex>`, and (only after a successful commit
- * when `includeBak` is true) `.bak.<pid>.<hex>` regular files left behind by confirmed-dead processes.
- * Never removes `.evict` guards, live-PID files, or non-regular files (Claude hygiene).
+ * Remove ONLY orphaned Trajectory staging `.tmp.<dead-pid>.<16-hex>` files belonging strictly to `ownedTargetNames`
+ * (plus `feedback-notes.lock.claim.<dead-pid>.<16-hex>` when `includeLockClaims` is true).
+ * Never sweeps `.bak.*` recovery backups, unrelated files, `.evict` guards, live/indeterminate PIDs, or non-regular files
+ * (Claude F1 / Codex R2-01).
  */
-export function sweepDeadPidArtifacts(dirPath: string, options?: { includeBak?: boolean }): number {
+export function sweepDeadPidArtifacts(
+  dirPath: string,
+  options: { ownedTargetNames: readonly string[]; includeLockClaims?: boolean },
+): number {
+  const owned = new Set(options.ownedTargetNames.filter((n) => n.length > 0 && !n.includes('/') && !n.includes('\\')));
+  const includeClaims = options.includeLockClaims === true;
+  if (owned.size === 0 && !includeClaims) return 0;
   let entries: string[];
   try {
     entries = readdirSync(dirPath);
   } catch {
     return 0;
   }
-  const includeBak = options?.includeBak === true;
   let removed = 0;
   for (const name of entries) {
-    const m = DEAD_TMP_RE.exec(name) ?? DEAD_CLAIM_RE.exec(name) ?? (includeBak ? DEAD_BAK_RE.exec(name) : null);
-    if (!m) continue;
-    const pid = Number(m[1]);
-    if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid || isProcessAlive(pid)) continue;
+    let pid: number | null = null;
+    const tmpMatch = DEAD_TMP_RE.exec(name);
+    if (tmpMatch && owned.has(tmpMatch[1]!)) {
+      pid = Number(tmpMatch[2]);
+    } else if (includeClaims) {
+      const claimMatch = DEAD_CLAIM_RE.exec(name);
+      if (claimMatch) pid = Number(claimMatch[1]);
+    }
+    if (pid === null || !Number.isInteger(pid) || pid <= 0 || pid === process.pid || isProcessAlive(pid)) continue;
     const fullPath = join(dirPath, name);
     try {
       const st = lstatSync(fullPath);

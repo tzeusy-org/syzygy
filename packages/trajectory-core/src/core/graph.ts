@@ -22,15 +22,18 @@ function mixHash(h: number, text: string): number {
   return Math.imul(out, 16777619) >>> 0;
 }
 
-/** Fast structural fingerprint over graph-relevant item fields so reused indexes detect in-place mutations (ASR-09). */
+/** Fast fingerprint over graph & presentation fields so reused indexes detect in-place mutations and object replacement (ASR-09 / Codex R2-04). */
 function computeGraphFingerprint(items: readonly WorkItem[]): number {
   let h = 2166136261 >>> 0;
   h = mixHash(h, String(items.length));
   for (const item of items) {
     h = mixHash(h, item.id);
-    h = mixHash(h, item.status);
+    h = mixHash(h, normalizeWorkStatus(item.status));
     h = mixHash(h, item.closed ?? '');
     h = mixHash(h, item.kind);
+    h = mixHash(h, item.titleWithheld ? '\x01W' : item.titleMissing ? '\x01M' : item.name);
+    h = mixHash(h, item.parent ?? '');
+    h = mixHash(h, String(item.area));
     h = mixHash(h, String(item.ready));
     h = mixHash(h, String(item.priority ?? ''));
     h = mixHash(h, String(item.unresolvedRequires ?? 0));
@@ -84,14 +87,13 @@ export function hasUnresolvedDependency(
   );
 }
 
-/** Verify a caller-supplied `DependencyIndex` matches `items` by reference, length, and current graph-field fingerprint (ASR-09). */
+/** Verify a caller-supplied `DependencyIndex` matches `items` by length and current graph+presentation fingerprint (ASR-09 / Codex R2-04). */
 export function isDependencyIndexFresh(
   index: DependencyIndex | undefined,
   items: readonly WorkItem[],
 ): index is DependencyIndex {
   return Boolean(
     index &&
-    index.itemsRef === items &&
     index.itemCount === items.length &&
     index.fingerprint === computeGraphFingerprint(items),
   );

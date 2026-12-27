@@ -325,10 +325,14 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(compileSafePattern(`${'(a|aa)'.repeat(8)}b`)).toBeNull();
     expect(compileSafePattern('a*a*a*a*a*a*b')).toBeNull();
     expect(compileSafePattern('a+b+c+')).toBeNull();
-    // Cubic/multiplicative backtracking per branch rejected (Neon F-1 / Claude #5).
+    // Cubic/multiplicative backtracking & wide-branch amplification rejected (Neon F-1 / Claude #5 / Neon R2-F4).
+    expect(compileSafePattern('foo.*bar')).not.toBeNull();
     expect(compileSafePattern('.*.*z')).toBeNull();
     expect(compileSafePattern('a{1,200}a{1,200}z')).toBeNull();
     expect(compileSafePattern('.*.*a?a?a?a?z')).toBeNull();
+    expect(compileSafePattern('.*a?a?z')).toBeNull();
+    expect(compileSafePattern(Array(13).fill('.*a?a?z').join('|'))).toBeNull();
+    expect(compileSafePattern('.*a|.*b|.*c')).toBeNull();
     expect(compileSafePattern('.*a?a?a?a?a?z')).toBeNull();
     expect(compileSafePattern('.*.*.?.?.?.?x')).toBeNull();
     expect(compileSafePattern('a{0,16}a{0,16}a{0,16}a{0,16}x')).toBeNull();
@@ -785,6 +789,15 @@ describe('@syzygy/trajectory-core pure core', () => {
     inflatedUnres.areaSource = infAreas.areaSource;
     inflatedUnres.coverage.unresolvedRequiresCount = 3;
     expect(validateSnapshot(inflatedUnres).some((i) => i.code === 'COVERAGE_UNRESOLVED_MISMATCH')).toBe(true);
+    // priorUnfinishedBasis accepts 'confirmed-live-v2' and rejects invalid strings (Codex R2-03).
+    const basisSnap = makeFixture();
+    basisSnap.areas = infAreas.areas;
+    basisSnap.areaSource = infAreas.areaSource;
+    basisSnap.priorUnfinishedBasis = 'confirmed-live-v2';
+    expect(validateSnapshot(basisSnap)).toEqual([]);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (basisSnap as any).priorUnfinishedBasis = 'legacy-v1';
+    expect(validateSnapshot(basisSnap).some((i) => i.code === 'PRIOR_UNFINISHED_BASIS')).toBe(true);
     expect(validateSnapshot({} as TrajectorySnapshot).some((i) => i.code === 'SCHEMA')).toBe(true);
   });
 
@@ -912,6 +925,23 @@ describe('@syzygy/trajectory-core pure core', () => {
       bets: [{ focus: 'br-a', title: 'Track with unknown', why: 'w', goal: 'g', was: [], next: ['br-a'], risk: ['br-u1'], test: 't', cost: 'c' }],
     });
     expect(brEditorial[0]?.counts?.unknown).toBe(1);
+
+    // Raw uppercase/whitespace ` IN_PROGRESS ` normalizes to active & stays in auto-bet `next` (Neon R2-F3 / Codex R2-04),
+    // and replacing an item's title in `items` produces fresh bet titles even if a stale DependencyIndex is passed (Codex R2-04).
+    const rawActiveItems: WorkItem[] = [
+      { id: 'ra-e', uri: 'u:rae', name: 'Original Epic', kind: 'epic', status: 'open', priority: 1, created: '2026-12-01T00:00:00Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'ra-1', uri: 'u:ra1', name: 'Active child', kind: 'task', status: ' IN_PROGRESS ', priority: 2, created: '2026-12-01T01:00:00Z', ready: true, parent: 'ra-e', requires: [], area: 0, refs: [] },
+    ];
+    const raIdx = buildDependencyIndex(rawActiveItems);
+    const raBets = resolveBets(rawActiveItems, raIdx);
+    expect(raBets[0]?.next).toEqual(['ra-1']);
+    expect(raBets[0]?.counts?.active).toBe(1);
+    const replacedTitleItems: WorkItem[] = [
+      { ...rawActiveItems[0]!, name: 'Renamed Epic' },
+      rawActiveItems[1]!,
+    ];
+    expect(isDependencyIndexFresh(raIdx, replacedTitleItems)).toBe(false);
+    expect(resolveBets(replacedTitleItems, raIdx)[0]?.title).toBe('Renamed Epic');
   });
 
   it('exports faithful site-contract v1 across complete, partial, withheld, unreadable, and git-only coverage', () => {
@@ -957,7 +987,7 @@ describe('@syzygy/trajectory-core pure core', () => {
       coverage: {
         ...snap.coverage,
         gitStatus: 'partial',
-        gitReason: '2 matching commit subject(s) withheld by SEC-5 screening.',
+        gitReason: '2 matching commit subject(s) withheld by content screening.',
         withheldCommitSubjects: 2,
         unresolvedRequiresCount: 1,
         dependenciesCollected: false,
@@ -967,10 +997,23 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(wcSite.entities.find((e) => e.id === 'work:bd/app-t3')?.facts.commitMentions).toBe('unknown');
     expect(wcSite.entities.find((e) => e.id === 'work:bd/app-done')?.facts.commitMentions).toBe(1);
     expect(wcSite.headline.label).toBe('inferred');
-    expect(wcSite.sources.find((s) => s.id === 'git')?.reason).toBe('2 matching commit subject(s) withheld by SEC-5 screening.');
+    expect(wcSite.sources.find((s) => s.id === 'git')?.reason).toBe('2 matching commit subject(s) withheld by content screening.');
     expect(wcSite.unknowns.some((u) => /withheld/i.test(u.question) && /commit/i.test(u.question) && /excluded fail-closed/i.test(u.reason))).toBe(true);
     expect(wcSite.unknowns.some((u) => /unresolved/i.test(u.question))).toBe(true);
-    expect(wcSite.unknowns.some((u) => /malformed and skipped/i.test(u.reason))).toBe(true);
+    expect(wcSite.unknowns.some((u) => /malformed or unmodeled/i.test(u.reason))).toBe(true);
+    // Beads conditional-blocks/waits-for partial dependency reason surfaces trackerReason without misreporting malformed entries (Neon R2-F2 / Codex R2-07).
+    const condBlocksSite = toSiteContract({
+      ...snap,
+      coverage: {
+        ...snap.coverage,
+        trackerStatus: 'partial',
+        dependenciesCollected: false,
+        trackerReason: '1 item(s) had conditional-blocks/waits-for dependency links not modeled as unconditional blocks.',
+      },
+    });
+    const depUnknown = condBlocksSite.unknowns.find((u) => /blocking dependencies/i.test(u.question));
+    expect(depUnknown?.reason).toContain('conditional-blocks/waits-for');
+    expect(depUnknown?.reason).not.toMatch(/malformed/i);
     // Partial Beads deps (even WITH clears > 0!) preserves Beads partial caveat; deferred top enabler is never foregrounded in headline (R5-18 / R1-11 / Neon F-05).
     const partialBeadsWithClears: TrajectorySnapshot = {
       ...snap,
@@ -1150,7 +1193,19 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(goSite.sources.find((s) => s.id === 'tracker')?.status).toBe('absent');
     expect(goSite.sources.find((s) => s.id === 'git')?.status).toBe('read');
 
-    // GitHub workEntityId disambiguates prefixed `gh-41` vs raw `41`, and mutated reused index is rebuilt automatically (ASR-06 / ASR-09).
+    // GitHub workEntityId preserves `work:gh/41` continuity for both raw-only `41` and prefixed `gh-41`, fails closed if both collide in one snapshot,
+    // and mutated reused index is rebuilt automatically (ASR-06 / ASR-09 / Codex R2-09 / Claude F6).
+    const ghRawOnlySnap: TrajectorySnapshot = {
+      ...snap,
+      project: { name: 'gh-raw-id', tracker: 'github' },
+      items: [
+        { id: '41', uri: 'u:raw41', name: 'Raw numeric ID', kind: 'issue', status: 'open', trackerState: 'OPEN', priority: null, created: '2026-12-02T00:00:00.000Z', ready: null, requires: [], area: 0, refs: [], tracker: 'github' },
+      ],
+      details: { '41': { labels: [], comments: [], events: [] } },
+      gitrefs: {},
+      coverage: { ...snap.coverage, totalItems: 1, commitsMatchingItems: 0, itemsWithCommits: 0, dependenciesCollected: false },
+    };
+    expect(toSiteContract(ghRawOnlySnap).entities.map((e) => e.id)).toEqual(['work:gh/41']);
     const ghCollisionSnap: TrajectorySnapshot = {
       ...snap,
       project: { name: 'gh-id-test', tracker: 'github' },
@@ -1162,9 +1217,7 @@ describe('@syzygy/trajectory-core pure core', () => {
       gitrefs: {},
       coverage: { ...snap.coverage, totalItems: 2, commitsMatchingItems: 0, itemsWithCommits: 0, dependenciesCollected: false },
     };
-    const ghColSite = toSiteContract(ghCollisionSnap);
-    expect(ghColSite.entities.map((e) => e.id).sort()).toEqual(['work:gh-item/41', 'work:gh/41']);
-    expect(new Set(ghColSite.entities.map((e) => e.id)).size).toBe(2);
+    expect(() => toSiteContract(ghCollisionSnap)).toThrow(/Duplicate site-contract entity ID/i);
 
     const mutSnap = makeFixture();
     mutSnap.areas = snap.areas;
@@ -1276,7 +1329,7 @@ describe('@syzygy/trajectory-core pure core', () => {
     expect(ratesColA).toBe(ratesColB);
     expect(ratesColA).toContain('"Model A":[9,9,0.9,0.9]');
 
-    // Mutated reused index passed to renderTrajectoryHtml is detected and rebuilt cleanly (ASR-09).
+    // Mutated reused index (status change OR item title replacement) passed to renderTrajectoryHtml is detected and rebuilt cleanly (ASR-09 / Codex R2-04).
     const renderMut = makeFixture();
     renderMut.areas = areas;
     renderMut.areaSource = areaSource;
@@ -1284,6 +1337,13 @@ describe('@syzygy/trajectory-core pure core', () => {
     renderMut.items.find((i) => i.id === 'app-d1')!.status = 'closed';
     renderMut.items.find((i) => i.id === 'app-d1')!.closed = '2026-12-09T00:00:00.000Z';
     expect(renderTrajectoryHtml(renderMut, { index: renderStaleIdx })).toBe(renderTrajectoryHtml(renderMut));
+    const renderTitleSnap = makeFixture();
+    renderTitleSnap.areas = areas;
+    renderTitleSnap.areaSource = areaSource;
+    const renderTitleIdx = buildDependencyIndex(renderTitleSnap.items);
+    renderTitleSnap.items[0] = { ...renderTitleSnap.items[0]!, name: 'Replaced Epic Heading' };
+    expect(renderTrajectoryHtml(renderTitleSnap, { index: renderTitleIdx })).toBe(renderTrajectoryHtml(renderTitleSnap));
+    expect(renderTrajectoryHtml(renderTitleSnap, { index: renderTitleIdx })).toContain('Replaced Epic Heading');
 
     // Render with tampered titleWithheld epic + foreign index must canonicalize title BEFORE bet derivation (R3-04 / R3-24).
     const tamperedEpic = makeFixture();

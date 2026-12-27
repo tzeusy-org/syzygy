@@ -62,8 +62,8 @@ function workEntityId(tracker: string, id: string): string {
   if (tracker === 'github' || (tracker === 'fixture' && /^(?:gh|pr)-[1-9][0-9]*$/.test(id))) {
     if (id.startsWith('gh-')) return `work:gh/${encodeSegment(id.slice(3))}`;
     if (id.startsWith('pr-')) return `work:gh-pr/${encodeSegment(id.slice(3))}`;
-    // Keep non-collector unprefixed GitHub IDs distinct from `gh-<n>` so entity IDs never collide (ASR-06).
-    return `work:gh-item/${encodeSegment(id)}`;
+    // Preserve stable `work:gh/<id>` identity for unambiguous legacy/raw GitHub IDs; genuine collisions with `gh-<id>` fail closed below (Codex R2-09 / Claude F6).
+    return `work:gh/${encodeSegment(id)}`;
   }
   return `work:${encodeSegment(tracker)}/${encodeSegment(id)}`;
 }
@@ -343,7 +343,9 @@ export function toSiteContract(
     unknowns.push({
       question: 'What blocking dependencies exist between work items?',
       reason: depState === 'partial'
-        ? 'One or more Beads dependency entries were malformed and skipped; blocking dependency coverage is incomplete.'
+        ? (cov.trackerReason
+            ? `Beads blocking dependency coverage is partial: ${cov.trackerReason}`
+            : 'Beads blocking dependency coverage is partial (one or more dependency entries were malformed or unmodeled).')
         : `The ${snapshot.project.tracker} adapter does not collect structured blocking dependency edges.`,
     });
   }

@@ -33,23 +33,25 @@ export function resolveBets(
   options?: { depCoverage?: DependencyCoverageState },
 ): BetProposal[] {
   const depState: DependencyCoverageState = options?.depCoverage ?? 'complete';
+  // Resolve item presentation fields through the canonical `items` collection by ID rather than stale index object refs (Codex R2-04).
+  const itemById = new Map<string, WorkItem>(items.map((t) => [t.id, t]));
 
   if (overlay && Array.isArray(overlay.bets) && overlay.bets.length > 0) {
     const valid: BetProposal[] = [];
     for (const b of overlay.bets) {
-      if (!b || typeof b !== 'object' || typeof b.focus !== 'string' || !index.byId.has(b.focus)) {
+      if (!b || typeof b !== 'object' || typeof b.focus !== 'string' || !itemById.has(b.focus)) {
         continue;
       }
-      const focusItem = index.byId.get(b.focus)!;
+      const focusItem = itemById.get(b.focus)!;
       const filterIds = (raw: unknown): string[] =>
-        Array.isArray(raw) ? [...new Set(raw.filter((id): id is string => typeof id === 'string' && index.byId.has(id)))] : [];
+        Array.isArray(raw) ? [...new Set(raw.filter((id): id is string => typeof id === 'string' && itemById.has(id)))] : [];
       const was = filterIds(b.was);
       const next = filterIds(b.next);
       const risk = filterIds(b.risk);
-      const wasItems = was.map((id) => index.byId.get(id)!);
+      const wasItems = was.map((id) => itemById.get(id)!);
       const refMap = new Map<string, WorkItem>([[focusItem.id, focusItem]]);
       for (const id of [...was, ...next, ...risk]) {
-        const it = index.byId.get(id);
+        const it = itemById.get(id);
         if (it) refMap.set(it.id, it);
       }
       const allRef = [...refMap.values()];
@@ -57,7 +59,7 @@ export function resolveBets(
         title: typeof b.title === 'string' && b.title.trim() ? b.title : safeItemTitle(focusItem),
         why: typeof b.why === 'string' ? b.why : '',
         goal: typeof b.goal === 'string' && b.goal.trim() ? b.goal : safeItemTitle(focusItem),
-        ...(typeof b.epic === 'string' && index.byId.has(b.epic) ? { epic: b.epic } : {}),
+        ...(typeof b.epic === 'string' && itemById.has(b.epic) ? { epic: b.epic } : {}),
         ...(typeof b.area === 'number' && Number.isInteger(b.area) && b.area >= 0 ? { area: b.area } : {}),
         was,
         next,
@@ -89,13 +91,13 @@ export function resolveBets(
     childrenByParent.set(item.parent, list);
   }
 
-  const activeEpics = index.live
-    .filter((t) => t.kind === 'epic' && isOpenWork(t))
+  const activeEpics = items
+    .filter((t) => !isClosed(t) && t.kind === 'epic' && isOpenWork(t))
     .map((epic) => {
       const kids = sortDerivedCandidates(childrenByParent.get(epic.id) ?? []);
       const openKids = kids.filter(isOpenWork);
       const blockedKids = openKids.filter((k) => isBlocked(k, index));
-      const activeKids = openKids.filter((k) => k.status === 'in_progress');
+      const activeKids = openKids.filter((k) => normalizeWorkStatus(k.status) === 'in_progress');
       const score = activeKids.length * 10 + blockedKids.length * 4 + openKids.length;
       return { epic, kids, openKids, blockedKids, activeKids, score };
     })
@@ -152,8 +154,15 @@ export function resolveBets(
   }
 
   // Fallback when there are no open epics: surface top-leverage non-deferred queue items with the same unresolved-risk partition (R1-14 / R4-08).
-  return index.queue.filter(isOpenWork).slice(0, 3).map((item) => {
-    const directOpen = sortDerivedCandidates((index.childrenById.get(item.id) ?? []).filter(isOpenWork));
+  const queueItems = index.queue
+    .map((q) => itemById.get(q.id))
+    .filter((it): it is WorkItem => Boolean(it && isOpenWork(it)))
+    .slice(0, 3);
+  return queueItems.map((item) => {
+    const directChildren = (index.childrenById.get(item.id) ?? [])
+      .map((c) => itemById.get(c.id))
+      .filter((c): c is WorkItem => Boolean(c));
+    const directOpen = sortDerivedCandidates(directChildren.filter(isOpenWork));
     // Only promote direct dependents whose sole open prerequisite is `item` and that carry no unresolved/unknown prerequisites (R4-08).
     const directClear = directOpen.filter(
       (c) => !hasUnresolvedDependency(c, index) && (index.pendingById.get(c.id)?.length ?? 0) <= 1,
@@ -165,7 +174,7 @@ export function resolveBets(
     const candidateSet = new Map<string, WorkItem>([[item.id, item]]);
     for (const c of directOpen) candidateSet.set(c.id, c);
     const allOpen = [...candidateSet.values()];
-    const activeN = allOpen.filter((t) => t.status === 'in_progress').length;
+    const activeN = allOpen.filter((t) => normalizeWorkStatus(t.status) === 'in_progress').length;
     const blockedN = allOpen.filter((t) => isBlocked(t, index)).length;
     const riskPool: WorkItem[] = [];
     if (isBlocked(item, index) || hasUnresolvedDependency(item, index)) riskPool.push(item);
@@ -175,7 +184,7 @@ export function resolveBets(
     const title = safeItemTitle(item);
     const clearsN = index.clearsById.get(item.id) ?? 0;
     const reachN = index.reachCountById.get(item.id) ?? 0;
-    const directDeferredN = (index.childrenById.get(item.id) ?? []).filter((c) => normalizeWorkStatus(c.status) === 'deferred').length;
+    const directDeferredN = directChildren.filter((c) => normalizeWorkStatus(c.status) === 'deferred').length;
     const directUnknownN = index.unknownChildrenById.get(item.id)?.length ?? 0;
     const hasUnknownDownstream = index.unknownDownstreamIds.has(item.id);
     // Distinguish direct unknown-status citations from transitive unknown-status downstream without fabricating counts (ASR-11 / Neon F-2).

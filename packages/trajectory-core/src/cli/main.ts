@@ -149,10 +149,10 @@ function parseValidatedSnapshotWithIdentity(
   if (preIssues.length > 0) {
     throw new Error(`Invalid ${label} "${filePath}": ${preIssues.slice(0, 5).map((i) => `${i.code}: ${i.message}`).join('; ')}`);
   }
-  // Verify declared digest matches the file's canonical (or compatible legacy v1) content before re-screening (Claude Med #1 / R2-01 / ASR-10).
+  // Verify declared digest matches the file's canonical (or compatible legacy v1) content before re-screening (Claude Med #1 / R2-01 / ASR-10 / Codex R2-11).
   if (initial.digest !== undefined && !matchesSnapshotDigest(initial, initial.digest)) {
     throw new Error(
-      `Invalid ${label} "${filePath}": DIGEST_MISMATCH: snapshot content does not match declared digest (supported historical v1 compatibility starts at commit 1f955e285; regenerate older snapshots)`,
+      `Invalid ${label} "${filePath}": DIGEST_MISMATCH: snapshot content does not match declared digest (earliest supported and tested historical v1 producer is commit 1f955e285; earlier snapshots may require regeneration)`,
     );
   }
   const verifiedDeclaredDigest = typeof initial.digest === 'string' ? initial.digest : undefined;
@@ -194,6 +194,35 @@ function loadValidatedSnapshot(filePath: string, label = 'snapshot'): Trajectory
   return readValidatedSnapshotWithRaw(filePath, label).snapshot;
 }
 
+type CommittedFileResult =
+  | { status: 'admitted'; loaded: AdmittedSnapshotIdentity }
+  | { status: 'missing' }
+  | { status: 'uncommitted' }
+  | { status: 'error'; error: unknown };
+
+/**
+ * Shared committed-file admission helper used by both automatic `--since` loading and publication baseline preservation
+ * (Codex R2-02 & simplification: one place validates file bounds, schema/digest, and marker match).
+ */
+function loadCommittedSnapshot(
+  outDir: string,
+  filename: 'snapshot.json' | 'baseline-snapshot.json',
+  pubState: PublicationStateInspection,
+): CommittedFileResult {
+  const snapPath = join(outDir, filename);
+  try {
+    const raw = readRegularFileBounded(snapPath, MAX_SNAPSHOT_BYTES);
+    if (raw === null) return { status: 'missing' };
+    const { snapshot, verifiedDeclaredDigest } = parseValidatedSnapshotWithIdentity(raw, snapPath, `prior ${filename}`);
+    if (!pubState.matchesFile(filename, raw, snapshot.digest, verifiedDeclaredDigest)) {
+      return { status: 'uncommitted' };
+    }
+    return { status: 'admitted', loaded: { snapshot, raw, verifiedDeclaredDigest, rawSha256: sha256Utf8(raw) } };
+  } catch (error) {
+    return { status: 'error', error };
+  }
+}
+
 export function loadCompatiblePriorSnapshot(
   outDir: string,
   requestedTracker: TrackerMode,
@@ -211,22 +240,21 @@ export function loadCompatiblePriorSnapshot(
   // Try latest snapshot.json first; if git-only/incomplete or uncommitted, fall back to last committed baseline-snapshot.json.
   // Uses single-descriptor O_NONBLOCK/O_NOFOLLOW bounded reads so FIFOs/symlinks in outDir fail closed without hanging (Neon F-06).
   for (const filename of ['snapshot.json', 'baseline-snapshot.json'] as const) {
-    const snapPath = join(outDir, filename);
-    try {
-      const raw = readRegularFileBounded(snapPath, MAX_SNAPSHOT_BYTES);
-      if (raw === null) continue;
-      const { snapshot: prior, verifiedDeclaredDigest } = parseValidatedSnapshotWithIdentity(raw, snapPath, `prior ${filename}`);
-      if (!pubState.matchesFile(filename, raw, prior.digest, verifiedDeclaredDigest)) {
-        process.stderr.write(`warning: ignoring uncommitted prior ${filename} in ${outDir} (does not match last completed publication)\n`);
-        continue;
-      }
-      if (requestedTracker !== 'auto' && prior.project.tracker !== requestedTracker) continue;
-      if (isTrackerUnavailable(prior.coverage.trackerStatus) || !prior.coverage.populationComplete) continue;
-      if (Date.parse(prior.at) > Date.now() + 60_000) continue;
-      return prior;
-    } catch (err) {
-      process.stderr.write(`warning: ignoring prior ${filename} (${sanitizeDiagnostic(err)})\n`);
+    const admitted = loadCommittedSnapshot(outDir, filename, pubState);
+    if (admitted.status === 'missing') continue;
+    if (admitted.status === 'uncommitted') {
+      process.stderr.write(`warning: ignoring uncommitted prior ${filename} in ${outDir} (does not match last completed publication)\n`);
+      continue;
     }
+    if (admitted.status === 'error') {
+      process.stderr.write(`warning: ignoring prior ${filename} (${sanitizeDiagnostic(admitted.error)})\n`);
+      continue;
+    }
+    const prior = admitted.loaded.snapshot;
+    if (requestedTracker !== 'auto' && prior.project.tracker !== requestedTracker) continue;
+    if (isTrackerUnavailable(prior.coverage.trackerStatus) || !prior.coverage.populationComplete) continue;
+    if (Date.parse(prior.at) > Date.now() + 60_000) continue;
+    return prior;
   }
   return undefined;
 }
@@ -294,72 +322,46 @@ export function publishGenerationWithMarker(options: {
   const prevPubState = inspectPublicationState(outDir);
   const priorCompleteMarker: PublicationMarker | null = prevPubState.kind === 'complete' ? prevPubState.marker : null;
 
-  const resolveCommitted = (
+  const isUsableBaseline = (snap: TrajectorySnapshot): boolean =>
+    !isTrackerUnavailable(snap.coverage.trackerStatus) && snap.coverage.populationComplete;
+
+  // Verify actual on-disk committed files via the single shared admission helper so missing, damaged, or
+  // interrupted baseline files never defeat baseline preservation during non-baseline runs (Codex R2-02).
+  const committedSnapRes = loadCommittedSnapshot(outDir, 'snapshot.json', prevPubState);
+  const committedBaseRes = loadCommittedSnapshot(outDir, 'baseline-snapshot.json', prevPubState);
+  const committedSnap = committedSnapRes.status === 'admitted' ? committedSnapRes.loaded : undefined;
+  const committedBase = committedBaseRes.status === 'admitted' ? committedBaseRes.loaded : undefined;
+
+  const committedDigestFor = (
     fname: 'snapshot.json' | 'baseline-snapshot.json',
-  ): { digest: string | null; sha: string | null; loaded?: AdmittedSnapshotIdentity } => {
-    const expected = prevPubState.resolveExpectedFile(fname);
-    if (expected.kind === 'none' || expected.kind === 'ambiguous') {
-      return { digest: null, sha: null };
+    loaded: AdmittedSnapshotIdentity | undefined,
+  ): string | null => {
+    if (!loaded) return null;
+    if (fname === 'snapshot.json') {
+      return prevPubState.marker?.committedDigest ?? loaded.verifiedDeclaredDigest ?? loaded.snapshot.digest ?? null;
     }
-    if (expected.kind === 'sha') {
-      const markerDigest =
-        fname === 'snapshot.json'
-          ? (prevPubState.marker?.committedDigest ?? null)
-          : prevPubState.marker?.baselineDigest !== undefined
-            ? prevPubState.marker.baselineDigest
-            : (prevPubState.marker?.committedDigest ?? null);
-      return { digest: markerDigest, sha: expected.sha };
-    }
-    try {
-      const loaded = readValidatedSnapshotWithRaw(join(outDir, fname), fname);
-      if (expected.kind === 'digest') {
-        const ok = loaded.verifiedDeclaredDigest === expected.digest || loaded.snapshot.digest === expected.digest;
-        return ok ? { digest: expected.digest, sha: loaded.rawSha256, loaded } : { digest: null, sha: null };
-      }
-      return { digest: loaded.snapshot.digest ?? null, sha: loaded.rawSha256, loaded };
-    } catch {
-      return { digest: null, sha: null };
-    }
+    const markerBase =
+      prevPubState.marker?.baselineDigest !== undefined
+        ? prevPubState.marker.baselineDigest
+        : prevPubState.marker?.committedDigest;
+    return markerBase ?? loaded.verifiedDeclaredDigest ?? loaded.snapshot.digest ?? null;
   };
 
-  const prevSnap = resolveCommitted('snapshot.json');
-  const prevBase = resolveCommitted('baseline-snapshot.json');
-  const prevCommittedDigest = prevSnap.digest;
-  const prevCommittedSnapshotSha = prevSnap.sha;
-  let prevBaselineDigest = prevBase.digest;
-  let prevCommittedBaselineSha = prevBase.sha;
+  const prevCommittedDigest = committedDigestFor('snapshot.json', committedSnap);
+  const prevCommittedSnapshotSha = committedSnap?.rawSha256 ?? null;
+  let prevBaselineDigest: string | null = null;
+  let prevCommittedBaselineSha: string | null = null;
   let materializeBaselineRaw: string | undefined;
 
-  if (!writesBaseline && !existsSync(join(outDir, 'baseline-snapshot.json'))) {
-    // Preserve an existing committed complete single-file snapshot as baseline-snapshot.json before overwriting snapshot.json (ASR-02).
-    let usablePrior: AdmittedSnapshotIdentity | undefined;
-    if (prevSnap.sha !== null) {
-      if (prevSnap.loaded) {
-        usablePrior = prevSnap.loaded;
-      } else {
-        try {
-          const candidate = readValidatedSnapshotWithRaw(join(outDir, 'snapshot.json'), 'snapshot.json');
-          if (prevPubState.matchesFile('snapshot.json', candidate.raw, candidate.snapshot.digest, candidate.verifiedDeclaredDigest)) {
-            usablePrior = candidate;
-          }
-        } catch {
-          usablePrior = undefined;
-        }
-      }
-    }
-    if (
-      usablePrior &&
-      !isTrackerUnavailable(usablePrior.snapshot.coverage.trackerStatus) &&
-      usablePrior.snapshot.coverage.populationComplete
-    ) {
-      materializeBaselineRaw = usablePrior.raw;
-      prevBaselineDigest = usablePrior.snapshot.digest ?? prevSnap.digest;
-      prevCommittedBaselineSha = usablePrior.rawSha256;
-    } else {
-      // Never record a non-null committedBaselineSha when no baseline-snapshot.json exists or can be materialized (ASR-02 / ASR-16).
-      prevBaselineDigest = null;
-      prevCommittedBaselineSha = null;
-    }
+  if (committedBase && isUsableBaseline(committedBase.snapshot)) {
+    prevBaselineDigest = committedDigestFor('baseline-snapshot.json', committedBase);
+    prevCommittedBaselineSha = committedBase.rawSha256;
+  } else if (!writesBaseline && committedSnap && isUsableBaseline(committedSnap.snapshot)) {
+    // No admissible complete baseline-snapshot.json on disk (missing, damaged, unreadable, or interrupted);
+    // materialize the verified committed complete snapshot.json transactionally before overwriting it (ASR-02 / Codex R2-02).
+    materializeBaselineRaw = committedSnap.raw;
+    prevBaselineDigest = committedDigestFor('snapshot.json', committedSnap);
+    prevCommittedBaselineSha = committedSnap.rawSha256;
   }
 
   const completeMarkerContent = serializePublicationMarker({
@@ -439,10 +441,23 @@ export function publishGenerationWithMarker(options: {
     }
     throw pubErr;
   }
-  // Clean up dead-PID .tmp/.claim/.bak leftovers strictly AFTER a clean commit succeeds (Claude hygiene).
-  sweepDeadPidArtifacts(outDir, { includeBak: true });
+  // Clean up ONLY dead-PID `.tmp` staging files for Trajectory's exact owned filenames (and `.claim` files in outDir);
+  // never auto-delete `.bak` rollback recovery backups or unrelated files (Claude F1 / Codex R2-01).
+  sweepDeadPidArtifacts(outDir, {
+    ownedTargetNames: [
+      'index.html',
+      'snapshot.json',
+      'baseline-snapshot.json',
+      TRAJECTORY_PUBLICATION_MARKER,
+      ...(siteTarget && siteTarget.dirPath === outDir ? [siteTarget.name] : []),
+    ],
+    includeLockClaims: true,
+  });
   if (siteTarget && siteTarget.dirPath !== outDir) {
-    sweepDeadPidArtifacts(siteTarget.dirPath, { includeBak: true });
+    sweepDeadPidArtifacts(siteTarget.dirPath, {
+      ownedTargetNames: [siteTarget.name],
+      includeLockClaims: false,
+    });
   }
 }
 

@@ -482,7 +482,7 @@ export async function collectGit(
   else if (shallowState === 'unknown') reasons.push('Unable to determine whether Git repository is a shallow clone; older commit history completeness is unknown.');
   if (truncated) reasons.push(`Commit scan capped at ${maxCommits} commits (--max-commits).`);
   if (withheldCommitSubjects > 0) {
-    reasons.push(`${withheldCommitSubjects} matching commit subject(s) withheld by SEC-5 screening.`);
+    reasons.push(`${withheldCommitSubjects} matching commit subject(s) withheld by content screening.`);
   }
 
   return {

@@ -421,6 +421,8 @@ export interface TrajectorySnapshot {
   priorHead?: string;
   /** Total unfinished items recorded in the prior comparison snapshot, for honest queue flow math. */
   priorUnfinishedCount?: number;
+  /** Semantics version for `priorUnfinishedCount` (`'confirmed-live-v2'` excludes unknown-status records, Codex R2-03). */
+  priorUnfinishedBasis?: 'confirmed-live-v2';
   /** Deterministic content digest (SHA-256 hex) over current repo + tracker content (independent of --since). */
   digest?: string;
   /** Ordered list of workstream area names referenced by item.area. */

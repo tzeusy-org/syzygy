@@ -1085,7 +1085,8 @@ try {
       edgeErrors.push(`Missing historySkippedReason fabricated empty history: ${unspecTimeline}`);
     }
     await p.keyboard.press('Escape');
-    // Work mix status filter separates raw Unknown status from Unknown readiness (R5-08):
+    // Work mix status filter separates raw Unknown status from Unknown readiness (R5-08),
+    // and Unfinished aligns with Change review (excluding unknown-status) while Non-closed (incl. unknown) includes them (Codex R2-05):
     await p.evaluate(() => { location.hash = 'mix'; });
     await p.waitForSelector('#mixStatus');
     await p.click('[data-metric="created"]');
@@ -1100,6 +1101,139 @@ try {
     const mixUnkReadySum = await p.locator('#mixFilterSummary').textContent();
     if (!mixUnkReadySide.includes('1 open') || mixUnkReadySide.includes('unknown status') || !mixUnkReadySum.includes('1 created total')) {
       edgeErrors.push(`Work mix Unknown readiness filter mixed unknown status items: side=${mixUnkReadySide} sum=${mixUnkReadySum}`);
+    }
+    await p.selectOption('#mixStatus', 'Unfinished');
+    const mixUnfSide = await p.locator('#mix-results .side').textContent();
+    const mixUnfSum = await p.locator('#mixFilterSummary').textContent();
+    if (mixUnfSide.includes('unknown status') || !mixUnfSum.includes('9 created total')) {
+      edgeErrors.push(`Work mix Unfinished filter did not exclude unknown-status items: side=${mixUnfSide} sum=${mixUnfSum}`);
+    }
+    await p.selectOption('#mixStatus', 'Non-closed (incl. unknown)');
+    const mixNonClosedSide = await p.locator('#mix-results .side').textContent();
+    const mixNonClosedSum = await p.locator('#mixFilterSummary').textContent();
+    if (!mixNonClosedSide.includes('63 unknown status') || !mixNonClosedSum.includes('72 created total')) {
+      edgeErrors.push(`Work mix Non-closed (incl. unknown) filter missed unknown-status items: side=${mixNonClosedSide} sum=${mixNonClosedSum}`);
+    }
+
+    // 6) Round 2 ASR browser contracts:
+    //    - Codex R2-06: Next bets readiness over openNonEpic only (ready epic + ready:null non-epic -> Open items; mixed non-epic -> partial disclosure)
+    //    - Neon R2-F2 / Codex R2-07: Beads conditional-blocks partial dependency reason surfaced without blaming malformed entries
+    //    - Neon R2-F5: mixed direct + transitive unknown downstream pill shows (+unknown downstream), never (+1 unknown)
+    //    - Codex R2-13: Sources modal contains zero SEC-5/VIS-2 internal codes even with withheld commit/tracker reasons
+    const f7 = join(tmp, 'edge-r2-readiness-and-mixed-unk.html');
+    const r2Items = [
+      { id: 'r2-epic', uri: 'u:r2e', name: 'Ready epic only', kind: 'epic', status: 'open', priority: 1, created: '2026-12-01T00:00:00.000Z', ready: true, requires: [], area: 0, refs: [] },
+      { id: 'r2-root', uri: 'u:r2r', name: 'Mixed unknown root', kind: 'task', status: 'open', priority: 1, created: '2026-12-01T01:00:00.000Z', ready: null, requires: [], area: 0, refs: [] },
+      { id: 'r2-u1', uri: 'u:r2u1', name: 'Direct unknown dep', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T02:00:00.000Z', ready: null, requires: ['r2-root'], area: 0, refs: [] },
+      { id: 'r2-b', uri: 'u:r2b', name: 'Blocked bridge', kind: 'task', status: 'blocked', priority: 2, created: '2026-12-01T03:00:00.000Z', ready: null, requires: ['r2-root'], area: 0, refs: [] },
+      { id: 'r2-u2', uri: 'u:r2u2', name: 'Transitive unknown 1', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T04:00:00.000Z', ready: null, requires: ['r2-b'], area: 0, refs: [] },
+      { id: 'r2-u3', uri: 'u:r2u3', name: 'Transitive unknown 2', kind: 'task', status: 'unknown', priority: 2, created: '2026-12-01T05:00:00.000Z', ready: null, requires: ['r2-b'], area: 0, refs: [] },
+    ];
+    const r2BaseSnap = {
+      schema: 'trajectory-snapshot/v1',
+      project: { id: '5'.repeat(64), name: 'r2-contracts', tracker: 'beads' },
+      sha: 'a'.repeat(40),
+      at: '2026-12-20T00:00:00.000Z',
+      areas: ['Core'],
+      areaSource: 'auto-derived',
+      items: r2Items,
+      details: Object.fromEntries(r2Items.map((it) => [it.id, { labels: [], comments: [], events: [] }])),
+      gitrefs: {},
+      coverage: {
+        trackerStatus: 'read',
+        populationComplete: true,
+        dependenciesCollected: true,
+        gitStatus: 'partial',
+        gitReason: '1 matching commit subject(s) withheld by content screening.',
+        withheldCommitSubjects: 1,
+        totalCommitsScanned: 3,
+        commitsMatchingItems: 0,
+        itemsWithCommits: 0,
+        totalItems: r2Items.length,
+        withheldFields: 0,
+        withheldTitles: 0,
+        unresolvedRequiresCount: 0,
+        historyCollected: true,
+      },
+    };
+    writeFileSync(f7, renderTrajectoryHtml(r2BaseSnap, { enableFeedback: false }));
+    await p.goto(`file://${f7}#bets`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('.posture');
+    const r2PostureAllNull = await p.locator('.posture').textContent();
+    if (!r2PostureAllNull.includes('Open items') || r2PostureAllNull.includes('Ready to start (non-epic)')) {
+      edgeErrors.push(`Next bets falsely rendered Ready to start when all open non-epic items had ready:null: ${r2PostureAllNull}`);
+    }
+    await p.evaluate(() => { location.hash = 'gates'; });
+    await p.waitForSelector('[data-select="r2-root"]');
+    await p.click('[data-select="r2-root"]');
+    const r2RootDetail = await p.locator('#question').textContent();
+    if (!r2RootDetail.includes('Clears 1 directly (+1 unknown)') || !r2RootDetail.includes('Reach 1 (+unknown downstream)') || r2RootDetail.includes('Reach 1 (+1 unknown)')) {
+      edgeErrors.push(`Mixed direct+transitive unknown downstream pills wrong: ${r2RootDetail}`);
+    }
+    await p.click('button[data-do="sources"]');
+    await p.waitForSelector('#modal .proposal');
+    const r2SourcesText = await p.locator('#modal .proposal').textContent();
+    if (r2SourcesText.includes('SEC-5') || r2SourcesText.includes('VIS-2')) {
+      edgeErrors.push(`Sources modal leaked internal governance code: ${r2SourcesText}`);
+    }
+    await p.keyboard.press('Escape');
+
+    // Mixed non-epic readiness disclosure + Beads conditional-blocks partial dep wording (Codex R2-06 / R2-07 / Neon R2-F2):
+    const f7b = join(tmp, 'edge-r2-mixed-ready-and-cond.html');
+    const r2MixedSnap = {
+      ...r2BaseSnap,
+      items: r2Items.map((it) => (it.id === 'r2-root' ? { ...it, ready: true } : it)),
+    };
+    writeFileSync(f7b, renderTrajectoryHtml(r2MixedSnap, { enableFeedback: false }));
+    await p.goto(`file://${f7b}#bets`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('.posture');
+    const r2MixedPosture = await p.locator('.posture').textContent();
+    if (!r2MixedPosture.includes('Ready to start (non-epic)') || !r2MixedPosture.includes('1 open non-epic item(s) have unknown readiness')) {
+      edgeErrors.push(`Mixed non-epic readiness omitted unknown-readiness disclosure: ${r2MixedPosture}`);
+    }
+
+    const f7c = join(tmp, 'edge-r2-cond-blocks.html');
+    const r2CondSnap = {
+      ...r2BaseSnap,
+      coverage: {
+        ...r2BaseSnap.coverage,
+        trackerStatus: 'partial',
+        dependenciesCollected: false,
+        trackerReason: '1 item(s) had conditional-blocks/waits-for dependency links not modeled as unconditional blocks.',
+      },
+    };
+    writeFileSync(f7c, renderTrajectoryHtml(r2CondSnap, { enableFeedback: false }));
+    await p.goto(`file://${f7c}#gates`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('#queue-list .proof');
+    const condProof = await p.locator('#queue-list .proof').textContent();
+    if (!condProof.includes('conditional-blocks/waits-for') || condProof.includes('malformed and skipped')) {
+      edgeErrors.push(`Beads conditional-blocks partial dep wording blamed malformed entries: ${condProof}`);
+    }
+
+    // 7) Windowed queue pagination + O(1) queue row rendering on live-chain-4000 (Codex R2-08 / R2-10 / Claude F5):
+    const { buildSyntheticSnapshot } = await import(join(pkgRoot, 'dist', 'cli', 'benchmark.js'));
+    const f8 = join(tmp, 'edge-chain-4000.html');
+    const chainSnap = buildSyntheticSnapshot(4000, { liveChain: true });
+    chainSnap.areas = ['Core'];
+    writeFileSync(f8, renderTrajectoryHtml(chainSnap, { enableFeedback: false }));
+    const chainT0 = Date.now();
+    await p.goto(`file://${f8}#work/chain-03999`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('#modal [data-jump="chain-03999"]');
+    await p.click('#modal [data-jump="chain-03999"]');
+    await p.waitForSelector('#queue-list .qr[data-select="chain-03999"][aria-pressed="true"]');
+    const chainJumpMs = Date.now() - chainT0;
+    const pageSummary = await p.locator('#queue-list').textContent();
+    if (!pageSummary.includes('Showing items 3751–4000 of 4000')) {
+      edgeErrors.push(`Jump to chain-03999 did not render windowed page 3751–4000: ${pageSummary.slice(-200)}`);
+    }
+    if (chainJumpMs > 10_000) {
+      edgeErrors.push(`live-chain-4000 queue render took too long (${chainJumpMs}ms)`);
+    }
+    await p.click('#queue-list button[data-qpage="chain-03500"]');
+    await p.waitForSelector('#queue-list .qr[data-select="chain-03500"][aria-pressed="true"]');
+    const prevPageSummary = await p.locator('#queue-list').textContent();
+    if (!prevPageSummary.includes('Showing items 3501–3750 of 4000')) {
+      edgeErrors.push(`Previous 250 pagination failed: ${prevPageSummary.slice(-200)}`);
     }
 
     await p.close();
